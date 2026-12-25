@@ -3,8 +3,6 @@
 // for what went wrong.
 import { Link } from "../navigation/router.tsx";
 import { counted } from "../data/format.ts";
-import { useChatImage } from "./images.ts";
-import type { Message } from "../page-chat.ts";
 import { useChatCatalog } from "./chat-catalog.ts";
 import { MENTION_TAGS, type FunctionResult } from "@dipper/core/browser";
 import {
@@ -65,10 +63,9 @@ interface PersonBubbleProps {
 }
 
 function SentImage({ src, index }: { readonly src: string; readonly index: number }): ReactNode {
-  const image = useChatImage(src);
   return (
     <img
-      src={image}
+      src={src}
       alt={`Image ${String(index + 1)}`}
       className="max-h-48 max-w-full rounded-xl border object-contain"
     />
@@ -107,8 +104,7 @@ function SentFiles({ files }: { readonly files: readonly FileRef[] }): ReactNode
  * A screenshot the agent took of an app or a component (concept/chat.md#screenshots): the same
  * picture its AI model looked at. It opens full size in a new tab.
  */
-export function AgentScreenshot({ src: path }: { readonly src: string }): ReactNode {
-  const src = useChatImage(path);
+export function AgentScreenshot({ src }: { readonly src: string }): ReactNode {
   return (
     <figure className="flex min-w-0 flex-col gap-1">
       <a href={src} target="_blank" rel="noreferrer" className="block max-w-full">
@@ -454,15 +450,11 @@ export function ActivityLine({
 
 interface ProblemProps {
   readonly message: string;
-  readonly retryMessage?: Message | undefined;
   /** Sends the person's last message again. */
   readonly onRetry?: (() => void) | undefined;
 }
 
-export function ProblemLine({ message, retryMessage, onRetry }: ProblemProps): ReactNode {
-  // The PI tab can verify the clicked text, but only the editor can prove an upload.
-  const pi = window.dipperSupportImage !== undefined;
-  const uploads = retryMessage?.images !== undefined || retryMessage?.files !== undefined;
+export function ProblemLine({ message, onRetry }: ProblemProps): ReactNode {
   return (
     <div
       role="alert"
@@ -470,14 +462,8 @@ export function ProblemLine({ message, retryMessage, onRetry }: ProblemProps): R
     >
       <CircleAlertIcon className="mt-0.5 size-4 shrink-0" />
       <p className="min-w-0 flex-1 wrap-anywhere">{message}</p>
-      {onRetry === undefined || (pi && uploads) ? null : (
-        <Button
-          variant="ghost"
-          size="xs"
-          data-dipper-next={pi ? retryMessage?.text : undefined}
-          onClick={onRetry}
-          className="shrink-0 text-bad"
-        >
+      {onRetry === undefined ? null : (
+        <Button variant="ghost" size="xs" onClick={onRetry} className="shrink-0 text-bad">
           <RotateCwIcon /> Try again
         </Button>
       )}

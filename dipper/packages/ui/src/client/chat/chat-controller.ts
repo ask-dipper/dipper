@@ -1,7 +1,6 @@
 import type {
   Answer,
   ApprovalMode,
-  ChatStatus,
   ConversationSummary,
   Speed,
   ThinkingLevel,
@@ -17,13 +16,6 @@ export interface SpeedControl {
   readonly disabled: boolean;
   /** Moves to the next speed, and from the fastest back to the slowest. */
   readonly cycle: () => void;
-}
-
-export interface ModelControl {
-  readonly id: string;
-  readonly choices: NonNullable<ChatStatus["models"]>;
-  readonly disabled: boolean;
-  readonly select: (id: string) => void;
 }
 
 export interface ThinkingControl {
@@ -76,7 +68,6 @@ export interface ChatController {
   readonly current: string | undefined;
   readonly view: ChatView;
   readonly speed?: SpeedControl | undefined;
-  readonly model?: ModelControl | undefined;
   readonly thinking?: ThinkingControl | undefined;
   readonly approval?: ApprovalControl | undefined;
   readonly routines?: RoutineController | undefined;

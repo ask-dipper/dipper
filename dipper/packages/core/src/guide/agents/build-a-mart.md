@@ -58,8 +58,7 @@ the cube owns what people can count, split, filter, and see.
 2. Use `dbt.draft` to save a new model (its SQL and descriptions for all output columns), or
    `dbt.edit` to change an existing model or open draft (naming the version from `dbt.get` when
    editing an open draft). Use `draft.check` with the dbt kind for that version. End the
-   turn in chat. Hosted chat reports completion; in developer chat on the Mac use
-   `draft.check.get` once when asked. Outside chat use `run.wait` once if available.
+   turn in chat, which reports completion. Outside chat use `run.wait` once if available.
    Keep the run ID and inspect the outcome with `draft.check.get`. If a check fails,
    explain where and fix the draft before retrying. If a check or warehouse read
    isn't available, say what's missing rather than going around the tools.

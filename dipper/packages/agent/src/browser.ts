@@ -39,7 +39,6 @@ export {
   MAX_IMAGES,
   MAX_IMAGE_BYTES,
   McpToolUsed,
-  NewMessage,
   OpenQuestions,
   PageContext,
   Plan,

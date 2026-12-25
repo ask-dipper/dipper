@@ -1,14 +1,7 @@
 // The agent on pi-ai's faux AI model, for other packages' tests: the web server's chat routes test
 // against it without importing Pi. Its replies are plain data, so nothing here names a Pi type.
-import { createModels } from "@earendil-works/pi-ai/models";
 import { hostedBackend } from "../hosted.ts";
-import { startSupportAgent } from "../support/agent.ts";
-import type { SupportWindow } from "../support/pi.ts";
-import {
-  fauxAssistantMessage,
-  fauxToolCall,
-  fauxProvider,
-} from "@earendil-works/pi-ai/providers/faux";
+import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { dipperExtension } from "../extension.ts";
 import { sourceOf } from "../content/command-names.ts";
 import type { Agent } from "../agent.ts";
@@ -53,17 +46,6 @@ export async function scriptedAgent(options: ScriptedAgentOptions): Promise<Agen
   );
   const { agent } = await testAgent({ ...rest, responses });
   return agent;
-}
-
-/** A browser test runs the same local tools, without loading Pi credentials or contacting a provider. */
-export function scriptedSupport(replies: readonly ScriptedReply[]): Parameters<SupportWindow>[0] {
-  return async (workspace) => {
-    const faux = fauxProvider();
-    faux.setResponses(replies.map(stepOf));
-    const models = createModels();
-    models.setProvider(faux.provider);
-    return startSupportAgent({ model: "faux/faux-1", models, workspace });
-  };
 }
 
 /** The step labels emitted by the installed agent tools, without running the tools. */

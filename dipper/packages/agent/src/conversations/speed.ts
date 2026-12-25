@@ -1,4 +1,4 @@
-import { DEFAULT_THINKING_LEVEL, ifRefused, type Context, isRecord } from "@dipper/core";
+import { ifRefused, isRecord, type Context, type NewConversation } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Model, Models } from "@earendil-works/pi-ai";
 import { clampThinkingLevel, hasApi } from "@earendil-works/pi-ai/models";
@@ -20,26 +20,14 @@ import {
   type Store,
 } from "./conversations.ts";
 import { InfoDoc } from "./docs.ts";
-import { checkThinkingLevel, defaultThinkingOf } from "./thinking.ts";
+import { checkThinkingLevel } from "./thinking.ts";
 import type { ConversationSummary, Speed } from "../browser.ts";
-import type { CreateConversationOptions } from "../types.ts";
 import { SpeedRefused } from "../errors.ts";
 
 const context = BACKGROUND_CONTEXT;
 
 function isCodex(model: Model<string> | undefined): model is Model<"openai-codex-responses"> {
   return model?.provider === "openai-codex" && hasApi(model, "openai-codex-responses");
-}
-
-function selectedStore(store: Store, models: Models, id: string | undefined): Store {
-  if (id === undefined) {
-    return store;
-  }
-  if (store.modelIds?.includes(id) !== true) {
-    throw new Error("Unavailable chat model.");
-  }
-  const model = { ...store.model, modelId: id };
-  return { ...store, model, thinking: defaultThinkingOf(models, model, DEFAULT_THINKING_LEVEL) };
 }
 
 /**
@@ -87,10 +75,7 @@ async function isDeveloper(contextOf: ContextOf, email: string): Promise<boolean
 }
 
 export interface SpeedConversations {
-  readonly create: (
-    email: string,
-    options?: CreateConversationOptions,
-  ) => Promise<ConversationSummary>;
+  readonly create: (email: string, options?: NewConversation) => Promise<ConversationSummary>;
   /** The speeds the person can choose for a new conversation, slowest first. Empty for no choice. */
   readonly speeds: (email: string) => Promise<readonly Speed[]>;
   /** Changes a conversation's speed. Throws SpeedRefused when the person or model can't have it. */
@@ -127,14 +112,13 @@ export function speedConversations(
     offeredFor(email, enabled ? (await conversation.agent(context)).model : undefined);
   return {
     create: async (email, options = {}) => {
-      const selected = selectedStore(store, models, options.model);
       if (options.speed !== undefined && options.speed !== "standard") {
-        checkSpeed(options.speed, await offeredFor(email, selected.model));
+        checkSpeed(options.speed, await offeredFor(email, store.model));
       }
       if (options.thinking !== undefined) {
-        checkThinkingLevel(models, selected.model, options.thinking);
+        checkThinkingLevel(models, store.model, options.thinking);
       }
-      return createConversation(selected, email, options);
+      return createConversation(store, email, options);
     },
     speeds: async (email) => offeredFor(email, store.model),
     setSpeed: async (email, id, speed) => {

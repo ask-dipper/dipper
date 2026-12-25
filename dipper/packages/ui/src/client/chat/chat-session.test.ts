@@ -144,7 +144,7 @@ it("says which setting it couldn't change, and keeps the one in force", async ()
   disconnect();
 });
 
-it("starts a chat with the settings picked before it, and the model's own thinking", async () => {
+it("starts a chat with the settings picked before it", async () => {
   const created: unknown[] = [];
   const { session, saves, shown, disconnect } = await opened({
     status: async () =>
@@ -153,10 +153,7 @@ it("starts a chat with the settings picked before it, and the model's own thinki
         images: false,
         speeds: ["standard", "fast"],
         approvals: { default: "manual", modes: ["manual", "auto"] },
-        models: [
-          { id: "gpt-6.2-sol", thinking: { default: "medium", levels: ["low", "medium", "high"] } },
-          { id: "gpt-6.3-astra", thinking: { default: "medium", levels: ["low", "medium"] } },
-        ],
+        thinking: { default: "high", levels: ["low", "medium", "high"] },
       }),
     create: async (options) => {
       created.push(options);
@@ -167,14 +164,8 @@ it("starts a chat with the settings picked before it, and the model's own thinki
   shown().thinking?.select("low");
   shown().speed?.cycle();
   shown().approval?.select("auto");
-  // The model comes with its own thinking level, in place of the one picked for the last model.
-  shown().model?.select("gpt-6.3-astra");
-  expect(shown().thinking).toMatchObject({ level: "low", levels: ["low", "medium"] });
-  shown().thinking?.select("medium");
   session.send({ text: "hello" });
-  expect(created).toEqual([
-    { speed: "fast", thinking: "medium", approval: "auto", model: "gpt-6.3-astra" },
-  ]);
+  expect(created).toEqual([{ speed: "fast", thinking: "low", approval: "auto" }]);
   expect(saves).toEqual([]);
   disconnect();
 });

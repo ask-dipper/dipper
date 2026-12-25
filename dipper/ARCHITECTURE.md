@@ -366,10 +366,6 @@ Choose the surface that made the call.
   and [write approvals](packages/agent/src/hooks/writes.ts). Both tool calls and
   [approved changes](packages/agent/src/hooks/allowed.ts) reach
   [ranCommand](packages/agent/src/command-runtime/run.ts). See the [agent map](packages/agent/ARCHITECTURE.md).
-- **Dipper Pi** — The same [chat tools](packages/agent/src/extension.ts) run on the Mac.
-  [runAs](packages/agent/src/support/context.ts) sends commands through the
-  [signed-in browser](scripts/support/relay.ts) to [support.ts](packages/server/src/support.ts).
-  The server resolves the session and runs the command on the chat surface.
 - **MCP** — Start in [handler.ts](packages/mcp-server/src/handler.ts) for HTTP or
   [stdio.ts](packages/mcp-server/src/stdio.ts) for `dipper mcp`. See [server.ts](packages/mcp-server/src/server.ts)
   for when each reads the person's access, then follow `runAs` in

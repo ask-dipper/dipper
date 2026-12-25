@@ -86,13 +86,6 @@ export function SearchRow({ row, onPick, selected }: SearchRowProps): ReactNode 
     <RowShell
       selected={selected}
       tint="bg-hover"
-      data-dipper-launch={
-        row.kind === "action" &&
-        row.action.id.startsWith("skill:") &&
-        (row.action.inputs?.length ?? 0) === 0
-          ? ""
-          : undefined
-      }
       value={rowKey(row)}
       onSelect={() => {
         onPick(row);
@@ -120,13 +113,7 @@ interface AskRowProps {
 /** "Ask Dipper: …" with what was typed, or before anything is, what it can be asked. */
 export function AskRow({ value, question, onPick, selected }: AskRowProps): ReactNode {
   return (
-    <RowShell
-      selected={selected}
-      tint="bg-brand-tint"
-      data-dipper-next={question}
-      value={value}
-      onSelect={onPick}
-    >
+    <RowShell selected={selected} tint="bg-brand-tint" value={value} onSelect={onPick}>
       <Bird size={22} />
       <span className="min-w-0 flex-1 truncate">
         <span className="font-semibold text-brand-strong">Ask Dipper:</span>{" "}

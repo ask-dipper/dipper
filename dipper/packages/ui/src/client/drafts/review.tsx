@@ -56,7 +56,6 @@ function Problems({ view, title, onClose }: Pick<ReviewProps, "view" | "title" |
             type="button"
             size="sm"
             variant="outline"
-            data-dipper-launch=""
             onClick={() => {
               ask({
                 text: `The draft of ${title} can't be published yet. Fix these problems in the draft: ${view.problems.join(" ")}`,

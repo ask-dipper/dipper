@@ -1,7 +1,7 @@
 // A person's conversations: making, listing, finding, and deleting them. Conversations are private
 // (concept/chat.md#conversations), so every call names the person, and a conversation that isn't
 // theirs answers as if it didn't exist.
-import { personKey, withoutTags, type ThinkingLevel } from "@dipper/core";
+import { personKey, withoutTags, type NewConversation, type ThinkingLevel } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import {
   ProviderDoc,
@@ -22,7 +22,6 @@ import {
 } from "./docs.ts";
 import { initializeQuestions, retireQuestions } from "./questions-state.ts";
 import type { ApprovalMode, ConversationDetail, ConversationSummary } from "../browser.ts";
-import type { CreateConversationOptions } from "../types.ts";
 import { followedFor, followedIn, forgetFollowed, heardFrom } from "./followed-runs.ts";
 import { clearMark, markUnrecorded, unrecorded } from "./usage-marks.ts";
 import { ConversationNotFound } from "../errors.ts";
@@ -35,7 +34,6 @@ export interface Store {
   /** Conversation IDs by their text, as people's links and the web API carry them. */
   readonly ids: Map<string, ConversationId>;
   readonly model: ModelRef;
-  readonly modelIds?: readonly string[] | undefined;
   readonly thinking: ThinkingLevel;
   /** The approval mode a new conversation starts in. Left out, none is saved with it. */
   readonly approval?: ApprovalMode | undefined;
@@ -101,7 +99,7 @@ export async function openProviderSession(
 export async function createConversation(
   store: Store,
   email: string,
-  options: CreateConversationOptions & { readonly investigation?: true } = {},
+  options: NewConversation & { readonly investigation?: true } = {},
 ): Promise<ConversationSummary> {
   const title = options.title ?? "";
   const speed = options.speed ?? "standard";

@@ -46,7 +46,6 @@ export function HubMenuItems(props: HubMenuItemsProps): ReactNode {
       <CopyLinkItem current={current} path={pathOf({ page: "hub", hub: hub.id })} notify={notify} />
       {hub.can.edit && ask !== undefined ? (
         <Item
-          startsChat
           icon={PencilIcon}
           onSelect={() => {
             ask({ text: editRequest(hub) });

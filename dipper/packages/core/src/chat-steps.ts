@@ -1,7 +1,6 @@
 // What Dipper's chat does after a command beyond giving the agent its result, such as opening a new
 // app's draft or drawing a preview, and how a script keeps it (concept/sandbox.md). The chat's own
 // tables of these steps take only the names listed here, so a new one has to say which it is.
-import type { Command } from "./command.ts";
 
 /**
  * "alone" for a command that exists to show the person something: a chat script refuses it, so the
@@ -35,11 +34,3 @@ const steps = new Map<string, InScript>(Object.entries(CHAT_STEPS));
 
 /** Whether a chat script refuses the command, since the person wouldn't see what it shows. */
 export const runsAlone = (name: string): boolean => steps.get(name) === "alone";
-
-/** Whether the chat reads the command's result after a script, to show it or follow its run. */
-export const carriesResult = ({ name, starts }: Pick<Command, "name" | "starts">): boolean =>
-  starts === "run" || steps.get(name) === "carried";
-
-/** Whether the chat does something after the command beyond giving the agent its result. */
-export const hasChatStep = ({ name, starts }: Pick<Command, "name" | "starts">): boolean =>
-  starts === "run" || steps.has(name);

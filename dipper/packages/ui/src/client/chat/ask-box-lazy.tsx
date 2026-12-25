@@ -13,10 +13,9 @@ import type { AskBox as LoadedAskBox } from "./ask-box.tsx";
 function PendingAskBox({
   placeholder,
   context,
-  model,
   thinking,
 }: ComponentProps<typeof LoadedAskBox>): ReactNode {
-  const withToolbar = model !== undefined || thinking !== undefined;
+  const withToolbar = thinking !== undefined;
   return (
     <div
       aria-busy="true"

@@ -77,7 +77,6 @@ export interface ChatApi extends Pick<
   readonly status: () => Promise<ChatStatus>;
   readonly list: () => Promise<ConversationSummary[]>;
   readonly create: (options?: {
-    readonly model?: string;
     readonly speed?: Speed;
     readonly thinking?: ThinkingLevel;
     readonly approval?: ApprovalMode;

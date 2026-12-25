@@ -16,8 +16,6 @@ kinds of thing: prompt sections, tools, and hooks.
 ```mermaid
 flowchart TB
   server(["The web server<br/>packages/server/src/chat.ts"]) --> index["index.ts<br/>startAgent: the calls a chat server makes<br/>send, watch, answer, abort, list"]
-  mac(["Dipper Pi on the Mac<br/>scripts/support/chat.ts"]) --> support["support/agent.ts<br/>memory storage and local Pi provider"]
-  support --> agentts
   index --> agentts["agent.ts<br/>one Pi Durable harness over one storage"]
   agentts --> pi[("Pi Durable<br/>conversations in SQLite,<br/>model calls, tool runs")]
   agentts --> ext["extension.ts<br/>everything Dipper adds to Pi"]
@@ -29,9 +27,6 @@ flowchart TB
   sections --> runtime["runtime.ts<br/>what tools and hooks reach:<br/>a person's context, the judge,<br/>the turn limit"]
   tools --> runtime
   hooks --> runtime
-  runtime -- local Pi --> remote["support/context.ts<br/>signed-in workspace operations"]
-  remote --> workspace["packages/server/src/support.ts<br/>chat context for this session"]
-  workspace --> core
   runtime --> core[("@dipper/core<br/>runCommand as the person")]
 
   agentts --> projection["chat/history.ts, chat/events.ts<br/>assemble what the browser reads"]
@@ -61,7 +56,6 @@ flowchart TB
 | `usage/` | AI model spend against the month's caps, and traces |
 | `routines/` | Turns a routine starts on a schedule, and what each may do unasked |
 | `chat/` | History and streamed events assembled for the browser |
-| `support/` | Dipper Pi on the Mac, and the workspace reads both agents share |
 | `sections/` | The prompt: Dipper's rules, command sets, the brand's context |
 | `tools/` | The tools the AI model calls |
 | `attachments/` | Pasted images, CSV files, and a chart's bar |
@@ -138,12 +132,10 @@ them: names and labels in `content/`, and what a conversation keeps in `conversa
 - **Hooks ask and conversations settle answers.** `conversations/permission-choices.ts` keeps the
   labels with the choices they represent. `conversations/write-answer.ts` defines the call runner
   the conversation needs and formats the result. `hooks/allowed.ts` provides that runner.
-- **Prompt sections share a reader per render.** `support/prompt.ts` reads brand context and
-  skills independently on the server. A local agent gets both in one workspace response.
-  The next render starts with a fresh reader.
-- **Preview data comes from the workspace.** `support/write-preview.ts` reads the visible app
-  and sheet names and the changes in a specific draft version. Hosted and local agents use
-  the same preview. `hooks/wordings.ts` turns it into the question the person sees.
+- **Prompt sections share a reader per render.** `prompt-content.ts` reads the brand context
+  and skills. The next render starts with a fresh reader.
+- **Preview data comes from the workspace.** `write-preview.ts` reads the visible app
+  and sheet names and the changes in a specific draft version. `hooks/wordings.ts` turns it into the question the person sees.
 - **Names and labels sit at the bottom.** `content/command-names.ts` names the tools and reads a
   call, and `content/result-label.ts` labels its result, so `conversations/` can read a saved call
   without the code that runs one.

@@ -53,7 +53,6 @@ export interface ChatView {
   readonly opening?: boolean | undefined;
   readonly speed?: Speed | undefined;
   readonly speeds?: readonly Speed[] | undefined;
-  readonly model?: string | undefined;
   readonly thinking?: ThinkingLevel | undefined;
   readonly thinkingLevels?: readonly ThinkingLevel[] | undefined;
   /** How the conversation's writes are approved, and the modes it can have. */
@@ -98,7 +97,6 @@ export type Detail = Pick<
   | "speed"
   | "speeds"
   | "thinking"
-  | "model"
   | "thinkingLevels"
   | "approval"
   | "approvals"
@@ -144,7 +142,7 @@ export type ChatAction =
     }
   | { readonly type: "first_settled"; readonly cancelled?: true }
   /** A new chat's first message made its conversation. */
-  | { readonly type: "began"; readonly conversation: string; readonly model?: string | undefined }
+  | { readonly type: "began"; readonly conversation: string }
   /** Another conversation, or a new one, opens, showing at once what is kept of it, if anything. */
   | {
       readonly type: "reset";
@@ -314,7 +312,7 @@ function withEvent(view: ChatView, event: StreamEvent): ChatView {
 }
 
 function withDetail(view: ChatView, detail: Detail) {
-  const { history, questions, speed, speeds, model, thinking, thinkingLevels, following } = detail;
+  const { history, questions, speed, speeds, thinking, thinkingLevels, following } = detail;
   const { approval, approvals } = detail;
   const saved = new Set(
     history.flatMap((item) =>
@@ -353,7 +351,6 @@ function withDetail(view: ChatView, detail: Detail) {
     questions,
     speed,
     speeds,
-    model,
     thinking,
     thinkingLevels,
     approval,
@@ -380,7 +377,7 @@ function withDetail(view: ChatView, detail: Detail) {
 
 /** What to keep of the view's conversation to show it again at once. None before it loads. */
 export function detailOf(view: ChatView): Detail | undefined {
-  const { history, questions, speed, speeds, model, thinking, thinkingLevels } = view;
+  const { history, questions, speed, speeds, thinking, thinkingLevels } = view;
   const { approval, approvals, following } = view;
   // A run in progress, and what the person just sent, come back with the stream and a fresh read.
   return history.length === 0
@@ -390,7 +387,6 @@ export function detailOf(view: ChatView): Detail | undefined {
         questions: [...questions],
         ...(speed === undefined ? {} : { speed }),
         ...(speeds === undefined ? {} : { speeds: [...speeds] }),
-        ...(model === undefined ? {} : { model }),
         ...(thinking === undefined ? {} : { thinking }),
         ...(thinkingLevels === undefined ? {} : { thinkingLevels: [...thinkingLevels] }),
         ...(approval === undefined ? {} : { approval }),
@@ -518,7 +514,7 @@ export function chatReducer(view: ChatView, action: ChatAction): ChatView {
     case "connection":
       return streamState(view, action.connected);
     case "began":
-      return { ...view, conversation: action.conversation, model: action.model };
+      return { ...view, conversation: action.conversation };
     case "reset":
       return opened(action.conversation, action.kept);
   }

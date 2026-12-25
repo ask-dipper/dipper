@@ -23,7 +23,6 @@ import { onDemand } from "../states/on-demand.ts";
 import { LoadingLine } from "../states/skeleton.tsx";
 import { AnsweredQuestions } from "./answered.tsx";
 import type { ChatApi } from "./chat-api.ts";
-import { lastMessage } from "./chat-session.ts";
 import type { ChatOffReason, DraftPreview } from "@dipper/core/browser";
 import { WHY_NO_CHAT } from "../data/chat-off.ts";
 import type { CustomAppPreview } from "@dipper/agent/browser";
@@ -113,7 +112,6 @@ function Empty({ starters: startersFor, onPick }: EmptyProps): ReactNode {
           {starters.map((starter) => (
             <button
               key={starter}
-              data-dipper-next={starter}
               type="button"
               onClick={() => {
                 onPick(starter);
@@ -417,7 +415,6 @@ function Transcript({ api, chat, rows }: TranscriptProps) {
       {view.problem === undefined || view.problem === "" ? null : (
         <ProblemLine
           message={view.problem}
-          retryMessage={lastMessage(view)}
           // While the agent works, only a message that waited for it can be sent again.
           onRetry={
             (view.running && view.unsent === undefined) || settingDisabled(chat)
@@ -564,7 +561,6 @@ function Composer({
         // so does opening or closing a preview, and each ask for a new conversation.
         focusOn={chord ? undefined : [expanded, hasPreview, fresh].join(" ")}
         onEscape={onEscape}
-        model={chat.model}
         thinking={chat.thinking}
         {...(running ? { onStop: chat.stop } : {})}
       />
@@ -910,7 +906,6 @@ export function ChatPanel(props: ChatPanelProps): ReactNode {
     <aside
       ref={panel}
       aria-label="Ask Dipper"
-      data-dipper-chat={chat.current ?? ""}
       style={edges.style}
       tabIndex={-1}
       onKeyDown={onKeyDown}

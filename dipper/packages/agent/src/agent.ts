@@ -1,7 +1,6 @@
 // The open agent: one Harness over one storage, with the dipper extension installed, and the calls
 // a chat server makes. One process owns the storage at a time (concept/agent-runtime.md).
 import {
-  DEFAULT_THINKING_LEVEL,
   mayRaiseWorkspace,
   personKey,
   readClientConfig,
@@ -67,7 +66,6 @@ import {
   conversationThinking,
   resetUnpinnedThinking,
   setConversationThinking,
-  thinkingOptionsOf,
 } from "./conversations/thinking.ts";
 import { applyTurnOneRouting, awaitsRouting } from "./models/router.ts";
 import { currentModels, readsImages, type CurrentModels } from "./models/current.ts";
@@ -96,7 +94,7 @@ import { withSkill } from "./conversations/skill-run.ts";
 import { createRoutineRunner } from "./routines/runner.ts";
 import { turnEnds, type TurnEnds } from "./routines/turn-ends.ts";
 import { runRecorder, type RunRecorder } from "./usage/run-recorder.ts";
-import { runStopper, throwLater, type ChatBackend, type Runtime } from "./runtime.ts";
+import { runStopper, throwLater, type Runtime } from "./runtime.ts";
 import {
   checkLimits,
   hostLimitReached,
@@ -105,7 +103,7 @@ import {
   type Spending,
 } from "./usage/spending.ts";
 import { stepTelemetry } from "./usage/traces.ts";
-import type { ChatStatus, ConversationDetail } from "./browser.ts";
+import type { ConversationDetail } from "./browser.ts";
 import type { AgentEvent, CommandRun, StepTracer } from "./types.ts";
 
 const context = BACKGROUND_CONTEXT;
@@ -116,7 +114,6 @@ const context = BACKGROUND_CONTEXT;
  * event streams, its timers, and tests.
  */
 export interface Agent extends Omit<Conversations, "create">, Pick<SpeedConversations, "create"> {
-  readonly modelChoices?: ChatStatus["models"];
   readonly work: ChatWork;
   /**
    * Reads the AI settings and keys again, so a call after it goes by them. Every message, answer,
@@ -161,7 +158,7 @@ export interface Agent extends Omit<Conversations, "create">, Pick<SpeedConversa
   close(): Promise<void>;
 }
 
-interface CommonSetup extends ModelSettings {
+export interface AgentSetup extends ModelSettings {
   readonly storage: Storage;
   readonly models: Models;
   /** The settings above as an admin changes them. Left out, they never change. */
@@ -170,7 +167,6 @@ interface CommonSetup extends ModelSettings {
   readonly experimentInstructions?: string;
   /** The developer's local Pi sign-in is available. */
   readonly localCodex?: boolean;
-  readonly modelIds?: readonly string[] | undefined;
   /** Whether a local Codex chat offers Ultrafast on the AI models that have it. Defaults to no. */
   readonly ultrafast?: boolean;
   readonly now?: () => Date;
@@ -198,9 +194,6 @@ interface CommonSetup extends ModelSettings {
   readonly onCommand?: ((run: CommandRun) => void) | undefined;
   /** Each person's routines, so deleting a conversation pauses any routine targeting it. */
   readonly routines?: RoutineStore | undefined;
-}
-
-export interface AgentSetup extends CommonSetup {
   /**
    * The command context of a person in the client repo. The agent sets the surface. openAgent
    * builds it from the config, as the CLI does, when it is left out there.
@@ -219,11 +212,8 @@ export interface AgentSetup extends CommonSetup {
   readonly heldLimitUsd?: (() => Promise<number | undefined>) | undefined;
 }
 
-type Setup =
-  AgentSetup | (CommonSetup & { readonly backend: ChatBackend; readonly ledger?: never });
-
 async function openHarness(
-  setup: Setup,
+  setup: AgentSetup,
   runtime: Runtime,
   routingOf: (conversationId: string) => RoutingRecord | undefined,
 ): Promise<Harness> {
@@ -246,7 +236,7 @@ async function openHarness(
 }
 
 function runtimeOf(
-  setup: Setup,
+  setup: AgentSetup,
   harnessOf: () => Harness,
   deps: {
     readonly current: () => CurrentModels;
@@ -265,16 +255,13 @@ function runtimeOf(
       return current().judge;
     },
     keepModel: keeper.keepRunning,
-    backend:
-      "backend" in setup
-        ? setup.backend
-        : hostedBackend(
-            async (email) => ({
-              ...(await setup.contextOf(email)),
-              ...aiOf(current(), live.catalog),
-            }),
-            deps.late,
-          ),
+    backend: hostedBackend(
+      async (email) => ({
+        ...(await setup.contextOf(email)),
+        ...aiOf(current(), live.catalog),
+      }),
+      deps.late,
+    ),
     harness: harnessOf,
     stopRun: runStopper(harnessOf, setup.onError),
     ...(setup.feedback === undefined ? {} : { gaps: { feedback: setup.feedback, now: deps.now } }),
@@ -299,12 +286,11 @@ function aiOf(
 async function storeOver(
   harness: Harness,
   current: () => CurrentModels,
-  { modelIds, now }: Pick<Store, "modelIds" | "now">,
+  now: Store["now"],
 ): Promise<Store> {
   return {
     harness,
     ids: await knownIds(harness),
-    modelIds,
     get model() {
       return current().model;
     },
@@ -344,7 +330,7 @@ function hostMoney(
 }
 
 /** Opens the Harness, installs the dipper extension, and resumes work a last process left. */
-export async function startAgent(setup: Setup): Promise<Agent> {
+export async function startAgent(setup: AgentSetup): Promise<Agent> {
   const { opened, harnessOf } = openingHarness();
   const now = setup.now ?? (() => new Date());
   const onError = setup.onError ?? throwLater;
@@ -363,7 +349,7 @@ export async function startAgent(setup: Setup): Promise<Agent> {
   const runtime = runtimeOf(setup, harnessOf, { current, live, keeper, now, late });
   const harness = await openHarness(setup, runtime, (id) => routingByConversation.get(id));
   opened.harness = harness;
-  const store = await storeOver(harness, current, { modelIds: setup.modelIds, now });
+  const store = await storeOver(harness, current, now);
   // Before the Harness resumes a run, so a resumed run's use counts as from before.
   const before = baselinesFor(setup.ledger, harness, store.ids);
   const spending = spendingOf(setup, store.now, live, {
@@ -405,7 +391,7 @@ export async function startAgent(setup: Setup): Promise<Agent> {
 }
 
 function spendingOf(
-  setup: Setup,
+  setup: AgentSetup,
   now: () => Date,
   { hostKeys, catalog }: LiveSettings,
   counted: Pick<Spending, "baseline" | "unbooked">,
@@ -730,17 +716,6 @@ function chatSender(
   };
 }
 
-function modelChoices(store: Store, models: Models): ChatStatus["models"] {
-  return store.modelIds?.map((id) => {
-    const thinking = thinkingOptionsOf(
-      models,
-      { ...store.model, modelId: id },
-      DEFAULT_THINKING_LEVEL,
-    );
-    return { id, ...(thinking ? { thinking } : {}) };
-  });
-}
-
 /** Gives the chat how an allowed write went, which is the person's answer, and starts its turn. */
 function teller(
   store: Store,
@@ -798,10 +773,10 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
   const afterRun = afterRunner(store, accounts, isClosed);
   const { setting, ...conversations } = speed;
   const approval = approvalConversations(store, () => runtime.judge !== undefined);
-  const stopFollowing =
-    runtime.backend.follow === undefined
-      ? undefined
-      : followFor(store, runtime.backend.follow, accounts, { afterRun, closed: isClosed });
+  const stopFollowing = followFor(store, runtime.backend.personContext, accounts, {
+    afterRun,
+    closed: isClosed,
+  });
   return {
     ...conversations,
     approvals: approval.approvals,
@@ -820,7 +795,6 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
       return current().summaryWriter;
     },
     ...(live.catalog === undefined ? {} : { aiCatalog: live.catalog }),
-    modelChoices: modelChoices(store, models),
     thinking: () => current().thinking,
     setThinking: async (email, id, level) =>
       setConversationThinking(await own(email, id), models, level),
@@ -844,7 +818,7 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
     routineRunner: openRoutineRunner(store, runtime, accounts, isClosed),
     close: async () => {
       closed = true;
-      stopFollowing?.();
+      stopFollowing();
       recorder.close();
       await store.harness.close(context);
     },
@@ -886,7 +860,7 @@ async function outgoing(runtime: Runtime, store: Store, { email, id, message, fi
     return { ...message, prompt };
   }
   const conversation = String((await ownConversation(store, email, id)).id);
-  const attached = await runtime.backend.keepFiles(email, conversation, files, message.files ?? []);
+  const attached = await runtime.backend.keepFiles(email, conversation, files);
   const shownFiles = files.map(({ name, bytes }) => ({ name, bytes }));
   return { ...message, prompt, attached, shownFiles };
 }
@@ -925,7 +899,7 @@ async function detailOf(
   const questions = await questionSnapshot(store.harness, conversation.id, context);
   const { open = [] } = questions ?? {};
   const speed = await setting(email, conversation);
-  const thinking = await conversationThinking(conversation, models, store.modelIds !== undefined);
+  const thinking = await conversationThinking(conversation, models);
   const history = await historyFor(conversation, questions ?? {});
   return {
     ...summary,
