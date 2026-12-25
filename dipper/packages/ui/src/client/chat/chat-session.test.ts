@@ -1,5 +1,7 @@
 import { expect, it } from "bun:test";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
+import type { ConversationDetail } from "@dipper/agent/browser";
+import { ApiError } from "../response.ts";
 import type { ChatApi, ConversationSetting, Watcher } from "./chat-api.ts";
 import { ChatSession } from "./chat-session.ts";
 
@@ -198,4 +200,117 @@ it("sees that an answer ended while nothing watched it, but trusts no idle befor
   watcher?.onEvent({ type: "idle" });
   expect(shown().view.running).toBe(false);
   again();
+});
+
+const said = (text: string): ConversationDetail["history"] => [
+  { type: "person", text, requestId: text },
+];
+
+/** A session whose reads settle when the test says, oldest first, and whose streams never open. */
+async function reading(calls: Partial<ChatApi> = {}) {
+  const reads: { id: string; done: PromiseWithResolvers<ConversationDetail["history"]> }[] = [];
+  const watchers = new Map<string, Watcher>();
+  const session = await opened({
+    get: async (id) => {
+      const done = Promise.withResolvers<ConversationDetail["history"]>();
+      reads.push({ id, done });
+      return { ...(await fakeChatApi().get(id)), id, history: await done.promise };
+    },
+    watch: (id, watcher) => {
+      watchers.set(id, watcher);
+      return () => undefined;
+    },
+    ...calls,
+  });
+  const answer = async (index: number, text: string): Promise<void> => {
+    reads[index]?.done.resolve(said(text));
+    await settled();
+  };
+  return { ...session, reads, watchers, answer };
+}
+
+it("reads a conversation as it opens, without waiting for its stream", async () => {
+  const { session, shown, reads, watchers, answer, disconnect } = await reading();
+  session.select("c1");
+  expect(shown().view.opening).toBe(true);
+  expect(reads.map(({ id }) => id)).toEqual(["c1"]);
+  await answer(0, "first");
+  expect(shown().view.opening).toBeUndefined();
+  expect(shown().view.history).toEqual(said("first"));
+  // The stream's own read covers what happened before it opened.
+  watchers.get("c1")?.onOpen();
+  await answer(1, "newer");
+  expect(shown().view.history).toEqual(said("newer"));
+  disconnect();
+});
+
+it("drops the first read once a newer one has answered", async () => {
+  const { session, shown, watchers, answer, disconnect } = await reading();
+  session.select("c1");
+  watchers.get("c1")?.onOpen();
+  await answer(1, "newer");
+  await answer(0, "first");
+  expect(shown().view.history).toEqual(said("newer"));
+  disconnect();
+});
+
+it("shows a conversation at once when the person goes back to it, then reads it again", async () => {
+  const { session, shown, reads, answer, disconnect } = await reading();
+  session.select("c1");
+  await answer(0, "one");
+  session.select("c2");
+  expect(shown().view.history).toEqual([]);
+  await answer(1, "two");
+  session.select("c1");
+  expect(shown().view.opening).toBeUndefined();
+  const { history } = shown().view;
+  expect(history).toEqual(said("one"));
+  // The same history read again leaves what is shown alone.
+  expect(reads.map(({ id }) => id)).toEqual(["c1", "c2", "c1"]);
+  await answer(2, "one");
+  expect(shown().view.history).toBe(history);
+  disconnect();
+});
+
+it("reads ahead a conversation the person points at, and only that one", async () => {
+  const { session, shown, reads, answer, disconnect } = await reading();
+  session.readAhead("c1");
+  session.readAhead("c2");
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(reads.map(({ id }) => id)).toEqual(["c2"]);
+  // Choosing it joins the read on its way.
+  session.select("c2");
+  expect(reads).toHaveLength(1);
+  await answer(0, "two");
+  expect(shown().view.history).toEqual(said("two"));
+  disconnect();
+});
+
+it("shows nothing kept of a conversation the person can't have any more", async () => {
+  const { session, shown, reads, watchers, answer, disconnect } = await reading();
+  session.select("c1");
+  await answer(0, "one");
+  session.select("c2");
+  await answer(1, "two");
+  session.select("c1");
+  expect(shown().view.history).toEqual(said("one"));
+  watchers.get("c1")?.onOpen();
+  reads[3]?.done.reject(new ApiError("That conversation is gone.", { code: "not_found" }));
+  await settled();
+  expect(shown().view.history).toEqual([]);
+  expect(shown().view.problem).toBe("That conversation is gone.");
+  session.select("c2");
+  session.select("c1");
+  expect(shown().view.history).toEqual([]);
+  disconnect();
+});
+
+it("forgets a conversation the person removed", async () => {
+  const { session, shown, answer, disconnect } = await reading();
+  session.select("c1");
+  await answer(0, "one");
+  await session.remove("c1");
+  session.select("c1");
+  expect(shown().view).toMatchObject({ history: [], opening: true });
+  disconnect();
 });
