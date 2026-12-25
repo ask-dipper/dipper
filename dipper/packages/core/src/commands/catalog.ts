@@ -83,7 +83,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     load: "List the loads that bring each source's data into the lake, and start one.",
     mcp: "Use the tools of outside MCP servers the workspace added, such as a helpdesk or a mailbox, and set what those tools may do.",
     connection:
-      "List the outside APIs that functions can read, and save or remove the key for one.",
+      "List the outside APIs that functions can read, look at what one returns, and save or remove its key.",
     warehouse: "Say which warehouse or data lake the workspace's data is in.",
     stack:
       "Say which app and connector library versions run this workspace and which features are set up, and update its database.",

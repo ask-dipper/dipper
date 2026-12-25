@@ -19,7 +19,7 @@ import { CommandError } from "../errors.ts";
 import { workspaceFunctions } from "../functions/shared.ts";
 import { connectionsIn } from "../functions/source.ts";
 import { needsWebServer } from "../kept.ts";
-import { credentialAllowsWrite, signedIn } from "../surface.ts";
+import { credentialAllowsWrite, maskFor, signedIn } from "../surface.ts";
 import { MANAGERS } from "./access-change.ts";
 
 const SAVERS = { ...MANAGERS, mcp: false } as const;
@@ -130,7 +130,10 @@ const connectionRemove = defineCommand({
   },
 });
 
-/** Refuses a read by anything but a function people published, or someone who may save keys. */
+/**
+ * Refuses a read by anything but a function people published, or someone who may save keys. They may
+ * look for themselves or have the chat look, but not from a script.
+ */
 function checkReader(context: Context, id: string): void {
   const { surface, person } = context;
   if (surface.name === "sandbox" && surface.connections !== undefined) {
@@ -142,28 +145,51 @@ function checkReader(context: Context, id: string): void {
       `Write the connection's ID out in the function, as dipper.http("${id}"), so people see what it reaches.`,
     );
   }
-  if (!inPerson(context) || !mayRun(person, SAVERS)) {
+  const inChat = surface.name === "chat";
+  if (!(inChat || inPerson(context)) || !mayRun(person, SAVERS)) {
     throw new CommandError(
       "forbidden",
-      "Only a published function run with function.run reads from an outside API. Save the code as a function first, and run it by itself, not from a script.",
+      inChat
+        ? "Only a developer or an admin can look at what an outside API returns. Anyone can run the published functions that read from it."
+        : "Only a published function run with function.run reads from an outside API. Save the code as a function first, and run it by itself, not from a script.",
     );
   }
+}
+
+/** The most of an answer the chat is given. A function reads all of it. */
+const SHOWN = 20_000;
+
+/** What the chat is given of an answer. A cut can leave half an email address, so it comes last. */
+async function shownIn(context: Context, answer: ReadAnswer): Promise<ReadAnswer> {
+  if (context.surface.name !== "chat") {
+    return answer;
+  }
+  const text = (await maskFor(context))(answer.text);
+  const of = `${SHOWN.toLocaleString("en-US")} of ${text.length.toLocaleString("en-US")}`;
+  return text.length <= SHOWN
+    ? { ...answer, text }
+    : {
+        ...answer,
+        text: `${text.slice(0, SHOWN)}\n[Cut here: ${of} characters. Ask for a smaller page or fewer fields, or write a function to work through all of it.]`,
+      };
 }
 
 const connectionRead = defineCommand({
   name: "connection.read",
   description:
-    "Asks an outside API for something through a connection, as dipper.http does in a function: a GET, or a POST to a path saved as only reading. Gives the answer's status, headers and text.",
+    "Asks an outside API for something through a connection, as dipper.http does in a function: a GET, or a POST to a path saved as only reading. Gives the answer's status, headers and text. Saves nothing.",
+  guidance:
+    "Use when a developer or an admin wants to see what another tool holds or what its answers look like, such as their email lists. Ask for a small page. Its numbers aren't governed, so say they come from the tool. For an answer that takes many requests or a calculation, or one people will want again, write a function.",
   example: { connection: "klaviyo", path: "/campaigns", params: { "page[size]": 10 } },
   input: ReadRequest,
   output: ReadAnswer,
   effects: "read",
   role: "viewer",
   mcp: false,
-  agent: false,
   run: async (request, context) => {
     checkReader(context, request.connection);
-    return { result: await live(context).read(request, context.signal) };
+    const answer = await live(context).read(request, context.signal);
+    return { result: await shownIn(context, answer) };
   },
 });
 

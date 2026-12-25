@@ -238,6 +238,26 @@ describe("connection.read", () => {
     expect(said(await run("ana", "connection.read", request))).toStartWith("forbidden");
   });
 
+  it("shows a developer or an admin in chat what a tool returns, cut short, and saves nothing", async () => {
+    await run("omar", "connection.save", MAIL);
+    answer = () => Response.json({ lists: ["VIP"], owner: "jo@customer.example" });
+    const looked = await run("omar", "connection.read", request, { surface: CHAT });
+    expect(JSON.stringify(looked)).toContain("VIP");
+    expect(JSON.stringify(looked)).not.toContain("jo@customer.example");
+    // An address the cut would split is blanked out first.
+    answer = () => new Response(`${"x".repeat(19_995)} jo@customer.example ${"y".repeat(9_000)}`);
+    const long = JSON.stringify(await run("omar", "connection.read", request, { surface: CHAT }));
+    expect(long).toContain("Cut here: 20,000 of 29,");
+    expect(long).not.toContain("jo@");
+    expect(said(await run("ana", "connection.read", request, { surface: CHAT }))).toStartWith(
+      "forbidden",
+    );
+    const post = { ...request, method: "POST" };
+    expect(said(await run("omar", "connection.read", post, { surface: CHAT }))).toContain(
+      "only reads",
+    );
+  });
+
   it("says when the API gives no answer, without its error", async () => {
     await run("omar", "connection.save", MAIL);
     answer = () => {
