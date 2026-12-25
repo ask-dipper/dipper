@@ -1,22 +1,16 @@
 // The kernel's task that runs a routine (concept/routines.md). It starts the turn in the routine's
 // conversation and lets go. When a turn there ends, it looks at how that went: the run is over, or
 // it waits for its owner's answer or for a run the agent follows.
-import { nextTrigger, type InboxTrigger } from "../inbox/triggers.ts";
 import { keyOf, wake } from "../work/runs.ts";
 import type { WorkStore } from "../work/store.ts";
 import { defineTask, Refused, type Answer, type Call, type Task } from "../work/types.ts";
+import { over, routineParts, triggerOf, type Turn as Began } from "./begin.ts";
 import { isLimit } from "./decide.ts";
 import { finishRun, lastSummaryOf } from "./finish.ts";
 import { memoOf } from "./history.ts";
 import { routineNotice } from "./notice.ts";
 import type { RoutineEnd, RoutineRunner, RoutineStart } from "./runner.ts";
-import {
-  ROUTINE_TASK,
-  RoutineResult,
-  RoutineWork,
-  type RoutineMemo,
-  type StoredRoutine,
-} from "./schema.ts";
+import { ROUTINE_TASK, type RoutineMemo, type StoredRoutine } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
 
 /** How often a run looks again without being woken, as after a restart. */
@@ -32,11 +26,8 @@ export interface RoutineTaskParts {
 }
 
 /** One look at a run, and what it needs. */
-interface Turn {
-  readonly store: RoutineStore;
+interface Turn extends Began {
   readonly runner: RoutineRunner;
-  readonly routine: StoredRoutine;
-  readonly work: RoutineWork;
   readonly call: Call;
   readonly requestId: string;
   readonly at: Date;
@@ -47,26 +38,8 @@ const later = ({ now }: Call, memo?: RoutineMemo, ms = LOOK_MS): Answer => ({
   ...(memo === undefined ? {} : { memo }),
 });
 
-/** What the run is to keep. The message that started it has had its run. */
-async function over({ store, work }: Turn, result: RoutineResult): Promise<Answer> {
-  if (work.message !== undefined) {
-    await store.inbox?.consumed(work.routine, work.message);
-  }
-  return { result, outcome: result.outcome };
-}
-
 const finish = async (turn: Turn, routine: StoredRoutine, end: RoutineEnd): Promise<Answer> =>
   over(turn, await finishRun(turn.store, routine, { ...turn, end }));
-
-/** Why it never starts, though it was due: its message is gone, or its owner paused it since. */
-function overtaken({ routine, work }: Turn, trigger: InboxTrigger | undefined): string | undefined {
-  if (work.message !== undefined && trigger?.message !== work.message) {
-    return "Skipped because its message was removed.";
-  }
-  return work.manual !== true && routine.state !== "active"
-    ? "Skipped because it was paused."
-    : undefined;
-}
 
 /** A message waits its turn while the conversation is busy. A time is skipped. */
 const waitsItsTurn = ({ work }: Turn, start: RoutineStart): boolean =>
@@ -76,18 +49,12 @@ const waitsItsTurn = ({ work }: Turn, start: RoutineStart): boolean =>
   !isLimit(start.reason);
 
 async function begin(turn: Turn): Promise<Answer> {
-  const { store, runner, routine, work, call, requestId, at } = turn;
-  const trigger =
-    work.message === undefined || store.inbox === undefined
-      ? undefined
-      : await nextTrigger(store.inbox, routine);
-  const error = overtaken(turn, trigger);
-  if (error !== undefined) {
-    const { conversation } = routine;
-    return over(turn, {
-      ...{ at: work.at, outcome: "skipped", summary: null, error, conversation, costUsd: null },
-    });
+  const { store, runner, routine, call, requestId, at } = turn;
+  const due = await triggerOf(turn);
+  if ("late" in due) {
+    return due.late;
   }
+  const { trigger } = due;
   const previousRun = await lastSummaryOf(store, routine);
   const start = await runner.start(routine, { requestId, at, previousRun, trigger });
   if (routine.conversation === null && start.conversation !== null) {
@@ -145,17 +112,7 @@ export function routineTask({ store, work: kept, runner }: RoutineTaskParts): Ta
   const watch = watcher(kept);
   return defineTask({
     name: ROUTINE_TASK,
-    input: RoutineWork,
-    output: RoutineResult,
-    // The turn asks for itself before each change it makes.
-    changes: () => false,
-    barred: async ({ routine }, person) => {
-      const found = await store.get(routine);
-      return found === undefined || found.owner === person
-        ? undefined
-        : "A routine runs only as its owner.";
-    },
-    look: async ({ routine }) => Promise.resolve({ words: "Run a routine", target: routine }),
+    ...routineParts(store),
     run: async (work, call) => {
       const [routine, running] = await Promise.all([store.get(work.routine), runner()]);
       if (routine === undefined) {

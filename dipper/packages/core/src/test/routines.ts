@@ -1,7 +1,9 @@
 // Routines run without an AI model: a stand-in for the agent, and the minute's look for what is due.
 import type { Context } from "../command.ts";
 import { kept } from "../kept.ts";
+import { everyCommand } from "../registry.ts";
 import { startDue } from "../routines/due.ts";
+import { plainTasks } from "../routines/plain.ts";
 import type { RoutineRunner } from "../routines/runner.ts";
 import { routineTask } from "../routines/task.ts";
 import { openWork } from "../tasks/open.ts";
@@ -34,20 +36,25 @@ type Place = Pick<Context, "repoDir" | "routines" | "work" | "now" | "timezone">
  * Looks for what is due, as each minute does, then moves it until it waits: once to start the turn,
  * and once more a minute later to see how it went. Gives how many started.
  */
-export async function dueRoutines(place: Place, runner: RoutineRunner): Promise<number> {
-  if ((await runner.off()) !== undefined) {
-    return 0;
-  }
+export async function dueRoutines(
+  place: Place,
+  runner: RoutineRunner | undefined,
+  contextOf?: (person: string) => Promise<Context>,
+): Promise<number> {
   const store = kept(place.routines, "Routines are");
   let later = 0;
   const now = (): Date => new Date(place.now().getTime() + later);
   const work = kept(place.work, "Work that waits is");
-  const tasks = [routineTask({ store, work, runner: async () => Promise.resolve(runner) })];
+  const tasks = [
+    ...(runner ? [routineTask({ store, work, runner: async () => Promise.resolve(runner) })] : []),
+    ...(contextOf ? plainTasks(store, everyCommand, contextOf) : []),
+  ];
+  const chat = runner !== undefined && (await runner.off()) === undefined;
   const kernel = openWork({ ...place, now }, tasks);
   const report = (error: unknown): never => {
     throw error;
   };
-  const started = await startDue({ kernel, store, timezone: place.timezone, report });
+  const started = await startDue({ kernel, store, timezone: place.timezone, chat, report });
   await drain(kernel);
   later = 60_000;
   await drain(kernel);

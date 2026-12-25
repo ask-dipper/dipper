@@ -45,10 +45,10 @@ export function newRun(want: NewRun, now: string): Run {
 }
 
 /** One of a run's own runs. Its id is made from its step, so the same step twice is one run. */
-export const childOf = (run: Run, { step, task, input }: Start, now: string): Run =>
+export const childOf = (run: Run, { step, task, input, allowed }: Start, now: string): Run =>
   newRun(
     {
-      ...{ id: `${run.id}.${step}`, task, input },
+      ...{ id: `${run.id}.${step}`, task, input, allowed },
       ...{ person: run.person, askedBy: run.person, via: run.via },
       origin: run.origin ?? undefined,
       parent: { id: run.id, step },

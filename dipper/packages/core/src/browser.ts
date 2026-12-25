@@ -277,6 +277,7 @@ export {
   RemovedAlert,
 } from "./alerts/schema.ts";
 export {
+  callOf,
   RemovedRoutine,
   RoutineRunStarted,
   RoutineView,

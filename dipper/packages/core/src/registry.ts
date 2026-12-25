@@ -18,7 +18,6 @@ import {
   alertUpdate,
 } from "./commands/alerts.ts";
 import {
-  routineCreate,
   routineGet,
   routineGrantAdd,
   routineGrantRevoke,
@@ -26,9 +25,8 @@ import {
   routinePause,
   routineRemove,
   routineResume,
-  routineRun,
   routineRuns,
-  routineUpdate,
+  routineTaskCommands,
 } from "./commands/routines.ts";
 import {
   conversationAnswerExport,
@@ -414,12 +412,10 @@ export const commands: readonly Command[] = [
   alertFromDataset,
   routineList,
   routineGet,
-  routineCreate,
-  routineUpdate,
+  ...routineTaskCommands(everyCommand),
   routinePause,
   routineResume,
   routineRemove,
-  routineRun,
   routineRuns,
   routineGrantAdd,
   routineGrantRevoke,

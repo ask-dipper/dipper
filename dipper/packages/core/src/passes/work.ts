@@ -111,7 +111,7 @@ const NO_MODEL =
 function throughAgent(
   { config: { repoDir }, services: { agent } }: Setting,
   what: string,
-  port: "routineRunner" | "summaryWriter",
+  port: "summaryWriter",
 ): Pick<Pass, "missing" | "off"> {
   if (agent === undefined) {
     return {
@@ -132,19 +132,17 @@ function throughAgent(
 function routinesPass(setting: Setting): Pass {
   const { config, stores, services } = setting;
   return {
-    about: "Starts each routine that is due, as its owner.",
+    about:
+      "Starts each routine that is due, as its owner. One with a prompt waits while chat is off.",
     everyMinutes: 1,
-    ...throughAgent(setting, "Starting routines needs", "routineRunner"),
     run: async ({ now, signal, report }) => {
       const runner = (await services.agent?.())?.routineRunner;
-      // While chat is off, routines stay due and nothing is recorded.
-      if (runner === undefined || (await runner.off()) !== undefined) {
-        return 0;
-      }
+      // While chat is off, a routine that needs it stays due and nothing is recorded.
+      const chat = runner !== undefined && (await runner.off()) === undefined;
       const { timezone } = await readClientConfig(config.repoDir);
       const kernel = kernelOf(setting, now);
       const store = stores.routines;
-      const started = await startDue({ kernel, store, timezone, report, signal });
+      const started = await startDue({ kernel, store, timezone, chat, report, signal });
       await Promise.all(started.map(async (id) => advance(kernel, id)));
       return started.length;
     },

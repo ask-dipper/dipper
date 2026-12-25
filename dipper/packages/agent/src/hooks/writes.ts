@@ -110,7 +110,13 @@ async function keptCall(as: AgentContext, { command, input }: RunAsk): Promise<C
 }
 
 function isRecurringRoutineCreate(command: string, input: unknown): boolean {
-  return command === "routine.create" && typeof fieldsOf(input).get("schedule") === "string";
+  const fields = fieldsOf(input);
+  // One that runs a task has no conversation to try it in.
+  return (
+    command === "routine.create" &&
+    typeof fields.get("schedule") === "string" &&
+    !fields.has("task")
+  );
 }
 
 /** A write's question, with what the person's answer to it runs or saves. */

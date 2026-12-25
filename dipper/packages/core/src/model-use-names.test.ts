@@ -174,6 +174,21 @@ describe("what uses a metric", () => {
     expect(JSON.stringify(found)).not.toContain("personal skill");
   });
 
+  it("finds and renames it in a routine's task", async () => {
+    const task = {
+      name: "function:builtins.stats.trend",
+      input: { tables: { data: { query: { measures: ["orders.count"] } } } },
+    };
+    await routines.create({ ...ROUTINE, id: "plain", prompt: null, skillInputs: {}, task });
+    expect(await uses(omar)).toContain("2 routines you can't open");
+    await rename();
+    expect(await uses(omar)).toEqual([]);
+    expect((await routines.get("plain"))?.task).toEqual({
+      ...task,
+      input: { tables: { data: { query: { measures: ["orders.placed_count"] } } } },
+    });
+  });
+
   it("still refuses a removal for something hidden", async () => {
     expect(
       await runCommand("draft.publish", { kind: "metric", name: "orders.count" }, omar),

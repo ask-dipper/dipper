@@ -2,17 +2,21 @@
 import { Value } from "typebox/value";
 import { chatOffNow } from "../ai-calls/chat-off.ts";
 import { CHAT_OFF } from "../ai/settings-file.ts";
-import type { Context } from "../command.ts";
+import type { Commands, Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { kept, needsWebServer } from "../kept.ts";
 import { callerOf, openWork, refusing } from "../tasks/open.ts";
 import { start } from "../work/runs.ts";
-import type { Run } from "../work/schema.ts";
+import { isOver, type Run } from "../work/schema.ts";
 import { advance } from "../work/steps.ts";
+import type { Kernel } from "../work/types.ts";
+import { refuseUnpermitted } from "./calls.ts";
 import { ownedRoutine, routinesOf } from "./lifecycle.ts";
 import { memoOf, originOf } from "./history.ts";
+import { plainTasks } from "./plain.ts";
 import type { RoutineRunner } from "./runner.ts";
 import {
+  PLAIN_TASK,
   ROUTINE_TASK,
   RoutineResult,
   type Routine,
@@ -50,13 +54,21 @@ async function runnerOf(context: Context): Promise<RoutineRunner> {
   return context.routineRunner;
 }
 
-export async function runRoutineNow(context: Context, id: string): Promise<RoutineRunStarted> {
+export async function runRoutineNow(
+  context: Context,
+  commands: Commands,
+  id: string,
+): Promise<RoutineRunStarted> {
   const routine = await ownedRoutine(context, id, "run it");
   if (routine.state === "completed") {
     throw new CommandError(
       "invalid_input",
       "A completed one-off routine cannot run again. Create a new routine instead.",
     );
+  }
+  if (routine.task) {
+    refuseUnpermitted(routine);
+    return { id, conversation: null, status: await runPlain(context, commands, routine) };
   }
   const runner = await runnerOf(context);
   const off = await runner.off();
@@ -66,9 +78,46 @@ export async function runRoutineNow(context: Context, id: string): Promise<Routi
   return { id, conversation: await startNow(context, routine, runner), status: "started" };
 }
 
-/** Starts the run the scheduler would, and moves it as far as its turn starting. */
-async function startNow(context: Context, { id }: Routine, runner: RoutineRunner): Promise<string> {
+/** Starts the run the scheduler would, though nothing is due. */
+async function startManual(kernel: Kernel, context: Context, { id, task }: Routine) {
   const at = context.now().toISOString();
+  const input: RoutineWork = { routine: id, at, manual: true };
+  return refusing(
+    start(kernel, callerOf(context), {
+      ...{ task: task ? PLAIN_TASK : ROUTINE_TASK, input, origin: originOf(id) },
+      key: `routine:${id}:manual:${at}`,
+    }),
+  );
+}
+
+/** Runs it to its end, unless another process has it and takes long. */
+async function runPlain(
+  context: Context,
+  commands: Commands,
+  routine: Routine,
+): Promise<RoutineRunStarted["status"]> {
+  // As the scheduler runs it: with the routine's permissions, and as nobody's chat.
+  const { origin: _origin, ...rest } = context;
+  const own: Context = { ...rest, surface: { name: "schedule" } };
+  const kernel = openWork(
+    context,
+    plainTasks(routinesOf(context), commands, async () => Promise.resolve(own)),
+  );
+  const id = await startManual(kernel, context, routine);
+  await advance(kernel, id);
+  for (const child of await kernel.store.children(id)) {
+    await advance(kernel, child.id);
+  }
+  const run = await advance(kernel, id);
+  return run !== undefined && isOver(run) ? "finished" : "started";
+}
+
+/** Starts its turn, and gives the conversation that is in. */
+async function startNow(
+  context: Context,
+  routine: Routine,
+  runner: RoutineRunner,
+): Promise<string> {
   const kernel = openWork(context, [
     routineTask({
       store: routinesOf(context),
@@ -76,12 +125,5 @@ async function startNow(context: Context, { id }: Routine, runner: RoutineRunner
       runner: async () => Promise.resolve(runner),
     }),
   ]);
-  const input: RoutineWork = { routine: id, at, manual: true };
-  const run = await refusing(
-    start(kernel, callerOf(context), {
-      ...{ task: ROUTINE_TASK, input, origin: originOf(id) },
-      key: `routine:${id}:manual:${at}`,
-    }),
-  );
-  return startedIn(await advance(kernel, run));
+  return startedIn(await advance(kernel, await startManual(kernel, context, routine)));
 }

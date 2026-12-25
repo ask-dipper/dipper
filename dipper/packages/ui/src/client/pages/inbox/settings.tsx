@@ -52,7 +52,7 @@ function GrantChoices({
           options={[
             { value: "", label: "My chats" },
             ...routines
-              .filter((r) => r.kind === "recurring" && !r.senders)
+              .filter((r) => r.kind === "recurring" && !r.senders && !r.task)
               .map(({ id, name }) => ({ value: id, label: `Routine · ${name}` })),
           ]}
         />
@@ -363,6 +363,85 @@ function Existing({
   );
 }
 
+/** What a person can do with a routine that runs a task: permit it, or run, pause and resume it. */
+function TaskActions({ reader: { api }, routine, refresh, action }: TaskProps) {
+  const { id, needs, state } = routine;
+  const button = (label: string, act: () => Promise<unknown>, variant: "outline" | "ghost") => (
+    <Button
+      size="sm"
+      variant={variant}
+      disabled={action.busy}
+      onClick={() => {
+        action.run(async () => {
+          await act();
+          refresh();
+        });
+      }}
+    >
+      {label}
+    </Button>
+  );
+  if (needs !== undefined) {
+    return button("Allow and turn on", async () => api.permitTask(routine), "outline");
+  }
+  return (
+    <>
+      {button("Run now", async () => api.runRoutine(id), "outline")}
+      {state === "active"
+        ? button("Pause", async () => api.pauseRoutine(id), "ghost")
+        : button("Resume", async () => api.resumeRoutine(id), "ghost")}
+    </>
+  );
+}
+
+interface TaskProps extends Omit<Settings, "routines"> {
+  readonly routine: RoutineView;
+  readonly action: ReturnType<typeof useAction>;
+}
+
+function TaskRoutine({ reader, refresh, routine }: Omit<TaskProps, "action">) {
+  const action = useAction({ again: true });
+  const { name, state, scheduleInWords, pausedReason } = routine;
+  return (
+    <li className="grid gap-2 border-t py-4 text-[13px]">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 basis-full wrap-anywhere sm:flex-1">
+          <p className="font-medium">
+            {name} · {STATES[state]}
+          </p>
+          <p className="text-fg-2">{scheduleInWords}</p>
+          {pausedReason === null ? null : <p className="text-fg-2">{pausedReason}</p>}
+        </div>
+        <TaskActions {...{ reader, refresh, routine, action }} />
+      </div>
+      <Problem text={action.problem} />
+    </li>
+  );
+}
+
+const STATES = { active: "Active", paused: "Paused", completed: "Done" } as const;
+
+/** The routines that run a task without a chat. They have no conversation to be managed in. */
+function TaskRoutines({ reader, routines, refresh }: Settings) {
+  const mine = routines.filter(
+    ({ task, state }) => (task ?? null) !== null && state !== "completed",
+  );
+  return mine.length === 0 ? null : (
+    <section className="grid gap-3 border-t pt-5">
+      <h3 className="font-semibold">Routines without AI</h3>
+      <p className="text-[13px] text-fg-2">
+        Each runs one function or command on its schedule and puts the result in your inbox. One
+        that changes something waits until you allow it.
+      </p>
+      <ul>
+        {mine.map((routine) => (
+          <TaskRoutine key={routine.id} {...{ reader, refresh, routine }} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function InboxSettings({
   reader,
   onClose,
@@ -390,11 +469,12 @@ export function InboxSettings({
                 <Trigger {...props} />
                 <ul>
                   {items
-                    .filter((item) => item.senders)
+                    .filter(({ senders, task }) => Array.isArray(senders) && !task)
                     .map((routine) => (
                       <Existing key={routine.id} {...{ reader, refresh, routine }} />
                     ))}
                 </ul>
+                <TaskRoutines {...props} />
               </>
             );
           }}

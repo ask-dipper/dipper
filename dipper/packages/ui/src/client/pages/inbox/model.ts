@@ -15,6 +15,7 @@ export type Mailbox = InboxApi &
     | "listRoutines"
     | "pauseRoutine"
     | "resumeRoutine"
+    | "runRoutine"
     | "listLoads"
     | "listApps"
     | "listMetrics"

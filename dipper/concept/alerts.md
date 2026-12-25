@@ -4,7 +4,7 @@ An alert is a person's scheduled check on data. It sends its owner a message whe
 
 ## The alert
 
-- An alert belongs to one person, its owner. Any person can create one, whatever their role, up to 25 active alerts each.
+- An alert belongs to one person, its owner. Any person can create one, whatever their role, up to 25 active alerts each, counted together with their [routines without AI](routines.md#a-routine-without-ai).
 - It holds a name, an optional one-line note from the owner ("Check the Meta campaigns"), a query, a check, a schedule, a channel, its options, and the app it came from, if any.
 - Alerts live in the stack's Postgres, not the client repo, since viewers create them and they are personal, like pins.
 - An alert is **active**, **paused**, or **expired**. A paused alert keeps its settings and history and runs nothing. When Dipper pauses one, the alert says why. An expired alert has sent its one message ([sending](#sending)) and runs nothing until its owner turns it back on.

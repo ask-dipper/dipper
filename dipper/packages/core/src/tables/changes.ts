@@ -379,4 +379,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
       ORDER BY r.at, r.id
       ON CONFLICT (id) DO NOTHING`,
   ],
+  // A routine can run a task in place of a prompt or a skill (concept/routines.md).
+  ["ALTER TABLE routine ADD COLUMN IF NOT EXISTS task jsonb"],
 ];

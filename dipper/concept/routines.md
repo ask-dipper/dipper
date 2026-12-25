@@ -1,19 +1,30 @@
 # Routines
 
-A routine runs a person's prompt or [skill](skills.md) in a private chat, once at a chosen time, on a schedule or when a message arrives. News, questions and failures reach [Inbox](inbox.md). An [alert](alerts.md) checks data with SQL.
+A routine runs a person's prompt or [skill](skills.md) in a private chat, or [one task without AI](#a-routine-without-ai), once at a chosen time, on a schedule or when a message arrives. News, questions and failures reach [Inbox](inbox.md). An [alert](alerts.md) checks data with SQL.
 
 ## The routine
 
 - **Two shapes:**
   - **Recurring routine:** runs on [incoming messages](inbox.md#messages-that-start-routines) from selected coworkers or on a five-field cron schedule in the client's time zone (at most once an hour, sharing the cron format of [alerts](alerts.md#schedule)). Owns one dedicated routine conversation, shown once in `Recent` with a recurring mark.
   - **One-off routine:** runs once at a chosen time (`run_at`, in the client's time zone) and becomes **completed** after it runs. Targets either an **existing conversation** (carrying its full context, as a deferred follow-up) or a **new conversation**. Recurring routines never target an ordinary conversation.
-- **Owner and storage:** a routine belongs to one person. Anyone signed in can create one, whatever their role, up to 10 active routines each. Routines live in the stack's Postgres (the `routine` table, with their runs kept as [work](work.md)), not the client repo, since viewers create them and they are personal, like alerts and conversations.
+- **Owner and storage:** a routine belongs to one person. Anyone signed in can create one, whatever their role, up to 10 active routines each. One without AI counts with their [alerts](alerts.md) instead, 25 in all. Routines live in the stack's Postgres (the `routine` table, with their runs kept as [work](work.md)), not the client repo, since viewers create them and they are personal, like alerts and conversations.
 - **States:** **active**, **paused** (with a reason when Dipper pauses it), or **completed** (for one-offs that have run).
 - **What it runs:** a prompt, a named [skill](skills.md) (with fixed answers to any required [skill inputs](skills.md#inputs) captured at creation, plus optional extra instructions), or both. Binding to a skill by name means updates to the skill apply automatically to later runs.
-- **Names in its text:** renaming a metric changes its name in every routine's prompt and skill inputs, without showing them to the person renaming, and leaves its schedule and grants alone. A routine that names a metric stops it from being removed. An admin can learn that someone's routine names a metric, and still not read its prompt.
+- **Names in its text:** renaming a metric changes its name in every routine's prompt, skill inputs and task, without showing them to the person renaming, and leaves its schedule and grants alone. A routine that names a metric stops it from being removed. An admin can learn that someone's routine names a metric, and still not read its prompt.
 - **Delivery mode** (for recurring routines; one-offs always report):
   - **Always report:** posts the full reply and marks the conversation unread, for scheduled briefings such as a Monday sales report.
   - **Quiet when nothing new:** when nothing noteworthy changed, records a **quiet run**—a collapsed, expandable divider (`Dec 7 · 9:00 AM · Nothing new`) with no unread dot—for checks such as new Dipper releases or broken apps.
+
+## A routine without AI
+
+A routine can run a task in place of a prompt: one saved [function](functions.md) or one [command](commands.md), with fixed inputs. It has no chat, uses no AI model and costs nothing, so it also runs while chat is off or no AI model is set.
+
+- **Making one:** `routine.create` takes a `task`, such as `{ name: "function:workspace.weekly_report", input: { params: { weeks: 6 } } }`, with any trigger. The task is checked when it is saved. A routine never changes from one with a task to one with a chat, or back.
+- **Its result** goes to the owner's Inbox: a function's summary, values and warnings, and up to 10 rows of each table. `quiet_when_unchanged` says nothing while the result is the same as last time.
+- **What it may run:** what its owner could run themselves, from where they made it, except what needs a chat or a signed-in browser, what changes routines, and what sends something outside Dipper.
+- **A change needs permission.** A task that changes something holds the same [grants](#permissions-and-grants) as any routine. Until its owner permits exactly that change, the routine stays paused and says what it needs. They permit it under **Inbox settings** or with `routine.grant.add`, never through an AI model. A change that can't be granted is refused when the routine is made, as is any change in a one-off or a message-triggered routine, which hold no grants.
+- **A change that is cut off** may or may not have happened. Dipper pauses the routine and asks its owner to check, and never repeats it by itself.
+- **When it fails,** Inbox says why. The [limits](#schedule-and-guardrails) on failures are the same.
 
 ## Runs and memory
 
@@ -70,7 +81,7 @@ For a routine on a timer, reads and draft edits normally require no approval in 
 
 ## Interface and commands
 
-- Manage routines in chat or through the CLI. Inbox settings also creates, pauses and resumes message-triggered routines and changes their senders. `routine.create` and `routine.update` take a list of `senders` in place of `schedule`.
+- Manage routines in chat or through the CLI. Inbox settings also creates, pauses and resumes message-triggered routines and changes their senders. It lists routines without AI, which have no chat, to permit, run, pause and resume. `routine.create` and `routine.update` take a list of `senders` in place of `schedule`.
 - Inbox opens the routine's existing conversation. Answering a pending request there continues the run. A quiet completion clears its question and leaves unrelated reports alone. Waiting for a background job after approval keeps the run open without showing another question in Inbox.
 - **In-chat controls:**
   - **Routine conversation header strip:** schedule in plain words and next run, an Active/Paused toggle, **Run now**, and a **Permissions** popover listing active routine grants with one-click revoke.

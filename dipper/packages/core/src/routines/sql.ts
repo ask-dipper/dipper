@@ -6,18 +6,19 @@ import type { RoutineTable } from "./store.ts";
 
 const COLUMNS = `rt.id, rt.owner, rt.name, rt.kind, rt.schedule, rt.senders,
   ${instant("rt.run_at")} AS "runAt", rt.prompt, rt.skill,
-  rt.skill_inputs AS "skillInputs", rt.delivery, rt.conversation, rt.grants,
+  rt.skill_inputs AS "skillInputs", rt.task, rt.delivery, rt.conversation, rt.grants,
   rt.state, rt.paused_reason AS "pausedReason",
   ${instant("rt.created_at")} AS "createdAt", ${instant("rt.updated_at")} AS "updatedAt"`;
 
 const CREATE = `INSERT INTO routine (id, owner, name, kind, schedule, run_at, prompt, skill,
-    skill_inputs, delivery, conversation, grants, state, paused_reason, created_at, updated_at, senders)
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12::jsonb, $13, $14, $15, $16, $17::jsonb)`;
+    skill_inputs, delivery, conversation, grants, state, paused_reason, created_at, updated_at, senders, task)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12::jsonb, $13, $14, $15, $16, $17::jsonb, $18::jsonb)`;
 
 // Prune the queue in the same statement as the owner's edit. Messages from retained
 // senders keep their order. Switching to a schedule retires the whole previous queue.
 const SET_SETTINGS = `WITH edited AS (UPDATE routine SET name = $2, schedule = $3, run_at = $4,
-    prompt = $5, skill = $6, skill_inputs = $7::jsonb, delivery = $8, updated_at = $9, senders = $11::jsonb
+    prompt = $5, skill = $6, skill_inputs = $7::jsonb, delivery = $8, updated_at = $9, senders = $11::jsonb,
+    task = $12::jsonb
   WHERE id = $1 AND updated_at = $10::timestamptz RETURNING id,senders),
   pruned AS (DELETE FROM inbox_trigger t USING edited e WHERE t.routine=e.id AND NOT coalesce(e.senders ? t.sender,false))
   SELECT id FROM edited`;
@@ -29,8 +30,9 @@ const SET_GRANTS = `UPDATE routine SET grants = $2::jsonb,
 const SET_STATE = `UPDATE routine SET state = $2, paused_reason = $3, updated_at = $4
   WHERE id = $1 AND updated_at = $5::timestamptz RETURNING id`;
 
-const SET_TEXT = `UPDATE routine SET prompt = $2, skill_inputs = $3::jsonb
-  WHERE id = $1 AND prompt IS NOT DISTINCT FROM $4 AND skill_inputs = $5::jsonb RETURNING id`;
+const SET_TEXT = `UPDATE routine SET prompt = $2, skill_inputs = $3::jsonb, task = $6::jsonb
+  WHERE id = $1 AND prompt IS NOT DISTINCT FROM $4 AND skill_inputs = $5::jsonb
+    AND task IS NOT DISTINCT FROM $7::jsonb RETURNING id`;
 
 const SET_CONVERSATION = `UPDATE routine SET conversation = $2 WHERE id = $1`;
 
@@ -44,6 +46,9 @@ const LIST = `SELECT ${COLUMNS} FROM routine rt
 const REMOVE = `DELETE FROM routine WHERE id = $1`;
 
 const FORGET_COPIED = `DELETE FROM routine_run WHERE at < $1::timestamptz RETURNING id`;
+
+/** No task is SQL's null, not a null in JSON. */
+const asJson = (task: StoredRoutine["task"]): string | null => (task ? JSON.stringify(task) : null);
 
 function paramsOf(routine: StoredRoutine): unknown[] {
   return [
@@ -64,12 +69,14 @@ function paramsOf(routine: StoredRoutine): unknown[] {
     routine.createdAt,
     routine.updatedAt,
     JSON.stringify(routine.senders ?? null),
+    asJson(routine.task),
   ];
 }
 
-// A scheduled routine has no sender selection, just as in the in-memory store.
-function withTrigger({ senders, ...rest }: StoredRoutine): StoredRoutine {
-  return senders ? { ...rest, senders } : rest;
+// A scheduled routine has no sender selection, and one with a prompt has no task, just as in the
+// in-memory store.
+function withTrigger({ senders, task, ...rest }: StoredRoutine): StoredRoutine {
+  return { ...rest, ...(senders ? { senders } : {}), ...(task ? { task } : {}) };
 }
 
 /** Routines in Postgres. */
@@ -109,6 +116,7 @@ export function sqlRoutines(sql: Sql): RoutineTable {
         updatedAt,
         prev,
         JSON.stringify(settings.senders ?? null),
+        asJson(settings.task),
       ]);
       return rows.length > 0;
     },
@@ -130,13 +138,15 @@ function sqlRoutineEdits(
       ]);
       return rows.length > 0;
     },
-    setText: async (id, { prompt, skillInputs }, previous) => {
+    setText: async (id, { prompt, skillInputs, task }, previous) => {
       const { rows } = await sql.query(SET_TEXT, [
         id,
         prompt,
         JSON.stringify(skillInputs),
         previous.prompt,
         JSON.stringify(previous.skillInputs),
+        asJson(task),
+        asJson(previous.task),
       ]);
       return rows.length > 0;
     },
