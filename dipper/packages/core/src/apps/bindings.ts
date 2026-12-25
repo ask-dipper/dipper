@@ -18,6 +18,7 @@ import {
   NAME_LENGTH,
   type Bound,
   inputRefProblem,
+  comparesItself,
   isDerived,
   parseRef,
   type App,
@@ -171,7 +172,7 @@ function derivedCompareProblems(
   name: string,
   datasets: Readonly<Record<string, Dataset>>,
 ): string[] {
-  return datasets[name]?.compare === true && !readsDateRange(datasets, name)
+  return comparesItself(datasets[name]) && !readsDateRange(datasets, name)
     ? [
         `Dataset ${name} compares periods, so a dataset it reads needs a timeDimension with a dateRange.`,
       ]

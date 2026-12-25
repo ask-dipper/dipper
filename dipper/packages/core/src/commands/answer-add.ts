@@ -33,7 +33,7 @@ async function createTitled(context: Context, title: string): Promise<string> {
   for (let count = 1; count <= ID_TRIES; count += 1) {
     const id = count === 1 ? base : `${base}-${String(count)}`;
     try {
-      await createApp(context, id, title);
+      await createApp(context, { app: id, title });
       return id;
     } catch (error) {
       if (!(error instanceof CommandError) || error.code !== "conflict") {

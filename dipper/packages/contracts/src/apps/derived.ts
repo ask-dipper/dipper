@@ -8,11 +8,13 @@ import {
   type FilterChoice,
   inputRefProblem,
   isDerived,
+  isPython,
   writeRef,
   parseRef,
   type Dataset,
   type FunctionDataset,
   type Input,
+  type PythonDataset,
 } from "./schema.ts";
 
 type Datasets = Readonly<Record<string, Dataset>>;
@@ -93,7 +95,10 @@ export function upstreamTables(
   }
   const { dataset, index } = derived;
   const earlier = Object.keys(datasets).slice(0, index);
-  if (dataset.source === "function") {
+  if (dataset.source === "warehouse") {
+    return [];
+  }
+  if (isPython(dataset)) {
     return Object.entries(dataset.tables)
       .filter(([, source]) => earlier.includes(source))
       .map(([alias, source]) => ({ alias, source }));
@@ -136,6 +141,10 @@ export function* walkDatasets(
   }
 }
 
+/** Whether the dataset says `compare: true` itself. */
+export const comparesItself = (dataset: Dataset | undefined): boolean =>
+  dataset !== undefined && "compare" in dataset && dataset.compare;
+
 /**
  * Whether a dataset run by itself fetches the comparison period: it says `compare: true`, or it is
  * derived and a dataset it reads compares. A derived dataset that compares has every dataset it
@@ -143,17 +152,17 @@ export function* walkDatasets(
  */
 export function compares(datasets: Datasets, name: string): boolean {
   for (const [, dataset] of walkDatasets(datasets, name)) {
-    if (dataset.compare === true) {
+    if (comparesItself(dataset)) {
       return true;
     }
   }
   return false;
 }
 
-/** Whether a Python function worked out any of its rows, so they are Analysis and never governed. */
+/** Whether Python or the warehouse's own tables gave any of its rows, so they are Analysis and never governed. */
 export function isAnalysis(datasets: Datasets, name: string): boolean {
   for (const [, dataset] of walkDatasets(datasets, name)) {
-    if (dataset.source === "function") {
+    if (isPython(dataset) || dataset.source === "warehouse") {
       return true;
     }
   }
@@ -176,7 +185,8 @@ export function sqlInputs(sql: string): string[] {
 }
 
 /** Each argument that is an input, such as $horizon, with the input it names. */
-function paramRefs({ params = {} }: FunctionDataset) {
+function paramRefs(dataset: FunctionDataset | PythonDataset) {
+  const params = dataset.source === "function" ? (dataset.params ?? {}) : {};
   return Object.entries(params).flatMap(([argument, value]) => {
     const ref = parseRef(value);
     return ref === undefined ? [] : [{ argument, ref }];
@@ -184,7 +194,7 @@ function paramRefs({ params = {} }: FunctionDataset) {
 }
 
 /** The app's inputs a function dataset's own arguments read, each once. */
-export function functionInputs(dataset: FunctionDataset): string[] {
+export function functionInputs(dataset: FunctionDataset | PythonDataset): string[] {
   return [...new Set(paramRefs(dataset).map(({ ref }) => ref.name))];
 }
 
@@ -213,7 +223,7 @@ export function functionParams(
 
 function functionProblems(
   name: string,
-  { dataset, index }: { readonly dataset: FunctionDataset; readonly index: number },
+  { dataset, index }: { readonly dataset: FunctionDataset | PythonDataset; readonly index: number },
   datasets: Datasets,
   inputs: Inputs,
 ): string[] {
@@ -261,7 +271,10 @@ export function derivedProblems(name: string, datasets: Datasets, inputs: Inputs
     return [];
   }
   const { dataset } = derived;
-  if (dataset.source === "function") {
+  if (dataset.source === "warehouse") {
+    return [];
+  }
+  if (isPython(dataset)) {
     return functionProblems(name, { dataset, index: derived.index }, datasets, inputs);
   }
   const reads = sqlReads(dataset.sql);
