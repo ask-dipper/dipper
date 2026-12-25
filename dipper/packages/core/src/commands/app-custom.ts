@@ -161,7 +161,7 @@ export const appPythonRun = defineCommand({
   name: "app.python.run",
   summary: "Runs a declared on-demand Python function for a custom app in the sandbox.",
   description:
-    "Executes functions/<name>.py declared in a custom app's capabilities.functions inside Dipper's isolated, no-network Python container with bounded JSON I/O and AbortSignal cancellation. Always returns Analysis, never governed metrics.",
+    "Executes functions/<name>.py declared in a custom app's capabilities.functions inside Dipper's isolated, no-network Python container with bounded JSON I/O and AbortSignal cancellation. What it returns is never a governed metric.",
   input: Type.Object(
     {
       app: AppId,

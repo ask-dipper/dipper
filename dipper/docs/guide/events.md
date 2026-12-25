@@ -9,7 +9,7 @@ commands: [event.list, event.preview, event.publish, event.remove, context.get, 
 Six months from now, someone will look at a sharp spike on your sales chart and
 wonder what happened. Was it your Black Friday sale, a press mention or a site
 outage? Recording **events** pins those dates straight onto your charts and lets
-Dipper check for overlapping events whenever you [investigate a change](analysis.md).
+Dipper check for overlapping events whenever you [investigate a change](investigate-a-change.md).
 
 You can also keep a short **brand context** summary — who your brand is, what
 you sell, your seasons and how your team talks — so Dipper speaks your language
@@ -75,4 +75,4 @@ static text.
   see the event.
 - **Did an event cause the jump in sales?** Dipper flags that an event coincided
   with a change, never that it proved cause and effect. Pair the timeline with
-  [sales analysis](analysis.md) to dig deeper.
+  [what changed your sales](investigate-a-change.md) to dig deeper.

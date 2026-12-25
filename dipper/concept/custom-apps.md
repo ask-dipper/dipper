@@ -10,7 +10,7 @@ Standard reports stay dashboards and formula models stay spreadsheets. A custom 
 
 A person does not need to pick an app type before asking a question.
 
-1. **Start with analysis in chat.** Ask a business question and get a governed answer.
+1. **Start in chat.** Ask a business question and get a governed answer.
 2. **Make it interactive beside chat.** Ask for sliders, filters, a visual builder, or a bespoke layout. Dipper opens a live, isolated preview pane beside the conversation where interactions respond immediately in the browser with no extra AI model call.
 3. **Add durable state in draft storage.** When the tool needs notes, assignments, saved scenarios, or personal views, Dipper adds typed table schemas backed by isolated draft scratch storage.
 4. **Save and publish as an app.** Publishing runs automated checks, reviews declared capabilities, commits the app files to the client repo, and gives the tool a home on the [Apps page](interface.md#apps-page).
@@ -22,7 +22,7 @@ Custom apps follow the same app permissions as dashboards and spreadsheets ([edi
 
 - **Any editor** who can see a custom app can create, edit its shared draft, and publish revisions.
 - **Locked.** The owner or an admin can lock the app (`locked: true`), restricting edits and publishes to the owner and admins.
-- **Viewers** always see the latest published version, never an unpublished draft. They can interact with the UI, run allowed on-demand Python analysis, and save their own personal preferences, but cannot edit app code, publish, or approve restricted Dipper actions.
+- **Viewers** always see the latest published version, never an unpublished draft. They can interact with the UI, run allowed on-demand Python, and save their own personal preferences, but cannot edit app code, publish, or approve restricted Dipper actions.
 
 Because generated code can request new data or commands, every publish shows a **capability diff** (datasets read, shared tables, Python functions, and permitted commands) alongside automated checks before confirming.
 
@@ -87,7 +87,7 @@ Expensive or statistical calculations live in `functions/*.py` rather than runni
 - Invoked on demand via `dipper.python.run(name, input)` using the same isolated, no-network container runtime and curated Python stack as [sandbox](sandbox.md) (pandas, NumPy, SciPy, statsmodels, scikit-learn, DuckDB).
 - Bounded by time, memory, input/output payload limits, and cancellation when the person changes inputs or leaves the page.
 - They may call the [functions](functions.md) Dipper ships and the workspace's own, by `dipper.function(name)`, unless one reads through commands. They are `apps.<app>.<name>` in `function.run`, for whoever can open the app.
-- Results are always **Analysis**, never governed metrics, and carry the inputs and version needed to explain them.
+- Results are always labeled **Not governed**, and carry the inputs and version needed to explain them.
 
 ## Persistence, privacy, and safe upgrades
 

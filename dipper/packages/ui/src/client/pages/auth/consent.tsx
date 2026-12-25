@@ -86,7 +86,7 @@ function DeveloperDisclosure(): ReactNode {
         <ul className="list-disc space-y-1.5 pl-5 marker:text-fg-3">
           <li>
             Run read-only SQL against the warehouse, including unmasked personal data, by itself or
-            as a notebook’s steps.
+            as an analysis’s steps.
           </li>
           <li>
             Draft, edit, rename, preview and publish metrics, segments, dimensions, cubes, views,

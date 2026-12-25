@@ -1,5 +1,6 @@
 // ai.ask (concept/functions.md#ai-columns): a fast AI model fills in new columns for rows that
 // already exist. It can call nothing, so text in the rows can at worst get a silly value written.
+import { NOT_GOVERNED } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import {
   ASK_RULES,
@@ -105,7 +106,7 @@ async function written({ ask, columns }: AskInput, table: QueryResult, ctx: Cont
 export const aiAsk = defineCommand({
   name: "ai.ask",
   description:
-    "Asks a fast AI model to fill in new columns for rows that already exist, such as a name for each customer group or a theme for each comment, and returns the same rows with those columns, labeled Analysis and marked as written by AI. The model sees only the rows and can use no command. Each row comes back once, checked against the columns you declare. It counts toward the monthly AI limits.",
+    "Asks a fast AI model to fill in new columns for rows that already exist, such as a name for each customer group or a theme for each comment, and returns the same rows with those columns, labeled Not governed and marked as written by AI. The model sees only the rows and can use no command. Each row comes back once, checked against the columns you declare. It counts toward the monthly AI limits.",
   guidance:
     "Use it to put words to rows, never for a number Dipper can calculate. Refer to an earlier result by name in chat. In a script pass every row in one call. Up to 200 rows for short choices, or about 110 for free text.",
   example: {
@@ -126,7 +127,7 @@ export const aiAsk = defineCommand({
     const values = table.rows.length === 0 ? [] : await written(input, table, context);
     return {
       result: {
-        label: "Analysis" as const,
+        label: NOT_GOVERNED,
         function: "ai.ask",
         ai: true as const,
         warnings: [AI_NOTE],

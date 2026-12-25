@@ -1,5 +1,5 @@
 // The calculation of a function dataset (concept/datasets.md#function-datasets): one of the shared
-// Python functions, or a notebook step's own (concept/notebooks.md#steps), over the rows of the datasets it reads, which were read as the person.
+// Python functions, or an analysis step's own (concept/analyses.md#steps), over the rows of the datasets it reads, which were read as the person.
 import {
   functionParams,
   type App,

@@ -1,4 +1,4 @@
-// Running and editing a notebook's steps from its page. A run keeps its rows in core, so the page
+// Running and editing an analysis's steps from its page. A run keeps its rows in core, so the page
 // then reads every step again, as it does when the agent runs one from the chat.
 import type { AppOp } from "@dipper/core/browser";
 import { createContext, use, useCallback, useMemo, useRef, useState } from "react";
@@ -7,10 +7,10 @@ import { useWrites } from "../data/change-signal.ts";
 import { errorMessage } from "../data/load.ts";
 import type { DraftOnPage } from "../drafts/use-draft.ts";
 
-type RunNotebook = (app: string, step: string | undefined) => Promise<unknown>;
+type RunAnalysis = (app: string, step: string | undefined) => Promise<unknown>;
 
 /** Sends a hand edit, whose ops are kept or refused as one. Returns whether they were kept. */
-export type NotebookEdit = (ops: AppOp | readonly AppOp[]) => Promise<boolean>;
+export type AnalysisEdit = (ops: AppOp | readonly AppOp[]) => Promise<boolean>;
 
 export interface Runs {
   /** The step asked for, or null for all of them. Undefined while nothing runs. */
@@ -19,14 +19,14 @@ export interface Runs {
   readonly problem: { readonly step: string | undefined; readonly text: string } | undefined;
   /** Runs one step, or all of them, once the edits being kept are. */
   readonly run: (step?: string) => void;
-  readonly edit: NotebookEdit;
+  readonly edit: AnalysisEdit;
   /** Why the last edit was refused. */
   readonly refused: string | undefined;
 }
 
 const RunsContext = createContext<Runs | undefined>(undefined);
 export const RunsProvider = RunsContext.Provider;
-/** Undefined where the notebook is only shown. */
+/** Undefined where the analysis is only shown. */
 export const useRuns = (): Runs | undefined => use(RunsContext);
 
 /** Core names the step that failed, which can be one that the step asked for reads. */
@@ -41,7 +41,7 @@ function problemOf(error: unknown): NonNullable<Runs["problem"]> {
 /** Sends edits, and says when the one on its way is kept, so that a run can wait for it. */
 function useEdits(send: DraftOnPage["actions"]["edit"]) {
   const pending = useRef<Promise<boolean>>(undefined);
-  const edit = useCallback<NotebookEdit>(
+  const edit = useCallback<AnalysisEdit>(
     async (ops) => {
       const kept = { current: false };
       const sent = send(ops, () => {
@@ -60,15 +60,15 @@ function useEdits(send: DraftOnPage["actions"]["edit"]) {
   return { edit, settled };
 }
 
-interface NotebookOnPage {
+interface AnalysisOnPage {
   readonly app: string;
   readonly draft: DraftOnPage;
   readonly reads: AppApi;
-  readonly runNotebook: RunNotebook;
+  readonly runAnalysis: RunAnalysis;
 }
 
 /** The runs, and the page's API, which is another one after each so that the page reads again. */
-export function useNotebookRuns({ app, draft, reads, runNotebook }: NotebookOnPage): {
+export function useAnalysisRuns({ app, draft, reads, runAnalysis }: AnalysisOnPage): {
   readonly api: AppApi;
   readonly runs: Runs;
 } {
@@ -86,7 +86,7 @@ export function useNotebookRuns({ app, draft, reads, runNotebook }: NotebookOnPa
         try {
           // A refused edit has said why, and the code it left behind isn't what the person asked to run.
           if (await settled()) {
-            await runNotebook(app, step);
+            await runAnalysis(app, step);
           }
           return undefined;
         } catch (error) {
@@ -99,7 +99,7 @@ export function useNotebookRuns({ app, draft, reads, runNotebook }: NotebookOnPa
         setEnded((count) => count + 1);
       });
     },
-    [app, runNotebook, settled],
+    [app, runAnalysis, settled],
   );
   const again = [ended, writes, view?.version].join(":");
   const api = useMemo(() => {

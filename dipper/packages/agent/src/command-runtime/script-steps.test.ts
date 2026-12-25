@@ -201,7 +201,9 @@ it("offers to publish drafts together after a script drafts one, even when it th
     control: { addTools: ["publish_cube_drafts"] },
   });
   const calls = [{ command: "draft.get", ok: true }];
-  const read = said(JSON.stringify({ result: { label: "Analysis", printed: "", calls, ms: 1 } }));
+  const read = said(
+    JSON.stringify({ result: { label: "Not governed", printed: "", calls, ms: 1 } }),
+  );
   expect(withCubeBatch(call, read)).toMatchObject({
     control: { addTools: ["publish_cube_drafts"] },
   });
@@ -220,7 +222,7 @@ it.each([undefined, "Oops."])(
     const verdict = "Orders grew by about 3 per week.";
     const analyses = [
       {
-        label: "Analysis",
+        label: "Not governed",
         summary: verdict,
         tables: { trends: { rows: [{ change_per_period: 3 }] } },
       },

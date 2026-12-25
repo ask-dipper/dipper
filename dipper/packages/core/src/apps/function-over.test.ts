@@ -138,7 +138,7 @@ const overSql = {
 } as const;
 
 describe("a function dataset", () => {
-  it("gets its rows without the unfinished week, and is marked Analysis", async () => {
+  it("gets its rows without the unfinished week, and is marked not governed", async () => {
     cube.replies.push(weeks(MONDAYS));
     const result = await run({ forecast }, "forecast", {
       context: as({}, () => reply(rowsOf(3), ["Few weeks."])),
@@ -146,8 +146,7 @@ describe("a function dataset", () => {
     expect(result).toMatchObject({
       columns: [{ name: "expected", title: "Expected" }],
       current: { rows: [{ expected: 3 }], truncated: false },
-      analysis: {
-        label: "Analysis",
+      ungoverned: {
         warnings: ["Unfinished periods were left out.", "Few weeks."],
       },
     });
@@ -160,14 +159,13 @@ describe("a function dataset", () => {
   it("gets the same through SQL, whose own page keeps the unfinished week", async () => {
     cube.replies.push(weeks(MONDAYS), weeks(MONDAYS));
     const result = await run(overSql, "forecast");
-    expect(result.analysis).toEqual({
-      label: "Analysis",
+    expect(result.ungoverned).toEqual({
       warnings: ["Unfinished periods were left out."],
     });
     expect(sent()).toEqual([[10, 20, 30]]);
     const page = await run(overSql, "doubled");
     expect(page.current.rows).toHaveLength(4);
-    expect(page.analysis).toBeUndefined();
+    expect(page.ungoverned).toBeUndefined();
   });
 
   it.each([
@@ -261,7 +259,7 @@ describe("a function dataset", () => {
     const result = await run({ forecast, best }, "best");
     expect(result).toMatchObject({
       current: { rows: [{ m: 3 }] },
-      analysis: { label: "Analysis", warnings: ["Unfinished periods were left out."] },
+      ungoverned: { warnings: ["Unfinished periods were left out."] },
     });
   });
 
@@ -278,7 +276,7 @@ describe("a function dataset", () => {
     cube.replies.push(...names.map(() => weeks(MONDAYS)));
     const context = as();
     const all = await Promise.all(names.map(async (name) => run(datasets, name, { context })));
-    expect(all.every(({ analysis }) => analysis !== undefined)).toBe(true);
+    expect(all.every(({ ungoverned }) => ungoverned !== undefined)).toBe(true);
     expect(received).toHaveLength(8);
   });
 
@@ -304,7 +302,7 @@ describe("a function dataset", () => {
     const fresh = { ...forecast, function: "workspace.fresh" };
     cube.replies.push(...MONDAYS.map(() => weeks(MONDAYS)));
     expect(
-      (await run({ forecast: fresh }, "forecast", { context: author, draft: true })).analysis,
+      (await run({ forecast: fresh }, "forecast", { context: author, draft: true })).ungoverned,
     ).toBeDefined();
     expect(
       await rejectionOf(run({ forecast: fresh }, "forecast", { context: author })),

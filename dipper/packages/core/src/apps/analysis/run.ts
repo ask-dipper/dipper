@@ -1,4 +1,4 @@
-// Runs a notebook's steps (concept/notebooks.md#running-steps), as the person, and keeps what each
+// Runs an analysis's steps (concept/analyses.md#running-steps), as the person, and keeps what each
 // returned. A step reads the rows the steps above it returned, not their queries again, so what it
 // was worked out from is what the page shows.
 import {
@@ -16,22 +16,22 @@ import { ROW_LIMIT } from "../../cube/schema.ts";
 import { CommandError } from "../../errors.ts";
 import { requireCubeDrafts } from "../../model/cube-draft.ts";
 import { queryWarehouse } from "../../warehouse/query.ts";
-import { keepResult, keptRows, runsOf, type Notebook } from "./kept.ts";
+import { keepResult, keptRows, runsOf, type Analysis } from "./kept.ts";
 import { warehouseTable } from "./warehouse-table.ts";
 
 /** The steps to run, in order: every one, or this one after those it reads that changed. */
 async function toRun(
   context: Context,
-  notebook: Notebook,
+  analysis: Analysis,
   step: string | undefined,
 ): Promise<string[]> {
-  const datasets = notebook.app.datasets ?? {};
+  const datasets = analysis.app.datasets ?? {};
   const names = Object.keys(datasets);
   if (step === undefined) {
     return names;
   }
-  findDataset(notebook.app, step);
-  const { changed } = await runsOf(context, notebook, [step]);
+  findDataset(analysis.app, step);
+  const { changed } = await runsOf(context, analysis, [step]);
   return [...datasetsRead(datasets, step).filter(changed), step];
 }
 
@@ -44,16 +44,16 @@ async function runWarehouse(context: Context, { sql }: WarehouseDataset): Promis
     current: { dates: null, rows: table.rows, truncated },
     comparison: null,
     note: null,
-    analysis: { label: "Analysis", warnings: [] },
+    ungoverned: { warnings: [] },
   };
 }
 
 /** Runs one step, given how to read the rows of those above it. */
-function stepRunner(context: Context, notebook: Notebook) {
-  const request = { ...notebook, inputs: {} };
+function stepRunner(context: Context, analysis: Analysis) {
+  const request = { ...analysis, inputs: {} };
   const derived = derivedRunner(context, request);
   return async (name: string, above: (name: string) => Promise<Ran>): Promise<DatasetResult> => {
-    const dataset = findDataset(notebook.app, name);
+    const dataset = findDataset(analysis.app, name);
     if (dataset.source === "warehouse") {
       return runWarehouse(context, dataset);
     }
@@ -78,19 +78,19 @@ function named(name: string, error: unknown): unknown {
 }
 
 /**
- * Runs the notebook's steps in order, or one step after the changed ones it reads. Returns those it
+ * Runs the analysis's steps in order, or one step after the changed ones it reads. Returns those it
  * ran. The first that fails stops the run, and those before it keep what they returned.
  */
-export async function runNotebook(
+export async function runAnalysis(
   context: Context,
-  notebook: Notebook,
+  analysis: Analysis,
   step?: string,
 ): Promise<string[]> {
-  const names = await toRun(context, notebook, step);
-  const run = stepRunner(context, notebook);
+  const names = await toRun(context, analysis, step);
+  const run = stepRunner(context, analysis);
   const returned = new Map<string, DatasetResult>();
   const above = async (name: string): Promise<Ran> => {
-    const result = returned.get(name) ?? (await keptRows(context, notebook, name));
+    const result = returned.get(name) ?? (await keptRows(context, analysis, name));
     if (result === undefined) {
       throw new CommandError("conflict", `Step ${name} has no rows yet. Run it first.`);
     }
@@ -100,7 +100,7 @@ export async function runNotebook(
     const at = context.now().toISOString();
     try {
       const result = await run(name, above);
-      await keepResult(context, notebook, { name, at, result });
+      await keepResult(context, analysis, { name, at, result });
       returned.set(name, result);
     } catch (error) {
       throw named(name, error);

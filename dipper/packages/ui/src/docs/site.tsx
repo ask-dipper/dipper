@@ -11,7 +11,7 @@ export const navigation = [
     title: "Get started",
     names: ["welcome", "sign-in", "ask-a-question", "home", "chat-settings"],
   },
-  { title: "Explore your data", names: ["metrics", "charts", "analysis", "freshness"] },
+  { title: "Explore your data", names: ["metrics", "charts", "investigate-a-change", "freshness"] },
   {
     title: "Apps and spreadsheets",
     names: [

@@ -54,7 +54,7 @@ a laptop or desktop.
 Ask for work that takes several steps in one go, such as “Compare last month’s
 sales by channel with the month before, and tell me which products drove the
 change.” Where your workspace has code runs set up, the chat app can do this in one
-script. Numbers it works out itself are analysis, not your official metrics, so
+script. Numbers it works out itself aren’t your official metrics, so
 ask how it got them if they matter.
 
 A script can change drafts if you allowed changes, but it can’t publish. Publishing

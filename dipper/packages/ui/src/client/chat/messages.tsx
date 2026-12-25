@@ -32,7 +32,9 @@ import { BarChip, NodeChip } from "./selection-chip.tsx";
 import { FileChip } from "./attachments.tsx";
 import type { BarSelection, DriverNodeSelection, FileRef, Script } from "@dipper/agent/browser";
 
-const AnalysisCard = lazy(async () => ({ default: (await import("./analysis.tsx")).AnalysisCard }));
+const FunctionCard = lazy(async () => ({
+  default: (await import("./function-card.tsx")).FunctionCard,
+}));
 const ScriptCard = lazy(async () => ({ default: (await import("./script.tsx")).ScriptCard }));
 
 const ANSWER_TEXT = "text-body leading-relaxed wrap-anywhere text-foreground";
@@ -366,7 +368,7 @@ function ActivityCards({
           key={`${String(index)} ${analysis.function} ${String(analysis.ms)}`}
           fallback={null}
         >
-          <AnalysisCard result={analysis} />
+          <FunctionCard result={analysis} />
         </Suspense>
       ))}
       {analysesLeftOut === 0 ? null : (

@@ -1,4 +1,4 @@
-// A code run under "View activity" (concept/sandbox.md): its answer and table, labeled Analysis,
+// A code run under "View activity" (concept/sandbox.md): its answer and table, labeled Not governed,
 // and behind "The script" what the agent wrote, what it printed, and the commands it called.
 import { AI_NOTE, type DatasetResult } from "@dipper/core/browser";
 import type { ReactNode } from "react";
@@ -42,11 +42,11 @@ export function ScriptCard({ script }: { readonly script: Script }): ReactNode {
         };
   return (
     <section
-      aria-label="Analysis from a script"
+      aria-label="Script result"
       className="flex min-w-0 flex-col gap-2 rounded-card border bg-background p-3 text-body"
     >
       <p className="flex flex-wrap items-center gap-2 text-caption">
-        <span className="rounded-chip bg-sunken px-2 py-1 font-medium">Analysis</span>
+        <span className="rounded-chip bg-sunken px-2 py-1 font-medium">Not governed</span>
         <span className="text-fg-2">Worked out by a script</span>
       </p>
       {result.ai === true ? <p className="text-label text-pretty text-fg-2">{AI_NOTE}</p> : null}

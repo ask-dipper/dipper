@@ -58,15 +58,15 @@ function Worked({ result }: { readonly result: FunctionResult }): ReactNode {
   );
 }
 
-export function AnalysisCard({ result }: { readonly result: FunctionResult }): ReactNode {
+export function FunctionCard({ result }: { readonly result: FunctionResult }): ReactNode {
   return (
     <section
-      aria-label="Analysis"
+      aria-label="Function result"
       className="flex min-w-0 flex-col gap-2 rounded-card border bg-background p-3 text-body"
     >
       <p className="flex flex-wrap items-center gap-2 text-caption">
         <span title={result.function} className="rounded-chip bg-sunken px-2 py-1 font-medium">
-          Analysis
+          Not governed
         </span>
         {result.draft === true ? <span className="text-fg-2">Draft function</span> : null}
       </p>
