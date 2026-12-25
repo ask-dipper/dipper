@@ -120,28 +120,38 @@ test("a developer keeps an answer as a notebook and runs it again from its page"
   await step("typical_wait").getByRole("cell", { name: "refund" }).waitFor();
   expect(await page.getByRole("button", { name: /^Publish/ }).count()).toBe(0);
 
-  const edited = await page.request.post(`${browser.origin}/api/commands/app.edit`, {
-    headers: { origin: browser.origin },
-    data: {
-      app,
-      ops: [
-        {
-          op: "dataset.update",
-          name: "by_outcome",
-          set: { sql: "select outcome, max(weeks) as weeks from returns_by_week group by 1" },
-        },
-        { op: "component.update", id: "outcomes", set: { y: ["weeks"] } },
-      ],
-    },
-  });
-  expect(await edited.json()).toMatchObject({ ok: true });
-  await browser.goto(`/apps/${app}`);
-  await step("by_outcome")
+  // Python stays as it ran until the step it reads runs again.
+  const code = step("returns_by_week").getByRole("textbox", { name: "Code of returns_by_week" });
+  await code.fill(
+    "select return_outcome as outcome, 1 as weeks, count(*) as returns from lake.marts.fct_loop_returns group by 1",
+  );
+  await code.press("Control+Enter");
+  await step("returns_by_week")
+    .getByText(/^3 rows, ran /)
+    .waitFor({ timeout: 30_000 });
+  await step("typical_wait")
     .getByText(/Changed since\.$/)
-    .waitFor({ timeout: 30_000 });
-  await page.getByRole("button", { name: "Run by_outcome" }).click();
-  await step("by_outcome")
-    .getByText(/^\d+ rows?, ran [^.]*$/)
-    .waitFor({ timeout: 30_000 });
+    .waitFor();
+
+  await page.getByRole("button", { name: "Add a step at the end" }).click();
+  const adding = page.getByRole("dialog", { name: "Add a step" });
+  await adding.getByRole("textbox").fill("waits");
+  await adding.getByRole("button", { name: "SQL on the steps above" }).click();
+  await step("waits").getByText("Not run yet").waitFor();
+  await page.getByRole("button", { name: "Run waits" }).click();
+  await step("waits").getByRole("button", { name: "Bars" }).click({ timeout: 60_000 });
+  await step("waits").locator("svg [data-bar-index]").nth(2).waitFor();
+  await step("waits").hover();
+  await page.getByRole("button", { name: "Remove waits" }).click();
+  await step("waits").waitFor({ state: "detached" });
+
+  await page.getByRole("button", { name: "Add a step at the end" }).click();
+  await adding.getByRole("button", { name: "Text" }).click();
+  await page.getByRole("textbox", { name: "Text" }).fill("Gift cards are a **third** outcome.");
+  await page.getByRole("button", { name: "Run all" }).click();
+  const added = page.locator("strong", { hasText: "third" });
+  await added.waitFor({ timeout: 30_000 });
+  const last = await step("typical_wait").boundingBox();
+  expect((await added.boundingBox())?.y).toBeGreaterThan(last?.y ?? Infinity);
   expect(browser.errors).toEqual([]);
 }, 180_000);

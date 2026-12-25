@@ -9,7 +9,6 @@ import { AppView } from "../../app-view/app-view.tsx";
 import { draftReads } from "../../drafts/draft-reads.ts";
 import { PageHeading } from "../../drafts/heading.tsx";
 import type { DraftOnPage } from "../../drafts/use-draft.ts";
-import { drawKey } from "../../layout/edit/draw-key.ts";
 import { withEveryStep } from "../../notebook/steps.ts";
 import { RunsProvider, useNotebookRuns, type Runs } from "../../notebook/use-runs.ts";
 import type { Setting } from "../../states/opening.tsx";
@@ -42,13 +41,18 @@ export function NotebookPage(props: NotebookPageProps): ReactNode {
   const { app, draft, title, heading, api, ...page } = props;
   const { view, actions } = draft;
   const reads = useMemo(() => draftReads(api), [api]);
-  const { api: read, runs } = useNotebookRuns(app.id, reads, api.runNotebook);
+  const { api: read, runs } = useNotebookRuns({
+    app: app.id,
+    draft,
+    reads,
+    runNotebook: api.runNotebook,
+  });
   const shown = useMemo(() => withEveryStep(app), [app]);
   const hasSteps = Object.keys(app.datasets ?? {}).length > 0;
   return (
     <RunsProvider value={runs}>
       <AppView
-        key={drawKey(shown)}
+        key={app.id}
         app={shown}
         api={read}
         canEdit

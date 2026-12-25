@@ -1,13 +1,12 @@
 // The app's draft on its page (concept/edit-lifecycle.md#app-drafts): the view Review
 // shows, kept fresh as the agent or another editor changes it, and what the banner and Review do
 // with it. Publishing or discarding ends the draft, and the page hears how.
-import type { DraftView, ErrorCode } from "@dipper/core/browser";
+import type { AppOp, DraftView, ErrorCode } from "@dipper/core/browser";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ApiError, type Api } from "../api.ts";
 import { useDraftChanges } from "../data/change-signal.ts";
 import { useEvery } from "../data/refresh.ts";
 import { errorMessage, hasCode } from "../data/load.ts";
-import type { SendOp } from "../data/app-edit.ts";
 import { isShortcut } from "../navigation/keys.ts";
 import { isTyping } from "../navigation/typing.ts";
 
@@ -31,8 +30,11 @@ export interface DraftActions {
   readonly undo: (change: string) => void;
   /** Undoes the person's own most recent change, as ⌘Z (Ctrl+Z off a Mac) does. */
   readonly undoLast: () => void;
-  /** A gesture on the page: the same op the agent calls. Settles once the page shows the result. */
-  readonly edit: SendOp;
+  /**
+   * A gesture on the page: the same op the agent calls, or a few that are kept or refused as one.
+   * Settles once the page shows the result.
+   */
+  readonly edit: (op: AppOp | readonly AppOp[], onSaved?: () => void) => Promise<void>;
   /** Publishes, naming any saved checks the person accepted though they didn't pass. */
   readonly publish: (acknowledge?: readonly string[]) => void;
   /** Runs a custom app's saved checks on the draft shown. */
@@ -345,8 +347,9 @@ export function useDraft(options: DraftOptions): DraftOnPage {
     void changed(async () => api.undoChange(app), "once");
   }, [changed, api, app]);
   useUndoKey(undoLast, editor && view !== undefined && view.changes.length > 0, canUndo);
-  const edit = useCallback<SendOp>(
-    async (op, onSaved) => changed(async () => api.editApp(app, [op]), "wait", onSaved),
+  const edit = useCallback<DraftActions["edit"]>(
+    async (op, onSaved) =>
+      changed(async () => api.editApp(app, "op" in op ? [op] : op), "wait", onSaved),
     [changed, api, app],
   );
   const seen: Seen = { api, app, version: view?.version, show };

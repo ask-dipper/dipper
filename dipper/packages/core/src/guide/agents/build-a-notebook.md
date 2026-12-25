@@ -26,7 +26,8 @@ build-a-dashboard).
 ## Steps
 
 Each step is a dataset, named in lowercase words joined by underscores for what it holds, such as
-`first_orders`. A step reads only the steps above it, by their names.
+`first_orders`. A step reads only the steps above it, by their names. To put one above a step
+already there, name that step under `before` in `dataset.add`.
 
 - **Metrics:** measures and dimensions from a cube, as in any app. Use these first: they are the only
   governed numbers in a notebook. A notebook has no inputs, so write dates out, such as

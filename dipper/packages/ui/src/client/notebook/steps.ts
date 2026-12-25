@@ -38,6 +38,23 @@ function inReadingOrder(layout: App["layout"]): Component[] {
   });
 }
 
+/** Puts each dataset nothing shows or reads after the one declared before it, or first of them all. */
+function withUnshown(
+  order: readonly (Component | string)[],
+  names: readonly string[],
+): (Component | string)[] {
+  const whole = [...order];
+  for (const [index, name] of names.entries()) {
+    if (!whole.includes(name)) {
+      const above = names[index - 1];
+      const first = whole.findIndex((each) => typeof each === "string");
+      const place = above === undefined ? first : whole.indexOf(above) + 1;
+      whole.splice(place === -1 ? whole.length : place, 0, name);
+    }
+  }
+  return whole;
+}
+
 export function stepsOf(app: App): Step[] {
   const datasets = app.datasets ?? {};
   const shown = new Map<string, Component[]>();
@@ -58,8 +75,7 @@ export function stepsOf(app: App): Step[] {
       order.push(component);
     }
   }
-  Object.keys(datasets).forEach(add);
-  return order.flatMap((each): Step[] => {
+  return withUnshown(order, Object.keys(datasets)).flatMap((each): Step[] => {
     if (typeof each !== "string") {
       return [{ kind: "text", component: each }];
     }
@@ -78,15 +94,45 @@ export function stepsOf(app: App): Step[] {
   });
 }
 
+const partsOf = (step: Step): readonly Component[] =>
+  step.kind === "text" ? [step.component] : step.components;
+
+/** Whether the page added the component to show a step nothing else shows. */
+export const isAdded = ({ id }: Component): boolean => id.includes(" ");
+
+/** The row under everything in the layout. */
+const bottomOf = (components: readonly Component[]): number =>
+  Math.max(0, ...components.map(({ at }) => (at === undefined ? 0 : at.y + at.h)));
+
+/** The row a new component takes to come before the steps from this one on. */
+export function rowBefore(steps: readonly Step[], index: number): number {
+  const next = steps.slice(index).flatMap(partsOf)[0];
+  return next === undefined ? bottomOf(steps.flatMap(partsOf)) : placeOf(next)[0];
+}
+
 /**
- * The notebook with a table for each step nothing shows, so the page reads every step's rows. Its
- * components go one under the other, so its steps keep the order they had.
+ * The notebook with a table for each step nothing shows, so the page reads every step's rows. Each
+ * takes the row of what comes after it, so the steps keep their order.
  */
 export function withEveryStep(app: App): App {
-  const layout = stepsOf(app)
-    .flatMap((step) => (step.kind === "text" ? [step.component] : step.components))
-    .map((component, y) => ({ ...component, at: { x: 0, w: 12, h: 16, ...component.at, y } }));
-  return { ...app, layout };
+  const steps = stepsOf(app);
+  const { layout } = app;
+  const bottom = bottomOf(Array.isArray(layout) ? layout : []);
+  const rowAfter = (index: number): number => {
+    const next = steps
+      .slice(index)
+      .flatMap(partsOf)
+      .find((part) => !isAdded(part));
+    return next === undefined ? bottom : placeOf(next)[0];
+  };
+  return {
+    ...app,
+    layout: steps.flatMap((step, index) =>
+      partsOf(step).map((part) =>
+        isAdded(part) ? { ...part, at: { x: 0, w: 12, h: 16, y: rowAfter(index) } } : part,
+      ),
+    ),
+  };
 }
 
 const KINDS: Readonly<Record<NonNullable<Dataset["source"]>, string>> = {
@@ -98,7 +144,7 @@ const KINDS: Readonly<Record<NonNullable<Dataset["source"]>, string>> = {
 };
 
 /** What a step is, in the words of its card. */
-export const kindOf = ({ source }: Dataset): string => KINDS[source ?? "cube"];
+export const kindOf = ({ source }: Pick<Dataset, "source">): string => KINDS[source ?? "cube"];
 
 /** What a step runs, as its card shows it, and whether that is SQL. */
 export function codeOf(dataset: Dataset): { readonly text: string; readonly sql: boolean } {

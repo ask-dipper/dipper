@@ -104,7 +104,16 @@ const ResizeComponent = Type.Object(
 );
 
 const AddDataset = Type.Object(
-  { op: Type.Literal("dataset.add"), name: Name, dataset: Dataset },
+  {
+    op: Type.Literal("dataset.add"),
+    name: Name,
+    dataset: Dataset,
+    before: Type.Optional({
+      ...Name,
+      description:
+        "A dataset already there to declare it above, since one reads only those above it. Without it, the new one goes last.",
+    }),
+  },
   about("Adds a dataset, the rows components read."),
 );
 const UpdateDataset = Type.Object(

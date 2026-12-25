@@ -65,7 +65,13 @@ function laidOut(layout: App["layout"], edit: SendOp | undefined): ReactNode {
  * Gives the components the way to send an op and their Edit menus while the layout is edited
  * (concept/apps.md#hand-edits), with the menu that floats over the page's right edge.
  */
-function HandEdits({ edit, children }: { edit: SendOp | undefined; children: ReactNode }) {
+export function HandEdits({
+  edit,
+  children,
+}: {
+  readonly edit: SendOp | undefined;
+  readonly children: ReactNode;
+}): ReactNode {
   const menus = useMenus(edit !== undefined);
   return (
     <EditProvider value={edit}>

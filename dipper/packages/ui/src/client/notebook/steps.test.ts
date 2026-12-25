@@ -45,9 +45,20 @@ describe("stepsOf", () => {
       "answer",
       "raw: raw rows",
       "total: total_table",
-      "caveat",
       "unused: unused rows",
+      "caveat",
     ]);
+  });
+
+  it("puts a step nothing shows after the one declared before it, above the text that follows", () => {
+    const app = notebook({ start: RAW, raw: RAW, more: RAW }, [
+      note("answer", 0),
+      chart("raw_table", "raw", 4),
+      note("caveat", 20),
+    ]);
+    const steps = ["answer", "start: start rows", "raw: raw_table", "more: more rows", "caveat"];
+    expect(names(app)).toEqual(steps);
+    expect(names(withEveryStep(app))).toEqual(steps);
   });
 
   it("puts every component of a dataset in its one step", () => {
