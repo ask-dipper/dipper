@@ -3,8 +3,7 @@
 // run is an action too. With the chat, the first row always asks
 // Dipper what was typed, or opens the chat before anything is. Enter opens the best match when
 // something matches, and asks when nothing does or nothing is typed yet; the ask row is one key
-// up. Without the chat, Enter opens the first match. An action with questions, such as a skill
-// with inputs, asks them in the box before it runs. The box opens over the top bar's
+// up. Without the chat, Enter opens the first match. The box opens over the top bar's
 // search box, so it reads as that box folding out.
 import { pathOf } from "@dipper/core/browser";
 import { useMemo, useState, type ReactNode } from "react";
@@ -18,7 +17,6 @@ import { Dialog, DialogContent, DialogTitle } from "../../../vendor/shadcn/dialo
 import { Kbd } from "../../navigation/kbd.tsx";
 import { navigate } from "../../navigation/router.tsx";
 import { useSearchData, type SearchApi, type SearchLoad } from "./data.ts";
-import { ActionInputs, KeyHints } from "./inputs.tsx";
 import { rowKey, searchResults, type Action, type Group, type Pins, type Row } from "./results.ts";
 import { AskRow, SearchRow } from "./rows.tsx";
 import { skillActions } from "./skill-actions.ts";
@@ -65,7 +63,7 @@ export function SearchPalette({
         className="w-[600px] origin-top translate-y-0 gap-0 overflow-hidden rounded-card bg-popover p-0 shadow-pop data-[state=closed]:animate-palette-out data-[state=open]:animate-palette-in motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none sm:max-w-[600px]"
       >
         <DialogTitle className="sr-only">Search</DialogTitle>
-        <PaletteBody search={search} onOpenChange={onOpenChange} {...list} />
+        <SearchList search={search} onOpenChange={onOpenChange} {...list} />
       </DialogContent>
     </Dialog>
   );
@@ -83,7 +81,7 @@ function openRow(row: Row): void {
       navigate(pathOf({ page: "metrics", metric: row.metric.name }));
       break;
     case "action":
-      row.action.run([]);
+      row.action.run();
       break;
   }
 }
@@ -181,51 +179,6 @@ type ListProps = Omit<SearchPaletteProps, "open" | "onClosed" | "top" | "api"> &
   readonly search: SearchLoad;
 };
 
-/** The questions an action asks before it runs, if any. */
-function questionsOf(row: Row) {
-  const inputs = row.kind === "action" ? row.action.inputs : undefined;
-  return row.kind === "action" && inputs !== undefined && inputs.length > 0
-    ? { action: row.action, inputs }
-    : undefined;
-}
-
-/**
- * The search list, or once an action with questions is picked, its questions. It lives only while
- * the dialog is open, so each opening starts with the list.
- */
-function PaletteBody(props: ListProps): ReactNode {
-  const [asking, setAsking] = useState<ReturnType<typeof questionsOf>>();
-  if (asking === undefined) {
-    return <SearchList {...props} onQuestions={setAsking} />;
-  }
-  return (
-    <ActionInputs
-      action={asking.action}
-      inputs={asking.inputs}
-      onDone={(answers) => {
-        props.onOpenChange(false);
-        asking.action.run(answers);
-      }}
-    />
-  );
-}
-
-/** Opens a picked row and closes the box, or asks the questions of an action that has them. */
-function picker(
-  onOpenChange: (open: boolean) => void,
-  onQuestions: (questions: ReturnType<typeof questionsOf>) => void,
-): (row: Row) => void {
-  return (row) => {
-    const questions = questionsOf(row);
-    if (questions !== undefined) {
-      onQuestions(questions);
-      return;
-    }
-    onOpenChange(false);
-    openRow(row);
-  };
-}
-
 /**
  * What the list says when no row matches: cmdk's own empty state never shows beside the ask row,
  * which is always a row.
@@ -238,17 +191,25 @@ function NoMatch({ ready, question }: { readonly ready: boolean; readonly questi
   );
 }
 
+function KeyHints({ ask }: { readonly ask: boolean }): ReactNode {
+  return (
+    <footer className="flex items-center gap-4 border-t px-4 py-2 text-caption text-fg-3">
+      <span className="flex items-center gap-1.5">
+        <Kbd>↑</Kbd>
+        <Kbd>↓</Kbd> move
+      </span>
+      <span className="flex items-center gap-1.5">
+        <Kbd>↵</Kbd> {ask ? "ask Dipper" : "open"}
+      </span>
+      <span className="flex items-center gap-1.5">
+        <Kbd>esc</Kbd> close
+      </span>
+    </footer>
+  );
+}
+
 /** The box and its rows. */
-function SearchList({
-  search,
-  pins,
-  onOpenChange,
-  actions,
-  onAsk,
-  onQuestions,
-}: ListProps & {
-  readonly onQuestions: (questions: ReturnType<typeof questionsOf>) => void;
-}): ReactNode {
+function SearchList({ search, pins, onOpenChange, actions, onAsk }: ListProps): ReactNode {
   const [query, setQuery] = useState("");
   const { data, ready, problems } = search;
   const groups = useMemo(() => {
@@ -258,7 +219,10 @@ function SearchList({
   const question = query.trim();
   const asking = onAsk !== undefined;
   const [selected, select] = useSelected(firstOf(groups, asking, question));
-  const pick = picker(onOpenChange, onQuestions);
+  const pick = (row: Row): void => {
+    onOpenChange(false);
+    openRow(row);
+  };
   const ask = (): void => {
     onOpenChange(false);
     onAsk?.(question);
@@ -296,7 +260,7 @@ function SearchList({
           {problem}
         </p>
       ))}
-      <KeyHints moves enter={asking && selected === ASK ? "ask Dipper" : "open"} />
+      <KeyHints ask={asking && selected === ASK} />
     </Command>
   );
 }

@@ -203,7 +203,7 @@ export { Calculation } from "./model/metric-result.ts";
 export { DraftPreview, SegmentPreviewResult } from "./model/segment-preview-result.ts";
 export { Event, EventType, lastDay } from "./events/event.ts";
 export { Term } from "./terms/term.ts";
-export { skillAnswers, SkillSummary, type SkillAnswer } from "./skills/summary.ts";
+export { SkillSummary } from "./skills/summary.ts";
 export { CHART_BACKGROUNDS, chartVariables, PALETTES } from "./theme/palette.ts";
 export { assignSlots } from "./theme/slots.ts";
 export { ThemeResult } from "./theme/result.ts";
