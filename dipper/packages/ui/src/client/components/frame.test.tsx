@@ -6,18 +6,25 @@ import { SamplePage } from "../../../stories/sample-page.tsx";
 import { TOTALS } from "../../../stories/sample.ts";
 import { Frame } from "./frame.tsx";
 
-const tile = (value: DatasetResult): string | null =>
+const tile = (value: DatasetResult, bare = false): string | null =>
   render(
     <SamplePage datasets={{ totals: { state: "loaded", value } }}>
-      <Frame id="rev" title="Net Revenue" dataset="totals">
+      <Frame id="rev" title="Net Revenue" dataset="totals" bare={bare}>
         12
       </Frame>
     </SamplePage>,
   ).container.textContent;
 
-it("marks a worked-out number Analysis, with its warnings, and no other number", () => {
-  const warnings = ["Unfinished periods were left out."];
-  const marked = tile({ ...TOTALS, analysis: { label: "Analysis", warnings } });
-  expect(marked).toContain("AnalysisUnfinished periods were left out.");
+const WORKED_OUT: DatasetResult = {
+  ...TOTALS,
+  analysis: { label: "Analysis", warnings: ["Unfinished periods were left out."] },
+};
+
+it("marks a worked-out number Analysis in the title bar, and no other number", () => {
+  expect(tile(WORKED_OUT)).toContain("Analysis");
   expect(tile(TOTALS)).not.toContain("Analysis");
+});
+
+it("marks a card with no title bar under its body, with the function's warnings", () => {
+  expect(tile(WORKED_OUT, true)).toContain("AnalysisUnfinished periods were left out.");
 });

@@ -6,7 +6,7 @@ import { SparklesIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { formatCount } from "../data/format.ts";
 import { cardDatasets } from "../data/use-datasets.ts";
-import { AnalysisLabel } from "./analysis-label.tsx";
+import { AnalysisLabel, AnalysisTag } from "./analysis-label.tsx";
 import { MetricTitle } from "./metric-card.tsx";
 import { CardTitle } from "./edit/card-title.tsx";
 import { CardMenu } from "./edit/menu.tsx";
@@ -114,6 +114,7 @@ type BarProps = Pick<FrameProps, "id" | "title" | "dataset" | "metric" | "status
 /** The card's title bar: its title, unless the card is bare, and its actions. */
 function Bar({ id, title, dataset, metric, status, custom, look }: BarProps): ReactNode {
   const editing = useEdit() !== undefined;
+  const analysis = useAnalysis(id);
   return (
     <header
       // Editors drag titled cards by the bar, not its actions. Untitled notes move by the grip.
@@ -125,6 +126,7 @@ function Bar({ id, title, dataset, metric, status, custom, look }: BarProps): Re
       ) : null}
       {look === LOOK.bare ? null : <Heading id={id} title={title} metric={metric} />}
       <div data-no-drag className={look.actions}>
+        {analysis === undefined || look === LOOK.bare ? null : <AnalysisTag warnings={analysis} />}
         {status}
         <CardFilters id={id} title={title ?? id} />
         {editing ? null : <CardActions id={id} title={title} dataset={dataset} custom={custom} />}
@@ -149,19 +151,23 @@ function CutNotices({ dataset, also = [] }: Pick<FrameProps, "dataset" | "also">
   );
 }
 
-/** Says that a Python function worked out any of what the card shows, and what it warned of. */
-function AnalysisNote({ id }: Pick<FrameProps, "id">): ReactNode {
+/** What the Python functions behind the card warned of, or undefined when none worked it out. */
+function useAnalysis(id: string): readonly string[] | undefined {
   const { app, datasets } = usePage();
   const card = placedComponents(app).find(({ component }) => component.id === id)?.component;
   const marks = (card === undefined ? [] : cardDatasets(card)).flatMap((name) => {
     const load = datasets.get(name);
     return load?.state === "loaded" ? (load.value.analysis ?? []) : [];
   });
-  if (marks.length === 0) {
-    return null;
-  }
-  const warnings = [...new Set(marks.flatMap((mark) => mark.warnings))];
-  return <AnalysisLabel note={warnings.length === 0 ? null : warnings.join(" ")} />;
+  return marks.length === 0 ? undefined : [...new Set(marks.flatMap((mark) => mark.warnings))];
+}
+
+/** Marks a card that has no title bar to hold the mark. */
+function AnalysisNote({ id }: Pick<FrameProps, "id">): ReactNode {
+  const warnings = useAnalysis(id);
+  return warnings === undefined ? null : (
+    <AnalysisLabel note={warnings.length === 0 ? null : warnings.join(" ")} />
+  );
 }
 
 function menuTitle({ title, bare, id }: FrameProps): string {
@@ -217,7 +223,7 @@ export function Frame(props: FrameProps): ReactNode {
           <div className="relative min-h-0 min-w-0 flex-1">{children}</div>
         </CardMapping>
         <CutNotices dataset={dataset} also={props.also} />
-        <AnalysisNote id={id} />
+        {look === LOOK.bare ? <AnalysisNote id={id} /> : null}
       </div>
     </section>
   );
