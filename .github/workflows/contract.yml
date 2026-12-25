@@ -21,6 +21,7 @@ on:
       - dipper/packages/core/src/test/contract-published.ts
       - dipper/packages/core/src/test/contract-reports.ts
       - dipper/packages/core/src/test/released-contracts.ts
+      - dipper/packages/core/src/cube/built-in.ts
       - dipper/packages/core/src/cubes/coverage-file.ts
       - dipper/packages/core/src/dagster/checks.ts
       - dipper/packages/core/src/dagster/jobs.ts

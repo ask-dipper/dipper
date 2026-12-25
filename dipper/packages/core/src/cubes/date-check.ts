@@ -8,7 +8,7 @@ import type { Mart } from "../marts/dbt.ts";
 import type { FileReport } from "../repo/files.ts";
 import { readModel, type Located, type ModelCube } from "../model/model.ts";
 import { columnsOf } from "../model/reads.ts";
-import { CALENDAR } from "./calendar-file.ts";
+import { CALENDAR } from "../cube/built-in.ts";
 import {
   calendarJoinOf,
   joinsCalendar,

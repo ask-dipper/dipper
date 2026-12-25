@@ -5,7 +5,8 @@
 import { readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { Value } from "typebox/value";
-import { COVERAGE_COLUMNS, COVERAGE_RELATION } from "../cubes/coverage-file.ts";
+import { COVERAGE_COLUMNS } from "../cubes/coverage-file.ts";
+import { COVERAGE_RELATION } from "../cube/built-in.ts";
 import { startables } from "../dagster/jobs.ts";
 import { CHECK_JOB, RULES_JOB } from "../loads/dbt-checks.ts";
 import { CommandError } from "../errors.ts";

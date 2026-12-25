@@ -211,7 +211,6 @@ export { CubeEditPreviewResult } from "./cubes/edit-told.ts";
 export { KeptDimensionDraft } from "./dimensions/draft.ts";
 export { CubeDetails } from "./cubes/change-result.ts";
 export {
-  Calculation,
   CubeColumn,
   CubeJoin,
   CubeList,
@@ -223,6 +222,7 @@ export {
   DEFAULT_CUBE_ICON,
   ListedCube,
 } from "./cubes/listed.ts";
+export { Calculation } from "./model/metric-result.ts";
 export { DraftPreview, SegmentPreviewResult } from "./model/segment-preview-result.ts";
 export { Event, EventType, lastDay } from "./events/event.ts";
 export { Term } from "./terms/term.ts";
@@ -329,13 +329,8 @@ export { OneRun, RunCanceled, RunHistory } from "./loads/run-reader.ts";
 export { CadenceSet, cadenceAdvice, cadenceInWords } from "./loads/cadence.ts";
 export type { CadenceAdvice } from "./loads/cadence.ts";
 export { runsAt } from "./loads/schedule-observation.ts";
-export {
-  ModelDetail,
-  ModelRows,
-  ModelSql,
-  ModelSummary,
-  type ModelColumn,
-} from "./marts/results.ts";
+export { ModelDetail, ModelSql, ModelSummary, type ModelColumn } from "./marts/results.ts";
+export { ModelRows } from "./warehouse/mart-rows-result.ts";
 export { CleanedTables } from "./sources/tables-result.ts";
 export { RawTables, type RawTable } from "./sources/raw-result.ts";
 export { LONGEST_TEXT } from "./warehouse/sample-rows.ts";
@@ -405,12 +400,12 @@ export {
   QuestionAnswer,
   SavedQuery,
   Script,
-  ShownAnswer,
   Speed,
   ThinkingOptions,
   ToolDisplay,
   strictQuestions,
 } from "./chat/conversation-schema.ts";
+export { ShownAnswer } from "./apps/answer.ts";
 export {
   LineageConsumerKind,
   LineageEdge,

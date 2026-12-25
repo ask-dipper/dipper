@@ -1,10 +1,9 @@
 // A PNG of an answer the agent showed: the page that shows that answer alone
 // (packages/ui/src/client/chat/answer-page.tsx), opened in a headless browser as the person.
-import type { ShownAnswer } from "../chat/conversation-schema.ts";
+import { type ShownAnswer, ANSWER } from "./answer.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { needsWebServer } from "../kept.ts";
-import { ANSWER } from "./answer.ts";
 import { capturePage } from "./render.ts";
 
 const NO_PNG =

@@ -4,7 +4,7 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
 import type { ModelCube, ModelMember } from "../model/model.ts";
-import type { Calculation } from "./listed.ts";
+import type { Calculation } from "../model/metric-result.ts";
 
 /** A rolling window as the model writes it, such as { trailing: 7 day, offset: start }. */
 const Window = Type.Object({

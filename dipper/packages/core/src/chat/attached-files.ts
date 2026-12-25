@@ -10,9 +10,7 @@ import { Value } from "typebox/value";
 import { privateDirectory, readPrivateText } from "../private-files.ts";
 import { ifMissing } from "../errors.ts";
 import { personKey } from "../access/person.ts";
-
-/** What an attached file's ID looks like. Nothing else is read as one, so it can't name a path. */
-export const FILE_ID = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
+import { FILE_ID } from "../dbt/seed-csv.ts";
 
 /** Who may read a file: the person who attached it, in the conversation they attached it to. */
 interface FileOwner {

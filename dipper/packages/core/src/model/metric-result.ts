@@ -3,10 +3,24 @@
 import Type, { type Static } from "typebox";
 import { AppId, Change, DatasetResult, Period } from "@dipper/contracts";
 import { BETTER } from "../cube/schema.ts";
-import { Calculation } from "../cubes/listed.ts";
 
 /** The icon of a metric whose definition names none: a chart line. */
 export const DEFAULT_METRIC_ICON = "chart-line";
+
+export const Calculation = Type.Object({
+  aggregation: Type.String({
+    description:
+      "How Cube works it out over rows, as the model says it, such as sum, count, count_distinct, or number for a metric calculated from other metrics.",
+  }),
+  sql: Type.Optional(Type.String({ description: "What it adds up or works out, in SQL." })),
+  filters: Type.Optional(
+    Type.Array(Type.String(), { description: "The SQL conditions a row must meet to count." }),
+  ),
+  rollingWindow: Type.Optional(
+    Type.String({ description: "The window it adds up over each date, such as trailing 7 day." }),
+  ),
+});
+export type Calculation = Static<typeof Calculation>;
 
 const SplitBy = Type.Object({
   name: Type.String({

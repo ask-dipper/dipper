@@ -2,24 +2,10 @@
 // (concept/interface.md#data-page).
 import Type, { type Static } from "typebox";
 import { StoredLookups } from "../model/lookups.ts";
+import { Calculation } from "../model/metric-result.ts";
 
 /** The icon of a cube whose definition names none: a box. */
 export const DEFAULT_CUBE_ICON = "box";
-
-export const Calculation = Type.Object({
-  aggregation: Type.String({
-    description:
-      "How Cube works it out over rows, as the model says it, such as sum, count, count_distinct, or number for a metric calculated from other metrics.",
-  }),
-  sql: Type.Optional(Type.String({ description: "What it adds up or works out, in SQL." })),
-  filters: Type.Optional(
-    Type.Array(Type.String(), { description: "The SQL conditions a row must meet to count." }),
-  ),
-  rollingWindow: Type.Optional(
-    Type.String({ description: "The window it adds up over each date, such as trailing 7 day." }),
-  ),
-});
-export type Calculation = Static<typeof Calculation>;
 
 export const CubeColumn = Type.Object({
   name: Type.String({ description: "The name to use in a query, such as orders.sales_channel." }),
