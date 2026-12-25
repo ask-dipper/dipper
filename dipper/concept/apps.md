@@ -89,7 +89,7 @@ A flat list of components on a grid of 12 columns and 20-pixel rows. Each compon
 - Cmd/Ctrl+Z, and Undo in the app's heading beside Review, undo the person's own most recent change. Review still undoes any one change ([edit lifecycle](edit-lifecycle.md)).
 - When the grid is narrow, the components stack in one column, in the file's order, at their own heights.
 - A move or a resize always applies on top of someone else's edit, since placing can't fail, so edits made at the same time compose, and undo works through the op log.
-- Ops and Pi Durable already handle edits made at the same time, so there is no shared-editing library such as Yjs or Automerge.
+- Ops and draft versions already handle edits made at the same time, so there is no shared-editing library such as Yjs or Automerge.
 - An app can instead fill the page with one component, which has no `at`. It has nothing to drag or resize, but editing turns on all the same for its [hand edits](#hand-edits).
 
 ## Hand edits

@@ -6,7 +6,6 @@
 | No subagents | None built in; parallel tool calls run as separate durable tasks |
 | One chat across surfaces | Multiple clients attach to a conversation and can steer it |
 | Context awareness | A prompt section injects the page the person is on (title and address) and, on an app, the active hub, app, input values, and selected component; another gives the time and time zone |
-| Drafts | Typed documents committed atomically with the transcript |
 | Governance | Enforced in commands; `beforeTool` hooks add agent confirmations |
 | Crash safety | Checkpointed tasks; reads replay, interrupted writes are reported to the AI model |
 
