@@ -7,6 +7,7 @@ import { runId, start } from "../work/runs.ts";
 import { isOver } from "../work/schema.ts";
 import type { Kernel } from "../work/types.ts";
 import { memoOf, originOf } from "./history.ts";
+import { settleEarlier } from "./look-again.ts";
 import { ROUTINE_TASK, type Routine, type RoutineWork } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
 
@@ -114,6 +115,7 @@ async function attend(parts: DueParts, routine: Routine): Promise<string | undef
     }
     return undefined;
   }
+  await settleEarlier(kernel, parts.store, routine);
   const input: RoutineWork = {
     ...{ routine: id, at: at.toISOString() },
     ...(message === undefined ? {} : { message }),

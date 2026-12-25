@@ -1,8 +1,12 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { openSchedule, runCommand, type Context } from "@dipper/core";
 import { InboxItem } from "@dipper/core/browser";
-import { expect, it, onTestFinished } from "bun:test";
-import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
+import { describe, expect, it, onTestFinished } from "bun:test";
+import {
+  fauxAssistantMessage,
+  fauxToolCall,
+  type FauxResponseStep,
+} from "@earendil-works/pi-ai/providers/faux";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { CONFIG, MAYA, SAM, open, Started, Sent, Waited } from "../test/conversation.ts";
@@ -62,8 +66,11 @@ it("can send without asking with a chat grant covering the whole audience", asyn
   expect(await stores.inbox.list(SAM)).toHaveLength(1);
 });
 
+type Session = Awaited<ReturnType<typeof open>>;
+type Runs = Pick<Session["agent"], "routineRunner">;
+
 /** The timers of the web server this agent runs in, and its loop that does work that is due. */
-function serving({ agent, stores }: Pick<Awaited<ReturnType<typeof open>>, "agent" | "stores">) {
+function serving({ agent, stores }: Pick<Session, "stores"> & { agent: Runs }) {
   const passes = openSchedule(CONFIG, stores, {
     agent: async () => Promise.resolve({ routineRunner: agent.routineRunner }),
     report: (_pass, error) => {
@@ -71,8 +78,9 @@ function serving({ agent, stores }: Pick<Awaited<ReturnType<typeof open>>, "agen
     },
   });
   const worker = passes.startWork();
-  onTestFinished(async () => worker.stop(1000));
-  return passes;
+  const stop = async () => worker.stop(1000);
+  onTestFinished(stop);
+  return { ...passes, stop };
 }
 
 /** Waits for the kernel's loop, which looks each second. */
@@ -161,6 +169,66 @@ it("shows the starting message and asks on a message run even with a standing gr
   expect(renewed).toMatchObject({ needsAnswer: true, unread: true, done: false });
   expect(await stores.routines.runs(id, { limit: 10 })).toHaveLength(1);
   expect(await stores.inbox.list(SAM)).toHaveLength(1); // The one Sam sent.
+});
+
+describe("a routine that was answered around a restart", () => {
+  const Runs = Type.Array(
+    Type.Object({ outcome: Type.String(), summary: Type.Union([Type.String(), Type.Null()]) }),
+  );
+  const done = (summary: string) =>
+    fauxAssistantMessage(`Done.\n<routine-summary>${summary}</routine-summary>`);
+
+  /** A routine that waits for its owner, on a server that never hears of a turn that ends. */
+  async function asking(responses: FauxResponseStep[]) {
+    const asks = messageSteps(["@dev"]).slice(0, -1);
+    const session = await open({ responses: [...asks, ...responses] });
+    const { agent, stores, run } = session;
+    const deaf = {
+      ...agent.routineRunner,
+      turnEnds: async () => new Promise<void>(() => undefined),
+    };
+    const server = serving({ agent: { routineRunner: deaf }, stores });
+    const { id, conversation } = await run(
+      "routine.create",
+      { name: "Check", prompt: "Tell Dev.", schedule: "0 9 * * 1" },
+      Type.Object({ id: Type.String(), conversation: Type.String() }),
+    );
+    expect((await runCommand("routine.run", { id }, session.context)).ok).toBe(true);
+    await waitForApproval(session, id);
+    const { questions, cursor } = await run("conversation.wait", { conversation }, Waited);
+    const answers = [{ question: 0, picked: ["Allow"] }];
+    const reply = { conversation, questionsId: questions[0]?.id, answers };
+    return {
+      ...{ ...session, id, server },
+      answer: async () => {
+        expect((await runCommand("conversation.answer", reply, session.context)).ok).toBe(true);
+        await run("conversation.wait", { conversation, after: cursor }, Waited);
+      },
+      runs: async () => run("routine.runs", { id }, Runs),
+    };
+  }
+
+  it("says how it went as soon as its turn ends", async () => {
+    const { agent, stores, server, answer, runs } = await asking([done("one")]);
+    await server.stop();
+    serving({ agent, stores });
+    await sleep(200);
+    await answer();
+    await until(async () => (await runs())[0]?.outcome === "ran");
+    expect(await runs()).toMatchObject([{ outcome: "ran", summary: "one" }]);
+  });
+
+  it("keeps its own result when it runs again before anyone looked", async () => {
+    const { answer, runs, id, context } = await asking([done("one"), done("two")]);
+    await answer();
+    expect(await runs()).toMatchObject([{ outcome: "waiting" }]);
+    expect((await runCommand("routine.run", { id }, context)).ok).toBe(true);
+    await until(async () => (await runs()).length === 2);
+    expect(await runs()).toMatchObject([
+      { outcome: "ran", summary: "two" },
+      { outcome: "ran", summary: "one" },
+    ]);
+  });
 });
 
 it("an approved investigation keeps the coworker's words separate, links only its owner and asks even with a send grant", async () => {

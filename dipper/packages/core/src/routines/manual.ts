@@ -11,6 +11,7 @@ import type { Run } from "../work/schema.ts";
 import { advance } from "../work/steps.ts";
 import { ownedRoutine, routinesOf } from "./lifecycle.ts";
 import { memoOf, originOf } from "./history.ts";
+import { settleEarlier } from "./look-again.ts";
 import type { RoutineRunner } from "./runner.ts";
 import {
   ROUTINE_TASK,
@@ -67,15 +68,22 @@ export async function runRoutineNow(context: Context, id: string): Promise<Routi
 }
 
 /** Starts the run the scheduler would, and moves it as far as its turn starting. */
-async function startNow(context: Context, { id }: Routine, runner: RoutineRunner): Promise<string> {
+async function startNow(
+  context: Context,
+  routine: Routine,
+  runner: RoutineRunner,
+): Promise<string> {
+  const { id } = routine;
+  const store = routinesOf(context);
   const at = context.now().toISOString();
   const kernel = openWork(context, [
     routineTask({
-      store: routinesOf(context),
+      store,
       work: kept(context.work, "Work that waits is"),
       runner: async () => Promise.resolve(runner),
     }),
   ]);
+  await settleEarlier(kernel, store, routine);
   const input: RoutineWork = { routine: id, at, manual: true };
   const run = await refusing(
     start(kernel, callerOf(context), {
