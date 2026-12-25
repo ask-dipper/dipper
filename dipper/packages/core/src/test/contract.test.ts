@@ -9,7 +9,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { parse } from "yaml";
 import { OLDEST_TOOLKIT } from "../toolkit/releases.ts";
-import { contractProblems } from "./contract.ts";
+import { contractProblems, JOBS_SINCE } from "./contract.ts";
 import { releasedVersions, sortReleases, takeOutContract } from "./released-contracts.ts";
 
 const ROOT = fileURLToPath(new URL("../../../..", import.meta.url));
@@ -73,7 +73,7 @@ test("only a toolkit from before a job was added may lack it", async () => {
   const path = join(work, "without-job.json");
   const text = readFileSync(contractOf(KNOWN), "utf8");
   writeFileSync(path, text.replaceAll('"source_drop": {', '"source_remove": {'));
-  const since = { source_drop: "8.3.0", source_table_empty: "9.0.0" };
+  const since = { ...JOBS_SINCE, source_drop: "8.3.0" };
   const missing = "It has no source_drop job.";
   expect(await contractProblems(path, "8.2.0", since)).toEqual([]);
   expect(await contractProblems(path, "8.3.0", since)).toContain(missing);

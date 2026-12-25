@@ -253,6 +253,7 @@ const WORDS: Readonly<Record<string, Words>> = {
     "Looked up what a source could load",
     "Looking up what a source could load",
   ],
+  "source.table.key.check": ["Started a key check", "Starting a key check"],
   "source.set": ["Changed a source's settings", "Changing a source's settings"],
   "source.table.set": ["Changed a table's settings", "Changing a table's settings"],
   "source.table.add": ["Added a table to a source", "Adding a table to a source"],

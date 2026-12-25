@@ -252,6 +252,7 @@ import {
   sourceTableEmptyPreview,
   sourceTableEmptyStatus,
 } from "./commands/source-table-empty.ts";
+import { sourceTableKeyCheck } from "./commands/source-table-key.ts";
 import { sourceTables } from "./commands/source-tables.ts";
 import { sourceAdd, sourceKeyForm, sourceList, sourceScheduleAdd } from "./commands/sources.ts";
 import { inboxCommands } from "./commands/inbox.ts";
@@ -527,6 +528,7 @@ export const commands: readonly Command[] = [
   sourceKeyRemove,
   sourceAdd,
   sourceTableOptions,
+  sourceTableKeyCheck,
   sourceSet,
   sourceTableSet,
   sourceTableAdd,
