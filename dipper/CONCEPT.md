@@ -109,6 +109,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Custom apps](concept/custom-apps.md) | Full-page bespoke UI, isolated runtime, shared app tables, on-demand Python, and host-owned approvals |
 | | [Custom components](concept/custom-components.md) | A card in a grid app drawn by its own code, with the app's data, filters, and downloads |
 | | [Custom code](concept/custom-code.md) | The packages, styles, and limits of the code in custom apps and components |
+| | [Notebooks](concept/notebooks.md) | An analysis over cubes, warehouse tables and Python: its steps, how they run, who sees them |
 | | [Themes](concept/themes.md) | The palette, series colors, validation |
 | | [Edit lifecycle](concept/edit-lifecycle.md) | Drafts, publish, drift, history |
 | | [Access](concept/access.md) | Roles (viewer, editor, developer, admin), groups, `access.yaml`, column rules in Cube, Restricted and Workspace visibility |

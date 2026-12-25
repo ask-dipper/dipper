@@ -1,0 +1,84 @@
+import { describe, expect, it } from "bun:test";
+import type { App, Component } from "@dipper/core/browser";
+import { codeOf, stepsOf, withEveryStep } from "./steps.ts";
+
+const RAW = { source: "warehouse", sql: "select 1 as n" } as const;
+const over = (name: string) =>
+  ({ source: "derived", sql: `select sum(n) as total from ${name}` }) as const;
+
+const note = (id: string, y: number): Component => ({
+  id,
+  type: "markdown",
+  text: id,
+  at: { x: 0, y, w: 12, h: 4 },
+});
+const chart = (id: string, dataset: string, y: number): Component => ({
+  id,
+  type: "table",
+  dataset,
+  at: { x: 0, y, w: 12, h: 12 },
+});
+
+const notebook = (datasets: App["datasets"], layout: Component[]): App => ({
+  id: "refunds",
+  title: "Refunds",
+  notebook: true,
+  ...(datasets === undefined ? {} : { datasets }),
+  layout,
+});
+
+const names = (app: App) =>
+  stepsOf(app).map((step) =>
+    step.kind === "text"
+      ? step.component.id
+      : `${step.name}: ${step.components.map(({ id }) => id).join(", ")}`,
+  );
+
+describe("stepsOf", () => {
+  it("follows the page from top to bottom, each step after those it reads", () => {
+    const app = notebook({ raw: RAW, total: over("raw"), unused: RAW }, [
+      note("caveat", 40),
+      chart("total_table", "total", 10),
+      note("answer", 0),
+    ]);
+    expect(names(app)).toEqual([
+      "answer",
+      "raw: raw rows",
+      "total: total_table",
+      "caveat",
+      "unused: unused rows",
+    ]);
+  });
+
+  it("puts every component of a dataset in its one step", () => {
+    const app = notebook({ raw: RAW }, [chart("first", "raw", 0), chart("second", "raw", 20)]);
+    expect(names(app)).toEqual(["raw: first, second"]);
+  });
+
+  it("gives the page a component to read each step by, and the same steps again", () => {
+    const app = notebook({ raw: RAW, total: over("raw"), unused: RAW }, [
+      note("answer", 0),
+      chart("total_table", "total", 10),
+    ]);
+    const steps = ["answer", "raw: raw rows", "total: total_table", "unused: unused rows"];
+    expect(names(app)).toEqual(steps);
+    expect(names(withEveryStep(app))).toEqual(steps);
+  });
+});
+
+describe("codeOf", () => {
+  it("writes a metrics step as what it asks for", () => {
+    const dataset = {
+      measures: ["orders.count"],
+      timeDimension: {
+        dimension: "orders.ordered_at",
+        granularity: "week",
+        dateRange: "last 90 days",
+      },
+    } as const;
+    expect(codeOf({ ...dataset, measures: [...dataset.measures] })).toEqual({
+      text: "Metrics: orders.count\nDates: orders.ordered_at, week, last 90 days",
+      sql: false,
+    });
+  });
+});

@@ -674,6 +674,12 @@ export async function publishAppDraft(
   const checked = await openAppDraft(context, id, { change: true });
   mustBeAt(id, checked.stored, expected, { action: "publish", readWith: "app.draft.get" });
   const draft = draftIn(checked);
+  if (checked.app.notebook === true) {
+    throw new CommandError(
+      "invalid_input",
+      "A notebook can't be published yet, since nothing decides which of its columns other people may see. Only developers who can open its draft see it.",
+    );
+  }
   const { state, app, text, files } = await checkedState(context, checked, draft);
   requireUse(draft, state.files, files, checked.code);
   const all = { ...(await publishedCode(context.repoDir, app)), ...files };

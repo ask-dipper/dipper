@@ -65,6 +65,8 @@ export interface BrowserOptions {
   readonly replies?: readonly (ScriptedReply | (() => ScriptedReply))[];
   /** Custom repo copy for tests that mutate files, instead of the shared stack repo. */
   readonly repoDir?: string;
+  /** Keep Dipper's files where the stack's Cube reads drafts from, for a test that has it run one. */
+  readonly cubeDrafts?: boolean;
 }
 
 function cookieEmail(cookie: string | undefined): string | undefined {
@@ -146,7 +148,7 @@ export async function copyAcmeRepo(): Promise<string> {
 export async function openBrowser(options: BrowserOptions): Promise<BrowserSession> {
   const stack = readTestStack();
   const repoDir = options.repoDir ?? stack.repoDir;
-  const dataDir = await tempFolder();
+  const dataDir = (options.cubeDrafts === true ? stack.dataDir : undefined) ?? (await tempFolder());
 
   const signIn = fakeSignIn({
     methods: ["email"],

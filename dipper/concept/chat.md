@@ -73,6 +73,7 @@ Under the newest reply, once it has ended and has shown a chart, a table, or a n
 
 - **Alert me** sends "Alert me when this changes. Ask me what to watch for."
 - **Repeat this…** sends "Run this again on a schedule. Ask me how often." It names no cadence: the agent asks, as for any [routine](routines.md).
+- **Keep as a notebook**, for developers, sends "Keep this as a notebook I can rerun." The agent rebuilds the answer's queries and scripts as a [notebook](notebooks.md)'s steps, runs them and checks them against the answer.
 - **Save as a skill**, for admins and developers, who write [skills](skills.md#who-writes-them), sends "Save this as a skill."
 - Which buttons show is a rule on the conversation and the person's role. No AI model chooses them. Add to app stays in the answer's "⋯" menu.
 

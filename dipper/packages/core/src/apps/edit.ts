@@ -30,6 +30,7 @@ const KEY_ORDER = [
   "locked",
   "archived",
   "access",
+  "notebook",
   "inputs",
   "datasets",
   "layout",

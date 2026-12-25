@@ -9,6 +9,7 @@ import {
   type Input,
   NAME_LENGTH,
   isDerived,
+  isPython,
   segmentOptions,
   upstreamsOf,
   upstreamTables,
@@ -106,8 +107,11 @@ function redirect(
     return dataset;
   }
   const now = Object.fromEntries(moved.map(({ alias, after }) => [alias, after]));
-  if (dataset.source === "function") {
+  if (isPython(dataset)) {
     return { ...dataset, tables: { ...dataset.tables, ...now } };
+  }
+  if (dataset.source === "warehouse") {
+    return dataset;
   }
   const { sources: previous, ...rest } = dataset;
   const sources = Object.entries({ ...previous, ...now }).filter(([alias, to]) => alias !== to);
@@ -115,7 +119,7 @@ function redirect(
 }
 /** The datasets a derived dataset names itself, rather than through its SQL. */
 const namedSources = (dataset: DerivedDataset): string[] =>
-  Object.values(dataset.source === "function" ? dataset.tables : (dataset.sources ?? {}));
+  Object.values(isPython(dataset) ? dataset.tables : "sources" in dataset ? dataset.sources : {});
 // Only the top-level conjunction is unordered. Keep nested predicates intact.
 function comparable(dataset: Dataset) {
   if (isDerived(dataset) || !dataset.filters) {

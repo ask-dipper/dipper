@@ -14,6 +14,7 @@ const PERSON: DockPerson = {
   editor: false,
   copyId: false,
   writesSkills: false,
+  makesNotebooks: false,
   pins: { pinned: [], recent: [] },
 };
 

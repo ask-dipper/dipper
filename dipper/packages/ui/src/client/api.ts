@@ -792,6 +792,13 @@ export const api = {
   getStack: async (): Promise<StackInfo> => run("stack.get", {}, StackInfo),
   calendar: async (): Promise<CalendarResult> => run("calendar.get", {}, CalendarResult),
   runDataset,
+  /** Runs a notebook's step, or all of them, in its draft. */
+  runNotebook: async (app: string, step?: string): Promise<unknown> =>
+    run(
+      "notebook.run",
+      { app, draft: true, ...(step === undefined ? {} : { step }) },
+      Type.Object({ ran: Type.Array(Type.String()) }),
+    ),
   listSplitDimensions: async (
     app: string,
     dataset: string,

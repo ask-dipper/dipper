@@ -88,6 +88,10 @@ function rewriteDataset(
   if (inputRenames.size === 0 && datasetRenames.size === 0) {
     return dataset;
   }
+  // A dashboard takes neither of a notebook's own kinds, and a notebook's are never copied from.
+  if (dataset.source === "warehouse" || dataset.source === "python") {
+    return dataset;
+  }
   if (dataset.source === "function") {
     return renameFunctionReads(dataset, inputRenames, datasetRenames);
   }

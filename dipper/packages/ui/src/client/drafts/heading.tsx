@@ -30,7 +30,9 @@ interface DraftHeadingProps {
 const whoSees = (view: DraftView): string =>
   view.published
     ? "You’re looking at the draft. Viewers see the published app."
-    : "This app isn’t published yet. Only editors see it.";
+    : view.app?.notebook === true
+      ? "A notebook isn’t published yet. Only its owner sees it."
+      : "This app isn’t published yet. Only editors see it.";
 
 /** How many changes the draft holds, and when and by whom the last was made, with no full stop. */
 function draftSummary(view: DraftView, timezone: string): string {
@@ -129,7 +131,9 @@ function DraftHeading(props: DraftHeadingProps): ReactNode {
           Review
         </Button>
         {toggle}
-        {view.can.edit ? <Publish view={view} actions={actions} onReview={review} /> : null}
+        {view.can.edit && view.app?.notebook !== true ? (
+          <Publish view={view} actions={actions} onReview={review} />
+        ) : null}
         {reviewing ? (
           <Review
             view={view}

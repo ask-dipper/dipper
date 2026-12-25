@@ -30,6 +30,7 @@ import { ArchivedRestore } from "../../states/archived.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import type { Setting } from "../../states/opening.tsx";
 import { AppHeading } from "./app-heading.tsx";
+import { NotebookPage } from "./notebook-page.tsx";
 import { AppMenuProvider } from "../../app-menu/context.tsx";
 import { AppView } from "../../app-view/app-view.tsx";
 import { AppMenuItems } from "../../app-menu/items.tsx";
@@ -49,6 +50,7 @@ export type PageApi = AppApi &
     | "listApps"
     | "theme"
     | "calendar"
+    | "runNotebook"
     | "editWorkbook"
     | "refreshWorkbook"
   >;
@@ -300,6 +302,15 @@ function UnpublishedPage(props: DraftPageProps & { readonly id: string }): React
           timezone={page.timezone}
           draft={draft}
           api={api}
+        />
+      ) : drawn?.notebook === true ? (
+        <NotebookPage
+          app={drawn}
+          draft={draft}
+          title={title}
+          heading={heading}
+          api={api}
+          {...page}
         />
       ) : (
         <Drafted

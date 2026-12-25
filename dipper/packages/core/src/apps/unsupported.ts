@@ -7,7 +7,7 @@ const Entries = Type.Record(Type.String(), Type.Unknown());
 const Sourced = Type.Object({ source: Type.String() });
 const TableInput = Type.Object({ type: Type.Literal("table") });
 /** The sources Dipper runs. Provisional and MCP datasets come later. */
-const SOURCES = new Set(["cube", "derived", "function"]);
+const SOURCES = new Set(["cube", "derived", "function", "python", "warehouse"]);
 const Parts = Type.Object({
   inputs: Type.Optional(Entries),
   datasets: Type.Optional(Entries),
