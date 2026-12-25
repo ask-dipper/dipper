@@ -54,7 +54,12 @@ const api = sampleApi({
   appHistory: async () => Promise.resolve(VERSIONS),
 });
 const ignore = (): void => undefined;
-const callbacks = { onChanged: ignore, onPinned: ignore, onArchived: ignore };
+const callbacks = {
+  onSet: async () => Promise.resolve(),
+  onChanged: ignore,
+  onPinned: ignore,
+  onArchived: ignore,
+};
 
 const meta = {
   title: "Shell/App menu/Dialogs",

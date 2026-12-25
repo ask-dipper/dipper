@@ -4,7 +4,7 @@
 import type { AlertRun, AlertView } from "@dipper/core/browser";
 import { Dipping } from "../../states/dipping.tsx";
 import { checkValues, pathOf } from "@dipper/core/browser";
-import { useCallback, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import {
   Table,
   TableBody,
@@ -14,11 +14,11 @@ import {
   TableRow,
 } from "../../../vendor/shadcn/table.tsx";
 import { Delivery } from "../../components/alert/delivery.tsx";
-import { useAction } from "../../data/action.ts";
+import { useLoadSaves } from "../../data/ahead.ts";
 import { Problem } from "../../states/problem.tsx";
 import { api } from "../../api.ts";
 import { Loaded } from "../../states/loaded.tsx";
-import { useLoad } from "../../data/load.ts";
+import { errorMessage, useLoad } from "../../data/load.ts";
 import { Link } from "../../navigation/router.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { useClock, type Clock } from "../../data/clock.ts";
@@ -33,8 +33,10 @@ export function AlertPage({
   readonly id: string;
   readonly me?: string | null;
 }): ReactNode {
-  const alert = useLoad(useCallback(async () => api.getAlert(id), [id]));
-  const action = useAction({ again: true });
+  const { load: alert, send } = useLoadSaves(
+    useLoad(useCallback(async () => api.getAlert(id), [id])),
+  );
+  const [problem, setProblem] = useState<string>();
   const runs = useLoad(useCallback(async () => api.alertRuns(id), [id]));
   const clock = useClock(api);
   usePageTitle(alert.state === "loaded" ? `${alert.value.name} · Alerts` : "Alerts");
@@ -50,18 +52,21 @@ export function AlertPage({
         {(found) => (clock === undefined ? null : <About alert={found} clock={clock} />)}
       </Loaded>
       {alert.state === "loaded" && me?.toLowerCase() === alert.value.owner ? (
-        <fieldset disabled={action.busy} className={`${CARD} px-6 py-4`}>
+        <div className={`${CARD} px-6 py-4`}>
           <Delivery
             value={alert.value.channel}
             onChange={(channel) => {
-              action.run(async () => {
-                const saved = await api.changeAlertDelivery(id, channel);
-                alert.change(() => saved);
+              setProblem(undefined);
+              send(
+                (now) => ({ ...now, channel }),
+                async () => api.changeAlertDelivery(id, channel),
+              ).catch((error: unknown) => {
+                setProblem(errorMessage(error));
               });
             }}
           />
-          <Problem text={action.problem} />
-        </fieldset>
+          <Problem text={problem} />
+        </div>
       ) : null}
       <section aria-label="Runs" className={`${CARD} flex flex-col gap-3 px-6 py-5`}>
         <header className="flex flex-col gap-0.5">

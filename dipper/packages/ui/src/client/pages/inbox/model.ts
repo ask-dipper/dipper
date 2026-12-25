@@ -1,4 +1,4 @@
-import type { InboxItem, InboxRow } from "@dipper/core/browser";
+import type { InboxItem, InboxMark, InboxRow } from "@dipper/core/browser";
 import { ApiError } from "../../response.ts";
 import { hasCode } from "../../data/load.ts";
 import type { Api } from "../../api.ts";
@@ -17,6 +17,7 @@ export interface Reader {
 export type View = "inbox" | "done";
 export type OpenThread = (id: string | undefined) => void;
 export type Update = (item: InboxItem) => void;
+export type Mark = (to: InboxMark) => Promise<void>;
 
 export const COLUMN = "mx-auto w-full max-w-[720px]";
 export function who(email: string, me: string): string {

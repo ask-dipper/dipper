@@ -9,7 +9,7 @@ import { Input } from "../../../vendor/shadcn/input.tsx";
 import type { Session } from "../../api.ts";
 import { Loaded } from "../../states/loaded.tsx";
 import type { PeopleCommands, Role } from "../../stack-api.ts";
-import { useAccessChanges, type Change } from "./access-changes.ts";
+import { useAccessChanges, type Change, type Draw } from "./access-changes.ts";
 import { BulkBar } from "./bulk-bar.tsx";
 import { ActionTable } from "../../components/action-table.tsx";
 import { SearchBox } from "../../components/search-box.tsx";
@@ -27,7 +27,7 @@ interface PeopleProps {
 const ADD_PERSON = ["add person"];
 
 export function PeopleSection({ api, session }: PeopleProps): ReactNode {
-  const { load, problem, change, busy } = useAccessChanges(api);
+  const { load, problem, change, draw, busy } = useAccessChanges(api);
   return (
     <SettingsPanel
       title="People"
@@ -43,7 +43,13 @@ export function PeopleSection({ api, session }: PeopleProps): ReactNode {
       <Section title="Everyone">
         <Loaded load={load}>
           {(access) => (
-            <Everyone access={access} me={session.current} problem={problem} change={change} />
+            <Everyone
+              access={access}
+              me={session.current}
+              problem={problem}
+              change={change}
+              draw={draw}
+            />
           )}
         </Loaded>
       </Section>
@@ -56,9 +62,10 @@ interface EveryoneProps {
   readonly me: string | null;
   readonly problem: string | undefined;
   readonly change: Change;
+  readonly draw: Draw;
 }
 
-function Everyone({ access, me, problem, change }: EveryoneProps): ReactNode {
+function Everyone({ access, me, problem, change, draw }: EveryoneProps): ReactNode {
   const [typed, setTyped] = useState("");
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const wanted = typed.trim().toLowerCase();
@@ -78,7 +85,7 @@ function Everyone({ access, me, problem, change }: EveryoneProps): ReactNode {
           access={access}
           people={selected}
           me={me}
-          change={change}
+          draw={draw}
           onClear={() => {
             setTicked(new Set());
           }}
@@ -96,6 +103,7 @@ function Everyone({ access, me, problem, change }: EveryoneProps): ReactNode {
             access={access}
             self={person.email.toLowerCase() === me?.toLowerCase()}
             change={change}
+            draw={draw}
             ticked={ticked.has(person.email)}
             onTick={tick}
           />

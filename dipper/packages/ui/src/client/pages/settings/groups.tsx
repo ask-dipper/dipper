@@ -9,7 +9,7 @@ import { Input } from "../../../vendor/shadcn/input.tsx";
 import { Loaded } from "../../states/loaded.tsx";
 import type { Named, PeopleCommands } from "../../stack-api.ts";
 import { ABOUT_LIMIT, About } from "./about.tsx";
-import { useAccessChanges, type Change } from "./access-changes.ts";
+import { useAccessChanges, type Change, type Draw } from "./access-changes.ts";
 import { Problem } from "../../states/problem.tsx";
 import { Tag } from "../../components/tag.tsx";
 import { Section, SettingsPanel } from "./parts.tsx";
@@ -17,7 +17,7 @@ import { NamedMenu, type NamedMenuProps } from "./named-menu.tsx";
 import { NAME, PickMany } from "./pick-many.tsx";
 
 export function GroupsSection({ api }: { readonly api: PeopleCommands }): ReactNode {
-  const { load, problem, change, busy, reload } = useAccessChanges(api);
+  const { load, problem, change, draw, busy, reload } = useAccessChanges(api);
   return (
     <SettingsPanel
       title="Groups and scopes"
@@ -29,11 +29,11 @@ export function GroupsSection({ api }: { readonly api: PeopleCommands }): ReactN
           <>
             <Section title="Groups">
               <NewNamed noun="group" change={change} busy={busy(newNamedKey("group"))} />
-              <Groups access={access} change={change} moves={{ api, onChanged: reload }} />
+              <Groups access={access} {...{ change, draw }} moves={{ api, onChanged: reload }} />
             </Section>
             <Section title="Scopes">
               <NewNamed noun="scope" change={change} busy={busy(newNamedKey("scope"))} />
-              <Scopes access={access} change={change} moves={{ api, onChanged: reload }} />
+              <Scopes access={access} {...{ change, draw }} moves={{ api, onChanged: reload }} />
             </Section>
           </>
         )}
@@ -45,18 +45,20 @@ export function GroupsSection({ api }: { readonly api: PeopleCommands }): ReactN
 interface GroupsProps {
   readonly access: AccessList;
   readonly change: Change;
+  readonly draw: Draw;
   /** What renaming and removing a group or a scope run, and what they call once done. */
   readonly moves: Pick<NamedMenuProps, "api" | "onChanged">;
 }
 
-function Groups({ access, change, moves }: GroupsProps): ReactNode {
+function Groups(props: GroupsProps): ReactNode {
+  const { access } = props;
   if (access.groups.length === 0) {
     return <p className="px-5 py-6 text-body text-fg-3">There are no groups yet.</p>;
   }
   return (
     <ul aria-label="Every group" className="divide-y">
       {access.groups.map((group) => (
-        <GroupEntry key={group.name} group={group} access={access} change={change} moves={moves} />
+        <GroupEntry key={group.name} {...props} group={group} />
       ))}
     </ul>
   );
@@ -84,6 +86,7 @@ function GroupEntry({ group, ...shared }: GroupsProps & { group: GroupMembers })
             held={group.scopes}
             disabled={false}
             change={shared.change}
+            draw={shared.draw}
           />
         </div>
       </Line>
@@ -132,7 +135,7 @@ interface EntryProps extends GroupsProps {
 
 /** One group or scope: its name on the left, and what it says and who has it on the right. */
 function Entry(props: EntryProps): ReactNode {
-  const { kind, entry, holders, note, children, access, change, moves } = props;
+  const { kind, entry, holders, note, children, access, draw, moves } = props;
   const { name, description, builtIn } = entry;
   const named: Named = { kind, name };
   return (
@@ -145,7 +148,7 @@ function Entry(props: EntryProps): ReactNode {
         {note === undefined ? null : <span className="text-caption text-fg-3">{note}</span>}
       </span>
       <div className="col-start-1 row-start-2 flex min-w-0 flex-col gap-3 md:col-start-2 md:row-start-1">
-        <About named={named} text={description} change={change} />
+        <About named={named} text={description} draw={draw} />
         {children}
       </div>
       <div className="col-start-2 row-start-1 md:col-start-3">

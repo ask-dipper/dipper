@@ -51,6 +51,7 @@ function OpenMenu({ app, pinned }: { app: MenuApp; pinned: boolean | undefined }
             <AppMenuItems
               app={app}
               pinned={pinned}
+              onSet={async () => Promise.resolve()}
               onChanged={ignore}
               onPinned={ignore}
               onArchived={ignore}

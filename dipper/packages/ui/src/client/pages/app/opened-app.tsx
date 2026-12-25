@@ -19,6 +19,8 @@ import {
   type DraftEnd,
   type DraftOnPage,
 } from "../../drafts/use-draft.ts";
+import { useSaves } from "../../data/ahead.ts";
+import { useAppAhead } from "../../data/app-edit.ts";
 import { drawKey } from "../../layout/edit/draw-key.ts";
 import { EditToggle, useEditMode } from "../../layout/edit/mode.tsx";
 import { WorkbookPage, workbookDisplay } from "../../workbook/page.tsx";
@@ -229,7 +231,8 @@ function LivePageBody({
  */
 function LivePage(props: LivePageProps): ReactNode {
   const { app, draft: start, api, reopen, ...page } = props;
-  const [settings, setSettings] = useState<MenuApp>(() => menuOf(app));
+  const [saved, setSettings] = useState<MenuApp>(() => menuOf(app));
+  const { shown: settings, send } = useSaves(saved, setSettings);
   useSettingsFollowWrites(api, app.id, setSettings);
   const pins = usePins(api);
   const onEnd = useDraftEnd(reopen, true);
@@ -257,6 +260,7 @@ function LivePage(props: LivePageProps): ReactNode {
       app={settings}
       pinned={pinned}
       current
+      onSet={send}
       onChanged={setSettings}
       onPinned={pins.setPinned}
       onArchived={setSettings}
@@ -343,9 +347,10 @@ function Drafted({ app, draft, editor, title, heading, api, ...page }: DraftedPr
     [view],
   );
   const [editing, setEditing] = useEditMode(editor, view !== undefined);
-  const editProps = editing ? { edit: actions.edit, editBatch: actions.editBatch } : {};
   const drawn = view?.app ?? undefined;
-  const shown = drawn ?? app;
+  const saved = drawn ?? app;
+  const { app: shown, edit } = useAppAhead(saved, actions.edit);
+  const editProps = editing ? { edit, editBatch: actions.editBatch } : {};
   // A component that fills the page has nothing to drag, but takes hand edits. Beside a draft's
   // Publish, Done is drawn quietly, so the page has one filled button.
   const toggle = (
@@ -382,6 +387,7 @@ function Drafted({ app, draft, editor, title, heading, api, ...page }: DraftedPr
         <AppView
           key={drawKey(shown)}
           app={shown}
+          saved={saved}
           api={drawn === undefined ? api : draftApi}
           {...changes}
           {...editProps}

@@ -1,6 +1,15 @@
-// What a move or a resize does to an app's blocks, free of YAML so the page can use it too.
+// What a move, a resize or a new component does to an app's blocks, free of YAML so the page can
+// use it too (preview.ts).
 
-import { place, type Block, type AppOp } from "@dipper/contracts";
+import {
+  freeSpot,
+  place,
+  usualSizeOf,
+  type AppOp,
+  type Block,
+  type Component,
+  type Request,
+} from "@dipper/contracts";
 
 /** A move or a resize: the ops that change only a component's place. */
 export type Placing = Extract<AppOp, { op: "layout.move" | "layout.resize" }>;
@@ -20,4 +29,19 @@ export function placedBy(blocks: readonly Block[], op: Placing): Block[] | undef
       ? { ...block, x: op.x, y: op.y }
       : { ...block, w: op.w ?? block.w, h: op.h ?? block.h };
   return place(blocks, changed);
+}
+
+/**
+ * The block a new component takes. With no place asked for it takes the first free one, and with
+ * no size its kind's usual one.
+ */
+export function newBlock(
+  blocks: readonly Block[],
+  component: Component,
+  request: Request = {},
+): Block {
+  const asked = { ...component.at, ...request };
+  const size = { ...usualSizeOf(component), ...asked };
+  const spot = asked.y === undefined ? freeSpot(blocks, size, asked.x) : { x: asked.x ?? 0 };
+  return { id: component.id, w: size.w, h: size.h, y: asked.y ?? 0, ...spot };
 }

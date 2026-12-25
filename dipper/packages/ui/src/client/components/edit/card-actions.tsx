@@ -1,6 +1,6 @@
 import type { Component } from "@dipper/core/browser";
 import { Copy, RotateCcw } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { update, type SendOp } from "../../data/app-edit.ts";
 import { DeleteComponent } from "./delete-component.tsx";
@@ -23,29 +23,20 @@ function resetFields(component: Component): Record<string, unknown> {
 export function CardActions({
   component,
   edit,
-  send,
 }: {
   component: Component;
   edit: SendOp;
-  send: SendOp;
 }): ReactNode {
-  const [busy, setBusy] = useState(false);
   const reset = resetFields(component);
   const { at, ...fields } = component;
   async function duplicate(): Promise<void> {
-    if (!at) {
-      return;
-    }
-    setBusy(true);
-    try {
+    if (at) {
       const id = `${component.type}_${crypto.randomUUID().replaceAll("-", "")}`;
-      await send({
+      await edit({
         op: "component.add",
         component: { ...fields, id },
         at: { ...at, y: at.y + at.h },
       });
-    } finally {
-      setBusy(false);
     }
   }
   const formatted = Object.keys(reset).length > 0;
@@ -55,7 +46,7 @@ export function CardActions({
   return (
     <div className="flex flex-wrap items-center gap-1 border-t pt-3">
       {at ? (
-        <Button size="sm" variant="ghost" disabled={busy} onClick={() => void duplicate()}>
+        <Button size="sm" variant="ghost" onClick={() => void duplicate()}>
           <Copy />
           Duplicate
         </Button>
@@ -68,7 +59,7 @@ export function CardActions({
       ) : null}
       {at ? (
         <div className={formatted ? "w-full border-t mt-2 pt-3" : "ml-auto"}>
-          <DeleteComponent component={component} edit={send} />
+          <DeleteComponent component={component} edit={edit} />
         </div>
       ) : null}
     </div>

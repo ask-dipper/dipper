@@ -6,7 +6,8 @@ import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
 import type { Holding } from "../../stack-api.ts";
-import type { Change } from "./access-changes.ts";
+import type { Draw } from "./access-changes.ts";
+import { holds, people as patchPeople } from "./access-patches.ts";
 import { roleOf, ROLES } from "./role-picker.tsx";
 
 export interface BulkBarProps {
@@ -15,7 +16,7 @@ export interface BulkBarProps {
   readonly people: readonly string[];
   /** The viewing person, whose own role nobody changes. */
   readonly me: string | null;
-  readonly change: Change;
+  readonly draw: Draw;
   readonly onClear: () => void;
 }
 
@@ -65,18 +66,18 @@ function Pick({ label, names, onPick }: PickProps): ReactNode {
   );
 }
 
-export function BulkBar({ access, people, me, change, onClear }: BulkBarProps): ReactNode {
+export function BulkBar({ access, people, me, draw, onClear }: BulkBarProps): ReactNode {
   const groups = access.groups.map(({ name }) => name);
   const scopes = access.scopes.map(({ name }) => name);
   const hold = (kind: Holding["kind"], on: boolean) => (name: string) => {
     const holding = { kind, name, people };
-    void change(["set holding", holding, on], async (api) => api.setHolding(holding, on));
+    draw(holds(holding, on), async (api) => api.setHolding(holding, on));
   };
   const setRole = (picked: string) => {
     const role = roleOf(picked);
     const others = people.filter((email) => email.toLowerCase() !== me?.toLowerCase());
     if (others.length > 0) {
-      void change(["people role", others, role], async (api) => api.changePeopleRole(others, role));
+      draw(patchPeople(others, { role }), async (api) => api.changePeopleRole(others, role));
     }
   };
   return (

@@ -14,7 +14,7 @@ import { Loaded } from "../../states/loaded.tsx";
 import { Problem } from "../../states/problem.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { Shared } from "./messages.tsx";
-import type { Reader, Update } from "./model.ts";
+import type { Mark, Reader, Update } from "./model.ts";
 
 const Private = lazy(async () => ({
   default: (await import("./private.tsx")).PrivateConversation,
@@ -23,7 +23,7 @@ const Private = lazy(async () => ({
 interface Actions {
   readonly onClose: () => void;
   readonly onMove: Update;
-  readonly moving: boolean;
+  readonly mark: Mark;
 }
 interface ThreadProps extends Actions {
   readonly id: string;
@@ -67,13 +67,14 @@ export function Thread({ id, reader, version, ...actions }: ThreadProps): ReactN
   );
 }
 
-function useRead({ item, reader, update }: DetailProps) {
+function useRead({ item, mark, update }: DetailProps) {
   const action = useAction({ again: true });
   const read = useRef(0);
   const { id, version, unread } = item;
   const change = async (to: boolean) => {
     read.current = version;
-    update(await reader.api.inboxMark({ id, version, unread: to }));
+    await mark({ id, version, unread: to });
+    update({ ...item, unread: to });
   };
   useEffect(() => {
     if (unread && read.current !== version && document.visibilityState !== "hidden") {
@@ -88,16 +89,12 @@ function useRead({ item, reader, update }: DetailProps) {
   };
 }
 
-function MoveButton({
-  item,
-  moving,
-  move,
-}: Pick<DetailProps, "item" | "moving"> & { readonly move: () => void }) {
+function MoveButton({ item, move }: Pick<DetailProps, "item"> & { readonly move: () => void }) {
   if (item.needsAnswer && !item.done) {
     return null;
   }
   return (
-    <Button variant="ghost" size="sm" disabled={moving} onClick={move}>
+    <Button variant="ghost" size="sm" onClick={move}>
       {item.done ? (
         <>
           <Undo2Icon /> Move to inbox
@@ -112,20 +109,20 @@ function MoveButton({
 }
 
 function Controls(props: DetailProps & { readonly markUnread: () => void }) {
-  const { item, moving, onMove, markUnread } = props;
+  const { item, onMove, markUnread } = props;
   const move = () => {
     onMove(item);
   };
   return (
     <div className="flex shrink-0 items-center gap-1">
-      <MoveButton {...{ item, moving, move }} />
+      <MoveButton {...{ item, move }} />
       <MoreMenu label="Item actions">
         <DropdownMenuItem className={MENU_ITEM} onSelect={markUnread}>
           <MailIcon />
           Mark unread
         </DropdownMenuItem>
         {item.needsAnswer && !item.done ? (
-          <DropdownMenuItem className={MENU_ITEM} disabled={moving} onSelect={move}>
+          <DropdownMenuItem className={MENU_ITEM} onSelect={move}>
             <CheckIcon />
             Move to Done without answering
           </DropdownMenuItem>

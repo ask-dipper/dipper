@@ -31,7 +31,7 @@ import { useGlide } from "./edit/glide.ts";
 import { InsertRows } from "./edit/insert.tsx";
 import { Handles } from "./edit/handles.tsx";
 import { Outline, SizeBadge } from "./edit/outline.tsx";
-import { usePending } from "./edit/pending.ts";
+import { tileKey } from "./edit/draw-key.ts";
 import { useGestures } from "./edit/use-gestures.ts";
 import { useKeys } from "./edit/use-keys.ts";
 import { heightOf, px } from "./edit/metrics.ts";
@@ -53,7 +53,7 @@ function laidOut(layout: App["layout"], edit: SendOp | undefined): ReactNode {
     return (
       <HandEdits edit={edit}>
         <div className="relative min-h-0 min-w-0 flex-1">
-          <ComponentView component={layout.fill} />
+          <ComponentView key={tileKey(layout.fill)} component={layout.fill} />
         </div>
       </HandEdits>
     );
@@ -164,15 +164,13 @@ interface GridProps {
 
 function Grid({ components, edit }: GridProps): ReactNode {
   const container = useRef<HTMLDivElement>(null);
-  const pending = usePending(components, edit);
-  const ops = edit === undefined ? undefined : pending.edit;
-  const { gesture, onPointerDown } = useGestures(container, pending.components, ops);
-  const drawn = useMemo(() => around(pending.components, gesture), [pending.components, gesture]);
+  const { gesture, onPointerDown } = useGestures(container, components, edit);
+  const drawn = useMemo(() => around(components, gesture), [components, gesture]);
   const held = gesture?.start.id;
   useGlide(container, drawn, held);
-  const keys = useKeys(container, pending.components, ops);
+  const keys = useKeys(container, components, edit);
   return (
-    <HandEdits edit={ops}>
+    <HandEdits edit={edit}>
       <div className="@container min-w-0 flex-1">
         <div
           ref={container}
@@ -184,7 +182,7 @@ function Grid({ components, edit }: GridProps): ReactNode {
           onKeyDown={keys.onKeyDown}
           onDoubleClick={keys.onDoubleClick}
         >
-          {ops && !gesture ? <InsertRows components={drawn} edit={ops} /> : null}
+          {edit && !gesture ? <InsertRows components={drawn} edit={edit} /> : null}
           {gesture === undefined ? null : (
             <Outline className={TILE} style={tileVars(gesture.target)} />
           )}
@@ -238,7 +236,7 @@ function Tile({ component, editable, held }: TileProps): ReactNode {
       className={TILE}
       style={at === undefined ? undefined : tileVars(at)}
     >
-      <Drawn component={component} />
+      <Drawn key={tileKey(component)} component={component} />
       {editable && at !== undefined ? (
         <Handles
           title={component.title ?? component.id}

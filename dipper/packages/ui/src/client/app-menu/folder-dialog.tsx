@@ -7,7 +7,7 @@ import { ActionDialog } from "../components/action-dialog.tsx";
 import { useLoad } from "../data/load.ts";
 import { Choice } from "../inputs/fields.tsx";
 import { Problem } from "../states/problem.tsx";
-import type { DialogProps } from "./types.ts";
+import { setAhead, type DialogProps, type MenuPatch } from "./types.ts";
 
 /** The longest folder name app.set takes. */
 export const MAX_FOLDER = 120;
@@ -43,8 +43,13 @@ function pickedOf(picked: string, typed: string, names: readonly string[]): stri
   return names.find((each) => each.toLowerCase() === name.toLowerCase()) ?? name;
 }
 
+/** Moves the app into the folder, or out of any for null. */
+const into =
+  (folder: string | null): MenuPatch =>
+  (app) => ({ ...app, folder: folder ?? undefined });
+
 export function FolderDialog(props: DialogProps): ReactNode {
-  const { app, api, callbacks, onClose, returnFocusTo } = props;
+  const { app, api, onClose, returnFocusTo } = props;
   const pickId = useId();
   const nameId = useId();
   const [picked, setPicked] = useState(app.folder === undefined ? NONE : `${IN}${app.folder}`);
@@ -62,8 +67,8 @@ export function FolderDialog(props: DialogProps): ReactNode {
       description="Everyone who can see the app finds it there on the Apps page. A folder doesn’t change who can see the app."
       submit={{ label: "Move", busy: "Moving…" }}
       disabled={next === "" || next === (app.folder ?? null)}
-      onSubmit={async () => {
-        callbacks.onChanged(await api.setAppFolder(app.id, next));
+      onSubmit={() => {
+        setAhead(props, into(next), async () => api.setAppFolder(app.id, next));
       }}
       onClose={onClose}
       returnFocusTo={returnFocusTo}

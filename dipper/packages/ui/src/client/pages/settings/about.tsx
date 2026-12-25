@@ -4,7 +4,8 @@ import { PencilIcon } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import type { Named } from "../../stack-api.ts";
-import type { Change } from "./access-changes.ts";
+import type { Draw } from "./access-changes.ts";
+import { describes } from "./access-patches.ts";
 import { TextArea } from "../../components/text-area.tsx";
 
 /** The most access.yaml takes for what a group or a scope says. */
@@ -13,10 +14,10 @@ export const ABOUT_LIMIT = 200;
 interface AboutProps {
   readonly named: Named;
   readonly text: string | undefined;
-  readonly change: Change;
+  readonly draw: Draw;
 }
 
-export function About({ named, text, change }: AboutProps): ReactNode {
+export function About({ named, text, draw }: AboutProps): ReactNode {
   const [draft, setDraft] = useState<string>();
   if (draft === undefined) {
     return (
@@ -41,7 +42,7 @@ export function About({ named, text, change }: AboutProps): ReactNode {
   const save = (): void => {
     const next = draft.trim();
     if (next !== "" && next !== text) {
-      void change(["describe", named, next], async (api) => api.describeNamed(named, next));
+      draw(describes(named, next), async (api) => api.describeNamed(named, next));
     }
     setDraft(undefined);
   };
