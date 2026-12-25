@@ -4,12 +4,12 @@ import io
 import json
 from pathlib import Path
 
-from dipper_data_core.functions.runtime import MOST_ROWS, Given, Returned, execute
 from dipper_data_core.sandbox.bridge import run
+from dipper_data_core.sandbox.function_run import MOST_ROWS, Given, Returned, execute
 from dipper_data_core.sandbox.pipe import End
 from pydantic import JsonValue, TypeAdapter
 
-CODE = "from dipper_data_core.functions.runtime import main\nmain()\n"
+CODE = "from dipper_data_core.sandbox.function_run import main\nmain()\n"
 SALES = {
     "columns": [
         {"name": "orders.day", "title": "Day", "type": "time"},
@@ -130,14 +130,14 @@ def test_a_mistake_in_the_file_shows_its_line(tmp_path: Path) -> None:
     assert error.done.error is not None
     assert 'File "workspace.f.py", line 2, in run' in error.done.error
     assert "ZeroDivisionError" in error.done.error
-    assert "runtime.py" not in error.done.error
+    assert "function_run.py" not in error.done.error
 
 
 def test_a_file_that_is_not_python_is_shown_where_it_breaks(tmp_path: Path) -> None:
     error = _end(tmp_path, "workspace.f", {"workspace.f": "def run():\n    boom(\n"})
     assert error.done.error is not None
     assert 'File "workspace.f.py", line 2' in error.done.error
-    assert "runtime.py" not in error.done.error
+    assert "function_run.py" not in error.done.error
 
 
 def test_a_long_table_comes_back_in_part_and_says_so(tmp_path: Path) -> None:

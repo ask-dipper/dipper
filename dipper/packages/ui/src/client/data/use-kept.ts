@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Load } from "../data/load.ts";
+import type { Load } from "./load.ts";
 
 /**
  * The last loaded value while a new one loads. An app's first edit starts its draft, which reads

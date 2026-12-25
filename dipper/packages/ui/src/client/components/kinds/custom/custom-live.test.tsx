@@ -13,10 +13,10 @@ import {
   openPage,
   result,
   setActive,
-} from "../../../test/client/custom-card.tsx";
-import { ApiError } from "../api.ts";
-import { navigate } from "../navigation/location.tsx";
-import { LOADING } from "../data/load.ts";
+} from "../../../../../test/client/custom-card.tsx";
+import { ApiError } from "../../../api.ts";
+import { navigate } from "../../../navigation/location.tsx";
+import { LOADING } from "../../../data/load.ts";
 
 beforeEach(openPage);
 afterEach(closePage);

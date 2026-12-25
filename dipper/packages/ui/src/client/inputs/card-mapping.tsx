@@ -2,8 +2,8 @@ import { inputLabel } from "@dipper/core/browser";
 import { useEffect, type ReactNode } from "react";
 import { ArrowLeftIcon, LockIcon } from "lucide-react";
 import { Button } from "../../vendor/shadcn/button.tsx";
+import { memberLabel } from "../data/member-label.ts";
 import { useCoverage, type Mapping, type Target } from "./coverage.tsx";
-import { memberLabel } from "../components/kinds/placeholder-labels.ts";
 import { usePage } from "../page.ts";
 import { Choice } from "./fields.tsx";
 

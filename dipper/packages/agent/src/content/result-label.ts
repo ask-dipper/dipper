@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import type { ToolExecutionResult, ToolHookCall } from "@earendil-works/pi-durable";
 import { escapeClosingTag, fieldsOf } from "@dipper/core";
-import { textBlocks } from "../content/blocks.ts";
+import { textBlocks } from "./blocks.ts";
 import { CODE_RUN, inputOf, QUERY, sourceOf, type Call } from "./command-names.ts";
 
 /** The name a call's result goes by in number tags, such as q3f9a1: short, and the same every time. */

@@ -4,12 +4,7 @@ import { CodeResult, DRAFT_KINDS } from "@dipper/core";
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
 import { fits, resultIn } from "../content/blocks.ts";
 import { scriptSteps } from "../conversations/script-steps.ts";
-import {
-  CODE_RUN,
-  PUBLISH_CUBE_DRAFTS,
-  sourceOf,
-  type Call,
-} from "../command-runtime/command-names.ts";
+import { CODE_RUN, PUBLISH_CUBE_DRAFTS, sourceOf, type Call } from "../content/command-names.ts";
 
 /** The commands whose results bring the batch tool. */
 const CUBE_DRAFTS = new Set([

@@ -5,7 +5,7 @@ import type { ToolExecutionResult } from "@earendil-works/pi-durable";
 import { failed, said, withText } from "../content/blocks.ts";
 import { withScriptCards } from "../conversations/script-cards.ts";
 import { lostSteps, scriptBlock } from "../conversations/script-steps.ts";
-import { keepStarted, type Ran } from "../follow/follow.ts";
+import { keepStarted, type Ran } from "../conversations/followed-runs.ts";
 import type { AgentContext, Runtime } from "../runtime.ts";
 import { checkAfter } from "./checked.ts";
 import { NO_IMAGES, SCREENSHOT, screenshotOutput, withDraftPictures } from "./screenshot.ts";

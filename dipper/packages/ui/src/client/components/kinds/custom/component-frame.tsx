@@ -2,8 +2,8 @@
 // the messages between it and the page. The frame has no network and no way to reach the page but
 // these messages, each of which is checked.
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from "react";
-import { cn } from "../../vendor/shadcn/utils.ts";
-import { pressOnPage } from "../custom-app/bridge.ts";
+import { cn } from "../../../../vendor/shadcn/utils.ts";
+import { pressOnPage } from "../../../browser/sandbox-events.ts";
 import { readMessage, type FrameMessage, type Offer } from "./messages.ts";
 import { changedParts, type Sent } from "./sent.ts";
 import { trackPresses, type Presses } from "./set-input.ts";

@@ -4,7 +4,7 @@
 import type { Component } from "@dipper/core/browser";
 import { StateOutlines } from "./metro-plot.tsx";
 import type { ReactNode } from "react";
-import { memberLabel } from "./placeholder-labels.ts";
+import { memberLabel } from "../../data/member-label.ts";
 
 type PlaceholderComponent = Extract<Component, { placeholder: unknown }>;
 

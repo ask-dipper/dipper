@@ -22,7 +22,7 @@ import { shownAfter, shownOf, type Called, type Ended } from "../conversations/s
 import type { Runtime } from "../runtime.ts";
 import { fromSnapshot, textEvents, type Streamed } from "./text.ts";
 import type { AgentEvent } from "../types.ts";
-import { CODE_RUN } from "../command-runtime/command-names.ts";
+import { CODE_RUN } from "../content/command-names.ts";
 
 const context = BACKGROUND_CONTEXT;
 
@@ -35,7 +35,7 @@ type Listener = (event: AgentEvent) => void;
 
 /**
  * Whether a tool result entry is a success, and its text blocks: the command's result as JSON,
- * between the blocks of the label every result gets (command-runtime/result-label.ts).
+ * between the blocks of the label every result gets (content/result-label.ts).
  */
 function resultOf(entry: EntryRecord | undefined): Ended {
   const message = entry?.model?.[0];

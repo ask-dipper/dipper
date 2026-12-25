@@ -15,7 +15,7 @@ const TABLE_ROWS = 200_000;
 
 type Row = QueryResult["rows"][number];
 
-/** A table as the sandbox takes it, a column at a time (dipper_data_core.functions.runtime). */
+/** A table as the sandbox takes it, a column at a time (dipper_data_core.sandbox.function_run). */
 interface Sent {
   readonly columns: { name: string; title: string; type: string }[];
   readonly values: Row[string][][];

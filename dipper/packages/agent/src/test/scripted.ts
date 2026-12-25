@@ -10,7 +10,7 @@ import {
   fauxProvider,
 } from "@earendil-works/pi-ai/providers/faux";
 import { dipperExtension } from "../extension.ts";
-import { sourceOf } from "../command-runtime/command-names.ts";
+import { sourceOf } from "../content/command-names.ts";
 import type { Agent } from "../agent.ts";
 import { testAgent, type TestAgentOptions } from "./fixtures.ts";
 

@@ -2,7 +2,7 @@
 // inputs, the draft's code, and the theme's chart colors, which their frames can't inherit.
 import type { DraftView } from "@dipper/core/browser";
 import { createContext, useContext } from "react";
-import type { ChangeInput } from "../data/use-inputs.ts";
+import type { ChangeInput } from "../../../data/use-inputs.ts";
 
 export interface CustomCards {
   /** Changes one input, as the filter bar does. */

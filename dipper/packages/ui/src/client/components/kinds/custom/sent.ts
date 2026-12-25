@@ -12,9 +12,9 @@ import {
   type OptionValue,
 } from "@dipper/core/browser";
 import { Value } from "typebox/value";
-import type { DatasetAnswer, Inputs } from "../api.ts";
-import type { Load } from "../data/load.ts";
-import type { Page } from "../page.ts";
+import type { DatasetAnswer, Inputs } from "../../../api.ts";
+import type { Load } from "../../../data/load.ts";
+import type { Page } from "../../../page.ts";
 
 type Dates = DatasetAnswer["current"]["dates"];
 type Rows = DatasetAnswer["current"]["rows"];

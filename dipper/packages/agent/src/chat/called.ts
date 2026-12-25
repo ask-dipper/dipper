@@ -3,7 +3,7 @@
 // (concept/sandbox.md).
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { CODE_RUN, sourceOf, type Call } from "../command-runtime/command-names.ts";
+import { CODE_RUN, sourceOf, type Call } from "../content/command-names.ts";
 import { McpToolUsed } from "../browser.ts";
 import type { Called } from "../conversations/shown.ts";
 

@@ -25,7 +25,7 @@ export function analysisFixture(): FunctionResult {
   };
 }
 
-/** The same result as the sandbox sends it (dipper_data_core.functions.runtime.Returned). */
+/** The same result as the sandbox sends it (dipper_data_core.sandbox.function_run.Returned). */
 export function returnedFixture(
   result: FunctionResult = analysisFixture(),
 ): Record<string, unknown> {

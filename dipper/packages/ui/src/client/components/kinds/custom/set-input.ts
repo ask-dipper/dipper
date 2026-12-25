@@ -2,8 +2,8 @@
 import { parseInput, type CustomComponent } from "@dipper/core/browser";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Value } from "typebox/value";
-import type { Inputs } from "../api.ts";
-import { usePage, type Page } from "../page.ts";
+import type { Inputs } from "../../../api.ts";
+import { usePage, type Page } from "../../../page.ts";
 import { useCustomCards } from "./context.ts";
 
 type Checked = { readonly value: unknown } | { readonly problem: string };

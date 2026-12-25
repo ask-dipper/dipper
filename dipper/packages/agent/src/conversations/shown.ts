@@ -1,5 +1,5 @@
 // What the chat shows of a successful call's result, read back out of the tool result's text
-// blocks (command-runtime/result-label.ts labels them). A live run (events.ts) and a reloaded conversation
+// blocks (content/result-label.ts labels them). A live run (events.ts) and a reloaded conversation
 // (history.ts) both read it here, so they always show the same things:
 // - what a function worked out (function.run);
 // - a chart or table the agent showed as an answer (concept/chat.md#answers);
@@ -19,13 +19,8 @@ import {
   type ChatStep,
 } from "@dipper/core";
 import { Compile } from "typebox/schema";
-import { CODE_RUN, PLAN, QUERY } from "../command-runtime/command-names.ts";
-import {
-  resultNameIn,
-  shownName,
-  tableKindOf,
-  type TableKind,
-} from "../command-runtime/result-label.ts";
+import { CODE_RUN, PLAN, QUERY } from "../content/command-names.ts";
+import { resultNameIn, shownName, tableKindOf, type TableKind } from "../content/result-label.ts";
 import { fits, resultIn } from "../content/blocks.ts";
 import {
   Plan,

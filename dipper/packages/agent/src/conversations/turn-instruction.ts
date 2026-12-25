@@ -3,8 +3,8 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { ConversationId, EntryId, EntryRecord, Harness } from "@earendil-works/pi-durable";
 import { entryById, newestFirst, type Transcript } from "../content/transcript.ts";
-import { followedSaidOf } from "../follow/followed-entry-data.ts";
-import { routineTurnOf } from "../routines/routine-entry-data.ts";
+import { followedSaidOf } from "./followed-entry-data.ts";
+import { routineTurnOf } from "./routine-entry-data.ts";
 import { messageDataOf } from "./message-entry.ts";
 
 interface Instruction {

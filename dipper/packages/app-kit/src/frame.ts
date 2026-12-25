@@ -1,5 +1,6 @@
 // The component's side of its frame: what it was sent, and what it tells the page. The page
-// (packages/ui/src/client/custom-component) checks everything that arrives here from the frame.
+// (packages/ui/src/client/components/kinds/custom) checks everything that arrives here from the
+// frame.
 import { fileOf } from "./offer.ts";
 import type { HostProps, OfferedDownload, PropsMessage } from "./types.ts";
 

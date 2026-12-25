@@ -4,10 +4,10 @@
 import type { Followed, FollowedEnd } from "@dipper/core";
 import type { EntryRecord } from "@earendil-works/pi-durable";
 import { Value } from "typebox/value";
-import { labeled } from "../command-runtime/result-label.ts";
+import { labeled } from "../content/result-label.ts";
 import { textBlocks } from "../content/blocks.ts";
-import { RUN_COMMAND } from "../command-runtime/command-names.ts";
-import { FollowedEntryData, FOLLOWED_ENTRY } from "./followed-entry-data.ts";
+import { RUN_COMMAND } from "../content/command-names.ts";
+import { FollowedEntryData, FOLLOWED_ENTRY } from "../conversations/followed-entry-data.ts";
 
 /** A followed run to announce. Only a run that disappeared has no report. */
 export interface Told {

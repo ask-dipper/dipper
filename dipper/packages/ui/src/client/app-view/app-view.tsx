@@ -15,7 +15,7 @@ import { useEvents } from "../data/use-events.ts";
 import { useGaps } from "../data/use-gaps.ts";
 import { useInputs, type ChangeInput } from "../data/use-inputs.ts";
 import { CoverageProvider } from "../inputs/coverage.tsx";
-import { CustomCardsProvider } from "../custom-component/context.ts";
+import { CustomCardsProvider } from "../components/kinds/custom/context.ts";
 import { EditProvider, type SendBatch, type SendOp } from "../data/app-edit.ts";
 import {
   DocumentModeToggle,
@@ -42,7 +42,10 @@ export interface AppViewProps {
   readonly onInputsChange?: (inputs: Inputs) => void;
   /** The components a draft changed, to mark. */
   readonly changed?: ReadonlySet<string> | undefined;
-  /** The code the draft changes, so its custom components draw it (custom-component/context.ts). */
+  /**
+   * The code the draft changes, so its custom components draw it
+   * (components/kinds/custom/context.ts).
+   */
   readonly code?: DraftView["code"] | undefined;
   /** Sends the op a gesture on the layout ends in, for an editor on the web page. */
   readonly edit?: SendOp | undefined;
