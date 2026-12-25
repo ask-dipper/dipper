@@ -2,8 +2,7 @@
 // as it starts, and stack.migrate does when asked; any other command only checks that the database
 // isn't behind the code.
 import Type, { type Static } from "typebox";
-import { CHANGES } from "./changes.ts";
-import type { HomeDefaults } from "./home-upgrade.ts";
+import { CHANGES, type Moved } from "./changes.ts";
 import { rowsOf, type Queries, type Sql } from "../db/sql.ts";
 
 /** Any fixed number: it names the lock that has two processes updating at once take turns. */
@@ -46,17 +45,19 @@ function missingDefaults(): never {
   );
 }
 
+const NOTHING: Moved = { homeMetrics: missingDefaults, aiKeys: async () => Promise.resolve([]) };
+
 /** The same transaction covers both data transfers and the surrounding schema changes. */
 export async function applyChanges(
   tx: Queries,
   changes: typeof CHANGES,
-  defaults: HomeDefaults = missingDefaults,
+  moved: Partial<Moved> = {},
 ): Promise<void> {
   for (const step of changes.flat()) {
     if (typeof step === "string") {
       await tx.query(step);
     } else {
-      await step(tx, defaults);
+      await step(tx, { ...NOTHING, ...moved });
     }
   }
 }
@@ -65,7 +66,7 @@ export async function applyChanges(
 export async function updateSchema(
   sql: Sql,
   changes: typeof CHANGES = CHANGES,
-  defaults: HomeDefaults = missingDefaults,
+  moved: Partial<Moved> = {},
 ): Promise<SchemaUpdate> {
   return sql.transaction(async (tx) => {
     await tx.query(`SELECT pg_advisory_xact_lock(${String(LOCK)})`);
@@ -74,7 +75,7 @@ export async function updateSchema(
     if (version >= changes.length) {
       return { from: version, to: version };
     }
-    await applyChanges(tx, changes.slice(version), defaults);
+    await applyChanges(tx, changes.slice(version), moved);
     await tx.query(SAVE, [changes.length]);
     return { from: version, to: changes.length };
   });

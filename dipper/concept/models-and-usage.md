@@ -40,7 +40,7 @@ An admin brings the client's own keys, for the providers Dipper comes with or fo
 
 - **Providers Dipper comes with:** OpenAI, Anthropic, OpenRouter, Fireworks, Groq, Together, DeepSeek, and xAI. Each needs only a key. Its address can be changed, such as to a regional one or the client's own gateway.
 - **Custom providers.** An admin adds one with a name, a request format, and a base URL. The format is OpenAI chat completions, OpenAI responses, or Anthropic messages. A server that takes no key can be marked so.
-- **Where they are written.** Providers, addresses, and models are in `dipper.config.yaml`, and each change commits as the admin. A key never is: it stays in the server's data folder, encrypted ([privacy](privacy-and-retention.md#keys)).
+- **Where they are written.** Providers, addresses, and models are in `dipper.config.yaml`, and each change commits as the admin. A key never is: it stays in the [keychain](connections.md#the-keychain), encrypted.
 - **Checked, then saved.** Dipper asks the provider with the key before it keeps it. A key the provider refuses isn't saved. When the provider can't be asked, the key is saved and Dipper says it wasn't checked.
 - **Never shown again.** Dipper shows only who entered a key, when, and its last four characters. Replacing it takes the same form.
 - **A key belongs to its address.** It is sent only to the base URL it was entered for, path included, since a shared gateway can serve another account at another path. A slash on the end makes no difference. Changing any other part of a provider's address deletes its saved key, and the admin enters the new one. A file changed by hand to point somewhere else gets no key.

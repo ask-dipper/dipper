@@ -48,7 +48,9 @@ export const stackConfig = defineCommand({
     const { source } = await keyStatusOf(context, TYPESAFE, TYPESAFE_ORIGIN);
     // An admin enters this key while Dipper runs, so the server's settings alone don't say.
     const result = (context.features?.() ?? []).map((feature) =>
-      feature.name === "auto_allow" ? { ...feature, setUp: source !== "none" } : feature,
+      feature.name === "auto_allow"
+        ? { ...feature, setUp: source === "saved" || source === "server" }
+        : feature,
     );
     return { result };
   },

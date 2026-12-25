@@ -221,6 +221,7 @@ export { CubePreviewResult } from "./model/cube-preview-result.ts";
 export { DraftPreview } from "./model/segment-preview-result.ts";
 export { reviewSince, reviewText } from "./feedback/review.ts";
 export type { Stores, OpenStores } from "./store-types.ts";
+export { memoryKeychain, type Keychain } from "./keychain/store.ts";
 export { memoryStores, postgresStores, storeMigration } from "./stores.ts";
 export type { LostEvents } from "./usage/store.ts";
 export type { UsageEvent, UsageLog } from "./usage/events.ts";

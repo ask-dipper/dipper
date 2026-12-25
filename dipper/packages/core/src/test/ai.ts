@@ -13,6 +13,7 @@ import type { Envelope } from "../calls/command.ts";
 import { clientRepoWith, contextIn } from "./client-repo.ts";
 import type { Config } from "../config.ts";
 import { runCommand } from "../registry.ts";
+import { memoryKeychain } from "../keychain/store.ts";
 import { memoryLedger } from "../usage/memory.ts";
 
 export const GOOD_KEY = "sk-good-key-abcd";
@@ -118,7 +119,7 @@ export async function aiAdmin(
     surface: { name: "web", via: "session" },
     aiKeys: aiKeysOf(
       { auth, dataDir, ...server },
-      { serverKey: (provider) => `server-key-of-${provider}` },
+      { keychain: memoryKeychain(), serverKey: (provider) => `server-key-of-${provider}` },
     ),
     aiHost: aiHostOf(server),
     aiNetwork: { privateHosts: [], local: true },

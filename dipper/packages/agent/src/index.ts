@@ -10,6 +10,7 @@ import {
   jevModel,
   readClientConfig,
   type Config,
+  type Keychain,
   type ThinkingLevel,
 } from "@dipper/core";
 import type { Agent, AgentSetup } from "./agent.ts";
@@ -43,6 +44,8 @@ export interface AgentOptions extends Partial<
    * Left out, the client's primary model from dipper.config.yaml, as it is at each message.
    */
   readonly model?: string;
+  /** Where admins' saved AI keys are. Unset where nobody signs in. */
+  readonly keychain?: Keychain | undefined;
   /**
    * Default thinking level for new conversations, clamped to the model. Left out,
    * dipper.config.yaml's models.thinking, or high.
@@ -75,6 +78,7 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
     installedModelsOnly,
     observeOpenAI,
     contextOf,
+    keychain,
     onError = asksInstead,
     ...rest
   } = options;
@@ -82,7 +86,7 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
   const { base, builtin } = await openModels(config.piAuthFile, installedModelsOnly, observeOpenAI);
   // Read each time, as contextFor reads it, so a raised limit counts at once.
   const clientOf = async () => readClientConfig(config.repoDir);
-  const keys = aiKeysOf(config);
+  const keys = aiKeysOf(config, { keychain });
   const aiHost = aiHostOf(config);
   const live = await openSettings({
     read: clientOf,
@@ -104,7 +108,12 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
     ...live.now(),
     hostLimitUsd: hostLimitUsd(aiHost),
     heldLimitUsd: async () => heldLimitUsd({ aiKeys: keys, aiHost }),
-    contextOf: contextOf ?? (async (email) => contextFor(config, email, { name: "chat" })),
+    contextOf:
+      contextOf ??
+      (async (email) => ({
+        ...(await contextFor(config, email, { name: "chat" })),
+        aiKeys: keys,
+      })),
     clientOf,
     ...(options.onError === undefined ? {} : { onError: options.onError }),
     ...rest,

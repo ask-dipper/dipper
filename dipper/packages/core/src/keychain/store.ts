@@ -1,5 +1,6 @@
 // The keychain: where Dipper keeps the keys and sign-ins it uses to reach other tools, for
-// connections (concept/connections.md) and for MCP servers (concept/mcp-servers.md#sign-ins-and-keys).
+// connections (concept/connections.md), AI providers (concept/models-and-usage.md#providers-and-keys)
+// and MCP servers (concept/mcp-servers.md#sign-ins-and-keys).
 // Rows hold only sealed text (seal.ts), and no command's context reaches them (store-types.ts).
 import Type from "typebox";
 import { rowsOf, type Sql } from "../db/sql.ts";
@@ -8,15 +9,16 @@ import { rowsOf, type Sql } from "../db/sql.ts";
 export const WORKSPACE = "";
 
 export interface KeychainRow {
-  /** The MCP server's ID, or a connection's as connections/service.ts writes it. */
+  /** The MCP server's ID, a connection's as connections/service.ts writes it, or an AI provider's as ai/keys.ts does. */
   readonly server: string;
   readonly owner: string;
   /**
    * tokens: a person's sign-in. client: how Dipper is registered with the server's provider.
    * secret: the shared key, or the secret of the OAuth client an admin registered.
    * connection: an outside API's address and key.
+   * ai: an AI provider's key, or TypeSafe's, and the address it is for.
    */
-  readonly kind: "tokens" | "client" | "secret" | "connection";
+  readonly kind: "tokens" | "client" | "secret" | "connection" | "ai";
 }
 
 export interface Keychain {

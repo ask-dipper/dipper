@@ -6,9 +6,17 @@
 // add, rename, or retype a table, column, or index, add a change at the end.
 
 import { importHome, type HomeDefaults } from "./home-upgrade.ts";
+import type { SealedRow } from "../ai/saved-files.ts";
 import type { Queries } from "../db/sql.ts";
 
-type Step = string | ((tx: Queries, defaults: HomeDefaults) => Promise<void>);
+/** What an update brings into the tables from the workspace's files. */
+export interface Moved {
+  readonly homeMetrics: HomeDefaults;
+  /** AI keys an earlier Dipper kept in files, sealed for the keychain (ai/saved-files.ts). */
+  readonly aiKeys: () => Promise<readonly SealedRow[]>;
+}
+
+type Step = string | ((tx: Queries, moved: Moved) => Promise<void>);
 
 /** Change 1: the tables as they were when changes were first numbered. */
 const TABLES = [
@@ -267,7 +275,10 @@ export const CHANGES: readonly (readonly Step[])[] = [
     )`,
   ],
   // All Home reads and writes now use the same layout. Keep any desktop already saved.
-  [importHome, "DROP TABLE IF EXISTS app_pin, home_metric, home_range"],
+  [
+    async (tx, { homeMetrics }) => importHome(tx, homeMetrics),
+    "DROP TABLE IF EXISTS app_pin, home_metric, home_range",
+  ],
   // One shared body, with a private read and Done state for each recipient.
   [
     `CREATE TABLE IF NOT EXISTS inbox_thread (
@@ -442,5 +453,17 @@ export const CHANGES: readonly (readonly Step[])[] = [
       person text NOT NULL, function text NOT NULL, connection text NOT NULL,
       request text NOT NULL, state text NOT NULL, status integer, answer text
     )`,
+  ],
+  // AI keys are in the keychain with every other key (concept/connections.md#the-keychain).
+  [
+    async (tx, { aiKeys }) => {
+      for (const { row, sealed } of await aiKeys()) {
+        await tx.query(
+          `INSERT INTO mcp_vault (server, owner, kind, sealed, updated_at)
+            VALUES ($1, $2, $3, $4, now()) ON CONFLICT DO NOTHING`,
+          [row.server, row.owner, row.kind, sealed],
+        );
+      }
+    },
   ],
 ];

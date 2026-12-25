@@ -6,6 +6,14 @@ import type { Seal } from "./seal.ts";
 import type { Keychain, KeychainRow } from "./store.ts";
 
 export interface SealedRecords {
+  /**
+   * Undefined when nothing is kept there. With no record in it, something is, and it can't be opened,
+   * as after the sign-in secret changes.
+   */
+  readonly find: <T extends TSchema>(
+    schema: T,
+    row: KeychainRow,
+  ) => Promise<{ readonly record: Static<T> | undefined } | undefined>;
   /** The record, or undefined when there is none, or it was sealed with another secret. */
   readonly read: <T extends TSchema>(schema: T, row: KeychainRow) => Promise<Static<T> | undefined>;
   readonly write: (row: KeychainRow, schema: TSchema, value: unknown) => Promise<void>;
@@ -14,13 +22,17 @@ export interface SealedRecords {
 }
 
 export function sealedRecords(keychain: Keychain, seal: Seal): SealedRecords {
+  const find: SealedRecords["find"] = async (schema, row) => {
+    const sealed = await keychain.get(row);
+    if (sealed === undefined) {
+      return undefined;
+    }
+    const value = parsedJson(seal.open(row, sealed) ?? "");
+    return { record: Value.Check(schema, value) ? value : undefined };
+  };
   return {
-    read: async (schema, row) => {
-      const sealed = await keychain.get(row);
-      const text = sealed === undefined ? undefined : seal.open(row, sealed);
-      const value = text === undefined ? undefined : parsedJson(text);
-      return Value.Check(schema, value) ? value : undefined;
-    },
+    find,
+    read: async (schema, row) => (await find(schema, row))?.record,
     write: async (row, schema, value) => {
       // Cleaned, so fields a provider adds aren't kept.
       const kept = Value.Clean(schema, structuredClone(value));
