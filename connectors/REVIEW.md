@@ -47,7 +47,7 @@ means the named sections of
 | `scripts/`, `deploy/actions/`, `.githooks/`, the repository's `.github/workflows/connectors.yml` | [Scripts guide](scripts/AGENTS.md) | Tooling, Environment isolation |
 | `suppressions.json`, `size-limits.json`, `ruff.toml`, `.gitleaks.toml` | [Scripts guide](scripts/AGENTS.md) | Strict typing, Tooling |
 | `examples/sample-client/` | [Sample client README](examples/sample-client/README.md) | Transformation naming, Personal-data classification and exposure |
-| `docs/`, READMEs, `GLOSSARY.md` | [Documentation guide](docs/AGENTS.md), [delivery policy](docs/delivery-policy.md) | Documentation and work tracking |
+| `docs/`, READMEs, `GLOSSARY.md` | [Documentation guide](docs/AGENTS.md) | Documentation and work tracking |
 | `.agents/`, any `AGENTS.md` | [`AGENTS.md`](AGENTS.md), "Shared agent configuration" | Documentation and work tracking |
 
 A path with no row still falls under [`AGENTS.md`](AGENTS.md) and the checks below.
@@ -95,7 +95,7 @@ Say so in the report when a change touches an area that no standard covers.
   and migration windows kept for existing users.
 - **Simplicity.** The change adds no abstraction, option or infrastructure
   without a current need
-  ([delivery policy](docs/delivery-policy.md#keep-the-implementation-simple)),
+  ([engineering standards](engineering-standards.md#keep-the-implementation-simple)),
   and it [prefers existing tools](#prefer-existing-tools).
 - **Loosened checks.** A raised allowance in `suppressions.json` or
   `size-limits.json`, a new suppression, a skipped test, or a relaxed rule

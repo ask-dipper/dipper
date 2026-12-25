@@ -1,9 +1,8 @@
 /*
   Dipper's look (concept/interface.md, concept/themes.md): one set of --theme-* tokens for the
-  interface and the charts. The values are the look-and-feel prototype's default theme, "soft
-  modern". This is the only file that writes a color, a type size, a corner or a shadow: `pnpm
-  check:tokens` fails on one anywhere else, and colors.test.ts on a color here outside a
-  --theme-* token.
+  interface and the charts. This is the only file that writes a color, a type size, a corner or
+  a shadow: `pnpm check:tokens` fails on one anywhere else, and colors.test.ts on a color here
+  outside a --theme-* token.
 
   Rules the values keep:
   - The accent is for the bird, focus rings, and small marks, and a pale wash of it colors the

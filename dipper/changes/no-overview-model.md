@@ -1,0 +1,2 @@
+- Breaking: Removed the `models.overview` setting, which Dipper had stopped reading. Upgrade step: delete `overview` under `models` in `dipper.config.yaml` if your file has it.
+- "dark mode", "light mode" and "open settings" typed in chat now go to the AI model like any other message, and do the same thing. Upgrade step: none.

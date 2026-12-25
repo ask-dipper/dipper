@@ -1,7 +1,7 @@
 # Shopify order raw field contract
 
 Date: 2026-10-09\
-Status: In force for raw field meanings. See the [Shopify orders source](../../packages/ingestion/docs/sources/shopify-orders.md) for extraction, schedules and recovery under [ADR 0058](../adrs/0058-sources-are-orchestrator-agnostic.md).
+Status: In force for raw field meanings. See the [Shopify orders source](shopify-orders.md) for extraction, schedules and recovery under [ADR 0058](../../../../docs/adrs/0058-sources-are-orchestrator-agnostic.md).
 
 ## Retail location
 
@@ -128,7 +128,7 @@ Payment credentials/details, gateway receipt payloads, full fulfillment and
 physical-return objects remain outside this contract.
 
 ### Revision 2: order detail and economics
-The [query selections](../../packages/ingestion/src/analytics_ingestion/shopify/order_queries.py) and [raw schema snapshot](../../packages/ingestion/tests/fixtures/raw_schema/shopify_orders.json) define the current shape. New columns may be null in older observations. Partial GraphQL responses fail extraction; a source null stays null.
+The [query selections](../../src/analytics_ingestion/shopify/order_queries.py) and [raw schema snapshot](../../tests/fixtures/raw_schema/shopify_orders.json) define the current shape. New columns may be null in older observations. Partial GraphQL responses fail extraction; a source null stays null.
 
 Every child carries `shop_id`, `order_id` and its intermediate ancestor IDs.
 Money bags retain shop/presentment amounts and currencies at decimal `(38, 9)`.
@@ -167,7 +167,7 @@ duplicate identities fail extraction. Each merged order replaces its complete
 selected child sets.
 
 Deploying this code does not enrich unchanged history. Reload history
-([how orders run](../../packages/ingestion/docs/sources/shopify-orders.md#how-it-runs))
+([how orders run](shopify-orders.md#how-it-runs))
 after release, beginning with a bounded development run. Revenue rules, fee
 classification, failed-payment reversal classification and financial component
 reconciliation remain transformation work; ingestion preserves their evidence.

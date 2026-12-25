@@ -49,9 +49,8 @@ type Vision = "normal vision" | "protanopia" | "deuteranopia" | "tritanopia";
 
 /**
  * How far apart, in CIEDE2000, two chart colors must be to tell apart, by their positions in a
- * palette (the 8 series, then Other) and the kind of vision. These are the look-and-feel
- * prototype's thresholds (prototypes/look-and-feel/scripts/theme-check.mjs), which its palette was
- * tuned and approved against. A difference of about 2.3 is just noticeable between touching
+ * palette (the 8 series, then Other) and the kind of vision. The `dipper` palette was
+ * tuned and approved against these thresholds. A difference of about 2.3 is just noticeable between touching
  * patches; under normal vision every pair needs 12. Under full simulation of each common kind of
  * color blindness, pairs among the first five series need 8, and pairs
  * with a later series or Other need 5.

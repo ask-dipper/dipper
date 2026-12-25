@@ -1,4 +1,4 @@
-// The pieces of a conversation as the chat draws them (prototypes/look-and-feel/src/chat): the
+// The pieces of a conversation as the chat draws them: the
 // person's bubbles, the agent's answers in Markdown, one line for the commands it runs, and a line
 // for what went wrong.
 import { Link } from "../navigation/router.tsx";
