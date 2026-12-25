@@ -16,6 +16,7 @@ import { usePage } from "../../page.ts";
 import { summaryOptions } from "./summary-options.ts";
 import { SummaryRefresh } from "./summary-refresh.tsx";
 import { MENU_BOX } from "./title-box.tsx";
+import { TextArea } from "../text-area.tsx";
 
 interface Settings {
   readonly value: DynamicSummary;
@@ -132,13 +133,13 @@ function Instructions({ value, change }: Settings): ReactNode {
     <>
       <label className="grid gap-2">
         Prompt
-        <textarea
+        <TextArea
           autoFocus
           rows={5}
           maxLength={4000}
           required
           placeholder="What should the summary explain?"
-          className="w-full resize-y rounded-md border border-input bg-transparent px-3 py-2 leading-relaxed focus-visible:outline-ring"
+          className="leading-relaxed"
           value={value.prompt}
           onChange={(event) => {
             change({ prompt: event.target.value });

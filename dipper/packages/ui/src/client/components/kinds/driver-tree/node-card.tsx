@@ -130,7 +130,7 @@ function BranchToggle({
       }
       title={isExpanded ? "Collapse branch" : "Expand branch"}
       className={cn(
-        "absolute top-1/2 -right-3 z-10 flex -translate-y-1/2 items-center justify-center rounded-full border bg-card tabular-nums outline-none transition-opacity duration-150 focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring motion-reduce:transition-none",
+        "absolute top-1/2 -right-3 z-10 flex -translate-y-1/2 items-center justify-center rounded-full border bg-card tabular-nums outline-none transition-opacity focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring motion-reduce:transition-none",
         isExpanded
           ? "size-6 border-border text-fg-3 opacity-0 shadow-card group-hover/node:opacity-100 hover:bg-hover hover:text-foreground"
           : "h-5 min-w-6 border-line-strong px-1.5 text-caption font-semibold text-fg-2 opacity-100 shadow-card hover:bg-hover hover:text-foreground",
@@ -260,7 +260,7 @@ function AskNodeButton({
       title="Ask about this"
       onClick={onAskAbout}
       className={cn(
-        "flex size-6 shrink-0 items-center justify-center rounded-md text-fg-3 opacity-0 outline-none transition-opacity duration-150 group-hover/node:opacity-100 group-focus-within/node:opacity-100 hover:bg-hover hover:text-foreground focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring motion-reduce:transition-none",
+        "flex size-6 shrink-0 items-center justify-center rounded-md text-fg-3 opacity-0 outline-none transition-opacity group-hover/node:opacity-100 group-focus-within/node:opacity-100 hover:bg-hover hover:text-foreground focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring motion-reduce:transition-none",
         isSelected && "opacity-100",
       )}
     >
@@ -408,7 +408,7 @@ export function NodeCard(props: NodeCardProps): ReactNode {
       data-slot="driver-node-card"
       data-negligible={stepsBack ? "true" : undefined}
       className={cn(
-        "relative flex h-full w-full flex-col justify-between overflow-hidden rounded-card px-3.5 py-2.5 transition-[box-shadow,border-color,opacity] duration-150 motion-reduce:transition-none",
+        "relative flex h-full w-full flex-col justify-between overflow-hidden rounded-card px-3.5 py-2.5 transition-[box-shadow,border-color,opacity] motion-reduce:transition-none",
         surfaceClass(tree.surface, isSelected),
         stepsBack
           ? "opacity-60 group-hover/node:opacity-100 group-focus-within/node:opacity-100"

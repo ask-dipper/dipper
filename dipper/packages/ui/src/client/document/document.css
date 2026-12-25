@@ -612,11 +612,11 @@
 @media (prefers-reduced-motion: no-preference) {
   .dipper-doc .doc-menu,
   .dipper-doc .doc-format-bar {
-    animation: dipper-doc-pop 120ms cubic-bezier(0.16, 1, 0.3, 1);
+    animation: dipper-doc-pop var(--theme-quick) var(--theme-ease);
   }
 
   .dipper-doc .doc-handles {
-    transition: opacity 100ms ease-out;
+    transition: opacity var(--theme-quick) var(--theme-ease);
   }
 }
 

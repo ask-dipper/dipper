@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "motion/react";
 import { memo, type ReactNode, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { AXIS_TWEEN_MS, CHART_TWEEN_EASE } from "./animation.ts";
@@ -68,24 +67,12 @@ function XAxisLabel({
         transition,
       }}
     >
-      {bars ? (
-        <motion.span
-          animate={{ opacity }}
-          className={className}
-          style={{ maxWidth }}
-          initial={{ opacity: 1 }}
-          transition={{ duration: 0.4, ease: "easeInOut" }}
-        >
-          {label}
-        </motion.span>
-      ) : (
-        <span
-          className={className}
-          style={{ opacity, maxWidth, transition: "opacity 0.4s ease-in-out" }}
-        >
-          {label}
-        </span>
-      )}
+      <span
+        className={className}
+        style={{ opacity, maxWidth, transition: "opacity var(--theme-quick) var(--theme-ease)" }}
+      >
+        {label}
+      </span>
     </div>
   );
 }

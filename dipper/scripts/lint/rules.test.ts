@@ -9,6 +9,7 @@ const RULES = [
   "no-hand-built-links",
   "no-git-calls",
   "no-native-date-inputs",
+  "no-hand-built-fields",
   "no-fixed-element-ids",
   "no-browser-time-zone-dates",
   "capital-dipper",
@@ -72,10 +73,18 @@ test("reports a browser's own date and time pickers", async () => {
   ]);
 });
 
+test("reports a text box or a dropdown built by hand", async () => {
+  const code = ["const a = <textarea />;", "const b = <select />;", "const c = <TextArea />;"];
+  expect(await reported(code.join("\n"), "code.tsx")).toEqual([
+    "no-hand-built-fields(1)",
+    "no-hand-built-fields(2)",
+  ]);
+});
+
 test("reports an element id that is written out, and a reference to one", async () => {
   const code = [
     'const a = <input id="title" />;',
-    'const b = <textarea id={"notes"} />;',
+    'const b = <input id={"notes"} />;',
     'const c = <Label htmlFor="title">Title</Label>;',
     'const d = <label htmlFor={"title"}>Title</label>;',
     'const e = <div aria-labelledby="heading" />;',

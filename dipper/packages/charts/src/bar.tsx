@@ -14,7 +14,7 @@ type ScaleLinear = ReturnType<typeof scaleLinear<number>>;
 
 type BarLineCap = "round" | "butt";
 /** Fading the fill lets the browser paint all bars together, even during a transition. */
-const FADE = { transition: "fill-opacity 0.15s ease-in-out" };
+const FADE = { transition: "fill-opacity var(--theme-quick) var(--theme-ease)" };
 /** The most space between the bars of one group. */
 const GROUP_GAP = 4;
 
