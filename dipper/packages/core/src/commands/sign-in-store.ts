@@ -59,7 +59,7 @@ export function endingCommand({
   one,
   end,
 }: {
-  readonly group: "connection" | "session";
+  readonly group: "connected_app" | "session";
   readonly description: string;
   /** What several are called, such as "connected apps", and what one is. */
   readonly what: string;

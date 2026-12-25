@@ -4,6 +4,7 @@ import Type, { type Static } from "typebox";
 import { CommandError } from "../errors.ts";
 import { checkYaml, withProblems, type Checked } from "../parse.ts";
 import { checkRepoFile } from "../repo/files.ts";
+import { addressProblem, takenHeader } from "../web/outside.ts";
 import { NEW_LIMITS } from "./policy.ts";
 import { McpSignIn, McpUse, type McpUses, ONE_LINE } from "./schema.ts";
 
@@ -46,25 +47,6 @@ export interface McpServer {
 /** Where a call to the server goes and as whom. A person's yes holds only while it stays the same. */
 export const whereOf = ({ url, signIn }: McpServer): string => JSON.stringify([url, signIn]);
 
-/** What is wrong with the address, if anything. A key or a sign-in only ever goes over https. */
-function addressProblem(address: string): string | undefined {
-  // A parser drops line breaks, so the address people see could differ from the one called.
-  if (!/^[\x21-\x7e]+$/u.test(address)) {
-    return "The address can hold only plain letters, digits, and signs, with no spaces.";
-  }
-  const url = URL.parse(address);
-  if (url?.protocol !== "https:") {
-    return `${address} isn't an https address.`;
-  }
-  return url.username !== "" || url.password !== "" || url.hash !== ""
-    ? "The address can't hold a name, a password, or a #."
-    : undefined;
-}
-
-// Headers the transport sets itself, or that would change where or how a request goes.
-const TAKEN_HEADER =
-  /^(?:host|cookie|connection|content-.*|accept|origin|transfer-encoding|proxy-.*|mcp-.*)$/iu;
-
 function entryProblems(id: string, entry: ServerEntry): string[] {
   const { url, sign_in, client_id, scopes, key_header } = entry;
   return [
@@ -75,7 +57,7 @@ function entryProblems(id: string, entry: ServerEntry): string[] {
     sign_in !== "key" && key_header !== undefined
       ? "key_header is only for sign_in: key."
       : undefined,
-    key_header !== undefined && TAKEN_HEADER.test(key_header)
+    key_header !== undefined && takenHeader(key_header)
       ? `A key can't go in the ${key_header} header.`
       : undefined,
   ].flatMap((problem) => (problem === undefined ? [] : [`${id}: ${problem}`]));

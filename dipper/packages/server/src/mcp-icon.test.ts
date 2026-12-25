@@ -9,7 +9,7 @@ afterEach(closeServers);
 
 async function served(email: string | undefined) {
   const config = testConfig();
-  const mcp = openMcpServers(config, memoryOnly().mcpVault);
+  const mcp = openMcpServers(config, memoryOnly().keychain);
   const icon = spyOn(mcp, "icon").mockImplementation(async ({ id }) =>
     Promise.resolve(
       id === "gorgias"

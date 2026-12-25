@@ -2,7 +2,7 @@
 
 **Proposed, not shipped.** Start with ChatGPT and a Dipper agent on the person's computer. [AI models and usage](models-and-usage.md) describes what runs today. A client upgrade does not turn this on.
 
-A client owns its data, infrastructure, business logic and choice of AI. The workspace decides which AI connections may handle its data. Within those limits, each person decides which connection answers their questions. Changing AI providers doesn't mean moving the warehouse, rebuilding dashboards or giving a provider control of the workspace.
+A client owns its data, infrastructure, business logic and choice of AI. The workspace decides which AI accounts may handle its data. Within those limits, each person decides which connection answers their questions. Changing AI providers doesn't mean moving the warehouse, rebuilding dashboards or giving a provider control of the workspace.
 
 ## The first use: helping a client
 
@@ -27,7 +27,7 @@ The first two use Dipper's instructions, skills and chat experience. The third l
 ## Who can turn it on
 
 1. **Dipper** offers only integrations whose provider terms and technical requirements it can meet. The operator can disable an integration for the whole installation. An admin cannot override that decision.
-2. **A workspace admin** opens Settings → AI connections. Personal ChatGPT starts off. The admin can allow it for named accounts, initially just a support account if desired, or for everyone with access. Everyone includes support accounts; the confirmation says so. The admin sees what leaves the workspace, which provider receives it, what costs remain and how to revoke access. The admin can remove one grant or disable the provider for everyone. Record the actor, time and change in workspace history. Removing an account removes its grant; re-adding the same address does not restore it.
+2. **A workspace admin** opens Settings → AI and API keys. Personal ChatGPT starts off. The admin can allow it for named accounts, initially just a support account if desired, or for everyone with access. Everyone includes support accounts; the confirmation says so. The admin sees what leaves the workspace, which provider receives it, what costs remain and how to revoke access. The admin can remove one grant or disable the provider for everyone. Record the actor, time and change in workspace history. Removing an account removes its grant; re-adding the same address does not restore it.
 3. **The person** chooses whether to connect. An admin can permit a connection but can't sign in for someone, select their personal plan for them or read their credentials. Enabling it in one workspace never opts another workspace in. Existing conversations keep their original connection.
 
 The workspace can offer Workspace AI, personal ChatGPT, both, or neither. Personal chat can work without a workspace AI key. With neither, dashboards and ordinary commands still work. Only people eligible for a connection see its setup in chat. An admin sees why an unavailable option is unavailable. The agent cannot grant itself access or change its own AI policy.

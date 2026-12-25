@@ -130,7 +130,7 @@ function mountMcp(
 /** Starts the server on the port in config.webUrl. */
 export async function startServer(config: Config, options: ServerOptions): Promise<Server> {
   const { agent, signIn, stores = memoryOnly(), capture } = options;
-  const { mcp = openMcpServers(config, stores.mcpVault) } = options;
+  const { mcp = openMcpServers(config, stores.keychain) } = options;
   const ports = portsOf(agent);
   const schedule = openPasses(config, stores, ports, () => agent?.work);
   const {

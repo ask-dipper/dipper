@@ -37,7 +37,7 @@ describe("AUTO_ALLOW_POLICY", () => {
     for (const name of [
       "access.edit",
       "access.person.invite",
-      "connection.revoke",
+      "connected_app.revoke",
       "session.revoke",
       "token.create",
       "token.revoke",

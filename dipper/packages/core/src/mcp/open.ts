@@ -1,25 +1,21 @@
 // Opens the MCP servers' live side for a process that serves people (concept/mcp-servers.md).
-import { pickerIsOn, serverAddresses, type Config } from "../config.ts";
+import { serverAddresses, type Config } from "../config.ts";
 import { mcpAddresses } from "./oauth.ts";
-import { proxyFetch } from "./proxy-fetch.ts";
+import { proxyFetch } from "../web/proxy-fetch.ts";
 import { mcpRecords } from "./records.ts";
-import { sealWith } from "./seal.ts";
+import { openKeychain } from "../keychain/open.ts";
 import { liveMcpServers, type McpServers } from "./service.ts";
-import { memoryMcpVault, type McpVault } from "./vault.ts";
+import type { Keychain } from "../keychain/store.ts";
 
 /**
- * The process keeps one, since a sign-in starts in one request and ends in another. Under the
- * picker anyone on this machine can act as anyone, so sign-ins then last only as long as the
- * process and never mix with those people made themselves.
+ * The process keeps one, since a sign-in starts in one request and ends in another.
  */
-export function openMcpServers(config: Config, vault: McpVault): McpServers {
+export function openMcpServers(config: Config, stored: Keychain): McpServers {
   const [origin] = serverAddresses(config);
   const { outboundProxyUrl } = config;
+  const { keychain, seal } = openKeychain(config, stored);
   return liveMcpServers({
-    records: mcpRecords(
-      pickerIsOn(config) ? memoryMcpVault() : vault,
-      sealWith(config.auth?.secret),
-    ),
+    records: mcpRecords(keychain, seal),
     fetch: outboundProxyUrl === undefined ? undefined : proxyFetch(outboundProxyUrl),
     addresses: origin === undefined ? undefined : mcpAddresses(origin),
     signInClientId: config.auth?.google?.clientId,

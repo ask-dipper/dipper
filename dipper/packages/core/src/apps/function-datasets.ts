@@ -111,4 +111,4 @@ export async function publishedFunctionProblems(app: App, repoDir: string): Prom
 }
 
 export const readsForItself = (name: string, used: string): string =>
-  `Dataset ${name} can't use ${used}, which reads for itself with dipper.query or dipper.call, so the app couldn't tell what it shows. Use a function that gets all its rows from tables.`;
+  `Dataset ${name} can't use ${used}, which reads for itself with dipper.query, dipper.http or dipper.call, so the app couldn't tell what it shows. Use a function that gets all its rows from tables.`;
