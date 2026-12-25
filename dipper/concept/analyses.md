@@ -4,7 +4,7 @@ An analysis is a place for deeper work than cubes allow. It holds text and steps
 
 An analysis is an [app](apps.md) with `analysis: true` in its file. Its steps are the app's [datasets](datasets.md) and its text and charts are the app's components, so the agent and the page edit it in a draft like any other app. There is no kernel and nothing stays in memory between runs.
 
-Built: keeping a chat answer as an analysis, running it, adding and editing steps by hand, and sharing it. Not built yet: turning a step into a metric or a saved function.
+Built: keeping a chat answer as an analysis, running it, adding and editing steps by hand, sharing it, and making a step a metric or a saved function.
 
 ## Steps
 
@@ -56,6 +56,12 @@ Developers make, edit and run analyses, since a warehouse table has no access ru
 - **The code stays with developers.** Others see each step's name, kind and rows, and can't copy the analysis or a component from it.
 - **Developers who hold the `pii` scope see every column.** Other developers see `[hidden]` too, except in rows they ran themselves in the draft.
 - A step whose file changed outside Dipper shows no rows until it runs again.
+
+## Reusing a step
+
+A step's numbers aren't governed. When one is worth relying on, its header has a button that asks the agent to make it something everyone can use. **Make a metric** is on SQL steps, and **Save as a function** is on Python ones.
+
+The agent makes an ordinary draft of a [metric](metrics.md), of a [cube](metrics.md#adding-a-cube) when none has the rows, or of a [function](functions.md). It compares the draft's numbers with the step's, and publishes only when a person says so. Then the step can use what was published in place of its own code. It follows the `build-an-analysis` guide too.
 
 ## Keeping a chat answer
 

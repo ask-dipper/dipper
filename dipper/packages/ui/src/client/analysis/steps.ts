@@ -157,6 +157,23 @@ export function codeOf(dataset: Dataset): { readonly text: string; readonly sql:
   return { text: dataset.source === "python" ? dataset.code : dataset.function, sql: false };
 }
 
+/** What the agent can make of a step, for other work to rely on, and how the person asks for it. */
+export function reuseOf({
+  name,
+  dataset,
+}: {
+  readonly name: string;
+  readonly dataset: Dataset;
+}): { readonly label: string; readonly request: string } | undefined {
+  // Metrics and saved functions are already what the others become.
+  if (!isDerived(dataset) || dataset.source === "function") {
+    return undefined;
+  }
+  return dataset.source === "python"
+    ? { label: "Save as a function", request: `Save the step ${name} as a function.` }
+    : { label: "Make a metric", request: `Make the step ${name} a metric.` };
+}
+
 type CubeDataset = Extract<Dataset, { source?: "cube" }>;
 
 /** The members a step asks for, a line for each part of the question. */

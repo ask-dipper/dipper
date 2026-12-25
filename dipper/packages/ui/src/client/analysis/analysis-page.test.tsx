@@ -11,6 +11,7 @@ import { SETTING } from "../../../stories/sample-custom-app.ts";
 import { draftView, failing, fakeApi } from "../../../test/client/fake-api.ts";
 import type { Api } from "../api.ts";
 import type { Opened } from "../drafts/open.ts";
+import { PageChatProvider } from "../page-chat.ts";
 import { OpenedApp } from "../pages/app/opened-app.tsx";
 
 const REASONS = "select reason, count(*) as returns from lake.raw.returns";
@@ -56,15 +57,19 @@ const NO_CHANGES: AppCan = {
 const UNPUBLISHED: Opened = { app: undefined, draft: draftView(ANALYSIS, { published: false }) };
 
 function open(commands: Partial<Api>, opened = UNPUBLISHED) {
+  const ask = vi.fn();
   render(
-    <OpenedApp
-      id={ANALYSIS.id}
-      opened={opened}
-      api={fakeApi({ listPins: async () => Promise.resolve([]), ...commands })}
-      reopen={vi.fn()}
-      setting={SETTING}
-    />,
+    <PageChatProvider value={{ conversations: [], ask, open: vi.fn() }}>
+      <OpenedApp
+        id={ANALYSIS.id}
+        opened={opened}
+        api={fakeApi({ listPins: async () => Promise.resolve([]), ...commands })}
+        reopen={vi.fn()}
+        setting={SETTING}
+      />
+    </PageChatProvider>,
   );
+  return ask;
 }
 
 const NEVER = { at: null, changed: true };
@@ -201,6 +206,13 @@ describe("AnalysisPage", () => {
     });
   });
 
+  it("asks Dipper to make a step a metric", async () => {
+    const ask = open({ runDataset: async () => Promise.resolve(kept([], NEVER)) });
+    const button = (await step("reasons")).getByRole("button", { name: "Make a metric" });
+    fireEvent.click(button);
+    expect(ask).toHaveBeenCalledWith({ text: "Make the step reasons a metric." });
+  });
+
   it("shows others the published rows, with no code and nothing to run or edit", async () => {
     const { datasets = {} } = ANALYSIS;
     const app: LiveApp = {
@@ -220,7 +232,7 @@ describe("AnalysisPage", () => {
     expect(await reasons.findByText("Too small")).toBeDefined();
     expect(reasons.queryAllByRole("button", { name: /reasons/ })).toEqual([]);
     expect(screen.queryByText(HIDDEN_CODE)).toBeNull();
-    for (const name of [/Run/, /Edit/, /Publish/]) {
+    for (const name of [/Run/, /Edit/, /Publish/, /Make a metric/]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
   });

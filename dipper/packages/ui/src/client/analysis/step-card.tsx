@@ -22,6 +22,7 @@ import { CARD } from "../components/card-style.ts";
 import { ROW_HEIGHT } from "../components/data-table.tsx";
 import { CardMenu } from "../components/edit/menu.tsx";
 import { useReportDrawn } from "../data/ready.tsx";
+import { usePageChat } from "../page-chat.ts";
 import { TileRestricted } from "../states/tile-states.tsx";
 import { ComponentView } from "../components/kinds/component.tsx";
 import { Segmented, TOGGLE } from "../components/segmented.tsx";
@@ -44,7 +45,7 @@ import {
   toggleShared,
   type Shape,
 } from "./step-edits.ts";
-import { codeOf, isAdded, kindOf, type Step } from "./steps.ts";
+import { codeOf, isAdded, kindOf, reuseOf, type Step } from "./steps.ts";
 import { useRuns, type Runs } from "./use-runs.ts";
 
 type DataStep = Extract<Step, { kind: "data" }>;
@@ -297,6 +298,30 @@ function Shown({
   );
 }
 
+/** Shown on a step while it is pointed at or holds the keyboard, and always on a touch screen. */
+const ON_HOVER =
+  "transition-opacity group-hover/header:opacity-100 focus-visible:opacity-100 [@media(hover:hover)]:opacity-0";
+
+/** Asks the agent to make the step into something other work can use (concept/analyses.md#reusing-a-step). */
+function Reuse({ step }: { readonly step: DataStep }): ReactNode {
+  const ask = usePageChat()?.ask;
+  const reuse = reuseOf(step);
+  return ask === undefined || reuse === undefined ? null : (
+    <Button
+      type="button"
+      size="sm"
+      variant="ghost"
+      title="Dipper drafts it and shows you its numbers beside this step’s before anything is published."
+      className={ON_HOVER}
+      onClick={() => {
+        ask({ text: reuse.request });
+      }}
+    >
+      {reuse.label}
+    </Button>
+  );
+}
+
 interface HeaderProps extends StepProps {
   /** Whether the step shows what it runs. Undefined for someone who may not see that. */
   readonly open: boolean | undefined;
@@ -325,23 +350,27 @@ function Header({ step, runs, open, onOpen }: HeaderProps): ReactNode {
         </button>
       )}
       <span className="text-fg-2">{kindOf(dataset)}</span>
-      <span className="ml-auto text-caption text-fg-2">{status.text}</span>
-      {runs === undefined ? null : (
-        <>
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            aria-label={`Remove ${name}`}
-            title="Remove this step. Undo puts it back."
-            className="transition-opacity group-hover/header:opacity-100 focus-visible:opacity-100 [@media(hover:hover)]:opacity-0"
-            onClick={() => void runs.edit(removeStep(step))}
-          >
-            <Trash2Icon />
-          </Button>
-          <RunStep name={name} runs={runs} />
-        </>
-      )}
+      {/* Before the status, so there is no gap beside it while they are out of sight. */}
+      <div className="ml-auto flex items-center">
+        {runs === undefined ? null : (
+          <>
+            <Reuse step={step} />
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              aria-label={`Remove ${name}`}
+              title="Remove this step. Undo puts it back."
+              className={ON_HOVER}
+              onClick={() => void runs.edit(removeStep(step))}
+            >
+              <Trash2Icon />
+            </Button>
+          </>
+        )}
+      </div>
+      <span className="text-caption text-fg-2">{status.text}</span>
+      {runs === undefined ? null : <RunStep name={name} runs={runs} />}
     </header>
   );
 }

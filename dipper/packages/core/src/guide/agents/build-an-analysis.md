@@ -1,7 +1,7 @@
 ---
-description: Keep a chat answer as an analysis, or build one, over cubes, warehouse tables and Python.
+description: Keep a chat answer as an analysis, build one, or make a step a metric or a saved function.
 for: developers
-commands: [app.create, app.edit, analysis.run, dataset.run]
+commands: [app.create, app.edit, analysis.run, dataset.run, metric.draft, function.draft]
 ---
 
 An analysis is text, and steps that each run a query or some Python over the steps above. It is for questions no cube can answer, and for work worth rerunning. When cubes answer the
@@ -42,6 +42,27 @@ already there, name that step under `before` in `dataset.add`.
 
 A step with no component shows its rows as a table, so add a component only for a chart or a number.
 
+## Make a step a metric or a function
+
+Read the step and those above it with `app.draft.get`, or `app.get` once it is published. The rest is
+the usual draft, which the person approves before you publish it.
+
+- **A metric**, from SQL. Look with `discover` for one that already counts this, and offer it instead
+  of a twin. When a cube already has the step's rows, one for each thing counted, use `metric.draft`
+  on it. When none does, follow the guide build-a-cube. The metric is the calculation alone: leave out
+  the step's dates and groups, which whoever asks picks. A filter that decides what counts stays in.
+- **A function**, from Python. Use `function.draft` with the step's `code` in the shape of a built-in,
+  read with `function.get`: a docstring, a type on every argument, and column names passed as
+  arguments. Try it with `function.run` and `draft: true`.
+
+Before you ask to publish, compare: ask the draft for the step's dates and groups, with `draft.query`
+for a metric, and give both numbers. If they differ, say why, or fix the draft.
+
+Once it is published, offer to have the step use it, in one `app.edit`. A metric's column has another
+name, such as `orders.count`, so first change the components and steps that read the old one. Then
+use `dataset.update` on the step, with the new fields, and null for each old one, such as `source`,
+`sql` and `shared`. Then run it.
+
 ## Share it
 
 Publish with `app.publish` once every step has run, and choose who sees it with `app.set`, only when
@@ -55,4 +76,4 @@ which ones you shared. To refresh a published analysis for everyone, use `analys
 ## What to say
 
 Say that numbers from warehouse tables or Python aren't governed. Only its owner sees a draft. Steps run only when someone runs them, so say when the rows
-are from if they matter. If a number should be used elsewhere, offer to make it a metric.
+are from if they matter. If a number should be used elsewhere, offer to make its step a metric.
