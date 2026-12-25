@@ -324,11 +324,26 @@ built model's actual columns with its declarations, and compares declared types,
 including decimal precision and scale. The package tests run it after each
 fixture build.
 
+### Raw columns
+
+Ingestion declares each raw column, once ([ADR 0107](../../docs/adrs/0107-declare-each-raw-column-once.md)).
+`src/analytics_transformations/raw_columns.json` holds each one's name and type,
+built from ingestion's [raw schema snapshots](../ingestion/README.md#raw-schema-snapshots)
+by `python3 scripts/raw_columns.py --write`, and the shared check fails when it
+is out of date. A toolkit source's YAML names its tables and says what they
+hold, not their columns. A source marked `connections: true` also lists its
+column names, which `union_connections()` selects. The model checks fail on a
+table ingestion does not write and on a list that differs from it.
+
+`dbt_check` and `analytics-check-client` create empty raw tables from the file,
+so a staging model that reads a column ingestion does not write fails there.
+
 ### PII declarations
 
-Every declared model, source, seed and snapshot column needs a boolean
-`config.meta.pii`, including disabled definitions. There are no exceptions and no
-default.
+Every declared model, seed and snapshot column, and every column of a client's
+own source, needs a boolean `config.meta.pii`, including disabled definitions.
+There is no default. The toolkit's raw columns carry none, because its source
+YAML does not list them; the staging column that exposes one carries it.
 
 ```yaml
 - name: email_address
@@ -339,26 +354,9 @@ default.
     meta: {pii: false}
 ```
 
-`src/analytics_transformations/source_fields.json` is the reviewed inventory of
-the toolkit's source columns, keyed by `analytics_toolkit` source ids. The check
-fails when a declared toolkit source column is missing from the inventory, or
-when an inventoried column is no longer declared. A client's own sources, such
-as its Google Sheets tables, are outside the inventory: the client declares
-every column its models read, each with a `pii` decision, and reviews them in
-its own repository. Remove an
-entry only when ingestion and every consumer stop using the field. To propose
-inventory changes after adding source declarations, run from
-`packages/transformations/` in the package environment:
-
-```sh
-python -m analytics_transformations.pii dbt/target/manifest.json > /tmp/source-fields.proposed.json
-```
-
-The command prints a proposal only. Review it, then apply approved changes by
-hand. It does not classify fields. The repository check `scripts/raw_columns.py`
-compares the inventory's column names with ingestion's raw schema snapshots, so
-a source column added or removed here must change in ingestion in the same
-change (see [raw schema snapshots](../ingestion/README.md#raw-schema-snapshots)). See
+A client's own sources, such as its Google Sheets tables, declare every column
+its models read, each with a type and a `pii` decision, and the client reviews
+them in its own repository. See
 [the platform policy](../../engineering-standards.md#personal-data-classification-and-exposure).
 
 ### Layer dependency check
@@ -455,7 +453,7 @@ Verified behavior of the installed package:
 A client's own sources, such as its Google Sheets tables, follow the column
 and PII rules of [column declarations](#column-declarations) and
 [PII declarations](#pii-declarations): every column needs a `pii` decision,
-because the toolkit's reviewed inventory covers only toolkit sources.
+because ingestion declares only the toolkit's.
 
 ### `analytics-check-client`
 

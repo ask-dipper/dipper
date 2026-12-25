@@ -160,7 +160,7 @@ class RoutingTests(unittest.TestCase):
                 [
                     (
                         "packages/transformations/src/analytics_transformations/"
-                        "source_fields.json"
+                        "raw_columns.json"
                     )
                 ],
                 "all",

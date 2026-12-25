@@ -1,0 +1,68 @@
+{
+  "sessions": {
+    "country_code": {
+      "data_type": "text",
+      "nullable": true
+    },
+    "day": {
+      "data_type": "date",
+      "nullable": false
+    },
+    "day_end": {
+      "data_type": "timestamp",
+      "nullable": false
+    },
+    "day_start": {
+      "data_type": "timestamp",
+      "nullable": false
+    },
+    "device_type": {
+      "data_type": "text",
+      "nullable": true
+    },
+    "hour": {
+      "data_type": "timestamp",
+      "nullable": false
+    },
+    "is_bot": {
+      "data_type": "bool",
+      "nullable": true
+    },
+    "is_day_closed": {
+      "data_type": "bool",
+      "nullable": false
+    },
+    "marketing_channel": {
+      "data_type": "text",
+      "nullable": true
+    },
+    "sessions": {
+      "data_type": "bigint",
+      "nullable": false
+    },
+    "sessions_that_completed_checkout": {
+      "data_type": "bigint",
+      "nullable": false
+    },
+    "sessions_that_reached_checkout": {
+      "data_type": "bigint",
+      "nullable": false
+    },
+    "sessions_with_cart_additions": {
+      "data_type": "bigint",
+      "nullable": false
+    },
+    "shop_id": {
+      "data_type": "text",
+      "nullable": false
+    },
+    "shop_time_zone": {
+      "data_type": "text",
+      "nullable": false
+    },
+    "traffic_type": {
+      "data_type": "text",
+      "nullable": true
+    }
+  }
+}

@@ -14,6 +14,14 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Each raw column is now declared once, in ingestion. The toolkit's dbt sources
+  list their tables without columns, and `dbt_check` and
+  `analytics-check-client` build their empty raw tables with the types ingestion
+  loads ([ADR 0107](docs/adrs/0107-declare-each-raw-column-once.md)). The dbt
+  documentation page no longer describes toolkit raw columns; it still
+  describes every staging column. A client's own sources don't change. Upgrade
+  step: none.
+
 - The code that moved raw tables from the names releases before 2.1 used is gone.
   Nothing has used it since 7.0.0. Loads, dbt builds and checks no longer look for
   old names first, and `raw_upgrade` only adds newly declared columns

@@ -117,6 +117,7 @@ rules for implementing those choices.
 | 0104 | [Allow quarter-hourly and half-hourly refreshes](0104-allow-quarter-hourly-and-half-hourly-refreshes.md) | Accepted |
 | 0105 | [Keep a MotherDuck lake as the brand's own](0105-keep-a-motherduck-lake-as-the-brands-own.md) | Accepted by the owner's request of 2026-12-25 to support MotherDuck alongside DuckLake and Snowflake |
 | 0106 | [Keep no raw schema migration code](0106-keep-no-raw-schema-migration-code.md) | Accepted under the owner's request of 2026-12-25 to cut code that costs upkeep and adds little |
+| 0107 | [Declare each raw column once](0107-declare-each-raw-column-once.md) | Accepted under the owner's request of 2026-12-25 to cut code that costs upkeep and adds little |
 
 ## Convention
 

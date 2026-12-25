@@ -1,22 +1,12 @@
 """Explicit classification is required; lineage never supplies a default."""
 
 import re
-from pathlib import Path
 from typing import cast
 
 import pytest
 
-from analytics_transformations import pii
-from analytics_transformations.manifest_values import (
-    mapping,
-    read_json,
-    sequence,
-    text,
-)
-from analytics_transformations.pii import pii_problems, source_inventory
+from analytics_transformations.pii import pii_problems
 from tests.problems import messages
-
-TOOLKIT = "analytics_toolkit"
 
 
 def manifest(value: object) -> dict[str, object]:
@@ -88,64 +78,20 @@ def test_empty_column_inventory_fails() -> None:
     assert re.search("empty.*columns", messages(pii_problems(data)))
 
 
-def _toolkit_sources() -> dict[str, object]:
-    """Every reviewed toolkit source, as the toolkit package declares it."""
-    inventory = mapping(read_json(Path(pii.__file__).with_name("source_fields.json")))
-    return {
-        key: {
+def test_toolkit_raw_columns_need_no_decision() -> None:
+    data = manifest(False)
+    data["sources"] = {
+        "source.analytics_toolkit.shop.orders": {
             "resource_type": "source",
-            "package_name": TOOLKIT,
-            "columns": {
-                text(name): {"config": {"meta": {"pii": False}}}
-                for name in sequence(columns)
-            },
+            "package_name": "analytics_toolkit",
+            "columns": {},
         }
-        for key, columns in inventory.items()
     }
-
-
-# The toolkit's own project, and a client project that installs it.
-ROOTS = pytest.mark.parametrize("root", [TOOLKIT, "client"])
-
-
-@ROOTS
-def test_source_declaration_removal_cannot_reduce_reviewed_coverage(
-    root: str,
-) -> None:
-    sources = _toolkit_sources()
-    data: dict[str, object] = {"metadata": {"project_name": root}, "sources": sources}
     assert not pii_problems(data)
-    key = "source.analytics_toolkit.shopify_orders.orders"
-    source = mapping(sources[key])
-    columns = mapping(source["columns"])
-    del columns["email"]
-    sources[key] = {**source, "columns": columns}
-    assert re.search("orders.*email.*inventory", messages(pii_problems(data)))
-    del sources[key]
-    assert re.search("orders.*inventory", messages(pii_problems(data)))
 
 
-@ROOTS
-def test_new_source_fields_must_join_reviewed_inventory(root: str) -> None:
-    sources = _toolkit_sources()
-    key = "source.analytics_toolkit.new_source.new_table"
-    sources[key] = {
-        "resource_type": "source",
-        "package_name": TOOLKIT,
-        "columns": {"new_field": {"config": {"meta": {"pii": False}}}},
-    }
-    assert re.search(
-        "new_field.*source_fields.json",
-        messages(
-            pii_problems({"metadata": {"project_name": root}, "sources": sources})
-        ),
-    )
-
-
-def test_client_sources_declare_pii_per_column_outside_the_inventory() -> None:
-    # The inventory reviews toolkit sources. A client's own source needs a
-    # boolean decision on every declared column, reviewed in its repository.
-    sources = _toolkit_sources()
+def test_client_sources_declare_pii_per_column() -> None:
+    sources: dict[str, object] = {}
     columns: dict[str, object] = {"target": {"config": {"meta": {"pii": False}}}}
     sources["source.client.sheets.targets"] = {
         "resource_type": "source",
@@ -167,29 +113,4 @@ def test_client_models_declare_pii_beside_toolkit_models() -> None:
         "model.pii_fixture.derived"
     ]
     model["package_name"] = "client"
-    data["sources"] = _toolkit_sources()
     assert re.search("derived.customer_count.*boolean", messages(pii_problems(data)))
-
-
-def test_source_inventory_proposes_toolkit_sources_including_disabled() -> None:
-    data = manifest(None)
-    data["metadata"] = {"project_name": "client"}
-    data["disabled"] = {
-        "source.analytics_toolkit.shop.retired": [
-            {
-                "resource_type": "source",
-                "package_name": TOOLKIT,
-                "columns": {"phone": {}, "address": {}},
-            }
-        ],
-        "source.client.sheets.ignored": [
-            {
-                "resource_type": "source",
-                "package_name": "client",
-                "columns": {"x": {}},
-            }
-        ],
-    }
-    assert source_inventory(data) == {
-        "source.analytics_toolkit.shop.retired": ["address", "phone"],
-    }

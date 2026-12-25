@@ -1,0 +1,86 @@
+{
+  "gift_cards": {
+    "adjusted_gift_card_value": {
+      "data_type": "decimal",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "currency_code": {
+      "data_type": "text",
+      "nullable": false
+    },
+    "day": {
+      "data_type": "date",
+      "nullable": false
+    },
+    "day_end": {
+      "data_type": "timestamp",
+      "nullable": false
+    },
+    "day_start": {
+      "data_type": "timestamp",
+      "nullable": false
+    },
+    "disabled_gift_card_value": {
+      "data_type": "decimal",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "ending_gift_card_balance": {
+      "data_type": "decimal",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "gift_card_balance_net_change": {
+      "data_type": "decimal",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "gift_cards_adjusted": {
+      "data_type": "bigint",
+      "nullable": false
+    },
+    "gift_cards_disabled": {
+      "data_type": "bigint",
+      "nullable": false
+    },
+    "gift_cards_issued": {
+      "data_type": "bigint",
+      "nullable": false
+    },
+    "is_day_closed": {
+      "data_type": "bool",
+      "nullable": false
+    },
+    "issued_gift_card_balance": {
+      "data_type": "decimal",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "shop_id": {
+      "data_type": "text",
+      "nullable": false
+    },
+    "shop_time_zone": {
+      "data_type": "text",
+      "nullable": false
+    },
+    "sold_gift_card_balance": {
+      "data_type": "decimal",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "starting_gift_card_balance": {
+      "data_type": "decimal",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    }
+  }
+}

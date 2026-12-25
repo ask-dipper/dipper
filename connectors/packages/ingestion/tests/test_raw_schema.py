@@ -2,14 +2,12 @@
 
 Each source with statically declared columns
 (``analytics_ingestion.declared_columns``) has one snapshot,
-``fixtures/raw_schema/<source>.json``, except that the one-table ShopifyQL
-report sources share their model's file: every table it writes, with each
+``fixtures/raw_schema/<source>.json``: every table it writes, with each
 column's dlt type and nullability. A change to a raw table or column shows up
-as a snapshot diff for review. The repository check
-``scripts/raw_columns.py`` compares the snapshots' column names with the dbt
-source declarations; it finds each source's file in
-``fixtures/raw_schema_sources.json``, which this test also writes. Regenerate
-after a deliberate change with:
+as a snapshot diff for review. ``scripts/raw_columns.py`` builds the columns
+the transformations package reads from these files. After a deliberate change,
+rewrite the snapshots, then run ``python3 scripts/raw_columns.py --write``
+from ``connectors/``:
 
     UPDATE_RAW_SCHEMA_SNAPSHOT=1 uv run pytest tests/test_raw_schema.py
 
@@ -40,24 +38,14 @@ from dlt.common.schema.utils import loads_table
 import analytics_ingestion.shopify
 from analytics_ingestion.declared_columns import DECLARED as BY_SOURCE
 from analytics_ingestion.registry import default_registry
-from analytics_ingestion.shopify import finance_model, report_model
 from tests.shopify_models import CONTRACTS
 
 SNAPSHOTS = Path(__file__).parent / "fixtures" / "raw_schema"
-# Each declared source's snapshot, for scripts/raw_columns.py.
-SNAPSHOT_INDEX = Path(__file__).parent / "fixtures" / "raw_schema_sources.json"
 # Each source's raw schema, then the earlier names still supported.
 SCHEMA_NAMES = Path(__file__).parent / "fixtures" / "raw_schema_names.json"
 # A connection source names its schema after the connection; one stands for all.
 CONNECTION = "example"
 Schema = dict[str, dict[str, dict[str, object]]]
-
-# The snapshot each source's tables are in: one file per Shopify model, so
-# each ShopifyQL report's one-table source shares its model's file.
-SNAPSHOT_GROUP = {
-    **{f"shopify_{table}": "shopify_reports" for table in report_model.TABLES},
-    **{f"shopify_{table}": "shopify_finance" for table in finance_model.TABLES},
-}
 
 
 def schema(tables: Mapping[str, TTableSchemaColumns]) -> Schema:
@@ -70,20 +58,13 @@ def schema(tables: Mapping[str, TTableSchemaColumns]) -> Schema:
     }
 
 
-def _grouped() -> dict[str, Schema]:
-    groups: dict[str, dict[str, TTableSchemaColumns]] = {}
-    for source, tables in BY_SOURCE.items():
-        group = groups.setdefault(SNAPSHOT_GROUP.get(source, source), {})
-        assert not set(group) & set(tables), f"{source} repeats a table"
-        group.update(tables)
-    # Inventory staging also reads the loader's completion time.
-    columns = loads_table().get("columns")
-    assert columns
-    groups["shopify_inventory"][LOADS_TABLE_NAME] = columns
-    return {group: schema(tables) for group, tables in groups.items()}
-
-
-DECLARED: dict[str, Schema] = _grouped()
+DECLARED: dict[str, Schema] = {
+    source: schema(tables) for source, tables in BY_SOURCE.items()
+}
+# Inventory staging also reads the loader's completion time.
+DECLARED["shopify_inventory"] |= schema(
+    {LOADS_TABLE_NAME: loads_table().get("columns", {})}
+)
 
 
 def test_every_source_is_declared_or_inferred() -> None:
@@ -100,17 +81,6 @@ def test_raw_schema_matches_the_snapshot(source: str) -> None:
         _ = snapshot.write_text(json.dumps(current, indent=2, sort_keys=True) + "\n")
     assert json.loads(snapshot.read_text()) == current, (
         "Raw schema changed: review it and rerun with UPDATE_RAW_SCHEMA_SNAPSHOT=1"
-    )
-
-
-def test_the_index_names_each_sources_snapshot() -> None:
-    current = {source: SNAPSHOT_GROUP.get(source, source) for source in BY_SOURCE}
-    if os.environ.get("UPDATE_RAW_SCHEMA_SNAPSHOT") == "1":
-        _ = SNAPSHOT_INDEX.write_text(
-            json.dumps(current, indent=2, sort_keys=True) + "\n"
-        )
-    assert json.loads(SNAPSHOT_INDEX.read_text()) == current, (
-        "A source's snapshot changed: rerun with UPDATE_RAW_SCHEMA_SNAPSHOT=1"
     )
 
 
