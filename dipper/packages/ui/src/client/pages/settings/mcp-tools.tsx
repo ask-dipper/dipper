@@ -100,7 +100,7 @@ function BackButton({
     <Button
       size="sm"
       variant="ghost"
-      className="h-7 px-2 text-[12.5px] text-fg-2"
+      className="h-7 px-2 text-caption text-fg-2"
       aria-label={label}
       onClick={() => {
         // The keyboard stays on the setting.
@@ -174,9 +174,9 @@ function ToolGroup({ kind, title, about, server, tools, terms, rules }: ToolGrou
     <section aria-label={`${title} of ${server}`} className="flex flex-col gap-2 py-4">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="flex min-w-0 grow basis-56 flex-col gap-0.5">
-          <h4 className="text-[13.5px] font-semibold text-foreground">{title}</h4>
-          <p className="text-[12.5px] text-fg-2">{about}</p>
-          {limit === "allow" ? null : <p className="text-[12px] text-fg-3">{limitText(limit)}</p>}
+          <h4 className="text-body font-semibold text-foreground">{title}</h4>
+          <p className="text-caption text-fg-2">{about}</p>
+          {limit === "allow" ? null : <p className="text-caption text-fg-3">{limitText(limit)}</p>}
         </div>
         <div
           ref={control}
@@ -230,13 +230,11 @@ function GroupTools({ title, tools, terms, rules }: GroupToolsProps): ReactNode 
   const found = searching ? tools.filter((tool) => matches(tool, terms)) : tools;
   const differ = tools.filter(({ name }) => Object.hasOwn(rules.uses.tools, name)).length;
   if (tools.length === 0) {
-    return (
-      <p className="text-[12.5px] text-fg-3">This server has no tools of this kind for you.</p>
-    );
+    return <p className="text-caption text-fg-3">This server has no tools of this kind for you.</p>;
   }
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-2 text-[12.5px] text-fg-3">
+      <div className="flex flex-wrap items-center gap-x-2 text-caption text-fg-3">
         {searching ? (
           <span role="status" className="tabular-nums">
             {found.length} of {counted(tools.length, "tool")} match
@@ -247,7 +245,7 @@ function GroupTools({ title, tools, terms, rules }: GroupToolsProps): ReactNode 
             aria-expanded={opened}
             aria-controls={opened ? id : undefined}
             aria-label={`${title}: ${counted(tools.length, "tool")}`}
-            className="-ml-1 flex items-center gap-1 rounded-chip px-1 py-0.5 font-medium text-fg-2 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
+            className="-ml-1 flex items-center gap-1 rounded-chip px-1 py-0.5 font-medium text-fg-2 hover:text-foreground"
             onClick={() => {
               setOpened(!opened);
             }}
@@ -328,7 +326,7 @@ function ToolRow({
   return (
     <li
       aria-label={name}
-      className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 py-3 pl-[18px]"
+      className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 py-3 pl-4.5"
     >
       <ToolWords
         tool={tool}
@@ -373,16 +371,16 @@ function ToolWords({
 }): ReactNode {
   return (
     <div className="flex min-w-0 grow basis-56 flex-col gap-0.5">
-      <p className="text-[13px] font-medium wrap-anywhere text-foreground">
+      <p className="text-label font-medium wrap-anywhere text-foreground">
         {title}
         {title === name ? null : <span className="font-normal text-fg-3"> {name}</span>}
       </p>
       {description === "" ? null : (
-        <p title={description} className="line-clamp-2 text-[12.5px] wrap-anywhere text-fg-2">
+        <p title={description} className="line-clamp-2 text-caption wrap-anywhere text-fg-2">
           {description}
         </p>
       )}
-      {note === undefined ? null : <p className="text-[12px] text-fg-3">{note}</p>}
+      {note === undefined ? null : <p className="text-caption text-fg-3">{note}</p>}
     </div>
   );
 }

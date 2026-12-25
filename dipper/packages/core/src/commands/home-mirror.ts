@@ -2,7 +2,7 @@
 // for an admin or a developer who doesn't want to wait for the schedule, as after a late load.
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
-import { mayRun } from "../kernel/command.ts";
+import { mayRun } from "../calls/command.ts";
 import { refreshHomeMirror } from "../home/mirror/refresh.ts";
 import { needsWebServer } from "../kept.ts";
 import { NOTHING } from "../strict.ts";
@@ -27,8 +27,7 @@ export const homeMirrorRefresh = defineCommand({
   }),
   effects: "write",
   ...REFRESHERS,
-  // The mirror belongs to the web app's Home, like the rest of home.*, so Claude and ChatGPT
-  // don't refresh it. Dipper's own agent does when an admin or a developer asks.
+  // A developer can refresh it from Claude or ChatGPT too (concept/commands.md).
   mcp: "developer",
   run: async (_input, context) => {
     if (context.homeMirror === undefined) {

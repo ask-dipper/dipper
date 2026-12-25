@@ -10,10 +10,10 @@ import { update, useEdit } from "../../data/app-edit.ts";
 import type { Drawing } from "./drawing.ts";
 
 /** The heading's type (DESIGN.md, Title), which the text box keeps so nothing shifts. */
-const HEADING = "min-w-0 text-[18px] font-semibold tracking-tight text-foreground";
+const HEADING = "min-w-0 text-title font-semibold tracking-tight text-foreground";
 
 /** The text box takes the heading's place, with only the ring that says it has focus. */
-const BOX = `${HEADING} w-full cursor-text rounded-sm bg-transparent outline-none placeholder:text-fg-2 focus-visible:ring-2 focus-visible:ring-brand`;
+const BOX = `${HEADING} w-full cursor-text rounded-chip bg-transparent placeholder:text-fg-2`;
 
 interface SectionProps {
   readonly component: Extract<Component, { type: "section" }>;

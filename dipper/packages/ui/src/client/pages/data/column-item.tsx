@@ -11,7 +11,7 @@ import { typeText } from "./column-peek.tsx";
 import { iconOf, TypeIcon } from "./type-icon.tsx";
 
 // The words under a name start where the name does, past the icon.
-const UNDER_NAME = "pl-[22px]";
+const UNDER_NAME = "pl-5.5";
 const ROW = "flex w-full flex-col gap-0.5 rounded-chip px-2 py-1.5 text-left";
 
 /** The icon, the name, and for a dimension its type. A metric's group already says what it is. */
@@ -19,11 +19,11 @@ function NameLine({ column, chevron }: { column: CubeColumn; chevron?: ReactNode
   return (
     <span className="flex items-center gap-2">
       <TypeIcon type={iconOf(column)} />
-      <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-foreground">
+      <span className="min-w-0 flex-1 truncate text-body font-medium text-foreground">
         {column.title}
       </span>
       {column.kind === "metric" ? null : (
-        <span className="shrink-0 text-[12px] text-fg-3">{typeText(column)}</span>
+        <span className="shrink-0 text-caption text-fg-3">{typeText(column)}</span>
       )}
       {chevron}
     </span>
@@ -38,10 +38,10 @@ function Details({ column }: { column: CubeColumn }): ReactNode {
       ref={(node) => {
         node?.parentElement?.scrollIntoView({ block: "nearest" });
       }}
-      className="flex flex-col gap-2 pr-2 pb-3 pl-[30px]"
+      className="flex flex-col gap-2 pr-2 pb-3 pl-7.5"
     >
       {column.description === undefined ? null : (
-        <p className="text-[13px] text-fg-2">{column.description}</p>
+        <p className="text-label text-fg-2">{column.description}</p>
       )}
       {column.calculation === undefined ? null : (
         <CalculationLines calculation={column.calculation} />
@@ -49,7 +49,7 @@ function Details({ column }: { column: CubeColumn }): ReactNode {
       {column.kind === "metric" ? (
         <Link
           href={pathOf({ page: "metrics", metric: column.name })}
-          className="flex items-center gap-1 self-start text-[12.5px] font-medium text-foreground hover:underline"
+          className="flex items-center gap-1 self-start text-caption font-medium text-foreground hover:underline"
         >
           Open on Metrics
           <ArrowUpRightIcon aria-hidden="true" className="size-3.5 text-fg-3" />
@@ -82,10 +82,7 @@ export function ColumnItem({ column, open, onToggle }: ColumnItemProps): ReactNo
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className={cn(
-          ROW,
-          "outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:ring-inset",
-        )}
+        className={cn(ROW, "hover:bg-hover -outline-offset-3")}
       >
         <NameLine
           column={column}
@@ -100,7 +97,7 @@ export function ColumnItem({ column, open, onToggle }: ColumnItemProps): ReactNo
           }
         />
         {open || column.description === undefined ? null : (
-          <span className={cn(UNDER_NAME, "line-clamp-1 text-[12.5px] text-fg-3")}>
+          <span className={cn(UNDER_NAME, "line-clamp-1 text-caption text-fg-3")}>
             {column.description}
           </span>
         )}

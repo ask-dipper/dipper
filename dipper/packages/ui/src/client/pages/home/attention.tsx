@@ -5,7 +5,7 @@ import { useDesk } from "./desk.ts";
 import { AppIcon } from "./icons.tsx";
 
 export const BAR =
-  "flex h-9 shrink-0 items-center gap-2 rounded-control px-2.5 text-[13px] font-medium text-foreground outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring aria-pressed:bg-selected data-[state=open]:bg-selected [&_svg]:size-4";
+  "flex h-9 shrink-0 items-center gap-2 rounded-control px-2.5 text-label font-medium text-foreground hover:bg-hover aria-pressed:bg-selected data-[state=open]:bg-selected [&_svg]:size-4";
 
 export function Queue({
   close,
@@ -16,20 +16,18 @@ export function Queue({
 }): ReactNode {
   const { attention, launch } = useDesk();
   if (attention.state === "loading") {
-    return <p className="p-2 text-[13px] text-fg-2">Checking apps…</p>;
+    return <p className="p-2 text-label text-fg-2">Checking apps…</p>;
   }
   if (attention.state === "failed") {
     return (
-      <button type="button" onClick={attention.retry} className="p-2 text-[13px] hover:underline">
+      <button type="button" onClick={attention.retry} className="p-2 text-label hover:underline">
         Couldn’t check apps. Try again
       </button>
     );
   }
   const { items, unavailable } = attention.value;
   if (items.length === 0 && !unavailable.length) {
-    return compact ? null : (
-      <p className="p-2 text-[13px] text-fg-2">Nothing is waiting for you.</p>
-    );
+    return compact ? null : <p className="p-2 text-label text-fg-2">Nothing is waiting for you.</p>;
   }
   return (
     <div className={compact ? "w-full border-t pt-1" : "max-h-80 overflow-y-auto"}>
@@ -41,7 +39,7 @@ export function Queue({
             close();
             launch({ kind: "app", target: app });
           }}
-          className="flex w-full items-center gap-2 rounded-control p-2 text-left text-[13px] hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex w-full items-center gap-2 rounded-control p-2 text-left text-label hover:bg-hover"
         >
           {compact ? null : <AppIcon item={{ kind: "app", target: app }} className="size-9" />}
           <span className="min-w-0 flex-1">
@@ -54,7 +52,7 @@ export function Queue({
         </button>
       ))}
       {unavailable.map(({ app, title }) => (
-        <p key={app} className="p-2 text-[12px] text-fg-2">
+        <p key={app} className="p-2 text-caption text-fg-2">
           Couldn’t check {title}.
         </p>
       ))}

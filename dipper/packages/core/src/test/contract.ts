@@ -10,7 +10,7 @@ import { COVERAGE_RELATION } from "../cube/built-in.ts";
 import { startables } from "../dagster/jobs.ts";
 import { CHECK_JOB, RULES_JOB } from "../loads/dbt-checks.ts";
 import { CommandError } from "../errors.ts";
-import { intervalOf, minutesBetween } from "../loads/cadence.ts";
+import { intervalOf, minutesBetween, runsAt } from "../loads/cadence.ts";
 import { baseWindow } from "../loads/calendar.ts";
 import {
   DROPS,
@@ -24,9 +24,9 @@ import { DBT_BUILD_JOB, NON_LOAD_JOBS } from "../toolkit/connector-jobs.ts";
 import { ScheduleRole } from "../loads/runner.ts";
 import { checkDataset, PIPE_CHECK_JOB } from "../loads/pipe-checks.ts";
 import { pipeLoad } from "../pipes/turn-on.ts";
-import { canMoveLake, readLibrary, trimWarnings } from "../toolkit/library.ts";
+import { readLibrary, trimWarnings } from "../toolkit/library.ts";
 import type { SourceSetup } from "../config.ts";
-import { runsAt } from "../loads/schedule-observation.ts";
+import { KEY_CHECKS, keyCheckSettings } from "../sources/key-check.ts";
 import { sheetTabs } from "../sources/sheet-tabs.ts";
 import { byVersion } from "../toolkit/releases.ts";
 import { Published, type Settings } from "./contract-published.ts";
@@ -39,7 +39,23 @@ const NAMED = [DBT_BUILD_JOB, ...Object.keys(NON_LOAD_JOBS)];
  * The first toolkit with each job that OLDEST_TOOLKIT lacks. The command that starts one must say
  * to upgrade where Dagster doesn't have it.
  */
-const JOBS_SINCE: Readonly<Record<string, string>> = { source_table_empty: "9.0.0" };
+export const JOBS_SINCE: Readonly<Record<string, string>> = {
+  source_table_empty: "9.0.0",
+  bigquery_key_check: "10.0.0",
+  snowflake_key_check: "10.0.0",
+};
+
+/** The settings Dipper gives a key check. */
+const KEY_SETTINGS = Object.keys(
+  keyCheckSettings({
+    connection: "name",
+    table: "table",
+    primary_key: ["id"],
+    window_column: "day",
+    from: "2026-01-01",
+    to: "2026-01-02",
+  }),
+);
 
 /** The settings Dipper gives each job it starts. */
 const STARTS: readonly (readonly [string, readonly string[]])[] = [
@@ -51,6 +67,7 @@ const STARTS: readonly (readonly [string, readonly string[]])[] = [
   [TRIM_JOB, ["source", "cutoff", "mode", "preview_run_id", "project_check_run_id"]],
   [EMPTY_JOB, ["source", "table", "mode", "preview_run_id"]],
   [sheetTabs.job, Object.keys(sheetTabs.asking("name", "id").settings)],
+  ...Object.values(KEY_CHECKS).map((job) => [job, KEY_SETTINGS] as const),
   ...Object.values(DROPS).map(({ job, setting }) => [job, [setting]] as const),
 ];
 
@@ -84,10 +101,9 @@ function stepProblems(jobs: Jobs): string[] {
 }
 
 function jobProblems(contract: Published, named: readonly string[]): string[] {
-  const lake = contract.ducklake_relocation;
   const { check_job: check, load_job: load } = contract.client_pipes;
   const jobs = jobsOf(contract);
-  const names = new Set([...jobs.keys(), lake.move_job, lake.rollback_job]);
+  const names = new Set(jobs.keys());
   const missing = named.filter((job) => !names.has(job)).map((job) => `It has no ${job} job.`);
   const started = STARTS.filter(([job]) => names.has(job)).flatMap(([job, given]) => {
     const settings = Object.values(jobs.get(job) ?? {}).flatMap((step) => Object.entries(step));
@@ -239,7 +255,6 @@ async function missingParts(setup: SourceSetup): Promise<string[]> {
         ({ settings, cadences }) => !settings.includes("schedule") || cadences.length > 0,
       ),
     ],
-    ["the lake move jobs", await canMoveLake(setup)],
     [
       "the trim of Shopify's orders",
       (await trimWarnings(setup, TRIM_JOB, "shopify_orders")) !== undefined,

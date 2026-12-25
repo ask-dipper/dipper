@@ -1,12 +1,11 @@
 // Helpers for routine-scoped grants and test-run-to-teach creation (concept/routines.md).
 import { runAs } from "../command-runtime/run-as.ts";
 import type { AgentContext } from "../runtime.ts";
-import { grantTargetOf, personKey, type StoredRoutine } from "@dipper/core";
+import { grantTargetOf, personKey, type StoredRoutine, type PendingGrant } from "@dipper/core";
 import type { ConversationId } from "@earendil-works/pi-durable";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Question } from "../browser.ts";
-import type { PendingGrant } from "../conversations/docs.ts";
 import { ALLOW_ALWAYS_ROUTINE, ALLOW_ONCE } from "../conversations/permission-choices.ts";
 
 const CreatedRecurring = Type.Object({

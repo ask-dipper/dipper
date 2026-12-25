@@ -166,8 +166,8 @@ function Heading({
         <ArrowLeftIcon />
       </Button>
       <div className="flex min-w-0 flex-col gap-0.5">
-        <h4 className="text-[13.5px] font-semibold wrap-anywhere">{title}</h4>
-        <p className="text-[12.5px] text-pretty text-fg-2">{why}</p>
+        <h4 className="text-body font-semibold wrap-anywhere">{title}</h4>
+        <p className="text-caption text-pretty text-fg-2">{why}</p>
       </div>
     </header>
   );
@@ -185,7 +185,7 @@ function PriceField({
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[13px] font-medium">
+      <label htmlFor={id} className="text-label font-medium">
         {label} <span className="font-normal text-fg-3">per million tokens</span>
       </label>
       <AmountInput id={id} placeholder="0.00" {...field} />
@@ -206,7 +206,7 @@ function Optional(props: OptionalProps): ReactNode {
       <button
         type="button"
         aria-expanded={open}
-        className="group -my-1 flex items-center gap-1 self-start rounded-sm text-[13px] text-fg-2 outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
+        className="group -my-1 flex items-center gap-1 self-start rounded-chip text-label text-fg-2 hover:text-foreground"
         onClick={() => {
           setOpen(!open);
         }}
@@ -270,14 +270,14 @@ function SizeField(props: {
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[13px] font-medium">
+      <label htmlFor={id} className="text-label font-medium">
         {props.label} <span className="font-normal text-fg-3">in tokens</span>
       </label>
       <Input
         id={id}
         inputMode="numeric"
         autoComplete="off"
-        className="h-8 text-[13.5px] tabular-nums placeholder:text-fg-3 md:text-[13.5px]"
+        className="h-8 text-body tabular-nums placeholder:text-fg-3"
         value={props.value}
         placeholder={props.placeholder}
         onChange={(event) => {
@@ -295,7 +295,7 @@ function Ability(props: {
 }): ReactNode {
   const id = useId();
   return (
-    <span className="flex items-center gap-2 text-[13px]">
+    <span className="flex items-center gap-2 text-label">
       <Checkbox
         id={id}
         checked={props.checked}

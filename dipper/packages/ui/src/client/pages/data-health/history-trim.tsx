@@ -158,13 +158,13 @@ export function HistoryTrim(props: Props): ReactNode {
       (state.progress.state === "loading" || busy(state.now?.trim.run)));
   return (
     <section className="flex flex-col gap-2 border-t border-border pt-4">
-      <h3 className="text-[13px] font-semibold">Trim older data</h3>
-      <p className="text-[12.5px] text-fg-2">
+      <h3 className="text-label font-semibold">Trim older data</h3>
+      <p className="text-caption text-fg-2">
         Keep the data from one date onward. Your models stay as they are.
       </p>
       <div className="flex flex-wrap items-end gap-2">
         <div className="flex flex-col gap-1">
-          <label htmlFor={field} className="text-[12.5px] text-fg-2">
+          <label htmlFor={field} className="text-caption text-fg-2">
             Keep from
           </label>
           <CutoffPicker
@@ -251,7 +251,7 @@ function TrimProgress({
 
 function TrimMessage({ children }: { children: ReactNode }): ReactNode {
   return (
-    <p role="status" className="text-[12.5px] text-fg-2">
+    <p role="status" className="text-caption text-fg-2">
       {children}
     </p>
   );
@@ -310,7 +310,7 @@ function TrimReview({
     return <TrimMessage>{countingText(trim, clock)}</TrimMessage>;
   }
   return (
-    <div className="flex flex-col gap-2 text-[12.5px] text-fg-2">
+    <div className="flex flex-col gap-2 text-caption text-fg-2">
       <p>
         Keep data from {formatDay(work.cutoff)} in {trim.timeZone}.
       </p>
@@ -385,7 +385,7 @@ function TrimOutcome({ status, clock, retry }: OutcomeProps): ReactNode {
   const { build } = status;
   if (failed(build)) {
     return (
-      <div className="flex flex-col items-start gap-2 text-[12.5px] text-fg-2">
+      <div className="flex flex-col items-start gap-2 text-caption text-fg-2">
         <Problem text="The data was removed, but the reporting build did not finish." />
         <TrimAudit status={status} clock={clock} />
         <TrimCounts rows={status.rows} />
@@ -396,7 +396,7 @@ function TrimOutcome({ status, clock, retry }: OutcomeProps): ReactNode {
     );
   }
   return (
-    <div role="status" className="flex flex-col gap-1 text-[12.5px] text-fg-2">
+    <div role="status" className="flex flex-col gap-1 text-caption text-fg-2">
       <p>
         {build?.status === "succeeded"
           ? "Data removed and reports rebuilt."

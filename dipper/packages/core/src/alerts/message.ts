@@ -4,7 +4,7 @@
 import type { Column } from "../cube/schema.ts";
 import { formatCell, formatDateTime } from "@dipper/contracts";
 import { pathOf } from "../web/view.ts";
-import type { AlertMessage } from "./scheduler.ts";
+import type { AlertMessage } from "./run.ts";
 import { TRIGGERED } from "./preset.ts";
 import type { CheckResult } from "./schema.ts";
 

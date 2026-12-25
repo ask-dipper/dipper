@@ -61,7 +61,7 @@ export function AppearanceSection(): ReactNode {
             <ModeCard key={choice} value={choice} />
           ))}
         </RadioGroup.Root>
-        <p className="border-t px-5 py-3 text-[12.5px] text-fg-3">
+        <p className="border-t px-5 py-3 text-caption text-fg-3">
           Your choice applies to this browser only. The avatar menu switches it too.
         </p>
       </Section>
@@ -88,14 +88,14 @@ export function AppearanceSection(): ReactNode {
 }
 
 const CARD =
-  "flex min-w-32 grow basis-[30%] items-center gap-2.5 rounded-control border p-3 text-left transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring data-[state=checked]:border-foreground data-[state=checked]:ring-1 data-[state=checked]:ring-foreground data-[state=checked]:focus-visible:ring-[3px] data-[state=checked]:focus-visible:ring-ring data-[state=unchecked]:hover:bg-hover";
+  "flex min-w-32 grow basis-[30%] items-center gap-2.5 rounded-control border p-3 text-left transition-colors data-[state=checked]:border-foreground data-[state=checked]:ring-1 data-[state=checked]:ring-foreground data-[state=unchecked]:hover:bg-hover";
 
 function AccentCard({ value }: { readonly value: Accent }): ReactNode {
   const swatch = SWATCHES[value];
   return (
     <RadioGroup.Item value={value} aria-label={swatch.name} className={CARD}>
       <span aria-hidden="true" className={cn("size-5 shrink-0 rounded-full", swatch.color)} />
-      <span className="text-[13px] font-semibold text-foreground">{swatch.name}</span>
+      <span className="text-label font-semibold text-foreground">{swatch.name}</span>
     </RadioGroup.Item>
   );
 }
@@ -112,13 +112,13 @@ function ModeCard({ value }: { readonly value: Mode }): ReactNode {
     >
       <span
         aria-hidden="true"
-        className="flex h-14 w-full items-center justify-center rounded-lg bg-sunken text-fg-2"
+        className="flex h-14 w-full items-center justify-center rounded-control bg-sunken text-fg-2"
       >
         <Icon className="size-6" />
       </span>
       <span className="flex flex-col gap-0.5">
-        <span className="text-[13px] font-semibold text-foreground">{name}</span>
-        <span id={detailId} className="text-[12px] text-fg-3">
+        <span className="text-label font-semibold text-foreground">{name}</span>
+        <span id={detailId} className="text-caption text-fg-3">
           {detail}
         </span>
       </span>

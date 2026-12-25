@@ -107,3 +107,15 @@ toolkit_check() {
     return 1
   }
 }
+
+# The group that owns Docker's socket on Linux. Dagster's containers join it to start each job's
+# container, and without it every job fails as it starts. Docker Desktop's socket needs no group.
+# Prints nothing where there is nothing to set, or where the environment or connectors.env sets it.
+# toolkit_socket_group <connectors.env> <Docker's socket>
+toolkit_socket_group() {
+  if [[ $(uname -s) != Linux || -n ${DOCKER_SOCKET_GID:-} || ! -e $2 ]] ||
+    grep -Eq '^[[:space:]]*(export[[:space:]]+)?DOCKER_SOCKET_GID=.' "$1"; then
+    return 0
+  fi
+  stat -Lc %g "$2"
+}

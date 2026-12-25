@@ -1,12 +1,12 @@
-// One process of work/kernel.stack.test.ts, which kills it at any moment without warning. Its tasks
+// One process of kernel/kernel.stack.test.ts, which kills it at any moment without warning. Its tasks
 // write what they do to a table the test reads.
 import { setTimeout as pause } from "node:timers/promises";
 import { postgres } from "../db/postgres.ts";
 import type { Sql } from "../db/sql.ts";
-import { newBell } from "../work/bell.ts";
-import { sqlWork } from "../work/sql.ts";
-import type { Kernel, Task } from "../work/types.ts";
-import { startWorker } from "../work/worker.ts";
+import { newBell } from "../kernel/bell.ts";
+import { sqlWork } from "../kernel/sql.ts";
+import type { Kernel, Task } from "../kernel/types.ts";
+import { startWorker } from "../kernel/worker.ts";
 import { taskFor } from "./kernel-tasks.ts";
 
 const crashTasks = (sql: Sql): Task[] => {

@@ -30,7 +30,7 @@ ai_providers:                             # optional: other addresses and other 
 usage: { fair_use: 50, ceiling: 150, per_person: 20, people: { sam@acme.com: 40 } }   # AI model cost in USD per month
 ```
 
-`models.thinking` sets the default for new chats (off, minimal, low, medium, high, xhigh, or max). A server `--thinking` value takes precedence; without either, the default is high. Dipper adjusts it to a level supported by the conversation’s model. A model without reasoning has no picker. The setting does not select a fallback model. Deeper thinking can spend the monthly allowance sooner. The same fair-use accounting and ceiling apply regardless of thinking level or speed.
+`models.thinking` sets the default for new chats (off, minimal, low, medium, high, xhigh, or max). A server `--thinking` value takes precedence; without either, the default is high. Dipper adjusts it to a level supported by the conversation’s model. The setting does not select a fallback model. Deeper thinking can spend the monthly allowance sooner. The same fair-use accounting and ceiling apply regardless of thinking level.
 
 `models.primary` is optional. A `models` block without it runs on Dipper's default primary model, which the code names. Without a `models` block or a server `--model`, chat isn't set up. The app calls the primary model the regular one.
 
@@ -79,8 +79,8 @@ A client can send simple conversations to a cheaper model. Routing is on when `m
 
 - **One decision per conversation.** On the first message of a conversation that holds nothing yet, Dipper asks Jev, TypeSafe's yes/no decision model, whether the message needs complex or high-stakes analysis, modeling or engineering work. At or above `router.threshold` (default 0.5) the conversation runs on the primary model, and below it on the fast one. The choice holds for the rest of the conversation, so the provider's prompt cache stays warm.
 - **It stays on the primary model when in doubt:** when the message is empty or too long to judge, when it carries an image the fast model can't read, when Jev gives no answer, or when the fast model's host key is used up. When only the primary model's is, a first message goes to the fast one without asking Jev.
-- **`router.sample_rate`** (default 1) is the share of new conversations that are routed, and 0 turns routing off. The rest stay on the primary model as a comparison group. A conversation that already holds something is never routed: one that began before routing was turned on, or one whose first message a [phrase](agent-runtime.md#phrases) answered without the model.
-- **The fast model** is `models.fast`, or Dipper's default fast model when only `models.router` is set. A conversation sent to the fast model starts at `models.fast_thinking`, or at the usual default without it, adjusted to a level the model supports, unless the person already chose a level. One on the primary model keeps `models.thinking`. A server `--thinking` value takes precedence over both.
+- **`router.sample_rate`** (default 1) is the share of new conversations that are routed, and 0 turns routing off. The rest stay on the primary model as a comparison group. A conversation that already holds something is never routed, such as one that began before routing was turned on.
+- **The fast model** is `models.fast`, or Dipper's default fast model when only `models.router` is set. A conversation sent to the fast model starts at `models.fast_thinking`, or at the usual default without it, adjusted to a level the model supports. One on the primary model keeps `models.thinking`. A server `--thinking` value takes precedence over both.
 - **Traces** record each conversation's group, the model it ran on, the primary model as the baseline, and Jev's probability when Jev was asked, so the two groups can be compared on cost and answer feedback.
 - Routing doesn't change what is counted: a run costs what its model costs.
 
@@ -99,7 +99,6 @@ A [dynamic summary](apps.md#dynamic-summaries) on an app runs on the fast model:
 ## Measuring use
 
 - Pi Durable keeps token and cost totals for each conversation in its `pi.usage` document, priced from pi-ai's catalog of AI models, or from the price an admin entered for a model the catalog lacks. Failed and retried attempts count.
-- An [@Dipper reply](inbox.md#group-threads) in Inbox uses one model call that can use none of Dipper's tools, or two when the first answer has the wrong shape. Dipper checks limits before each and records each in the ledger for the person who asked. A routine started by a message uses its owner's normal allowance.
 - [AI columns](functions.md#ai-columns) use the same kind of call, one or two for each `ai.ask`, for the person who asked. They count toward the same limits as chat.
 - A dynamic summary isn't a conversation, so it has no `pi.usage` document. Dipper prices its answer the same way and adds it straight to the ledger, for the person it ran as: the app's owner in the background, or whoever opened the view.
 - After each run, Dipper adds the run's cost to a usage ledger in the stack's Postgres, by client, person, surface (chat), and month in the client's time zone.

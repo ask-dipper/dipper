@@ -21,7 +21,7 @@ const LOOK: Readonly<Record<Bar["kind"], string>> = {
     "bg-bad before:absolute before:-top-2 before:left-1/2 before:-translate-x-1/2 before:border-x-4 before:border-t-[5px] before:border-x-transparent before:border-t-bad",
   running: "bg-info",
   canceled: "bg-neutral",
-  waiting: "border border-dashed border-border-strong bg-neutral-bg",
+  waiting: "border border-dashed border-line-strong bg-neutral-bg",
 };
 
 /** A bar as a screen reader hears it: "Shopify orders, Failed, 1:50 PM, 1 min 48 sec". */
@@ -39,7 +39,7 @@ function Backdrop({ window, ticks }: { readonly window: Window; readonly ticks: 
       {ticks.map(({ at }) => (
         <span
           key={at}
-          className="absolute inset-y-0 border-l border-border-faint"
+          className="absolute inset-y-0 border-l border-line-faint"
           style={{ left: `${String(placeOf(at, window))}%` }}
         />
       ))}
@@ -70,12 +70,12 @@ export function LaneRow({ lane, window, ticks, clock, selected, select }: LaneRo
     <>
       <div
         role="rowheader"
-        className="flex min-h-12 items-center border-b border-border-faint pr-4 font-medium text-foreground"
+        className="flex min-h-12 items-center border-b border-line-faint pr-4 font-medium text-foreground"
         title={lane.job}
       >
         {lane.title}
       </div>
-      <div role="cell" className="relative min-h-12 border-b border-border-faint">
+      <div role="cell" className="relative min-h-12 border-b border-line-faint">
         <Backdrop window={window} ticks={ticks} />
         {lane.bars.map((bar) => {
           const left = placeOf(bar.from, window);
@@ -89,8 +89,8 @@ export function LaneRow({ lane, window, ticks, clock, selected, select }: LaneRo
                 select(bar, lane, event.currentTarget);
               }}
               className={cn(
-                "absolute top-1/2 h-5 min-w-[5px] -translate-y-1/2 rounded-[4px] outline-offset-2",
-                "hover:outline-2 hover:outline-border-strong focus-visible:outline-2 focus-visible:outline-ring",
+                "absolute top-1/2 h-5 min-w-[5px] -translate-y-1/2 rounded-mark outline-offset-2",
+                "hover:outline-2 hover:outline-line-strong",
                 "aria-pressed:outline-2 aria-pressed:outline-foreground",
                 LOOK[bar.kind],
               )}
@@ -105,7 +105,7 @@ export function LaneRow({ lane, window, ticks, clock, selected, select }: LaneRo
           <span
             role="img"
             aria-label={`${lane.title}, next run ${formatAsOf(new Date(lane.next).toISOString(), clock.timezone, clock.now)}`}
-            className="absolute top-1/2 h-5 w-1.5 -translate-y-1/2 rounded-[4px] border-[1.5px] border-dashed border-fg-3"
+            className="absolute top-1/2 h-5 w-1.5 -translate-y-1/2 rounded-mark border-[1.5px] border-dashed border-fg-3"
             style={{ left: `${String(placeOf(lane.next, window))}%` }}
           />
         )}

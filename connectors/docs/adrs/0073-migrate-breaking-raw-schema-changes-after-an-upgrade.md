@@ -4,6 +4,8 @@ Date: 2026-12-01
 
 ## Status
 
+Superseded by [0106](0106-keep-no-raw-schema-migration-code.md), which removes this code.
+
 Accepted by the owner on 2026-12-01, after legacy `<source>_raw` schemas broke
 client `dbt_build` and `dbt_check` runs following an upgrade across
 [0069](0069-give-named-connections-to-connectors.md). Extends

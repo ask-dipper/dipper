@@ -1,6 +1,6 @@
-// The chat panel's header: its name, the approval mode, the speed, recent conversations, a new
+// The chat panel's header: its name, the approval mode, recent conversations, a new
 // chat, Expand, and Close.
-import type { ApprovalMode, Speed } from "@dipper/agent/browser";
+import type { ApprovalMode } from "@dipper/agent/browser";
 import type { RoutineView } from "@dipper/core/browser";
 import {
   ChevronDownIcon,
@@ -9,13 +9,11 @@ import {
   Maximize2Icon,
   Minimize2Icon,
   RepeatIcon,
-  ShieldAlertIcon,
   ShieldCheckIcon,
   ShieldQuestionIcon,
   SquarePenIcon,
   Trash2Icon,
   XIcon,
-  ZapIcon,
 } from "lucide-react";
 import { memo, useCallback, useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
@@ -38,7 +36,7 @@ import { StatusChip } from "../components/status-chip.tsx";
 import { copy } from "../components/copy.ts";
 import { UnreadDot } from "./unread.tsx";
 import { WaitingMark } from "./waiting.tsx";
-import type { ApprovalControl, ChatController, SpeedControl } from "./chat-controller.ts";
+import type { ApprovalControl, ChatController } from "./chat-controller.ts";
 
 /** A conversation's name in the list: its first message, or "New chat" before one. */
 const nameOf = (title: string): string => (title === "" ? "New chat" : title);
@@ -215,7 +213,7 @@ const Recent = memo(function RecentMenu({
           "flex max-h-[min(24rem,var(--radix-dropdown-menu-content-available-height))] flex-col overflow-hidden",
         )}
       >
-        <DropdownMenuLabel className="shrink-0 text-[12px] text-fg-3">
+        <DropdownMenuLabel className="shrink-0 text-caption text-fg-3">
           Your conversations
         </DropdownMenuLabel>
         <RecentList
@@ -232,47 +230,6 @@ const Recent = memo(function RecentMenu({
     </DropdownMenu>
   );
 });
-
-/** How the bolt looks and reads at each speed: grey, then orange, then orange filled in. */
-const SPEEDS: Readonly<
-  Record<Speed, { readonly name: string; readonly about: string; readonly look: string }>
-> = {
-  standard: {
-    name: "Standard",
-    about: "Replies come at the usual speed.",
-    look: "text-fg-2 hover:bg-hover hover:text-foreground",
-  },
-  fast: {
-    name: "Fast",
-    about: "Replies come sooner. Fast may use more of your Codex allowance.",
-    look: "text-(--theme-accent-tangerine) hover:bg-hover hover:text-(--theme-accent-tangerine)",
-  },
-  ultrafast: {
-    name: "Ultrafast",
-    about:
-      "Replies come soonest. Ultrafast uses much more of your Codex allowance, and a plan without it answers at Standard.",
-    look: "bg-(--theme-accent-tangerine-tint) text-(--theme-accent-tangerine) hover:bg-(--theme-accent-tangerine-tint) hover:text-(--theme-accent-tangerine)",
-  },
-};
-
-function SpeedButton({ speed, speeds, disabled, cycle }: SpeedControl): ReactNode {
-  const { name, about, look } = SPEEDS[speed];
-  const next = speeds[(speeds.indexOf(speed) + 1) % speeds.length] ?? speed;
-  return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      aria-label={`Speed for this conversation: ${name}`}
-      aria-pressed={speed !== "standard"}
-      title={`${name}. ${about} Click for ${SPEEDS[next].name}.`}
-      disabled={disabled}
-      onClick={cycle}
-      className={look}
-    >
-      <ZapIcon aria-hidden className={speed === "ultrafast" ? "fill-current" : undefined} />
-    </Button>
-  );
-}
 
 /** How each approval mode reads in the menu, most careful first. */
 const APPROVALS: Readonly<
@@ -291,12 +248,6 @@ const APPROVALS: Readonly<
     about: "Dipper makes a change without asking when your messages already asked for it.",
     Icon: ShieldCheckIcon,
   },
-  all: {
-    name: "Approve all",
-    about:
-      "Dipper makes changes without asking. It still asks before deleting data, changing who gets in, or sending anything outside Dipper.",
-    Icon: ShieldAlertIcon,
-  },
 };
 
 const isApprovalMode = (value: string): value is ApprovalMode => value in APPROVALS;
@@ -308,8 +259,8 @@ function ApprovalItem({ mode }: { readonly mode: ApprovalMode }): ReactNode {
     <DropdownMenuRadioItem value={mode} className="items-start gap-2.5 py-2">
       <Icon aria-hidden className="mt-0.5 text-fg-2" />
       <span className="flex flex-col gap-0.5">
-        <span className="text-[13px] font-medium">{name}</span>
-        <span className="text-[12px] text-fg-3">{about}</span>
+        <span className="text-label font-medium">{name}</span>
+        <span className="text-caption text-fg-3">{about}</span>
       </span>
     </DropdownMenuRadioItem>
   );
@@ -327,17 +278,12 @@ export function ApprovalMenu({ mode, modes, disabled, select }: ApprovalControl)
           aria-label={`Approvals for this conversation: ${name}`}
           title={`Approvals: ${name}`}
           disabled={disabled}
-          className={
-            mode === "all"
-              ? "text-(--theme-accent-tangerine) hover:text-(--theme-accent-tangerine)"
-              : undefined
-          }
         >
           <Icon aria-hidden />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className={cn(MENU, "w-88")}>
-        <DropdownMenuLabel className="text-[12px] text-fg-3">
+        <DropdownMenuLabel className="text-caption text-fg-3">
           Before Dipper makes a change
         </DropdownMenuLabel>
         <DropdownMenuRadioGroup
@@ -408,7 +354,7 @@ export function ChatHeader({
   );
   return (
     <header className="@container/chat-header flex h-14 shrink-0 items-center gap-1 px-4">
-      <h2 className="min-w-0 flex-1 truncate text-[18px] font-bold tracking-tight">Ask Dipper</h2>
+      <h2 className="min-w-0 flex-1 truncate text-title font-bold tracking-tight">Ask Dipper</h2>
       {copyId ? toast : null}
       {removing === undefined ? null : (
         <RemoveDialog
@@ -421,7 +367,6 @@ export function ChatHeader({
       )}
       <div className="ml-auto flex items-center gap-0.5">
         {chat.approval === undefined ? null : <ApprovalMenu {...chat.approval} />}
-        {chat.speed === undefined ? null : <SpeedButton {...chat.speed} />}
         <Recent
           conversations={chat.conversations}
           current={chat.current}

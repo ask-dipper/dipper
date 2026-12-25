@@ -3,7 +3,6 @@
 import { ParentSize } from "@visx/responsive";
 import type { Transition } from "motion/react";
 import { type ComponentType, type CSSProperties, type ReactNode, useRef } from "react";
-import { twMerge } from "tailwind-merge";
 import {
   type ChartContextValue,
   type LineConfig,
@@ -99,7 +98,7 @@ export function TimeSeriesChartFrame({
   const margin = useMargin(marginProp);
   return (
     <div
-      className={twMerge("relative w-full", className)}
+      className={`relative w-full ${className}`}
       ref={containerRef}
       style={{
         // "pan-y" so a vertical swipe over the chart scrolls the page; horizontal scrubbing still

@@ -24,7 +24,6 @@ type Stage = Literal[
     "copying", "prepared", "switching", "deploying", "testing", "released", "complete"
 ]
 TABLE = "public.ducklake_relocation"
-# contract.json names it under ducklake_relocation.
 MOVE_BUCKET = "DUCKLAKE_MOVE_BUCKET"
 
 

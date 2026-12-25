@@ -21,7 +21,7 @@ interface InputBarProps {
 
 export function StaleChoice(): ReactNode {
   return (
-    <span role="status" className="text-xs text-fg-3">
+    <span role="status" className="text-caption text-fg-3">
       An older filter choice no longer applies. Using the saved default.
     </span>
   );
@@ -135,7 +135,7 @@ export function InputControl({ name, input, value, onChange }: ControlProps): Re
           <CommitInput
             type="number"
             aria-label={label}
-            className="h-6 w-16 rounded-none border-0 bg-transparent p-0 text-[13px] tabular-nums shadow-none focus-visible:ring-0 md:text-[13px] dark:bg-transparent"
+            className="h-6 w-16 rounded-none border-0 bg-transparent p-0 text-label tabular-nums shadow-none outline-none dark:bg-transparent"
             value={typeof value === "number" ? String(value) : ""}
             onCommit={(text) => {
               const number = Number(text);

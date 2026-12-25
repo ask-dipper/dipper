@@ -1,11 +1,4 @@
-import type { InboxPermission } from "./content.ts";
 import type { InboxItem, InboxMark, InboxMessage, InboxRow, InboxThread } from "./schema.ts";
-
-export interface Arrival {
-  readonly routine: string;
-  readonly thread: string;
-  readonly message: string;
-}
 
 /** A receipt must not mark a new arrival read. Mail status changes leave all flags alone. */
 export type Delivery =
@@ -32,23 +25,12 @@ export interface InboxStore {
     old: string | undefined,
     conversation: string,
   ) => Promise<boolean>;
-  readonly permissions: (owner: string) => Promise<InboxPermission[]>;
-  readonly grant: (owner: string, permission: InboxPermission) => Promise<void>;
-  readonly revoke: (owner: string, id: string) => Promise<void>;
-  readonly remove: (owner: string, id: string, version: number) => Promise<boolean>;
   readonly list: (person: string) => Promise<InboxRow[]>;
   readonly get: (person: string, id: string) => Promise<InboxItem | undefined>;
-  readonly next: (routine: string) => Promise<Arrival | undefined>;
-  readonly consumed: (routine: string, message: string) => Promise<void>;
   readonly count: (person: string) => Promise<number>;
-  readonly save: (
-    thread: InboxThread,
-    readBy?: Delivery,
-    arrivals?: readonly Arrival[],
-  ) => Promise<boolean>;
+  readonly save: (thread: InboxThread, readBy?: Delivery) => Promise<boolean>;
   readonly mark: (person: string, change: InboxMark) => Promise<boolean>;
 }
-
 /** While an alert is waiting for chat, show its up-to-date stored notices. */
 export function availableChat(item: InboxItem): InboxItem {
   if (item.source !== "alert" || !item.messages.at(-1)?.pendingNotice) {
@@ -58,10 +40,30 @@ export function availableChat(item: InboxItem): InboxItem {
   return fallback;
 }
 
+/** Only a reviewed request has a second reader. */
+export function readers(thread: InboxThread): string[] {
+  const approver = thread.source === "approval" ? thread.messages[0]?.request?.to : undefined;
+  return approver === undefined ? [thread.starter] : [thread.starter, approver];
+}
+
+function approvalPreview(state: string): string {
+  switch (state) {
+    case "pending":
+      return "Waiting for approval";
+    case "changed":
+      return "Target changed. Review again.";
+    case "declined":
+      return "Declined";
+    default:
+      return "Open for the latest status";
+  }
+}
+
 export function rowOf(item: InboxItem): InboxRow {
   const { messages, ...header } = availableChat(item);
   const last = messages.at(-1);
-  return { ...header, preview: last?.proof !== undefined ? "Dipper replied" : (last?.text ?? "") };
+  const preview = last?.request ? approvalPreview(last.request.state) : last?.text;
+  return { ...header, preview: preview ?? "" };
 }
 
 /** Whether the thread waits for this person: an open question, or a request only they can answer. */
@@ -79,24 +81,6 @@ export function delivered(thread: InboxThread, person: string, readBy?: Delivery
     unread: !done && person !== readBy,
     done,
     needsAnswer: needsAnswerFrom(thread.messages, person),
-  };
-}
-
-function memoryPermissions(): Pick<InboxStore, "permissions" | "grant" | "revoke"> {
-  const grants = new Map<string, InboxPermission[]>();
-  return {
-    permissions: async (owner) => Promise.resolve(structuredClone(grants.get(owner) ?? [])),
-    grant: async (owner, permission) => {
-      grants.set(owner, [...(grants.get(owner) ?? []), structuredClone(permission)]);
-      return Promise.resolve();
-    },
-    revoke: async (owner, id) => {
-      grants.set(
-        owner,
-        (grants.get(owner) ?? []).filter((grant) => grant.id !== id),
-      );
-      return Promise.resolve();
-    },
   };
 }
 
@@ -144,50 +128,13 @@ function memoryDiscussions(
   };
 }
 
-interface MemoryInbox extends InboxStore {
-  readonly keepSenders: (routine: string, senders: readonly string[]) => void;
-}
-
-function keepSenders(
-  queue: Map<string, Arrival>,
-  threads: Map<string, Map<string, InboxItem>>,
-): MemoryInbox["keepSenders"] {
-  return (id, senders) => {
-    for (const [key, ref] of queue) {
-      if (ref.routine !== id) {
-        continue;
-      }
-      const item = threads.get(ref.thread)?.values().next().value;
-      const original = item?.messages.find((message) => message.id === ref.message);
-      if (!original || !senders.includes(original.author)) {
-        queue.delete(key);
-      }
-    }
-  };
-}
-
-function memoryArrivals(
-  queue: Map<string, Arrival>,
-  threads: Map<string, Map<string, InboxItem>>,
-): Pick<MemoryInbox, "keepSenders" | "next" | "consumed"> {
-  return {
-    keepSenders: keepSenders(queue, threads),
-    next: async (routine) =>
-      Promise.resolve([...queue.values()].find((event) => event.routine === routine)),
-    consumed: async (routine, message) => {
-      queue.delete(`${routine}:${message}`);
-      return Promise.resolve();
-    },
-  };
-}
-
 function memberCopies(
   thread: InboxThread,
   prior: Map<string, InboxItem> | undefined,
   readBy?: Delivery,
 ) {
   const members = new Map<string, InboxItem>();
-  for (const person of thread.participants) {
+  for (const person of readers(thread)) {
     const item = delivered(thread, person, readBy);
     const old = prior?.get(person);
     if (old && preserve(person, readBy)) {
@@ -199,38 +146,20 @@ function memberCopies(
   return members;
 }
 
-export function memoryInbox(): MemoryInbox {
-  const queue = new Map<string, Arrival>();
+export function memoryInbox(): InboxStore {
   const threads = new Map<string, Map<string, InboxItem>>();
   const discussions = new Map<string, Map<string, string>>();
   return {
-    ...memoryArrivals(queue, threads),
-    ...memoryPermissions(),
     ...memoryDiscussions(threads, discussions),
-    remove: async (owner, id, version) => {
-      const item = threads.get(id)?.get(owner);
-      const removed = item?.starter === owner && item.version === version && threads.delete(id);
-      if (removed) {
-        discussions.delete(id);
-        for (const [key, event] of queue) {
-          if (event.thread === id) {
-            queue.delete(key);
-          }
-        }
-      }
-      return Promise.resolve(removed);
-    },
     ...memoryReads(threads),
-    save: async (thread, readBy, arrivals = []) => {
+    save: async (thread, readBy) => {
       const prior = threads.get(thread.id);
       const previous = prior?.values().next().value;
       if ((previous ? previous.version : 0) !== thread.version - 1) {
         return Promise.resolve(false);
       }
       threads.set(thread.id, memberCopies(thread, prior, readBy));
-      for (const event of arrivals) {
-        queue.set(`${event.routine}:${event.message}`, event);
-      }
+
       return Promise.resolve(true);
     },
     mark: async (person, change) => {

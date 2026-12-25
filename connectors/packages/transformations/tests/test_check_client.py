@@ -27,7 +27,7 @@ SAMPLE = ROOT.parents[1] / "examples" / "sample-client"
 def _sources(**columns: dict[str, object]) -> dict[str, object]:
     return {
         "sources": {
-            "source.analytics_toolkit.shop.orders": {
+            "source.client.shop.orders": {
                 "database": "raw_shop",
                 "schema": "shop_raw",
                 "identifier": "orders",
@@ -81,7 +81,7 @@ def test_untyped_source_columns_fail(tmp_path: Path) -> None:
 def test_source_in_another_database_reads_a_raw_dataset(tmp_path: Path) -> None:
     manifest = _sources()
     sources = cast(dict[str, dict[str, object]], manifest["sources"])
-    sources["source.analytics_toolkit.shop.orders"]["database"] = "shop"
+    sources["source.client.shop.orders"]["database"] = "shop"
     with pytest.raises(CheckFailed, match="shop.orders.*names no raw dataset"):
         create_raw(manifest, warehouse=tmp_path / "warehouse.duckdb", raw_root=tmp_path)
 
@@ -97,7 +97,7 @@ def test_each_named_connection_gets_its_own_raw_file(tmp_path: Path) -> None:
                 "schema": "raw_veracore_a",
                 "identifier": "offers",
                 "meta": {"connections": True},
-                "columns": {"id": {"data_type": "text"}},
+                "columns": {},
             }
         }
     }
@@ -108,10 +108,11 @@ def test_each_named_connection_gets_its_own_raw_file(tmp_path: Path) -> None:
         enabled=["bigquery.exports", "veracore.a", "veracore.b"],
     )
     for name in ("a", "b"):
-        assert _columns(
+        # A toolkit source's columns are the ones ingestion declares.
+        assert ("id", "VARCHAR") in _columns(
             tmp_path / f"veracore_{name}" / "local" / f"veracore_{name}.duckdb",
             f"raw_veracore_{name}.offers",
-        ) == [("id", "VARCHAR")]
+        )
     assert not (tmp_path / "exports").exists()
 
 

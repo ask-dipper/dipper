@@ -4,6 +4,9 @@ Date: 2026-12-02
 
 ## Status
 
+Amended by [0106](0106-keep-no-raw-schema-migration-code.md): the job only adds
+declared columns.
+
 Accepted by the owner on 2026-12-02. Amends
 [0066](0066-add-declared-raw-columns-after-an-upgrade.md) and
 [0073](0073-migrate-breaking-raw-schema-changes-after-an-upgrade.md): it

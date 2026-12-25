@@ -20,7 +20,7 @@ import type { HomeRange } from "../model/metric-result.ts";
 import type { HomeBinding, HomeComponent, HomeLayout } from "./layout.ts";
 
 export function widgetComponents(app: App): Component[] {
-  if (app.workbook !== undefined || app.custom !== undefined || app.sketch === true) {
+  if (app.workbook !== undefined || app.custom !== undefined) {
     return [];
   }
   return placedComponents(app)

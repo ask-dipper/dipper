@@ -109,7 +109,6 @@ export {
   namedColumn,
 } from "./apps/kinds/parts.ts";
 export type { Bound, Stroke, ThemeColor } from "./apps/kinds/parts.ts";
-export { placeholder } from "./apps/kinds/placeholder.ts";
 export { levelCells, settledLevels } from "./apps/levels.ts";
 export { namedReads, renameNamedReads, type NamedRead } from "./apps/named-reads.ts";
 export type { Layer } from "./apps/kinds/layers.ts";
@@ -156,14 +155,8 @@ export { AxisEnds, YAxis, scaleProblems } from "./apps/kinds/y-axis.ts";
 export { COLORS, Color, ICONS, Icon, folderOf, lookOf } from "./apps/look.ts";
 export type { Look } from "./apps/look.ts";
 export { FilterPicker } from "./apps/filter-picker.ts";
-export {
-  AppEditOp,
-  AppOp,
-  ComponentCode,
-  MAX_APP_EDIT_OPS,
-  METRIC_SLOT,
-} from "./apps/ops/schema.ts";
-export type { AppRecipe, CopyComponent, InsertDocumentMetric, Request } from "./apps/ops/schema.ts";
+export { AppEditOp, AppOp, ComponentCode, MAX_APP_EDIT_OPS } from "./apps/ops/schema.ts";
+export type { CopyComponent, Request } from "./apps/ops/schema.ts";
 export {
   COLUMNS,
   GAP_PX,
@@ -187,7 +180,6 @@ export {
   AppSettingsResult,
   ArchivedApp,
   At,
-  Callout,
   CubeDataset,
   DatasetFilter,
   Dataset,
@@ -215,18 +207,6 @@ export {
   WarehouseRefresh,
   type WarehousePlacement,
 } from "./apps/warehouse.ts";
-export {
-  AppDocument,
-  DocumentBlock,
-  documentMetricRefs,
-  formatMetricToken,
-  inlineMetricDatasets,
-  parseMetricToken,
-  splitInlineMetricParts,
-  type DocumentHeadingLevel,
-  type InlineMetricRef,
-  MAX_DOCUMENT_BLOCKS,
-} from "./apps/document.ts";
 export {
   CUSTOM_APP_ALLOWED_ACTIONS,
   CUSTOM_APP_RUNTIME,

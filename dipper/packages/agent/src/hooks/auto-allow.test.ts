@@ -59,18 +59,25 @@ async function saved(approval?: ApprovalMode) {
   return { store, harness, conversation, judge, runs, kept };
 }
 
-it("keeps Approve all's mode and line, with no probabilities, and never calls the judge", async () => {
-  const t = await saved("all");
-  expect(await t.runs(true)).toBe(true);
+it("treats old blanket approval as Manual even with a judge and keeps the audit trail", async () => {
+  const t = await saved();
+  const before = {
+    callId: "call-0",
+    line: "Ran in Approve all: Rename Weekly sales",
+    probabilities: {},
+    mode: "all",
+  } as const;
+  await t.harness.commit(async (tx) => {
+    (await tx.doc(InfoDoc, t.conversation.id)).approval = "all";
+    await recordUnasked(tx, t.conversation.id, before);
+  }, context);
+  expect(await approvalConversations(t.store, () => true).setting(t.conversation)).toMatchObject({
+    approval: "manual",
+  });
+  expect(await t.runs(true)).toBe(false);
+  expect(await t.runs(false)).toBe(false);
   expect(t.judge).not.toHaveBeenCalled();
-  expect(await t.kept()).toEqual([
-    {
-      callId: "call-1",
-      line: "Ran in Approve all: Rename Weekly sales",
-      probabilities: {},
-      mode: "all",
-    },
-  ]);
+  expect(await t.kept()).toEqual([before]);
 });
 
 it("keeps Auto's mode and line, with the judge's probabilities", async () => {

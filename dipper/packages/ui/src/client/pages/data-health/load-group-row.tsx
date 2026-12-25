@@ -70,19 +70,19 @@ export function GroupRow({ group, open, toggle, clock, columns }: GroupRowProps)
           aria-expanded={open}
           onClick={toggle}
           className={cn(
-            "-ml-1.5 inline-flex max-w-full items-start gap-2.5 rounded-md px-1.5 py-0.5 text-left align-top font-medium text-foreground transition-colors duration-150",
-            "hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+            "-ml-1.5 -outline-offset-3 inline-flex max-w-full items-start gap-2.5 rounded-md px-1.5 py-0.5 text-left align-top font-medium text-foreground transition-colors",
+            "hover:bg-hover",
           )}
         >
           <SourceIcon kind="library" name={connector.name} />
           <span className="min-w-0">
             <TitleWithMark title={title} mark />
-            <span className="ml-2 inline-flex items-center gap-0.5 text-[12.5px] font-normal whitespace-nowrap text-fg-3">
+            <span className="ml-2 inline-flex items-center gap-0.5 text-caption font-normal whitespace-nowrap text-fg-3">
               {loads.length} loads
               <ChevronDownIcon
                 aria-hidden
                 className={cn(
-                  "size-3.5 shrink-0 motion-safe:transition-transform motion-safe:duration-150",
+                  "size-3.5 shrink-0 motion-safe:transition-transform",
                   open ? "rotate-180" : "",
                 )}
               />
@@ -151,9 +151,9 @@ function GroupLastRun({ group, clock }: { group: LoadGroup; clock: Clock }): Rea
   ].filter(({ words }) => words !== undefined);
   if (lines.length > 0) {
     return (
-      <span className="inline-flex items-start gap-1.5 text-[12.5px] font-medium">
+      <span className="inline-flex items-start gap-1.5 text-caption font-medium">
         {failed.length > 0 ? (
-          <CircleXIcon aria-hidden className="mt-[7px] size-3.5 shrink-0 text-bad" />
+          <CircleXIcon aria-hidden className="h-lh w-3.5 shrink-0 text-bad" />
         ) : null}
         <span>
           {lines.map(({ words, tone }, at) => (
@@ -173,7 +173,7 @@ function GroupLastRun({ group, clock }: { group: LoadGroup; clock: Clock }): Rea
     return <span className="text-fg-3">Not run yet</span>;
   }
   if (latest.status !== "succeeded") {
-    return <span className="text-[12.5px] font-medium text-neutral">Canceled</span>;
+    return <span className="text-caption font-medium text-neutral">Canceled</span>;
   }
   return (
     <span className="inline-flex items-center gap-1.5 text-foreground">

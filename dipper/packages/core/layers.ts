@@ -58,6 +58,7 @@ export const LAYERS: readonly Layer[] = [
       "access/",
       "asks.ts",
       "brand-context.ts",
+      "calls/",
       "db/",
       "drafts/",
       "email.ts",
@@ -70,7 +71,6 @@ export const LAYERS: readonly Layer[] = [
       "typesafe/",
       "usage/",
       "web/",
-      "work/",
     ],
   },
   {
@@ -164,7 +164,7 @@ export const LAYERS: readonly Layer[] = [
 
 /**
  * Any area may import this file's types, because the whole Context still names every area. Running
- * its code follows the layers: code that needs only the command machinery takes it from kernel/.
+ * its code follows the layers: code that needs only the command machinery takes it from calls/.
  */
 export const TYPES_FROM_ANYWHERE = "command.ts";
 

@@ -8,10 +8,10 @@ import {
 
 import { cn } from "../../vendor/shadcn/utils.ts";
 
-export const MENU = "w-60 rounded-(--theme-radius-control) p-1.5 shadow-pop";
+export const MENU = "w-60 rounded-control p-1.5 shadow-pop";
 
 /** The look of one item in a menu. */
-export const MENU_ITEM = "gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px]";
+export const MENU_ITEM = "gap-2.5 rounded-control px-2.5 py-1.5 text-label";
 
 interface MoreMenuProps {
   readonly label: string;
@@ -39,7 +39,7 @@ export function MoreMenu({
         ref={triggerRef ?? null}
         aria-label={label}
         className={cn(
-          "flex size-8 shrink-0 items-center justify-center rounded-control text-fg-3 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring data-[state=open]:bg-hover data-[state=open]:text-foreground",
+          "flex size-8 shrink-0 items-center justify-center rounded-control text-fg-3 hover:bg-hover hover:text-foreground data-[state=open]:bg-hover data-[state=open]:text-foreground",
           className,
         )}
       >

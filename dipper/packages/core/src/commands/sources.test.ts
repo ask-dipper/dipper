@@ -70,13 +70,12 @@ test("A source's cadences are the ones its block publishes, whatever its lane is
   expect((await entry(context, "loop_returns"))?.cadences).toEqual([]);
 });
 
-test("Neither source.add nor source.schedule.add takes a start, which no schedule has.", async () => {
+test("Neither source.add nor a first schedule takes a start, which no schedule has.", async () => {
   const { context, clientYaml } = await setUp();
   expect(await runCommand("source.key.set", KEY, context)).toMatchObject({ ok: true });
   const before = await clientYaml();
   const input = { source: "klaviyo", cadence: "daily", start: "2026-01-01T00:00:00Z" };
   expect(await runCommand("source.add", input, context)).toMatchObject(invalid);
-  expect(await runCommand("source.schedule.add", input, context)).toMatchObject(invalid);
   expect(await clientYaml()).toBe(before);
 });
 

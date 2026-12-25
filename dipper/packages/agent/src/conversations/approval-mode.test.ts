@@ -34,9 +34,9 @@ const modeOf = async (agent: Awaited<ReturnType<typeof start>>, id: string) =>
 
 it("offers Auto, and starts in it, only with a decision model", async () => {
   const withJudge = await start(undefined, true);
-  expect(withJudge.approvals()).toEqual({ default: "auto", modes: ["manual", "auto", "all"] });
+  expect(withJudge.approvals()).toEqual({ default: "auto", modes: ["manual", "auto"] });
   const without = await start(undefined, false);
-  expect(without.approvals()).toEqual({ default: "manual", modes: ["manual", "all"] });
+  expect(without.approvals()).toEqual({ default: "manual", modes: ["manual"] });
   await withJudge.close();
   await without.close();
 });
@@ -59,18 +59,15 @@ it("enforces a saved Auto as Manual without a decision model, and as Auto again 
   const first = await start(file, true);
   const auto = await first.create(MAYA);
   const manual = await first.create(MAYA, { approval: "manual" });
-  const all = await first.create(MAYA, { approval: "all" });
   await first.close();
   const without = await start(file, false);
   expect(await modeOf(without, auto.id)).toBe("manual");
   expect(await modeOf(without, manual.id)).toBe("manual");
-  expect(await modeOf(without, all.id)).toBe("all");
-  expect((await without.get(MAYA, auto.id))?.approvals).toEqual(["manual", "all"]);
+  expect((await without.get(MAYA, auto.id))?.approvals).toEqual(["manual"]);
   await without.close();
   const again = await start(file, true);
   expect(await modeOf(again, auto.id)).toBe("auto");
   expect(await modeOf(again, manual.id)).toBe("manual");
-  expect(await modeOf(again, all.id)).toBe("all");
   await again.close();
 });
 
@@ -80,20 +77,20 @@ it("refuses Auto without a decision model, on create and on change", async () =>
     ApprovalRefused,
   );
   expect(await agent.list(MAYA)).toEqual([]);
-  const { id } = await agent.create(MAYA, { approval: "all" });
+  const { id } = await agent.create(MAYA, { approval: "manual" });
   expect(await rejectionOf(agent.setApproval(MAYA, id, "auto"))).toBeInstanceOf(ApprovalRefused);
-  expect(await modeOf(agent, id)).toBe("all");
+  expect(await modeOf(agent, id)).toBe("manual");
   await agent.close();
 });
 
 it("lets only the owner change the mode", async () => {
   const agent = await start(undefined, true);
   const { id } = await agent.create(MAYA);
-  await agent.setApproval(MAYA, id, "all");
-  expect(await modeOf(agent, id)).toBe("all");
-  expect(await rejectionOf(agent.setApproval(SAM, id, "manual"))).toMatchObject({
+  await agent.setApproval(MAYA, id, "manual");
+  expect(await modeOf(agent, id)).toBe("manual");
+  expect(await rejectionOf(agent.setApproval(SAM, id, "auto"))).toMatchObject({
     name: "ConversationNotFound",
   });
-  expect(await modeOf(agent, id)).toBe("all");
+  expect(await modeOf(agent, id)).toBe("manual");
   await agent.close();
 });

@@ -32,8 +32,7 @@ function tabPath(hub: TabNavProps["hub"], tab: HubTab, search: string, weekStart
   });
 }
 
-const TAB =
-  "relative isolate transition-colors duration-150 rounded-full px-3.5 py-1.5 text-[13px] font-medium";
+const TAB = "relative isolate transition-colors rounded-full px-3.5 py-1.5 text-label font-medium";
 
 /** The tab links follow the current filters in the address. */
 export function TabNav({ hub, current, weekStart }: TabNavProps): ReactNode {

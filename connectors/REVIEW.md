@@ -39,7 +39,7 @@ means the named sections of
 | `packages/transformations/dbt/` (models, sources, macros) | [Transformations guide](packages/transformations/AGENTS.md), [package README](packages/transformations/README.md) | Transformation naming, Transformation contracts and tests, Personal-data classification and exposure, Materialization, DuckDB, DuckLake and Snowflake |
 | `packages/transformations/src/` (model checks, dbt jobs, code location) | [Transformations guide](packages/transformations/AGENTS.md) | Governance enforcement, Strict typing |
 | `packages/client-config/` (`client.yaml`, lanes, run tags) | [Client configuration guide](packages/client-config/AGENTS.md) | Parse at boundaries, Strict typing |
-| `contract.json`, `packages/*/tests/fixtures/contract.json`, `CHANGELOG.md`, `VERSION` | [ADR 0042](docs/adrs/0042-ship-a-contract-with-each-release.md), [ADR 0036](docs/adrs/0036-upgrade-clients-one-at-a-time-on-pinned-toolkit-versions.md) | Containers and releases |
+| `contract.json`, `CHANGELOG.md`, `VERSION` | [ADR 0042](docs/adrs/0042-ship-a-contract-with-each-release.md), [ADR 0036](docs/adrs/0036-upgrade-clients-one-at-a-time-on-pinned-toolkit-versions.md) | Containers and releases |
 | Any `pyproject.toml` or `uv.lock` | [Packages guide](packages/AGENTS.md) | Package isolation, Tooling |
 | Any `tests/` folder | The owning package's guide | Tests |
 | `deploy/compose/`, Dockerfiles | [Deployment guide](deploy/AGENTS.md), [Compose guide](deploy/compose/AGENTS.md), [Compose README](deploy/compose/README.md) | Containers and releases, Environment isolation |
@@ -47,7 +47,7 @@ means the named sections of
 | `scripts/`, `deploy/actions/`, `.githooks/`, the repository's `.github/workflows/connectors.yml` | [Scripts guide](scripts/AGENTS.md) | Tooling, Environment isolation |
 | `suppressions.json`, `size-limits.json`, `ruff.toml`, `.gitleaks.toml` | [Scripts guide](scripts/AGENTS.md) | Strict typing, Tooling |
 | `examples/sample-client/` | [Sample client README](examples/sample-client/README.md) | Transformation naming, Personal-data classification and exposure |
-| `docs/`, READMEs, `GLOSSARY.md` | [Documentation guide](docs/AGENTS.md), [delivery policy](docs/delivery-policy.md) | Documentation and work tracking |
+| `docs/`, READMEs, `GLOSSARY.md` | [Documentation guide](docs/AGENTS.md) | Documentation and work tracking |
 | `.agents/`, any `AGENTS.md` | [`AGENTS.md`](AGENTS.md), "Shared agent configuration" | Documentation and work tracking |
 
 A path with no row still falls under [`AGENTS.md`](AGENTS.md) and the checks below.
@@ -70,8 +70,8 @@ Say so in the report when a change touches an area that no standard covers.
   page, the scoped `AGENTS.md`, or an ADR for a new architectural decision.
 - **What users rely on.** `contract.json` lists it: staging tables and
   columns, `client.yaml` settings, the secrets folder, job names, and job,
-  schedule and run tags. A change to any of them regenerates the package's
-  record and `contract.json`, and adds a `CHANGELOG.md` entry under
+  schedule and run tags. A change to any of them regenerates
+  `contract.json`, and adds a `CHANGELOG.md` entry under
   `## Unreleased` that names the upgrade step, or says there is none. A change
   users would notice without a contract change, such as new load behavior,
   needs an entry too. A change of shape is breaking, and its entry starts
@@ -95,7 +95,7 @@ Say so in the report when a change touches an area that no standard covers.
   and migration windows kept for existing users.
 - **Simplicity.** The change adds no abstraction, option or infrastructure
   without a current need
-  ([delivery policy](docs/delivery-policy.md#keep-the-implementation-simple)),
+  ([engineering standards](engineering-standards.md#keep-the-implementation-simple)),
   and it [prefers existing tools](#prefer-existing-tools).
 - **Loosened checks.** A raised allowance in `suppressions.json` or
   `size-limits.json`, a new suppression, a skipped test, or a relaxed rule
@@ -168,7 +168,7 @@ Weigh findings by the harm each area can do:
 
 - What CI already enforces: formatting, lint, types, file and function size,
   duplicate code, documentation links, missing descriptions, missing privacy
-  declarations, and `contract.json` differing from the packages' records.
+  declarations, and `contract.json` differing from the code.
   Rules marked *(checked)* in the standards name their gate. Report these
   only when the change weakens the gate itself.
 - Generated and vendored files. Review the generator and its check, not the

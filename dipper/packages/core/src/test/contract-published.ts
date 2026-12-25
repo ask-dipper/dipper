@@ -17,7 +17,6 @@ const Items = Type.Record(Type.String(), Labels);
 
 /** The parts that publish the names Dipper uses itself. */
 export const Published = Type.Object({
-  ducklake_relocation: Type.Object({ move_job: Type.String(), rollback_job: Type.String() }),
   coverage: Type.Object({
     schema: Type.String(),
     relation: Type.String(),

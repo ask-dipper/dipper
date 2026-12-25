@@ -15,7 +15,6 @@ import { KeyForm } from "../sources/schemas.ts";
 import { BarSelection } from "./bar-selection.ts";
 import { DriverNodeSelection } from "./node-selection.ts";
 import { PlanStatus } from "./plan-status.ts";
-import { ThinkingLevel } from "../ai/thinking.ts";
 
 /** The tool of an MCP server that a step called (concept/mcp-servers.md), for the chat to name. */
 export const McpToolUsed = Type.Object({ server: McpServerId, tool: McpToolName });
@@ -164,31 +163,12 @@ export const ToolDisplay = Type.Object({
 });
 export type ToolDisplay = Static<typeof ToolDisplay>;
 
-/** The default thinking level and the levels the chat's AI model supports. */
-export const ThinkingOptions = Type.Object({
-  default: ThinkingLevel,
-  levels: Type.Array(ThinkingLevel, { minItems: 1 }),
-});
-export type ThinkingOptions = Static<typeof ThinkingOptions>;
-
-/** How quickly the AI model's provider serves a conversation's requests. */
-export const Speed = Type.Union([
-  Type.Literal("standard"),
-  Type.Literal("fast"),
-  Type.Literal("ultrafast"),
-]);
-export type Speed = Static<typeof Speed>;
-
 /**
  * How a conversation settles a write that asks first (concept/commands.md): Manual
  * asks the person every time, Auto lets a decision model spare the question when the person's own
- * recent messages asked for the write, and Approve all runs every write that may run unasked.
+ * recent messages asked for the write.
  */
-export const ApprovalMode = Type.Union([
-  Type.Literal("manual"),
-  Type.Literal("auto"),
-  Type.Literal("all"),
-]);
+export const ApprovalMode = Type.Union([Type.Literal("manual"), Type.Literal("auto")]);
 export type ApprovalMode = Static<typeof ApprovalMode>;
 
 /** Whether the chat is set up, and whether its AI model reads images. */
@@ -196,15 +176,9 @@ export const ChatStatus = Type.Object({
   available: Type.Boolean(),
   reason: Type.Optional(ChatOffReason),
   images: Type.Boolean(),
-  models: Type.Optional(
-    Type.Array(Type.Object({ id: Type.String(), thinking: Type.Optional(ThinkingOptions) })),
-  ),
-  /** The speeds the person can choose for a new conversation, slowest first. Omitted for no choice. */
-  speeds: Type.Optional(Type.Array(Speed, { minItems: 2 })),
-  thinking: Type.Optional(ThinkingOptions),
   /** The approval modes a new conversation can have, with the one it starts in. */
   approvals: Type.Optional(
-    Type.Object({ default: ApprovalMode, modes: Type.Array(ApprovalMode, { minItems: 2 }) }),
+    Type.Object({ default: ApprovalMode, modes: Type.Array(ApprovalMode, { minItems: 1 }) }),
   ),
 });
 export type ChatStatus = Static<typeof ChatStatus>;
@@ -234,11 +208,7 @@ export const HistoryItem = Type.Union([
     callId: Type.String(),
     tool: Type.String(),
     mcp: Type.Optional(McpToolUsed),
-    /**
-     * Set when Dipper let this write run without asking, in Auto since the person's own messages
-     * asked for it, or in Approve all: what the chat says of it, such as "Ran without asking:
-     * Rename Weekly sales" or "Ran in Approve all: Rename Weekly sales".
-     */
+    /** The activity line for a write Dipper ran without asking. */
     unasked: Type.Optional(Type.String()),
   }),
   Type.Object({
@@ -263,20 +233,11 @@ export type HistoryItem = Static<typeof HistoryItem>;
 
 /** A conversation with its history and the sets of questions waiting for an answer. */
 export const ConversationDetail = Type.Object({
-  model: Type.Optional(Type.String()),
   ...ConversationSummary.properties,
-  /** Omitted when the person or the conversation's model has no speed choice. */
-  speed: Type.Optional(Speed),
-  /** The speeds the conversation's model offers, slowest first. Omitted when there is no choice. */
-  speeds: Type.Optional(Type.Array(Speed, { minItems: 2 })),
   /** The approval mode in force for the conversation's writes. */
   approval: Type.Optional(ApprovalMode),
   /** The approval modes the conversation can have. */
-  approvals: Type.Optional(Type.Array(ApprovalMode, { minItems: 2 })),
-  /** Omitted when the conversation's model has no thinking level choice. */
-  thinking: Type.Optional(ThinkingLevel),
-  /** The thinking levels the conversation's model supports. Omitted when there is no choice. */
-  thinkingLevels: Type.Optional(Type.Array(ThinkingLevel, { minItems: 1 })),
+  approvals: Type.Optional(Type.Array(ApprovalMode, { minItems: 1 })),
   /** The runs Dipper follows for it, while any haven't ended (concept/chat.md#a-followed-run). */
   following: Type.Optional(Type.Array(FollowedRun)),
   history: Type.Array(HistoryItem),
@@ -284,19 +245,6 @@ export const ConversationDetail = Type.Object({
   questions: Type.Array(OpenQuestions),
 });
 export type ConversationDetail = Static<typeof ConversationDetail>;
-
-/** Where in an open Document app the person asked Dipper to insert or edit a block. */
-export const DocumentFocus = Type.Object({
-  /** Zero-based index in document.blocks where the person is inserting or editing. */
-  position: Type.Optional(Type.Integer({ minimum: 0 })),
-  /** Block id being edited or replaced when targeting a specific block. */
-  blockId: Type.Optional(Type.String({ minLength: 1, maxLength: 120 })),
-  /** Component id when targeting an existing component block. */
-  componentId: Type.Optional(Type.String({ minLength: 1, maxLength: 120 })),
-  /** True when the block at `position` is an empty paragraph that should be replaced. */
-  replace: Type.Optional(Type.Boolean()),
-});
-export type DocumentFocus = Static<typeof DocumentFocus>;
 
 /**
  * What the person is looking at when they send a message (concept/chat.md): the page's address and
@@ -316,7 +264,6 @@ export const PageContext = Type.Object({
   /** The component of the open app the message is about. */
   selected: Type.Optional(Type.String()),
   workbook: Type.Optional(WorkbookSelection),
-  document: Type.Optional(DocumentFocus),
 });
 export type PageContext = Static<typeof PageContext>;
 

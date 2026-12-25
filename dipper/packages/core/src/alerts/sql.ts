@@ -1,17 +1,13 @@
-// Alerts and their runs in the stack's Postgres (tables/update.ts), written against the one call the
+// Alerts in the stack's Postgres (tables/update.ts), written against the one call the
 // stores make of a database.
 import { instant, rowsOf, type Sql } from "../db/sql.ts";
 import { sqlItemStore } from "../schedule/store.ts";
-import { Alert, AlertRun } from "./schema.ts";
-import type { AlertStore, StoredAlert } from "./store.ts";
-
-const LAST_RUN = `(SELECT jsonb_build_object('at', ${instant("r.at")}, 'outcome', r.outcome)
-    FROM alert_run r WHERE r.alert = a.id ORDER BY r.at DESC, r.id DESC LIMIT 1)`;
+import { StoredAlert } from "./schema.ts";
+import type { AlertTable } from "./store.ts";
 
 const COLUMNS = `a.id, a.owner, a.name, a.note, a.query, a.check_sql AS sql, a.schedule, a.channel,
   a.options, a.app, a.state, a.paused_reason AS "pausedReason",
-  ${instant("a.created_at")} AS "createdAt", ${instant("a.updated_at")} AS "updatedAt",
-  ${LAST_RUN} AS "lastRun"`;
+  ${instant("a.created_at")} AS "createdAt", ${instant("a.updated_at")} AS "updatedAt"`;
 
 const CREATE = `INSERT INTO alert (id, owner, name, note, query, check_sql, schedule, channel,
     options, app, state, paused_reason, created_at, updated_at)
@@ -27,12 +23,7 @@ const LIST = `SELECT ${COLUMNS} FROM alert a
   WHERE $1::text IS NULL OR a.owner = $1
   ORDER BY a.created_at, a.id COLLATE "C"`;
 const REMOVE = `DELETE FROM alert WHERE id = $1`;
-const ADD_RUN = `INSERT INTO alert_run (alert, at, outcome, check_row, error, sent, as_of)
-  SELECT $1, $2, $3, $4::jsonb, $5, $6, $7 WHERE EXISTS (SELECT FROM alert WHERE id = $1)`;
-const RUNS = `SELECT ${instant("at")} AS at, outcome, check_row AS row, as_of AS "asOf", error, sent
-  FROM alert_run WHERE alert = $1 ORDER BY at DESC, id DESC LIMIT $2`;
-
-const FORGET_RUNS = `DELETE FROM alert_run WHERE at < $1::timestamptz RETURNING id`;
+const FORGET_COPIED = `DELETE FROM alert_run WHERE at < $1::timestamptz RETURNING id`;
 
 function valuesOf(alert: StoredAlert): unknown[] {
   return [
@@ -54,9 +45,9 @@ function valuesOf(alert: StoredAlert): unknown[] {
 }
 
 /** Alerts in Postgres. */
-export function sqlAlerts(sql: Sql): AlertStore {
+export function sqlAlerts(sql: Sql): AlertTable {
   const crud = sqlItemStore(sql, {
-    schema: Alert,
+    schema: StoredAlert,
     paramsOf: valuesOf,
     queries: {
       create: CREATE,
@@ -70,12 +61,7 @@ export function sqlAlerts(sql: Sql): AlertStore {
     update: async (alert) => {
       await sql.query(UPDATE, valuesOf(alert));
     },
-    list: async (owner) => rowsOf(Alert, (await sql.query(LIST, [owner ?? null])).rows),
-    addRun: async (id, { at, outcome, row, asOf, error, sent }) => {
-      const json = row === null ? null : JSON.stringify(row);
-      await sql.query(ADD_RUN, [id, at, outcome, json, error, sent, asOf]);
-    },
-    runs: async (id, limit) => rowsOf(AlertRun, (await sql.query(RUNS, [id, limit])).rows),
-    forgetRuns: async (before) => (await sql.query(FORGET_RUNS, [before])).rows.length,
+    list: async (owner) => rowsOf(StoredAlert, (await sql.query(LIST, [owner ?? null])).rows),
+    forgetCopied: async (before) => (await sql.query(FORGET_COPIED, [before])).rows.length,
   };
 }

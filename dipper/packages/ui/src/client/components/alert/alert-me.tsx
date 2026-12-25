@@ -36,10 +36,10 @@ function Starting({
     { followWrites: false },
   );
   if (start.state === "loading") {
-    return <p className="text-[13.5px] text-fg-3">Reading what this shows…</p>;
+    return <p className="text-body text-fg-3">Reading what this shows…</p>;
   }
   if (start.state === "failed") {
-    return <Problem text={start.message} className="text-[13.5px]" />;
+    return <Problem text={start.message} className="text-body" />;
   }
   return (
     <Suspense fallback={null}>
@@ -81,7 +81,7 @@ export function AlertMeDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="rounded-2xl bg-popover shadow-pop sm:max-w-lg"
+        className="rounded-card bg-popover shadow-pop sm:max-w-lg"
         onCloseAutoFocus={focusBack(returnFocusTo)}
       >
         <DialogHeader>

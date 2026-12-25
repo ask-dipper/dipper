@@ -1,1 +1,0 @@
-- The guide has a page for **Inbox**, and its alert and routine pages say what now arrives there. Ask Dipper about Inbox and it answers from the same page. Upgrade step: none.

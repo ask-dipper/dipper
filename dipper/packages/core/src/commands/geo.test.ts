@@ -10,7 +10,7 @@ import { hashOf } from "../drafts/text-edit.ts";
 import { cubesIn } from "../model/model.ts";
 import { relationMart } from "../model/warehouse.ts";
 import { runCommand } from "../registry.ts";
-import { resultOf } from "../kernel/command.ts";
+import { resultOf } from "../calls/command.ts";
 import { authorIn, ordersIn, repoWithModel, resetCube, reviewed } from "../test/metric-repo.ts";
 import { cubeReply, fakeCube } from "../test/fake-cube.ts";
 
@@ -252,14 +252,6 @@ it("protects state and county keys even on the first automatic installation", as
     }
     expect(existsSync(join(repo, `model/cubes/${to}.yml`))).toBe(false);
   }
-});
-
-it("offers the metro readiness check to developers, not viewers without a join", async () => {
-  const repo = await repoWithModel();
-  const list = async (email: string) =>
-    JSON.stringify(resultOf(await runCommand("home.offer.list", {}, authorIn(fake, email, repo))));
-  expect(await list("sam@acme.com")).not.toContain("metro-map");
-  expect(await list("omar@acme.com")).toContain("metro-map");
 });
 
 it("does not take over an occupied geo model path", async () => {

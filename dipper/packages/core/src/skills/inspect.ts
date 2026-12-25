@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Context } from "../command.ts";
-import { mayRun } from "../kernel/command.ts";
+import { mayRun } from "../calls/command.ts";
 import { personOf } from "../access/person.ts";
 import { audienceFor, canRead } from "../library/audience.ts";
 import { CommandError } from "../errors.ts";

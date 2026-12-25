@@ -14,14 +14,13 @@ it("gives editors a guide for each kind of app they can build", async () => {
     "build-a-custom-app",
     "build-a-custom-component",
     "build-a-dashboard",
-    "build-a-document",
     "build-a-driver-tree",
     "build-a-spreadsheet",
   ]) {
     expect(names).toContain(guide);
   }
   const forViewers = (await agentGuidesFor(person("viewer"))).map(({ name }) => name);
-  expect(forViewers).not.toContain("build-a-document");
+  expect(forViewers).not.toContain("build-a-dashboard");
   expect(forViewers).not.toContain("build-a-custom-app");
 });
 
@@ -34,18 +33,8 @@ it("names only commands that exist", async () => {
   expect(unknown).toEqual([]);
 });
 
-it("teaches the document steps the chat prompt no longer carries", async () => {
+it("teaches the custom app steps the chat prompt no longer carries", async () => {
   const guides = await agentGuidesFor(person("editor"));
-  const document = guides.find(({ name }) => name === "build-a-document")?.instructions ?? "";
-  for (const step of [
-    "document: true",
-    "document.block.add",
-    "{{metric:",
-    "position",
-    "dataset.run",
-  ]) {
-    expect(document).toContain(step);
-  }
   const custom = guides.find(({ name }) => name === "build-a-custom-app")?.instructions ?? "";
   for (const step of [
     "def run(input)",
@@ -63,7 +52,7 @@ it("offers the custom app guide to an external assistant only where it can write
     const guides = await agentGuidesFor({ ...person("developer"), surface });
     return guides.map(({ name }) => name);
   };
-  expect(await over("analyst")).toContain("build-a-document");
+  expect(await over("analyst")).toContain("build-a-dashboard");
   expect(await over("analyst")).not.toContain("build-a-custom-app");
   expect(await over("developer")).toContain("build-a-custom-app");
   expect(await over("developer")).not.toContain("build-a-pipeline");

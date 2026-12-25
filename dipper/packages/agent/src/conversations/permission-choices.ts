@@ -1,7 +1,6 @@
 // A saved question and its answer use the exact option labels the person saw.
 // Only selections checked against the open question count, never text typed under Other.
-import { isGrantable } from "@dipper/core";
-import type { PendingGrant } from "./docs.ts";
+import { isGrantable, type PendingGrant } from "@dipper/core";
 import type { Answer } from "../browser.ts";
 
 /** The choice that lets a change run. */

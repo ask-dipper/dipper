@@ -10,7 +10,7 @@ export function Switch({
   return (
     <RadixSwitch.Root
       className={cn(
-        "relative h-5 w-9 shrink-0 cursor-pointer rounded-full bg-fg-3 transition-colors outline-none after:absolute after:-inset-1.5 focus-visible:ring-[3px] focus-visible:ring-ring disabled:cursor-default disabled:opacity-50 aria-disabled:cursor-default aria-disabled:opacity-50 data-[state=checked]:bg-primary",
+        "relative h-5 w-9 shrink-0 cursor-pointer rounded-full bg-fg-3 transition-colors after:absolute after:-inset-1.5 disabled:cursor-default disabled:opacity-50 aria-disabled:cursor-default aria-disabled:opacity-50 data-[state=checked]:bg-primary",
         className,
       )}
       {...props}

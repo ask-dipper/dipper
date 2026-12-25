@@ -61,10 +61,10 @@ function RowShell({ selected, tint, children, ...item }: RowShellProps): ReactNo
   return (
     <CommandItem
       {...item}
-      className="group relative isolate gap-3 rounded-lg px-3 py-2 text-[13.5px] data-[selected=true]:bg-transparent"
+      className="group relative isolate gap-3 rounded-control px-3 py-2 text-body data-[selected=true]:bg-transparent"
     >
       {selected ? (
-        <Selection group="search-row" className={cn("inset-0 -z-10 rounded-lg", tint)} />
+        <Selection group="search-row" className={cn("inset-0 -z-10 rounded-control", tint)} />
       ) : null}
       {children}
       <span className="hidden group-data-[selected=true]:inline-flex">
@@ -86,13 +86,6 @@ export function SearchRow({ row, onPick, selected }: SearchRowProps): ReactNode 
     <RowShell
       selected={selected}
       tint="bg-hover"
-      data-dipper-launch={
-        row.kind === "action" &&
-        row.action.id.startsWith("skill:") &&
-        (row.action.inputs?.length ?? 0) === 0
-          ? ""
-          : undefined
-      }
       value={rowKey(row)}
       onSelect={() => {
         onPick(row);
@@ -102,7 +95,7 @@ export function SearchRow({ row, onPick, selected }: SearchRowProps): ReactNode 
       <span className="min-w-0 flex-1">
         <span className="block truncate">{title}</span>
         {note === undefined ? null : (
-          <span className="block truncate text-xs text-fg-3">{note}</span>
+          <span className="block truncate text-caption text-fg-3">{note}</span>
         )}
       </span>
       {keys === undefined ? null : <Kbd>{keys}</Kbd>}
@@ -120,13 +113,7 @@ interface AskRowProps {
 /** "Ask Dipper: …" with what was typed, or before anything is, what it can be asked. */
 export function AskRow({ value, question, onPick, selected }: AskRowProps): ReactNode {
   return (
-    <RowShell
-      selected={selected}
-      tint="bg-brand-tint"
-      data-dipper-next={question}
-      value={value}
-      onSelect={onPick}
-    >
+    <RowShell selected={selected} tint="bg-brand-tint" value={value} onSelect={onPick}>
       <Bird size={22} />
       <span className="min-w-0 flex-1 truncate">
         <span className="font-semibold text-brand-strong">Ask Dipper:</span>{" "}

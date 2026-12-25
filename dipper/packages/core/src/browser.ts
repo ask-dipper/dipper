@@ -2,27 +2,12 @@
 // Node's built-in modules. Everything in @dipper/contracts comes with it, so a new contract needs
 // no line here. dependency-cruiser.config.js enforces the Node-free boundary.
 export {
-  InboxAttachment,
   InboxAnswer,
   InboxRequest,
-  InboxPeople,
-  InboxPermission,
-  InboxGrant,
-  InboxCall,
   Proposal as InboxProposal,
   proposalText,
 } from "./inbox/content.ts";
-export { messageParts } from "./inbox/links.ts";
-export { HANDLES, mentions, outsideThread } from "./inbox/mentions.ts";
-export {
-  InboxAdd,
-  InboxList,
-  InboxItem,
-  InboxRow,
-  InboxMessage,
-  InboxMark,
-  InboxSend,
-} from "./inbox/schema.ts";
+export { InboxList, InboxItem, InboxRow, InboxMessage, InboxMark } from "./inbox/schema.ts";
 export * from "@dipper/contracts";
 export {
   HomeDesktop,
@@ -39,7 +24,7 @@ export {
   DESK_COLUMNS,
   DESK_ROWS,
 } from "./home/layout.ts";
-export { HomeNews, HomeAttention, HomeGreeting } from "./home/updates.ts";
+export { HomeAttention, HomeGreeting } from "./home/updates.ts";
 export { homeTileAt, homeSizes, foldDesk } from "./home/grid.ts";
 export { arrange } from "./home/arrange.ts";
 export { initialLayout } from "./home/starter.ts";
@@ -83,7 +68,6 @@ export {
   ScopeMembers,
 } from "./access/result.ts";
 export { deviceScope, readDeviceScope, type DeviceRequest } from "./access/device-request.ts";
-export { AppCheck } from "./apps/check-result.ts";
 export { ANSWER, type AnswerParts } from "./apps/answer.ts";
 export { RENDER_LIMIT_MS } from "./apps/render-limits.ts";
 export { csvSheet, type CsvSheet } from "./apps/workbook/csv-sheet.ts";
@@ -153,19 +137,11 @@ export {
 } from "./apps/kinds/driver-tree-waterfall.ts";
 export { csvHeader, csvRows } from "./apps/csv.ts";
 export { answerCsv, answerFileName } from "./apps/answer-file.ts";
-export {
-  isCopyableComponent,
-  planComponentCopy,
-  type CopyableComponent,
-} from "./apps/recipes/copy-component.ts";
-export { planInlineMetric } from "./apps/recipes/insert-metric.ts";
-export { newBlockId } from "./apps/recipes/names.ts";
 export { unbucketable } from "./apps/sparkline.ts";
 export { standardSections } from "./apps/ops/sections.ts";
-export { placedBy, type Placing } from "./apps/ops/placing.ts";
+export { newBlock, placedBy } from "./apps/ops/placing.ts";
 export {
   AddedAnswer,
-  CreatedApp,
   DiscardedApp,
   DraftChange,
   DraftView,
@@ -188,7 +164,6 @@ export { blocksOf, placedComponents, withBlocks } from "./apps/tree.ts";
 export { missingSelection, startValue } from "./apps/filter-rule.ts";
 export { operatorProtected, savedOperators } from "./apps/filter-sources.ts";
 export { parseInput } from "./apps/inputs.ts";
-export { freeName } from "./apps/rename-inputs.ts";
 export { inputsFromSearch, inputsToSearch } from "./apps/url.ts";
 export { inputDates } from "./dates/compare.ts";
 export { indexNames, phraseOf, spansIn, type Named, type NameIndex } from "./model/match-names.ts";
@@ -228,7 +203,7 @@ export { Calculation } from "./model/metric-result.ts";
 export { DraftPreview, SegmentPreviewResult } from "./model/segment-preview-result.ts";
 export { Event, EventType, lastDay } from "./events/event.ts";
 export { Term } from "./terms/term.ts";
-export { skillAnswers, SkillSummary, type SkillAnswer } from "./skills/summary.ts";
+export { SkillSummary } from "./skills/summary.ts";
 export { CHART_BACKGROUNDS, chartVariables, PALETTES } from "./theme/palette.ts";
 export { assignSlots } from "./theme/slots.ts";
 export { ThemeResult } from "./theme/result.ts";
@@ -259,14 +234,7 @@ export {
   type McpUses,
 } from "./mcp/schema.ts";
 export { PinnedApp } from "./home/pins.ts";
-export {
-  HomeOffers,
-  homeOffersShown,
-  isNewThing,
-  type HomeThing,
-  type HomeThingId,
-  type HomeOffersShown,
-} from "./home/offers.ts";
+export { HomeSteps, type HomeNews, type HomeStep, type HomeStepButton } from "./home/steps.ts";
 export {
   AlertQuery,
   AlertRun,
@@ -277,7 +245,6 @@ export {
   RemovedAlert,
 } from "./alerts/schema.ts";
 export {
-  callOf,
   RemovedRoutine,
   RoutineRunStarted,
   RoutineView,
@@ -294,6 +261,7 @@ export { Rated, Rating } from "./feedback/feedback.ts";
 export {
   baseWindow,
   hasCustomTiming,
+  presetChanges,
   CalendarApplied,
   CalendarPreview,
   type CalendarRequest,
@@ -330,9 +298,8 @@ export { loadTitle, scheduleTitle } from "./loads/titles.ts";
 export { placeOfLoad } from "./loads/listable.ts";
 export { OneRun, RunCanceled, RunHistory } from "./loads/run-reader.ts";
 export { WorkRun } from "./tasks/schema.ts";
-export { CadenceSet, cadenceAdvice, cadenceInWords } from "./loads/cadence.ts";
+export { cadenceAdvice, cadenceInWords, runsAt } from "./loads/cadence.ts";
 export type { CadenceAdvice } from "./loads/cadence.ts";
-export { runsAt } from "./loads/schedule-observation.ts";
 export { ModelDetail, ModelSql, ModelSummary, type ModelColumn } from "./marts/results.ts";
 export { ModelRows } from "./warehouse/mart-rows-result.ts";
 export { CleanedTables } from "./sources/tables-result.ts";
@@ -340,24 +307,15 @@ export { RawTables, type RawTable } from "./sources/raw-result.ts";
 export { LONGEST_TEXT } from "./warehouse/sample-rows.ts";
 export { KeptPipeDraft } from "./pipes/schema.ts";
 export {
-  AddedSchedule,
   displayedHosts,
   KeyForm,
   KeySet,
   KeyStatus,
+  SettingsChanged,
   type SourceKey,
   SourceKeyList,
 } from "./sources/schemas.ts";
-export {
-  ACCENTS,
-  AccentSet,
-  findTopPage,
-  ModeSet,
-  pathOf,
-  topPage,
-  type TopPageId,
-  ViewOpened,
-} from "./web/view.ts";
+export { findTopPage, pathOf, topPage, type TopPageId, ViewOpened } from "./web/view.ts";
 export {
   isMentionKind,
   MENTION_KINDS,
@@ -385,7 +343,6 @@ export {
   ConversationSummary,
   CsvFile,
   CustomAppPreview,
-  DocumentFocus,
   FileRef,
   FollowedRun,
   HistoryItem,
@@ -394,7 +351,6 @@ export {
   MAX_FILE_BYTES,
   MAX_IMAGES,
   MAX_IMAGE_BYTES,
-  NewMessage,
   OpenQuestions,
   PageContext,
   Plan,
@@ -404,8 +360,6 @@ export {
   QuestionAnswer,
   SavedQuery,
   Script,
-  Speed,
-  ThinkingOptions,
   ToolDisplay,
   strictQuestions,
 } from "./chat/conversation-schema.ts";

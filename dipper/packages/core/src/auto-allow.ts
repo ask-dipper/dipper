@@ -6,6 +6,7 @@
 import { asksFirst } from "./asks.ts";
 import type { Command } from "./command.ts";
 import { fieldsOf } from "./json.ts";
+import { presetChanges } from "./loads/calendar.ts";
 
 /**
  * "judge": the decision model may let the call run unasked. "sees": the person is always asked,
@@ -54,14 +55,13 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "load.history.extend": JUDGE,
   "load.history.start": JUDGE,
   "load.history.cancel": JUDGE,
-  "load.cadence.set": JUDGE,
-  "load.time.set": JUDGE,
+  "load.schedule.apply": JUDGE,
   "run.cancel": JUDGE,
   "source.declare": JUDGE,
   "source.add": JUDGE,
   "source.table.add": JUDGE,
   "source.table.remove": JUDGE,
-  "source.schedule.add": JUDGE,
+  "source.set": JUDGE,
   "source.pipe.remove": JUDGE,
   // Pausing an alert stops its emails, and removing one deletes only the alert.
   "alert.pause": JUDGE,
@@ -98,6 +98,19 @@ export function changesWhoSees(name: string, input: unknown): boolean {
   return name === "app.set" && APP_ACCESS_FIELDS.some((key) => fields.has(key));
 }
 
+/** Whether the call sets more than how often or when loads run, such as a pause or an undo. */
+const changesCalendar = (name: string, input: unknown): boolean =>
+  name === "load.schedule.apply" && presetChanges(input).length === 0;
+
+/** Whether the call only gives a source its first schedule, which arrives off. */
+export function givesOnlySchedule(input: unknown): boolean {
+  const settings = [...fieldsOf(fieldsOf(input).get("settings")).keys()];
+  return settings.length === 1 && settings[0] === "schedule";
+}
+
+const changesSource = (name: string, input: unknown): boolean =>
+  name === "source.set" && !givesOnlySchedule(input);
+
 /** Whether the call accepts failed checks, which only the person can say. */
 const acceptsFailedChecks = (name: string, input: unknown): boolean =>
   name === "app.publish" && fieldsOf(input).has("acknowledge");
@@ -122,6 +135,8 @@ export function mayAutoAllow(command: Pick<Command, "name" | "effects">, input: 
     AUTO_ALLOW_POLICY[command.name] === JUDGE &&
     !hasWorkbookOp(command.name, input, ["addWarehouse", "deleteSheet", "deleteLines"]) &&
     !changesWhoSees(command.name, input) &&
+    !changesCalendar(command.name, input) &&
+    !changesSource(command.name, input) &&
     !acceptsFailedChecks(command.name, input)
   );
 }

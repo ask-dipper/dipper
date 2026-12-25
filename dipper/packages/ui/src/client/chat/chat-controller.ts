@@ -1,37 +1,7 @@
-import type {
-  Answer,
-  ApprovalMode,
-  ChatStatus,
-  ConversationSummary,
-  Speed,
-  ThinkingLevel,
-} from "@dipper/agent/browser";
+import type { Answer, ApprovalMode, ConversationSummary } from "@dipper/agent/browser";
 import type { RoutineView } from "@dipper/core/browser";
 import type { Message } from "../page-chat.ts";
 import type { ChatView } from "./state.ts";
-
-export interface SpeedControl {
-  readonly speed: Speed;
-  /** The speeds the conversation's AI model offers, slowest first. */
-  readonly speeds: readonly Speed[];
-  readonly disabled: boolean;
-  /** Moves to the next speed, and from the fastest back to the slowest. */
-  readonly cycle: () => void;
-}
-
-export interface ModelControl {
-  readonly id: string;
-  readonly choices: NonNullable<ChatStatus["models"]>;
-  readonly disabled: boolean;
-  readonly select: (id: string) => void;
-}
-
-export interface ThinkingControl {
-  readonly level: ThinkingLevel;
-  readonly levels: readonly ThinkingLevel[];
-  readonly disabled: boolean;
-  readonly select: (level: ThinkingLevel) => void;
-}
 
 /** How the conversation's writes are approved (concept/commands.md). */
 export interface ApprovalControl {
@@ -75,9 +45,6 @@ export interface ChatController {
   /** The open conversation. None for a new chat that has no message yet. */
   readonly current: string | undefined;
   readonly view: ChatView;
-  readonly speed?: SpeedControl | undefined;
-  readonly model?: ModelControl | undefined;
-  readonly thinking?: ThinkingControl | undefined;
   readonly approval?: ApprovalControl | undefined;
   readonly routines?: RoutineController | undefined;
   /** Sends a message. */

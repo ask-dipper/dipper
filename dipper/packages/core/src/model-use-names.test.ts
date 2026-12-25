@@ -4,11 +4,12 @@ import { beforeEach, describe, expect, it } from "bun:test";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { withAlertRuns } from "./alerts/history.ts";
 import { memoryAlerts } from "./alerts/store.ts";
 import type { Alert } from "./alerts/schema.ts";
 import { memoryAppDrafts } from "./apps/drafts/draft.ts";
 import type { Context } from "./command.ts";
-import type { Envelope } from "./kernel/command.ts";
+import type { Envelope } from "./calls/command.ts";
 import { changeLibrary } from "./library/db.ts";
 import { onlyMe } from "./library/share-schema.ts";
 import { renameInStores, usesOf } from "./model-uses.ts";
@@ -17,7 +18,7 @@ import { runCommand } from "./registry.ts";
 import { withRuns } from "./routines/history.ts";
 import type { StoredRoutine } from "./routines/schema.ts";
 import { memoryRoutines, type RoutineStore } from "./routines/store.ts";
-import { memoryWork } from "./work/store.ts";
+import { memoryWork } from "./kernel/store.ts";
 import type { PersonalSkill } from "./skills/personal-schema.ts";
 import { personalSkills } from "./skills/personal.ts";
 import { commitAll, SALES } from "./test/client-repo.ts";
@@ -110,7 +111,7 @@ beforeEach(async () => {
   omar = {
     ...authorIn(fake, "omar@acme.com", repoDir),
     drafts: memoryAppDrafts(),
-    alerts: memoryAlerts(),
+    alerts: withAlertRuns(memoryAlerts(), memoryWork()),
     routines,
     libraryDir: await mkdtemp(join(tmpdir(), "library-")),
   };

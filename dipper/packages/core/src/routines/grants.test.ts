@@ -48,10 +48,10 @@ describe("grantTargetOf", () => {
       "Switch schedule daily for load meta",
     ],
     [
-      "load.cadence.set",
-      { load: "meta", schedule: "daily" },
+      "load.schedule.apply",
+      { changes: [{ load: "meta", schedule: "daily", cadence: "hourly" }], version: "v1" },
       "load:meta:daily",
-      "Change cadence for load meta (daily)",
+      "Change how often or when load meta runs (daily)",
     ],
     ["source.add", { source: "meta" }, "source:meta", "Turn on source meta"],
     [
@@ -59,6 +59,12 @@ describe("grantTargetOf", () => {
       { source: "meta", connection: "eu" },
       "source:meta:eu",
       "Turn on source meta (eu)",
+    ],
+    [
+      "source.set",
+      { source: "meta", settings: { schedule: { refresh: "daily" } } },
+      "source:meta",
+      "Add schedule for meta",
     ],
     [
       "source.table.add",
@@ -91,7 +97,23 @@ describe("grantTargetOf", () => {
     ["home.mirror.refresh", []],
     ["pin.add", {}],
     ["load.schedule", { load: "meta" }],
+    ["load.schedule.apply", { undo: "latest", version: "v1" }],
+    [
+      "load.schedule.apply",
+      { changes: [{ load: "meta", schedule: "daily", skipNext: true }], version: "v1" },
+    ],
+    [
+      "load.schedule.apply",
+      {
+        changes: [
+          { load: "meta", schedule: "daily", at: "07:00" },
+          { load: "ads", schedule: "daily", at: "07:00" },
+        ],
+        version: "v1",
+      },
+    ],
     ["source.add", { source: "meta", connection: "" }],
+    ["source.set", { source: "meta", settings: { account: "2" } }],
     ["source.table.add", { source: "meta", table: "ads", connection: "" }],
     ["source.table.add", { source: "meta" }],
     ["access.edit", { ops: [] }],

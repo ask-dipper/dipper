@@ -5,7 +5,7 @@ import type { ServerResponse } from "node:http";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
-import type { Envelope } from "../kernel/command.ts";
+import type { Envelope } from "../calls/command.ts";
 import { startFakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
 import { logOf } from "../test/client-repo.ts";

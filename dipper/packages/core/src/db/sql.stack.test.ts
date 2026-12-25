@@ -5,10 +5,9 @@ import { ALERT_ANSWERS, playAlerts } from "../alerts/scenario.ts";
 import { sqlAlerts } from "../alerts/sql.ts";
 import { playRoutines, ROUTINE_ANSWERS } from "../routines/scenario.ts";
 import { sqlRoutines } from "../routines/sql.ts";
-import { sqlWork } from "../work/sql.ts";
+import { sqlWork } from "../kernel/sql.ts";
 import { memoryFeedback, sqlFeedback, type FeedbackStore } from "../feedback/feedback.ts";
 import { memoryHomeDesks, sqlHomeDesks } from "../home/desk-store.ts";
-import { memoryHomeOffers, sqlHomeOffers } from "../home/offer-store.ts";
 import { LEDGER_ANSWERS, playLedger } from "../usage/ledger-scenario.ts";
 import { memoryUsage } from "../usage/memory.ts";
 import { playScenario, SCENARIO_TOTALS } from "../usage/scenario.ts";
@@ -20,7 +19,6 @@ import {
   playChoices,
   playMcpChoices,
   playMcpVault,
-  playOffers,
   playPins,
   playRanges,
 } from "../test/store-scenarios.ts";
@@ -107,12 +105,6 @@ it("keeps each person's weeks or months for Home as the store in memory does", a
   const sql = connect();
   await sql.query("TRUNCATE home_desk");
   expect(await playRanges(sqlHomeDesks(sql))).toEqual(await playRanges(memoryHomeDesks()));
-});
-
-it("keeps each person's marks on Home's things to do as the store in memory does", async () => {
-  const sql = connect();
-  await sql.query("TRUNCATE home_offer");
-  expect(await playOffers(sqlHomeOffers(sql))).toEqual(await playOffers(memoryHomeOffers()));
 });
 
 it("keeps settings, sign-ins, and keys for MCP servers as the stores in memory do", async () => {
@@ -337,7 +329,7 @@ it("keeps feedback as memory does, pointing at the conversation without its word
 
 it("keeps alerts and their runs as memory does", async () => {
   const sql = connect();
-  expect(await playAlerts(sqlAlerts(sql))).toEqual(ALERT_ANSWERS);
+  expect(await playAlerts(sqlAlerts(sql), sqlWork(sql))).toEqual(ALERT_ANSWERS);
 });
 
 it("keeps routines and their runs as memory does", async () => {

@@ -1,12 +1,11 @@
 // A whole app page, drawn from made-up data through a fake API (stories/sample.ts).
-import type { App, Column, DatasetResult } from "@dipper/core/browser";
+import type { Column, DatasetResult } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ApiError } from "../../api.ts";
 import { resultOf, sampleApi, WEEKLY_SALES } from "../../../../stories/sample.ts";
 import { storyTheme } from "../../../../stories/theme.ts";
 import { AppHeading } from "./app-heading.tsx";
 import { AppView } from "../../app-view/app-view.tsx";
-import { SketchStatus } from "../../app-view/sketch-status.tsx";
 import { PageHeading } from "../../drafts/heading.tsx";
 import { EditToggle } from "../../layout/edit/mode.tsx";
 import { DRAFT_ACTIONS, draftView } from "../../../../test/client/fake-api.ts";
@@ -123,166 +122,8 @@ export const UntitledNote: Story = {
   },
 };
 
-const wants = (...members: string[]) => ({ wants: members });
-
-const MOSTLY_REAL_API = sampleApi({
-  listGaps: async () => Promise.resolve({ mix: ["customers.is_new"] }),
-});
-
-/** A sketch with all but one component promoted. */
-const MOSTLY_REAL: App = {
-  ...WEEKLY_SALES,
-  id: "weekly-sales-part-sketch",
-  sketch: true,
-  callouts: [
-    {
-      id: "mix",
-      on: "mix",
-      text: "Needs a way to tell new customers from returning ones.",
-      by: "Dipper",
-    },
-  ],
-  layout: [
-    ...(Array.isArray(WEEKLY_SALES.layout) ? WEEKLY_SALES.layout : []),
-    {
-      id: "mix",
-      type: "kpi",
-      title: "New customer mix",
-      at: { x: 0, y: 52, w: 4, h: 8 },
-      placeholder: wants("customers.is_new"),
-    },
-  ],
-};
-
-/** A sketch with all but one component promoted: no Sketch badge, only the placeholder count. */
-export const MostlyRealSketch: Story = { args: { api: MOSTLY_REAL_API, app: MOSTLY_REAL } };
-
-/** The sketch's app: every component a placeholder, with callouts on the page and on two cards. */
-const SKETCH_APP: App = {
-  id: "weekly-sales-sketch",
-  title: "Weekly sales",
-  sketch: true,
-  callouts: [
-    {
-      id: "goal",
-      text: "For the Monday sales meeting: one screen, no scrolling.",
-      by: "sam@acme.com",
-    },
-    {
-      id: "yoy",
-      on: "trend",
-      text: "Compare each week to the same week last year, dashed.",
-      by: "Dipper",
-    },
-    {
-      id: "returns",
-      on: "ret",
-      text: "Needs a returns metric. Acme's model has none yet.",
-      by: "Dipper",
-    },
-  ],
-  layout: [
-    {
-      id: "rev",
-      type: "kpi",
-      title: "Net revenue",
-      at: { x: 0, y: 0, w: 3, h: 8 },
-      placeholder: wants("sales.net_revenue"),
-    },
-    {
-      id: "ord",
-      type: "kpi",
-      title: "Orders",
-      at: { x: 3, y: 0, w: 3, h: 8 },
-      placeholder: wants("orders.count"),
-    },
-    {
-      id: "aov",
-      type: "kpi",
-      title: "Average order value",
-      at: { x: 6, y: 0, w: 3, h: 8 },
-      placeholder: wants("orders.average_order_value"),
-    },
-    {
-      id: "ret",
-      type: "kpi",
-      title: "Return rate",
-      at: { x: 9, y: 0, w: 3, h: 8 },
-      placeholder: wants("returns.rate"),
-    },
-    {
-      id: "trend",
-      type: "line",
-      title: "Net revenue, weekly",
-      at: { x: 0, y: 8, w: 8, h: 18 },
-      placeholder: {
-        wants: ["sales.net_revenue", "sales.happened_at"],
-        categories: ["Wk 1", "Wk 3", "Wk 5", "Wk 7", "Wk 9", "Wk 11"],
-      },
-    },
-    {
-      id: "chan",
-      type: "bar",
-      title: "Net revenue by channel",
-      horizontal: true,
-      at: { x: 8, y: 8, w: 4, h: 18 },
-      placeholder: {
-        wants: ["sales.net_revenue", "orders.sales_channel"],
-        categories: ["Online store", "Amazon", "Wholesale", "Retail"],
-      },
-    },
-    {
-      id: "top",
-      type: "table",
-      title: "Top products",
-      at: { x: 0, y: 26, w: 12, h: 15 },
-      placeholder: {
-        wants: ["products.title", "orders.units", "sales.net_revenue", "returns.rate"],
-        categories: [
-          "Wool throw, Oat",
-          "Cotton quilt, Queen",
-          "Linen pillow pair",
-          "Kids blanket, Fox",
-        ],
-      },
-    },
-  ],
-};
-
-// The model has no returns cube yet, so the two placeholders that want one are gaps.
-const SKETCH_API = sampleApi({
-  listGaps: async () => Promise.resolve({ ret: ["returns.rate"], top: ["returns.rate"] }),
-});
-
-/** A sketch: the page's shape with no data, every component a placeholder (concept/apps.md#sketches). */
-export const Sketch: Story = { args: { api: SKETCH_API, app: SKETCH_APP } };
-
 /** Sends nowhere: a story's edits change nothing. */
 const sendNowhere = async (): Promise<void> => Promise.resolve();
-
-/**
- * A sketch being edited, with a note as long as one can be on its smallest card: the note hangs
- * over the card's bottom edge, with its text, its buttons, and the card's title all in view.
- */
-export const SketchWithLongCallout: Story = {
-  args: {
-    api: SKETCH_API,
-    edit: sendNowhere,
-    app: {
-      ...SKETCH_APP,
-      id: "weekly-sales-sketch-long-callout",
-      callouts: [
-        ...(SKETCH_APP.callouts ?? []),
-        {
-          id: "latency",
-          on: "aov",
-          text: "Average order value here is net of discounts and returns, which Acme's finance team reports gross. Check which one the Monday meeting expects before promoting this, since the two differ by about a tenth in a sale week and the gap would read as a drop.",
-          by: "Dipper",
-        },
-      ],
-    },
-  },
-};
 
 const number = (name: string): Column => ({ name, title: name, type: "number" });
 
@@ -422,19 +263,13 @@ export const KpisWithOneValue: Story = {
 
 const CHANGE = { by: "maya@acme.com", at: "2026-11-10T17:30:00.000Z" };
 
-/**
- * An editor on the web page, editing a sketch's draft: Undo, Review, Done, and Publish end the
- * heading's row, the sketch's label follows the Draft mark, and the filters have a row of their own.
- */
 export const EditingADraft: Story = {
   args: {
-    api: MOSTLY_REAL_API,
-    app: MOSTLY_REAL,
     edit: sendNowhere,
     canEdit: true,
     heading: (
       <PageHeading
-        view={draftView(MOSTLY_REAL, {
+        view={draftView(WEEKLY_SALES, {
           changes: ["c1", "c2", "c3", "c4"].map((id) => ({
             id,
             summary: "move a card",
@@ -445,7 +280,6 @@ export const EditingADraft: Story = {
         timezone="America/New_York"
         actions={DRAFT_ACTIONS}
         heading={<AppHeading title={WEEKLY_SALES.title} look={{ icon: "globe", color: "sky" }} />}
-        status={<SketchStatus edit={sendNowhere} />}
         toggle={<EditToggle show on onChange={() => undefined} quiet />}
       />
     ),

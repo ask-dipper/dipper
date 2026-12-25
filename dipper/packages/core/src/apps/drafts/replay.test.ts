@@ -17,8 +17,6 @@ inputs:
 datasets:
   kpis: { measures: [orders.revenue, orders.count] } # both measures
   unused: { measures: [orders.count] }
-callouts:
-  - { id: existing, text: Check with finance., by: li@acme.com }
 layout:
   - { id: rev, type: kpi, title: Revenue, at: { x: 0, y: 0, w: 6, h: 8 }, dataset: kpis, field: orders.revenue }
   - { id: ord, type: kpi, at: { x: 6, y: 0, w: 6, h: 8 }, dataset: kpis, field: orders.count }
@@ -35,18 +33,8 @@ layout:
         - { id: aov_node, label: Order value, dataset: kpis, field: orders.revenue }
 `;
 
-const DOCUMENT = `id: review
-title: March review
-document:
-  blocks:
-    - { id: intro, type: text, text: Revenue grew in March. }
-    - { id: middle, type: divider }
-    - { id: closing, type: text, text: See you in April. }
-layout: []
-`;
-
 /** One change of each kind, so a new kind of change can't be left out. */
-const GRID_OPS = {
+const OPS = {
   "component.add": {
     op: "component.add",
     component: { id: "note", type: "markdown", text: "Net of returns." },
@@ -71,12 +59,6 @@ const GRID_OPS = {
     connections: [],
   },
   "input.remove": { op: "input.remove", name: "unused_input" },
-  "callout.add": {
-    op: "callout.add",
-    callout: { id: "added", text: "Restated.", by: "li@acme.com" },
-  },
-  "callout.update": { op: "callout.update", callout: "existing", set: { text: "Confirmed." } },
-  "callout.remove": { op: "callout.remove", callout: "existing" },
   "driver_tree.node.add": {
     op: "driver_tree.node.add",
     component: "tree",
@@ -100,32 +82,9 @@ const GRID_OPS = {
     node: "aov_node",
     position: 0,
   },
-} satisfies Partial<Record<AppOp["op"], AppOp>>;
+} satisfies Record<Exclude<AppOp["op"], "component.code">, AppOp>;
 
-const DOCUMENT_OPS = {
-  "document.block.add": {
-    op: "document.block.add",
-    position: 1,
-    block: { id: "outlook", type: "heading", text: "Outlook" },
-  },
-  "document.block.update": {
-    op: "document.block.update",
-    id: "closing",
-    set: { text: "Until May." },
-  },
-  "document.block.move": { op: "document.block.move", id: "closing", position: 0 },
-  "document.block.replace": {
-    op: "document.block.replace",
-    expected: ["around_1", "intro", "middle", "closing"],
-    blocks: [{ id: "summary", type: "text", text: "In short" }],
-  },
-  "document.block.remove": { op: "document.block.remove", id: "closing" },
-} satisfies Record<Exclude<AppOp["op"], keyof typeof GRID_OPS | "component.code">, AppOp>;
-
-const CASES: [string, string, AppOp][] = [
-  ...Object.values(GRID_OPS).map((op): [string, string, AppOp] => [op.op, GRID, op]),
-  ...Object.values(DOCUMENT_OPS).map((op): [string, string, AppOp] => [op.op, DOCUMENT, op]),
-];
+const CASES = Object.values(OPS).map((op): [string, AppOp] => [op.op, op]);
 
 let made = 0;
 
@@ -142,15 +101,13 @@ function resize(w: number): AppOp {
   return { op: "layout.resize", id: "rev", w };
 }
 
-/** A small change to either app that applies before and after any of the cases. */
-function around(text: string, n: number): AppOp {
-  return text === GRID
-    ? { op: "dataset.add", name: `around_${String(n)}`, dataset: { measures: ["orders.count"] } }
-    : {
-        op: "document.block.add",
-        position: 0,
-        block: { id: `around_${String(n)}`, type: "divider" },
-      };
+/** A small change that applies before and after any of the cases. */
+function around(n: number): AppOp {
+  return {
+    op: "dataset.add",
+    name: `around_${String(n)}`,
+    dataset: { measures: ["orders.count"] },
+  };
 }
 
 /** Every change applied in turn from the base file, with nothing kept. */
@@ -177,22 +134,22 @@ function state(text: string, entries: DraftEntry[]) {
 }
 
 describe("replaying a draft", () => {
-  it.each(CASES)("gives what a fresh replay of %s gives, however much is kept", (_, text, op) => {
-    const entries = [entry(around(text, 1)), entry(op), entry(around(text, 2))];
+  it.each(CASES)("gives what a fresh replay of %s gives, however much is kept", (_, op) => {
+    const entries = [entry(around(1)), entry(op), entry(around(2))];
     for (const count of [1, 2, 3, 2, 3]) {
       const some = entries.slice(0, count);
-      const expected = fresh(text, some);
-      expect(replay(text, some, "monday").toString()).toBe(expected);
-      expect(state(text, some).doc.toString()).toBe(expected);
+      const expected = fresh(GRID, some);
+      expect(replay(GRID, some, "monday").toString()).toBe(expected);
+      expect(state(GRID, some).doc.toString()).toBe(expected);
     }
   });
 
-  it.each(CASES)("keeps what adding %s left as a replay of it would", (_, text, op) => {
-    const before = [entry(around(text, 1))];
+  it.each(CASES)("keeps what adding %s left as a replay of it would", (_, op) => {
+    const before = [entry(around(1))];
     const added = [entry(op)];
-    checkAdded(text, before, added, "monday");
+    checkAdded(GRID, before, added, "monday");
     const all = [...before, ...added];
-    expect(replay(text, all, "monday").toString()).toBe(fresh(text, all));
+    expect(replay(GRID, all, "monday").toString()).toBe(fresh(GRID, all));
   });
 
   it("follows an undo, a restored version, and a new base file", () => {

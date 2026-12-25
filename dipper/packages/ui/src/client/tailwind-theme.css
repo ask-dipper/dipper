@@ -5,21 +5,44 @@
 /* Dark mode is the `dark` class on <html>, which theme/mode.ts sets. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* The focus ring, for a box that shows the focus of the field inside it. A control has it already
+   (styles.css). */
+@utility focus-ring {
+  outline: var(--theme-focus);
+}
+
 /* Tailwind names for the tokens. Components use these utilities, never a color of their own. */
 @theme inline {
   --font-sans: var(--theme-font);
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --text-display: var(--theme-size-display);
+  --text-headline: var(--theme-size-headline);
+  --text-title: var(--theme-size-title);
+  --text-lead: var(--theme-size-lead);
+  --text-body: var(--theme-size-body);
+  --text-label: var(--theme-size-label);
+  --text-caption: var(--theme-size-caption);
+  --text-badge: var(--theme-size-badge);
+
   --radius-card: var(--theme-radius-card);
   --radius-control: var(--theme-radius-control);
+  --radius-md: var(--theme-radius-md);
   --radius-chip: var(--theme-radius-chip);
+  --radius-mark: var(--theme-radius-mark);
+  /* Tailwind's own names, for custom code and the chat's Markdown. The web app uses the names
+     above. */
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 
   --shadow-card: var(--theme-shadow-card);
   --shadow-pop: var(--theme-shadow-pop);
   --shadow-panel: var(--theme-shadow-panel);
+
+  /* Every transition is a quick one unless it says duration-move, for a change of place or size. */
+  --default-transition-duration: var(--theme-quick);
+  --default-transition-timing-function: var(--theme-ease);
+  --transition-duration-move: var(--theme-move);
 
   /* A loading line shows only once a load takes a moment, so a quick one doesn't flash
      (states/skeleton.tsx, LoadingLine). */
@@ -380,11 +403,5 @@
   --color-chart-tooltip-border: var(--chart-tooltip-border);
   --color-chart-ticker: var(--foreground);
   --color-chart-ticker-foreground: var(--card);
-  --radius-chart-ticker: var(--theme-radius-chip);
   --shadow-chart-tooltip: var(--theme-shadow-pop);
-  --text-chart-body: 0.8125rem;
-  --text-chart-body--line-height: 1.4;
-  --text-chart-caption: 0.75rem;
-  --text-chart-caption--line-height: 1.35;
-  --font-weight-chart-strong: 600;
 }

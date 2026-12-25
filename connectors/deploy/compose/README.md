@@ -139,8 +139,8 @@ Focused checks still run only the selected package. On a developer machine
 `check` and `verify` wait in a queue (`scripts/queue.sh`), so one runs at a time
 across every checkout and Dipper's checks, and a queued command stops after 30
 minutes. The two test packages share Docker's CPUs: on four or fewer, each runs
-two workers. Transformation tests use
-one process so shared dbt builds and parsed manifests are reused across the suite.
+two workers. One file's tests stay on one worker, so shared dbt builds and
+parsed manifests are reused.
 
 Checks yield to a machine's real work, such as a client's loads and dbt
 builds on a shared host:
@@ -367,13 +367,10 @@ the project's containers, volumes and candidate images on exit. It takes about
 five minutes once the images exist.
 Shared script lint and regression checks live in `scripts/validate-scripts.sh`,
 called by this command. This includes CI routing tests. Every `ci check` and
-`local check` first runs `scripts/raw_columns.py`, which compares ingestion's raw
-column names with the dbt source declarations
+`local check` first runs `scripts/raw_columns.py`, which fails when the raw columns
+the transformations package reads differ from the ones ingestion declares
 ([raw schema snapshots](../../packages/ingestion/README.md#raw-schema-snapshots)),
-and `scripts/contract.py`, which fails when `contract.json` differs from the
-packages' contract records
-([ADR 0042](../../docs/adrs/0042-ship-a-contract-with-each-release.md)), and
-`scripts/contract_changes.py`, which fails when `contract.json` breaks users of the last
+and `scripts/contract_changes.py`, which fails when `contract.json` breaks users of the last
 release's without a "Breaking:" entry in `CHANGELOG.md`.
 It also runs `scripts/check_suppressions.py`, which requires a reason on every
 suppression and holds each file's count within `suppressions.json`, and
@@ -393,8 +390,7 @@ simultaneous CI stacks; cleanup removes that project's services and named volume
 
 The ingestion check uses one DuckDB query thread for its small offline fixtures;
 loader workers still exercise concurrent writes. This setting applies only to
-the check service, not to source runs. Transformations tests run serially to
-avoid repeating dbt imports and shared fixture builds in separate workers.
+the check service, not to source runs.
 Python dependencies compile their bytecode during image builds, so non-root
 check and run processes reuse it.
 
@@ -440,6 +436,10 @@ continue to run in their isolated containers.
 
 Startup initializes volume ownership. dbt creates its working file when needed.
 `down` retains named volumes.
+
+To copy a local database, stop its writers and readers, checkpoint it, close
+every handle and copy it to a new path. Never copy a live write-ahead log,
+overwrite another stack's file or share a dlt checkpoint between stacks.
 
 Scaffold smoke checks verify code loading, scaffold runs and the docs site, not
 business serving. Deterministic DuckDB checks run in package containers.
@@ -507,7 +507,7 @@ service's environment and mounts ([one configuration path](#one-configuration-pa
 | --- | --- | --- |
 | `permissions` | None | Every named volume, to give UID 10001 ownership once |
 | `postgres` | `POSTGRES_PASSWORD` from `DAGSTER_POSTGRES_PASSWORD` | `postgres` volume. DuckLake adds the catalog and reader password files and `ducklake-catalog.sql` |
-| `ingestion` | `ANALYTICS_ENVIRONMENT`, `DAGSTER_POSTGRES_PASSWORD`, `ANALYTICS_MIGRATION_STATUS_FILE`, `DAGSTER_CURRENT_IMAGE`. Local adds `SLACK_WEBHOOK_PATH` and `LOAD__WORKERS=1`; local and development add `ANALYTICS_CLIENT_REPO` and `ANALYTICS_CLIENT_PIPES_FOLDER` | `client.yaml`; `ingestion-state` and `artifacts` volumes. Local also mounts `working` so `source_drop` can remove staging. Local and development add the optional source decryption key at `/run/secrets/source-settings-key`, the settings folder at `/run/secrets/sources`, the webhook file at `/run/secrets/slack_webhook` and the client repository at `/opt/client/repo`, read-only. DuckLake adds `LOAD__WORKERS=1`, the `DUCKLAKE_*` settings, the catalog password file and the `lake` and `working` volumes |
+| `ingestion` | `ANALYTICS_ENVIRONMENT`, `DAGSTER_POSTGRES_PASSWORD`, `DAGSTER_CURRENT_IMAGE`. Local adds `SLACK_WEBHOOK_PATH` and `LOAD__WORKERS=1`; local and development add `ANALYTICS_CLIENT_REPO` and `ANALYTICS_CLIENT_PIPES_FOLDER` | `client.yaml`; `ingestion-state` and `artifacts` volumes. Local also mounts `working` so `source_drop` can remove staging. Local and development add the optional source decryption key at `/run/secrets/source-settings-key`, the settings folder at `/run/secrets/sources`, the webhook file at `/run/secrets/slack_webhook` and the client repository at `/opt/client/repo`, read-only. DuckLake adds `LOAD__WORKERS=1`, the `DUCKLAKE_*` settings, the catalog password file and the `lake` and `working` volumes |
 | `transformations` | As `ingestion`, without the local additions. Local adds `DBT_RAW_ROOT`; local and development add `ANALYTICS_CLIENT_REPO`, `ANALYTICS_CLIENT_DBT_FOLDER` and `ANALYTICS_CLIENT_PIPES_FOLDER` | `client.yaml`; `artifacts`, `working` and `docs` volumes. Local adds `ingestion-state`, read-only. Local and development add the client repository at `/opt/client/repo`, read-only. DuckLake adds the same lake settings and mounts as `ingestion` |
 | `webserver`, `daemon` | The shared Dagster values, and `ANALYTICS_NETWORK` | Docker socket; `artifacts` volume |
 | `docs` | `DOCS_SITE_ADDRESS`, `DOCS_PASSWORD_HASH` | `Caddyfile`; `docs` volume, read-only; `docs-state` volume |
@@ -524,7 +524,6 @@ defaults; a shared Snowflake deployment sets them in its own Compose override.
 | `ANALYTICS_SOURCE_SECRETS_ROOT` | `ingestion` | `/run/secrets/sources` | Folder of source settings files |
 | `ANALYTICS_SOURCE_KEY_PATH` | `ingestion` | Empty, or `/run/secrets/source-settings-key` for encrypted settings | Private key file for the source directory |
 | `ANALYTICS_INGESTION_STATE_ROOT` | `ingestion` | `/var/lib/analytics/ingestion` | Durable state of every source |
-| `ANALYTICS_MIGRATION_STATUS_FILE` | `ingestion`, `transformations` | `/var/lib/analytics/artifacts/raw-migrations-pending.json` | Payload-free list of enabled sources blocked by pending legacy load packages |
 | `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, `SNOWFLAKE_ROLE`, `SNOWFLAKE_DATABASE`, `SNOWFLAKE_WAREHOUSE`, `SNOWFLAKE_PRIVATE_KEY_PATH` | `ingestion`, `transformations` | Set by `snowflake.yaml` | Snowflake identity; the key is a mounted file |
 | `MOTHERDUCK_DATABASE`, `MOTHERDUCK_TOKEN_PATH` | `ingestion`, `transformations` | Set by `motherduck.yaml` | MotherDuck database; the token is a mounted file |
 | `SNOWFLAKE_SCHEMA`, `DBT_STATEMENT_TIMEOUT_SECONDS` | `transformations` | See the [transformations guide](../../packages/transformations/README.md) | dbt's Snowflake target |

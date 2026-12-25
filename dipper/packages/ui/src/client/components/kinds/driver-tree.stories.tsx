@@ -383,12 +383,14 @@ function StoryChatPane({
   return (
     <aside className="flex w-[380px] shrink-0 flex-col border-l bg-background">
       <div className="border-b px-4 py-3">
-        <h2 className="text-sm font-semibold text-foreground">Ask Dipper</h2>
-        <p className="text-xs text-fg-3">Hover or select a node card and click the message icon.</p>
+        <h2 className="text-body font-semibold text-foreground">Ask Dipper</h2>
+        <p className="text-caption text-fg-3">
+          Hover or select a node card and click the message icon.
+        </p>
       </div>
       <div className="flex-1 space-y-3 overflow-y-auto p-4">
         {entries.length === 0 ? (
-          <p className="text-xs text-fg-3">
+          <p className="text-caption text-fg-3">
             No question sent yet. Attach a node chip to inspect the frozen metadata in the composer.
           </p>
         ) : (

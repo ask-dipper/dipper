@@ -17,7 +17,6 @@ interface RoutineProps {
 }
 
 interface GrantsProps {
-  readonly triggered: boolean;
   readonly grants: readonly RoutineGrant[];
   readonly revokingId: string | undefined;
   readonly now: Date;
@@ -25,20 +24,10 @@ interface GrantsProps {
   readonly onRevoke: (grantId: string) => void;
 }
 
-function GrantsList({
-  triggered,
-  grants,
-  revokingId,
-  now,
-  timezone,
-  onRevoke,
-}: GrantsProps): ReactNode {
+function GrantsList({ grants, revokingId, now, timezone, onRevoke }: GrantsProps): ReactNode {
   if (grants.length === 0) {
-    if (triggered) {
-      return null;
-    }
     return (
-      <p className="px-3.5 py-4 text-[12.5px] leading-snug text-fg-3">
+      <p className="px-3.5 py-4 text-caption leading-snug text-fg-3">
         No standing permissions yet. Choose “Allow always for this routine” on a confirmation card
         to approve future runs for a target.
       </p>
@@ -51,8 +40,8 @@ function GrantsList({
         return (
           <li key={grant.id} className="flex items-start justify-between gap-2 px-3.5 py-2.5">
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-medium wrap-anywhere text-foreground">{grant.label}</p>
-              <p className="mt-0.5 text-[12px] text-fg-3 tabular-nums">
+              <p className="text-label font-medium wrap-anywhere text-foreground">{grant.label}</p>
+              <p className="mt-0.5 text-caption text-fg-3 tabular-nums">
                 {grant.command} · Granted {dayOf(grant.grantedAt, now, timezone)}
               </p>
             </div>
@@ -76,27 +65,19 @@ function GrantsList({
   );
 }
 
-function PermissionsHeader({
-  count,
-  triggered,
-}: {
-  readonly count: number;
-  readonly triggered: boolean;
-}): ReactNode {
-  const countLabel = count === 0 ? "None" : `${String(count)} ${triggered ? "saved" : "active"}`;
+function PermissionsHeader({ count }: { readonly count: number }): ReactNode {
+  const countLabel = count === 0 ? "None" : `${String(count)} active`;
   return (
     <div className="border-b border-border px-3.5 py-2.5">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-[13px] font-semibold text-foreground">
+        <div className="flex items-center gap-1.5 text-label font-semibold text-foreground">
           <ShieldCheckIcon aria-hidden className="size-4 text-fg-2" />
           <span>Routine permissions</span>
         </div>
-        <span className="text-[12px] text-fg-3 tabular-nums">{countLabel}</span>
+        <span className="text-caption text-fg-3 tabular-nums">{countLabel}</span>
       </div>
-      <p className="mt-1 text-[12px] leading-snug text-fg-3">
-        {triggered
-          ? "A run started by a message asks before every change. Saved permissions don’t apply to those runs."
-          : "Saved for this routine only. Every action still runs with your current access."}
+      <p className="mt-1 text-caption leading-snug text-fg-3">
+        Saved for this routine only. Every action still runs with your current access.
       </p>
     </div>
   );
@@ -126,7 +107,7 @@ function PermissionsPopover(props: GrantsProps): ReactNode {
         sideOffset={6}
         className="w-[22rem] max-w-[calc(100vw-2rem)] overflow-hidden p-0"
       >
-        <PermissionsHeader count={count} triggered={props.triggered} />
+        <PermissionsHeader count={count} />
         <GrantsList {...props} />
       </PopoverContent>
     </Popover>
@@ -188,7 +169,6 @@ function RoutineControls({
         <PlayIcon />
       </Button>
       <PermissionsPopover
-        triggered={Boolean(routine.senders)}
         grants={routine.grants ?? []}
         revokingId={pending?.action === "revoke" ? pending.grantId : undefined}
         now={now}
@@ -216,7 +196,7 @@ function RoutineSubtitle({
       ? formatNextRun(routine.nextRunAt, now, timezone)
       : undefined;
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-1 text-[12px] tabular-nums">
+    <div className="flex min-w-0 flex-1 items-center gap-1 text-caption tabular-nums">
       <span className="max-w-full shrink-0 truncate font-medium text-fg-2">
         {routine.scheduleInWords}
       </span>
@@ -239,13 +219,16 @@ function RoutineNotices({
   return (
     <>
       {pausedReason === undefined ? null : (
-        <p className="mt-1 flex items-start gap-1.5 text-[12px] leading-snug text-warning">
+        <p className="mt-1 flex items-start gap-1.5 text-caption leading-snug text-warning">
           <CircleAlertIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
           <span className="wrap-anywhere">{pausedReason}</span>
         </p>
       )}
       {error === undefined ? null : (
-        <p role="alert" className="mt-1 flex items-start gap-1.5 text-[12px] leading-snug text-bad">
+        <p
+          role="alert"
+          className="mt-1 flex items-start gap-1.5 text-caption leading-snug text-bad"
+        >
           <CircleAlertIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
           <span className="wrap-anywhere">{error}</span>
         </p>
@@ -281,7 +264,7 @@ function RoutineHeader({
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <RepeatIcon aria-hidden className="size-3.5 shrink-0 text-fg-3" />
-          <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-foreground">
+          <span className="min-w-0 flex-1 truncate text-label font-semibold text-foreground">
             {routine.name}
           </span>
         </div>

@@ -36,20 +36,20 @@ export function SignInWays({ api, methods, error }: SignInProps): ReactNode {
   };
   return (
     <>
-      <Problem text={shown} className="text-sm text-destructive" />
+      <Problem text={shown} className="text-body text-destructive" />
       {methods.includes("google") ? (
         <Button variant="outline" onClick={google} disabled={busy}>
           Continue with Google
         </Button>
       ) : null}
       {methods.includes("email") && sentTo !== undefined ? (
-        <p role="status" className="text-sm">
+        <p role="status" className="text-body">
           Check {sentTo} for a link to sign in. It works once, for 5 minutes.
         </p>
       ) : null}
       {methods.includes("email") && sentTo === undefined ? (
         <form className="flex flex-col gap-3" onSubmit={sendLink}>
-          <label className="flex flex-col gap-1.5 text-sm font-medium">
+          <label className="flex flex-col gap-1.5 text-body font-medium">
             Email
             <Input
               type="email"

@@ -303,7 +303,7 @@ export const series = {
   answer,
   types: TYPES,
   is: (component: { readonly type: string }): component is SeriesComponent =>
-    isSeriesType(component.type) && !("placeholder" in component),
+    isSeriesType(component.type),
   /**
    * Whether the chart takes reference lines: an upright plot with one axis, as horizontalProblems
    * and rightAxisProblems require. The page asks this before it offers to add one.

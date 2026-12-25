@@ -1,52 +1,24 @@
 // What each scheduled pass does, and when a process can't do it. open.ts runs them.
-import { alertDelivery } from "../alerts/deliver.ts";
 import { chatOffNow } from "../ai-calls/chat-off.ts";
 import { CHAT_OFF } from "../ai/settings-file.ts";
-import { runDueAlerts, type SchedulerParts } from "../alerts/scheduler.ts";
+import { startDueAlerts } from "../alerts/task.ts";
 import { runDueSummaries } from "../apps/summary-pass.ts";
-import type { Context } from "../command.ts";
-import type { Config } from "../config.ts";
 import { readClientConfig } from "../client-config/file.ts";
-import { mailOf, type SendMail } from "../email.ts";
 import { historyTrimBuildPass } from "./trim-builds.ts";
 import { refreshHomeMirror, refreshIsDue } from "../home/mirror/refresh.ts";
-import type { HomeMirror } from "../home/mirror/store.ts";
 import { startDue } from "../routines/due.ts";
-import type { CommandStores } from "../store-types.ts";
 import { dayOf, startOf } from "../usage/rollup.ts";
 import { addDays } from "../dates/calendar.ts";
 import { nextRun, parseCron } from "../schedule/cron.ts";
-import type { Alone } from "../schedule/lease.ts";
+import { alertParts } from "./alerts.ts";
 import { ownerContext } from "./owner.ts";
+import type { Setting } from "./setting.ts";
 import type { PassRecord } from "../schedule/pass-store.ts";
 import type { PassName } from "../schedule/passes.ts";
 import { kernelOf } from "./kernel.ts";
+import { tellAdmins } from "./needing.ts";
 import { forgetOldRuns } from "./retention.ts";
-import { advance, drain } from "../work/steps.ts";
-
-/** The stores the passes read and write. */
-export interface ScheduleStores extends CommandStores {
-  readonly rollUp: (today: string) => Promise<void>;
-}
-
-/** What the process running the passes gives them. */
-export interface ScheduleServices {
-  /** Told of each failure, by the pass it happened in. */
-  readonly report: (pass: PassName, error: unknown) => void;
-  /** Told what a pass did, in words and numbers that hold no one's data. */
-  readonly log?: (event: string, fields: Readonly<Record<string, string | number>>) => void;
-  /**
-   * What the in-app agent does for a pass, asked at each pass, since an admin can choose its AI
-   * models, or turn chat off, while the server runs. Unset outside the web server.
-   */
-  readonly agent?: () => Promise<
-    Pick<Context, "routineRunner" | "summaryWriter" | "aiCatalog" | "conversations">
-  >;
-  /** The Home mirror, which only the web server opens. */
-  readonly homeMirror?: HomeMirror | undefined;
-  /** Sends email. Unset, Postmark does, where the email settings are set. Tests pass a stand-in. */
-  readonly mail?: SendMail | undefined;
-}
+import { advance, drain } from "../kernel/steps.ts";
 
 /** One pass being made. */
 interface PassTurn {
@@ -69,39 +41,6 @@ export interface Pass {
   readonly run: (turn: PassTurn) => Promise<number>;
   /** When it next has work, for one that keeps its own time, or that it has some at its next turn. */
   readonly next?: (now: Date, last: PassRecord) => Promise<Date | "next turn" | undefined>;
-}
-
-export interface Setting {
-  readonly config: Config;
-  readonly stores: ScheduleStores;
-  readonly services: ScheduleServices;
-}
-
-/** What sends alerts' email, or undefined on a stack with none set up. */
-export const mailFor = ({ config, services }: Setting): SendMail | undefined =>
-  services.mail ?? mailOf(config);
-
-/** What a run of an alert needs, for the pass and for alert.run. */
-export function alertParts(setting: Setting, alone: Alone): Omit<SchedulerParts, "now" | "report"> {
-  const { config, stores, services } = setting;
-  return {
-    store: stores.alerts,
-    settings: async () => {
-      const { timezone, alertSettings } = await readClientConfig(config.repoDir);
-      return { timezone, ...alertSettings };
-    },
-    contextOf: async (owner) => ownerContext(config, owner, stores),
-    deliver: alertDelivery(config, {
-      mail: mailFor(setting),
-      inbox: stores.inbox,
-      conversations: async () => (await services.agent?.())?.conversations,
-      sent: (kind, channel) => services.log?.("alert_message_sent", { kind, channel }),
-      report: (error) => {
-        services.report("alerts", error);
-      },
-    }),
-    alone,
-  };
 }
 
 const NO_MODEL =
@@ -142,7 +81,10 @@ function routinesPass(setting: Setting): Pass {
       const { timezone } = await readClientConfig(config.repoDir);
       const kernel = kernelOf(setting, now);
       const store = stores.routines;
-      const started = await startDue({ kernel, store, timezone, chat, report, signal });
+      const started = await startDue({
+        ...{ kernel, store, timezone, chat, report, signal },
+        alerts: stores.alerts,
+      });
       await Promise.all(started.map(async (id) => advance(kernel, id)));
       return started.length;
     },
@@ -264,12 +206,24 @@ function rollupPass({ stores }: Setting): Pass {
 }
 
 /** Every pass, over this process's stores and services. */
-export function passesOf(setting: Setting, alone: Alone): Readonly<Record<PassName, Pass>> {
+export function passesOf(setting: Setting): Readonly<Record<PassName, Pass>> {
   return {
     alerts: {
       about: "Runs each alert's check that is due, as its owner, and emails what it finds.",
       everyMinutes: 1,
-      run: async ({ now, report }) => runDueAlerts({ ...alertParts(setting, alone), now, report }),
+      run: async ({ now, report, signal }) => {
+        const kernel = kernelOf(setting, now, report);
+        const started = await startDueAlerts({
+          kernel,
+          parts: alertParts(setting, report),
+          signal,
+        });
+        // One at a time, so many alerts due at once don't all query the warehouse together.
+        for (const id of started) {
+          await advance(kernel, id);
+        }
+        return started.length;
+      },
     },
     routines: routinesPass(setting),
     summaries: summariesPass(setting),
@@ -283,9 +237,15 @@ export function passesOf(setting: Setting, alone: Alone): Readonly<Record<PassNa
       run: async ({ now }) => forgetOldRuns(setting.stores, now()),
     },
     work: {
-      about: "Does work that is due and that the web server, which looks each second, has missed.",
+      about:
+        "Does work that is due and that the web server, which looks each second, has missed, and tells admins of work that needs someone.",
       everyMinutes: 1,
-      run: async ({ now }) => drain(kernelOf(setting, now)),
+      run: async ({ now }) => {
+        const kernel = kernelOf(setting, now);
+        const moved = await drain(kernel);
+        await tellAdmins(kernel, setting.stores.inbox, setting.config.repoDir);
+        return moved;
+      },
     },
   };
 }

@@ -58,7 +58,7 @@ export function AskOff({ reason, open, onOpenChange, session }: AskOffProps): Re
           type="button"
           title="Why you can’t ask Dipper now"
           aria-keyshortcuts="Meta+J Control+J"
-          className="flex h-8 items-center gap-1.5 rounded-control px-2.5 text-[13px] font-medium text-fg-3 transition-colors duration-150 hover:bg-hover hover:text-foreground [&_svg]:size-4"
+          className="flex h-8 items-center gap-1.5 rounded-control px-2.5 text-label font-medium text-fg-3 transition-colors hover:bg-hover hover:text-foreground [&_svg]:size-4"
         >
           <MessageCircleIcon />
           Ask
@@ -67,7 +67,7 @@ export function AskOff({ reason, open, onOpenChange, session }: AskOffProps): Re
       <PopoverContent
         align="end"
         aria-label="Why there is no chat"
-        className="flex w-72 flex-col gap-2 text-[13px]"
+        className="flex w-72 flex-col gap-2 text-label"
       >
         <p className="font-medium text-foreground">{WHY_NO_CHAT[reason]}</p>
         {session.admin ? (

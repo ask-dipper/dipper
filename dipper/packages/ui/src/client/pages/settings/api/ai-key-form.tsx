@@ -113,7 +113,7 @@ function GetKey({ name, href }: { readonly name: string; readonly href: string }
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="ml-auto inline-flex items-center gap-1 rounded-sm text-[13px] text-fg-2 underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-[3px] focus-visible:ring-ring"
+      className="ml-auto inline-flex items-center gap-1 rounded-chip text-label text-fg-2 underline-offset-4 hover:text-foreground hover:underline"
     >
       Get a key
       <span className="sr-only">from {name}, in a new tab</span>

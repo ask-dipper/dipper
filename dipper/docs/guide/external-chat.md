@@ -25,12 +25,12 @@ Dipper there in Claude or ChatGPT. For an agent on your own computer, such as Cl
 Code, you can also [use the `dipper` command](terminal.md). To open the Dipper web app itself, use
 a laptop or desktop.
 
-1. Get your Dipper workspace address from your admin. It’s the address you use
-   to sign in.
-2. In Claude or ChatGPT, add a custom connector. The setting may be called
-   a custom MCP connector. MCP is the standard these apps use to talk to tools
-   like Dipper. For the connector’s address, use your workspace address followed
-   by `/mcp`, for example `https://dipper.example/mcp`. In Claude, choose **OAuth** and
+1. In Dipper, open **Settings → Apps and devices** and copy your Dipper address.
+   It’s the address you use to sign in followed by `/mcp`, for example
+   `https://dipper.example/mcp`.
+2. In Claude or ChatGPT, add a custom connector and paste the address. The setting
+   may be called a custom MCP connector. MCP is the standard these apps use to
+   talk to tools like Dipper. In Claude, choose **OAuth** and
    **Claude's OAuth client (CIMD)**. Dipper doesn't use automatic registration (DCR).
    Claude needs to reach that address from its servers, not just from your browser.
 3. Sign in to Dipper when asked. Dipper shows which app is connecting and what

@@ -13,6 +13,8 @@ import { clientRepoWith } from "../test/client-repo.ts";
 import { testContext } from "../test/context.ts";
 import { answer } from "../test/result.ts";
 import { alertDelivery } from "../alerts/deliver.ts";
+import { newRun, over as ended } from "../kernel/moves.ts";
+import { addAlertRun } from "../alerts/scenario.ts";
 import type { Alert } from "../alerts/schema.ts";
 import type { Config } from "../config.ts";
 import { startFakeDagster } from "../dagster/fake.ts";
@@ -25,7 +27,7 @@ import type { UsageEvent } from "../usage/events.ts";
 import { openSchedule } from "./open.ts";
 import { PASS_ANSWERS, playPasses } from "../schedule/pass-scenario.ts";
 import { memoryPasses } from "../schedule/pass-store.ts";
-import type { ScheduleServices } from "./work.ts";
+import type { ScheduleServices } from "./setting.ts";
 
 const fake = fakeCube((cube) => {
   cube.members.set("everyone", [{ name: "orders.count", kind: "measure", type: "number" }]);
@@ -105,23 +107,30 @@ it("keeps leases and passes in memory", async () => {
 
 describe("work that waits", () => {
   const SAM = "sam@acme.com";
+  const contextOf = (access: string, email: string): Context =>
+    testContext({
+      ...commandStoresOf(stores),
+      ...{ repoDir: config.repoDir, cube: config.cube, person: findPerson(access, email) },
+    });
+  /** Takes Sam off the list, and gives what it said before. */
+  async function samLeaves(): Promise<string> {
+    const listed = await readAccessFile(config.repoDir);
+    await writeFile(
+      join(config.repoDir, "access.yaml"),
+      listed.replace(/^.*sam@acme.com.*\n/mu, ""),
+    );
+    return listed;
+  }
 
   /** Maya asks Sam to pin the sales app, and Sam says yes to a process that then dies. */
   async function allowed(): Promise<{ readonly id: string; readonly dev: Context }> {
     const access = await readAccessFile(config.repoDir);
-    const as = (email: string) =>
-      testContext({
-        ...commandStoresOf(stores),
-        ...{ repoDir: config.repoDir, cube: config.cube, person: findPerson(access, email) },
-      });
+    const as = (email: string) => contextOf(access, email);
     const request = { to: SAM, commands: [{ command: "pin.add", input: { app: "sales" } }] };
-    const item = answer(
-      InboxItem,
-      await runCommand("inbox.send", { to: [SAM], text: "Pin it", request }, as("maya@acme.com")),
-    );
+    const item = answer(InboxItem, await runCommand("inbox.request", request, as("maya@acme.com")));
     const dying = { ...stores.work, claim: async () => Promise.reject(new Error("Killed")) };
-    const { id, version, messages } = item;
-    const yes = { id, version, message: messages[0]?.id, decision: "allow" };
+    const { id, version } = item;
+    const yes = { id, version, decision: "allow" };
     await runCommand("inbox.answer", yes, { ...as(SAM), work: dying }).catch(() => undefined);
     return { id, dev: as(SAM) };
   }
@@ -154,9 +163,7 @@ describe("work that waits", () => {
   it("waits for an admin when whoever said yes has lost access, and runs as that admin", async () => {
     const { id, dev } = await allowed();
     const run = (await requestIn(id, dev))?.run ?? "";
-    const path = join(config.repoDir, "access.yaml");
-    const listed = await readAccessFile(config.repoDir);
-    await writeFile(path, listed.replace(/^.*sam@acme.com.*\n/mu, ""));
+    const listed = await samLeaves();
     await open().run("work");
     const maya = { ...dev, person: findPerson(listed, "maya@acme.com") };
     expect(await stores.work.read(run)).toMatchObject({ stuck: true, person: SAM });
@@ -171,6 +178,74 @@ describe("work that waits", () => {
       ok: true,
       result: { state: "done", outcome: "Pinned to Home." },
     });
+  });
+
+  it("is listed for admins, who are told once, and for its own person", async () => {
+    const { id, dev } = await allowed();
+    const run = (await requestIn(id, dev))?.run ?? "";
+    const listed = await samLeaves();
+    const needing = async (email: string) =>
+      runCommand("run.needing", {}, contextOf(listed, email));
+    const threads = async () =>
+      (await Promise.all(["maya@acme.com", "nia@acme.com", SAM].map(stores.inbox.list))).map(
+        (rows) => rows.filter(({ source }) => source === "work"),
+      );
+    await open().run("work");
+    expect(await needing("maya@acme.com")).toEqual({
+      ok: true,
+      result: {
+        work: [
+          {
+            ...{ id: run, task: "command:in_order", about: "An Inbox request", person: SAM },
+            ...{ needs: "stuck", why: "sam@acme.com can no longer do it." },
+            since: NOW.toISOString(),
+          },
+        ],
+      },
+    });
+    expect(await needing("li@acme.com")).toEqual({ ok: true, result: { work: [] } });
+    const notice = { subject: "Work is stuck", unread: true, done: false };
+    expect(await threads()).toMatchObject([[notice], [notice], []]);
+    // Another pass doesn't tell them again.
+    await stores.inbox.mark("maya@acme.com", { id: `work-${run}-maya@acme.com`, done: true });
+    await open().run("work");
+    expect(await threads()).toMatchObject([[{ done: true, version: 1 }], [notice], []]);
+  });
+
+  it("of an alert or a routine is only ever its owner's, who can try it again", async () => {
+    await stores.alerts.create(LOW);
+    const by = { person: SAM, askedBy: SAM, via: "clock" } as const;
+    const about = { id: "r_due", task: "command:alert.run", origin: "alert:low" };
+    const input = { alert: "low", at: NOW.toISOString() };
+    await stores.work.add(newRun({ ...about, ...by, input }, NOW.toISOString()), []);
+    const listed = await samLeaves();
+    await open().run("work");
+    const as = (email: string) => contextOf(listed, email);
+    expect(await stores.work.read("r_due")).toMatchObject({ stuck: true });
+    const taken = await runCommand("run.take_over", { run: "r_due" }, as("maya@acme.com"));
+    expect(taken.ok ? "" : taken.error.message).toMatch(/only as its own person/u);
+    await writeFile(join(config.repoDir, "access.yaml"), listed);
+    ordersAre(3);
+    expect(await runCommand("run.retry", { run: "r_due" }, as(SAM))).toMatchObject({ ok: true });
+    await open().run("work");
+    expect(await stores.alerts.runs("low", 5)).toMatchObject([{ outcome: "true", sent: true }]);
+  });
+
+  it("that may have happened is settled by an admin, whatever started it", async () => {
+    const by = { person: SAM, askedBy: SAM, via: "clock" } as const;
+    const about = { id: "r_cut", task: "command:one", origin: "routine:r" };
+    const cut = ended(newRun({ ...about, ...by, input: {} }, NOW.toISOString()), "unknown", "");
+    await stores.work.add({ ...cut, ended: NOW.toISOString() }, []);
+    await open().run("work");
+    const [thread] = await stores.inbox.list("maya@acme.com");
+    expect(thread).toMatchObject({ subject: "Check a change" });
+    const listed = await readAccessFile(config.repoDir);
+    const maya = contextOf(listed, "maya@acme.com");
+    expect(await runCommand("run.settle", { run: "r_cut", happened: true }, maya)).toMatchObject({
+      ok: true,
+      result: { state: "done" },
+    });
+    expect(await stores.work.needing()).toEqual([]);
   });
 });
 
@@ -209,7 +284,7 @@ describe("a timer's pass", () => {
   it("deletes old runs with no AI model set", async () => {
     await stores.alerts.create(LOW);
     const old = { outcome: "false", row: null, asOf: null, error: null, sent: false } as const;
-    await stores.alerts.addRun("low", { at: "2026-08-01T00:00:00.000Z", ...old });
+    await addAlertRun(stores.work, "low", { at: "2026-08-01T00:00:00.000Z", ...old });
     expect(await open().onTimer("retention", turn)).toMatchObject({ acted: 1 });
     expect(await stores.alerts.runs("low", 10)).toEqual([]);
   });
@@ -503,6 +578,21 @@ describe("alert.run", () => {
       ok: true,
       result: { ran: { outcome: "true", row: null, sent: true } },
     });
+    // The log says who asked, and the row is still only its owner's.
+    const [kept] = await stores.work.newest(["alert:low"], 1);
+    const [started] = await stores.work.lines(kept?.id ?? "");
+    expect(started).toMatchObject({ via: "clock", because: "omar@acme.com asked for it." });
+    const omar = { ...fake.as("omar@acme.com", config.repoDir), ...stores };
+    expect(await runCommand("run.get", { run: kept?.id }, omar)).toMatchObject({ ok: false });
+  });
+
+  it("takes turns, so a second one never sends what the first is sending", async () => {
+    await stores.alerts.create(LOW);
+    ordersAre(3);
+    ordersAre(3);
+    const both = await Promise.all([run("sam@acme.com"), run("sam@acme.com")]);
+    expect(both.filter(({ ok }) => ok)).toHaveLength(1);
+    expect(mails).toHaveLength(1);
   });
 
   it("isn't there for anyone else, and an admin is told who can", async () => {

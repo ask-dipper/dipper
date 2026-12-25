@@ -7,7 +7,7 @@ import { ICON } from "./look.tsx";
 
 /** How an icon or a color looks as a button to pick it. */
 export const PICK_BUTTON =
-  "flex items-center justify-center rounded-lg outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring";
+  "-outline-offset-3 flex items-center justify-center rounded-control transition-colors";
 
 /** An icon's or a color's name as a person reads it: "shopping-cart" is "Shopping cart". */
 export const pickName = (name: string): string =>
@@ -48,7 +48,7 @@ export function Icons({ icon, onPick }: IconsProps): ReactNode {
         className="grid h-56 content-start grid-cols-[repeat(auto-fill,minmax(2.25rem,1fr))] gap-1 overflow-y-auto rounded-control border p-1.5"
       >
         {matches.length === 0 && (
-          <p role="status" className="col-span-full py-4 text-center text-sm text-fg-2">
+          <p role="status" className="col-span-full py-4 text-center text-body text-fg-2">
             No icons found. Try another name.
           </p>
         )}

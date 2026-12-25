@@ -2,7 +2,7 @@
 // Keep the repo lock through verification and (if necessary) recovery. A second
 // editor must not observe a partially applied batch and build on it.
 import type { Static } from "typebox";
-import { withRepoChange } from "../model/change-repo.ts";
+import { type ChangeFile, withRepoChange } from "../model/change-repo.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import {
@@ -21,7 +21,7 @@ import { FOR_DEVELOPERS } from "./roles.ts";
 export const loadSchedulePreview = defineCommand({
   name: "load.schedule.preview",
   description:
-    "Previews a batch of load schedule changes, pauses, skips, shifts, dependencies or undo without writing anything. For developers. Use load.list for names and editable calendars. Give changes with load, schedule and one edit each. A calendar replaces all its custom settings; keep existing holds and exceptions unless asked to remove them. Give undo: latest instead of changes to reverse the last batch.",
+    "Previews a batch of load schedule changes without writing anything: how often loads run, the time of day, custom windows, pauses, skips, shifts, dependencies or undo. For developers. Use load.list for names, allowed cadences and editable calendars. Give changes with load, schedule and one edit each. A tab that shares its connection's schedule gets its own, and the other tabs keep theirs. A calendar replaces all its custom settings; keep existing holds and exceptions unless asked to remove them. Give undo: latest instead of changes to reverse the last batch.",
   guidance:
     "Show the current and proposed times, the next starts with their time zone, and every warning before asking for confirmation. Apply the same request with this version using load.schedule.apply.",
   input: CalendarRequest,
@@ -79,6 +79,46 @@ async function prepare(input: Static<typeof ApplyCalendar>, context: Context) {
   return { ...proposed, before, deadline };
 }
 
+type Prepared = Awaited<ReturnType<typeof prepare>>;
+
+/** Puts client.yaml back after a failed check, and says what is confirmed. */
+async function putBack(
+  context: Context,
+  change: ChangeFile,
+  plan: Prepared,
+  commit: string | undefined,
+): Promise<string> {
+  if (plan.text === plan.before) {
+    return "client.yaml already had these settings.";
+  }
+  try {
+    await change(CLIENT_YAML, (current) => {
+      if (current !== plan.text) {
+        throw new CommandError("conflict", "Another edit to client.yaml must be kept.");
+      }
+      return {
+        text: plan.before,
+        message: RESTORE + (commit ?? ""),
+        requireClean: true,
+        result: undefined,
+      };
+    });
+  } catch (error) {
+    return `The batch may be partially applied. Could not restore client.yaml. ${reason(error)}`;
+  }
+  const errors = await verify(context, plan.plans, true);
+  const status = errors.length
+    ? `Dagster recovery is unconfirmed: ${errors.join("; ")}`
+    : "Dagster confirmed the original schedules.";
+  return `Restored client.yaml. ${status}`;
+}
+
+/** Whether nothing is left to do. A saved change may still not have reached Dagster. */
+function alreadyApplied({ text, before, plans }: Prepared): boolean {
+  const loads = plans.map(({ load }) => load);
+  return text === before && settled(plans, loads, false);
+}
+
 async function apply(input: Static<typeof ApplyCalendar>, context: Context) {
   return withRepoChange(context, async (change, held) => {
     const plan = await prepare(input, context);
@@ -88,46 +128,28 @@ async function apply(input: Static<typeof ApplyCalendar>, context: Context) {
       }
       return { text: plan.text, message: plan.message, requireClean: true, result: undefined };
     });
-    if (plan.text === plan.before) {
+    if (alreadyApplied(plan)) {
       return { changed: [] };
     }
-    const commit = held.gitRoot ? await headCommit(context.repoDir) : undefined;
+    const saved = plan.text !== plan.before && held.gitRoot;
+    const commit = saved ? await headCommit(context.repoDir) : undefined;
     const failures = await verify(context, plan.plans, false);
     if (context.now().getTime() >= plan.deadline) {
       failures.push(
         "A start passed before verification. The load may have started. Check its run history.",
       );
     }
-    if (!failures.length) {
-      return {
-        changed: plan.plans.map((item) => item.schedule.name),
-        ...(commit === undefined ? {} : { commit }),
-      };
-    }
-    const problem = `Could not verify the entire batch. ${failures.join("; ")}`;
-    try {
-      await change(CLIENT_YAML, (current) => {
-        if (current !== plan.text) {
-          throw new CommandError("conflict", "Another edit to client.yaml must be kept.");
-        }
-        return {
-          text: plan.before,
-          message: RESTORE + (commit ?? ""),
-          requireClean: true,
-          result: undefined,
-        };
-      });
-    } catch (error) {
+    if (failures.length) {
+      const restored = await putBack(context, change, plan, commit);
       throw new CommandError(
         "upstream",
-        `${problem} The batch may be partially applied. Could not restore client.yaml. ${reason(error)}`,
+        `Could not verify the entire batch. ${failures.join("; ")} ${restored}`,
       );
     }
-    const errors = await verify(context, plan.plans, true);
-    const status = errors.length
-      ? `Dagster recovery is unconfirmed: ${errors.join("; ")}`
-      : "Dagster confirmed the original schedules.";
-    throw new CommandError("upstream", `${problem} Restored client.yaml. ${status}`);
+    return {
+      changed: plan.plans.map((item) => item.schedule.name),
+      ...(commit === undefined ? {} : { commit }),
+    };
   });
 }
 

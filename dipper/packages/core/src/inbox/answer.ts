@@ -4,9 +4,9 @@ import { personOf } from "../access/person.ts";
 import type { Commands, Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { callerOf, refusing } from "../tasks/open.ts";
-import { answer, askAgain, runId } from "../work/runs.ts";
-import { isAsking, type Run } from "../work/schema.ts";
-import { advance as carryOn, questionOf } from "../work/steps.ts";
+import { answer, askAgain, runId } from "../kernel/runs.ts";
+import { isAsking, type Run } from "../kernel/schema.ts";
+import { advance as carryOn, questionOf } from "../kernel/steps.ts";
 import { advance, changed, inboxOf, mine } from "./access.ts";
 import type { InboxAnswer, InboxRequest } from "./content.ts";
 import { asItStands } from "./progress.ts";
@@ -26,8 +26,8 @@ async function openRequest(context: Context, input: InboxAnswer): Promise<Open> 
   if (item.version !== input.version) {
     throw changed();
   }
-  const message = item.messages.find((m) => m.id === input.message);
-  if (!message?.request || message.request.to !== personOf(context)) {
+  const message = item.messages[0];
+  if (item.source !== "approval" || !message?.request || message.request.to !== personOf(context)) {
     throw new CommandError("forbidden", "Only the person named on this request can answer.");
   }
   const request = await asItStands(context.work, message.request);
@@ -45,42 +45,13 @@ async function save(context: Context, { item, message }: Open, request: InboxReq
   }
 }
 
-/** Opens a private chat about the question. It changes nothing, so the kernel has no part in it. */
-async function investigate(
-  context: Context,
-  { id, message }: InboxAnswer,
-  text: string,
-): Promise<Pick<InboxRequest, "state" | "result" | "investigationConversation">> {
-  const chats = context.conversations;
-  if (!chats?.notice || chats.offReason()) {
-    return { state: "failed", result: "Approved, but chat is unavailable." };
-  }
-  const owner = personOf(context);
-  const conversation = await chats.notice(owner, {
-    title: "Inbox investigation",
-    requestId: message,
-    thread: id,
-    message,
-    investigation: true,
-    text,
-  });
-  await chats.send(owner, conversation, {
-    text: "Please look into this request using the original thread. Ask me before changing anything or sharing your findings.",
-  });
-  return {
-    state: "succeeded",
-    result: "Started a private chat with Dipper.",
-    investigationConversation: conversation,
-  };
-}
-
 /** Says yes to exactly what the thread shows, and does it. A changed target is shown again. */
 async function allow(context: Context, commands: Commands, open: Open): Promise<void> {
-  const { item, request, message } = open;
+  const { item, request } = open;
   const k = requestKernel(context, commands);
   const person = findPerson(await readAccessFile(context.repoDir), personOf(context));
   const live = await review({ ...context, person }, commands, request, person);
-  const id = await openRun(k, item.id, { ...message, request });
+  const id = await openRun(k, item.id, item.starter, request);
   const run = await k.store.read(id);
   if (run === undefined) {
     throw changed();
@@ -152,23 +123,10 @@ export async function answerRequest(
   input: InboxAnswer,
 ): Promise<InboxItem> {
   const open = await openRequest(context, input);
-  const { investigation, commands: calls } = open.request;
-  const answeredAt = context.now().toISOString();
-  if (input.decision === "accept") {
-    if (investigation === undefined || calls !== undefined) {
-      throw new CommandError(
-        "invalid_input",
-        "Only questions can be taken on personally. Review the commands before allowing them.",
-      );
-    }
-    await save(context, open, { ...open.request, state: "accepted", answeredAt });
-  } else if (input.decision === "decline") {
+  if (input.decision === "decline") {
     await decline(context, commands, open);
-  } else if (investigation === undefined) {
-    await allow(context, commands, open);
   } else {
-    const started = await investigate(context, input, investigation);
-    await save(context, open, { ...open.request, ...started, answeredAt });
+    await allow(context, commands, open);
   }
   return mine(context, input.id);
 }

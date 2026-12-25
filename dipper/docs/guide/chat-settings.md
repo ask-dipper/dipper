@@ -1,53 +1,29 @@
 ---
-title: Choose how much Dipper thinks
+title: Choose when Dipper asks for approval
 for: everyone
 commands: [conversation.options, conversation.set]
 ---
 
-# Choose how much Dipper thinks
+# Choose when Dipper asks for approval
 
-You can trade speed for care. For “How many orders yesterday?” a quick reply is
-fine. For “Why did our refund rate double in March?” it’s worth letting Dipper
-think longer and check more before it answers. The thinking level sets that
-balance for each conversation.
+Choose when Dipper should check with you before making a change. Your choice
+stays with the conversation when you reopen it.
 
-**Who can do this:** Anyone using chat can choose when Dipper asks before a
-change, and can choose a thinking level when the AI model your workspace
-uses offers a choice. A separate speed control exists for developers on some
-local setups. Most people never see it.
-
-## Set the thinking level
-
-1. At the bottom of the chat box, open the thinking level menu — it shows the
-   current level, normally **High** for a new conversation.
-2. Pick a level closer to **Faster** or **Deeper**. Your next message uses the
-   new setting, and you can switch again at any point in the chat.
-
-## Change response speed
-
-Developers running a supported local Codex chat also see a bolt icon at the top
-of the conversation. Click it to cycle through **Standard**, **Fast** and, where
-enabled, **Ultrafast**. The bolt turns orange for Fast and fills in for
-Ultrafast. Speed and thinking level are independent, so changing one leaves the
-other alone.
+**Who can do this:** Anyone can choose a mode for their own conversation when an admin has added
+[a key for Jev](workspace-settings.md#choose-ai-models-and-enter-keys).
 
 ## Choose when Dipper asks before a change
 
-Before Dipper makes a change that takes effect straight away, such as publishing
-an app, it can ask you first. The shield icon at the top of the conversation
-sets when:
+With Jev configured, new conversations start in **Auto**. Use the shield at
+the top of the conversation to switch modes, even before your first message.
 
-- **Manual:** Dipper asks before each change.
-- **Auto:** Dipper makes a change without asking when your messages in this
-  conversation already asked for it, and asks when it isn’t sure. To decide,
-  Dipper sends your recent messages and the proposed change to TypeSafe. Your
-  workspace offers Auto only once an admin has added
-  [a key for Jev](workspace-settings.md#choose-ai-models-and-enter-keys).
-- **Approve all:** Dipper makes changes without asking. The shield turns orange
-  while this is on.
+- **Manual** asks before each change that takes effect straight away.
+- **Auto** lets Dipper make an eligible change when you’ve already asked for
+  it. Dipper sends your recent messages and the proposed change to Jev,
+  TypeSafe’s decision model. If Jev is unsure, Dipper asks you first.
 
-A new conversation starts in **Auto** when your workspace offers it, and in
-**Manual** when it doesn’t.
+Without Jev, every chat uses **Manual** and the shield menu is hidden.
+A chat saved in Auto returns to Auto when Jev becomes available again.
 
 In every mode, Dipper still asks before:
 
@@ -61,30 +37,19 @@ In every mode, Dipper still asks before:
 - changing a routine
 
 Publishing a metric, segment or dimension isn’t on that list. Its draft can
-name the groups that see it, so in Auto or Approve all a publish you asked for
+name the groups that see it, so in Auto a publish you asked for
 can change that without a second question. Choose **Manual** when you want to
 confirm every publish.
 
 A change Dipper made without asking shows a small bolt beside **View activity**. Open
 the list to see what ran.
 
-## How far your choice reaches
+## How Dipper handles complex questions
 
-These settings belong to the conversation you’re in, including when you reopen it
-later. They never affect your other chats or anyone else’s. New chats start at
-Standard speed. An admin [chooses the AI models](workspace-settings.md#choose-ai-models-and-enter-keys)
-and can set a different thinking level for the regular and the fast one. Both
-default to high.
+When your workspace uses model routing, Dipper uses your first message to
+choose a model for the conversation. Include the harder parts of your question
+up front. For example, ask why refunds doubled in March if you need an
+investigation as well as a count.
 
-Deeper thinking can use more of your workspace’s monthly AI allowance, and
-faster replies can use more of a Codex allowance. Neither setting raises a
-[spending limit](workspace-settings.md#set-spending-limits).
-
-## Good to know
-
-- **There’s no thinking level control.** The current model offers only one
-  level. Choosing a level never switches models.
-- **Deeper answers aren’t better.** Thinking longer doesn’t fix a vague
-  question. Name the metric, the period and the comparison you want.
-- **Ultrafast isn’t offered or doesn’t speed things up.** Your Codex plan may
-  not support it. Replies then come at Standard speed.
+An admin [chooses the models](workspace-settings.md#choose-ai-models-and-enter-keys)
+and their reasoning defaults. Dipper can adjust how much it thinks as it works.

@@ -38,7 +38,7 @@ export function Unreachable({
   readonly servers: readonly McpServerView[];
 }): ReactNode {
   return servers.some(({ status }) => status.state === "unavailable") ? (
-    <p role="status" className="border-b px-5 py-3 text-[13px] text-fg-2">
+    <p role="status" className="border-b px-5 py-3 text-label text-fg-2">
       Dipper can’t reach MCP servers here, because this stack has no outbound proxy, the only way
       out to them. Whoever runs the stack can add one. What you set here is kept until then.
     </p>
@@ -99,15 +99,15 @@ export function McpServerRow(props: McpServerRowProps): ReactNode {
         <McpIcon id={server.id} url={server.url} />
         <div className="flex min-w-0 grow basis-48 flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="text-[14px] font-semibold wrap-anywhere text-foreground">
+            <span className="text-body font-semibold wrap-anywhere text-foreground">
               {server.title}
             </span>
             <McpStatusChip server={server} />
           </div>
-          <p title={server.url} className="text-[12.5px] wrap-anywhere text-fg-2">
+          <p title={server.url} className="text-caption wrap-anywhere text-fg-2">
             {URL.parse(server.url)?.host ?? server.url}
           </p>
-          <p className="text-[12px] text-fg-3">{note}</p>
+          <p className="text-caption text-fg-3">{note}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 max-sm:w-full max-sm:gap-1 max-sm:pl-8">
           {fix}
@@ -128,7 +128,7 @@ export function McpServerRow(props: McpServerRowProps): ReactNode {
         </div>
       </div>
       {open ? (
-        <div id={id} className="flex flex-col gap-2 border-t border-faint px-5 pt-4 md:pl-[60px]">
+        <div id={id} className="flex flex-col gap-2 border-t border-line-faint px-5 pt-4 md:pl-15">
           <Problem text={edited.problem} />
           <ServerTools {...props} />
         </div>
@@ -154,7 +154,7 @@ function ServerTools(props: McpServerRowProps): ReactNode {
   }
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3 text-[13px] text-fg-2">
+      <div className="flex flex-wrap items-center gap-3 text-label text-fg-2">
         {server.status.state === "sign_in" ? (
           <>
             <p>Sign in to see this server’s tools. You can still set each group.</p>
@@ -183,7 +183,7 @@ function ReadTools({
   return (
     <>
       {load.state === "loading" ? (
-        <p role="status" className="text-[13px] text-fg-3">
+        <p role="status" className="text-label text-fg-3">
           Reading {server.title}’s tools…
         </p>
       ) : null}

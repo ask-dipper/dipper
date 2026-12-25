@@ -29,7 +29,14 @@ import { useLoad, type Load } from "../data/load.ts";
 import { Choice } from "../inputs/fields.tsx";
 import { FolderDialog } from "./folder-dialog.tsx";
 import { HistoryDialog } from "./history-dialog.tsx";
-import type { DialogProps, MenuApi, MenuApp, MenuCallbacks } from "./types.ts";
+import {
+  setAhead,
+  type DialogProps,
+  type MenuApi,
+  type MenuApp,
+  type MenuCallbacks,
+} from "./types.ts";
+import { TextArea } from "../components/text-area.tsx";
 
 /** The longest title app.set takes. */
 const MAX_TITLE = 120;
@@ -122,7 +129,8 @@ function RemoveDialog({ app, onClose, returnFocusTo }: DialogProps): ReactNode {
   );
 }
 
-function RenameDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogProps): ReactNode {
+function RenameDialog(props: DialogProps): ReactNode {
+  const { app, api, onClose, returnFocusTo } = props;
   const titleId = useId();
   const [title, setTitle] = useState(app.title);
   // app.set takes a title with no space at either end, so the ends are trimmed for it.
@@ -133,8 +141,12 @@ function RenameDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogPro
       description={"The new name applies straight away, for everyone who can see the app."}
       submit={{ label: "Rename", busy: "Renaming…" }}
       disabled={next === "" || next === app.title}
-      onSubmit={async () => {
-        callbacks.onChanged(await api.renameApp(app.id, next));
+      onSubmit={() => {
+        setAhead(
+          props,
+          (now) => ({ ...now, title: next }),
+          async () => api.renameApp(app.id, next),
+        );
       }}
       onClose={onClose}
       returnFocusTo={returnFocusTo}
@@ -150,7 +162,7 @@ function RenameDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogPro
             setTitle(event.target.value);
           }}
         />
-        <p className="text-xs text-fg-3">One line, up to {MAX_TITLE} characters.</p>
+        <p className="text-caption text-fg-3">One line, up to {MAX_TITLE} characters.</p>
       </div>
     </ActionDialog>
   );
@@ -181,10 +193,9 @@ function DescriptionDialog({
     >
       <div className="flex flex-col gap-2">
         <Label htmlFor={id}>Description</Label>
-        <textarea
+        <TextArea
           id={id}
           rows={3}
-          className="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           value={description}
           autoFocus
           onChange={(event) => {
@@ -231,7 +242,7 @@ function OwnerDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogProp
           onChange={setOwner}
         />
         {access.state === "failed" ? (
-          <Problem text={access.message} className="text-sm text-destructive" />
+          <Problem text={access.message} className="text-body text-destructive" />
         ) : null}
       </div>
     </ActionDialog>
@@ -277,7 +288,8 @@ function Colors({ color, onPick }: ColorsProps): ReactNode {
   );
 }
 
-function IconDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogProps): ReactNode {
+function IconDialog(props: DialogProps): ReactNode {
+  const { app, api, onClose, returnFocusTo } = props;
   const [icon, setIcon] = useState(app.icon);
   const [color, setColor] = useState(app.color);
   return (
@@ -286,8 +298,12 @@ function IconDialog({ app, api, callbacks, onClose, returnFocusTo }: DialogProps
       description={"How the app looks on the Apps page, for everyone who can see it."}
       submit={{ label: "Save", busy: "Saving…" }}
       disabled={icon === app.icon && color === app.color}
-      onSubmit={async () => {
-        callbacks.onChanged(await api.setAppIcon(app.id, { icon, color }));
+      onSubmit={() => {
+        setAhead(
+          props,
+          (now) => ({ ...now, icon, color }),
+          async () => api.setAppIcon(app.id, { icon, color }),
+        );
       }}
       onClose={onClose}
       returnFocusTo={returnFocusTo}
@@ -376,7 +392,7 @@ interface GroupListProps {
 function GroupList({ load, current, chosen, onChange }: GroupListProps): ReactNode {
   if (load.state !== "loaded") {
     return (
-      <p role={load.state === "failed" ? "alert" : undefined} className="pl-7 text-sm text-fg-3">
+      <p role={load.state === "failed" ? "alert" : undefined} className="pl-7 text-body text-fg-3">
         {load.state === "failed" ? load.message : "Loading groups…"}
       </p>
     );
@@ -388,7 +404,7 @@ function GroupList({ load, current, chosen, onChange }: GroupListProps): ReactNo
     ...current.filter((name) => !names.has(name)).map((name) => ({ name })),
   ];
   return (
-    <fieldset className="flex max-h-60 flex-col gap-3 overflow-y-auto pl-7">
+    <fieldset className="flex max-h-60 flex-col gap-3 overflow-y-auto pt-1 pl-7">
       <legend className="sr-only">Groups</legend>
       {groups.map(({ name, description }) => {
         const id = `group-${name}`;

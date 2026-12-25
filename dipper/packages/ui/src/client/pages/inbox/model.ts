@@ -1,36 +1,23 @@
-import type { InboxItem, InboxPeople, InboxRow } from "@dipper/core/browser";
+import type { InboxItem, InboxMark, InboxRow } from "@dipper/core/browser";
 import { ApiError } from "../../response.ts";
 import { hasCode } from "../../data/load.ts";
 import type { Api } from "../../api.ts";
 import type { Clock } from "../../data/clock.ts";
 import type { InboxApi } from "../../inbox-api.ts";
 import { nameOf } from "../../data/person.ts";
-import type { InboxDrafts } from "./drafts.ts";
 import { dayOf } from "../../data/when.ts";
 
-export type Mailbox = InboxApi &
-  Pick<
-    Api,
-    | "calendar"
-    | "listRoutines"
-    | "pauseRoutine"
-    | "resumeRoutine"
-    | "runRoutine"
-    | "listLoads"
-    | "listApps"
-    | "listMetrics"
-  >;
+export type Mailbox = InboxApi & Pick<Api, "calendar">;
 
 export interface Reader {
-  readonly drafts: InboxDrafts;
   readonly me: string;
   readonly api: Mailbox;
   readonly clock: Clock;
-  readonly directory: InboxPeople;
 }
 export type View = "inbox" | "done";
 export type OpenThread = (id: string | undefined) => void;
 export type Update = (item: InboxItem) => void;
+export type Mark = (to: InboxMark) => Promise<void>;
 
 export const COLUMN = "mx-auto w-full max-w-[720px]";
 export function who(email: string, me: string): string {
@@ -61,7 +48,7 @@ export function sections(
   ].filter((group) => group.rows.length);
 }
 
-/** Refresh a stale thread in place. Keep drafts and never replay the person's action. */
+/** Refresh a stale thread in place. Never replay the person's action. */
 export async function withReview<T>(
   reader: Reader,
   item: InboxItem,

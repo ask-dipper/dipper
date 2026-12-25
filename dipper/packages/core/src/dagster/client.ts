@@ -24,7 +24,6 @@ import { lookedUp } from "./lookups.ts";
 import type { Ask, Question } from "./ask.ts";
 import { startJob } from "./job-operations.ts";
 import { taggedRuns } from "./job-runs.ts";
-import { lakeMovesThrough, type LakeMoves } from "./lake-moves.ts";
 import { loadsThrough, startableLoad, type ReadJobs } from "./load-jobs.ts";
 import { runMemoryOf } from "./recent-runs.ts";
 import { readsThrough } from "./overview.ts";
@@ -193,8 +192,6 @@ export function dagsterReads(url: string): DagsterReads {
  * where there is no Dagster, and the commands say so.
  */
 export interface DagsterPorts {
-  /** Prepares a verified lake copy. Host activation is a separate operation. */
-  readonly lakeMoves: LakeMoves;
   /** Lists and starts loads for load.*. */
   readonly loads: LoadRunner;
   /** Reads, starts, and stops loads' history loads for load.history.*. */
@@ -207,7 +204,7 @@ export interface DagsterPorts {
   readonly dbtChecks: DbtChecks;
   /** Starts and reads pipe drafts' checks for draft.check. */
   readonly pipeChecks: PipeChecks;
-  /** Runs Dipper Connectors' lookup jobs for source.table.options. */
+  /** Runs the jobs that only read a source, for source.table.options and source.table.key.check. */
   readonly lookups: Lookups;
   /** Starts Dipper Connectors' jobs that delete by name. */
   readonly drops: Drops;
@@ -219,7 +216,6 @@ export interface DagsterPorts {
 export function dagsterPorts(url: string, readJobs?: ReadJobs): DagsterPorts {
   const ask = dagsterAsk(url);
   return {
-    lakeMoves: lakeMovesThrough(ask),
     loads: loadsThrough({ ask, memory: runMemoryOf(url) }, readJobs),
     histories: historiesThrough(url, ask, async (load, signal) =>
       startableLoad(ask, load, await readJobs?.(), signal),

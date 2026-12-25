@@ -182,6 +182,9 @@ if [[ -n $web_service ]]; then
 fi
 export TOOLKIT_VERSION=$version TOOLKIT_REVISION=$revision CLIENT_DIR=$dir CLIENT_REPO_HOST_DIR=$dir
 export ANALYTICS_ENVIRONMENT=development INGESTION_IMAGE=analytics-ingestion:$version
+# Compose mounts this socket into Dagster's containers.
+socket_group=$(toolkit_socket_group "$env_file" /var/run/docker.sock)
+if [[ -n $socket_group ]]; then export DOCKER_SOCKET_GID=$socket_group; fi
 client_compose=(docker compose --env-file "$dir/toolkit.env" -f "$dir/compose.yaml")
 TRANSFORMATIONS_IMAGE=$("${client_compose[@]}" config --images transformations-check)
 export TRANSFORMATIONS_IMAGE
@@ -289,6 +292,16 @@ echo "Restarting Dipper Connectors ($ANALYTICS_PROJECT, toolkit $version)."
 # The client's .env names the contract by this path, so commands run by hand read the pinned one.
 ln -sfn "$revision" "$data_dir/toolkit/current"
 
+# Dagster's containers can all be healthy while no job can start, so start one that touches no data.
+# It goes last: the app stays up either way.
+check_jobs() {
+  echo "Checking that Dagster can start jobs."
+  if ! node "$root/scripts/doctor/main.ts" --jobs "$dir"; then
+    echo "Dipper is up, but $name's jobs can't run, so its loads would fail." >&2
+    exit 1
+  fi
+}
+
 echo "Restarting Dipper $dipper_version's stack from $dipper_release."
 (cd "$dipper_dir" && pnpm stack)
 
@@ -296,6 +309,7 @@ if [[ -n $web_service ]]; then
   restart_web_service "$web_service" "$dir" "$dipper_dir" "$DIPPER_ENV_FILE" \
     "$DIPPER_SANDBOX_IMAGE" "${connector_settings[@]}" "$data_dir"
   echo "Dipper $dipper_version for $name is at $web_service_url ($web_service)."
+  check_jobs
   exit 0
 fi
 
@@ -316,6 +330,7 @@ for _ in {1..120}; do
     identity "$pid" >"$owner"
     trap - EXIT
     echo "Dipper for $name is at http://127.0.0.1:$web_port. Its log is $log."
+    check_jobs
     exit 0
   fi
   sleep 1

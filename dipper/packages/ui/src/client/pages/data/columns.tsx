@@ -60,7 +60,7 @@ export function Columns({ cube, joined, segments }: ColumnsProps): ReactNode {
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-1 pb-2">
         {found.none ? (
-          <p className="px-2 pt-3 text-[13px] text-fg-2">Nothing matches “{words.trim()}”.</p>
+          <p className="px-2 pt-3 text-label text-fg-2">Nothing matches “{words.trim()}”.</p>
         ) : null}
         <Group
           name="Metrics"

@@ -60,23 +60,12 @@ export function answerOps(app: App, answer: AnswerParts): AddedAnswer {
   const id = freeName(base, ids);
   const { ops, names } = inputOps(app, answer);
   const component = { ...answer.component, id, dataset };
-  const addOp: AppOp =
-    app.document !== undefined
-      ? {
-          op: "document.block.add",
-          block: {
-            id: freeName(id, new Set(app.document.blocks.map((block) => block.id))),
-            type: "component",
-            component,
-          },
-        }
-      : { op: "component.add", component };
   return {
     component: id,
     ops: [
       ...ops,
       { op: "dataset.add", name: dataset, dataset: renameInputs(answer.dataset, names) },
-      addOp,
+      { op: "component.add", component },
     ],
   };
 }

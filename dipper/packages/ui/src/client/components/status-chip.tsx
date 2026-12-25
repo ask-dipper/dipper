@@ -7,7 +7,7 @@ import { cn } from "../../vendor/shadcn/utils.ts";
  * its colors, such as an icon or a border.
  */
 export const STATUS_CHIP =
-  "inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[11px] font-medium";
+  "inline-flex h-5 shrink-0 items-center rounded-full px-2 text-badge font-medium";
 
 interface StatusChipProps {
   /** The chip's colors, such as "bg-good-bg text-good". */
@@ -15,7 +15,7 @@ interface StatusChipProps {
   readonly children: ReactNode;
 }
 
-/** A status as a small round chip with a word: a run's "Succeeded", a placeholder's "Ready". */
+/** A status as a small round chip with a word: a run's "Succeeded" or "Failed". */
 export function StatusChip({ tone, children }: StatusChipProps): ReactNode {
   return <span className={cn(STATUS_CHIP, tone)}>{children}</span>;
 }

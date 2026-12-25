@@ -30,7 +30,7 @@ flowchart LR
   srv --> boundary["request-boundary.ts<br/>browser requests"]
   boundary --> signin["sign-in.ts, oauth.ts<br/>Better Auth"]
   boundary --> person["person.ts<br/>identify the caller"]
-  person --> routes["commands.ts, chat.ts, support.ts"]
+  person --> routes["commands.ts, chat.ts"]
   boundary --> client["client.ts<br/>Vite or the built client"]
 
   timers --> passes["Core's openSchedule<br/>what each pass does"]
@@ -55,12 +55,8 @@ Read `webApp` and `startServer` in [server.ts](src/server.ts) in registration or
    the browser routes that follow.
 3. [Sign-in](src/sign-in.ts) reads its own request bodies. Chat messages can hold images and CSVs,
    so they get a larger body limit. Both body parsers precede the default JSON parser.
-4. [person.ts](src/person.ts) supplies `identify` to the [command](src/commands.ts),
-   [chat](src/chat.ts) and [Dipper Pi](src/support.ts) routes. The Pi route requires a
-   developer admin or support session and builds the same chat context for each operation.
-   [Local answer actions](src/support-answers.ts) save ratings and render a selected chart
-   while the conversation stays on the Mac.
-   It runs commands and reads prompt context. It never starts an agent or calls a model.
+4. [person.ts](src/person.ts) supplies `identify` to the [command](src/commands.ts) and
+   [chat](src/chat.ts) routes.
    [client.ts](src/client.ts) serves the page after the API routes.
    [errors.ts](src/errors.ts) handles errors passed along by the routes.
 
@@ -102,8 +98,11 @@ for each pass, and `schedule.status` reads what both did.
 [startEvery](src/schedule.ts) runs a pass immediately and skips a tick if the previous pass
 is still running.
 
-- Alerts check each minute, and old alert and routine runs are deleted on a timer of their own.
-  Routines and summaries check each minute when the chat agent is running.
+- Alerts, routines and summaries check each minute. While chat is off, a routine with a
+  prompt waits and no summary is written. Old alert and routine runs are deleted on a
+  timer of their own.
+- [Work](../../concept/work.md) that waits is done as it falls due, on a loop of its own, and a pass
+  looks again each minute.
 - History trims check Dagster each minute when configured.
   [Core](../core/src/passes/trim-builds.ts) looks for a completed trim that still
   needs its first reporting build. Once a build exists, a developer decides whether to retry it.

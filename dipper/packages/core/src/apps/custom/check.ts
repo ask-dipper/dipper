@@ -25,14 +25,7 @@ import { sourceProblems } from "./source.ts";
 const RESERVED_COLUMNS = new Set(["created_at", "updated_at", "updated_by"]);
 
 function hasNonCustomFields(app: App): boolean {
-  return (
-    !Array.isArray(app.layout) ||
-    app.layout.length !== 0 ||
-    app.workbook !== undefined ||
-    app.document !== undefined ||
-    app.sketch !== undefined ||
-    app.callouts !== undefined
-  );
+  return !Array.isArray(app.layout) || app.layout.length !== 0 || app.workbook !== undefined;
 }
 
 /** Checks the custom block of app.yaml itself (called by checkApp). */
@@ -41,7 +34,7 @@ export function customAppProblems(app: App): string[] {
     return [];
   }
   const problems = hasNonCustomFields(app)
-    ? ["A custom app needs an empty layout and no workbook or sketch fields."]
+    ? ["A custom app needs an empty layout and no workbook field."]
     : [];
   const datasets = app.datasets ?? {};
   for (const name of app.custom.capabilities.datasets ?? []) {

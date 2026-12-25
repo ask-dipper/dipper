@@ -1,11 +1,11 @@
 // The app's layout while an editor drags, resizes, and changes it by hand (concept/apps.md#layout,
 // concept/apps.md#hand-edits), next to the same layout as a viewer sees it. A made-up Acme app over
-// a fake API: each change updates the story's own components as core's ops would, after a moment.
+// a fake API: each change shows at once, and is saved in the story's own app after a moment.
 import type { Component, App, Column, ThemeResult } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { fakeApi, fakeDatasets } from "../../../test/client/fake-api.ts";
-import { apply } from "../../../stories/layout-edit.ts";
+import { previewOp } from "./edit/preview.ts";
 import { AppView } from "../app-view/app-view.tsx";
 import {
   BY_CHANNEL,
@@ -19,7 +19,7 @@ import {
   TOTALS,
 } from "../../../stories/sample.ts";
 import { storyTheme } from "../../../stories/theme.ts";
-import type { SendOp } from "../data/app-edit.ts";
+import { useAppAhead, type SendOp } from "../data/app-edit.ts";
 
 const RETURNS: Column = {
   name: "sales.returns",
@@ -159,10 +159,10 @@ interface EditedAppProps {
 }
 
 /** The app laid out on its grid, or with one of its components filling the page. */
-function laidOut(components: readonly Component[], fill: string | undefined): App["layout"] {
-  const one = components.find(({ id }) => id === fill);
+function laidOut(fill: string | undefined): App["layout"] {
+  const one = COMPONENTS.find(({ id }) => id === fill);
   if (one === undefined) {
-    return [...components];
+    return [...COMPONENTS];
   }
   const { at: _at, ...rest } = one;
   return { fill: rest };
@@ -170,18 +170,12 @@ function laidOut(components: readonly Component[], fill: string | undefined): Ap
 
 /** The app with components of its own, which each gesture changes once the made-up server answers. */
 function EditedApp({ editor, theme, fill }: EditedAppProps): ReactNode {
-  const [components, setComponents] = useState<readonly Component[]>(COMPONENTS);
-  const app = useMemo<App>(
-    () => ({ ...MIXED, layout: laidOut(components, fill) }),
-    [components, fill],
-  );
-  const edit = useMemo<SendOp>(
-    () => async (op) => {
-      await answered();
-      setComponents((from) => apply([...from], op));
-    },
-    [],
-  );
+  const [saved, setSaved] = useState<App>({ ...MIXED, layout: laidOut(fill) });
+  const save = useCallback<SendOp>(async (op) => {
+    await answered();
+    setSaved((from) => previewOp(from, op) ?? from);
+  }, []);
+  const { app, edit } = useAppAhead(saved, save);
   return (
     <div className="flex min-h-screen flex-col">
       <AppView

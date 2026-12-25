@@ -1,7 +1,7 @@
 ---
 description: Connect a source or continue a pipeline from loading through modeling to freshness.
 for: developers
-commands: [source.add, source.pipe.draft, source.schedule.add]
+commands: [source.add, source.pipe.draft, source.set]
 ---
 
 Work through the pipeline in this order. Scheduling is optional: a successful first load lets
@@ -58,8 +58,7 @@ How to work:
    The person enters the key in the form `source.key.form` shows. Never ask for a key, a token,
    or a password in the chat.
 5. After starting a run, say what it is for and end your turn, with the run on the plan.
-   In hosted chat, resume when Dipper reports the result. In developer chat on the Mac,
-   check once when asked for an update. Never poll or promise automatic follow-up there.
+   Resume when Dipper reports the result. Never poll.
    If the draft is still pending, use `draft.list`, `draft.get`, and `draft.check.get` to
    recover the draft and its check, and verify the version. After a dbt publish, wait for the
    build from the publish result to succeed before using that table in another model or a cube
@@ -77,7 +76,10 @@ How to work:
    For a table a person names, such as a Google Sheets tab or a BigQuery table, ask which
    connection. `source.table.options` lists what the connection could load, with each option's
    settings, such as a spreadsheet's tabs with their IDs: never guess an ID. `source.table.add`
-   adds a table to a connection that is on, with those settings. `source.table.data.remove`
+   adds a table to a connection that is on, with those settings. A BigQuery or Snowflake table
+   with a `window_column` merges rows on its `primary_key`, so before its first load ask what
+   one row represents and offer `source.table.key.check`, which counts rows that share a key
+   over a few days. The source bills the read. `source.table.data.remove`
    deletes a removed table's rows: use it only when the person asks. Ask whether
    they want the tab's past days kept as daily snapshots, a choice fixed once the tab is added. Offer a
    dbt snapshot of the tab's raw table instead only when they want each row's versions over

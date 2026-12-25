@@ -18,6 +18,7 @@ import { Label } from "../../vendor/shadcn/label.tsx";
 import { useAction } from "../data/action.ts";
 import { Problem } from "../states/problem.tsx";
 import { useKeyValues, type KeyValue } from "./key-values.ts";
+import { TextArea } from "./text-area.tsx";
 
 export type KeyEntryField = KeyForm["fields"][number];
 
@@ -109,14 +110,14 @@ function FieldNotes({
 }): ReactNode {
   return (
     <div id={id} className="flex flex-col gap-1.5">
-      <p className="text-[12px] wrap-anywhere text-fg-3">
+      <p className="text-caption wrap-anywhere text-fg-3">
         {field.description}
         {field.kind === "json" && field.secret
           ? " Paste the key or select a JSON file from this device."
           : null}
       </p>
       {entry.reading === true ? (
-        <p role="status" className="text-xs text-fg-2">
+        <p role="status" className="text-caption text-fg-2">
           Reading file…
         </p>
       ) : null}
@@ -157,11 +158,11 @@ export function FieldInput({
         {field.required ? null : <span className="font-normal text-fg-3"> (optional)</span>}
       </Label>
       {isJson && !field.secret ? (
-        <textarea
+        <TextArea
           {...common}
           value={entry.text}
           rows={4}
-          className="w-full min-w-0 rounded border bg-background px-2 py-1.5 font-mono text-[12px]"
+          className="font-mono text-caption"
           onChange={(event) => {
             onChange(event.target.value);
           }}
@@ -272,11 +273,11 @@ export function KeyEntry({
           />
         ))}
       </fieldset>
-      <p className="rounded bg-sunken px-3 py-2 text-[12.5px] text-pretty wrap-anywhere">
+      <p className="rounded-chip bg-sunken px-3 py-2 text-caption text-pretty wrap-anywhere">
         It goes only to {confirmed.hosts.join(", ")}. Dipper encrypts the key and keeps it out of
         chat.
       </p>
-      <Problem text={error} className="text-[13px] text-destructive" />
+      <Problem text={error} className="text-label text-destructive" />
       <SaveKey busy={busy} blocked={blocked} onCancel={onCancel} />
     </form>
   );

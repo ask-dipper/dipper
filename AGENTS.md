@@ -1,14 +1,19 @@
 # Agent instructions
 
+Dipper brings your company's data together, turns it into something useful and sends it where it's needed.
+Reporting is one use of it, not the whole product: read [what Dipper is for](dipper/CONCEPT.md#what-dipper-is-for)
+before you design or plan anything. *(advice)*
+
 Dipper includes a standard connector library. Before reading or changing files in either
 folder, read its guide. Run each folder's commands from that folder:
 
-- [`dipper/`](dipper/AGENTS.md): the app, chat, CLI and reporting. *(advice)*
-- [`connectors/`](connectors/AGENTS.md): Dipper Connectors, for loading and staging data. Nothing there may read outside it. *(advice)*
+- [`dipper/`](dipper/AGENTS.md): the app, chat and CLI, where data is shaped, used and sent out. *(advice)*
+- [`connectors/`](connectors/AGENTS.md): Dipper Connectors, which brings data in and stages it. Nothing there may read outside it. *(advice)*
 
 These rules apply throughout the repo:
 
 - Keep shared files and files a tool reads only here at the root. Everything else belongs in the folder that owns it. *(advice)*
+- Dipper is for any company. Never build a specific business workflow, such as reordering stock or setting ad budgets, into `dipper/`: no commands, pages, tables, files or kernel changes for one. The core holds only general parts any company can use. If the user ever asks for such a workflow, build it as an optional extension in its own folder beside `dipper/`, as `connectors/` is. A prototype or a ticket is not that request. *(advice)*
 - Review changes in a pull request to `main`. A pull request has no CI and shows no checks: never wait for them. Before merging, run only cheap, fast local checks, such as linting and type checking, not the full test stack. *(advice)*
 - Never skip the commit hook (`--no-verify`, `-n`) or change `core.hooksPath`. *(check: `.githooks/`)*
 - Secret values never pass through an agent. Don't read `.env` files or print secrets. *(advice)*

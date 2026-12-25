@@ -6,11 +6,11 @@ import { findPerson } from "../access/access.ts";
 import type { ConversationDetail } from "../chat/conversation-schema.ts";
 import type { Conversations } from "../chat/conversations.ts";
 import type { Context } from "../command.ts";
-import type { Surface } from "../kernel/caller.ts";
+import type { Surface } from "../calls/caller.ts";
 import { commands, runCommand } from "../registry.ts";
 import { offers } from "../surface.ts";
 import { withRuns } from "../routines/history.ts";
-import { memoryWork } from "../work/store.ts";
+import { memoryWork } from "../kernel/store.ts";
 import { memoryRoutines } from "../routines/store.ts";
 import type { Routine } from "../routines/schema.ts";
 import { testContext } from "../test/context.ts";
@@ -43,12 +43,8 @@ const holding = (detail: ConversationDetail): Conversations => ({
   abort: unexpected,
   read: unexpected,
   remove: unexpected,
-  setSpeed: unexpected,
-  setThinking: unexpected,
   setApproval: unexpected,
   image: unexpected,
-  speeds: unexpected,
-  thinking: unexpected,
   approvals: unexpected,
   seesImages: unexpected,
 });

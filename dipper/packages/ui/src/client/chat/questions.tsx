@@ -16,6 +16,7 @@ import { useWarehousePreview } from "./warehouse-preview.tsx";
 import { useAction } from "../data/action.ts";
 import { AnsweredQuestions } from "./answered.tsx";
 import { ProgressLine } from "./messages.tsx";
+import { Input } from "../../vendor/shadcn/input.tsx";
 import type { Answer, OpenQuestions, Question } from "@dipper/agent/browser";
 
 interface Choice {
@@ -92,11 +93,10 @@ function OptionButton({
       type="button"
       disabled={disabled}
       role={multi ? "checkbox" : "radio"}
-      data-dipper-option={label}
       aria-checked={chosen}
       onClick={onClick}
       className={cn(
-        "flex w-full min-w-0 items-start gap-2.5 rounded-control border bg-card px-3 py-2 text-left outline-none hover:bg-hover focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring",
+        "flex w-full min-w-0 items-start gap-2.5 rounded-control border bg-card px-3 py-2 text-left hover:bg-hover focus-visible:border-ring",
         chosen && "border-brand bg-brand-tint hover:bg-brand-tint",
         disabled === true && "cursor-not-allowed opacity-50",
       )}
@@ -105,16 +105,16 @@ function OptionButton({
         aria-hidden
         className={cn(
           "mt-0.5 flex size-4 shrink-0 items-center justify-center border",
-          multi ? "rounded-sm" : "rounded-full",
+          multi ? "rounded-chip" : "rounded-full",
           chosen && "border-brand bg-brand text-brand-foreground",
         )}
       >
         {chosen ? <CheckIcon className="size-3" strokeWidth={3} /> : null}
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-[13.5px] font-medium wrap-anywhere">{label}</span>
+        <span className="text-body font-medium wrap-anywhere">{label}</span>
         {description === undefined || description === "" ? null : (
-          <span className="max-h-60 overflow-y-auto text-[12.5px] wrap-anywhere whitespace-pre-line text-fg-2">
+          <span className="max-h-60 overflow-y-auto text-caption wrap-anywhere whitespace-pre-line text-fg-2">
             {description}
           </span>
         )}
@@ -153,10 +153,10 @@ function Sends({ text }: { readonly text: string }): ReactNode {
   const cut = !all && (text.length > LONG || text.split("\n").length > TALL);
   return (
     <div className="flex min-w-0 flex-col items-start gap-1">
-      <p className="text-[12.5px] font-medium">What it sends</p>
+      <p className="text-caption font-medium">What it sends</p>
       <pre
         className={cn(
-          "w-full rounded-control border bg-sunken px-3 py-2 font-mono text-[12px] wrap-anywhere whitespace-pre-wrap text-foreground",
+          "w-full rounded-control border bg-sunken px-3 py-2 font-mono text-caption wrap-anywhere whitespace-pre-wrap text-foreground",
           cut && "max-h-40 overflow-hidden",
         )}
       >
@@ -185,13 +185,15 @@ function QuestionFields(props: QuestionProps): ReactNode {
   return (
     // A fieldset is never narrower than its longest line unless told it may be.
     <fieldset className="flex min-w-0 flex-col gap-2">
-      <legend className="mb-2 max-w-full text-[14px] font-medium wrap-anywhere">
+      <legend className="mb-2 max-w-full text-body font-medium wrap-anywhere">
         {question.question}
       </legend>
       {preview.card}
       {question.sends === undefined ? null : <Sends text={question.sends} />}
       {question.warehouse ? (
-        <p className="text-xs whitespace-pre-line text-fg-2">{question.options[0]?.description}</p>
+        <p className="text-caption whitespace-pre-line text-fg-2">
+          {question.options[0]?.description}
+        </p>
       ) : null}
       <div role={multi ? "group" : "radiogroup"} className={choicesClass(question)}>
         {question.options.map((option) => (
@@ -218,7 +220,7 @@ function QuestionFields(props: QuestionProps): ReactNode {
         />
       </div>
       {choice.other === undefined ? null : (
-        <input
+        <Input
           aria-label={`Other answer to: ${question.question}`}
           value={choice.other}
           onChange={(event) => {
@@ -231,7 +233,6 @@ function QuestionFields(props: QuestionProps): ReactNode {
               onNext();
             }
           }}
-          className="h-9 w-full min-w-0 rounded-control border bg-card px-3 text-[13.5px] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring"
           placeholder="Type your answer"
         />
       )}
@@ -259,7 +260,7 @@ function HeaderTabs({ questions, shown, answered, onShow }: TabsProps): ReactNod
             onShow(index);
           }}
           className={cn(
-            "flex h-7 max-w-full items-center gap-1 rounded-chip border px-2.5 text-[12.5px] font-medium text-fg-2 hover:bg-hover",
+            "flex h-7 max-w-full items-center gap-1 rounded-chip border px-2.5 text-caption font-medium text-fg-2 hover:bg-hover",
             index === shown && "border-line-strong bg-sunken text-foreground",
           )}
         >
@@ -349,7 +350,7 @@ function ChoiceProblem({ problem }: { readonly problem: string | undefined }): R
   return (
     <Problem
       text={`Couldn’t send your choice. Try submitting it again. ${problem}`}
-      className="text-sm"
+      className="text-body"
     />
   );
 }
@@ -398,9 +399,8 @@ export function QuestionsForm({ open, onAnswer }: QuestionsFormProps): ReactNode
   return (
     <form
       ref={form}
-      data-dipper-questions={open.id}
       aria-label="The agent's questions"
-      className="flex min-w-0 flex-col gap-3 rounded-[20px] border bg-card p-4 shadow-card"
+      className="flex min-w-0 flex-col gap-3 rounded-card border bg-card p-4 shadow-card"
       onSubmit={(event) => {
         event.preventDefault();
         run(async () => onAnswer(answers));

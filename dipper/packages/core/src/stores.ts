@@ -3,19 +3,19 @@
 import { sqlInbox } from "./inbox/sql.ts";
 import { memoryInbox } from "./inbox/store.ts";
 import { sqlAlerts } from "./alerts/sql.ts";
-import { memoryAlerts } from "./alerts/store.ts";
+import { withAlertRuns } from "./alerts/history.ts";
+import { memoryAlerts, type AlertTable } from "./alerts/store.ts";
 import { sqlCustomState } from "./apps/custom/state-sql.ts";
 import { memoryCustomState } from "./apps/custom/state-store.ts";
 import { memoryFeedback, sqlFeedback } from "./feedback/feedback.ts";
 import { memoryHomeDesks, sqlHomeDesks } from "./home/desk-store.ts";
-import { memoryHomeOffers, sqlHomeOffers } from "./home/offer-store.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "./mcp/choices.ts";
 import { memoryMcpVault, sqlMcpVault } from "./mcp/vault.ts";
 import { sqlRoutines } from "./routines/sql.ts";
 import { withRuns } from "./routines/history.ts";
 import { memoryRoutines, type RoutineTable } from "./routines/store.ts";
-import { sqlWork } from "./work/sql.ts";
-import { memoryWork } from "./work/store.ts";
+import { sqlWork } from "./kernel/sql.ts";
+import { memoryWork } from "./kernel/store.ts";
 import { memoryPasses } from "./schedule/pass-store.ts";
 import { sqlPasses } from "./schedule/pass-sql.ts";
 import { memoryLedger, memoryUsage } from "./usage/memory.ts";
@@ -33,7 +33,8 @@ import type { OpenStores, Stores } from "./store-types.ts";
 type Report = (error: unknown, lost?: LostEvents) => void;
 
 /** The tables behind a surface's stores. */
-type DomainStores = Omit<Stores, "usage" | "homeMirror" | "routines"> & {
+type DomainStores = Omit<Stores, "usage" | "homeMirror" | "alerts" | "routines"> & {
+  readonly alerts: AlertTable;
   readonly usage: UsageStore;
   readonly routines: RoutineTable;
 };
@@ -46,6 +47,7 @@ function opened(
   return {
     usage: log,
     ...rest,
+    alerts: withAlertRuns(rest.alerts, rest.work),
     routines: { ...withRuns(rest.routines, rest.work), inbox: rest.inbox },
     rollUp: usage.rollUp,
     settled: log.settled,
@@ -63,12 +65,11 @@ export function memoryStores(report: Report): OpenStores {
     {
       usage: memoryUsage(),
       homeDesks: memoryHomeDesks(),
-      homeOffers: memoryHomeOffers(),
       ledger: memoryLedger(),
       feedback: memoryFeedback(),
       alerts: memoryAlerts(),
       inbox,
-      routines: memoryRoutines(inbox.keepSenders),
+      routines: memoryRoutines(),
       passes: memoryPasses(),
       work: memoryWork(),
       mcpChoices: memoryMcpChoices(),
@@ -119,7 +120,6 @@ async function sqlStores(
     {
       usage: sqlUsage(sql),
       homeDesks: sqlHomeDesks(sql),
-      homeOffers: sqlHomeOffers(sql),
       ledger: sqlLedger(sql),
       feedback: sqlFeedback(sql),
       alerts: sqlAlerts(sql),

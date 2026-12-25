@@ -6,9 +6,9 @@ import { useLayoutEffect, type ReactNode } from "react";
 import { ApiError } from "../api.ts";
 import { useDraft, type DraftCalls } from "./use-draft.ts";
 
-const OP: AppOp = { op: "document.block.remove", id: "b1" };
+const OP: AppOp = { op: "component.remove", id: "b1" };
 
-it("sends a batch of one, and says when it is refused", async () => {
+it("says when an edit is refused", async () => {
   const refuse = async (): Promise<never> => Promise.reject(new ApiError("Not allowed."));
   const api: DraftCalls = {
     getDraft: refuse,
@@ -20,7 +20,7 @@ it("sends a batch of one, and says when it is refused", async () => {
   const options = { api, app: "notes", start: undefined, editor: false, onEnd: () => undefined };
   const { result } = renderHook(() => useDraft(options));
   await act(async () => {
-    expect(await result.current.actions.editBatch([OP])).toBe(false);
+    await result.current.actions.edit(OP);
   });
   expect(api.editApp).toHaveBeenCalledWith("notes", [OP]);
   expect(result.current.actions.problem).toBe("Not allowed.");

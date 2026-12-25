@@ -16,7 +16,7 @@ function RefreshButton({ onRefresh }: { readonly onRefresh: (() => void) | undef
           aria-label="Refresh lineage"
           title="Refresh lineage"
           onClick={onRefresh}
-          className="flex size-7 items-center justify-center rounded-control text-fg-3 outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
+          className="flex size-7 items-center justify-center rounded-control text-fg-3 transition-colors hover:bg-hover hover:text-foreground"
         >
           <RefreshCwIcon className="size-3.5" aria-hidden="true" />
         </button>
@@ -80,7 +80,7 @@ export function LineageControls({
         aria-pressed={showFreshness}
         onClick={explorer.toggleFreshness}
         className={cn(
-          "inline-flex h-8 items-center gap-1.5 rounded-control border px-3 text-[12.5px] font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring",
+          "inline-flex h-8 items-center gap-1.5 rounded-control border px-3 text-caption font-medium transition-colors",
           showFreshness
             ? "border-warning bg-warning-bg text-warning"
             : "border-border bg-card text-fg-2 hover:bg-hover hover:text-foreground",
@@ -93,7 +93,7 @@ export function LineageControls({
       <RefreshButton onRefresh={onRefresh} />
 
       {missingNotes(graph).map((note) => (
-        <p key={note} className="basis-full text-[12.5px] text-fg-2">
+        <p key={note} className="basis-full text-caption text-fg-2">
           {note}
         </p>
       ))}

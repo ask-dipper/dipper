@@ -127,6 +127,28 @@ describe("mayAutoAllow", () => {
     }
   });
 
+  it("lets how often and when a load runs be judged, but no pause, window or undo", () => {
+    const apply = named("load.schedule.apply");
+    const target = { load: "orders", schedule: "refresh" };
+    const daily = { ...target, cadence: "daily", at: "07:00" };
+    const version = "v1";
+    expect(mayAutoAllow(apply, { changes: [daily], version })).toBe(true);
+    for (const change of [{ skipNext: true }, { reset: true }, { calendar: { rules: [] } }]) {
+      const changes = [daily, { ...target, ...change }];
+      expect(mayAutoAllow(apply, { changes, version })).toBe(false);
+    }
+    expect(mayAutoAllow(apply, { undo: "latest", version })).toBe(false);
+  });
+
+  it("lets a source's first schedule be judged, but no other setting", () => {
+    const set = named("source.set");
+    const schedule = { refresh: "daily" };
+    expect(mayAutoAllow(set, { source: "meta", settings: { schedule } })).toBe(true);
+    for (const settings of [{ schedule, account: "2" }, { account: "2" }, {}]) {
+      expect(mayAutoAllow(set, { source: "meta", settings })).toBe(false);
+    }
+  });
+
   it("never judges a command that isn't listed", () => {
     expect(mayAutoAllow({ name: "new.thing", effects: "write" }, {})).toBe(false);
   });

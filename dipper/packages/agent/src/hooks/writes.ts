@@ -16,20 +16,22 @@ import {
   canonical,
   grantMatches,
   mayRun,
+  unreadVersion,
   type Command,
   type StoredRoutine,
   type RunAsk,
   fieldsOf,
+  type CommandCall,
 } from "@dipper/core";
 import { Value } from "typebox/value";
 import type { Question } from "../browser.ts";
 import { withText } from "../content/blocks.ts";
 import { whatOf } from "../conversations/write-answer.ts";
 import { openQuestions } from "../conversations/questions-state.ts";
-import type { CommandCall, OpenSet } from "../conversations/docs.ts";
+import type { OpenSet } from "../conversations/docs.ts";
 import { CODE_ASKS, type CommandResult } from "../command-runtime/run.ts";
 import { checkSetRules } from "./set-rules.ts";
-import { batchProblem, chatWrite, selectionProblem, writeRefusal } from "./write-checks.ts";
+import { batchProblem, chatWrite, selectionProblem } from "./write-checks.ts";
 import { grantOffer, recurringRoutineFor, withGrantOption } from "../routines/routine-grants.ts";
 import {
   ownerContext,
@@ -94,16 +96,13 @@ async function firstFor({ command, input, as }: Write): Promise<McpCallFirst> {
   if (!asksFirst(command, input)) {
     return "run";
   }
-  if (command.name === "inbox.send" && (await as.maySendUnasked?.(input, as.origin)) === true) {
-    return "run";
-  }
   return command.name === "mcp.call" ? ((await as.mcpCallFirst?.(input)) ?? "ask") : "ask";
 }
 
 /** The call as it is kept until the person answers, with where a call to an MCP server goes. */
 async function keptCall(as: AgentContext, { command, input }: RunAsk): Promise<CommandCall> {
   const addressed =
-    command === "inbox.send" && as.addressMessage ? await as.addressMessage(input) : input;
+    command === "inbox.request" && as.addressRequest ? await as.addressRequest(input) : input;
   const key = { command, input: canonical(addressed) };
   const server = command === "mcp.call" ? (await as.preview(command, input)).server : undefined;
   return server === undefined ? key : { ...key, server };
@@ -144,7 +143,7 @@ function writeOpenSpec(
   }
   const base = writeQuestion(
     key.command,
-    key.command === "inbox.send" ? JSON.parse(key.input) : input,
+    key.command === "inbox.request" ? JSON.parse(key.input) : input,
     shown,
   );
   if (key.command === "feedback.file") {
@@ -178,7 +177,7 @@ export async function checkWrite(
     }
     return first === "ask" ? await askFirst(runtime, { call, write }, api, context) : first;
   } catch (error) {
-    if (write?.command.name === "inbox.send" && error instanceof CommandError) {
+    if (write?.command.name === "inbox.request" && error instanceof CommandError) {
       return { block: error.message };
     }
     throw error;
@@ -201,7 +200,7 @@ async function askFirst(
 ): Promise<{ readonly block: string } | undefined> {
   const ask = { command: write.command.name, input: write.input };
   const problem =
-    writeRefusal(write.as, ask.command, ask.input) ?? (await selectionProblem([ask], api, context));
+    unreadVersion(ask.command, ask.input) ?? (await selectionProblem([ask], api, context));
   if (problem !== undefined) {
     return { block: problem };
   }

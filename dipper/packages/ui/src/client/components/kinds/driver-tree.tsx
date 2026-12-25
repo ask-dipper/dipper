@@ -65,10 +65,10 @@ function FullscreenOverlay({
           className="fixed inset-4 z-50 flex flex-col overflow-hidden rounded-card border border-border bg-background text-card-foreground shadow-pop outline-none"
         >
           <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-            <Dialog.Title className="text-[18px] font-semibold text-foreground">
+            <Dialog.Title className="text-title font-semibold text-foreground">
               {title}
             </Dialog.Title>
-            <Dialog.Close className="rounded-md px-2.5 py-1 text-[13px] font-medium text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring">
+            <Dialog.Close className="rounded-md px-2.5 py-1 text-label font-medium text-fg-2 hover:bg-hover hover:text-foreground">
               Close
             </Dialog.Close>
           </div>

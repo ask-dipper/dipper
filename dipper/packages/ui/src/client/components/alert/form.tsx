@@ -24,6 +24,7 @@ import { Choice } from "../../inputs/fields.tsx";
 import { Link } from "../../navigation/location.tsx";
 import { Delivery, delivery, type Channel } from "./delivery.tsx";
 import { DEFAULT_TIMING, plainOf, ScheduleChoices, type Timing } from "./schedule.tsx";
+import { TextArea } from "../text-area.tsx";
 
 type FormApi = Pick<AlertCommands, "previewAlert" | "createAlert">;
 
@@ -44,9 +45,7 @@ interface AlertFormProps {
   readonly app: string;
 }
 
-const LABEL = "flex flex-col gap-1.5 text-[13px] font-medium";
-const AREA =
-  "min-h-24 rounded-control border bg-background px-3 py-2 font-mono text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const LABEL = "flex flex-col gap-1.5 text-label font-medium";
 
 const COMPARISON_OPTIONS = Object.entries(COMPARISONS).map(([value, { words }]) => ({
   value,
@@ -129,7 +128,7 @@ function WhenAndWhere({
             change({ timing, schedule: undefined });
           }}
         />
-        <span className="text-[12.5px] font-normal text-fg-3">
+        <span className="text-caption font-normal text-fg-3">
           <Suspense fallback={null}>
             <ScheduleWords schedule={settings.schedule} />
           </Suspense>
@@ -212,7 +211,7 @@ function Footer({
 }): ReactNode {
   return (
     <>
-      {preview === undefined ? null : <p className="text-[13px] text-fg-2">{preview}</p>}
+      {preview === undefined ? null : <p className="text-label text-fg-2">{preview}</p>}
       <Problem text={problem} />
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={onPreview}>
@@ -310,12 +309,12 @@ function Advanced({
   change,
 }: Pick<PartProps, "change"> & { readonly sql: string; readonly schedule: string }): ReactNode {
   return (
-    <details className="flex flex-col gap-3 text-[13px]">
+    <details className="flex flex-col gap-3 text-label">
       <summary className="cursor-pointer font-medium text-fg-2">Advanced</summary>
       <label className={`${LABEL} mt-3`}>
         Check
-        <textarea
-          className={AREA}
+        <TextArea
+          className="min-h-24 font-mono text-caption"
           aria-label="Check SQL"
           spellCheck={false}
           value={sql}
@@ -323,7 +322,7 @@ function Advanced({
             change({ sql: event.target.value });
           }}
         />
-        <span className="text-[12.5px] font-normal text-fg-3">
+        <span className="text-caption font-normal text-fg-3">
           One SELECT over the table result that returns one row with a true or false column named
           triggered.
         </span>
@@ -338,7 +337,7 @@ function Advanced({
             change({ schedule: event.target.value });
           }}
         />
-        <span className="text-[12.5px] font-normal text-fg-3">
+        <span className="text-caption font-normal text-fg-3">
           Minute, hour, day of the month, month, and day of the week. The minute is one number.
         </span>
       </label>
@@ -348,7 +347,7 @@ function Advanced({
 
 function Made({ alert }: { readonly alert: AlertView }): ReactNode {
   return (
-    <div role="status" className="flex flex-col gap-2 text-[13.5px]">
+    <div role="status" className="flex flex-col gap-2 text-body">
       <p className="font-medium text-foreground">Alert made: {alert.name}</p>
       <p className="text-fg-2">
         {alert.scheduleInWords}. Dipper sends a message to {delivery(alert.channel)} when the check

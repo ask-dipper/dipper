@@ -6,18 +6,14 @@ import type {
   ConversationDetail,
   ConversationSummary,
   NewMessage,
-  Speed,
-  ThinkingOptions,
 } from "./conversation-schema.ts";
 import type { Static } from "typebox";
 import type { ChatOffReason } from "../ai/schemas.ts";
-import type { ThinkingLevel } from "../ai/thinking.ts";
+import type { Approvals, ChatWork } from "./approvals.ts";
 
 /** What a new conversation starts with. Left out, the workspace's defaults. */
 export interface NewConversation {
   readonly title?: string | undefined;
-  readonly speed?: Speed | undefined;
-  readonly thinking?: ThinkingLevel | undefined;
   /** How the conversation settles a write that asks first. */
   readonly approval?: ApprovalMode | undefined;
 }
@@ -73,7 +69,12 @@ export interface Conversations {
     },
   ) => Promise<string>;
   /** Stores the message. The agent answers in the background. */
-  readonly send: (email: string, id: string, message: Static<typeof NewMessage>) => Promise<void>;
+  readonly send: (
+    email: string,
+    id: string,
+    message: Static<typeof NewMessage>,
+    approvals?: Approvals,
+  ) => Promise<void>;
   /**
    * Waits until the agent stops working on the conversation, a question opens, the time is up, or
    * the signal fires, whichever comes first.
@@ -89,7 +90,11 @@ export interface Conversations {
     id: string,
     questionsId: string,
     answers: unknown,
+    /** What keeps an answer about a write. Left out, the chat's own process does. */
+    approvals?: Approvals,
   ) => Promise<AnswerOutcome>;
+  /** What the kernel has the chat do of a write that the person allowed. */
+  readonly work?: ChatWork | undefined;
   /** Takes back a message the agent hasn't read yet, by the ID it was sent with. */
   readonly withdraw: (email: string, id: string, requestId: string) => Promise<WithdrawOutcome>;
   /** Stops the agent's current run, and takes back the messages it hasn't read. */
@@ -98,15 +103,9 @@ export interface Conversations {
   readonly read: (email: string, id: string) => Promise<boolean>;
   /** Deletes the conversation. False when the person has none with this ID. */
   readonly remove: (email: string, id: string) => Promise<boolean>;
-  readonly setSpeed: (email: string, id: string, speed: Speed) => Promise<void>;
-  readonly setThinking: (email: string, id: string, thinking: ThinkingLevel) => Promise<void>;
   readonly setApproval: (email: string, id: string, mode: ApprovalMode) => Promise<void>;
   /** An image by its reference in the history, or undefined when the conversation has none. */
   readonly image: (email: string, id: string, ref: string) => Promise<StoredImage | undefined>;
-  /** The speeds the person can choose for a new conversation, slowest first. Empty for no choice. */
-  readonly speeds: (email: string) => Promise<readonly Speed[]>;
-  /** The default thinking level and choices, or undefined when there is none. */
-  readonly thinking: () => ThinkingOptions | undefined;
   /** The approval modes a person can choose, with the one a new conversation starts in. */
   readonly approvals: () => { readonly default: ApprovalMode; readonly modes: ApprovalMode[] };
   /** Whether the AI model reads images. */

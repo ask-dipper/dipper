@@ -44,28 +44,28 @@ function InspectorDetails({ node, explorer }: InspectorProps): ReactNode {
         <LayerIcon layer={node.layer} consumerKind={node.consumerKind} className="text-fg-2" />
         <span
           className={cn(
-            "text-[13px] font-semibold text-foreground",
+            "text-label font-semibold text-foreground",
             isTechnicalName(node.layer) ? "font-mono" : "",
           )}
         >
           {node.title}
         </span>
-        <span className="text-[12.5px] text-fg-3">{kindText(node)}</span>
+        <span className="text-caption text-fg-3">{kindText(node)}</span>
         {dagsterText === undefined ? null : (
-          <span className="rounded-chip bg-sunken px-2 py-0.5 font-mono text-[11px] text-fg-2 tabular-nums">
+          <span className="rounded-chip bg-sunken px-2 py-0.5 font-mono text-badge text-fg-2 tabular-nums">
             {dagsterText}
           </span>
         )}
         {health === undefined ? null : (
-          <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", health.pill)}>
+          <span className={cn("rounded-full px-2 py-0.5 text-badge font-semibold", health.pill)}>
             {node.freshness?.note ?? health.note}
           </span>
         )}
       </div>
       {node.description === undefined ? null : (
-        <p className="mt-1 truncate text-[12.5px] text-fg-2">{node.description}</p>
+        <p className="mt-1 truncate text-caption text-fg-2">{node.description}</p>
       )}
-      <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[12.5px] text-fg-3">
+      <div className="mt-1.5 flex flex-wrap items-center gap-3 text-caption text-fg-3">
         <span>
           Built from:{" "}
           <strong className="font-medium text-foreground">
@@ -94,7 +94,7 @@ function InspectorActions({ node, explorer }: InspectorProps): ReactNode {
           onClick={() => {
             explorer.onFocusNode(node);
           }}
-          className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-[12.5px] font-medium text-primary-foreground outline-none hover:opacity-90 focus-visible:ring-[3px] focus-visible:ring-ring"
+          className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-caption font-medium text-primary-foreground hover:opacity-90"
         >
           <CrosshairIcon className="size-3.5" aria-hidden="true" />
           <span>Focus here</span>
@@ -106,7 +106,7 @@ function InspectorActions({ node, explorer }: InspectorProps): ReactNode {
           onClick={() => {
             explorer.onOpenNode(node);
           }}
-          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-[12.5px] font-medium text-foreground outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring"
+          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-caption font-medium text-foreground hover:bg-hover"
         >
           <ExternalLinkIcon className="size-3.5 text-fg-3" aria-hidden="true" />
           <span>{openActionLabel(node)}</span>
@@ -116,7 +116,7 @@ function InspectorActions({ node, explorer }: InspectorProps): ReactNode {
         type="button"
         aria-label="Close details"
         onClick={explorer.clearSelection}
-        className="flex size-8 items-center justify-center rounded-md text-fg-3 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
+        className="flex size-8 items-center justify-center rounded-md text-fg-3 hover:bg-hover hover:text-foreground"
       >
         <XIcon className="size-4" aria-hidden="true" />
       </button>

@@ -30,8 +30,7 @@ import {
 } from "../apps/drafts/schema.ts";
 import { checkPicker, filterCatalog, type Catalog } from "./app-filters.ts";
 import { checkApp } from "../apps/check.ts";
-import { recipeOps, recipeSources } from "../apps/recipes/expand.ts";
-import { isRecipe } from "../apps/recipes/recipe.ts";
+import { copyOps, copySources, isCopy } from "../apps/recipes/copy-ops.ts";
 import {
   AppEditOp,
   type AppOp,
@@ -105,7 +104,7 @@ function appOf(context: Context, draft: DraftBody): App {
 }
 
 /**
- * Works each recipe out into the ops a draft keeps. What a recipe reads is read once, before the
+ * Works each copy out into the ops a draft keeps. The apps copied from are read once, before the
  * draft is held. Each is planned on the app as the ops before it leave it, so two copies in one
  * call never take the same name.
  */
@@ -113,16 +112,16 @@ async function plannedOps(
   context: Context,
   ops: readonly AppEditOp[],
 ): Promise<(draft: DraftBody, code: CodeFiles) => AppOp[]> {
-  if (!ops.some(isRecipe)) {
-    const plain = ops.filter((op) => !isRecipe(op));
+  if (!ops.some(isCopy)) {
+    const plain = ops.filter((op) => !isCopy(op));
     return () => plain;
   }
-  const sources = await recipeSources(context, ops);
+  const sources = await copySources(context, ops);
   return (draft, code) => {
     const plain: AppOp[] = [];
     let current = draft;
     for (const op of ops) {
-      const next = isRecipe(op) ? recipeOps(appOf(context, current), op, sources) : [op];
+      const next = isCopy(op) ? copyOps(appOf(context, current), op, sources) : [op];
       current = withEntries(context, current, entriesOf(context, next), code);
       plain.push(...next);
     }
@@ -167,58 +166,22 @@ function needsPicker(op: AppOp): boolean {
 }
 
 /** The file of a new app: its id, title, and owner, with no components yet. */
-function newAppText(
-  id: string,
-  title: string,
-  owner: string,
-  sketch: boolean,
-  document: boolean,
-): string {
-  const app = document
-    ? {
-        id,
-        title,
-        icon: "file-text",
-        owner,
-        document: { blocks: [] },
-        layout: [],
-      }
-    : { id, title, ...(sketch ? { sketch: true } : {}), owner, layout: [] };
-  return stringify(app, { lineWidth: 100 });
+function newAppText(id: string, title: string, owner: string): string {
+  return stringify({ id, title, owner, layout: [] }, { lineWidth: 100 });
 }
 
 /** Starts a new app's draft, owned by the person. An id already taken is a conflict. */
-export async function createApp(
-  context: Context,
-  id: string,
-  title: string,
-  sketch = false,
-  document = false,
-): Promise<void> {
-  if (sketch && document) {
-    throw new CommandError("invalid_input", "A document app cannot also be a sketch.");
-  }
-  await createAppDraft(context, id, newAppText(id, title, context.person.email, sketch, document));
+export async function createApp(context: Context, id: string, title: string): Promise<void> {
+  await createAppDraft(context, id, newAppText(id, title, context.person.email));
 }
 
 export const appCreate = defineCommand({
   name: "app.create",
-  description: `Creates a dashboard, sketch, or document app in a draft, owned by the person, with no components yet (or a document with no blocks yet when document is true). Use app.workbook.create for spreadsheets and app.custom.create for custom apps. Only its owner and admins see it until it is shared. It isn't published until app.publish, so app.get doesn't find it until then: read it with app.draft.get, the command its result names under next. The result also links to the draft, where people review it. An id that an app or a draft already has is a conflict, never overwritten.`,
+  description: `Creates a dashboard in a draft, owned by the person, with no components yet. Use app.workbook.create for spreadsheets and app.custom.create for custom apps. Only its owner and admins see it until it is shared. It isn't published until app.publish, so app.get doesn't find it until then: read it with app.draft.get, the command its result names under next. The result also links to the draft, where people review it. An id that an app or a draft already has is a conflict, never overwritten.`,
   input: Type.Object(
     {
       app: AppId,
       title: AppTitle,
-      sketch: Type.Optional(
-        Type.Boolean({
-          description:
-            "Starts the app as a sketch: its components take a placeholder in place of a dataset, so nothing is queried until each is promoted.",
-        }),
-      ),
-      document: Type.Optional(
-        Type.Boolean({
-          description: "Starts the app as a document with no blocks yet.",
-        }),
-      ),
     },
     strict,
   ),
@@ -227,8 +190,8 @@ export const appCreate = defineCommand({
   mcp: "analyst",
   draft: true,
   role: "editor",
-  run: async ({ app: id, title, sketch, document }, context) => {
-    await createApp(context, id, title, sketch, document);
+  run: async ({ app: id, title }, context) => {
+    await createApp(context, id, title);
     return { result: asCreated(context, await readDraftView(context, id)) };
   },
 });
@@ -266,7 +229,7 @@ export const appEdit = defineCommand({
   name: "app.edit",
   summary: "Changes an app's draft with one or more edits, without publishing it.",
   example: { app: "weekly-sales", ops: [{ op: "layout.resize", id: "rev", w: 4 }] },
-  description: `Applies edits in order to a dashboard or document app's draft, starting one if needed. To reuse a chart from another app, component.copy brings it with its datasets and inputs. To put a metric's live value in a document's text, use document.metric.insert. Use app.workbook.edit for spreadsheets and app.custom.edit for custom apps. Pass version: 0 (or omit version) when a published app has no open draft. If any edit leaves the app invalid, nothing is saved. For shared defaults and card filters, read app.filters then use the filter configuration op with name, optional set and connections (card, source, field or null to disconnect). Returns the draft and a review link. ${WHO}`,
+  description: `Applies edits in order to a dashboard's draft, starting one if needed. To reuse a chart from another app, component.copy brings it with its datasets and inputs. Use app.workbook.edit for spreadsheets and app.custom.edit for custom apps. Pass version: 0 (or omit version) when a published app has no open draft. If any edit leaves the app invalid, nothing is saved. For shared defaults and card filters, read app.filters then use the filter configuration op with name, optional set and connections (card, source, field or null to disconnect). Returns the draft and a review link. ${WHO}`,
   input: Type.Object(
     {
       app: AppId,

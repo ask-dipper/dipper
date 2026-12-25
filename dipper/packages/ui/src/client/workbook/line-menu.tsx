@@ -153,7 +153,7 @@ export function LineMenu(props: Props): ReactNode {
           event.preventDefault();
         }}
       >
-        <DropdownMenuLabel className="px-2.5 text-xs font-normal text-fg-2">
+        <DropdownMenuLabel className="px-2.5 text-caption font-normal text-fg-2">
           {title}
         </DropdownMenuLabel>
         <Inserts target={target} choose={choose} />

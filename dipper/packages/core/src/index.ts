@@ -7,8 +7,8 @@ export { queryPreview } from "./chat/query-preview.ts";
 export { maskContacts } from "./privacy/mask.ts";
 
 export { type Command, type Context } from "./command.ts";
-export { failure, mayRun, resultOf, type Envelope } from "./kernel/command.ts";
-export { type McpProfile, type Surface } from "./kernel/caller.ts";
+export { failure, mayRun, resultOf, type Envelope } from "./calls/command.ts";
+export { type McpProfile, type Surface } from "./calls/caller.ts";
 export { parseAccess, policyNamesOf, type Access, type Person } from "./access/access.ts";
 export type { Session } from "./access/result.ts";
 export { agentGuidesFor } from "./guide/agent.ts";
@@ -69,6 +69,18 @@ export {
 } from "./ai/schemas.ts";
 export { TYPESAFE, type AiApi } from "./ai-presets.ts";
 export { openSchedule, type OpenSchedule } from "./passes/open.ts";
+export { chatTasks, wordsOf } from "./chat/allowed.ts";
+export {
+  CommandCall,
+  PendingGrant,
+  Ran,
+  type AllowedWrite,
+  type Approvals,
+  type ChatWork,
+  type Ended,
+} from "./chat/approvals.ts";
+export { memoryWork } from "./kernel/store.ts";
+export { Refused } from "./kernel/types.ts";
 export type { PassName } from "./schedule/passes.ts";
 export { writeMessage } from "./alerts/message.ts";
 export { postmarkMail, type Mail } from "./email.ts";
@@ -97,7 +109,7 @@ export { privateHomeMirror } from "./home/mirror/duckdb.ts";
 export type { HomeMirror } from "./home/mirror/store.ts";
 export { DRAFT_KINDS } from "./commands/draft.ts";
 export { asksFirst } from "./asks.ts";
-export { batchRefusal, mayAutoAllow } from "./auto-allow.ts";
+export { batchRefusal, givesOnlySchedule, mayAutoAllow } from "./auto-allow.ts";
 export { typesafeDecider, type Decider, type YesNo } from "./typesafe/client.ts";
 export {
   draftPublishApproval,
@@ -210,6 +222,7 @@ export { readBrandContext, readBrandContextForModel } from "./brand-context.ts";
 // For other packages' tests: a copy of fixtures/client, a fake Cube and a start-only
 // Dagster on this machine, and a fake code run. These helpers import nothing from the test runner.
 export { fixtureRepo } from "./test/client-repo.ts";
+export { editedApp } from "./apps/edited-app.ts";
 export { startFakeCube } from "./cube/fake.ts";
 export { callLine, doneLine, fakeSandbox } from "./sandbox/fake.ts";
 export { analysisFixture, chatSandbox, trendSteps, type ScriptStep } from "./functions/fixtures.ts";
@@ -236,14 +249,12 @@ export {
 export { monthIn, type LedgerRun, type LedgerTotals, type UsageLedger } from "./usage/ledger.ts";
 export { personKey } from "./access/person.ts";
 export { memoryLedger } from "./usage/memory.ts";
-export { pathOf, ViewOpened, ViewSet } from "./web/view.ts";
+export { pathOf, ViewOpened } from "./web/view.ts";
 export { contrastRatio } from "./theme/color.ts";
 export { askDipper, type CallCommand, type ChatReply } from "./chat/ask.ts";
 export type { Attachment, CsvFile } from "./chat/conversation-schema.ts";
 export type { ErrorCode } from "./errors.ts";
 export type { FeedbackStore } from "./feedback/feedback.ts";
-export { NewRating, saveRating } from "./feedback/rate.ts";
-export { drawnAnswer } from "./apps/answer-picture.ts";
 export type {
   AnswerOutcome,
   Conversations,
@@ -255,7 +266,7 @@ export type {
 
 export { AI_NOTE, FunctionResult } from "./functions/schema.ts";
 export { CodeResult, ScriptCall, type RunAsk } from "./sandbox/protocol.ts";
-export { carriesResult, hasChatStep, type ChatStep } from "./chat-steps.ts";
+export type { ChatStep } from "./chat-steps.ts";
 export { Screenshot } from "@dipper/contracts";
 export { draftPictures } from "./commands/screenshot.ts";
 export { writesCustomDraft } from "./chat/draft-picture.ts";

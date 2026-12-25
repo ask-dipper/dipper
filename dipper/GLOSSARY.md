@@ -6,8 +6,8 @@ is. Code may keep a library's own word, such as Pi Durable's "task", inside the 
 
 ## Concepts
 
-The eleven things everything else in Dipper is made of. Where Dipper doesn't work this way yet, a
-_Today_ line says how it works now and which issue changes it. Each issue deletes its own part.
+The ten things everything else in Dipper is made of. Where Dipper doesn't work this way yet, a
+_Today_ line says how it works now.
 
 **Dataset**:
 Rows with known columns, and what produces them. It may have no rows. Inside an app it has a name that components use.
@@ -22,56 +22,50 @@ _Avoid_: KPI; using "metric" for a dimension
 
 **Task**:
 One thing Dipper can do, with set inputs and a set output: a command, a function, a tool a connector offers, or a request to an agent and its answer. A query is a command, and a skill is a saved request.
-_Not_: one time it was done, which is a run, or several steps, which are a workflow
+_Not_: one time it was done, which is a run
 _Avoid_: job (the data stack's word), bare "tool" (what an AI model calls), action
-_Today_: each kind describes itself in its own way (#926). A connector's tools all go through one command, `mcp.call` (#935)
-
-**Workflow**:
-Tasks joined together, so one can use another's result. Each is a **step**. A workflow has inputs and an output of its own, so it can go anywhere a task can.
-_Not_: when it runs, which is a routine; a chat's plan; a GitHub Actions workflow, which is always named
-_Avoid_: pipeline, automation, playbook
-_Today_: not built (#926)
+_Today_: each kind describes itself in its own way. A connector's tools all go through one command, `mcp.call`
 
 **Run**:
-One time a task, a workflow, or a job in the data stack was done, is being done, or is waiting to be. It says what started it, how it ended, and who it ran as. A load on its own schedule runs as no one.
-_Not_: what was run, which is the task, workflow, or job
+One time a task or a job in the data stack was done, is being done, or is waiting to be. It says what started it, how it ended, and who it ran as. A load on its own schedule runs as no one.
+_Not_: what was run, which is the task or job
 _Avoid_: job (for one time it ran), execution
-_Today_: Dipper keeps one record of the work it does or waits to do ([work](concept/work.md)), and Inbox requests and routines use it. Dagster keeps the data stack's runs, which the `run.*` commands read, and alerts keep their own (#929). Only a chat's question or an Inbox request can wait for a yes (#927)
+_Today_: Dipper keeps one record of the work it does or waits to do ([work](concept/work.md)), for Inbox requests, routines, alerts and what a person allows in chat. Dagster keeps the data stack's runs, which the `run.*` commands read
 
 **Routine**:
-A person's task or workflow with its inputs and a **trigger**: a time, a coworker's message, new data, or a condition turning true. It runs as that person. A one-off runs once. Active, paused, or completed.
+A person's task with its inputs and a **trigger**: a time, new data, or a condition turning true. It runs as that person. A one-off runs once. Active, paused, or completed.
 _Not_: always an agent, or always on a clock. A load's schedule belongs to the load
 _Avoid_: cron job, scheduled task, automation (as a noun)
-_Today_: a prompt or skill in a private chat, or one command or function without AI, on a time or a message (#929)
+_Today_: a prompt or skill in a private chat, or one command or function without AI, on a time or an alert that turns true
 
 **Connector**:
 An outside system Dipper connects to, such as Shopify or a helpdesk, with its key or sign-in and whatever brings in its data or its tools. It can add datasets, tasks, or both.
 _Not_: its pipe or its MCP server alone, which are parts of it; the warehouse, Cube, or Dagster; an AI provider
 _Avoid_: integration, app
-_Today_: those that load data are on the Data health page, those with tools are MCP servers in Settings, and a pipe of the client's own belongs to no connector (#935)
+_Today_: those that load data are on the Data health page, those with tools are MCP servers in Settings, and a pipe of the client's own belongs to no connector
 
 **Component**:
 One block in an app's layout. Most show a dataset, and one can start a run. Governed components ship with Dipper.
 _Not_: where a calculation lives, which is a dataset or a metric
 _Avoid_: widget, tile, card (for the block itself)
-_Today_: a component runs only what it needs to show itself. A custom app, which draws its own page, can run its functions and ask to run five commands (#934)
+_Today_: a component runs only what it needs to show itself. A custom app, which draws its own page, can run its functions and ask to run five commands
 
 **App**:
-A page people open to read and work with data: a dashboard, document, spreadsheet, or custom app. Bare "app" always means this; third-party apps are always named (Shopify app, GitHub App, MCP Apps view).
-_Not_: Home, which is each person's own page, or a workflow
+A page people open to read and work with data: a dashboard, spreadsheet, or custom app. Bare "app" always means this; third-party apps are always named (Shopify app, GitHub App, MCP Apps view).
+_Not_: Home, which is each person's own page
 _Avoid_: dashboard as a synonym (a dashboard is one kind of app), report, board
 
 **Conversation**:
-Where people and Dipper talk, start runs, and approve them. A **chat** is private to one person. A thread is shared with the people in it.
+Where people and Dipper talk, start runs, and approve them. A **chat** is private to one person.
 _Not_: a run, though one can start or wait there
 _Avoid_: session; "thread" for a chat, in anything people read in Dipper
-_Today_: the `conversation.*` commands cover chats, and `inbox.*` covers threads (#936)
+_Today_: the `conversation.*` commands cover chats, and `inbox.*` covers Inbox items
 
 **Context**:
 What Dipper knows and reads before it acts: terms, events, the brand context, and Dipper's own agent guides.
 _Not_: a permission or a rule, or what an AI model can hold at once, which is its "context window"
 _Avoid_: memory, knowledge base, profile
-_Today_: each has its own commands, and `context.*` covers only the brand context (#937)
+_Today_: each has its own commands, and `context.*` covers only the brand context
 
 ## Customers and people
 
@@ -224,7 +218,7 @@ _Avoid_: calling a function's results governed
 **Function**:
 A task written in Python: it takes data and returns data in a known shape. One Dipper ships, one the workspace shares, or one app's own.
 _Avoid_: statistic, method, stats command
-_Today_: described apart from commands (#926)
+_Today_: described apart from commands
 
 ## Apps
 
@@ -277,23 +271,6 @@ _Avoid_: trend, trendline (for this line)
 The copy of Home's number tiles the web server keeps, each as Cube last answered it, so opening Home doesn't query the warehouse. It refreshes on the schedule `home.refresh` names.
 _Avoid_: cache, pre-aggregation, snapshot
 
-**Sketch**:
-An app that shows the shape of a page without its data: components bound to placeholders, with callouts, under a Sketch badge. It becomes the real app as its components are promoted.
-_Avoid_: mockup, wireframe, prototype (for the app)
-
-**Placeholder**:
-What a sketch's component draws in place of data: its kind's shape in a faint hatch, with labels and no numbers. `wants` names the metrics it will show.
-
-**Gap**:
-A placeholder whose wanted metric the model doesn't have yet. It can't be promoted until the metric exists.
-
-**Callout**:
-A note pinned to a sketch's component or page. Callouts leave when the sketch is promoted.
-_Avoid_: annotation, comment (for the note itself)
-
-**Promote**:
-Turn a placeholder into a real component, with a dataset and a query.
-
 **Section**:
 A component that heads the components below it: a title over a line across the page.
 _Avoid_: divider, heading, separator (for the component)
@@ -301,17 +278,10 @@ _Avoid_: divider, heading, separator (for the component)
 ## Inbox
 
 **Inbox**
-Where a person receives routine reports and questions, alerts and messages from coworkers. Read and Done states belong to each reader.
-
-**Thread**
-A conversation shared with the people named in it. A mention of **@Dipper** asks for a reply that everyone in it can see.
-_Avoid_: chat, which is private
+Where Dipper delivers reports, questions, alerts and approval decisions. Read and Done states are personal.
 
 **Request**
-A question or exact action for one person in a thread. They can take a question themselves or ask Dipper privately. A command needs their explicit approval. They can decline either kind of request.
-
-**Permission to send**
-A person's choice to let Dipper message particular coworkers without asking in their chats or in one routine.
+A reviewed set of exact actions for one named person to allow or decline. Dipper shows the outcome to that person and the requester.
 
 ## Alerts
 
@@ -319,7 +289,7 @@ A person's choice to let Dipper message particular coworkers without asking in t
 The everyday word for a routine that sends its owner a message when a condition turns true. Active, paused,
 or expired. A warning about Dipper's own health is a line in the server's log, never an Alert.
 _Avoid_: notification, monitor, subscription
-_Today_: separate from routines, with its own schedule, runs, and `alert.*` commands (#929)
+_Today_: separate from routines, with its own schedule and `alert.*` commands
 
 **Check**:
 An alert's SQL and its `triggered` result. It is how an alert works out its condition.
@@ -340,7 +310,7 @@ _Avoid_: quiet hours, snooze, do not disturb
 ## Routines
 
 **Approval mode**:
-A conversation's setting for writes that ask first: Manual asks every time, Auto skips the question when the person's own messages already asked for the change, and Approve all runs them without asking. Commands that always ask still ask in every mode.
+A conversation's setting for writes that ask first: Manual asks every time. Auto skips the question when the person's own messages already asked for the change. Commands that always ask still ask in every mode.
 _Avoid_: auto-approve, YOLO mode, trust level
 
 **Routine grant**:
@@ -382,7 +352,7 @@ _Avoid_: suggestion
 ## Agent
 
 **Thinking level**:
-How much reasoning the AI model uses before it answers. Anyone can choose a supported level for their conversation. This is separate from Speed. The agent can change it until the person's next message, unless the person chose it.
+How much reasoning the AI model uses before it answers. The workspace sets defaults for the regular and fast models. The agent can adjust the level for the rest of a turn.
 
 **Primary model**:
 The AI model a client's conversations run on. The app calls it the regular model.
@@ -390,7 +360,7 @@ _Avoid_: default model, which is the one Dipper uses when nobody chose
 
 **Fast model**:
 A client's cheaper AI model. It writes dynamic summaries, and answers conversations whose first message routing judged simple.
-_Avoid_: small model, cheap model (as a name); Fast, which is a Speed
+_Avoid_: small model, cheap model (as a name)
 
 **Routing**:
 Choosing, on the first message of a new conversation, whether it runs on the primary or the fast model. The choice holds for the conversation.
@@ -407,12 +377,6 @@ _Avoid_: server key, default key
 What the host keys may cost in a month, set by the host in `DIPPER_AI_HOST_LIMIT`. No command or page changes it. It is separate from the workspace's spending limit.
 _Avoid_: ceiling, workspace limit
 
-**Speed**:
-How soon a Developer asks the provider to answer a conversation on local Codex: Standard, Fast (the provider’s priority service), or Ultrafast on the models that offer it where `DIPPER_ULTRAFAST` turns it on. It does not change the thinking level, switch models, or bypass usage caps.
-
-**Phrase**:
-A few exact ways to ask for one cheap thing, such as "dark mode", that Dipper settles itself with a read command and a fixed reply, without the AI model. Anything said another way goes to the AI model.
-_Avoid_: route, intent, shortcut, fast path
 
 **Command set**:
 Some command groups and the agent's rules for them, such as the app commands with the rules for changing an app. Each set is its own section of the prompt.

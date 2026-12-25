@@ -3,15 +3,12 @@
 import {
   AccessEdited,
   AccessList,
-  AddedSchedule,
   type AlertQuery,
   AlertRun,
   AlertStart,
   AlertView,
-  AppCheck,
   AudiencePreviewResult,
   CubeEditPreviewResult,
-  CadenceSet,
   CalendarApplied,
   CalendarPreview,
   type CalendarRequest,
@@ -90,6 +87,7 @@ import {
   type EmptiedTable,
   TrimPreview,
   TrimStatus,
+  SettingsChanged,
 } from "@dipper/core/browser";
 import Type, { type Static, type TSchema } from "typebox";
 import { parsed } from "./response.ts";
@@ -248,18 +246,6 @@ function metricAndDraftCommands(run: Run) {
     discardKeptDraft: async (draft: SeenDraft): Promise<void> => {
       await run("draft.discard", draft, DraftNamed);
     },
-    /** Each placeholder's gap among these components, by id. One with none is left out. */
-    listGaps: async (
-      app: string,
-      components: readonly string[],
-      draft?: boolean,
-    ): Promise<Readonly<Record<string, readonly string[]>>> => {
-      const input = { app, components, ...(draft === true ? { draft } : {}) };
-      const { components: checked } = await run("app.check", input, AppCheck);
-      return Object.fromEntries(
-        checked.flatMap(({ id, missing }) => (missing === undefined ? [] : [[id, missing]])),
-      );
-    },
   };
 }
 
@@ -330,8 +316,19 @@ function emptyTableCommands(run: Run) {
 
 function scheduleCommands(run: Run) {
   return {
-    addSchedule: async (input: { source: string; connection?: string; cadence: string }) =>
-      run("source.schedule.add", input, AddedSchedule),
+    addSchedule: async ({
+      cadence,
+      ...place
+    }: {
+      source: string;
+      connection?: string;
+      cadence: string;
+    }) =>
+      run(
+        "source.set",
+        { ...place, settings: { schedule: { refresh: cadence } } },
+        SettingsChanged,
+      ),
     previewSchedules: async (input: CalendarRequest) =>
       run("load.schedule.preview", input, CalendarPreview),
     applySchedules: async (input: CalendarRequest, version: string) =>
@@ -339,9 +336,6 @@ function scheduleCommands(run: Run) {
     /** Switches one of a load's schedules on or off, and answers with the load as it now is. */
     switchSchedule: async (load: string, schedule: string, on: boolean): Promise<OneLoad> =>
       (await run("load.schedule", { load, schedule, on }, SwitchedLoad)).load,
-    /** Changes how often one of a load's schedules runs, and answers with the load as it now is. */
-    setCadence: async (load: string, schedule: string, cadence: string): Promise<OneLoad> =>
-      (await run("load.cadence.set", { load, schedule, cadence }, CadenceSet)).load,
   };
 }
 

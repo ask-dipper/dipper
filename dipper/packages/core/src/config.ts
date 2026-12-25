@@ -6,7 +6,7 @@
 // picker alone. With it, usage events and pins live in the sign-in database too. DIPPER_CLIENT
 // and DIPPER_RELEASE, which name the client and the deployed version, are optional too. The in-app agent's settings are optional: without DIPPER_DATA_DIR its
 // conversations live in memory and app drafts have nowhere to live, and DIPPER_PI_AUTH_FILE is only for a developer's own AI model
-// login on this machine (concept/models-and-usage.md), where DIPPER_ULTRAFAST=1 also offers the Ultrafast speed. DIPPER_OUTBOUND_PROXY_URL is optional as well: without it web.read reads no pages and no MCP server can be used.
+// login on this machine (concept/models-and-usage.md). DIPPER_OUTBOUND_PROXY_URL is optional as well: without it web.read reads no pages and no MCP server can be used.
 // DIPPER_AI_PRIVATE_HOSTS is optional too: without it AI providers live only on the public internet, but for local development. An AI provider's own
 // variable, such as OPENAI_API_KEY, is read only to say that the server has a key, and by aiServerKey to send it.
 // DIPPER_AI_HOST_LIMIT is optional: what may be spent a month on those keys, as US dollars or none.
@@ -122,11 +122,6 @@ export interface Config {
    * Only for a developer's own subscription on this machine. Unset, AI models use API keys.
    */
   readonly piAuthFile?: string;
-  /**
-   * Whether a local Codex chat offers the Ultrafast speed on the AI models that have it. Unset,
-   * such a chat offers Standard and Fast alone.
-   */
-  readonly ultrafast?: true;
   /**
    * Where feedback.file files issues: a GitHub token that may write issues in the repo, named as
    * owner/name. Unset, feedback.file says it isn't set up.
@@ -400,15 +395,11 @@ function localOrigins({ webUrl, publicUrl }: Pick<Config, "webUrl" | "publicUrl"
 }
 
 /** The in-app agent's settings, each left out when unset. */
-function agentSettings(
-  env: Env,
-  personal: boolean,
-): Pick<Config, "dataDir" | "piAuthFile" | "ultrafast"> {
+function agentSettings(env: Env, personal: boolean): Pick<Config, "dataDir" | "piAuthFile"> {
   const piAuthFile = env["DIPPER_PI_AUTH_FILE"] ?? "";
   return {
     ...optional(env, "DIPPER_DATA_DIR", "dataDir"),
     ...(personal && piAuthFile !== "" ? { piAuthFile } : {}),
-    ...(personal && env["DIPPER_ULTRAFAST"] === "1" ? { ultrafast: true } : {}),
   };
 }
 

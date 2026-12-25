@@ -44,7 +44,7 @@ export function CubeIconDialog({ cube, api, onSaved, onClose }: CubeIconDialogPr
     >
       <div className="flex items-center gap-3">
         <CubeTile name={icon} />
-        <p className="text-sm text-fg-2">{cube.title}</p>
+        <p className="text-body text-fg-2">{cube.title}</p>
       </div>
       <Icons
         icon={icon}

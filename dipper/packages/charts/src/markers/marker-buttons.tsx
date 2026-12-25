@@ -57,7 +57,7 @@ export function MarkerButtons({ label, buttons, size, onBlur }: MarkerButtonsPro
       {buttons.map(({ key, x, y, label: name, onFocus }, index) => (
         <button
           aria-label={name}
-          className="pointer-events-none absolute rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          className="pointer-events-none absolute rounded-full"
           key={key}
           onBlur={onBlur}
           onFocus={() => {

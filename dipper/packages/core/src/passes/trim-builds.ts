@@ -1,5 +1,5 @@
 // Connect automatic reporting builds to Dagster and the original developer's current access.
-import { resultOf } from "../kernel/command.ts";
+import { resultOf } from "../calls/command.ts";
 import type { Config } from "../config.ts";
 import { dagsterRuns, dagsterTrims } from "../dagster/client.ts";
 import {

@@ -40,14 +40,14 @@ export function validateTiming(
   {
     schedule,
     runAt,
-    senders,
+    alert,
     delivery = "always",
-  }: Pick<RoutineCreateInput, "schedule" | "runAt" | "senders" | "delivery">,
+  }: Pick<RoutineCreateInput, "schedule" | "runAt" | "alert" | "delivery">,
   now: Date,
 ): ScheduleChoice {
-  if (senders !== undefined) {
+  if (alert !== undefined) {
     if (schedule !== undefined || runAt !== undefined) {
-      throw new CommandError("invalid_input", "Give only one of senders, schedule or runAt.");
+      throw new CommandError("invalid_input", "Give only one of alert, schedule or runAt.");
     }
     return { kind: "recurring", schedule: null, runAt: null, delivery };
   }
@@ -105,7 +105,6 @@ export type ValidatedContent =
 /** What a person asked a routine to run, and when. */
 interface Asked extends AskedInChat, Pick<StoredRoutine, "kind"> {
   readonly task?: TaskCall | null | undefined;
-  readonly senders?: readonly string[] | null | undefined;
 }
 
 /** What only a routine with a chat takes. */
@@ -287,12 +286,12 @@ export async function checkActiveLimit(
 export async function validateTask(
   context: Context,
   commands: Commands,
-  { task, kind, senders, ...others }: Asked,
+  { task, kind, ...others }: Asked,
 ): Promise<ValidatedContent> {
   if (!task || asksInChat(others)) {
     throw new CommandError("invalid_input", "Give a task, or a prompt or skill, not both.");
   }
-  await checkTask(context, commands, task, { keepsGrants: kind === "recurring" && !senders });
+  await checkTask(context, commands, task, { keepsGrants: kind === "recurring" });
   return { prompt: null, skill: null, skillInputs: {}, task };
 }
 
@@ -308,13 +307,11 @@ function nextRunFor(routine: Routine, context: Context): string | null {
   return next?.toISOString() ?? null;
 }
 
-function recurringSchedule(routine: Routine, isOwner: boolean): string {
-  if (!routine.senders) {
-    return scheduleInWords(routine.schedule ?? "");
+function recurringSchedule({ alert, schedule }: Routine): string {
+  if (typeof alert === "string") {
+    return "When an alert turns true";
   }
-  return isOwner
-    ? `On messages from ${routine.senders.join(", ")}`
-    : "On messages from selected senders";
+  return schedule === null ? "Schedule required" : scheduleInWords(schedule);
 }
 
 /** Formats a routine for the caller, omitting owner-only fields for non-owner admins. */
@@ -322,12 +319,12 @@ export function viewOfRoutine(context: Context, routine: Routine): RoutineView {
   const isOwner = routine.owner === personKey(context.person.email);
   const scheduleInWordsText =
     routine.kind === "recurring"
-      ? recurringSchedule(routine, isOwner)
+      ? recurringSchedule(routine)
       : runAtInWords(routine.runAt ?? "", context.timezone);
   const needs = needsOf(routine);
   const ownerFields = isOwner
     ? {
-        ...(routine.senders ? { senders: routine.senders } : {}),
+        ...(typeof routine.alert === "string" ? { alert: routine.alert } : {}),
         ...(routine.task ? { task: routine.task } : {}),
         ...(needs === undefined ? {} : { needs }),
         prompt: routine.prompt,

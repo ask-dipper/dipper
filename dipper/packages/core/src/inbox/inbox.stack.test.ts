@@ -1,7 +1,6 @@
 // Exercise actual transaction boundaries across separately opened servers. Only Dagster
 // and the model are doubles. Access, Postgres, Cube and the commands are Acme's.
 import { expect, it, onTestFinished } from "bun:test";
-import type { QuickWriter } from "../ai-calls/quick-writer.ts";
 import type { Context } from "../command.ts";
 import { contextFor } from "../context.ts";
 import type { Load, LoadRunner, LoadStart } from "../loads/runner.ts";
@@ -13,7 +12,6 @@ import { fail, testDatabases } from "../test/databases.ts";
 import { answer } from "../test/result.ts";
 import { dueRoutines, fakeRunner } from "../test/routines.ts";
 import { stackConfig } from "../test/stack.ts";
-import { InboxPermission } from "./content.ts";
 import { InboxItem } from "./schema.ts";
 
 const name = "dipper_inbox_test";
@@ -53,12 +51,12 @@ function orders(start: LoadRunner["start"]): LoadRunner {
 
 async function request(maya: Context) {
   const commands = [{ command: "load.start", input: { load: "orders" } }];
-  const body = { to: [recipient], text: "Missing orders", request: { to: recipient, commands } };
-  return answer(InboxItem, await runCommand("inbox.send", body, maya));
+  const body = { to: recipient, commands };
+  return answer(InboxItem, await runCommand("inbox.request", body, maya));
 }
 
-const allow = async (as: Context, { id, version, messages }: InboxItem) =>
-  runCommand("inbox.answer", { id, version, message: messages[0]?.id, decision: "allow" }, as);
+const allow = async (as: Context, { id, version }: InboxItem) =>
+  runCommand("inbox.answer", { id, version, decision: "allow" }, as);
 
 it("two processes racing for Dev's approval execute one exact load and share the same receipt", async () => {
   const calls: LoadStart[] = [];
@@ -119,111 +117,6 @@ it("a restart after committing approval and losing the run response never retrie
   expect(after.messages[0]?.request?.state).toBe("uncertain");
   expect((await allow(reopened, after)).ok).toBe(false);
   expect(calls).toBe(1);
-});
-
-it("persists scoped grants and queues only a selected sender, with no orphan after deletion", async () => {
-  const maya = await open(sender);
-  const dev = await open(recipient);
-  const sam = await open("sam@acme.com");
-  const routine = answer(
-    RoutineView,
-    await runCommand(
-      "routine.create",
-      { name: "Triage", prompt: "Read the order", senders: ["@maya"] },
-      dev,
-    ),
-  );
-  expect((await maya.routines.get(routine.id))?.senders).toEqual([sender]);
-  const grant = answer(
-    InboxPermission,
-    await runCommand("inbox.grant", { people: ["@maya"], routine: routine.id }, dev),
-  );
-  expect(await maya.inbox.permissions(recipient)).toContainEqual(grant);
-  await dev.inbox.revoke(recipient, grant.id);
-  expect(await maya.inbox.permissions(recipient)).not.toContainEqual(grant);
-  const note = { text: "Order check", to: ["@dev"] };
-  answer(InboxItem, await runCommand("inbox.send", note, sam));
-  expect(await dev.inbox.next(routine.id)).toBeUndefined();
-  const sent = answer(InboxItem, await runCommand("inbox.send", note, maya));
-  expect(await dev.inbox.next(routine.id)).toMatchObject({
-    thread: sent.id,
-    message: sent.messages[0]?.id,
-    routine: routine.id,
-  });
-  expect(await dev.inbox.linkDiscussion(recipient, sent.id, undefined, "dev-private")).toBe(true);
-  expect(await maya.inbox.discussion(sender, sent.id)).toBeUndefined();
-  expect(await maya.inbox.discussion(recipient, sent.id)).toBe("dev-private");
-  expect(await dev.inbox.linkDiscussion(recipient, sent.id, undefined, "second")).toBe(false);
-  expect(await maya.inbox.remove(sender, sent.id, sent.version)).toBe(true);
-  expect(await dev.inbox.discussion(recipient, sent.id)).toBeUndefined();
-  expect(await dev.inbox.get(recipient, sent.id)).toBeUndefined();
-  expect(await dev.inbox.next(routine.id)).toBeUndefined();
-});
-
-it("reruns a chart on its saved day as each reader, and withholds the same restricted data from a group", async () => {
-  const maya = await open(sender);
-  const sam = await open("sam@acme.com");
-  const measure = "margins.cost_of_goods_sold";
-  const chart = {
-    kind: "chart",
-    title: "Costs",
-    measure,
-    date: "margins.happened_at",
-    granularity: "day",
-    from: "2025-03-01",
-    to: "2025-03-01",
-  };
-  const body = { to: ["@dev", "@sam"], text: "Check the attached chart", attachments: [chart] };
-  const sent = answer(InboxItem, await runCommand("inbox.send", body, maya));
-  const target = { id: sent.id, message: sent.messages[0]?.id, attachment: 0 };
-  expect(await runCommand("inbox.chart", target, maya)).toMatchObject({
-    ok: true,
-    result: { rows: [{ [measure]: 204.6 }] },
-  });
-  expect((await runCommand("inbox.chart", target, sam)).ok).toBe(false);
-  const seen: string[] = [];
-  const ask = async (metric: string) => {
-    const value = { reply: { kind: "query", query: { measures: [metric] } } };
-    const usage = {
-      inputTokens: 18,
-      outputTokens: 9,
-      cacheReadTokens: 0,
-      cacheWriteTokens: 0,
-      costUsd: 0.01,
-    };
-    const quickWriter: QuickWriter = {
-      model: "faux/one",
-      ask: async ({ data }) => {
-        seen.push(data);
-        return Promise.resolve({ value, usage, hostKey: false });
-      },
-    };
-    const question = { id: sent.id, to: body.to, text: "@Dipper what was the total?" };
-    const reply = answer(
-      InboxItem,
-      await runCommand("inbox.send", question, { ...maya, quickWriter }),
-    );
-    return reply.messages.at(-1)?.text;
-  };
-  expect(await ask(measure)).toContain("everyone");
-  expect(await ask("sales.net_revenue")).toMatch(/Revenue.*[0-9]/i);
-  expect(seen).toHaveLength(2);
-  expect(seen.join("")).not.toContain(measure);
-});
-
-it("changing a routine's senders keeps only matching arrivals and a timed schedule clears the queue", async () => {
-  const dev = await open(recipient);
-  const maya = await open(sender);
-  const sam = await open("sam@acme.com");
-  const initial = { name: "Incoming orders", prompt: "Summarize", senders: ["@maya", "@sam"] };
-  const { id } = answer(RoutineView, await runCommand("routine.create", initial, dev));
-  const note = { to: ["@dev"], text: "Order update" };
-  answer(InboxItem, await runCommand("inbox.send", note, maya));
-  const kept = answer(InboxItem, await runCommand("inbox.send", note, sam));
-  answer(RoutineView, await runCommand("routine.update", { id, senders: ["@sam"] }, dev));
-  expect(await maya.inbox.next(id)).toMatchObject({ thread: kept.id });
-  answer(RoutineView, await runCommand("routine.update", { id, schedule: "0 9 * * 1" }, dev));
-  expect(await dev.inbox.next(id)).toBeUndefined();
 });
 
 it("two servers that look at the same minute start a routine once, and an older report can't replace a newer one", async () => {

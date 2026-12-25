@@ -2,7 +2,7 @@
 // governed data. function.draft and function.remove are beside them (function-drafts.ts).
 import Type from "typebox";
 import { defineCommand, type Command, type Context } from "../command.ts";
-import type { Envelope } from "../kernel/command.ts";
+import type { Envelope } from "../calls/command.ts";
 import { CommandError } from "../errors.ts";
 import { appFunctions, finder, findFunction } from "../apps/functions.ts";
 import { runFunction } from "../functions/run.ts";

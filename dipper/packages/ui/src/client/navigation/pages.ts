@@ -4,6 +4,7 @@ import {
   ActivityIcon,
   BellIcon,
   BookOpenIcon,
+  CircleHelpIcon,
   HouseIcon,
   InboxIcon,
   LayoutGridIcon,
@@ -20,4 +21,5 @@ export const PAGE_ICONS: Readonly<Record<TopPageId, LucideIcon>> = {
   settings: SettingsIcon,
   "data-health": ActivityIcon,
   alerts: BellIcon,
+  help: CircleHelpIcon,
 };

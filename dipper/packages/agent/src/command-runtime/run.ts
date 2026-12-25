@@ -4,7 +4,7 @@ import { failure, replyForModel, type Envelope, type RunAsk, type ScriptCall } f
 import type { ToolExecutionResult } from "@earendil-works/pi-durable";
 import { failed, said, withText } from "../content/blocks.ts";
 import { withScriptCards } from "../conversations/script-cards.ts";
-import { lostSteps, scriptBlock } from "../conversations/script-steps.ts";
+import { scriptBlock } from "../conversations/script-steps.ts";
 import { keepStarted, type Ran } from "../conversations/followed-runs.ts";
 import type { AgentContext, Runtime } from "../runtime.ts";
 import { checkAfter } from "./checked.ts";
@@ -56,9 +56,7 @@ export async function ranCommand(
   };
   // Before the AI model reads the result, so a run it started is followed from the start.
   const followed = async (ran: Pick<Ran, "name" | "input" | "envelope">): Promise<void> => {
-    if (runtime.backend.follow !== undefined) {
-      await keepStarted(runtime.harness(), { ...ran, as, answered });
-    }
+    await keepStarted(runtime.harness(), { ...ran, as, answered });
   };
   const scripted: ScriptCall[] = [];
   const onScriptCall = async (call: ScriptCall): Promise<void> => {
@@ -71,8 +69,8 @@ export async function ranCommand(
   runtime.onCommand?.({ command: name, input, envelope });
   const check = await checkAfter(name, envelope, as, input);
   const checked = toolResult(replyForModel(name, envelope), check);
-  const steps = [scriptBlock(scripted), lostSteps(scripted)].filter((text) => text !== undefined);
-  const told = withScriptCards(scripted, withText(checked, ...steps));
+  const steps = scriptBlock(scripted);
+  const told = withScriptCards(scripted, steps === undefined ? checked : withText(checked, steps));
   // A failed result can hold no image. Its script runs again, and the next result has the picture.
   const result =
     runtime.seesImages && envelope.ok

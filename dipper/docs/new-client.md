@@ -56,11 +56,11 @@ Dipper version was released. Check [`connectors/VERSION`](../../connectors/VERSI
 Pin a released version, `MAJOR.MINOR.PATCH`, 7.3.0 or later. On an older one Dipper starts and
 answers queries, but its source and load commands refuse and name the version to move to. Its
 [GitHub release](https://github.com/ask-dipper/dipper/releases?q=connectors-v) and its tag are named
-`connectors-v<version>` for new releases. Earlier releases, including 8.2.0, keep their
-`pipelines-v<version>` tags. From `dipper/`, fetch the exact tag and build its images:
+`connectors-v<version>` from 9.0.0 on. Earlier releases keep their `pipelines-v<version>` tags.
+From `dipper/`, fetch the exact tag and build its images:
 
 ```sh
-tag=pipelines-v8.2.0  # Replace with the tag of the client's target release.
+tag=connectors-v9.0.0  # Replace with the tag of the client's target release.
 git fetch --no-tags origin "refs/tags/$tag:refs/tags/$tag"
 (cd ../connectors && umask 022 && ./scripts/platform local release "$tag")
 ```
@@ -458,6 +458,15 @@ port 5173, stop it yourself first. The web app's log is `~/.dipper/clients/<clie
    and roll forward.
 5. Restore the prior schedule state and confirm the next scheduled run succeeds. Until it runs,
    record that check as pending.
+
+### Check that a stack works
+
+`pnpm dipper host doctor <client>` checks the containers, the web app, Dagster, free disk space, and
+whether any job's last run failed. Containers can all be healthy while no job can start, so it also
+starts Dipper Connectors' `scaffold_check` in each code location, which reads and writes no business
+data. It prints one line for each check and exits with 1 when something needs fixing.
+`pnpm client:restart` starts the same test jobs last. If they fail, it leaves the app running and
+exits with 1.
 
 ### Back up a stack
 

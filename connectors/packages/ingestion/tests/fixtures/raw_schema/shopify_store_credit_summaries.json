@@ -1,0 +1,50 @@
+{
+  "store_credit_summaries": {
+    "currency_code": {
+      "data_type": "text",
+      "nullable": false
+    },
+    "day": {
+      "data_type": "date",
+      "nullable": false
+    },
+    "day_end": {
+      "data_type": "timestamp",
+      "nullable": false
+    },
+    "day_start": {
+      "data_type": "timestamp",
+      "nullable": false
+    },
+    "ending_store_credit_balance": {
+      "data_type": "decimal",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "is_day_closed": {
+      "data_type": "bool",
+      "nullable": false
+    },
+    "shop_id": {
+      "data_type": "text",
+      "nullable": false
+    },
+    "shop_time_zone": {
+      "data_type": "text",
+      "nullable": false
+    },
+    "starting_store_credit_balance": {
+      "data_type": "decimal",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "store_credit_balance_net_change": {
+      "data_type": "decimal",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    }
+  }
+}

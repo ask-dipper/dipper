@@ -4,7 +4,7 @@
 import { cadenceInWords, listed, fieldsOf } from "@dipper/core";
 import { isPipeDraft } from "../conversations/write-input.ts";
 import type { WritePreview } from "../runtime.ts";
-import { always, type Fields, type Worded, type Wording } from "./approval.ts";
+import { always, textsOf, type Fields, type Worded, type Wording } from "./approval.ts";
 
 /** The source a command names, with its connection when it gives one: google_sheets.catalog. */
 function sourceNamed(fields: Fields): string {
@@ -102,20 +102,8 @@ function declareWording(input: unknown): Wording {
   };
 }
 
-function lakeWording(input: unknown): Wording {
-  const disk = fieldsOf(input).get("direction") === "disk";
-  return {
-    question: disk
-      ? "Prepare a lake rollback to disk?"
-      : "Prepare a copy of the lake in the bucket?",
-    allowing:
-      "Copy and verify retained files while the current lake stays live. The host later pauses launches and holds writes until readers have switched and been checked. To roll back, prepare a disk copy including retained bucket writes and have the host switch back.",
-  };
-}
-
 /** The wording of each command that changes a load or a source, by its name. */
 export const LOAD_WORDINGS: Readonly<Record<string, Worded>> = {
-  "lake.move.start": lakeWording,
   "load.schedule": switchWording,
   "load.schedule.apply": calendarWording,
   "load.history.extend": always(
@@ -144,16 +132,16 @@ export const LOAD_WORDINGS: Readonly<Record<string, Worded>> = {
     (fields) => `Remove the key for ${sourceNamed(fields)}?`,
     "Dipper deletes it from Dipper Connectors' settings, for every source that reads the same file. It can't be undone: to turn such a source on again, enter the key again in its form.",
   ),
-  "source.schedule.add": always(
-    (fields) =>
-      `Give ${sourceNamed(fields)} a schedule, running ${cadenceOf(fields) ?? "on a schedule"}?`,
-    "Dipper adds the schedule to client.yaml as you, then Dagster loads it again. The schedule stays off until you switch it on.",
-  ),
   "source.pipe.remove": always(
     (fields) => `Unpublish the pipe ${String(fields.get("pipe"))}?`,
     "Dipper deletes its file, its Python, and its note of tables for dbt, and takes it out of client.yaml, in one commit as you, then Dagster loads the client again. Its load and schedule stop. The data it loaded stays, and so does its key.",
   ),
   "source.declare": declareWording,
+  "source.table.key.check": always(
+    (fields) =>
+      `Check the key ${listed(textsOf(fields.get("primary_key")))} on ${tableNamed(fields)}, from ${String(fields.get("from"))} to ${String(fields.get("to"))}?`,
+    "Dipper Connectors reads the table's rows for those days at the source, which bills for the read. It reports only counts, and loads and changes nothing.",
+  ),
   "source.table.add": always(
     (fields) => `Load the table ${tableNamed(fields)}?`,
     "Dipper adds the table to the source in client.yaml as you, with the settings shown, then Dagster loads the client again. A setting that says how the table is kept can't be changed later. Nothing loads until its load next runs.",
@@ -170,16 +158,6 @@ export const LOAD_WORDINGS: Readonly<Record<string, Worded>> = {
     (fields) =>
       `Delete the ${rowsNamed(fields)} of ${tableNamed(fields)}, which its source has emptied? It can't be undone.`,
     "Dipper Connectors reads the source again first, and deletes nothing if it lists a row or the count changed. The table and the source's other tables stay. Reports keep the old rows until the source's next load and build succeed.",
-  ),
-  "load.cadence.set": always(
-    (fields) =>
-      `Run ${String(fields.get("load"))} ${cadenceInWords(String(fields.get("cadence"))).toLowerCase()}, on the schedule ${String(fields.get("schedule"))}?`,
-    "Dipper commits the change to client.yaml as you, then Dagster loads it again. Whether the schedule is on stays as it was. Takes effect straight away.",
-  ),
-  "load.time.set": always(
-    (fields) =>
-      `Start ${String(fields.get("load"))} at ${String(fields.get("at"))}, on the schedule ${String(fields.get("schedule"))}?`,
-    "The time is in the schedule's time zone. Dipper commits the change to client.yaml as you, then Dagster loads it again. Whether the schedule is on stays as it was. Takes effect straight away.",
   ),
 };
 

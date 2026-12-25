@@ -13,15 +13,15 @@ function JoinItem({ joined }: { joined: Joined }): ReactNode {
       <div className="flex items-baseline justify-between gap-3">
         <Link
           href={cubePath(cube.name)}
-          className="flex min-w-0 items-center gap-2 text-[13.5px] font-medium text-foreground hover:underline"
+          className="flex min-w-0 items-center gap-2 text-body font-medium text-foreground hover:underline"
         >
           <CubeIcon name={cube.icon} className="size-3.5 shrink-0 text-fg-3" />
           <span className="truncate">{cube.title}</span>
         </Link>
-        <span className="shrink-0 text-[12px] text-fg-3">{relationshipText(relationship)}</span>
+        <span className="shrink-0 text-caption text-fg-3">{relationshipText(relationship)}</span>
       </div>
       {theirs ? (
-        <p className="pl-[22px] text-[12.5px] text-fg-3">
+        <p className="pl-5.5 text-caption text-fg-3">
           Joins this cube, so its queries can read these columns.
         </p>
       ) : null}

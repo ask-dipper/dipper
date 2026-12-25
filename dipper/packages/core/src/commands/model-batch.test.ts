@@ -2,7 +2,7 @@
 // Cube.
 import { expect, it } from "bun:test";
 import type { Context } from "../command.ts";
-import { resultOf } from "../kernel/command.ts";
+import { resultOf } from "../calls/command.ts";
 import { storeOf } from "../drafts/store.ts";
 import type { MetricDraft } from "../metrics/draft.ts";
 import { planMetric } from "../metrics/plan.ts";

@@ -71,7 +71,7 @@ interface CheckLineProps {
 export function CheckLine({ preview, clock }: CheckLineProps): ReactNode {
   const { check, model, unflagged } = preview;
   return (
-    <div className="flex flex-col gap-1.5 py-3 text-[13px]">
+    <div className="flex flex-col gap-1.5 py-3 text-label">
       <p className={checkPassed(check) ? "text-good" : "text-fg-2"}>
         {checkWords(check, model, clock)}
       </p>
@@ -95,7 +95,7 @@ export function CheckLine({ preview, clock }: CheckLineProps): ReactNode {
 export function FileChanges({ files }: { files: DbtModelPreview["files"] }): ReactNode {
   const changed = files.filter(({ before, text }) => before !== text);
   if (changed.length === 0) {
-    return <p className="py-6 text-[13px] text-fg-2">The draft changes nothing in the files.</p>;
+    return <p className="py-6 text-label text-fg-2">The draft changes nothing in the files.</p>;
   }
   return (
     <div className="flex flex-col gap-3 py-3">

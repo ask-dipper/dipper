@@ -4,7 +4,9 @@ import { PencilIcon } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import type { Named } from "../../stack-api.ts";
-import type { Change } from "./access-changes.ts";
+import type { Draw } from "./access-changes.ts";
+import { describes } from "./access-patches.ts";
+import { TextArea } from "../../components/text-area.tsx";
 
 /** The most access.yaml takes for what a group or a scope says. */
 export const ABOUT_LIMIT = 200;
@@ -12,17 +14,17 @@ export const ABOUT_LIMIT = 200;
 interface AboutProps {
   readonly named: Named;
   readonly text: string | undefined;
-  readonly change: Change;
+  readonly draw: Draw;
 }
 
-export function About({ named, text, change }: AboutProps): ReactNode {
+export function About({ named, text, draw }: AboutProps): ReactNode {
   const [draft, setDraft] = useState<string>();
   if (draft === undefined) {
     return (
       <button
         type="button"
         aria-label={`Describe ${named.name}`}
-        className="group/about -mx-2 -my-1 flex max-w-[64ch] items-start gap-2 rounded-chip px-2 py-1 text-left text-[13.5px] leading-relaxed outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring"
+        className="group/about -mx-2 -my-1 flex max-w-[64ch] items-start gap-2 rounded-chip px-2 py-1 text-left text-body leading-relaxed hover:bg-hover"
         onClick={() => {
           setDraft(text ?? "");
         }}
@@ -32,7 +34,7 @@ export function About({ named, text, change }: AboutProps): ReactNode {
         </span>
         <PencilIcon
           aria-hidden="true"
-          className="mt-[5px] size-3.5 shrink-0 text-fg-3 opacity-60 transition-opacity group-hover/about:opacity-100 group-focus-visible/about:opacity-100"
+          className="h-lh w-3.5 shrink-0 text-fg-3 opacity-60 transition-opacity group-hover/about:opacity-100 group-focus-visible/about:opacity-100"
         />
       </button>
     );
@@ -40,7 +42,7 @@ export function About({ named, text, change }: AboutProps): ReactNode {
   const save = (): void => {
     const next = draft.trim();
     if (next !== "" && next !== text) {
-      void change(["describe", named, next], async (api) => api.describeNamed(named, next));
+      draw(describes(named, next), async (api) => api.describeNamed(named, next));
     }
     setDraft(undefined);
   };
@@ -88,12 +90,12 @@ function AboutBox({ label, draft, onDraft, onSave, onCancel }: AboutBoxProps): R
         onSave();
       }}
     >
-      <textarea
+      <TextArea
         aria-label={label}
         ref={box}
         rows={3}
         maxLength={ABOUT_LIMIT}
-        className="field-sizing-content min-h-20 w-full resize-none rounded-control border border-input bg-transparent px-3 py-2 text-[13.5px] leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring"
+        className="field-sizing-content min-h-20 resize-none leading-relaxed"
         value={draft}
         onFocus={(event) => {
           const end = event.currentTarget.value.length;
@@ -105,7 +107,7 @@ function AboutBox({ label, draft, onDraft, onSave, onCancel }: AboutBoxProps): R
         onKeyDown={onKey}
       />
       <div className="flex items-center justify-between gap-3">
-        <span className="text-[12px] text-fg-3 tabular-nums" aria-live="polite">
+        <span className="text-caption text-fg-3 tabular-nums" aria-live="polite">
           {left <= 40 ? `${String(left)} characters left` : "⌘ or Ctrl + Enter saves, Esc cancels"}
         </span>
         <span className="flex gap-1.5">

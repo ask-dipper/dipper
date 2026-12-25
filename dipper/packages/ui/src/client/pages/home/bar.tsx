@@ -30,7 +30,7 @@ function Appearance({ close }: { readonly close: () => void }): ReactNode {
   return (
     <>
       <section className="flex flex-col gap-2">
-        <h2 className="text-[13px] font-semibold">Wallpaper</h2>
+        <h2 className="text-label font-semibold">Wallpaper</h2>
         <ScenePicker
           scene={scene}
           onPick={(next) => {
@@ -39,7 +39,7 @@ function Appearance({ close }: { readonly close: () => void }): ReactNode {
         />
       </section>
       <section className="flex flex-col items-start gap-2">
-        <h2 className="text-[13px] font-semibold">Time of day</h2>
+        <h2 className="text-label font-semibold">Time of day</h2>
         <Segmented
           choices={SKIES}
           value={sky}
@@ -108,7 +108,7 @@ function Settings(): ReactNode {
             }}
           />
         ) : (
-          <p className="text-sm text-fg-2">
+          <p className="text-body text-fg-2">
             This workspace can’t save a layout. You can still open apps here.
           </p>
         )}
@@ -124,16 +124,10 @@ function Settings(): ReactNode {
             Set team starting layout
           </Button>
         ) : null}
-        <button
-          type="button"
-          className={BAR}
-          onClick={() => {
-            choose({ kind: "help" });
-          }}
-        >
+        <a href="/docs/home.html" target="_blank" rel="noreferrer" className={BAR}>
           <BookOpenIcon aria-hidden="true" />
           Using Home
-        </button>
+        </a>
       </PopoverContent>
     </Popover>
   );
@@ -174,7 +168,7 @@ export function Bar({ compact }: { readonly compact: boolean }): ReactNode {
             Add
           </button>
         ) : (
-          <span className="shrink-0 text-[13px] text-fg-3">Your apps</span>
+          <span className="shrink-0 text-label text-fg-3">Your apps</span>
         )}
         <div
           className={cn(

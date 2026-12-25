@@ -207,7 +207,7 @@ export function routineTaskCommands(commands: Commands): Command[] {
   const routineCreate = defineCommand({
     name: "routine.create",
     description:
-      "Creates a routine from a prompt, a skill, or both, which runs in a chat, or from a task, which runs one function or command with no chat and no AI model. Use senders for incoming messages, schedule for a recurring time, or runAt for a one-off.",
+      "Creates a routine from a prompt, a skill, or both, which runs in a chat, or from a task, which runs one function or command with no chat and no AI model. Use alert to start when an alert of yours turns true, schedule for a recurring time, or runAt for a one-off.",
     input: RoutineCreateInput,
     output: RoutineView,
     effects: "write",

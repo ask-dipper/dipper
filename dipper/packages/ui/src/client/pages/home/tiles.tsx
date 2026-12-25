@@ -9,8 +9,7 @@ import { Face } from "./icons.tsx";
 import { keyMove, sizable, TileActions } from "./tile-actions.tsx";
 import { Widget } from "./widgets.tsx";
 
-const FOCUS =
-  "size-full rounded-card outline-none focus-visible:ring-[3px] focus-visible:ring-ring";
+const FOCUS = "size-full rounded-card";
 const KEYS =
   "Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown Alt+Shift+ArrowLeft Alt+Shift+ArrowRight Alt+Shift+ArrowUp Alt+Shift+ArrowDown Delete";
 
@@ -165,7 +164,7 @@ export function InHand(): ReactNode {
       style={{ transform: `translate(${String(x)}px,${String(y)}px)` }}
     >
       {problem !== undefined ? (
-        <span className="block max-w-60 rounded-control bg-foreground p-3 text-sm text-background shadow-pop">
+        <span className="block max-w-60 rounded-control bg-foreground p-3 text-body text-background shadow-pop">
           {problem}
         </span>
       ) : "target" in item || item.kind === "folder" ? (
@@ -178,7 +177,7 @@ export function InHand(): ReactNode {
           <Face item={item} />
         </div>
       ) : (
-        <div className="-translate-1/2 rounded-card bg-card px-5 py-4 text-sm font-medium shadow-pop">
+        <div className="-translate-1/2 rounded-card bg-card px-5 py-4 text-body font-medium shadow-pop">
           {tileName(desk, item)}
         </div>
       )}

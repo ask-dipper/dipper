@@ -11,6 +11,7 @@ export const TOP_PAGES = [
   { id: "settings", title: "Settings", path: "/settings" },
   { id: "data-health", title: "Data health", path: "/data-health" },
   { id: "alerts", title: "Alerts", path: "/alerts" },
+  { id: "help", title: "Help", path: "/help" },
 ] as const;
 
 export type TopPage = (typeof TOP_PAGES)[number];
@@ -63,15 +64,11 @@ const searching = (words = ""): URLSearchParams | undefined =>
 const after = (mark: "/" | "#", id?: string): string =>
   id === undefined ? "" : `${mark}${encodeURIComponent(id)}`;
 
-/** The page's address, such as /apps?q=margin or /metrics#sales.net_revenue. */
-export function pathOf(to: Destination): string {
+/** A top-level page's address, such as /apps?q=margin or /metrics#sales.net_revenue. */
+function topPathOf(to: Exclude<Destination, { readonly page: "app" | "hub" }>): string {
   switch (to.page) {
     case "apps":
       return withQuery("/apps", searching(to.search));
-    case "app":
-      return withQuery(`/apps${after("/", to.app)}`, to.search);
-    case "hub":
-      return withQuery(`/hubs${after("/", to.hub)}${after("/", to.app)}`, to.search);
     case "metrics":
       return `/metrics${after("#", to.metric)}`;
     case "alerts":
@@ -80,8 +77,20 @@ export function pathOf(to: Destination): string {
     case "home":
     case "settings":
     case "data-health":
+    case "help":
       return topPage(to.page).path;
   }
+}
+
+/** The page's address: a top-level page's, an app's, or a hub's. */
+export function pathOf(to: Destination): string {
+  if (to.page === "app") {
+    return withQuery(`/apps${after("/", to.app)}`, to.search);
+  }
+  if (to.page === "hub") {
+    return withQuery(`/hubs${after("/", to.hub)}${after("/", to.app)}`, to.search);
+  }
+  return topPathOf(to);
 }
 
 export const ViewOpened = Type.Object({
@@ -99,27 +108,4 @@ export const ViewOpened = Type.Object({
       description: "The input values set, or on a hub's page its filter values.",
     }),
   ),
-});
-
-/** Light, dark, or the computer's own setting, as each browser shows Dipper. */
-const ViewMode = Type.Enum(["light", "dark", "system"], {
-  description: "light, dark, or system, which follows the computer's setting.",
-});
-
-export const ModeSet = Type.Object({ mode: ViewMode });
-
-/** The accent presets, in the order Appearance lists them. Coral is the default. */
-export const ACCENTS = ["coral", "tangerine", "forest", "ocean", "grape", "graphite"] as const;
-
-/** The accent color of the bird, focus rings, and small marks, as each browser shows Dipper. */
-const ViewAccent = Type.Enum([...ACCENTS], {
-  description: `One of the tested presets: ${ACCENTS.join(", ")}. Coral is the default.`,
-});
-
-export const AccentSet = Type.Object({ accent: ViewAccent });
-
-/** What view.set chose: the mode, the accent, or both. A choice left out stays as it is. */
-export const ViewSet = Type.Object({
-  mode: Type.Optional(ViewMode),
-  accent: Type.Optional(ViewAccent),
 });

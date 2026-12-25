@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 // Browser E2E: Home, Apps, Data, Settings, and role/group access boundaries against
 // the real web server, built UI, and Acme's live Cube.
 import { mkdtemp, rm } from "node:fs/promises";
@@ -9,11 +10,11 @@ import { startTestServer } from "@dipper/server/testing";
 import type { Page } from "playwright";
 import { openBrowser, openTestPage } from "../test/browser.ts";
 
-/** Counts the times this page asks who is signed in. */
-function sessionReads(page: Page): () => number {
+/** Counts the times this page asks for the path. */
+function readsOf(path: string, page: Page): () => number {
   let reads = 0;
   page.on("request", (request) => {
-    reads += new URL(request.url()).pathname === "/api/session" ? 1 : 0;
+    reads += new URL(request.url()).pathname === path ? 1 : 0;
   });
   return () => reads;
 }
@@ -128,10 +129,32 @@ describe("browser navigation and access boundaries", () => {
     expect(browser.errors).toEqual([]);
   }, 120_000);
 
+  // The built page's head asks (page-start.ts), under the server's policy for inline scripts.
+  test("opens an app once, with its reads and code asked for before the web app starts", async () => {
+    const browser = await openBrowser({ email: "sam@acme.com" });
+    const { page } = browser;
+    const opens = readsOf("/api/commands/app.get", page);
+    await browser.goto("/apps/weekly-sales");
+    await page.getByRole("heading", { name: /Weekly sales/i }).waitFor({ timeout: 45_000 });
+    expect(opens()).toBe(1);
+    const early = await page.evaluate(() => {
+      const [opened] = performance.getEntriesByType("navigation");
+      const parsed = opened instanceof PerformanceNavigationTiming ? opened.domInteractive : 0;
+      // The web app's own code runs only once the document is parsed.
+      return performance
+        .getEntriesByType("resource")
+        .filter(({ startTime }) => startTime < parsed)
+        .map(({ name }) => new URL(name).pathname);
+    });
+    expect(early).toContain("/api/commands/app.get");
+    expect(early.filter((path) => path.startsWith("/assets/opened-app-"))).toHaveLength(1);
+    expect(browser.errors).toEqual([]);
+  }, 120_000);
+
   // index.html asks before the code has loaded, and the page takes that answer.
   test("asks for the session once per page load, signed in, signed out and with the picker", async () => {
     const browser = await openBrowser({ email: "sam@acme.com" });
-    const reads = sessionReads(browser.page);
+    const reads = readsOf("/api/session", browser.page);
     await browser.goto("/apps/weekly-sales");
     await browser.page.getByRole("heading", { name: /Weekly sales/i }).waitFor({ timeout: 45_000 });
     expect(reads()).toBe(1);
@@ -147,7 +170,7 @@ describe("browser navigation and access boundaries", () => {
       { ...readTestStack(), dataDir, webUrl: "http://127.0.0.1:0" },
     );
     const page = await openTestPage();
-    const pickerReads = sessionReads(page);
+    const pickerReads = readsOf("/api/session", page);
     await page.goto(`${origin}/apps/weekly-sales?as=sam@acme.com`);
     await page.getByRole("heading", { name: /Weekly sales/i }).waitFor({ timeout: 20_000 });
     expect(await page.getByText("Viewing as").count()).toBe(1);

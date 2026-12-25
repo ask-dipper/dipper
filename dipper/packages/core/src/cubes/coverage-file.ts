@@ -13,7 +13,7 @@ import { readModel } from "../model/model.ts";
 const COVERAGE_FILE = "model/cubes/coverage.yml";
 
 /** The cube's name, which a cube's sources are looked up in unless it names another. */
-const COVERAGE = "coverage";
+export const COVERAGE = "coverage";
 
 /** What a commit's message says after its own change when the coverage cube went in with it. */
 export const ADDED_COVERAGE = ", with the coverage cube";

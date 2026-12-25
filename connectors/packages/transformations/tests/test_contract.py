@@ -4,25 +4,19 @@ its columns, their types and their reviewed ``pii`` marks.
 Each model's YAML declares its columns and types, and the fixture builds check
 them against what DuckDB builds (``validate_model_outputs``). The mark is the
 column's ``config.meta.pii``, which ``pii.py`` requires. This test keeps
-``tests/fixtures/contract/staging.json``, the reviewed record, equal to those
-declarations. The repository's ``contract.json`` is built from it and from the
-other packages' records (``scripts/contract.py``). After a deliberate change,
-review the diff and regenerate with::
+``staging`` in the repository's ``contract.json`` equal to those declarations
+(``scripts/contract.py``). After a deliberate change, review the diff and
+regenerate with::
 
     UPDATE_CONTRACT=1 uv run pytest tests/test_contract.py
 """
 
-import json
-import os
-from pathlib import Path
 from typing import cast
 
 from dbt.contracts.graph.nodes import ModelNode
 
+from tests.contract import hold
 from tests.dbt_selection import PROJECT_NAME, all_sources_manifest
-
-SNAPSHOT = Path(__file__).parent / "fixtures" / "contract" / "staging.json"
-
 
 Column = dict[str, str | bool]
 
@@ -56,10 +50,5 @@ def test_every_staging_column_declares_a_type_and_a_pii_mark() -> None:
     assert all(columns for columns in models)
 
 
-def test_the_contract_record_matches_the_models() -> None:
-    record = {"schema": "<DBT_NAMESPACE>_staging", "by_source": staging()}
-    found = json.dumps(record, indent=2) + "\n"
-    if os.environ.get("UPDATE_CONTRACT"):
-        _ = SNAPSHOT.write_text(found)
-    assert SNAPSHOT.is_file(), "No contract record; see this module's docstring"
-    assert SNAPSHOT.read_text() == found
+def test_the_contract_matches_the_models() -> None:
+    hold(staging={"schema": "<DBT_NAMESPACE>_staging", "by_source": staging()})

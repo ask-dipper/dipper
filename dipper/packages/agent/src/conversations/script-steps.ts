@@ -4,7 +4,6 @@
 // that failed part way all show the same.
 import {
   commandDefinition,
-  hasChatStep,
   parsedJson,
   pathOf,
   ViewOpened,
@@ -124,20 +123,6 @@ export function scriptBlock(calls: readonly ScriptCall[]): string | undefined {
     ...(previews.size === 0 ? {} : { customPreviews: [...previews.values()] }),
   };
   return JSON.stringify({ chat });
-}
-
-/**
- * What to tell the agent of commands whose results never came, or undefined when all did. An older
- * workspace names the commands its script ran, without what they returned.
- */
-export function lostSteps(calls: readonly ScriptCall[]): string | undefined {
-  const lost = calls.flatMap(({ command, result }) => {
-    const definition = commandDefinition(command);
-    return result === null && definition !== undefined && hasChatStep(definition) ? [command] : [];
-  });
-  return lost.length === 0
-    ? undefined
-    : `The workspace runs an older Dipper, so the chat didn't show, open, or follow what the script did with ${[...new Set(lost)].join(", ")}. The commands themselves worked: don't repeat a change. Tell the person where to find it, and run what shows them something as a call of its own.`;
 }
 
 /**

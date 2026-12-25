@@ -36,7 +36,7 @@ them, in `packages/core`, and every way in runs the same list:
 | `packages/contracts`  | Browser-safe app files, edits, dataset dependencies, and query and calendar schemas | [AGENTS.md](packages/contracts/AGENTS.md)                |
 | `packages/charts`     | Browser-only chart primitives: line, bar, scatter, axes, and tooltips                 | [AGENTS.md](packages/charts/AGENTS.md)                   |
 | `packages/app-kit`    | What a custom component's code runs with inside its sandboxed frame                    | [AGENTS.md](packages/app-kit/AGENTS.md)                  |
-| `packages/agent`      | The in-app chat agent on Pi Durable: its prompt, tools, and phrases                    | [AGENTS.md](packages/agent/AGENTS.md)                    |
+| `packages/agent`      | The in-app chat agent on Pi Durable: its prompt and tools                              | [AGENTS.md](packages/agent/AGENTS.md)                    |
 | `packages/cli`        | The `dipper` command                                                                  | [AGENTS.md](packages/cli/AGENTS.md)                      |
 | `packages/mcp-server` | External MCP, so Claude or ChatGPT can use Dipper                                     | [AGENTS.md](packages/mcp-server/AGENTS.md)               |
 | `packages/data-core`  | Python: the functions Dipper ships, and the sandbox code runs in                      | [AGENTS.md](packages/data-core/AGENTS.md)                |
@@ -98,7 +98,8 @@ run this for you. Neither `pnpm install` nor a running server ever downloads the
 ### Try Acme’s promotion plan
 
 Run `pnpm demo` for the interactive demo, or `pnpm demo --chat` to use a real model too.
-For invited guests, see the [hosted demo handoff](docs/hosted-demo.md). Do not expose the local demo.
+Never expose it to the internet. For invited guests, publish a separate Acme workspace
+with the [public hosting runbook](docs/public-hosting.md).
 The demo adds a shared spreadsheet to local Acme, not to client stacks.
 Run it again to finish a plan that is missing without resetting one that is ready.
 Use `pnpm demo --reset` only to replace Acme’s local repo, load its data again and
@@ -123,13 +124,6 @@ Open the failed Shopify products run and choose
 A stack connected to Dagster shows its own runs instead.
 
 ### CLI, chat and hosting
-
-When local chat uses Codex through `DIPPER_PI_AUTH_FILE`, a Developer can click the bolt in the
-chat header to turn on **Fast**. It requests priority service for that conversation until turned
-off, including after reopening the chat. New conversations start at Standard. Priority may use more
-of the Codex allowance. Set `DIPPER_ULTRAFAST=1` to add **Ultrafast** as a third speed on the AI
-models OpenAI serves at it; it is off by default, since a Codex plan without Ultrafast answers at
-Standard without saying so.
 
 Run `pnpm dipper --help` to find a command by task, `pnpm dipper help app` to browse app commands,
  or `pnpm dipper help app.publish` to see the input for one command. `pnpm dipper help --all`
@@ -187,57 +181,6 @@ The proxy must also replace `X-Forwarded-For` with the client's IP address, not 
 to the incoming header. Dipper uses that single address for sign-in limits. Without a trusted
 forwarded address it counts by the connecting socket's IP.
 
-### Developer chat on a Mac
-
-For your own development work, use the workspace owner's approved data policy and a Pi
-Codex subscription you control. From this checkout on your Mac, run
-`pnpm support https://workspace.example.org --as dev@example.org`. This installs a local
-Chrome native messaging host for that workspace and writes an unpacked extension. It uses
-your existing Pi login. The default model is `gpt-6.2-sol`. Check `pi --list-models` for availability.
-Use `--model` to start with Astra instead. If you specify another model, Pi uses it only when neither Sol nor Astra is compatible and available. In the PI tab, choose a model beside the thinking level before sending the first message. The menu offers GPT 6.2 Sol (High thinking) and GPT 6.3 Astra (Low thinking) when available and compatible with the initial model’s image support. Selecting a model resets thinking to the listed level when supported, or the model’s own default otherwise. You can change it before sending. Your plan may limit access. The browser remembers your choice for new chats on this workspace. Each chat keeps its original model; you can still change its thinking level.
-
-1. In regular Google Chrome, open `chrome://extensions`, turn on Developer mode and choose
-   **Load unpacked**. Select the **Dipper Pi** folder printed by the command. Pin Dipper Pi.
-2. Sign in normally in the tab it opens. The email must match a developer with admin or support
-   access. The Mac and the server both check the email against your signed-in session.
-3. Check for **PI** on the extension, then use Ask. Send messages and make drafts without Mac
-   dialogs. Approve changes that require permission in Ask. If the badge is missing or says
-   **OFF**, close that tab and click the extension to open a new one. Other tabs still use
-   the workspace's usual AI connection.
-
-To upgrade, finish your chat and close the **PI** tab. Run the install command again from
-the updated checkout with the same options, reload **Dipper Pi** at `chrome://extensions`,
-then open a new tab from the extension. Update the hosted workspace too so the extension
-can recognize the Ask box, starters and buttons that start a chat.
-
-Use the PI tab only with a workspace you trust. The extension checks for a real click or
-keypress, but the workspace supplies the controls and can generate the message. A compromised
-page could use a click to send workspace data to OpenAI on your subscription or save drafts
-without a separate Mac confirmation.
-
-Only the extension's tab can reach the local agent. While the extension is active, Chrome
-blocks hosted chat requests in that tab, even when Pi stops. The host runs Pi from this
-checkout and keeps conversation history in memory until you close the tab. Keep this
-checkout and its dependencies available. Closing the tab before disabling or reloading
-the extension avoids switching back to hosted chat.
-
-Developer chat uses the same tools, commands, skills and permission cards as Ask.
-The server checks your current access on every call and records commands as chat activity.
-You can open an app, change your theme, use charts, make drafts and approve changes in Ask.
-Features that need another service still need it on the workspace. For example, code and
-functions need an isolated sandbox. Background work never runs on your Pi subscription.
-
-Use it only when the workspace permits sending this data to your personal provider.
-OpenAI receives your messages, attached images, conversation, workspace context, visible
-skills, app selections and command results. The Mac masks contact details in command
-results. A CSV goes to the workspace for use in this conversation. The model receives
-the file name, header and a sample of its rows. Images in chat history stay on the Mac.
-For a PNG download, the workspace draws only the selected chart and drops its copy after
-rendering. Ratings and comments go to the workspace without the conversation text.
-
-To uninstall, close the tab, remove Dipper Pi from Chrome, and remove the native host
-registration printed by the command and the corresponding local support directory.
-
 ### Worktrunk worktrees
 
 Run `wt switch --create <branch>` to create a worktree. Approve the repo hooks when Worktrunk asks.
@@ -255,7 +198,7 @@ Before pushing, follow the [public repo safety setup](docs/publish-safely.md).
 | Command           | When                                                                                       |
 | ----------------- | ------------------------------------------------------------------------------------------ |
 | `pnpm test packages/core/src/commands/loads.test.ts` | Run one test file with Bun. Add `-t "name"` to select tests by name |
-| `pnpm check-fast` | After any change. Formatting, docs, and the quick checks                                   |
+| `pnpm check-fast` | After any change. Formatting, docs, and the quick checks. The push hook runs it too        |
 | `pnpm check`      | Lint, types, unused code, and the tests a change since `main` can affect. Only CI runs every test |
 | `pnpm test:stack` | After changing `fixtures/client`, `compose.yaml`, `stack/`, or code a stack test covers    |
 | `pnpm e2e`        | Runs Dipper with its connector library on disposable local DuckLake with synthetic data ([how](docs/end-to-end-check.md)) |
@@ -284,7 +227,7 @@ generate just the static files in `packages/ui/docs/dist/`. Each article has an
 HTML address. Search runs in the browser.
 
 `pnpm --filter @dipper/ui build` builds the docs too, and the Dipper server serves
-them at `/docs`. The Docs link in the avatar menu opens that copy, which matches
+them at `/docs`. The Help page opens that copy, which matches
 the version the client runs. In development, run `pnpm docs:build` once first.
 
 The site and Dipper read the same Markdown files in [docs/guide](docs/guide/).

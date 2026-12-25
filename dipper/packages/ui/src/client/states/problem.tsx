@@ -15,7 +15,7 @@ export function Problem({
   return text === undefined ? null : (
     <Line
       role="alert"
-      className={cn("min-w-0 text-[13px] wrap-anywhere text-destructive", className)}
+      className={cn("min-w-0 text-label wrap-anywhere text-destructive", className)}
     >
       {text}
     </Line>

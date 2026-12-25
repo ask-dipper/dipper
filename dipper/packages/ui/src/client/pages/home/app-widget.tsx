@@ -32,8 +32,7 @@ interface CardProps extends AppViewProps {
 }
 
 function alone(source: App, component: Component): App {
-  const { document, ...app } = source;
-  return { ...app, layout: { fill: component } };
+  return { ...source, layout: { fill: component } };
 }
 
 const Card = memo(function Card(props: CardProps): ReactNode {
@@ -97,7 +96,7 @@ function Heading({
       {desktop.canSave && filters ? (
         <button
           type="button"
-          className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center gap-1 rounded-chip px-1 text-[12px] text-fg-2 hover:bg-hover"
+          className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center gap-1 rounded-chip px-1 text-caption text-fg-2 hover:bg-hover"
           aria-label={`Filters for ${title}`}
           title={own ? "Uses its own filters" : "Widget filters"}
           onClick={() => {
@@ -177,7 +176,7 @@ export default function AppWidget({ item }: WidgetProps): ReactNode {
     <Loaded load={load} tile={{ skeleton: <LoadingLine />, compact: true }}>
       {(source) =>
         binding === undefined ? (
-          <p className="text-sm text-fg-2">Waiting for widget settings…</p>
+          <p className="text-body text-fg-2">Waiting for widget settings…</p>
         ) : (
           <WidgetBody item={item} app={source} binding={binding} />
         )

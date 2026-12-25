@@ -16,14 +16,14 @@ export function More({ label, children }: { label: string; children: ReactNode }
         onClick={() => {
           setOpen(!open);
         }}
-        className="flex max-w-full items-center gap-1 self-start text-left text-[12.5px] text-fg-3 hover:text-foreground"
+        className="flex max-w-full items-center gap-1 self-start text-left text-caption text-fg-3 hover:text-foreground"
       >
         <ChevronRightIcon
           className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")}
         />
         <span className="min-w-0 wrap-anywhere">{label}</span>
       </button>
-      <div id={id} hidden={!open} className="min-w-0 pl-[18px]">
+      <div id={id} hidden={!open} className="min-w-0 pl-4.5">
         {open ? children : null}
       </div>
     </div>

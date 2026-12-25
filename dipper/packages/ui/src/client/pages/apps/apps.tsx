@@ -1,10 +1,14 @@
 // The Apps page (concept/interface.md, "Apps page"), for finding and opening any app or hub, not
 // for bulk changes.
+import type { AppSummary } from "@dipper/core/browser";
 import { useCallback, type ReactNode } from "react";
 import { Dipping } from "../../states/dipping.tsx";
 import { api as dipperApi, type Api, type Session } from "../../api.ts";
+import { useLoadSaves } from "../../data/ahead.ts";
+import { reportWrote } from "../../data/change-signal.ts";
 import { useLoad } from "../../data/load.ts";
-import type { HubMenu, RowMenu } from "../../library/app-rows.tsx";
+import type { MenuCallbacks } from "../../app-menu/types.ts";
+import type { HubMenu } from "../../library/app-rows.tsx";
 import { Library, type LibraryApi, type Viewer } from "../../library/library.tsx";
 import { CardError } from "../../states/tile-states.tsx";
 import { NewAppMenu } from "./new-app-menu.tsx";
@@ -12,14 +16,17 @@ import { usePageTitle } from "../../states/title.ts";
 
 /** The commands the page reads and restores apps with. Tests and stories pass their own. */
 type AppsApi = LibraryApi &
-  Pick<Api, "session" | "listApps" | "listHubs" | "calendar" | "createWorkbook" | "createDocument">;
+  Pick<Api, "session" | "listApps" | "listHubs" | "calendar" | "createWorkbook">;
 
 interface AppsPageProps {
   readonly api?: AppsApi;
   /** Who is viewing. Without it, the page asks the session. */
   readonly person?: Viewer | undefined;
-  /** Each row's "⋯" menu items. Without them, rows have no "⋯" button. */
-  readonly menu?: RowMenu | undefined;
+  /**
+   * Each row's "⋯" menu items, and how they change the row at once. Without them, rows have no
+   * "⋯" button.
+   */
+  readonly menu?: ((app: AppSummary, onSet: MenuCallbacks["onSet"]) => ReactNode) | undefined;
   /** A hub's "⋯" menu items, on its list. */
   readonly hubMenu?: HubMenu | undefined;
   /** The time "Updated …" counts from. */
@@ -49,14 +56,28 @@ function useApps(api: AppsApi, person: Viewer | undefined) {
 export function AppsPage(props: AppsPageProps): ReactNode {
   const { api = dipperApi, person, menu, hubMenu, now } = props;
   usePageTitle("Apps");
-  const load = useApps(api, person);
+  const { load, send } = useLoadSaves(useApps(api, person));
+  const setting =
+    (id: string): MenuCallbacks["onSet"] =>
+    async (patch, save) =>
+      send(
+        ([viewer, apps, ...rest]) => [
+          viewer,
+          apps.map((app) => (app.id === id ? patch(app) : app)),
+          ...rest,
+        ],
+        async () => {
+          await save();
+          reportWrote();
+        },
+      );
   if (load.state === "loading") {
     return <Dipping label="Opening Apps…" />;
   }
   return (
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-8 pt-8 pb-16">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[28px] font-bold tracking-tight text-foreground">Apps</h1>
+        <h1 className="text-display font-bold tracking-tight text-foreground">Apps</h1>
         {load.state === "loaded" && load.value[0].editor ? <NewAppMenu api={api} /> : null}
       </div>
       {load.state === "failed" ? (
@@ -70,7 +91,7 @@ export function AppsPage(props: AppsPageProps): ReactNode {
           timezone={load.value[2].timezone}
           api={api}
           now={now ?? new Date()}
-          menu={menu}
+          menu={menu && ((app): ReactNode => menu(app, setting(app.id)))}
           hubMenu={hubMenu}
         />
       ) : null}

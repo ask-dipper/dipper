@@ -1,18 +1,23 @@
 // Runs a write or external command once the person allowed it (concept/commands.md). Dipper runs
 // the call it kept with its question, as the conversation's owner, so what runs is exactly what
 // the person saw: the AI model doesn't send the call again, and can't change it on the way.
-import { unreadVersion, type Envelope } from "@dipper/core";
+import {
+  Refused,
+  unreadVersion,
+  type ChatWork,
+  type CommandCall,
+  type Envelope,
+  type Ran,
+} from "@dipper/core";
 import { WorkbookCreated } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { ConversationId } from "@earendil-works/pi-durable";
-import type { CommandCall } from "../conversations/docs.ts";
 import { ownerContext, type AgentContext, type Runtime } from "../runtime.ts";
 import { textBlocks } from "../content/blocks.ts";
 import { startCreatedTestRun } from "../routines/routine-grants.ts";
 import { ranCommand } from "../command-runtime/run.ts";
 import { labeledText } from "../content/result-label.ts";
-import type { Ran, RunAllowed } from "../conversations/write-answer.ts";
 
 function matchesFeedback(call: CommandCall, summary: string | undefined): boolean {
   return call.feedback !== undefined && call.feedback === summary;
@@ -89,20 +94,25 @@ function openedPage(command: string, envelope: Envelope): Pick<Ran, "openedApp">
   return { openedApp: { app, title, path } };
 }
 
-const INTERRUPTED =
-  "internal: Dipper couldn't finish running it, so it may or may not have taken effect. Check what it changed before you ask to run it again.";
-
 /**
- * What runs allowed calls. A call that breaks instead of answering is reported, and the AI model
- * is told it may have taken effect, since a write is never run a second time to find out.
+ * What runs allowed calls. One that breaks instead of answering is reported, and the kernel then
+ * says it may have taken effect, since a write is never run a second time to find out.
  */
-export function allowedRunner(runtime: Runtime, report: (error: unknown) => void): RunAllowed {
-  return async (conversationId, call, options) => {
+export function allowedRunner(
+  runtime: Runtime,
+  ids: ReadonlyMap<string, ConversationId>,
+  report: (error: unknown) => void,
+): ChatWork["run"] {
+  return async (conversation, call, options) => {
+    const id = ids.get(conversation);
+    if (id === undefined) {
+      throw new Refused("The chat was removed.");
+    }
     try {
-      return await ran(runtime, conversationId, call, options);
+      return await ran(runtime, id, call, options);
     } catch (error) {
       report(error);
-      return { ok: false, result: labeledText(call.command, INTERRUPTED) };
+      throw error;
     }
   };
 }

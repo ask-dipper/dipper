@@ -3,7 +3,7 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { TextContent } from "@earendil-works/pi-ai";
 import type { Conversation } from "@earendil-works/pi-durable";
-import { escapeClosingTag, personKey } from "@dipper/core";
+import { escapeClosingTag, personKey, type Approvals } from "@dipper/core";
 import { ownConversation, touch, type Store } from "./conversations.ts";
 import { PageDoc, type PageState } from "./docs.ts";
 import type {
@@ -18,7 +18,7 @@ import { BAR_IMAGE_NOTE, barBlock } from "../attachments/bar-message.ts";
 import { nodeBlock } from "../attachments/node-message.ts";
 import { FILE_NOTE } from "../attachments/csv-files.ts";
 import { contentOf } from "../attachments/images.ts";
-import { declineQuestions } from "./questions-state.ts";
+import { declineQuestions, lostWrites } from "./questions-state.ts";
 import type { WithdrawOutcome } from "@dipper/core";
 import { messageEntry } from "./message-entry.ts";
 
@@ -49,7 +49,6 @@ function pageState(page: PageContext): PageState {
     lines.push(`Selected component: ${page.selected}`);
   }
   const workbook = selectedWorkbook(page, lines);
-  appendDocumentContext(page, lines);
   // App titles and input values can hold text anyone with edit access wrote, so they are labeled
   // as data, and a closing tag inside them is broken up, as in tool results.
   const body = escapeClosingTag(lines.join("\n"), "page");
@@ -71,30 +70,6 @@ function selectedWorkbook({ app, workbook }: PageContext, lines: string[]) {
     lines.push("The grid has unsaved changes. These cells may differ from the saved workbook.");
   }
   return { app: app.id, revision, pending };
-}
-
-function appendDocumentContext({ app, document: focus }: PageContext, lines: string[]): void {
-  if (!app || focus === undefined) {
-    return;
-  }
-  lines.push("Open app style: Document app (use document.block.* ops, never component.add).");
-  const pos = focus.position === undefined ? "" : ` at position ${String(focus.position)}`;
-  if (focus.componentId !== undefined) {
-    const block = focus.blockId === undefined ? "" : ` in block ${focus.blockId}`;
-    lines.push(`Document target: component ${focus.componentId}${block}${pos} of document.blocks.`);
-    return;
-  }
-  if (focus.replace === true && focus.blockId !== undefined) {
-    lines.push(
-      `Document target: replace empty paragraph block ${focus.blockId}${pos} (remove ${focus.blockId} and add${pos}).`,
-    );
-    return;
-  }
-  if (focus.blockId !== undefined) {
-    lines.push(`Document target: block ${focus.blockId}${pos} of document.blocks.`);
-  } else if (focus.position !== undefined) {
-    lines.push(`Document target: insert${pos} of document.blocks.`);
-  }
 }
 
 /** The page the person is on, by its title and address, on every page and not only on an app. */
@@ -159,13 +134,14 @@ function titleText(message: Message): string {
  * (concept/chat.md#asking-questions). Returns a note for the AI model about a write a stopped
  * process cut off, or nothing.
  */
-export async function commitMessage(
+async function commitMessage(
   store: Store,
   email: string,
   conversation: Conversation,
   message: Message,
+  approvals?: Approvals,
 ): Promise<string> {
-  const at = { harness: store.harness, conversation: conversation.id };
+  const lost = await lostWrites(store.harness, conversation.id, approvals);
   return conversation.commit(async (tx) => {
     // Checked again in the commit, so a conversation deleted meanwhile refuses the message.
     await touch(tx, {
@@ -179,7 +155,7 @@ export async function commitMessage(
       delete page.workbook;
       Object.assign(page, pageState(message.page));
     }
-    return declineQuestions(tx, at, personKey(email));
+    return declineQuestions(tx, conversation.id, personKey(email), lost);
   }, context);
 }
 
@@ -201,9 +177,10 @@ export async function sendMessage(
   email: string,
   id: string,
   message: Outgoing,
+  approvals?: Approvals,
 ): Promise<void> {
   const conversation = await ownConversation(store, email, id);
-  const cutOff = await commitMessage(store, email, conversation, message);
+  const cutOff = await commitMessage(store, email, conversation, message, approvals);
   const prompt = `${message.prompt ?? message.text}${cutOff}`;
   await conversation.submit(
     {

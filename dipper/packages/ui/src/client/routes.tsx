@@ -2,7 +2,8 @@
 // reach the page as params, and `current` if a top bar link should light up for it.
 //
 // Home loads with the shell. Apps and hubs start their reads and load their views together.
-// Other pages load when the person opens them.
+// Other pages load when the person opens them. browser/page-start.ts fetches the first page's code
+// and reads sooner: list a new page's there too.
 import { useEffect, type ComponentType, type ReactElement, type ReactNode } from "react";
 import { Dipping } from "./states/dipping.tsx";
 import { onDemand } from "./states/on-demand.ts";
@@ -51,6 +52,7 @@ const { View: ModelsPage } = pageView(
 );
 const { View: RawPage } = pageView(async () => (await import("./pages/data/data-raw.tsx")).RawPage);
 const { View: DataPage } = pageView(async () => (await import("./pages/data/data.tsx")).DataPage);
+const { View: HelpPage } = pageView(async () => (await import("./pages/help/help.tsx")).HelpPage);
 const { View: MetricsPage } = pageView(
   async () => (await import("./pages/metrics/metrics.tsx")).MetricsPage,
 );
@@ -116,17 +118,6 @@ function dataRoutes(session: Session): Route[] {
   return layers ? routes.map((route) => ({ ...route, page: layered(route.page) })) : routes;
 }
 
-/**
- * An app's page asks for its code only once the session is known. Its address already says it
- * will, so main.tsx starts the download here. Only code: reading the app counts as a visit.
- */
-export function startPageCode(pathname: string): void {
-  if (pathname.startsWith("/apps/")) {
-    // The page's own import reports a failure.
-    import("./pages/app/opened-app.tsx").catch(() => undefined);
-  }
-}
-
 /** Where a provider sends someone back after they sign in to an MCP server the chat uses. */
 const MCP_RETURN = "/connect/mcp";
 
@@ -184,6 +175,7 @@ export function appRoutes(
       ),
     ),
     page("/alerts", () => <AlertsPage />),
+    page("/help", () => <HelpPage session={session} />),
     page("/alerts/:id", ({ id = "" }) => <AlertPage id={id} me={session.current} />),
     // One answer from a conversation, which the server opens to draw the answer's PNG.
     ...(chat === undefined

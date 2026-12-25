@@ -55,7 +55,7 @@ const CHURN_PY = `def run(payload):
 `;
 
 describe("customAppProblems", () => {
-  it("refuses grid components, sketches, workbooks, or undeclared capability datasets", () => {
+  it("refuses grid components, workbooks, or undeclared capability datasets", () => {
     expect(
       customAppProblems(
         baseCustomApp({

@@ -57,16 +57,16 @@ const LEGEND: readonly (readonly [string, string])[] = [
   ["Failed", "bg-bad"],
   ["Running", "bg-info"],
   ["Canceled", "bg-neutral"],
-  ["Waiting in the queue", "border border-dashed border-border-strong bg-neutral-bg"],
+  ["Waiting in the queue", "border border-dashed border-line-strong bg-neutral-bg"],
   ["Next scheduled run", "w-1.5 border-[1.5px] border-dashed border-fg-3"],
 ];
 
 function Legend(): ReactNode {
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-fg-3">
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-caption text-fg-3">
       {LEGEND.map(([word, look]) => (
         <li key={word} className="flex items-center gap-1.5">
-          <span aria-hidden="true" className={cn("h-2.5 w-3.5 rounded-[3px]", look)} />
+          <span aria-hidden="true" className={cn("h-2.5 w-3.5 rounded-mark", look)} />
           {word}
         </li>
       ))}
@@ -94,14 +94,14 @@ function Axis({ ticks, window }: { readonly ticks: readonly Tick[]; readonly win
       {clear.map(({ at, label }) => (
         <span
           key={at}
-          className="absolute -translate-x-1/2 text-[12.5px] whitespace-nowrap text-fg-3 tabular-nums"
+          className="absolute -translate-x-1/2 text-caption whitespace-nowrap text-fg-3 tabular-nums"
           style={{ left: `${String(placeOf(at, window))}%` }}
         >
           {label}
         </span>
       ))}
       <span
-        className="absolute -translate-x-1/2 rounded-[6px] bg-foreground px-1.5 text-[11px] leading-[18px] font-semibold text-background"
+        className="absolute -translate-x-1/2 rounded-chip bg-foreground px-1.5 text-badge leading-[18px] font-semibold text-background"
         style={{ left: `${String(now)}%` }}
       >
         Now
@@ -206,7 +206,7 @@ function Timeline({ runs, loads, clock, range, actions }: TimelineProps): ReactN
         <div
           role="table"
           aria-label="Runs by job"
-          className="grid min-w-[680px] grid-cols-[minmax(140px,220px)_1fr] text-[13.5px]"
+          className="grid min-w-[680px] grid-cols-[minmax(140px,220px)_1fr] text-body"
         >
           <div role="presentation" />
           <Axis ticks={ticks} window={window} />
@@ -257,7 +257,7 @@ export function RunsCard(props: RunsCardProps): ReactNode {
             />
             <Legend />
             {truncated ? (
-              <p className="text-[12.5px] text-fg-3">
+              <p className="text-caption text-fg-3">
                 Only the newest 500 runs are shown. Pick a shorter time to see them all.
               </p>
             ) : null}

@@ -28,6 +28,10 @@ the hook blocks the push. A new branch or tag checks
 its full reachable history; an update checks what its previous remote tip did not contain. If
 Git does not know the previous tip, fetch from the destination before retrying.
 
+After that scan, a push of the checked-out branch that changes `dipper/`, `.githooks/` or `.github/`
+runs `pnpm check-fast`, and stops if it fails. A pull request has no CI, so nothing else runs these
+checks before a merge.
+
 ## Set up GitHub before relying on it
 
 A repo admin should enable **Secret scanning** and repository **Push protection** in GitHub's

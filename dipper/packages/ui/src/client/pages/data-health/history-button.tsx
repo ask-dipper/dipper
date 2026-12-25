@@ -22,9 +22,9 @@ export function HistoryButton({ load, reads, onClick }: ButtonProps): ReactNode 
       type="button"
       onClick={onClick}
       className={cn(
-        "inline-flex h-6 items-center gap-1 rounded-chip px-1.5 text-[12px] leading-none font-medium text-fg-3 whitespace-nowrap",
+        "inline-flex h-6 items-center gap-1 rounded-chip px-1.5 text-caption leading-none font-medium text-fg-3 whitespace-nowrap",
         "transition-colors hover:bg-hover hover:text-foreground",
-        "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+        "",
       )}
     >
       <HistoryIcon aria-hidden className="size-3.5 shrink-0" />
@@ -62,7 +62,7 @@ function LoadedChip({ history }: { readonly history: Load<LoadHistory> }): React
     return null;
   }
   return (
-    <span className="inline-flex h-[18px] items-center rounded-full bg-info-bg px-1.5 text-[11px] font-medium text-info tabular-nums">
+    <span className="inline-flex h-[18px] items-center rounded-full bg-info-bg px-1.5 text-badge font-medium text-info tabular-nums">
       <span className="sr-only">, </span>
       {percentOf(run)}
       <span className="sr-only"> loaded</span>

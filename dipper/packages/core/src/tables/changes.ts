@@ -165,7 +165,7 @@ export const CHANGES: readonly (readonly Step[])[] = [
     )`,
     `CREATE INDEX IF NOT EXISTS routine_run_routine ON routine_run (routine, at)`,
   ],
-  // What each person did with Home's things to do (concept/interface.md#things-to-do).
+  // What each person did with Home's old list of things to do. Dropped below.
   [
     `CREATE TABLE IF NOT EXISTS home_offer (
       person text NOT NULL,
@@ -317,7 +317,7 @@ export const CHANGES: readonly (readonly Step[])[] = [
     WHERE jsonb_path_exists(data, '$.layout.items[*] ? (@.kind == "metric")')
       OR jsonb_path_exists(data, '$.layout.items[*].inside[*] ? (@.kind == "metric")')`,
   ],
-  // Work that waits, repeats or changes something (work/schema.ts), and what happened to it. A line
+  // Work that waits, repeats or changes something (kernel/schema.ts), and what happened to it. A line
   // of the log is never changed or deleted. Its words go when a person deletes what it came from.
   [
     `CREATE TABLE IF NOT EXISTS run (
@@ -379,6 +379,60 @@ export const CHANGES: readonly (readonly Step[])[] = [
       ORDER BY r.at, r.id
       ON CONFLICT (id) DO NOTHING`,
   ],
+  // Do not discard a pending approval or an interrupted operation during upgrade.
+  [
+    `DO $$ BEGIN
+      IF EXISTS (SELECT 1 FROM run WHERE (origin LIKE 'inbox:%' OR
+          (task = 'command:routine.run' AND input ? 'message'))
+          AND state NOT IN ('done','failed','stopped')) THEN
+        RAISE EXCEPTION 'Finish, settle or cancel outstanding Inbox and message-triggered work before upgrading.';
+      END IF;
+    END $$`,
+    "DROP TABLE IF EXISTS inbox_trigger, inbox_permission",
+    "DELETE FROM inbox_thread WHERE body->>'source' = 'message'",
+    `UPDATE routine SET state='paused', paused_reason='Message triggers were removed. Choose a schedule.'
+       WHERE jsonb_typeof(senders) = 'array'`,
+    "UPDATE inbox_thread SET body = body - 'participants'",
+    "UPDATE inbox_member SET summary = summary - 'participants'",
+    "ALTER TABLE routine DROP COLUMN senders",
+  ],
+  // A note that a person wrote with an answer goes with the log's other words.
+  [
+    `CREATE OR REPLACE FUNCTION run_log_keeps() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      IF TG_OP = 'UPDATE' AND NEW.shown IS NULL AND NEW.target IS NULL AND NEW.error IS NULL
+        AND (NEW.because IS NOT DISTINCT FROM OLD.because
+          OR NEW.because IS NULL AND OLD.what IN ('agreed', 'declined', 'settled'))
+        AND to_jsonb(NEW) - '{shown,target,error,because}'::text[]
+          = to_jsonb(OLD) - '{shown,target,error,because}'::text[] THEN
+        RETURN NEW;
+      END IF;
+      RAISE EXCEPTION 'The log of work is never changed.';
+    END $$`,
+  ],
   // A routine can run a task in place of a prompt or a skill (concept/routines.md).
   ["ALTER TABLE routine ADD COLUMN IF NOT EXISTS task jsonb"],
+  // Alerts' runs are the kernel's too (alerts/history.ts). Theirs are copied, so an alert still
+  // knows what its owner was told, and left where they were.
+  [
+    `INSERT INTO run (id, task, input, person, asked_by, via, origin, state, change, passed, began,
+        stuck, poked, result, tries, created, ended)
+      SELECT 'r_alert:' || r.alert || ':run:' || r.id, 'command:alert.run',
+        jsonb_build_object('alert', r.alert, 'at', said.at), o.owner, o.owner, 'clock',
+        'alert:' || r.alert, 'done', false, true, false, false, false,
+        jsonb_build_object('stopped', NULL, 'message', r.sent, 'run', jsonb_build_object(
+          'at', said.at, 'outcome', r.outcome, 'row', r.check_row, 'asOf', r.as_of,
+          'error', r.error, 'sent', r.sent)),
+        0, r.at, r.at
+      FROM alert_run r JOIN alert o ON o.id = r.alert CROSS JOIN LATERAL (SELECT
+        to_char(r.at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS at
+      ) said
+      ORDER BY r.at, r.id
+      ON CONFLICT (id) DO NOTHING`,
+    "CREATE INDEX IF NOT EXISTS run_needs ON run (seq) WHERE stuck OR state = 'unknown'",
+  ],
+  // An alert that turns true can start a routine (concept/routines.md#schedule-and-guardrails).
+  ["ALTER TABLE routine ADD COLUMN IF NOT EXISTS alert text"],
+  // Home's steps are done by what Dipper keeps, so nobody marks one (commands/home-steps.ts).
+  ["DROP TABLE IF EXISTS home_offer"],
 ];

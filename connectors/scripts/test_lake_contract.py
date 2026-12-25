@@ -1,8 +1,8 @@
-"""The host side of the DuckLake contract records equals Compose and the commands.
+"""The host side of the DuckLake contract records equals Compose.
 
 Each package's own test holds its record to the Python that reads a variable.
-A host variable is read only by ``deploy/compose/ducklake.yaml`` and a host
-command only by ``scripts/platform``; no package's check sees either file.
+A host variable is read only by ``deploy/compose/ducklake.yaml``, which no
+package's check sees.
 """
 
 import json
@@ -23,8 +23,9 @@ HOST_FILES = {
 }
 
 
-def record(path: str) -> dict[str, str]:
-    return cast(dict[str, str], json.loads((ROOT / path).read_text()))
+def section(name: str) -> dict[str, str]:
+    text = (ROOT / "contract.json").read_text()
+    return cast(dict[str, dict[str, str]], json.loads(text))[name]
 
 
 def mounted(variable: str) -> str:
@@ -40,7 +41,7 @@ class LakeContract(unittest.TestCase):
         self.assertIn(f"{variable}: ${{{variable}:-", COMPOSE)
 
     def test_backup_variables_reach_the_containers(self) -> None:
-        backup = record("packages/ingestion/tests/fixtures/lake_backup.json")
+        backup = section("ducklake_backup")
         self.assertEqual(
             backup["archive_credentials_host_env"],
             mounted(backup["archive_credentials_env"]),
@@ -54,21 +55,14 @@ class LakeContract(unittest.TestCase):
             self.assert_passed_through(backup[key])
 
     def test_storage_variables_reach_the_containers(self) -> None:
-        storage = record("packages/client-config/tests/fixtures/ducklake_storage.json")
+        storage = section("ducklake_storage")
         self.assertEqual(
             storage["settings_host_file_env"], mounted(storage["settings_file_env"])
         )
         self.assert_passed_through(storage["location_env"])
 
-    def test_the_move_has_its_bucket_and_host_command(self) -> None:
-        move = record("packages/ingestion/tests/fixtures/lake_relocation.json")
-        self.assert_passed_through(move["bucket_env"])
-        command = ROOT / "scripts/platform.d" / f"{move['host_command']}.sh"
-        (targets,) = cast(
-            list[str],
-            re.findall(r"^# targets: (.+)$", command.read_text(), re.MULTILINE),
-        )
-        self.assertIn("development", targets.split())
+    def test_the_move_bucket_reaches_the_containers(self) -> None:
+        self.assert_passed_through("DUCKLAKE_MOVE_BUCKET")
 
     def test_postgres_raises_max_locks_per_transaction(self) -> None:
         self.assertIn("max_locks_per_transaction=", COMPOSE)

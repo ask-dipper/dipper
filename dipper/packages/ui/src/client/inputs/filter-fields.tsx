@@ -16,7 +16,7 @@ import {
 } from "./filter-state.ts";
 
 const field =
-  "h-8 w-full min-w-0 rounded-control border bg-card px-2.5 text-[13px] text-foreground placeholder:text-fg-3 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring";
+  "h-8 w-full min-w-0 rounded-control border bg-card px-2.5 text-label text-foreground placeholder:text-fg-3 focus-visible:border-ring";
 interface Props {
   input: Input;
   label: string;
@@ -87,7 +87,9 @@ function Options({ current, change, input, multiple, options }: Props) {
   }
   return (
     <div className="space-y-2">
-      {segments ? <p className="text-xs text-fg-3">All selected segments must match.</p> : null}
+      {segments ? (
+        <p className="text-caption text-fg-3">All selected segments must match.</p>
+      ) : null}
       <div className="relative">
         <SearchIcon
           aria-hidden="true"
@@ -111,7 +113,7 @@ function Options({ current, change, input, multiple, options }: Props) {
             className="flex min-h-8 cursor-pointer items-center gap-2.5 rounded-chip px-2 py-1 wrap-anywhere hover:bg-hover has-checked:bg-selected"
           >
             <input
-              className="size-4 shrink-0 cursor-pointer accent-primary focus-visible:ring-[3px] focus-visible:ring-ring dark:scheme-dark"
+              className="size-4 shrink-0 cursor-pointer dark:scheme-dark"
               type={multiple ? "checkbox" : "radio"}
               checked={current.values.includes(v)}
               onChange={() => {
@@ -136,10 +138,10 @@ interface GearProps {
 function SharedDefault({ input, next, value, patch }: Omit<GearProps, "current">) {
   return (
     <section className="space-y-1 border-y py-3">
-      <p className="text-xs text-fg-3">Default for everyone</p>
+      <p className="text-caption text-fg-3">Default for everyone</p>
       <p className="font-medium wrap-anywhere">{summary(input, next.start)}</p>
       <button
-        className="min-h-6 cursor-pointer text-xs font-medium text-fg-2 underline underline-offset-4 hover:text-foreground disabled:cursor-default disabled:opacity-50"
+        className="min-h-6 cursor-pointer text-caption font-medium text-fg-2 underline underline-offset-4 hover:text-foreground disabled:cursor-default disabled:opacity-50"
         disabled={value === undefined}
         onClick={() => {
           patch({ start: value });
@@ -195,7 +197,7 @@ export function Gear({ input, current, next, value, patch }: GearProps): ReactNo
         </label>
       ) : null}
       {blocked && input.type === "select" && !segmentOptions(input) ? (
-        <p className="text-xs text-fg-3">
+        <p className="text-caption text-fg-3">
           Choose at most one current and default value before switching to single choice.
         </p>
       ) : null}

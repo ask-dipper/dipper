@@ -5,7 +5,6 @@ import { sampleApi, WEEKLY_SALES } from "../../../../stories/sample.ts";
 import { storyTheme } from "../../../../stories/theme.ts";
 import { AppView, type AppViewProps } from "../../app-view/app-view.tsx";
 import type { SendOp } from "../../data/app-edit.ts";
-import { updated } from "../edit/ahead.ts";
 
 const summary: DynamicSummary = {
   id: "brief",
@@ -50,7 +49,7 @@ function Sales({
     if (op.op === "component.update" && Array.isArray(app.layout)) {
       setApp({
         ...app,
-        layout: app.layout.map((card) => (card.id === op.id ? updated(card, op.set) : card)),
+        layout: app.layout.map((card) => (card.id === op.id ? { ...card, ...op.set } : card)),
       });
       onSaved?.();
     }

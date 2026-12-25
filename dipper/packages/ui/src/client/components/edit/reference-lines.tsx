@@ -124,7 +124,9 @@ export function ReferenceLinesPart({ component, fields, result, edit }: LinesPro
 /** Target, average, or median: a click adds the line, and its controls change it. */
 function AddLine({ count, onAdd }: { count: number; onAdd: (kind: Kind) => void }): ReactNode {
   if (count >= MOST_REFERENCE_LINES) {
-    return <p className="text-xs text-fg-2">A chart takes at most {MOST_REFERENCE_LINES} lines.</p>;
+    return (
+      <p className="text-caption text-fg-2">A chart takes at most {MOST_REFERENCE_LINES} lines.</p>
+    );
   }
   return (
     <div className="flex flex-wrap items-center gap-1.5">

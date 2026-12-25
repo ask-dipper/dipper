@@ -14,8 +14,9 @@ import { HomeBird } from "./home-bird.tsx";
 import { newId, titleOf, useDesk } from "./desk.ts";
 import { useDrag } from "./drag.ts";
 import { NumberWidget, Freshness } from "./home-metrics.tsx";
-import { Tips } from "./home-offers.tsx";
+import { GettingStarted } from "./getting-started.tsx";
 import { AppIcon } from "./icons.tsx";
+import { TextArea } from "../../components/text-area.tsx";
 
 const AppWidget = lazy(async () => import("./app-widget.tsx"));
 
@@ -53,7 +54,7 @@ function Conversation({ row }: { readonly row: ConversationSummary }): ReactNode
       <button
         type="button"
         className={cn(
-          "flex min-w-0 flex-1 flex-col rounded-chip py-1 text-left text-[13px] leading-[18px] outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "-outline-offset-3 flex min-w-0 flex-1 flex-col rounded-chip py-1 text-left text-label leading-[18px]",
           !narrow && "touch-pan-y",
         )}
         {...readsAhead(chat, id)}
@@ -78,7 +79,7 @@ function Conversation({ row }: { readonly row: ConversationSummary }): ReactNode
             </span>
           ) : null}
           {calendar.state === "loaded" ? (
-            <time className="ml-auto shrink-0 text-[12px] text-fg-3" dateTime={updatedAt}>
+            <time className="ml-auto shrink-0 text-caption text-fg-3" dateTime={updatedAt}>
               {sinceText(updatedAt, now, calendar.value.timezone)}
             </time>
           ) : null}
@@ -108,7 +109,7 @@ function ConversationList(): ReactNode {
   const { chat } = useDesk();
   if (chat?.conversations === undefined) {
     return chat?.failed ? (
-      <button type="button" onClick={chat.failed.retry} className="text-left text-[13px] text-fg-2">
+      <button type="button" onClick={chat.failed.retry} className="text-left text-label text-fg-2">
         {chat.failed.message} Try again
       </button>
     ) : (
@@ -119,7 +120,7 @@ function ConversationList(): ReactNode {
     .filter((each) => each.title.trim() !== "")
     .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   if (!rows.length) {
-    return <p className="my-auto text-[13px] text-fg-2">Questions you ask Dipper show up here.</p>;
+    return <p className="my-auto text-label text-fg-2">Questions you ask Dipper show up here.</p>;
   }
   return (
     <ul className="min-h-0 flex-1 overflow-y-auto">
@@ -136,7 +137,7 @@ function Conversations(): ReactNode {
     <>
       <button
         type="button"
-        className="self-start text-[13px] font-medium text-fg-2 hover:underline"
+        className="self-start text-label font-medium text-fg-2 hover:underline"
         onClick={() => {
           chat?.ask({ text: "" });
         }}
@@ -155,7 +156,7 @@ function Recents(): ReactNode {
   const { begin } = useDrag();
   return (
     <>
-      <h2 className="shrink-0 text-[13px] font-medium text-fg-2">Recent apps</h2>
+      <h2 className="shrink-0 text-label font-medium text-fg-2">Recent apps</h2>
       <Loaded load={reads} tile={{ skeleton: <LoadingLine />, compact: true }}>
         {(rows) =>
           rows.length ? (
@@ -167,7 +168,7 @@ function Recents(): ReactNode {
                   <button
                     type="button"
                     className={cn(
-                      "flex min-w-0 snap-start flex-col items-center gap-0.5 rounded-control px-0.5 py-1 outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                      "flex min-w-0 snap-start flex-col items-center gap-0.5 rounded-control px-0.5 py-1 hover:bg-hover -outline-offset-3",
                       !desk.narrow && "touch-pan-y",
                     )}
                     key={target.kind + id}
@@ -181,7 +182,7 @@ function Recents(): ReactNode {
                     }}
                   >
                     <AppIcon item={target} className="desk-recent-icon bg-transparent" />
-                    <span className="desk-recent-name line-clamp-2 h-7 w-full text-center text-xs leading-3.5 wrap-break-word">
+                    <span className="desk-recent-name line-clamp-2 h-7 w-full text-center text-caption leading-3.5 wrap-break-word">
                       {name}
                     </span>
                   </button>
@@ -189,7 +190,7 @@ function Recents(): ReactNode {
               })}
             </div>
           ) : (
-            <p className="text-[13px] text-fg-2">Apps and hubs you open will show up here.</p>
+            <p className="text-label text-fg-2">Apps and hubs you open will show up here.</p>
           )
         }
       </Loaded>
@@ -207,11 +208,11 @@ function Note({ item }: { readonly item: Extract<HomeTile, { kind: "note" }> }):
     setText(undefined);
   };
   return (
-    <textarea
+    <TextArea
       aria-label="Note on Home"
       value={text ?? item.text}
       maxLength={4000}
-      className="mt-3 min-h-0 flex-1 resize-none rounded-control bg-transparent text-sm text-foreground focus-visible:outline-ring"
+      className="mt-3 min-h-0 flex-1 resize-none border-0 p-0 dark:bg-transparent"
       readOnly={!desktop.canSave}
       placeholder="Write a note…"
       onChange={(event) => {
@@ -251,7 +252,7 @@ function contents(item: HomeTile): ReactNode {
   const basic = {
     ask: <Ask />,
     chats: <Conversations />,
-    tips: <Tips />,
+    tips: <GettingStarted short={item.h === 1} />,
     recents: <Recents />,
     fresh: <Freshness widget />,
     bird: null,

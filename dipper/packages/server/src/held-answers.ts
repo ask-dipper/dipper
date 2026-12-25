@@ -1,5 +1,5 @@
 // The page of a chart that is in no conversation (concept/chat.md#answers), while its PNG is drawn:
-// one of answer.export, or of the developer support window, whose chats never reach this server.
+// one of answer.export.
 // The page reads the answer where it would read a conversation's, so this route comes before chat's.
 import { randomUUID } from "node:crypto";
 import type { ShownAnswer } from "@dipper/agent/browser";

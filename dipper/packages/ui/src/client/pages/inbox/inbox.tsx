@@ -1,25 +1,29 @@
 import type { ReactNode } from "react";
-import type { InboxItem, InboxList, InboxPeople } from "@dipper/core/browser";
+import type { InboxItem, InboxList, InboxMark } from "@dipper/core/browser";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { api as live } from "../../api.ts";
 import { Pond } from "../../brand/pond.tsx";
-import { useAction } from "../../data/action.ts";
+import { useLoadSaves, type Send } from "../../data/ahead.ts";
 import { reportInboxChanged, useAnswers, useInboxChanges } from "../../data/change-signal.ts";
 import { useClock } from "../../data/clock.ts";
-import { useLoad, type Change } from "../../data/load.ts";
+import { errorMessage, useLoad } from "../../data/load.ts";
 import { useRefreshes } from "../../data/refresh.ts";
 import { navigate } from "../../navigation/router.tsx";
 import { isTyping } from "../../navigation/typing.ts";
 import { Loaded } from "../../states/loaded.tsx";
 import { Problem } from "../../states/problem.tsx";
 import { usePageTitle } from "../../states/title.ts";
-import { inboxDrafts } from "./drafts.ts";
 import { MessageList } from "./list.tsx";
-import { sections, type Mailbox, type OpenThread, type Reader, type View } from "./model.ts";
-import { NewMessage } from "./new.tsx";
-import { InboxSettings } from "./settings.tsx";
+import {
+  sections,
+  type Mailbox,
+  type Mark,
+  type OpenThread,
+  type Reader,
+  type View,
+} from "./model.ts";
 import { Thread } from "./thread.tsx";
 
 interface Props {
@@ -37,38 +41,33 @@ export function InboxPage({ me, open, onOpen = go, api = live }: Props): ReactNo
   usePageTitle("Inbox");
   const clock = useClock(api);
   const again = useRefreshes(15000) + useInboxChanges() + useAnswers();
-  const rows = useLoad(api.inboxList, { again });
-  const people = useLoad(api.inboxPeople);
+  const rows = useLoadSaves(useLoad(api.inboxList, { again }));
   return (
     <main className="flex h-[calc(100dvh-var(--chrome,3.5rem))] min-h-0 min-w-0">
-      <Loaded load={rows}>
-        {(list) => (
-          <Loaded load={people}>
-            {(directory: InboxPeople) =>
-              clock ? (
-                <Panes
-                  key={me}
-                  reader={{ me, api, directory, clock }}
-                  list={list}
-                  open={open}
-                  onOpen={onOpen}
-                  change={rows.change}
-                />
-              ) : null
-            }
-          </Loaded>
-        )}
+      <Loaded load={rows.load}>
+        {(list) =>
+          clock ? (
+            <Panes
+              key={me}
+              reader={{ me, api, clock }}
+              list={list}
+              open={open}
+              onOpen={onOpen}
+              send={rows.send}
+            />
+          ) : null
+        }
       </Loaded>
     </main>
   );
 }
 
 interface PanesProps {
-  readonly reader: Omit<Reader, "drafts">;
+  readonly reader: Reader;
   readonly list: InboxList;
   readonly open: string | undefined;
   readonly onOpen: OpenThread;
-  readonly change: Change<InboxList>;
+  readonly send: Send<InboxList>;
 }
 
 function watch(resize: () => void) {
@@ -79,14 +78,27 @@ function watch(resize: () => void) {
 }
 const wide = () => window.innerWidth >= 1024;
 
+/** Which list shows, and a way to choose the other. Opening a thread shows the list it is in. */
+function useView({ items }: InboxList, open: string | undefined) {
+  const [view, setView] = useState<View>("inbox");
+  const [placed, setPlaced] = useState<string>();
+  const active = items.find((row) => row.id === open);
+  // The list stays if the thread moves to Done while it is open, as an answered question does.
+  if (placed !== open && (active !== undefined || open === undefined)) {
+    setPlaced(open);
+    if (active !== undefined) {
+      setView(active.done ? "done" : "inbox");
+    }
+  }
+  return [view, setView] as const;
+}
+
 function useSelection({ reader, list, open, onOpen }: PanesProps) {
   const desktop = useSyncExternalStore(watch, wide);
-  const [tab, setTab] = useState<View>("inbox");
-  const active = list.items.find((row) => row.id === open);
-  const view = active ? (active.done ? "done" : "inbox") : tab;
+  const [view, setView] = useView(list, open);
   const groups = sections(list.items, view, reader.clock);
   const order = groups.flatMap((group) => group.rows.map(({ id }) => id));
-  // Pin the desktop's initial choice so a refresh cannot replace a half-written reply.
+  // Pin the desktop's initial choice so a refresh cannot replace the selected item.
   const [reading, setReading] = useState<string>();
   const automatic = reading !== undefined && order.includes(reading) ? reading : order[0];
   const selected = open ?? (desktop ? automatic : undefined);
@@ -94,11 +106,10 @@ function useSelection({ reader, list, open, onOpen }: PanesProps) {
     setReading(selected);
   }
   const onView = (next: View) => {
-    setTab(next);
+    setView(next);
     onOpen(undefined);
   };
   const next = () => {
-    setTab(view);
     const index = order.indexOf(selected ?? "");
     onOpen(desktop ? (order[index + 1] ?? order[index - 1]) : undefined);
   };
@@ -129,32 +140,50 @@ function useUndoKey(undo: Undo | undefined, restore: () => void) {
   }, [restore, undo]);
 }
 
-function useMove({ reader: { api }, change, onOpen }: PanesProps) {
+/** Shows the item as marked in the list at once, and saves it. */
+function useMark({ reader: { api }, send }: PanesProps): Mark {
+  return useCallback<Mark>(
+    async (to) =>
+      send(
+        (list) => ({
+          ...list,
+          items: list.items.map((row) =>
+            row.id === to.id
+              ? { ...row, done: to.done ?? row.done, unread: to.unread ?? row.unread }
+              : row,
+          ),
+        }),
+        async () => {
+          await api.inboxMark(to);
+          reportInboxChanged();
+        },
+      ),
+    [api, send],
+  );
+}
+
+function useMove(props: PanesProps) {
+  const { onOpen } = props;
   const [undo, setUndo] = useState<Undo>();
-  const action = useAction({ again: true });
-  const mark = useCallback(
-    async (patch: Undo) => {
-      const fresh = await api.inboxMark(patch);
-      change((old) => ({
-        ...old,
-        items: old.items.map((row) =>
-          row.id === patch.id ? { ...row, done: fresh.done, unread: fresh.unread } : row,
-        ),
-      }));
-      reportInboxChanged();
+  const [problem, setProblem] = useState<string>();
+  const mark = useMark(props);
+  const put = useCallback(
+    (to: InboxMark) => {
+      setProblem(undefined);
+      mark(to).catch((error: unknown) => {
+        setUndo(undefined);
+        setProblem(errorMessage(error));
+      });
     },
-    [api, change],
+    [mark],
   );
   const restore = useCallback(() => {
-    if (!undo) {
-      return;
-    }
-    action.run(async () => {
-      await mark(undo);
+    if (undo) {
+      put(undo);
       setUndo(undefined);
       onOpen(undo.id);
-    });
-  }, [action, undo, onOpen, mark]);
+    }
+  }, [undo, onOpen, put]);
   useEffect(() => {
     if (!undo) {
       return undefined;
@@ -169,35 +198,30 @@ function useMove({ reader: { api }, change, onOpen }: PanesProps) {
   useUndoKey(undo, restore);
   const move = (item: InboxItem, next: () => void) => {
     const { id, version, done, unread } = item;
-    action.run(async () => {
-      await mark({ id, version, done: !done, unread: false });
-      setUndo({ id, version, done, unread });
-      next();
-    });
+    put({ id, version, done: !done, unread: false });
+    setUndo({ id, version, done, unread });
+    next();
   };
-  return { undo, move, restore, action };
+  const dismiss = () => {
+    setProblem(undefined);
+  };
+  return { undo, move, mark, restore, problem, dismiss };
 }
 
-function Notice({ undo, restore, action }: ReturnType<typeof useMove>) {
-  if (!undo && action.problem === undefined) {
+function Notice({ undo, restore, problem, dismiss }: ReturnType<typeof useMove>) {
+  if (!undo && problem === undefined) {
     return null;
   }
   return (
     <div
       role="status"
-      className="fixed bottom-5 left-5 z-40 flex max-w-[90vw] items-center gap-4 rounded-control border bg-card py-2 pr-2 pl-4 text-sm shadow-pop"
+      className="fixed bottom-5 left-5 z-40 flex max-w-[90vw] items-center gap-4 rounded-control border bg-card py-2 pr-2 pl-4 text-body shadow-pop"
     >
-      <Problem text={action.problem} />
+      <Problem text={problem} />
       {undo ? (
         <>
           {undo.done ? "Moved to your inbox" : "Moved to Done"}
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-keyshortcuts="Meta+Z Control+Z"
-            disabled={action.busy}
-            onClick={restore}
-          >
+          <Button size="sm" variant="ghost" aria-keyshortcuts="Meta+Z Control+Z" onClick={restore}>
             Undo
           </Button>
         </>
@@ -205,8 +229,8 @@ function Notice({ undo, restore, action }: ReturnType<typeof useMove>) {
       <Button
         variant="ghost"
         size="xs"
-        onClick={action.clear}
-        className={cn(action.problem === undefined && "hidden")}
+        onClick={dismiss}
+        className={cn(problem === undefined && "hidden")}
       >
         Dismiss
       </Button>
@@ -214,39 +238,27 @@ function Notice({ undo, restore, action }: ReturnType<typeof useMove>) {
   );
 }
 
-function Empty({ view, onOpen }: { readonly view: View; readonly onOpen: OpenThread }) {
+function Empty({ view }: { readonly view: View }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
       <Pond />
       <div>
-        <h2 className="text-[18px] font-semibold tracking-tight">
+        <h2 className="text-title font-semibold tracking-tight">
           {view === "done" ? "Nothing here yet" : "All caught up"}
         </h2>
-        <p className="mt-1 max-w-xs text-[13.5px] text-fg-2">
+        <p className="mt-1 max-w-xs text-body text-fg-2">
           {view === "done"
-            ? "Messages you mark done will appear here."
-            : "Messages, routine reports and alerts will appear here."}
+            ? "Items you mark done will appear here."
+            : "Reports, alerts and approval requests will appear here."}
         </p>
       </div>
-      {view === "inbox" ? (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            onOpen("new");
-          }}
-        >
-          Write a message
-        </Button>
-      ) : null}
     </div>
   );
 }
 
 function Panes(props: PanesProps) {
   const { open, onOpen, list } = props;
-  const [drafts] = useState(inboxDrafts);
-  const reader = { ...props.reader, drafts };
+  const reader = props.reader;
   const { selected, view, groups, onView, next } = useSelection(props);
   const moves = useMove(props);
   const close = () => {
@@ -254,14 +266,8 @@ function Panes(props: PanesProps) {
   };
   const current = list.items.find((row) => row.id === selected);
   const message = () => {
-    if (selected === "new") {
-      return <NewMessage reader={reader} onOpen={onOpen} />;
-    }
-    if (selected === "settings") {
-      return <InboxSettings reader={reader} onClose={close} />;
-    }
     if (selected === undefined) {
-      return <Empty view={view} onOpen={onOpen} />;
+      return <Empty view={view} />;
     }
     return (
       <Thread
@@ -273,8 +279,7 @@ function Panes(props: PanesProps) {
         onMove={(item) => {
           moves.move(item, next);
         }}
-        onRemoved={next}
-        moving={moves.action.busy}
+        mark={moves.mark}
       />
     );
   };

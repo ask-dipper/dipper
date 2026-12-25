@@ -15,7 +15,11 @@ export interface SliderProps {
 }
 
 const THUMB = 16;
-const TRACK: CSSProperties = { position: "absolute", height: 4, borderRadius: 2 };
+const TRACK: CSSProperties = {
+  position: "absolute",
+  height: 4,
+  borderRadius: "var(--theme-radius-mark)",
+};
 const INPUT: CSSProperties = {
   position: "absolute",
   inset: 0,
@@ -81,9 +85,8 @@ function Track({ at, center, focused }: TrackProps): ReactNode {
           border: "2px solid var(--theme-accent)",
           borderRadius: "50%",
           background: "var(--theme-card)",
-          boxShadow: focused
-            ? "0 0 0 3px color-mix(in srgb, var(--theme-accent) 45%, transparent)"
-            : undefined,
+          // The focus ring every control has (DESIGN.md, "Buttons").
+          outline: focused ? "var(--theme-focus)" : undefined,
         }}
       />
     </>
@@ -101,7 +104,7 @@ export function Slider(props: SliderProps): ReactNode {
   const share = (at: number): number =>
     max > min ? Math.min(1, Math.max(0, (at - min) / (max - min))) : 0;
   return (
-    <div style={{ fontSize: 13 }}>
+    <div style={{ fontSize: "var(--theme-size-label)" }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
         <label htmlFor={id} style={{ color: "var(--theme-text-2)" }}>
           {label}

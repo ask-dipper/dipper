@@ -29,12 +29,12 @@ export function ArchivedPage(props: ArchivedPageProps): ReactNode {
   usePageTitle("Archived");
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-      <h1 className="text-xl font-semibold">This app was archived</h1>
-      <p className="text-sm text-fg-2">
+      <h1 className="text-headline font-semibold">This app was archived</h1>
+      <p className="text-body text-fg-2">
         {by} archived it on{" "}
         <time dateTime={at}>{dayOf(at, props.clock.now, props.clock.timezone)}</time>.
       </p>
-      <Problem text={problem} className="text-sm text-destructive" />
+      <Problem text={problem} className="text-body text-destructive" />
       <div className="mt-2 flex items-center gap-2">
         {canRestore ? (
           <Button type="button" onClick={onRestore} disabled={busy}>

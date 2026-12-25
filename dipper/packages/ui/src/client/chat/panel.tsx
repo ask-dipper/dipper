@@ -23,7 +23,6 @@ import { onDemand } from "../states/on-demand.ts";
 import { LoadingLine } from "../states/skeleton.tsx";
 import { AnsweredQuestions } from "./answered.tsx";
 import type { ChatApi } from "./chat-api.ts";
-import { lastMessage } from "./chat-session.ts";
 import type { ChatOffReason, DraftPreview } from "@dipper/core/browser";
 import { WHY_NO_CHAT } from "../data/chat-off.ts";
 import type { CustomAppPreview } from "@dipper/agent/browser";
@@ -98,8 +97,8 @@ function Empty({ starters: startersFor, onPick }: EmptyProps): ReactNode {
     <div className="flex flex-1 flex-col items-center justify-center gap-5 overflow-y-auto px-6 pb-6 text-center">
       <Pond />
       <div className="flex flex-col gap-1">
-        <p className="text-[18px] font-semibold tracking-tight">What should we dig into?</p>
-        <p className="text-[13.5px] text-fg-2">
+        <p className="text-title font-semibold tracking-tight">What should we dig into?</p>
+        <p className="text-body text-fg-2">
           Ask about your brand’s data, or find an app.
           {starters.length === 0 ? null : " Choose a starter to send it."}
         </p>
@@ -113,12 +112,11 @@ function Empty({ starters: startersFor, onPick }: EmptyProps): ReactNode {
           {starters.map((starter) => (
             <button
               key={starter}
-              data-dipper-next={starter}
               type="button"
               onClick={() => {
                 onPick(starter);
               }}
-              className="group/starter flex items-center gap-2 rounded-xl border bg-card px-3 py-2 text-left text-[13px] text-fg-2 hover:bg-hover hover:text-foreground focus-visible:text-foreground"
+              className="group/starter flex items-center gap-2 rounded-card border bg-card px-3 py-2 text-left text-label text-fg-2 hover:bg-hover hover:text-foreground focus-visible:text-foreground"
               title={starterLabel(starter)}
             >
               <span className="line-clamp-2 min-w-0 flex-1 wrap-anywhere">
@@ -293,10 +291,7 @@ interface TranscriptProps {
   readonly rows: Row[];
 }
 
-const settingDisabled = (chat: ChatController): boolean =>
-  chat.thinking?.disabled === true ||
-  chat.speed?.disabled === true ||
-  chat.approval?.disabled === true;
+const settingDisabled = (chat: ChatController): boolean => chat.approval?.disabled === true;
 
 function liveReply(row: Row, view: ChatController["view"]): boolean {
   if (row.kind === "answer") {
@@ -417,7 +412,6 @@ function Transcript({ api, chat, rows }: TranscriptProps) {
       {view.problem === undefined || view.problem === "" ? null : (
         <ProblemLine
           message={view.problem}
-          retryMessage={lastMessage(view)}
           // While the agent works, only a message that waited for it can be sent again.
           onRetry={
             (view.running && view.unsent === undefined) || settingDisabled(chat)
@@ -444,6 +438,8 @@ interface ComposerProps {
   readonly fresh: number;
   readonly off: ChatOffReason | undefined;
   readonly now?: Date | undefined;
+  /** In Inbox the conversation is part of the page, so no keys open and close it. */
+  readonly inInbox: boolean;
   /** Escape in the ask box with no menu open over it. */
   readonly onEscape: () => void;
 }
@@ -495,15 +491,16 @@ function ComposerDock({
 function ComposerNote({
   starting,
   off,
-}: Pick<ComposerProps, "off"> & { readonly starting: boolean }): ReactNode {
+  inInbox,
+}: Pick<ComposerProps, "off" | "inInbox"> & { readonly starting: boolean }): ReactNode {
   return (
     <p
       role="status"
-      className="mt-2 flex items-center justify-center gap-1.5 text-[12.5px] text-fg-3"
+      className="mt-2 flex items-center justify-center gap-1.5 text-caption text-fg-3"
     >
       {off === undefined ? null : `${WHY_NO_CHAT[off]} It takes no new messages.`}
       {off === undefined && starting ? "Sending your first message…" : null}
-      {off === undefined && !starting ? (
+      {off === undefined && !starting && !inInbox ? (
         <>
           <Kbd>{chatKeys()}</Kbd> opens and closes this panel
         </>
@@ -524,6 +521,7 @@ function Composer({
   fresh,
   off,
   now,
+  inInbox,
   onEscape,
   context,
 }: ComposerProps) {
@@ -560,11 +558,9 @@ function Composer({
         // so does opening or closing a preview, and each ask for a new conversation.
         focusOn={chord ? undefined : [expanded, hasPreview, fresh].join(" ")}
         onEscape={onEscape}
-        model={chat.model}
-        thinking={chat.thinking}
         {...(running ? { onStop: chat.stop } : {})}
       />
-      <ComposerNote starting={starting === true} off={off} />
+      <ComposerNote starting={starting === true} off={off} inInbox={inInbox} />
     </div>
   );
 }
@@ -777,6 +773,8 @@ function useDockedPlan(rows: readonly Row[], conversation: string | undefined) {
   return { transcriptRows, dockedPlan, dismissPlan };
 }
 
+const BESIDE_PREVIEW = "flex min-h-0 w-[440px] max-w-[45vw] shrink-0 flex-col border-r";
+
 function ConversationColumn({
   expanded,
   hasPreview,
@@ -791,6 +789,7 @@ function ConversationColumn({
   fresh,
   off,
   now,
+  inInbox = false,
   onEscape,
 }: Pick<
   ChatPanelProps,
@@ -801,17 +800,12 @@ function ConversationColumn({
   readonly empty: boolean;
   readonly queries: ReturnType<typeof queriesOf>;
   readonly rows: Row[];
+  readonly inInbox?: boolean;
   readonly onEscape: () => void;
 }): ReactNode {
   const { transcriptRows, dockedPlan, dismissPlan } = useDockedPlan(rows, chat.current);
   return (
-    <div
-      className={
-        hasPreview
-          ? "flex min-h-0 w-[440px] max-w-[45vw] shrink-0 flex-col border-r"
-          : column(expanded)
-      }
-    >
+    <div className={hasPreview ? BESIDE_PREVIEW : column(expanded)}>
       {empty ? (
         <Greeting workbook={workbook} chat={chat} starters={starters} />
       ) : (
@@ -832,6 +826,7 @@ function ConversationColumn({
         fresh={fresh ?? 0}
         off={off}
         now={now}
+        inInbox={inInbox}
         onEscape={onEscape}
       />
     </div>
@@ -854,6 +849,7 @@ export function InboxConversation({
       chat={chat}
       api={api}
       off={off}
+      inInbox
       onEscape={onEscape}
     />
   );
@@ -906,7 +902,6 @@ export function ChatPanel(props: ChatPanelProps): ReactNode {
     <aside
       ref={panel}
       aria-label="Ask Dipper"
-      data-dipper-chat={chat.current ?? ""}
       style={edges.style}
       tabIndex={-1}
       onKeyDown={onKeyDown}

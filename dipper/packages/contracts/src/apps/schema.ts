@@ -9,7 +9,6 @@ import { Component } from "./kinds/index.ts";
 import { Name, Title } from "./kinds/parts.ts";
 import { Color, Icon } from "./look.ts";
 import { AppId } from "./id.ts";
-import { AppDocument } from "./document.ts";
 import { Workbook, OutputInfo } from "./workbook.ts";
 import { CustomApp } from "./custom.ts";
 
@@ -224,23 +223,6 @@ export function inputRefProblem(
     : `needs .start or .end, since ${name} is a date range`;
 }
 
-/** A note pinned to a sketch's component, or to its page (concept/apps.md#sketches). */
-export const Callout = Type.Object(
-  {
-    id: Name,
-    on: Type.Optional({
-      ...Name,
-      description: "The component it is pinned to. Left out, it is pinned to the page.",
-    }),
-    text: Type.String({ minLength: 1, maxLength: 280, description: "What the note says." }),
-    by: Type.Optional(
-      Type.String({ minLength: 1, description: "Who wrote it: an email, or Dipper." }),
-    ),
-  },
-  strict,
-);
-export type Callout = Static<typeof Callout>;
-
 // Layout (concept/apps.md#layout): components on a grid, or one that fills the page.
 
 const Layout = Type.Union([
@@ -315,24 +297,10 @@ export const App = Type.Object(
         },
       ),
     ),
-    sketch: Type.Optional(
-      Type.Boolean({
-        description:
-          "True while the app is a sketch: it shows a page's shape without its data, with placeholders in place of datasets (concept/apps.md#sketches).",
-      }),
-    ),
-    callouts: Type.Optional(
-      Type.Array(Callout, {
-        maxItems: 40,
-        description:
-          "Notes pinned to a sketch's components or to its page, shown only while the app is a sketch (concept/apps.md#sketches).",
-      }),
-    ),
     inputs: Type.Optional(Type.Record(Type.String(), Input)),
     datasets: Type.Optional(Type.Record(Type.String(), Dataset)),
     workbook: Type.Optional(Workbook),
     custom: Type.Optional(CustomApp),
-    document: Type.Optional(AppDocument),
     layout: Layout,
   },
   strict,

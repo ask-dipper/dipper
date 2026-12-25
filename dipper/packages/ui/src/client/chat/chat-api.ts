@@ -15,7 +15,7 @@ import { reportChatRefused } from "../data/change-signal.ts";
 import { hasCode } from "../data/load.ts";
 import type { Message } from "../page-chat.ts";
 import type { EditableApp, Look } from "./answer-tools.ts";
-import { placesOf, type Named, type Places } from "./chat-catalog.ts";
+import { placesOf, type Places } from "./chat-catalog.ts";
 import {
   ChatStatus,
   ConversationDetail,
@@ -26,8 +26,6 @@ import {
   type Answer,
   type PageContext,
   type ApprovalMode,
-  type Speed,
-  type ThinkingLevel,
 } from "@dipper/agent/browser";
 
 interface OutgoingMessage extends Message {
@@ -47,11 +45,10 @@ export interface Watcher {
   readonly onDrop: (closed: boolean) => void;
 }
 
-/** One setting of a conversation to change. The server takes one at a time. */
-export type ConversationSetting =
-  | { readonly speed: Speed }
-  | { readonly thinking: ThinkingLevel }
-  | { readonly approval: ApprovalMode };
+/** A change to the conversation's approval mode. */
+export interface ConversationSetting {
+  readonly approval: ApprovalMode;
+}
 
 /** A thumbs up or down, with what the person wrote about it. */
 interface NewRating {
@@ -76,12 +73,7 @@ export interface ChatApi extends Pick<
   /** Whether there is a chat, why not, and what a new conversation can have. */
   readonly status: () => Promise<ChatStatus>;
   readonly list: () => Promise<ConversationSummary[]>;
-  readonly create: (options?: {
-    readonly model?: string;
-    readonly speed?: Speed;
-    readonly thinking?: ThinkingLevel;
-    readonly approval?: ApprovalMode;
-  }) => Promise<ConversationSummary>;
+  readonly create: (options?: { readonly approval?: ApprovalMode }) => Promise<ConversationSummary>;
   readonly change: (id: string, setting: ConversationSetting) => Promise<void>;
   readonly get: (id: string, signal?: AbortSignal) => Promise<ConversationDetail>;
   /** One shown answer from a conversation, for its standalone PNG page. */
@@ -106,7 +98,6 @@ export interface ChatApi extends Pick<
   readonly metrics: () => Promise<readonly Metric[]>;
   /** The apps and hubs the person can open, for the ask box's @ menu. */
   readonly places: () => Promise<Places>;
-  readonly people: () => Promise<readonly Named[]>;
   /** The skills the person can run, for the ask box's / menu. */
   readonly skills: () => Promise<readonly SkillSummary[]>;
   /** A PNG of the answer a call made. */
@@ -126,7 +117,7 @@ const readStatus = async (): Promise<ChatStatus> =>
 let reading: Promise<ChatStatus> | undefined;
 
 /**
- * Whether chat is set up, reads images, and offers faster speeds, read once and shared by everything
+ * Whether chat is set up, and reads images, read once and shared by everything
  * that asks, until Settings changes it, the person comes back to the tab (`forgetStatus`), or a new
  * page loads, as when switching people. A read that failed is asked again, and so is chat that was off, which an admin may have
  * turned on elsewhere.
@@ -252,10 +243,6 @@ export const chatApi: ChatApi = {
   places: async () => {
     const [apps, hubs] = await Promise.all([api.listApps(), api.listHubs()]);
     return placesOf(apps, hubs);
-  },
-  people: async () => {
-    const directory = await api.inboxPeople();
-    return directory.people.map(({ handle }) => ({ id: handle.slice(1), title: handle.slice(1) }));
   },
   skills: api.listSkills,
   answerPng: async (id, callId) =>

@@ -110,7 +110,7 @@ it("flags a heading with no card under it", () => {
   expect(notes.get("Notes")?.[0]).toContain("above the cards it names");
 });
 
-it("says nothing of a page one component fills, or a document", () => {
+it("says nothing of a page one component fills", () => {
   const fill = chart("revenue", { x: 0, y: 0, w: 12, h: 22 });
   expect([...reviewLayout({ id: "a", title: "A", layout: { fill } })]).toEqual([]);
 });

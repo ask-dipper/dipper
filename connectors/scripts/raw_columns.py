@@ -1,154 +1,68 @@
-"""Check that dbt sources declare the raw columns ingestion writes.
+"""Build the raw columns that transformations reads from ingestion's snapshots.
 
 Ingestion owns raw tables. Its schema snapshots
 (``packages/ingestion/tests/fixtures/raw_schema/<source>.json``) list every
 column it declares, and a package test keeps them equal to the declarations.
-The transformations source-field inventory (``source_fields.json``) lists the
-columns each toolkit dbt source declares, and the transformations model checks
-keep it equal to the source YAML. Comparing the two committed JSON files links
-ingestion to dbt without importing either package or parsing YAML.
+This script writes each one's name and SQL type, by source and table, to
+``raw_columns.json`` in the transformations package, so a raw column is
+declared once, in ingestion. The model checks hold each toolkit dbt source to
+that file, and the client check builds its empty raw tables from it.
 
-For each table a dbt source declares, the column names must equal the names
-ingestion declares for that table. dlt's own ``_dlt_*`` columns are ignored.
-Ingestion tables no dbt source reads are not checked.
-
-Run from anywhere: ``python3 scripts/raw_columns.py [root]``.
+Run from anywhere: ``python3 scripts/raw_columns.py [--write] [root]``.
 """
 
 import json
 import sys
-from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import cast
 
-INVENTORY = Path(
-    "packages/transformations/src/analytics_transformations/source_fields.json"
-)
+from generated import main
+
+COLUMNS = "packages/transformations/src/analytics_transformations/raw_columns.json"
 SNAPSHOTS = Path("packages/ingestion/tests/fixtures/raw_schema")
-# Ingestion source name -> the snapshot that holds its tables, written by
-# ingestion's tests/test_raw_schema.py, so no source is listed here.
-SNAPSHOT_INDEX = Path("packages/ingestion/tests/fixtures/raw_schema_sources.json")
-PREFIX = "source.analytics_toolkit."
+# dlt type -> the type its column has in a local raw file.
+TYPES = {"timestamp": "timestamp with time zone"} | {
+    name: name for name in ("text", "bigint", "double", "bool", "date", "json")
+}
+# The columns dlt adds to a table, and to one it unpacks from a parent's list.
+ROOT = {"_dlt_id": "text", "_dlt_load_id": "text"}
+CHILD = {
+    "_dlt_id": "text",
+    "_dlt_list_idx": "bigint",
+    "_dlt_parent_id": "text",
+    "_dlt_root_id": "text",
+}
 
-# dbt source name -> why ingestion has no static column declaration for it.
-NOT_COVERED: dict[str, str] = {}
-
-Inventory = Mapping[str, Sequence[str]]
-Snapshots = Mapping[str, Mapping[str, Sequence[str]]]
-
-
-def compare(
-    inventory: Inventory,
-    snapshots: Snapshots,
-    covered: Mapping[str, str],
-    not_covered: Mapping[str, str],
-) -> list[str]:
-    """Differences between dbt-declared and ingestion-declared column names."""
-    declared: dict[str, dict[str, set[str]]] = {}
-    for key, names in inventory.items():
-        if not key.startswith(PREFIX):
-            raise ValueError(f"{key}: expected a toolkit source id")
-        source, table = key.removeprefix(PREFIX).split(".", 1)
-        declared.setdefault(source, {})[table] = set(names)
-    # A source in both maps is still compared: an excuse must not hide a snapshot.
-    problems = [
-        f"{source}: mapped to a snapshot and listed as not covered; "
-        "remove one in scripts/raw_columns.py"
-        for source in sorted(covered.keys() & not_covered.keys())
-    ]
-    excused = not_covered.keys() - covered.keys()
-    for source, tables in sorted(declared.items()):
-        if source in excused:
-            continue
-        if source not in covered:
-            problems.append(
-                f"{source}: dbt source has no ingestion snapshot; declare its "
-                "columns in ingestion, or list it as not covered in "
-                "scripts/raw_columns.py"
-            )
-            continue
-        snapshot = snapshots.get(covered[source])
-        if snapshot is None:
-            problems.append(
-                f"{source}: ingestion snapshot {covered[source]}.json is missing"
-            )
-            continue
-        for table, names in sorted(tables.items()):
-            if table not in snapshot:
-                problems.append(
-                    f"{source}.{table}: dbt declares a table ingestion does not write"
-                )
-                continue
-            dbt = {name for name in names if not name.startswith("_dlt_")}
-            raw = {name for name in snapshot[table] if not name.startswith("_dlt_")}
-            problems.extend(
-                f"{source}.{table}.{name}: declared by dbt, not written by ingestion"
-                for name in sorted(dbt - raw)
-            )
-            problems.extend(
-                f"{source}.{table}.{name}: written by ingestion, not declared by dbt"
-                for name in sorted(raw - dbt)
-            )
-    return problems
+Hints = dict[str, object]
+Tables = dict[str, dict[str, Hints]]
 
 
-def _read(path: Path) -> dict[str, object]:
-    value = cast(object, json.loads(path.read_text()))
-    return _object(value, path)
+def sql_type(place: str, hints: Hints) -> str:
+    kind = hints.get("data_type")
+    if kind == "decimal":
+        return f"decimal({hints['precision']}, {hints['scale']})"
+    if not isinstance(kind, str) or kind not in TYPES:
+        raise ValueError(f"{place}: name the SQL type of {kind!r} in raw_columns.py")
+    return TYPES[kind]
 
 
-def _object(value: object, path: Path) -> dict[str, object]:
-    if not isinstance(value, dict):
-        raise ValueError(f"{path}: expected a JSON object")
-    return cast(dict[str, object], value)
+def table_columns(place: str, table: str, columns: dict[str, Hints]) -> dict[str, str]:
+    own = {name: sql_type(f"{place}.{name}", hints) for name, hints in columns.items()}
+    if table.startswith("_dlt_"):
+        return own
+    return own | (CHILD if "__" in table else ROOT)
 
 
-def _text(value: object, path: Path) -> str:
-    if not isinstance(value, str):
-        raise ValueError(f"{path}: expected a snapshot name")
-    return value
-
-
-def _names(value: object, path: Path) -> list[str]:
-    if not isinstance(value, list):
-        raise ValueError(f"{path}: expected a list of column names")
-    items = cast(list[object], value)
-    if not all(isinstance(item, str) for item in items):
-        raise ValueError(f"{path}: expected a list of column names")
-    return cast(list[str], items)
-
-
-def problems(root: Path) -> list[str]:
-    """Compare the committed artifacts under the repository ``root``."""
-    path = root / INVENTORY
-    inventory = {key: _names(names, path) for key, names in _read(path).items()}
-    snapshots: dict[str, dict[str, list[str]]] = {}
-    for snapshot in sorted((root / SNAPSHOTS).glob("*.json")):
-        tables = _read(snapshot)
-        snapshots[snapshot.stem] = {
-            table: list(_object(columns, snapshot)) for table, columns in tables.items()
+def build(root: Path) -> dict[str, str]:
+    found = {
+        path.stem: {
+            table: table_columns(f"{path.stem}.{table}", table, columns)
+            for table, columns in cast(Tables, json.loads(path.read_text())).items()
         }
-    index = root / SNAPSHOT_INDEX
-    covered = {source: _text(name, index) for source, name in _read(index).items()}
-    return compare(inventory, snapshots, covered, NOT_COVERED)
-
-
-def main() -> None:
-    if len(sys.argv) > 2:
-        print("Usage: raw_columns.py [root]", file=sys.stderr)
-        sys.exit(2)
-    root = Path(sys.argv[1]) if len(sys.argv) == 2 else Path(__file__).parent.parent
-    found = problems(root)
-    for problem in found:
-        print(problem, file=sys.stderr)
-    if found:
-        print(
-            "Raw columns differ between ingestion and dbt sources; change both "
-            "sides together (see packages/ingestion/README.md#raw-schema-snapshots)",
-            file=sys.stderr,
-        )
-        sys.exit(1)
+        for path in (root / SNAPSHOTS).glob("*.json")
+    }
+    return {COLUMNS: json.dumps(found, indent=1, sort_keys=True) + "\n"}
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main("raw_columns.py", build, sys.argv[1:]))

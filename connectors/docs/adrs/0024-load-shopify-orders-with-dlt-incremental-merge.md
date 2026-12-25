@@ -9,7 +9,7 @@ are read by update window, with no cursor, lookback or reconciliation.
 Accepted on 2026-10-14. Amends
 [0017](0017-ingest-data-with-dlt.md) for custom sources. Replaces
 the extraction design of the
-[raw ingestion specification](../specs/20261009-shopify-raw-ingestion.md) with the dlt rebuild described below.
+[raw ingestion specification](../../packages/ingestion/docs/sources/shopify-orders-fields.md) with the dlt rebuild described below.
 
 ## Context
 

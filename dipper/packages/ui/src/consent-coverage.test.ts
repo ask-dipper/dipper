@@ -17,7 +17,6 @@ const DEVELOPER_DESCRIBED = new Set([
   "draft",
   "function",
   "home",
-  "lake",
   "metric",
   "model",
   "person",

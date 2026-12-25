@@ -140,8 +140,8 @@ function StoreHeader({
   return (
     <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-semibold">Store performance</h1>
-        <p className="mt-1 text-sm text-fg-2">September 15–28, 2026</p>
+        <h1 className="text-headline font-semibold">Store performance</h1>
+        <p className="mt-1 text-body text-fg-2">September 15–28, 2026</p>
       </div>
       <div role="group" aria-label="Channel" className="flex rounded-control bg-sunken p-1">
         {channels.map((name, i) => (
@@ -149,7 +149,7 @@ function StoreHeader({
             key={name}
             type="button"
             aria-pressed={channel === i}
-            className="rounded-control px-3 py-1.5 text-sm text-fg-2 aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-card"
+            className="rounded-control px-3 py-1.5 text-body text-fg-2 aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-card"
             onClick={() => {
               filter(i);
             }}
@@ -190,11 +190,11 @@ function Example({ compared = false }: { readonly compared?: boolean }) {
               <PageProvider value={page}>{drawSeries(chart).view}</PageProvider>
             </PageChatProvider>
           </div>
-          <p className="mt-4 text-sm text-fg-2">
+          <p className="mt-4 text-body text-fg-2">
             Select a day, then choose what to ask. Try the September 24 spike, beside a press
             mention.
           </p>
-          <p className="mt-2 text-xs text-fg-3">
+          <p className="mt-2 text-caption text-fg-3">
             Sample store · Replies compare daily totals locally. No live AI or customer data.
           </p>
         </div>

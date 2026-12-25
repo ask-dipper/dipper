@@ -155,7 +155,7 @@ function LayerTabs({
               href={href}
               aria-current={here ? "page" : undefined}
               className={cn(
-                "relative inline-flex h-8 items-center gap-2 rounded-full px-3 text-[13px] font-medium outline-none transition-colors duration-150 focus-visible:ring-[3px] focus-visible:ring-ring motion-safe:active:scale-[0.98]",
+                "relative inline-flex h-8 items-center gap-2 rounded-full px-3 text-label font-medium transition-colors motion-safe:active:scale-[0.98]",
                 here ? "text-foreground" : "text-fg-2 hover:bg-hover hover:text-foreground",
               )}
             >
@@ -172,7 +172,7 @@ function LayerTabs({
         })}
       </nav>
       {action === undefined ? (
-        <p className="ml-auto text-[12.5px] text-fg-3">
+        <p className="ml-auto text-caption text-fg-3">
           Only developers see models, staging, and raw tables
         </p>
       ) : (
@@ -252,7 +252,7 @@ export function LayerOf<T extends { readonly name: string }>(props: LayerOfProps
   }
   return named === undefined ? (
     <LayerLine layer={layer} action={action}>
-      {typeof none === "string" ? <p className="text-[13.5px] text-fg-2">{none}</p> : none}
+      {typeof none === "string" ? <p className="text-body text-fg-2">{none}</p> : none}
     </LayerLine>
   ) : (
     <NotHerePage reason={reason} action={back} />

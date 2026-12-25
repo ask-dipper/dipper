@@ -2,7 +2,7 @@
 
 An app is an `app.yaml` file in the client repo. It declares [datasets and inputs](datasets.md) and lays out components that bind to them.
 
-A [spreadsheet app](spreadsheets.md), [document app](documents.md), or [custom app](custom-apps.md) uses the app shell and access rules. A spreadsheet's workbook fills the page below the header; a document renders its ordered blocks in reading, notebook, or presentation mode; a custom app renders isolated custom code, shared operational tables, and on-demand Python. The layout and components below describe grid apps.
+A [spreadsheet app](spreadsheets.md) or [custom app](custom-apps.md) uses the app shell and access rules. A spreadsheet's workbook fills the page below the header; a custom app renders isolated custom code, shared operational tables, and on-demand Python. The layout and components below describe grid apps.
 
 ## App file
 
@@ -89,7 +89,7 @@ A flat list of components on a grid of 12 columns and 20-pixel rows. Each compon
 - Cmd/Ctrl+Z, and Undo in the app's heading beside Review, undo the person's own most recent change. Review still undoes any one change ([edit lifecycle](edit-lifecycle.md)).
 - When the grid is narrow, the components stack in one column, in the file's order, at their own heights.
 - A move or a resize always applies on top of someone else's edit, since placing can't fail, so edits made at the same time compose, and undo works through the op log.
-- Ops and Pi Durable already handle edits made at the same time, so there is no shared-editing library such as Yjs or Automerge.
+- Ops and draft versions already handle edits made at the same time, so there is no shared-editing library such as Yjs or Automerge.
 - An app can instead fill the page with one component, which has no `at`. It has nothing to drag or resize, but editing turns on all the same for its [hand edits](#hand-edits).
 
 ## Hand edits
@@ -438,37 +438,6 @@ A dynamic summary is a component whose text an AI model writes from the app's ot
 - **Cost and failure.** Each answer counts toward the client's monthly AI amount ([caps](models-and-usage.md#caps)). Dipper checks access and the limits, the workspace's and that of the person it runs as, before it asks the model, runs overlapping requests for one view once, and keeps the last result when a request fails. An export reads the saved result and never asks the model.
 - **Commands.** `app.summary` shows a summary, asking the model when it is missing or due, or at once with `refresh: true`. `app.summary.get` reads the saved result without asking the model. The in-app agent and an external connection have neither command: they can add or change the component with `app.edit`, but can't read or refresh its text. Writing an answer needs the web server. Without it, the CLI only reads a saved one.
 - **The prompt isn't private.** Anyone who can open the app can read the component's settings.
-
-## Sketches
-
-A sketch is an app whose components show the shape of a page without its data, so a person can react to a layout in seconds before anyone pays for real queries. It is an ordinary app file that sets `sketch: true`, uses the same components, layout, and ops, and becomes a real app one component at a time.
-
-```yaml
-id: weekly-sales
-title: Weekly sales
-sketch: true
-owner: sam@acme.com
-layout:
-  - { id: rev, type: kpi, at: { x: 0, y: 0, w: 3, h: 8 }, title: Net revenue, placeholder: { wants: [sales.net_revenue] } }
-  - { id: ret, type: kpi, at: { x: 9, y: 0, w: 3, h: 8 }, title: Return rate, placeholder: { wants: [returns.rate] } }
-  - id: chan
-    type: bar
-    at: { x: 8, y: 8, w: 4, h: 18 }
-    title: Net revenue by channel
-    horizontal: true
-    placeholder: { wants: [sales.net_revenue, orders.sales_channel], categories: [Online store, Amazon, Wholesale, Retail] }
-callouts:
-  - { id: c1, on: chan, text: "Wholesale includes the Nordstrom pilot.", by: sam@acme.com }
-```
-
-- **Placeholders.** A component with `placeholder` in place of a `dataset` draws its kind's shape with no numbers: a KPI's value and change, a chart's marks, and a table's number cells are pale bars or shapes in the faintest hatch, and its axes have no values. Its title, its legend, its column headers, and the `categories` it lists draw as written, since labels are what a person reacts to. A shape is the same each time the page opens, picked from the component's id, so it doesn't look like it is loading. A placeholder never draws a number that could pass for a real one.
-- **`wants`** names the model's members the component will show once it is real: its measures, and any dimension it splits by or lists. It can be left out while the idea is still loose. A member the person can't see, or the model doesn't have, makes the component a **gap**: an amber dashed border and "Needs a metric", which names the missing members on hover. Otherwise the component is ready, with a "Ready" chip.
-- **The Sketch badge** sits beside the app's title, with "No numbers on this page are real". Opening it says how many components are ready and how many are gaps, with "Promote all" for an editor and, while editing, a way to add a callout to the page. A view without the app's heading, such as one in a chat, says the same on a line under the title. Once any component is real the badge and that line go, in a draft or a published app, and the page only counts the placeholders left, each still drawn as a placeholder. A sketch wears the badge wherever it is listed, and the agent never quotes one as an answer.
-- **Callouts** are notes pinned to a component (`on`) or to the page, drawn as sticky notes that overlap their card's corner. The agent adds them to explain a choice or name a gap, and editors add, change, and remove them by hand or by asking. Each says who wrote it. They show only on a sketch: a callout on a promoted component leaves with its placeholder, and the rest leave when the app stops being a sketch.
-- **Sharing.** A sketch is published like any app, so everyone its access allows can open it and say whether it is what they want. For now they reply in chat or to its owner. Comments from viewers on a callout come later.
-- **Sketching** is fast because nothing is queried. The agent adds one component at a time with `app.edit`, each with a placeholder, and the draft shows each as it lands, so a person watches the page lay out and can redirect it partway. The check after each change reads the layout and the gaps, not rows ([checking an edit](agent-runtime.md#checking-an-edit)).
-- **Promoting** turns a placeholder into a real component: the agent writes the dataset its `wants` describe and binds the component to it, as any edit, in the draft, checked as usual. A gap can't be promoted until its metric exists, and its "Needs a metric" offers to [draft one](metrics.md). "Promote" on a component's card and "Promote all" on the badge ask the agent in the chat, which promotes the ready components and leaves the gaps. A publish with no placeholder left drops `sketch: true`, so the sketch becomes the app instead of being thrown away. An app can also go live with some placeholders still in it: an editor turns the sketch off from the settings menu, the badge goes, and each remaining placeholder draws as a labeled gap until its metric exists.
-- A component can't set both `placeholder` and `dataset`, and only an app with `sketch: true`, or one turned off with placeholders left, takes `placeholder`.
 
 ## Hubs
 

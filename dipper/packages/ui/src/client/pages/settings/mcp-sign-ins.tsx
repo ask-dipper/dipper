@@ -1,6 +1,6 @@
 // MCP sign-ins, where everyone signs in to the workspace's MCP servers as themselves and may
 // tighten what the servers' tools do in their own chats and routines (concept/mcp-servers.md).
-import { changedUses, type McpServerView } from "@dipper/core/browser";
+import type { McpServerView } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { useAction } from "../../data/action.ts";
@@ -24,7 +24,7 @@ export function McpSignInsSection({ api }: { readonly api: McpApi }): ReactNode 
         <Loaded load={load}>
           {({ servers }) =>
             servers.length === 0 ? (
-              <p className="px-5 py-6 text-[13.5px] text-fg-3">
+              <p className="px-5 py-6 text-body text-fg-3">
                 The workspace has no MCP servers yet. A developer or an admin can add one.
               </p>
             ) : (
@@ -86,8 +86,8 @@ function OwnServer({
   const { state } = server.status;
   const edited = useEditedUses(server.mine, {
     save: async (change) => api.setMcpChoice(server.id, change),
-    onSaved: (change) => {
-      patch(server.id, (now) => ({ ...now, mine: changedUses(now.mine, change) }));
+    keep: (edit) => {
+      patch(server.id, (now) => ({ ...now, mine: edit(now.mine) }));
     },
     onSettled: onChanged,
   });

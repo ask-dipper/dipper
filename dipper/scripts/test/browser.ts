@@ -167,6 +167,8 @@ export async function openBrowser(options: BrowserOptions): Promise<BrowserSessi
   const context = page.context();
 
   const signInAs = async (email: string) => {
+    // Leave the last person's page first, so nothing it still asks for goes out signed out.
+    await page.goto("about:blank");
     await context.clearCookies();
     await context.addCookies([
       { name: "e2e_user", value: encodeURIComponent(email), url: origin, httpOnly: true },

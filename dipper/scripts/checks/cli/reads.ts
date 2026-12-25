@@ -8,7 +8,6 @@ const BY_OWNER: Readonly<Record<string, readonly string[]>> = {
   FeedbackStore: ["rated", "review"],
   HomeMetricStore: ["all", "get", "getRange"],
   HomeMirror: ["close", "get", "refreshedAt"],
-  HomeOfferStore: ["list"],
   McpChoiceStore: ["list"],
   McpVault: ["get"],
   PinStore: ["list"],
@@ -26,7 +25,7 @@ const BY_OWNER: Readonly<Record<string, readonly string[]>> = {
   // Answered by another service.
   AiCatalog: ["find", "known"],
   CheckJob: ["latest"],
-  Conversations: ["seesImages", "thinking"],
+  Conversations: ["seesImages"],
   DagsterReads: ["assets", "jobs"],
   HistoryTrims: ["finishedTrimApplies", "latestTrim", "trimRevisions"],
   Invites: ["signedIn"],

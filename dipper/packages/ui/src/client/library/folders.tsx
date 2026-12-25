@@ -153,15 +153,12 @@ function FolderRow({ folder, context }: { folder: Folder; context: RowContext })
           aria-expanded={open}
           aria-controls={id}
           onClick={toggle}
-          className={cn(
-            "flex min-w-0 items-center gap-2 rounded-sm text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring",
-            WHOLE_ROW,
-          )}
+          className={cn("flex min-w-0 items-center gap-2 rounded-chip text-left", WHOLE_ROW)}
         >
-          <span data-title className="truncate text-[14px] font-semibold text-foreground">
+          <span data-title className="truncate text-body font-semibold text-foreground">
             {folder.name}
           </span>
-          <span className="shrink-0 text-[12.5px] text-fg-3 tabular-nums">
+          <span className="shrink-0 text-caption text-fg-3 tabular-nums">
             {counted(folder.apps.length, "app")}
           </span>
           <ChevronRightIcon

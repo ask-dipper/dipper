@@ -56,7 +56,7 @@ export const EditorList: Story = {};
 
 const REVIEW = "Monthly business review";
 
-/** A document copied each month, kept in one folder, and another folder with one app. */
+/** An app copied each month, kept in one folder, and another folder with one app. */
 const FOLDERED = [
   ...SAMPLE_APPS.map((app) => (app.id === "returns" ? { ...app, folder: "Operations" } : app)),
   ...["September", "October", "November"].map((month, index) =>

@@ -13,7 +13,12 @@ it("says when a deleted app's rows are left behind", async () => {
   const answer = { ok: true, result: { app: "crm", rowsLeft: "Its rows are still there." } };
   globalThis.fetch = async () => Promise.resolve(Response.json(answer));
   const ignore = (): void => undefined;
-  const callbacks = { onChanged: ignore, onPinned: ignore, onArchived: ignore };
+  const callbacks = {
+    onSet: async () => Promise.resolve(),
+    onChanged: ignore,
+    onPinned: ignore,
+    onArchived: ignore,
+  };
   const onClose = vi.fn();
   render(
     <MenuDialog

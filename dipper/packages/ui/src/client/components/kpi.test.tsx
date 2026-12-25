@@ -9,7 +9,7 @@ it("replaces the reserved caption with an explanation when the comparison has no
     <Kpi {...props} compared={{ label: "target", value: undefined }} />,
   );
   rerender(<Kpi {...props} compared={{ label: "target", value: null }} />);
-  expect(container.querySelector("p.text-xs")?.textContent).toBe("No data for target");
+  expect(container.querySelector("p.text-caption")?.textContent).toBe("No data for target");
   expect(container.querySelector('[data-slot="change"]')?.childElementCount).toBe(0);
 });
 
@@ -24,14 +24,14 @@ for (const dates of [false, true]) {
       />
     );
     const { container, rerender } = render(tile(undefined));
-    const caption = container.querySelector("p.text-xs");
+    const caption = container.querySelector("p.text-caption");
     const pending = caption?.textContent;
     expect(caption?.querySelector('[aria-hidden="true"]')?.textContent).toContain(
       "vs. weekly target",
     );
     expect(container.querySelector('[data-slot="change"]')?.childElementCount).toBe(0);
     rerender(tile(500));
-    expect(container.querySelector("p.text-xs")?.textContent).toBe(pending);
+    expect(container.querySelector("p.text-caption")?.textContent).toBe(pending);
     expect(caption?.querySelector('[aria-hidden="true"]')).toBeNull();
     expect(container.querySelector('[data-slot="change"]')?.childElementCount).toBeGreaterThan(0);
   });

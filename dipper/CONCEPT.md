@@ -4,13 +4,36 @@ This file is the overview and index. Details live in the files listed under [Spe
 
 The spec describes Dipper as it is built today. New work is one self-contained feature at a time, added here when it is designed ([how Dipper grows](#how-dipper-grows)).
 
+## What Dipper is for
+
+Dipper brings your company's data together, turns it into something useful and sends it where it's needed.
+
+Every use of Dipper is that one job, in three steps:
+
+1. **Bring in.** Load data from the tools a company uses, or connect tables it already has.
+2. **Shape.** Turn it into tables, metrics, forecasts, and scores that mean the same thing everywhere.
+3. **Send out.** Put the result where someone, or something, acts on it: a dashboard, a spreadsheet, an alert, an answer in chat, or another tool.
+
+Business intelligence is one use: orders come in, become models and metrics, and go out as charts. Another is churn: customer history comes in, becomes a score for each customer, and goes out to the email tool. The two differ only in what they shape and where it goes. They share the loads, definitions, schedules, access rules, approvals, and history. That makes Dipper closer to an operating system for a company than to a BI tool, and those shared parts are the product.
+
+### Where each step stands
+
+| Step | Built | Not built |
+|---|---|---|
+| Bring in | [Connectors](concept/connectors.md), a client's own pipes, and [tables a client already has](concept/data-stack.md#who-runs-the-stack) | Files from chat as data, and pushed data |
+| Shape | dbt models, [metrics](concept/metrics.md), and [functions](concept/functions.md) in Python | A function's result written to the warehouse, such as a score for each customer |
+| Send out, to people | [Apps](concept/apps.md) and their exports, [chat](concept/chat.md), [alerts](concept/alerts.md), [routines](concept/routines.md), the [Inbox](concept/inbox.md), and Claude or ChatGPT | Slack |
+| Send out, to other tools | One tool call at a time to a [connected service](concept/mcp-servers.md), from chat or a routine, within the limits the workspace sets | Sending a table's rows to a tool on a schedule |
+
+So the churn example doesn't work from end to end yet. The [roadmap](#roadmap) says what is missing.
+
 ## Overview
 
-Dipper is a text-native, agent-first BI platform for small Shopify brands. Each client owns its reporting models, semantic layer, and apps. Dipper reads through Cube. Dipper includes [Dipper Connectors](../connectors/README.md), a standard library for loading and staging data. Clients with existing reporting tables don’t have to use it.
+Dipper is a text-native, agent-first data platform. Its first clients are small Shopify brands. Each client owns its data models, metric definitions, and apps. Dipper reads through Cube. Dipper includes [Dipper Connectors](../connectors/README.md), a standard library for loading and staging data. Clients with existing reporting tables don’t have to use it.
 
-Two modalities:
+People work with it in two ways:
 
-- **Analyze:** conversational analytics through a chat panel available on every page, plus Claude, ChatGPT, or any other MCP client. Every answer produces a dataset and a visual. There is no separate Analyze view.
+- **Chat:** asking questions and getting work done in a panel available on every page, plus Claude, ChatGPT, or any other MCP client. An answer about data produces a dataset and a visual.
 - **Apps:** dashboards and any other interface connected to the warehouse, laid out on a 12-column grid. Apps can optionally be grouped into **hubs**, shown as tabs with shared filters.
 
 Expected usage: client staff open Dipper on a laptop or desktop for regular dashboards and often ask questions from Claude or similar chat apps with Dipper connected.
@@ -34,13 +57,13 @@ Principles:
 
 ## Concepts
 
-Everything in Dipper is made of eleven things, defined in the [glossary](GLOSSARY.md#concepts): dataset, metric, task, workflow, run, routine, connector, component, app, conversation, and context.
+Everything in Dipper is made of ten things, defined in the [glossary](GLOSSARY.md#concepts): dataset, metric, task, run, routine, connector, component, app, conversation, and context.
 
-A task is one thing Dipper can do. A workflow joins tasks. A run is one time a task, a workflow, or a data stack job was done. A routine says when to do it, and as whom. Metrics aren't tasks: one query asks for many metrics at once.
+A task is one thing Dipper can do. A run is one time a task or a data stack job was done. A routine says when to do it, and as whom. Metrics aren't tasks: one query asks for many metrics at once.
 
 Alert, skill, and function are everyday words for kinds of these. An [alert](concept/alerts.md) is a routine that sends a message when a condition turns true, a [skill](concept/skills.md) is a task written in plain English, and a [function](concept/functions.md) is a task written in Python. Until the glossary's _Today_ lines for them are gone, each works as its own page says.
 
-Two things apply to all eleven. **State** is every version of every item, which Git keeps, and every run that changes something, waits, or is scheduled. **Coordination** is who can do what, who approves it, and within what limits: [access](concept/access.md), [approvals](concept/commands.md), and [drafts](concept/edit-lifecycle.md).
+Two things apply to all ten. **State** is every version of every item, which Git keeps, and every run that changes something, waits, or is scheduled. **Coordination** is who can do what, who approves it, and within what limits: [access](concept/access.md), [approvals](concept/commands.md), and [drafts](concept/edit-lifecycle.md).
 
 ## Architecture
 
@@ -49,7 +72,7 @@ Two things apply to all eleven. **State** is every version of every item, which 
 | Surfaces | Web UI (React and Vite on a small Node server, shadcn), CLI, external MCP | Thin adapters over commands |
 | Commands | TypeScript + TypeBox | One definition of every action, including role checks |
 | Identity | Better Auth | Sign-in for the UI and OAuth for external MCP, with one set of roles and groups |
-| Agent | Pi Durable | Chat, drafts, multiplayer |
+| Agent | Pi Durable | Chat, shared by everyone in it |
 | Functions | Python (pandas, SciPy, statsmodels, scikit-learn) | Saved Python on governed data: nine for statistics that ship with Dipper, and the brand's own |
 | AI models | pi-ai: my ChatGPT subscription locally; for clients, DeepSeek on Fireworks, Claude on the Anthropic API, or any provider an admin adds that takes OpenAI's or Anthropic's request format | The in-app agent's AI model, metered against monthly caps for the workspace and each person |
 | Semantic layer | Cube | Metrics, joins, result cache, and each metric's definition; terms not modeled yet in a YAML file |
@@ -82,7 +105,6 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Evals](concept/evals.md) | Checked questions I run from time to time: what they check, how they run, what a failing comparison means |
 | Apps | [Datasets and inputs](concept/datasets.md) | Cube and derived datasets; typed inputs |
 | | [Apps and hubs](concept/apps.md) | The app file, layout tree, governed components, hubs, archive, headless rendering, exports |
-| | [Document apps](concept/documents.md) | Narrative reviews and interactive notebooks with prose and live governed components |
 | | [Spreadsheet apps](concept/spreadsheets.md) | Workbooks, Ask Dipper, warehouse tabs, named ranges and review |
 | | [Custom apps](concept/custom-apps.md) | Full-page bespoke UI, isolated runtime, shared app tables, on-demand Python, and host-owned approvals |
 | | [Custom components](concept/custom-components.md) | A card in a grid app drawn by its own code, with the app's data, filters, and downloads |
@@ -92,10 +114,10 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Access](concept/access.md) | Roles (viewer, editor, developer, admin), groups, `access.yaml`, column rules in Cube, Restricted and Workspace visibility |
 | Surfaces | [Interface](concept/interface.md) | The top bar, search, home page, Apps page, app and hub menus, shared states, the look |
 | | [Chat](concept/chat.md) | The chat panel, kinds of agent action, answers, `ask`, metric hover cards, home page |
-| | [Inbox](concept/inbox.md) | Routine reports, alerts, messages, requests, group replies and permission to send |
+| | [Inbox](concept/inbox.md) | Routine reports, alerts, approval requests and receipts |
 | | [Alerts](concept/alerts.md) | A person's scheduled checks on data: the check's SQL, schedules and the quiet period, sending, failed runs |
-| | [Work](concept/work.md) | One durable record of what waits, repeats or changes something: who it runs as, who said yes, and how it ended. Built, and used by nothing yet (#927, #929) |
-| | [Routines](concept/routines.md) | A person's scheduled prompts and skills: recurring routine conversations, one-off follow-ups, quiet runs, rolling summaries, and target-scoped routine grants. Designed, build order in the spec |
+| | [Work](concept/work.md) | One durable record of what waits, repeats or changes something: who it runs as, who said yes, and how it ended. Inbox requests, routines, alerts and changes in a chat run on it |
+| | [Routines](concept/routines.md) | A person's scheduled prompts and skills: recurring routine conversations, one-off follow-ups, quiet runs, rolling summaries, and target-scoped routine grants. A routine can also run one command or function without AI |
 | | [Settings](concept/settings.md) | Your account, and the workspace pages for admins, AI and API keys included |
 | | [External MCP](concept/external-mcp.md) | Tools for Claude and ChatGPT, the command tools, API tokens, MCP Apps views |
 | | [MCP servers](concept/mcp-servers.md) | Outside services whose tools the chat can use: what may run, signing in, shared keys, calling a tool |
@@ -110,11 +132,22 @@ Guides for people who use Dipper or feed it data live in [`docs/`](docs/), start
 
 Each new feature is one self-contained piece of work: it is designed in the spec, built, and finished before the next one starts. The spec describes what is built, and a new feature joins it when it is designed.
 
-### Roadmap: BI on an existing stack
+### Roadmap
+
+The [public roadmap](https://github.com/orgs/ask-dipper/projects/1/views/1) holds the features and their order. This section holds what the spec itself still owes.
+
+#### Finish the send-out step
+
+Two gaps stop a use like churn scores from working from end to end. Neither is designed or scheduled yet.
+
+- **Keep a function's result in the warehouse,** on a schedule, so a score is a table like any other ([functions](concept/functions.md#later)).
+- **Send a table's rows to another tool:** segments and scores to Klaviyo, conversions to Meta, and tags to Shopify. The plan that remains is a load in reverse, run by Dipper Connectors ([ADR 0035](../connectors/docs/adrs/0035-send-data-to-operational-tools-with-dlt.md), paused as Phase 7 of [its roadmap](../connectors/ROADMAP.md)).
+
+#### Work with an existing stack
 
 These are planned checks and improvements, not prerequisites for using Dipper.
 
-1. **Prove standalone BI.** Start with read-only access to an existing Snowflake reporting table. Without a local dbt project, Dipper Connectors, or Dagster, connect a client-supplied Cube model written by hand, answer a business question in chat, and save a dashboard. Check that both give the same number as the client's report and respect access rules. Document the setup and repeat it on a synthetic client.
+1. **Prove Dipper on tables a client already has.** Start with read-only access to an existing Snowflake reporting table. Without a local dbt project, Dipper Connectors, or Dagster, connect a client-supplied Cube model written by hand, answer a business question in chat, and save a dashboard. Check that both give the same number as the client's report and respect access rules. Document the setup and repeat it on a synthetic client.
 2. **Make optional controls match the installation.** Test the app and chat with no loads connected, a client's own tagged Dagster job, and the standard Dipper Connectors stack. Offer only actions the connection supports and the person may take. An absent integration needs no setup warning; a broken connection still needs a clear error.
 3. **Prove independent adoption.** Connect a client's own refresh job without installing Dipper Connectors. Let a developer start it and follow the run, without offering schedule changes the job doesn't support. For a start-only connection, verify the app and CLI both refuse unauthorized `load.schedule` and `run.cancel` requests. Disconnect it and verify the same reports still work without changing the Cube files.
 4. **Prove model portability.** Run the client's model in a separate Cube deployment against the same tables. Compare a filtered metric and a joined breakdown, verify group restrictions and test the same personal field with and without the `pii` permission, and document what must move besides the [model files](concept/metrics.md#portability).
@@ -133,7 +166,7 @@ Set aside on purpose. Each could become a feature later, designed then:
 - **More for the sandbox:** scripts in skills, SQL of the agent's own beyond derived datasets and a developer's [warehouse queries](concept/data-stack.md#querying-the-warehouse), and model change proposals ([sandbox](concept/sandbox.md)).
 - **More for routines, and Slack:** reports, data-health alerts, chatting in Slack, Slack for [alerts](concept/alerts.md) and Slack and email for [routines](concept/routines.md) (with other recipients and shared Slack channels), a dedicated Routines page, and shared routines.
 - **More for alerts:** a metric's target as a threshold in the alert form, the form's options to repeat, expire, and say when it clears, a new alert from the Alerts page, alerts that start from a derived dataset, and checks backed by a function ([alerts](concept/alerts.md)).
-- **More for components:** a library of [custom components](concept/custom-components.md) shared between apps, MCP datasets, and agent-made themes.
+- **More for components:** MCP datasets and agent-made themes.
 - **Saved scenarios and the planner app,** and the `table` input.
 - **Workspace admin pages:** Approvals, Privacy, and the audit log, with retention jobs and client exit.
 - **Checked questions from brands:** editors pin a question and its expected answer, rerun after each AI model change.
@@ -141,6 +174,5 @@ Set aside on purpose. Each could become a feature later, designed then:
 - **Goals:** goals with progress and smaller goals inside them. Targets on metrics, such as a budget, cover plans ([metrics](concept/metrics.md#metrics)).
 - **Attribution:** Dipper shows the conversions and attributed revenue that ad platforms, Klaviyo, and Postscript report, and builds no attribution or incrementality model of its own.
 - **Other store platforms and marketplaces.**
-- **Sending data back to tools:** segments to Klaviyo, conversions to Meta, and tags to Shopify.
 - **Command result envelope:** the shape of results and errors, and how changes to existing tools stay compatible with ChatGPT's fixed tool list.
 - **App file migrations:** how older app files are rewritten when a schema change breaks them.

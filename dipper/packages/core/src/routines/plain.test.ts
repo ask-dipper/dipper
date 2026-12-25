@@ -200,14 +200,11 @@ describe("what a routine without a chat may run", () => {
     );
   });
 
-  it("refuses a change that holds no permission: once, or for a message", async () => {
+  it("refuses a change that runs once, which holds no permission", async () => {
     const { run } = await setup();
     const { schedule: _schedule, ...plain } = { ...WEEKLY, task: PIN };
-    for (const when of [{ runAt: "2026-12-01T09:00:00Z" }, { senders: ["li@acme.com"] }]) {
-      expect(await run("routine.create", { ...plain, ...when })).toMatchObject(
-        refused("forbidden", "pin.add"),
-      );
-    }
+    const once = { ...plain, runAt: "2026-12-01T09:00:00Z" };
+    expect(await run("routine.create", once)).toMatchObject(refused("forbidden", "pin.add"));
   });
 
   it("refuses a task beside a prompt, a chat for one, and turning one into the other", async () => {

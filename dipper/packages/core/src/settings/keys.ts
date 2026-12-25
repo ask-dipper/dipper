@@ -9,8 +9,8 @@ import { DEFAULT_FAST_MODEL, DEFAULT_PRIMARY_MODEL } from "../ai/settings-file.t
 import { ClientConfigFile, DEFAULT_FAILURES } from "../client-config/file.ts";
 import { CONFIG_FILE } from "../client-config/edit.ts";
 import type { Context } from "../command.ts";
-import { mayRun } from "../kernel/command.ts";
-import type { Surface } from "../kernel/caller.ts";
+import { mayRun } from "../calls/command.ts";
+import type { Surface } from "../calls/caller.ts";
 import { CLIENT_YAML } from "../loads/client-yaml.ts";
 
 export type SettingsFile = typeof CONFIG_FILE | typeof CLIENT_YAML;
@@ -111,9 +111,8 @@ export const SAID: Readonly<Record<string, Said>> = {
   "models.fallback": model(
     "The backup AI model. No run moves to it yet, and its provider can't be removed while it is named.",
   ),
-  "models.overview": model("An older setting.", { fixed: "Nothing in Dipper reads it." }),
-  "models.thinking": model("How long the regular model thinks until a person chooses.", MODELS),
-  "models.fast_thinking": model("How long the fast model thinks until a person chooses.", MODELS),
+  "models.thinking": model("How long the regular model thinks before it answers.", MODELS),
+  "models.fast_thinking": model("How long the fast model thinks before it answers.", MODELS),
   "models.router.sample_rate": model(
     "The share of new conversations whose first message may go to the fast model, from 0 to 1. ai.models.set turns this on and off.",
     { unset: 1 },
@@ -192,7 +191,7 @@ export const SAID: Readonly<Record<string, Said>> = {
     about: "The kind of warehouse Dipper Connectors loads into.",
     by: "developer",
     fixed:
-      "Everything loaded is in this warehouse, and another one would start empty. lake.move.preview prepares a DuckLake's move to a bucket or back.",
+      "Everything loaded is in this warehouse, and another one would start empty. A host moves a DuckLake to a bucket or back with Dipper Connectors' lake-cutover.",
   },
   reporting_time_zone: {
     about: "The time zone of every date and schedule in the workspace.",

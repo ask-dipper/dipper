@@ -61,7 +61,7 @@ function Picker({ apps, busy, onPick }: PickerProps): ReactNode {
     }
   };
   return (
-    <div className="flex flex-col gap-2 text-[13px]">
+    <div className="flex flex-col gap-2 text-label">
       <p className="font-medium">Add to which app?</p>
       {apps.length === 0 ? null : (
         <ul aria-label="Apps" className="-mx-1 flex max-h-56 flex-col overflow-y-auto">
@@ -73,7 +73,7 @@ function Picker({ apps, busy, onPick }: PickerProps): ReactNode {
                 onClick={() => {
                   onPick({ app: id });
                 }}
-                className="w-full rounded-lg px-2 py-1.5 text-left wrap-anywhere hover:bg-hover focus-visible:bg-hover focus-visible:outline-none disabled:opacity-50"
+                className="w-full rounded-control px-2 py-1.5 text-left wrap-anywhere hover:bg-hover -outline-offset-3 focus-visible:bg-hover disabled:opacity-50"
               >
                 {name}
               </button>
@@ -90,7 +90,7 @@ function Picker({ apps, busy, onPick }: PickerProps): ReactNode {
           onChange={(event) => {
             setTitle(event.target.value);
           }}
-          className="h-8 text-[13px]"
+          className="h-8 text-label"
         />
         <Button type="submit" size="sm" disabled={busy || title.trim() === ""}>
           Create
@@ -123,7 +123,7 @@ function Box({ answer, tools, action, onDone }: BoxProps): ReactNode {
   return (
     <>
       <Loaded load={load}>{(apps) => <Picker apps={apps} busy={busy} onPick={add} />}</Loaded>
-      <Problem text={problem} className="mt-2 text-[13px] text-bad" />
+      <Problem text={problem} className="mt-2 text-label text-bad" />
     </>
   );
 }

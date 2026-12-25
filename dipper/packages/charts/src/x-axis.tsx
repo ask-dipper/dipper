@@ -1,9 +1,7 @@
 "use client";
 
-import { motion } from "motion/react";
 import { memo, type ReactNode, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { twMerge } from "tailwind-merge";
 import { AXIS_TWEEN_MS, CHART_TWEEN_EASE } from "./animation.ts";
 import { useChart, useChartStable, usePortalContainer } from "./chart-context.tsx";
 import { useFontRevision } from "./label-measure.ts";
@@ -54,10 +52,8 @@ function XAxisLabel({
   const transition = bars
     ? undefined
     : `left ${String(AXIS_TWEEN_MS)}ms cubic-bezier(${CHART_TWEEN_EASE.join(", ")})`;
-  const className = twMerge(
-    "whitespace-nowrap text-chart-label text-xs",
-    maxWidth !== undefined && "shrink-0 overflow-hidden text-ellipsis",
-  );
+  const cut = maxWidth === undefined ? "" : "shrink-0 overflow-hidden text-ellipsis";
+  const className = `whitespace-nowrap text-chart-label text-caption ${cut}`;
 
   return (
     <div
@@ -71,24 +67,12 @@ function XAxisLabel({
         transition,
       }}
     >
-      {bars ? (
-        <motion.span
-          animate={{ opacity }}
-          className={className}
-          style={{ maxWidth }}
-          initial={{ opacity: 1 }}
-          transition={{ duration: 0.4, ease: "easeInOut" }}
-        >
-          {label}
-        </motion.span>
-      ) : (
-        <span
-          className={className}
-          style={{ opacity, maxWidth, transition: "opacity 0.4s ease-in-out" }}
-        >
-          {label}
-        </span>
-      )}
+      <span
+        className={className}
+        style={{ opacity, maxWidth, transition: "opacity var(--theme-quick) var(--theme-ease)" }}
+      >
+        {label}
+      </span>
     </div>
   );
 }

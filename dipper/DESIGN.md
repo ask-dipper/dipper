@@ -62,6 +62,10 @@ typography:
     fontSize: "18px"
     fontWeight: 600
     letterSpacing: "-0.025em"
+  lead:
+    fontFamily: "Plus Jakarta Sans Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "16px"
+    fontWeight: 400
   body:
     fontFamily: "Plus Jakarta Sans Variable, ui-sans-serif, system-ui, sans-serif"
     fontSize: "14px"
@@ -79,6 +83,7 @@ typography:
     fontSize: "11px"
     fontWeight: 600
 rounded:
+  mark: "4px"
   chip: "8px"
   md: "10px"
   control: "12px"
@@ -134,13 +139,13 @@ components:
 <!-- impeccable:design-map -->
 Name: Dipper
 Colors: page #f6f9fc, card #ffffff, popover #ffffff, hover #eff3f8, selected #e3eefb, sunken #edf1f6, text #1f2430, text-2 #545b69, text-3 #636c7c, border-faint #edf1f6, border #e2e7ee, border-strong #cbd3de, accent #d9574f (+30 more in the frontmatter)
-Fonts: Plus Jakarta Sans Variable (display, headline, title, body, label, caption, badge)
+Fonts: Plus Jakarta Sans Variable (display, headline, title, lead, body, label, caption, badge)
 Spacing: control-gap 8px, gutter 16px, page 24px, row-unit 72px
-Radius: chip 8px, md 10px, control 12px, card 16px, full 9999px
+Radius: mark 4px, chip 8px, md 10px, control 12px, card 16px, full 9999px
 North Star: "The Morning Desk"
 Rules:
 - Design for laptops and desktops, not phones. Keep narrow windows usable. On phones, show the bird at its pond and “Dipper works on bigger screens!” instead of the workspace. Keep external app sign-in and consent available.
-- The Tokens Only Rule. `styles.css` is the only file that writes a color.
+- The Tokens Only Rule. `tokens.css` is the only file that writes a color, a type size, a corner, a shadow, the focus ring or how long a transition takes. Space inside and between things is a step of 4px, or half of one. `pnpm check:tokens` fails on one anywhere else.
 - The No Coral in Data Rule. The accent never appears in a chart or a number tile.
 - The One Ink Rule. At most one filled Ink button is visible in a view.
 - The Tabular Rule. Any number that sits above, below, or beside another number uses tabular
@@ -173,6 +178,6 @@ Map: concept/interface.md
 Map: concept/themes.md
 Map: PRODUCT.md
 Map: packages/ui/src/client/data/depth.ts
-Map: packages/ui/src/client/brand/home-sky.tsx
+Map: packages/ui/src/client/pages/home/scene.tsx
 Map: packages/ui/src/client/states/bigger-screen.tsx
 Full: .impeccable/design-full.md (read a section when you need its detail)

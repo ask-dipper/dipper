@@ -19,7 +19,7 @@ import { HomeRefresh } from "./home-refresh.tsx";
 import { comparedLabel, progressNote, rangeTitle } from "./home-range-words.ts";
 
 export const TILE_TITLE =
-  "min-w-0 truncate text-left text-[13px] font-medium text-fg-2 outline-none hover:underline focus-visible:underline";
+  "min-w-0 truncate text-left text-label font-medium text-fg-2 hover:underline";
 export function Why({ question }: { readonly question: string }): ReactNode {
   const { chat } = useDesk();
   if (!chat) {
@@ -28,7 +28,7 @@ export function Why({ question }: { readonly question: string }): ReactNode {
   return (
     <button
       type="button"
-      className="shrink-0 rounded-chip bg-sunken px-2 py-0.5 text-[12px] font-medium text-foreground outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:absolute [@media(hover:hover)]:right-10 [@media(hover:hover)]:opacity-0 group-hover/tile:pointer-events-auto group-hover/tile:static group-hover/tile:opacity-100 group-focus-within/tile:pointer-events-auto group-focus-within/tile:static group-focus-within/tile:opacity-100"
+      className="shrink-0 rounded-chip bg-sunken px-2 py-0.5 text-caption font-medium text-foreground hover:bg-hover [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:absolute [@media(hover:hover)]:right-10 [@media(hover:hover)]:opacity-0 group-hover/tile:pointer-events-auto group-hover/tile:static group-hover/tile:opacity-100 group-focus-within/tile:pointer-events-auto group-focus-within/tile:static group-focus-within/tile:opacity-100"
       onClick={() => {
         chat.ask({ text: question });
       }}
@@ -99,7 +99,7 @@ function NumberReading({
           {title}
         </Link>
         {progress === undefined ? null : (
-          <span className="desk-progress shrink-0 text-[11px] text-fg-3" title={progress}>
+          <span className="desk-progress shrink-0 text-badge text-fg-3" title={progress}>
             <Clock3Icon className="hidden size-3.5" aria-label="In progress" />
             <span>In progress</span>
           </span>
@@ -127,7 +127,7 @@ export function NumberWidget({
       {(list) => {
         const metric = list.metrics.find((each) => each.name === name);
         return metric === undefined ? (
-          <p className="text-sm text-fg-2">This number isn’t available.</p>
+          <p className="text-body text-fg-2">This number isn’t available.</p>
         ) : (
           <NumberReading
             key={JSON.stringify(list.period)}
@@ -155,7 +155,7 @@ function datesLabel(home: HomeMetrics): string {
 export function HomeDates(): ReactNode {
   const { api, home, onNumbers, desktop } = useDesk();
   if (home.state === "loading") {
-    return <span className="text-[13px] text-fg-3">Loading dates…</span>;
+    return <span className="text-label text-fg-3">Loading dates…</span>;
   }
   if (home.state === "failed") {
     return (
@@ -163,7 +163,7 @@ export function HomeDates(): ReactNode {
         type="button"
         title={home.message}
         onClick={home.retry}
-        className="text-[13px] text-fg-2 hover:underline"
+        className="text-label text-fg-2 hover:underline"
       >
         Retry numbers
       </button>
@@ -184,12 +184,12 @@ export function HomeDates(): ReactNode {
           {label}
         </HomeMetricPicker>
       ) : (
-        <span className="flex shrink-0 items-center gap-2 text-[13px]" title={datesLabel(data)}>
+        <span className="flex shrink-0 items-center gap-2 text-label" title={datesLabel(data)}>
           {label}
         </span>
       )}
       {!data.metrics.length ? (
-        <span className="flex shrink-0 gap-1 text-[13px] text-fg-2">
+        <span className="flex shrink-0 gap-1 text-label text-fg-2">
           <span className="sr-only">No metrics on Home yet.</span>
           <Link
             href={pathOf({ page: "metrics" })}
@@ -249,9 +249,9 @@ export function Freshness({ widget = false }: { readonly widget?: boolean }): Re
   return (
     <div
       className={cn(
-        "flex shrink-0 items-center gap-1 text-[12.5px] whitespace-nowrap text-fg-3",
+        "flex shrink-0 items-center gap-1 text-caption whitespace-nowrap text-fg-3",
         late && "text-warning",
-        widget && "h-full justify-center text-sm",
+        widget && "h-full justify-center text-body",
       )}
     >
       {late ? <ClockAlertIcon aria-hidden="true" className="size-4" /> : null}

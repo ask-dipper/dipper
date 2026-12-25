@@ -89,7 +89,7 @@ function CardTitle({ node }: { readonly node: LineageNode }): ReactNode {
     <span
       title={node.title}
       className={cn(
-        "flex min-w-0 text-[13px] font-semibold text-foreground",
+        "flex min-w-0 text-label font-semibold text-foreground",
         technical ? "font-mono" : "",
       )}
     >
@@ -105,13 +105,13 @@ function CardFooter({
   badge,
 }: CardProps & { readonly badge: HealthBadge | undefined }): ReactNode {
   return (
-    <div className="mt-1 flex w-full min-w-0 items-center justify-between gap-1.5 text-[11px] text-fg-3">
+    <div className="mt-1 flex w-full min-w-0 items-center justify-between gap-1.5 text-badge text-fg-3">
       {badge === undefined ? (
         <span className="truncate tabular-nums">{nodeFooterText(node, explorer.clock)}</span>
       ) : (
         <span
           className={cn(
-            "rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums",
+            "rounded-full px-1.5 py-0.5 text-badge font-semibold tabular-nums",
             badge.pill,
           )}
         >
@@ -120,7 +120,7 @@ function CardFooter({
       )}
 
       {node.id === explorer.focusId ? (
-        <span className="shrink-0 rounded-full bg-sunken px-1.5 py-0.5 text-[11px] font-semibold text-foreground">
+        <span className="shrink-0 rounded-full bg-sunken px-1.5 py-0.5 text-badge font-semibold text-foreground">
           Focus
         </span>
       ) : null}
@@ -155,7 +155,7 @@ export function LineageCard({
         }
       }}
       className={cn(
-        "flex w-full cursor-pointer flex-col rounded-md border px-2.5 py-2 text-left outline-none transition-opacity duration-150 focus-visible:ring-[2px] focus-visible:ring-ring",
+        "-outline-offset-3 flex w-full cursor-pointer flex-col rounded-md border px-2.5 py-2 text-left transition-opacity",
         cardStateClass({ node, explorer }),
       )}
     >

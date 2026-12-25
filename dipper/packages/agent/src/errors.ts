@@ -1,26 +1,14 @@
 // The agent's refusals. Each is a CommandError, so the conversation.* commands answer with it as
 // any command does. Keep them independent of Pi so importing the public API doesn't initialize the
 // agent runtime.
-import { CHAT_OFF, type ChatOffReason, CommandError, type ThinkingLevel } from "@dipper/core";
-import type { ApprovalMode, Speed } from "./browser.ts";
+import { CHAT_OFF, type ChatOffReason, CommandError } from "@dipper/core";
+import type { ApprovalMode } from "./browser.ts";
 
 /** Thrown for a conversation the person doesn't have. */
 export class ConversationNotFound extends CommandError {
   constructor(id: string) {
     super("not_found", `There is no conversation ${id}.`);
     this.name = "ConversationNotFound";
-  }
-}
-
-export class SpeedRefused extends CommandError {
-  constructor(speed: Speed, offered: readonly Speed[]) {
-    super(
-      "forbidden",
-      offered.length === 0
-        ? "Only Developers can choose a faster speed, and only for local Codex chats."
-        : `This AI model doesn't offer the ${speed} speed (it offers: ${offered.join(", ")}).`,
-    );
-    this.name = "SpeedRefused";
   }
 }
 
@@ -32,16 +20,6 @@ export class ApprovalRefused extends CommandError {
       `This workspace doesn't offer the ${mode} approval mode (it offers: ${offered.join(", ")}).`,
     );
     this.name = "ApprovalRefused";
-  }
-}
-
-export class ThinkingLevelRefused extends CommandError {
-  constructor(level: ThinkingLevel, supported: readonly ThinkingLevel[]) {
-    super(
-      "invalid_input",
-      `Thinking level "${level}" isn't supported by this model (supported: ${supported.join(", ")}).`,
-    );
-    this.name = "ThinkingLevelRefused";
   }
 }
 

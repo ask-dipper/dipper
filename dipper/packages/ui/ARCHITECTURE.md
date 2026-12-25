@@ -6,15 +6,15 @@ and the web server. This page opens the client, and
 [AGENTS.md](AGENTS.md) says where things are and how to build a screen; this page shows how the
 parts lean on each other.
 
-`packages/ui` is the client: about 59,000 lines of React, not counting tests, stories, or the
-copied shadcn code in `src/vendor/`. The server that serves it is its own package,
-`packages/server`, about 2,900 lines of Node. Chart primitives live in the browser-only
-`@dipper/charts` package. Import counts below are from the 2026-12-05 audit, which excluded tests
-and stories.
+`packages/ui` is the client, in React. The server that serves it is its own package,
+`packages/server`, and chart primitives live in the browser-only `@dipper/charts` package.
 
 ## Web app and MCP view entry points
 
-- **Web app.** [index.html](index.html) loads [main.tsx](src/client/main.tsx). On phones, `Root`
+- **Web app.** [index.html](index.html) loads [main.tsx](src/client/main.tsx). While that code
+  downloads, a script in its head, written by [page-start.ts](src/client/browser/page-start.ts) and
+  added by [vite.config.ts](vite.config.ts), asks for the address's page code and first reads.
+  [api.ts](src/client/api.ts) hands each answer to the page's own request once. On phones, `Root`
   shows the [pond notice](src/client/states/bigger-screen.tsx) without requesting a session,
   except at `/connect` and `/connect/allow`. This uses the browser's device identification, not
   window width or touch input, so tablets and narrow desktop windows keep the app.
@@ -82,8 +82,7 @@ posts it to the shared [command route](../server/src/commands.ts).
 
 ## The client's layers
 
-Each box with its size in lines, not counting tests or stories. The rules on the left are
-enforced by `dependency-cruiser.config.js`.
+The dashed rules are enforced by `dependency-cruiser.config.js`.
 
 ```mermaid
 flowchart TB
@@ -91,39 +90,31 @@ flowchart TB
   shellL["shell/<br/>top bar, search, chat dock"]
   navL["navigation/<br/>link, route matching, shortcut keys"]
 
-  subgraph pagesL["Pages: 18.4k"]
+  pagesL["pages/<br/>one folder per page"]
+
+  subgraph featL["Features"]
     direction LR
-    pdata["data 6.5k"]
-    phealth["data-health 5.3k"]
-    psettings["settings 2.5k"]
-    pmetrics["metrics 1.5k"]
-    phome["home 1.4k"]
-    prest["app, apps, hub,<br/>alerts, auth<br/>1.2k together"]
+    chat["chat<br/>the chat panel and answers"]
+    drafts["drafts"]
+    library["library<br/>apps and hubs lists"]
+    appview["app-view, app-menu"]
+    customapp["custom-app,<br/>workbook"]
+    smallf["alerts, hubs"]
   end
 
-  subgraph featL["Features: 18.0k"]
+  subgraph primL["Primitives"]
     direction LR
-    chat["chat 11.9k<br/>the chat panel and answers"]
-    drafts["drafts 1.1k"]
-    library["library 1.4k<br/>apps and hubs lists"]
-    appview["app-view 0.6k"]
-    appmenu["app-menu 1.0k"]
-    smallf["alerts, hubs<br/>0.4k"]
+    components["components<br/>tables, KPIs, tile kinds"]
+    data["data<br/>formats, clocks, hooks"]
+    layout["layout<br/>the 12-column grid"]
+    inputs["inputs"]
+    states["states<br/>empty, loading, errors"]
+    smallp["theme, brand, browser"]
   end
 
-  subgraph primL["Primitives: about 20k"]
-    direction LR
-    components["components 12.5k<br/>tables, KPIs, tile kinds"]
-    data["data 3.0k<br/>formats, clocks, hooks"]
-    layout["layout 1.6k<br/>the 12-column grid"]
-    inputs["inputs 1.0k"]
-    states["states 0.8k<br/>empty, loading, errors"]
-    smallp["theme, brand,<br/>navigation, browser<br/>0.6k"]
-  end
+  vendor["vendor/shadcn<br/>copied, lint skips it"]
 
-  vendor["vendor/shadcn 1.1k<br/>copied, lint skips it"]
-
-  chartsL["@dipper/charts: 6.9k<br/>line, bar, scatter, axes"]
+  chartsL["@dipper/charts<br/>line, bar, scatter, axes"]
   routes --> pagesL --> featL --> primL --> vendor
   shellL --> featL
   shellL --> navL
@@ -142,8 +133,8 @@ flowchart TB
   classDef base fill:#fff7e6,stroke:#d4a017,color:#3d2c00
   classDef rule fill:#ffffff,stroke:#999999,color:#555555,stroke-dasharray:3 3
   class routes,shellL top
-  class pdata,phealth,psettings,pmetrics,phome,prest way
-  class chat,drafts,library,appview,appmenu,smallf work
+  class pagesL way
+  class chat,drafts,library,appview,customapp,smallf work
   class components,chartsL,data,layout,inputs,states,smallp base
   class vendor base
   class r1,r2,r3 rule
@@ -151,9 +142,6 @@ flowchart TB
 
 Pages and tiles decide which chart to draw and supply its rows, theme tokens, and formatting.
 The chart package owns how marks, scales, axes, and tooltips render and interact.
-
-Two pages, Data and Data health, are 12,000 lines between them, each the size of a small package.
-The chat panel is nearly as large as the whole `packages/agent` that runs behind it.
 
 ## A tile on a page
 
@@ -186,7 +174,7 @@ sequenceDiagram
   T->>T: select this tile's reads and draw its component
 ```
 
-## How the folders actually lean
+## How the folders lean on each other
 
 The rules keep pages above shared components and keep tile kinds above their primitives. The
 route table assembles pages. Pages, the shell, and chat use shared navigation and shortcuts.

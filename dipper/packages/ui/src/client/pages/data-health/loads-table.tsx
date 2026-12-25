@@ -127,14 +127,14 @@ function SourcesTable(props: LoadsTableProps): ReactNode {
   const columns = columnsOf(edits !== undefined);
   return (
     <div ref={frame} className="overflow-x-auto overflow-y-hidden">
-      <table className="w-full min-w-[920px] table-fixed border-collapse text-left text-[13.5px]">
+      <table className="w-full min-w-[920px] table-fixed border-collapse text-left text-body">
         <colgroup>
           {columns.map(({ name, width }) => (
             <col key={name} style={{ width }} />
           ))}
         </colgroup>
         <thead>
-          <tr className="border-b text-[12px] text-fg-3">
+          <tr className="border-b text-caption text-fg-3">
             {columns.map((column) => (
               <th
                 key={column.name}
@@ -195,7 +195,7 @@ function LoadRows({ load, inGroup, clock, edits, history, getRun }: LoadRowsProp
     <tr
       key={rowKey(load.name, way.schedule?.name)}
       className={cn(
-        "transition-colors duration-150",
+        "transition-colors",
         nested
           ? "animate-row-in bg-background/55 hover:bg-hover/60 motion-reduce:animate-none"
           : "first:border-t-0 hover:bg-hover/40",
@@ -253,7 +253,7 @@ function LoadHeading({
         ) : null}
       </span>
       {load.about === undefined ? null : (
-        <span className="-mt-0.5 block text-[12.5px] leading-[18px] text-fg-3">{load.about}</span>
+        <span className="-mt-0.5 block text-caption leading-[18px] text-fg-3">{load.about}</span>
       )}
     </div>
   );
@@ -267,7 +267,7 @@ function LoadCell({ load, rows, history, inGroup }: LoadCellProps): ReactNode {
       rowSpan={rows}
       className={cn(
         "relative text-left align-top leading-7 font-normal",
-        nested ? "py-2 pr-6 pl-[38px]" : "py-2.5 pr-6",
+        nested ? "py-2 pr-6 pl-9.5" : "py-2.5 pr-6",
       )}
     >
       {nested ? (

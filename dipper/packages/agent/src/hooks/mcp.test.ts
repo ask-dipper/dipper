@@ -61,7 +61,7 @@ interface Changes {
 /** Has the agent call the tool, with this setting for it, and gives what it asked, if it did. */
 async function chatWith(
   use: McpUse,
-  approval: "manual" | "all",
+  approval: "manual" | "auto",
   { sends = {}, tools }: Changes = {},
 ) {
   const repoDir = await fixtureRepo();
@@ -80,6 +80,7 @@ async function chatWith(
   const { agent } = await testAgent({
     repoDir,
     apiUrl: "http://localhost:1",
+    judge: async () => Promise.resolve({ allow: true }),
     captureContext: async (email) => contextFor(config, email, { name: "chat" }, { mcp }),
     responses: [
       // Reading the tool first gives the agent the set's rules, as Dipper asks before a write.
@@ -112,8 +113,8 @@ it("runs a tool set to allow without asking, whatever the approval mode", async 
   await agent.close();
 });
 
-it("asks before a tool set to ask, even in Approve all, in Dipper's words", async () => {
-  const { agent, id, asked, sent } = await chatWith("ask", "all");
+it("asks before a tool set to ask, even in Auto, in Dipper's words", async () => {
+  const { agent, id, asked, sent } = await chatWith("ask", "auto");
   expect(sent).toEqual([]);
   const [question] = asked[0]?.questions ?? [];
   expect(question?.question).toBe("Run reply_ticket in Helpdesk?");
@@ -136,7 +137,7 @@ it("doesn't run a tool the person refuses", async () => {
 });
 
 it("neither asks about nor runs a tool set to never", async () => {
-  const { agent, asked, sent } = await chatWith("never", "all");
+  const { agent, asked, sent } = await chatWith("never", "auto");
   expect(asked).toEqual([]);
   expect(sent).toEqual([]);
   await agent.close();

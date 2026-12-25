@@ -18,7 +18,6 @@ from analytics_ingestion.defs import (
     lake_backup,
     lake_compaction,
     lake_maintenance,
-    lake_relocation,
 )
 from analytics_ingestion.kit.lake_compaction import compact
 from analytics_ingestion.kit.lake_maintenance import Keep, maintain
@@ -40,7 +39,7 @@ def test_a_target_names_the_catalog_its_upkeep_works_on(tmp_path: Path) -> None:
         ).catalog
 
 
-def test_motherduck_is_kept_and_compacted_but_not_backed_up_or_moved() -> None:
+def test_motherduck_is_kept_and_compacted_but_not_backed_up() -> None:
     config = parse(MOTHERDUCK)
     kept = lake_maintenance.build_definitions(config, PRODUCTION)
     assert kept.resolve_schedule_def(lake_maintenance.SCHEDULE_NAME)
@@ -49,10 +48,8 @@ def test_motherduck_is_kept_and_compacted_but_not_backed_up_or_moved() -> None:
     env = {
         **PRODUCTION,
         lake_backup.ARCHIVE_URI: "s3://fixture/backup/",
-        "DUCKLAKE_MOVE_BUCKET": "s3://fixture/lake/",
     }
     assert not lake_backup.build_definitions(config, env).jobs
-    assert not lake_relocation.build_definitions(config, env).jobs
 
 
 def test_upkeep_works_on_the_hosted_database_by_its_own_name(tmp_path: Path) -> None:

@@ -53,6 +53,7 @@ it("disconnects an app and signs out another device, but never this one", async 
   render(<AccountAccessSection api={api} admin={false} />);
 
   expect(await screen.findByText("claude.ai")).toBeDefined();
+  expect(screen.getByText(`${window.location.origin}/mcp`)).toBeDefined();
   expect(screen.getAllByText("Read only")).toHaveLength(2);
   fireEvent.click(screen.getByRole("button", { name: "Disconnect Claude" }));
   fireEvent.click(screen.getByRole("button", { name: "Yes, disconnect" }));

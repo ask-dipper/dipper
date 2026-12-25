@@ -1,7 +1,7 @@
 // What a request looks like now. The thread keeps what was asked and that it was answered; the run
 // it allowed says how that went, so nothing here has to be kept up to date.
-import { isAsking, type Line, type Run } from "../work/schema.ts";
-import type { WorkStore } from "../work/store.ts";
+import { isAsking, type Line, type Run } from "../kernel/schema.ts";
+import type { WorkStore } from "../kernel/store.ts";
 import type { InboxRequest } from "./content.ts";
 import { receiptOf, receiptsOf } from "./task.ts";
 
@@ -28,7 +28,7 @@ function finished(request: InboxRequest, run: Run): Standing {
   if (last !== undefined) {
     return { state: "succeeded", result: last };
   }
-  const more = receiptsOf(run.memo).length + 1 < (request.commands?.length ?? 0);
+  const more = receiptsOf(run.memo).length + 1 < request.commands.length;
   return {
     state: "succeeded",
     result: ["Checked: it ran.", ...(more ? [NO_MORE] : [])].join("\n"),

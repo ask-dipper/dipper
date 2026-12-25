@@ -168,7 +168,7 @@ function TreeEdgesLayer({
 }
 
 const CTL_BTN =
-  "flex size-7 items-center justify-center rounded-md text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring";
+  "flex size-7 items-center justify-center rounded-md text-fg-2 hover:bg-hover hover:text-foreground";
 
 function ZoomControls({ viewport }: { readonly viewport: ViewportState }): ReactNode {
   return (
@@ -189,7 +189,7 @@ function ZoomControls({ viewport }: { readonly viewport: ViewportState }): React
         type="button"
         onClick={viewport.resetZoomToOne}
         title="Reset to 100%"
-        className="h-7 min-w-11 rounded-md px-1.5 text-[12px] font-medium text-fg-2 tabular-nums outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
+        className="h-7 min-w-11 rounded-md px-1.5 text-caption font-medium text-fg-2 tabular-nums hover:bg-hover hover:text-foreground"
       >
         {`${String(Math.round(viewport.transform.zoom * 100))}%`}
       </button>
@@ -212,7 +212,7 @@ function ZoomControls({ viewport }: { readonly viewport: ViewportState }): React
           viewport.fitToView(true);
         }}
         title="Fit tree to view"
-        className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
+        className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-caption font-medium text-fg-2 hover:bg-hover hover:text-foreground"
       >
         <Maximize2Icon className="size-3.5" aria-hidden="true" />
         <span>Fit</span>
@@ -233,7 +233,7 @@ function ExpandAllButton({
       type="button"
       onClick={onToggleExpandAll}
       title={allExpanded ? "Collapse to overview" : "Expand all drivers"}
-      className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
+      className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-caption font-medium text-fg-2 hover:bg-hover hover:text-foreground"
     >
       {allExpanded ? (
         <>
@@ -479,7 +479,7 @@ function UnreconciledBadge({
   }
   return (
     <div
-      className="pointer-events-none absolute left-3 z-20 rounded-control border border-border bg-card/95 px-2.5 py-1 text-xs text-fg-2 shadow-card"
+      className="pointer-events-none absolute left-3 z-20 rounded-control border border-border bg-card/95 px-2.5 py-1 text-caption text-fg-2 shadow-card"
       style={{ top: top + 12 }}
     >
       {message}
@@ -503,7 +503,7 @@ function PannedWorld({
       className={cn(
         "absolute top-0 left-0 origin-top-left will-change-transform",
         viewport.animateTransform
-          ? "transition-transform duration-200 ease-out motion-reduce:transition-none"
+          ? "transition-transform duration-move motion-reduce:transition-none"
           : "",
       )}
       style={{

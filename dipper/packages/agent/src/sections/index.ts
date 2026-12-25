@@ -9,6 +9,7 @@ import { clockText } from "../conversations/clock.ts";
 import { ClockDoc, PageDoc } from "../conversations/docs.ts";
 import { ownerContext, type Runtime } from "../runtime.ts";
 import { personSection } from "./person.ts";
+import { HOSTED } from "./rules.ts";
 import { TYPED_COMMANDS } from "../content/command-names.ts";
 import { setOf, setSections, sharedRules } from "./sets.ts";
 import { toolGuidance } from "./tool-guidance.ts";
@@ -52,7 +53,7 @@ export function sections(runtime: Runtime): PromptSection[] {
   // One line per skill the person can run. skill.get loads the steps when a skill fits.
   const skills: Render = async (input, context) => (await prompt(input, context)).content.skills();
   const servers: Render = async (input, context) =>
-    (await prompt(input, context)).content.mcpServers?.();
+    (await prompt(input, context)).content.mcpServers();
   // The person's role, so the agent offers what they may do without looking it up first.
   const who: Render = async (input, context) =>
     personSection((await prompt(input, context)).owner.person);
@@ -68,7 +69,7 @@ export function sections(runtime: Runtime): PromptSection[] {
   };
   return [
     section("rules", sharedRules, { tag: false }),
-    section(runtime.backend.rules.name, () => runtime.backend.rules.text),
+    section("hosted", () => HOSTED),
     // The same for everyone, so it comes before what follows the person.
     section("tool-guidance", toolGuidance),
     // The commands, then each command set's rules and commands, while the conversation lists it.

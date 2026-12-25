@@ -5,7 +5,9 @@ The package check runs it on each parsed manifest variant:
 - ADR 0022 layers, names and physical schemas (``layer_dependencies``);
 - model declarations and documentation (``model_declarations``);
 - output column meanings (``column_declarations``);
-- PII decisions and the reviewed source inventory (``pii``);
+- the toolkit's sources against the raw columns ingestion writes
+  (``raw_columns``);
+- PII decisions (``pii``);
 - nothing written to the warehouse as SQL renders (``rendered_writes``).
 
 Each rule but the last governs the root project, which is the toolkit's or a
@@ -42,6 +44,7 @@ from analytics_transformations.model_declarations import (
     documentation_problems,
 )
 from analytics_transformations.pii import pii_problems
+from analytics_transformations.raw_columns import raw_column_problems
 from analytics_transformations.rendered_writes import rendered_write_problems
 
 
@@ -70,6 +73,7 @@ def manifest_problems(data: object, *, namespace: str) -> list[Problem]:
         *declaration_problems(data),
         *column_problems(data),
         *documentation_problems(data),
+        *raw_column_problems(data),
         *pii_problems(data),
         *rendered_write_problems(data),
     ]

@@ -137,7 +137,6 @@ describe("validateApps", () => {
       { file: "apps/inventory-health/app.yaml", problems: [] },
       { file: "apps/margins/app.yaml", problems: [] },
       { file: "apps/market-reach/app.yaml", problems: [] },
-      { file: "apps/monthly-review/app.yaml", problems: [] },
       { file: "apps/paid-acquisition/app.yaml", problems: [] },
       { file: "apps/products/app.yaml", problems: [] },
       { file: "apps/returns-exchanges/app.yaml", problems: [] },

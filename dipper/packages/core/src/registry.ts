@@ -1,8 +1,8 @@
 import { appComponentBundle, appComponentGet } from "./commands/app-component.ts";
 import { componentCommands } from "./commands/component.ts";
 import type { Command, Commands, Context } from "./command.ts";
-import type { Envelope, Failure } from "./kernel/command.ts";
-import type { Surface } from "./kernel/caller.ts";
+import type { Envelope, Failure } from "./calls/command.ts";
+import type { Surface } from "./calls/caller.ts";
 import { accessGet } from "./commands/access.ts";
 import { accessList } from "./commands/access-groups.ts";
 import { accessPersonInvite } from "./commands/access-invite.ts";
@@ -154,15 +154,10 @@ import {
   homeWidgetList,
   homeWidgetGet,
 } from "./commands/home-layout.ts";
-import {
-  homeGreetingGet,
-  homeGreetingMark,
-  homeNewsList,
-  homeAttentionList,
-} from "./commands/home-updates.ts";
+import { homeGreetingGet, homeGreetingMark, homeAttentionList } from "./commands/home-updates.ts";
 import { homeMetricList, homeMetricRun, homeSet } from "./commands/home.ts";
 import { homeMirrorRefresh } from "./commands/home-mirror.ts";
-import { homeOfferList, homeOfferMark } from "./commands/home-offers.ts";
+import { homeStepsGet } from "./commands/home-steps.ts";
 import { appRecent, pinAdd, pinList, pinRemove } from "./commands/pins.ts";
 import { functionCommands } from "./commands/function.ts";
 import { queryRun } from "./commands/query.ts";
@@ -199,7 +194,7 @@ import { alertRun } from "./commands/alert-run.ts";
 import { scheduleRun, scheduleStatus } from "./commands/schedule.ts";
 import { stackConfig, stackMigrate } from "./commands/stack-operate.ts";
 import { viewScreenshot } from "./commands/screenshot.ts";
-import { viewOpen, viewSet } from "./commands/view.ts";
+import { viewOpen } from "./commands/view.ts";
 import { webRead } from "./commands/web.ts";
 import { feedbackFile } from "./commands/feedback.ts";
 import { cubeOrganize } from "./commands/cube-organize.ts";
@@ -207,7 +202,6 @@ import { cubeList } from "./commands/cube-list.ts";
 import { freshnessList } from "./commands/freshness.ts";
 import { dagsterCommands } from "./commands/dagster.ts";
 import { loadSchedulePreview, loadScheduleApply } from "./commands/load-calendar.ts";
-import { loadCadencePreview, loadCadenceSet } from "./commands/load-cadence.ts";
 import { loadHistoryExtend } from "./commands/load-history-extend.ts";
 import {
   loadHistoryTrimApply,
@@ -221,8 +215,6 @@ import {
   loadHistoryPreview,
   loadHistoryStart,
 } from "./commands/load-history.ts";
-import { loadTimeSet } from "./commands/load-time.ts";
-import { lakeMovePreview, lakeMoveStart } from "./commands/lake-move.ts";
 import { loadList, loadSchedule, loadStart } from "./commands/loads.ts";
 import { sourceDataRemove } from "./commands/source-data-remove.ts";
 import { sourceDeclare } from "./commands/source-declare.ts";
@@ -250,8 +242,9 @@ import {
   sourceTableEmptyPreview,
   sourceTableEmptyStatus,
 } from "./commands/source-table-empty.ts";
+import { sourceTableKeyCheck } from "./commands/source-table-key.ts";
 import { sourceTables } from "./commands/source-tables.ts";
-import { sourceAdd, sourceKeyForm, sourceList, sourceScheduleAdd } from "./commands/sources.ts";
+import { sourceAdd, sourceKeyForm, sourceList } from "./commands/sources.ts";
 import { inboxCommands } from "./commands/inbox.ts";
 import { docsCommands } from "./commands/docs.ts";
 import { guideGet, guideList } from "./commands/guides.ts";
@@ -443,14 +436,12 @@ export const commands: readonly Command[] = [
   homeWidgetGet,
   homeGreetingGet,
   homeGreetingMark,
-  homeNewsList,
   homeAttentionList,
   homeMetricList,
   homeMetricRun,
   homeSet,
   homeMirrorRefresh,
-  homeOfferList,
-  homeOfferMark,
+  homeStepsGet,
   whoami,
   personNameSet,
   connectionList,
@@ -490,8 +481,6 @@ export const commands: readonly Command[] = [
   warehouseCatalog,
   warehouseGet,
   warehouseQuery,
-  lakeMovePreview,
-  lakeMoveStart,
   loadList,
   loadStart,
   loadSchedule,
@@ -506,9 +495,6 @@ export const commands: readonly Command[] = [
   loadHistoryPreview,
   loadHistoryStart,
   loadHistoryCancel,
-  loadCadencePreview,
-  loadCadenceSet,
-  loadTimeSet,
   ...runCommands,
   ...workCommands(everyCommand),
   ...dagsterCommands,
@@ -523,6 +509,7 @@ export const commands: readonly Command[] = [
   sourceKeyRemove,
   sourceAdd,
   sourceTableOptions,
+  sourceTableKeyCheck,
   sourceSet,
   sourceTableSet,
   sourceTableAdd,
@@ -533,7 +520,6 @@ export const commands: readonly Command[] = [
   sourceTableEmptyStatus,
   sourceRemove,
   sourceDataRemove,
-  sourceScheduleAdd,
   ...inboxCommands(everyCommand),
   ...docsCommands(commandsFor),
   guideList,
@@ -558,7 +544,6 @@ export const commands: readonly Command[] = [
   aiProviderRemove,
   viewOpen,
   viewScreenshot,
-  viewSet,
   ...catalogCommands(() => commands),
   ...codeCommands({ run: runCommand, find: (name) => byName.get(name) }),
   ...customActionCommands({ run: runCommand, find: (name) => byName.get(name) }),

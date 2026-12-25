@@ -43,7 +43,6 @@ const FORMAT = 1;
 const Contract = Type.Object({
   format: Type.Literal(FORMAT),
   staging: Staging,
-  ducklake_relocation: Type.Unknown(),
   client_yaml: Type.Object({
     connectors: Type.Record(Type.String(), Type.String()),
     settings: Type.Record(Type.String(), Type.Array(Type.String())),
@@ -227,19 +226,6 @@ async function readContract(setup: SourceSetup): Promise<Contract> {
     );
   }
   return value;
-}
-
-const Relocation = Type.Object({
-  move_job: Type.Literal("lake_move"),
-  rollback_job: Type.Literal("lake_rollback"),
-  confirmation_setting: Type.Literal("confirm"),
-  bucket_env: Type.Literal("DUCKLAKE_MOVE_BUCKET"),
-  host_command: Type.Literal("lake-cutover"),
-});
-
-/** Whether the lake move works the way Dipper starts it. */
-export async function canMoveLake(setup: SourceSetup): Promise<boolean> {
-  return Value.Check(Relocation, (await readContract(setup)).ducklake_relocation);
 }
 
 /** The jobs that delete, which are never loads. */

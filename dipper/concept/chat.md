@@ -10,13 +10,11 @@ There is no separate Analyze view. A chat button sits on every page, including t
 - **The person's own messages** sit on a pale wash of their accent color ([settings](settings.md)), a little stronger in dark mode, with the usual text color. The agent's answers stay on plain cards, so the two tell apart at a glance.
 - When the agent refers to a component on the page, Dipper scrolls it into view and highlights it. The words that refer to it light up in the accent color for as long as the highlight stays, a few seconds, and several references take turns in the order they were written.
 
-## Thinking and Fast
+## Automatic reasoning
 
-Anyone using chat can choose how much thinking the AI model uses for their conversation, from faster to deeper. The picker offers only levels the model supports; it is hidden when there is no choice. A new conversation starts at the client’s default (normally High), adjusted to a supported level. Reopening a conversation keeps its choice; changing it does not change anyone’s default. Unsupported choices are refused. The picker uses the conversation’s current model; it does not switch to a fallback model to honor a level.
+When the workspace [routes the first message](models-and-usage.md#routing-the-first-message), the router chooses the regular or fast model for the conversation. Chat uses the workspace default for that model, adjusted to a supported level. People have no per-conversation reasoning or provider speed setting. [Usage limits](models-and-usage.md#caps) still apply.
 
-The agent can change its own level too. Its `set_thinking` tool raises or lowers the level when a task turns out to need more reasoning or less. The level holds until the person's next message that reaches the model, which puts it back to the default for the conversation's model. A message a phrase answers and a routine's run don't reset it. A level the person chose in the picker is pinned: the agent's request is refused and nothing resets it. A conversation from before pinning was recorded counts as pinned, since its level may be the person's own choice. Where the client [routes the first message](models-and-usage.md#routing-the-first-message), the conversation's model is the one that message was routed to.
-
-**Speed** is separate: on a supported local Codex model a Developer can ask the provider to answer sooner. Every such model offers Fast, the provider’s priority service, and where the stack’s `DIPPER_ULTRAFAST` setting turns it on, the models the provider serves at Ultrafast offer that as well; a bolt in the chat steps through the speeds the model offers. A new conversation starts at Standard, and its speed persists when that conversation reopens. Neither setting overrides [usage limits](models-and-usage.md#caps).
+The agent can use `set_thinking` to raise or lower reasoning for the rest of a turn. The next user message that reaches the model restores the default. Routine runs leave the level alone.
 
 ## Ask about a bar or a line point
 
@@ -45,8 +43,7 @@ Both Cube-backed and derived datasets are supported on authored nodes, subject t
 
 Typing @ in the ask box names something exactly, so the agent never has to guess which one the person meant, as with two apps that share words.
 
-- **The @ menu** lists, in order, the open app's components, then coworkers, apps, hubs, metrics and Dipper's own pages (Inbox, Home, Apps, Metrics, Settings, Data health, Alerts) the person can open, up to five of each kind but components, each with its icon and the word for its kind, and for a metric its area, such as "Metric in Sales": an app's or a hub's own icon in its own color, a metric's icon, the page's icon from the menus, and one icon for a component, so people tell them apart at a glance. It narrows as the person types a title or an id, spaces included, and closes when nothing matches or a space follows the @. The apps and hubs load when the chat does.
-- **Coworkers** come from [Inbox](inbox.md#sending-a-message). A handle in a private chat identifies the person. It gives them no access to the conversation. Sending them a message is a separate action.
+- **The @ menu** lists, in order, the open app's components, then apps, hubs, metrics and Dipper's own pages (Inbox, Home, Apps, Metrics, Settings, Data health, Alerts) the person can open, up to five of each kind but components, each with its icon and the word for its kind, and for a metric its area, such as "Metric in Sales": an app's or a hub's own icon in its own color, a metric's icon, the page's icon from the menus, and one icon for a component, so people tell them apart at a glance. It narrows as the person types a title or an id, spaces included, and closes when nothing matches or a space follows the @. The apps and hubs load when the chat does.
 - **A pick becomes a chip** with the same icon, sent as a tag: `[Weekly sales](app:weekly-sales)`, `[Sales](hub:sales)`, `[Data health](page:data-health)`, or `[Revenue by week](component:by_week)`. A metric picked here is the same chip and tag a "Did you mean" choice makes ([metric names while typing](#metric-names-while-typing)).
 - **The agent reads a tag as the exact pick.** Its instructions say an app, hub, or page tag names that one by its ID, which `view.open` takes as it is, and a component tag names a component of the open app. It doesn't ask which one the person meant.
 - **The conversation shows each mention as a chip:** a metric with its card, a component by its title, and an app, a hub, or a page as a link that opens it.
@@ -61,12 +58,11 @@ Each is shown differently:
 
 ## Starters
 
-An empty chat lists a few starters under its greeting. Each shows one thing the chat can do, so a new person learns it by trying. The greeting says that choosing one sends it as their message.
+An empty chat lists up to three starters under its greeting. Each shows one thing the chat can do, so a new person learns it by trying. The greeting says that choosing one sends it as their message.
 
 - **Chosen by the page and the role.** With no app open: one that opens an app, one that asks for a number, and a choice of onboarding, exploring available data, running a skill or "Anything unusual this week?". On an app: one about the app, one that shows another period if the app has a date input, "I'd like to make a change to this app" for editors, one about a component, one that runs a skill, and "Anything unusual this week?". An empty chat lists the first three that apply.
 - **Named after the person's own things.** Where it can, a starter names one: "Open Weekly sales and tell me how things are going" names one of the person's pinned or recent apps, or any app they can see when they have neither. "Tell me how Weekly sales is going" names the open app, `Explain "Revenue by week"` one of its components that has a title, and "Show me last quarter" a period other than the one the app shows. "What was Net revenue last week?" names a metric one of the person's apps reads, or any metric that isn't a target when none does. `Run the "Weekly review" skill` runs one of the skills the person can run, and sends "/weekly-review" as the ask box's / menu does ([skills](skills.md#how-they-run)). Without an app to name, offer "Help me get started with Dipper". Without a metric, offer "What data can I ask about?".
 - **Picked at random.** Each empty chat picks which app, component, period, metric, and skill to name. The names stay put while that chat is open, and a new chat picks again.
-- **Light and dark mode.** The fourth starter is "Switch to dark mode", or "Switch to light mode" for someone looking at dark mode. The agent switches with `view.set` ([commands](commands.md)), the same choice the avatar menu holds.
 - Starters that name a draft or an event come later.
 - Starters show only while the conversation has no message. Home's ask box has none.
 - **`/new` starts a new chat.** In the chat panel, the `/` menu lists `/new` above the skills, and sending exactly `/new` discards the current draft, including images, and starts a fresh conversation instead of sending anything to the agent. `/new` followed by other words is an ordinary message. Home's ask box always asks in a new conversation, so it has no `/new`.
@@ -95,7 +91,7 @@ A Sankey answer needs a modeled dataset of observed adjacent transitions, not ju
 
 ## How the agent answers
 
-The agent is the brand's analyst: a colleague who knows the numbers and likes digging into them. Its instructions open with how it works, before any rule about a command.
+The agent is a colleague who knows the brand's data: it digs into the numbers, and helps people bring data in, shape it, and send it where it's needed. Its instructions open with how it works, before any rule about a command.
 
 - **Answer first.** It leads with the answer and gives as much evidence as the question needs.
 - **Take the likely reading.** When a question could mean two things, it picks the reading the page, the conversation, and the brand context point to, answers, and says what it assumed in a few words so the person can redirect it. It [asks](#asking-questions) only when the readings give very different numbers and nothing points to one, before a change that is hard to undo, or when what to build is left open.
@@ -149,7 +145,7 @@ ask({
   - Group everything unclear into one call instead of asking back to back.
   - Don't ask about things that are easy to change afterward, such as chart type. Do it, and say how to change it.
 - The tool belongs to the in-app agent, not the command registry, because it's a turn in a conversation, not an action on data. External MCP doesn't expose it, since Claude and ChatGPT ask questions their own way.
-- Confirmations from `beforeTool` hooks, such as "Publish Weekly sales?", use the same rendering, through AI Elements' Confirmation component. The in-app agent asks one before every write that takes effect straight away, never before a draft edit, and an "Allow" covers that one call ([commands](commands.md)). The conversation's [approval mode](commands.md) says when Dipper skips that question. A menu in the chat's header shows the mode and changes it: Manual, Auto, or Approve all, each with a line saying what it does. Approve all shows in orange, so the person sees it is on. The menu is there before the first message, and the mode picked then starts the conversation. When Dipper skips the question it marks the step: a small lightning bolt, labeled "Ran without asking", sits beside "View activity" for that reply, and the opened list names the change and why it ran, as in "Ran without asking: Rename Weekly sales" in Auto or "Ran in Approve all: Rename Weekly sales". The mark stays on reload.
+- Confirmations from `beforeTool` hooks, such as "Publish Weekly sales?", use the same rendering, through AI Elements' Confirmation component. The in-app agent asks one before every write that takes effect straight away, never before a draft edit, and an "Allow" covers that one call ([commands](commands.md)). The conversation's [approval mode](commands.md) says when Dipper skips that question. When Jev is configured, a menu in the chat header lets the person choose Manual or Auto, even before the first message. Otherwise the conversation uses Manual. When Dipper skips the question it marks the step: a small lightning bolt, labeled "Ran without asking", sits beside "View activity" for that reply, and the opened list names the change and why it ran, as in "Ran without asking: Rename Weekly sales". The mark stays on reload.
 - **In Dipper's chat,** questions show as tabs labeled by their headers, with buttons for single choice, checkboxes for multi-select, the "Other" text box, and Submit. With several questions, a Next button moves through them and the last one has Submit. A single-choice question answers on one click when it's the only question, or the last one with every earlier question answered; the last one keeps Submit, so it can still be left blank. When the questions appear, the first option has keyboard focus, so Enter answers a permission prompt without a click or Tab; focus stays put while the person is typing in a text box. In a narrow panel, the buttons stack full width. The form is built on shadcn's Questionnaire component, which already handles single choice, multi-select, a typed answer, and skipping.
 
 ## Plans
@@ -227,8 +223,10 @@ A person can paste or drop an image into the message box, such as a screenshot o
 
 The agent can take a picture of an app, or one of its components, to see what it actually draws, such as a sparkline that is missing or a card that is empty. The person then needn't take and paste a screenshot themselves.
 
-- **`view.screenshot`** draws the published app on the server, in the [headless browser](apps.md#headless-rendering), with the person's access and the input values the agent passes, which are usually the page context's. It captures the whole app or one component, at a laptop screen's width, in light mode.
-- It doesn't show the person's own window: not a draft, not the chat popup, and not dark mode. A selected area or group of components isn't supported yet.
+- **`view.screenshot`** draws the published app, or its draft with `draft: true`, on the server, in the [headless browser](apps.md#headless-rendering), with the person's access and the input values the agent passes, which are usually the page context's. It captures the whole app or one component, at a laptop screen's width, in light mode.
+- A picture of the draft lets the agent look at a change before it is published. Only editors can take one.
+- An edit to a custom app or a custom component comes back with a picture of the draft, because only a picture says what code draws.
+- It doesn't show the person's own window: not the chat popup, and not dark mode. A selected area or group of components isn't supported yet.
 - The AI model is sent the picture as an image after the result's text, never its bytes as text. The chat shows the same picture under the step, and it opens full size in a new tab.
 - The picture is a JPEG with one pixel for each of the page's, and no larger than an image a person pastes. An app too tall or too large to send fails with a note to capture one component.
 - If the client's AI model can't read images, the command fails with a note saying so, and nothing is captured.
@@ -239,7 +237,7 @@ The agent can take a picture of an app, or one of its components, to see what it
 
 Thumbs up and down on every answer, with an optional comment.
 
-- Both go to a review list for me with the conversation, and the feedback box says so before it's sent ([reading conversations](measurement.md#reading-conversations)). Feedback and the review list live in the stack's Postgres, and I read them on the stack with a CLI-only command, `dipper feedback-review`. The review can include a coworker's words quoted in this conversation. Shared Inbox threads have no rating action. The list also holds questions the agent couldn't answer with the Cube model. Gaps become Cube model fixes.
+- Both go to a review list for me with the conversation, and the feedback box says so before it's sent ([reading conversations](measurement.md#reading-conversations)). Feedback and the review list live in the stack's Postgres, and I read them on the stack with a CLI-only command, `dipper feedback-review`. The list also holds questions the agent couldn't answer with the Cube model. Gaps become Cube model fixes.
 
 - **Gaps.** When the agent has looked and found nothing in the Cube model that answers a question, it files a gap with `report_gap`: one sentence of its own naming what is missing, never the person's words, names, or figures, kept with who asked and the conversation's id. It tells the person what it couldn't answer and what it can answer instead, that the Dipper team knows, and that a developer on their own team can add it. It never files a gap for an unclear question, restricted data, or a failed command. It files none for a developer or a support account either: they [build](access.md#roles), so the agent says what the answer takes in dbt and in the Cube model and offers to do it then, with their say before anything is published. The agent reads the person's role in its prompt, so it doesn't have to look it up.
 
@@ -247,13 +245,13 @@ A developer, admin or [support account](access.md#roles) can ask in chat to send
 
 ## Home page
 
-A box to ask a question, the [things to do in Dipper](interface.md#things-to-do) while any are left, number tiles for up to eight metrics ([interface](interface.md#home)), pinned apps and hubs, recently opened apps, and recent conversations. Pins are per person.
+[Home](interface.md#home) starts with an ask box and recent conversations, and each person can move or remove either. A conversation or a skill can also have a shortcut there. Asking on Home always starts a new conversation.
 
 ## Conversations
 
 - Each conversation belongs to one person, and no one else can open or find it. Sharing a conversation is not built.
 - A conversation is named after its first message, and the panel's Recent menu lists the person's conversations, newest activity first, with New chat beside it. For a developer, an admin, and the [support account](access.md#roles), the menu also has **Copy conversation ID**, which copies the open conversation's id so they can hand it to whoever looks into a problem. The id opens the conversation for no one else. **Remove from history** asks before hiding the open conversation. It says the conversation cannot be reopened and that its messages and images stay stored ([privacy](privacy-and-retention.md#deleted-conversations)). A new chat starts with no conversation.
-- Routine reports, questions and failures also arrive in [Inbox](inbox.md#reading-and-answering). Opening one there shows the original chat. A coworker message has its own shared thread. Each reader can use **Ask privately** to start or return to their own chat about it. Replies there are private.
+- Routine reports, questions and failures arrive in [Inbox](inbox.md#reading-and-answering). Open one to resume its original chat. Each reader of an approval can discuss it privately with Dipper.
 - Leaving a page doesn't stop a chat. A dot marks a reply the person hasn't read, on the chat button, in Recent, and on Home's recent conversations, until they open that conversation or write in it.
 - An hourglass marks a conversation where Dipper is [waiting on a run](#a-followed-run), in Recent and on Home's recent conversations, until the run ends.
 - A recurring [routine](routines.md) keeps one conversation in Recent with a recurring mark, date dividers between runs, collapsed quiet runs that leave the unread dot off, and a header strip for its schedule, pause or resume, Run now, and routine grants; an ordinary conversation with a scheduled one-off shows a pending follow-up bar.

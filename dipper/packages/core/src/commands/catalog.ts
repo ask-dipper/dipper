@@ -4,7 +4,7 @@
 // of it.
 import Type, { IsObject } from "typebox";
 import { defineCommand, type Command, type Context } from "../command.ts";
-import { mayRun } from "../kernel/command.ts";
+import { mayRun } from "../calls/command.ts";
 import { agentGuidesFor } from "../guide/agent.ts";
 import { CommandError } from "../errors.ts";
 import { RemoteCommand as CommandDetails } from "../hosts/catalog.ts";
@@ -55,7 +55,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     hub: "Read hubs, which hold apps as tabs under shared filters, and change them.",
     input: "List the values an app's input can take.",
     theme: "Read the workspace's chart colors, and change them.",
-    view: "Take the person to an app or a page in the web app, and change its light or dark mode and accent color.",
+    view: "Open links to apps or pages in Dipper's web app.",
     home: "Arrange the person's Home: add, move, resize and remove its widgets, shortcuts and folders, change its wallpaper, and choose its metrics and days.",
     pin: "List, add, and remove the person's pinned apps and hubs.",
     alert:
@@ -82,7 +82,6 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
       "Turn data sources on or off, manage keys and tables, and draft or publish custom pipes.",
     load: "List the loads that bring each source's data into the lake, and start one.",
     mcp: "Use the tools of outside MCP servers the workspace added, such as a helpdesk or a mailbox, and set what those tools may do.",
-    lake: "Prepare a verified DuckLake copy in a bucket or back on disk.",
     warehouse: "Say which warehouse or data lake the workspace's data is in.",
     stack:
       "Say which app and connector library versions run this workspace and which features are set up, and update its database.",
@@ -197,38 +196,20 @@ export type CatalogContext = Pick<
   | "runs"
   | "histories"
   | "dagster"
-  | "lakeMoves"
   | "warehouse"
   | "sandbox"
   | "dbtChecks"
   | "pipeChecks"
   | "drops"
   | "webUrl"
-> & {
-  /** Developer chat has the signed-in workspace's offer, not its local adapters. */
-  readonly workspaceDagster?: boolean;
-  readonly workspaceLakeMoves?: boolean;
-  readonly workspaceSandbox?: boolean;
-};
-
-function offersLakeMoves(context: CatalogContext): boolean {
-  return (
-    context.workspaceLakeMoves ??
-    (context.warehouse?.kind === "ducklake" &&
-      context.sources !== undefined &&
-      context.lakeMoves !== undefined &&
-      context.runs !== undefined)
-  );
-}
+>;
 
 type Ready = (context: CatalogContext) => boolean;
 
-const sandbox: Ready = ({ workspaceSandbox, sandbox: local }) =>
-  workspaceSandbox ?? local !== undefined;
-const dbtChecks: Ready = ({ workspaceDagster, dbtChecks: checks }) =>
-  workspaceDagster ?? checks !== undefined;
-const anyChecks: Ready = ({ workspaceDagster, dbtChecks: checks, pipeChecks }) =>
-  workspaceDagster ?? (checks !== undefined || pipeChecks !== undefined);
+const sandbox: Ready = (context) => context.sandbox !== undefined;
+const dbtChecks: Ready = (context) => context.dbtChecks !== undefined;
+const anyChecks: Ready = (context) =>
+  context.dbtChecks !== undefined || context.pipeChecks !== undefined;
 const browser: Ready = ({ surface, webUrl }) =>
   connectionOf(surface).name !== "mcp" || webUrl !== undefined;
 
@@ -247,13 +228,12 @@ const NEEDS: ReadonlyMap<string, Ready> = new Map([
   ["dbt.seed.draft", dbtChecks],
   ["dbt.seed.edit", dbtChecks],
   ["dbt.project.edit", dbtChecks],
-  ["dbt.cleanup", ({ workspaceDagster, drops }) => workspaceDagster ?? drops !== undefined],
+  ["dbt.cleanup", ({ drops }) => drops !== undefined],
   ["draft.check", anyChecks],
   ["draft.check.get", anyChecks],
   ["load", offersLoads],
-  ["run", ({ workspaceDagster, runs }) => workspaceDagster ?? runs !== undefined],
-  ["dagster", ({ workspaceDagster, dagster }) => workspaceDagster ?? dagster !== undefined],
-  ["lake", offersLakeMoves],
+  ["run", ({ runs }) => runs !== undefined],
+  ["dagster", ({ dagster }) => dagster !== undefined],
   ["view.screenshot", browser],
   ["app.custom.interact", browser],
   ["app.custom.test", browser],
@@ -261,11 +241,7 @@ const NEEDS: ReadonlyMap<string, Ready> = new Map([
 
 /** Advertise only commands whose backing runtime integration is configured on this workspace. */
 function connected(name: string, context: CatalogContext): boolean {
-  if (
-    name.startsWith("load.history") &&
-    context.workspaceDagster !== true &&
-    context.histories === undefined
-  ) {
+  if (name.startsWith("load.history") && context.histories === undefined) {
     return false;
   }
   const ready = NEEDS.get(name) ?? NEEDS.get(commandGroup(name));
@@ -298,10 +274,8 @@ function groupSummary(group: string, names: ReadonlySet<string>): string {
       ? "Read warehouse info, inspect catalog tables and columns, and run read-only SQL queries."
       : "Say which warehouse or data lake the workspace's data is in.";
   }
-  if (group === "view" && !names.has("view.set")) {
-    return names.has("view.screenshot")
-      ? "Open links to apps or pages in Dipper's web app, and take screenshots of apps and custom app drafts."
-      : "Open links to apps or pages in Dipper's web app.";
+  if (group === "view" && names.has("view.screenshot")) {
+    return "Open links to apps or pages in Dipper's web app, and take screenshots of apps and custom app drafts.";
   }
   return ABOUT.get(group) ?? `The ${group} commands.`;
 }

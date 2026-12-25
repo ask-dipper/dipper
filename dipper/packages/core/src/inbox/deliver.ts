@@ -19,7 +19,7 @@ function noticeThread(notice: Notice, id: string, old: InboxItem | undefined): I
     source,
     subject,
     starter: owner,
-    participants: [owner],
+
     updatedAt: message.at,
     version: (old?.version ?? 0) + 1,
     ...(conversation !== undefined ? { conversation } : {}),

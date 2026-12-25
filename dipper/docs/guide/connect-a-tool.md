@@ -1,7 +1,7 @@
 ---
 title: Connect a tool
 for: developers
-commands: [source.list, source.tables, source.key.list, source.key.form, source.add, source.table.options, source.table.add, source.table.remove, source.table.data.remove, source.set, source.table.set]
+commands: [source.list, source.tables, source.key.list, source.key.form, source.add, source.table.options, source.table.key.check, source.table.add, source.table.remove, source.table.data.remove, source.set, source.table.set]
 ---
 
 # Connect a tool
@@ -48,6 +48,14 @@ tables to bring in. Name the connection and each table. To add one later, ask
 “Also load the returns table from the warehouse connection.” You can stop
 loading one table without affecting the others. Stopping a table keeps the rows
 already loaded. [Deleting them](remove-a-source.md) is a separate step.
+
+Some tables load only the rows from recent days, and Dipper matches them to the
+rows it already has by the table’s **key**, the columns that name one row. If
+the key misses a column, separate rows are merged into one and the load still
+succeeds. Before the first load, ask “Is order and line enough to name a row in
+shipments? Check the first week of November.” Dipper counts the rows that share
+a key and shows no row’s values. It asks first, because BigQuery or Snowflake
+bills for the read. A clean result covers only the days you checked.
 
 ## Where settings and keys are kept
 

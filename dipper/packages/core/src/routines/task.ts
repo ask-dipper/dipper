@@ -1,15 +1,14 @@
 // The kernel's task that runs a routine (concept/routines.md). It starts the turn in the routine's
 // conversation and lets go. When a turn there ends, it looks at how that went: the run is over, or
 // it waits for its owner's answer or for a run the agent follows.
-import { keyOf, wake } from "../work/runs.ts";
-import type { WorkStore } from "../work/store.ts";
-import { defineTask, Refused, type Answer, type Call, type Task } from "../work/types.ts";
-import { over, routineParts, triggerOf, type Turn as Began } from "./begin.ts";
-import { isLimit } from "./decide.ts";
+import { keyOf, wake } from "../kernel/runs.ts";
+import type { WorkStore } from "../kernel/store.ts";
+import { defineTask, Refused, type Answer, type Call, type Task } from "../kernel/types.ts";
+import { over, routineParts, tooLate, type Turn as Began } from "./begin.ts";
 import { finishRun, lastSummaryOf } from "./finish.ts";
 import { memoOf } from "./history.ts";
 import { routineNotice } from "./notice.ts";
-import type { RoutineEnd, RoutineRunner, RoutineStart } from "./runner.ts";
+import type { RoutineEnd, RoutineRunner } from "./runner.ts";
 import { ROUTINE_TASK, type RoutineMemo, type StoredRoutine } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
 
@@ -39,24 +38,16 @@ const later = ({ now }: Call, memo?: RoutineMemo, ms = LOOK_MS): Answer => ({
 });
 
 const finish = async (turn: Turn, routine: StoredRoutine, end: RoutineEnd): Promise<Answer> =>
-  over(turn, await finishRun(turn.store, routine, { ...turn, end }));
-
-/** A message waits its turn while the conversation is busy. A time is skipped. */
-const waitsItsTurn = ({ work }: Turn, start: RoutineStart): boolean =>
-  work.message !== undefined &&
-  "outcome" in start &&
-  start.outcome === "skipped" &&
-  !isLimit(start.reason);
+  over(await finishRun(turn.store, routine, { ...turn, end }));
 
 async function begin(turn: Turn): Promise<Answer> {
   const { store, runner, routine, call, requestId, at } = turn;
-  const due = await triggerOf(turn);
-  if ("late" in due) {
-    return due.late;
+  const late = tooLate(turn);
+  if (late !== undefined) {
+    return late;
   }
-  const { trigger } = due;
   const previousRun = await lastSummaryOf(store, routine);
-  const start = await runner.start(routine, { requestId, at, previousRun, trigger });
+  const start = await runner.start(routine, { requestId, at, previousRun });
   if (routine.conversation === null && start.conversation !== null) {
     await store.setConversation(routine.id, start.conversation);
   }
@@ -64,9 +55,7 @@ async function begin(turn: Turn): Promise<Answer> {
     const memo = { ...start, waiting: false, questionId: null, costUsd: null };
     return later(call, memo, FIRST_LOOK_MS);
   }
-  return start.outcome === "held" || waitsItsTurn(turn, start)
-    ? later(call)
-    : finish(turn, routine, start);
+  return start.outcome === "held" ? later(call) : finish(turn, routine, start);
 }
 
 async function look(turn: Turn, memo: RoutineMemo): Promise<Answer> {

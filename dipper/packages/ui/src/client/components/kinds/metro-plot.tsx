@@ -15,7 +15,7 @@ import {
   type scaleOf,
 } from "./metro-data.ts";
 
-export function StateOutlines(): ReactNode {
+function StateOutlines(): ReactNode {
   return (
     <g className="fill-sunken stroke-line-strong" strokeWidth={1.3}>
       {statePaths.map((d) => (
@@ -28,9 +28,9 @@ export function StateOutlines(): ReactNode {
 type Scale = ReturnType<typeof scaleOf>;
 function Legend({ scale: { colors, ticks } }: { scale: Scale }): ReactNode {
   return (
-    <div className="flex items-start justify-center gap-3 px-1 text-xs text-fg-2 tabular-nums">
+    <div className="flex items-start justify-center gap-3 px-1 text-caption text-fg-2 tabular-nums">
       <div className="w-full max-w-64">
-        <div className="flex h-2 gap-px overflow-hidden rounded-sm">
+        <div className="flex h-2 gap-px overflow-hidden rounded-chip">
           {colors.map((c) => (
             <div key={c} className="flex-1" style={{ background: c }} />
           ))}
@@ -44,7 +44,7 @@ function Legend({ scale: { colors, ticks } }: { scale: Scale }): ReactNode {
         </div>
       </div>
       <span className="flex shrink-0 items-center gap-1.5">
-        <span className="size-2.5 rounded-sm border border-line-strong bg-sunken" />
+        <span className="size-2.5 rounded-chip border border-line-strong bg-sunken" />
         No data
       </span>
     </div>
@@ -84,10 +84,10 @@ function Summary({
   primary: Metric | undefined;
 }): ReactNode {
   return (
-    <div className="px-2.5 py-2 text-xs tabular-nums">
+    <div className="px-2.5 py-2 text-caption tabular-nums">
       <div className="font-semibold">{metro.name}</div>
       <div className="mt-1 flex items-center gap-2">
-        <span className="size-2 rounded-sm" style={{ background: color }} />
+        <span className="size-2 rounded-chip" style={{ background: color }} />
         {main.write(metro)}
         <span className="text-chart-tooltip-muted">
           {main.key === "$index" && primary
@@ -123,7 +123,7 @@ function useAskFocus(clear: () => void) {
 const FOOTER =
   "flex min-w-56 items-center gap-1 border-t border-chart-tooltip-border p-1 pointer-coarse:min-w-60";
 const ACTION =
-  "inline-flex h-8 shrink-0 items-center gap-2 rounded-md px-2 text-chart-body font-medium whitespace-nowrap pointer-coarse:h-10";
+  "inline-flex h-8 shrink-0 items-center gap-2 rounded-md px-2 text-label font-medium whitespace-nowrap pointer-coarse:h-10";
 
 interface Actions {
   description: string;
@@ -299,13 +299,13 @@ function Callout({
       role={pinned ? "group" : "tooltip"}
       aria-label={pinned ? metro.name : undefined}
       ref={ref}
-      className={`${pinned ? "" : "pointer-events-none"} group/callout absolute z-10 max-w-full overflow-hidden rounded-md border border-chart-tooltip-border bg-chart-tooltip-background text-chart-tooltip-foreground shadow-chart-tooltip`}
+      className={`${pinned ? "" : "pointer-events-none"} group/callout absolute z-10 max-w-full overflow-hidden rounded-md border border-chart-tooltip-border bg-chart-tooltip-background text-chart-tooltip-foreground shadow-pop`}
     >
       <div id={description}>
         <div className="hidden group-data-[compact=true]/callout:block">
           <Summary metro={metro} main={main} color={fill(metro)} primary={fields[1]} />
           {benchmark && (
-            <div className="flex items-center justify-between gap-3 px-2.5 pb-2 text-xs text-chart-tooltip-muted">
+            <div className="flex items-center justify-between gap-3 px-2.5 pb-2 text-caption text-chart-tooltip-muted">
               {benchmark.label} <span className="tabular-nums">{benchmark.value}</span>
             </div>
           )}

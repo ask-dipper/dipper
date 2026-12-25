@@ -3,7 +3,6 @@ import type { HomeTile } from "@dipper/core/browser";
 import { XIcon } from "lucide-react";
 import { Popover as Primitive } from "radix-ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button } from "../../../vendor/shadcn/button.tsx";
 import {
   Popover,
   PopoverAnchor,
@@ -82,73 +81,6 @@ function useGreeting(desk: Desk, item: HomeTile) {
   };
 }
 
-function FirstItems({ close }: { readonly close: () => void }): ReactNode {
-  const { desktop, show } = useDesk();
-  const empty =
-    desktop.source === "default" && !desktop.layout.items.some((item) => item.kind === "number");
-  return (
-    <>
-      <p>
-        Keep the apps and numbers you check most here. Drag shortcuts together to make a folder.
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          onClick={() => {
-            close();
-            show({ kind: "add", first: "Apps" });
-          }}
-        >
-          Add an app
-        </Button>
-        {empty ? (
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              close();
-              show({ kind: "start" });
-            }}
-          >
-            Start me off
-          </Button>
-        ) : null}
-      </div>
-    </>
-  );
-}
-
-function Welcome({ close }: { readonly close: () => void }): ReactNode {
-  const { show, desktop } = useDesk();
-  if (!desktop.canSave) {
-    return <p>Open an app here. This workspace can’t save a layout.</p>;
-  }
-  if (desktop.source === "team") {
-    return (
-      <>
-        <p>Your team picked this layout to get you started. You can make it your own.</p>
-        <Button
-          size="sm"
-          onClick={() => {
-            close();
-            show({ kind: "help" });
-          }}
-        >
-          Show me how
-        </Button>
-      </>
-    );
-  }
-  if (!desktop.layout.items.some((each) => each.kind === "app" || each.kind === "hub")) {
-    return <FirstItems close={close} />;
-  }
-  return (
-    <p>
-      Open a shortcut, or choose <strong>Add</strong> to bring another chart onto Home.
-    </p>
-  );
-}
-
 function useReport({ api, home, reads, revision }: Desk) {
   const ready =
     home.state === "loaded" &&
@@ -166,7 +98,7 @@ function Change({ close }: { readonly close: () => void }): ReactNode {
     return <p>I couldn’t check your numbers. Try again in a moment.</p>;
   }
   if (home.state === "loaded" && !home.value.metrics.length) {
-    return <Welcome close={close} />;
+    return <p>Add a number to Home, and I’ll tell you when it moves.</p>;
   }
   if (report.state !== "loaded" || home.state !== "loaded") {
     return <p>Checking your numbers…</p>;
@@ -190,7 +122,7 @@ function Change({ close }: { readonly close: () => void }): ReactNode {
       {chat ? (
         <button
           type="button"
-          className="rounded-sm font-semibold whitespace-nowrap text-brand-strong hover:underline"
+          className="rounded-chip font-semibold whitespace-nowrap text-brand-strong hover:underline"
           onClick={() => {
             close();
             chat.ask({ text: question });
@@ -209,13 +141,13 @@ function Change({ close }: { readonly close: () => void }): ReactNode {
 
 function Bubble({ close }: { readonly close: () => void }): ReactNode {
   const desk = useDesk();
-  const { name, calendar, now, desktop, home } = desk;
+  const { name, calendar, now, desktop } = desk;
   const info = freshness(desk);
   const zone = calendar.state === "loaded" ? calendar.value.timezone : undefined;
   return (
     <>
       <div className="flex w-full items-center justify-between gap-2">
-        <p className="text-sm font-semibold" title={dateLine(now, zone)}>
+        <p className="text-body font-semibold" title={dateLine(now, zone)}>
           {greeting(now, zone, name)}
         </p>
         <button
@@ -227,7 +159,7 @@ function Bubble({ close }: { readonly close: () => void }): ReactNode {
           <XIcon aria-hidden="true" className="size-3.5" />
         </button>
       </div>
-      {desktop.source === "team" && home.state === "loaded" && home.value.metrics.length > 0 ? (
+      {desktop.source === "team" ? (
         <p>Your team picked this layout. You can make it your own.</p>
       ) : null}
       {info?.late === true ? (
@@ -258,7 +190,7 @@ export function HomeBird({ item }: { readonly item: HomeTile }): ReactNode {
         onPointerDown={(event) => {
           begin(event, item, "move");
         }}
-        className="relative flex size-full items-end justify-center rounded-card pb-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+        className="relative flex size-full items-end justify-center rounded-card pb-1"
       >
         <span className="absolute bottom-0 h-6 w-3/4 rounded-[50%] bg-water/35" />
         <span className="relative">
@@ -274,7 +206,7 @@ export function HomeBird({ item }: { readonly item: HomeTile }): ReactNode {
         alignOffset={-26}
         sideOffset={7}
         aria-label="From Dipper"
-        className="flex max-h-[min(25rem,75vh)] w-66 flex-col items-start gap-2 overflow-y-auto px-4 py-3 text-[13px]"
+        className="flex max-h-[min(25rem,75vh)] w-66 flex-col items-start gap-2 overflow-y-auto px-4 py-3 text-label"
         onOpenAutoFocus={(event) => {
           returnFocus.current = asked;
           if (!asked) {

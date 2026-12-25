@@ -1,7 +1,7 @@
 // Dipper's mark (concept/interface.md, "One bird per area of the screen"): plain geometry in the
 // accent color. A head circle, a wide beak that overlaps it, an eye centered in the head, and a
-// pupil centered in the eye. It is prototypes/look-and-feel/bird/bird.svg with the colors taken
-// from the theme's tokens.
+// pupil centered in the eye. Its colors come from the theme's
+// tokens.
 //
 // While the agent works, the bird thinks and dips: it tips forward on the head's center to
 // drink, comes back, waits, and dips again, on an uneven beat so it reads as thinking and not as
@@ -111,8 +111,8 @@ function useFollowPointer(active: boolean, size: number): FollowRefs {
       const inner = Math.min(1, dist / Math.max(12, size * 0.35));
       const strength = outer * inner;
       const angle = Math.atan2(dy, dx);
-      headEl.style.transition = "transform 90ms ease-out";
-      pupilEl.style.transition = "transform 70ms ease-out";
+      headEl.style.transition = "transform 90ms var(--theme-ease)";
+      pupilEl.style.transition = "transform 70ms var(--theme-ease)";
       headEl.style.transform = `rotate(${(Math.sin(angle) * MAX_TILT * strength).toFixed(2)}deg)`;
       pupilEl.style.transform = `translate(${(Math.cos(angle) * MAX_PUPIL * strength).toFixed(2)}px, ${(Math.sin(angle) * MAX_PUPIL * strength).toFixed(2)}px)`;
     };

@@ -59,11 +59,11 @@ export function QueryView({
   const colors: CSSProperties = dark ? theme.chart.dark : theme.chart.light;
   return (
     <section
-      className="flex flex-col gap-2 rounded-xl border bg-card p-4 text-card-foreground"
+      className="flex flex-col gap-2 rounded-card border bg-card p-4 text-card-foreground"
       style={colors}
     >
       <header className="flex min-h-6 items-center gap-2">
-        <h2 className="mr-auto truncate text-sm font-medium text-fg-2">{titleOf(measures)}</h2>
+        <h2 className="mr-auto truncate text-body font-medium text-fg-2">{titleOf(measures)}</h2>
         {typeof asOf === "string" ? <AsOf asOf={asOf} timezone={timezone} /> : null}
         {shape === "table" ? null : (
           <Button
@@ -80,7 +80,7 @@ export function QueryView({
       </header>
       <QueryDetails result={result} context={queryContext} />
       {typeof asOf !== "string" ? (
-        <p className="text-xs text-fg-2">
+        <p className="text-caption text-fg-2">
           Dipper can&apos;t tell how current the data is. Check Data health in Dipper.
         </p>
       ) : null}
@@ -107,7 +107,7 @@ function Signature(): ReactNode {
       <span className="group/bird peer flex">
         <Bird size={16} blinksOnHover />
       </span>
-      <span className="text-xs text-fg-2 opacity-0 transition-opacity peer-hover:opacity-100">
+      <span className="text-caption text-fg-2 opacity-0 transition-opacity peer-hover:opacity-100">
         Made with Dipper
       </span>
     </footer>
@@ -117,7 +117,7 @@ function Signature(): ReactNode {
 /** "As of 6:00 AM", as the page's filter bar says it, in plain text that follows the host's look. */
 function AsOf({ asOf, timezone }: { asOf: string; timezone: string }): ReactNode {
   return (
-    <p className="shrink-0 text-xs text-fg-2">
+    <p className="shrink-0 text-caption text-fg-2">
       <AsOfTime asOf={asOf} timezone={timezone} />
     </p>
   );

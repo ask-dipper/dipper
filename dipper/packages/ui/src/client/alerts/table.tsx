@@ -10,7 +10,7 @@ import type { Api } from "../api.ts";
 import type { Clock } from "../data/clock.ts";
 import { errorMessage, type Change } from "../data/load.ts";
 import { Link } from "../navigation/router.tsx";
-import { useAction } from "../data/action.ts";
+import { useSaves } from "../data/ahead.ts";
 import { ConfirmRemove } from "../components/confirm-remove.tsx";
 import { When } from "../components/as-of-time.tsx";
 import { ActionTable } from "../components/action-table.tsx";
@@ -41,7 +41,7 @@ export function StateOf({ alert }: { readonly alert: AlertView }): ReactNode {
         {STATES[alert.state]}
       </span>
       {alert.pausedReason === null ? null : (
-        <span className="max-w-[320px] text-[12.5px] text-fg-3">{alert.pausedReason}</span>
+        <span className="max-w-[320px] text-caption text-fg-3">{alert.pausedReason}</span>
       )}
     </span>
   );
@@ -49,7 +49,7 @@ export function StateOf({ alert }: { readonly alert: AlertView }): ReactNode {
 
 interface AlertTableProps {
   readonly api: AlertApi;
-  readonly alerts: readonly AlertView[];
+  readonly alerts: AlertView[];
   /** Changes the alerts, as the person changes them here. */
   readonly change: Change<AlertView[]>;
   readonly clock: Clock;
@@ -58,10 +58,33 @@ interface AlertTableProps {
   readonly empty: string;
 }
 
-const removed = async (remove: Promise<void>): Promise<null> => {
-  await remove;
-  return null;
-};
+/** The alerts as the person's changes leave them, and what runs each change. */
+function useAlertChanges(alerts: AlertView[], change: Change<AlertView[]>) {
+  const [problem, setProblem] = useState<string>();
+  const { shown, send } = useSaves(alerts, change);
+  const act = async (run: () => Promise<void>) => {
+    setProblem(undefined);
+    try {
+      await run();
+    } catch (error) {
+      setProblem(errorMessage(error));
+    }
+  };
+  /** Shows the alert paused or turned on at once, then as the command left it. */
+  const turn = (id: string, state: "active" | "paused", run: () => Promise<AlertView>) => {
+    void act(async () =>
+      send(
+        (all) =>
+          all.map((alert) => (alert.id === id ? { ...alert, state, pausedReason: null } : alert)),
+        async () => {
+          const now = await run();
+          change((all) => all.map((alert) => (alert.id === id ? now : alert)));
+        },
+      ),
+    );
+  };
+  return { shown, problem, act, turn };
+}
 
 export function AlertTable({
   api,
@@ -71,19 +94,7 @@ export function AlertTable({
   everyone = false,
   empty,
 }: AlertTableProps): ReactNode {
-  const [problem, setProblem] = useState<string>();
-  /** Runs the command, then shows the alert as it now is, or takes it off the list. */
-  const act = async (id: string, run: () => Promise<AlertView | null>) => {
-    setProblem(undefined);
-    try {
-      const now = await run();
-      change((all) =>
-        all.flatMap((alert) => (alert.id !== id ? [alert] : now === null ? [] : [now])),
-      );
-    } catch (error) {
-      setProblem(errorMessage(error));
-    }
-  };
+  const { shown, problem, act, turn } = useAlertChanges(alerts, change);
   const headings = [
     "Alert",
     ...(everyone ? ["Owner"] : []),
@@ -96,17 +107,26 @@ export function AlertTable({
     <ActionTable
       headings={headings}
       problem={problem}
-      empty={alerts.length === 0 ? empty : undefined}
+      empty={shown.length === 0 ? empty : undefined}
     >
-      {alerts.map((alert) => (
+      {shown.map((alert) => (
         <AlertRow
           key={alert.id}
           alert={alert}
           clock={clock}
           everyone={everyone}
-          pause={async () => act(alert.id, async () => api.pauseAlert(alert.id))}
-          resume={async () => act(alert.id, async () => api.resumeAlert(alert.id))}
-          remove={async () => act(alert.id, async () => removed(api.removeAlert(alert.id)))}
+          pause={() => {
+            turn(alert.id, "paused", async () => api.pauseAlert(alert.id));
+          }}
+          resume={() => {
+            turn(alert.id, "active", async () => api.resumeAlert(alert.id));
+          }}
+          remove={async () =>
+            act(async () => {
+              await api.removeAlert(alert.id);
+              change((all) => all.filter(({ id }) => id !== alert.id));
+            })
+          }
         />
       ))}
     </ActionTable>
@@ -117,8 +137,8 @@ interface AlertRowProps {
   readonly alert: AlertView;
   readonly clock: Clock;
   readonly everyone: boolean;
-  readonly pause: () => Promise<void>;
-  readonly resume: () => Promise<void>;
+  readonly pause: () => void;
+  readonly resume: () => void;
   readonly remove: () => Promise<void>;
 }
 
@@ -175,7 +195,6 @@ function RowActions({
   resume,
   remove,
 }: Omit<AlertRowProps, "clock">): ReactNode {
-  const { busy, run } = useAction({ again: true });
   const active = alert.state === "active";
   // An admin pauses and removes anyone's alert, and only its owner turns one back on.
   const toggle = active
@@ -187,18 +206,14 @@ function RowActions({
     <ConfirmRemove
       name={alert.name}
       variant="ghost"
-      disabled={busy}
       onConfirm={remove}
       beside={
         toggle === undefined ? null : (
           <Button
             size="sm"
             variant="outline"
-            disabled={busy}
             aria-label={`${toggle.label} ${alert.name}`}
-            onClick={() => {
-              run(toggle.act);
-            }}
+            onClick={toggle.act}
           >
             {toggle.label}
           </Button>

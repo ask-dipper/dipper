@@ -69,7 +69,7 @@ function widgets(chat: boolean): Entry[] {
     },
     widget("fresh", "How current your numbers are", ClockIcon),
     widget("bird", "See changes and waiting work"),
-    widget("tips", "One thing to try at a time", LightbulbIcon),
+    widget("tips", "Your next steps and what’s new", LightbulbIcon),
   ];
 }
 

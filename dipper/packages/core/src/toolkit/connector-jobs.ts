@@ -1,5 +1,5 @@
 // Dipper Connectors jobs that are startable in Dagster but are not loads: draft checks, raw look,
-// connection lookups, drops, history trims, and lake moves (concept/data-stack.md#loading). Listed once here
+// connection lookups, drops, and history trims (concept/data-stack.md#loading). Listed once here
 // so load filtering and People-facing job titles share one catalog. Browser code imports titles.ts,
 // so keep this module free of Node built-ins.
 
@@ -19,6 +19,8 @@ export const NON_LOAD_JOBS = {
   source_check: "Source check",
   raw_look: "Inspect raw table",
   google_sheets_tabs: "List a spreadsheet's tabs",
+  bigquery_key_check: "Check a BigQuery table's key",
+  snowflake_key_check: "Check a Snowflake table's key",
   source_drop: "Delete a source's data",
   source_table_drop: "Delete a removed table",
   source_table_empty: "Confirm an emptied table",
@@ -27,8 +29,6 @@ export const NON_LOAD_JOBS = {
   dbt_model_drop: "Delete a removed model's table",
   source_history_trim: "Trim source history",
   dbt_history_trim_check: "Check history trim",
-  lake_move: "Move the lake to a bucket",
-  lake_rollback: "Roll the lake back to disk",
 } as const satisfies Readonly<Record<string, string>>;
 
 /** A startable Dipper Connectors job that is never listed as a load. */

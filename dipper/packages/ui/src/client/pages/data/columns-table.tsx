@@ -59,7 +59,7 @@ function CheckPills({ checks }: { checks: readonly string[] }): ReactNode {
         <li
           key={check}
           className={cn(
-            "inline-flex h-5 items-center rounded-full px-2 text-[11px] font-medium whitespace-nowrap",
+            "inline-flex h-5 items-center rounded-full px-2 text-badge font-medium whitespace-nowrap",
             check === PERSONAL ? "bg-warning-bg text-warning" : "bg-sunken text-fg-2",
           )}
         >
@@ -71,7 +71,7 @@ function CheckPills({ checks }: { checks: readonly string[] }): ReactNode {
 }
 
 const HEAD =
-  "sticky top-0 z-10 border-b bg-card px-3 py-2.5 text-left text-[12px] font-normal text-fg-3 first:pl-0 last:pr-0";
+  "sticky top-0 z-10 border-b bg-card px-3 py-2.5 text-left text-caption font-normal text-fg-3 first:pl-0 last:pr-0";
 const CELL = "border-b border-line-faint px-3 py-2.5 align-top first:pl-0 last:pr-0";
 
 /** The column's name beside its type's icon, and its type in small grey words under the name. */
@@ -83,7 +83,7 @@ function NameCell({ column, mark }: { column: ModelColumn; mark: ColumnMark | un
         <span className={mark === "removed" ? "line-through" : ""}>{column.name}</span>
         {mark === undefined ? null : <Mark mark={mark} />}
       </span>
-      <span className="block pl-5 text-[12px] font-normal text-fg-3">{column.type ?? "–"}</span>
+      <span className="block pl-5 text-caption font-normal text-fg-3">{column.type ?? "–"}</span>
     </th>
   );
 }
@@ -138,11 +138,11 @@ export function ColumnsTable({ columns, marks = {} }: ColumnsTableProps): ReactN
   return (
     <>
       {shared.length === 0 ? null : (
-        <p className="pt-3 text-[12.5px] text-fg-3">
+        <p className="pt-3 text-caption text-fg-3">
           dbt checks that every column is {listed(shared.map(lowerFirst))}.
         </p>
       )}
-      <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-[13px]">
+      <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-label">
         <thead>
           <tr>
             <th scope="col" className={HEAD}>

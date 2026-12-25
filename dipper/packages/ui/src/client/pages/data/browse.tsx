@@ -60,7 +60,7 @@ function Pills({ cube, filters, onRemove }: PillsProps): ReactNode {
               onClick={() => {
                 onRemove(index);
               }}
-              className="inline-flex h-7 items-center gap-1.5 rounded-full bg-selected px-3 text-[12.5px] font-medium text-foreground hover:bg-hover"
+              className="inline-flex h-7 items-center gap-1.5 rounded-full bg-selected px-3 text-caption font-medium text-foreground hover:bg-hover"
             >
               {text}
               <XIcon aria-hidden="true" className="size-3 text-fg-3" />
@@ -131,7 +131,7 @@ function IconButton({ cube, api, changes, onIcon }: IconButtonProps): ReactNode 
         onClick={() => {
           setPicking(true);
         }}
-        className="rounded-control outline-none transition-opacity hover:opacity-80 focus-visible:ring-[3px] focus-visible:ring-ring"
+        className="rounded-control transition-opacity hover:opacity-80"
       >
         <CubeTile name={cube.icon} />
       </button>
@@ -243,7 +243,7 @@ function cubeEndControls({
   return (
     <div className="flex items-center gap-3">
       {view === "rows" && line !== "" ? (
-        <p aria-live="polite" className="text-[12.5px] text-fg-3 tabular-nums">
+        <p aria-live="polite" className="text-caption text-fg-3 tabular-nums">
           {line}
         </p>
       ) : null}

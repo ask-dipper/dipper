@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { update, type SendOp } from "../../data/app-edit.ts";
 import { useKeptBox } from "./typed.ts";
+import { TextArea } from "../text-area.tsx";
 
 interface NoteTextProps {
   readonly id: string;
@@ -19,14 +20,14 @@ export function NoteText({ id, text, edit }: NoteTextProps): ReactNode {
   });
   return (
     <>
-      <textarea
+      <TextArea
         aria-label="Text"
         placeholder="Write a note…"
         rows={6}
-        className="min-h-30 max-h-[42dvh] field-sizing-content w-full resize-y rounded-md border border-input bg-transparent px-2.5 py-2 text-sm leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring"
+        className="min-h-30 max-h-[42dvh] field-sizing-content leading-relaxed"
         {...box}
       />
-      <details className="text-xs text-fg-2">
+      <details className="text-caption text-fg-2">
         <summary className="w-fit cursor-pointer hover:text-foreground">Markdown help</summary>
         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5">
           <dt>Heading</dt>

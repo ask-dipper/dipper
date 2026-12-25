@@ -14,6 +14,29 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Breaking: a lake now moves to a bucket, or back to disk, only with the host's
+  `lake-cutover`. The `lake_move` and `lake_rollback` jobs and the
+  `ducklake_relocation` section of `contract.json` are gone. `lake-cutover`
+  already copied and checked the files itself while the lake stayed live
+  ([lake move](docs/lake-move.md)). Upgrade step: update Dipper before this
+  release, since Dipper releases before it refuse a contract without that
+  section. To move a lake, run `lake-cutover` without starting a job first.
+
+- Each raw column is now declared once, in ingestion. The toolkit's dbt sources
+  list their tables without columns, and `dbt_check` and
+  `analytics-check-client` build their empty raw tables with the types ingestion
+  loads ([ADR 0107](docs/adrs/0107-declare-each-raw-column-once.md)). The dbt
+  documentation page no longer describes toolkit raw columns; it still
+  describes every staging column. A client's own sources don't change. Upgrade
+  step: none.
+
+- The code that moved raw tables from the names releases before 2.1 used is gone.
+  Nothing has used it since 7.0.0. Loads, dbt builds and checks no longer look for
+  old names first, and `raw_upgrade` only adds newly declared columns
+  ([ADR 0106](docs/adrs/0106-keep-no-raw-schema-migration-code.md)). The setting
+  `ANALYTICS_MIGRATION_STATUS_FILE` no longer exists. After the upgrade,
+  `raw_upgrade` runs once for each source by itself. Upgrade step: none.
+
 - A MotherDuck client now keeps its lake as a DuckLake client does. MotherDuck
   keeps, and bills for, every snapshot until told to expire it, so the nightly
   `lake_maintenance` and `lake_compaction` jobs now run there too.

@@ -1,12 +1,12 @@
 // Everything any command can reach, put together from what each area declares, and the command
-// machinery (kernel/) over it. An area's own code takes its narrower context and imports from kernel/.
-import type { CallContext } from "./kernel/caller.ts";
+// machinery (calls/) over it. An area's own code takes its narrower context and imports from calls/.
+import type { CallContext } from "./calls/caller.ts";
 import {
   defineCommand as define,
   type Command as CommandOver,
   type Commands as CommandsOver,
   type CommandSpec,
-} from "./kernel/command.ts";
+} from "./calls/command.ts";
 import type { SendMail } from "./email.ts";
 import type { Caps } from "./usage/caps.ts";
 import type { ChartResult } from "./apps/answer.ts";

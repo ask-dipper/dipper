@@ -626,9 +626,9 @@ async function renameOnHomes(context: Context, { metrics }: StoreRename): Promis
 }
 
 /**
- * Renames it in every draft of an app, a function, or a component, every alert, routine, personal skill, and
- * Home that holds it, and returns what it changed, after the uses given, in words a person can
- * check. Personal skills go last: one unreadable record stops them, and the rest is then done.
+ * Renames it in every draft of an app, a function, or a component, every alert, routine, personal skill, and Home that holds it, and returns what it changed, after the uses
+ * given, in words a person can check. Personal skills go last: one unreadable record stops them,
+ * and the rest is then done.
  */
 export async function renameInStores(
   context: Context,

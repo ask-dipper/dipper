@@ -9,7 +9,7 @@ import type { ComponentBundle } from "../../../api.ts";
 import type { SendOp } from "../../../data/app-edit.ts";
 import { CoverageProvider, useCoverage, type Mapping } from "../../../inputs/coverage.tsx";
 import { CardMapping } from "../../../inputs/card-mapping.tsx";
-import { drawKey } from "../../../layout/edit/draw-key.ts";
+import { drawKey, tileKey } from "../../../layout/edit/draw-key.ts";
 import { Layout } from "../../../layout/layout.tsx";
 import { PageProvider, type Page } from "../../../page.ts";
 import { ComponentSettings } from "../../edit/custom-settings.tsx";
@@ -205,11 +205,12 @@ it("follows a card that is put elsewhere on the page before it is reached", () =
   expect(screen.getByText("near")).toBeTruthy();
 });
 
-it("draws the page again for new code, but not for a setting", () => {
-  const withRing = (ring: CustomComponent): App => ({ ...APP, layout: [ring] });
-  const before = drawKey(withRing(RING));
-  expect(drawKey(withRing({ ...RING, options: { target: 77 } }))).toBe(before);
-  expect(drawKey(withRing({ ...RING, dataset: "other" }))).not.toBe(before);
+it("draws a card again for new data, but not for a setting, and never the page around it", () => {
+  const other = { ...RING, dataset: "other" };
+  expect(tileKey({ ...RING, options: { target: 77 } })).toBe(tileKey(RING));
+  expect(tileKey(other)).not.toBe(tileKey(RING));
+  expect(drawKey({ ...APP, layout: [other] })).toBe(drawKey({ ...APP, layout: [] }));
+  expect(drawKey({ ...APP, datasets: {} })).not.toBe(drawKey(APP));
 });
 
 it("keeps the frame and the box being typed in when a published app's first edit starts a draft", async () => {

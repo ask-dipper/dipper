@@ -1,7 +1,7 @@
 // Which commands each external MCP profile offers (concept/external-mcp.md#profiles), so a changed
 // `mcp` field shows up here as a changed list.
 import { expect, test } from "bun:test";
-import type { McpProfile } from "./kernel/caller.ts";
+import type { McpProfile } from "./calls/caller.ts";
 import { commands } from "./registry.ts";
 import { offers } from "./surface.ts";
 
@@ -78,6 +78,7 @@ const ANALYST: readonly string[] = [
   "run.get",
   "run.history",
   "run.list",
+  "run.needing",
   "run.wait",
   "skill.get",
   "skill.list",
@@ -159,11 +160,7 @@ const DEVELOPER_ONLY: readonly string[] = [
   "home.mirror.refresh",
   "hub.history",
   "hub.restore",
-  "lake.move.preview",
-  "lake.move.start",
   "lineage.get",
-  "load.cadence.preview",
-  "load.cadence.set",
   "load.history.cancel",
   "load.history.extend",
   "load.history.preview",
@@ -174,7 +171,6 @@ const DEVELOPER_ONLY: readonly string[] = [
   "load.history.trim.status",
   "load.schedule.apply",
   "load.schedule.preview",
-  "load.time.set",
   "mart.get",
   "mart.list",
   "mart.sql",
@@ -220,13 +216,13 @@ const DEVELOPER_ONLY: readonly string[] = [
   "source.pipe.remove",
   "source.pipe.test",
   "source.remove",
-  "source.schedule.add",
   "source.set",
   "source.table.add",
   "source.table.data.remove",
   "source.table.empty.apply",
   "source.table.empty.preview",
   "source.table.empty.status",
+  "source.table.key.check",
   "source.table.options",
   "source.table.remove",
   "source.table.set",
@@ -270,7 +266,6 @@ const NEVER: readonly string[] = [
   "home.set",
   "source.key.set",
   "source.raw.look",
-  "view.set",
   "web.read",
 ];
 

@@ -26,7 +26,7 @@ export function Updated({ at }: { readonly at: number | undefined }): ReactNode 
     return null;
   }
   return (
-    <p className="text-[12.5px] whitespace-nowrap text-fg-3 tabular-nums">
+    <p className="text-caption whitespace-nowrap text-fg-3 tabular-nums">
       {agoInWords(Math.max(0, Math.round((now - at) / SECOND)))}
     </p>
   );

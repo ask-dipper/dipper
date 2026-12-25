@@ -12,7 +12,16 @@
     @apply border-border outline-ring;
   }
   body {
-    @apply bg-background font-sans text-sm text-foreground antialiased;
+    @apply bg-background font-sans text-body text-foreground antialiased;
+  }
+  /* Every control shows keyboard focus the same way, so none draws a ring of its own. One that
+     shows it otherwise, such as a menu's row by its fill, takes outline-none. */
+  :focus-visible {
+    outline: var(--theme-focus);
+  }
+  /* A checkbox or a radio takes Dipper's ink, not the browser's own blue. */
+  input {
+    accent-color: var(--theme-primary);
   }
   /* The chat as a full page (chat/expand.ts): the page under it neither scrolls nor bounces. */
   html[data-chat-page] {
@@ -65,17 +74,4 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-}
-
-/*
- * What a sketch's placeholder fills its shapes with (concept/apps.md#sketches): the faintest
- * hatch, so a shape reads as a stand-in and never as a value or as a page still loading.
- */
-@utility sketch-hatch {
-  background-color: var(--theme-sunken);
-  background-image: repeating-linear-gradient(
-    45deg,
-    transparent 0 4px,
-    var(--theme-border) 4px 5.5px
-  );
 }

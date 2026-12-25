@@ -306,16 +306,6 @@ export const OP_EXAMPLES: Readonly<Record<string, AppEditExample>> = {
   }),
   "input.update": sales({ op: "input.update", name: "dates", set: { label: "Reporting period" } }),
   "input.remove": sales({ op: "input.remove", name: "unused_input" }),
-  "callout.add": sales({
-    op: "callout.add",
-    callout: { id: "c1", text: "Confirm revenue definition with finance.", by: "Dipper" },
-  }),
-  "callout.update": sales({
-    op: "callout.update",
-    callout: "existing_callout",
-    set: { text: "Updated note." },
-  }),
-  "callout.remove": sales({ op: "callout.remove", callout: "existing_callout" }),
   "driver_tree.node.add": sales({
     op: "driver_tree.node.add",
     component: "tree",
@@ -344,57 +334,8 @@ export const OP_EXAMPLES: Readonly<Record<string, AppEditExample>> = {
     node: "aov_node",
     position: 0,
   }),
-  "document.block.add": {
-    app: "march-review",
-    ops: [
-      {
-        op: "document.block.add",
-        position: 1,
-        block: { id: "outlook", type: "heading", text: "April outlook" },
-      },
-    ],
-  },
-  "document.block.update": {
-    app: "march-review",
-    ops: [
-      {
-        op: "document.block.update",
-        id: "intro",
-        set: { text: "Revenue rose across both regions in March." },
-      },
-    ],
-  },
   "component.copy": {
     app: "weekly-review",
-    ops: [{ op: "component.copy", from: "weekly-sales", component: "rev", position: 1 }],
-  },
-  "document.metric.insert": {
-    app: "weekly-review",
-    ops: [
-      {
-        op: "document.metric.insert",
-        block: "b1",
-        metric: "orders.net_revenue",
-        text: "Revenue reached {{metric}} last month.",
-      },
-    ],
-  },
-  "document.block.move": {
-    app: "march-review",
-    ops: [{ op: "document.block.move", id: "closing", position: 0 }],
-  },
-  "document.block.replace": {
-    app: "march-review",
-    ops: [
-      {
-        op: "document.block.replace",
-        expected: ["intro", "closing"],
-        blocks: [{ id: "summary", type: "text", text: "March review" }],
-      },
-    ],
-  },
-  "document.block.remove": {
-    app: "march-review",
-    ops: [{ op: "document.block.remove", id: "closing" }],
+    ops: [{ op: "component.copy", from: "weekly-sales", component: "rev" }],
   },
 };

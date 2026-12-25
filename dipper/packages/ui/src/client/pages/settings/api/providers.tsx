@@ -105,7 +105,7 @@ function AddProvider({ buttonRef, others, onPick, onCustom }: AddProviderProps):
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button ref={buttonRef} size="sm" variant="ghost" className="-my-1 text-[13px] text-fg-2">
+        <Button ref={buttonRef} size="sm" variant="ghost" className="-my-1 text-label text-fg-2">
           <PlusIcon />
           Add provider
         </Button>
@@ -131,7 +131,7 @@ function AddProvider({ buttonRef, others, onPick, onCustom }: AddProviderProps):
             }}
           >
             <span className="font-medium">{name}</span>
-            <span className="truncate text-[12px] text-fg-3">{hostOf(baseUrl)}</span>
+            <span className="truncate text-caption text-fg-3">{hostOf(baseUrl)}</span>
           </DropdownMenuItem>
         ))}
         {others.length === 0 ? null : <DropdownMenuSeparator />}

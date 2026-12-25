@@ -22,7 +22,7 @@ import { SavedChecksSection } from "./saved-checks.tsx";
 import { FileDiff } from "./file-diff.tsx";
 import type { DraftActions } from "./use-draft.ts";
 
-const HEADING = "text-[12.5px] font-semibold tracking-tight text-fg-2";
+const HEADING = "text-caption font-semibold tracking-tight text-fg-2";
 
 /** Whether Publish can run: the person may publish, and nothing is left to fix. */
 export const publishable = (view: DraftView): boolean =>
@@ -45,7 +45,7 @@ function Problems({ view, title, onClose }: Pick<ReviewProps, "view" | "title" |
   return (
     <section aria-label="Problems" className="flex flex-col gap-2 rounded-card bg-warning-bg p-3">
       <h3 className={HEADING}>Fix these before publishing</h3>
-      <ul className="list-disc pl-5 text-[13px] text-foreground">
+      <ul className="list-disc pl-5 text-label text-foreground">
         {view.problems.map((problem) => (
           <li key={problem}>{problem}</li>
         ))}
@@ -56,7 +56,6 @@ function Problems({ view, title, onClose }: Pick<ReviewProps, "view" | "title" |
             type="button"
             size="sm"
             variant="outline"
-            data-dipper-launch=""
             onClick={() => {
               ask({
                 text: `The draft of ${title} can't be published yet. Fix these problems in the draft: ${view.problems.join(" ")}`,
@@ -75,7 +74,7 @@ function Problems({ view, title, onClose }: Pick<ReviewProps, "view" | "title" |
 /** The published app changed outside this draft since it began: publishing replaces that. */
 function Drift({ view }: { view: DraftView }): ReactNode {
   return view.drift ? (
-    <p role="note" className="rounded-card bg-warning-bg p-3 text-[13px] text-foreground">
+    <p role="note" className="rounded-card bg-warning-bg p-3 text-label text-foreground">
       The published app changed since this draft began. Publishing replaces those changes with the
       draft.
     </p>
@@ -92,7 +91,7 @@ function Code({ code = [] }: { readonly code: DraftView["code"] }): ReactNode {
       <div className="flex flex-col gap-3 pt-2">
         {code.map(({ path, before, after }) =>
           after === null ? (
-            <p key={path} className="font-mono text-[12.5px] text-fg-2">
+            <p key={path} className="font-mono text-caption text-fg-2">
               {path} (removed)
             </p>
           ) : (
@@ -118,14 +117,14 @@ function Changes({ changes, timezone, onUndo, busy }: ChangesProps): ReactNode {
     <section aria-label="Changes" className="flex flex-col gap-2">
       <h3 className={HEADING}>Changes</h3>
       {changes.length === 0 ? (
-        <p className="text-[13px] text-fg-3">No changes are left in this draft.</p>
+        <p className="text-label text-fg-3">No changes are left in this draft.</p>
       ) : (
         <ul className="flex flex-col divide-y">
           {changes.toReversed().map((change) => (
             <li key={change.id} className="flex items-center gap-3 py-2">
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] text-foreground">{change.summary}</p>
-                <p className="text-[12px] text-fg-3">
+                <p className="text-label text-foreground">{change.summary}</p>
+                <p className="text-caption text-fg-3">
                   {change.by} ·{" "}
                   <time dateTime={change.at}>{sinceText(change.at, now, timezone)}</time>
                 </p>
@@ -156,7 +155,7 @@ function Changes({ changes, timezone, onUndo, busy }: ChangesProps): ReactNode {
 function Discard({ actions, count }: { actions: DraftActions; count: number }): ReactNode {
   return (
     <ConfirmAction
-      className="flex items-center gap-2 text-[13px]"
+      className="flex items-center gap-2 text-label"
       confirm="Discard"
       keep="Keep"
       busy={actions.busy}
@@ -273,7 +272,7 @@ export function Review({ view, title, timezone, actions, onClose }: ReviewProps)
           />
           <Code code={view.code} />
         </div>
-        <Problem text={actions.problem} className="text-sm" />
+        <Problem text={actions.problem} className="text-body" />
         {canEdit ? (
           <DialogFooter className="sm:justify-between">
             <Discard actions={actions} count={view.changes.length} />

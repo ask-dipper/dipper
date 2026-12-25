@@ -7,7 +7,7 @@ import { plainTasks } from "../routines/plain.ts";
 import type { RoutineRunner } from "../routines/runner.ts";
 import { routineTask } from "../routines/task.ts";
 import { openWork } from "../tasks/open.ts";
-import { drain } from "../work/steps.ts";
+import { drain } from "../kernel/steps.ts";
 
 /** An agent whose turns all report at once, unless the test says otherwise. */
 export function fakeRunner(over: Partial<RoutineRunner> = {}): RoutineRunner {
@@ -30,11 +30,12 @@ export function fakeRunner(over: Partial<RoutineRunner> = {}): RoutineRunner {
   };
 }
 
-type Place = Pick<Context, "repoDir" | "routines" | "work" | "now" | "timezone">;
+type Place = Pick<Context, "repoDir" | "routines" | "alerts" | "work" | "now" | "timezone">;
 
 /**
  * Looks for what is due, as each minute does, then moves it until it waits: once to start the turn,
- * and once more a minute later to see how it went. Gives how many started.
+ * and once more half a minute later to see how it went. The jump stays under the kernel's lease of a
+ * minute, or a second server would take a run the first is still starting. Gives how many started.
  */
 export async function dueRoutines(
   place: Place,
@@ -54,9 +55,11 @@ export async function dueRoutines(
   const report = (error: unknown): never => {
     throw error;
   };
-  const started = await startDue({ kernel, store, timezone: place.timezone, chat, report });
+  const alerts = kept(place.alerts, "Alerts are");
+  const { timezone } = place;
+  const started = await startDue({ kernel, store, alerts, timezone, chat, report });
   await drain(kernel);
-  later = 60_000;
+  later = 30_000;
   await drain(kernel);
   return started.length;
 }

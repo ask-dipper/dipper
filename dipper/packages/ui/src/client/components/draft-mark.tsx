@@ -9,7 +9,7 @@ export function DraftMark({ className, children, ...props }: ComponentProps<"spa
     <span
       {...props}
       className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 rounded-full bg-warning-bg px-2.5 py-0.5 text-xs font-semibold text-warning",
+        "inline-flex shrink-0 items-center gap-1.5 rounded-full bg-warning-bg px-2.5 py-0.5 text-caption font-semibold text-warning",
         className,
       )}
     >

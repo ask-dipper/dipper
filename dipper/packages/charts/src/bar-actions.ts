@@ -22,7 +22,7 @@ export function barActionProps(
     "data-bar-action": "",
     "aria-label": action.label,
     "aria-haspopup": "dialog" as const,
-    className: "cursor-pointer focus-visible:outline",
+    className: "cursor-pointer",
     onClick: (event: MouseEvent<SVGRectElement>) => {
       action.select(event.currentTarget);
     },

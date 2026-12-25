@@ -119,7 +119,7 @@ function DurationText({ ms }: { readonly ms: number | undefined }): ReactNode {
 
 function ScheduleLabel({ show, way }: { readonly show: boolean; readonly way: Way }): ReactNode {
   return show && way.schedule !== undefined ? (
-    <span className="text-[12px] leading-5 text-fg-3">{way.title}</span>
+    <span className="text-caption leading-5 text-fg-3">{way.title}</span>
   ) : null;
 }
 
@@ -154,10 +154,10 @@ function ScheduleCell({
           <ScheduleLabel show={showSchedule} way={way} />
         </div>
         {schedule?.on === true && !startsLoad(schedule, load.schedules) ? (
-          <p className="text-[12.5px] text-fg-3">Waiting for the refresh to be switched on.</p>
+          <p className="text-caption text-fg-3">Waiting for the refresh to be switched on.</p>
         ) : null}
         {visibleScheduleDescription(showSchedule, schedule) ? (
-          <p className="text-[12px] leading-snug text-fg-3">{schedule?.description}</p>
+          <p className="text-caption leading-snug text-fg-3">{schedule?.description}</p>
         ) : null}
       </div>
     </td>
@@ -255,7 +255,7 @@ function ChangeOften({ load, schedule, edits }: ChangeOftenProps): ReactNode {
         change={async (edit) => edits.changeSchedule(load.name, schedule, edit)}
       />
       {state?.error === undefined ? null : (
-        <div className="whitespace-normal wrap-anywhere text-[13px] leading-5">
+        <div className="whitespace-normal wrap-anywhere text-label leading-5">
           <Problem inline text={state.error} />{" "}
           <button
             type="button"
@@ -290,9 +290,9 @@ export function RunNow({ load, way, edits }: RunNowProps): ReactNode {
         edits.start(load.name, way.schedule?.name);
       }}
       className={cn(
-        "inline-flex h-7 items-center gap-1.5 rounded-md px-2 align-top text-[12.5px] font-medium whitespace-nowrap",
+        "-outline-offset-3 inline-flex h-7 items-center gap-1.5 rounded-md px-2 align-top text-caption font-medium whitespace-nowrap",
         "text-fg-2 transition-colors hover:bg-hover hover:text-foreground disabled:text-fg-3 disabled:hover:bg-transparent",
-        "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+        "",
       )}
     >
       <PlayIcon aria-hidden className="size-3.5 shrink-0" />

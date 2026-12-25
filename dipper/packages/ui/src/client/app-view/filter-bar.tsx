@@ -68,10 +68,10 @@ export function FilterBar(props: FilterBarProps): ReactNode {
 /** How complete the page's data is, opening the Data health page. */
 function AsOf({ asOf, timezone }: { asOf: string; timezone: string }) {
   return (
-    <p className="text-[12.5px] whitespace-nowrap text-fg-3 tabular-nums">
+    <p className="text-caption whitespace-nowrap text-fg-3 tabular-nums">
       <Link
         href={pathOf({ page: "data-health" })}
-        className="rounded-sm hover:text-fg-2 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
+        className="rounded-chip hover:text-fg-2 hover:underline"
       >
         <AsOfTime asOf={asOf} timezone={timezone} />
       </Link>

@@ -4,7 +4,7 @@ import type { ReactNode, Ref } from "react";
 
 /** A quiet link or a button that reads as one, inside or beside a sentence. */
 export const LINK =
-  "rounded-sm text-fg-2 underline decoration-line-strong underline-offset-4 outline-none transition-colors hover:text-foreground hover:decoration-current focus-visible:ring-[3px] focus-visible:ring-ring";
+  "rounded-chip text-fg-2 underline decoration-line-strong underline-offset-4 transition-colors hover:text-foreground hover:decoration-current";
 
 /** A settings page: its heading, one plain line on what it is for, and its cards. */
 export function SettingsPanel({
@@ -23,8 +23,8 @@ export function SettingsPanel({
     <div className="flex flex-col gap-5">
       <header className="flex items-start justify-between gap-6">
         <div className="flex flex-col gap-1">
-          <h2 className="text-[20px] font-bold tracking-tight text-foreground">{title}</h2>
-          <p className="max-w-[560px] text-[13.5px] text-fg-2">{intro}</p>
+          <h2 className="text-headline font-bold tracking-tight text-foreground">{title}</h2>
+          <p className="max-w-[560px] text-body text-fg-2">{intro}</p>
         </div>
         {action}
       </header>
@@ -53,7 +53,7 @@ export function Section({
       className="flex flex-col rounded-card bg-card shadow-card outline-none"
     >
       <header className="flex min-h-12 items-center justify-between gap-4 border-b px-5 py-3">
-        <h3 className="text-[14px] font-semibold text-foreground">{title}</h3>
+        <h3 className="text-body font-semibold text-foreground">{title}</h3>
         {aside}
       </header>
       {children}
@@ -79,10 +79,10 @@ export function Row({
   return (
     <div data-row className="flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-3.5">
       <dt className="flex w-[220px] flex-col gap-0.5">
-        <span className="text-[13.5px] font-medium text-foreground">{label}</span>
-        {hint === undefined ? null : <span className="text-[12px] text-fg-3">{hint}</span>}
+        <span className="text-body font-medium text-foreground">{label}</span>
+        {hint === undefined ? null : <span className="text-caption text-fg-3">{hint}</span>}
       </dt>
-      <dd className="flex min-w-0 grow basis-48 flex-wrap items-center gap-2 text-[13.5px] text-fg-2">
+      <dd className="flex min-w-0 grow basis-48 flex-wrap items-center gap-2 text-body text-fg-2">
         {children}
       </dd>
     </div>

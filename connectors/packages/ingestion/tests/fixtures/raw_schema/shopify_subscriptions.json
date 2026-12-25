@@ -1,0 +1,40 @@
+{
+  "subscriptions": {
+    "active_subscriptions": {
+      "data_type": "bigint",
+      "nullable": false
+    },
+    "day": {
+      "data_type": "date",
+      "nullable": false
+    },
+    "day_end": {
+      "data_type": "timestamp",
+      "nullable": false
+    },
+    "day_start": {
+      "data_type": "timestamp",
+      "nullable": false
+    },
+    "is_day_closed": {
+      "data_type": "bool",
+      "nullable": false
+    },
+    "shop_id": {
+      "data_type": "text",
+      "nullable": false
+    },
+    "shop_time_zone": {
+      "data_type": "text",
+      "nullable": false
+    },
+    "subscriptions_added": {
+      "data_type": "bigint",
+      "nullable": false
+    },
+    "subscriptions_canceled": {
+      "data_type": "bigint",
+      "nullable": false
+    }
+  }
+}

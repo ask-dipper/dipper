@@ -11,7 +11,6 @@ import {
   HomeDesktop,
   HomeWidget,
   type HomeEdit,
-  HomeNews,
   HomeGreeting,
   HomeAttention,
   AppSettingsResult,
@@ -21,7 +20,6 @@ import {
   Session,
   CalendarResult,
   CommandEnvelope as Envelope,
-  CreatedApp,
   CustomActionPreview,
   CustomActionRunResult,
   ComponentBundleResult,
@@ -40,7 +38,7 @@ import {
   ExportedFile,
   HomeMetricResult,
   HomeMetrics,
-  HomeOffers,
+  HomeSteps,
   type HomeRange,
   HubSummary,
   LiveHub,
@@ -74,6 +72,7 @@ import Type, { type Static, type TSchema } from "typebox";
 import { Compile } from "typebox/schema";
 import { Value } from "typebox/value";
 import { aiCommands } from "./ai-api.ts";
+import { takeEarlyRead } from "./browser/early-reads.ts";
 import { ApiError, parsed, UNREADABLE } from "./response.ts";
 import { inboxCommands } from "./inbox-api.ts";
 import { stackCommands, type AlertStartCommands } from "./stack-api.ts";
@@ -103,6 +102,10 @@ async function getJson(path: string, init?: RequestInit): Promise<unknown> {
   return readJson(await fetchOrFail(path, init, TIMEOUT_MS));
 }
 
+/** The reply, which index.html may have asked for already. */
+const replyTo = async (path: string, init: RequestInit): Promise<Response> =>
+  takeEarlyRead(path, init.body) ?? fetch(path, init);
+
 /**
  * A reply with a good status, or with `envelopes`, any reply in JSON. Throws an ApiError when there
  * is none in time.
@@ -116,7 +119,7 @@ async function fetchOrFail(
   const deadline = AbortSignal.timeout(timeoutMs);
   const caller = init?.signal ?? undefined;
   const signal = caller === undefined ? deadline : AbortSignal.any([caller, deadline]);
-  const response = await fetch(path, { ...init, signal }).catch((error: unknown) => {
+  const response = await replyTo(path, { ...init, signal }).catch((error: unknown) => {
     throw requestError(error, signal, deadline, timeoutMs);
   });
   if (response.status === 401 && !path.startsWith(AUTH_PATH)) {
@@ -650,8 +653,6 @@ export const api = {
       { app, table, id, ...from(draft) },
       Type.Object({ deleted: Type.Literal(true), id: Type.String() }),
     ),
-  createDocument: async (app: string, title: string): Promise<Static<typeof CreatedApp>> =>
-    run("app.create", { app, title, document: true }, CreatedApp),
   createWorkbook: async (app: string, title: string): Promise<Static<typeof WorkbookCreated>> =>
     run("app.workbook.create", { app, title }, WorkbookCreated),
   previewWorkbook: async (
@@ -763,7 +764,7 @@ export const api = {
   getHomeGreeting: async (): Promise<HomeGreeting> => run("home.greeting.get", {}, HomeGreeting),
   markHomeGreeting: async (): Promise<{ first: boolean }> =>
     run("home.greeting.mark", {}, Type.Object({ first: Type.Boolean() })),
-  listHomeNews: async (): Promise<HomeNews> => run("home.news.list", {}, HomeNews),
+  getHomeSteps: async (): Promise<HomeSteps> => run("home.steps.get", {}, HomeSteps),
   homeRecent: async (): Promise<RecentApp[]> =>
     run("app.recent", { hubs: true }, Type.Array(RecentApp)),
   /** The metrics on the person's Home, and the days their number tiles cover. */
@@ -778,11 +779,6 @@ export const api = {
     expected?: Pick<HomeDesktop, "version" | "starterVersion">,
   ): Promise<HomeMetrics> =>
     run("home.set", { ...change, ...(expected ? { expected } : {}) }, HomeMetrics),
-  /** The things to do in Dipper that the person's Home can offer them. */
-  listHomeOffers: async (): Promise<HomeOffers> => run("home.offer.list", {}, HomeOffers),
-  /** Marks one of those things done or hidden, or hides the list of first things. */
-  markHomeThing: async (thing: string, state: "done" | "hidden"): Promise<HomeOffers> =>
-    run("home.offer.mark", { thing, state }, HomeOffers),
   listTerms: async (): Promise<Term[]> => run("term.list", {}, Type.Array(Term)),
   /** The skills the person can run, by name, for the chat's / menu and search. */
   listSkills: async (): Promise<SkillSummary[]> => run("skill.list", {}, Type.Array(SkillSummary)),
@@ -833,7 +829,6 @@ export type AppApi = Pick<Api, "runDataset" | "options"> &
       | "getApp"
       | "listMetrics"
       | "listEvents"
-      | "listGaps"
       | "listSplitDimensions"
       | "bundleComponent"
     > &

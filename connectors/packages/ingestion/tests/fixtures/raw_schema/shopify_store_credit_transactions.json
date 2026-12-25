@@ -1,0 +1,86 @@
+{
+  "store_credit_transactions": {
+    "company_id": {
+      "data_type": "text",
+      "nullable": true
+    },
+    "company_location_id": {
+      "data_type": "text",
+      "nullable": true
+    },
+    "credited_store_credit_value": {
+      "data_type": "decimal",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "currency_code": {
+      "data_type": "text",
+      "nullable": true
+    },
+    "customer_id": {
+      "data_type": "text",
+      "nullable": true
+    },
+    "day": {
+      "data_type": "date",
+      "nullable": false
+    },
+    "day_end": {
+      "data_type": "timestamp",
+      "nullable": false
+    },
+    "day_start": {
+      "data_type": "timestamp",
+      "nullable": false
+    },
+    "debited_store_credit_value": {
+      "data_type": "decimal",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "expired_store_credit_value": {
+      "data_type": "decimal",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "is_day_closed": {
+      "data_type": "bool",
+      "nullable": false
+    },
+    "occurred_at": {
+      "data_type": "timestamp",
+      "nullable": false
+    },
+    "order_id": {
+      "data_type": "text",
+      "nullable": true
+    },
+    "shop_id": {
+      "data_type": "text",
+      "nullable": false
+    },
+    "shop_time_zone": {
+      "data_type": "text",
+      "nullable": false
+    },
+    "store_credit_event": {
+      "data_type": "text",
+      "nullable": true
+    },
+    "store_credit_expires_at": {
+      "data_type": "timestamp",
+      "nullable": true
+    },
+    "store_credit_id": {
+      "data_type": "text",
+      "nullable": false
+    },
+    "store_credit_source": {
+      "data_type": "text",
+      "nullable": true
+    }
+  }
+}

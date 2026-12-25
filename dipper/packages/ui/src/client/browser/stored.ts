@@ -1,46 +1,20 @@
-// What each browser keeps. Only this module touches the browser's storage and cookies, and only
-// under a key KEPT lists. Every key names the command that makes the same change, or explains why
-// none does (../../kept.test.ts).
-
-/** How a kept value is changed without the page: by a command, or not at all, for a reason. */
-type Parity = { readonly command: string } | { readonly exempt: string };
-
-/**
- * Every key the browser keeps a value under. A setting a person picks names the command that
- * picks it too, so the agent and the CLI can make the change the page makes. A key with no
- * command says why it needs none.
- */
+// Only this module touches browser storage and cookies. Each key describes what stays local.
 export const KEPT = {
-  "dipper.pi-model": {
-    exempt: "The developer's personal Pi subscription on this Mac, not a workspace setting.",
-  },
-  "dipper.collapsed-cube-sections": {
-    exempt: "The sections folded away on this device, not the workspace order.",
-  },
-  "dipper.open-folders": {
-    exempt: "The Apps page's folders left open on this device, not a change to the folders.",
-  },
-  "dipper.mode": { command: "view.set" },
-  "dipper.accent": { command: "view.set" },
-  "dipper.chat-width": {
-    exempt: "How wide the chat panel is drawn: layout a person drags, not a setting.",
-  },
-  "dipper.chat-height": {
-    exempt: "The height a person drags the floating workbook chat to on this device.",
-  },
-  "dipper.runs-range": {
-    exempt:
-      "How far back the Data health timeline looks: a view a person leaves open, not a setting.",
-  },
-  "dipper.bar": {
-    exempt:
-      "Whether the local development strip is drawn, set by ?bar=off: a developer's view of their own machine, not a setting.",
-  },
-  dipper_as: {
-    exempt:
-      "The cookie naming the person picked in local development: who is viewing, not a setting.",
-  },
-} as const satisfies Record<string, Parity>;
+  "dipper.collapsed-cube-sections":
+    "The sections folded away on this device, not the workspace order.",
+  "dipper.open-folders":
+    "The Apps page's folders left open on this device, not a change to the folders.",
+  "dipper.mode": "Light, dark or system mode for this browser.",
+  "dipper.accent": "Accent color for this browser.",
+  "dipper.chat-width": "How wide the chat panel is drawn: layout a person drags, not a setting.",
+  "dipper.chat-height": "The height a person drags the floating workbook chat to on this device.",
+  "dipper.runs-range":
+    "How far back the Data health timeline looks: a view a person leaves open, not a setting.",
+  "dipper.bar":
+    "Whether the local development strip is drawn, set by ?bar=off: a developer's view of their own machine, not a setting.",
+  dipper_as:
+    "The cookie naming the person picked in local development: who is viewing, not a setting.",
+} as const;
 
 /** A key the browser keeps a value under. */
 export type KeptKey = keyof typeof KEPT;

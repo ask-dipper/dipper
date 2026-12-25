@@ -1,30 +1,33 @@
-// The kernel (work/) as a process that nobody is signed in to has it: every task it can do, each as
+// The kernel as a process that nobody is signed in to has it: every task it can do, each as
 // whoever the work is for, with the access they have now.
-import type { Context } from "../command.ts";
-import type { Config } from "../config.ts";
 import { serverRequestTask } from "../inbox/task.ts";
 import { everyCommand } from "../registry.ts";
 import { plainTasks } from "../routines/plain.ts";
 import { routineTask } from "../routines/task.ts";
-import type { CommandStores } from "../store-types.ts";
 import { openWork } from "../tasks/open.ts";
-import { Later, type Kernel } from "../work/types.ts";
+import { Later, type Kernel } from "../kernel/types.ts";
+import { alertTask } from "../alerts/task.ts";
+import { chatTasks } from "../chat/allowed.ts";
+import { alertParts } from "./alerts.ts";
 import { ownerContext } from "./owner.ts";
+import type { Setting } from "./setting.ts";
 
-interface Place {
-  readonly config: Config;
-  readonly stores: CommandStores;
-  readonly services: {
-    /** The in-app agent, which only the web server has. */
-    readonly agent?: () => Promise<Pick<Context, "routineRunner">>;
-  };
-}
-
-export function kernelOf({ config, stores, services }: Place, now: () => Date): Kernel {
+/** `report` is told of a failure in an alert, by default the process's own log. */
+export function kernelOf(
+  setting: Setting,
+  now: () => Date,
+  report = (error: unknown): void => {
+    setting.services.report("alerts", error);
+  },
+): Kernel {
+  const { config, stores, services } = setting;
   const { repoDir } = config;
   const { agent } = services;
+  const chat = services.chat?.();
   const contextOf = async (person: string) => ownerContext(config, person, stores);
   return openWork({ repoDir, work: stores.work, now }, [
+    alertTask(alertParts(setting, report), stores.work),
+    ...(chat === undefined ? [] : chatTasks(chat)),
     serverRequestTask(repoDir, everyCommand, contextOf),
     ...plainTasks(stores.routines, everyCommand, async (person) => {
       const context = await contextOf(person);

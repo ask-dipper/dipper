@@ -1,5 +1,5 @@
 {% docs __overview__ %}
-# Analytics Platform dbt project
+# Dipper Connectors dbt project
 
 This site documents the raw sources and the staging models built from them.
 Each model page lists its columns, tests and SQL. A client's own models,

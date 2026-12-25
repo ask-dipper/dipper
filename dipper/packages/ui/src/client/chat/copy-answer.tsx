@@ -35,21 +35,13 @@ export function CopyAnswer({ text }: { readonly text: string }): ReactNode {
       onClick={() => {
         run(copiedText(text));
       }}
-      className={cn("relative transition-colors duration-150", tone)}
+      className={cn("relative transition-colors", tone)}
     >
-      <Icon
-        key={state}
-        className={cn(
-          "size-3.5",
-          state !== "idle" &&
-            "motion-safe:animate-in motion-safe:zoom-in-75 motion-safe:fade-in motion-safe:duration-150",
-        )}
-        aria-hidden="true"
-      />
+      <Icon className="size-3.5" aria-hidden="true" />
       <span
         aria-hidden="true"
         className={cn(
-          "pointer-events-none absolute right-full text-xs font-medium motion-safe:transition-[opacity,scale] motion-safe:duration-150",
+          "pointer-events-none absolute right-full text-caption font-medium motion-safe:transition-[opacity,scale]",
           state === "copied" ? "opacity-100" : "scale-90 opacity-0",
         )}
       >

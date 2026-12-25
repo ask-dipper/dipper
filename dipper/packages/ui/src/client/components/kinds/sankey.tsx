@@ -32,7 +32,7 @@ function TransitionTable({
 }): ReactNode {
   return (
     <div className="h-full overflow-auto">
-      <table className="w-full text-left text-sm [&_td]:px-2 [&_td]:py-1 [&_th]:px-2 [&_th]:py-1">
+      <table className="w-full text-left text-body [&_td]:px-2 [&_td]:py-1 [&_th]:px-2 [&_th]:py-1">
         <caption className="sr-only">Observed transitions</caption>
         <thead>
           <tr>
@@ -143,7 +143,7 @@ function CompleteFlow({
             color={(label) => colors.get(label) ?? colorOf("other")}
             fallback={
               <>
-                <p data-flow-fallback className="mb-2 text-xs text-fg-2">
+                <p data-flow-fallback className="mb-2 text-caption text-fg-2">
                   Not enough space to draw every transition. Showing counts instead.
                 </p>
                 {rows}
@@ -154,7 +154,7 @@ function CompleteFlow({
       </div>
       <button
         type="button"
-        className="self-start text-xs text-fg-2 underline"
+        className="self-start text-caption text-fg-2 underline"
         onClick={() => {
           setTable(!table);
         }}

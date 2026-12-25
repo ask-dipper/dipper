@@ -101,14 +101,6 @@ const VERBS: ReadonlyMap<string, Verb> = new Map<string, Verb>([
     },
   ],
   [
-    "support",
-    {
-      usage: "support <workspace address> --as <email>",
-      about: "Open a developer window on a client's workspace, on macOS.",
-      run: ["node", "scripts/support.ts"],
-    },
-  ],
-  [
     "thread",
     {
       usage: "thread <id> [--client <name>] [--ssh <host> --data-dir <path>] [--full]",
@@ -126,12 +118,36 @@ const VERBS: ReadonlyMap<string, Verb> = new Map<string, Verb>([
   ],
 ]);
 
-const CHECK = {
-  usage: "check <client>",
-  about: "Run a client repo's own ./check, which builds nothing live.",
-};
+/** A verb that takes one client's folder and nothing else. */
+interface OnClient {
+  readonly usage: string;
+  readonly about: string;
+  readonly run: (dir: string) => HostRun;
+}
 
-const LINES = [...VERBS.values(), CHECK].map(({ usage, about }) => `  ${usage}\n    ${about}`);
+const ON_CLIENT: ReadonlyMap<string, OnClient> = new Map<string, OnClient>([
+  [
+    "doctor",
+    {
+      usage: "doctor <client>",
+      about:
+        "Check that everything a client runs on this machine works, and start a harmless job to see that Dagster can.",
+      run: (dir) => scriptRun(["node", "scripts/doctor/main.ts", dir]),
+    },
+  ],
+  [
+    "check",
+    {
+      usage: "check <client>",
+      about: "Run a client repo's own ./check, which builds nothing live.",
+      run: (dir) => ({ ...scriptRun(["./check"]), cwd: dir }),
+    },
+  ],
+]);
+
+const LINES = [...VERBS.values(), ...ON_CLIENT.values()].map(
+  ({ usage, about }) => `  ${usage}\n    ${about}`,
+);
 
 export const HOST_HELP = `Usage: dipper host <verb> [...]
 
@@ -139,7 +155,7 @@ Runs this machine's operator scripts from this checkout of Dipper. <client> is a
 
 ${LINES.join("\n")}
 
-Moving a lake has host steps: lake.move.start copies and verifies it, then docs/new-client.md says when to run lake-reader during the cutover.`;
+To move a lake, run Dipper Connectors' lake-cutover. docs/new-client.md says when to run lake-reader during it.`;
 
 /** The client's folder, as stack/web.sh finds it: `clients` holds the ones given by name. */
 function clientDir(client: string, clients: string): { dir: string } | { error: string } {
@@ -163,13 +179,17 @@ const scriptRun = (run: readonly string[], settings: readonly string[] = []): Ho
   cwd: ROOT,
 });
 
-function checkRun(args: readonly string[], clients: string): HostRun | { readonly error: string } {
+function onClientRun(
+  verb: OnClient,
+  args: readonly string[],
+  clients: string,
+): HostRun | { readonly error: string } {
   const [client] = args;
   if (client === undefined || args.length > 1) {
-    return { error: `Usage: dipper host ${CHECK.usage}` };
+    return { error: `Usage: dipper host ${verb.usage}` };
   }
   const found = clientDir(client, clients);
-  return "error" in found ? found : { ...scriptRun(["./check"]), cwd: found.dir };
+  return "error" in found ? found : verb.run(found.dir);
 }
 
 function verbRun(
@@ -215,6 +235,25 @@ async function startHere({ program, args, cwd }: HostRun): Promise<number> {
   }
 }
 
+interface Startable {
+  readonly usage: string;
+  readonly about: string;
+  readonly start: (
+    args: readonly string[],
+    clients: string,
+  ) => HostRun | { readonly error: string };
+}
+
+/** What `dipper host <name>` starts, whichever way it takes its client. */
+function verbNamed(name: string): Startable | undefined {
+  const onClient = ON_CLIENT.get(name);
+  if (onClient !== undefined) {
+    return { ...onClient, start: (args, clients) => onClientRun(onClient, args, clients) };
+  }
+  const verb = VERBS.get(name);
+  return verb && { ...verb, start: (args, clients) => verbRun(verb, args, clients) };
+}
+
 const asksHelp = (arg: string | undefined) => arg === "--help" || arg === "-h";
 
 /** Starts the run, or says why it can't. */
@@ -239,19 +278,17 @@ export async function host(
     out(HOST_HELP);
     return 0;
   }
-  const verb = VERBS.get(name);
-  if (verb === undefined && name !== "check") {
+  const verb = verbNamed(name);
+  if (verb === undefined) {
     err(`dipper: There is no host verb named ${name}.\n\n${HOST_HELP}`);
     return 2;
   }
   // Most scripts read --help as nothing, or as a client, and would start.
   if (asksHelp(args[0])) {
-    const { usage, about } = verb ?? CHECK;
-    out(`Usage: dipper host ${usage}\n\n${about}`);
+    out(`Usage: dipper host ${verb.usage}\n\n${verb.about}`);
     return 0;
   }
   // The repo holds this product's folder, and clients/ is beside the repo.
   const clients = resolve(ROOT, clientsFolder("../../clients", env));
-  const run = verb === undefined ? checkRun(args, clients) : verbRun(verb, args, clients);
-  return startOr(run, start, err);
+  return startOr(verb.start(args, clients), start, err);
 }

@@ -1,5 +1,19 @@
 #!/bin/sh
+# Refuses a push that would publish a private name or a secret, then one of Dipper's files that
+# fails the quick checks. A pull request runs no CI, so this is the last look before main.
 set -eu
 cd "$(git rev-parse --show-toplevel)"
-export GIT_NO_REPLACE_OBJECTS=1
-exec node dipper/scripts/checks/pre-push.ts
+updates=$(cat)
+printf '%s\n' "$updates" | GIT_NO_REPLACE_OBJECTS=1 node dipper/scripts/checks/pre-push.ts
+
+# The checks read the files on disk, so they say nothing about a commit that isn't checked out.
+head=$(git rev-parse HEAD)
+if printf '%s\n' "$updates" | grep -q " $head " &&
+  ! git diff --quiet "origin/main...$head" -- dipper .githooks .github; then
+  # Git names its own folder to a hook. Without that, the checks run as they do by hand.
+  unset GIT_DIR
+  if ! (cd dipper && pnpm check-fast) >&2; then
+    echo "pre-push: Fix what \`pnpm check-fast\` found, commit it, and push again." >&2
+    exit 1
+  fi
+fi

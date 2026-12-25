@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { findPerson } from "../access/access.ts";
 import type { Context } from "../command.ts";
-import type { Envelope } from "../kernel/command.ts";
-import type { Surface } from "../kernel/caller.ts";
+import type { Envelope } from "../calls/command.ts";
+import type { Surface } from "../calls/caller.ts";
 import { memoryMcpChoices } from "../mcp/choices.ts";
 import { readMcpServers, serverNamed } from "../mcp/file.ts";
 import { mcpAddresses } from "../mcp/oauth.ts";
@@ -711,14 +711,6 @@ describe("mcp.yaml", () => {
     await add(desk);
     expect(await readFile(file, "utf8")).toStartWith("helpdesk:\n  title: Helpdesk\n");
   });
-});
-
-it("is offered on Home to those who can add a server", async () => {
-  const { as } = workspace();
-  const offered = async (email: string) =>
-    JSON.stringify(await result("home.offer.list", {}, as(email)));
-  expect(await offered("maya@acme.com")).toContain("mcp-servers");
-  expect(await offered("sam@acme.com")).not.toContain("mcp-servers");
 });
 
 describe("a call as things change", () => {

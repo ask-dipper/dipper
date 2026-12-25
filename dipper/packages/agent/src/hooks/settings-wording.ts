@@ -1,6 +1,7 @@
 // What the agent asks before it changes a setting of the workspace, its chart palette, a source
 // that is on, or the dbt project's own files, in Dipper's own words: which settings, and their new values (concept/settings.md).
-import { fieldsOf, listed } from "@dipper/core";
+import { fieldsOf, givesOnlySchedule, listed } from "@dipper/core";
+import { cadenceInWords } from "@dipper/core/browser";
 import type { Worded, Wording } from "./approval.ts";
 
 /** Each setting the call names with its new value, one a line. */
@@ -39,6 +40,14 @@ function sourceWording(input: unknown): Wording {
   const { names, lines } = valuesOf(input);
   const place = [fields.get("source"), fields.get("connection")].filter(Boolean).join(".");
   const table = fields.get("table");
+  if (table === undefined && givesOnlySchedule(input)) {
+    const refresh = fieldsOf(fieldsOf(fields.get("settings")).get("schedule")).get("refresh");
+    return {
+      question: `Give ${place} a schedule, running ${cadenceInWords(String(refresh)).toLowerCase()}?`,
+      allowing:
+        "Dipper adds the schedule to client.yaml as you, then Dagster loads it again. The schedule stays off until you switch it on.",
+    };
+  }
   const of = typeof table === "string" ? `${table} of ${place}` : place;
   return {
     question: `Change ${listed(names)} of ${of}?`,

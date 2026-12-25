@@ -50,9 +50,6 @@ class SourceDeclaration[T]:
     # another, given the source's reader and its connections as ``parse``
     # returned them. Typed ``object`` so that ``T`` stays covariant.
     check_connections: Callable[[Reader, Mapping[str, object]], None] | None = None
-    # Ordered (migration ID, old schema) pairs. In connection templates, the
-    # expanded schema without the raw_ prefix also names the old local file.
-    legacy_raw_schemas: tuple[tuple[str, str], ...] = ()
     # A valid example of what client.yaml holds under ``sources.<name>``: the
     # source's block, or one block by connection name. A client that lists
     # every source, such as the fixtures of ingestion and transformations, is

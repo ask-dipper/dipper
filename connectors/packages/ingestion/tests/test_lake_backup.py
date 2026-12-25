@@ -1,10 +1,8 @@
 """Restore accepts only complete, intact generations and safe lake-relative paths."""
 
-import json
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import cast
 from uuid import uuid4
 
 import pytest
@@ -27,6 +25,7 @@ from analytics_ingestion.defs.lake_backup import (
     lake_backup,
     lake_backup_freshness,
 )
+from tests.contract import section
 from tests.test_lake_maintenance_job import LAKE
 
 
@@ -156,8 +155,7 @@ def test_schedules_only_for_configured_lake() -> None:
 
 
 def test_archived_settings_are_declared_in_contract() -> None:
-    record = Path(__file__).parent / "fixtures" / "lake_backup.json"
-    fields = cast(dict[str, str], json.loads(record.read_text()))
+    fields = section("ducklake_backup")
     assert fields["backup_job"] == lake_backup.name
     assert fields["freshness_job"] == lake_backup_freshness.name
     # scripts/test_lake_contract.py holds archive_credentials_host_env to the

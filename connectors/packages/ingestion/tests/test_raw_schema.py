@@ -2,22 +2,19 @@
 
 Each source with statically declared columns
 (``analytics_ingestion.declared_columns``) has one snapshot,
-``fixtures/raw_schema/<source>.json``, except that the one-table ShopifyQL
-report sources share their model's file: every table it writes, with each
+``fixtures/raw_schema/<source>.json``: every table it writes, with each
 column's dlt type and nullability. A change to a raw table or column shows up
-as a snapshot diff for review. The repository check
-``scripts/raw_columns.py`` compares the snapshots' column names with the dbt
-source declarations; it finds each source's file in
-``fixtures/raw_schema_sources.json``, which this test also writes. Regenerate
-after a deliberate change with:
+as a snapshot diff for review. ``scripts/raw_columns.py`` builds the columns
+the transformations package reads from these files. After a deliberate change,
+rewrite the snapshots, then run ``python3 scripts/raw_columns.py --write``
+from ``connectors/``:
 
     UPDATE_RAW_SCHEMA_SNAPSHOT=1 uv run pytest tests/test_raw_schema.py
 
 ``fixtures/raw_schema_names.json`` lists, for each source, the raw schema it
-writes, then every schema an earlier release wrote. Regenerating keeps the
-earlier names. Each supported name needs a declared migration
-(ADR 0073), so a release can't rename a raw schema and leave the data a
-client already loaded behind under the old name.
+writes, then every schema an earlier release wrote. Regenerating only adds new
+sources, so a release can't rename a raw schema and leave the data a client
+already loaded behind under the old name (ADR 0106).
 """
 
 from __future__ import annotations
@@ -34,7 +31,6 @@ from analytics_client_config import (
     CONNECTION_SOURCES,
     SOURCE_NAMES,
     raw_dataset_name,
-    renames_for_source,
 )
 from dlt.common.schema.typing import LOADS_TABLE_NAME, TTableSchemaColumns
 from dlt.common.schema.utils import loads_table
@@ -42,24 +38,14 @@ from dlt.common.schema.utils import loads_table
 import analytics_ingestion.shopify
 from analytics_ingestion.declared_columns import DECLARED as BY_SOURCE
 from analytics_ingestion.registry import default_registry
-from analytics_ingestion.shopify import finance_model, report_model
 from tests.shopify_models import CONTRACTS
 
 SNAPSHOTS = Path(__file__).parent / "fixtures" / "raw_schema"
-# Each declared source's snapshot, for scripts/raw_columns.py.
-SNAPSHOT_INDEX = Path(__file__).parent / "fixtures" / "raw_schema_sources.json"
 # Each source's raw schema, then the earlier names still supported.
 SCHEMA_NAMES = Path(__file__).parent / "fixtures" / "raw_schema_names.json"
 # A connection source names its schema after the connection; one stands for all.
 CONNECTION = "example"
 Schema = dict[str, dict[str, dict[str, object]]]
-
-# The snapshot each source's tables are in: one file per Shopify model, so
-# each ShopifyQL report's one-table source shares its model's file.
-SNAPSHOT_GROUP = {
-    **{f"shopify_{table}": "shopify_reports" for table in report_model.TABLES},
-    **{f"shopify_{table}": "shopify_finance" for table in finance_model.TABLES},
-}
 
 
 def schema(tables: Mapping[str, TTableSchemaColumns]) -> Schema:
@@ -72,20 +58,13 @@ def schema(tables: Mapping[str, TTableSchemaColumns]) -> Schema:
     }
 
 
-def _grouped() -> dict[str, Schema]:
-    groups: dict[str, dict[str, TTableSchemaColumns]] = {}
-    for source, tables in BY_SOURCE.items():
-        group = groups.setdefault(SNAPSHOT_GROUP.get(source, source), {})
-        assert not set(group) & set(tables), f"{source} repeats a table"
-        group.update(tables)
-    # Inventory staging also reads the loader's completion time.
-    columns = loads_table().get("columns")
-    assert columns
-    groups["shopify_inventory"][LOADS_TABLE_NAME] = columns
-    return {group: schema(tables) for group, tables in groups.items()}
-
-
-DECLARED: dict[str, Schema] = _grouped()
+DECLARED: dict[str, Schema] = {
+    source: schema(tables) for source, tables in BY_SOURCE.items()
+}
+# Inventory staging also reads the loader's completion time.
+DECLARED["shopify_inventory"] |= schema(
+    {LOADS_TABLE_NAME: loads_table().get("columns", {})}
+)
 
 
 def test_every_source_is_declared_or_inferred() -> None:
@@ -105,19 +84,8 @@ def test_raw_schema_matches_the_snapshot(source: str) -> None:
     )
 
 
-def test_the_index_names_each_sources_snapshot() -> None:
-    current = {source: SNAPSHOT_GROUP.get(source, source) for source in BY_SOURCE}
-    if os.environ.get("UPDATE_RAW_SCHEMA_SNAPSHOT") == "1":
-        _ = SNAPSHOT_INDEX.write_text(
-            json.dumps(current, indent=2, sort_keys=True) + "\n"
-        )
-    assert json.loads(SNAPSHOT_INDEX.read_text()) == current, (
-        "A source's snapshot changed: rerun with UPDATE_RAW_SCHEMA_SNAPSHOT=1"
-    )
-
-
-# ADR 0075 keeps the release record append-only. Only these exact source/name
-# pairs were retired with the pre-2.1 migration (#448).
+# ADR 0075 keeps the release record append-only. Releases before 2.1 wrote these
+# names; the code that moved them is gone (ADR 0106).
 PRE_2_1 = {
     "bigquery.example": "raw_example",
     "google_sheets.example": "raw_example",
@@ -140,39 +108,29 @@ PRE_2_1 = {
 }
 
 
-def test_every_supported_raw_schema_is_current_or_migrated() -> None:
+def test_no_release_renames_a_raw_schema() -> None:
     sources = sorted(
         f"{source}.{CONNECTION}" if source in CONNECTION_SOURCES else source
         for source in SOURCE_NAMES
     )
+    current = {
+        source: [
+            raw_dataset_name(source),
+            *([PRE_2_1[source]] if source in PRE_2_1 else []),
+        ]
+        for source in sources
+    }
     recorded = cast(dict[str, list[str]], json.loads(SCHEMA_NAMES.read_text()))
     if os.environ.get("UPDATE_RAW_SCHEMA_SNAPSHOT") == "1":
-        recorded = {
-            source: [
-                raw_dataset_name(source),
-                *(n for n in recorded.get(source, []) if n != raw_dataset_name(source)),
-            ]
-            for source in sources
-        }
-        _ = SCHEMA_NAMES.write_text(json.dumps(recorded, indent=2) + "\n")
-    assert {source: names[0] for source, names in recorded.items()} == {
-        source: raw_dataset_name(source) for source in sources
-    }, "A raw schema's name changed: rerun with UPDATE_RAW_SCHEMA_SNAPSHOT=1"
-    left_behind: dict[str, list[str]] = {}
-    for source, names in recorded.items():
-        earlier = set(names[1:])
-        if source in PRE_2_1:
-            # Reusing a retired name would invalidate its exemption.
-            assert PRE_2_1[source] in earlier, source
-            earlier.remove(PRE_2_1[source])
-        migrated = {rename.old_schema for rename in renames_for_source(source)}
-        if missing := earlier - migrated:
-            left_behind[source] = sorted(missing)
-    assert not left_behind, (
-        "An earlier release wrote these raw schemas and nothing migrates them: "
-        f"{left_behind}. Declare each in the source's legacy_raw_schemas "
-        "(analytics_client_config), so raw_upgrade moves the data a client "
-        "already loaded"
+        # A new source joins the record; a recorded name never changes.
+        recorded = {**current, **recorded}
+        _ = SCHEMA_NAMES.write_text(
+            json.dumps(recorded, indent=2, sort_keys=True) + "\n"
+        )
+    assert recorded == current, (
+        "A source's raw schema differs from the recorded one. For a new source, "
+        "rerun with UPDATE_RAW_SCHEMA_SNAPSHOT=1. A renamed one strands the rows "
+        "clients already loaded, so ship code that moves them first (ADR 0106)"
     )
 
 

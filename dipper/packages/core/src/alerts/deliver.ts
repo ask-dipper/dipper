@@ -8,7 +8,7 @@ import { deliverNotice } from "../inbox/deliver.ts";
 import type { InboxItem } from "../inbox/schema.ts";
 import type { InboxStore } from "../inbox/store.ts";
 import { writeMessage, type WrittenMessage } from "./message.ts";
-import type { AlertMessage } from "./scheduler.ts";
+import type { AlertMessage } from "./run.ts";
 
 interface Channels {
   readonly inbox: InboxStore;

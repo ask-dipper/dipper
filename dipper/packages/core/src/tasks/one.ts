@@ -3,10 +3,10 @@
 // far more than anyone asked for.
 import Type, { type Static } from "typebox";
 import { asksFirst } from "../asks.ts";
-import type { CallContext } from "../kernel/caller.ts";
-import type { Command, Commands } from "../kernel/command.ts";
+import type { CallContext } from "../calls/caller.ts";
+import type { Command, Commands } from "../calls/command.ts";
 import { strict } from "../strict.ts";
-import { defineTask, type Task } from "../work/types.ts";
+import { defineTask, type Task } from "../kernel/types.ts";
 
 export const ONE_TASK = "command:one";
 

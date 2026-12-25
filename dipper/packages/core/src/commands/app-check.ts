@@ -4,7 +4,7 @@ import Type from "typebox";
 import { AppCheck, Expected, TreeSplit } from "../apps/check-result.ts";
 import { drawComponents } from "../apps/drawn.ts";
 import { InputValues } from "../apps/inputs.ts";
-import { AppId, inlineMetricDatasets, Name } from "@dipper/contracts";
+import { AppId, Name } from "@dipper/contracts";
 import { defineCommand } from "../command.ts";
 import { InHub, inputsIn } from "../hubs/app-inputs.ts";
 import { appWithCode, FromDraft } from "../apps/drafts/draft.ts";
@@ -73,9 +73,6 @@ export const appCheck = defineCommand({
       result: {
         ...checked,
         ...(input.hub === undefined ? {} : { inputs: { ...inputs } }),
-        ...(detail === true && app.document !== undefined
-          ? { inlineDatasets: inlineMetricDatasets(app.document.blocks) }
-          : {}),
       },
     };
   },

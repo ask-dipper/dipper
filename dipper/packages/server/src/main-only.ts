@@ -130,12 +130,8 @@ function conversations(): NonNullable<Context["conversations"]> {
     abort: use,
     read: use,
     remove: use,
-    setSpeed: use,
-    setThinking: use,
     setApproval: use,
     image: use,
-    speeds: use,
-    thinking: use,
     approvals: use,
     seesImages: use,
   };

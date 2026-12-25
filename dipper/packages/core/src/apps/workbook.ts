@@ -90,12 +90,9 @@ export function workbookProblems(app: App): string[] {
     !Array.isArray(app.layout) ||
     app.layout.length !== 0 ||
     app.datasets !== undefined ||
-    app.inputs !== undefined ||
-    app.document !== undefined ||
-    app.sketch !== undefined ||
-    app.callouts !== undefined
+    app.inputs !== undefined
   ) {
-    return ["A spreadsheet needs an empty layout and no dashboard inputs, datasets or sketches."];
+    return ["A spreadsheet needs an empty layout and no dashboard inputs or datasets."];
   }
   const problem = definitionProblem(app.workbook);
   return problem === undefined ? [] : [problem];

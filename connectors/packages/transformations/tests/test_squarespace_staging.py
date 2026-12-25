@@ -3,19 +3,13 @@ staging renamed, typed and keyed, each nested row under its parent."""
 
 from decimal import Decimal
 from pathlib import Path
-from typing import cast
 
 import pytest
-import yaml
 
-from tests.model_build import Staging, rows, utc
+from tests.model_build import Staging, raw_tables, rows, utc
 
 # Real dbt project nodes these tests execute (ADR 0026).
 pytestmark = pytest.mark.dbt("source:squarespace+")
-SOURCES = (
-    Path(__file__).parents[1]
-    / "dbt/models/staging/squarespace/_squarespace__sources.yml"
-)
 ROWS = """
 insert into raw_squarespace.orders by name
 select * from (values
@@ -94,29 +88,13 @@ select 'shop' as id, 'Shop' as title;
 """
 
 
-def raw_tables() -> str:
-    """Every declared raw table, empty, with the types the source declares."""
-    declared = cast(
-        dict[str, list[dict[str, list[dict[str, object]]]]],
-        yaml.safe_load(SOURCES.read_text()),
-    )
-    created = ["create schema raw_squarespace;"]
-    for table in declared["sources"][0]["tables"]:
-        columns = ", ".join(
-            f"{column['name']} {column['data_type']}"
-            for column in cast(list[dict[str, object]], table["columns"])
-        )
-        created.append(f"create table raw_squarespace.{table['name']} ({columns});")
-    return "\n".join(created)
-
-
 def test_squarespace_stages_every_table(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     database = tmp_path / "squarespace.duckdb"
-    _ = Staging(("squarespace",), "squarespace", raw_tables() + ROWS).build(
-        monkeypatch, database
-    )
+    _ = Staging(
+        ("squarespace",), "squarespace", raw_tables("squarespace") + ROWS
+    ).build(monkeypatch, database)
 
     def staged(model: str, columns: str) -> list[tuple[object, ...]]:
         return rows(

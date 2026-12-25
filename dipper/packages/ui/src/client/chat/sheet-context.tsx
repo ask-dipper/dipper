@@ -17,7 +17,7 @@ export function SheetContext({ workbook }: { readonly workbook: Book }): ReactNo
         role="group"
         aria-label={selection ? "Selected cells" : "Spreadsheet context"}
         title={address}
-        className="inline-flex min-w-0 items-center gap-1.5 rounded-lg bg-sunken px-2 py-1 text-xs font-medium text-fg-2"
+        className="inline-flex min-w-0 items-center gap-1.5 rounded-control bg-sunken px-2 py-1 text-caption font-medium text-fg-2"
       >
         <Grid2x2Icon aria-hidden="true" className="size-3.5 shrink-0" />
         <span className="truncate">{address}</span>
@@ -29,7 +29,7 @@ export function SheetContext({ workbook }: { readonly workbook: Book }): ReactNo
 
 export function SheetWelcome(): ReactNode {
   return (
-    <div className="flex min-h-0 flex-1 flex-col justify-end gap-2 overflow-auto px-5 pb-5 text-sm">
+    <div className="flex min-h-0 flex-1 flex-col justify-end gap-2 overflow-auto px-5 pb-5 text-body">
       <p className="font-semibold">What would you like to do?</p>
       <p className="text-fg-2">
         Select cells to change an assumption or trace a formula. To add a warehouse tab, describe a
@@ -92,7 +92,7 @@ export function MoveChat({
           swapSides(panel.current);
         }
       }}
-      className="absolute inset-x-12 top-0 flex h-5 cursor-grab touch-none select-none items-start justify-center text-fg-3 focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+      className="absolute inset-x-12 top-0 flex h-5 cursor-grab touch-none select-none items-start justify-center text-fg-3 active:cursor-grabbing"
       title="Drag to move Ask Dipper"
       onPointerDown={begin}
       onPointerMove={drag}

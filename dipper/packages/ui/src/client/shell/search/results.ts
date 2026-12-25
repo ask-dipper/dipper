@@ -38,16 +38,7 @@ export interface Action {
   readonly note?: string;
   /** The key that does the same from anywhere, such as "?". */
   readonly keys?: string;
-  /** What the box asks before it runs, one at a time, such as a skill's inputs. */
-  readonly inputs?: readonly ActionInput[];
-  /** Runs it, with the answers to its inputs in their order, "" for one skipped. */
-  readonly run: (answers?: readonly string[]) => void;
-}
-
-/** A question an action asks before it runs. A required one can't be skipped. */
-export interface ActionInput {
-  readonly prompt: string;
-  readonly required: boolean;
+  readonly run: () => void;
 }
 
 export type Row =

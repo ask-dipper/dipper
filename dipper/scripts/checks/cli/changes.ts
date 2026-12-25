@@ -21,7 +21,6 @@ const DOORS: ReadonlyMap<string, string> = new Map([
   ["downloadDataset", "runs export.dataset, with its checks and usage record"],
   ["contextFor", "makes a command's context, and only opens the stores in it"],
   ["openMcpServers", "opens the MCP servers, whose own members count"],
-  ["offersLakeMoves", "says whether a lake move can start here"],
   ["aiKeysOf", "opens the AI keys, whose own members count"],
   // The words of an approval read a draft from the same table of kinds its commands write with.
   ["DRAFT_KINDS", "names the kinds of draft"],
@@ -33,7 +32,7 @@ const DOORS: ReadonlyMap<string, string> = new Map([
 const INTERFACES = [
   ["packages/core/src/store-types.ts", "OpenStores"],
   ["packages/core/src/command.ts", "Context"],
-  ["packages/core/src/kernel/command.ts", "Command"],
+  ["packages/core/src/calls/command.ts", "Command"],
 ] as const;
 
 function interfaceType(tree: Tree, file: string, name: string): ts.Type {

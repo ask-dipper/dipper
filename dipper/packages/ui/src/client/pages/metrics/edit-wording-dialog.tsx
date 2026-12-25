@@ -10,6 +10,7 @@ import type { Api } from "../../api.ts";
 import { ActionDialog } from "../../components/action-dialog.tsx";
 import { Icons } from "../../components/icon-picker.tsx";
 import { IconTile } from "./parts.tsx";
+import { TextArea } from "../../components/text-area.tsx";
 
 /** The command the dialog runs. Tests and stories pass their own. */
 export type WordingApi = Pick<Api, "setMetricWording">;
@@ -34,9 +35,6 @@ function aliasesIn(typed: string): string[] {
     .filter((alias) => alias !== "");
   return [...new Set(aliases)];
 }
-
-const BOX =
-  "w-full resize-y rounded-md border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring";
 
 /** What the dialog's boxes hold. The icon is undefined until the person picks one. */
 interface Typed {
@@ -102,11 +100,10 @@ function Fields({ icon, typed, set }: FieldsProps): ReactNode {
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-description`}>Description</Label>
-        <textarea
+        <TextArea
           id={`${id}-description`}
           rows={3}
           maxLength={MAX_DESCRIPTION}
-          className={BOX}
           value={typed.description}
           onChange={(event) => {
             set({ description: event.target.value });
@@ -122,7 +119,7 @@ function Fields({ icon, typed, set }: FieldsProps): ReactNode {
             set({ aliases: event.target.value });
           }}
         />
-        <p className="text-xs text-fg-3">
+        <p className="text-caption text-fg-3">
           Other words people use for it, with a comma between them. Leave empty for none.
         </p>
       </div>
@@ -163,7 +160,7 @@ function UnlistedField({
         <Label htmlFor={id} className="cursor-pointer">
           Unlisted
         </Label>
-        <p className="text-xs text-fg-3">
+        <p className="text-caption text-fg-3">
           Hide by default from the Metrics page, search, Home picker, and agent discovery. Apps and
           queries can still read it.
         </p>

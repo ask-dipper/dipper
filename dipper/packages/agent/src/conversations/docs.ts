@@ -8,7 +8,8 @@ import {
 } from "@earendil-works/pi-durable";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { ApprovalMode, FollowedRun, Speed } from "../browser.ts";
+import { CommandCall, PendingGrant } from "@dipper/core";
+import { ApprovalMode, FollowedRun } from "../browser.ts";
 import { AnswerSchema, AskInput } from "./questions.ts";
 
 /**
@@ -70,19 +71,13 @@ export type RoutingRecord = Static<typeof Routing>;
 const Info = Type.Object({
   owner: Type.String(),
   ...Listing.properties,
-  /** The speed this conversation asks its AI model's provider for. Left out, Standard. */
-  speed: Type.Optional(Speed),
-  /** How a conversation saved before Ultrafast existed says it is Fast. */
-  fast: Type.Optional(Type.Boolean()),
   /** Turn-1 model routing record, when a fast model and Jev router are configured. */
   routing: Type.Optional(Routing),
-  /** True when the person explicitly chose a thinking level in the UI, so the agent won't override or auto-reset it. */
-  thinkingPinned: Type.Optional(Type.Boolean()),
   /**
    * How the conversation settles a write that asks first. Saved when it is made. One from before
    * modes has none, and is Auto with a decision model and Manual without (approval-mode.ts).
    */
-  approval: Type.Optional(ApprovalMode),
+  approval: Type.Optional(Type.Union([ApprovalMode, Type.Literal("all")])),
   /** Persist the provenance across questions, restarts and even deletion of the routine. */
   investigation: Type.Optional(Type.Literal(true)),
   routine: Type.Optional(Type.Object({ id: Type.String(), fromMessage: Type.Boolean() })),
@@ -153,32 +148,6 @@ export const ClockDoc = latestDoc<Static<typeof Clock>>("dipper.clock", "current
   Value.Create(Clock),
 );
 
-const Call = Type.Object({
-  command: Type.String(),
-  /** Hosted feedback approval also binds the identifying details and private destination. */
-  feedback: Type.Optional(Type.String()),
-  /** For a call to an MCP server, where it goes and as whom, as the question said (mcp-servers.ts). */
-  server: Type.Optional(Type.String()),
-  /** The input as canonical JSON, so the same input always gives the same text. */
-  input: Type.String(),
-});
-
-/** One command call: its name and its input as canonical JSON. */
-export type CommandCall = Static<typeof Call>;
-
-const PendingGrant = Type.Object(
-  {
-    routineId: Type.String(),
-    command: Type.String(),
-    target: Type.String(),
-    label: Type.String(),
-  },
-  { additionalProperties: false },
-);
-
-/** A standing permission option attached to an open confirmation question in a routine. */
-export type PendingGrant = Static<typeof PendingGrant>;
-
 const Open = Type.Object({
   /** The run that should stop for this question. */
   taskId: Type.Optional(Type.Integer()),
@@ -191,9 +160,9 @@ const Open = Type.Object({
   questions: AskInput.properties.questions,
   host: Type.Optional(Type.String()),
   /** The write a "write" set asks about. */
-  call: Type.Optional(Call),
+  call: Type.Optional(CommandCall),
   /** The writes a "write" set asks about together, as for a code run's changes, in order. */
-  calls: Type.Optional(Type.Array(Call)),
+  calls: Type.Optional(Type.Array(CommandCall)),
   /** The target-scoped routine grant promoted if the owner picks Allow always for this routine. */
   routineGrant: Type.Optional(PendingGrant),
   /** True when answering Create & test now on a recurring routine.create should run it right away. */
@@ -231,8 +200,8 @@ export const Questions = Type.Object({
   /** Web hosts the person allowed in this conversation. */
   hosts: Type.Array(Type.String()),
   /**
-   * Writes the person allowed that Dipper is running, by their set's ID. The answers wait for
-   * their results, and a new message clears them. Optional, since conversations from before it
+   * Writes the person allowed that the kernel is seeing through (allowed-work.ts), by their set's
+   * ID. The answers wait for their results. Optional, since conversations from before it
    * lack it.
    */
   running: Type.Optional(Type.Array(Type.String())),

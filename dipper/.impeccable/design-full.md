@@ -74,6 +74,10 @@ typography:
     fontFamily: "Plus Jakarta Sans Variable, ui-sans-serif, system-ui, sans-serif"
     fontSize: "12.5px"
     fontWeight: 400
+  badge:
+    fontFamily: "Plus Jakarta Sans Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "11px"
+    fontWeight: 600
 rounded:
   chip: "8px"
   md: "10px"
@@ -192,15 +196,17 @@ A nearly colorless interface, so that chart colors and good-or-bad marks carry t
 - **Three borders** (`border-faint`, `border`, `border-strong`): table rules, control outlines,
   and the crosshair or a focused field.
 
-Dark mode redefines tokens under `.dark` in `styles.css`. Use Dipper’s Tailwind names in the app;
+Dark mode redefines tokens under `.dark` in `tokens.css`. Use Dipper’s Tailwind names in the app;
 the vendored controls’ aliases point to the same tokens. When a surface overrides a token, read
 it on that surface so its children inherit the local value.
 
 ### Named Rules
 
-**The Tokens Only Rule.** `styles.css` is the only file that writes a color. A test fails on a
-color anywhere else. Components use the Tailwind names for the tokens: `bg-card`, `text-fg-2`,
-`text-fg-3`, `border-line-strong`, `text-brand-strong`.
+**The Tokens Only Rule.** `tokens.css` is the only file that writes a color, a type size, a corner,
+a shadow, the focus ring or how long a transition takes. Space inside and between things (padding,
+margin, gap) is a step of 4px, or half of one. `pnpm check:tokens` fails on one anywhere else, and on a class that names no token.
+Components use the Tailwind names for the tokens: `bg-card`, `text-fg-2`, `border-line-strong`,
+`text-label`, `rounded-control`, `shadow-pop`.
 
 **The No Coral in Data Rule.** The accent never appears in a chart or a number tile. Bad is a
 clearer red than the accent, and always comes with an arrow or a sign, so it never depends on
@@ -221,16 +227,17 @@ the three text strengths, not from large jumps in size.
 ### Hierarchy
 
 - **Display** (700, 28px, line-height 1, tight tracking, tabular): the value in a number tile.
-  On Home, the greeting and the tile values go to 40px at 800, the largest type in the product.
+  Home's number tiles use the same size, and shrink it to fit a tile one row high.
 - **Headline** (600, 20px): an app's title on the page and in exports, and a full-page state's
   heading.
 - **Title** (600, 18px, tight tracking): section headings on the Apps page and the empty chat's
-  line. The top bar's app title is 16px at the same weight.
-- **Body** (400, 14px): the default, for prose, tables, and popover content.
+  line.
+- **Lead** (16px): the top bar's app title and a card's own title at 600, and a summary's prose at
+  400.
+- **Body** (400, 14px): the default, for prose, list rows, tables, chat, and popover content.
 - **Label** (500, 13px): controls and chrome: pills, menu items, banners, the top bar's links.
-  List rows and chat text use 13.5px.
-- **Caption** (400, 12.5px, usually `text-3`): "As of", resolved dates, legends, and hints. The
-  smallest size in use is 11px, for badges only.
+- **Caption** (400, 12.5px, usually `text-3`): "As of", resolved dates, legends, and hints.
+- **Badge** (600, 11px): chips, badges, and keys only. The smallest size.
 
 ### Named Rules
 
@@ -267,7 +274,7 @@ desk. Only things that float above the page cast a real shadow.
 - **Pop** (`shadow-pop`): popovers, menus, the search list, dialogs, and chart tooltips.
 - **Panel** (`shadow-panel`): the chat panel's left edge.
 
-The values are `--theme-shadow-*` in `styles.css`, with darker versions in dark mode.
+The values are `--theme-shadow-*` in `tokens.css`, with darker versions in dark mode.
 
 ### Named Rules
 
@@ -277,7 +284,8 @@ popover. Inside a surface, separate with space or a single hairline.
 ## Shapes
 
 Round and soft, in a fixed scale. Cards and bars use the largest corner (16px). Controls, pills,
-inputs, and popovers use 12px. Chips, badges, and chart tickers use 8px. Buttons use 10px.
+inputs, and popovers use 12px. Chips, badges, and chart tickers use 8px. Buttons use 10px. Marks too
+small for those, such as a checkbox or a bar on a timeline, use 4px.
 Avatars, the search box, and status badges are fully round. Borders are 1px hairlines in
 `border`; a control has a border, a card has a shadow, and neither has both a heavy border and a
 shadow.
@@ -298,7 +306,9 @@ settles.
 - **Reveal** (600ms): data arriving, once: a chart drawing in, or a KPI counting up to its value.
 
 Everything eases out, quick to start and soft to land (`cubic-bezier(0.32, 0.72, 0, 1)`), so the
-answer to a press is felt in the first frame. Nothing bounces or overshoots.
+answer to a press is felt in the first frame. Nothing bounces or overshoots. A transition is Quick
+unless it says `duration-move`, and a stylesheet reads `--theme-quick`, `--theme-move` and
+`--theme-ease`.
 
 ### Named Rules
 
@@ -330,7 +340,7 @@ only when it is the main action or when someone is using it.
 - **Destructive:** red fill, only on the confirming step of a destructive dialog. In a menu, a
   destructive item is red text.
 - **Focus:** a 3px ring in the accent at full strength, on every control, so it shows at 3:1 on
-  every surface.
+  every surface. `styles.css` draws it once, and no component draws its own.
 - **A toggle that turns on becomes Primary.** Edit is a ghost button with a pencil; while
   editing, it is a filled Done with a check.
 
@@ -404,12 +414,12 @@ It stays quiet: the numbers are still the loudest thing on the page.
 - **Bars shaded by depth:** a bar chart of one measure across categories shades each bar by its
   size, from the full series color for the largest to 70% of it for the smallest
   (`packages/ui/src/client/data/depth.ts`). Bars over time, several series, and comparisons keep one color.
-- **Home's sky:** a still gradient fills the page behind the greeting, tiles, and lists, with
-  a soft glow near the sun or moon (`packages/ui/src/client/brand/home-sky.tsx`). In light mode the
-  viewer's local time sets the scene: a low sun with a warm glow from 05:00, a high sun in a blue sky
-  from noon, and a low sun in lavender and peach from 17:00 until morning. Dark mode keeps
-  a midnight-blue sky and shows the moon's current phase. The greeting still uses the workspace
-  calendar. Home uses `text-2` in place of `text-3` for contrast against the sky.
+- **Home's wallpaper:** a flat picture fills the page behind the desktop: Rolling hills, Pond, or
+  Plain sky, which is a still gradient (`packages/ui/src/client/pages/home/scene.tsx`). In light
+  mode the viewer's local time sets the sky, unless they choose a time of day: a low sun from 05:00,
+  a high sun in a blue sky from noon, and a low sun in lavender and peach from 17:00 until morning.
+  Dark mode keeps a midnight-blue sky, and the sun reads as a moon. The bird's greeting still uses
+  the workspace calendar. Home uses `text-2` in place of `text-3` for contrast against the picture.
 - **Loading:** an app's or hub's page shows the working bird and "Dipping into the numbers…"
   while it opens, and every skeleton block fills with water from the bottom and clears again.
 - **The pond:** on an empty app, in an empty chat, and on the phone notice, the bird sits at the
@@ -444,7 +454,7 @@ with Retry. Empty says "No data matches these filters." Busy actions show a spin
 
 ### Don't:
 
-- **Don't** write a color in a component, or branch on dark mode there.
+- **Don't** write a color, a size, a corner or a shadow in a component, or branch on dark mode there.
 - **Don't** use the accent in a chart or a number tile, or show good or bad by color alone.
 - **Don't** show more than one filled Ink button in a view.
 - **Don't** put a card in a card, or a bordered box in a popover.

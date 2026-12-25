@@ -2,9 +2,8 @@
 // at the same time compose. Each schema can become a command's input, with the app's id added.
 import { strict } from "../../strict.ts";
 import Type, { type Static } from "typebox";
-import { AppDocument, DocumentBlock, MAX_BLOCK_TEXT, MAX_DOCUMENT_BLOCKS } from "../document.ts";
 import { AppId } from "../id.ts";
-import { At, Callout, Component, Dataset, Input, Name } from "../schema.ts";
+import { At, Component, Dataset, Input, Name } from "../schema.ts";
 import { CodeName, CodePath } from "../kinds/custom.ts";
 import { DriverNodeSchema } from "../kinds/driver-tree.ts";
 import { SIZE_GUIDE } from "../sizes.ts";
@@ -132,23 +131,6 @@ const RemoveInput = Type.Object(
   about("Removes an input."),
 );
 
-const CalloutId = { ...Name, description: "The callout's id." };
-
-const AddCallout = Type.Object(
-  { op: Type.Literal("callout.add"), callout: Callout },
-  about(
-    "Pins a note to a sketch's component, or with no on to its page. It says who wrote it: the person, or Dipper when by is Dipper.",
-  ),
-);
-const UpdateCallout = Type.Object(
-  { op: Type.Literal("callout.update"), callout: CalloutId, set: changes("callout.add") },
-  about("Changes a callout's fields."),
-);
-const RemoveCallout = Type.Object(
-  { op: Type.Literal("callout.remove"), callout: CalloutId },
-  about("Removes a callout."),
-);
-
 const DriverTreeComponentId = { ...Name, description: "The driver_tree component's id." };
 const DriverNodeId = {
   ...Name,
@@ -203,62 +185,6 @@ const MoveDriverTreeNode = Type.Object(
   about("Moves a driver_tree node to another parent or position among its parent's children."),
 );
 
-const BlockPosition = Type.Optional(
-  Type.Integer({
-    minimum: 0,
-    description: "Zero-based index in document.blocks. Appends when omitted.",
-  }),
-);
-
-const ReplaceDocumentBlocks = Type.Object(
-  {
-    op: Type.Literal("document.block.replace"),
-    expected: Type.Array(Name, { maxItems: MAX_DOCUMENT_BLOCKS }),
-    blocks: AppDocument.properties.blocks,
-  },
-  about("Replaces the document's blocks only if their IDs still match expected in order."),
-);
-
-const AddDocumentBlock = Type.Object(
-  {
-    op: Type.Literal("document.block.add"),
-    block: DocumentBlock,
-    position: BlockPosition,
-  },
-  about("Adds a block to a document app at the given index, or appends it."),
-);
-
-const UpdateDocumentBlock = Type.Object(
-  {
-    op: Type.Literal("document.block.update"),
-    id: Name,
-    set: changes("document.block.add"),
-  },
-  about(
-    "Changes a document block's fields (such as text or aside). Null removes an optional field.",
-  ),
-);
-
-const MoveDocumentBlock = Type.Object(
-  {
-    op: Type.Literal("document.block.move"),
-    id: Name,
-    position: Type.Integer({
-      minimum: 0,
-      description: "Zero-based destination index in document.blocks.",
-    }),
-  },
-  about("Moves a document block to another index."),
-);
-
-const RemoveDocumentBlock = Type.Object(
-  {
-    op: Type.Literal("document.block.remove"),
-    id: Name,
-  },
-  about("Removes a block from a document app."),
-);
-
 export const MAX_APP_EDIT_OPS = 100;
 
 export const AppOp = Type.Union([
@@ -290,18 +216,10 @@ export const AppOp = Type.Union([
     ),
   ),
   RemoveInput,
-  AddCallout,
-  UpdateCallout,
-  RemoveCallout,
   AddDriverTreeNode,
   UpdateDriverTreeNode,
   RemoveDriverTreeNode,
   MoveDriverTreeNode,
-  ReplaceDocumentBlocks,
-  AddDocumentBlock,
-  UpdateDocumentBlock,
-  MoveDocumentBlock,
-  RemoveDocumentBlock,
 ]);
 export type AppOp = Static<typeof AppOp>;
 
@@ -315,51 +233,17 @@ const CopyComponent = Type.Object(
       description:
         "The copy's id. Left out, the component keeps its id, with a number added when it is taken.",
     }),
-    block: Type.Optional({
-      ...Name,
-      description: "In a document, the new block's id. Left out, a new one.",
-    }),
-    position: BlockPosition,
     at: Type.Optional(Request),
   },
   about(
-    "Copies a chart, table, map or KPI from another published app, with the datasets, inputs and segments it reads. Names already taken here get a number, and an identical dataset or input is reused. The copy is independent: later changes to either app leave the other alone. In a document it becomes a block at position. In a dashboard it goes where at says, or in the first free place at its own size.",
+    "Copies a chart, table, map or KPI from another published app, with the datasets, inputs and segments it reads. Names already taken here get a number, and an identical dataset or input is reused. The copy is independent: later changes to either app leave the other alone. It goes where at says, or in the first free place at its own size.",
   ),
 );
 export type CopyComponent = Static<typeof CopyComponent>;
 
-/** Where a new live value goes in the text document.metric.insert is given. */
-export const METRIC_SLOT = "{{metric}}";
-
-const InsertDocumentMetric = Type.Object(
-  {
-    op: Type.Literal("document.metric.insert"),
-    block: {
-      ...Name,
-      description:
-        "The text, bullet or numbered block to write in, or a component block for the text beside it.",
-    },
-    metric: Type.String({
-      minLength: 1,
-      description: "The metric's name, such as orders.net_revenue, from metric.list or discover.",
-    }),
-    text: Type.Optional(
-      Type.String({
-        maxLength: MAX_BLOCK_TEXT,
-        description: `The block's whole new text, with ${METRIC_SLOT} where the value goes, such as "Revenue reached ${METRIC_SLOT} last month." Left out, the value goes at the end of the text the block has.`,
-      }),
-    ),
-  },
-  about(
-    "Puts a metric's live value in a document's text. It adds the dataset behind the value, and a date range input when the document has none, or reuses the ones it has. The value follows the document's dates and each reader's access.",
-  ),
-);
-export type InsertDocumentMetric = Static<typeof InsertDocumentMetric>;
-
 /**
- * What app.edit takes: every op a draft keeps, and the recipes it works out into several of them
- * before it saves. A draft never holds a recipe.
+ * What app.edit takes: every op a draft keeps, and a copy, which it works out into several of them
+ * before it saves. A draft never holds a copy.
  */
-export const AppEditOp = Type.Union([...AppOp.anyOf, CopyComponent, InsertDocumentMetric]);
+export const AppEditOp = Type.Union([...AppOp.anyOf, CopyComponent]);
 export type AppEditOp = Static<typeof AppEditOp>;
-export type AppRecipe = CopyComponent | InsertDocumentMetric;

@@ -7,7 +7,7 @@ import { cn } from "../../vendor/shadcn/utils.ts";
 
 /** A 32px filter pill and the focus ring for its whole target. */
 export const PILL =
-  "inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-control border bg-card px-2.5 text-[13px] font-medium text-foreground transition-[color,background-color,box-shadow] outline-none hover:bg-hover focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring has-focus-visible:border-ring has-focus-visible:ring-[3px] has-focus-visible:ring-ring";
+  "inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-control border bg-card px-2.5 text-label font-medium text-foreground transition-[color,background-color,box-shadow] hover:bg-hover focus-visible:border-ring has-focus-visible:border-ring has-focus-visible:focus-ring";
 
 /** The quiet inline name before a filter's value. */
 export function PillName({ children }: { children: string }): ReactNode {
@@ -58,7 +58,7 @@ function choiceItem(option: ChoiceOption): ReactElement {
       key={option.value}
       value={choiceKey(option.value)}
       disabled={option.disabled}
-      className="flex cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-[13px] outline-none select-none focus:bg-hover data-disabled:cursor-default data-disabled:opacity-50"
+      className="flex cursor-pointer items-center justify-between gap-2 rounded-chip px-2 py-1.5 text-label outline-none select-none focus:bg-hover data-disabled:cursor-default data-disabled:opacity-50"
     >
       <Select.ItemText>{choiceLabel(option)}</Select.ItemText>
       <Select.ItemIndicator>
@@ -141,7 +141,7 @@ function ChoicePopup({ label, options }: Pick<SelectProps, "label" | "options">)
           {options.map((option) =>
             "options" in option ? (
               <Select.Group key={option.label} className="border-t">
-                <Select.Label className="px-2 py-1.5 text-xs font-medium text-fg-2">
+                <Select.Label className="px-2 py-1.5 text-caption font-medium text-fg-2">
                   {option.label}
                 </Select.Label>
                 {option.options.map(choiceItem)}

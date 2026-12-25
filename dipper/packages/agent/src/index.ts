@@ -13,20 +13,11 @@ import {
   type ThinkingLevel,
 } from "@dipper/core";
 import type { Agent, AgentSetup } from "./agent.ts";
-import type { SupportWindow } from "./support/pi.ts";
 import agentPackage from "../package.json" with { type: "json" };
 
 export type { Agent } from "./agent.ts";
-export { supportOperation } from "./support/operations.ts";
-export { offered as supportCommandFor } from "./support/commands.ts";
 export { jevJudge } from "./hooks/judge.ts";
-export {
-  ConversationNotFound,
-  FileRefused,
-  ImagesNotSupported,
-  ImageRefused,
-  ModelNotReady,
-} from "./errors.ts";
+export { ConversationNotFound, ModelNotReady } from "./errors.ts";
 export type { HistoryItem, OpenQuestions } from "./browser.ts";
 export type { AgentEvent, CommandRun } from "./types.ts";
 
@@ -111,8 +102,6 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
     models: live.models,
     live,
     ...live.now(),
-    localCodex,
-    ultrafast: config.ultrafast === true,
     hostLimitUsd: hostLimitUsd(aiHost),
     heldLimitUsd: async () => heldLimitUsd({ aiKeys: keys, aiHost }),
     contextOf: contextOf ?? (async (email) => contextFor(config, email, { name: "chat" })),
@@ -120,13 +109,4 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
     ...(options.onError === undefined ? {} : { onError: options.onError }),
     ...rest,
   });
-}
-
-export type { Workspace as SupportWorkspace } from "./support/commands.ts";
-export type { SupportWindow } from "./support/pi.ts";
-
-/** Only the local support launcher loads Pi's developer CLI. */
-export async function runSupportPi(id: string, launch: SupportWindow): Promise<void> {
-  const support = await import("./support/pi.ts");
-  await support.runSupportPi(id, launch);
 }
