@@ -202,7 +202,7 @@ def main(folder: Path) -> None:
         raise ValueError(PEOPLE)
     svg = _artwork(folder, names)
     model = _model(rows)
-    (ROOT / "packages/core/src/cubes/geo.yml").write_text(model, encoding="utf-8")
+    (ROOT / "packages/core/src/geo/geo.yml").write_text(model, encoding="utf-8")
     (ROOT / "fixtures/client/model/cubes/geo.yml").write_text(model, encoding="utf-8")
     art = ROOT / "packages/ui/src/client/components/kinds/us-metros.svg"
     _county_art(folder, art.parent)

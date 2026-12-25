@@ -11,7 +11,6 @@ import Type, {
   type TSchema,
   type TString,
 } from "typebox";
-import { LoadRun } from "../loads/run.ts";
 
 /** A stored draft: its definition and who last changed it. */
 export function draftBody<D extends TSchema>(
@@ -65,14 +64,6 @@ export type DraftSummary = Static<typeof DraftSummary>;
 
 /** What the app reads of what draft.publish and draft.discard return: the name it was kept by. */
 export const DraftNamed = Type.Object({ name: Type.String() });
-
-/** What starting a check returns: the run, the commit it reads, and the draft's version. */
-export const Started = Type.Object({
-  run: LoadRun,
-  commit: Type.String({ description: "The commit the check reads." }),
-  version: Version,
-});
-export type Started = Static<typeof Started>;
 
 /** What draft.check.get returns, around the kind's own check. */
 export function CheckedNow<P extends TProperties>(

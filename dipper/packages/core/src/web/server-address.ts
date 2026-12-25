@@ -6,7 +6,7 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { ifMissing } from "../repo/files.ts";
+import { ifMissing } from "../errors.ts";
 
 const FILE = "web-server.json";
 

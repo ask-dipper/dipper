@@ -15,13 +15,13 @@ import { withWriteLock } from "../repo/lock.ts";
 import type { Load } from "../loads/runner.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { reloadEach } from "../loads/reload.ts";
-import { clientBlocks } from "../sources/client-yaml.ts";
-import { listKeys } from "../sources/key-list.ts";
+import { clientBlocks } from "../toolkit/client-yaml.ts";
+import { listKeys } from "../pipes/key-list.ts";
 import { removeKey, writeKey, type Writer } from "../sources/keys.ts";
 import { KeySet, KeyStatus, SourceKeyList } from "../sources/schemas.ts";
 import { findKeyed, leftPipeKey, pipeReading, protectPublishedKey } from "../pipes/keys.ts";
-import { readLibrary, unknownSource } from "../sources/library.ts";
-import { placementOf, type Placement } from "../sources/placement.ts";
+import { readLibrary, unknownSource } from "../toolkit/library.ts";
+import { placementOf, type Placement } from "../toolkit/placement.ts";
 import { credentialDirectory, sourcesOf } from "../sources/setup.ts";
 import { NamedSource } from "./sources.ts";
 

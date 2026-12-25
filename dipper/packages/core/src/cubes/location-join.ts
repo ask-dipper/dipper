@@ -4,7 +4,8 @@ import { Value } from "typebox/value";
 import { hashOf } from "../drafts/text-edit.ts";
 import { usesOf, joinsNaming } from "../model-uses.ts";
 import type { Context } from "../command.ts";
-import { loadQuery, type CubeConnection, type Warehouse } from "../cube/client.ts";
+import { loadQuery, type CubeConnection } from "../cube/client.ts";
+import type { Warehouse } from "../warehouse-settings.ts";
 import { CommandError, invalidInput } from "../errors.ts";
 import type { Mart } from "../marts/dbt.ts";
 import { editCube, editPolicy, listMember } from "../model/member-edit.ts";
@@ -24,7 +25,7 @@ import {
   isGeography,
   matchLevel,
   readsPlainly,
-} from "./geo-file.ts";
+} from "../geo/geo-file.ts";
 import { LATITUDE, LONGITUDE, resolveFields, ZIP } from "./location-fields.ts";
 import { cityKeySql, stateCodeSql, countrySql, usLocationSql } from "./us-location.ts";
 import type { USLocation } from "./join-schema.ts";

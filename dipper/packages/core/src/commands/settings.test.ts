@@ -2,13 +2,14 @@ import { afterEach, expect, test, vi } from "bun:test";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { git } from "../repo/git.ts";
-import type { Context, Surface } from "../command.ts";
+import type { Context } from "../command.ts";
+import type { Surface } from "../kernel/caller.ts";
 import type { ErrorCode } from "../errors.ts";
 import { commands, runCommand } from "../registry.ts";
 import { clientYamlSettings, CONFIG_SETTINGS, SAID } from "../settings/keys.ts";
 import { aiAdmin } from "../test/ai.ts";
 import { setUp } from "../test/sources.ts";
-import { clientRepoWith, contextIn, logOf } from "./client-repo.ts";
+import { clientRepoWith, contextIn, logOf } from "../test/client-repo.ts";
 
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
 

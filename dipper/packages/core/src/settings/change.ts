@@ -7,10 +7,10 @@ import type { Document } from "yaml";
 import { Value } from "typebox/value";
 import { accessNames, DIPPER_GROUP } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
-import { aroundModels, checkBackup } from "../ai/edit-settings.ts";
-import { CONFIG_FILE, editClientConfig } from "../client-config.ts";
+import { aroundModels, checkBackup } from "./ai.ts";
+import { CONFIG_FILE, editClientConfig } from "../client-config/edit.ts";
 import type { Context } from "../command.ts";
-import { clientSettingsOf, isTimeZone, type ClientConfig } from "../context.ts";
+import { clientSettingsOf, isTimeZone, type ClientConfig } from "../client-config/file.ts";
 import { loadMeta } from "../cube/client.ts";
 import { CommandError } from "../errors.ts";
 import { homeMetricProblems } from "../home/tile.ts";
@@ -22,8 +22,8 @@ import { listed } from "../listed.ts";
 import { repoText } from "../repo/files.ts";
 import { describeErrors } from "../schema/describe.ts";
 import { switchedOffReports } from "../skills/switch.ts";
-import { clientBlocks, type ClientBlocks } from "../sources/client-yaml.ts";
-import { readClientSettings } from "../sources/library.ts";
+import { clientBlocks, type ClientBlocks } from "../toolkit/client-yaml.ts";
+import { readClientSettings } from "../toolkit/library.ts";
 import { validateTheme } from "../theme/load.ts";
 import {
   clientYamlSettings,
@@ -33,7 +33,7 @@ import {
   type SettingRole,
   type SettingsFile,
 } from "./keys.ts";
-import { setValues, withValues } from "./yaml.ts";
+import { setValues, withValues } from "../repo/yaml-edit.ts";
 
 /** Both files as they are, and every setting they may hold. */
 export interface Settings {

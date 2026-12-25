@@ -14,7 +14,7 @@ import { Alert } from "./alerts/schema.ts";
 import { rewriteAppDrafts } from "./apps/drafts/draft.ts";
 import type { DraftBody } from "./apps/drafts/schema.ts";
 import type { Context } from "./command.ts";
-import { CommandError } from "./errors.ts";
+import { CommandError, ifMissing } from "./errors.ts";
 import { membersOf, sqlOf, type Located } from "./model/model.ts";
 import {
   allMembersOf,
@@ -29,7 +29,7 @@ import {
   type Refs,
   type SqlContext,
 } from "./model/refs.ts";
-import { ifMissing, repoText, type RepoFile } from "./repo/files.ts";
+import { repoText, type RepoFile } from "./repo/files.ts";
 import { hashOf } from "./drafts/text-edit.ts";
 
 /** The folders of the client repo whose files can name a Cube model member, with what each holds. */

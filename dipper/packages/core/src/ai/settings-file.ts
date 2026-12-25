@@ -1,14 +1,13 @@
 // The AI part of dipper.config.yaml: `ai_providers`, the providers and addresses admins chose, and
-// `models`, which model has which role (concept/models-and-usage.md). context.ts reads the file.
-// No key is ever in it: keys.ts keeps those.
+// `models`, which model has which role (concept/models-and-usage.md). client-config/file.ts reads
+// the file. No key is ever in it: keys.ts keeps those.
 import Type, { type Static } from "typebox";
-import { ThinkingLevel } from "../chat/thinking.ts";
+import { ThinkingLevel } from "./thinking.ts";
 import { CommandError } from "../errors.ts";
 import { strict } from "../strict.ts";
 import { parseBaseUrl } from "./base-url.ts";
-import { aiPreset, RESERVED_PROVIDERS } from "./presets.ts";
+import { aiPreset, RESERVED_PROVIDERS, AiApi } from "../ai-presets.ts";
 import {
-  AiApi,
   AiModelDetails,
   AiModelName,
   AiPrice,

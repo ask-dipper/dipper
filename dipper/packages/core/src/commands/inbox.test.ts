@@ -7,7 +7,7 @@ import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
 import { salesCube } from "../test/drafts-repo.ts";
 import { answer } from "../test/result.ts";
-import { clientRepo } from "./client-repo.ts";
+import { clientRepo } from "../test/client-repo.ts";
 
 const fake = salesCube();
 let sam: Context;

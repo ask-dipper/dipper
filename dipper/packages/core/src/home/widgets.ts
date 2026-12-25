@@ -16,7 +16,7 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { dayOf } from "./tile.ts";
 import { homeDates } from "./range.ts";
-import type { HomeRange } from "../metrics/result.ts";
+import type { HomeRange } from "../model/metric-result.ts";
 import type { HomeBinding, HomeComponent, HomeLayout } from "./layout.ts";
 
 export function widgetComponents(app: App): Component[] {

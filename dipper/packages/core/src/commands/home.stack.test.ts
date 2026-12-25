@@ -2,7 +2,7 @@
 // Acme's model and its dipper.config.yaml. `pnpm test:stack` starts the stack first.
 import { Value } from "typebox/value";
 import { describe, expect, it } from "bun:test";
-import { HomeMetricResult } from "../metrics/result.ts";
+import { HomeMetricResult } from "../model/metric-result.ts";
 import { runAs } from "../test/stack.ts";
 
 describe("Home's metrics against Cube", () => {

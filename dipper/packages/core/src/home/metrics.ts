@@ -2,7 +2,7 @@
 // including the team's, without loading anyone's notes, links or conversations.
 import Type, { type Static } from "typebox";
 import { rowsOf, type Queries } from "../db/sql.ts";
-import { HomeRange } from "../metrics/result.ts";
+import { HomeRange } from "../model/metric-result.ts";
 import { numbers } from "./references.ts";
 import type { HomeLayout } from "./layout.ts";
 

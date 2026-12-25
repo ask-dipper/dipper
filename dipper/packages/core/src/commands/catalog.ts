@@ -3,7 +3,8 @@
 // person's surface and role allow. The registry hands in its list, so this module needs no import
 // of it.
 import Type, { IsObject } from "typebox";
-import { defineCommand, mayRun, type Command, type Context } from "../command.ts";
+import { defineCommand, type Command, type Context } from "../command.ts";
+import { mayRun } from "../kernel/command.ts";
 import { agentGuidesFor } from "../guide/agent.ts";
 import { CommandError } from "../errors.ts";
 import { RemoteCommand as CommandDetails } from "../hosts/catalog.ts";

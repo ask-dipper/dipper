@@ -8,15 +8,8 @@ import Type from "typebox";
 import { asksFirst } from "../asks.ts";
 import { runsAlone } from "../chat-steps.ts";
 import { unreadVersion } from "./approvals.ts";
-import {
-  checkedCall,
-  defineCommand,
-  failure,
-  type Command,
-  type Commands,
-  type Context,
-  type Envelope,
-} from "../command.ts";
+import { defineCommand, type Command, type Commands, type Context } from "../command.ts";
+import { checkedCall, failure, type Envelope } from "../kernel/command.ts";
 import { QueryResult } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { functionsUsedBy } from "../functions/library.ts";

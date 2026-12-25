@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { aiKeysOf } from "../ai/keys.ts";
 import type { Context } from "../command.ts";
-import { clientRepo, contextIn, SALES } from "../commands/client-repo.ts";
+import { clientRepo, contextIn, SALES } from "../test/client-repo.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { memoryLedger } from "../usage/memory.ts";
 import type { Caps } from "../usage/caps.ts";

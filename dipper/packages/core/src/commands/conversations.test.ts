@@ -5,13 +5,14 @@ import { expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
 import type { ConversationDetail } from "../chat/conversation-schema.ts";
 import type { Conversations } from "../chat/conversations.ts";
-import type { Context, Surface } from "../command.ts";
+import type { Context } from "../command.ts";
+import type { Surface } from "../kernel/caller.ts";
 import { commands, runCommand } from "../registry.ts";
 import { offers } from "../surface.ts";
 import { memoryRoutines } from "../routines/store.ts";
 import type { Routine } from "../routines/schema.ts";
 import { testContext } from "../test/context.ts";
-import { ACCESS } from "./client-repo.ts";
+import { ACCESS } from "../test/client-repo.ts";
 
 function contextOf(parts: Partial<Context> = {}, email = "sam@acme.com"): Context {
   return testContext({

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Workbook, WorkbookOp, WorkbookSaved } from "@dipper/contracts";
 import { Value } from "typebox/value";
 import type { Context } from "../../command.ts";
-import { changeRepoFile } from "../../change-repo.ts";
+import { changeRepoFile } from "../../model/change-repo.ts";
 import { CommandError } from "../../errors.ts";
 import type { DraftBody } from "../drafts/schema.ts";
 import { editYaml } from "../edit.ts";

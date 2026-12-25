@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, expect, it } from "bun:test";
 import { WarehousePreview } from "@dipper/contracts";
 import { Value } from "typebox/value";
-import { clientRepo, contextIn } from "../../../commands/client-repo.ts";
+import { clientRepo, contextIn } from "../../../test/client-repo.ts";
 import { startFakeCube, type FakeCube } from "../../../cube/fake.ts";
 import { cubeForRequest } from "../../../cube/request.ts";
 import { configureCubeGate, inCubeTurn } from "../../../cube/turns.ts";

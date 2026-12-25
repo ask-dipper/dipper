@@ -37,9 +37,10 @@ const BY_OWNER: Readonly<Record<string, readonly string[]>> = {
   RoutineRunner: ["hasConversation"],
   WebReader: ["read"],
   // Functions of the process itself.
+  CallContext: ["now"],
   Context: [
     ...["bundleCustomApp", "capture", "chartResult", "checkCode", "drawCheck"],
-    ...["now", "onCodeAsks", "onScriptCall"],
+    ...["onCodeAsks", "onScriptCall"],
   ],
   OpenStores: ["close", "settled"],
 };

@@ -16,10 +16,15 @@ import type { Load, LoadRunner } from "../loads/runner.ts";
 import { mapModelSql } from "../marts/dbt.ts";
 import { readsOf } from "../marts/feeds.ts";
 import { declaredFile, declaredNameOf } from "./dbt-source.ts";
-import { checkBlock, clientBlocks, type ClientBlocks } from "./client-yaml.ts";
-import { presetNamed, readLibrary } from "./library.ts";
-import { hasPerTableLoads, loadNameForTable, placementOf, type Placement } from "./placement.ts";
-import { sourceLoads, unchanged } from "./load-owner.ts";
+import { checkBlock, clientBlocks, type ClientBlocks } from "../toolkit/client-yaml.ts";
+import { presetNamed, readLibrary } from "../toolkit/library.ts";
+import {
+  hasPerTableLoads,
+  loadNameForTable,
+  placementOf,
+  type Placement,
+} from "../toolkit/placement.ts";
+import { sourceLoads, unchanged } from "../loads/load-owner.ts";
 import { readRawTables } from "../warehouse/tables.ts";
 import { sourcesOf } from "./setup.ts";
 import { mustBeAnOption } from "./look-up.ts";

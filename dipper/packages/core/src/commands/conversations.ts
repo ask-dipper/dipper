@@ -20,7 +20,7 @@ import {
 import { CHAT_OFF } from "../ai/settings-file.ts";
 import type { Conversations } from "../chat/conversations.ts";
 import { withQuotedRows } from "../chat/quoted-rows.ts";
-import { ThinkingLevel } from "../chat/thinking.ts";
+import { ThinkingLevel } from "../ai/thinking.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { needsWebServer } from "../kept.ts";

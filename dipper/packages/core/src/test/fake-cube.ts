@@ -1,7 +1,7 @@
 // A fake Cube that one test file shares: the file's own hooks start it, empty it, and close it.
 import { afterAll, beforeAll, beforeEach } from "bun:test";
 import type { Context } from "../command.ts";
-import { contextIn } from "../commands/client-repo.ts";
+import { contextIn } from "./client-repo.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 
 export interface StartedCube extends FakeCube {

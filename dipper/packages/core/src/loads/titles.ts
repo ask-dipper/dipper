@@ -2,7 +2,7 @@
 // job `shopify_orders_dlt_load`; the Data health page and the agent say "Shopify orders". The name
 // stays what commands take.
 
-import { NON_LOAD_JOBS } from "./connector-jobs.ts";
+import { NON_LOAD_JOBS } from "../toolkit/connector-jobs.ts";
 
 /** Jobs whose names say how they are built, not what they do. */
 const NAMED: Readonly<Record<string, string>> = {

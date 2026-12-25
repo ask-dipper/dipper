@@ -8,7 +8,8 @@ import { CommandError, required } from "../errors.ts";
 import { actor } from "../loads/guard.ts";
 import type { LoadRun } from "../loads/runner.ts";
 import { pause, runEnded } from "../loads/waiting.ts";
-import type { Asked, Looked, TableLookup, TableOption } from "./table-option.ts";
+import type { Asked, TableLookup, TableOption } from "./table-option.ts";
+import type { Looked } from "../loads/lookups.ts";
 
 /** How long a command waits for a lookup, which takes a second or two once it starts. */
 const WAIT = { ms: 60_000, askEveryMs: 1500 };

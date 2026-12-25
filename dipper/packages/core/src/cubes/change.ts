@@ -21,7 +21,8 @@ import {
 import { ICON_NAME, isIconName } from "@dipper/contracts";
 import { MODEL_NAME, SOURCE_NAME } from "../model/names.ts";
 import { writeChecked } from "../model/publish.ts";
-import { ADDED_CALENDAR, CALENDAR } from "./calendar-file.ts";
+import { ADDED_CALENDAR } from "./calendar-file.ts";
+import { CALENDAR } from "../cube/built-in.ts";
 import { datedCube, type Dated } from "./calendar-join.ts";
 import { ADDED_COVERAGE, withCoverageCube } from "./coverage-file.ts";
 import { planLookupChange, type LookupChange } from "./lookup-change.ts";

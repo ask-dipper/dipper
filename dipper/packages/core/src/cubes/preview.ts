@@ -8,7 +8,7 @@ import { withSavedDraft } from "../model/cube-draft.ts";
 import { hiddenFrom, previewNumbers } from "../metrics/preview.ts";
 import type { CubeDraft } from "./draft.ts";
 import { planCube, type CubePlan } from "./plan.ts";
-import type { CubePreview } from "./preview-result.ts";
+import type { CubePreview } from "../model/cube-preview-result.ts";
 import { repeatsOf, type LookupCount } from "./lookup-plan.ts";
 import { countKey } from "./key-count.ts";
 import { joinRepeats, runJoins } from "./join.ts";

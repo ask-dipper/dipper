@@ -2,7 +2,7 @@
 // (concept/functions.md#who-writes-them). An editor drafts their own. A developer or an admin
 // publishes one, which commits functions/<name>.py as them.
 import Type from "typebox";
-import { changeRepoFile, removeRepoFile } from "../change-repo.ts";
+import { changeRepoFile, removeRepoFile } from "../model/change-repo.ts";
 import { defineCommand, type Context } from "../command.ts";
 import {
   draftShapes,

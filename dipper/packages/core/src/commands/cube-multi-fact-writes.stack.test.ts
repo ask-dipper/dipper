@@ -4,7 +4,7 @@ import { readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, onTestFinished } from "bun:test";
 import { QueryResult, type QueryInput } from "../cube/schema.ts";
-import { ifMissing } from "../repo/files.ts";
+import { ifMissing } from "../errors.ts";
 import { answer } from "../test/result.ts";
 import { runAs as run, stackConfig } from "../test/stack.ts";
 import { commitFiles, git } from "../repo/git.ts";

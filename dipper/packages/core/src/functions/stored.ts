@@ -1,6 +1,7 @@
 // The drafts of the workspace's functions (concept/functions.md#who-writes-them): one per name. An
 // editor sees and changes their own, and whoever may publish sees them all.
-import { mayRun, type Context } from "../command.ts";
+import type { Context } from "../command.ts";
+import { mayRun } from "../kernel/command.ts";
 import { draftStorage, fits } from "../drafts/stores.ts";
 import type { Drafts, Kept } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";

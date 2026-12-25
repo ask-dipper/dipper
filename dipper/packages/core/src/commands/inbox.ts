@@ -1,7 +1,8 @@
 import Type from "typebox";
 import { renameWeekColumn } from "../apps/weeks.ts";
 import { personOf } from "../access/person.ts";
-import { defineCommand, resultOf, type Command, type Commands } from "../command.ts";
+import { defineCommand, type Command, type Commands } from "../command.ts";
+import { resultOf } from "../kernel/command.ts";
 import { CommandError } from "../errors.ts";
 import { publicItem } from "../inbox/shared-data.ts";
 import { addPeople } from "../inbox/members.ts";

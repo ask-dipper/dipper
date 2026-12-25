@@ -1,7 +1,7 @@
 // The order a dataset's rows come back in, with a fake Cube (concept/datasets.md).
 import { beforeAll, describe, expect, it } from "bun:test";
 import type { App, CubeDataset } from "@dipper/contracts";
-import { clientRepo } from "../commands/client-repo.ts";
+import { clientRepo } from "../test/client-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { runDataset } from "./run.ts";
 

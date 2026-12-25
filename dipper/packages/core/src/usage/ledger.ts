@@ -4,11 +4,6 @@
 import Type, { type Static } from "typebox";
 import { todayIn } from "../dates/calendar.ts";
 
-/** An email as Dipper compares them, and as the ledger keeps a person. */
-export function personKey(email: string): string {
-  return email.trim().toLowerCase();
-}
-
 /** One run's AI model use on one AI model. */
 export interface LedgerRun {
   /** When the run ended, as an ISO 8601 instant. */

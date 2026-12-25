@@ -1,6 +1,6 @@
 import { Value } from "typebox/value";
 import { expect, it } from "bun:test";
-import { ModelRows } from "../marts/results.ts";
+import { ModelRows } from "../warehouse/mart-rows-result.ts";
 import { runAs } from "../test/stack.ts";
 
 it("samples a group through Cube with its text cut and its count still numeric", async () => {

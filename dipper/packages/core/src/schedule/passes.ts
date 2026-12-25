@@ -1,8 +1,7 @@
 // Dipper's scheduled passes, by name: what schedule.status and schedule.run answer, and the port
-// they reach the passes through (concept/hosting.md#work-that-starts-by-itself). open.ts makes the
-// passes, and the web server's timers run the same ones.
+// they reach the passes through (concept/hosting.md#work-that-starts-by-itself). passes/open.ts
+// makes the passes, and the web server's timers run the same ones.
 import Type, { type Static } from "typebox";
-import type { Alert, AlertRunNow } from "../alerts/schema.ts";
 
 /** Every pass, in the order schedule.status lists them. */
 export const PASS_NAMES = [
@@ -80,6 +79,4 @@ export interface Schedule {
   readonly status: () => Promise<ScheduleStatus>;
   /** Makes one pass, which does only what is due. Resolves with "running" when one is going. */
   readonly run: (pass: PassName) => Promise<PassResult | "running">;
-  /** Runs the alert's check now as its owner. Resolves with "running" when one is going. */
-  readonly runAlert: (alert: Alert) => Promise<AlertRunNow | "running">;
 }

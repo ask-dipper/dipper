@@ -3,7 +3,7 @@
 import Type, { type Static } from "typebox";
 import { Version } from "../drafts/schemas.ts";
 import { ModelColumn } from "../marts/results.ts";
-import { DbtCheck } from "./checks.ts";
+import { DbtCheck } from "../loads/dbt-checks.ts";
 
 const Readers = Type.Object(
   {

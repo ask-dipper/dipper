@@ -12,7 +12,7 @@ import { CommandError } from "../errors.ts";
 import { sandboxUnavailableError } from "../sandbox/unavailable.ts";
 import { PIPE_DRAFTS } from "../pipes/stored.ts";
 import { calculationTurn } from "../sandbox/turns.ts";
-import { readPipeCodeRules } from "../sources/library.ts";
+import { readPipeCodeRules } from "../toolkit/library.ts";
 import { sourcesOf } from "../sources/setup.ts";
 import { strict } from "../strict.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";

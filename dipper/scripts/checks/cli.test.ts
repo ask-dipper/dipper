@@ -29,11 +29,14 @@ const SMALL: Readonly<Record<string, string>> = {
       readonly repoDir: string;
       readonly publish?: (app: string) => Promise<void>;
     }
-    export interface Command {
-      readonly name: string;
-      readonly execute: (input: unknown, context: Context) => Promise<unknown>;
-    }
+    import type { Command as CommandOver } from "./kernel/command.ts";
+    export type Command = CommandOver<Context>;
     export function defineCommand(command: Command): Command { return command; }`,
+  "packages/core/src/kernel/command.ts": `
+    export interface Command<C> {
+      readonly name: string;
+      readonly execute: (input: unknown, context: C) => Promise<unknown>;
+    }`,
   "packages/core/src/pins.ts": `
     import { writeFile } from "node:fs/promises";
     import { defineCommand, type Context } from "./command.ts";

@@ -4,7 +4,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
-import { parseClientYaml, sourceBlock } from "../sources/client-yaml.ts";
+import { parseClientYaml, sourceBlock } from "../toolkit/client-yaml.ts";
 import { Calendar } from "./calendar.ts";
 import { withScheduleValue, type ScheduleSettings } from "./client-yaml.ts";
 import type { LoadSchedule } from "./runner.ts";

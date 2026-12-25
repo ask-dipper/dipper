@@ -2,13 +2,13 @@
 // changes or removes (concept/models-and-usage.md#caps). No command reads or changes one. What may
 // be spent on them is the host's own limit, DIPPER_AI_HOST_LIMIT, which no command changes either.
 import type { Context } from "../command.ts";
-import type { ClientConfig } from "../context.ts";
 import { CommandError } from "../errors.ts";
 import type { AiKeys } from "./keys.ts";
-import { AI_PRESETS, RESERVED_PROVIDERS } from "./presets.ts";
+import { AI_PRESETS, RESERVED_PROVIDERS } from "../ai-presets.ts";
 import { resolveProvider } from "./providers.ts";
 import { modelIdOf, providerIdOf, roleModels, type AiConfig } from "./settings.ts";
 import type { AiProvidersSettings } from "./settings-file.ts";
+import type { Caps } from "../usage/caps.ts";
 
 type HostParts = Pick<Context, "aiKeys" | "aiHost">;
 
@@ -72,7 +72,7 @@ export async function mayRaiseWorkspace(context: Context, config: AiConfig): Pro
 }
 
 /** What says whether Dipper runs on the host's key, and up to which workspace limit. */
-type LimitedConfig = AiConfig & Pick<ClientConfig, "caps">;
+type LimitedConfig = AiConfig & { readonly caps: Caps | undefined };
 
 /**
  * Before the workspace's limit changes, under the write lock: off the host's key, remembers what the

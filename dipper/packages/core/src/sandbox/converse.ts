@@ -2,7 +2,7 @@
 // call the run makes, and read its last line, within the run's limits.
 import type { Readable } from "node:stream";
 import { Value } from "typebox/value";
-import type { Envelope } from "../command.ts";
+import type { Envelope } from "../kernel/command.ts";
 import { CommandError } from "../errors.ts";
 import { hearingWaits } from "../gate.ts";
 import { startClock } from "./clock.ts";

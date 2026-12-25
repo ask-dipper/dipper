@@ -3,7 +3,7 @@
 import { describe, expect, it } from "bun:test";
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
-import { clientRepo, failed } from "./client-repo.ts";
+import { clientRepo, failed } from "../test/client-repo.ts";
 
 const fake = fakeCube();
 

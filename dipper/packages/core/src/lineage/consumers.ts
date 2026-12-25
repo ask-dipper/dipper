@@ -7,7 +7,7 @@ import { widgetComponents, widgetDatasets } from "../home/widgets.ts";
 import { scheduleInWords } from "../schedule/words.ts";
 import { appFile, visibleApps } from "../apps/files.ts";
 import type { Context } from "../command.ts";
-import { personKey } from "../usage/ledger.ts";
+import { personKey } from "../access/person.ts";
 import type { Meta } from "../cube/client.ts";
 import { membersOf, type Located, type ModelMember } from "../model/model.ts";
 import { allMembersOf, cubeRefs, sqlUses, textUses, type Refs } from "../model/refs.ts";

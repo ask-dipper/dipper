@@ -1,7 +1,7 @@
 import { expect, it } from "bun:test";
 import { openDuckDB } from "../db/duckdb.ts";
 import { cubesIn } from "../model/model.ts";
-import { geoCubeText } from "./geo-file.ts";
+import { geoCubeText } from "../geo/geo-file.ts";
 
 it("gives each Census place one code and excludes repeated name keys from city joins", async () => {
   using resources = new DisposableStack();

@@ -13,13 +13,18 @@ import { changeLoadConfiguration } from "../loads/configuration.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { reloadAll } from "../loads/reload.ts";
 import type { Load } from "../loads/runner.ts";
-import { withValues } from "../settings/yaml.ts";
+import { withValues } from "../repo/yaml-edit.ts";
 import { readRawTables } from "../warehouse/tables.ts";
 import { activeRunReasons } from "./active-runs.ts";
-import { checkBlock, clientBlocks, type ClientBlocks } from "./client-yaml.ts";
-import { presetNamed, readLibrary } from "./library.ts";
-import { sourceLoads, unchanged } from "./load-owner.ts";
-import { hasPerTableLoads, loadNameForTable, placementOf, type Placement } from "./placement.ts";
+import { checkBlock, clientBlocks, type ClientBlocks } from "../toolkit/client-yaml.ts";
+import { presetNamed, readLibrary } from "../toolkit/library.ts";
+import { sourceLoads, unchanged } from "../loads/load-owner.ts";
+import {
+  hasPerTableLoads,
+  loadNameForTable,
+  placementOf,
+  type Placement,
+} from "../toolkit/placement.ts";
 import { sourcesOf } from "./setup.ts";
 import { datasetOf, onSource, type TablePlace } from "./table-change.ts";
 

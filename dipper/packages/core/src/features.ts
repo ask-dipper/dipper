@@ -1,7 +1,7 @@
 // Which of Dipper's optional features this stack's settings turn on, for stack.config. It says
 // only whether each is set up and the names of the settings that do it, never a value.
 import Type, { type Static } from "typebox";
-import { AI_PRESETS } from "./ai/presets.ts";
+import { AI_PRESETS } from "./ai-presets.ts";
 import type { Config } from "./config.ts";
 
 export const Feature = Type.Object({

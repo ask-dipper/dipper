@@ -3,8 +3,8 @@
 // file source.declare wrote, committed as the person, and Dagster loads the client again without it.
 import { defineCommand } from "../command.ts";
 import { RemovedSource } from "../sources/schemas.ts";
-import { presetNamed, readLibrary } from "../sources/library.ts";
-import { placementOf } from "../sources/placement.ts";
+import { presetNamed, readLibrary } from "../toolkit/library.ts";
+import { placementOf } from "../toolkit/placement.ts";
 import { sourcesOf } from "../sources/setup.ts";
 import { removeSource } from "../sources/turn-off.ts";
 import { NamedSource } from "./sources.ts";

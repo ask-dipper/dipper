@@ -2,7 +2,7 @@
 // (concept/agent-runtime.md#checking-an-edit): whether it drew, came back empty, or failed and
 // why, and its first rows as the page writes them. A change to an app is checked against this, so
 // a component that stopped drawing is seen by whoever made the change.
-import { areaCodes } from "../cubes/geo-file.ts";
+import { areaCodes } from "../geo/geo-file.ts";
 import { policyNamesOf } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { loadMembers, type Members } from "../cube/client.ts";

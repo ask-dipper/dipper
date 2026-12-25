@@ -9,14 +9,13 @@ import { compactDecrypt, CompactEncrypt } from "jose";
 import Type, { type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { aiServerKey, type Config } from "../config.ts";
-import { CommandError } from "../errors.ts";
+import { CommandError, ifMissing } from "../errors.ts";
 import { privateDirectory, readPrivateText, restrictDirectory } from "../private-files.ts";
-import { ifMissing } from "../repo/files.ts";
 import { strict } from "../strict.ts";
 import { parseBaseUrl } from "./base-url.ts";
 import { heldLimitIn, type HeldLimit } from "./held-limit.ts";
-import { aiPreset } from "./presets.ts";
-import { ProviderId, TYPESAFE, TYPESAFE_ORIGIN, type AiKeyStatus } from "./schemas.ts";
+import { aiPreset, TYPESAFE } from "../ai-presets.ts";
+import { ProviderId, TYPESAFE_ORIGIN, type AiKeyStatus } from "./schemas.ts";
 
 interface NewAiKey {
   readonly provider: string;

@@ -16,12 +16,12 @@ import {
   withoutSource,
   withSource,
   type Turning,
-} from "./client-yaml.ts";
-import { readStaging } from "./library.ts";
+} from "../toolkit/client-yaml.ts";
+import { readStaging } from "../toolkit/library.ts";
 import type { AddedSource, KeyStatus } from "./schemas.ts";
 import { readClientYaml } from "../loads/current.ts";
-import { sourceLoads, unchanged } from "./load-owner.ts";
-import type { Placement } from "./placement.ts";
+import { sourceLoads, unchanged } from "../loads/load-owner.ts";
+import type { Placement } from "../toolkit/placement.ts";
 import { sourcesOf } from "./setup.ts";
 
 /** Used before validating schedule settings and again when committing the change. */

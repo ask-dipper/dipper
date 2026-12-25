@@ -2,7 +2,7 @@
 // the previous cron and, for a tab that inherited its schedule, remove the new override.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { runsAt } from "../sources/schedule-observation.ts";
+import { runsAt } from "./schedule-observation.ts";
 import { hasCustomTiming } from "./calendar.ts";
 import { scheduleSettings, withoutScheduleBlock } from "./client-yaml.ts";
 import { changeLoadConfiguration } from "./configuration.ts";

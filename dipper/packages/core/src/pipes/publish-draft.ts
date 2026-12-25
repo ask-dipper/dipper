@@ -2,14 +2,14 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
-import { changeRepoFile } from "../change-repo.ts";
-import { clearChecks, Cleared, verifyCheckedFiles } from "../drafts/checks.ts";
+import { changeRepoFile } from "../model/change-repo.ts";
+import { clearChecks, Cleared, verifyCheckedFiles } from "../loads/draft-checks.ts";
 import { namedVersion, type DraftCall, type DraftStep } from "../drafts/kind.ts";
 import { clearPublished, mustBeVersion, readDraft, type Kept } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { Load } from "../loads/runner.ts";
 import { PIPE_CHECKING, pipeChecksOf, readyDraft } from "./check-draft.ts";
-import type { PipeCheck as Checked } from "./checks.ts";
+import type { PipeCheck as Checked } from "../loads/pipe-checks.ts";
 import { piiInput, sourceFile, type PiiDecisions } from "../sources/dbt-source.ts";
 import { sourceText } from "./declaration.ts";
 import { pipeCodeFile, pipeFile, pipeText } from "./draft.ts";

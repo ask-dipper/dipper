@@ -5,7 +5,7 @@ import { openDraftStores } from "../commands/draft.ts";
 import { memoryDrafts } from "../drafts/store.ts";
 import { saveDraft } from "../drafts/versioned.ts";
 import { fakeCube } from "../test/fake-cube.ts";
-import { contextIn } from "../commands/client-repo.ts";
+import { contextIn } from "../test/client-repo.ts";
 import { chainFiles } from "./below.ts";
 import { DBT_DRAFTS, SEED_DRAFTS, SNAPSHOT_DRAFTS } from "./stored.ts";
 import { dbtDraftSummary } from "./summary.ts";

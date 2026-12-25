@@ -1,5 +1,4 @@
 import type { InboxStore } from "./store.ts";
-import type { Routine } from "../routines/schema.ts";
 import { randomUUID } from "node:crypto";
 import { Value } from "typebox/value";
 import { parseAccess, type Access, type Person } from "../access/access.ts";
@@ -11,6 +10,7 @@ import { kept } from "../kept.ts";
 import { connectionOf, contactsMaskedFor } from "../surface.ts";
 import type { InboxGrant, InboxPeople, InboxPermission } from "./content.ts";
 import { InboxSend, type InboxItem, type InboxThread, type InboxRow } from "./schema.ts";
+import type { InboxRoutine, InboxRoutines } from "./triggers.ts";
 
 export function inboxOf(context: Context): InboxStore {
   const surface = connectionOf(context.surface);
@@ -110,9 +110,13 @@ function groupGrant(access: Access, group: string, self: string): string[] {
   return people;
 }
 
-async function checkRoutine(context: Context, routine: string | undefined, owner: string) {
+async function checkRoutine(
+  routines: InboxRoutines | undefined,
+  routine: string | undefined,
+  owner: string,
+) {
   if (routine !== undefined) {
-    const chosen = await context.routines?.get(routine);
+    const chosen = await routines?.get(routine);
     if (chosen?.owner !== owner || chosen.kind !== "recurring") {
       throw new CommandError("not_found", "Choose one of your recurring routines.");
     }
@@ -126,7 +130,7 @@ export async function givePermission(
   const store = inboxOf(context);
   const owner = personOf(context);
   const { routine, group } = input;
-  await checkRoutine(context, routine, owner);
+  await checkRoutine(context.routines, routine, owner);
   if ((group === undefined) === (input.people === undefined)) {
     throw new CommandError("invalid_input", "Choose people or a group.");
   }
@@ -153,12 +157,13 @@ function covers(grant: InboxPermission, person: Person, scope: string | undefine
   );
 }
 
-export async function sendingRoutine(context: Context): Promise<Routine | undefined> {
+export async function sendingRoutine(context: Context): Promise<InboxRoutine | undefined> {
   const conversation = context.origin?.conversation;
-  if (conversation === undefined || !context.routines) {
+  const routines: InboxRoutines | undefined = context.routines;
+  if (conversation === undefined || !routines) {
     return undefined;
   }
-  const matches = await context.routines.list({ conversation, owner: personOf(context) });
+  const matches = await routines.list({ conversation, owner: personOf(context) });
   if (context.origin?.routine !== undefined) {
     return matches.find((r) => r.id === context.origin?.routine);
   }

@@ -4,18 +4,18 @@
 import { QueryResult, WorkbookSelection } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import { ChatOffReason } from "../ai/schemas.ts";
-import { Answer as CoreAnswer } from "../apps/answer.ts";
-import { CubePreviewResult } from "../cubes/preview-result.ts";
+import { ShownAnswer } from "../apps/answer.ts";
+import { CubePreviewResult } from "../model/cube-preview-result.ts";
 import { SEED_FILE_CAP } from "../dbt/seed-csv.ts";
 import { FunctionResult } from "../functions/schema.ts";
-import { DraftPreview } from "../metrics/segment-preview-result.ts";
+import { DraftPreview } from "../model/segment-preview-result.ts";
 import { McpServerId, McpToolName } from "../mcp/schema.ts";
 import { CodeResult } from "../sandbox/protocol.ts";
 import { KeyForm } from "../sources/schemas.ts";
 import { BarSelection } from "./bar-selection.ts";
 import { DriverNodeSelection } from "./node-selection.ts";
 import { PlanStatus } from "./plan-status.ts";
-import { ThinkingLevel } from "./thinking.ts";
+import { ThinkingLevel } from "../ai/thinking.ts";
 
 /** The tool of an MCP server that a step called (concept/mcp-servers.md), for the chat to name. */
 export const McpToolUsed = Type.Object({ server: McpServerId, tool: McpToolName });
@@ -39,17 +39,6 @@ export const FollowedRun = Type.Union([
   Type.Object({ kind: Type.Literal("history"), id: Type.String(), load: Type.String() }),
 ]);
 export type FollowedRun = Static<typeof FollowedRun>;
-
-/**
- * A chart or table the agent showed as an answer: the drawing as a one-component app,
- * its source if published or grouping if computed, its rows as they were then, and the
- * time up to which they were complete, or null when that isn't known.
- */
-export const ShownAnswer = Type.Object({
-  ...CoreAnswer.properties,
-  asOf: Type.Union([Type.String(), Type.Null()]),
-});
-export type ShownAnswer = Static<typeof ShownAnswer>;
 
 /**
  * A query.run result the agent's number tags can point into (concept/chat.md#numbers): its name,

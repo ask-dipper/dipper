@@ -4,7 +4,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { CustomFilePath, type App } from "@dipper/contracts";
 import { Value } from "typebox/value";
-import { ifMissing } from "../../repo/files.ts";
+import { ifMissing } from "../../errors.ts";
 import { exitedWith, fileAt, git, GIT_FATAL, isGitRoot } from "../../repo/git.ts";
 
 const PACKAGE_DIRS = ["src", "functions", "tables", "tests"] as const;

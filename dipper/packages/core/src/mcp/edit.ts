@@ -1,6 +1,6 @@
 // Changes to mcp.yaml, each committed as the person who made it (concept/mcp-servers.md#the-file).
 import { isMap, parseDocument, type Document } from "yaml";
-import { changeRepoFile } from "../change-repo.ts";
+import { changeRepoFile } from "../model/change-repo.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { printYaml } from "../repo/yaml-print.ts";

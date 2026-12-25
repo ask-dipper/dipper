@@ -2,7 +2,7 @@
 // Keep the repo lock through verification and (if necessary) recovery. A second
 // editor must not observe a partially applied batch and build on it.
 import type { Static } from "typebox";
-import { withRepoChange } from "../change-repo.ts";
+import { withRepoChange } from "../model/change-repo.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import {

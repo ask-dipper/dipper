@@ -66,6 +66,17 @@ export const Answer = Type.Object({
 });
 export type Answer = Static<typeof Answer>;
 
+/**
+ * A chart or table the agent showed as an answer: the drawing as a one-component app,
+ * its source if published or grouping if computed, its rows as they were then, and the
+ * time up to which they were complete, or null when that isn't known.
+ */
+export const ShownAnswer = Type.Object({
+  ...Answer.properties,
+  asOf: Type.Union([Type.String(), Type.Null()]),
+});
+export type ShownAnswer = Static<typeof ShownAnswer>;
+
 export const CHART_SERIES_LIMIT = 32;
 export const CHART_CELL_LIMIT = 50_000;
 

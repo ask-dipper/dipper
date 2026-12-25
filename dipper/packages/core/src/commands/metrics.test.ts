@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
-import { clientRepo } from "./client-repo.ts";
+import { clientRepo } from "../test/client-repo.ts";
 
 const fake = fakeCube((cube) => {
   cube.members.set("everyone", [

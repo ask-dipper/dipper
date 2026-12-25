@@ -20,11 +20,11 @@ import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { PREVIEWED, readDraft, unsummed } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { DBT_CHECKS, dbtCheckOf, saveRuled } from "../dbt/draft-checks.ts";
-import { developerKept } from "../drafts/checks.ts";
+import { developerKept, type CheckedKind } from "../loads/draft-checks.ts";
 import { previewed } from "../dbt/publish.ts";
 import { removableKind, WholeFile } from "./dbt-kind.ts";
 import { RulesResult } from "../dbt/rules-check.ts";
-import type { DraftStep, KeptKind } from "../drafts/kind.ts";
+import type { DraftStep } from "../drafts/kind.ts";
 import { feedsModel } from "../surface.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
@@ -176,7 +176,7 @@ function shown(value: unknown): unknown {
 }
 
 /** A seed's kind of draft.get, draft.list, and draft.discard. */
-const dbtSeedKept: KeptKind = {
+const dbtSeedKept: CheckedKind = {
   ...storedKept,
   get: async (context, name) => shown(await storedKept.get(context, name)),
   discard: async (context, named) => shown(await storedKept.discard(context, named)),

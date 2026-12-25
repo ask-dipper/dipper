@@ -3,7 +3,8 @@
 // person's limit, which stops only them. Whoever hosts Dipper has a limit of their own, which stops
 // the runs on their keys. Every one is optional. Alerts at 80% and 100% of fair use
 // and at each limit go to whoever hosts the stack, through the caller's logger.
-import { personKey, type Booked, type PersonSpend, type UsageLedger } from "./ledger.ts";
+import type { Booked, PersonSpend, UsageLedger } from "./ledger.ts";
+import { personKey } from "../access/person.ts";
 
 /** A client's monthly AI model amounts in US dollars. One left out isn't set. */
 export interface Caps {

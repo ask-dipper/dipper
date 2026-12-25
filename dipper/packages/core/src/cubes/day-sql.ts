@@ -3,7 +3,7 @@
 // client's. A column dbt types as a date holds a day with no time, which Cube would read as
 // midnight UTC: west of UTC that falls on the day before. So a date column is read as the instant
 // its day began in the client's time zone, and lands on its own day in every grouping and filter.
-import type { Warehouse } from "../cube/client.ts";
+import type { Warehouse } from "../warehouse-settings.ts";
 import type { MartColumn } from "../marts/dbt.ts";
 
 /** Where a day begins: the client's time zone, and the warehouse whose SQL says so. */

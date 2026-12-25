@@ -4,7 +4,8 @@
 import { CUSTOM_APP_ALLOWED_ACTIONS } from "@dipper/contracts";
 import { Value } from "typebox/value";
 import { hasRole } from "../../access/access.ts";
-import { resultOf, type Command, type Context, type Envelope } from "../../command.ts";
+import type { Command, Context } from "../../command.ts";
+import { resultOf, type Envelope } from "../../kernel/command.ts";
 import { CommandError } from "../../errors.ts";
 import { describeErrors } from "../../schema/describe.ts";
 import { readCustomPackage } from "./draft.ts";

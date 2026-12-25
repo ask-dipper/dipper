@@ -20,7 +20,7 @@ import { snapshotFilesOf, snapshotRemoval } from "../dbt/snapshot-files.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { PREVIEWED, readDraft, unsummed } from "../drafts/versioned.ts";
 import { DBT_CHECKS, dbtCheckOf, saveRuled } from "../dbt/draft-checks.ts";
-import { developerKept } from "../drafts/checks.ts";
+import { developerKept } from "../loads/draft-checks.ts";
 import { previewed } from "../dbt/publish.ts";
 import { removableKind, WholeFile } from "./dbt-kind.ts";
 import { RulesResult } from "../dbt/rules-check.ts";

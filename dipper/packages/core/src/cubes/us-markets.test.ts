@@ -2,7 +2,7 @@ import { expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { openDuckDB } from "../db/duckdb.ts";
 import { usLocationSql } from "./us-location.ts";
-import { metroCodes } from "./geo-file.ts";
+import { metroCodes } from "../geo/geo-file.ts";
 
 function groups(row: string) {
   const parts = /^\('([A-Z|]+)','([0-9|]+)','(?:[0-9|]+)','([^']+)'\),?$/.exec(row);

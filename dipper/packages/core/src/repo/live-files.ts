@@ -6,7 +6,7 @@
 // cut down to what one person or group may see.
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { ifMissing } from "./files.ts";
+import { ifMissing } from "../errors.ts";
 
 /** A file's path in the client repo and its text. */
 export interface LiveFile {

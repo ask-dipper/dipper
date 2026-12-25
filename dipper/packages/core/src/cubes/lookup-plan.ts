@@ -3,7 +3,7 @@
 // both, that tell the lookup's rows apart, so no row of the cube is counted twice. Where dbt
 // doesn't test that, Cube counts it first. Nothing is written here.
 import { Document } from "yaml";
-import type { Warehouse } from "../cube/client.ts";
+import type { Warehouse } from "../warehouse-settings.ts";
 import { invalidInput } from "../errors.ts";
 import type { Mart } from "../marts/dbt.ts";
 import { keyMeasures, type KeyCheck } from "./key-count.ts";

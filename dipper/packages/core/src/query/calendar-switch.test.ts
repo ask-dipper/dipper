@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { coverageReply, startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
-import { contextIn } from "../commands/client-repo.ts";
+import { contextIn } from "../test/client-repo.ts";
 
 const COVERAGE = { shopify_orders: "2026-11-18T12:00:00Z", meta_ads: "2026-11-18T10:00:00Z" };
 

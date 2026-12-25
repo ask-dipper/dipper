@@ -7,12 +7,13 @@ import { readAccessFile } from "../access/file.ts";
 import { hostLimitUsd } from "../ai/host.ts";
 import { mayRaiseWorkspace, usesHostKey } from "../ai/host-key.ts";
 import { NOTHING } from "../strict.ts";
-import { defineCommand, type Caps, type Context } from "../command.ts";
-import { readClientConfig, type ClientConfig } from "../context.ts";
+import { defineCommand, type Context } from "../command.ts";
+import { type Caps, ownLimit, personLimit } from "../usage/caps.ts";
+import { readClientConfig, type ClientConfig } from "../client-config/file.ts";
 import { kept } from "../kept.ts";
-import { ownLimit, personLimit } from "../usage/caps.ts";
-import { setLimits } from "../usage/edit-limits.ts";
-import { monthIn, personKey, type PersonSpend } from "../usage/ledger.ts";
+import { setLimits } from "../settings/limits.ts";
+import { monthIn, type PersonSpend } from "../usage/ledger.ts";
+import { personKey } from "../access/person.ts";
 import { UsageLimitsInput, UsageStatus } from "../usage/status.ts";
 
 const NO_CAPS = { fairUseUsd: null, ceilingUsd: null, percentOfCeiling: null, overageUsd: 0 };

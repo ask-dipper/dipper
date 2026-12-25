@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AppCheck } from "../apps/check-result.ts";
 import { fileAppDrafts } from "../apps/drafts/draft.ts";
-import { replyForModel } from "../apps/drafts/reply.ts";
+import { replyForModel } from "../reply-for-model.ts";
 import { DraftView } from "../apps/drafts/schema.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";

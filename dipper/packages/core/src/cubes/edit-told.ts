@@ -3,7 +3,7 @@
 import Type, { type Static } from "typebox";
 import { QueryResult } from "../cube/schema.ts";
 import { Version } from "../drafts/schemas.ts";
-import { Span } from "../metrics/preview-result.ts";
+import { Span } from "../model/metric-preview-result.ts";
 
 /** What a checked draft tells its author, with each field described for its kind of file. */
 function toldSchema(describe: Record<"name" | "file" | "changes" | "uses" | "warnings", string>) {

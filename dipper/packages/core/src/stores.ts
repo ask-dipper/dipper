@@ -20,9 +20,9 @@ import { sqlLedger, sqlUsage } from "./usage/sql.ts";
 import { usageLog, type LostEvents, type UsageStore } from "./usage/store.ts";
 import { postgres } from "./db/postgres.ts";
 import type { Sql } from "./db/sql.ts";
-import { checkSchema, updateSchema, type SchemaUpdate } from "./db/tables.ts";
+import { checkSchema, updateSchema, type SchemaUpdate } from "./tables/update.ts";
 import type { Config } from "./config.ts";
-import { readClientConfig } from "./context.ts";
+import { readClientConfig } from "./client-config/file.ts";
 import { CommandError } from "./errors.ts";
 import type { OpenStores, Stores } from "./store-types.ts";
 
@@ -76,7 +76,7 @@ export function memoryStores(report: Report): OpenStores {
 /** How a process opens the stores over a database. */
 export interface DatabaseOptions {
   /**
-   * Whether to apply the schema changes the database lacks (changes.ts). The web server does,
+   * Whether to apply the schema changes the database lacks (tables/changes.ts). The web server does,
    * once as it starts. The CLI opens the stores for each command, so it only checks that the
    * database isn't behind, and stack.migrate applies them (storeMigration).
    */

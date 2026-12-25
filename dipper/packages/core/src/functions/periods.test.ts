@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { contextIn } from "../commands/client-repo.ts";
+import { contextIn } from "../test/client-repo.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { axisOf, checkSpacing, finishedRows } from "./periods.ts";
 

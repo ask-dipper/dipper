@@ -3,8 +3,9 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { beforeAll, describe, expect, it } from "bun:test";
-import type { Context, Surface } from "../command.ts";
-import { runCommand } from "../registry.ts";
+import type { Context } from "../command.ts";
+import type { Surface } from "../kernel/caller.ts";
+import { runCommand, commandsOn } from "../registry.ts";
 import type { RunAsk, ScriptCall } from "../sandbox/protocol.ts";
 import { Answer } from "../apps/answer.ts";
 import { CreatedApp, EditedApp } from "../apps/drafts/schema.ts";
@@ -12,12 +13,11 @@ import { CHAT_STEPS } from "../chat-steps.ts";
 import { Screenshot } from "@dipper/contracts";
 import { FunctionResult } from "../functions/schema.ts";
 import { KeyForm } from "../sources/schemas.ts";
-import { commandsOn } from "../registry.ts";
 import { ViewOpened, ViewSet } from "../web/view.ts";
 import { callLine, doneLine, fakeSandbox } from "../sandbox/fake.ts";
 import { memoryAppDrafts } from "../apps/drafts/draft.ts";
 import { fakeCube } from "../test/fake-cube.ts";
-import { fixtureRepo } from "./client-repo.ts";
+import { fixtureRepo } from "../test/client-repo.ts";
 
 const COUNT = {
   annotation: {

@@ -7,9 +7,10 @@
 // commands (app-drafts.ts).
 import Type, { type TProperties, type TSchema } from "typebox";
 import { Value } from "typebox/value";
-import { defineCommand, mayRun, type Context } from "../command.ts";
+import { defineCommand, type Context } from "../command.ts";
+import { mayRun } from "../kernel/command.ts";
 import type { DraftStores, OpenStore } from "../drafts/stores.ts";
-import { DraftSummary, ReadVersion, Started } from "../drafts/schemas.ts";
+import { DraftSummary, ReadVersion } from "../drafts/schemas.ts";
 import { CommandError } from "../errors.ts";
 import { cubeAccessKept } from "./cube-access.ts";
 import { cubeEditKept } from "./cube-edit.ts";
@@ -26,13 +27,14 @@ import { metricKept } from "./metric-drafts.ts";
 import { draftQuery } from "./draft-query.ts";
 import { publishDraftBatch } from "./model-batch.ts";
 import { Planned } from "./model-drafts.ts";
-import type { DraftCheck, DraftKindMeta, DraftStep, KeptKind } from "../drafts/kind.ts";
+import type { DraftKindMeta, DraftStep, KeptKind } from "../drafts/kind.ts";
+import { Started, type CheckedKind, type DraftCheck } from "../loads/draft-checks.ts";
 import { FOR_AUTHORS, ONLY as AUTHORS_ONLY } from "./roles.ts";
 import { functionKind } from "./function-drafts.ts";
 import { segmentKept } from "./segment-commands.ts";
 import { pipeKind } from "./source-pipes.ts";
 
-export const KINDS: readonly KeptKind[] = [
+export const KINDS: readonly CheckedKind[] = [
   metricKept,
   segmentKept,
   dimensionKept,
@@ -91,7 +93,7 @@ const gateOf = (kind: KeptKind) => ({
 });
 
 /** The kind the input names, once the person may see its drafts and the name is one it keeps. */
-function kindOf(context: Context, noun: string, name?: string): KeptKind {
+function kindOf(context: Context, noun: string, name?: string): CheckedKind {
   const kind = KINDS.find((each) => each.noun === noun);
   if (kind === undefined) {
     throw new CommandError("invalid_input", `There are no drafts of the kind ${noun}.`);
@@ -164,7 +166,7 @@ const draftDiscard = defineCommand({
 });
 
 /** What draft.check and draft.check.get run for the kind. */
-function checkOf(kind: KeptKind): DraftCheck {
+function checkOf(kind: CheckedKind): DraftCheck {
   if (kind.check === undefined) {
     throw new CommandError(
       "invalid_input",

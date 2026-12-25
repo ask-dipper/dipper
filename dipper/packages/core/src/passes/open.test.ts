@@ -1,0 +1,476 @@
+// The scheduled passes over stores in memory: what each does without the web server, what is kept
+// and logged of it, and that two processes never make the same one at once.
+import { beforeEach, describe, expect, it, setSystemTime, spyOn, afterEach } from "bun:test";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
+import { clientRepoWith } from "../test/client-repo.ts";
+import { alertDelivery } from "../alerts/deliver.ts";
+import type { Alert } from "../alerts/schema.ts";
+import type { Config } from "../config.ts";
+import { startFakeDagster } from "../dagster/fake.ts";
+import { runCommand } from "../registry.ts";
+import type { SendMail } from "../email.ts";
+import type { OpenStores } from "../store-types.ts";
+import { memoryStores } from "../stores.ts";
+import { fakeCube } from "../test/fake-cube.ts";
+import type { UsageEvent } from "../usage/events.ts";
+import { openSchedule } from "./open.ts";
+import { PASS_ANSWERS, playPasses } from "../schedule/pass-scenario.ts";
+import { memoryPasses } from "../schedule/pass-store.ts";
+import type { ScheduleServices } from "./work.ts";
+
+const fake = fakeCube((cube) => {
+  cube.members.set("everyone", [{ name: "orders.count", kind: "measure", type: "number" }]);
+  cube.members.set("finance", [{ name: "orders.count", kind: "measure", type: "number" }]);
+});
+
+const CLIENT = "timezone: America/New_York\nweek_start: monday\n";
+const NOW = new Date("2026-11-18T14:00:30.000Z");
+const LOW: Alert = {
+  id: "low",
+  owner: "sam@acme.com",
+  name: "Orders are low",
+  note: null,
+  query: { measures: ["orders.count"] },
+  sql: "SELECT orders_count AS value, orders_count < 10 AS triggered FROM result",
+  schedule: "0 * * * *",
+  options: {},
+  channel: "email",
+  app: null,
+  state: "active",
+  pausedReason: null,
+  lastRun: null,
+  createdAt: "2026-11-18T13:30:00.000Z",
+  updatedAt: "2026-11-18T13:30:00.000Z",
+};
+
+let stores: OpenStores;
+let events: UsageEvent[];
+let mails: Parameters<SendMail>[0][];
+let reported: [string, unknown][];
+let config: Config;
+
+beforeEach(async () => {
+  setSystemTime(NOW);
+  const repoDir = await clientRepoWith("dipper.config.yaml", CLIENT, false);
+  config = { repoDir, cube: fake.cube };
+  events = [];
+  mails = [];
+  reported = [];
+  const memory = memoryStores((error) => {
+    throw error;
+  });
+  stores = { ...memory, usage: { ...memory.usage, record: (event) => events.push(event) } };
+});
+afterEach(() => {
+  setSystemTime();
+});
+
+const open = (services: Partial<ScheduleServices> = {}, over: Partial<OpenStores> = {}) =>
+  openSchedule(
+    config,
+    { ...stores, ...over },
+    {
+      report: (pass, error) => reported.push([pass, error]),
+      mail: async (mail) => {
+        mails.push(mail);
+        return Promise.resolve();
+      },
+      ...services,
+    },
+  );
+const turn = { now: () => new Date() };
+const ordersAre = (count: number): void => {
+  fake.replies.push({
+    annotation: {
+      measures: { "orders.count": { title: "Orders", shortTitle: "Orders", type: "number" } },
+      dimensions: {},
+      timeDimensions: {},
+    },
+    data: [{ "orders.count": String(count) }],
+  });
+};
+
+it("keeps leases and passes in memory", async () => {
+  expect(await playPasses(memoryPasses())).toEqual(PASS_ANSWERS);
+});
+
+describe("a timer's pass", () => {
+  it("runs a due alert as its owner, emails it, and is recorded as Dipper's own call", async () => {
+    await stores.alerts.create(LOW);
+    ordersAre(3);
+    const schedule = open();
+    expect(await schedule.onTimer("alerts", turn)).toEqual({
+      pass: "alerts",
+      acted: 1,
+      errors: [],
+    });
+    expect(reported).toEqual([]);
+    expect(mails).toMatchObject([{ to: "sam@acme.com" }]);
+    expect(events).toMatchObject([
+      { command: "schedule.run", person: "dipper", surface: "schedule", app: null, ok: true },
+    ]);
+  });
+
+  it("records no usage when nothing was due, and still keeps that it ran", async () => {
+    const schedule = open();
+    await schedule.onTimer("alerts", turn);
+    expect(events).toEqual([]);
+    const { passes } = await schedule.status();
+    expect(passes[0]).toMatchObject({
+      pass: "alerts",
+      lastStartedAt: NOW.toISOString(),
+      lastActedAt: null,
+      lastError: null,
+      next: "2026-11-18T14:01:30.000Z",
+      late: false,
+    });
+  });
+
+  it("deletes old runs with no AI model set", async () => {
+    await stores.alerts.create(LOW);
+    const old = { outcome: "false", row: null, asOf: null, error: null, sent: false } as const;
+    await stores.alerts.addRun("low", { at: "2026-08-01T00:00:00.000Z", ...old });
+    expect(await open().onTimer("retention", turn)).toMatchObject({ acted: 1 });
+    expect(await stores.alerts.runs("low", 10)).toEqual([]);
+  });
+
+  it("rolls usage up once a day, and again after a day it failed", async () => {
+    const days: string[] = [];
+    let broken = true;
+    const schedule = open(
+      {},
+      {
+        rollUp: async (day) => {
+          if (broken) {
+            throw new Error("password=hunter2 is wrong");
+          }
+          days.push(day);
+          return Promise.resolve();
+        },
+      },
+    );
+    expect((await rejectionOf(schedule.onTimer("usage_rollup", turn))).message).toMatch(/hunter2/);
+    const failed = (await schedule.status()).passes.find(({ pass }) => pass === "usage_rollup");
+    // The kind of error only: its words may hold what someone wrote, or a secret.
+    expect(failed?.lastError).toEqual({ at: NOW.toISOString(), error: "Error" });
+    // The timer tries again within the hour, not at the next midnight.
+    expect(failed?.next).toBe("2026-11-18T15:00:30.000Z");
+    broken = false;
+    await schedule.onTimer("usage_rollup", turn);
+    const worked = (await schedule.status()).passes.find(({ pass }) => pass === "usage_rollup");
+    expect(worked?.next).toBe("2026-11-19T00:00:00.000Z");
+    await schedule.onTimer("usage_rollup", turn);
+    setSystemTime(new Date("2026-11-19T00:10:00.000Z"));
+    await schedule.onTimer("usage_rollup", turn);
+    expect(days).toEqual(["2026-11-18", "2026-11-19"]);
+  });
+
+  it("starts a trim's build as Dipper's own call, not the developer's who trimmed", async () => {
+    const dagster = await startFakeDagster();
+    const trim = {
+      runId: "trim",
+      status: "SUCCESS",
+      jobName: "source_history_trim",
+      creationTime: 1,
+      startTime: 1,
+      endTime: 2,
+      hasTerminatePermission: true,
+      tags: [
+        { key: "dipper/started-by", value: "omar@acme.com" },
+        { key: "dipper/trim-apply", value: "klaviyo/2026-01-01" },
+      ],
+    };
+    const report = Object.entries({
+      source: "klaviyo",
+      cutoff: "2026-01-01",
+      mode: "apply",
+      reporting_time_zone: "America/New_York",
+      receipt_run: "trim",
+    }).map(([label, text]) => ({ label, text }));
+    const event = {
+      __typename: "ExecutionStepOutputEvent",
+      stepKey: "trim_history",
+      metadataEntries: report,
+    };
+    const eventConnection = { cursor: "1", hasMore: false, events: [event] };
+    const runs = (...results: object[]) => ({ runsOrError: { __typename: "Runs", results } });
+    const read = [
+      { runOrError: { __typename: "Run", ...trim, eventConnection } },
+      { succeeded: { __typename: "Runs", results: [] } },
+    ];
+    // The pass finds no build. By the time the command holds the repo's lock, there is one.
+    const build = { ...trim, runId: "build", jobName: "dbt_build" };
+    for (const data of [runs(trim), runs(), ...read, ...read, runs(build)]) {
+      dagster.replies.push({ body: { data } });
+    }
+    config = { ...config, dagsterUrl: dagster.url };
+    try {
+      expect(await open().onTimer("trim_builds", turn)).toMatchObject({ acted: 1, errors: [] });
+    } finally {
+      dagster.close();
+    }
+    expect(reported).toEqual([]);
+    expect(events.map(({ command, person }) => [command, person])).toEqual([
+      ["schedule.run", "dipper"],
+    ]);
+  });
+
+  it("doesn't count a turn the process stopped as a failure", async () => {
+    const stopping = new AbortController();
+    const schedule = open(
+      {},
+      {
+        rollUp: async () => {
+          stopping.abort();
+          return Promise.reject(new Error("aborted"));
+        },
+      },
+    );
+    await schedule.onTimer("usage_rollup", { ...turn, signal: stopping.signal });
+    const { passes } = await schedule.status();
+    expect(passes.map(({ lastError }) => lastError)).toEqual(passes.map(() => null));
+  });
+});
+
+describe("schedule.run", () => {
+  const as = (schedule: ReturnType<typeof open>, email = "omar@acme.com") => ({
+    ...fake.as(email, config.repoDir),
+    ...stores,
+    schedule,
+  });
+
+  it("makes a pass once, and refuses while another process makes it", async () => {
+    const gate = Promise.withResolvers<undefined>();
+    const slow = { rollUp: async () => gate.promise };
+    const [server, cli] = [open({}, slow), open({}, slow)];
+    const going = server.onTimer("usage_rollup", turn);
+    await Bun.sleep(0);
+    const status = await cli.status();
+    expect(status.passes.find(({ pass }) => pass === "usage_rollup")?.running).toBe(true);
+    const refused = await runCommand("schedule.run", { pass: "usage_rollup" }, as(cli));
+    expect(refused).toMatchObject({ ok: false, error: { code: "conflict" } });
+    gate.resolve(undefined);
+    expect(await going).toMatchObject({ acted: 1 });
+    const after = await runCommand("schedule.run", { pass: "usage_rollup" }, as(cli));
+    expect(after).toMatchObject({ ok: true, result: { acted: 0 } });
+  });
+
+  it("says why this process can't make a pass", async () => {
+    const reply = await runCommand("schedule.run", { pass: "routines" }, as(open()));
+    expect(reply).toMatchObject({ ok: false, error: { code: "not_set_up" } });
+    const { passes } = await open().status();
+    expect(
+      passes.filter(({ unavailable }) => unavailable !== null).map(({ pass }) => pass),
+    ).toEqual(["routines", "summaries", "home_mirror", "trim_builds"]);
+  });
+
+  it("answers a failure by its kind, and reports the rest to the process's log", async () => {
+    const schedule = open(
+      {},
+      { rollUp: async () => Promise.reject(new TypeError("sam@acme.com did it")) },
+    );
+    const reply = await runCommand("schedule.run", { pass: "usage_rollup" }, as(schedule));
+    expect(reply).toMatchObject({
+      ok: false,
+      error: { code: "upstream", message: "The usage_rollup pass failed (TypeError)." },
+    });
+    expect(reported).toHaveLength(1);
+  });
+
+  it("is for developers and admins", async () => {
+    for (const [email, ok] of [
+      ["omar@acme.com", true],
+      ["nia@acme.com", true],
+      ["li@acme.com", false],
+    ] as const) {
+      expect(
+        await runCommand("schedule.run", { pass: "retention" }, as(open(), email)),
+      ).toMatchObject({ ok });
+      expect(await runCommand("schedule.status", {}, as(open(), email))).toMatchObject({ ok });
+    }
+  });
+});
+
+it("says a pass is late when no server makes it", async () => {
+  const schedule = open();
+  await schedule.onTimer("retention", turn);
+  setSystemTime(new Date(NOW.getTime() + 4 * 60_000));
+  const { passes, email, aiModel } = await schedule.status();
+  expect(passes.find(({ pass }) => pass === "retention")?.late).toBe(true);
+  // One this process can't make isn't late. Its reason says what to do.
+  expect(passes.find(({ pass }) => pass === "routines")?.late).toBe(false);
+  expect({ email, aiModel }).toEqual({ email: true, aiModel: false });
+});
+
+describe("alert.run", () => {
+  const run = async (email: string, services: Partial<ScheduleServices> = {}) =>
+    runCommand(
+      "alert.run",
+      { id: "low" },
+      { ...fake.as(email, config.repoDir), ...stores, schedule: open(services) },
+    );
+
+  it("keeps the run and emails the owner again though they were already told", async () => {
+    await stores.alerts.create(LOW);
+    ordersAre(3);
+    ordersAre(3);
+    for (const second of [0, 1]) {
+      setSystemTime(new Date(NOW.getTime() + second * 1000));
+      expect(await run("sam@acme.com")).toMatchObject({
+        ok: true,
+        result: { id: "low", ran: { outcome: "true", sent: true }, problem: null },
+      });
+    }
+    expect(mails).toHaveLength(2);
+    expect(await stores.alerts.runs("low", 10)).toHaveLength(2);
+  });
+
+  it("runs a paused alert and leaves it paused", async () => {
+    await stores.alerts.create({ ...LOW, state: "paused" });
+    ordersAre(3);
+    expect(await run("sam@acme.com")).toMatchObject({ result: { ran: { sent: true } } });
+    expect(await stores.alerts.get("low")).toMatchObject({ state: "paused" });
+  });
+
+  it("delivers to one inbox thread even without an email service or a model", async () => {
+    await stores.alerts.create({ ...LOW, channel: "both" });
+    for (const count of [3, 5]) {
+      ordersAre(count);
+      expect(await run("sam@acme.com", { mail: undefined })).toMatchObject({
+        result: { ran: { sent: true }, problem: null },
+      });
+    }
+    const inbox = await stores.inbox.list(LOW.owner);
+    expect(inbox).toMatchObject([{ source: "alert", subject: LOW.name, unread: true }]);
+    const thread = await stores.inbox.get(LOW.owner, inbox[0]?.id ?? "");
+    expect(thread?.messages).toHaveLength(2);
+    expect(thread?.messages[1]?.text).toContain("5");
+    expect(mails).toHaveLength(0);
+  });
+
+  it("keeps the alert in Inbox when the conversation store is unavailable", async () => {
+    await stores.alerts.create({ ...LOW, channel: "inbox" });
+    ordersAre(3);
+    const agent = async () => Promise.reject(new Error("Chat unavailable"));
+    const reply = await run(LOW.owner, { agent });
+    expect(reply).toMatchObject({ result: { ran: { sent: true }, problem: null } });
+    expect(await stores.inbox.list(LOW.owner)).toMatchObject([{ source: "alert", unread: true }]);
+    expect(mails).toHaveLength(0);
+    expect(reported).toHaveLength(1);
+  });
+
+  it("says when there is no email to send on", async () => {
+    await stores.alerts.create(LOW);
+    ordersAre(3);
+    const reply = await run("sam@acme.com", { mail: undefined });
+    expect(reply).toMatchObject({
+      result: {
+        ran: { sent: false },
+        problem:
+          "This Dipper has no email set up, so nothing was sent. stack.config names the settings.",
+      },
+    });
+  });
+
+  it("promises another try only for a true check, the one message Dipper sends again", async () => {
+    await stores.alerts.create({ ...LOW, options: { notifyWhenClear: true } });
+    ordersAre(3);
+    ordersAre(50);
+    const mail = async () => Promise.reject(new Error("Postmark refused it"));
+    const [fired, cleared] = [
+      await run("sam@acme.com", { mail }),
+      await run("sam@acme.com", { mail }),
+    ];
+    expect(fired).toMatchObject({
+      result: {
+        ran: { outcome: "true", sent: false },
+        problem: "The email couldn't be sent. The alert tries again the next time it is true.",
+      },
+    });
+    expect(cleared).toMatchObject({
+      result: { ran: { outcome: "false", sent: false }, problem: "The email couldn't be sent." },
+    });
+  });
+
+  it("emails through Postmark from any process, such as the CLI's own", async () => {
+    await stores.alerts.create(LOW);
+    const email = { postmarkToken: "token", from: "Dipper <sign-in@example.com>" };
+    config = { ...config, auth: { secret: "s".repeat(32), databaseUrl: "postgres://db", email } };
+    ordersAre(3);
+    const { fetch } = globalThis;
+    const isPostmark = (url: unknown) => url === "https://api.postmarkapp.com/email";
+    // The fake Cube still answers over HTTP.
+    const post = spyOn(globalThis, "fetch").mockImplementation(
+      async (...args: Parameters<typeof fetch>) =>
+        isPostmark(args[0]) ? new Response("{}") : fetch(...args),
+    );
+    try {
+      expect(await run("sam@acme.com", { mail: undefined })).toMatchObject({
+        result: { ran: { sent: true }, problem: null },
+      });
+      const sent = post.mock.calls.filter(([url]) => isPostmark(url));
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.[1]?.body).toContain('"To":"sam@acme.com"');
+    } finally {
+      post.mockRestore();
+    }
+  });
+
+  it("shows a developer that it ran and not what it found", async () => {
+    await stores.alerts.create(LOW);
+    ordersAre(3);
+    expect(await run("omar@acme.com")).toMatchObject({
+      ok: true,
+      result: { ran: { outcome: "true", row: null, sent: true } },
+    });
+  });
+
+  it("isn't there for anyone else, and an admin is told who can", async () => {
+    await stores.alerts.create(LOW);
+    expect(await run("li@acme.com")).toMatchObject({ ok: false, error: { code: "not_found" } });
+    expect(await run("nia@acme.com")).toMatchObject({ ok: false, error: { code: "forbidden" } });
+    expect(fake.queries).toEqual([]);
+  });
+});
+
+it("shows stored notices during a chat outage and catches up the same alert conversation on recovery", async () => {
+  const notices: string[] = [];
+  const conversations: (string | undefined)[] = [];
+  const sent: string[] = [];
+  let online = true;
+  const alert = { ...LOW, channel: "inbox" as const };
+  const deliver = alertDelivery(config, {
+    inbox: stores.inbox,
+    mail: undefined,
+    sent: (kind) => sent.push(kind),
+    report: (error) => {
+      throw error;
+    },
+    conversations: async () =>
+      Promise.resolve(
+        online
+          ? {
+              notice: async (_owner, entry) => {
+                conversations.push(entry.conversation);
+                notices.push(entry.text);
+                return Promise.resolve("one");
+              },
+            }
+          : undefined,
+      ),
+  });
+  const check = { alert, check: "withheld" as const, asOf: null };
+  await deliver({ ...check, kind: "triggered" }, NOW);
+  online = false;
+  await deliver({ ...check, kind: "cleared" }, NOW);
+  const [row] = await stores.inbox.list(alert.owner);
+  expect(row?.conversation).toBeUndefined();
+  expect(row?.preview).toContain("back to normal");
+  online = true;
+  await deliver({ ...check, kind: "triggered" }, NOW);
+  expect(notices).toHaveLength(3);
+  expect(conversations).toEqual([undefined, "one", "one"]);
+  expect(sent).toEqual(["triggered", "cleared", "triggered"]);
+  expect(notices[1]).toContain("back to normal");
+  expect(await stores.inbox.list(alert.owner)).toMatchObject([{ conversation: "one" }]);
+});

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
-import type { Envelope } from "../command.ts";
+import type { Envelope } from "../kernel/command.ts";
 import { converse } from "./converse.ts";
 import { callLine, doneLine, fakeSandbox } from "./fake.ts";
 import { LIMITS } from "./limits.ts";

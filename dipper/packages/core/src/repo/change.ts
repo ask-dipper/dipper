@@ -1,9 +1,7 @@
 // Writes and rolls back changes to a client repo. The caller holds its write lock.
 import { mkdir, open, rmdir, unlink, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
-import type { Context } from "../command.ts";
-import { CommandError } from "../errors.ts";
-import { ifMissing } from "./files.ts";
+import { CommandError, ifMissing } from "../errors.ts";
 import { commitFiles, git, withCleanIndex } from "./git.ts";
 
 /** The file's previous and next contents, relative to the repo. */
@@ -11,6 +9,12 @@ export interface FileChange {
   readonly file: string;
   readonly before: string | undefined;
   readonly text: string | undefined;
+}
+
+/** The client repo a change is for, and the person it is committed as. */
+interface ChangeBy {
+  readonly repoDir: string;
+  readonly person: { readonly email: string };
 }
 
 /** Refuses a path that could leave its folder, whoever named the file. */
@@ -22,7 +26,7 @@ function requireInside(file: string): void {
 
 /** Applies the prepared changes under the caller's lock and commits them when in a git repo. */
 export async function applyRepoChanges(
-  context: Pick<Context, "repoDir" | "person">,
+  context: ChangeBy,
   changes: readonly FileChange[],
   message: string,
   gitRoot: boolean,
@@ -148,7 +152,7 @@ async function writeAllOrUndo(repoDir: string, changes: readonly FileChange[]): 
  * were is this change's own starting point.
  */
 async function commitAllOrUndo(
-  context: Pick<Context, "repoDir" | "person">,
+  context: ChangeBy,
   changes: readonly FileChange[],
   message: string,
   index?: string,

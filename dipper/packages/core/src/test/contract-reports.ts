@@ -3,10 +3,10 @@
 // are compared by name.
 import { latestCheck } from "../dagster/checks.ts";
 import { latestPipeCheck } from "../dagster/pipe-checks.ts";
-import { CHECK_JOB, RULES_JOB } from "../dbt/checks.ts";
+import { CHECK_JOB, RULES_JOB } from "../loads/dbt-checks.ts";
 import { TRIM_JOB, TRIM_REVISION_LABELS } from "../loads/drop-runner.ts";
 import { REFUSAL_KIND, TRIM_REPORT_LABELS } from "../loads/history-trim-report.ts";
-import { PIPE_CHECK_JOB } from "../pipes/checks.ts";
+import { PIPE_CHECK_JOB } from "../loads/pipe-checks.ts";
 import { sheetTabs } from "../sources/sheet-tabs.ts";
 import type { Published } from "./contract-published.ts";
 

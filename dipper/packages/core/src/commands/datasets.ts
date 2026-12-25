@@ -13,7 +13,8 @@ import {
 import { findDataset } from "../apps/run-find.ts";
 import { runDataset, runSparkline, runSplit } from "../apps/run.ts";
 import { listSplitDimensions } from "../apps/split.ts";
-import { checkedCall, defineCommand, type Context, type Failure } from "../command.ts";
+import { defineCommand, type Context } from "../command.ts";
+import { checkedCall, type Failure } from "../kernel/command.ts";
 import { afterCoverage, coverageOf } from "../query/coverage.ts";
 import { Member } from "../cube/schema.ts";
 import { InHub, inputsIn } from "../hubs/app-inputs.ts";

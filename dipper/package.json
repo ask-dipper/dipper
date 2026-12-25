@@ -58,6 +58,7 @@
     "check:unused": "knip",
     "check:clones": "node scripts/checks/clones.ts",
     "check:imports": "depcruise --config dependency-cruiser.config.js packages scripts",
+    "check:layers": "node scripts/checks/layers.ts",
     "check:boundary": "node scripts/checks/boundary.ts",
     "check:cli": "node scripts/checks/cli.ts",
     "check:suppressions": "node scripts/checks/suppressions.ts",

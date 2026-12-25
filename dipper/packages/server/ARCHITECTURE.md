@@ -95,7 +95,7 @@ of them together ask no more of Cube than one did. A person's own limit counts p
 ## Schedules and shutdown
 
 [main.ts](src/main.ts) opens the scheduled passes with core's
-[openSchedule](../core/src/schedule/open.ts), giving it the agent and the Home mirror. The
+[openSchedule](../core/src/passes/open.ts), giving it the agent and the Home mirror. The
 commands this server runs reach the same object, so `schedule.run` and a timer share one lease
 for each pass, and `schedule.status` reads what both did.
 [timers.ts](src/timers.ts) starts a timer for each pass this process can make.
@@ -105,7 +105,7 @@ is still running.
 - Alerts check each minute, and old alert and routine runs are deleted on a timer of their own.
   Routines and summaries check each minute when the chat agent is running.
 - History trims check Dagster each minute when configured.
-  [Core](../core/src/history-trim-builds.ts) looks for a completed trim that still
+  [Core](../core/src/passes/trim-builds.ts) looks for a completed trim that still
   needs its first reporting build. Once a build exists, a developer decides whether to retry it.
 - Home checks the client's refresh schedule each minute if its [mirror](src/home-mirror.ts) opened.
 - Usage checks hourly and rolls up once per UTC day.

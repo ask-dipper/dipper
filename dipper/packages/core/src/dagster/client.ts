@@ -5,7 +5,7 @@ import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
 import { noReply, within, type Upstream } from "../upstream.ts";
 import type { LoadRunner } from "../loads/runner.ts";
-import { CHECK_JOB, CHECK_TAGS, RULES_JOB, type DbtChecks } from "../dbt/checks.ts";
+import { CHECK_JOB, CHECK_TAGS, RULES_JOB, type DbtChecks } from "../loads/dbt-checks.ts";
 import {
   AFTER_TRIM,
   EMPTY_JOB,
@@ -15,11 +15,11 @@ import {
   type Drops,
   type HistoryTrims,
 } from "../loads/drop-runner.ts";
-import { DBT_BUILD_JOB } from "../loads/connector-jobs.ts";
+import { DBT_BUILD_JOB } from "../toolkit/connector-jobs.ts";
 import { latestCheck, readCheck } from "./checks.ts";
-import { PIPE_CHECK_JOB, PIPE_CHECK_TAGS, type PipeChecks } from "../pipes/checks.ts";
+import { PIPE_CHECK_JOB, PIPE_CHECK_TAGS, type PipeChecks } from "../loads/pipe-checks.ts";
 import { latestPipeCheck } from "./pipe-checks.ts";
-import type { Lookups } from "../sources/table-option.ts";
+import type { Lookups } from "../loads/lookups.ts";
 import { lookedUp } from "./lookups.ts";
 import type { Ask, Question } from "./ask.ts";
 import { startJob } from "./job-operations.ts";

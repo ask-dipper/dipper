@@ -7,7 +7,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
-import { contextIn, fixtureRepo } from "../commands/client-repo.ts";
+import { contextIn, fixtureRepo } from "../test/client-repo.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
 import { callLine, doneLine, fakeSandbox } from "../sandbox/fake.ts";

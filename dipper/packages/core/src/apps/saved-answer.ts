@@ -1,7 +1,7 @@
 // An answer saved as a file by a command: conversation.answer.export and answer.export both make it
 // here. Apart from answer-file.ts, which the page uses too, since a browser has no Buffer.
 import Type, { type Static } from "typebox";
-import type { ShownAnswer } from "../chat/conversation-schema.ts";
+import type { ShownAnswer } from "./answer.ts";
 import { answerCsv, answerFileName } from "./answer-file.ts";
 
 /** An answer saved as a file, as a command returns it. */

@@ -1,7 +1,7 @@
 import { expect, it } from "bun:test";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { clientRepo, contextIn } from "../commands/client-repo.ts";
+import { clientRepo, contextIn } from "../test/client-repo.ts";
 import { runCommand } from "../registry.ts";
 import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 

@@ -2,7 +2,7 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { fileTexts, YAML } from "../marts/dbt.ts";
-import { parseDbtFile } from "./declarations.ts";
+import { parseDbtFile } from "../marts/declarations.ts";
 
 const Sources = Type.Object({
   sources: Type.Array(

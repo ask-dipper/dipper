@@ -1,6 +1,6 @@
 // A cube's key over one or more of its mart's columns (concept/metrics.md#the-cube): whether dbt
 // tests it, the SQL a key dimension reads, and the SQL Cube counts its distinct values by.
-import type { Warehouse } from "../cube/client.ts";
+import type { Warehouse } from "../warehouse-settings.ts";
 import type { Mart } from "../marts/dbt.ts";
 
 /**

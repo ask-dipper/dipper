@@ -1,7 +1,7 @@
 // Rewrites an incompatible multi-fact query's primary cube date to calendar.day when every
 // queried fact cube joins calendar and the requested granularity is day or coarser.
 import type { Context } from "../command.ts";
-import { CALENDAR } from "../cubes/calendar-file.ts";
+import { CALENDAR } from "../cube/built-in.ts";
 import {
   canSplitAll,
   collectFilterMembers,

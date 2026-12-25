@@ -5,12 +5,12 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
-import { geoCubeText } from "../cubes/geo-file.ts";
+import { geoCubeText } from "../geo/geo-file.ts";
 import { planJoinIn } from "../cubes/join.ts";
 import { cubesIn, readModel } from "../model/model.ts";
 import { runCommand } from "../registry.ts";
 import { repoWithModel } from "../test/metric-repo.ts";
-import { resultOf } from "../command.ts";
+import { resultOf } from "../kernel/command.ts";
 
 // Run each warehouse preview in its own draft with a fresh, count-free source.
 async function officePreview(to: string, us_location?: { state: string; country: string }) {

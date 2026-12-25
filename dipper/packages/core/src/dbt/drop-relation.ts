@@ -1,6 +1,6 @@
 // Removes an unread dbt relation and starts its table cleanup after the repo commit.
 import Type, { type Static } from "typebox";
-import { withRepoChange } from "../change-repo.ts";
+import { withRepoChange } from "../model/change-repo.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { DROPS } from "../loads/drop-runner.ts";

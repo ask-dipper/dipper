@@ -8,7 +8,7 @@ import type { Context } from "../command.ts";
 import { cubeCouldNotRun, loadMeta, loadQuery } from "../cube/client.ts";
 import { modelGroups, visibleMeta } from "../cube/request.ts";
 import { sharedReads } from "../cube/shared-reads.ts";
-import { COVERAGE_RELATION } from "../cubes/coverage-file.ts";
+import { COVERAGE_RELATION } from "../cube/built-in.ts";
 import { readModel, type ModelCube } from "../model/model.ts";
 import { CommandError } from "../errors.ts";
 import { ManagedView, viewCoverageMeta, type CubeCoverageMeta } from "./view-coverage.ts";

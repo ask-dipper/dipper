@@ -3,7 +3,7 @@ import { rm } from "node:fs/promises";
 import { commandsOn, runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { compactCommandIndex } from "./catalog.ts";
-import { clientRepo } from "./client-repo.ts";
+import { clientRepo } from "../test/client-repo.ts";
 
 const fake = fakeCube();
 let repoDir: string;

@@ -9,7 +9,7 @@ import { calendarPlan } from "../loads/calendar-plan.ts";
 import type { Load } from "../loads/runner.ts";
 import { runCommand } from "../registry.ts";
 import { fakeCube } from "../test/fake-cube.ts";
-import { clientRepoWith, contextIn } from "./client-repo.ts";
+import { clientRepoWith, contextIn } from "../test/client-repo.ts";
 
 const cube = fakeCube();
 const target = { load: "orders_load", schedule: "orders_daily_audit" };

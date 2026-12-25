@@ -2,7 +2,8 @@
 // job operations. History reads use the same job lookup as load starts.
 import Type from "typebox";
 import { CommandError } from "../errors.ts";
-import { listableLoads, placeOfLoad, reservedJob, type PipelineJobs } from "../loads/listable.ts";
+import { listableLoads, placeOfLoad, reservedJob } from "../loads/listable.ts";
+import type { PipelineJobs } from "../toolkit/connector-jobs.ts";
 import type {
   Load,
   LoadRunner,

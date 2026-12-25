@@ -4,8 +4,9 @@
 // cube that names its sources is written, the coverage cube goes into the same commit, and nobody
 // writes it by hand. `pnpm client:new` writes the same file into a new client's repo.
 import type { Context } from "../command.ts";
-import type { Warehouse } from "../cube/client.ts";
+import type { Warehouse } from "../warehouse-settings.ts";
 import { repoText, type RepoFile } from "../repo/files.ts";
+import { COVERAGE_RELATION } from "../cube/built-in.ts";
 import { readModel } from "../model/model.ts";
 
 /** Where the coverage cube goes. */
@@ -16,9 +17,6 @@ const COVERAGE = "coverage";
 
 /** What a commit's message says after its own change when the coverage cube went in with it. */
 export const ADDED_COVERAGE = ", with the coverage cube";
-
-/** The schema and relation Dipper Connectors publishes coverage as. */
-export const COVERAGE_RELATION = "pipelines.coverage";
 
 /** The columns of it that the cube reads. */
 export const COVERAGE_COLUMNS = { source: "source", until: "complete_until" } as const;

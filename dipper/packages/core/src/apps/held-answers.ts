@@ -1,6 +1,6 @@
 // Port between answer.export and the web server: a chart that is in no conversation has no page a
 // headless browser could open, so the server lends it one for as long as the picture takes.
-import type { ShownAnswer } from "../chat/conversation-schema.ts";
+import type { ShownAnswer } from "./answer.ts";
 
 /** Where the answer's page finds it, in the place of a conversation and its call. */
 interface HeldAnswer {

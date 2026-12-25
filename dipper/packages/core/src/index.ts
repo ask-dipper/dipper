@@ -6,16 +6,9 @@ export { version } from "./version.ts";
 export { queryPreview } from "./chat/query-preview.ts";
 export { maskContacts } from "./privacy/mask.ts";
 
-export {
-  failure,
-  mayRun,
-  resultOf,
-  type Command,
-  type Context,
-  type Envelope,
-  type McpProfile,
-  type Surface,
-} from "./command.ts";
+export { type Command, type Context } from "./command.ts";
+export { failure, mayRun, resultOf, type Envelope } from "./kernel/command.ts";
+export { type McpProfile, type Surface } from "./kernel/caller.ts";
 export { parseAccess, policyNamesOf, type Access, type Person } from "./access/access.ts";
 export type { Session } from "./access/result.ts";
 export { agentGuidesFor } from "./guide/agent.ts";
@@ -29,7 +22,7 @@ export {
 } from "./access/device-request.ts";
 export { signOperatorToken, verifyOperatorToken } from "./access/operator-token.ts";
 export { starterMetroJoin } from "./cubes/join.ts";
-export { geoCubeText } from "./cubes/geo-file.ts";
+export { geoCubeText } from "./geo/geo-file.ts";
 export { calendarCubeText } from "./cubes/calendar-file.ts";
 export { coverageCubeText } from "./cubes/coverage-file.ts";
 export {
@@ -42,24 +35,20 @@ export {
   aiNetworkOf,
   decisionSettings,
   jevModel,
+  pagesUrlOf,
   readTestStack,
   serverAddresses,
   type AuthConfig,
   type Config,
 } from "./config.ts";
-export {
-  contextFor,
-  isTimeZone,
-  pagesUrlOf,
-  readClientConfig,
-  type ContextOptions,
-} from "./context.ts";
+export { contextFor, type ContextOptions } from "./context.ts";
+export { isTimeZone, readClientConfig } from "./client-config/file.ts";
 export { pricedByDipper, type AiCatalog, type AiTrial } from "./ai/ai-catalog.ts";
 export { aiKeysOf, type AiKeys } from "./ai/keys.ts";
 export { aiHostOf, hostLimitUsd } from "./ai/host.ts";
 export { heldLimitUsd, mayRaiseWorkspace, needsOwnKey } from "./ai/host-key.ts";
 export { guardedFetch } from "./ai/guarded-fetch.ts";
-export { AI_PRESETS, RESERVED_PROVIDERS } from "./ai/presets.ts";
+export { AI_PRESETS, RESERVED_PROVIDERS } from "./ai-presets.ts";
 export { resolveProviders, type ResolvedProvider } from "./ai/providers.ts";
 export {
   CHAT_OFF,
@@ -71,16 +60,15 @@ export {
   type ClientModels,
   type ConfiguredModel,
 } from "./ai/settings-file.ts";
-export type { AiNetwork } from "./ai/network.ts";
+export type { AiNetwork } from "./config.ts";
 export {
-  TYPESAFE,
   TYPESAFE_ORIGIN,
-  type AiApi,
   type AiKeyStatus,
   type AiModel,
   type ChatOffReason,
 } from "./ai/schemas.ts";
-export { openSchedule, type OpenSchedule } from "./schedule/open.ts";
+export { TYPESAFE, type AiApi } from "./ai-presets.ts";
+export { openSchedule, type OpenSchedule } from "./passes/open.ts";
 export type { PassName } from "./schedule/passes.ts";
 export { writeMessage } from "./alerts/message.ts";
 export { postmarkMail, type Mail } from "./email.ts";
@@ -105,7 +93,7 @@ export type {
   RoutineTurnResult,
   RoutineWait,
 } from "./routines/runner.ts";
-export { privateHomeMirror } from "./usage/home-mirror.ts";
+export { privateHomeMirror } from "./home/mirror/duckdb.ts";
 export type { HomeMirror } from "./home/mirror/store.ts";
 export { DRAFT_KINDS } from "./commands/draft.ts";
 export { asksFirst } from "./asks.ts";
@@ -140,7 +128,7 @@ export {
   type CliTaskId,
 } from "./commands/catalog.ts";
 export { draft2020 } from "./commands/json-schema.ts";
-export { replyForModel } from "./apps/drafts/reply.ts";
+export { replyForModel } from "./reply-for-model.ts";
 export type { Capture } from "./apps/render.ts";
 export {
   RENDER_COOKIE,
@@ -160,7 +148,7 @@ export {
   runCommand,
 } from "./registry.ts";
 export { compactCommandIndex } from "./commands/catalog.ts";
-export { followedNow } from "./loads/followed.ts";
+export { followedNow } from "./followed.ts";
 export {
   followedThrough,
   notFoundLine,
@@ -210,17 +198,17 @@ export { proxyWebReader } from "./web/proxy-reader.ts";
 export { connectionRefusal } from "./loads/connection-refusal.ts";
 export { cadenceInWords } from "./loads/cadence.ts";
 export { KeyForm } from "./sources/schemas.ts";
-export { CubePreviewResult } from "./cubes/preview-result.ts";
-export { DraftPreview } from "./metrics/segment-preview-result.ts";
+export { CubePreviewResult } from "./model/cube-preview-result.ts";
+export { DraftPreview } from "./model/segment-preview-result.ts";
 export { reviewSince, reviewText } from "./feedback/review.ts";
 export type { Stores, OpenStores } from "./store-types.ts";
 export { memoryStores, postgresStores, storeMigration } from "./stores.ts";
 export type { LostEvents } from "./usage/store.ts";
 export type { UsageEvent, UsageLog } from "./usage/events.ts";
-export { readBrandContext, readBrandContextForModel } from "./repo/brand-context.ts";
+export { readBrandContext, readBrandContextForModel } from "./brand-context.ts";
 // For other packages' tests: a copy of fixtures/client, a fake Cube and a start-only
 // Dagster on this machine, and a fake code run. These helpers import nothing from the test runner.
-export { fixtureRepo } from "./commands/client-repo.ts";
+export { fixtureRepo } from "./test/client-repo.ts";
 export { startFakeCube } from "./cube/fake.ts";
 export { callLine, doneLine, fakeSandbox } from "./sandbox/fake.ts";
 export { analysisFixture, chatSandbox, trendSteps, type ScriptStep } from "./functions/fixtures.ts";
@@ -243,13 +231,8 @@ export {
   type LimitReached,
   type UsageAlert,
 } from "./usage/caps.ts";
-export {
-  monthIn,
-  personKey,
-  type LedgerRun,
-  type LedgerTotals,
-  type UsageLedger,
-} from "./usage/ledger.ts";
+export { monthIn, type LedgerRun, type LedgerTotals, type UsageLedger } from "./usage/ledger.ts";
+export { personKey } from "./access/person.ts";
 export { memoryLedger } from "./usage/memory.ts";
 export { pathOf, ViewOpened, ViewSet } from "./web/view.ts";
 export { contrastRatio } from "./theme/color.ts";
@@ -273,7 +256,7 @@ export { CodeResult, ScriptCall, type RunAsk } from "./sandbox/protocol.ts";
 export { carriesResult, hasChatStep, type ChatStep } from "./chat-steps.ts";
 export { Screenshot } from "@dipper/contracts";
 export { draftPictures } from "./commands/screenshot.ts";
-export { writesCustomDraft } from "./apps/components/picture.ts";
+export { writesCustomDraft } from "./chat/draft-picture.ts";
 export {
   APP_PACKAGES,
   importProblem,
@@ -289,7 +272,7 @@ export { canonical, fieldsOf, isRecord, parsedJson } from "./json.ts";
 export { listed } from "./listed.ts";
 export { CubeQuery, QueryInput, QueryResult } from "./cube/schema.ts";
 export { says, saysQuoted, VALUE_TAG, type QuotedNumber } from "./chat/number-tags.ts";
-export { DEFAULT_THINKING_LEVEL, THINKING_LEVELS, ThinkingLevel } from "./chat/thinking.ts";
+export { DEFAULT_THINKING_LEVEL, THINKING_LEVELS, ThinkingLevel } from "./ai/thinking.ts";
 export { parseYaml } from "./parse.ts";
 export { importsOf } from "./apps/custom/source.ts";
 export type { CodeChecker } from "./apps/components/checks.ts";

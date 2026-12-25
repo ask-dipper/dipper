@@ -22,12 +22,12 @@ import {
   playOffers,
   playPins,
   playRanges,
-} from "./scenarios.ts";
+} from "../test/store-scenarios.ts";
 import { PASS_ANSWERS, playPasses } from "../schedule/pass-scenario.ts";
 import { sqlPasses } from "../schedule/pass-sql.ts";
 import { postgresStores, storeMigration } from "../stores.ts";
-import { CHANGES } from "./changes.ts";
-import { updateSchema } from "./tables.ts";
+import { CHANGES } from "../tables/changes.ts";
+import { updateSchema } from "../tables/update.ts";
 import { fail, testDatabases } from "../test/databases.ts";
 
 const DATABASE = "dipper_usage_test";

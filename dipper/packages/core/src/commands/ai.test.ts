@@ -2,13 +2,13 @@
 // workspace's AI models, and how choosing one changes dipper.config.yaml.
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
-import { readClientConfig } from "../context.ts";
+import { readClientConfig } from "../client-config/file.ts";
 import { CHAT_OFF, routingChosen } from "../ai/settings-file.ts";
 import type { RoutineRunner } from "../routines/runner.ts";
 import { runDueRoutines } from "../routines/scheduler.ts";
 import { memoryRoutines } from "../routines/store.ts";
 import { aiAdmin, fakeCatalog, GOOD_KEY, startFakeProvider } from "../test/ai.ts";
-import { ACCESS, failed, logOf } from "./client-repo.ts";
+import { ACCESS, failed, logOf } from "../test/client-repo.ts";
 
 const PLAIN = "timezone: America/New_York # where Acme is\n";
 const SERVER = { aiServerKeys: ["openai", "anthropic"] };

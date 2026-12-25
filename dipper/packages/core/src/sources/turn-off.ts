@@ -6,7 +6,7 @@
 // Dipper refuses while a client model reads those staging tables or raw tables, or a run of the
 // source's jobs is queued or running, and puts the block and the file back if Dagster can't load
 // the client without them.
-import { hasShopifySales, shopifySalesReads } from "../skills/delivered.ts";
+import { hasShopifySales, shopifySalesReads } from "./shopify-sales.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import type { Load } from "../loads/runner.ts";
@@ -24,11 +24,11 @@ import {
   withoutSource,
   withSource,
   type ClientBlocks,
-} from "./client-yaml.ts";
+} from "../toolkit/client-yaml.ts";
 import { activeRunReasons } from "./active-runs.ts";
-import { sourceLoads, unchanged } from "./load-owner.ts";
-import { readStaging, type Preset } from "./library.ts";
-import type { Placement } from "./placement.ts";
+import { sourceLoads, unchanged } from "../loads/load-owner.ts";
+import { readStaging, type Preset } from "../toolkit/library.ts";
+import type { Placement } from "../toolkit/placement.ts";
 import type { RemovedSource } from "./schemas.ts";
 import { sourcesOf } from "./setup.ts";
 import type { RepoFile } from "../repo/files.ts";

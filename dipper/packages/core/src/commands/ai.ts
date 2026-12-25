@@ -3,7 +3,7 @@
 import Type from "typebox";
 import { listModels } from "../ai/catalog.ts";
 import { mayRaiseWorkspace, needsOwnKey, onHostKey } from "../ai/host-key.ts";
-import { setModels, unknownProvider } from "../ai/edit-settings.ts";
+import { setModels, unknownProvider } from "../settings/ai.ts";
 import { PUBLIC_ONLY } from "../ai/network.ts";
 import { resolveProvider, type ResolvedProvider } from "../ai/providers.ts";
 import {
@@ -18,12 +18,12 @@ import { aiSettings, findModel, keyStatusOf, knownModels, type AiConfig } from "
 import { configuredModels } from "../ai/settings-file.ts";
 import { pricedByDipper, type AiCatalog, type AiTrial } from "../ai/ai-catalog.ts";
 import { defineCommand, type Context } from "../command.ts";
-import { readClientConfig } from "../context.ts";
+import { readClientConfig } from "../client-config/file.ts";
 import { CommandError } from "../errors.ts";
 import { kept, needsWebServer } from "../kept.ts";
 import { NOTHING, strict } from "../strict.ts";
 import { limitMessage } from "../usage/caps.ts";
-import { atLimit, bookGeneration } from "../usage/generation.ts";
+import { atLimit, bookGeneration } from "../ai-calls/generation.ts";
 
 export const aiSettingsGet = defineCommand({
   name: "ai.settings.get",
