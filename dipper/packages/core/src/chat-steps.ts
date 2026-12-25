@@ -15,7 +15,6 @@ export const CHAT_STEPS = {
   "source.key.form": "alone",
   "view.open": "alone",
   "view.screenshot": "alone",
-  "view.set": "alone",
   "ai.ask": "carried",
   "function.run": "carried",
   "app.copy": "carried",

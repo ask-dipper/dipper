@@ -1,9 +1,4 @@
-// What the page lets a person set, a command sets too (concept/settings.md), so the agent is never
-// asked for a change only the page can make. Everything else the web app changes already goes
-// through a command, so what a browser keeps is where the page could get ahead. This fails when
-// code keeps something outside client/browser/stored.ts, or under a key whose entry in KEPT names
-// no command the agent can run and gives no reason.
-import { commandsOn } from "@dipper/core";
+// Keep browser preferences local and require all storage keys to be listed.
 import { describe, expect, it } from "bun:test";
 import { readStyleSource as read, styleSources } from "../test/client/style-sources.ts";
 import { KEPT } from "./client/browser/stored.ts";
@@ -27,7 +22,7 @@ describe("what the browser keeps", () => {
     const others = clientFiles().filter((file) => file !== STORE && KEEPS.test(code(read(file))));
     expect(
       others,
-      "These keep something in the browser themselves. Use readKept and writeKept from client/browser/stored.ts, and add the key to KEPT with its command or the reason it needs none.",
+      "These keep something in the browser themselves. Use readKept and writeKept from client/browser/stored.ts, and add the key to KEPT with a description.",
     ).toEqual([]);
   });
 
@@ -45,16 +40,5 @@ describe("what the browser keeps", () => {
     );
     expect(keys.length).toBeGreaterThan(0);
     expect(keys.filter((key) => key === undefined || !(key in KEPT))).toEqual([]);
-  });
-});
-
-describe("each key the browser keeps a value under", () => {
-  const entries = Object.entries(KEPT).map(([key, parity]) => ({ key, ...parity }));
-
-  it("names a command the agent can run, when it names one", () => {
-    const runnable = new Set(commandsOn({ name: "chat" }).map(({ name }) => name));
-    const named = entries.flatMap((entry) => ("command" in entry ? [entry.command] : []));
-    expect(named.length).toBeGreaterThan(0);
-    expect(named.filter((name) => !runnable.has(name))).toEqual([]);
   });
 });

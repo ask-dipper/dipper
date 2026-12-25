@@ -13,7 +13,7 @@ import { CHAT_STEPS } from "../chat-steps.ts";
 import { Screenshot } from "@dipper/contracts";
 import { FunctionResult } from "../functions/schema.ts";
 import { KeyForm } from "../sources/schemas.ts";
-import { ViewOpened, ViewSet } from "../web/view.ts";
+import { ViewOpened } from "../web/view.ts";
 import { callLine, doneLine, fakeSandbox } from "../sandbox/fake.ts";
 import { memoryAppDrafts } from "../apps/drafts/draft.ts";
 import { fakeCube } from "../test/fake-cube.ts";
@@ -181,7 +181,6 @@ describe("commands the chat follows with a step of its own", () => {
       "source.key.form": "alone",
       "view.open": "alone",
       "view.screenshot": "alone",
-      "view.set": "alone",
       "ai.ask": "carried",
       "app.copy": "carried",
       "app.create": "carried",
@@ -198,7 +197,7 @@ describe("commands the chat follows with a step of its own", () => {
   // that type here, and the command to CHAT_STEPS.
   it("covers every command that returns something the chat shows, opens, or takes a picture of", () => {
     const shows: ReadonlySet<unknown> = new Set([
-      ...[FunctionResult, Answer, CreatedApp, EditedApp, KeyForm, Screenshot, ViewOpened, ViewSet],
+      ...[FunctionResult, Answer, CreatedApp, EditedApp, KeyForm, Screenshot, ViewOpened],
     ]);
     const chat = commandsOn({ name: "sandbox", within: CHAT });
     const shown = chat.filter(({ output }) => shows.has(output)).map(({ name }) => name);

@@ -194,7 +194,7 @@ import { alertRun } from "./commands/alert-run.ts";
 import { scheduleRun, scheduleStatus } from "./commands/schedule.ts";
 import { stackConfig, stackMigrate } from "./commands/stack-operate.ts";
 import { viewScreenshot } from "./commands/screenshot.ts";
-import { viewOpen, viewSet } from "./commands/view.ts";
+import { viewOpen } from "./commands/view.ts";
 import { webRead } from "./commands/web.ts";
 import { feedbackFile } from "./commands/feedback.ts";
 import { cubeOrganize } from "./commands/cube-organize.ts";
@@ -544,7 +544,6 @@ export const commands: readonly Command[] = [
   aiProviderRemove,
   viewOpen,
   viewScreenshot,
-  viewSet,
   ...catalogCommands(() => commands),
   ...codeCommands({ run: runCommand, find: (name) => byName.get(name) }),
   ...customActionCommands({ run: runCommand, find: (name) => byName.get(name) }),

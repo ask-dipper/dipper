@@ -2,14 +2,7 @@
 // reply and event against. A conversation's own shapes are core's, which its commands use too
 // (packages/core/src/chat/conversation-schema.ts). The events are the agent's, here. Browser code
 // imports this entry, so it reaches nothing but @dipper/core/browser and TypeBox: no Pi and no Node.
-import {
-  AccentSet,
-  McpToolUsed,
-  ModeSet,
-  OpenQuestions,
-  ToolDisplay,
-  ViewOpened,
-} from "@dipper/core/browser";
+import { McpToolUsed, OpenQuestions, ToolDisplay, ViewOpened } from "@dipper/core/browser";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 
@@ -88,10 +81,6 @@ export const AgentEvent = Type.Union([
   Type.Object({ type: Type.Literal("open"), ...Type.Omit(ViewOpened, ["url"]).properties }),
   /** Dipper created and opened a routine conversation, so the client switches to it. */
   Type.Object({ type: Type.Literal("open_conversation"), conversation: Type.String() }),
-  /** The agent switched light and dark mode with view.set: the client shows `mode`. */
-  Type.Object({ type: Type.Literal("mode"), ...ModeSet.properties }),
-  /** The agent changed the accent color with view.set: the client shows `accent`. */
-  Type.Object({ type: Type.Literal("accent"), ...AccentSet.properties }),
   /**
    * The agent read the person's message sent with `requestId`: one sent while it worked now sits
    * where it joined the reply (concept/chat.md#a-run-in-progress).
