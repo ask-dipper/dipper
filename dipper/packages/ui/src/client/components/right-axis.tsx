@@ -2,7 +2,7 @@
 // and its others against the left. Each is fitted to its own lines in round steps, as many as the
 // other's, so the two share one grid (data/combo-axes.ts), and each is written as its first
 // measure is.
-import type { AxisEnds, ChartData, ChartSeries } from "@dipper/core/browser";
+import type { AxisAt, ChartData, ChartSeries } from "@dipper/core/browser";
 import { useMemo, type ReactNode } from "react";
 import { Grid, rangeOf } from "@dipper/charts";
 import { fittedAxes } from "../data/combo-axes.ts";
@@ -33,8 +33,8 @@ const keysOf = (series: readonly ChartSeries[]): string[] =>
 export function useTwoAxes(
   lines: boolean,
   data: ChartData,
-  yAxis?: AxisEnds,
-  rightAxis?: AxisEnds,
+  yAxis?: AxisAt<number>,
+  rightAxis?: AxisAt<number>,
 ): ValueAxes | undefined {
   return useMemo(() => {
     const right = data.series.filter((series) => series.axis === RIGHT);

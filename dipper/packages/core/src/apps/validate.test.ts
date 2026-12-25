@@ -258,6 +258,33 @@ datasets:
     expect(await problemsOf(repoDir)).toEqual([[]]);
   });
 
+  it("refuses a target read from a dataset or a column that isn't there", () => {
+    const problems = (value: object) => {
+      const checked = checkApp(
+        {
+          ...{ id: "sales", title: "Sales" },
+          datasets: { main: { measures: ["orders.count"] } },
+          layout: [
+            {
+              ...{ id: "c", type: "bar", dataset: "main", y: ["orders.count"] },
+              at: { x: 0, y: 0, w: 12, h: 12 },
+              reference_lines: [{ value, label: "Target" }],
+            },
+          ],
+        },
+        "monday",
+      );
+      return checked.ok ? [] : checked.problems;
+    };
+    expect(problems({ field: "orders.count" })).toEqual([]);
+    expect(problems({ dataset: "goals", field: "goal" })).toEqual([
+      "c reads the line Target from dataset goals, which the app doesn't declare.",
+    ]);
+    expect(problems({ field: "orders.goal" })).toEqual([
+      "c reads the line Target from orders.goal, which dataset main doesn't have.",
+    ]);
+  });
+
   it("reports an app's own problems and skips the Cube checks", async () => {
     const repoDir = await repoWith("datasets:\n  other: { measures: [orders.nope] }");
     const [problems] = await problemsOf(repoDir);

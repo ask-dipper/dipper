@@ -4,7 +4,7 @@
 // chart over time can mark the brand's events above their buckets, as a series chart does. Its
 // legend leaves measures out of the chart and puts them back (legend-toggle.ts).
 import {
-  type AxisEnds,
+  type AxisAt,
   type DatasetResult,
   type Event,
   seriesLegendId,
@@ -43,9 +43,9 @@ export interface ComboChartProps {
   /** The days the chart's dataset shows, which bound the events it marks. */
   readonly dates?: DatasetResult["current"]["dates"] | undefined;
   /** Fixed ends for the left (bars) axis. */
-  readonly yAxis?: AxisEnds | undefined;
+  readonly yAxis?: AxisAt<number> | undefined;
   /** Fixed ends for the right (lines) axis. */
-  readonly rightAxis?: AxisEnds | undefined;
+  readonly rightAxis?: AxisAt<number> | undefined;
 }
 
 /** As a series chart's margin, with room on the right for the lines' axis. */
@@ -60,8 +60,8 @@ const onAxis = (series: readonly ChartSeries[], yAxisId: string) =>
 /** Both axes' steps, and their ends as Bklit takes them: one grid for the two (combo-axes.ts). */
 function useAxes(
   data: ComboData,
-  yAxis?: AxisEnds,
-  rightAxis?: AxisEnds,
+  yAxis?: AxisAt<number>,
+  rightAxis?: AxisAt<number>,
 ): {
   axes: ReturnType<typeof alignedAxes>;
   domains: Record<string, [number, number]>;

@@ -2,7 +2,7 @@
 // table's `cells` sets, what a hand resize lays over it, and the `cells` a change leaves.
 import { COLUMN_WIDTH, type Column } from "@dipper/core/browser";
 import { withField } from "../data/field-map.ts";
-import { displayOf, type Cells, type Display } from "./table-display.ts";
+import { displayOf, type Cells, type Settled, type Display } from "./table-display.ts";
 
 /** How far one press of an arrow key on a column's edge resizes it. */
 export const WIDTH_STEP = 16;
@@ -18,7 +18,7 @@ export const clampWidth = (width: number): number =>
 export const valueRoom = (width: number): number => width - 2 * CELL_PADDING;
 
 /** Whether the column's text wraps: unless it says not to. Numbers, dates, and pictures never do. */
-export function wrapsOf(cells: Cells | undefined, column: Column): boolean {
+export function wrapsOf(cells: Settled | undefined, column: Column): boolean {
   const display = displayOf(cells, column);
   return (
     display?.wrap !== false &&
@@ -40,7 +40,7 @@ const NEVER_WRAPS = 24;
  */
 export function mayWrap(
   shown: readonly Column[],
-  cells: Cells | undefined,
+  cells: Settled | undefined,
   sizes: {
     readonly widths: readonly (number | undefined)[];
     readonly widest: readonly (readonly string[])[];
@@ -59,14 +59,14 @@ export function mayWrap(
  * them, so the table shows what the app now says.
  */
 export interface Resized {
-  readonly cells: Cells | undefined;
+  readonly cells: Settled | undefined;
   readonly widths: Readonly<Record<string, number | null>>;
 }
 
 /** Each shown column's width, in order: its hand resize, else its own, else none. */
 export function widthsOf(
   shown: readonly Column[],
-  cells: Cells | undefined,
+  cells: Settled | undefined,
   resized: Resized,
 ): (number | undefined)[] {
   const widths = resized.cells === cells ? resized.widths : {};
@@ -88,6 +88,6 @@ export function withCellPart<K extends "width" | "wrap">(
 ): Cells | null {
   const own = cells !== undefined && Object.hasOwn(cells, field) ? cells[field] : undefined;
   const { [part]: _old, ...rest } = own ?? {};
-  const display: Display = value === undefined ? rest : { ...rest, [part]: value };
+  const display: Cells[string] = value === undefined ? rest : { ...rest, [part]: value };
   return withField(cells, field, Object.keys(display).length === 0 ? undefined : display);
 }

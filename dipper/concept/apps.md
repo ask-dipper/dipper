@@ -212,7 +212,7 @@ A line, bar, stacked bar, area, stacked area, combo, or scatter chart can set th
     - { how: median }                                # the chart's own median
 ```
 
-- **A preset value** is a level someone sets, such as a target. `color` is one of the theme's: `good`, `bad`, `warning`, `neutral`, or `accent`. Left out, it is `neutral`.
+- **A preset value** is a level someone sets, such as a target, typed or [read from data](#numbers-from-data). `color` is one of the theme's: `good`, `bad`, `warning`, `neutral`, or `accent`. Left out, it is `neutral`.
 - **An average or a median** (`how: average` or `how: median`) is worked out from the values the chart draws for the current period, skipping buckets with no value. The comparison period has no line. It draws in its series' color.
 - **`of`** names the measure, one of the chart's `y`. A chart that draws one measure needn't name it.
 - **Several series.** A chart split into several series draws one average or median for each, in its color. A stacked bar or a stacked area draws one, of its buckets' totals, since a segment's own level sits nowhere on the axis.
@@ -223,6 +223,22 @@ A line, bar, stacked bar, area, stacked area, combo, or scatter chart can set th
 - A chart takes at most 4 entries.
 - **A scatter plot** sets its lines for each axis on its own, under `x` and `y`: `reference_lines: { x: [{ how: median }], y: [{ value: 50, label: Target }] }`. A `y` line runs across the plot and an `x` line up it, with its text at its top. Either axis can be left out, and each takes at most 4 entries. An average or a median is of every point's value on that axis, whatever its group, drawn in `neutral`, and takes no `of`, since an axis draws one field. Each line's value is written in its axis's number format, and both axes grow to keep their lines in view.
 - For now only charts in apps take `reference_lines`. A chart in a chat answer and a combo chart draw none, and a bar chart with `horizontal: true` is refused them.
+
+## Numbers from data
+
+A preset reference line, either end of an axis, a heatmap's or a bar's `min`, `max`, and `center`, and a highlight's `value` each take a typed number or one read from data, so a target moves when the target does.
+
+```yaml
+reference_lines:
+  - { value: { dataset: goals, field: goals.target }, label: Target }
+highlight:
+  - { when: { field: stock.units, op: lt, value: { dataset: goals, field: reorder_point } }, color: bad }
+```
+
+- **It names one cell** the way a KPI's [`compare`](#components) does: a `field`, a `dataset` (the component's own when left out), and a `row` from 1 (the first when left out). It reads the current period's rows, and follows the page's filters as its dataset does.
+- **A missing value draws nothing in its place.** The line or highlight is left out, or the axis or scale fits its values, and the card says which has no value and why. `app.check` says the same in `note`.
+- A target that changes along the chart, such as one for each week, is a measure in the chart's own dataset, not a reference line.
+- **By hand,** the Edit menu says where such a number comes from. Typing a number takes its place, and reading one from data stays with the agent.
 
 ## Trendlines
 

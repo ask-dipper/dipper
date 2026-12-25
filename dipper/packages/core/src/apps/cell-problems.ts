@@ -1,9 +1,10 @@
-// A KPI's `compare` (concept/apps.md#components): the value its number is compared with, in place
-// of the date filter's comparison period. It reads a cell of a dataset the app declares, the KPI's
-// own unless it names another, or holds a fixed number. This checks that it names one real thing.
+// The cells of the app's datasets that a component reads a number from: a KPI's `compare`
+// (concept/apps.md#components), and a chart's or a table's lines, scales and highlights
+// (concept/apps.md#numbers-from-data). This checks that each names one real thing.
 import {
   compareSource,
   kpi,
+  levelCells,
   type KpiCompare,
   isDerived,
   type App,
@@ -23,6 +24,31 @@ export function compareProblems(app: App): string[] {
       ? kpiCompareProblems(component, component.compare, datasets)
       : [],
   );
+}
+
+/** What is wrong with each cell a chart or a table reads a number from. */
+export function levelProblems(app: App): string[] {
+  const datasets = app.datasets ?? {};
+  return placedComponents(app).flatMap(({ component }) =>
+    levelCells(component).flatMap((cell) =>
+      cellProblems(`${component.id} reads ${cell.what} from`, cell, datasets),
+    ),
+  );
+}
+
+/** A cell is in a dataset the app declares, in a column it has. `reads` starts the sentence. */
+function cellProblems(
+  reads: string,
+  { dataset: name, field }: { readonly dataset: string; readonly field: string },
+  datasets: Datasets,
+): string[] {
+  const dataset = Object.hasOwn(datasets, name) ? datasets[name] : undefined;
+  if (dataset === undefined) {
+    return [`${reads} dataset ${name}, which the app doesn't declare.`];
+  }
+  return missingField(dataset, field)
+    ? [`${reads} ${field}, which dataset ${name} doesn't have.`]
+    : [];
 }
 
 function kpiCompareProblems(
@@ -52,17 +78,10 @@ function sourceProblems(component: KpiComponent, datasets: Datasets): string[] {
   if (source === undefined || "value" in source) {
     return [];
   }
-  const { dataset: name, field, row } = source;
-  const dataset = Object.hasOwn(datasets, name) ? datasets[name] : undefined;
-  if (dataset === undefined) {
-    return [`${id}'s compare reads dataset ${name}, which the app doesn't declare.`];
-  }
-  if (name === component.dataset && field === component.field && row === 0) {
-    return [`${id}'s compare reads the KPI's own number, so there is nothing to compare.`];
-  }
-  return missingField(dataset, field)
-    ? [`${id}'s compare reads ${field}, which dataset ${name} doesn't have.`]
-    : [];
+  const { dataset, field, row } = source;
+  return dataset === component.dataset && field === component.field && row === 0
+    ? [`${id}'s compare reads the KPI's own number, so there is nothing to compare.`]
+    : cellProblems(`${id}'s compare reads`, source, datasets);
 }
 
 /** Whether a Cube dataset lacks the column. A derived dataset's are known only once it runs. */

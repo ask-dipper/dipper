@@ -9,6 +9,7 @@ import {
   driverTree,
   driverTreeDatasets,
   inlineMetricDatasets,
+  levelCells,
   placedComponents,
   readsDataset,
   sparklineSource,
@@ -52,7 +53,10 @@ export function sparklineRead(component: Component): string | undefined {
   return source === undefined ? undefined : readName(source);
 }
 
-/** The reads a component makes: its dataset, a KPI's sparkline, and the dataset its compare names. */
+/**
+ * The reads a component makes: its dataset, a KPI's sparkline, the dataset its compare names, and
+ * those its lines, scales and highlights read a number from.
+ */
 function readsOf(component: Component): string[] {
   if (driverTree.is(component)) {
     return driverTreeDatasets(component, defaultDriverExpandedIds(component.root));
@@ -69,8 +73,12 @@ function readsOf(component: Component): string[] {
       ...mapChart.layers(component).map(({ component: layer }) => layer.dataset),
     ];
   }
-  const more = [sparklineRead(component), compareDataset(component)];
-  return [component.dataset, ...more.filter((name) => name !== undefined)];
+  const more = [
+    sparklineRead(component),
+    compareDataset(component),
+    ...levelCells(component).map(({ dataset }) => dataset),
+  ];
+  return [...new Set([component.dataset, ...more.filter((name) => name !== undefined)])];
 }
 
 /** Every read a component could make, its collapsed branches included. */

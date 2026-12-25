@@ -1,10 +1,4 @@
-import {
-  type AxisEnds,
-  type DatasetResult,
-  type SeriesType,
-  type YAxis,
-  chartData,
-} from "@dipper/core/browser";
+import { type AxisAt, type DatasetResult, type SeriesType, chartData } from "@dipper/core/browser";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { ReactNode } from "react";
 import { RETURN_RATE, REVENUE, REVENUE_WEEKLY, WEEKLY_WITH_RATE } from "../../../stories/sample.ts";
@@ -31,8 +25,8 @@ interface Tile {
   readonly result: DatasetResult;
   readonly y?: readonly string[];
   readonly right?: readonly string[];
-  readonly yAxis?: YAxis;
-  readonly rightAxis?: AxisEnds;
+  readonly yAxis?: AxisAt<number>;
+  readonly rightAxis?: AxisAt<number>;
 }
 
 function Chart({ id, kind, result, y, right, yAxis, rightAxis }: Tile): ReactNode {

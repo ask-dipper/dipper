@@ -37,7 +37,7 @@ function chartTitle(
 }
 
 function SeriesView({ component }: { component: SeriesComponent }): ReactNode {
-  const { drawn, result, box, events } = useBucketChart(component, chartData);
+  const { drawn, result, box, events, levels } = useBucketChart(component, chartData);
   const title = component.title ?? chartTitle(component, result);
   const skeleton = <ChartSkeleton plot={SERIES_DRAWINGS[component.type].skeleton} />;
   return (
@@ -62,10 +62,10 @@ function SeriesView({ component }: { component: SeriesComponent }): ReactNode {
                   dates={loaded.current.dates}
                   horizontal={component.horizontal}
                   percent={component.percent}
-                  referenceLines={component.reference_lines}
+                  referenceLines={levels.reference_lines}
                   truncated={loaded.current.truncated}
-                  yAxis={component.y_axis}
-                  rightAxis={component.right_axis}
+                  yAxis={levels.y_axis}
+                  rightAxis={levels.right_axis}
                 />
               </SeriesActions>
             )

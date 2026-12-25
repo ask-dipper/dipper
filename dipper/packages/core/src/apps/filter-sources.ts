@@ -7,6 +7,7 @@ import {
   driverTree,
   walkDriverNodes,
   kpi,
+  levelCells,
   mapChart,
   isDateInputRef,
   isDerived,
@@ -48,9 +49,15 @@ export function cardReads(component: Component): Read[] {
   return [{ name: component.dataset, path: ["dataset"] }, ...moreReads(component)];
 }
 
-/** A map's other layers, and what a KPI compares with and draws small. */
+/** The datasets the component's lines, scales and highlights name for a number. */
+const levelReads = (component: Component): Read[] =>
+  levelCells(component).flatMap(({ dataset, path }) =>
+    path === undefined ? [] : [{ name: dataset, path: [...path] }],
+  );
+
+/** A map's other layers, what a KPI compares with and draws small, and where levels come from. */
 function moreReads(component: Component): Read[] {
-  const reads: Read[] = [];
+  const reads = levelReads(component);
   if (mapChart.is(component)) {
     for (const key of ["states", "counties"] as const) {
       const layer = component[key];

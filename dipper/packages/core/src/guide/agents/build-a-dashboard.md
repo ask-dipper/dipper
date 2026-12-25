@@ -89,6 +89,9 @@ create a second app to make a small change to an existing one.
 - Test a shared filter with a value that changes the results. Read `app.filters` on
   the draft and identify the cards it leaves unchanged. Don't assume every dataset
   accepts the same field. A missing value is not a zero.
+- When a target, a limit or a threshold is in the data, read it from there: a KPI's compare, a
+  reference line's or a highlight's value, and an axis end take { dataset, field }. Type a number
+  only when nothing holds it.
 - If a metric is missing, explain what's unavailable rather than silently substituting
   another definition. Building a new data source is a separate decision.
 

@@ -15,7 +15,7 @@ import { hasNoRows } from "../dataset.ts";
 import type { Drawing } from "./drawing.ts";
 
 function ComboView({ component }: { component: ComboComponent }): ReactNode {
-  const { drawn, result, box, events } = useBucketChart(component, comboData);
+  const { drawn, result, box, events, levels } = useBucketChart(component, comboData);
   const title =
     component.title ?? titleOf(measuresOf(seriesSpecOf(component), result?.columns ?? []));
   return (
@@ -33,8 +33,8 @@ function ComboView({ component }: { component: ComboComponent }): ReactNode {
                 data={data}
                 events={events}
                 dates={loaded.current.dates}
-                yAxis={component.y_axis}
-                rightAxis={component.right_axis}
+                yAxis={levels.y_axis}
+                rightAxis={levels.right_axis}
               />
             )
           }

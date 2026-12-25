@@ -3,6 +3,7 @@
 import { strict } from "../../strict.ts";
 import Type, { type Static } from "typebox";
 import type { QueryResult } from "../../cube/schema.ts";
+import { NumberFrom, type SwapLevel } from "./number-from.ts";
 import { Field, THEME_COLORS } from "./parts.ts";
 
 type Row = QueryResult["rows"][number];
@@ -14,14 +15,21 @@ const When = Type.Object(
       description: "The dataset column to test, which the table needn't show.",
     },
     op: Type.Enum(["equals", "notEquals", "gt", "gte", "lt", "lte"]),
-    value: Type.Union([Type.String(), Type.Number(), Type.Boolean()], {
+    value: Type.Union([Type.String(), Type.Number(), Type.Boolean(), NumberFrom], {
       description:
-        "What to compare the cell with. Numbers compare as numbers, and text and dates in order.",
+        "What to compare the cell with. Numbers compare as numbers, and text and dates in order. Read a number from data with { dataset, field, row }, such as { dataset: goals, field: reorder_point }.",
     }),
   },
   strict,
 );
-type When = Static<typeof When>;
+
+/** A rule with its number typed, or as whatever stands in for one read from data. */
+interface WhenAt<N> {
+  readonly field: string;
+  readonly op: Static<typeof When>["op"];
+  readonly value: string | number | boolean | N;
+}
+type SettledWhen = WhenAt<number>;
 
 const Rule = Type.Object(
   {
@@ -46,6 +54,28 @@ export const Highlight = Type.Array(Rule, {
 export type Highlight = Static<typeof Highlight>;
 export type HighlightColor = Highlight[number]["color"];
 
+export interface RuleAt<N> {
+  readonly when: WhenAt<N>;
+  readonly cell?: string;
+  readonly color: HighlightColor;
+}
+
+/** The rules with each number read from data swapped, without the ones that have none. */
+export function swapHighlight<N>(
+  rules: readonly RuleAt<NumberFrom>[],
+  swap: SwapLevel<N>,
+): RuleAt<N>[] {
+  return rules.flatMap((rule, index): RuleAt<N>[] => {
+    const { field, op, value } = rule.when;
+    if (typeof value !== "object") {
+      return [{ ...rule, when: { field, op, value } }];
+    }
+    const what = `the highlight on ${field}`;
+    const now = swap(value, what, ["highlight", index, "when", "value"]);
+    return now === undefined ? [] : [{ ...rule, when: { field, op, value: now } }];
+  });
+}
+
 /** The dataset columns the rules test. */
 export function highlightFields(highlight: Highlight | undefined): string[] {
   return (highlight ?? []).map((rule) => rule.when.field);
@@ -57,7 +87,7 @@ export function highlightCells(highlight: Highlight | undefined): string[] {
 }
 
 /** How a cell compares with the value: below 0 when smaller, 0 when equal. Undefined when unlike. */
-function compare(cell: Row[string], value: When["value"]): number | undefined {
+function compare(cell: Row[string], value: SettledWhen["value"]): number | undefined {
   if (typeof cell === "number" && typeof value === "number") {
     return cell - value;
   }
@@ -70,7 +100,7 @@ function compare(cell: Row[string], value: When["value"]): number | undefined {
   return undefined;
 }
 
-const MEETS: Readonly<Record<When["op"], (order: number) => boolean>> = {
+const MEETS: Readonly<Record<SettledWhen["op"], (order: number) => boolean>> = {
   equals: (order) => order === 0,
   notEquals: (order) => order !== 0,
   gt: (order) => order > 0,
@@ -80,7 +110,7 @@ const MEETS: Readonly<Record<When["op"], (order: number) => boolean>> = {
 };
 
 /** Whether the row meets the condition. An empty cell, or one of another type, meets none. */
-function meets(when: When, row: Row): boolean {
+function meets(when: SettledWhen, row: Row): boolean {
   const order = compare(row[when.field] ?? null, when.value);
   return order !== undefined && MEETS[when.op](order);
 }
@@ -90,7 +120,7 @@ function meets(when: When, row: Row): boolean {
  * names.
  */
 export function highlightOf(
-  highlight: Highlight,
+  highlight: readonly RuleAt<number>[],
   row: Row,
 ): {
   readonly row?: HighlightColor | undefined;

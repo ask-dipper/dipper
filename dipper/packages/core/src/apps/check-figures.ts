@@ -15,9 +15,10 @@ import {
   type DataComponent,
   type Dataset,
   type DatasetResult,
-  type Highlight,
   type ScatterComponent,
+  type RuleAt,
   type SeriesComponent,
+  type Settled,
 } from "@dipper/contracts";
 import type { Actual, Drawn } from "./check-result.ts";
 import { referenceMarks, type ReferenceMark } from "./charts/reference-lines.ts";
@@ -55,14 +56,15 @@ function seriesFigures(
   component: SeriesComponent,
   result: DatasetResult,
   dataset: Dataset | undefined,
+  { reference_lines: lines }: Settled,
 ): Figures {
   const grouping = dataset === undefined ? undefined : datasetGrouping(dataset);
   const data = chartData(component, result, {}, grouping);
-  if (component.reference_lines === undefined || data === null) {
+  if (lines === undefined || data === null) {
     return {};
   }
   const stacks = component.type === "stacked_bar" || component.type === "stacked_area";
-  const marks = referenceMarks(component.reference_lines, data, {
+  const marks = referenceMarks(lines, data, {
     truncated: result.current.truncated,
     stacked: stacks && stackOf(data.series).stacked,
   });
@@ -85,12 +87,17 @@ function scatterFigures(
   component: ScatterComponent,
   result: DatasetResult,
   detail: boolean,
+  { axisLines }: Settled,
 ): Figures {
   const data = scatterData(component, result, {});
   if (data === null) {
     return {};
   }
-  const { x, y, trend, note } = scatterOverlays(component, data, result.current.truncated);
+  const { x, y, trend, note } = scatterOverlays(
+    { lines: axisLines, trendline: component.trendline },
+    data,
+    result.current.truncated,
+  );
   const notes = [data.note, note].filter((each) => each !== undefined);
   const said = notes.length === 0 ? {} : { note: notes.join(" ") };
   if (!detail) {
@@ -109,7 +116,7 @@ function scatterFigures(
 
 function tableFigures(
   component: DataComponent,
-  highlight: Highlight,
+  highlight: readonly RuleAt<number>[],
   result: DatasetResult,
 ): Figures {
   const [first] = boundOf(component).shown(result.columns);
@@ -137,18 +144,18 @@ export function figuresOf(
   component: DataComponent,
   result: DatasetResult,
   dataset: Dataset | undefined,
-  detail: boolean,
+  { detail, levels }: { readonly detail: boolean; readonly levels: Settled },
 ): Figures {
   if (scatter.is(component)) {
-    return scatterFigures(component, result, detail);
+    return scatterFigures(component, result, detail, levels);
   }
   if (!detail) {
     return {};
   }
   if (series.is(component)) {
-    return seriesFigures(component, result, dataset);
+    return seriesFigures(component, result, dataset, levels);
   }
-  return table.is(component) && component.highlight !== undefined
-    ? tableFigures(component, component.highlight, result)
+  return table.is(component) && levels.highlight !== undefined
+    ? tableFigures(component, levels.highlight, result)
     : {};
 }

@@ -1,5 +1,7 @@
 // Number parsing and display shared by Edit menu boxes (reference lines and axis bounds).
 
+import type { NumberFrom } from "@dipper/core/browser";
+
 const PLAIN_NUMBER = /^[+-]?\$?\s*(?:\d[\d,]*(?:\.\d*)?|\.\d+)\s*%?$/;
 const PERCENT_NUMBER = /^[+-]?(?:\d[\d,]*(?:\.\d*)?|\.\d+)\s*%?$/;
 
@@ -35,6 +37,10 @@ export function parseAxisBound(typed: string, percent: boolean): number | undefi
   const value = Number(trimmed.replace(/[,%\s]/g, ""));
   return Number.isFinite(value) ? Number((value / 100).toPrecision(12)) : undefined;
 }
+
+/** Where a number read from data comes from, in a box that a typed number replaces. */
+export const fromWords = ({ dataset, field }: NumberFrom): string =>
+  dataset === undefined ? `From ${field}` : `From ${field} in ${dataset}`;
 
 /** Writes an axis bound for an input box: whole percents (without `%`) on a percent axis. */
 export function formatAxisBound(value: number | undefined, percent: boolean): string {

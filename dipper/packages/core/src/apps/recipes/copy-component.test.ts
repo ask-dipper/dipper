@@ -60,6 +60,23 @@ function firstLayoutComponent(app: App): Component {
 }
 
 describe("planComponentCopy", () => {
+  it("brings the dataset a target line reads, under a name the app has free", () => {
+    const goals = { measures: ["goals.revenue"] };
+    const { ops, component } = planComponentCopy({
+      sourceApp: { ...SOURCE_APP, datasets: { ...SOURCE_APP.datasets, goals } },
+      targetApp: { ...BLANK_DOC, datasets: { goals: { measures: ["goals.orders"] } } },
+      component: {
+        ...{ id: "rev", type: "bar", dataset: "goals", y: ["goals.revenue"] },
+        reference_lines: [{ value: { dataset: "goals", field: "goals.revenue" } }],
+      },
+    });
+    expect(ops).toEqual([{ op: "dataset.add", name: "goals_2", dataset: goals }]);
+    expect(component).toMatchObject({
+      dataset: "goals_2",
+      reference_lines: [{ value: { dataset: "goals_2", field: "goals.revenue" } }],
+    });
+  });
+
   it("filters out sections, markdown notes, and driver trees as non-copyable", () => {
     expect(isCopyableComponent(firstLayoutComponent(SOURCE_APP))).toBe(true);
     expect(isCopyableComponent({ id: "s1", type: "section", title: "Heading" })).toBe(false);

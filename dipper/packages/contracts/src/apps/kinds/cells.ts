@@ -4,7 +4,9 @@
 // (concept/apps.md#column-widths-and-wrapping). What `cells` holds, and what is wrong with it. Browser code
 // reads this too.
 import Type, { type Static } from "typebox";
+import { level, type Level, type SwapLevel } from "./number-from.ts";
 import { Field, Name, unshownProblems } from "./parts.ts";
+import { crossedEnds } from "./y-axis.ts";
 
 /** The narrowest and widest a column's own width can be, in pixels. */
 export const COLUMN_WIDTH = { min: 48, max: 960 } as const;
@@ -23,16 +25,10 @@ const CellDisplay = Type.Object(
           "Shades the cell by its value. sequential: stronger the larger it is, from the column's smallest to its largest. diverging: away from center, in the good color on the better side and the bad color on the other.",
       }),
     ),
-    center: Type.Optional(
-      Type.Number({ description: "Where a diverging heat has no shade. 0 when left out." }),
-    ),
-    min: Type.Optional(
-      Type.Number({ description: "The scale's low end, in place of the column's smallest value." }),
-    ),
+    center: Type.Optional(level("Where a diverging heat has no shade. 0 when left out.")),
+    min: Type.Optional(level("The scale's low end, in place of the column's smallest value.")),
     max: Type.Optional(
-      Type.Number({
-        description: "The scale's high end, in place of the column's largest value, such as 1.",
-      }),
+      level("The scale's high end, in place of the column's largest value, such as 1."),
     ),
     href: Type.Optional({
       ...Field,
@@ -70,6 +66,34 @@ export const Cells = Type.Record(Field, CellDisplay, {
 });
 export type Cells = Static<typeof Cells>;
 
+/** A column's display with its scale as numbers, or as whatever stands in for a level. */
+type CellDisplayAt<N> = Omit<CellDisplay, "min" | "max" | "center"> & {
+  readonly min?: N;
+  readonly max?: N;
+  readonly center?: N;
+};
+export type CellsAt<N> = Readonly<Record<string, CellDisplayAt<N>>>;
+
+/** The cells with each part of a scale swapped, without the parts that have none. */
+export function swapCells<N>(cells: CellsAt<Level>, swap: SwapLevel<N>): CellsAt<N> {
+  return Object.fromEntries(
+    Object.entries(cells).map(([field, { min, max, center, ...rest }]) => {
+      const at = (key: string, held: Level | undefined): N | undefined =>
+        held === undefined ? undefined : swap(held, `${field}'s ${key}`, ["cells", field, key]);
+      const [low, high, middle] = [at("min", min), at("max", max), at("center", center)];
+      return [
+        field,
+        {
+          ...rest,
+          ...(low === undefined ? {} : { min: low }),
+          ...(high === undefined ? {} : { max: high }),
+          ...(middle === undefined ? {} : { center: middle }),
+        },
+      ];
+    }),
+  );
+}
+
 interface Table {
   readonly id: string;
   readonly columns?: readonly string[] | undefined;
@@ -98,11 +122,8 @@ function strayProblems(display: CellDisplay): string[] {
 
 /** What is wrong with one column's display, as the end of a sentence about it. */
 function displayProblems(display: CellDisplay): string[] {
-  const { min = -Infinity, max = Infinity } = display;
-  return [
-    ...strayProblems(display),
-    ...(min >= max ? [`sets min ${String(min)}, which isn't below its max ${String(max)}`] : []),
-  ];
+  const crossed = crossedEnds(display.min, display.max);
+  return [...strayProblems(display), ...(crossed === undefined ? [] : [crossed])];
 }
 
 /** The dataset columns the cells read besides their own: each link's address. */

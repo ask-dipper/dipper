@@ -12,7 +12,7 @@ import { DataTable } from "../data-table.tsx";
 import { Frame } from "../frame.tsx";
 import { Loaded } from "../../states/loaded.tsx";
 import { withCellPart } from "../table-widths.ts";
-import { hasNoRows, loadedValue, useDataset } from "../dataset.ts";
+import { hasNoRows, loadedValue, useDataset, useLevels } from "../dataset.ts";
 
 type TableComponent = Extract<Component, { type: "table" }>;
 
@@ -30,7 +30,8 @@ export function TableView({ component }: { component: TableComponent }): ReactNo
     [read, labels],
   );
   const dataset = usePage().app.datasets?.[component.dataset];
-  useReportDrawn(component.id, load.state !== "loading");
+  const levels = useLevels(component);
+  useReportDrawn(component.id, load.state !== "loading" && !levels.waiting);
   const grouping = dataset === undefined ? [] : datasetGrouping(dataset);
   const title =
     component.title ?? tableTitle(component.columns, grouping, loadedValue(load)?.columns ?? []);
@@ -54,7 +55,7 @@ export function TableView({ component }: { component: TableComponent }): ReactNo
               columns={component.columns}
               formats={component}
               totals={component.totals}
-              painted={component}
+              painted={levels}
               partial={dataset !== undefined && "limit" in dataset}
               onWidth={onWidth}
             />

@@ -1,6 +1,15 @@
 // What drawing an app's components for a check reads through: each dataset once, and an expected
 // failure as its message, so one component's problem doesn't stop the others.
-import type { AnalysisMark, App, DatasetResult } from "@dipper/contracts";
+import {
+  levelCells,
+  settledLevels,
+  type AnalysisMark,
+  type App,
+  type Component,
+  type DatasetResult,
+  type LevelRows,
+  type Settled,
+} from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 
@@ -23,6 +32,19 @@ export async function analysisOf(
   return marks.length === 0
     ? undefined
     : { label: "Analysis", warnings: [...new Set(marks.flatMap(({ warnings }) => warnings))] };
+}
+
+/** What the component's lines, scales and highlights are drawn with, from the data they read. */
+export async function levelsOf(component: Component, load: DrawReads["load"]): Promise<Settled> {
+  const names = [...new Set(levelCells(component).map(({ dataset }) => dataset))];
+  const read = await Promise.all(
+    names.map(async (name): Promise<[string, LevelRows]> => {
+      const loaded = await load(name);
+      return [name, "problem" in loaded ? loaded : { rows: loaded.result.current.rows }];
+    }),
+  );
+  const rows = new Map(read);
+  return settledLevels(component, (name) => rows.get(name));
 }
 
 /** An expected failure's message. Anything else is a bug, and is thrown on. */
