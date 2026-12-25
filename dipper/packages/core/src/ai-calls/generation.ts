@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { personOf } from "../access/person.ts";
 import type { Context } from "../command.ts";
 import { hostLimitUsd } from "../ai/host.ts";
-import { heldLimitUsd, onHostKey } from "../ai/host-key.ts";
+import { heldLimitUsd, mayRaiseWorkspace, onHostKey } from "../ai/host-key.ts";
 import { readClientConfig } from "../client-config/file.ts";
 import { inTurn } from "../in-turn.ts";
 import {
@@ -45,6 +45,23 @@ export async function atLimit(
   return limitCheck(ledger, ctx.caps, month, personOf(ctx), await limitsOnHostKey(ctx, model));
 }
 
+const LIMITS: Readonly<Record<LimitReached, string>> = {
+  workspace:
+    "This workspace has reached its AI limit for this month. An admin can raise it in Settings.",
+  host: "This workspace has used up the AI its host pays for this month. An admin can add the workspace's own key in Settings.",
+  person: "You've reached your AI limit for this month. An admin can raise it in Settings.",
+};
+
+const ONLY_HOST_RAISES =
+  "This workspace has reached its AI limit for this month. An admin can add the workspace's own AI key in Settings to raise it.";
+
+/** Why a limit stops a call outside chat. Chat has words of its own (usage/caps.ts). */
+export async function limitWords(ctx: Context, reached: LimitReached): Promise<string> {
+  const canRaise =
+    reached !== "workspace" || (await mayRaiseWorkspace(ctx, await readClientConfig(ctx.repoDir)));
+  return canRaise ? LIMITS[reached] : ONLY_HOST_RAISES;
+}
+
 export async function bookGeneration(
   {
     ctx,
@@ -54,10 +71,10 @@ export async function bookGeneration(
   }: {
     ctx: Context;
     ledger: UsageLedger;
-    writer: { readonly alert?: (event: UsageAlert) => void };
+    writer: { readonly alert?: ((event: UsageAlert) => void) | undefined };
     model: string;
   },
-  kind: "summary" | "test" | "inbox",
+  kind: "ask" | "inbox" | "summary" | "test",
   { usage, hostKey }: { readonly usage: LedgerTotals; readonly hostKey: boolean },
 ): Promise<void> {
   const at = ctx.now();

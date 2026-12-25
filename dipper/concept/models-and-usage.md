@@ -99,7 +99,7 @@ A [dynamic summary](apps.md#dynamic-summaries) on an app runs on the fast model:
 ## Measuring use
 
 - Pi Durable keeps token and cost totals for each conversation in its `pi.usage` document, priced from pi-ai's catalog of AI models, or from the price an admin entered for a model the catalog lacks. Failed and retried attempts count.
-- An [@Dipper reply](inbox.md#group-threads) in Inbox uses one tool-free model call. Dipper checks limits first and records it in the ledger for the person who asked. A routine started by a message uses its owner's normal allowance.
+- An [@Dipper reply](inbox.md#group-threads) in Inbox uses one model call that can use none of Dipper's tools, or two when the first answer has the wrong shape. Dipper checks limits before each and records each in the ledger for the person who asked. A routine started by a message uses its owner's normal allowance.
 - A dynamic summary isn't a conversation, so it has no `pi.usage` document. Dipper prices its answer the same way and adds it straight to the ledger, for the person it ran as: the app's owner in the background, or whoever opened the view.
 - After each run, Dipper adds the run's cost to a usage ledger in the stack's Postgres, by client, person, surface (chat), and month in the client's time zone.
 - The unit is AI model cost in US dollars at list price, not tokens, so moving between a cheap and an expensive AI model is counted fairly.

@@ -34,7 +34,7 @@ const WORDS: Readonly<Record<string, Words>> = {
   "skill.withdraw": ["Withdrew a skill from review", "Withdrawing a skill from review"],
   "query.run": ["Queried the data", "Querying the data"],
   "answer.show": ["Showed the answer", "Showing the answer"],
-  "answer.chart": ["Charted the result", "Charting the result"],
+  "answer.chart": ["Showed the result", "Showing the result"],
   "answer.from_app": ["Showed the answer from an app", "Showing the answer from an app"],
   "dataset.run": ["Read an app's data", "Reading an app's data"],
   "input.options": ["Read a filter's choices", "Reading a filter's choices"],

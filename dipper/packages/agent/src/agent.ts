@@ -124,7 +124,7 @@ export interface Agent extends Omit<Conversations, "create">, Pick<SpeedConversa
   /** Why chat is off, or undefined while it is on. */
   offReason(): ChatOffReason | undefined;
   /** Writes app summaries on the fast model. Undefined while that model can't answer. */
-  readonly inboxWriter: Context["inboxWriter"];
+  readonly quickWriter: Context["quickWriter"];
   readonly summaryWriter: SummaryWriter | undefined;
   /** What Dipper knows of AI models. Left out by a chat with models of its own. */
   readonly aiCatalog?: AiCatalog;
@@ -784,8 +784,8 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
     refresh: live.refresh,
     available: () => live.now().off === undefined,
     offReason: () => live.now().off,
-    get inboxWriter() {
-      return current().inboxWriter;
+    get quickWriter() {
+      return current().quickWriter;
     },
     get summaryWriter() {
       return current().summaryWriter;

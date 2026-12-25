@@ -4,21 +4,28 @@ import {
   CHART_CELL_LIMIT,
   CHART_SERIES_LIMIT,
   ChartRequest,
+  type ChartPresentation,
   type ChartResult,
+  type TablePresentation,
 } from "../apps/answer.ts";
-import type { SeriesComponent } from "@dipper/contracts";
+import type { DataComponent, SeriesComponent } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
 import { ROW_LIMIT, type Column, type QueryResult } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { maskContacts, seesContacts } from "../privacy/mask.ts";
 
-type Chart = ChartRequest["chart"];
 type Cohorts = NonNullable<ChartRequest["cohorts"]>;
+
+/** How a result is drawn, and the columns the drawing groups by. */
+interface Drawing {
+  readonly component: DataComponent;
+  readonly grouping: string[];
+}
 
 export const answerChart = defineCommand({
   name: "answer.chart",
   description:
-    "Shows an existing computed result as a line or bar chart in chat, without running a query or changing an app. Refer to a result from this conversation, or supply the table of already calculated values. Keep its metrics, scope, and level of detail. The line names the actual dates, filters, and groups when known.",
+    "Shows an existing computed result as a line chart, bar chart or table in chat, without running a query or changing an app. Refer to a result from this conversation, or for a chart supply the table of already calculated values. Keep its metrics, scope, and level of detail. The line names the actual dates, filters, and groups when known.",
   input: ChartRequest,
   output: AnswerChart,
   effects: "read",
@@ -26,16 +33,19 @@ export const answerChart = defineCommand({
   role: "viewer",
   chatOnly: true,
   run: async (input, context) => {
-    const { table, asOf, dates, note } = await getTable(input.source, context);
-    const { chart, line, cohorts } = input;
-    const fields = chartFields(table.columns, chart);
-    const canSeeContacts = seesContacts(context.person.scopes);
-    const layout = seriesLayout(table, fields, canSeeContacts);
-    const component = chartComponent(chart, layout, fields.y, cohorts);
+    const { chart, line, cohorts, source } = input;
+    const { table, asOf, dates, note } = await getResult(source, context);
+    const { component, grouping } =
+      chart.type === "table"
+        ? tableDrawing(chart, input)
+        : chartDrawing(chart, table, {
+            cohorts,
+            canSeeContacts: seesContacts(context.person.scopes),
+          });
     return {
       result: {
         line,
-        analysis: { grouping: [chart.x, ...(chart.by === undefined ? [] : [chart.by])] },
+        analysis: { grouping },
         app: { id: ANSWER, title: line, layout: { fill: component } },
         result: {
           columns: table.columns,
@@ -49,21 +59,55 @@ export const answerChart = defineCommand({
   },
 });
 
-async function getTable(source: ChartRequest["source"], context: Context): Promise<ChartResult> {
+async function getResult(source: ChartRequest["source"], context: Context): Promise<ChartResult> {
   const result = "ref" in source ? await context.chartResult?.(source.ref) : source;
   if (result === undefined) {
     throw new CommandError("not_found", "That result has no saved table in this conversation.");
   }
-  if (result.table.rows.length === 0 || result.table.rows.length > ROW_LIMIT) {
+  if (result.table.rows.length > ROW_LIMIT) {
     throw new CommandError(
       "invalid_input",
-      `A chart needs between 1 and ${String(ROW_LIMIT)} saved rows.`,
+      `A chart or table can have at most ${String(ROW_LIMIT)} saved rows.`,
     );
   }
   return result;
 }
 
-function chartFields(columns: readonly Column[], chart: Chart) {
+/** Only a saved result, so no figure in a table is one the agent typed. */
+function tableDrawing(
+  { type, title }: TablePresentation,
+  { source, cohorts }: ChartRequest,
+): Drawing {
+  if (!("ref" in source)) {
+    throw new CommandError(
+      "invalid_input",
+      "A table shows a saved result. Name one with ref. For values you worked out yourself, run code that returns them first.",
+    );
+  }
+  if (cohorts !== undefined) {
+    throw new CommandError("invalid_input", "Cohorts are for charts. A table has none.");
+  }
+  const component = { type, id: ANSWER, dataset: ANSWER };
+  return { component: title === undefined ? component : { ...component, title }, grouping: [] };
+}
+
+function chartDrawing(
+  chart: ChartPresentation,
+  table: QueryResult,
+  { cohorts, canSeeContacts }: { cohorts: Cohorts | undefined; canSeeContacts: boolean },
+): Drawing {
+  if (table.rows.length === 0) {
+    throw new CommandError("invalid_input", "A chart needs at least one saved row.");
+  }
+  const fields = chartFields(table.columns, chart);
+  const layout = seriesLayout(table, fields, canSeeContacts);
+  return {
+    component: chartComponent(chart, layout, fields.y, cohorts),
+    grouping: [chart.x, ...(chart.by === undefined ? [] : [chart.by])],
+  };
+}
+
+function chartFields(columns: readonly Column[], chart: ChartPresentation) {
   const byName = new Map(columns.map((column) => [column.name, column]));
   if (byName.size !== columns.length) {
     throw new CommandError(
@@ -165,7 +209,7 @@ function checkValues(row: QueryResult["rows"][number], columns: readonly Column[
 }
 
 function chartComponent(
-  { by, ...chart }: Chart,
+  { by, ...chart }: ChartPresentation,
   series: ReadonlySet<string>,
   measures: readonly Column[],
   cohorts: Cohorts | undefined,

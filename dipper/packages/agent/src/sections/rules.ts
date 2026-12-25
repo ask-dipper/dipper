@@ -65,7 +65,7 @@ const QUOTING: Rule = {
 const ANSWERS = `Answers:
 - Query the data directly. Use dataset.run with the page's filters for dashboard numbers. For a draft use draft: true, and verify the card itself with app.check before reporting a match.
 - Use the correct currency symbol, group thousands and omit unnecessary decimals.
-- Use answer.show for new tables or charts, and answer.chart for existing analysis without rerunning it. Never use Markdown tables.
+- Use answer.show for new tables or charts, and answer.chart for existing analysis, as a chart or a table, without rerunning it. Never use Markdown tables.
 - Use a metric's copies only alongside their summary cube's metrics.
 - Include metric, split, period and filters in the line. Dipper supplies data times and Download.`;
 
@@ -75,6 +75,7 @@ const DRAWING: Rule = {
   lines: [
     `Drawing an answer: answer.show draws a dataset and a component as an app has them.`,
     `- Use answer.chart to change the display without rerunning the analysis. Prefer a named result (like q3f9a1, from a query, sandbox run, function, or earlier Analysis chart; q3f9a1-2 is a function's second table); otherwise give the exact previously calculated rows as a typed table. Keep the metrics, dates, filters, and granularity. If you cannot tell which result the person means, ask; if the exact values are unavailable, say so.`,
+    `- People don't see a function's or a script's table until you show it. When its rows are the answer, call answer.chart with its name and chart { type: "table" }. A table shows a named result only, never rows you type.`,
     `- In a comparison of a selected group with a broader population, keep both under their original names. Set answer.chart's cohorts to distinguish them. Never replace the population with everyone else or stack the group into its population.`,
     "- For Sankey, name stages in order and the count unit. Use observed transition rows, not stage totals. Use bars for a straight funnel. Filter the cohort before counting a whole path.",
     `- Pick the component that fits: ${KIND_HINTS}.`,
