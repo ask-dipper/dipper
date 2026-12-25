@@ -23,8 +23,8 @@ For a workspace hosted by Dipper, [move the private settings with the app releas
 ## Worktrunk worktrees
 
 Install [Worktrunk](https://worktrunk.dev/) and `uv` for automatic host
-development setup. Container checks remain the validation path
-described above. Enable directory switching with `wt config shell install`.
+development setup. Checks still run in
+containers, through `scripts/platform local check`. Enable directory switching with `wt config shell install`.
 
 ```sh
 wt switch --create my-change

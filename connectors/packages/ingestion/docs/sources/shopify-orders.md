@@ -25,7 +25,7 @@ Dataset `raw_shopify_orders`, two tables:
 | `order_ids` | none | Snapshot of every order ID Shopify has, replaced by each load; prunes `orders` |
 
 `tests/fixtures/raw_schema/shopify_orders.json` lists every table and column
-with its type, and the [raw field contract](../../../../docs/specs/20261009-shopify-raw-ingestion.md)
+with its type, and the [raw field contract](shopify-orders-fields.md)
 defines them. Every row carries `shop_id` and its ancestors' IDs, so no
 reader needs dlt's `_dlt_*` keys. Amounts are exact decimals. A merge
 replaces an order's children as a whole, and a nested table no row has

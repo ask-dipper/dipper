@@ -124,7 +124,6 @@ examples/
 scripts/             # Platform dispatcher and shared validation
 docs/
   adrs/              # Accepted architecture decisions
-  specs/             # Implementation specifications
 .agents/             # Shared agent configuration
 contract.json        # What users of the toolkit may rely on
 ```
@@ -143,7 +142,7 @@ Dipper isn't accepting outside pull requests right now, but
   by side
 - [Architecture decisions](docs/adrs/README.md) and
   [engineering standards](engineering-standards.md), which set the current direction
-- [Delivery policy](docs/delivery-policy.md): outcomes, acceptance, focus and tracking
+- [Roadmap](ROADMAP.md): the current focus, and when a source is done
 - [Shared terminology](GLOSSARY.md)
 
 Enable the repository's commit hook once per clone. For a file here it runs
