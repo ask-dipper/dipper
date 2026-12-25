@@ -8,6 +8,7 @@ import { fixtureRepo } from "../test/client-repo.ts";
 import { dbtGet } from "./dbt-edit.ts";
 
 const fake = fakeCube();
+const containing = (text: string): unknown => expect.stringContaining(text);
 
 it("shows a draft dbt.edit saved as its files and who saved it, and nothing else kept with it", async () => {
   const repoDir = await fixtureRepo();
@@ -29,6 +30,54 @@ it("shows a draft dbt.edit saved as its files and who saved it, and nothing else
       "yaml",
       "yamlFile",
     ]);
+  } finally {
+    await rm(repoDir, { recursive: true, force: true });
+  }
+});
+
+it("refuses YAML that dbt would run, from dbt.edit and dbt.draft alike", async () => {
+  const repoDir = await fixtureRepo();
+  try {
+    const who = authorIn(fake, "omar@acme.com", repoDir);
+    const text = "such as #1001.";
+    const old = `${text}"\n        data_type: varchar\n`;
+    const accepting = (value: string) => ({
+      old,
+      new: `${old}        data_tests: [{ accepted_values: { arguments: { values: [${value}] } } }]\n`,
+    });
+    const refusal = (message: string) => ({
+      ok: false,
+      error: { code: "invalid_input", message: containing(message) },
+    });
+    const edit = async (value: string) =>
+      runCommand("dbt.edit", { model: "fct_orders", yaml: [accepting(value)] }, who);
+    expect(await edit(`"{{ run_query('drop table live') }}"`)).toMatchObject(refusal("Jinja"));
+    expect(await edit(`"x'); drop table live; --"`)).toMatchObject(refusal("semicolon"));
+    expect(await edit("paid")).toMatchObject({ ok: true });
+
+    const draft = async (value: string) =>
+      runCommand(
+        "dbt.draft",
+        {
+          model: "dim_channels",
+          description: "One row per channel; made up.",
+          sql: "select 'web' as channel",
+          key: ["channel"],
+          columns: [
+            {
+              name: "channel",
+              description: "The channel.",
+              type: "varchar",
+              pii: false,
+              acceptedValues: [value],
+            },
+          ],
+        },
+        who,
+      );
+    expect(await draft("{{ run_query('drop table live') }}")).toMatchObject(refusal("Jinja"));
+    expect(await draft("x'); drop table live; --")).toMatchObject(refusal("semicolon"));
+    expect(await draft("web")).toMatchObject({ ok: true });
   } finally {
     await rm(repoDir, { recursive: true, force: true });
   }

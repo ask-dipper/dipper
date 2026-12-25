@@ -136,7 +136,7 @@ test("--wait is refused for a command that starts no run", async () => {
 
 test("help lists the registry's commands without a sign-in", async () => {
   const { run } = await stack();
-  expect((await run([])).out).toContain("Tasks (use dipper help <namespace> to browse)");
+  expect((await run([])).out).toContain("Topics (use dipper help <namespace> to browse)");
   expect((await run(["help", "export.dataset"])).out).toContain("[--out <path|->]");
   expect((await run(["help", "nothing.here"])).code).toBe(1);
   expect((await run(["--version"])).out).toMatch(/^\d+\.\d+\.\d+/);

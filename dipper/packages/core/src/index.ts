@@ -125,7 +125,7 @@ export {
   commandSummary,
   describeCommand,
   shortInput,
-  type CliTaskId,
+  type HelpTopic,
 } from "./commands/catalog.ts";
 export { draft2020 } from "./commands/json-schema.ts";
 export { replyForModel } from "./reply-for-model.ts";

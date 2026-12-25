@@ -166,7 +166,7 @@ const WORDS: Readonly<Record<string, Words>> = {
   "docs.search": ["Searched Dipper’s docs", "Searching Dipper’s docs"],
   "docs.get": ["Read Dipper’s docs", "Reading Dipper’s docs"],
   "guide.list": ["Checked the available guides", "Checking the available guides"],
-  "guide.get": ["Read a task guide", "Reading a task guide"],
+  "guide.get": ["Read a guide", "Reading a guide"],
   "skill.list": ["Listed the skills", "Listing the skills"],
   "skill.get": ["Read a skill's steps", "Reading a skill's steps"],
   "skill.preview": ["Checked a skill", "Checking a skill"],

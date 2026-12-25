@@ -21,6 +21,7 @@ One Python file. Its docstring says what it answers, the first line as a summary
 ## A run
 
 - `function.run` takes a function's name, a query for each table, and its other arguments. Dipper runs the queries as the person, so their role, groups, and masking apply as for any query ([access](access.md)), and an answer can't hold a row they couldn't read.
+- Dipper checks the names of the arguments before it runs a query. Python checks their values.
 - A table has up to 200,000 rows. A query with more is refused, not sampled, unless it sets its own limit, which the result says.
 - The function runs once in the [sandbox](sandbox.md), with no network and no keys. One whose source reads through `dipper.query` or `dipper.call` may run read commands as the person. Any other can call nothing. None can change anything.
 - A script in the sandbox calls functions the same way, on DataFrames it already has.
