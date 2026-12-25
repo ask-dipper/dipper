@@ -66,7 +66,6 @@ export function NextSteps({ steps, onSend }: NextStepsProps): ReactNode {
       {steps.map(({ label, icon: Icon, sends }) => (
         <button
           key={label}
-          data-dipper-next={sends}
           type="button"
           title={`Sends “${sends}”`}
           onClick={() => {

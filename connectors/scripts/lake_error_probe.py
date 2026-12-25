@@ -13,8 +13,8 @@ def query_errors(env: dict[str, str], work: Path) -> str:
     root = env["DUCKLAKE_DATA_PATH"]
     query = f"select count(*) as n from read_parquet('{root}**/*.parquet')"
     if sys.argv[1] == "ingestion":
-        from analytics_ingestion.kit.migration_gates import sql_client
         from analytics_ingestion.kit.runtime import target
+        from analytics_ingestion.kit.sql_client import sql_client
         from dlt.destinations.exceptions import DatabaseException
 
         try:

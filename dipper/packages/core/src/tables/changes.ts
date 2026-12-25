@@ -165,7 +165,7 @@ export const CHANGES: readonly (readonly Step[])[] = [
     )`,
     `CREATE INDEX IF NOT EXISTS routine_run_routine ON routine_run (routine, at)`,
   ],
-  // What each person did with Home's things to do (concept/interface.md#things-to-do).
+  // What each person did with Home's old list of things to do. Dropped below.
   [
     `CREATE TABLE IF NOT EXISTS home_offer (
       person text NOT NULL,
@@ -433,4 +433,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
   ],
   // An alert that turns true can start a routine (concept/routines.md#schedule-and-guardrails).
   ["ALTER TABLE routine ADD COLUMN IF NOT EXISTS alert text"],
+  // Home's steps are done by what Dipper keeps, so nobody marks one (commands/home-steps.ts).
+  ["DROP TABLE IF EXISTS home_offer"],
 ];

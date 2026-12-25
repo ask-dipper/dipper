@@ -1,14 +1,7 @@
-import type { Answer, ApprovalMode, ChatStatus, ConversationSummary } from "@dipper/agent/browser";
+import type { Answer, ApprovalMode, ConversationSummary } from "@dipper/agent/browser";
 import type { RoutineView } from "@dipper/core/browser";
 import type { Message } from "../page-chat.ts";
 import type { ChatView } from "./state.ts";
-
-export interface ModelControl {
-  readonly id: string;
-  readonly choices: NonNullable<ChatStatus["models"]>;
-  readonly disabled: boolean;
-  readonly select: (id: string) => void;
-}
 
 /** How the conversation's writes are approved (concept/commands.md). */
 export interface ApprovalControl {
@@ -52,7 +45,6 @@ export interface ChatController {
   /** The open conversation. None for a new chat that has no message yet. */
   readonly current: string | undefined;
   readonly view: ChatView;
-  readonly model?: ModelControl | undefined;
   readonly approval?: ApprovalControl | undefined;
   readonly routines?: RoutineController | undefined;
   /** Sends a message. */

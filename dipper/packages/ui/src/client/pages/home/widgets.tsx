@@ -14,7 +14,7 @@ import { HomeBird } from "./home-bird.tsx";
 import { newId, titleOf, useDesk } from "./desk.ts";
 import { useDrag } from "./drag.ts";
 import { NumberWidget, Freshness } from "./home-metrics.tsx";
-import { Tips } from "./home-offers.tsx";
+import { GettingStarted } from "./getting-started.tsx";
 import { AppIcon } from "./icons.tsx";
 import { TextArea } from "../../components/text-area.tsx";
 
@@ -252,7 +252,7 @@ function contents(item: HomeTile): ReactNode {
   const basic = {
     ask: <Ask />,
     chats: <Conversations />,
-    tips: <Tips />,
+    tips: <GettingStarted short={item.h === 1} />,
     recents: <Recents />,
     fresh: <Freshness widget />,
     bird: null,

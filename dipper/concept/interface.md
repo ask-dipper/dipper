@@ -31,7 +31,7 @@ One box both asks and jumps, opened by clicking or ⌘K.
 
 ## Avatar menu
 
-Data, Metrics, Data health, Alerts, Settings, Docs, Light/Dark/System, and Sign out. Docs opens [the docs site](guide.md) this server ships, in a new tab. The agent switches Light/Dark/System too, when asked in the chat ([commands](commands.md)).
+Data, Metrics, Data health, Alerts, Settings, [Help](#help), Light/Dark/System, and Sign out. The agent switches Light/Dark/System too, when asked in the chat ([commands](commands.md)).
 
 ## Home
 
@@ -39,7 +39,7 @@ Each person's own desktop, and the page they land on: the numbers, charts, apps,
 
 - **The grid.** 12 columns by 6 rows, centered on a wide screen. Below 900 pixels the same items fold into a scrolling page, and their saved places don't change.
 - **Shortcuts** open an app, a hub, a conversation, a skill, or an HTTPS link, and folders hold them. A shortcut to an app or a hub is a pin: pinning adds one, and removing the last copy unpins it.
-- **Widgets** are number tiles, one component of a published app, a private note, the ask box, the bird, recent conversations, recently opened apps and hubs, the [things to do](#things-to-do), and how fresh the numbers are. Each kind has its own smallest and largest size.
+- **Widgets** are number tiles, one component of a published app, a private note, the ask box, the bird, recent conversations, recently opened apps and hubs, the [first steps and news](#first-steps-and-news), and how fresh the numbers are. Each kind has its own smallest and largest size.
 - **Windows.** An app or a hub opens in a window over the desktop, which remembers its size and place. **Full screen** opens its page with the same filters.
 - **Arranging.** The person drags and resizes items, or uses the keyboard. **Add** searches what can go on Home, except conversations, which are dragged out of the recent ones. Home settings change the wallpaper (Rolling hills, Pond, or Plain sky) and the time of day it shows, which follows the person's own clock unless they choose one.
 - **In the chat and the CLI.** `home.layout.get` reads a layout and `home.layout.edit` changes it. In the chat, Dipper shows the change and asks first. An edit names the version it read, so an old tab can't overwrite a newer arrangement.
@@ -63,21 +63,20 @@ A widget can show one component of a published app. It runs the app's own querie
 
 ### The bird and the bell
 
-- **The bird** greets a person at most once per workspace day, when there is room, and names the biggest relative change among their numbers. It never takes the keyboard or speaks over an open window. Selecting it asks again. On a Home with nothing on it yet, it offers apps and numbers to start with, and the person chooses which to add.
+- **The bird** greets a person at most once per workspace day, when there is room, and names the biggest relative change among their numbers. It never takes the keyboard or speaks over an open window. Selecting it asks again. On a Home with no numbers yet, it says to add one.
 - **The bell** counts work waiting in apps, whether or not they are on Home. An app opts in by giving one KPI a `homeBadge` label, and the count runs with the person's own access. A count that fails is shown as unknown, never as zero.
 
-### Things to do
+### First steps and news
 
-The tips widget shows a person what Dipper can do, one thing they can try at a time. Without the chat, it leaves out the things that are done there.
+One widget says what to do next and what Dipper has added. It is the same list for everyone, with different steps in it, and [Help](#help) shows it too.
 
-- **A fixed catalog.** The things ship with Dipper, such as asking a question, pinning an app, setting an alert, building an app (editors), and writing a skill (admins and developers). Each says who it is for, as the commands it needs do, so a person is only offered what their role allows. No AI model writes or picks any of it.
-- **"Get to know Dipper."** A new person gets the things to start with, in order, with "2 of 5 done". **Hide list** puts them away.
-- **"Did you know?"** Once the first things are done or hidden, the widget offers up to three things the person hasn't done: what a release added first, newest first, then the rest in order. A thing a release added is marked New for 30 days from the day it shipped. Each can be hidden, and a hidden thing never comes back.
-- **With none left,** the widget says the person has caught up. **What's new** in its corner opens the latest release notes.
-- **Done comes from what Dipper keeps:** a pin, an alert, or a routine of the person's, and a conversation for asking a question. Where it keeps nothing, as for running a skill, the thing is done once the person presses its button. `home.offer.list` says which things the page shows now.
-- **Each button does one thing.** It sends fixed words to the chat, as a [starter](chat.md#starters) does, opens a page, or opens **Add**. Where it can, it names one of the person's own skills, such as "Run Weekly review": one the client wrote, if any, that asks nothing first and isn't one that builds something.
-- **A release adds to the catalog by hand:** the thing, the day it shipped, and its words, beside the release's changelog entry.
-- `home.offer.list` reads the list and `home.offer.mark` marks a thing done or hidden, or hides the first things, from the widget's own buttons only: the agent reads the list and doesn't mark it. The marks are the person's own, kept in the stack's Postgres. Without a database nothing can be hidden.
+- **Setting up.** While there is setup left that they can do, admins and developers get "Set up Dipper": turn on the chat, bring in data, define numbers, build an app, invite people, and set the Home they start with. Everyone doing it sees the same progress. A step the person can't do says whom to ask.
+- **Getting to know Dipper.** Everyone else, and admins and developers once their part of setup is done, gets their own first steps: ask a question, keep an app on Home, use Dipper in Claude or ChatGPT, set an alert, and write a skill.
+- **Done comes from what Dipper keeps,** such as a cube, a second person in `access.yaml`, a pin, or an alert. Nobody marks a step done, and something Dipper can't check isn't a step. Once every step is done, the list goes away.
+- **New in Dipper** follows the steps: what a release added in the last 30 days that the person can use, newest first.
+- **Each button does one thing.** It sends fixed words to the chat, as a [starter](chat.md#starters) does, or opens a page. Without the chat it opens the docs page on how to do it. No AI model writes any of the words.
+- **A pull request adds news by hand:** the day it ships, its words, and its button, beside the changelog entry.
+- `home.steps.get` reads the steps and the news. A person who doesn't want them removes the widget from Home, and Help still has them.
 
 ### Home mirror
 
@@ -162,6 +161,16 @@ A page for anyone signed in, at `/data-health`, read-only but for what developer
 - **Run now.** For developers each row has "Run now", which starts that row's run with `load.start`: the run its schedule would start now, so a load's nightly catch-up and its hourly refresh each start from their own row, or the load's plain run where it has no schedule. The run shows in that row and on the timeline. A row whose last run is queued or running offers no second one. Nobody else starts a load from the page.
 - **History.** A load whose tables are kept by day has an inline History button beside its name: the load's [history](data-stack.md#history). Loads that read their source whole, and the dbt build, have none. While one of the load's history load runs is queued or running on the timeline, the button shows how much of the history load has loaded, such as "32%". The button opens a dialog, which reads `load.history`: a strip of every day from the load's first to today, loaded days filled and the rest marked, then the days in words: all of them, how many are loaded, and each span that isn't. For developers a Load history form follows. It asks for the days from and to, with a calendar of the load's days, and whether to load days already loaded again. Before anything starts it says how many days and about how many runs that is, how many loaded days it skips, and which schedules skip their refreshes while it runs, and its button names the days it loads. Once started, `load.history.start` says how many runs Dagster makes. While a history load runs, the dialog shows its progress, who started it and when, and for developers Cancel, which asks once more and says that the days loaded stay loaded, then calls `load.history.cancel`. Once it ends, the dialog says how it went, with the days that failed, and offers another. A refusal, such as another history load already running, shows in the dialog. Anyone else reads the dialog with no form and no Cancel. The dialog reads again on the page's tick while a history load runs.
 - **Reading again.** While the page is open it reads the loads and the runs again on its own: every 15 seconds while a run is queued or running, and every minute otherwise, and at once after a run starts or is canceled there. It never reads while the tab is hidden, and reads at once on coming back when a reading was due. Beside the heading it says how long ago the loads were read, such as "Updated 20 sec ago". A reading that fails keeps what the page shows.
+
+## Help
+
+A page for anyone signed in, at `/help`, opened from the avatar menu and from the first steps on Home. It answers "what do I do next, and who do I ask?" in one place.
+
+- **The first steps and what's new,** as [Home](#first-steps-and-news) shows them.
+- **Ask Dipper how** sends a question to the chat, which reads the docs. Without the chat it isn't there.
+- **Read the docs** opens [the docs site](guide.md) this server ships, in a new tab.
+- **Your AI use this month** is what the person has spent against their own limit, and what stops when they reach it ([models and usage](models-and-usage.md#caps)). An admin sees their own here, and everyone's in Settings.
+- **Your access** says what the person's role lets them do, and which admins can change it.
 
 ## Drafts in the app
 

@@ -12,9 +12,7 @@ import {
 import { mcpHandler } from "@dipper/mcp-server";
 import type { Agent } from "@dipper/agent";
 import express, { type Request } from "express";
-import { supportRoutes } from "./support.ts";
 import { portsOf } from "./agent-ports.ts";
-import { chatAgentOptions } from "./chat-agent.ts";
 import { chatRoutes } from "./chat.ts";
 import { cliDownloadRoutes } from "./cli-download.ts";
 import { mcpIconRoutes } from "./mcp-icon.ts";
@@ -150,13 +148,6 @@ export async function startServer(config: Config, options: ServerOptions): Promi
   app.use(mcpClientRoutes(config));
   const whoIs = identify(config, signIn);
   app.use(mcpIconRoutes(config, { mcp, whoIs, signsIn: signIn !== undefined }));
-  app.use(
-    supportRoutes({
-      whoIs,
-      feedback: stores.feedback,
-      contextOf: chatAgentOptions(config, stores, services).contextOf,
-    }),
-  );
   app.use(heldAnswerRoutes(whoIs));
   const kept = { signsIn: signIn !== undefined, services, sessionIdOf: signIn?.sessionIdOf };
   app.use(commandRoutes(config, whoIs, { ...kept, readers: options.readers }));
@@ -191,19 +182,10 @@ function requestBodies(app: express.Express, signIn: SignIn | undefined): void {
     app.all("/api/auth/{*rest}", authBody, signIn.handler);
     app.get("/.well-known/{*rest}", signIn.handler);
   }
-  // An Ask message, a local chart table or CSV upload may be large, and a CLI sends such files as
+  // An Ask message with images or CSV files may be large, and a CLI sends such files as
   // a command's input.
   app.post("/api/commands/:name", express.json({ limit: MESSAGE_LIMIT }));
   app.post("/api/chat/conversations/:id/messages", express.json({ limit: MESSAGE_LIMIT }));
-  app.post(
-    [
-      "/api/support/__files",
-      "/api/support/__png",
-      "/api/support/ai.ask",
-      "/api/support/answer.chart",
-    ],
-    express.json({ limit: MESSAGE_LIMIT }),
-  );
   app.use(express.json({ limit: "1mb" }));
 }
 

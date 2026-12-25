@@ -9,7 +9,6 @@ import { sqlCustomState } from "./apps/custom/state-sql.ts";
 import { memoryCustomState } from "./apps/custom/state-store.ts";
 import { memoryFeedback, sqlFeedback } from "./feedback/feedback.ts";
 import { memoryHomeDesks, sqlHomeDesks } from "./home/desk-store.ts";
-import { memoryHomeOffers, sqlHomeOffers } from "./home/offer-store.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "./mcp/choices.ts";
 import { memoryMcpVault, sqlMcpVault } from "./mcp/vault.ts";
 import { sqlRoutines } from "./routines/sql.ts";
@@ -66,7 +65,6 @@ export function memoryStores(report: Report): OpenStores {
     {
       usage: memoryUsage(),
       homeDesks: memoryHomeDesks(),
-      homeOffers: memoryHomeOffers(),
       ledger: memoryLedger(),
       feedback: memoryFeedback(),
       alerts: memoryAlerts(),
@@ -122,7 +120,6 @@ async function sqlStores(
     {
       usage: sqlUsage(sql),
       homeDesks: sqlHomeDesks(sql),
-      homeOffers: sqlHomeOffers(sql),
       ledger: sqlLedger(sql),
       feedback: sqlFeedback(sql),
       alerts: sqlAlerts(sql),

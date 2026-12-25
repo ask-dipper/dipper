@@ -1,12 +1,7 @@
 // The package's public types. None of them names a Pi type, so the web server and the CLI can use
 // them without importing Pi (concept/agent-runtime.md#constraints).
-import type { Envelope, NewConversation } from "@dipper/core";
+import type { Envelope } from "@dipper/core";
 export type { AgentEvent } from "./browser.ts";
-
-/** Options when starting a new conversation. */
-export interface CreateConversationOptions extends NewConversation {
-  readonly model?: string;
-}
 
 /**
  * A command the agent ran for a person, with its input and what came back, for the evals to check

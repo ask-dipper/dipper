@@ -16,6 +16,7 @@ import {
   canonical,
   grantMatches,
   mayRun,
+  unreadVersion,
   type Command,
   type StoredRoutine,
   type RunAsk,
@@ -30,7 +31,7 @@ import { openQuestions } from "../conversations/questions-state.ts";
 import type { OpenSet } from "../conversations/docs.ts";
 import { CODE_ASKS, type CommandResult } from "../command-runtime/run.ts";
 import { checkSetRules } from "./set-rules.ts";
-import { batchProblem, chatWrite, selectionProblem, writeRefusal } from "./write-checks.ts";
+import { batchProblem, chatWrite, selectionProblem } from "./write-checks.ts";
 import { grantOffer, recurringRoutineFor, withGrantOption } from "../routines/routine-grants.ts";
 import {
   ownerContext,
@@ -199,7 +200,7 @@ async function askFirst(
 ): Promise<{ readonly block: string } | undefined> {
   const ask = { command: write.command.name, input: write.input };
   const problem =
-    writeRefusal(write.as, ask.command, ask.input) ?? (await selectionProblem([ask], api, context));
+    unreadVersion(ask.command, ask.input) ?? (await selectionProblem([ask], api, context));
   if (problem !== undefined) {
     return { block: problem };
   }

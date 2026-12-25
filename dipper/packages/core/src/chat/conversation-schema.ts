@@ -180,7 +180,6 @@ export const ChatStatus = Type.Object({
   available: Type.Boolean(),
   reason: Type.Optional(ChatOffReason),
   images: Type.Boolean(),
-  models: Type.Optional(Type.Array(Type.Object({ id: Type.String() }))),
   /** The approval modes a new conversation can have, with the one it starts in. */
   approvals: Type.Optional(
     Type.Object({ default: ApprovalMode, modes: Type.Array(ApprovalMode, { minItems: 2 }) }),
@@ -242,7 +241,6 @@ export type HistoryItem = Static<typeof HistoryItem>;
 
 /** A conversation with its history and the sets of questions waiting for an answer. */
 export const ConversationDetail = Type.Object({
-  model: Type.Optional(Type.String()),
   ...ConversationSummary.properties,
   /** The approval mode in force for the conversation's writes. */
   approval: Type.Optional(ApprovalMode),

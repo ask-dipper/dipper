@@ -1,6 +1,6 @@
 import { HUB_PIN, type PinnedApp } from "./pins.ts";
 import { homeTileAt } from "./grid.ts";
-import type { HomeLayout, HomeShortcut, HomeTile } from "./layout.ts";
+import { DESK_ROWS, type HomeLayout, type HomeShortcut, type HomeTile } from "./layout.ts";
 
 export function pinIcon(id: string, key: string): HomeShortcut {
   return id.startsWith(HUB_PIN)
@@ -24,6 +24,20 @@ function firstPins(pins: PinnedApp[]): HomeTile[] {
   return placed;
 }
 
+/** Where the rest goes: under the numbers, or in their place until there are any. */
+function roomUnder(numbers: number) {
+  if (numbers === 0) {
+    return { tips: { x: 4, y: 0, w: 6, h: 4 }, ask: { x: 4, y: 4 }, chats: { x: 8, y: 4 } };
+  }
+  const y = numbers > 4 ? 3 : 2;
+  const left = DESK_ROWS - y;
+  return {
+    tips: { x: 8, y, h: left },
+    ask: { x: 4, y },
+    chats: { x: 4, y: y + 1, h: left - 1 },
+  };
+}
+
 export function initialLayout(pins: PinnedApp[], metrics: readonly string[]): HomeLayout {
   const tiles = metrics.map((metric, index) =>
     homeTileAt(
@@ -31,13 +45,14 @@ export function initialLayout(pins: PinnedApp[], metrics: readonly string[]): Ho
       { x: 4 + (index % 4) * 2, y: index < 4 ? 0 : 2, w: 2, h: index < 4 ? 2 : 1 },
     ),
   );
+  const room = roomUnder(tiles.length);
   const items = [
     ...firstPins(pins),
     ...tiles,
     homeTileAt({ kind: "bird", id: "bird" }, { x: 2, y: 4 }),
-    homeTileAt({ kind: "chats", id: "chats" }, { x: 8, y: 3 }),
-    homeTileAt({ kind: "tips", id: "tips" }, { x: 8, y: 5 }),
-    homeTileAt({ kind: "ask", id: "ask" }, { x: 4, y: 3 }),
+    homeTileAt({ kind: "chats", id: "chats" }, room.chats),
+    homeTileAt({ kind: "tips", id: "tips" }, room.tips),
+    homeTileAt({ kind: "ask", id: "ask" }, room.ask),
   ];
   return { items, windows: [], scene: "hills", sky: "now", filters: {} };
 }

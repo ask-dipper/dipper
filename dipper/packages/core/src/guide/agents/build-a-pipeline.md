@@ -58,8 +58,7 @@ How to work:
    The person enters the key in the form `source.key.form` shows. Never ask for a key, a token,
    or a password in the chat.
 5. After starting a run, say what it is for and end your turn, with the run on the plan.
-   In hosted chat, resume when Dipper reports the result. In developer chat on the Mac,
-   check once when asked for an update. Never poll or promise automatic follow-up there.
+   Resume when Dipper reports the result. Never poll.
    If the draft is still pending, use `draft.list`, `draft.get`, and `draft.check.get` to
    recover the draft and its check, and verify the version. After a dbt publish, wait for the
    build from the publish result to succeed before using that table in another model or a cube

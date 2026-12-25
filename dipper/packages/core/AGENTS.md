@@ -30,9 +30,8 @@ rules apply here too.
 - `access/` owns people, groups, invites, and tokens. `events/` and `terms/` read and edit the
   client's events and business terms, and `geo/` holds the place cubes a new
   client starts with. `home/` owns pins, metric tiles, and their mirror.
-- `home/offers.ts` is the catalog behind Home's list of things to do. A pull request that adds
-  something people would want to try adds a dated thing to it, by the steps written on
-  `HOME_THINGS` there.
+- `home/steps.ts` holds the first steps and the news that Home and Help show. A pull request that
+  adds something people would want to try adds a dated entry to `NEWS` there.
 - `ai/` holds the AI providers and models an admin sets: `settings-file.ts` (what
   `dipper.config.yaml` says of them), `keys.ts` (keys at rest), `catalog.ts` (a provider's own list
   of models), and `guarded-fetch.ts`, which every request to an address an admin can set goes

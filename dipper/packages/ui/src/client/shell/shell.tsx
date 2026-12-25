@@ -41,6 +41,7 @@ const SEARCH_PAGES: readonly (readonly [TopPageId, string, readonly string[]])[]
   ["apps", "Browse apps", ["all apps"]],
   ["metrics", "Browse metrics", ["definitions"]],
   ["settings", "Open settings", ["preferences", "account"]],
+  ["help", "Open help", ["docs", "what's new"]],
 ];
 
 /** The pages search opens, at the addresses `view.open` gives (concept/interface.md). */

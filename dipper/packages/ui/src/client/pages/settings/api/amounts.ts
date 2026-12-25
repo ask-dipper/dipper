@@ -1,6 +1,6 @@
 // How the page writes and reads money, prices, and sizes. Amounts are US dollars.
+import { usd } from "../../../data/format.ts";
 
-const USD = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const SMALL = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
@@ -10,9 +10,6 @@ const sizeWith = (maximumFractionDigits: number): Intl.NumberFormat =>
   new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits });
 const THOUSANDS = sizeWith(0);
 const MILLIONS = sizeWith(1);
-
-/** An amount spent or allowed, such as $62.50. */
-export const usd = (amount: number): string => USD.format(amount);
 
 /** A cost that may be a fraction of a cent, such as $0.00042. */
 export const tinyUsd = (amount: number): string =>

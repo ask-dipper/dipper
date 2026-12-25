@@ -33,7 +33,8 @@ Open your account menu in the top right corner and choose **Settings**:
   for local tools like Claude Code and [the `dipper` command in CI](terminal.md), or revoke tokens you no longer need. Each
   token is shown only once when you choose **Make token**, and can only read
   data you already have access to.
-- **Apps and devices:** See the apps you let act as you, such as Claude, and the
+- **Apps and devices:** Copy the address that
+  [connects Dipper to Claude or ChatGPT](external-chat.md). See the apps you let act as you and the
   browsers and command lines you're signed in on. Choose **Disconnect** or
   **Sign out** to end one at once, for example after losing a laptop.
 - **MCP sign-ins:** Sign in as yourself to the outside services your workspace

@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 // The first release check in concept/spreadsheets.md. Only the AI model is scripted.
 // All values come from Acme's real Cube and the grid, including the viewer's copy.
 import { cp, readFile, writeFile } from "node:fs/promises";

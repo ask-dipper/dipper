@@ -15,7 +15,7 @@ const SIZES: Record<Exclude<HomeAddition, { target: string }>["kind"], Dimension
   note: { size: [2, 2], min: [2, 1], max: [4, 4] },
   bird: { size: [2, 2], min: [2, 2], max: [4, 3] },
   chats: { size: [4, 2], min: [3, 2], max: [6, 5] },
-  tips: { size: [4, 1], min: [3, 1], max: [6, 3] },
+  tips: { size: [4, 3], min: [3, 1], max: [6, 6] },
   recents: { size: [4, 1], min: [2, 1], max: [8, 2] },
   ask: { size: [4, 1], min: [3, 1], max: [8, 2] },
   fresh: { size: [3, 1], min: [2, 1], max: [4, 1] },

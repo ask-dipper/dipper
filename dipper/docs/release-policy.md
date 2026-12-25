@@ -59,10 +59,9 @@ An entry for a breaking change starts with "Breaking:". Make breaking changes di
 the upgrade step; don't keep the old shape working beside the new one.
 
 When the change is something people would want to try, the same pull request also adds it to
-Home's list of things to do, so the release that ships it tells people about it: a thing in
-`HOME_THINGS` in `packages/core/src/home/offers.ts`, with the day the pull request merges as
-`added`. The steps are written on `HOME_THINGS`. A fix, or a change to something already listed,
-adds nothing there.
+"New in Dipper", which Home and Help show for 30 days: an entry in `NEWS` in
+`packages/core/src/home/steps.ts`, with the day the pull request merges as `added`. A fix, or a
+change to something already listed, adds nothing there.
 
 `pnpm check:changelog` checks part of this against `main`, and in CI against the last push that
 passed: a change to a command's role, effects, or input or output schema, or to the files `pnpm

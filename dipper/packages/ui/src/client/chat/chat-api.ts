@@ -73,10 +73,7 @@ export interface ChatApi extends Pick<
   /** Whether there is a chat, why not, and what a new conversation can have. */
   readonly status: () => Promise<ChatStatus>;
   readonly list: () => Promise<ConversationSummary[]>;
-  readonly create: (options?: {
-    readonly model?: string;
-    readonly approval?: ApprovalMode;
-  }) => Promise<ConversationSummary>;
+  readonly create: (options?: { readonly approval?: ApprovalMode }) => Promise<ConversationSummary>;
   readonly change: (id: string, setting: ConversationSetting) => Promise<void>;
   readonly get: (id: string, signal?: AbortSignal) => Promise<ConversationDetail>;
   /** One shown answer from a conversation, for its standalone PNG page. */

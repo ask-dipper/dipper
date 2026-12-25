@@ -6,7 +6,6 @@ import type { CustomAppStateStore } from "./apps/custom/state-store.ts";
 import type { FeedbackStore } from "./feedback/feedback.ts";
 import type { HomeDeskStore } from "./home/desk-store.ts";
 import type { HomeMirror } from "./home/mirror/store.ts";
-import type { HomeOfferStore } from "./home/offer-store.ts";
 import type { McpChoiceStore } from "./mcp/choices.ts";
 import type { McpVault } from "./mcp/vault.ts";
 import type { RoutineStore } from "./routines/store.ts";
@@ -20,8 +19,6 @@ export interface CommandStores {
   readonly usage: UsageLog;
   /** A person's Home layout, including their pins, metrics and date choices. */
   readonly homeDesks: HomeDeskStore;
-  /** What each person did with Home's things to do (concept/interface.md#things-to-do). */
-  readonly homeOffers: HomeOfferStore;
   /** Home's number tiles as Cube last answered them. Unset where the process keeps none. */
   readonly homeMirror?: HomeMirror | undefined;
   /** Each agent run's AI model use and cost (concept/models-and-usage.md#measuring-use). */

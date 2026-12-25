@@ -24,9 +24,6 @@ export const lineText = (line: string | Kept): string =>
 export const isShort = (line: string | Kept, index: number): boolean =>
   index === 0 || typeof line !== "string";
 
-export const WORKSPACE = `In developer chat on the Mac, Dipper won't report back when a run ends. Say what started and that the person can ask for an update. Never promise to resume automatically. When asked, read run.get once for a run or draft.check.get for a draft check.
-Routines can't post here. For a follow-up, offer a new workspace chat and omit conversation from routine.create.`;
-
 export const HOSTED = `Dipper says when a run you start ends. Say what started and what you'll do when it ends, then end your turn. Don't ask the person to check back. When Dipper reports the result, continue without waiting to be asked.
 For a one-off routine, use conversation "current" for this chat or omit it for a new one.`;
 

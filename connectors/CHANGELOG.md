@@ -14,6 +14,13 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- The code that moved raw tables from the names releases before 2.1 used is gone.
+  Nothing has used it since 7.0.0. Loads, dbt builds and checks no longer look for
+  old names first, and `raw_upgrade` only adds newly declared columns
+  ([ADR 0106](docs/adrs/0106-keep-no-raw-schema-migration-code.md)). The setting
+  `ANALYTICS_MIGRATION_STATUS_FILE` no longer exists. After the upgrade,
+  `raw_upgrade` runs once for each source by itself. Upgrade step: none.
+
 - A MotherDuck client now keeps its lake as a DuckLake client does. MotherDuck
   keeps, and bills for, every snapshot until told to expire it, so the nightly
   `lake_maintenance` and `lake_compaction` jobs now run there too.
