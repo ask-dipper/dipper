@@ -74,7 +74,7 @@ Anyone can write a personal skill in chat. Admins and developers manage publishe
 
 ## Trust
 
-The agent uses personal skills only on explicit request. The steps of any skill rank below Dipper’s own prompt sections. It can't turn off the [untrusted-content rules](agent-runtime.md#untrusted-content): text the skill tells the agent to read, such as a sheet or a web page, is still data. Writes a skill asks for still go to drafts and approvals ([edit lifecycle](edit-lifecycle.md)).
+The agent uses personal skills only on explicit request. Renaming a metric changes its name in everyone's personal skills, without showing them to the person renaming, and a skill waiting for review has to be opened again before it is approved. The steps of any skill rank below Dipper’s own prompt sections. It can't turn off the [untrusted-content rules](agent-runtime.md#untrusted-content): text the skill tells the agent to read, such as a sheet or a web page, is still data. Writes a skill asks for still go to drafts and approvals ([edit lifecycle](edit-lifecycle.md)).
 
 ## Built-in skills
 

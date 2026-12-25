@@ -159,13 +159,17 @@ export function canRun(
   skill: Pick<Skill, "disabled" | "groups" | "audience">,
   person: Person,
 ): boolean {
-  const { groups } = skill;
-  const allowed =
-    groups === undefined || policyNamesOf(person).some((name) => groups.includes(name));
+  return skill.disabled !== true && isFor(skill, person);
+}
+
+/** Whether the skill is for the person, switched on or not. */
+export function isFor(
+  { groups, audience }: Pick<Skill, "groups" | "audience">,
+  person: Person,
+): boolean {
   return (
-    skill.disabled !== true &&
-    allowed &&
-    (skill.audience === undefined || inAudience(skill.audience, person))
+    (groups === undefined || policyNamesOf(person).some((name) => groups.includes(name))) &&
+    (audience === undefined || inAudience(audience, person))
   );
 }
 

@@ -8,7 +8,7 @@ import {
   type Look,
   type MentionKind,
 } from "@dipper/core/browser";
-import { UserRoundIcon, LayoutPanelTopIcon, BookOpenIcon, FileTextIcon } from "lucide-react";
+import { UserRoundIcon, LayoutPanelTopIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { MetricIcon } from "../components/metric-icon.tsx";
@@ -19,8 +19,6 @@ import { PAGE_ICONS } from "../navigation/pages.ts";
 const PLAIN = "text-fg-3";
 const PLAIN_ICONS = {
   person: UserRoundIcon,
-  context: BookOpenIcon,
-  note: FileTextIcon,
   component: LayoutPanelTopIcon,
 };
 
@@ -66,8 +64,6 @@ export function MentionIcon({ kind, id, className = "size-4" }: MentionIconProps
     case "page":
       return pageIcon(id, box);
     case "person":
-    case "context":
-    case "note":
     case "component": {
       const Icon = PLAIN_ICONS[kind];
       return <Icon aria-hidden className={cn(box, PLAIN)} />;
