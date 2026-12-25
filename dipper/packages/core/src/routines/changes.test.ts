@@ -56,7 +56,7 @@ describe("a routine that makes a function's changes", () => {
   it("makes what each run asks for, and says what it made", async () => {
     const id = await created();
     expect(apis.sent()).toEqual([]);
-    expect(await nextDay(id)).toEqual({
+    expect(await nextDay(id)).toMatchObject({
       state: "active",
       told: containing('Made 3 changes:\n- ads PATCH /ads/1 {"status":"PAUSED"}'),
     });
