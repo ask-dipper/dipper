@@ -14,6 +14,9 @@ export const runHere: Run = async (program, ...args) =>
 
 const LEAST_FREE_GB = 10;
 
+/** Services that do one job and leave. Any other that has exited is down, even with code 0. */
+const ONE_SHOT = new Set(["permissions"]);
+
 const lines = (text: string): readonly string[] => text.split("\n").filter((line) => line !== "");
 
 const ofProject = (project: string): readonly string[] => [
@@ -30,9 +33,10 @@ export async function containers(run: Run, project: string, what: string): Promi
   }
   const down = all
     .map((line) => line.split("\t"))
-    // A container that did one job and left, such as permissions, exits with 0.
-    .filter(([, state, status = ""]) =>
-      state === "running" ? /unhealthy|starting/u.test(status) : !status.startsWith("Exited (0)"),
+    .filter(([service = "", state, status = ""]) =>
+      state === "running"
+        ? /unhealthy|starting/u.test(status)
+        : !(ONE_SHOT.has(service) && status.startsWith("Exited (0)")),
     )
     .map(([service = "", , status = ""]) => `${service} (${status})`);
   return down.length === 0

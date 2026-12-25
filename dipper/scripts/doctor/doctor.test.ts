@@ -23,12 +23,23 @@ interface Fake {
 function dagster({ jobs = {}, runs = [], stopped, broken, slow = 0 }: Fake) {
   let now = NOW * 1000;
   let looks = 0;
+  const canceled: string[] = [];
+  const launched: string[] = [];
   const names = ["ingestion", "transformations"];
   const seen = new Map<string, number>();
   const reply = (query: string, variables: unknown): unknown => {
     if (query.includes("launchRun")) {
       const location = names.find((name) => JSON.stringify(variables).includes(name)) ?? "";
+      launched.push(location);
       return { launchRun: { __typename: "LaunchRunSuccess", run: { runId: location } } };
+    }
+    if (query.includes("terminateRun")) {
+      canceled.push(names.find((name) => JSON.stringify(variables).includes(name)) ?? "");
+      return { terminateRun: { __typename: "TerminateRunSuccess" } };
+    }
+    if (query.includes("DoctorActive")) {
+      const active = runs.filter(([, status]) => status === "STARTED");
+      return { runsOrError: { results: active.map(([jobName]) => ({ jobName })) } };
     }
     if (query.includes("runOrError")) {
       const location = names.find((name) => JSON.stringify(variables).includes(name)) ?? "";
@@ -42,7 +53,7 @@ function dagster({ jobs = {}, runs = [], stopped, broken, slow = 0 }: Fake) {
     return {
       instance: {
         daemonHealth: {
-          allDaemonStatuses: ["SCHEDULER", "SENSOR"].map((daemonType) => ({
+          allDaemonStatuses: ["SCHEDULER", "QUEUED_RUN_COORDINATOR"].map((daemonType) => ({
             daemonType,
             healthy: daemonType !== stopped,
             required: true,
@@ -85,7 +96,7 @@ function dagster({ jobs = {}, runs = [], stopped, broken, slow = 0 }: Fake) {
       return Promise.resolve();
     },
   };
-  return { ask, clock };
+  return { ask, clock, canceled, launched };
 }
 
 const levels = async (fake: Fake) => {
@@ -113,10 +124,31 @@ describe("Dagster", () => {
     ]);
   });
 
-  test("is unsure, not broken, while the test job waits behind other jobs", async () => {
-    expect(await levels({ jobs: { transformations: ["QUEUED"] } })).toMatchObject([
-      { level: "unsure" },
-    ]);
+  test("is unsure when other jobs hold the queue, and leaves no test job behind", async () => {
+    const { ask, clock, canceled } = dagster({
+      jobs: { transformations: ["QUEUED"] },
+      runs: [["shopify_load", "STARTED", 1]],
+    });
+    const found = await jobsStart(ask, clock);
+    expect(found.map(({ level }) => level)).toEqual(["ok", "ok", "unsure"]);
+    expect(canceled).toEqual(["transformations"]);
+  });
+
+  test("has a problem when nothing takes the test job from an empty queue", async () => {
+    expect(await levels({ jobs: { ingestion: ["QUEUED"] } })).toMatchObject([{ level: "problem" }]);
+  });
+
+  test("counts the time a test job takes from when it leaves the queue", async () => {
+    const queued = Array.from({ length: 175 }, () => "QUEUED");
+    const slow = [...queued, ...Array.from({ length: 30 }, () => "STARTING"), "SUCCESS"];
+    expect(await levels({ jobs: { ingestion: slow } })).toEqual([]);
+    expect(await levels({ jobs: { ingestion: ["STARTED"] } })).toEqual([]);
+  });
+
+  test("starts no test job while Dagster's background work is stopped", async () => {
+    const { ask, clock, launched } = dagster({ stopped: "QUEUED_RUN_COORDINATOR" });
+    expect((await jobsStart(ask, clock)).map(({ level }) => level)).toEqual(["problem"]);
+    expect(launched).toEqual([]);
   });
 
   test("names each job whose newest finished run failed this week", async () => {
@@ -128,6 +160,7 @@ describe("Dagster", () => {
         ["shopify_load", "FAILURE", 3],
         ["removed_load", "FAILURE", 24 * 30],
         ["scaffold_check", "FAILURE", 1],
+        ["dbt_check", "FAILURE", 1],
       ],
     });
     expect(found?.text).toContain("failed for: squarespace_load.");
@@ -145,7 +178,7 @@ describe("Dagster", () => {
 
   test("says after a restart only whether jobs start, not what failed before it", async () => {
     const { ask, clock } = dagster({ runs: [["shopify_load", "FAILURE", 1]] });
-    expect((await jobsStart(ask, clock)).map(({ level }) => level)).toEqual(["ok", "ok"]);
+    expect((await jobsStart(ask, clock)).map(({ level }) => level)).toEqual(["ok", "ok", "ok"]);
   });
 });
 
@@ -159,6 +192,7 @@ describe("the machine", () => {
     ["ok", "cube\trunning\tUp 4 hours (healthy)\npermissions\texited\tExited (0) 4 hours ago"],
     ["ok", "smokescreen\trunning\tUp 4 hours"],
     ["problem", "cube\trunning\tUp 4 hours (unhealthy)"],
+    ["problem", "postgres\texited\tExited (0) 2 minutes ago"],
     ["problem", "daemon\texited\tExited (1) 2 minutes ago"],
     ["problem", "daemon\trestarting\tRestarting (1) 2 seconds ago"],
     ["problem", ""],
