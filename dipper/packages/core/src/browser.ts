@@ -250,10 +250,9 @@ export {
   RoutineView,
   type RoutineGrant,
 } from "./routines/schema.ts";
-export { COMPARISONS, presetName, presetSql, type Comparison, Preset } from "./alerts/preset.ts";
+export { COMPARISONS, presetName, type Comparison, Preset } from "./alerts/preset.ts";
 export { cronOf, CRON_DAYS, PlainSchedule } from "./schedule/plain.ts";
 export { clockTime } from "./schedule/clock.ts";
-export { loadScheduleInWords } from "./schedule/load-words.ts";
 export { RecentApp } from "./usage/events.ts";
 export { UsageStatus, type UsageLimitsInput } from "./usage/status.ts";
 export { ConnectorsVersion, StackInfo, ToolkitRelease } from "./toolkit/schema.ts";

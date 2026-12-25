@@ -39,7 +39,7 @@ Every alert uses one mechanism: a Cube query, then one `SELECT` over its rows.
         FROM (SELECT net_revenue FROM result ORDER BY day DESC OFFSET 1)) AS past
   ```
 
-- **Presets write the SQL.** "Goes above", "falls below", and "reaches" a threshold need no SQL. `alert.create`, `alert.update`, and `alert.preview` take one as `preset`, with the measure, comparison, and threshold, and write the `SELECT`. The alert form sends a preset too, and shows its `SELECT` under "Advanced" to open and change. A value that is missing, as for a period with no rows, is never past its threshold.
+- **Presets write the SQL.** "Goes above", "falls below", and "reaches" a threshold need no SQL. `alert.create`, `alert.update`, and `alert.preview` take one as `preset`, with the measure, comparison, and threshold, and write the `SELECT`. The alert form sends a preset. When chat is available, a person can start a conversation about a custom condition or schedule from the form. Dipper asks for the details before creating the alert. A value that is missing, as for a period with no rows, is never past its threshold.
 
   ```sql
   SELECT sales_net_revenue AS value,
@@ -53,7 +53,7 @@ Every alert uses one mechanism: a Cube query, then one `SELECT` over its rows.
 
 ## From a component
 
-- "Alert me", a bell beside a component's export button, starts an alert from what the component shows. It is on a published app, for a component that reads a Cube dataset.
+- "Alert me" in a component’s actions menu starts an alert from what the component shows. It is on a published app, for a component that reads a Cube dataset.
 - The alert copies the dataset's measures and filters with the page's current input values, without the dataset's grouping, so the check reads one number for the period. It keeps a link back to the app. A later change to the app doesn't change or break the alert.
 - Relative dates stay relative: the page's date filter becomes the query's `dates`, without its comparison, so "last 7 completed days" moves with time.
 - `alert.from_dataset` works this query out, so the agent, the CLI, and the external MCP can start an alert the same way.
@@ -62,7 +62,7 @@ Every alert uses one mechanism: a Cube query, then one `SELECT` over its rows.
 ## Schedule
 
 - The schedule is a five-field cron expression, read in the client's time zone ([client config](hosting.md#repos)): minute, hour, day of the month, month, and day of the week, with lists, ranges, steps, and month and weekday names. The minute is one number, so no schedule runs more than once an hour. One Dipper can't run is refused, with the field that is wrong.
-- `alert.create` also takes hourly, daily, and weekly choices, such as `{ every: week, weekday: monday, hour: 9 }`, and writes the cron. The form offers the same choices, with the raw expression under "Advanced". The agent writes it from plain words. Every alert the commands return has its schedule in words, such as "Weekdays at 9:00 AM", and its next run. A schedule the words don't cover is shown as written.
+- `alert.create` also takes hourly, daily, and weekly choices, such as `{ every: week, weekday: monday, hour: 9 }`, and writes the cron. The form offers the same choices. For other schedules, the agent writes the expression from plain words. Every alert the commands return has its schedule in words, such as "Weekdays at 9:00 AM", and its next run. A schedule the words don't cover is shown as written.
 - **Quiet period.** The workspace sets hours when no check runs, as `alerts.quiet` in `dipper.config.yaml`. A run that falls inside it waits and runs once when the quiet period ends, however many runs were held. The alert's next run says when it will really run.
 - **No new data, no run.** A run is skipped when the [source coverage cutoff](data-stack.md#freshness) of the query's sources hasn't moved since the alert's last run that had an answer, so stale data never fires or clears an alert. A query with no coverage runs every time.
 - **Run now.** `alert.run` runs one alert at once, for its owner or a developer, whatever its schedule or quiet period and whether or not there is new data. It checks as the owner, keeps the run and who asked for it, and sends whenever the check is true, even if the owner was already told. A paused alert runs and stays paused. A developer sees whether the check was true and whether the message went out, never the row it read. It can deliver to Inbox on a stack without email.
