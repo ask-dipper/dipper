@@ -47,11 +47,10 @@ import { useListedMetrics } from "../components/metric-card.tsx";
 import { choicesIn, vocabularyOf, type Choices, type Meaning } from "./names.ts";
 import { runSkill, slashOptions, slashTyped, startsNew, type SlashOption } from "./skills.ts";
 import { useAttachments } from "./use-attachments.ts";
-import { ThinkingPicker } from "./thinking-picker.tsx";
 import { FloatingSuggestions } from "./floating-suggestions.tsx";
 import { useMenu, type Key } from "./use-menu.ts";
 import { ModelPicker } from "./model-picker.tsx";
-import type { ModelControl, ThinkingControl } from "./chat-controller.ts";
+import type { ModelControl } from "./chat-controller.ts";
 
 interface AskBoxProps {
   /** Let the editor's menus escape a scrolling widget. */
@@ -75,9 +74,7 @@ interface AskBoxProps {
   readonly focusOn?: string | undefined;
   /** Escape in the box with no menu open over it, which takes the keyboard out of the box. */
   readonly onEscape?: (() => void) | undefined;
-  /** Thinking level picker, shown in the box's toolbar when the AI model supports choices. */
   readonly model?: ModelControl | undefined;
-  readonly thinking?: ThinkingControl | undefined;
 }
 
 /** Takes the images and CSV files among pasted or dropped files. True when it took any. */
@@ -476,7 +473,6 @@ interface AskInputRowProps {
   readonly onSend: () => void;
   readonly onStop: (() => void) | undefined;
   readonly model: ModelControl | undefined;
-  readonly thinking: ThinkingControl | undefined;
 }
 
 function AskInputRow({
@@ -486,9 +482,8 @@ function AskInputRow({
   onSend,
   onStop,
   model,
-  thinking,
 }: AskInputRowProps): ReactNode {
-  const withToolbar = model !== undefined || thinking !== undefined;
+  const withToolbar = model !== undefined;
   return (
     <div className={withToolbar ? "flex min-w-0 flex-col" : "flex min-w-0 items-end gap-2"}>
       <EditorContent
@@ -504,8 +499,7 @@ function AskInputRow({
       >
         {withToolbar ? (
           <div className="flex min-w-0 items-center">
-            {model && <ModelPicker {...model} />}
-            {thinking && <ThinkingPicker {...thinking} />}
+            <ModelPicker {...model} />
           </div>
         ) : null}
         <div className="flex items-center gap-2">
@@ -586,7 +580,6 @@ export function AskBox(props: AskBoxProps): ReactNode {
         onSend={send}
         onStop={onStop}
         model={props.model}
-        thinking={props.thinking}
       />
     </div>
   );

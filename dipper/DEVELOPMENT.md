@@ -125,13 +125,6 @@ A stack connected to Dagster shows its own runs instead.
 
 ### CLI, chat and hosting
 
-When local chat uses Codex through `DIPPER_PI_AUTH_FILE`, a Developer can click the bolt in the
-chat header to turn on **Fast**. It requests priority service for that conversation until turned
-off, including after reopening the chat. New conversations start at Standard. Priority may use more
-of the Codex allowance. Set `DIPPER_ULTRAFAST=1` to add **Ultrafast** as a third speed on the AI
-models OpenAI serves at it; it is off by default, since a Codex plan without Ultrafast answers at
-Standard without saying so.
-
 Run `pnpm dipper --help` to find a command by task, `pnpm dipper help app` to browse app commands,
  or `pnpm dipper help app.publish` to see the input for one command. `pnpm dipper help --all`
 lists every workspace command the CLI offers. Exact help shows what the command changes, who can
@@ -195,7 +188,7 @@ Codex subscription you control. From this checkout on your Mac, run
 `pnpm support https://workspace.example.org --as dev@example.org`. This installs a local
 Chrome native messaging host for that workspace and writes an unpacked extension. It uses
 your existing Pi login. The default model is `gpt-6.2-sol`. Check `pi --list-models` for availability.
-Use `--model` to start with Astra instead. If you specify another model, Pi uses it only when neither Sol nor Astra is compatible and available. In the PI tab, choose a model beside the thinking level before sending the first message. The menu offers GPT 6.2 Sol (High thinking) and GPT 6.3 Astra (Low thinking) when available and compatible with the initial model’s image support. Selecting a model resets thinking to the listed level when supported, or the model’s own default otherwise. You can change it before sending. Your plan may limit access. The browser remembers your choice for new chats on this workspace. Each chat keeps its original model; you can still change its thinking level.
+Use `--model` to start with Astra instead. If you specify another model, Pi uses it only when neither Sol nor Astra is compatible and available. In the PI tab, choose a model before sending the first message. The menu offers GPT 6.2 Sol and GPT 6.3 Astra when available and compatible with the initial model’s image support. Your plan may limit access. The browser remembers the choice for new chats on this workspace. Each chat keeps its original model.
 
 1. In regular Google Chrome, open `chrome://extensions`, turn on Developer mode and choose
    **Load unpacked**. Select the **Dipper Pi** folder printed by the command. Pin Dipper Pi.

@@ -14,9 +14,8 @@ function PendingAskBox({
   placeholder,
   context,
   model,
-  thinking,
 }: ComponentProps<typeof LoadedAskBox>): ReactNode {
-  const withToolbar = model !== undefined || thinking !== undefined;
+  const withToolbar = model !== undefined;
   return (
     <div
       aria-busy="true"

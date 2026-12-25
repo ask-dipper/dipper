@@ -266,7 +266,6 @@ const WORDS: Readonly<Record<string, Words>> = {
   ],
   "source.table.empty.status": ["Checked an emptied table", "Checking an emptied table"],
   "source.data.remove": ["Started deleting a source's data", "Starting to delete a source's data"],
-  "source.schedule.add": ["Gave a source a schedule", "Giving a source a schedule"],
   "source.pipe.draft": ["Saved a pipe's draft", "Saving a pipe's draft"],
   "source.pipe.test": ["Tried a pipe's code offline", "Trying a pipe's code offline"],
   "source.pipe.list": ["Read the published pipes", "Reading the published pipes"],

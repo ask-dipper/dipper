@@ -369,7 +369,7 @@ _Avoid_: suggestion
 ## Agent
 
 **Thinking level**:
-How much reasoning the AI model uses before it answers. Anyone can choose a supported level for their conversation. This is separate from Speed. The agent can change it until the person's next message, unless the person chose it.
+How much reasoning the AI model uses before it answers. The workspace sets defaults for the regular and fast models. The agent can adjust the level for the rest of a turn.
 
 **Primary model**:
 The AI model a client's conversations run on. The app calls it the regular model.
@@ -377,7 +377,7 @@ _Avoid_: default model, which is the one Dipper uses when nobody chose
 
 **Fast model**:
 A client's cheaper AI model. It writes dynamic summaries, and answers conversations whose first message routing judged simple.
-_Avoid_: small model, cheap model (as a name); Fast, which is a Speed
+_Avoid_: small model, cheap model (as a name)
 
 **Routing**:
 Choosing, on the first message of a new conversation, whether it runs on the primary or the fast model. The choice holds for the conversation.
@@ -394,8 +394,6 @@ _Avoid_: server key, default key
 What the host keys may cost in a month, set by the host in `DIPPER_AI_HOST_LIMIT`. No command or page changes it. It is separate from the workspace's spending limit.
 _Avoid_: ceiling, workspace limit
 
-**Speed**:
-How soon a Developer asks the provider to answer a conversation on local Codex: Standard, Fast (the provider’s priority service), or Ultrafast on the models that offer it where `DIPPER_ULTRAFAST` turns it on. It does not change the thinking level, switch models, or bypass usage caps.
 
 **Command set**:
 Some command groups and the agent's rules for them, such as the app commands with the rules for changing an app. Each set is its own section of the prompt.

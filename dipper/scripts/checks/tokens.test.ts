@@ -43,10 +43,9 @@ describe("a class", () => {
   });
 
   test("that names no token is found, since it draws nothing", () => {
-    expect(code('<p className="flex rounded-panel text-fg" />')).toEqual([
-      "1: rounded-panel",
-      "1: text-fg",
-    ]);
+    expect(
+      code('<p className="flex rounded-panel text-fg hover:outline-border-strong" />'),
+    ).toEqual(["1: rounded-panel", "1: text-fg", "1: hover:outline-border-strong"]);
   });
 
   test("that takes its look from a token passes, as do a circle and a share of a color", () => {

@@ -81,17 +81,12 @@ function cadenceFor(preset: Preset, asked: string | undefined): string | undefin
   return chosen;
 }
 
-/** A first schedule, as client.yaml holds it. */
-export interface ScheduleBlock {
-  readonly refresh: string;
-}
-
 /** The source's block in client.yaml: its settings, schedule, and history start, or null for none. */
 export function blockOf(preset: Preset, turning: Turning): Record<string, unknown> | null {
   const cadence = cadenceFor(preset, turning.cadence);
   const block: Record<string, unknown> = { ...otherSettings(preset, turning.settings) };
   if (preset.settings.includes("schedule") && cadence !== undefined) {
-    block["schedule"] = { refresh: cadence } satisfies ScheduleBlock;
+    block["schedule"] = { refresh: cadence };
   }
   if (turning.historyStart !== undefined) {
     if (!preset.settings.includes("history_start")) {

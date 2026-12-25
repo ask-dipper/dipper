@@ -10,7 +10,7 @@ import { COVERAGE_RELATION } from "../cube/built-in.ts";
 import { startables } from "../dagster/jobs.ts";
 import { CHECK_JOB, RULES_JOB } from "../loads/dbt-checks.ts";
 import { CommandError } from "../errors.ts";
-import { intervalOf, minutesBetween } from "../loads/cadence.ts";
+import { intervalOf, minutesBetween, runsAt } from "../loads/cadence.ts";
 import { baseWindow } from "../loads/calendar.ts";
 import {
   DROPS,
@@ -26,7 +26,6 @@ import { checkDataset, PIPE_CHECK_JOB } from "../loads/pipe-checks.ts";
 import { pipeLoad } from "../pipes/turn-on.ts";
 import { canMoveLake, readLibrary, trimWarnings } from "../toolkit/library.ts";
 import type { SourceSetup } from "../config.ts";
-import { runsAt } from "../loads/schedule-observation.ts";
 import { KEY_CHECKS, keyCheckSettings } from "../sources/key-check.ts";
 import { sheetTabs } from "../sources/sheet-tabs.ts";
 import { byVersion } from "../toolkit/releases.ts";

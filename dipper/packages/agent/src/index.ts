@@ -111,8 +111,6 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
     models: live.models,
     live,
     ...live.now(),
-    localCodex,
-    ultrafast: config.ultrafast === true,
     hostLimitUsd: hostLimitUsd(aiHost),
     heldLimitUsd: async () => heldLimitUsd({ aiKeys: keys, aiHost }),
     contextOf: contextOf ?? (async (email) => contextFor(config, email, { name: "chat" })),

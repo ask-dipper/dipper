@@ -191,7 +191,7 @@ function inProp(node: ts.Node): Problem[] {
 
 /** A name that asks for a color, a size, a corner or a shadow, and isn't a CSS property's own. */
 const LOOK =
-  /^(?:[\w-]+:)*(?:bg|text|border|fill|stroke|rounded|shadow|ring)-(?!opacity|width|color|radius)[a-z][\w-]*[a-z\d]$/;
+  /^(?:[\w-]+:)*(?:bg|text|border|fill|stroke|rounded|shadow|ring|outline|divide|decoration|caret|accent|placeholder|from|via|to)-(?!opacity|width|color|radius)[a-z][\w-]*[a-z\d]$/;
 
 /** What the classes in a string write out, and those that name nothing. */
 function inClasses(words: readonly string[], readClass: ReadClass): Problem[] {

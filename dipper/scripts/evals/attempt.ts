@@ -127,7 +127,7 @@ async function run(
   }
 }
 function effective(agent: Agent): Attempt["effective"] & string {
-  return agent.thinking()?.default ?? "unsupported";
+  return agent.effectiveThinking() ?? "unsupported";
 }
 function selectedCase(plan: Prepared, job: Job) {
   const c = plan.selected.get(job.case);
