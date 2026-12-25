@@ -1,0 +1,35 @@
+# Work
+
+One record of everything that changes something, waits, is started by a schedule, or is a step of a workflow. An ordinary query, check or draft edit isn't kept.
+
+Each piece of work is a [run](../GLOSSARY.md): one task, its input, who it runs as, and where it stands. Dipper takes a run that is due, moves it one step, saves, and lets go. A wait of a week holds no connection, timer or process.
+
+Git keeps what Dipper does: apps, metrics, functions, workflows and `access.yaml`. This keeps what was done. It holds no copy of a definition and no list of people.
+
+## A yes
+
+- A change shows what it would do, then waits. Only the person it runs as can say yes. An agent, a script or a schedule never can.
+- **A yes is for exactly what was shown.** When the target has changed by the time the change begins, nothing runs and the person is asked again.
+- Work can run as someone other than whoever asked for it. It then waits for that person's own yes, even to read, and keeps who asked.
+- Where a setting lets a change go ahead unasked, such as an approval mode, the log says which.
+
+## Access
+
+A person's access is read from `access.yaml` when the work starts, at the yes, and before each step. When they lose it partway, the work waits and says so. An admin with access of their own can take it over or stop it. A yes the earlier person gave doesn't count for the admin.
+
+## When something goes wrong
+
+- Two processes never do the same step. One that goes quiet for a minute has its work taken from it.
+- Work that changed nothing is tried again, five times at most, and so is a change marked safe to repeat.
+- **Any other change that was cut off has an unknown outcome.** Dipper never repeats it by itself. A person looks, then says whether it happened, or tries it again, which asks again.
+- A process takes only work it knows how to do. The CLI, which has no chat agent, leaves the agent's work alone.
+
+## The log
+
+Every start, question, yes, no, change, retry, takeover and end adds a line, saved together with what it describes. A line is never changed or removed. The one exception is its words, which go when a person deletes the thread, chat or routine the work came from.
+
+Finished work is deleted after 365 days, with its input and result. Its log stays for the contract term ([retention](privacy-and-retention.md)).
+
+## Who can see it
+
+Whoever it runs as and whoever asked for it. Only the person it runs as sees its result, which can hold data the other can't open. Admins see its task, person, state and times.

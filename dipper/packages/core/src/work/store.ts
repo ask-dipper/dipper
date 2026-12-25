@@ -1,0 +1,127 @@
+// Where runs and their log are kept, and a store that lasts as long as its process.
+import { isOver, type Line, type Run } from "./schema.ts";
+
+/** What one save does: runs as they are now, runs to add, and what happened. */
+export interface Save {
+  readonly put?: readonly Run[];
+  /** Skipped where the id is already there. */
+  readonly add?: readonly Run[];
+  readonly lines: readonly Line[];
+}
+
+interface Claim {
+  /** Only what this process knows how to do. */
+  readonly tasks: readonly string[];
+  readonly now: string;
+  readonly holder: string;
+  readonly lease: string;
+}
+
+export interface WorkStore {
+  /** Adds a run and its first line. False when the id is already there. */
+  readonly add: (run: Run, line: Line) => Promise<boolean>;
+  readonly read: (id: string) => Promise<Run | undefined>;
+  /** The runs it started, oldest first. */
+  readonly children: (id: string) => Promise<readonly Run[]>;
+  /** What happened to a run, oldest first. */
+  readonly lines: (id: string) => Promise<readonly Line[]>;
+  /** Takes the run that has been due longest. No two callers get the same one. */
+  readonly claim: (claim: Claim) => Promise<Run | undefined>;
+  /** The runs whose process went quiet. */
+  readonly cut: (tasks: readonly string[], now: string) => Promise<readonly Run[]>;
+  /** Keeps a claim for longer, while its process still has it. */
+  readonly renew: (id: string, holder: string, lease: string) => Promise<void>;
+  /**
+   * Reads these runs and saves what `work` makes of them, all or nothing, with nobody else
+   * changing them meanwhile. False, having saved nothing, when `work` gives undefined.
+   */
+  readonly change: (
+    ids: readonly string[],
+    work: (runs: ReadonlyMap<string, Run>) => Save | undefined,
+  ) => Promise<boolean>;
+  /** Deletes runs that ended before this. Their log stays. Resolves with how many. */
+  readonly forget: (before: string) => Promise<number>;
+}
+
+const isDue = (run: Run, { tasks, now }: Claim): boolean =>
+  (run.state === "ready" || run.state === "waiting") &&
+  run.due !== null &&
+  run.due <= now &&
+  tasks.includes(run.task);
+
+type Kept = Map<string, Run>;
+
+function take(runs: Kept, claim: Claim): Run | undefined {
+  const [next] = [...runs.values()]
+    .filter((run) => isDue(run, claim))
+    .toSorted((a, b) => (a.due ?? "").localeCompare(b.due ?? ""));
+  if (next === undefined) {
+    return undefined;
+  }
+  const { holder, lease } = claim;
+  const run: Run = { ...next, state: "running", holder, lease, poked: false };
+  runs.set(run.id, run);
+  return structuredClone(run);
+}
+
+function forget(runs: Kept, before: string): number {
+  const open = (id: string | null): boolean => {
+    const parent = id === null ? undefined : runs.get(id);
+    return parent !== undefined && !isOver(parent);
+  };
+  const old = [...runs.values()].filter(
+    ({ ended, parent }) => ended !== null && ended < before && !open(parent),
+  );
+  for (const { id } of old) {
+    runs.delete(id);
+  }
+  return old.length;
+}
+
+/** Runs kept in memory, for a server with no database, and for tests. */
+export function memoryWork(): WorkStore {
+  const runs: Kept = new Map();
+  const log: Line[] = [];
+  const save = ({ put = [], add = [], lines }: Save): void => {
+    for (const run of [...put, ...add.filter(({ id }) => !runs.has(id))]) {
+      runs.set(run.id, structuredClone(run));
+    }
+    log.push(...lines);
+  };
+  const some = async (which: (run: Run) => boolean): Promise<Run[]> =>
+    Promise.resolve(structuredClone([...runs.values()].filter(which)));
+  return {
+    add: async (run, line) => {
+      const added = !runs.has(run.id);
+      if (added) {
+        save({ add: [run], lines: [line] });
+      }
+      return Promise.resolve(added);
+    },
+    read: async (id) => Promise.resolve(structuredClone(runs.get(id))),
+    children: async (id) => some(({ parent }) => parent === id),
+    lines: async (id) => Promise.resolve(log.filter(({ run }) => run === id)),
+    claim: async (claim) => Promise.resolve(take(runs, claim)),
+    cut: async (tasks, now) =>
+      some(
+        ({ state, lease, task }) =>
+          state === "running" && lease !== null && lease < now && tasks.includes(task),
+      ),
+    renew: async (id, holder, lease) => {
+      const run = runs.get(id);
+      if (run?.holder === holder) {
+        runs.set(id, { ...run, lease });
+      }
+      return Promise.resolve();
+    },
+    change: async (ids, work) => {
+      const found = ids.flatMap((id) => structuredClone(runs.get(id)) ?? []);
+      const made = work(new Map(found.map((run) => [run.id, run])));
+      if (made !== undefined) {
+        save(made);
+      }
+      return Promise.resolve(made !== undefined);
+    },
+    forget: async (before) => Promise.resolve(forget(runs, before)),
+  };
+}

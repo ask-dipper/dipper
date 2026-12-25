@@ -13,6 +13,8 @@ import { memoryMcpChoices, sqlMcpChoices } from "./mcp/choices.ts";
 import { memoryMcpVault, sqlMcpVault } from "./mcp/vault.ts";
 import { sqlRoutines } from "./routines/sql.ts";
 import { memoryRoutines } from "./routines/store.ts";
+import { sqlWork } from "./work/sql.ts";
+import { memoryWork } from "./work/store.ts";
 import { memoryPasses } from "./schedule/pass-store.ts";
 import { sqlPasses } from "./schedule/pass-sql.ts";
 import { memoryLedger, memoryUsage } from "./usage/memory.ts";
@@ -65,6 +67,7 @@ export function memoryStores(report: Report): OpenStores {
       inbox,
       routines,
       passes: memoryPasses(),
+      work: memoryWork(),
       mcpChoices: memoryMcpChoices(),
       mcpVault: memoryMcpVault(),
       customState: memoryCustomState(),
@@ -120,6 +123,7 @@ async function sqlStores(
       inbox: sqlInbox(sql),
       routines: sqlRoutines(sql),
       passes: sqlPasses(sql),
+      work: sqlWork(sql),
       mcpChoices: sqlMcpChoices(sql),
       mcpVault: sqlMcpVault(sql),
       customState: sqlCustomState(sql),

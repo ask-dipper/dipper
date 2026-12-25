@@ -317,4 +317,42 @@ export const CHANGES: readonly (readonly Step[])[] = [
     WHERE jsonb_path_exists(data, '$.layout.items[*] ? (@.kind == "metric")')
       OR jsonb_path_exists(data, '$.layout.items[*].inside[*] ? (@.kind == "metric")')`,
   ],
+  // Work that waits, repeats or changes something (work/schema.ts), and what happened to it. A line
+  // of the log is never changed or deleted. Its words go when a person deletes what it came from.
+  [
+    `CREATE TABLE IF NOT EXISTS run (
+      id text PRIMARY KEY, task text NOT NULL, input jsonb NOT NULL,
+      person text NOT NULL, asked_by text NOT NULL, via text NOT NULL,
+      origin text, parent text, step text,
+      state text NOT NULL, due timestamptz, question jsonb, yes text, agreed text,
+      change boolean NOT NULL, passed boolean NOT NULL, began boolean NOT NULL,
+      stuck boolean NOT NULL, poked boolean NOT NULL,
+      memo jsonb, result jsonb, error text, tries integer NOT NULL,
+      holder text, lease timestamptz, created timestamptz NOT NULL, ended timestamptz,
+      seq bigserial
+    )`,
+    "CREATE INDEX IF NOT EXISTS run_due ON run (due, seq) WHERE state IN ('ready', 'waiting')",
+    "CREATE INDEX IF NOT EXISTS run_lease ON run (lease) WHERE state = 'running'",
+    "CREATE INDEX IF NOT EXISTS run_parent ON run (parent, seq) WHERE parent IS NOT NULL",
+    "CREATE INDEX IF NOT EXISTS run_origin ON run (origin) WHERE origin IS NOT NULL",
+    "CREATE INDEX IF NOT EXISTS run_ended ON run (ended) WHERE ended IS NOT NULL",
+    `CREATE TABLE IF NOT EXISTS run_log (
+      seq bigserial PRIMARY KEY, run text NOT NULL, task text NOT NULL, person text NOT NULL,
+      origin text, at timestamptz NOT NULL, what text NOT NULL, by text, via text NOT NULL,
+      shown text, seen text, target text, because text, outcome text, error text
+    )`,
+    "CREATE INDEX IF NOT EXISTS run_log_run ON run_log (run, seq)",
+    "CREATE INDEX IF NOT EXISTS run_log_origin ON run_log (origin) WHERE origin IS NOT NULL",
+    `CREATE OR REPLACE FUNCTION run_log_keeps() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      IF TG_OP = 'UPDATE' AND NEW.shown IS NULL AND NEW.target IS NULL AND NEW.error IS NULL
+        AND to_jsonb(NEW) - '{shown,target,error}'::text[]
+          = to_jsonb(OLD) - '{shown,target,error}'::text[] THEN
+        RETURN NEW;
+      END IF;
+      RAISE EXCEPTION 'The log of work is never changed.';
+    END $$`,
+    `CREATE OR REPLACE TRIGGER run_log_keeps BEFORE UPDATE OR DELETE ON run_log
+      FOR EACH ROW EXECUTE FUNCTION run_log_keeps()`,
+  ],
 ];

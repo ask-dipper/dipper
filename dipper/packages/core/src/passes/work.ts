@@ -287,7 +287,7 @@ export function passesOf(setting: Setting, alone: Alone): Readonly<Record<PassNa
     trim_builds: trimBuildsPass(setting),
     usage_rollup: rollupPass(setting),
     retention: {
-      about: "Deletes alert runs after 90 days and routine runs after 365.",
+      about: "Deletes alert runs after 90 days, and routine runs and finished work after 365.",
       everyMinutes: 1,
       run: async ({ now }) => forgetOldRuns(setting.stores, now()),
     },
