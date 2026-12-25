@@ -18,6 +18,7 @@ _DUCKDB_TYPES = {
     "bool": "boolean",
     "bigint": "bigint",
     "decimal": f"decimal({DECIMAL_PRECISION}, {DECIMAL_SCALE})",
+    "json": "json",
 }
 _SNOWFLAKE_TYPES = {
     "text": "varchar",
@@ -26,6 +27,7 @@ _SNOWFLAKE_TYPES = {
     "bool": "boolean",
     "bigint": "number(19, 0)",
     "decimal": f"number({DECIMAL_PRECISION}, {DECIMAL_SCALE})",
+    "json": "variant",
 }
 _DLT_CHILD_COLUMNS = ("_dlt_root_id", "_dlt_parent_id", "_dlt_list_idx", "_dlt_id")
 

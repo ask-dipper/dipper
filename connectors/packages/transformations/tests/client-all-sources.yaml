@@ -102,6 +102,8 @@ sources:
           window_column: time
           primary_key:
           - event_id
+  squarespace:
+    history_start: '2026-01-01'
   tiktok_ads:
     history_start: '2026-01-01'
   veracore:

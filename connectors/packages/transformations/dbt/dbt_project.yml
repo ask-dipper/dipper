@@ -87,6 +87,8 @@ models:
         +enabled: "{{ 'shopify_store_credit_transactions' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       shopify_subscriptions:
         +enabled: "{{ 'shopify_subscriptions' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      squarespace:
+        +enabled: "{{ 'squarespace' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       tiktok_ads:
         +enabled: "{{ 'tiktok_ads' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       veracore:
@@ -177,6 +179,8 @@ sources:
         +enabled: "{{ 'shopify_store_credit_transactions' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       shopify_subscriptions:
         +enabled: "{{ 'shopify_subscriptions' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      squarespace:
+        +enabled: "{{ 'squarespace' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       tiktok_ads:
         +enabled: "{{ 'tiktok_ads' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       veracore:

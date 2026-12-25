@@ -14,6 +14,19 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- New source: `squarespace` loads one Squarespace site's orders, transactions,
+  products, inventory, contacts, discounts and store pages, with a staging model
+  for each and for order lines, payments, refunds and processing fees. Orders
+  and transactions are read by the time they last changed, up to hourly.
+  Personal data and staging names follow the Shopify sources: names, addresses,
+  phone numbers, notes and checkout answers load and are marked `pii`. It is
+  built from Squarespace's published API reference and has
+  not yet read a live site
+  ([guide](packages/ingestion/docs/sources/squarespace.md)). Upgrade step: none.
+  To use it, add `squarespace.json`
+  ([credentials](packages/ingestion/docs/credentials/squarespace.md)) and list
+  `squarespace` in `client.yaml`.
+
 - A person can now check a BigQuery or Snowflake table's merge key before its
   first load. The new `bigquery_key_check` and `snowflake_key_check` jobs count
   how many rows in a range of days share a candidate `primary_key` or have a null

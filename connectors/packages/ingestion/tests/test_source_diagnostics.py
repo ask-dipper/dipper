@@ -333,6 +333,7 @@ def test_every_connector_accounts_for_provider_diagnostics() -> None:
         "okendo",
         "postscript",
         "rivo",
+        "squarespace",
         # Custom failures use status codes or local instructions.
         "extensiv",  # Sign-in status or missing token.
         "google_sheets",  # Spreadsheet access instructions.
