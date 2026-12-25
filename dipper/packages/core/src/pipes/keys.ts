@@ -9,7 +9,7 @@ import { CommandError } from "../errors.ts";
 import { settingTitle } from "../loads/titles.ts";
 import { keyStatus } from "../sources/keys.ts";
 import { CONNECTION, presetOfFile, type Preset } from "../toolkit/library.ts";
-import type { KeyField } from "../sources/schemas.ts";
+import type { KeyField } from "../toolkit/key-field.ts";
 import { sourcesOf } from "../sources/setup.ts";
 import { PipeName, type PipeDraft } from "./schema.ts";
 import { readPublished } from "./published.ts";

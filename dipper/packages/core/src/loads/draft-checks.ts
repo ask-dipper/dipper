@@ -3,20 +3,48 @@
 // draft beside the client repo's history and says whether it is still the draft's, and how the
 // draft's checks, their branch, and their scratch build go with it once it is discarded or
 // published.
-import Type, { type Static, type TProperties } from "typebox";
+import Type, { type Static, type TProperties, type TSchema } from "typebox";
 import type { Context } from "../command.ts";
 import type { Drop } from "./drop-runner.ts";
 import { dropDraft, mustBeVersion, readDraft } from "../drafts/versioned.ts";
+import { Version } from "../drafts/schemas.ts";
 import { CommandError } from "../errors.ts";
 import { repoText, type RepoChange, type RepoFile } from "../repo/files.ts";
-import type { LoadRun } from "./runner.ts";
+import { LoadRun } from "./run.ts";
 import { dropAfter } from "./drops.ts";
 import { actor } from "./guard.ts";
 import { withWaiting } from "./waiting.ts";
 import { exitedWith, git, GIT_FATAL, isGitRoot } from "../repo/git.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import { deleteScratch, scratchCommit } from "../repo/scratch.ts";
-import { keptKind, type Kept, type KeptKind } from "../drafts/kind.ts";
+import { keptKind, type DraftCall, type Kept, type KeptKind } from "../drafts/kind.ts";
+
+/** What starting a check returns: the run, the commit it reads, and the draft's version. */
+export const Started = Type.Object({
+  run: LoadRun,
+  commit: Type.String({ description: "The commit the check reads." }),
+  version: Version,
+});
+export type Started = Static<typeof Started>;
+
+/** What draft.check and draft.check.get run for one kind, and what they say of its check. */
+export interface DraftCheck {
+  /** What the kind's check does, as draft.check's description says it. */
+  readonly about: string;
+  /** What the kind's latest check tells, as draft.check.get's description says it. */
+  readonly reading: string;
+  /** Commits the version named and starts the kind's check of it. */
+  readonly start: (call: DraftCall, context: Context) => Promise<Started>;
+  /** The draft's version now and its latest check, as the kind reports it. */
+  readonly output: TSchema;
+  readonly latest: (name: string, context: Context) => Promise<unknown>;
+}
+
+/** A kind of versioned draft, with its check when Dipper Connectors checks its drafts. */
+export interface CheckedKind extends KeptKind {
+  /** What draft.check and draft.check.get run, when Dipper Connectors checks the kind's drafts. */
+  readonly check?: DraftCheck;
+}
 
 /**
  * How a kind's drafts are checked: the branch a check commits to, the drop job that deletes the

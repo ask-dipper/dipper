@@ -1,8 +1,7 @@
 // The source.pipe.draft command and the pipe's registration in the versioned draft commands.
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
-import { developerKept } from "../loads/draft-checks.ts";
-import type { KeptKind } from "../drafts/kind.ts";
+import { developerKept, type CheckedKind } from "../loads/draft-checks.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { saveDraft, unsummed } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
@@ -96,4 +95,4 @@ const pipeKept = developerKept({
 });
 
 /** A pipe's drafts, as the draft.* commands take them. A pipe has no preview: its check shows it. */
-export const pipeKind: KeptKind = { ...pipeKept, check: pipeCheck, publish: sourcePipePublish };
+export const pipeKind: CheckedKind = { ...pipeKept, check: pipeCheck, publish: sourcePipePublish };

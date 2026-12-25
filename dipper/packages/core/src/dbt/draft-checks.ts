@@ -9,9 +9,14 @@ import { required } from "../errors.ts";
 import { DROPS } from "../loads/drop-runner.ts";
 import { withWaiting } from "../loads/waiting.ts";
 import { runRules, type RulesResult } from "./rules-check.ts";
-import { CheckedNow, type Started } from "../drafts/schemas.ts";
-import { checkedWaiting, commitForCheck, type Checking } from "../loads/draft-checks.ts";
-import type { DraftCheck } from "../drafts/kind.ts";
+import { CheckedNow } from "../drafts/schemas.ts";
+import {
+  checkedWaiting,
+  commitForCheck,
+  type Checking,
+  type DraftCheck,
+  type Started,
+} from "../loads/draft-checks.ts";
 import { hashOf } from "../drafts/text-edit.ts";
 import type { RepoFile } from "../repo/files.ts";
 

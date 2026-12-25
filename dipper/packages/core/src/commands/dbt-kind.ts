@@ -3,7 +3,8 @@ import Type, { type TString } from "typebox";
 import { defineCommand, type Command } from "../command.ts";
 import { Removed, removeUnread } from "../dbt/drop-relation.ts";
 import { publishStep, type Publishing, type Writes } from "../dbt/publish.ts";
-import type { DraftStep, KeptKind } from "../drafts/kind.ts";
+import type { DraftStep } from "../drafts/kind.ts";
+import type { CheckedKind } from "../loads/draft-checks.ts";
 import type { RepoChange } from "../repo/files.ts";
 import { FOR_AUTHORS } from "./roles.ts";
 
@@ -46,7 +47,7 @@ function removeCommand(
 
 /** What a kind brings: its drafts, preview, publish, and remove. */
 interface Removable<D extends object, F extends Writes> {
-  readonly kept: KeptKind;
+  readonly kept: CheckedKind;
   readonly preview: DraftStep;
   readonly publishing: Publishing<D, F>;
   readonly removal: Removal;
@@ -59,7 +60,7 @@ interface Removable<D extends object, F extends Writes> {
 export function removableKind<D extends object, F extends Writes>(
   kind: Removable<D, F>,
 ): {
-  kind: KeptKind;
+  kind: CheckedKind;
   remove: Command;
 } {
   const { kept, preview, publishing, removal } = kind;

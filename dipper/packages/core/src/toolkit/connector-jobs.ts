@@ -33,3 +33,8 @@ export const NON_LOAD_JOBS = {
 
 /** A startable Dipper Connectors job that is never listed as a load. */
 export type NonLoadJob = keyof typeof NON_LOAD_JOBS;
+
+/** What Dipper Connectors' contract says of its jobs. Each of them carries a role. */
+export interface PipelineJobs {
+  readonly drops: ReadonlySet<string>;
+}

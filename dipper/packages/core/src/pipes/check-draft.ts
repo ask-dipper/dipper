@@ -1,7 +1,11 @@
 // Runs a versioned pipe draft check and reads its samples with the caller's access.
 import type { Context } from "../command.ts";
-import { checkedWaiting, commitForCheck, type Checking } from "../loads/draft-checks.ts";
-import type { DraftCheck } from "../drafts/kind.ts";
+import {
+  checkedWaiting,
+  commitForCheck,
+  type Checking,
+  type DraftCheck,
+} from "../loads/draft-checks.ts";
 import { mustBeVersion, readDraft, type Kept } from "../drafts/versioned.ts";
 import { required } from "../errors.ts";
 import { DROPS } from "../loads/drop-runner.ts";

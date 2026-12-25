@@ -19,8 +19,8 @@ import {
 import { previewed, publishStep } from "../dbt/publish.ts";
 import { RulesResult } from "../dbt/rules-check.ts";
 import { PROJECT_DRAFTS } from "../dbt/stored.ts";
-import { developerKept } from "../loads/draft-checks.ts";
-import type { DraftStep, KeptKind } from "../drafts/kind.ts";
+import { developerKept, type CheckedKind } from "../loads/draft-checks.ts";
+import type { DraftStep } from "../drafts/kind.ts";
 import { Replacements } from "../drafts/replacement.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { storeOf } from "../drafts/store.ts";
@@ -194,7 +194,7 @@ const projectPreview: DraftStep = {
 };
 
 /** The dbt project's own files, as the draft.* commands take their one draft. */
-export const dbtProjectKind: KeptKind = {
+export const dbtProjectKind: CheckedKind = {
   ...developerKept({
     approval: {
       guidance: PREVIEWED,

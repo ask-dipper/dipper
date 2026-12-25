@@ -7,11 +7,10 @@ import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import type { SourceSetup } from "../config.ts";
 import { CommandError, ifMissing } from "../errors.ts";
-import type { PipelineJobs } from "../loads/listable.ts";
-import { JOB_ROLE_TAG, LISTED_ROLES } from "./connector-jobs.ts";
+import { JOB_ROLE_TAG, LISTED_ROLES, type PipelineJobs } from "./connector-jobs.ts";
 import { byVersion, NIGHTLY, OLDEST_TOOLKIT, pinnedVersion } from "./releases.ts";
 import { requireEncryption } from "./encrypt.ts";
-import { KeyField } from "../sources/schemas.ts";
+import { KeyField } from "./key-field.ts";
 import { parsedJson } from "../json.ts";
 
 const Form = Type.Object({

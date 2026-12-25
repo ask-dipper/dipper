@@ -19,7 +19,7 @@ import { DBT_BUILD_JOB } from "../toolkit/connector-jobs.ts";
 import { latestCheck, readCheck } from "./checks.ts";
 import { PIPE_CHECK_JOB, PIPE_CHECK_TAGS, type PipeChecks } from "../loads/pipe-checks.ts";
 import { latestPipeCheck } from "./pipe-checks.ts";
-import type { Lookups } from "../sources/table-option.ts";
+import type { Lookups } from "../loads/lookups.ts";
 import { lookedUp } from "./lookups.ts";
 import type { Ask, Question } from "./ask.ts";
 import { startJob } from "./job-operations.ts";

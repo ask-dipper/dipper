@@ -8,7 +8,8 @@ import { isRecord, parsedJson } from "../json.ts";
 import { credentialNote, saveCredential } from "./credential-files.ts";
 export { removeKey } from "./credential-files.ts";
 import type { Placement } from "../toolkit/placement.ts";
-import { publicHostField, type KeyField, type KeyForm, type KeyStatus } from "./schemas.ts";
+import { publicHostField, type KeyForm, type KeyStatus } from "./schemas.ts";
+import type { KeyField } from "../toolkit/key-field.ts";
 
 const Note = Type.Object({
   setBy: Type.String(),

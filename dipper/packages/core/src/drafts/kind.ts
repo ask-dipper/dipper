@@ -4,7 +4,7 @@ import Type, { type TInteger, type TObject, type TProperties, type TSchema } fro
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { ReadVersion, Version, type Started } from "./schemas.ts";
+import { ReadVersion, Version } from "./schemas.ts";
 import {
   dropDraft,
   listDrafts,
@@ -59,19 +59,6 @@ export interface DraftStep {
   readonly run: (call: DraftCall, context: Context) => Promise<unknown>;
 }
 
-/** What draft.check and draft.check.get run for one kind, and what they say of its check. */
-export interface DraftCheck {
-  /** What the kind's check does, as draft.check's description says it. */
-  readonly about: string;
-  /** What the kind's latest check tells, as draft.check.get's description says it. */
-  readonly reading: string;
-  /** Commits the version named and starts the kind's check of it. */
-  readonly start: (call: DraftCall, context: Context) => Promise<Started>;
-  /** The draft's version now and its latest check, as the kind reports it. */
-  readonly output: TSchema;
-  readonly latest: (name: string, context: Context) => Promise<unknown>;
-}
-
 /** Metadata a kind of draft carries for batch tools and plain-English chat prompts. */
 export interface DraftKindMeta {
   readonly noun: Noun;
@@ -98,7 +85,8 @@ export function namedVersion({ name, version }: DraftCall): number {
 
 /**
  * One kind of versioned draft, as the draft.* commands (commands/draft.ts) take it. keptKind makes one from
- * how the kind keeps its drafts; the kind's own module adds its check, preview, and publish.
+ * how the kind keeps its drafts; the kind's own module adds its preview and publish, and its check when
+ * Dipper Connectors checks its drafts (CheckedKind, loads/draft-checks.ts).
  */
 export interface KeptKind {
   readonly approval: DraftPublishApproval;
@@ -124,8 +112,6 @@ export interface KeptKind {
     context: Context,
     named: { readonly name: string; readonly expected: number | undefined },
   ) => Promise<unknown>;
-  /** What draft.check and draft.check.get run, when Dipper Connectors checks the kind's drafts. */
-  readonly check?: DraftCheck;
   /** What draft.preview runs, when the kind has a preview. */
   readonly preview?: DraftStep;
   /** What draft.publish runs. */
