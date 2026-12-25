@@ -5,6 +5,16 @@ Rationale lives in the linked [ADRs](docs/adrs/README.md); this file does not
 restate it. Rules marked *(checked)* name the gate that enforces them; the rest
 are enforced in review.
 
+## Keep the implementation simple
+
+- Load only the entities in the agreed scope. Record a reason for exceptions,
+  such as preserving history before a source removes it.
+- Reuse established source patterns, and keep source-specific exceptions local.
+- Add shared abstractions only when repeated concrete needs justify them, and
+  infrastructure only for a current blocker or a concrete risk.
+- Keep business rules out of staging models; they belong in a client's marts.
+- Simplicity does not waive correctness, security or recovery requirements.
+
 ## Package isolation
 
 [ADR 0007](docs/adrs/0007-use-a-monorepo.md),
@@ -390,9 +400,8 @@ that deferred gate.
 
 ## Documentation and work tracking
 
-- Follow the [delivery policy](docs/delivery-policy.md) for source delivery,
-  stage acceptance, active-work limits, simplicity, and issue structure.
-  Technical requirements remain in these standards.
+- The [roadmap](ROADMAP.md#when-a-source-is-done) says what evidence a source
+  needs at each stage.
 - Behavior, contract, or procedure changes update the owning documentation in
   the same PR.
 - *(checked: ingestion and transformations package checks)* Every

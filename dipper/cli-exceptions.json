@@ -11,7 +11,6 @@
     "packages/server/src/custom-types.ts node:fs rm": "stays: checks a custom component's code in a temporary folder for app.check.",
     "packages/server/src/custom-types.ts node:fs symlink": "stays: checks a custom component's code in a temporary folder for app.check.",
     "packages/server/src/custom-types.ts node:fs writeFile": "stays: checks a custom component's code in a temporary folder for app.check.",
-    "packages/server/src/home-mirror.ts privateHomeMirror": "stays: opens the web server's own copy of Home's numbers.",
     "packages/server/src/main.ts McpServers.forgetPerson": "stays: ends the access of someone access.yaml no longer lists, as access.edit does.",
     "packages/server/src/main.ts writeServerAddress": "stays: on startup the server tells the local CLI where to send commands.",
     "packages/server/src/read-pool.ts UsageLog.record": "stays: records the calls a read worker answered with runCommand, since only the main thread writes usage. usage.totals reads it.",
