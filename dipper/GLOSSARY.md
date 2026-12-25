@@ -24,7 +24,7 @@ _Avoid_: KPI; using "metric" for a dimension
 One thing Dipper can do, with set inputs and a set output: a command, a function, a tool a connector offers, or a request to an agent and its answer. A query is a command, and a skill is a saved request.
 _Not_: one time it was done, which is a run, or several steps, which are a workflow
 _Avoid_: job (the data stack's word), bare "tool" (what an AI model calls), action
-_Today_: each kind describes itself in its own way (#921). A request to an agent has no set output (#925). A connector's tools all go through one command, `mcp.call` (#935)
+_Today_: each kind describes itself in its own way (#926). A request to an agent has no set output (#925). A connector's tools all go through one command, `mcp.call` (#935)
 
 **Workflow**:
 Tasks joined together, so one can use another's result. Each is a **step**. A workflow has inputs and an output of its own, so it can go anywhere a task can.
@@ -224,7 +224,7 @@ _Avoid_: calling a function's results governed
 **Function**:
 A task written in Python: it takes data and returns data in a known shape. One Dipper ships, one the workspace shares, or one app's own.
 _Avoid_: statistic, method, stats command
-_Today_: described apart from commands, and its inputs are checked only once it is running (#921)
+_Today_: described apart from commands (#926)
 
 ## Apps
 

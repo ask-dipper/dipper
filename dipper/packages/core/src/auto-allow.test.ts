@@ -1,5 +1,5 @@
-// Every command that asks first is classified for the chat's auto-allow (concept/commands.md), so
-// a new one can never skip the person's Allow by being left out.
+// Which commands the chat may run without the person's Allow (concept/commands.md). One that isn't
+// listed always asks.
 import { Value } from "typebox/value";
 import { describe, expect, it } from "bun:test";
 import { asksFirst } from "./asks.ts";
@@ -19,14 +19,9 @@ const asks = (command: (typeof commands)[number]): boolean =>
   (command.name === "app.restore_version" && asksFirst(command, { replace: true }));
 
 describe("AUTO_ALLOW_POLICY", () => {
-  it("classifies every command that asks first, and no command that doesn't exist", () => {
-    const missing = commands
-      .filter(asks)
-      .map(({ name }) => name)
-      .filter((name) => AUTO_ALLOW_POLICY[name] === undefined);
-    expect(missing).toEqual([]);
-    const registered = new Set(commands.map(({ name }) => name));
-    expect(Object.keys(AUTO_ALLOW_POLICY).filter((name) => !registered.has(name))).toEqual([]);
+  it("lists only commands that exist and ask first", () => {
+    const listed = Object.keys(AUTO_ALLOW_POLICY);
+    expect(listed.filter((name) => !asks(named(name)))).toEqual([]);
   });
 
   it("never judges an external command, a routine write, or a command the agent can't run", () => {
@@ -132,7 +127,7 @@ describe("mayAutoAllow", () => {
     }
   });
 
-  it("never judges a command that isn't classified", () => {
+  it("never judges a command that isn't listed", () => {
     expect(mayAutoAllow({ name: "new.thing", effects: "write" }, {})).toBe(false);
   });
 });

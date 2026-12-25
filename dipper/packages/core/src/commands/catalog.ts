@@ -12,32 +12,32 @@ import { draft2020 } from "./json-schema.ts";
 import { browsableOn, connectionOf, credentialAllowsWrite, offersLoads } from "../surface.ts";
 import { componentHelp, firstSentence, opsShown, pointersShown } from "./describe-input.ts";
 
-export type CliTaskId = "query" | "apps" | "model" | "connect" | "monitor" | "access" | "guide";
+export type HelpTopic = "query" | "apps" | "model" | "connect" | "monitor" | "access" | "guide";
 
 interface GroupInfo {
   readonly group: string;
   readonly about: string;
-  /** Which task in `dipper --help` lists this namespace. Omitted for non-CLI groups. */
-  readonly cliTask?: CliTaskId;
+  /** Which topic in `dipper --help` lists this namespace. Omitted for non-CLI groups. */
+  readonly helpTopic?: HelpTopic;
 }
 
-function cliTask(
-  task: CliTaskId | undefined,
+function helpTopic(
+  topic: HelpTopic | undefined,
   entries: Readonly<Record<string, string>>,
 ): GroupInfo[] {
   return Object.entries(entries).map(([group, about]) => ({
     group,
     about,
-    ...(task === undefined ? {} : { cliTask: task }),
+    ...(topic === undefined ? {} : { helpTopic: topic }),
   }));
 }
 
 /**
- * Authoritative metadata for every command group, in task-index order: one plain-English summary
- * for command.list and which CLI task lists the namespace in `dipper --help`.
+ * Authoritative metadata for every command group, in topic order: one plain-English summary
+ * for command.list and which CLI topic lists the namespace in `dipper --help`.
  */
 export const COMMAND_GROUPS: readonly GroupInfo[] = [
-  ...cliTask("query", {
+  ...helpTopic("query", {
     discover: "Find the metrics and dimensions that match words in a question.",
     query: "Ask the Cube model for numbers.",
     function:
@@ -50,7 +50,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     calendar: "Read the client's week start.",
     web: "Read a web page.",
   }),
-  ...cliTask("apps", {
+  ...helpTopic("apps", {
     app: "Read apps and change their settings.",
     hub: "Read hubs, which hold apps as tabs under shared filters, and change them.",
     input: "List the values an app's input can take.",
@@ -63,7 +63,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     routine:
       "Make, change, pause, run, and remove the person's routines, scheduled prompts or skills that run in chat.",
   }),
-  ...cliTask("model", {
+  ...helpTopic("model", {
     metric: "List the metrics people can query, with their definitions.",
     segment: "Draft and remove Cube segments, reusable filters on a cube's rows.",
     cube: "List cubes, change cube settings, draft cubes and views, review columns for personal data, join cubes, and manage cube access.",
@@ -77,7 +77,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     workspace: "Check the workspace's own files for problems.",
     skill: "List, load, and write the brand's skills, its written methods for jobs it repeats.",
   }),
-  ...cliTask("connect", {
+  ...helpTopic("connect", {
     source:
       "Turn data sources on or off, manage keys and tables, and draft or publish custom pipes.",
     load: "List the loads that bring each source's data into the lake, and start one.",
@@ -91,14 +91,14 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     dbt: "Draft, check, preview, publish, and remove the client's own dbt models, and change its macros, tests, and project settings.",
     mart: "List dbt marts and read their definitions, SQL, and sample rows.",
   }),
-  ...cliTask("monitor", {
+  ...helpTopic("monitor", {
     run: "See every run in flight and why a queued one waits, wait for a run to end, or cancel one.",
     freshness:
       "List how far each source's data is known to be complete. When the Cube model provides no coverage, no source has a time.",
     dagster: "List Dagster jobs, sensors, and assets.",
     schedule: "See the work Dipper starts by itself, and make one of its scheduled passes now.",
   }),
-  ...cliTask("access", {
+  ...helpTopic("access", {
     whoami: "Say who you are to Dipper and what you may do.",
     settings: "Read and change every setting of the workspace.",
     access: "Read people, roles, and groups.",
@@ -110,12 +110,12 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     usage: "Read this month's AI model spend, set where it stops, and see how much Dipper is used.",
     feedback: "File an issue with the Dipper team about a problem in Dipper.",
   }),
-  ...cliTask("guide", {
+  ...helpTopic("guide", {
     guide: "Find and read Dipper’s instructions for agents doing a task.",
     docs: "Search Dipper’s documentation and read an article with the commands you can use.",
     command: "List command groups, a group's commands, and one command's details.",
   }),
-  ...cliTask(undefined, {
+  ...helpTopic(undefined, {
     code: "Run Python scripts over Dipper commands inside an offline sandbox.",
   }),
 ];

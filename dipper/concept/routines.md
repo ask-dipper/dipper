@@ -44,7 +44,7 @@ For a routine on a timer, reads and draft edits normally require no approval in 
   - **Access, visibility, lock, and ownership changes:** `access.edit`, `access.person.invite`, `draft.publish` with `kind: "cube.access"`, `kind: "cube.edit"`, `kind: "cube.review"`, or `kind: "cube.view.edit"`, `event.publish` and `skill.publish`, whose text carries the groups that see them, and `app.set` setting `visibility`, `groups`, `owner`, or `locked`.
   - **External and recurring outbound sends:** any command with `effects: "external"` (such as `feedback.file`), and `alert.create`, `alert.update`, and `alert.resume`. A tool of an outside [MCP server](mcp-servers.md#what-may-run) follows its own setting instead of a grant: on Always allow it runs unasked in an unattended run too, and on Ask first it opens a card and waits, each time.
   - **Routine self-modification:** any write `routine.*` command, preventing a routine from creating or editing routines or expanding its own grants.
-- **Exhaustive enforcement:** grantability and target-key extraction are declared alongside the command registry and checked by a test over every command that asks first, mirroring `starts: "run"` ([commands](commands.md)), so a new destructive command can never accidentally become auto-allowable.
+- **Only listed commands:** `packages/core/src/routines/grants.ts` lists the commands a routine may hold permission for, each with the one thing a permission covers. One that isn't there can't be granted, so a new destructive command can never become auto-allowable by accident.
 - **Sandbox code runs:** `code.run` stays read- and draft-only unattended; any `asks` a script lists still pause for confirmation.
 
 ## Schedule and guardrails

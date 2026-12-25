@@ -149,6 +149,55 @@ describe("a function's tables", () => {
   });
 });
 
+describe("a call with the wrong arguments", () => {
+  const call = async (source: string, input: object) => {
+    await saved("made", source);
+    const sandbox = functionSandbox(returnedFixture, received);
+    return runCommand("function.run", { name: "workspace.made", ...input }, as(sandbox));
+  };
+
+  it("is refused before any query or run", async () => {
+    const wrong = { ...trend, params: { data: 1, value: COUNT, tme: "x" }, tables: {} };
+    expect(
+      await runCommand("function.run", wrong, as(functionSandbox(returnedFixture, received))),
+    ).toMatchObject({
+      ok: false,
+      error: {
+        code: "invalid_input",
+        message: saying(
+          "builtins.stats.trend can't take that. It needs time. It takes no tme. data is a table, so give its query in tables. It is run(data: pd.DataFrame,",
+        ),
+      },
+    });
+    expect(cube.queries).toEqual([]);
+    expect(received).toEqual([]);
+  });
+
+  it.each([
+    ["a default that is code", "def run(a=lambda: 1, *, b): ..."],
+    ["a field with another name", "def run(a: Annotated[int, Field(alias='x')]): ..."],
+    ["arguments by position", "def run(a, /): ..."],
+    ["any name", "def run(**given): ..."],
+    ["a decorator", "@wrapped\ndef run(a): ..."],
+    ["a second definition", "def run(a): ...\ndef run(b): ..."],
+    ["one made another way", "def run(a): ...\nrun = other(run)"],
+    ["one in a branch", "def run(a): ...\nif True:\n    def run(x): ..."],
+    ["one imported", "def run(a): ...\nfrom dipper import run"],
+  ])("is left to Python with %s", async (_, code) => {
+    const answer = await call(`"""Made."""\n${code}\n`, { params: { x: 1 } });
+    expect(answer).toMatchObject({ ok: true });
+    expect(received).toHaveLength(1);
+  });
+
+  it("runs when every argument without a default is given", async () => {
+    const code = `"""Made."""\ndef run(a, b: dict[str, int] = {"c,": 1}, *more, d, e=(1, 2)): ...\n`;
+    expect(await call(code, { params: { a: 1, d: 2 } })).toMatchObject({ ok: true });
+    expect(await call(code, { params: { a: 1, more: 2 } })).toMatchObject({
+      error: { message: saying("It needs d. It takes no more.") },
+    });
+  });
+});
+
 describe("what a function may do", () => {
   const caller = (command: string, seen: unknown[]) =>
     fakeSandbox(async (run) => {
