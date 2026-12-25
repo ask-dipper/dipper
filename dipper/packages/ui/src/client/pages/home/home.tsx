@@ -57,6 +57,20 @@ function useWidth(): [(node: HTMLElement | null) => void, number] {
   return [setElement, width];
 }
 
+/** Opens the guide to Home beside it, in a new tab. */
+function UsingHome(): ReactNode {
+  return (
+    <MenuItem
+      icon={BookOpenIcon}
+      onSelect={() => {
+        window.open("/docs/home.html", "_blank", "noopener,noreferrer");
+      }}
+    >
+      Using Home
+    </MenuItem>
+  );
+}
+
 function HillsMenu(): ReactNode {
   const {
     desktop: { layout, canSave },
@@ -66,16 +80,7 @@ function HillsMenu(): ReactNode {
   } = useDesk();
   const next = SCENES[(SCENES.findIndex(({ id }) => layout.scene === id) + 1) % SCENES.length];
   if (!canSave) {
-    return (
-      <MenuItem
-        icon={BookOpenIcon}
-        onSelect={() => {
-          show({ kind: "help" });
-        }}
-      >
-        Using Home
-      </MenuItem>
-    );
+    return <UsingHome />;
   }
   return (
     <>
@@ -105,14 +110,7 @@ function HillsMenu(): ReactNode {
       >
         Next wallpaper
       </MenuItem>
-      <MenuItem
-        icon={BookOpenIcon}
-        onSelect={() => {
-          show({ kind: "help" });
-        }}
-      >
-        Using Home
-      </MenuItem>
+      <UsingHome />
     </>
   );
 }

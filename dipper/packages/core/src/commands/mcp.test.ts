@@ -713,14 +713,6 @@ describe("mcp.yaml", () => {
   });
 });
 
-it("is offered on Home to those who can add a server", async () => {
-  const { as } = workspace();
-  const offered = async (email: string) =>
-    JSON.stringify(await result("home.offer.list", {}, as(email)));
-  expect(await offered("maya@acme.com")).toContain("mcp-servers");
-  expect(await offered("sam@acme.com")).not.toContain("mcp-servers");
-});
-
 describe("a call as things change", () => {
   const ready = async () => {
     const desk = workspace();

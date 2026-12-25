@@ -11,7 +11,6 @@ import {
   HomeDesktop,
   HomeWidget,
   type HomeEdit,
-  HomeNews,
   HomeGreeting,
   HomeAttention,
   AppSettingsResult,
@@ -40,7 +39,7 @@ import {
   ExportedFile,
   HomeMetricResult,
   HomeMetrics,
-  HomeOffers,
+  HomeSteps,
   type HomeRange,
   HubSummary,
   LiveHub,
@@ -768,7 +767,7 @@ export const api = {
   getHomeGreeting: async (): Promise<HomeGreeting> => run("home.greeting.get", {}, HomeGreeting),
   markHomeGreeting: async (): Promise<{ first: boolean }> =>
     run("home.greeting.mark", {}, Type.Object({ first: Type.Boolean() })),
-  listHomeNews: async (): Promise<HomeNews> => run("home.news.list", {}, HomeNews),
+  getHomeSteps: async (): Promise<HomeSteps> => run("home.steps.get", {}, HomeSteps),
   homeRecent: async (): Promise<RecentApp[]> =>
     run("app.recent", { hubs: true }, Type.Array(RecentApp)),
   /** The metrics on the person's Home, and the days their number tiles cover. */
@@ -783,11 +782,6 @@ export const api = {
     expected?: Pick<HomeDesktop, "version" | "starterVersion">,
   ): Promise<HomeMetrics> =>
     run("home.set", { ...change, ...(expected ? { expected } : {}) }, HomeMetrics),
-  /** The things to do in Dipper that the person's Home can offer them. */
-  listHomeOffers: async (): Promise<HomeOffers> => run("home.offer.list", {}, HomeOffers),
-  /** Marks one of those things done or hidden, or hides the list of first things. */
-  markHomeThing: async (thing: string, state: "done" | "hidden"): Promise<HomeOffers> =>
-    run("home.offer.mark", { thing, state }, HomeOffers),
   listTerms: async (): Promise<Term[]> => run("term.list", {}, Type.Array(Term)),
   /** The skills the person can run, by name, for the chat's / menu and search. */
   listSkills: async (): Promise<SkillSummary[]> => run("skill.list", {}, Type.Array(SkillSummary)),

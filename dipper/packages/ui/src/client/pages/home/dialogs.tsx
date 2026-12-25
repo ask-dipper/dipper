@@ -10,13 +10,10 @@ import {
   DialogTitle,
 } from "../../../vendor/shadcn/dialog.tsx";
 import { Input } from "../../../vendor/shadcn/input.tsx";
-import { useLoad } from "../../data/load.ts";
 import { ActionInputs } from "../../shell/search/inputs.tsx";
 import { skillActions } from "../../shell/search/skill-actions.ts";
-import { Loaded } from "../../states/loaded.tsx";
 import { icons, originalTitle, tileName, useDesk } from "./desk.ts";
 import { WidgetFilters } from "./filters.tsx";
-import { Suggestions } from "./suggestions.tsx";
 import type { Surface } from "./surfaces.ts";
 
 interface BoxProps {
@@ -46,30 +43,6 @@ function Box({ title, detail, children }: BoxProps): ReactNode {
         {children}
       </DialogContent>
     </Dialog>
-  );
-}
-
-function News(): ReactNode {
-  const { api } = useDesk();
-  const news = useLoad(api.listHomeNews);
-  return (
-    <Box title="What’s new">
-      <Loaded load={news}>
-        {(releases) =>
-          releases.map(({ release, title, lines }) => (
-            <article key={release} className="flex flex-col gap-2 border-t pt-4">
-              <p className="text-caption font-medium text-fg-3">{release}</p>
-              <h3 className="font-semibold">{title}</h3>
-              {lines.map((line) => (
-                <p className="text-body leading-relaxed text-fg-2" key={line}>
-                  {line}
-                </p>
-              ))}
-            </article>
-          ))
-        }
-      </Loaded>
-    </Box>
   );
 }
 
@@ -230,44 +203,6 @@ function Remove({ id }: { readonly id: string }): ReactNode {
   );
 }
 
-function Help(): ReactNode {
-  const { desktop, narrow } = useDesk();
-  return (
-    <Box title="Using Home">
-      <div className="flex flex-col gap-3 text-body leading-relaxed text-fg-2">
-        {desktop.canSave ? (
-          <>
-            <p>
-              Use Add to put a shortcut or widget on Home. A shortcut to an app or hub pins it. Use
-              its menu to rename it, put it in a folder or remove it.
-            </p>
-            {narrow ? (
-              <p>Widen the window to move and resize items.</p>
-            ) : (
-              <p>
-                Drag shortcuts together to make a folder. Drag the corner of a widget to resize it.
-                With an item focused, use Alt and an arrow key to move it. Hold Shift too to resize
-                it.
-              </p>
-            )}
-          </>
-        ) : (
-          <p>This workspace doesn’t save changes to Home.</p>
-        )}
-        <p>
-          Open an app or hub here. Drag its title to move it or its edges to resize it. The same
-          keyboard shortcuts work when the window first opens. Full screen keeps your filters.
-          Escape closes the window.
-        </p>
-        <p>
-          A number’s title opens its metric. A chart’s title opens its app with the widget’s
-          filters.
-        </p>
-      </div>
-    </Box>
-  );
-}
-
 export function Dialogs({
   open,
 }: {
@@ -287,21 +222,8 @@ export function Dialogs({
     }[open.kind];
   }
   switch (open.kind) {
-    case "help":
-      return <Help />;
-    case "news":
-      return <News />;
     case "skill":
       return <Run skill={open.skill} />;
-    case "start":
-      return (
-        <Box
-          title="Start me off"
-          detail="Choose what to add to your Home. Each app you choose will also be pinned."
-        >
-          <Suggestions />
-        </Box>
-      );
     case "publish":
       return (
         <Confirm

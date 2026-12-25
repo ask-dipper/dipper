@@ -54,7 +54,7 @@ const ITEMS: Record<HomeAddition["kind"], string> = {
   bird: "the bird",
   ask: "an ask box",
   chats: "Conversations",
-  tips: "Did you know?",
+  tips: "Getting started",
   fresh: "Data freshness",
   recents: "Recent apps",
   folder: "a folder",

@@ -24,7 +24,7 @@ export {
   DESK_COLUMNS,
   DESK_ROWS,
 } from "./home/layout.ts";
-export { HomeNews, HomeAttention, HomeGreeting } from "./home/updates.ts";
+export { HomeAttention, HomeGreeting } from "./home/updates.ts";
 export { homeTileAt, homeSizes, foldDesk } from "./home/grid.ts";
 export { arrange } from "./home/arrange.ts";
 export { initialLayout } from "./home/starter.ts";
@@ -244,14 +244,7 @@ export {
   type McpUses,
 } from "./mcp/schema.ts";
 export { PinnedApp } from "./home/pins.ts";
-export {
-  HomeOffers,
-  homeOffersShown,
-  isNewThing,
-  type HomeThing,
-  type HomeThingId,
-  type HomeOffersShown,
-} from "./home/offers.ts";
+export { HomeSteps, type HomeNews, type HomeStep, type HomeStepButton } from "./home/steps.ts";
 export {
   AlertQuery,
   AlertRun,

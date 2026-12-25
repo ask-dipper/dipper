@@ -1,7 +1,7 @@
 ---
 title: Arrange your Home
 for: everyone
-commands: [home.layout.get, home.layout.edit, home.starter.set, home.widget.list, home.widget.get, home.attention.list, home.greeting.get, home.greeting.mark, home.news.list, home.offer.list, home.offer.mark, home.metric.list, home.metric.run, home.mirror.refresh, home.set, pin.list, pin.add, pin.remove, app.recent, view.open]
+commands: [home.layout.get, home.layout.edit, home.starter.set, home.widget.list, home.widget.get, home.attention.list, home.greeting.get, home.greeting.mark, home.steps.get, home.metric.list, home.metric.run, home.mirror.refresh, home.set, pin.list, pin.add, pin.remove, app.recent, view.open]
 ---
 
 # Arrange your Home
@@ -14,9 +14,8 @@ Everyone can arrange their own Home in a workspace that saves personal
 settings. If you already saved pins, numbers or dates, you’ll find them on
 your desktop. An admin can set the starting layout for the team.
 
-If your first Home has no team layout, apps or numbers, select the bird and
-choose **Start me off** to review suggestions. Uncheck anything you don’t
-want, then choose **Add selected**. You can also build your Home one item at a time with **Add**.
+If you’re new, start with the list on Home. It names a few things to do next,
+each with a button that starts it, and ticks them off as you do them.
 
 ## Choose numbers and dates
 
@@ -66,7 +65,7 @@ the refresh button beside it when the workspace has a Home mirror.
 ## Ask Dipper or use your terminal
 
 You can customize your homepage without dragging anything. With chat on, say what you want,
-such as “Put net revenue top left and the sales chart beside it” or “Remove the tips and use the
+such as “Put net revenue top left and the sales chart beside it” or “Remove Getting started and use the
 pond wallpaper”. Dipper shows what it will change and asks first.
 
 [From your terminal](terminal.md), read your Home for its version and the ID of each item:
@@ -117,8 +116,17 @@ With chat on, type **@** in the ask box to mention something. In
 answer is still running. Drag a conversation out or select its **+** to keep
 it. A skill shortcut runs in chat and asks for any details it needs.
 
-Select a tip to try it, **Hide this tip** to skip it, or **Hide list** to put
-away the first set. **What’s new** opens the latest release notes.
+## See your next steps and what’s new
+
+**Getting started** lists what to do next. Admins and developers see what is
+left to set up in the workspace, and whom to ask for the steps they can’t do.
+Everyone else sees their own first steps. A step is ticked once it’s done, and
+the list goes away after the last one.
+
+**New in Dipper**, below it, shows what was added in the last 30 days. If you’d
+rather not see either on Home, remove the widget. **Help** in the menu under your
+picture has both, with the docs, your AI use this month and whom to ask about
+your access.
 
 ## Set the starting layout for your team
 
