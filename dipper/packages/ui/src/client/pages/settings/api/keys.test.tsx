@@ -7,6 +7,7 @@ import {
   AI_NEW,
   AI_SETTINGS,
   ANTHROPIC,
+  APIS,
   FIREWORKS,
   GATEWAY,
   sampleAi,
@@ -276,9 +277,11 @@ it("leaves the focus where its person went while a connection's key was refused"
 });
 
 it("puts the focus on what stays once a connection's row goes with its key", async () => {
+  let readsOnly = false;
   const of = async (others: SourceKeyList["others"]): Promise<void> => {
     let connections = SOURCE_KEYS.connections;
     open(AI_SETTINGS, {
+      listApis: async () => Promise.resolve({ ...APIS, canSave: !readsOnly }),
       listSourceKeys: async () => Promise.resolve({ ...SOURCE_KEYS, connections, others }),
       removeSourceKey: async () => {
         connections = connections.filter(({ label }) => label !== "BigQuery Vendor");
@@ -292,11 +295,12 @@ it("puts the focus on what stays once a connection's row goes with its key", asy
     });
   };
   await of(SOURCE_KEYS.others);
-  await focused("Add connection");
+  await focused("Add key");
   cleanup();
+  readsOnly = true;
   await of([]);
   await waitFor(() => {
-    expect(document.activeElement).toBe(screen.getByRole("region", { name: "Data connections" }));
+    expect(document.activeElement).toBe(screen.getByRole("region", { name: "Keys to your tools" }));
   });
 });
 
@@ -374,14 +378,15 @@ it("won't name a new connection after one there is", async () => {
 it("lets a new connection be left when its form can't be read", async () => {
   open(AI_SETTINGS, { getSourceKeyForm: failing("Dipper Connectors isn’t answering.") });
   const stripe = async (): Promise<void> => {
-    await press("Add connection");
+    await press("Add key");
+    await press(/^Loading data/u);
     fireEvent.click(await screen.findByRole("option", { name: "Stripe" }));
     await screen.findByText("Dipper Connectors isn’t answering.");
   };
   await stripe();
   const panel = within(screen.getByRole("group", { name: "New Stripe key" }));
   fireEvent.click(panel.getByRole("button", { name: "Cancel" }));
-  await focused("Add connection");
+  await focused("Add key");
   expect(screen.queryByText("Dipper Connectors isn’t answering.")).toBeNull();
   await stripe();
   fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });

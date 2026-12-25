@@ -1,0 +1,189 @@
+// Every key Dipper reaches other tools with, in one list with one button to add one: to load a
+// tool's data (concept/connectors.md#the-key), and for functions to read or to make changes
+// (concept/connections.md). What a key is for never changes, so each row says it.
+import { useCallback, useRef, useState, type ReactNode, type RefObject } from "react";
+import type { ConnectionList, SourceKey, SourceKeyList } from "@dipper/core/browser";
+import { SearchBox } from "../../../components/search-box.tsx";
+import { Loaded } from "../../../states/loaded.tsx";
+import { Section } from "../parts.tsx";
+import { AddKey } from "./add-key.tsx";
+import type { SavedApi } from "./api-dialog.tsx";
+import { ApiRows } from "./apis.tsx";
+import { ConnectionRows } from "./connections.tsx";
+import { useFresh, type Fresh } from "./fresh.ts";
+import { LoadingRows } from "./loading.tsx";
+import { NewConnection, type NewSource } from "./new-connection.tsx";
+import { NEW_CONNECTION } from "./opened.ts";
+import type { PartProps } from "./page-state.ts";
+import { useFirstOf } from "./row-form.ts";
+
+/** From this many keys on, a field narrows the list. */
+const MANY = 8;
+
+interface KeysProps extends PartProps {
+  /** Whether this person can enter keys for loading here: they signed in as themselves. */
+  readonly canEnter: boolean;
+}
+
+/** The source whose first key is being entered. */
+interface Adding {
+  readonly source: NewSource;
+  readonly turn: number;
+}
+
+export function KeysSection(props: KeysProps): ReactNode {
+  const { api, opened, toast, canEnter } = props;
+  const sources = useFresh(useCallback(async () => api.listSourceKeys(), [api]));
+  const apis = useFresh(useCallback(async () => api.listApis(), [api]));
+  const [adding, setAdding] = useState<Adding>();
+  const add = useRef<HTMLButtonElement>(null);
+  const section = useRef<HTMLElement>(null);
+  const staying = useFirstOf(add, section);
+  const loading = loaded(sources);
+  const functions = loaded(apis);
+  const start = (source: NewSource): void => {
+    // A new turn starts over, even for the source whose form is open.
+    setAdding((before) => ({ source, turn: (before?.turn ?? 0) + 1 }));
+    opened.open(NEW_CONNECTION);
+  };
+  const save = async (saved: SavedApi, replace: boolean): Promise<void> => {
+    await api.saveApi({ ...saved, replace });
+    await apis.refresh();
+    toast(`${saved.title} saved.`, { success: true });
+  };
+  return (
+    <Section
+      ref={section}
+      title="Keys to your tools"
+      aside={
+        <AddKey
+          sources={loading?.set_up === true && canEnter ? loading.others : []}
+          functions={functions?.canSave === true}
+          taken={idsOf(functions)}
+          buttonRef={add}
+          onSource={start}
+          onSave={async (saved) => save(saved, false)}
+        />
+      }
+    >
+      <p className="border-b px-5 py-3.5 text-body text-pretty text-fg-2">
+        A key only does what it was added for. One for loading or reading can’t change anything in
+        the tool.
+      </p>
+      {adding !== undefined && opened.id === NEW_CONNECTION ? (
+        <NewConnection
+          {...props}
+          key={adding.turn}
+          adding={adding.source}
+          taken={namesOf(loading?.connections ?? [], adding.source)}
+          refresh={sources.refresh}
+          onClose={() => {
+            opened.close();
+            add.current?.focus();
+          }}
+        />
+      ) : null}
+      <KeyList {...props} {...{ sources, apis, staying, save }} onAnother={start} />
+    </Section>
+  );
+}
+
+const loaded = <T,>({ load }: Pick<Fresh<T>, "load">): T | undefined =>
+  load.state === "loaded" ? load.value : undefined;
+
+/** The names a source's connections have already. */
+const namesOf = (connections: readonly SourceKey[], { source }: NewSource): string[] =>
+  connections.flatMap((each) =>
+    each.source === source && each.connection !== undefined ? [each.connection] : [],
+  );
+
+const idsOf = (list: ConnectionList | undefined): string[] =>
+  list === undefined ? [] : [...list.connections.map(({ id }) => id), ...list.unreadable];
+
+const countOf = (sources: SourceKeyList | undefined, apis: ConnectionList | undefined): number =>
+  (sources?.connections.length ?? 0) + idsOf(apis).length;
+
+interface KeyListProps extends KeysProps {
+  readonly sources: Fresh<SourceKeyList>;
+  readonly apis: Fresh<ConnectionList>;
+  /** Has the focus once a row goes. */
+  readonly staying: RefObject<HTMLElement | null>;
+  readonly save: (saved: SavedApi, replace: boolean) => Promise<void>;
+  readonly onAnother: (source: NewSource) => void;
+}
+
+/** Each part shows as soon as it is read, so one that fails or is slow doesn't hide the other. */
+function KeyList({ sources, apis, save, onAnother, ...props }: KeyListProps): ReactNode {
+  const count = countOf(loaded(sources), loaded(apis));
+  const [typed, setTyped] = useState("");
+  const wanted = count > MANY ? typed.trim().toLowerCase() : "";
+  const has = (...words: readonly string[]): boolean =>
+    words.join(" ").toLowerCase().includes(wanted);
+  const loading = matchingSources(loaded(sources), has);
+  const functions = matchingApis(loaded(apis), has);
+  const read = sources.load.state === "loaded" && apis.load.state === "loaded";
+  return (
+    <>
+      {count > MANY ? (
+        <div className="border-b px-5 py-3">
+          <SearchBox label="Find a key" words={typed} onWords={setTyped} className="max-w-72" />
+        </div>
+      ) : null}
+      <div className="divide-y">
+        <Loaded load={sources.load} skeleton={<LoadingRows count={4} />}>
+          {({ set_up: setUp }) =>
+            setUp ? (
+              <ConnectionRows
+                {...props}
+                connections={loading?.connections ?? []}
+                refresh={sources.refresh}
+                onAnother={onAnother}
+              />
+            ) : (
+              <Note>
+                To load a tool’s data, ask whoever hosts this workspace to set up Dipper Connectors.
+                Then you can enter the tool’s key here.
+              </Note>
+            )
+          }
+        </Loaded>
+        <Loaded load={apis.load} skeleton={<LoadingRows count={2} />}>
+          {() =>
+            functions === undefined ? null : (
+              <ApiRows {...props} list={functions} refresh={apis.refresh} save={save} />
+            )
+          }
+        </Loaded>
+        {read && countOf(loading, functions) === 0 ? (
+          <Nothing count={count} setUp={loading?.set_up === true} />
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+type Has = (...words: readonly string[]) => boolean;
+
+const matchingSources = (list: SourceKeyList | undefined, has: Has): SourceKeyList | undefined =>
+  list && {
+    ...list,
+    connections: list.connections.filter(({ label, sources }) => has(label, ...sources)),
+  };
+
+const matchingApis = (list: ConnectionList | undefined, has: Has): ConnectionList | undefined =>
+  list && {
+    ...list,
+    connections: list.connections.filter(({ id, title, url }) => has(id, title, url)),
+    unreadable: list.unreadable.filter((id) => has(id)),
+  };
+
+function Nothing({ count, setUp }: { readonly count: number; readonly setUp: boolean }): ReactNode {
+  if (count > 0) {
+    return <Note>No key by that name.</Note>;
+  }
+  return setUp ? <Note>No keys yet. Add one to bring in your first tool’s data.</Note> : null;
+}
+
+function Note({ children }: { readonly children: ReactNode }): ReactNode {
+  return <p className="px-5 py-6 text-body text-pretty text-fg-3">{children}</p>;
+}

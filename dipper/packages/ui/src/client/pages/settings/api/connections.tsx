@@ -1,138 +1,37 @@
-// The key of each data connection (concept/connectors.md#the-key): where it stands, with its form in
-// place, and the sources a key can be added for.
-import { listed, type SourceKey, type SourceKeyList } from "@dipper/core/browser";
+// The keys that load data (concept/connectors.md#the-key): where each stands, with its form in place.
+import { listed, type SourceKey } from "@dipper/core/browser";
 import { PlusIcon } from "lucide-react";
-import { useCallback, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useRef, type ReactNode, type RefObject } from "react";
 import { DropdownMenuItem } from "../../../../vendor/shadcn/dropdown-menu.tsx";
 import { MENU_ITEM } from "../../../components/more-menu.tsx";
-import { SearchBox } from "../../../components/search-box.tsx";
 import { SourceIcon } from "../../../components/source-icon.tsx";
-import { Loaded } from "../../../states/loaded.tsx";
-import { Section } from "../parts.tsx";
+import { Tag } from "../../../components/tag.tsx";
 import { ConnectionKeyForm } from "./connection-form.tsx";
-import { LoadingRows } from "./loading.tsx";
-import { AddConnection, NewConnection, type NewSource } from "./new-connection.tsx";
+import type { NewSource } from "./new-connection.tsx";
 import { EntryRow, KeyStanding, OpenFormButton } from "./entry-row.tsx";
-import { useFresh } from "./fresh.ts";
 import { sourceKeyText, type Reader } from "./names.ts";
-import { connectionForm, NEW_CONNECTION } from "./opened.ts";
+import { connectionForm } from "./opened.ts";
 import type { PartProps } from "./page-state.ts";
 import { useFirstOf, useRowForm } from "./row-form.ts";
 import { RowMenu } from "./row-menu.tsx";
 
-/** From this many connections on, a field narrows the list. */
-const MANY = 8;
-
-export interface ConnectionsProps extends PartProps {
+interface ListProps extends PartProps {
+  readonly connections: readonly SourceKey[];
   /** Whether this person can enter keys here: they signed in as themselves. */
   readonly canEnter: boolean;
-}
-
-export function ConnectionsSection(props: ConnectionsProps): ReactNode {
-  const { api, opened, canEnter } = props;
-  const { load, refresh } = useFresh(useCallback(async () => api.listSourceKeys(), [api]));
-  const [adding, setAdding] = useState<{ readonly source: NewSource; readonly turn: number }>();
-  const add = useRef<HTMLButtonElement>(null);
-  const section = useRef<HTMLElement>(null);
-  const staying = useFirstOf(add, section);
-  const list = load.state === "loaded" ? load.value : undefined;
-  const start = (source: NewSource): void => {
-    // A new turn starts over, even for the source whose form is open.
-    setAdding((before) => ({ source, turn: (before?.turn ?? 0) + 1 }));
-    opened.open(NEW_CONNECTION);
-  };
-  return (
-    <Section
-      ref={section}
-      title="Data connections"
-      aside={
-        list?.set_up === true && canEnter && list.others.length > 0 ? (
-          <AddConnection others={list.others} buttonRef={add} onPick={start} />
-        ) : undefined
-      }
-    >
-      {adding !== undefined && opened.id === NEW_CONNECTION ? (
-        <NewConnection
-          {...props}
-          key={adding.turn}
-          adding={adding.source}
-          taken={namesOf(list?.connections ?? [], adding.source)}
-          refresh={refresh}
-          onClose={() => {
-            opened.close();
-            add.current?.focus();
-          }}
-        />
-      ) : null}
-      <Loaded load={load} skeleton={<LoadingRows count={4} />}>
-        {(value) => (
-          <Connections
-            {...props}
-            list={value}
-            refresh={refresh}
-            onAnother={start}
-            staying={staying}
-          />
-        )}
-      </Loaded>
-    </Section>
-  );
-}
-
-/** The names a source's connections have already. */
-const namesOf = (connections: readonly SourceKey[], { source }: NewSource): string[] =>
-  connections.flatMap((each) =>
-    each.source === source && each.connection !== undefined ? [each.connection] : [],
-  );
-
-interface ListProps extends ConnectionsProps {
-  readonly list: SourceKeyList;
   readonly refresh: () => Promise<unknown>;
   readonly onAnother: (source: NewSource) => void;
   /** Has the focus once a row goes. */
   readonly staying: RefObject<HTMLElement | null>;
 }
 
-function Empty({ children }: { readonly children: string }): ReactNode {
-  return <p className="px-5 py-6 text-body text-pretty text-fg-3">{children}</p>;
-}
-
-function Connections({ list, ...props }: ListProps): ReactNode {
-  const [typed, setTyped] = useState("");
-  if (!list.set_up) {
-    return (
-      <Empty>
-        Ask whoever hosts this workspace to set up Dipper Connectors. Then you can enter each
-        connection’s key here.
-      </Empty>
-    );
-  }
-  if (list.connections.length === 0) {
-    return <Empty>No connections yet. Add one to bring in your first source.</Empty>;
-  }
-  const wanted = typed.trim().toLowerCase();
-  const shown = list.connections.filter(({ label, sources }) =>
-    [label, ...sources].join(" ").toLowerCase().includes(wanted),
-  );
-  return (
-    <>
-      {list.connections.length > MANY ? (
-        <div className="border-b px-5 py-3">
-          <SearchBox
-            label="Find a connection"
-            words={typed}
-            onWords={setTyped}
-            className="max-w-72"
-          />
-        </div>
-      ) : null}
-      {shown.length === 0 ? <Empty>No connection by that name.</Empty> : null}
-      <ul className="divide-y">
-        {shown.map((connection) => (
-          <ConnectionRow key={connection.file} {...props} connection={connection} />
-        ))}
-      </ul>
-    </>
+export function ConnectionRows({ connections, ...props }: ListProps): ReactNode {
+  return connections.length === 0 ? null : (
+    <ul className="divide-y">
+      {connections.map((connection) => (
+        <ConnectionRow key={connection.file} {...props} connection={connection} />
+      ))}
+    </ul>
   );
 }
 
@@ -154,7 +53,7 @@ function Standing({
   return <KeyStanding standing={standing}>{sourceKeyText(key, form, reader)}</KeyStanding>;
 }
 
-type ConnectionRowProps = Omit<ListProps, "list"> & { readonly connection: SourceKey };
+type ConnectionRowProps = Omit<ListProps, "connections"> & { readonly connection: SourceKey };
 
 function ConnectionRow(props: ConnectionRowProps): ReactNode {
   const { api, opened, reader, toast, canEnter, connection: row, refresh, onAnother } = props;
@@ -179,6 +78,7 @@ function ConnectionRow(props: ConnectionRowProps): ReactNode {
     <EntryRow
       icon={<SourceIcon kind={row.pipe ? "pipe" : "library"} name={row.connector ?? source} />}
       name={label}
+      tags={<Tag>Loads data</Tag>}
       about={aboutText(row)}
       note={form.note}
       standing={<Standing row={row} reader={reader} />}
@@ -204,12 +104,9 @@ function ConnectionRow(props: ConnectionRowProps): ReactNode {
     >
       {form.open && editable ? (
         <ConnectionKeyForm
-          api={api}
+          {...{ api, source, connection, toast }}
           name={label}
-          source={source}
-          connection={connection}
           onSaved={saved}
-          toast={toast}
           onCancel={form.cancel}
         />
       ) : null}

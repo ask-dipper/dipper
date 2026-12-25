@@ -1,94 +1,29 @@
-// The outside APIs that functions reach (concept/connections.md): each one's address, who saved its
-// key, and the form that saves one. A key goes from the field to the command, and never comes back.
+// The keys functions reach other tools with (concept/connections.md): each one's address, who saved
+// it, and the form that changes it. A key goes from the field to the command, and never comes back.
 import type { ConnectionList, ConnectionView } from "@dipper/core/browser";
-import { PencilIcon, PlusIcon } from "lucide-react";
-import { useCallback, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Button } from "../../../../vendor/shadcn/button.tsx";
+import { PencilIcon } from "lucide-react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { DropdownMenuItem } from "../../../../vendor/shadcn/dropdown-menu.tsx";
 import { MENU_ITEM } from "../../../components/more-menu.tsx";
 import { SourceIcon } from "../../../components/source-icon.tsx";
-import { Loaded } from "../../../states/loaded.tsx";
-import { Section } from "../parts.tsx";
+import { Tag } from "../../../components/tag.tsx";
 import { ApiDialog, type SavedApi } from "./api-dialog.tsx";
 import { EntryRow, KeyStanding } from "./entry-row.tsx";
-import { useFresh } from "./fresh.ts";
-import { LoadingRows } from "./loading.tsx";
 import { hostOf, savedText } from "./names.ts";
 import type { PartProps } from "./page-state.ts";
 import { RowMenu } from "./row-menu.tsx";
 
-type ApisProps = Omit<PartProps, "opened">;
-
-export function ApisSection(props: ApisProps): ReactNode {
-  const { api, toast } = props;
-  const { load, refresh } = useFresh(useCallback(async () => api.listApis(), [api]));
-  const [adding, setAdding] = useState(false);
-  const add = useRef<HTMLButtonElement>(null);
-  const list = load.state === "loaded" ? load.value : undefined;
-  const taken = [...(list?.connections.map(({ id }) => id) ?? []), ...(list?.unreadable ?? [])];
-  const save = async (saved: SavedApi, replace: boolean): Promise<void> => {
-    await api.saveApi({ ...saved, replace });
-    await refresh();
-    toast(`${saved.title} saved.`, { success: true });
-  };
-  const remove = async (id: string): Promise<void> => {
-    await api.removeApi(id);
-    await refresh();
-    toast("Key removed.", { success: true });
-  };
-  return (
-    <Section
-      title="Outside APIs"
-      aside={
-        list?.canSave === true ? (
-          <Button
-            ref={add}
-            size="sm"
-            variant="ghost"
-            className="-my-1 text-label text-fg-2"
-            onClick={() => {
-              setAdding(true);
-            }}
-          >
-            <PlusIcon />
-            Add API
-          </Button>
-        ) : undefined
-      }
-    >
-      <p className="border-b px-5 py-3.5 text-body text-pretty text-fg-2">
-        Functions can use these with a key they never see. A key for reading can’t change anything,
-        and one for making changes is a separate key.
-      </p>
-      <Loaded load={load} skeleton={<LoadingRows count={2} />}>
-        {(value) => <Apis {...props} list={value} save={save} remove={remove} addRef={add} />}
-      </Loaded>
-      {adding ? (
-        <ApiDialog
-          saved={undefined}
-          taken={taken}
-          returnFocusTo={add}
-          onSave={async (saved) => save(saved, false)}
-          onClose={() => {
-            setAdding(false);
-          }}
-        />
-      ) : null}
-    </Section>
-  );
-}
-
-interface ListProps extends ApisProps {
+interface ListProps extends Pick<PartProps, "api" | "reader" | "toast"> {
   readonly list: ConnectionList;
+  readonly refresh: () => Promise<unknown>;
   readonly save: (saved: SavedApi, replace: boolean) => Promise<void>;
-  readonly remove: (id: string) => Promise<void>;
-  /** Add API, which has the focus once a row goes. */
-  readonly addRef: RefObject<HTMLButtonElement | null>;
+  /** Has the focus once a row goes. */
+  readonly staying: RefObject<HTMLElement | null>;
 }
 
-function Apis({ list, ...props }: ListProps): ReactNode {
+export function ApiRows({ list, ...props }: ListProps): ReactNode {
   if (list.connections.length === 0 && list.unreadable.length === 0) {
-    return <p className="px-5 py-6 text-body text-pretty text-fg-3">None yet.</p>;
+    return null;
   }
   return (
     <ul className="divide-y">
@@ -103,14 +38,16 @@ function Apis({ list, ...props }: ListProps): ReactNode {
 }
 
 /** Who may use one that makes changes. Anyone may use one that reads. */
-function doesText({ changes, users }: ConnectionView): string {
+function whoText({ changes, users }: ConnectionView): string[] {
   if (changes !== true) {
-    return "Reads";
+    return [];
   }
   const named = (users?.people.length ?? 0) + (users?.groups.length ?? 0);
-  return named === 0
-    ? "Makes changes, for developers and admins"
-    : `Makes changes, for developers, admins and ${String(named)} named by an admin`;
+  return [
+    named === 0
+      ? "For developers and admins"
+      : `For developers, admins and ${String(named)} named by an admin`,
+  ];
 }
 
 function aboutText(connection: ConnectionView): string {
@@ -122,8 +59,15 @@ function aboutText(connection: ConnectionView): string {
       : usedBy.length === 1
         ? `Used by ${first}`
         : `Used by ${String(usedBy.length)} functions`;
-  return `${hostOf(url)} · ${doesText(connection)} · ${users}`;
+  return [hostOf(url), ...whoText(connection), users].join(" · ");
 }
+
+const doesText = ({ changes }: ConnectionView): string =>
+  changes === true ? "Makes changes" : "Reads";
+
+/** The key's name where its row's tag isn't beside it: a tool can have a key for each use. */
+const keyName = (id: string, saved: ConnectionView | undefined): string =>
+  saved === undefined ? id : `${saved.title} (${saved.changes === true ? "changes" : "reading"})`;
 
 interface ApiRowProps extends Omit<ListProps, "list"> {
   readonly id: string;
@@ -142,41 +86,27 @@ function Standing({ saved, reader }: Pick<ApiRowProps, "saved" | "reader">): Rea
   );
 }
 
-function ApiRow({ id, saved, canSave, reader, save, remove, addRef }: ApiRowProps): ReactNode {
+function ApiRow(props: ApiRowProps): ReactNode {
+  const { id, saved, canSave, reader, save } = props;
   const [editing, setEditing] = useState(false);
   const menu = useRef<HTMLButtonElement>(null);
-  const name = saved?.title ?? id;
-  const used = saved !== undefined && saved.usedBy.length > 0;
   return (
     <>
       <EntryRow
         icon={<SourceIcon kind="library" name={id} />}
-        name={name}
+        name={saved?.title ?? id}
+        tags={saved === undefined ? undefined : <Tag>{doesText(saved)}</Tag>}
         about={saved === undefined ? "Save it again to use it" : aboutText(saved)}
         standing={<Standing saved={saved} reader={reader} />}
         actions={
           canSave ? (
-            <RowMenu
-              name={name}
+            <ApiMenu
+              {...props}
               menuRef={menu}
-              after={addRef}
-              remove={{
-                effect: used
-                  ? "The functions that use it stop working."
-                  : "Dipper forgets its address too.",
-                onRemove: async () => remove(id),
+              onEdit={() => {
+                setEditing(true);
               }}
-            >
-              <DropdownMenuItem
-                className={MENU_ITEM}
-                onSelect={() => {
-                  setEditing(true);
-                }}
-              >
-                <PencilIcon className="size-4" />
-                Edit or replace key…
-              </DropdownMenuItem>
-            </RowMenu>
+            />
           ) : null
         }
       />
@@ -192,5 +122,37 @@ function ApiRow({ id, saved, canSave, reader, save, remove, addRef }: ApiRowProp
         />
       ) : null}
     </>
+  );
+}
+
+interface ApiMenuProps extends ApiRowProps {
+  readonly menuRef: RefObject<HTMLButtonElement | null>;
+  readonly onEdit: () => void;
+}
+
+function ApiMenu(props: ApiMenuProps): ReactNode {
+  const { api, id, saved, toast, refresh, staying, menuRef, onEdit } = props;
+  const used = saved !== undefined && saved.usedBy.length > 0;
+  return (
+    <RowMenu
+      name={keyName(id, saved)}
+      menuRef={menuRef}
+      after={staying}
+      remove={{
+        effect: used
+          ? "The functions that use it stop working."
+          : "Dipper forgets its address too.",
+        onRemove: async () => {
+          await api.removeApi(id);
+          await refresh();
+          toast("Key removed.", { success: true });
+        },
+      }}
+    >
+      <DropdownMenuItem className={MENU_ITEM} onSelect={onEdit}>
+        <PencilIcon className="size-4" />
+        Edit or replace key…
+      </DropdownMenuItem>
+    </RowMenu>
   );
 }

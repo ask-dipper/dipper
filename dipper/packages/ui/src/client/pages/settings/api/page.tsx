@@ -1,5 +1,5 @@
 // AI and API keys (concept/settings.md#workspace): the models Dipper answers with, the keys it
-// uses for AI and for each data connection, and what it may spend. An admin changes each in place,
+// uses for AI and to reach other tools, and what it may spend. An admin changes each in place,
 // with the command that commits it. No key ever comes back to the page.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Session } from "../../../api.ts";
@@ -10,10 +10,9 @@ import { useHash } from "../../../navigation/router.tsx";
 import { Loaded } from "../../../states/loaded.tsx";
 import { TileError } from "../../../states/tile-states.tsx";
 import { SettingsPanel, Section } from "../parts.tsx";
-import { ApisSection } from "./apis.tsx";
-import { ConnectionsSection, type ConnectionsProps } from "./connections.tsx";
 import { useFresh } from "./fresh.ts";
 import { JevSection } from "./jev.tsx";
+import { KeysSection } from "./keys.tsx";
 import { LimitsSection } from "./limits.tsx";
 import { ModelsSection } from "./models.tsx";
 import { onHostKey } from "./names.ts";
@@ -105,7 +104,7 @@ export function ApiSettingsSection({ api: calls, session }: ApiSettingsProps): R
               onHost={settings !== undefined && onHostKey(settings) !== undefined}
             />
           </div>
-          <Keys
+          <KeysSection
             {...{ api, opened, reader, toast }}
             canEnter={session.signedIn && !session.picked}
           />
@@ -113,20 +112,6 @@ export function ApiSettingsSection({ api: calls, session }: ApiSettingsProps): R
       )}
       {shown}
     </SettingsPanel>
-  );
-}
-
-/** The keys Dipper reaches other tools with: to load their data, and for functions to read. */
-function Keys(props: ConnectionsProps): ReactNode {
-  return (
-    <>
-      <div data-part="connections" className="scroll-mt-20">
-        <ConnectionsSection {...props} />
-      </div>
-      <div data-part="apis" className="scroll-mt-20">
-        <ApisSection {...props} />
-      </div>
-    </>
   );
 }
 
