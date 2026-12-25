@@ -1,4 +1,5 @@
 // Port between core routine commands/scheduler and @dipper/agent so core stays Pi-free.
+import type { InboxTrigger } from "../inbox/triggers.ts";
 import type { Routine, RoutineContinuation } from "./schema.ts";
 
 /** Latest non-empty summary from this recurring routine's earlier runs, passed strictly as data. */
@@ -63,16 +64,8 @@ export type RoutineStart =
   | RoutineHeld
   | { readonly conversation: string; readonly settled: Promise<RoutineTurnResult> };
 
-export interface RoutineTrigger {
-  readonly thread: string;
-  readonly message: string;
-  readonly sender: string;
-  readonly subject: string;
-  readonly text: string;
-}
-
 export interface RoutineRunOptions {
-  readonly trigger?: RoutineTrigger | undefined;
+  readonly trigger?: InboxTrigger | undefined;
   readonly requestId: string;
   readonly at: Date;
   readonly previousRun?: PreviousRoutineRun | undefined;
