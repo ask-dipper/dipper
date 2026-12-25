@@ -32,8 +32,7 @@ interface CardProps extends AppViewProps {
 }
 
 function alone(source: App, component: Component): App {
-  const { document, ...app } = source;
-  return { ...app, layout: { fill: component } };
+  return { ...source, layout: { fill: component } };
 }
 
 const Card = memo(function Card(props: CardProps): ReactNode {

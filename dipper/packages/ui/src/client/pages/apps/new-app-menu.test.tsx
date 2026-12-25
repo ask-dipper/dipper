@@ -5,11 +5,11 @@ import { NewAppMenu } from "./new-app-menu.tsx";
 
 const made: string[] = [];
 const asked: string[] = [];
-const create = (kind: string) => async (app: string, title: string) => {
-  made.push(`${kind} ${app.replace(/-[0-9a-f]{8}$/, "-ID")} ${title}`);
-  return Promise.resolve({ path: `/apps/new-${kind}` });
+const createWorkbook = async (app: string, title: string) => {
+  made.push(`${app.replace(/-[0-9a-f]{8}$/, "-ID")} ${title}`);
+  return Promise.resolve({ path: "/apps/new-spreadsheet" });
 };
-const api = { createDocument: create("document"), createWorkbook: create("spreadsheet") };
+const api = { createWorkbook };
 
 function open(chat: boolean): void {
   const value = {
@@ -34,7 +34,6 @@ it("lists each kind of app, with the question that starts the ones Dipper builds
   const items = openMenu();
   expect(items.map((item) => item.textContent)).toEqual([
     "DashboardCharts and KPIs on a grid",
-    "DocumentNarrative review with live charts and text",
     "SpreadsheetFormulas and live warehouse tabs",
     "Driver treeBreak down a metric by its drivers",
     "Custom appInteractive tool with custom code and state",
@@ -51,22 +50,17 @@ it("lists each kind of app, with the question that starts the ones Dipper builds
   ]);
 });
 
-it.each([
-  ["document", "March business review", true],
-  ["spreadsheet", "Revenue plan", true],
-  ["document", "March business review", false],
-  ["spreadsheet", "Revenue plan", false],
-] as const)("names and creates a blank %s (like %s), chat: %s", async (kind, example, chat) => {
+it.each([true, false])("names and creates a blank spreadsheet, chat: %s", async (chat) => {
   open(chat);
   const start = (): void => {
     if (chat) {
-      pick(new RegExp(`^${kind}`, "i"));
+      pick(/^Spreadsheet/);
     } else {
-      fireEvent.click(screen.getByRole("button", { name: `New ${kind}` }));
+      fireEvent.click(screen.getByRole("button", { name: "New spreadsheet" }));
     }
   };
   const field = async (): Promise<HTMLInputElement> => {
-    const dialog = await screen.findByRole("dialog", { name: `New ${kind}` });
+    const dialog = await screen.findByRole("dialog", { name: "New spreadsheet" });
     return within(dialog).getByLabelText<HTMLInputElement>("Name");
   };
   expect(screen.queryAllByRole("button", { name: "New app" })).toHaveLength(chat ? 1 : 0);
@@ -79,8 +73,8 @@ it.each([
 
   start();
   const name = await field();
-  expect([name.value, name.placeholder]).toEqual(["", example]);
-  const submit = screen.getByRole<HTMLButtonElement>("button", { name: `Create ${kind}` });
+  expect([name.value, name.placeholder]).toEqual(["", "Revenue plan"]);
+  const submit = screen.getByRole<HTMLButtonElement>("button", { name: "Create spreadsheet" });
   expect(submit.disabled).toBe(true);
   made.length = 0;
   fireEvent.change(name, { target: { value: " Q4 Plan! " } });
@@ -88,6 +82,6 @@ it.each([
     fireEvent.click(submit);
     await Promise.resolve();
   });
-  expect(made).toEqual([`${kind} q4-plan-ID Q4 Plan!`]);
-  expect(window.location.pathname).toBe(`/apps/new-${kind}`);
+  expect(made).toEqual(["q4-plan-ID Q4 Plan!"]);
+  expect(window.location.pathname).toBe("/apps/new-spreadsheet");
 });

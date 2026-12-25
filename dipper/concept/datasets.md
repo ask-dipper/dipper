@@ -55,7 +55,7 @@ datasets:
 
 - **It never queries Cube itself.** Access, filters, and dates keep one path. A function that reads for itself with `dipper.query` or `dipper.call` is refused, and so is one that isn't published. An app's draft may use function drafts its reader can see.
 - **It gets rows as `function.run` reads them:** every row up to 200,000, masked the same way, with no added zeros, no unfinished periods, and a refusal for a missing one ([time series](functions.md#time-series)). That holds when SQL sits in between too, though the page's own copy of that SQL keeps its zeros and its unfinished week.
-- **Its rows are Analysis, never governed,** and so are those of SQL over them. The card says so in its title bar, which opens the function's warnings, as do AI summaries, `dataset.run`, `app.check`, and the CSV's file name. A card pinned to Home keeps the label. A Home badge and a number inside a document's text have no room for it, so neither may read one.
+- **Its rows are Analysis, never governed,** and so are those of SQL over them. The card says so in its title bar, which opens the function's warnings, as do AI summaries, `dataset.run`, `app.check`, and the CSV's file name. A card pinned to Home keeps the label. A Home badge has no room for it, so it may not read one.
 - **An app has at most 8,** so what one page starts fits in one person's line. Opening a page with rows and arguments that already ran starts nothing ([a run](functions.md#a-run)).
 - **It needs the [code sandbox](sandbox.md).** Without one, the app can't be published.
 

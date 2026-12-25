@@ -231,24 +231,11 @@ const WORDS: Readonly<Record<AppOp["op"], string>> = {
   "driver_tree.node.update": "change node in",
   "driver_tree.node.remove": "remove node from",
   "driver_tree.node.move": "move node in",
-  "document.block.replace": "replace document blocks",
-  "document.block.add": "add block",
-  "document.block.update": "change block",
-  "document.block.move": "move block",
-  "document.block.remove": "remove block",
 };
 
 function describeOp(op: AppOp, titleOf: TitleOf): string {
   if (op.op === "component.add") {
     return `add ${op.component.title ?? op.component.id}`;
-  }
-  if (op.op === "document.block.add") {
-    return op.block.type === "component"
-      ? `add ${op.block.component.title ?? op.block.component.id}`
-      : `add ${op.block.type} block`;
-  }
-  if (op.op === "document.block.replace") {
-    return WORDS[op.op];
   }
   if ("component" in op) {
     return `${WORDS[op.op]} ${titleOf(op.component)}`;

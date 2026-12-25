@@ -295,12 +295,6 @@ export type Drawn = Static<typeof Drawn>;
 export const AppCheck = Type.Object(
   {
     components: Type.Array(Drawn),
-    inlineDatasets: Type.Optional(
-      Type.Array(Name, {
-        description:
-          "With detail, the datasets behind live metrics in the document's text, in first-use order.",
-      }),
-    ),
     inputs: Type.Optional({
       ...InputValues,
       description: "With hub, the values the hub gives the app's inputs.",

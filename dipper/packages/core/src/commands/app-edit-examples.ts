@@ -334,57 +334,8 @@ export const OP_EXAMPLES: Readonly<Record<string, AppEditExample>> = {
     node: "aov_node",
     position: 0,
   }),
-  "document.block.add": {
-    app: "march-review",
-    ops: [
-      {
-        op: "document.block.add",
-        position: 1,
-        block: { id: "outlook", type: "heading", text: "April outlook" },
-      },
-    ],
-  },
-  "document.block.update": {
-    app: "march-review",
-    ops: [
-      {
-        op: "document.block.update",
-        id: "intro",
-        set: { text: "Revenue rose across both regions in March." },
-      },
-    ],
-  },
   "component.copy": {
     app: "weekly-review",
-    ops: [{ op: "component.copy", from: "weekly-sales", component: "rev", position: 1 }],
-  },
-  "document.metric.insert": {
-    app: "weekly-review",
-    ops: [
-      {
-        op: "document.metric.insert",
-        block: "b1",
-        metric: "orders.net_revenue",
-        text: "Revenue reached {{metric}} last month.",
-      },
-    ],
-  },
-  "document.block.move": {
-    app: "march-review",
-    ops: [{ op: "document.block.move", id: "closing", position: 0 }],
-  },
-  "document.block.replace": {
-    app: "march-review",
-    ops: [
-      {
-        op: "document.block.replace",
-        expected: ["intro", "closing"],
-        blocks: [{ id: "summary", type: "text", text: "March review" }],
-      },
-    ],
-  },
-  "document.block.remove": {
-    app: "march-review",
-    ops: [{ op: "document.block.remove", id: "closing" }],
+    ops: [{ op: "component.copy", from: "weekly-sales", component: "rev" }],
   },
 };

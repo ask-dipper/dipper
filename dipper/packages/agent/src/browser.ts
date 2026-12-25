@@ -22,7 +22,6 @@ export {
   ConversationSummary,
   CsvFile,
   CustomAppPreview,
-  DocumentFocus,
   FileRef,
   FollowedRun,
   HistoryItem,

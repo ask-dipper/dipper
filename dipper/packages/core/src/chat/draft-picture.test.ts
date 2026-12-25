@@ -54,12 +54,8 @@ it("looks at the card whose code or settings changed, or the app when several di
   expect(after(code("list"))).toEqual({ app: "sales" });
 });
 
-it("still looks at the card when the same edit copies another or inserts a metric", () => {
-  const ops = [
-    { op: "component.copy", from: "margins", component: "ring" },
-    code("ring"),
-    { op: "document.metric.insert", block: "b1", metric: "orders.count" },
-  ];
+it("still looks at the card when the same edit copies another", () => {
+  const ops = [{ op: "component.copy", from: "margins", component: "ring" }, code("ring")];
   expect(pictureAfter("app.edit", { app: "sales", ops }, edited)).toEqual({
     app: "sales",
     component: "ring",

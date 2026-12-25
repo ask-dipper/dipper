@@ -49,7 +49,6 @@ function pageState(page: PageContext): PageState {
     lines.push(`Selected component: ${page.selected}`);
   }
   const workbook = selectedWorkbook(page, lines);
-  appendDocumentContext(page, lines);
   // App titles and input values can hold text anyone with edit access wrote, so they are labeled
   // as data, and a closing tag inside them is broken up, as in tool results.
   const body = escapeClosingTag(lines.join("\n"), "page");
@@ -71,30 +70,6 @@ function selectedWorkbook({ app, workbook }: PageContext, lines: string[]) {
     lines.push("The grid has unsaved changes. These cells may differ from the saved workbook.");
   }
   return { app: app.id, revision, pending };
-}
-
-function appendDocumentContext({ app, document: focus }: PageContext, lines: string[]): void {
-  if (!app || focus === undefined) {
-    return;
-  }
-  lines.push("Open app style: Document app (use document.block.* ops, never component.add).");
-  const pos = focus.position === undefined ? "" : ` at position ${String(focus.position)}`;
-  if (focus.componentId !== undefined) {
-    const block = focus.blockId === undefined ? "" : ` in block ${focus.blockId}`;
-    lines.push(`Document target: component ${focus.componentId}${block}${pos} of document.blocks.`);
-    return;
-  }
-  if (focus.replace === true && focus.blockId !== undefined) {
-    lines.push(
-      `Document target: replace empty paragraph block ${focus.blockId}${pos} (remove ${focus.blockId} and add${pos}).`,
-    );
-    return;
-  }
-  if (focus.blockId !== undefined) {
-    lines.push(`Document target: block ${focus.blockId}${pos} of document.blocks.`);
-  } else if (focus.position !== undefined) {
-    lines.push(`Document target: insert${pos} of document.blocks.`);
-  }
 }
 
 /** The page the person is on, by its title and address, on every page and not only on an app. */

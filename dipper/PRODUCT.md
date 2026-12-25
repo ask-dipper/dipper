@@ -41,7 +41,7 @@ Three claims, held equally. The combination is the position; none leads.
 
 ## Operating Context
 
-- Two ways to work: apps (dashboards on a 12-column grid, documents, spreadsheets and custom
+- Two ways to work: apps (dashboards on a 12-column grid, spreadsheets and custom
   apps, optionally grouped into hubs) and chat on every page ([apps](concept/apps.md), [chat](concept/chat.md)).
 - The web app's frame, pages, and shared states are in [interface](concept/interface.md).
 - Design for laptops and desktops. Tablets and narrow desktop windows use the same workspace.

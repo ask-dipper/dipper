@@ -32,8 +32,6 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
   ],
   // Home's sun crosses the sky slowly when the hour changes.
   "packages/ui/src/client/pages/home/home.css": ["transform 1200ms var(--theme-ease)"],
-  // The line around the part of a document that a question is about, which is not focus.
-  "packages/ui/src/client/document/document.css": ["1.5px solid var(--theme-info)"],
 };
 
 const read = (file: string): string => readFileSync(resolve(ROOT, file), "utf8");

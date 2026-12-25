@@ -100,7 +100,7 @@ A component worth using twice becomes the workspace's, as a [function](functions
 
 - **Who.** Any editor drafts one with `app.component.share`, from an app's own component or from files, and sees only their own drafts. A developer or an admin publishes it with `draft.publish`.
 - **It works on any dataset.** The code names no columns. Each one it reads is a field option, required when it can't draw without it, and the card says which column of its dataset that is. `index.tsx` opens with a comment that says what it draws and when to use it, which `app.component.list` shows.
-- **In documents and answers.** A [document](documents.md) or a chat answer can draw one, since neither has code of its own. In an answer it draws the query's rows, or an earlier result's, and its fields must be among their columns.
+- **In answers.** A chat answer can draw one, since it has no code of its own. It draws the query's rows, or an earlier result's, and its fields must be among their columns.
 - **One version.** Every app draws the newest published one, so a fix reaches them all. The question before a publish names each app it changes. A version that would stop a card in a published app, by needing an option the card doesn't set, is refused, and goes out under a new name instead.
 - **Trying one.** An app's draft draws the component's draft for whoever may see that draft. The app publishes only once the component has.
 - **Removing one.** `app.component.unshare` refuses while a published app draws it, and names the apps. Those the person can't open are counted, never named.

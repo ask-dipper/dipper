@@ -51,7 +51,7 @@ _Avoid_: widget, tile, card (for the block itself)
 _Today_: a component runs only what it needs to show itself. A custom app, which draws its own page, can run its functions and ask to run five commands
 
 **App**:
-A page people open to read and work with data: a dashboard, document, spreadsheet, or custom app. Bare "app" always means this; third-party apps are always named (Shopify app, GitHub App, MCP Apps view).
+A page people open to read and work with data: a dashboard, spreadsheet, or custom app. Bare "app" always means this; third-party apps are always named (Shopify app, GitHub App, MCP Apps view).
 _Not_: Home, which is each person's own page
 _Avoid_: dashboard as a synonym (a dashboard is one kind of app), report, board
 

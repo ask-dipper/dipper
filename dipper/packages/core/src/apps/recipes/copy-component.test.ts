@@ -43,12 +43,9 @@ const SOURCE_APP: App = {
   ],
 };
 
-const BLANK_DOC: App = {
+const BLANK: App = {
   id: "march-review",
   title: "March review",
-  document: {
-    blocks: [{ id: "b1", type: "text", text: "" }],
-  },
   layout: [],
 };
 
@@ -64,7 +61,7 @@ describe("planComponentCopy", () => {
     const goals = { measures: ["goals.revenue"] };
     const { ops, component } = planComponentCopy({
       sourceApp: { ...SOURCE_APP, datasets: { ...SOURCE_APP.datasets, goals } },
-      targetApp: { ...BLANK_DOC, datasets: { goals: { measures: ["goals.orders"] } } },
+      targetApp: { ...BLANK, datasets: { goals: { measures: ["goals.orders"] } } },
       component: {
         ...{ id: "rev", type: "bar", dataset: "goals", y: ["goals.revenue"] },
         reference_lines: [{ value: { dataset: "goals", field: "goals.revenue" } }],
@@ -95,7 +92,7 @@ describe("planComponentCopy", () => {
 
   it("copies transitive datasets and inputs in order, strips grid at and shared scale", () => {
     const plan = planComponentCopy({
-      targetApp: BLANK_DOC,
+      targetApp: BLANK,
       sourceApp: SOURCE_APP,
       component: firstLayoutComponent(SOURCE_APP),
     });
@@ -135,21 +132,15 @@ describe("planComponentCopy", () => {
         // Different definition with same name -> should be renamed to revenue_raw_2!
         revenue_raw: { measures: ["orders.count"] },
       },
-      document: {
-        blocks: [
-          {
-            id: "b1",
-            type: "component",
-            component: {
-              id: "rev_line",
-              type: "kpi",
-              dataset: "revenue_raw",
-              field: "orders.count",
-            },
-          },
-        ],
-      },
-      layout: [],
+      layout: [
+        {
+          id: "rev_line",
+          type: "kpi",
+          dataset: "revenue_raw",
+          field: "orders.count",
+          at: { x: 0, y: 0, w: 3, h: 4 },
+        },
+      ],
     };
 
     const plan = planComponentCopy({
@@ -229,7 +220,6 @@ describe("planComponentCopy", () => {
       datasets: {
         range: { measures: ["orders.count"] },
       },
-      document: { blocks: [{ id: "b1", type: "text", text: "" }] },
       layout: [],
     };
     const plan = planComponentCopy({
@@ -258,7 +248,7 @@ describe("planComponentCopy", () => {
       Object.fromEntries(names.map((name) => [name, { measures: [`${measure}.${name}`] }]));
     const copyOf = (component: Component): Component =>
       planComponentCopy({
-        targetApp: { ...BLANK_DOC, datasets: definitions("orders") },
+        targetApp: { ...BLANK, datasets: definitions("orders") },
         sourceApp: { id: "src", title: "Src", datasets: definitions("sales"), layout: [component] },
         component,
       }).component;
