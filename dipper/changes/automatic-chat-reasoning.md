@@ -1,0 +1,1 @@
+- Breaking: Chat handles reasoning automatically and no longer requests priority service. Upgrade step: Remove `speed` and `thinking` from `conversation.create` calls. Use `conversation.set` only for approvals. Stop reading speed and thinking choices from conversation replies. You can remove `DIPPER_ULTRAFAST`.

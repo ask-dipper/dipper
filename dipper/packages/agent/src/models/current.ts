@@ -3,14 +3,13 @@
 import { DEFAULT_THINKING_LEVEL, type SummaryWriter, type ThinkingLevel } from "@dipper/core";
 import type { Models } from "@earendil-works/pi-ai";
 import type { ModelRef } from "@earendil-works/pi-durable";
-import type { ThinkingOptions } from "../browser.ts";
 import type { RoutingRecord } from "../conversations/docs.ts";
 import {
   DEFAULT_ROUTER_SAMPLE_RATE,
   DEFAULT_ROUTER_THRESHOLD,
   type ModelRouterConfig,
 } from "./router.ts";
-import { defaultThinkingOf, thinkingOptionsOf } from "../conversations/thinking.ts";
+import { defaultThinkingOf } from "../conversations/thinking.ts";
 import type { Judge } from "../hooks/judge.ts";
 import { quickWriter } from "../usage/quick-writer.ts";
 import { summaryWriter } from "../usage/summary-writer.ts";
@@ -24,10 +23,8 @@ export interface CurrentModels {
   readonly seesImages: boolean;
   /** The thinking level a new conversation starts at, which its model has. */
   readonly startThinking: ThinkingLevel;
-  /** The requested default thinking level for unpinned conversations. */
+  /** The requested default thinking level for conversations. */
   readonly requestedThinking: Record<RoutingRecord["tier"], ThinkingLevel>;
-  /** The default thinking level and choices for new conversations, if the model has any. */
-  readonly thinking: ThinkingOptions | undefined;
   /** Optional Turn-1 binary model router. */
   readonly router: ModelRouterConfig | undefined;
   readonly judge: Judge | undefined;
@@ -79,7 +76,6 @@ export function currentModels(
       seesImages: readsImages(models, model),
       startThinking: defaultThinkingOf(models, model, primary),
       requestedThinking: { primary, fast: settings.fastThinking ?? primary },
-      thinking: thinkingOptionsOf(models, model, primary),
       router: routerOf(settings, report),
       judge: settings.judge,
       quickWriter: quickWriter(

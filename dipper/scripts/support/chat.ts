@@ -8,7 +8,7 @@ import {
   type Agent,
   type SupportWorkspace,
 } from "@dipper/agent";
-import { Answer, NewMessage, PageContext, Speed, ThinkingLevel } from "@dipper/agent/browser";
+import { Answer, NewMessage, PageContext } from "@dipper/agent/browser";
 import { failure, maskContacts, type Envelope } from "@dipper/core";
 import { CommandEnvelope, Rating } from "@dipper/core/browser";
 import Type, { type Static } from "typebox";
@@ -27,15 +27,9 @@ const Create = Type.Object(
   {
     model: Type.Optional(Type.String()),
     title: Type.Optional(Type.String({ maxLength: 200 })),
-    thinking: Type.Optional(ThinkingLevel),
-    speed: Type.Optional(Speed),
   },
   strict,
 );
-const Update = Type.Union([
-  Type.Object({ thinking: ThinkingLevel }, strict),
-  Type.Object({ speed: Speed }, strict),
-]);
 const done = (result: unknown = null): Envelope => ({ ok: true, result });
 const unsupported = failure("invalid_input", "This action isn't available in developer chat.");
 
@@ -128,7 +122,6 @@ async function conversation(
   receiptsByChat: Receipts,
   id: string,
   method: string,
-  body: unknown,
 ): Promise<Envelope> {
   if (method === "GET") {
     const detail = await agent.get(email, id);
@@ -141,14 +134,6 @@ async function conversation(
       return unsupported;
     }
     receiptsByChat.delete(id);
-    return done();
-  }
-  if (method === "PATCH" && Value.Check(Update, body)) {
-    if ("speed" in body) {
-      await agent.setSpeed(email, id, body.speed);
-    } else {
-      await agent.setThinking(email, id, body.thinking);
-    }
     return done();
   }
   return unsupported;
@@ -290,7 +275,7 @@ function actions(chat: Chat) {
     choice?: string,
   ): Promise<Envelope> => {
     if (action === "") {
-      return conversation(chat, receiptsByChat, id, method, body);
+      return conversation(chat, receiptsByChat, id, method);
     }
     if (method === "GET") {
       return readAction(chat, id, action);
@@ -330,15 +315,12 @@ async function conversations(
   }
   return unsupported;
 }
-async function chatStatus(chat: Chat) {
+function chatStatus(chat: Chat) {
   const { agent } = chat;
-  const speeds = await agent.speeds(chat.email);
   return done({
     available: true,
     images: agent.seesImages(),
     ...(agent.modelChoices ? { models: agent.modelChoices } : {}),
-    thinking: agent.thinking(),
-    ...(speeds.length > 1 ? { speeds } : {}),
   });
 }
 
@@ -369,7 +351,7 @@ export function localChat(chat: Chat) {
     try {
       await check();
       if (method === "GET" && path === "/api/chat") {
-        return await chatStatus(chat);
+        return chatStatus(chat);
       }
       if (path === "/api/chat/conversations") {
         return await conversations(chat, method, body);

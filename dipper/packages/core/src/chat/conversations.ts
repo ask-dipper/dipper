@@ -6,19 +6,14 @@ import type {
   ConversationDetail,
   ConversationSummary,
   NewMessage,
-  Speed,
-  ThinkingOptions,
 } from "./conversation-schema.ts";
 import type { Static } from "typebox";
 import type { ChatOffReason } from "../ai/schemas.ts";
 import type { Approvals, ChatWork } from "./approvals.ts";
-import type { ThinkingLevel } from "../ai/thinking.ts";
 
 /** What a new conversation starts with. Left out, the workspace's defaults. */
 export interface NewConversation {
   readonly title?: string | undefined;
-  readonly speed?: Speed | undefined;
-  readonly thinking?: ThinkingLevel | undefined;
   /** How the conversation settles a write that asks first. */
   readonly approval?: ApprovalMode | undefined;
 }
@@ -108,15 +103,9 @@ export interface Conversations {
   readonly read: (email: string, id: string) => Promise<boolean>;
   /** Deletes the conversation. False when the person has none with this ID. */
   readonly remove: (email: string, id: string) => Promise<boolean>;
-  readonly setSpeed: (email: string, id: string, speed: Speed) => Promise<void>;
-  readonly setThinking: (email: string, id: string, thinking: ThinkingLevel) => Promise<void>;
   readonly setApproval: (email: string, id: string, mode: ApprovalMode) => Promise<void>;
   /** An image by its reference in the history, or undefined when the conversation has none. */
   readonly image: (email: string, id: string, ref: string) => Promise<StoredImage | undefined>;
-  /** The speeds the person can choose for a new conversation, slowest first. Empty for no choice. */
-  readonly speeds: (email: string) => Promise<readonly Speed[]>;
-  /** The default thinking level and choices, or undefined when there is none. */
-  readonly thinking: () => ThinkingOptions | undefined;
   /** The approval modes a person can choose, with the one a new conversation starts in. */
   readonly approvals: () => { readonly default: ApprovalMode; readonly modes: ApprovalMode[] };
   /** Whether the AI model reads images. */

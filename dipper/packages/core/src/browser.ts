@@ -389,8 +389,6 @@ export {
   QuestionAnswer,
   SavedQuery,
   Script,
-  Speed,
-  ThinkingOptions,
   ToolDisplay,
   strictQuestions,
 } from "./chat/conversation-schema.ts";

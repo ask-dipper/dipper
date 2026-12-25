@@ -1,6 +1,6 @@
-// The chat panel's header: its name, the approval mode, the speed, recent conversations, a new
+// The chat panel's header: its name, the approval mode, recent conversations, a new
 // chat, Expand, and Close.
-import type { ApprovalMode, Speed } from "@dipper/agent/browser";
+import type { ApprovalMode } from "@dipper/agent/browser";
 import type { RoutineView } from "@dipper/core/browser";
 import {
   ChevronDownIcon,
@@ -15,7 +15,6 @@ import {
   SquarePenIcon,
   Trash2Icon,
   XIcon,
-  ZapIcon,
 } from "lucide-react";
 import { memo, useCallback, useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
@@ -38,7 +37,7 @@ import { StatusChip } from "../components/status-chip.tsx";
 import { copy } from "../components/copy.ts";
 import { UnreadDot } from "./unread.tsx";
 import { WaitingMark } from "./waiting.tsx";
-import type { ApprovalControl, ChatController, SpeedControl } from "./chat-controller.ts";
+import type { ApprovalControl, ChatController } from "./chat-controller.ts";
 
 /** A conversation's name in the list: its first message, or "New chat" before one. */
 const nameOf = (title: string): string => (title === "" ? "New chat" : title);
@@ -233,47 +232,6 @@ const Recent = memo(function RecentMenu({
   );
 });
 
-/** How the bolt looks and reads at each speed: grey, then orange, then orange filled in. */
-const SPEEDS: Readonly<
-  Record<Speed, { readonly name: string; readonly about: string; readonly look: string }>
-> = {
-  standard: {
-    name: "Standard",
-    about: "Replies come at the usual speed.",
-    look: "text-fg-2 hover:bg-hover hover:text-foreground",
-  },
-  fast: {
-    name: "Fast",
-    about: "Replies come sooner. Fast may use more of your Codex allowance.",
-    look: "text-(--theme-accent-tangerine) hover:bg-hover hover:text-(--theme-accent-tangerine)",
-  },
-  ultrafast: {
-    name: "Ultrafast",
-    about:
-      "Replies come soonest. Ultrafast uses much more of your Codex allowance, and a plan without it answers at Standard.",
-    look: "bg-(--theme-accent-tangerine-tint) text-(--theme-accent-tangerine) hover:bg-(--theme-accent-tangerine-tint) hover:text-(--theme-accent-tangerine)",
-  },
-};
-
-function SpeedButton({ speed, speeds, disabled, cycle }: SpeedControl): ReactNode {
-  const { name, about, look } = SPEEDS[speed];
-  const next = speeds[(speeds.indexOf(speed) + 1) % speeds.length] ?? speed;
-  return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      aria-label={`Speed for this conversation: ${name}`}
-      aria-pressed={speed !== "standard"}
-      title={`${name}. ${about} Click for ${SPEEDS[next].name}.`}
-      disabled={disabled}
-      onClick={cycle}
-      className={look}
-    >
-      <ZapIcon aria-hidden className={speed === "ultrafast" ? "fill-current" : undefined} />
-    </Button>
-  );
-}
-
 /** How each approval mode reads in the menu, most careful first. */
 const APPROVALS: Readonly<
   Record<
@@ -421,7 +379,6 @@ export function ChatHeader({
       )}
       <div className="ml-auto flex items-center gap-0.5">
         {chat.approval === undefined ? null : <ApprovalMenu {...chat.approval} />}
-        {chat.speed === undefined ? null : <SpeedButton {...chat.speed} />}
         <Recent
           conversations={chat.conversations}
           current={chat.current}

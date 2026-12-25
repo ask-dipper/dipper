@@ -86,12 +86,8 @@ export function modelKeeper({
   const { answering, next, firstWithMoney } = choosing({ live, usedUp });
 
   const move = async (conversation: Conversation, to: ModelRef): Promise<void> => {
-    const { thinkingLevel } = await conversation.agent(context);
     const info = await harness().snapshot(InfoDoc, conversation.id, context);
-    const wanted: ThinkingLevel =
-      info?.thinkingPinned === false
-        ? (live.now().thinking ?? DEFAULT_THINKING_LEVEL)
-        : thinkingLevel;
+    const wanted: ThinkingLevel = live.now().thinking ?? DEFAULT_THINKING_LEVEL;
     await conversation.configure(
       { model: to, thinkingLevel: defaultThinkingOf(models, to, wanted) },
       context,
