@@ -10,7 +10,8 @@ import { CommandError } from "../errors.ts";
 import { canonical } from "../json.ts";
 import { metricDescriptions } from "../model/metric-list.ts";
 import { maskContacts } from "../privacy/mask.ts";
-import { availableChat } from "./store.ts";
+import { availableChat, needsAnswerFrom } from "./store.ts";
+import { asItStands } from "./progress.ts";
 import { canReadTargets } from "./requests.ts";
 import { personOf } from "../access/person.ts";
 import { addressedToModel, workspace } from "./access.ts";
@@ -86,13 +87,14 @@ async function visibleMessage(
   stored: InboxMessage,
   allowed: Awaited<ReturnType<typeof permittedQueries>>,
 ): Promise<InboxMessage> {
-  const { proof, query, request, ...message } = stored;
+  const { proof, query, request: asked, ...message } = stored;
   if (proof !== undefined && !stillVisible(stored, allowed)) {
     return unavailable(message);
   }
-  if (!request) {
+  if (!asked) {
     return message;
   }
+  const request = await asItStands(context.work, asked);
   const owner = personOf(context) === request.to;
   if (!(await canReadTargets(context, request))) {
     if (!owner) {
@@ -128,7 +130,7 @@ async function rendered(context: Context, item: InboxItem): Promise<InboxItem> {
   const messages = await Promise.all(
     item.messages.map(async (stored) => visibleMessage({ ...context, person }, stored, proof)),
   );
-  return { ...item, messages };
+  return { ...item, messages, needsAnswer: needsAnswerFrom(messages, personOf(context)) };
 }
 
 interface ChartMetric {

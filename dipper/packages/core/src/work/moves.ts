@@ -1,6 +1,6 @@
 // A run as it is after each thing that can happen to it, and the log's line for that. Nothing here
 // reads or saves.
-import { isOver, type Happened, type Line, type Run, type RunState } from "./schema.ts";
+import { isAsking, isOver, type Happened, type Line, type Run, type RunState } from "./schema.ts";
 import type { Caller, Start } from "./types.ts";
 
 export interface NewRun {
@@ -86,7 +86,7 @@ export const over = (
 ): Run => ({
   ...run,
   ...LET_GO,
-  ...{ state, result, error, ended: now, due: null, question: null, stuck: false },
+  ...{ state, result, error, ended: now, due: null, stuck: false },
 });
 
 /** Waiting, for a time, its own runs, or a person. */
@@ -121,7 +121,7 @@ export const revived = (run: Run, now: string): Run => ({
 
 /** Looks again because one of its own runs ended. One that waits for a person goes on waiting. */
 export function woken(run: Run, now: string): Run {
-  const idle = run.state === "waiting" && run.question === null && !run.stuck;
+  const idle = run.state === "waiting" && !isAsking(run) && !run.stuck;
   return isOver(run) ? run : { ...run, poked: true, due: idle ? now : run.due };
 }
 

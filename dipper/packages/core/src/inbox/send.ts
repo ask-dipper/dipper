@@ -23,6 +23,7 @@ import { checkAttachment } from "./attachments.ts";
 import type { InboxRequest, Proposal } from "./content.ts";
 import { review } from "./requests.ts";
 import type { InboxItem, InboxMessage, InboxSend, InboxThread } from "./schema.ts";
+import { openRunOf, withRun } from "./task.ts";
 
 async function requestFor(
   context: Context,
@@ -112,13 +113,14 @@ export async function sendMessage(
   const request =
     input.request &&
     (await requestFor(context, commands, input.request, access, thread.participants));
-  const message = await messageFor(context, input, thread.updatedAt, request);
+  const message = withRun(await messageFor(context, input, thread.updatedAt, request));
   const messages = [...thread.messages, message];
   const readBy = thread.participants.length === 1 ? undefined : author;
   const arrivals = await arrivalsFor(context.routines, thread, message);
   if (!(await inbox.save({ ...thread, messages }, readBy, arrivals))) {
     throw changed();
   }
+  await openRunOf(context, commands, thread.id, message);
   const saved = await replyTo(context, commands, await mine(context, thread.id), message);
   if (request && request.to !== author) {
     return notifyRecipient(context, saved, message.id, request.to);

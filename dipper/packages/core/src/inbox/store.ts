@@ -1,5 +1,5 @@
 import type { InboxPermission } from "./content.ts";
-import type { InboxItem, InboxMark, InboxRow, InboxThread } from "./schema.ts";
+import type { InboxItem, InboxMark, InboxMessage, InboxRow, InboxThread } from "./schema.ts";
 
 export interface Arrival {
   readonly routine: string;
@@ -90,18 +90,21 @@ export function rowOf(item: InboxItem): InboxRow {
   return { ...header, preview: last?.proof !== undefined ? "Dipper replied" : (last?.text ?? "") };
 }
 
+/** Whether the thread waits for this person: an open question, or a request only they can answer. */
+export const needsAnswerFrom = (messages: readonly InboxMessage[], person: string): boolean =>
+  messages.at(-1)?.question === true ||
+  messages.some(
+    ({ request }) =>
+      request?.to === person && (request.state === "pending" || request.state === "changed"),
+  );
+
 export function delivered(thread: InboxThread, person: string, readBy?: Delivery): InboxItem {
   const done = typeof readBy === "object" && "retire" in readBy && readBy.retire;
   return {
     ...thread,
     unread: !done && person !== readBy,
     done,
-    needsAnswer:
-      thread.messages.at(-1)?.question === true ||
-      thread.messages.some(
-        ({ request }) =>
-          request?.to === person && (request.state === "pending" || request.state === "changed"),
-      ),
+    needsAnswer: needsAnswerFrom(thread.messages, person),
   };
 }
 

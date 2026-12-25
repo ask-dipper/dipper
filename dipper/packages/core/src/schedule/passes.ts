@@ -12,6 +12,7 @@ export const PASS_NAMES = [
   "trim_builds",
   "usage_rollup",
   "retention",
+  "work",
 ] as const;
 
 export const PassName = Type.Enum([...PASS_NAMES]);

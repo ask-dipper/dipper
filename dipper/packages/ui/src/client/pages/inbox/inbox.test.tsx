@@ -135,6 +135,36 @@ it("presents only the named person's pending request for approval and shows its 
   expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
 });
 
+it("asks whoever allowed a change that was cut off whether it ran, and shows what they say", async () => {
+  const request = {
+    ...{ to: me, state: "uncertain" as const, run: "r_approve", target: "checked" },
+    description: "Start a load · Orders",
+    result: "Approved. It may have run.",
+    commands: [{ command: "load.start" as const, input: { load: "orders" } }],
+  };
+  const messages = [{ id: "approve", author: sam, at: now, text: "Review this", request }];
+  let item: InboxItem = { ...one(), unread: false, messages };
+  const settled: unknown[] = [];
+  setup({
+    inboxGet: async () => Promise.resolve(item),
+    runSettle: async (run, happened) => {
+      settled.push([run, happened]);
+      const done = { ...request, state: "succeeded" as const, result: "Checked: it ran." };
+      item = { ...item, messages: messages.map((each) => ({ ...each, request: done })) };
+      return Promise.resolve({
+        ...{ id: run, task: "command:in_order", person: me, state: "done" as const },
+        ...{ stuck: false, createdAt: now, endedAt: now },
+      });
+    },
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "It ran" }));
+  await waitFor(() => {
+    expect(settled).toEqual([["r_approve", true]]);
+  });
+  expect(await screen.findByText("Checked: it ran.")).toBeDefined();
+  expect(screen.queryByRole("button", { name: "It ran" })).toBeNull();
+});
+
 it("shows who asked Dipper for help without suggesting a command was approved", async () => {
   const text = "@sam can you look into this?";
   const request = {

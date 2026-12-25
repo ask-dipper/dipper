@@ -5,6 +5,7 @@ import {
   InboxPermission,
   QueryResult,
   RoutineView,
+  WorkRun,
   type InboxAdd,
   type InboxAnswer,
   type InboxGrant,
@@ -30,6 +31,8 @@ function buildInboxCommands(run: Run) {
     inboxAdd: async (input: InboxAdd) => run("inbox.add", input, InboxItem),
     inboxSend: async (input: InboxSend) => run("inbox.send", input, InboxItem),
     inboxAnswer: async (input: InboxAnswer) => run("inbox.answer", input, InboxItem),
+    runSettle: async (id: string, happened: boolean) =>
+      run("run.settle", { run: id, happened }, WorkRun),
     inboxRemove: async (id: string, version: number) =>
       run("inbox.remove", { id, version, confirm: true }, Id),
     inboxChart: async (id: string, message: string, attachment: number, signal?: AbortSignal) =>

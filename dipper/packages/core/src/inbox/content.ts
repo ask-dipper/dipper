@@ -91,11 +91,16 @@ export const InboxRequest = Type.Object({
     "changed",
     "accepted",
     "declined",
+    "allowed",
+    "stopped",
+    "stuck",
     "uncertain",
     "failed",
     "succeeded",
   ]),
   result: Type.Optional(Type.String()),
+  /** The work that waits for the answer, for a request that asks for commands (concept/work.md). */
+  run: Type.Optional(Type.String()),
   answeredAt: Type.Optional(Type.String()),
   investigationConversation: Type.Optional(Type.String()),
 });

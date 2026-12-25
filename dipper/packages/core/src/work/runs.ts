@@ -2,11 +2,11 @@
 // outcome is unknown, and take over one whose person has left.
 import { randomUUID } from "node:crypto";
 import { Value } from "typebox/value";
-import { inDoubt, lineOf, newRun, over, restarted, revived, woken } from "./moves.ts";
-import { isOver, type Happened, type Run } from "./schema.ts";
+import { inDoubt, lineOf, newRun, over, restarted, revived, waiting, woken } from "./moves.ts";
+import { isAsking, isOver, type Happened, type Line, type Run } from "./schema.ts";
 import type { Save } from "./store.ts";
-import { at, barredFrom, taskOf } from "./steps.ts";
-import { Refused, type Caller, type Kernel, type TaskName } from "./types.ts";
+import { at, barredFrom, questionOf, taskOf } from "./steps.ts";
+import { Refused, type Caller, type Kernel, type Shown, type TaskName } from "./types.ts";
 
 const NO_SUCH = "You can see no such run.";
 
@@ -18,6 +18,8 @@ export interface Want {
   readonly origin?: string;
   /** Runs it as someone else, who is asked before anything runs. */
   readonly as?: string;
+  /** What its person has been shown already, so it asks that at once. */
+  readonly shown?: Shown;
   /** The setting that lets a change go ahead unasked, such as an approval mode. Never from input. */
   readonly allowed?: string;
 }
@@ -37,29 +39,21 @@ export async function start(k: Kernel, caller: Caller, want: Want): Promise<stri
   if (why !== undefined) {
     throw new Refused(why);
   }
-  return add(
-    k,
-    caller,
-    newRun(
-      {
-        id: `r_${key}`,
-        task: task.name,
-        input,
-        person,
-        askedBy: caller.person,
-        via: caller.via,
-        origin,
-        allowed,
-      },
-      at(k),
-    ),
-  );
+  const { via, person: askedBy } = caller;
+  const about = { task: task.name, input, person, askedBy, via, origin, allowed };
+  return add(k, caller, newRun({ id: runId(key), ...about }, at(k)), want.shown);
 }
 
-async function add(k: Kernel, by: Caller, run: Run): Promise<string> {
+/** The id of the run that a key starts. */
+export const runId = (key: string): string => `r_${key}`;
+
+async function add(k: Kernel, by: Caller, run: Run, shown: Shown | undefined): Promise<string> {
   const { id, task, person, created, agreed: because } = run;
   const line = lineOf(run, "started", created, { by, because });
-  if (!(await k.store.add(run, line))) {
+  const asked = shown === undefined ? undefined : askedWith(run, shown, created);
+  if (
+    !(await k.store.add(asked?.put ?? run, [line, ...(asked === undefined ? [] : [asked.line])]))
+  ) {
     const there = await k.store.read(id);
     if (there?.task !== task || there.person !== person) {
       throw new Refused("Other work already has that key.");
@@ -67,6 +61,23 @@ async function add(k: Kernel, by: Caller, run: Run): Promise<string> {
   }
   k.bell.ring();
   return id;
+}
+
+/** The run with this put to its person, and the line that says so. */
+function askedWith(run: Run, shown: Shown, now: string): { put: Run; line: Line } {
+  const question = questionOf(run, shown);
+  const { words, seen, target } = question;
+  return {
+    put: waiting(run, { question, yes: null, agreed: null }),
+    line: lineOf(run, "asked", now, { shown: words, seen, target }),
+  };
+}
+
+/** Puts what it would do now to its person, in place of what they were shown before. */
+export async function askAgain(k: Kernel, id: string, shown: Shown): Promise<void> {
+  await eachOf(k, await k.store.read(id).then((run) => (run === undefined ? [] : [run])), (row) =>
+    isAsking(row) ? askedWith(row, shown, at(k)) : undefined,
+  );
 }
 
 /** The run, for someone who may act on it as its person does. */
@@ -103,7 +114,7 @@ export async function answer(k: Kernel, by: Caller, id: string, reply: Reply): P
   const now = at(k);
   const saved = await k.store.change([id, ...(run.parent === null ? [] : [run.parent])], (runs) => {
     const row = runs.get(id);
-    if (row?.question?.seen !== seen || row.person !== by.person) {
+    if (row?.question?.seen !== seen || !isAsking(row) || row.person !== by.person) {
       return undefined;
     }
     const { words: shown, target } = row.question;
@@ -112,7 +123,7 @@ export async function answer(k: Kernel, by: Caller, id: string, reply: Reply): P
     });
     return yes
       ? {
-          put: [{ ...row, yes: seen, agreed: by.person, question: null, state: "ready", due: now }],
+          put: [{ ...row, yes: seen, agreed: by.person, state: "ready", due: now }],
           lines: [line],
         }
       : {
@@ -153,7 +164,7 @@ async function above(k: Kernel, { parent }: Run): Promise<Run[]> {
 async function eachOf(
   k: Kernel,
   runs: readonly Run[],
-  work: (row: Run) => { readonly put: Run; readonly line?: ReturnType<typeof lineOf> } | undefined,
+  work: (row: Run) => { readonly put: Run; readonly line?: Line } | undefined,
 ): Promise<void> {
   await k.store.change(
     runs.map(({ id }) => id),
@@ -168,17 +179,17 @@ async function eachOf(
 const isAdmin = async (k: Kernel, { person }: Caller): Promise<boolean> =>
   (await k.person(person))?.admin === true;
 
-/** Stops a run and all it started. A change under way may still land, so its outcome is unknown. */
-export async function stop(k: Kernel, by: Caller, id: string, note?: string): Promise<void> {
-  const run = await k.store.read(id);
-  const mine = run !== undefined && [run.person, run.askedBy].includes(by.person);
-  if (run === undefined || !(mine || (await isAdmin(k, by)))) {
-    throw new Refused(NO_SUCH);
-  }
-  const open = async (): Promise<Run[]> => {
-    const top = await k.store.read(id);
-    return top === undefined ? [] : (await family(k, top)).filter((row) => !isOver(row));
-  };
+/** Stops these and all they started. A change under way may still land, so its outcome is unknown. */
+async function stopAll(
+  k: Kernel,
+  by: Caller,
+  tops: () => Promise<readonly Run[]>,
+  note: string | null,
+): Promise<void> {
+  const open = async (): Promise<Run[]> =>
+    (await Promise.all((await tops()).map(async (top) => family(k, top))))
+      .flat()
+      .filter((row) => !isOver(row));
   // One that was busy may have started another as it was read, and can start no more once stopped.
   for (let left = await open(); left.length > 0; left = await open()) {
     await eachOf(k, left, (row) => {
@@ -189,11 +200,31 @@ export async function stop(k: Kernel, by: Caller, id: string, note?: string): Pr
       const error = state === "unknown" ? "It was stopped partway, so check what it did." : null;
       return {
         put: over(row, state, at(k), { error }),
-        line: lineOf(row, state, at(k), { by, error, because: note ?? null }),
+        line: lineOf(row, state, at(k), { by, error, because: note }),
       };
     });
   }
+}
+
+/** Stops a run, for its person, whoever asked for it, or an admin. */
+export async function stop(k: Kernel, by: Caller, id: string, note?: string): Promise<void> {
+  const run = await k.store.read(id);
+  const mine = run !== undefined && [run.person, run.askedBy].includes(by.person);
+  if (run === undefined || !(mine || (await isAdmin(k, by)))) {
+    throw new Refused(NO_SUCH);
+  }
+  const top = async (): Promise<Run[]> => {
+    const row = await k.store.read(id);
+    return row === undefined ? [] : [row];
+  };
+  await stopAll(k, by, top, note ?? null);
   await wakeParent(k, run);
+}
+
+/** Stops what came from something its owner deleted, and clears its words and data. */
+export async function forgetFrom(k: Kernel, by: Caller, origin: string): Promise<void> {
+  await stopAll(k, by, async () => k.store.from(origin), "What it came from was deleted.");
+  await k.store.clear(origin);
 }
 
 async function wakeParent(k: Kernel, { parent }: Run): Promise<void> {
@@ -252,13 +283,14 @@ export async function settle(
   }
   const state = happened ? "done" : "failed";
   const outcome = happened ? "It happened." : "It did not happen.";
+  const error = happened ? null : outcome;
   const saved = await k.store.change([id], (rows) => {
     const row = rows.get(id);
     return row?.state !== "unknown"
       ? undefined
       : {
-          put: [over(row, state, at(k), { error: happened ? null : outcome })],
-          lines: [lineOf(row, "settled", at(k), { by, outcome, because: note ?? null })],
+          put: [over(row, state, at(k), { error })],
+          lines: [lineOf(row, "settled", at(k), { by, outcome, error, because: note ?? null })],
         };
   });
   if (!saved) {
@@ -291,7 +323,7 @@ export async function takeOver(k: Kernel, by: Caller, id: string): Promise<void>
     // A question goes to whoever it now runs as, so it is put again.
     const mine = { ...row, person, yes: null };
     return {
-      put: row.stuck || row.question !== null ? { ...revived(mine, at(k)), question: null } : mine,
+      put: row.stuck || isAsking(row) ? { ...revived(mine, at(k)), question: null } : mine,
       line: lineOf(mine, "taken_over", at(k), { by, because }),
     };
   });

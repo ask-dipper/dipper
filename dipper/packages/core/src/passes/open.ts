@@ -18,6 +18,8 @@ import {
   type Schedule,
   type ScheduleStatus,
 } from "../schedule/passes.ts";
+import { startWorker, type Worker } from "../work/worker.ts";
+import { kernelOf } from "./kernel.ts";
 import {
   alertParts,
   mailFor,
@@ -48,6 +50,8 @@ export interface OpenSchedule extends Schedule, AlertRunner {
    * Dipper's own. Rejects with the pass's failure, having kept that it failed.
    */
   readonly onTimer: (pass: PassName, turn: Turn) => Promise<PassResult | "running">;
+  /** Does work that waits as it falls due, until it is stopped (concept/work.md). */
+  readonly startWork: () => Worker;
 }
 
 /** The kind of an error, which holds none of its words: they may quote a person's data. */
@@ -254,5 +258,11 @@ export function openSchedule(
     runAlert: async (alert) => alertNow(opened, alert),
     canMake: (name) => opened.passes[name].missing === undefined,
     onTimer: async (name, turn) => onTimer(opened, name, turn),
+    startWork: () =>
+      startWorker(kernelOf(opened, clock), {
+        report: (error) => {
+          services.report("work", error);
+        },
+      }),
   };
 }

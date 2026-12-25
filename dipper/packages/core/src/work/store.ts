@@ -12,14 +12,16 @@ export interface Save {
 interface Claim {
   /** Only what this process knows how to do. */
   readonly tasks: readonly string[];
+  /** This run alone, for a caller that waits for it. */
+  readonly only?: string;
   readonly now: string;
   readonly holder: string;
   readonly lease: string;
 }
 
 export interface WorkStore {
-  /** Adds a run and its first line. False when the id is already there. */
-  readonly add: (run: Run, line: Line) => Promise<boolean>;
+  /** Adds a run and its first lines. False when the id is already there. */
+  readonly add: (run: Run, lines: readonly Line[]) => Promise<boolean>;
   readonly read: (id: string) => Promise<Run | undefined>;
   /** The runs it started, oldest first. */
   readonly children: (id: string) => Promise<readonly Run[]>;
@@ -39,15 +41,22 @@ export interface WorkStore {
     ids: readonly string[],
     work: (runs: ReadonlyMap<string, Run>) => Save | undefined,
   ) => Promise<boolean>;
+  /** The runs that came from something, such as a thread, oldest first. */
+  readonly from: (origin: string) => Promise<readonly Run[]>;
+  /** Clears the words and data of what came from something a person deleted. */
+  readonly clear: (origin: string) => Promise<void>;
   /** Deletes runs that ended before this. Their log stays. Resolves with how many. */
   readonly forget: (before: string) => Promise<number>;
 }
 
-const isDue = (run: Run, { tasks, now }: Claim): boolean =>
+const isDue = (run: Run, { tasks, now, only }: Claim): boolean =>
   (run.state === "ready" || run.state === "waiting") &&
   run.due !== null &&
   run.due <= now &&
+  (only === undefined || run.id === only) &&
   tasks.includes(run.task);
+
+const BLANK = { input: null, memo: null, result: null, question: null, error: null } as const;
 
 type Kept = Map<string, Run>;
 
@@ -91,10 +100,10 @@ export function memoryWork(): WorkStore {
   const some = async (which: (run: Run) => boolean): Promise<Run[]> =>
     Promise.resolve(structuredClone([...runs.values()].filter(which)));
   return {
-    add: async (run, line) => {
+    add: async (run, lines) => {
       const added = !runs.has(run.id);
       if (added) {
-        save({ add: [run], lines: [line] });
+        save({ add: [run], lines });
       }
       return Promise.resolve(added);
     },
@@ -121,6 +130,16 @@ export function memoryWork(): WorkStore {
         save(made);
       }
       return Promise.resolve(made !== undefined);
+    },
+    from: async (origin) => some((run) => run.origin === origin),
+    clear: async (origin) => {
+      for (const run of await some((each) => each.origin === origin)) {
+        runs.set(run.id, { ...run, ...BLANK });
+      }
+      for (const [i, line] of log.entries()) {
+        log[i] =
+          line.origin === origin ? { ...line, shown: null, target: null, error: null } : line;
+      }
     },
     forget: async (before) => Promise.resolve(forget(runs, before)),
   };

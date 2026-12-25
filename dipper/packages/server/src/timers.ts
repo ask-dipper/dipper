@@ -14,7 +14,7 @@ import { MINUTE_MS, startEvery, startMinuteSchedule } from "./schedule.ts";
 import { log, reportError } from "./telemetry/log.ts";
 
 const HOUR_MS = 60 * 60 * 1000;
-/** How long a stop waits for a pass that is starting routines, whose turns can hold it up. */
+/** How long a stop waits for work under way, and for a pass that is starting routines. */
 const STOP_WAIT_MS = 5_000;
 
 /**
@@ -32,6 +32,7 @@ const EVENTS: Readonly<Record<PassName, { readonly failed: string; readonly aliv
   home_mirror: { failed: "home_mirror_failed" },
   usage_rollup: { failed: "usage_rollup_failed" },
   retention: { failed: "retention_failed" },
+  work: { failed: "work_failed", alive: "work_ran" },
 };
 
 /** Every pass, each with a timer of its own, so a slow one holds up no other. */
@@ -43,6 +44,7 @@ const TIMED = [
   "home_mirror",
   "trim_builds",
   "usage_rollup",
+  "work",
 ] as const satisfies readonly PassName[];
 
 /** Opens the passes over this server's stores, agent, Home mirror, and log. */
@@ -78,10 +80,11 @@ async function withLimit(stopping: Promise<void>): Promise<void> {
  * Makes each pass this process has what it needs for as the server starts, then each minute, or
  * each hour for the usage rollup, which does its work once a day. A pass that fails is logged and
  * the next still runs. `client`, where it is set, is in the lines that say a timer is running.
- * Returns a function for each timer that stops it and waits for its current pass.
+ * Work that waits is done as it falls due, on its own loop beside them.
+ * Returns a function for each that stops it and waits for its current pass.
  */
 export function startTimers(
-  schedule: Pick<OpenSchedule, "onTimer" | "canMake">,
+  schedule: Pick<OpenSchedule, "onTimer" | "canMake" | "startWork">,
   client: string | undefined,
 ): (() => Promise<void>)[] {
   const shutdown = new AbortController();
@@ -96,11 +99,13 @@ export function startTimers(
     }
     return startEvery(pass === "usage_rollup" ? HOUR_MS : MINUTE_MS, run, failed);
   };
-  return TIMED.filter((pass) => schedule.canMake(pass)).map((pass) => {
+  const worker = schedule.startWork();
+  const timers = TIMED.filter((pass) => schedule.canMake(pass)).map((pass) => {
     const stop = start(pass);
     return async () => {
       shutdown.abort();
       await (pass === "routines" ? withLimit(stop()) : stop());
     };
   });
+  return [...timers, async () => worker.stop(STOP_WAIT_MS)];
 }

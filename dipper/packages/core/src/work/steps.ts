@@ -1,6 +1,7 @@
 // Moves work one step: takes the run that is due, asks or does it, saves, and lets go. Nothing is
 // held while a run waits, so a wait of a week costs one row.
 import { createHash, randomUUID } from "node:crypto";
+import { setTimeout as pauseFor } from "node:timers/promises";
 import { Value } from "typebox/value";
 import { again, childOf, lineOf, over, waiting, woken } from "./moves.ts";
 import type { Question, Run } from "./schema.ts";
@@ -32,9 +33,9 @@ export async function barredFrom(
     : task.barred(input, person);
 }
 
-/** Names what was shown. The state of the target stands for the words, whose estimates may drift. */
-function questionOf(run: Run, { words, target }: Shown): Question {
-  const parts = JSON.stringify([run.task, run.input, run.person, target]);
+/** Names what was shown. A run's input never changes, so its id stands for that. The state of the target stands for the words, whose estimates may drift. */
+export function questionOf(run: Pick<Run, "id" | "person">, { words, target }: Shown): Question {
+  const parts = JSON.stringify([run.id, run.person, target]);
   return { words, target, seen: createHash("sha256").update(parts).digest("hex").slice(0, 16) };
 }
 
@@ -96,7 +97,7 @@ async function begin(k: Kernel, run: Run, task: Task): Promise<boolean> {
     began = true;
     const first = change && (row.tries > 0 || row.memo === null);
     return {
-      put: [{ ...row, began, change, passed: true, question: null }],
+      put: [{ ...row, began, change, passed: true }],
       lines: first ? [lineOf(row, "began", now, { seen: row.yes, because: row.agreed })] : [],
     };
   });
@@ -154,6 +155,7 @@ async function attempt(k: Kernel, run: Run): Promise<void> {
   const runs = await k.store.children(run.id);
   const answer = await task.run(run.input, {
     ...{ id: run.id, person: run.person, now: k.now(), memo: run.memo },
+    target: run.question?.target ?? null,
     runs: runs.map(({ id, step, state, result, error }) => ({
       ...{ id, step: step ?? "", state, result, error },
     })),
@@ -167,6 +169,10 @@ async function attempt(k: Kernel, run: Run): Promise<void> {
 
 const wordsOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
+
+/** The words of a refusal, which are for whoever asked too. */
+const toldBy = (error: unknown): string | undefined =>
+  error instanceof Refused ? error.message : undefined;
 
 /** Whether this try got as far as a change that may have happened. */
 async function mayHaveHappened(k: Kernel, { id }: Run): Promise<boolean> {
@@ -187,7 +193,7 @@ async function failed(k: Kernel, run: Run, error: unknown): Promise<void> {
     return end(k, run, { state: "unknown", error: `${words} ${IN_DOUBT}` });
   }
   if (last) {
-    return end(k, run, { state: "failed", error: words });
+    return end(k, run, { state: "failed", error: words, outcome: toldBy(error) });
   }
   const wait = error instanceof Later ? error.ms : 1000 * 2 ** run.tries;
   await held(k, run, (row) => ({
@@ -203,9 +209,10 @@ export async function recover(k: Kernel): Promise<void> {
   }
 }
 
-/** Takes the run that has been due longest, of those this process can do. */
-export async function claim(k: Kernel): Promise<Run | undefined> {
+/** Takes this run if it is due, or the one that has been due longest, of those this process can do. */
+export async function claim(k: Kernel, only?: string): Promise<Run | undefined> {
   return k.store.claim({
+    ...(only === undefined ? {} : { only }),
     ...{ tasks: [...k.tasks.keys()], now: at(k), holder: randomUUID(), lease: at(k, k.leaseMs) },
   });
 }
@@ -233,4 +240,26 @@ export async function drain(k: Kernel): Promise<number> {
     steps += 1;
   }
   return steps;
+}
+
+/** How long a caller waits for another process that has the run. */
+const WAIT_MS = 30_000;
+
+/** Moves one run as far as it goes now, here or in whichever process has it, and gives it back. */
+export async function advance(k: Kernel, id: string): Promise<Run | undefined> {
+  const until = Date.now() + WAIT_MS;
+  for (;;) {
+    const mine = await claim(k, id);
+    if (mine !== undefined) {
+      await perform(k, mine);
+      continue;
+    }
+    const run = await k.store.read(id);
+    const going = run?.state === "running" || run?.state === "ready";
+    // Work this process can't do is left for one that can.
+    if (!going || !k.tasks.has(run.task) || Date.now() > until) {
+      return run;
+    }
+    await pauseFor(50);
+  }
 }
