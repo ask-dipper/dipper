@@ -9,10 +9,6 @@ import { clientBlocks, parseClientYaml } from "../toolkit/client-yaml.ts";
 /** The file's path in the client repo. */
 export const CLIENT_YAML = "client.yaml";
 
-/** The refusal of a change to a setting client.yaml doesn't have. */
-export const notSet = (setting: string): CommandError =>
-  new CommandError("not_found", `client.yaml in the client repo doesn't set ${setting}.`);
-
 /** A per-tab schedule setting that inherits from its connection's schedule when unset. */
 const TAB_SCHEDULE = /^(sources\.[^.]+\.[^.]+)\.tables\.([^.]+)\.(schedule\.(?:refresh|at))$/u;
 
@@ -88,70 +84,15 @@ export function scheduleSettings(text: string | undefined): ScheduleSettings {
   return { text, scalar, cadence, time, writable };
 }
 
-/** The value as written in the file, in the quotes the old one had. */
-function written(node: Scalar, cadence: string): string {
+/** The value as JSON, which YAML reads the same, but a cadence keeps the quotes the old one had. */
+function written(node: unknown, value: unknown): string {
+  if (typeof value !== "string" || !/^[a-z]\w+$/u.test(value) || !isScalar(node)) {
+    return canonical(value);
+  }
   if (node.type === Scalar.QUOTE_DOUBLE) {
-    return `"${cadence}"`;
+    return `"${value}"`;
   }
-  return node.type === Scalar.QUOTE_SINGLE ? `'${cadence}'` : cadence;
-}
-
-/** Adds a per-tab schedule block in client.yaml when the tab inherits its connection's schedule. */
-function withTabSchedule(
-  text: string,
-  setting: string,
-  block: Readonly<Record<string, string>>,
-): string | undefined {
-  const doc = parseClientYaml(text);
-  const tablePath = setting.split(".").slice(0, -2);
-  const tableNode: unknown = doc.getIn(tablePath, true);
-  if (!isMap(tableNode)) {
-    return undefined;
-  }
-  const scheduleNode = doc.createNode(block);
-  if (isMap(scheduleNode) && "at" in block) {
-    for (const pair of scheduleNode.items) {
-      if (isScalar(pair.key) && pair.key.value === "at" && isScalar(pair.value)) {
-        pair.value.type = Scalar.QUOTE_DOUBLE;
-      }
-    }
-  }
-  tableNode.set("schedule", scheduleNode);
-  return doc.toString();
-}
-
-/** Removes a per-tab schedule block added to override its connection's schedule. */
-export function withoutScheduleBlock(
-  text: string | undefined,
-  setting: string,
-): string | undefined {
-  if (text === undefined) {
-    return text;
-  }
-  const doc = parseDocument(text);
-  doc.deleteIn(setting.split(".").slice(0, -1));
-  return doc.toString();
-}
-
-/**
- * The file with the setting's value replaced by the cadence, and nothing else changed. When the
- * setting is a per-tab schedule override that inherits from its connection, writes the tab's
- * schedule block. Throws not_found when client.yaml doesn't set it.
- */
-export function withCadence(text: string | undefined, setting: string, cadence: string): string {
-  const node = scheduleSettings(text).scalar(setting);
-  const range = node?.range;
-  if (text !== undefined && node !== undefined && range !== undefined && range !== null) {
-    const [start, end] = range;
-    return `${text.slice(0, start)}${written(node, cadence)}${text.slice(end)}`;
-  }
-  if (text !== undefined && fallbackSetting(setting) !== undefined) {
-    const added = withTabSchedule(text, setting, { refresh: cadence });
-    if (added !== undefined) {
-      return added;
-    }
-  }
-  throw notSet(setting);
+  return node.type === Scalar.QUOTE_SINGLE ? `'${value}'` : value;
 }
 
 /** The pair at a dotted setting, with the mapping that holds it. */
@@ -206,31 +147,6 @@ function placed(text: string, setting: string): Found | undefined {
   return { flow: found.map.flow === true, key, value, pair: found.pair, map: found.map };
 }
 
-/** The file with an entry added after the placed pair, in its mapping's style and indent. */
-function addedAfter(text: string, after: Placed, entry: string): string {
-  if (after.flow) {
-    const end = after.value[1];
-    return `${text.slice(0, end)}, ${entry}${text.slice(end)}`;
-  }
-  const line = lineAround(text, after.key[0]);
-  const indent = text.slice(line.start, after.key[0]);
-  const { end } = lineAround(text, after.value[1]);
-  return `${text.slice(0, end)}\n${indent}${entry}${text.slice(end)}`;
-}
-
-/** Writes a tab's schedule with its inherited cadence and a new time of day, when applicable. */
-function withInheritedTime(text: string, cadenceSetting: string, time: string): string | undefined {
-  const inherited =
-    fallbackSetting(cadenceSetting) === undefined
-      ? undefined
-      : scheduleSettings(text).cadence(cadenceSetting);
-  return inherited === undefined
-    ? undefined
-    : withTabSchedule(text, cadenceSetting, { refresh: inherited, at: time });
-}
-
-/** Matches a nested audit time setting and yields its parent schedule block and slot. */
-const AUDIT_TIME = /^(.+\.schedule)\.audits\.(daily|weekly)\.at$/u;
 const AUDIT_FIELD = /^(.+\.schedule)\.audits\.(daily|weekly)\.(?:at|calendar)$/u;
 
 /** Whether client.yaml holds an empty mapping or null value at a dotted path. */
@@ -304,42 +220,6 @@ function trimNewlineEnd(text: string, minOffset: number, endOffset: number): num
   return out;
 }
 
-/** Inserts ``keyValue`` into an existing mapping or adds an ``audits`` mapping after ``cadence``. */
-function withNestedAuditTime(
-  text: string,
-  cadenceSetting: string,
-  timeSetting: string,
-  time: string,
-): string {
-  const match = AUDIT_TIME.exec(timeSetting);
-  if (match?.[1] === undefined || match[2] === undefined) {
-    throw notSet(cadenceSetting);
-  }
-  const [, schedulePath, slot] = match;
-  const cadence = placed(text, cadenceSetting);
-  if (cadence === undefined) {
-    throw notSet(cadenceSetting);
-  }
-  const slotPath = `${schedulePath}.audits.${slot}`;
-  const slotTarget = mapInsertion(text, slotPath);
-  if (slotTarget !== undefined) {
-    return insertInMap(text, slotTarget, `at: "${time}"`, slotPath);
-  }
-  const auditsPath = `${schedulePath}.audits`;
-  const auditsTarget = mapInsertion(text, auditsPath);
-  if (auditsTarget !== undefined) {
-    const entry = auditsTarget.flow
-      ? `${slot}: {at: "${time}"}`
-      : `${slot}:\n${auditsTarget.after ?? ""}  at: "${time}"`;
-    return insertInMap(text, auditsTarget, entry, auditsPath);
-  }
-  const indent = indentOf(text, cadence.key[0]);
-  const entry = cadence.flow
-    ? `audits: {${slot}: {at: "${time}"}}`
-    : `audits:\n${indent}  ${slot}:\n${indent}    at: "${time}"`;
-  return addedAfter(text, cadence, entry);
-}
-
 function insertInMap(text: string, target: MapTarget, entry: string, mapPath: string): string {
   if (target.flow) {
     if (/^\{\s*\}$/u.test(text.slice(target.span[0], target.span[1]))) {
@@ -362,36 +242,6 @@ function placedOrKeyEnd(text: string, setting: string): number {
   return keySpan?.[1] ?? 0;
 }
 
-/**
- * The file with the time of day at settings.time, such as sources.shopify_orders.schedule.at,
- * replaced where the file sets it, or added after the cadence at settings.cadence beside it,
- * quoted as Dipper Connectors reads it. Nothing else changes. Throws not_found when the file doesn't set
- * the cadence.
- */
-export function withTime(
-  text: string | undefined,
-  settings: { readonly cadence: string; readonly time: string },
-  time: string,
-): string {
-  if (scheduleSettings(text).scalar(settings.time) !== undefined) {
-    return withCadence(text, settings.time, time);
-  }
-  if (text !== undefined && AUDIT_TIME.test(settings.time)) {
-    return withNestedAuditTime(text, settings.cadence, settings.time, time);
-  }
-  const cadence = text === undefined ? undefined : placed(text, settings.cadence);
-  if (text !== undefined && cadence !== undefined) {
-    const key = settings.time.split(".").at(-1) ?? "at";
-    return addedAfter(text, cadence, `${key}: "${time}"`);
-  }
-  const inherited =
-    text === undefined ? undefined : withInheritedTime(text, settings.cadence, time);
-  if (inherited !== undefined) {
-    return inherited;
-  }
-  throw notSet(settings.cadence);
-}
-
 /** The file without an inline mapping's pair, and the comma beside it. */
 function flowRemoved(text: string, gone: Found): string {
   const { map } = gone;
@@ -411,10 +261,13 @@ export function withScheduleValue(text: string, setting: string, value: unknown)
     return withoutField(text, setting);
   }
   const existing = placed(text, setting);
-  const encoded = canonical(value);
   if (existing) {
     const [start, end] = existing.value;
-    return text.slice(0, start) + encoded + text.slice(trimNewlineEnd(text, start, end));
+    return (
+      text.slice(0, start) +
+      written(existing.pair.value, value) +
+      text.slice(trimNewlineEnd(text, start, end))
+    );
   }
   const parts = setting.split(".");
   const key = parts.pop();
@@ -423,7 +276,7 @@ export function withScheduleValue(text: string, setting: string, value: unknown)
   if (key === undefined || !target) {
     throw new CommandError("not_found", `No mapping for ${setting} in client.yaml.`);
   }
-  return insertInMap(text, target, `${key}: ${encoded}`, path);
+  return insertInMap(text, target, `${key}: ${canonical(value)}`, path);
 }
 
 function stripPair(text: string, setting: string): string {
@@ -451,28 +304,13 @@ function stripPair(text: string, setting: string): string {
 }
 
 /** Removes an audit slot mapping (such as daily under schedule.audits) and prunes empty audits. */
-export function withoutAuditSlot(
-  text: string | undefined,
-  schedulePath: string,
-  slot: string,
-): string | undefined {
-  if (text === undefined) {
-    return undefined;
-  }
+export function withoutAuditSlot(text: string, schedulePath: string, slot: string): string {
   const auditsPath = `${schedulePath}.audits`;
   const updated = stripPair(text, `${auditsPath}.${slot}`);
   if (updated === text) {
     return text;
   }
   return isEmptyContainer(updated, auditsPath) ? stripPair(updated, auditsPath) : updated;
-}
-
-/** The file without the time of day at the setting (pruning empty audit containers), and nothing else changed. */
-export function withoutTime(text: string | undefined, setting: string): string | undefined {
-  if (text === undefined) {
-    return text;
-  }
-  return withoutField(text, setting);
 }
 
 function withoutField(text: string, setting: string): string {
@@ -487,6 +325,6 @@ function withoutField(text: string, setting: string): string {
   const [, schedulePath, slot] = match;
   const slotPath = `${schedulePath}.audits.${slot}`;
   return isEmptyContainer(updated, slotPath)
-    ? (withoutAuditSlot(updated, schedulePath, slot) ?? updated)
+    ? withoutAuditSlot(updated, schedulePath, slot)
     : updated;
 }

@@ -1,6 +1,6 @@
-// Where drafts live between changes (concept/edit-lifecycle.md). The spec keeps them in a Pi
-// Durable document; until then a file per draft (file.ts) or memory (memoryDrafts, below) stands
-// in behind the same small interface, which knows nothing of files or what a draft holds.
+// Where drafts live between changes (concept/edit-lifecycle.md): a file per draft (file.ts), or
+// memory (memoryDrafts, below), behind one small interface that knows nothing of files or what a
+// draft holds.
 import { CommandError, required } from "../errors.ts";
 
 /**

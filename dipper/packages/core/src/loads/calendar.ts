@@ -1,12 +1,14 @@
 // The same optional calendar lives on a refresh, a daily audit, or a weekly audit.
 // Dipper Connectors publishes the shape once under client_yaml.calendar in contract.json.
 import Type, { type Static } from "typebox";
+import { Value } from "typebox/value";
 
 import { CommandError } from "../errors.ts";
 
 const strict = { additionalProperties: false };
 const Day = Type.Integer({ minimum: 1, maximum: 7 });
-const Time = Type.String({ pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" });
+const CLOCK = "^([01][0-9]|2[0-3]):[0-5][0-9]$";
+const Time = Type.String({ pattern: CLOCK });
 const Name = Type.String({ pattern: "^[a-zA-Z0-9_]+$" });
 
 export const CalendarWindow = Type.Object(
@@ -130,7 +132,29 @@ export function baseWindow(cron: string): CalendarWindow {
 }
 
 const Target = { load: Name, schedule: Name };
+const At = Type.String({
+  pattern: CLOCK,
+  description:
+    "The time of day a daily or weekly refresh, or an audit, starts: HH:MM in the schedule's timeZone. Convert a time given in another zone first, and say so.",
+});
+/** The regular timing, which a calendar replaces: how often, and at what time of day. */
+const Preset = Type.Union([
+  Type.Object(
+    {
+      ...Target,
+      cadence: Type.String({
+        description:
+          "How often it runs: one of the schedule's cadence.allowed. Faster than daily removes its time of day. Daily or weekly removes the daily audit's settings.",
+      }),
+      at: Type.Optional(At),
+    },
+    strict,
+  ),
+  Type.Object({ ...Target, at: At }, strict),
+]);
+export type PresetEdit = Static<typeof Preset>;
 const Edit = Type.Union([
+  Preset,
   Type.Object({ ...Target, calendar: Calendar }, strict),
   Type.Object(
     { ...Target, shiftMinutes: Type.Integer({ minimum: -10080, maximum: 10080 }) },
@@ -176,6 +200,13 @@ export const ApplyCalendar = Type.Union([
   Type.Object({ changes: Changes, version: Version }, strict),
   Type.Object({ undo: Undo, version: Version }, strict),
 ]);
+
+const Presets = Type.Object({ changes: Type.Array(Preset) });
+
+/** The changes of a request that only sets how often or when schedules run, or none for any other. */
+export function presetChanges(request: unknown): readonly PresetEdit[] {
+  return Value.Check(Presets, request) ? request.changes : [];
+}
 
 export const CalendarPreview = Type.Object({
   version: Version,

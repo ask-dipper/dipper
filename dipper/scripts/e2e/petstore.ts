@@ -172,9 +172,13 @@ const scheduleSteps: Step[] = [
     name: "Change the pipe cadence and switch the schedule off",
     run: async (kit) => {
       const schedule = textAt(await refreshSchedule(kit), "name") ?? "";
-      const input = { load: LOAD, schedule, cadence: "hourly" };
-      await kit.ok({ command: "load.cadence.preview", input });
-      await kit.ok({ command: "load.cadence.set", input });
+      const change = { load: LOAD, schedule, cadence: "hourly" };
+      const plan = await kit.ok({
+        command: "load.schedule.preview",
+        input: { changes: [change] },
+      });
+      const version = textAt(plan, "version");
+      await kit.ok({ command: "load.schedule.apply", input: { changes: [change], version } });
       const now = await refreshSchedule(kit);
       if (textAt(now, "cadence", "current") !== "hourly" || at(now, "on") !== true) {
         throw new StepFailed(`After the change the schedule is ${JSON.stringify(now)}.`);

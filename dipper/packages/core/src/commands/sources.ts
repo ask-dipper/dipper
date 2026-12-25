@@ -205,13 +205,13 @@ export const sourceAdd = defineCommand({
   },
 });
 
-// A schedule that exists is changed with load.cadence.set and switched on with load.schedule.
+// A schedule that exists is changed with load.schedule.apply and switched on with load.schedule.
 export const sourceScheduleAdd = defineCommand({
   name: "source.schedule.add",
   description:
     "Gives a source that is on without a schedule its first one, for developers: adds the schedule to the source's block in client.yaml, checked against the shape Dipper Connectors publishes, commits as you, and has Dagster load it again. The schedule arrives off, until load.schedule switches it on. When every tab has an override, the connection default is saved for future tabs and no current tab changes. Returns what it wrote and the load when a load adopts the schedule.",
   guidance:
-    "Use when the person wants to schedule a manual source. Check firstSchedule in load.list for the source, connection and available cadences, or check source.list. The new schedule starts off. For an existing schedule use load.cadence.set for presets or load.schedule.preview for custom timing.",
+    "Use when the person wants to schedule a manual source. Check firstSchedule in load.list for the source, connection and available cadences, or check source.list. The new schedule starts off. For an existing schedule use load.schedule.preview.",
   input: Type.Object(
     {
       ...NamedSource.properties,

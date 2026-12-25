@@ -15,8 +15,6 @@ const schedule: Check = async (context, field) => {
 
 const CHECKS: ReadonlyMap<string, Check> = new Map([
   ["load.schedule", schedule],
-  ["load.cadence.set", schedule],
-  ["load.time.set", schedule],
   [
     "run.cancel",
     async (context, field) => {

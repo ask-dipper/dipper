@@ -55,7 +55,7 @@ async function prepareSchedule(context: Context, placement: Placement, input: Fi
   if ("schedule" in before) {
     throw new CommandError(
       "conflict",
-      `${label} has a schedule already: load.cadence.set changes how often it runs.`,
+      `${label} has a schedule already: load.schedule.apply changes how often it runs.`,
     );
   }
   const schedule: ScheduleBlock = { refresh: input.cadence };
