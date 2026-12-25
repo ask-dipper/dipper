@@ -78,7 +78,9 @@ export async function functionUserNames(context: Context, name: string): Promise
   );
   const hidden = new Map(uses.filter(([, use]) => "hidden" in use));
   const open = users.filter(({ app }) => app === undefined || !hidden.has(app));
-  return useWords([...open.map((user) => ({ words: user.name })), ...hidden.values()]);
+  // Sorted, since the disk lists files in no set order.
+  const names = open.map((user) => user.name).toSorted();
+  return useWords([...names.map((words) => ({ words })), ...hidden.values()]);
 }
 
 /** An app's draft, named to whoever can see the app as published. */
