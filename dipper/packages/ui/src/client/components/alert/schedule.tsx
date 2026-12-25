@@ -1,5 +1,4 @@
-// The alert form's schedule (concept/alerts.md#schedule): hourly, daily, or weekly choices that
-// write the cron expression, which the person can also type under Advanced.
+// Hourly, daily and weekly choices in the workspace's time zone (concept/alerts.md#schedule).
 import { clockTime, CRON_DAYS, type PlainSchedule } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { Choice } from "../../inputs/fields.tsx";

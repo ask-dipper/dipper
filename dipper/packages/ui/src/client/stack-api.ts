@@ -100,22 +100,16 @@ export type Run = <T extends TSchema>(
   signal?: AbortSignal,
 ) => Promise<Static<T>>;
 
-/** A check as Dipper writes it from a preset, or as the person wrote it. */
-export type AlertCheck =
-  | { readonly preset: Preset; readonly sql?: never }
-  | { readonly preset?: never; readonly sql: string };
-
-/** What a person sets on a new alert. */
-interface AlertDetails {
+/** The chart form creates threshold alerts on a standard schedule. */
+interface NewAlert {
+  readonly preset: Preset;
   readonly channel?: AlertView["channel"];
   readonly name: string;
   readonly note?: string;
   readonly query: AlertQuery;
-  readonly schedule: string | PlainSchedule;
+  readonly schedule: PlainSchedule;
   readonly app?: string;
 }
-
-type NewAlert = AlertDetails & AlertCheck;
 
 /** A draft at the version the page showed: its kind, such as metric, and the name it is kept by. */
 export interface SeenDraft {
@@ -174,8 +168,8 @@ function alertCommands(run: Run) {
       inputs: Readonly<Record<string, unknown>>,
     ): Promise<AlertStart> => run("alert.from_dataset", { app, dataset, inputs }, AlertStart),
     /** What a check finds on current data. Nothing is saved or sent. */
-    previewAlert: async (query: AlertQuery, check: AlertCheck): Promise<CheckResult> =>
-      run("alert.preview", { query, ...check }, CheckResult),
+    previewAlert: async (query: AlertQuery, preset: Preset): Promise<CheckResult> =>
+      run("alert.preview", { query, preset }, CheckResult),
     createAlert: async (alert: NewAlert): Promise<AlertView> =>
       run("alert.create", alert, AlertView),
     /** The person's alerts, or everyone's for an admin. */

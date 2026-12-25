@@ -15,16 +15,18 @@ import { useLoad } from "../../data/load.ts";
 import { usePage } from "../../page.ts";
 import { focusBack } from "../action-dialog.tsx";
 
-// The form, and the cron parser that reads its schedule, load when someone first opens it.
+// Load the form when someone first opens it.
 const AlertForm = lazy(async () => ({ default: (await import("./form.tsx")).AlertForm }));
 
 /** The form over the query the dataset's alert starts from, once Dipper has worked it out. */
 function Starting({
   api,
   dataset,
+  onClose,
 }: {
   readonly api: AlertStartCommands;
   readonly dataset: string;
+  readonly onClose: () => void;
 }) {
   const { app, inputs } = usePage();
   const start = useLoad(
@@ -43,7 +45,7 @@ function Starting({
   }
   return (
     <Suspense fallback={null}>
-      <AlertForm api={api} start={start.value} app={app.id} />
+      <AlertForm api={api} start={start.value} app={app.id} dataset={dataset} onClose={onClose} />
     </Suspense>
   );
 }
@@ -91,7 +93,15 @@ export function AlertMeDialog({
             dates move with time.
           </DialogDescription>
         </DialogHeader>
-        {open ? <Starting api={api} dataset={dataset} /> : null}
+        {open ? (
+          <Starting
+            api={api}
+            dataset={dataset}
+            onClose={() => {
+              onOpenChange(false);
+            }}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   );
