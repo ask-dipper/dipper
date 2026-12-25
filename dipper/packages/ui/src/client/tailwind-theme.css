@@ -5,6 +5,12 @@
 /* Dark mode is the `dark` class on <html>, which theme/mode.ts sets. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* The focus ring, for a box that shows the focus of the field inside it. A control has it already
+   (styles.css). */
+@utility focus-ring {
+  outline: var(--theme-focus);
+}
+
 /* Tailwind names for the tokens. Components use these utilities, never a color of their own. */
 @theme inline {
   --font-sans: var(--theme-font);

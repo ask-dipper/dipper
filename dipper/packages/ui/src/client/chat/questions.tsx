@@ -96,7 +96,7 @@ function OptionButton({
       aria-checked={chosen}
       onClick={onClick}
       className={cn(
-        "flex w-full min-w-0 items-start gap-2.5 rounded-control border bg-card px-3 py-2 text-left outline-none hover:bg-hover focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring",
+        "flex w-full min-w-0 items-start gap-2.5 rounded-control border bg-card px-3 py-2 text-left hover:bg-hover focus-visible:border-ring",
         chosen && "border-brand bg-brand-tint hover:bg-brand-tint",
         disabled === true && "cursor-not-allowed opacity-50",
       )}

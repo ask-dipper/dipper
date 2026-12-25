@@ -16,7 +16,7 @@ import {
 } from "./filter-state.ts";
 
 const field =
-  "h-8 w-full min-w-0 rounded-control border bg-card px-2.5 text-label text-foreground placeholder:text-fg-3 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring";
+  "h-8 w-full min-w-0 rounded-control border bg-card px-2.5 text-label text-foreground placeholder:text-fg-3 focus-visible:border-ring";
 interface Props {
   input: Input;
   label: string;
@@ -113,7 +113,7 @@ function Options({ current, change, input, multiple, options }: Props) {
             className="flex min-h-8 cursor-pointer items-center gap-2.5 rounded-chip px-2 py-1 wrap-anywhere hover:bg-hover has-checked:bg-selected"
           >
             <input
-              className="size-4 shrink-0 cursor-pointer focus-visible:ring-[3px] focus-visible:ring-ring dark:scheme-dark"
+              className="size-4 shrink-0 cursor-pointer dark:scheme-dark"
               type={multiple ? "checkbox" : "radio"}
               checked={current.values.includes(v)}
               onChange={() => {

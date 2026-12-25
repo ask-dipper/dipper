@@ -4,7 +4,7 @@ import type { ReactNode, Ref } from "react";
 
 /** A quiet link or a button that reads as one, inside or beside a sentence. */
 export const LINK =
-  "rounded-chip text-fg-2 underline decoration-line-strong underline-offset-4 outline-none transition-colors hover:text-foreground hover:decoration-current focus-visible:ring-[3px] focus-visible:ring-ring";
+  "rounded-chip text-fg-2 underline decoration-line-strong underline-offset-4 transition-colors hover:text-foreground hover:decoration-current";
 
 /** A settings page: its heading, one plain line on what it is for, and its cards. */
 export function SettingsPanel({

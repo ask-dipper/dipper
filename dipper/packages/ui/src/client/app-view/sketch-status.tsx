@@ -24,7 +24,7 @@ import {
 } from "./sketch-bar.tsx";
 
 const CHIP =
-  "inline-flex shrink-0 items-center gap-1.5 rounded-full border border-dashed border-line-strong px-2.5 py-0.5 text-caption text-fg-3 hover:text-fg-2 focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none";
+  "inline-flex shrink-0 items-center gap-1.5 rounded-full border border-dashed border-line-strong px-2.5 py-0.5 text-caption text-fg-3 hover:text-fg-2";
 
 /** The chip's words: the badge and its sentence, the count of placeholders left, or "Sketch". */
 function ChipWords({ badge, left }: { badge: boolean | undefined; left: number }): ReactNode {

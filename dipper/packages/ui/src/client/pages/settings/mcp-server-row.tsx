@@ -128,10 +128,7 @@ export function McpServerRow(props: McpServerRowProps): ReactNode {
         </div>
       </div>
       {open ? (
-        <div
-          id={id}
-          className="flex flex-col gap-2 border-t border-line-faint px-5 pt-4 md:pl-[60px]"
-        >
+        <div id={id} className="flex flex-col gap-2 border-t border-line-faint px-5 pt-4 md:pl-15">
           <Problem text={edited.problem} />
           <ServerTools {...props} />
         </div>

@@ -131,7 +131,7 @@ function IconButton({ cube, api, changes, onIcon }: IconButtonProps): ReactNode 
         onClick={() => {
           setPicking(true);
         }}
-        className="rounded-control outline-none transition-opacity hover:opacity-80 focus-visible:ring-[3px] focus-visible:ring-ring"
+        className="rounded-control transition-opacity hover:opacity-80"
       >
         <CubeTile name={cube.icon} />
       </button>

@@ -14,6 +14,11 @@
   body {
     @apply bg-background font-sans text-body text-foreground antialiased;
   }
+  /* Every control shows keyboard focus the same way, so none draws a ring of its own. One that
+     shows it otherwise, such as a menu's row by its fill, takes outline-none. */
+  :focus-visible {
+    outline: var(--theme-focus);
+  }
   /* A checkbox or a radio takes Dipper's ink, not the browser's own blue. */
   input {
     accent-color: var(--theme-primary);

@@ -30,7 +30,7 @@ export function GettingStarted({ short }: { readonly short: boolean }): ReactNod
       {short ? null : (
         <Link
           href="/help"
-          className="-mx-3.5 -mb-3.5 flex shrink-0 items-center justify-between border-t px-3.5 py-2.5 text-caption font-medium text-fg-2 outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          className="-mx-3.5 -mb-3.5 flex shrink-0 items-center justify-between border-t px-3.5 py-2.5 text-caption font-medium text-fg-2 hover:bg-hover -outline-offset-3"
         >
           {chat === undefined ? "Help and docs" : "Help, docs and your AI limit"}
           <ChevronRightIcon aria-hidden="true" className="size-3.5" />

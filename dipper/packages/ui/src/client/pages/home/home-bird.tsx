@@ -190,7 +190,7 @@ export function HomeBird({ item }: { readonly item: HomeTile }): ReactNode {
         onPointerDown={(event) => {
           begin(event, item, "move");
         }}
-        className="relative flex size-full items-end justify-center rounded-card pb-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+        className="relative flex size-full items-end justify-center rounded-card pb-1"
       >
         <span className="absolute bottom-0 h-6 w-3/4 rounded-[50%] bg-water/35" />
         <span className="relative">

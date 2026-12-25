@@ -290,9 +290,9 @@ export function RunNow({ load, way, edits }: RunNowProps): ReactNode {
         edits.start(load.name, way.schedule?.name);
       }}
       className={cn(
-        "inline-flex h-7 items-center gap-1.5 rounded-md px-2 align-top text-caption font-medium whitespace-nowrap",
+        "-outline-offset-3 inline-flex h-7 items-center gap-1.5 rounded-md px-2 align-top text-caption font-medium whitespace-nowrap",
         "text-fg-2 transition-colors hover:bg-hover hover:text-foreground disabled:text-fg-3 disabled:hover:bg-transparent",
-        "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+        "",
       )}
     >
       <PlayIcon aria-hidden className="size-3.5 shrink-0" />

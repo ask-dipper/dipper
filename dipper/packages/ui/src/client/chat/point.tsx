@@ -115,7 +115,7 @@ export function ComponentPointer({ to, n, children }: ComponentPointerProps): Re
         pointNow({ id: to, words });
       }}
       className={cn(
-        "max-w-full rounded-chip text-left underline decoration-fg-3 decoration-dotted underline-offset-4 wrap-anywhere transition-colors hover:bg-sunken focus-visible:bg-sunken focus-visible:outline-none",
+        "max-w-full rounded-chip text-left underline decoration-fg-3 decoration-dotted underline-offset-4 wrap-anywhere transition-colors hover:bg-sunken focus-visible:bg-sunken",
         lit && "bg-brand-tint text-brand-strong decoration-brand-strong hover:bg-brand-tint",
       )}
     >

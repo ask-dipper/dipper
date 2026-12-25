@@ -168,7 +168,7 @@ function TreeEdgesLayer({
 }
 
 const CTL_BTN =
-  "flex size-7 items-center justify-center rounded-md text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring";
+  "flex size-7 items-center justify-center rounded-md text-fg-2 hover:bg-hover hover:text-foreground";
 
 function ZoomControls({ viewport }: { readonly viewport: ViewportState }): ReactNode {
   return (
@@ -189,7 +189,7 @@ function ZoomControls({ viewport }: { readonly viewport: ViewportState }): React
         type="button"
         onClick={viewport.resetZoomToOne}
         title="Reset to 100%"
-        className="h-7 min-w-11 rounded-md px-1.5 text-caption font-medium text-fg-2 tabular-nums outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
+        className="h-7 min-w-11 rounded-md px-1.5 text-caption font-medium text-fg-2 tabular-nums hover:bg-hover hover:text-foreground"
       >
         {`${String(Math.round(viewport.transform.zoom * 100))}%`}
       </button>
@@ -212,7 +212,7 @@ function ZoomControls({ viewport }: { readonly viewport: ViewportState }): React
           viewport.fitToView(true);
         }}
         title="Fit tree to view"
-        className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-caption font-medium text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
+        className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-caption font-medium text-fg-2 hover:bg-hover hover:text-foreground"
       >
         <Maximize2Icon className="size-3.5" aria-hidden="true" />
         <span>Fit</span>
@@ -233,7 +233,7 @@ function ExpandAllButton({
       type="button"
       onClick={onToggleExpandAll}
       title={allExpanded ? "Collapse to overview" : "Expand all drivers"}
-      className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-caption font-medium text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
+      className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-caption font-medium text-fg-2 hover:bg-hover hover:text-foreground"
     >
       {allExpanded ? (
         <>

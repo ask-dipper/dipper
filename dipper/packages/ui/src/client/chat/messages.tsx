@@ -149,7 +149,7 @@ function WaitingNote({ onRemove }: { readonly onRemove: () => void }): ReactNode
       <button
         type="button"
         onClick={onRemove}
-        className="rounded-chip text-fg-2 underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+        className="rounded-chip text-fg-2 underline-offset-2 hover:text-foreground hover:underline"
       >
         Remove
       </button>
@@ -300,7 +300,7 @@ export function AgentAnswer({
         {newest ? <Tail /> : null}
       </article>
       {/* The bird's beak tip meets the tail's tip. */}
-      {newest ? <Bird size={48} blinks className="mt-[-2px] ml-1.5" /> : null}
+      {newest ? <Bird size={48} blinks className="-mt-0.5 ml-1.5" /> : null}
     </div>
   );
 }

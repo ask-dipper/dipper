@@ -173,7 +173,7 @@ export const Row = memo(function Row(
       <Link
         href={hrefOf(item)}
         className={cn(
-          "col-start-2 row-start-1 flex min-w-0 flex-col gap-0.5 rounded-chip outline-none focus-visible:ring-[3px] focus-visible:ring-ring",
+          "col-start-2 row-start-1 flex min-w-0 flex-col gap-0.5 rounded-chip",
           WHOLE_ROW,
         )}
       >

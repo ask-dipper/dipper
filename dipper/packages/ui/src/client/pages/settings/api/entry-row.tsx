@@ -34,7 +34,7 @@ export function KeyStanding({ standing, children }: KeyStandingProps): ReactNode
   const { icon: Icon, tone } = LOOKS[standing];
   return (
     <span className={cn("flex items-start gap-1.5 text-label wrap-anywhere tabular-nums", tone)}>
-      <Icon aria-hidden="true" className="mt-[3px] size-3.5 shrink-0 opacity-80" />
+      <Icon aria-hidden="true" className="h-lh w-3.5 shrink-0 opacity-80" />
       <span className="min-w-0">{children}</span>
     </span>
   );

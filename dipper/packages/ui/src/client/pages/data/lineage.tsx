@@ -11,7 +11,7 @@ import type { Step } from "./model-view.ts";
 const NAMED = 3;
 
 const CHIP =
-  "inline-flex h-6 items-center rounded-chip bg-sunken px-2 font-mono text-badge text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring";
+  "inline-flex h-6 items-center rounded-chip bg-sunken px-2 font-mono text-badge text-fg-2 hover:bg-hover hover:text-foreground";
 
 function StepName({ step }: { step: Step }): ReactNode {
   return step.href === undefined ? (
@@ -23,8 +23,7 @@ function StepName({ step }: { step: Step }): ReactNode {
   );
 }
 
-const LISTED =
-  "rounded-chip text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring";
+const LISTED = "rounded-chip text-foreground underline-offset-4 hover:underline";
 
 /** The rest of a long list, behind "+2 more". */
 function More({ lead, steps }: { lead: string; steps: readonly Step[] }): ReactNode {

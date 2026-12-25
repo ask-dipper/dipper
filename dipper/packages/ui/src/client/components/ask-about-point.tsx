@@ -97,7 +97,7 @@ export function AskAboutPoint({ selectionFor, choose, count, children }: Props):
       role="group"
       tabIndex={0}
       aria-label="Line chart. Use left and right arrows to inspect dates, then choose what to ask."
-      className="h-full rounded-control focus-visible:outline-2 focus-visible:outline-ring"
+      className="h-full rounded-control"
       onKeyDown={navigate}
     >
       <Context.Provider value={{ selectionFor, choose, index, series, pin, restore }}>

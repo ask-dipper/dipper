@@ -23,7 +23,7 @@ export function More({ label, children }: { label: string; children: ReactNode }
         />
         <span className="min-w-0 wrap-anywhere">{label}</span>
       </button>
-      <div id={id} hidden={!open} className="min-w-0 pl-[18px]">
+      <div id={id} hidden={!open} className="min-w-0 pl-4.5">
         {open ? children : null}
       </div>
     </div>

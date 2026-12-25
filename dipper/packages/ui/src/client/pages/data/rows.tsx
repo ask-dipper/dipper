@@ -47,7 +47,7 @@ const HEAD =
   "sticky top-0 z-10 border-b bg-card px-3 py-1.5 text-caption first:pl-0 last:pr-0 font-medium text-fg-2";
 // The button's margin pulls its hover fill out, so the heading's words stay in line with the cells.
 const PEEK_BUTTON =
-  "-mx-2 inline-flex h-7 items-center gap-1.5 rounded-chip px-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring data-[state=open]:bg-hover data-[state=open]:text-foreground";
+  "-mx-2 -outline-offset-3 inline-flex h-7 items-center gap-1.5 rounded-chip px-2 hover:bg-hover hover:text-foreground data-[state=open]:bg-hover data-[state=open]:text-foreground";
 const SORTED = { asc: "ascending", desc: "descending" } as const;
 const ARROWS = { asc: ArrowUpIcon, desc: ArrowDownIcon } as const;
 

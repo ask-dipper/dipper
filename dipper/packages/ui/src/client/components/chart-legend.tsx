@@ -51,7 +51,7 @@ export function ChartLegend({ items, toggle }: Props): ReactNode {
               type="button"
               aria-pressed={shown}
               title={HINT}
-              className={`flex cursor-pointer items-center gap-1.5 rounded-chip select-none outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring ${shown ? "" : "line-through opacity-45"}`}
+              className={`flex cursor-pointer items-center gap-1.5 rounded-chip select-none hover:text-foreground ${shown ? "" : "line-through opacity-45"}`}
               onClick={() => {
                 toggle.toggle(item.key);
               }}

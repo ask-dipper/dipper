@@ -94,7 +94,7 @@ function InspectorActions({ node, explorer }: InspectorProps): ReactNode {
           onClick={() => {
             explorer.onFocusNode(node);
           }}
-          className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-caption font-medium text-primary-foreground outline-none hover:opacity-90 focus-visible:ring-[3px] focus-visible:ring-ring"
+          className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-caption font-medium text-primary-foreground hover:opacity-90"
         >
           <CrosshairIcon className="size-3.5" aria-hidden="true" />
           <span>Focus here</span>
@@ -106,7 +106,7 @@ function InspectorActions({ node, explorer }: InspectorProps): ReactNode {
           onClick={() => {
             explorer.onOpenNode(node);
           }}
-          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-caption font-medium text-foreground outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring"
+          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-caption font-medium text-foreground hover:bg-hover"
         >
           <ExternalLinkIcon className="size-3.5 text-fg-3" aria-hidden="true" />
           <span>{openActionLabel(node)}</span>
@@ -116,7 +116,7 @@ function InspectorActions({ node, explorer }: InspectorProps): ReactNode {
         type="button"
         aria-label="Close details"
         onClick={explorer.clearSelection}
-        className="flex size-8 items-center justify-center rounded-md text-fg-3 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring"
+        className="flex size-8 items-center justify-center rounded-md text-fg-3 hover:bg-hover hover:text-foreground"
       >
         <XIcon className="size-4" aria-hidden="true" />
       </button>

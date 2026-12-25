@@ -43,7 +43,7 @@ function PageLink({ href, icon: Icon, current, count, children }: PageLinkProps)
       title={children}
       className={cn(
         // A ring of its own: the browser's outline would also circle the underline below the bar.
-        "relative flex h-8 items-center gap-1.5 rounded-control px-2.5 text-label font-medium text-fg-2 outline-none transition-colors hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring motion-safe:active:scale-[0.98] [&_svg]:size-4",
+        "relative flex h-8 items-center gap-1.5 rounded-control px-2.5 text-label font-medium text-fg-2 transition-colors hover:bg-hover hover:text-foreground motion-safe:active:scale-[0.98] [&_svg]:size-4",
         current && "text-brand-strong hover:text-brand-strong",
       )}
     >

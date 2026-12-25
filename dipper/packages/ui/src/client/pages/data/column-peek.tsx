@@ -36,7 +36,7 @@ function sortWords(type: string): Readonly<Record<Sort["direction"], string>> {
 }
 
 const ACTION =
-  "flex h-8 w-full items-center gap-2.5 rounded-chip px-2 text-left text-label font-medium text-foreground outline-none hover:bg-hover focus-visible:ring-[3px] focus-visible:ring-ring [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-fg-3";
+  "flex h-8 w-full items-center gap-2.5 rounded-chip px-2 text-left text-label font-medium text-foreground hover:bg-hover [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-fg-3";
 
 const ARROWS = { desc: ArrowDownWideNarrowIcon, asc: ArrowUpNarrowWideIcon } as const;
 

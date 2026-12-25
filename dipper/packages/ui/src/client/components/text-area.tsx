@@ -8,7 +8,7 @@ export function TextArea({ className, ...props }: ComponentProps<"textarea">): R
   return (
     <textarea
       className={cn(
-        "w-full min-w-0 resize-y rounded-md border border-input bg-transparent px-3 py-2 text-body transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring disabled:opacity-50 dark:bg-input/30",
+        "w-full min-w-0 resize-y rounded-md border border-input bg-transparent px-3 py-2 text-body transition-colors placeholder:text-muted-foreground focus-visible:border-ring disabled:opacity-50 dark:bg-input/30",
         className,
       )}
       {...props}

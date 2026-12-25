@@ -92,7 +92,7 @@ export function MoveChat({
           swapSides(panel.current);
         }
       }}
-      className="absolute inset-x-12 top-0 flex h-5 cursor-grab touch-none select-none items-start justify-center text-fg-3 focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+      className="absolute inset-x-12 top-0 flex h-5 cursor-grab touch-none select-none items-start justify-center text-fg-3 active:cursor-grabbing"
       title="Drag to move Ask Dipper"
       onPointerDown={begin}
       onPointerMove={drag}

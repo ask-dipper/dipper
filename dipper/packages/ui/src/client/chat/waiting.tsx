@@ -145,7 +145,7 @@ export function WaitingLine({ runs, api, onEnded }: WaitingLineProps): ReactNode
         <ul className="flex flex-col gap-1">
           {shown.map(({ key, name, status }) => (
             <li key={key} className="flex min-w-0 items-start gap-2">
-              <HourglassIcon aria-hidden className="mt-[3px] size-3.5 shrink-0 text-fg-3" />
+              <HourglassIcon aria-hidden className="h-lh w-3.5 shrink-0 text-fg-3" />
               <span className="min-w-0 flex-1 text-pretty wrap-anywhere">
                 <span className="font-medium text-foreground">{name}</span>
                 {status === undefined ? null : (

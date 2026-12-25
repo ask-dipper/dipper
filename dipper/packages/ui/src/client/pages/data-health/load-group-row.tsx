@@ -70,8 +70,8 @@ export function GroupRow({ group, open, toggle, clock, columns }: GroupRowProps)
           aria-expanded={open}
           onClick={toggle}
           className={cn(
-            "-ml-1.5 inline-flex max-w-full items-start gap-2.5 rounded-md px-1.5 py-0.5 text-left align-top font-medium text-foreground transition-colors",
-            "hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+            "-ml-1.5 -outline-offset-3 inline-flex max-w-full items-start gap-2.5 rounded-md px-1.5 py-0.5 text-left align-top font-medium text-foreground transition-colors",
+            "hover:bg-hover",
           )}
         >
           <SourceIcon kind="library" name={connector.name} />
@@ -153,7 +153,7 @@ function GroupLastRun({ group, clock }: { group: LoadGroup; clock: Clock }): Rea
     return (
       <span className="inline-flex items-start gap-1.5 text-caption font-medium">
         {failed.length > 0 ? (
-          <CircleXIcon aria-hidden className="mt-[7px] size-3.5 shrink-0 text-bad" />
+          <CircleXIcon aria-hidden className="h-lh w-3.5 shrink-0 text-bad" />
         ) : null}
         <span>
           {lines.map(({ words, tone }, at) => (

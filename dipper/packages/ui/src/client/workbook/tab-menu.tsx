@@ -132,7 +132,7 @@ export function TabMenu(props: TabMenuProps): ReactNode {
             event.preventDefault();
             toggle(true);
           }}
-          className="flex h-10 w-7 items-center justify-center text-fg-2 outline-offset-[-3px] hover:bg-hover hover:text-foreground data-[state=open]:bg-hover"
+          className="flex h-10 w-7 items-center justify-center text-fg-2 -outline-offset-3 hover:bg-hover hover:text-foreground data-[state=open]:bg-hover"
         >
           <ChevronDownIcon className="size-3.5" aria-hidden="true" />
         </DropdownMenuTrigger>

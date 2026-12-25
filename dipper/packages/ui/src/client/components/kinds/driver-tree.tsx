@@ -68,7 +68,7 @@ function FullscreenOverlay({
             <Dialog.Title className="text-title font-semibold text-foreground">
               {title}
             </Dialog.Title>
-            <Dialog.Close className="rounded-md px-2.5 py-1 text-label font-medium text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring">
+            <Dialog.Close className="rounded-md px-2.5 py-1 text-label font-medium text-fg-2 hover:bg-hover hover:text-foreground">
               Close
             </Dialog.Close>
           </div>

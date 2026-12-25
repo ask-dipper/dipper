@@ -404,7 +404,7 @@ function GroupList({ load, current, chosen, onChange }: GroupListProps): ReactNo
     ...current.filter((name) => !names.has(name)).map((name) => ({ name })),
   ];
   return (
-    <fieldset className="flex max-h-60 flex-col gap-3 overflow-y-auto pl-7">
+    <fieldset className="flex max-h-60 flex-col gap-3 overflow-y-auto pt-1 pl-7">
       <legend className="sr-only">Groups</legend>
       {groups.map(({ name, description }) => {
         const id = `group-${name}`;

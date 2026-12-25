@@ -73,7 +73,7 @@ function BatchButton({
     <button
       type="button"
       aria-haspopup="dialog"
-      className="flex min-h-8 w-full flex-wrap items-center justify-between gap-x-3 rounded-md px-2 text-left hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      className="flex min-h-8 w-full flex-wrap items-center justify-between gap-x-3 rounded-md px-2 text-left hover:bg-hover -outline-offset-3"
       onClick={(event) => {
         select(run, event.currentTarget);
       }}
@@ -104,7 +104,7 @@ function HistoryBatches({
         type="button"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
-        className="flex min-h-8 w-full flex-wrap items-center gap-x-2 rounded-md px-1 text-left hover:bg-hover focus-visible:outline-2 focus-visible:outline-ring"
+        className="flex min-h-8 w-full flex-wrap items-center gap-x-2 rounded-md px-1 text-left hover:bg-hover"
         onClick={() => {
           setOpen(!open);
         }}

@@ -77,7 +77,7 @@ function Row({
           onOpen(row.id);
         }}
         className={cn(
-          "flex w-full min-w-0 items-start gap-3 rounded-control px-2.5 py-3 text-left outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+          "flex w-full min-w-0 items-start gap-3 rounded-control px-2.5 py-3 text-left transition-colors hover:bg-hover -outline-offset-3",
           active && "bg-selected hover:bg-selected",
         )}
       >

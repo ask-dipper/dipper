@@ -90,7 +90,7 @@ export interface MetricTagProps {
 
 /** A title in an app that names a metric: it looks as it did, and opens the card. */
 const TITLE_WORDS =
-  "cursor-help rounded-chip text-left hover:text-foreground focus-visible:bg-sunken focus-visible:text-foreground focus-visible:outline-none";
+  "cursor-help rounded-chip text-left hover:text-foreground focus-visible:bg-sunken focus-visible:text-foreground";
 
 /** A component's title that names a metric, with the metric's card on hover or a tap. */
 export function MetricTitle({ member, children }: MetricTagProps): ReactNode {
