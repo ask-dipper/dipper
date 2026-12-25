@@ -86,9 +86,14 @@
   }
 }
 
-/* Its icons alone say which apps they are when there is no room for names. */
+/* On a short screen a row gives up its padding, then its names. */
 .desk-recent {
   container-type: size;
+}
+@container (height < 68px) {
+  .desk-recent > button {
+    padding-block: 0;
+  }
 }
 @container (height < 62px) {
   .desk-recent-name {
