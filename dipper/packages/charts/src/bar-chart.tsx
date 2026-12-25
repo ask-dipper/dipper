@@ -14,7 +14,6 @@ import {
   useMemo,
   useRef,
 } from "react";
-import { twMerge } from "tailwind-merge";
 import { BarActions, moveBarFocus } from "./bar-actions.ts";
 import { buildStackOffsets, computeBarValueScales } from "./bar-value-scales.ts";
 import { labelOf, resolveDateFormat } from "./chart-formatters.ts";
@@ -368,10 +367,7 @@ export function BarChart(props: BarChartProps): ReactNode {
   const containerRef = useRef<HTMLDivElement>(null);
 
   return (
-    <div
-      className={twMerge("relative w-full overflow-visible", props.className)}
-      ref={containerRef}
-    >
+    <div className={`relative w-full overflow-visible ${props.className ?? ""}`} ref={containerRef}>
       <ParentSize debounceTime={10}>
         {({ width, height, ref }) =>
           width < 10 || height < 10 ? null : (

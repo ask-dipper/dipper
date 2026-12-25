@@ -24,7 +24,7 @@ const RESET: Readonly<Record<CodeKind, string>> = {
     BOX,
     `html,body{background:var(--theme-card);${TEXT}-webkit-font-smoothing:antialiased;}`,
     // On the body alone: Tailwind's sizes are parts of the size on html, which the page leaves at 16px.
-    "body{font-size:14px;line-height:1.45;accent-color:var(--theme-text-2);}",
+    "body{font-size:var(--theme-size-body);line-height:1.45;accent-color:var(--theme-text-2);}",
     // In a layer, so Tailwind's outline classes win. Inside the control, since the frame cuts off its edges.
     "@layer base{:focus-visible{outline:2px solid var(--theme-accent);outline-offset:-2px;}}",
     "*{print-color-adjust:exact;}",

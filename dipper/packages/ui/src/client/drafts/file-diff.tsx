@@ -42,11 +42,11 @@ interface FileDiffProps {
 export function FileDiff({ file, before, after }: FileDiffProps): ReactNode {
   return (
     <figure className="overflow-hidden rounded-control bg-sunken">
-      <figcaption className="px-3 pt-2.5 pb-1.5 font-mono text-[12.5px] text-fg-2">
+      <figcaption className="px-3 pt-2.5 pb-1.5 font-mono text-caption text-fg-2">
         {file}
         {before === undefined ? " (new file)" : ""}
       </figcaption>
-      <div className="pb-2.5 font-mono text-[12.5px] leading-relaxed">
+      <div className="pb-2.5 font-mono text-caption leading-relaxed">
         {longerThan(before) || longerThan(after) ? (
           <p className="px-3 text-fg-3">This file is too long to compare here.</p>
         ) : (

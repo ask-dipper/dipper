@@ -189,7 +189,7 @@ function Notice({ undo, restore, action }: ReturnType<typeof useMove>) {
   return (
     <div
       role="status"
-      className="fixed bottom-5 left-5 z-40 flex max-w-[90vw] items-center gap-4 rounded-control border bg-card py-2 pr-2 pl-4 text-sm shadow-pop"
+      className="fixed bottom-5 left-5 z-40 flex max-w-[90vw] items-center gap-4 rounded-control border bg-card py-2 pr-2 pl-4 text-body shadow-pop"
     >
       <Problem text={action.problem} />
       {undo ? (
@@ -223,10 +223,10 @@ function Empty({ view }: { readonly view: View }) {
     <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
       <Pond />
       <div>
-        <h2 className="text-[18px] font-semibold tracking-tight">
+        <h2 className="text-title font-semibold tracking-tight">
           {view === "done" ? "Nothing here yet" : "All caught up"}
         </h2>
-        <p className="mt-1 max-w-xs text-[13.5px] text-fg-2">
+        <p className="mt-1 max-w-xs text-body text-fg-2">
           {view === "done"
             ? "Items you mark done will appear here."
             : "Reports, alerts and approval requests will appear here."}

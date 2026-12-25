@@ -37,7 +37,7 @@ import type { BarSelection, DriverNodeSelection, FileRef, Script } from "@dipper
 const AnalysisCard = lazy(async () => ({ default: (await import("./analysis.tsx")).AnalysisCard }));
 const ScriptCard = lazy(async () => ({ default: (await import("./script.tsx")).ScriptCard }));
 
-const ANSWER_TEXT = "text-[14px] leading-relaxed wrap-anywhere text-foreground";
+const ANSWER_TEXT = "text-body leading-relaxed wrap-anywhere text-foreground";
 
 interface MarkdownProps {
   readonly text: string;
@@ -70,7 +70,7 @@ function SentImage({ src, index }: { readonly src: string; readonly index: numbe
     <img
       src={image}
       alt={`Image ${String(index + 1)}`}
-      className="max-h-48 max-w-full rounded-xl border object-contain"
+      className="max-h-48 max-w-full rounded-card border object-contain"
     />
   );
 }
@@ -115,10 +115,10 @@ export function AgentScreenshot({ src: path }: { readonly src: string }): ReactN
         <img
           src={src}
           alt="Screenshot the agent took"
-          className="max-h-80 max-w-full rounded-xl border object-contain object-left-top"
+          className="max-h-80 max-w-full rounded-card border object-contain object-left-top"
         />
       </a>
-      <figcaption className="text-[12px] text-fg-3">What the agent looked at</figcaption>
+      <figcaption className="text-caption text-fg-3">What the agent looked at</figcaption>
     </figure>
   );
 }
@@ -147,13 +147,13 @@ export function PersonBubble(props: PersonBubbleProps): ReactNode {
 /** Under a message the agent hasn't read yet: when it will, and a way to take it back. */
 function WaitingNote({ onRemove }: { readonly onRemove: () => void }): ReactNode {
   return (
-    <p className="flex items-center gap-1.5 text-[12px] text-fg-3">
+    <p className="flex items-center gap-1.5 text-caption text-fg-3">
       <span>Reads after this step</span>
       <span aria-hidden="true">·</span>
       <button
         type="button"
         onClick={onRemove}
-        className="rounded-sm text-fg-2 underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+        className="rounded-chip text-fg-2 underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
       >
         Remove
       </button>
@@ -174,7 +174,7 @@ function PersonWords({ children }: { readonly children: string }): ReactNode {
     <div className="flex w-full min-w-0 flex-col items-end gap-1.5">
       <span
         title={`/${run.skill.name}`}
-        className="flex max-w-full items-center gap-1.5 rounded-full bg-bubble px-3 py-1.5 text-[13px] font-medium text-foreground"
+        className="flex max-w-full items-center gap-1.5 rounded-full bg-bubble px-3 py-1.5 text-label font-medium text-foreground"
       >
         <SparklesIcon aria-hidden className="size-3.5 shrink-0 text-fg-3" />
         <span className="min-w-0 wrap-anywhere">{skillTitle(run.skill.name)}</span>
@@ -190,7 +190,7 @@ function PersonText({ children }: { readonly children: string }): ReactNode {
   // The bubble sits straight in PersonBubble's column: its widest is a share of the chat's width.
   // Inside a wrapper as wide as its own words, that share would wrap every message's last words.
   return (
-    <p className="max-w-[min(85%,36rem)] rounded-[20px] rounded-br-md bg-bubble px-4 py-2.5 text-[14px] wrap-anywhere whitespace-pre-wrap text-foreground">
+    <p className="max-w-[min(85%,36rem)] rounded-card rounded-br-md bg-bubble px-4 py-2.5 text-body wrap-anywhere whitespace-pre-wrap text-foreground">
       {parts.map((part, index) => {
         const key = `${String(index)} ${part}`;
         if (index % 4 === 0) {
@@ -297,7 +297,7 @@ export function AgentAnswer({
   return (
     // At most 48rem wide, so its lines stay easy to read in the chat as a full page.
     <div className="flex min-w-0 max-w-3xl flex-col">
-      <article className="relative min-w-0 rounded-[20px] border bg-card p-4 shadow-card">
+      <article className="relative min-w-0 rounded-card border bg-card p-4 shadow-card">
         <AnswerPlaceProvider value={place}>
           <AnswerMarkdown text={text} streaming={streaming} />
         </AnswerPlaceProvider>
@@ -314,7 +314,7 @@ export function ProgressLine({ text }: { readonly text: string }): ReactNode {
   return (
     <div className="flex min-w-0 items-center gap-2.5" role="status" aria-live="polite">
       <Bird size={32} title="Dipper is working" working />
-      <ShimmeringText text={text} className="min-w-0 flex-1 text-[14px] italic" />
+      <ShimmeringText text={text} className="min-w-0 flex-1 text-body italic" />
     </div>
   );
 }
@@ -332,7 +332,7 @@ export function DipperLine({
   readonly inbox?: string | undefined;
 }): ReactNode {
   return (
-    <div className="flex min-w-0 items-start gap-2.5 text-[13px] text-fg-2">
+    <div className="flex min-w-0 items-start gap-2.5 text-label text-fg-2">
       <Bird size={24} title="Dipper" />
       <p className="min-w-0 flex-1 wrap-anywhere whitespace-pre-wrap">
         {text}
@@ -374,7 +374,7 @@ function ActivityCards({
         </Suspense>
       ))}
       {analysesLeftOut === 0 ? null : (
-        <p className="text-[12.5px] text-fg-2">
+        <p className="text-caption text-fg-2">
           {counted(analysesLeftOut, "more result")} from the script{" "}
           {analysesLeftOut === 1 ? "isn’t" : "aren’t"} shown.
         </p>
@@ -424,7 +424,7 @@ export function ActivityLine({
         onClick={() => {
           setOpen(!open);
         }}
-        className="flex max-w-full items-center gap-1 self-start text-[12.5px] text-fg-3 hover:text-foreground"
+        className="flex max-w-full items-center gap-1 self-start text-caption text-fg-3 hover:text-foreground"
       >
         <ChevronRightIcon
           className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")}
@@ -433,7 +433,7 @@ export function ActivityLine({
         {unasked.length > 0 ? <Unasked /> : null}
       </button>
       {open ? (
-        <ul className="ml-5 flex min-w-0 flex-col gap-0.5 text-[12.5px] wrap-anywhere text-fg-2">
+        <ul className="ml-5 flex min-w-0 flex-col gap-0.5 text-caption wrap-anywhere text-fg-2">
           {activityLines(steps).map((text) => (
             <li key={text}>{text}</li>
           ))}
@@ -466,7 +466,7 @@ export function ProblemLine({ message, retryMessage, onRetry }: ProblemProps): R
   return (
     <div
       role="alert"
-      className="flex min-w-0 items-start gap-2 rounded-control bg-bad-bg px-3 py-2.5 text-[13.5px] text-bad"
+      className="flex min-w-0 items-start gap-2 rounded-control bg-bad-bg px-3 py-2.5 text-body text-bad"
     >
       <CircleAlertIcon className="mt-0.5 size-4 shrink-0" />
       <p className="min-w-0 flex-1 wrap-anywhere">{message}</p>

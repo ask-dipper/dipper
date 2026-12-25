@@ -21,8 +21,8 @@ export function NotHere({ reason, action, level = 1 }: NotHereProps): ReactNode 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col items-center gap-3 text-center">
       <Bird size={64} blinks className="mb-2" />
-      <Heading className="text-xl font-semibold">This page isn’t available</Heading>
-      <p className="text-sm text-fg-2">{reason}</p>
+      <Heading className="text-headline font-semibold">This page isn’t available</Heading>
+      <p className="text-body text-fg-2">{reason}</p>
       <Button asChild variant="outline" className="mt-2">
         <Link href={action.href}>{action.label}</Link>
       </Button>

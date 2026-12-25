@@ -33,7 +33,7 @@ interface KeyStandingProps {
 export function KeyStanding({ standing, children }: KeyStandingProps): ReactNode {
   const { icon: Icon, tone } = LOOKS[standing];
   return (
-    <span className={cn("flex items-start gap-1.5 text-[13px] wrap-anywhere tabular-nums", tone)}>
+    <span className={cn("flex items-start gap-1.5 text-label wrap-anywhere tabular-nums", tone)}>
       <Icon aria-hidden="true" className="mt-[3px] size-3.5 shrink-0 opacity-80" />
       <span className="min-w-0">{children}</span>
     </span>
@@ -62,13 +62,13 @@ export function EntryRow(props: EntryRowProps): ReactNode {
         {icon}
         <div className="grid min-w-0 flex-1 basis-48 grid-cols-1 items-center gap-x-4 gap-y-1 @lg:grid-cols-[9fr_11fr]">
           <div className="flex min-w-0 flex-col gap-0.5">
-            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] font-medium wrap-anywhere text-foreground">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body font-medium wrap-anywhere text-foreground">
               {name}
               {tags === undefined ? null : (
                 <span className="-my-1 flex flex-wrap gap-1.5">{tags}</span>
               )}
             </span>
-            <span className="text-[12.5px] wrap-anywhere text-fg-3">{about}</span>
+            <span className="text-caption wrap-anywhere text-fg-3">{about}</span>
           </div>
           {standing}
         </div>
@@ -77,7 +77,7 @@ export function EntryRow(props: EntryRowProps): ReactNode {
         </div>
       </div>
       {note === undefined ? null : (
-        <p role="status" className="text-[12.5px] text-pretty text-fg-2">
+        <p role="status" className="text-caption text-pretty text-fg-2">
           {note}
         </p>
       )}
@@ -106,7 +106,7 @@ export function OpenFormButton({ form, label, name, quiet }: OpenFormButtonProps
       variant={quiet ? "ghost" : "outline"}
       aria-expanded={open}
       aria-label={`${label} for ${name}`}
-      className={cn("text-[13px]", quiet && "text-fg-2", open && "bg-hover")}
+      className={cn("text-label", quiet && "text-fg-2", open && "bg-hover")}
       onClick={toggle}
     >
       {label}

@@ -46,7 +46,7 @@ export function ChangePill({ change, previousText }: ChangePillProps): ReactNode
             }
           }}
           className={cn(
-            "inline-flex h-6 shrink-0 cursor-default items-center gap-0.5 rounded-full px-2 text-[12.5px] font-semibold tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring",
+            "inline-flex h-6 shrink-0 cursor-default items-center gap-0.5 rounded-full px-2 text-caption font-semibold tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring",
             TONES[verdict],
           )}
         >
@@ -58,7 +58,7 @@ export function ChangePill({ change, previousText }: ChangePillProps): ReactNode
         <HoverCard.Content
           side="top"
           sideOffset={6}
-          className="z-50 rounded-lg bg-primary px-2.5 py-1.5 text-xs font-medium text-primary-foreground shadow-pop tabular-nums"
+          className="z-50 rounded-control bg-primary px-2.5 py-1.5 text-caption font-medium text-primary-foreground shadow-pop tabular-nums"
         >
           {previousText}
           <HoverCard.Arrow className="fill-primary" />

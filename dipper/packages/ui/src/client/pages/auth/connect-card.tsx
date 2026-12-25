@@ -22,7 +22,7 @@ export function AnswerButton(props: {
   return (
     <Button
       variant={props.variant ?? "default"}
-      className={`h-auto min-h-11 whitespace-normal px-2 py-2 text-[13px] transition-colors sm:min-h-10 sm:px-4 sm:text-sm ${
+      className={`h-auto min-h-11 whitespace-normal px-2 py-2 text-label transition-colors sm:min-h-10 sm:px-4 sm:text-body ${
         props.variant === "ghost"
           ? "bg-(--theme-accent-coral-tint) text-(--theme-accent-coral-strong) hover:bg-(--theme-accent-coral-tint) hover:text-(--theme-accent-coral-strong) hover:ring-1 hover:ring-inset hover:ring-current"
           : ""

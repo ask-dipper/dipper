@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
 
 export const TOGGLE =
-  "h-7 min-w-8 rounded-sm px-2 text-sm font-medium text-fg-2 hover:text-foreground aria-pressed:bg-selected aria-pressed:text-foreground";
+  "h-7 min-w-8 rounded-chip px-2 text-body font-medium text-fg-2 hover:text-foreground aria-pressed:bg-selected aria-pressed:text-foreground";
 
 export interface Choice<T extends string> {
   readonly value: T;
@@ -29,9 +29,9 @@ const GROUP = {
 };
 
 const VIEW_BUTTON =
-  "flex h-7 items-center rounded-chip px-3 text-[12.5px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring";
+  "flex h-7 items-center rounded-chip px-3 text-caption font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring";
 const RANGE_BUTTON =
-  "h-[26px] rounded-chip px-2.5 text-[12.5px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring";
+  "h-[26px] rounded-chip px-2.5 text-caption font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring";
 const UNSELECTED = "text-fg-2 hover:text-foreground";
 
 const viewLook = (selected: boolean): string =>

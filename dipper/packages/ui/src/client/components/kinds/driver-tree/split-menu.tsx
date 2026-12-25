@@ -25,7 +25,7 @@ function DimensionSearch({
   readonly onChange: (value: string) => void;
 }): ReactNode {
   return (
-    <div className="mb-1.5 flex items-center gap-1.5 rounded-sm border border-border bg-background px-2 py-1">
+    <div className="mb-1.5 flex items-center gap-1.5 rounded-chip border border-border bg-background px-2 py-1">
       <SearchIcon className="size-3.5 shrink-0 text-fg-3" aria-hidden="true" />
       <input
         type="search"
@@ -34,7 +34,7 @@ function DimensionSearch({
           onChange(event.target.value);
         }}
         placeholder="Filter dimensions…"
-        className="w-full bg-transparent text-xs text-foreground outline-none placeholder:text-fg-3"
+        className="w-full bg-transparent text-caption text-foreground outline-none placeholder:text-fg-3"
       />
     </div>
   );
@@ -63,7 +63,7 @@ function DimensionsList({
 
   if (visible.length === 0) {
     return (
-      <p className="px-2 py-2 text-xs text-fg-3">
+      <p className="px-2 py-2 text-caption text-fg-3">
         {dimensions.length === 0
           ? "No dimensions available to split this metric."
           : "No matching dimensions."}
@@ -80,10 +80,10 @@ function DimensionsList({
           onClick={() => {
             onPick(dim);
           }}
-          className="flex w-full items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-[13px] outline-none hover:bg-hover focus-visible:ring-[2px] focus-visible:ring-ring"
+          className="flex w-full items-center justify-between gap-2 rounded-chip px-2 py-1.5 text-left text-label outline-none hover:bg-hover focus-visible:ring-[2px] focus-visible:ring-ring"
         >
           <span className="min-w-0 truncate font-medium text-foreground">{dim.title}</span>
-          <span className="flex shrink-0 items-center gap-1.5 text-xs text-fg-3">
+          <span className="flex shrink-0 items-center gap-1.5 text-caption text-fg-3">
             <span>{dim.cubeTitle}</span>
             {dim.name === activeDimension ? (
               <CheckIcon className="size-3.5 text-foreground" aria-hidden="true" />
@@ -132,19 +132,19 @@ function PopoverBody({
   if (state === undefined || state.state === "loading") {
     return (
       <div className="flex flex-col gap-1.5 p-1">
-        <div className="h-6 animate-pulse rounded-sm bg-sunken motion-reduce:animate-none" />
-        <div className="h-6 animate-pulse rounded-sm bg-sunken motion-reduce:animate-none" />
+        <div className="h-6 animate-pulse rounded-chip bg-sunken motion-reduce:animate-none" />
+        <div className="h-6 animate-pulse rounded-chip bg-sunken motion-reduce:animate-none" />
       </div>
     );
   }
   if (state.state === "failed") {
     return (
       <div className="flex flex-col gap-2 p-1">
-        <p className="text-xs text-bad">{state.message}</p>
+        <p className="text-caption text-bad">{state.message}</p>
         <button
           type="button"
           onClick={onOpenDimensions}
-          className="inline-flex w-fit items-center gap-1 rounded-sm px-2 py-1 text-xs font-medium text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[2px] focus-visible:ring-ring"
+          className="inline-flex w-fit items-center gap-1 rounded-chip px-2 py-1 text-caption font-medium text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[2px] focus-visible:ring-ring"
         >
           <RotateCwIcon className="size-3" aria-hidden="true" />
           Retry
@@ -183,7 +183,7 @@ function ClearSplitFooter({ onClear }: { readonly onClear: () => void }): ReactN
       <button
         type="button"
         onClick={onClear}
-        className="w-full rounded-sm px-2 py-1 text-left text-xs font-medium text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[2px] focus-visible:ring-ring"
+        className="w-full rounded-chip px-2 py-1 text-left text-caption font-medium text-fg-2 outline-none hover:bg-hover hover:text-foreground focus-visible:ring-[2px] focus-visible:ring-ring"
       >
         Clear split
       </button>
@@ -231,7 +231,7 @@ export function SplitNodeMenu({
         sideOffset={6}
         className="w-64 p-2"
       >
-        <p className="px-2 pb-1 text-xs font-medium text-fg-3">Split by dimension</p>
+        <p className="px-2 pb-1 text-caption font-medium text-fg-3">Split by dimension</p>
         <PopoverBody
           control={control}
           onPick={(dim) => {

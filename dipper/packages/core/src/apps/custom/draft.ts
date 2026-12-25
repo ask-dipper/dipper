@@ -80,14 +80,14 @@ export default function App() {
           boxShadow: "var(--theme-shadow-card)",
         }}
       >
-        <h1 style={{ margin: "0 0 8px", fontSize: 20, fontWeight: 600, letterSpacing: "-0.02em" }}>
+        <h1 style={{ margin: "0 0 8px", fontSize: "var(--theme-size-headline)", fontWeight: 600, letterSpacing: "-0.02em" }}>
           {${JSON.stringify(title)}}
         </h1>
-        <p style={{ margin: 0, fontSize: 14, color: "var(--theme-text-2)" }}>
+        <p style={{ margin: 0, fontSize: "var(--theme-size-body)", color: "var(--theme-text-2)" }}>
           Ask Dipper to build your custom interface, datasets, and shared tables.
         </p>
         {viewer === null ? null : (
-          <p style={{ margin: "12px 0 0", fontSize: 12, color: "var(--theme-text-3)" }}>
+          <p style={{ margin: "12px 0 0", fontSize: "var(--theme-size-caption)", color: "var(--theme-text-3)" }}>
             Signed in as {viewer.name} ({viewer.role})
           </p>
         )}

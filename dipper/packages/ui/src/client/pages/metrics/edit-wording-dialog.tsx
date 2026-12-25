@@ -36,7 +36,7 @@ function aliasesIn(typed: string): string[] {
 }
 
 const BOX =
-  "w-full resize-y rounded-md border border-input bg-transparent px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring";
+  "w-full resize-y rounded-md border border-input bg-transparent px-2.5 py-2 text-body outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring";
 
 /** What the dialog's boxes hold. The icon is undefined until the person picks one. */
 interface Typed {
@@ -122,7 +122,7 @@ function Fields({ icon, typed, set }: FieldsProps): ReactNode {
             set({ aliases: event.target.value });
           }}
         />
-        <p className="text-xs text-fg-3">
+        <p className="text-caption text-fg-3">
           Other words people use for it, with a comma between them. Leave empty for none.
         </p>
       </div>
@@ -163,7 +163,7 @@ function UnlistedField({
         <Label htmlFor={id} className="cursor-pointer">
           Unlisted
         </Label>
-        <p className="text-xs text-fg-3">
+        <p className="text-caption text-fg-3">
           Hide by default from the Metrics page, search, Home picker, and agent discovery. Apps and
           queries can still read it.
         </p>

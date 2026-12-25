@@ -1,7 +1,8 @@
 // What the kit's charts write along their axes, and the room it takes.
 import type { ChartProps } from "./chart-props.ts";
 
-export const LABEL_PX = 11.5;
+/** The size of a label on an axis, --theme-size-caption, in px. */
+const LABEL_PX = 12.5;
 
 /** The width of a label in pixels. */
 export type Measure = (text: string) => number;

@@ -56,13 +56,13 @@ export function ScatterChart({ id, data, overlays = NO_OVERLAYS }: ScatterChartP
   const legend = useLegendToggle(items);
   const fitted = useFitted(groups);
   if (rows.length === 0) {
-    return <p className="text-sm text-fg-2">No points with both values.</p>;
+    return <p className="text-body text-fg-2">No points with both values.</p>;
   }
   const summary = summaryOf(data, overlays);
   return (
     <div className="flex h-full flex-col gap-2">
       <ChartLegend items={items} toggle={legend} />
-      {log.y ? <p className="text-xs text-fg-2">{columnLabel(y.column)} (log scale)</p> : null}
+      {log.y ? <p className="text-caption text-fg-2">{columnLabel(y.column)} (log scale)</p> : null}
       <div className="min-h-0 flex-1" role="img" aria-label={summary}>
         <FixedDomains value={domains}>
           <LogAxes value={log}>
@@ -142,7 +142,7 @@ function useAxes(data: ScatterData, overlays: ScatterOverlays) {
 function XTitle({ data }: { readonly data: ScatterData }): ReactNode {
   return (
     <>
-      <p className="text-center text-xs text-fg-2">
+      <p className="text-center text-caption text-fg-2">
         {columnLabel(data.x.column)}
         {data.logX === true ? " (log scale)" : null}
       </p>

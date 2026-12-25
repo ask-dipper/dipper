@@ -7,7 +7,7 @@ export function SignInPage(props: SignInProps): ReactNode {
   usePageTitle("Sign in");
   return (
     <main className="mx-auto flex w-full max-w-sm flex-col gap-6 p-6 pt-24">
-      <h1 className="text-xl font-semibold">Sign in to Dipper</h1>
+      <h1 className="text-headline font-semibold">Sign in to Dipper</h1>
       <SignInWays {...props} />
     </main>
   );

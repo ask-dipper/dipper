@@ -43,7 +43,7 @@ export function useToast(): [ReactNode, ShowToast] {
         // The fade (styles.css) runs for as long as the line stays, so it ends as the line goes.
         <span
           key={shown.at}
-          className="inline-flex animate-toast items-center gap-2 rounded-full bg-foreground px-4 py-2 text-[13px] text-background shadow-pop motion-reduce:animate-none"
+          className="inline-flex animate-toast items-center gap-2 rounded-full bg-foreground px-4 py-2 text-label text-background shadow-pop motion-reduce:animate-none"
           style={{ animationDuration: `${String(shown.ms)}ms` }}
         >
           {shown.success ? <CheckIcon className="size-3.5 shrink-0" aria-hidden="true" /> : null}

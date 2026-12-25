@@ -9,9 +9,9 @@ export function Shared(props: SharedProps): ReactNode {
     <>
       <div className="flex-1 overflow-y-auto px-5 py-6">
         <div className={`${COLUMN} grid gap-4`}>
-          <h2 className="text-xl font-semibold wrap-anywhere">{item.subject}</h2>
+          <h2 className="text-headline font-semibold wrap-anywhere">{item.subject}</h2>
           {item.source === "approval" ? (
-            <p className="text-sm text-fg-2">Requested by {who(item.starter, reader.me)}</p>
+            <p className="text-body text-fg-2">Requested by {who(item.starter, reader.me)}</p>
           ) : null}
           {item.messages.map((notice) =>
             notice.request ? (
@@ -19,7 +19,7 @@ export function Shared(props: SharedProps): ReactNode {
                 <Receipt key={notice.id} request={notice.request} reader={reader} />
               )
             ) : (
-              <p key={notice.id} className="text-sm whitespace-pre-wrap wrap-anywhere">
+              <p key={notice.id} className="text-body whitespace-pre-wrap wrap-anywhere">
                 {notice.text}
               </p>
             ),

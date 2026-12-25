@@ -201,9 +201,12 @@ mode:
 - **Data series:** `--theme-series-1` through `--theme-series-8`,
   `--theme-series-other`, `--theme-prior` (comparison/target dashed lines),
   `--theme-chart-grid`
-- **Shape, depth & type:** `--theme-radius-card` (16px),
+- **Shape & depth:** `--theme-radius-card` (16px),
   `--theme-radius-control` (12px), `--theme-radius-chip` (8px),
-  `--theme-shadow-card`, `--theme-shadow-pop`, `--theme-font`
+  `--theme-shadow-card`, `--theme-shadow-pop`
+- **Type:** `--theme-font`, and the sizes `--theme-size-display` (28px),
+  `-headline` (20px), `-title` (18px), `-lead` (16px), `-body` (14px),
+  `-label` (13px), `-caption` (12.5px) and `-badge` (11px)
 
 Never pin dark or light mode by hardcoding `#fff`/`#000` surfaces, branching
 surface colors on a JS theme flag, or putting inline dark backgrounds on the

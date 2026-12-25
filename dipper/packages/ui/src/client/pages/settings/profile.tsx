@@ -120,7 +120,7 @@ function ShownName({ name, editable, onEdit }: ShownNameProps): ReactNode {
           <span className="break-words text-foreground">{name}</span>
         )}
         {editable ? null : (
-          <span className="text-[12px] text-fg-3">
+          <span className="text-caption text-fg-3">
             Viewing as this person on this machine, so the name can’t be changed here.
           </span>
         )}
@@ -215,7 +215,7 @@ function AccessRow({ session }: { readonly session: Session }): ReactNode {
             </li>
           ))}
         </ul>
-        <span className="text-[12.5px] text-fg-3">
+        <span className="text-caption text-fg-3">
           {admin
             ? "You’re an admin. Use People to change roles and group membership."
             : whoCanChange(admins)}

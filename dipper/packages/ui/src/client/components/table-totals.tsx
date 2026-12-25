@@ -37,7 +37,7 @@ export const TableTotals = memo(function TableTotals({
   const label = totalsLabel(cells, partial || result.current.truncated);
   // Each cell draws the line above the row: a pinned footer's own border scrolls away.
   return (
-    <TableFooter className="sticky bottom-0 z-10 border-t-0 bg-card [&_td]:shadow-[inset_0_1px_0_var(--color-border)]">
+    <TableFooter className="sticky bottom-0 z-10 border-t-0 bg-card [&_td]:shadow-[inset_0_1px_0_var(--theme-border)]">
       <TableRow aria-label={label}>
         {columns.map((column, index) => {
           const cell = cells[index];
@@ -52,7 +52,7 @@ export const TableTotals = memo(function TableTotals({
                 className="flex items-baseline justify-between gap-2"
               >
                 {/* What the total is, kept quiet at the cell's left so the number leads. */}
-                <span className="text-xs font-normal text-fg-3">{note}</span>
+                <span className="text-caption font-normal text-fg-3">{note}</span>
                 {text}
               </span>
             </TableCell>

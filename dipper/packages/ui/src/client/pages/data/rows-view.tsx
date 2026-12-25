@@ -44,7 +44,7 @@ export function ViewSwitch({ view, onView, order, columns = 0 }: ViewSwitchProps
 }
 
 const HEAD =
-  "sticky top-0 z-10 border-b bg-card px-3 py-2.5 text-left text-[12.5px] font-medium text-fg-2 first:pl-0 last:pr-0";
+  "sticky top-0 z-10 border-b bg-card px-3 py-2.5 text-left text-caption font-medium text-fg-2 first:pl-0 last:pr-0";
 
 /** A table's columns in the warehouse's order, as the columns table takes them. */
 export const columnsOf = (
@@ -70,10 +70,10 @@ function RowsTable({ columns: types, rows }: WarehouseRows): ReactNode {
   const columns = columnsOf(types);
   const touch = useTouch();
   if (rows.length === 0) {
-    return <p className="py-6 text-[13px] text-fg-2">The table has no rows yet.</p>;
+    return <p className="py-6 text-label text-fg-2">The table has no rows yet.</p>;
   }
   return (
-    <table className="w-full border-separate border-spacing-0 text-[13px] whitespace-nowrap">
+    <table className="w-full border-separate border-spacing-0 text-label whitespace-nowrap">
       <thead>
         <tr>
           {columns.map(({ name, type }) => (
@@ -110,7 +110,7 @@ export function Rows({ rows }: { rows: Load<WarehouseRows | undefined> }): React
     <Loaded load={rows} skeleton={<TableSkeleton />} heading="Couldn’t read the rows.">
       {(read) =>
         read === undefined ? (
-          <p className="py-6 text-[13px] text-fg-2">The warehouse no longer has this table.</p>
+          <p className="py-6 text-label text-fg-2">The warehouse no longer has this table.</p>
         ) : (
           <RowsTable {...read} />
         )

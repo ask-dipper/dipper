@@ -106,7 +106,7 @@ export default function ChannelBars(props: ComponentProps<Options>) {
 
   if (rows.length === 0) return <EmptyState />;
   return (
-    <div className="flex h-full flex-col justify-center-safe gap-3 text-sm">
+    <div className="flex h-full flex-col justify-center-safe gap-3 text-body">
       {rows.map((row) => {
         const channel = row[CHANNEL];
         const name = typeof channel === "string" ? channel : undefined;
@@ -122,7 +122,7 @@ export default function ChannelBars(props: ComponentProps<Options>) {
           >
             <span className={chosen ? "font-semibold" : "text-fg-2"}>{name ?? "–"}</span>
             <span
-              className="h-3 rounded-sm"
+              className="h-3 rounded-chip"
               style={{
                 width: `${Math.max(0, shareOf(row)) * 100}%`,
                 background: seriesColor(name ?? "–", CHANNEL),
@@ -134,7 +134,7 @@ export default function ChannelBars(props: ComponentProps<Options>) {
           </button>
         );
       })}
-      <p className="text-xs text-fg-3">
+      <p className="text-caption text-fg-3">
         {problem || (options.note ?? `Target ${options.target}%`)}
       </p>
     </div>
@@ -290,7 +290,9 @@ refused: give new options a default, or publish it under a new name.
 Use Dipper's tokens unless the person asks for another look.
 
 - Tailwind classes work, with the tokens: `text-foreground`, `text-fg-2`, `text-fg-3`,
-  `bg-sunken`, `border-line-faint`, `text-good`, `text-bad`, `rounded-control`. In CSS and SVG
+  `bg-sunken`, `border-line-faint`, `text-good`, `text-bad`, `rounded-control`,
+  and the type sizes `text-display`, `text-headline`, `text-title`, `text-lead`, `text-body`,
+  `text-label`, `text-caption` and `text-badge`. In CSS and SVG
   use `var(--theme-text)`, `var(--theme-text-2)`, `var(--theme-border-faint)`,
   `var(--theme-good)`, `var(--theme-prior)` for an earlier period, `var(--theme-card)` for the
   card's own background, and the others. They follow light and dark mode. The check names any

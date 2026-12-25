@@ -43,11 +43,11 @@ function Numbers({ preview }: { readonly preview: SegmentPreviewResult }): React
   return (
     <div className="flex flex-col gap-1.5">
       {share === null ? null : (
-        <p className="text-[32px] leading-none font-semibold tracking-tight tabular-nums">
+        <p className="text-display leading-none font-semibold tracking-tight tabular-nums">
           {shareText(share)}
         </p>
       )}
-      <p className="text-[13px] wrap-anywhere text-fg-3">
+      <p className="text-label wrap-anywhere text-fg-3">
         <Kept matched={matched} all={all} />
         {" · "}
         <Period days={days} />

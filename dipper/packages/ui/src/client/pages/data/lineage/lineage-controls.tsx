@@ -80,7 +80,7 @@ export function LineageControls({
         aria-pressed={showFreshness}
         onClick={explorer.toggleFreshness}
         className={cn(
-          "inline-flex h-8 items-center gap-1.5 rounded-control border px-3 text-[12.5px] font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring",
+          "inline-flex h-8 items-center gap-1.5 rounded-control border px-3 text-caption font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring",
           showFreshness
             ? "border-warning bg-warning-bg text-warning"
             : "border-border bg-card text-fg-2 hover:bg-hover hover:text-foreground",
@@ -93,7 +93,7 @@ export function LineageControls({
       <RefreshButton onRefresh={onRefresh} />
 
       {missingNotes(graph).map((note) => (
-        <p key={note} className="basis-full text-[12.5px] text-fg-2">
+        <p key={note} className="basis-full text-caption text-fg-2">
           {note}
         </p>
       ))}

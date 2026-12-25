@@ -16,7 +16,7 @@ commands, hosts chat, and serves external MCP is [packages/server](../server/AGE
     `src/client/prototypes/`, start `pnpm storybook`, and walk the user through the stories and
     options. Wait for the user to choose or approve a direction before building a new screen or
     redesign.
-- Use the `--theme-*` tokens in `src/client/styles.css` and the components in `src/client/components/`
+- Use the `--theme-*` tokens in `src/client/tokens.css`, which `pnpm check:tokens` enforces, and the components in `src/client/components/`
   before writing new ones. Table cells align to the top.
 
 ## Where things are

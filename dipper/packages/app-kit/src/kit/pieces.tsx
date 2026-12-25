@@ -19,7 +19,7 @@ const PANEL: CSSProperties = {
   borderRadius: "var(--theme-radius-chip)",
   boxShadow: "var(--theme-shadow-pop)",
   padding: "10px 12px",
-  fontSize: 13,
+  fontSize: "var(--theme-size-label)",
   lineHeight: 1.4,
   pointerEvents: "none",
 };
@@ -56,7 +56,14 @@ export function Tooltip({ x, y, title, rows = [], children }: TooltipProps): Rea
   return (
     <div ref={own} role="tooltip" style={{ ...PANEL, ...place }}>
       {title === undefined ? null : (
-        <div style={{ marginBottom: 8, fontSize: 12, fontWeight: 600, lineHeight: 1.35 }}>
+        <div
+          style={{
+            marginBottom: 8,
+            fontSize: "var(--theme-size-caption)",
+            fontWeight: 600,
+            lineHeight: 1.35,
+          }}
+        >
           {title}
         </div>
       )}
@@ -97,7 +104,7 @@ const LEGEND: CSSProperties = {
   margin: 0,
   padding: 0,
   listStyle: "none",
-  fontSize: 12,
+  fontSize: "var(--theme-size-caption)",
   lineHeight: 4 / 3,
   color: "var(--theme-text-2)",
 };
@@ -105,7 +112,13 @@ const LEGEND: CSSProperties = {
 const markOf = (color: string, dashed: boolean): CSSProperties =>
   dashed
     ? { width: 16, flex: "none", borderTop: `2px dashed ${color}` }
-    : { width: 10, height: 10, flex: "none", borderRadius: 3, background: color };
+    : {
+        width: 10,
+        height: 10,
+        flex: "none",
+        borderRadius: "var(--theme-radius-mark)",
+        background: color,
+      };
 
 /** The series' names beside their colors. */
 export function Legend({
@@ -157,11 +170,25 @@ export function ChangeNumber(props: ChangeNumberProps): ReactNode {
   const change = changeOf(props);
   return (
     <div>
-      <div style={{ ...NUMBERS, fontSize: 28, fontWeight: 700, lineHeight: 1.15 }}>
+      <div
+        style={{
+          ...NUMBERS,
+          fontSize: "var(--theme-size-display)",
+          fontWeight: 700,
+          lineHeight: 1.15,
+        }}
+      >
         {props.value}
       </div>
       {change === undefined ? null : (
-        <div style={{ ...NUMBERS, marginTop: 4, fontSize: 12.5, color: "var(--theme-text-3)" }}>
+        <div
+          style={{
+            ...NUMBERS,
+            marginTop: 4,
+            fontSize: "var(--theme-size-caption)",
+            color: "var(--theme-text-3)",
+          }}
+        >
           <span style={{ color: changeColor(change, props.better), fontWeight: 500 }}>
             {change === 0 ? "" : change > 0 ? "▲ " : "▼ "}
             {PERCENT.format(Math.abs(change))}
@@ -200,11 +227,20 @@ export function EmptyState({
       }}
     >
       {title === NO_DATA ? <NothingFound /> : null}
-      <p style={{ margin: 0, fontSize: 13, fontWeight: 500, color: "var(--theme-text-2)" }}>
+      <p
+        style={{
+          margin: 0,
+          fontSize: "var(--theme-size-label)",
+          fontWeight: 500,
+          color: "var(--theme-text-2)",
+        }}
+      >
         {title}
       </p>
       {children === undefined ? null : (
-        <div style={{ fontSize: 12.5, color: "var(--theme-text-3)" }}>{children}</div>
+        <div style={{ fontSize: "var(--theme-size-caption)", color: "var(--theme-text-3)" }}>
+          {children}
+        </div>
       )}
     </div>
   );

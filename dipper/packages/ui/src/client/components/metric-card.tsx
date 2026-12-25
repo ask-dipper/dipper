@@ -36,7 +36,7 @@ export function useListedMetrics(): Metrics {
 export function MetricCard({ metric }: { readonly metric: Metric }): ReactNode {
   const Arrow = metric.better === "lower" ? ArrowDownIcon : ArrowUpIcon;
   return (
-    <div className="flex flex-col gap-1.5 text-[13px] wrap-anywhere">
+    <div className="flex flex-col gap-1.5 text-label wrap-anywhere">
       <p className="font-medium text-foreground">{metric.title}</p>
       <p className="text-fg-2">{metric.description ?? "No definition is written for it yet."}</p>
       {metric.nuance === undefined ? null : <p className="text-fg-3">{metric.nuance}</p>}
@@ -48,7 +48,7 @@ export function MetricCard({ metric }: { readonly metric: Metric }): ReactNode {
       )}
       <Link
         href={pathOf({ page: "metrics", metric: metric.name })}
-        className="text-[12.5px] text-fg-2 underline"
+        className="text-caption text-fg-2 underline"
       >
         Open in Metrics
       </Link>
@@ -90,7 +90,7 @@ export interface MetricTagProps {
 
 /** A title in an app that names a metric: it looks as it did, and opens the card. */
 const TITLE_WORDS =
-  "cursor-help rounded-sm text-left hover:text-foreground focus-visible:bg-sunken focus-visible:text-foreground focus-visible:outline-none";
+  "cursor-help rounded-chip text-left hover:text-foreground focus-visible:bg-sunken focus-visible:text-foreground focus-visible:outline-none";
 
 /** A component's title that names a metric, with the metric's card on hover or a tap. */
 export function MetricTitle({ member, children }: MetricTagProps): ReactNode {

@@ -22,7 +22,7 @@ export function MonthTable({ table, label, draft }: MonthTableProps): ReactNode 
   const metrics = table.columns.filter((column) => column.type !== "time");
   const now = draft?.now ?? [];
   return (
-    <table className="w-full text-[12.5px] tabular-nums">
+    <table className="w-full text-caption tabular-nums">
       <thead className="text-fg-3">
         <tr>
           <th scope="col" className="py-1 pr-3 text-left font-medium">

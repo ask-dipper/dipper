@@ -64,7 +64,7 @@ export function Suggestions(): ReactNode {
       {offered.map((choice) => {
         const key = keyOf(choice);
         return (
-          <label key={key} className="flex cursor-pointer items-center gap-3 text-sm">
+          <label key={key} className="flex cursor-pointer items-center gap-3 text-body">
             <Checkbox
               checked={!skip.includes(key)}
               onCheckedChange={(on) => {
@@ -74,9 +74,7 @@ export function Suggestions(): ReactNode {
               }}
             />
             <span className="min-w-0 flex-1">{choice.title}</span>
-            <span className="text-[13px] text-fg-3">
-              {choice.kind === "app" ? "App" : "Number"}
-            </span>
+            <span className="text-label text-fg-3">{choice.kind === "app" ? "App" : "Number"}</span>
           </label>
         );
       })}

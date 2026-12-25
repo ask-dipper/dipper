@@ -83,7 +83,7 @@ export function FolderDialog(props: DialogProps): ReactNode {
           onChange={setPicked}
         />
         {apps.state === "failed" ? (
-          <Problem text={apps.message} className="text-sm text-destructive" />
+          <Problem text={apps.message} className="text-body text-destructive" />
         ) : null}
       </div>
       {picked === NEW ? (

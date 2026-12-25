@@ -41,18 +41,18 @@ function SparklineSection({
 }): ReactNode {
   if (sparkline === undefined || sparkline.status === "loading") {
     return (
-      <div className="flex h-11 items-center rounded-sm bg-sunken px-2.5 text-xs text-fg-3">
+      <div className="flex h-11 items-center rounded-chip bg-sunken px-2.5 text-caption text-fg-3">
         Loading trend…
       </div>
     );
   }
   if (sparkline.status === "error") {
-    return <p className="text-xs text-fg-3">{sparkline.message}</p>;
+    return <p className="text-caption text-fg-3">{sparkline.message}</p>;
   }
   const { current, comparison } = sparkline.result;
   const now = numbersOf(current.rows, field);
   if (now.length < 2) {
-    return <p className="text-xs text-fg-3">Not enough buckets for a trend line.</p>;
+    return <p className="text-caption text-fg-3">Not enough buckets for a trend line.</p>;
   }
   const previous = numbersOf(comparison?.rows ?? [], field);
   return (
@@ -60,7 +60,7 @@ function SparklineSection({
       <div data-slot="sparkline" className="h-11 w-full">
         <Sparkline current={now} previous={previous} className="h-11" />
       </div>
-      <div className="mt-1 flex items-center justify-between text-xs text-fg-3 tabular-nums">
+      <div className="mt-1 flex items-center justify-between text-caption text-fg-3 tabular-nums">
         <span>{datesLabel(current.dates)}</span>
         {previous.length > 0 ? <span>Dashed: prior period</span> : null}
       </div>
@@ -144,18 +144,18 @@ function HoverCardBody({
   const description = metric?.description ?? node.node.subtitle;
   const exactCurrent = cardAmount(node, node.current)?.exact;
   return (
-    <div className="flex flex-col gap-2.5 text-[13px]">
+    <div className="flex flex-col gap-2.5 text-label">
       <div className="flex items-baseline justify-between gap-2">
         <p className="font-semibold text-foreground">{title}</p>
         {node.isSynthetic !== true ? (
-          <span className="shrink-0 truncate text-xs text-fg-3">{node.node.field}</span>
+          <span className="shrink-0 truncate text-caption text-fg-3">{node.node.field}</span>
         ) : null}
       </div>
       {description !== undefined ? (
-        <p className="text-[12.5px] leading-snug text-fg-2">{description}</p>
+        <p className="text-caption leading-snug text-fg-2">{description}</p>
       ) : null}
       {wantsTrend(node) ? <SparklineSection field={node.node.field} sparkline={sparkline} /> : null}
-      <div className="flex flex-col gap-1 border-t border-border pt-2 text-[12px]">
+      <div className="flex flex-col gap-1 border-t border-border pt-2 text-caption">
         {exactCurrent !== undefined ? (
           <div className="flex items-center justify-between text-fg-2 tabular-nums">
             <span>Current period</span>
@@ -170,7 +170,7 @@ function HoverCardBody({
             </span>
           </div>
         ) : null}
-        <p className="text-[12px] text-fg-2 tabular-nums">
+        <p className="text-caption text-fg-2 tabular-nums">
           {attributionSummary(node, parent, root, impactUnits)}
         </p>
       </div>

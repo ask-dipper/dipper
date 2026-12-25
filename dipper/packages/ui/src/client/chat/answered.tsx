@@ -12,7 +12,7 @@ function chosenOf(answer: Answer | undefined): string[] {
 
 function Chosen({ label }: { readonly label: string }): ReactNode {
   return (
-    <li className="flex min-w-0 items-start gap-2 text-[13.5px] font-medium">
+    <li className="flex min-w-0 items-start gap-2 text-body font-medium">
       <span
         aria-hidden
         className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-brand text-brand-foreground"
@@ -28,9 +28,9 @@ function Chosen({ label }: { readonly label: string }): ReactNode {
 function Answered({ question, chosen }: { readonly question: string; readonly chosen: string[] }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5 py-3">
-      <p className="text-[12.5px] wrap-anywhere text-fg-2">{question}</p>
+      <p className="text-caption wrap-anywhere text-fg-2">{question}</p>
       {chosen.length === 0 ? (
-        <p className="text-[13.5px] text-fg-3">Left blank</p>
+        <p className="text-body text-fg-3">Left blank</p>
       ) : (
         <ul className="flex flex-col gap-1">
           {chosen.map((label) => (
@@ -48,7 +48,7 @@ export function AnsweredQuestions({ sets }: { readonly sets: readonly AnsweredSe
     <div
       role="group"
       aria-label="Your answers"
-      className="flex min-w-0 flex-col divide-y rounded-[20px] border px-4 text-foreground"
+      className="flex min-w-0 flex-col divide-y rounded-card border px-4 text-foreground"
     >
       {sets.flatMap((set, at) =>
         set.questions.map((question, index) => (

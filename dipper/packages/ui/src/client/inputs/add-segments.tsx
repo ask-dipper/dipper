@@ -28,9 +28,11 @@ export function AddSegments(): ReactNode {
           Add segment filter
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="max-h-96 space-y-3 overflow-y-auto text-sm">
+      <PopoverContent align="start" className="max-h-96 space-y-3 overflow-y-auto text-body">
         <p className="font-medium">Choose segments from one cube</p>
-        <p className="text-xs text-fg-3">After adding the filter, choose which cards it filters.</p>
+        <p className="text-caption text-fg-3">
+          After adding the filter, choose which cards it filters.
+        </p>
         <Choices
           app={app}
           load={load}
@@ -67,7 +69,7 @@ function Choices({ app, load, edit, close }: Props) {
   return cubes.map((cube, index) => (
     <div key={cube.name}>
       {cube.section !== cubes[index - 1]?.section ? (
-        <h3 className="mb-1 text-xs font-medium text-fg-3">{cube.section}</h3>
+        <h3 className="mb-1 text-caption font-medium text-fg-3">{cube.section}</h3>
       ) : null}
       <SegmentChoices cube={cube} app={app} edit={edit} close={close} />
     </div>

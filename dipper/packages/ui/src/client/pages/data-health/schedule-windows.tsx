@@ -7,7 +7,7 @@ import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Input } from "../../../vendor/shadcn/input.tsx";
 import { Choice } from "../../inputs/fields.tsx";
 
-export const LABEL = "flex min-w-0 flex-col gap-1.5 text-[13px] text-fg-2";
+export const LABEL = "flex min-w-0 flex-col gap-1.5 text-label text-fg-2";
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const WEEKDAYS = [1, 2, 3, 4, 5];
 
@@ -172,7 +172,7 @@ function EndTime({ value, change }: Editor): ReactNode {
           endAt(event.target.value);
         }}
       />
-      <span className="text-xs text-fg-3">Blank means midnight.</span>
+      <span className="text-caption text-fg-3">Blank means midnight.</span>
     </label>
   );
 }
@@ -229,7 +229,7 @@ function WindowHeader({
 }): ReactNode {
   return (
     <div className="flex items-center justify-between gap-2">
-      <label className="inline-flex items-center gap-2 text-[13px] font-medium">
+      <label className="inline-flex items-center gap-2 text-label font-medium">
         <input
           type="checkbox"
           checked={rule.enabled !== false}
@@ -263,9 +263,7 @@ export function ScheduleWindows({
   return (
     <div className="flex flex-col gap-3">
       {!rules.length ? (
-        <p className="text-[13px] text-fg-2">
-          No time windows. This schedule won’t start any runs.
-        </p>
+        <p className="text-label text-fg-2">No time windows. This schedule won’t start any runs.</p>
       ) : null}
       {rules.map((rule, i) => {
         const change: WindowChange = (next) => {

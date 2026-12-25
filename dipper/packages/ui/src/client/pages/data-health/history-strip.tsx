@@ -90,7 +90,7 @@ export function DaysStrip({ days, run, label }: StripProps): ReactNode {
       <div
         role="img"
         aria-label={`${label}: ${counted(days.loaded, "day")} loaded, ${counted(days.missingDays, "day")} not loaded`}
-        className="relative h-3.5 rounded-[4px] bg-good"
+        className="relative h-3.5 rounded-mark bg-good"
       >
         {years.map((day) => (
           <span
@@ -104,7 +104,7 @@ export function DaysStrip({ days, run, label }: StripProps): ReactNode {
           <StripPiece key={piece.from} piece={piece} days={days} />
         ))}
       </div>
-      <div aria-hidden className="relative h-4 text-[12.5px] leading-4 text-fg-3 tabular-nums">
+      <div aria-hidden className="relative h-4 text-caption leading-4 text-fg-3 tabular-nums">
         <span className="absolute left-0">{monthWords(days.first)}</span>
         {years.map((day) =>
           placeOf(day, days) < 8 || placeOf(day, days) > 92 ? null : (
@@ -138,8 +138,8 @@ function StripPiece({
       title={`${spanWords(piece)}: ${counted(historyDaysIn(piece), "day")} ${WORD[piece.kind]}`}
       className={cn(
         "absolute inset-y-0 min-w-[3px]",
-        left <= 0 ? "rounded-l-[4px]" : "",
-        right >= 100 ? "rounded-r-[4px]" : "",
+        left <= 0 ? "rounded-l-mark" : "",
+        right >= 100 ? "rounded-r-mark" : "",
         PIECE[piece.kind],
         right - left < 2 ? [MARKER, MARK[piece.kind]] : "",
       )}
@@ -157,7 +157,7 @@ export function DaysFacts({ days }: { readonly days: HistoryDays }): ReactNode {
   const named = days.missing.slice(0, NAMED);
   const unnamed = days.missingDays - named.reduce((total, span) => total + historyDaysIn(span), 0);
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13px] tabular-nums">
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-label tabular-nums">
       <dt className="text-fg-3">All days</dt>
       <dd className="text-foreground">
         {formatDay(days.first)} to today

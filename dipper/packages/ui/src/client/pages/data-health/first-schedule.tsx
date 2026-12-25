@@ -36,12 +36,12 @@ export function FirstSchedule({
     <Popover open={open} onOpenChange={show}>
       <PopoverTrigger
         disabled={busy}
-        className="text-[13px] font-medium underline-offset-4 hover:underline"
+        className="text-label font-medium underline-offset-4 hover:underline"
         aria-label={`Add schedule for ${title}`}
       >
         Add schedule
       </PopoverTrigger>
-      <PopoverContent align="start" className="flex w-72 flex-col gap-3 text-sm">
+      <PopoverContent align="start" className="flex w-72 flex-col gap-3 text-body">
         <p className="font-medium">{title}</p>
         {perTable ? (
           <p>This sets the default for all tabs without their own schedule in {connection}.</p>
@@ -57,10 +57,10 @@ export function FirstSchedule({
             options={cadences.map((value) => ({ value, label: cadenceInWords(value) }))}
           />
         </label>
-        <p className="text-[13px] text-fg-2">
+        <p className="text-label text-fg-2">
           The schedule starts off. You can customize its times before switching it on.
         </p>
-        <Problem text={problem} className="text-sm text-bad" />
+        <Problem text={problem} className="text-body text-bad" />
         <Button disabled={busy} size="sm" onClick={save}>
           {busy ? "Adding…" : `Add ${cadenceInWords(cadence).toLowerCase()} schedule`}
         </Button>

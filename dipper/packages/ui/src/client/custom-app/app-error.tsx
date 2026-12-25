@@ -74,14 +74,14 @@ export function AppError(props: AppErrorProps): ReactNode {
       <div className="flex w-full max-w-[480px] flex-col items-center gap-4 rounded-card bg-card px-6 pt-7 pb-6 text-center shadow-card">
         <Bird size={48} blinks />
         <div className="flex flex-col gap-1">
-          <h2 className="text-[16px] font-semibold tracking-tight">{HEADING[kind]}</h2>
-          <p className="text-[13px] text-fg-2">
+          <h2 className="text-lead font-semibold tracking-tight">{HEADING[kind]}</h2>
+          <p className="text-label text-fg-2">
             {ask === undefined
               ? "Copy the error to share it with whoever looks after this app."
               : "Send the error to Dipper to look into, or copy it to share."}
           </p>
         </div>
-        <pre className="max-h-48 w-full overflow-auto rounded-control bg-sunken px-3 py-2.5 text-left font-mono text-[12px] leading-relaxed break-words whitespace-pre-wrap text-foreground">
+        <pre className="max-h-48 w-full overflow-auto rounded-control bg-sunken px-3 py-2.5 text-left font-mono text-caption leading-relaxed break-words whitespace-pre-wrap text-foreground">
           {message}
         </pre>
         <div className="flex flex-wrap items-center justify-center gap-2">

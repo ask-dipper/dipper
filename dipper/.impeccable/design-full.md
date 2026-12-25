@@ -192,15 +192,16 @@ A nearly colorless interface, so that chart colors and good-or-bad marks carry t
 - **Three borders** (`border-faint`, `border`, `border-strong`): table rules, control outlines,
   and the crosshair or a focused field.
 
-Dark mode redefines tokens under `.dark` in `styles.css`. Use Dipper’s Tailwind names in the app;
+Dark mode redefines tokens under `.dark` in `tokens.css`. Use Dipper’s Tailwind names in the app;
 the vendored controls’ aliases point to the same tokens. When a surface overrides a token, read
 it on that surface so its children inherit the local value.
 
 ### Named Rules
 
-**The Tokens Only Rule.** `styles.css` is the only file that writes a color. A test fails on a
-color anywhere else. Components use the Tailwind names for the tokens: `bg-card`, `text-fg-2`,
-`text-fg-3`, `border-line-strong`, `text-brand-strong`.
+**The Tokens Only Rule.** `tokens.css` is the only file that writes a color, a type size, a corner
+or a shadow. `pnpm check:tokens` fails on one anywhere else, and on a class that names no token.
+Components use the Tailwind names for the tokens: `bg-card`, `text-fg-2`, `border-line-strong`,
+`text-label`, `rounded-control`, `shadow-pop`.
 
 **The No Coral in Data Rule.** The accent never appears in a chart or a number tile. Bad is a
 clearer red than the accent, and always comes with an arrow or a sign, so it never depends on
@@ -225,12 +226,13 @@ the three text strengths, not from large jumps in size.
 - **Headline** (600, 20px): an app's title on the page and in exports, and a full-page state's
   heading.
 - **Title** (600, 18px, tight tracking): section headings on the Apps page and the empty chat's
-  line. The top bar's app title is 16px at the same weight.
-- **Body** (400, 14px): the default, for prose, tables, and popover content.
+  line.
+- **Lead** (16px): the top bar's app title and a card's own title at 600, and a summary's prose at
+  400.
+- **Body** (400, 14px): the default, for prose, list rows, tables, chat, and popover content.
 - **Label** (500, 13px): controls and chrome: pills, menu items, banners, the top bar's links.
-  List rows and chat text use 13.5px.
-- **Caption** (400, 12.5px, usually `text-3`): "As of", resolved dates, legends, and hints. The
-  smallest size in use is 11px, for badges only.
+- **Caption** (400, 12.5px, usually `text-3`): "As of", resolved dates, legends, and hints.
+- **Badge** (600, 11px): chips, badges, and keys only. The smallest size.
 
 ### Named Rules
 
@@ -267,7 +269,7 @@ desk. Only things that float above the page cast a real shadow.
 - **Pop** (`shadow-pop`): popovers, menus, the search list, dialogs, and chart tooltips.
 - **Panel** (`shadow-panel`): the chat panel's left edge.
 
-The values are `--theme-shadow-*` in `styles.css`, with darker versions in dark mode.
+The values are `--theme-shadow-*` in `tokens.css`, with darker versions in dark mode.
 
 ### Named Rules
 
@@ -277,7 +279,8 @@ popover. Inside a surface, separate with space or a single hairline.
 ## Shapes
 
 Round and soft, in a fixed scale. Cards and bars use the largest corner (16px). Controls, pills,
-inputs, and popovers use 12px. Chips, badges, and chart tickers use 8px. Buttons use 10px.
+inputs, and popovers use 12px. Chips, badges, and chart tickers use 8px. Buttons use 10px. Marks too
+small for those, such as a checkbox or a bar on a timeline, use 4px.
 Avatars, the search box, and status badges are fully round. Borders are 1px hairlines in
 `border`; a control has a border, a card has a shadow, and neither has both a heavy border and a
 shadow.
@@ -444,7 +447,7 @@ with Retry. Empty says "No data matches these filters." Busy actions show a spin
 
 ### Don't:
 
-- **Don't** write a color in a component, or branch on dark mode there.
+- **Don't** write a color, a size, a corner or a shadow in a component, or branch on dark mode there.
 - **Don't** use the accent in a chart or a number tile, or show good or bad by color alone.
 - **Don't** show more than one filled Ink button in a view.
 - **Don't** put a card in a card, or a bordered box in a popover.

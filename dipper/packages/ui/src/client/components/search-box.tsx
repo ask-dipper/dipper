@@ -12,9 +12,9 @@ interface SearchBoxProps {
 }
 
 const SIZES = {
-  small: "h-8 pl-8 text-[13px] md:text-[13px]",
-  medium: "h-9 pl-9 text-[13.5px] md:text-[13.5px]",
-  large: "h-11 pl-10 text-[14px] md:text-[14px]",
+  small: "h-8 pl-8 text-label",
+  medium: "h-9 pl-9 text-body",
+  large: "h-11 pl-10 text-body",
 };
 
 /** A named field that narrows a list as the person types. */

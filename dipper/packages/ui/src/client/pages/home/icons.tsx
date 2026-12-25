@@ -109,13 +109,13 @@ export function Face({ item }: { readonly item: HomeFolder | HomeShortcut }): Re
         {count > 0 ? (
           <span
             aria-hidden="true"
-            className="desk-badge absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground tabular-nums"
+            className="desk-badge absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-badge font-semibold text-primary-foreground tabular-nums"
           >
             {count > 99 ? "99+" : count}
           </span>
         ) : null}
       </span>
-      <span className="desk-label line-clamp-2 h-8 w-full text-center text-[12.5px] leading-4 font-medium wrap-break-word text-foreground">
+      <span className="desk-label line-clamp-2 h-8 w-full text-center text-caption leading-4 font-medium wrap-break-word text-foreground">
         {item.kind === "folder" ? item.name : titleOf(desk, item)}
         <span className="sr-only">{`${kind}${count > 0 ? `, ${String(count)} waiting` : ""}`}</span>
       </span>

@@ -24,7 +24,7 @@ export function McpSignInsSection({ api }: { readonly api: McpApi }): ReactNode 
         <Loaded load={load}>
           {({ servers }) =>
             servers.length === 0 ? (
-              <p className="px-5 py-6 text-[13.5px] text-fg-3">
+              <p className="px-5 py-6 text-body text-fg-3">
                 The workspace has no MCP servers yet. A developer or an admin can add one.
               </p>
             ) : (

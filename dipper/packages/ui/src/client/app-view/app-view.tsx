@@ -209,7 +209,7 @@ function Header(props: HeaderProps): ReactNode {
 function Title({ app, titleInTopBar, heading, headingDescription }: HeaderProps): ReactNode {
   const text = headingDescription === undefined ? app.description : headingDescription;
   const description =
-    text === null || text === undefined ? null : <p className="text-sm text-fg-2">{text}</p>;
+    text === null || text === undefined ? null : <p className="text-body text-fg-2">{text}</p>;
   if (heading !== undefined) {
     return (
       <header className="flex flex-col gap-1">
@@ -220,7 +220,7 @@ function Title({ app, titleInTopBar, heading, headingDescription }: HeaderProps)
   }
   return (
     <header data-export-title hidden={titleInTopBar && description === null}>
-      <h1 data-export-title hidden={titleInTopBar} className="text-xl font-semibold">
+      <h1 data-export-title hidden={titleInTopBar} className="text-headline font-semibold">
         {app.title}
       </h1>
       {description}

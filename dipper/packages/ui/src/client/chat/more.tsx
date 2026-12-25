@@ -16,7 +16,7 @@ export function More({ label, children }: { label: string; children: ReactNode }
         onClick={() => {
           setOpen(!open);
         }}
-        className="flex max-w-full items-center gap-1 self-start text-left text-[12.5px] text-fg-3 hover:text-foreground"
+        className="flex max-w-full items-center gap-1 self-start text-left text-caption text-fg-3 hover:text-foreground"
       >
         <ChevronRightIcon
           className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")}

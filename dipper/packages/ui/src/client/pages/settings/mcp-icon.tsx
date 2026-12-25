@@ -26,7 +26,7 @@ export function McpIcon({ id, url }: { readonly id: string; readonly url: string
           }}
           // On a light tile in both looks, since most such pictures are drawn for it.
           className={cn(
-            "absolute inset-0 size-7 rounded-lg border bg-card object-contain p-1 dark:bg-foreground",
+            "absolute inset-0 size-7 rounded-control border bg-card object-contain p-1 dark:bg-foreground",
             state === undefined && "opacity-0",
           )}
         />

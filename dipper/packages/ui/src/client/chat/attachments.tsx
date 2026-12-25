@@ -40,7 +40,7 @@ function ImageList({ items, remove }: ListProps<Attachment>): ReactNode {
             <img
               src={dataUrl(image)}
               alt={name}
-              className="size-14 rounded-lg border object-cover"
+              className="size-14 rounded-control border object-cover"
             />
             <RemoveButton
               name={name.toLowerCase()}
@@ -64,7 +64,7 @@ export function FileChip({
   readonly bytes: number;
 }): ReactNode {
   return (
-    <span className="flex h-14 max-w-[min(15rem,100%)] items-center gap-2 rounded-lg border bg-card px-3 text-[12.5px]">
+    <span className="flex h-14 max-w-[min(15rem,100%)] items-center gap-2 rounded-control border bg-card px-3 text-caption">
       <FileSpreadsheetIcon className="size-4 shrink-0 text-fg-2" />
       <span className="flex min-w-0 flex-col">
         <span className="truncate text-foreground">{name}</span>
@@ -108,7 +108,7 @@ export function AttachmentStrip({ attached }: { readonly attached: Attachments }
       {images.length === 0 ? null : <ImageList items={images} remove={remove} />}
       {files.length === 0 ? null : <FileList items={files} remove={removeFile} />}
       {note === undefined ? null : (
-        <p role="status" className="text-[12.5px] wrap-anywhere text-fg-2">
+        <p role="status" className="text-caption wrap-anywhere text-fg-2">
           {note}
         </p>
       )}

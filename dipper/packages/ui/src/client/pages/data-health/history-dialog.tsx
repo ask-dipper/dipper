@@ -61,7 +61,7 @@ function RetentionNote({ history }: { history: LoadHistory | undefined }): React
   }
   if (history?.trimPending === true) {
     return (
-      <p role="status" className="text-[12.5px] text-fg-2">
+      <p role="status" className="text-caption text-fg-2">
         The trim before {formatDay(from)} is not verified.
         {history.canTrim === true
           ? " A Developer can preview the same cutoff again once the trim run ends."
@@ -70,7 +70,7 @@ function RetentionNote({ history }: { history: LoadHistory | undefined }): React
     );
   }
   return (
-    <p className="text-[12.5px] text-fg-2">
+    <p className="text-caption text-fg-2">
       Dates before {formatDay(from)} are outside this load’s retention cutoff, not missing days.
     </p>
   );
@@ -87,7 +87,7 @@ function TrimControl({ reading, load, changes, clock }: TrimControlProps): React
   }
   const shown = history.value;
   if (shown.trimBlocked !== undefined && shown.trimRun === undefined) {
-    return <p className="text-[12.5px] text-fg-2">{shown.trimBlocked}</p>;
+    return <p className="text-caption text-fg-2">{shown.trimBlocked}</p>;
   }
   if ((shown.canTrim !== true && shown.trimBlocked === undefined) || shown.days === undefined) {
     return null;
@@ -162,7 +162,7 @@ export function HistoryDialog({ load, reading, changes, clock, close }: DialogPr
         </DialogHeader>
         <RetentionNote history={shown} />
         {historyExtension(load.name, shown, changes?.api.extendHistory, refresh)}
-        <Problem text={problem} className="text-[13px] text-bad" />
+        <Problem text={problem} className="text-label text-bad" />
         {history.state === "loading" ? (
           <div role="status" aria-label="Reading the load’s days" className="flex flex-col gap-3">
             <Block className="h-3.5 w-full" />
@@ -252,7 +252,7 @@ function HistoryBody({ load, history, acts, after, clock, close }: BodyProps): R
   const run = history.historyLoads[0];
   if (days === undefined) {
     return (
-      <p className="text-[13px] text-fg-2">
+      <p className="text-label text-fg-2">
         This load reads its source whole each run, so it has no past days to load. Run now brings it
         up to date.
       </p>
@@ -319,7 +319,7 @@ function NotRunning({ load, days, run, acts, after, clock, close }: NotRunningPr
         <CloseRow close={close} />
       ) : (
         <div className="flex flex-col gap-3 border-t pt-4">
-          <h3 className="text-[14px] font-semibold text-foreground">
+          <h3 className="text-body font-semibold text-foreground">
             Load history
             {days.missingDays === 0 ? null : (
               <span className="font-normal text-fg-3">
@@ -329,7 +329,7 @@ function NotRunning({ load, days, run, acts, after, clock, close }: NotRunningPr
             )}
           </h3>
           {after !== undefined && after.historyLoad === undefined ? (
-            <p role="status" className="text-[12.5px] text-fg-2">
+            <p role="status" className="text-caption text-fg-2">
               Every day asked for is loaded already, so nothing started.
             </p>
           ) : null}
@@ -363,7 +363,7 @@ function StartedWords({
       ? ""
       : ` It leaves out the ${counted(after.alreadyLoaded, "day")} already loaded.`;
   return (
-    <p role="status" className="text-[12.5px] text-fg-2 tabular-nums">
+    <p role="status" className="text-caption text-fg-2 tabular-nums">
       Started. Dagster makes {counted(after.runs, "run")}, and{" "}
       {after.runs === 1 ? "it waits" : "each waits"} its turn.{skipped}
     </p>

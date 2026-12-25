@@ -126,7 +126,7 @@ interface WorkingProps {
 function Working({ step, unread }: WorkingProps): ReactNode {
   return (
     <>
-      <Problem text={unread} className="text-[12.5px] text-bad" />
+      <Problem text={unread} className="text-caption text-bad" />
       <Said>
         {unread === undefined
           ? `${step === "preview" ? "Counting" : "Deleting"} the rows…`
@@ -138,7 +138,7 @@ function Working({ step, unread }: WorkingProps): ReactNode {
 
 function Said({ children }: { readonly children: ReactNode }): ReactNode {
   return (
-    <p role="status" className="text-[12.5px] text-fg-2">
+    <p role="status" className="text-caption text-fg-2">
       {children}
     </p>
   );
@@ -154,8 +154,8 @@ interface OfferProps {
 /** Says when to confirm, and counts the rows first. */
 function Offer({ table, problem, busy, count }: OfferProps): ReactNode {
   return (
-    <div className="flex flex-col items-start gap-1.5 text-[12.5px] text-fg-2">
-      <Problem text={problem} className="text-[12.5px] text-bad" />
+    <div className="flex flex-col items-start gap-1.5 text-caption text-fg-2">
+      <Problem text={problem} className="text-caption text-bad" />
       <p>If {table} really is empty in the right account, you can confirm it.</p>
       <Button type="button" size="xs" variant="outline" disabled={busy} onClick={count}>
         {busy ? "Starting…" : "Count the rows to delete"}
@@ -178,7 +178,7 @@ const intoView = (choice: HTMLElement | null): void => {
 
 function Review({ rows, busy, keep, remove }: ReviewProps): ReactNode {
   return (
-    <div ref={intoView} className="flex flex-col items-start gap-1.5 text-[12.5px] text-fg-2">
+    <div ref={intoView} className="flex flex-col items-start gap-1.5 text-caption text-fg-2">
       <p>
         This deletes {rows}, nested rows included. It can’t be undone. Dipper checks the source
         again first, and deletes nothing if a row came back.
