@@ -317,7 +317,7 @@ export const CHANGES: readonly (readonly Step[])[] = [
     WHERE jsonb_path_exists(data, '$.layout.items[*] ? (@.kind == "metric")')
       OR jsonb_path_exists(data, '$.layout.items[*].inside[*] ? (@.kind == "metric")')`,
   ],
-  // Work that waits, repeats or changes something (work/schema.ts), and what happened to it. A line
+  // Work that waits, repeats or changes something (kernel/schema.ts), and what happened to it. A line
   // of the log is never changed or deleted. Its words go when a person deletes what it came from.
   [
     `CREATE TABLE IF NOT EXISTS run (

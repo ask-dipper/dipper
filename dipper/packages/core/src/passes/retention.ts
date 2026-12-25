@@ -2,7 +2,7 @@
 // AI model nor a schedule of its own, so it runs wherever alerts do.
 import type { AlertStore } from "../alerts/store.ts";
 import type { RoutineTable } from "../routines/store.ts";
-import type { WorkStore } from "../work/store.ts";
+import type { WorkStore } from "../kernel/store.ts";
 
 /** How long an alert's runs are kept, with the rows their checks returned. */
 const ALERT_RUN_DAYS = 90;

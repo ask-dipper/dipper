@@ -3,7 +3,7 @@
 // such as a pin, an alert, or a routine, or from the person's own mark where it keeps nothing.
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
-import { mayRun } from "../kernel/command.ts";
+import { mayRun } from "../calls/command.ts";
 import { START_LIST, type HomeMark } from "../home/offer-store.ts";
 import { todayIn } from "../dates/calendar.ts";
 import { pinsShown } from "./pins.ts";

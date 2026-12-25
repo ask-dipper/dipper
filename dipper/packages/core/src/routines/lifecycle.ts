@@ -7,7 +7,7 @@ import { kept } from "../kept.ts";
 import { parseCron, parseInstant } from "../schedule/cron.ts";
 import { personKey } from "../access/person.ts";
 import { callerOf, openWork } from "../tasks/open.ts";
-import { forgetFrom } from "../work/runs.ts";
+import { forgetFrom } from "../kernel/runs.ts";
 import { addRoutineGrant, grantTargetOf } from "./grants.ts";
 import { originOf } from "./history.ts";
 import type {

@@ -4,7 +4,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { beforeAll, describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
-import type { Surface } from "../kernel/caller.ts";
+import type { Surface } from "../calls/caller.ts";
 import { runCommand, commandsOn } from "../registry.ts";
 import type { RunAsk, ScriptCall } from "../sandbox/protocol.ts";
 import { Answer } from "../apps/answer.ts";

@@ -1,6 +1,6 @@
 import { Value } from "typebox/value";
 import type { Static, TSchema } from "typebox";
-import { resultOf, type Envelope } from "../kernel/command.ts";
+import { resultOf, type Envelope } from "../calls/command.ts";
 
 export function answer<S extends TSchema>(schema: S, response: Envelope): Static<S> {
   const result = resultOf(response);

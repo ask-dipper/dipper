@@ -1,11 +1,11 @@
 // Starts the routines that are due (concept/routines.md#schedule-and-guardrails): one look at every
-// active routine each minute. Each start is a run of the kernel's (work/) with a key made from the
+// active routine each minute. Each start is a run of the kernel's with a key made from the
 // routine and the time it was due, so a restart or a second process can't start one twice.
 import { nextTrigger } from "../inbox/triggers.ts";
 import { dueSince, lastDue, oneOffDue, readableCron } from "../schedule/cron.ts";
-import { runId, start } from "../work/runs.ts";
-import { isOver } from "../work/schema.ts";
-import type { Kernel } from "../work/types.ts";
+import { runId, start } from "../kernel/runs.ts";
+import { isOver } from "../kernel/schema.ts";
+import type { Kernel } from "../kernel/types.ts";
 import { memoOf, originOf } from "./history.ts";
 import { ROUTINE_TASK, type Routine, type RoutineWork } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";

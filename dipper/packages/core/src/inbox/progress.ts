@@ -1,7 +1,7 @@
 // What a request looks like now. The thread keeps what was asked and that it was answered; the run
 // it allowed says how that went, so nothing here has to be kept up to date.
-import { isAsking, type Line, type Run } from "../work/schema.ts";
-import type { WorkStore } from "../work/store.ts";
+import { isAsking, type Line, type Run } from "../kernel/schema.ts";
+import type { WorkStore } from "../kernel/store.ts";
 import type { InboxRequest } from "./content.ts";
 import { receiptOf, receiptsOf } from "./task.ts";
 

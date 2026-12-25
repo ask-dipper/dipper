@@ -8,7 +8,7 @@
 import Type, { type TProperties, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { defineCommand, type Context } from "../command.ts";
-import { mayRun } from "../kernel/command.ts";
+import { mayRun } from "../calls/command.ts";
 import type { DraftStores, OpenStore } from "../drafts/stores.ts";
 import { DraftSummary, ReadVersion } from "../drafts/schemas.ts";
 import { CommandError } from "../errors.ts";

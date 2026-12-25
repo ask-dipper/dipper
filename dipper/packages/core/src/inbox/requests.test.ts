@@ -14,7 +14,7 @@ import { memoryStores } from "../stores.ts";
 import { testContext } from "../test/context.ts";
 import { answer } from "../test/result.ts";
 import { WorkRun } from "../tasks/schema.ts";
-import type { WorkStore } from "../work/store.ts";
+import type { WorkStore } from "../kernel/store.ts";
 import { InboxItem, InboxList } from "./schema.ts";
 
 const sender = "maya@acme.com";

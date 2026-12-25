@@ -41,7 +41,7 @@ flowchart TB
   settings["Client settings<br/>dipper.config.yaml and the AI models it names"]
   loading["Loading<br/>sources, pipes, loads, Dagster, dbt"]
   data["Data<br/>the Cube model, the warehouse, queries, the sandbox"]
-  found["Foundations<br/>kernel/, access, repo, drafts, db, schedule, usage"]
+  found["Foundations<br/>calls/, kernel/, access, repo, drafts, db, schedule, usage"]
   base["Base<br/>config.ts, dates, errors, small helpers"]
 
   subgraph outside["Outside core"]
@@ -78,8 +78,10 @@ flowchart TB
 - **Commands sit above every area they call.** A command file names the command, its role, and its
   input schema, then calls into the folder named for the thing it works on. None of those
   folders imports a command in return.
-- **`kernel/` holds the command machinery**: who is calling, how a command is defined, and its role
+- **`calls/` holds the command machinery**: who is calling, how a command is defined, and its role
   and input checks. It knows nothing of what a command reaches, so it sits low, in Foundations.
+- **`kernel/` keeps work that waits, repeats or changes something**: who asked, who agreed, and how
+  it ended ([concept/work.md](../../concept/work.md)). It names no task and imports only `db/`.
 - **`command.ts` puts the whole `Context` over that machinery.** Any file may import its types,
   because `Context` still names every area. Running its code follows the layers.
 
@@ -177,7 +179,8 @@ flowchart TB
     toolkit["toolkit 0.9k<br/>Dipper Connectors' contract<br/>and release pin"]
     drafts["drafts 0.9k<br/>versioned draft stores"]
     web["web 0.5k<br/>the page reader"]
-    kernel["kernel 0.3k<br/>the command machinery"]
+    kernel["kernel 1.5k<br/>work that waits, who agreed,<br/>and how it ended"]
+    machinery["calls 0.3k<br/>the command machinery"]
     db["db 0.2k<br/>Postgres and DuckDB"]
     foundfiles["typesafe, surface, asks,<br/>email, brand-context<br/>0.5k together"]
   end
@@ -203,7 +206,7 @@ flowchart TB
   class appfiles,functions,skills,hubs,theme,library,guide work
   class ai,config,calls,loads,dbt,dagster,sources,pipes work
   class model,cubeq,warehouse,derived,marts,query,sandbox,words work
-  class access,repo,usage,schedule,toolkit,drafts,web,kernel,db,foundfiles base
+  class access,repo,usage,schedule,toolkit,drafts,web,kernel,machinery,db,foundfiles base
   class native,leaf,basefiles base
 ```
 
@@ -318,7 +321,7 @@ flowchart LR
 
 ## Trace a command from the entry point
 
-1. `kernel/command.ts`, then `registry.ts` from `runCommand` down.
+1. `calls/command.ts`, then `registry.ts` from `runCommand` down.
 2. `command.ts`, to see what a command can reach, and `context.ts`, which opens it.
 3. One small group end to end: `commands/loads.ts`, then `loads/`, then `dagster/client.ts`.
 4. The draft path: `commands/draft.ts`, `drafts/kind.ts`, and `drafts/store.ts`.

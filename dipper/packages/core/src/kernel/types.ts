@@ -1,5 +1,5 @@
 // What the kernel is given: the tasks it can do, how to find a person, the clock, and its store.
-// It never names a task, and imports nothing from the rest of core (work/imports.test.ts).
+// It never names a task, and imports nothing from the rest of core (kernel/imports.test.ts).
 import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
 import type { Bell } from "./bell.ts";

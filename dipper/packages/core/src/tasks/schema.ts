@@ -1,6 +1,6 @@
 // One piece of Dipper's own work as the run commands answer it. The browser reads it too.
 import Type, { type Static } from "typebox";
-import { RunState } from "../work/schema.ts";
+import { RunState } from "../kernel/schema.ts";
 
 export const WorkRun = Type.Object({
   id: Type.String(),

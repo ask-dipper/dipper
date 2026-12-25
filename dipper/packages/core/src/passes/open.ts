@@ -18,7 +18,7 @@ import {
   type Schedule,
   type ScheduleStatus,
 } from "../schedule/passes.ts";
-import { startWorker, type Worker } from "../work/worker.ts";
+import { startWorker, type Worker } from "../kernel/worker.ts";
 import { kernelOf } from "./kernel.ts";
 import {
   alertParts,

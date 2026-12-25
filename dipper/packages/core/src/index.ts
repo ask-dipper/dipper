@@ -7,8 +7,8 @@ export { queryPreview } from "./chat/query-preview.ts";
 export { maskContacts } from "./privacy/mask.ts";
 
 export { type Command, type Context } from "./command.ts";
-export { failure, mayRun, resultOf, type Envelope } from "./kernel/command.ts";
-export { type McpProfile, type Surface } from "./kernel/caller.ts";
+export { failure, mayRun, resultOf, type Envelope } from "./calls/command.ts";
+export { type McpProfile, type Surface } from "./calls/caller.ts";
 export { parseAccess, policyNamesOf, type Access, type Person } from "./access/access.ts";
 export type { Session } from "./access/result.ts";
 export { agentGuidesFor } from "./guide/agent.ts";

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { findPerson } from "../access/access.ts";
 import { git } from "../repo/git.ts";
 import type { Context } from "../command.ts";
-import { failure } from "../kernel/command.ts";
+import { failure } from "../calls/command.ts";
 import type { CubeConnection } from "../cube/client.ts";
 import { testContext } from "./context.ts";
 

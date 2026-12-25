@@ -5,7 +5,7 @@ import { ALERT_ANSWERS, playAlerts } from "../alerts/scenario.ts";
 import { sqlAlerts } from "../alerts/sql.ts";
 import { playRoutines, ROUTINE_ANSWERS } from "../routines/scenario.ts";
 import { sqlRoutines } from "../routines/sql.ts";
-import { sqlWork } from "../work/sql.ts";
+import { sqlWork } from "../kernel/sql.ts";
 import { memoryFeedback, sqlFeedback, type FeedbackStore } from "../feedback/feedback.ts";
 import { memoryHomeDesks, sqlHomeDesks } from "../home/desk-store.ts";
 import { memoryHomeOffers, sqlHomeOffers } from "../home/offer-store.ts";

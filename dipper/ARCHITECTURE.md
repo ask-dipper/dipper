@@ -418,7 +418,7 @@ Choose the surface that made the call.
 
 In [registry.ts](packages/core/src/registry.ts), `runCommand` looks up the command through
 `call`, which applies the [surface rules](packages/core/src/surface.ts). Then `checkedCall` in
-[kernel/command.ts](packages/core/src/kernel/command.ts) checks the person's role, account flags and
+[calls/command.ts](packages/core/src/calls/command.ts) checks the person's role, account flags and
 input.
 The [core map](packages/core/ARCHITECTURE.md) shows how the command groups fit together.
 

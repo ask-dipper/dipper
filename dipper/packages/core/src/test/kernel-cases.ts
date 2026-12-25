@@ -1,13 +1,22 @@
-// What the kernel must do, over any store. work/kernel.test.ts plays it in memory, and
-// work/kernel.stack.test.ts on Postgres.
+// What the kernel must do, over any store. kernel/kernel.test.ts plays it in memory, and
+// kernel/kernel.stack.test.ts on Postgres.
 import { expect } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import Type from "typebox";
-import { newBell } from "../work/bell.ts";
-import { answer, askAgain, retry, settle, start, stop, takeOver, type Want } from "../work/runs.ts";
-import type { Run } from "../work/schema.ts";
-import { advance, claim, drain, perform, recover } from "../work/steps.ts";
-import type { WorkStore } from "../work/store.ts";
+import { newBell } from "../kernel/bell.ts";
+import {
+  answer,
+  askAgain,
+  retry,
+  settle,
+  start,
+  stop,
+  takeOver,
+  type Want,
+} from "../kernel/runs.ts";
+import type { Run } from "../kernel/schema.ts";
+import { advance, claim, drain, perform, recover } from "../kernel/steps.ts";
+import type { WorkStore } from "../kernel/store.ts";
 import {
   defineTask,
   Later,
@@ -17,8 +26,8 @@ import {
   type Person,
   type Task,
   type TaskName,
-} from "../work/types.ts";
-import { startWorker } from "../work/worker.ts";
+} from "../kernel/types.ts";
+import { startWorker } from "../kernel/worker.ts";
 import { taskFor, type TaskWays } from "./kernel-tasks.ts";
 import { matching } from "./matching.ts";
 

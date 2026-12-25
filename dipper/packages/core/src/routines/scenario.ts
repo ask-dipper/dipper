@@ -3,9 +3,9 @@ import type { RoutineRun } from "./schema.ts";
 import { memoOf, originOf, withRuns } from "./history.ts";
 import { ROUTINE_TASK, type RoutineMemo, type StoredRoutine } from "./schema.ts";
 import type { RoutineStore, RoutineTable } from "./store.ts";
-import { newRun, over, waiting } from "../work/moves.ts";
-import { runId, wake } from "../work/runs.ts";
-import type { WorkStore } from "../work/store.ts";
+import { newRun, over, waiting } from "../kernel/moves.ts";
+import { runId, wake } from "../kernel/runs.ts";
+import type { WorkStore } from "../kernel/store.ts";
 
 const SAM = "sam@acme.com";
 const MAYA = "maya@acme.com";

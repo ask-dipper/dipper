@@ -22,7 +22,7 @@ import type { PassRecord } from "../schedule/pass-store.ts";
 import type { PassName } from "../schedule/passes.ts";
 import { kernelOf } from "./kernel.ts";
 import { forgetOldRuns } from "./retention.ts";
-import { advance, drain } from "../work/steps.ts";
+import { advance, drain } from "../kernel/steps.ts";
 
 /** The stores the passes read and write. */
 export interface ScheduleStores extends CommandStores {

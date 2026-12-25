@@ -7,7 +7,7 @@ import { returnedFixture } from "../functions/fixtures.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { fixtureRepo } from "../test/client-repo.ts";
-import type { Envelope } from "../kernel/command.ts";
+import type { Envelope } from "../calls/command.ts";
 import { callLine, doneLine, fakeSandbox } from "./fake.ts";
 import { LIMITS, type Limits } from "./limits.ts";
 import type { Sandbox } from "./sandbox.ts";

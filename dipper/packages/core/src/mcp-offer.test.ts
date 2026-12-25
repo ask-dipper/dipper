@@ -1,7 +1,7 @@
 // Which commands each external MCP profile offers (concept/external-mcp.md#profiles), so a changed
 // `mcp` field shows up here as a changed list.
 import { expect, test } from "bun:test";
-import type { McpProfile } from "./kernel/caller.ts";
+import type { McpProfile } from "./calls/caller.ts";
 import { commands } from "./registry.ts";
 import { offers } from "./surface.ts";
 

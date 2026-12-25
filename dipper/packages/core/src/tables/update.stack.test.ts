@@ -6,7 +6,7 @@ import { testDatabases } from "../test/databases.ts";
 import { CHANGES } from "./changes.ts";
 import { withRuns } from "../routines/history.ts";
 import { sqlRoutines } from "../routines/sql.ts";
-import { sqlWork } from "../work/sql.ts";
+import { sqlWork } from "../kernel/sql.ts";
 import { applyChanges, checkSchema, updateSchema } from "./update.ts";
 
 const STARTS = ["schema_empty", "schema_older", "schema_unnumbered"] as const;

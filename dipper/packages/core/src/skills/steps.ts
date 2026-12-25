@@ -1,4 +1,4 @@
-import type { Surface } from "../kernel/caller.ts";
+import type { Surface } from "../calls/caller.ts";
 import { connectionOf } from "../surface.ts";
 import type { Skill } from "./file.ts";
 

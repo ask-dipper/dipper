@@ -2,9 +2,9 @@
 // conversation and lets go. When a turn there ends, it looks at how that went: the run is over, or
 // it waits for its owner's answer or for a run the agent follows.
 import { nextTrigger, type InboxTrigger } from "../inbox/triggers.ts";
-import { keyOf, wake } from "../work/runs.ts";
-import type { WorkStore } from "../work/store.ts";
-import { defineTask, Refused, type Answer, type Call, type Task } from "../work/types.ts";
+import { keyOf, wake } from "../kernel/runs.ts";
+import type { WorkStore } from "../kernel/store.ts";
+import { defineTask, Refused, type Answer, type Call, type Task } from "../kernel/types.ts";
 import { isLimit } from "./decide.ts";
 import { finishRun, lastSummaryOf } from "./finish.ts";
 import { memoOf } from "./history.ts";

@@ -5,7 +5,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "bun:test";
-import type { Envelope } from "../kernel/command.ts";
+import type { Envelope } from "../calls/command.ts";
 import { contextFor } from "../context.ts";
 import { hashOf } from "../drafts/text-edit.ts";
 import { planCubeEdit } from "../cubes/edit-plan.ts";

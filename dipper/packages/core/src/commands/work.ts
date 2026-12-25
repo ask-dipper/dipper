@@ -7,8 +7,8 @@ import { callerOf, openWork, refusing } from "../tasks/open.ts";
 import { WorkRun } from "../tasks/schema.ts";
 import { readWork } from "../tasks/view.ts";
 import { noteAnswer } from "../inbox/answer.ts";
-import { answer, retry, settle, takeOver } from "../work/runs.ts";
-import { advance } from "../work/steps.ts";
+import { answer, retry, settle, takeOver } from "../kernel/runs.ts";
+import { advance } from "../kernel/steps.ts";
 import { strict } from "../strict.ts";
 
 const WorkId = Type.String({ pattern: "^r_", description: "The work's id, which starts r_." });

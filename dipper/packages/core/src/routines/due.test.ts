@@ -7,7 +7,7 @@ import { clientRepo } from "../test/client-repo.ts";
 import { salesCube } from "../test/drafts-repo.ts";
 import { answer } from "../test/result.ts";
 import { dueRoutines, fakeRunner } from "../test/routines.ts";
-import { memoryWork } from "../work/store.ts";
+import { memoryWork } from "../kernel/store.ts";
 import type { RoutineRunner, RoutineRunOptions } from "./runner.ts";
 import { playRoutines, ROUTINE_ANSWERS } from "./scenario.ts";
 import { RoutineView } from "./schema.ts";

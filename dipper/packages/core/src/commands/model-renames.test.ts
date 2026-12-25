@@ -5,7 +5,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { memoryAppDrafts } from "../apps/drafts/draft.ts";
 import type { Context } from "../command.ts";
-import type { Envelope } from "../kernel/command.ts";
+import type { Envelope } from "../calls/command.ts";
 import { usesOf, usesOfCube } from "../model-uses.ts";
 import { readModel } from "../model/model.ts";
 import { runCommand } from "../registry.ts";

@@ -5,7 +5,7 @@ import { findPerson, parseAccess } from "../access/access.ts";
 import { NAME_LIMIT, NamedPerson, Whoami } from "../access/accounts.ts";
 import { readAccessFile } from "../access/file.ts";
 import { defineCommand } from "../command.ts";
-import type { Surface } from "../kernel/caller.ts";
+import type { Surface } from "../calls/caller.ts";
 import { CommandError } from "../errors.ts";
 import { NOTHING, strict } from "../strict.ts";
 import { credentialAllowsWrite } from "../surface.ts";

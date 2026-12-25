@@ -5,7 +5,7 @@ import { startDue } from "../routines/due.ts";
 import type { RoutineRunner } from "../routines/runner.ts";
 import { routineTask } from "../routines/task.ts";
 import { openWork } from "../tasks/open.ts";
-import { drain } from "../work/steps.ts";
+import { drain } from "../kernel/steps.ts";
 
 /** An agent whose turns all report at once, unless the test says otherwise. */
 export function fakeRunner(over: Partial<RoutineRunner> = {}): RoutineRunner {
