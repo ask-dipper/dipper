@@ -110,7 +110,7 @@ export function useDeskData(props: PageProps): Omit<Desk, "dragging" | "narrow">
   const skills = useLoad(chat === undefined ? undefined : api.listSkills);
   const surfaces = useSurfaces(chat, listOf(skills), toast);
   const read = useCallback(async () => (await api.listMetrics()).metrics, [api]);
-  const wantsMetrics = surfaces.open?.kind === "add" || surfaces.open?.kind === "start";
+  const wantsMetrics = surfaces.open?.kind === "add";
   const metrics = useLoad(wantsMetrics ? read : undefined);
   const ticks = useRefreshes(5 * 60_000);
   const attention = useLoad(api.homeAttention, { again: ticks + numbers.revision });
@@ -179,7 +179,7 @@ export const WIDGET_NAMES = {
   bird: "Dipper",
   note: "Note",
   chats: "Conversations",
-  tips: "Did you know?",
+  tips: "Getting started",
   ask: "Ask Dipper",
   fresh: "Data freshness",
   recents: "Recent apps",

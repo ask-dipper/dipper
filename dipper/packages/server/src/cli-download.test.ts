@@ -179,12 +179,10 @@ it("signs in through the browser, works as the person, and signs out", async () 
   const asked = await dipper(["ask", "How many orders?"]);
   expect(asked.code).toBe(0);
   expect(asked.out).toContain("Four orders.");
-  const offers = resultOf(await dipper(["home.offer.list"]));
-  expect(offers).toHaveProperty(
-    "result.things",
-    expect.arrayContaining([expect.objectContaining({ id: "ask", done: true })]),
+  expect(resultOf(await dipper(["home.steps.get"]))).toHaveProperty(
+    "result.list.title",
+    "Get to know Dipper",
   );
-  expect(offers).toHaveProperty("result.shown.phase", "start");
   expect(resultOf(await dipper(["calendar.get"]))).toMatchObject({ ok: true });
   // A sign-in that may write reaches the tokens, as the person does in Settings.
   expect(resultOf(await dipper(["token.list"]))).toMatchObject({ ok: true });

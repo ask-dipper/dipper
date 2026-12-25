@@ -124,16 +124,10 @@ function Settings(): ReactNode {
             Set team starting layout
           </Button>
         ) : null}
-        <button
-          type="button"
-          className={BAR}
-          onClick={() => {
-            choose({ kind: "help" });
-          }}
-        >
+        <a href="/docs/home.html" target="_blank" rel="noreferrer" className={BAR}>
           <BookOpenIcon aria-hidden="true" />
           Using Home
-        </button>
+        </a>
       </PopoverContent>
     </Popover>
   );

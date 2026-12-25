@@ -8,7 +8,6 @@ const BY_OWNER: Readonly<Record<string, readonly string[]>> = {
   FeedbackStore: ["rated", "review"],
   HomeMetricStore: ["all", "get", "getRange"],
   HomeMirror: ["close", "get", "refreshedAt"],
-  HomeOfferStore: ["list"],
   McpChoiceStore: ["list"],
   McpVault: ["get"],
   PinStore: ["list"],

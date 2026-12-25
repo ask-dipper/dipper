@@ -60,10 +60,11 @@ it("offers a read-only Home without a database even while the server has tempora
     ok: false,
     error: { code: "not_set_up" },
   });
-  expect(await runCommand("home.offer.list", {}, home)).toMatchObject({
-    ok: true,
-    result: { canMark: false },
-  });
+  // Without a database there are no pins or alerts to keep, so neither is a step.
+  expect(await runCommand("home.steps.get", {}, home)).not.toHaveProperty(
+    "result.list.steps",
+    expect.arrayContaining([expect.objectContaining({ id: "pin" })]),
+  );
   await stores.close();
 });
 

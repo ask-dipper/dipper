@@ -31,6 +31,7 @@ export const PAGE_STARTS: readonly PageStart[] = [
       ["home.layout.get", {}],
       ["home.metric.list", {}],
       ["home.attention.list", {}],
+      ["home.steps.get", {}],
       ["app.list", {}],
       ["hub.list", {}],
       CALENDAR,
@@ -90,6 +91,7 @@ export const PAGE_STARTS: readonly PageStart[] = [
     code: ["alerts/alert-page.tsx"],
     reads: [["alert.get", { id: ":id" }], ["alert.runs", { id: ":id" }], CALENDAR],
   },
+  { paths: ["/help"], code: ["help/help.tsx"], reads: [["home.steps.get", {}]] },
   { paths: ["/settings", "/settings/:section"], code: ["settings/settings.tsx"], reads: [] },
 ];
 

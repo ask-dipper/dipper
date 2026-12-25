@@ -1,17 +1,20 @@
 // Apps and devices (concept/settings.md): the apps a person let act as them, and the browsers and
 // CLIs they are signed in on, each with a button that ends it. Admins get the same for everyone.
 import type { ConnectionInfo, SessionInfo } from "@dipper/core/browser";
+import { CheckIcon, CopyIcon } from "lucide-react";
 import { useCallback, useState, type ReactNode } from "react";
+import { Button } from "../../../vendor/shadcn/button.tsx";
 import { TableCell, TableRow } from "../../../vendor/shadcn/table.tsx";
 import type { Api } from "../../api.ts";
 import { ActionTable } from "../../components/action-table.tsx";
 import { ConfirmRemove } from "../../components/confirm-remove.tsx";
+import { useCopy } from "../../components/copy.ts";
 import { useClock, type Clock } from "../../data/clock.ts";
 import { useLoad } from "../../data/load.ts";
 import { dayOf } from "../../data/when.ts";
 import { Link } from "../../navigation/router.tsx";
 import { Loaded } from "../../states/loaded.tsx";
-import { Section, SettingsPanel } from "./parts.tsx";
+import { LINK, Row, Rows, Section, SettingsPanel } from "./parts.tsx";
 
 export type AccountAccessApi = Pick<
   Api,
@@ -40,6 +43,7 @@ export function AccountAccessSection({
       title={everyone ? "All apps and devices" : "Apps and devices"}
       intro={everyone ? EVERYONES : <YoursIntro admin={admin} />}
     >
+      {everyone ? null : <ConnectChat />}
       <Section title="Connected apps">
         <Loaded load={connections}>
           {(rows) => <AppTable api={api} rows={rows} owners={everyone} clock={clock} />}
@@ -53,6 +57,42 @@ export function AccountAccessSection({
     </SettingsPanel>
   );
 }
+
+/** Where Claude or ChatGPT finds this Dipper: the address external chat connects to. */
+function ConnectChat(): ReactNode {
+  const { state, run } = useCopy();
+  const address = `${window.location.origin}/mcp`;
+  return (
+    <Section title="Use Dipper in Claude or ChatGPT">
+      <Rows>
+        <Row label="Your Dipper address" hint="The same for everyone here.">
+          <code className="min-w-0 rounded-control bg-sunken px-2.5 py-1.5 text-label break-all">
+            {address}
+          </code>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              run(address);
+            }}
+          >
+            {state === "copied" ? <CheckIcon /> : <CopyIcon />}
+            <span role="status">{COPY_WORDS[state]}</span>
+          </Button>
+        </Row>
+        <Row label="Where to paste it" hint="Your plan must allow custom connectors.">
+          <span>In Claude or ChatGPT’s settings, add a custom connector.</span>
+          <a href="/docs/external-chat.html" target="_blank" rel="noreferrer" className={LINK}>
+            Step by step
+          </a>
+        </Row>
+        <Row label="Then">Sign in, and choose whether it may only read or make changes too.</Row>
+      </Rows>
+    </Section>
+  );
+}
+
+const COPY_WORDS = { idle: "Copy", copied: "Copied", failed: "Couldn’t copy" } as const;
 
 const EVERYONES =
   "The apps that act as each person, and where each person is signed in. To keep someone out, remove them on People.";

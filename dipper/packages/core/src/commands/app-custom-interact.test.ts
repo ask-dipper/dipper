@@ -93,11 +93,3 @@ it("rejects malformed and assertion-free saved checks without executing package 
     expect(await repo.run(owner, "app.publish", { app })).toMatchObject({ ok: false });
   }
 });
-
-it("offers testing on Home only to people who can run it", async () => {
-  const repo = await draftsRepo(fake.cube);
-  const list = async (email: string) =>
-    JSON.stringify(await repo.run(email, "home.offer.list", {}));
-  expect(await list("sam@acme.com")).not.toContain("test-custom-app");
-  expect(await list(owner)).toContain("test-custom-app");
-});

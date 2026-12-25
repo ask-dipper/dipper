@@ -7,7 +7,7 @@ import { runDataset } from "../apps/run.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { dayOf } from "../home/tile.ts";
-import { HomeAttention, HomeGreeting, HomeNews, NEWS } from "../home/updates.ts";
+import { HomeAttention, HomeGreeting } from "../home/updates.ts";
 import { widgetComponents } from "../home/widgets.ts";
 import { kept } from "../kept.ts";
 import { NOTHING } from "../strict.ts";
@@ -135,15 +135,4 @@ export const homeGreetingMark = defineCommand({
       ),
     },
   }),
-});
-
-export const homeNewsList = defineCommand({
-  name: "home.news.list",
-  description: "Reads the recent release notes behind What’s new on Home.",
-  input: NOTHING,
-  output: HomeNews,
-  effects: "read",
-  role: "viewer",
-  mcp: false,
-  run: async () => Promise.resolve({ result: NEWS }),
 });
