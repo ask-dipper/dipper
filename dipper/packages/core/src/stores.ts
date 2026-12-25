@@ -161,16 +161,17 @@ export async function postgresStores(
  * a database.
  */
 export function storeMigration(
-  { auth, dataDir, repoDir }: Workspace,
+  workspace: Workspace,
   report: Report,
 ): (() => Promise<SchemaUpdate>) | undefined {
+  const { auth } = workspace;
   if (auth === undefined) {
     return undefined;
   }
   return async () => {
     const sql = postgres(auth.databaseUrl, report);
     try {
-      return await upgrade(sql, { auth, dataDir, repoDir });
+      return await upgrade(sql, workspace);
     } catch (error) {
       const why = error instanceof Error ? error.message : "";
       throw new CommandError("upstream", `The database couldn't be updated. ${why}`.trim());
