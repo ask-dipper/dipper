@@ -1,13 +1,13 @@
 // Skills to run from the web app (concept/skills.md#how-they-run): typing / at the start of the
 // ask box lists the skills the person can run, and search lists them as actions. Running one sends
-// /name, with the answers to the inputs it asked for under it, which the agent answers with the
+// /name. Dipper asks for missing required information before following the
 // skill's steps. The same menu lists /new, the chat's own command, which starts a new conversation
 // and sends nothing.
-import { skillAnswers, type SkillAnswer, type SkillSummary } from "@dipper/core/browser";
+import type { SkillSummary } from "@dipper/core/browser";
 
-/** The message that runs the skill, each answer under its question. An empty answer is left out. */
-export function runSkill(name: string, answers: readonly SkillAnswer[] = []): string {
-  return [`/${name}`, ...skillAnswers(answers)].join("\n\n");
+/** Start the same conversation from a shortcut, search or the slash menu. */
+export function runSkill(name: string): string {
+  return `/${name}`;
 }
 
 /**

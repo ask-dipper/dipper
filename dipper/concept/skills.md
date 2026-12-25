@@ -38,7 +38,7 @@ access: { groups: [marketing, finance] }
 
 ## Inputs
 
-Some skills can't start without context: a promotion recap needs to know which promotion. A skill declares those questions in its front matter, so whoever runs it is asked them first.
+Some skills can't start without context: a promotion recap needs to know which promotion. A skill declares those questions in its front matter, so Dipper can ask for any required details that are missing.
 
 ```yaml
 inputs:
@@ -50,9 +50,9 @@ inputs:
 ```
 
 - `skill.list` and `skill.get` give each skill's inputs with its name and description.
-- Running a skill from search asks its inputs in the search box, one at a time, before it runs. A required input waits for an answer; Enter skips an optional one. A skill without inputs runs at once.
-- In Claude and ChatGPT, the inputs are the skill's prompt arguments, checked the same way: a missing or blank required answer, or one that isn't text, fails with an error naming the input, and the skill doesn't run. Optional ones may be left out.
-- The answers go with the skill, each under its prompt in the message that runs it, so the agent reads them as the person's words.
+- Search and Home send the same `/name` message as the slash menu. Dipper asks for missing required details in chat before running the skill. Optional details can be included in the reply.
+- In Claude and ChatGPT, the inputs are the skill's prompt arguments, checked by Dipper: a missing or blank required answer, or one that isn't text, fails with an error naming the input, and the skill doesn't run. Optional ones may be left out.
+- For MCP prompts and routines, the answers go with the skill, each under its prompt in the message that runs it, so the agent reads them as the person's words.
 - When someone types a slash command without answers, the agent gets the required questions before it gets the steps. When the person includes answers or the agent picks the skill, the agent checks each required input against what the person said. It asks for missing or unclear answers before following the steps.
 
 ## Output
@@ -85,7 +85,7 @@ Anyone can write a personal skill in chat. Admins and developers manage publishe
 ## How they run
 
 - **In Pi Durable,** a prompt section lists each skill the person can run, built-in and client alike, by its name and the first sentence of its description, so that sentence says what the skill does. The lines are for choosing a skill, not instructions. The agent loads the inputs and steps with `skill.get` when one fits the question, so a long skill costs nothing until it's used.
-- **In the chat,** typing `/` opens a menu of skills, and picking one runs it. When a typed slash command names a skill Dipper can't run, it loads no steps and tells the agent to say it didn't run rather than guess why. In the chat panel the menu also lists `/new` ([chat](chat.md#starters)). Search lists skills as actions, and asks a skill's [inputs](#inputs) before running it ([interface](interface.md#search)).
+- **In the chat,** typing `/` opens a menu of skills, and picking one runs it. When a typed slash command names a skill Dipper can't run, it loads no steps and tells the agent to say it didn't run rather than guess why. In the chat panel the menu also lists `/new` ([chat](chat.md#starters)). [Search](interface.md#search) lists skills as actions that start a new conversation.
 - **In Claude and ChatGPT,** skills available on the connection are also MCP prompts, so hosts that show prompts list them as commands. `skill.get` is reachable through `run_read_command` for hosts that don't ([external MCP](external-mcp.md)). Set up Dipper needs a connection that permits changes. Set up Dipper only covers the brand context there; use Dipper chat to draft events or terms. If the person asks for an unavailable built-in by name, `skill.get` tells them where to continue.
 
 ## Trust

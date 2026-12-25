@@ -15,8 +15,7 @@ export type Surface =
   | { kind: "folder"; id: string }
   | { kind: "file" | "rename" | "remove" | "inputs"; id: string }
   | { kind: "app"; source: Destination; inputs?: Inputs | undefined; face?: string | undefined }
-  | { kind: "reset" | "publish" }
-  | { kind: "skill"; skill: SkillSummary };
+  | { kind: "reset" | "publish" };
 export interface Surfaces {
   readonly open: Surface | undefined;
   readonly show: (next: Surface) => void;
@@ -73,23 +72,6 @@ function useDismiss(open: Surface | undefined, close: () => void): void {
   }, [open, close]);
 }
 
-function startSkill(
-  skill: SkillSummary | undefined,
-  chat: PageChat | undefined,
-  show: Surfaces["show"],
-  toast: ShowToast,
-): void {
-  if (skill === undefined || chat === undefined) {
-    toast("This skill isn’t available right now.");
-    return;
-  }
-  if ((skill.inputs?.length ?? 0) > 0) {
-    show({ kind: "skill", skill });
-    return;
-  }
-  chat.ask({ text: runSkill(skill.name) });
-}
-
 export function useSurfaces(
   chat: PageChat | undefined,
   skills: readonly SkillSummary[],
@@ -126,12 +108,11 @@ export function useSurfaces(
         window.open(target, "_blank", "noopener,noreferrer");
         break;
       case "skill":
-        startSkill(
-          skills.find((skill) => skill.name === target),
-          chat,
-          show,
-          toast,
-        );
+        if (chat === undefined || !skills.some((skill) => skill.name === target)) {
+          toast("This skill isn’t available right now.");
+        } else {
+          chat.ask({ text: runSkill(target) });
+        }
         break;
     }
   };
