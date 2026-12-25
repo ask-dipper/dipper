@@ -27,6 +27,7 @@ import { pipeLoad } from "../pipes/turn-on.ts";
 import { canMoveLake, readLibrary, trimWarnings } from "../toolkit/library.ts";
 import type { SourceSetup } from "../config.ts";
 import { runsAt } from "../loads/schedule-observation.ts";
+import { KEY_CHECKS, keyCheckSettings } from "../sources/key-check.ts";
 import { sheetTabs } from "../sources/sheet-tabs.ts";
 import { byVersion } from "../toolkit/releases.ts";
 import { Published, type Settings } from "./contract-published.ts";
@@ -39,7 +40,23 @@ const NAMED = [DBT_BUILD_JOB, ...Object.keys(NON_LOAD_JOBS)];
  * The first toolkit with each job that OLDEST_TOOLKIT lacks. The command that starts one must say
  * to upgrade where Dagster doesn't have it.
  */
-const JOBS_SINCE: Readonly<Record<string, string>> = { source_table_empty: "9.0.0" };
+export const JOBS_SINCE: Readonly<Record<string, string>> = {
+  source_table_empty: "9.0.0",
+  bigquery_key_check: "10.0.0",
+  snowflake_key_check: "10.0.0",
+};
+
+/** The settings Dipper gives a key check. */
+const KEY_SETTINGS = Object.keys(
+  keyCheckSettings({
+    connection: "name",
+    table: "table",
+    primary_key: ["id"],
+    window_column: "day",
+    from: "2026-01-01",
+    to: "2026-01-02",
+  }),
+);
 
 /** The settings Dipper gives each job it starts. */
 const STARTS: readonly (readonly [string, readonly string[]])[] = [
@@ -51,6 +68,7 @@ const STARTS: readonly (readonly [string, readonly string[]])[] = [
   [TRIM_JOB, ["source", "cutoff", "mode", "preview_run_id", "project_check_run_id"]],
   [EMPTY_JOB, ["source", "table", "mode", "preview_run_id"]],
   [sheetTabs.job, Object.keys(sheetTabs.asking("name", "id").settings)],
+  ...Object.values(KEY_CHECKS).map((job) => [job, KEY_SETTINGS] as const),
   ...Object.values(DROPS).map(({ job, setting }) => [job, [setting]] as const),
 ];
 

@@ -6,9 +6,9 @@ import { useChat, useChatSession } from "../../chat/use-chat.ts";
 import { useConversations } from "../../chat/use-conversations.ts";
 import { openAppStore } from "../../data/open-app.ts";
 import { useLoad } from "../../data/load.ts";
-import { reportInboxChanged } from "../../data/change-signal.ts";
 import { usePageChat } from "../../page-chat.ts";
 import { Button } from "../../../vendor/shadcn/button.tsx";
+import { useTurnEnd } from "./turn-end.ts";
 
 export function PrivateConversation({
   id,
@@ -26,12 +26,7 @@ export function PrivateConversation({
   useEffect(() => {
     session.select(id);
   }, [session, id]);
-  const running = chat.view.running;
-  useEffect(() => {
-    if (!running) {
-      reportInboxChanged();
-    }
-  }, [running]);
+  useTurnEnd(chat.view.running);
   if (chat.current !== id) {
     return null;
   }

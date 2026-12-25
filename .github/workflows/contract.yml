@@ -41,6 +41,7 @@ on:
       - dipper/packages/core/src/toolkit/library.ts
       - dipper/packages/core/src/loads/schedule-observation.ts
       - dipper/packages/core/src/sources/schemas.ts
+      - dipper/packages/core/src/sources/key-check.ts
       - dipper/packages/core/src/sources/sheet-tabs.ts
       - dipper/packages/core/src/toolkit/releases.ts
   workflow_dispatch:

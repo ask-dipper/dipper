@@ -13,6 +13,7 @@ import type { Kernel } from "../kernel/types.ts";
 import { refuseUnpermitted } from "./calls.ts";
 import { ownedRoutine, routinesOf } from "./lifecycle.ts";
 import { memoOf, originOf } from "./history.ts";
+import { settleEarlier } from "./look-again.ts";
 import { plainTasks } from "./plain.ts";
 import type { RoutineRunner } from "./runner.ts";
 import {
@@ -118,12 +119,14 @@ async function startNow(
   routine: Routine,
   runner: RoutineRunner,
 ): Promise<string> {
+  const store = routinesOf(context);
   const kernel = openWork(context, [
     routineTask({
-      store: routinesOf(context),
+      store,
       work: kept(context.work, "Work that waits is"),
       runner: async () => Promise.resolve(runner),
     }),
   ]);
+  await settleEarlier(kernel, store, routine);
   return startedIn(await advance(kernel, await startManual(kernel, context, routine)));
 }

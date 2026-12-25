@@ -47,6 +47,22 @@ export interface InboxStore {
     arrivals?: readonly Arrival[],
   ) => Promise<boolean>;
   readonly mark: (person: string, change: InboxMark) => Promise<boolean>;
+  /**
+   * Changes the messages of every thread that shares a chart or an answer, and says how many
+   * threads changed. Their versions stay, so a reply someone is writing still sends.
+   */
+  readonly rewrite: (change: (message: InboxMessage) => InboxMessage) => Promise<number>;
+}
+
+/** The thread changed, or undefined where the change leaves it as it was. */
+export function rewritten<T extends InboxThread>(
+  thread: T,
+  change: (message: InboxMessage) => InboxMessage,
+): T | undefined {
+  const messages = thread.messages.map(change);
+  return JSON.stringify(messages) === JSON.stringify(thread.messages)
+    ? undefined
+    : { ...thread, messages };
 }
 
 /** While an alert is waiting for chat, show its up-to-date stored notices. */
@@ -243,6 +259,19 @@ export function memoryInbox(): MemoryInbox {
       const unread = change.unread ?? (done ? false : old.unread);
       members?.set(person, { ...old, unread, done });
       return Promise.resolve(true);
+    },
+    rewrite: async (change) => {
+      const changed = [...threads.values()].filter((members) => {
+        const items = [...members].flatMap(([person, item]) => {
+          const next = rewritten(item, change);
+          return next === undefined ? [] : [[person, next] as const];
+        });
+        for (const [person, next] of items) {
+          members.set(person, next);
+        }
+        return items.length > 0;
+      });
+      return Promise.resolve(changed.length);
     },
   };
 }
