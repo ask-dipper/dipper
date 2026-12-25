@@ -74,6 +74,10 @@ typography:
     fontFamily: "Plus Jakarta Sans Variable, ui-sans-serif, system-ui, sans-serif"
     fontSize: "12.5px"
     fontWeight: 400
+  badge:
+    fontFamily: "Plus Jakarta Sans Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "11px"
+    fontWeight: 600
 rounded:
   chip: "8px"
   md: "10px"

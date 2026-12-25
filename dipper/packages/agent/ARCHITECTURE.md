@@ -4,11 +4,8 @@ The repo's [ARCHITECTURE.md](../../ARCHITECTURE.md) draws the chat agent as one 
 opens it. [AGENTS.md](AGENTS.md) says where things are; this page shows how a message moves through
 the agent, and how its folders lean on each other.
 
-The agent is about 17,200 lines, comments included and tests left out. It is the only package that
-imports Pi Durable, and nothing it exports names a Pi type, so Pi could be swapped without touching
-the rest. The numbers below were measured on 2026-12-25 by counting the relative imports between
-folders of `src/`, leaving out tests. They will drift, and the shape matters more than the exact
-counts.
+The agent is the only package that imports Pi Durable, and nothing it exports names a Pi type, so Pi
+could be swapped without touching the rest.
 
 ## The pieces
 
@@ -56,23 +53,23 @@ flowchart TB
   class server,pi,core,model out
 ```
 
-| Folder             | Lines | What it holds                                                             |
-| ------------------ | ----- | ------------------------------------------------------------------------- |
-| `conversations/`   | 3,600 | Conversation documents, messages, questions, the speed, and followed runs |
-| `hooks/`           | 3,000 | Asking before a write, the judge, and run limits                          |
-| `models/`          | 1,400 | AI settings as an admin changes them, and which model answers             |
-| `usage/`           | 1,300 | AI model spend against the month's caps, and traces                       |
-| `routines/`        | 1,000 | Turns a routine starts on a schedule, and what each may do unasked        |
-| `chat/`            | 1,000 | History and streamed events assembled for the browser                     |
-| `support/`         | 700   | Dipper Pi on the Mac, and the workspace reads both agents share           |
-| `sections/`        | 700   | The prompt: Dipper's rules, command sets, the brand's context             |
-| `tools/`           | 700   | The tools the AI model calls                                              |
-| `attachments/`     | 400   | Pasted images, CSV files, and a chart's bar                               |
-| `content/`         | 300   | Pi text blocks, tool names, result labels, and Dipper's notes             |
-| `command-runtime/` | 200   | Running a call through the registry                                       |
-| `follow/`          | 200   | Reading followed runs, and telling the conversation when one ends         |
-| `plans/`           | 100   | Checking a plan's steps against the runs they stand for                   |
-| Top files          | 2,300 | `agent.ts`, `index.ts`, `browser.ts`, `runtime.ts`, `extension.ts`, ...   |
+| Folder | What it holds |
+| --- | --- |
+| `conversations/` | Conversation documents, messages, questions, the speed, and followed runs |
+| `hooks/` | Asking before a write, the judge, and run limits |
+| `models/` | AI settings as an admin changes them, and which model answers |
+| `usage/` | AI model spend against the month's caps, and traces |
+| `routines/` | Turns a routine starts on a schedule, and what each may do unasked |
+| `chat/` | History and streamed events assembled for the browser |
+| `support/` | Dipper Pi on the Mac, and the workspace reads both agents share |
+| `sections/` | The prompt: Dipper's rules, command sets, the brand's context |
+| `tools/` | The tools the AI model calls |
+| `attachments/` | Pasted images, CSV files, and a chart's bar |
+| `content/` | Pi text blocks, tool names, result labels, and Dipper's notes |
+| `command-runtime/` | Running a call through the registry |
+| `follow/` | Reading followed runs, and telling the conversation when one ends |
+| `plans/` | Checking a plan's steps against the runs they stand for |
+| Top files | `agent.ts`, `index.ts`, `browser.ts`, `runtime.ts`, `extension.ts`, ... |
 
 ## One message, start to finish
 
@@ -129,77 +126,10 @@ flowchart LR
   class turn,turn2 way
 ```
 
-## How the folders actually lean
+## How the folders lean on each other
 
-No two folders import each other, directly or through a third. The original audit found one loop
-through 9 of the 10 folders, around `conversations/`. It is gone because what several folders share
-now sits below them: names and labels in `content/`, and what a conversation keeps in
-`conversations/`. The numbers count relative imports, leaving out tests and the top files. Every
-arrow points down, so a new one that points back up ties a loop.
-
-```mermaid
-flowchart TB
-  chat["chat"]
-  tools["tools"]
-  models["models"]
-  support["support"]
-  hooks["hooks"]
-  routines["routines"]
-  follow["follow"]
-  sections["sections"]
-  usage["usage"]
-  commandRuntime["command-runtime"]
-  plans["plans"]
-  conv(("conversations"))
-  attach["attachments"]
-  content["content"]
-
-  chat -- 5 --> attach
-  chat -- 1 --> commandRuntime
-  chat -- 8 --> content
-  chat -- 13 --> conv
-  chat -- 2 --> follow
-  chat -- 2 --> hooks
-  chat -- 4 --> routines
-  tools -- 6 --> hooks
-  tools -- 3 --> commandRuntime
-  tools -- 4 --> conv
-  tools -- 10 --> content
-  tools -- 1 --> plans
-  models -- 3 --> hooks
-  models -- 8 --> usage
-  models -- 6 --> conv
-  hooks -- 4 --> routines
-  hooks -- 1 --> sections
-  hooks -- 2 --> commandRuntime
-  hooks -- 20 --> conv
-  hooks -- 12 --> content
-  support -- 1 --> sections
-  support -- 1 --> conv
-  support -- 1 --> attach
-  routines -- 3 --> usage
-  routines -- 1 --> commandRuntime
-  routines -- 13 --> conv
-  routines -- 2 --> content
-  follow -- 5 --> conv
-  follow -- 3 --> content
-  sections -- 2 --> conv
-  sections -- 2 --> content
-  usage -- 2 --> conv
-  usage -- 3 --> content
-  commandRuntime -- 3 --> conv
-  commandRuntime -- 2 --> content
-  conv -- 4 --> attach
-  conv -- 17 --> content
-  attach -- 3 --> content
-
-  classDef hub fill:#1f2a44,stroke:#1f2a44,color:#ffffff
-  classDef work fill:#eaf7ee,stroke:#2f8f4e,color:#0f3d1f
-  class conv hub
-  class chat,tools,models,support,hooks,routines,follow,sections,usage,commandRuntime,plans,attach,content work
-```
-
-What this says:
+No two folders import each other, directly or through a third. What several folders share sits below
+them: names and labels in `content/`, and what a conversation keeps in `conversations/`.
 
 - **Conversation storage and browser output have separate entry points.** Features keep state
   through `conversations/`. The chat history and event modules assemble that state for the browser.

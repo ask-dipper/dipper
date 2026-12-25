@@ -56,11 +56,11 @@ Dipper version was released. Check [`connectors/VERSION`](../../connectors/VERSI
 Pin a released version, `MAJOR.MINOR.PATCH`, 7.3.0 or later. On an older one Dipper starts and
 answers queries, but its source and load commands refuse and name the version to move to. Its
 [GitHub release](https://github.com/ask-dipper/dipper/releases?q=connectors-v) and its tag are named
-`connectors-v<version>` for new releases. Earlier releases, including 8.2.0, keep their
-`pipelines-v<version>` tags. From `dipper/`, fetch the exact tag and build its images:
+`connectors-v<version>` from 9.0.0 on. Earlier releases keep their `pipelines-v<version>` tags.
+From `dipper/`, fetch the exact tag and build its images:
 
 ```sh
-tag=pipelines-v8.2.0  # Replace with the tag of the client's target release.
+tag=connectors-v9.0.0  # Replace with the tag of the client's target release.
 git fetch --no-tags origin "refs/tags/$tag:refs/tags/$tag"
 (cd ../connectors && umask 022 && ./scripts/platform local release "$tag")
 ```
