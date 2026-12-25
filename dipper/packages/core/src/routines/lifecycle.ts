@@ -7,7 +7,7 @@ import { parseCron, parseInstant } from "../schedule/cron.ts";
 import { personKey } from "../access/person.ts";
 import { callerOf, openWork } from "../tasks/open.ts";
 import { forgetFrom } from "../kernel/runs.ts";
-import { needsOf, needsWords, refuseUnpermitted } from "./calls.ts";
+import { refuseOutside } from "./calls.ts";
 import { addRoutineGrant, grantTargetOf } from "./grants.ts";
 import { originOf } from "./history.ts";
 import type {
@@ -175,7 +175,7 @@ async function updatedContent(
         "A routine runs either a task or a prompt or skill in a chat. Make a new one to change which.",
       );
     }
-    return validateTask(context, commands, { task, kind: existing.kind });
+    return validateTask(context, commands, { task });
   }
   return validateContent(
     context,
@@ -230,9 +230,8 @@ export async function createRoutine(
   const alert = await startingAlert(context, input.alert);
   const content = await (input.task === undefined
     ? validateContent(context, input)
-    : validateTask(context, commands, { ...input, kind: timing.kind }));
+    : validateTask(context, commands, input));
   const conversation = await createdIn(context, input, timing.kind);
-  const needs = needsOf({ ...content, grants: [] });
   const at = now.toISOString();
   const routine: StoredRoutine = {
     id: randomUUID(),
@@ -243,8 +242,8 @@ export async function createRoutine(
     ...content,
     conversation,
     grants: [],
-    state: needs === undefined ? "active" : "paused",
-    pausedReason: needs === undefined ? null : needsWords(needs),
+    state: "active",
+    pausedReason: null,
     createdAt: at,
     updatedAt: at,
   };
@@ -281,7 +280,9 @@ export async function resumeRoutine(context: Context, id: string): Promise<Routi
       "Update runAt to a time in the future before resuming this one-off routine.",
     );
   }
-  refuseUnpermitted(existing);
+  if (existing.task) {
+    refuseOutside(context, existing.task);
+  }
   if (existing.state !== "active") {
     await checkActiveLimit(context, existing.owner, existing);
   }
@@ -326,6 +327,18 @@ export async function saveRoutineGrant(
   throw changedRoutine();
 }
 
+/** The caller's own routine whose permissions they change, which only one that asks in a chat has. */
+async function permittedRoutine(context: Context, id: string, doing: string): Promise<Routine> {
+  const routine = await ownedRoutine(context, id, doing);
+  if (routine.task) {
+    throw new CommandError(
+      "invalid_input",
+      "This routine does only what it was set up to do. Pause or remove it to stop that.",
+    );
+  }
+  return routine;
+}
+
 /** Lets the caller's own recurring routine make one kind of call on one target without asking. */
 export async function grantRoutine(
   context: Context,
@@ -335,7 +348,7 @@ export async function grantRoutine(
     input,
   }: { readonly id: string; readonly command: string; readonly input: unknown },
 ): Promise<Routine> {
-  const existing = await ownedRoutine(context, id, "add permissions to it");
+  const existing = await permittedRoutine(context, id, "add permissions to it");
   if (existing.kind !== "recurring") {
     throw new CommandError("invalid_input", "Only a recurring routine holds permissions.");
   }
@@ -356,7 +369,7 @@ export async function revokeRoutineGrant(
   id: string,
   grantId: string,
 ): Promise<Routine> {
-  const existing = await ownedRoutine(context, id, "revoke its permissions");
+  const existing = await permittedRoutine(context, id, "revoke its permissions");
   if (!existing.grants.some((grant) => grant.id === grantId)) {
     throw new CommandError(
       "not_found",

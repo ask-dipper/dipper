@@ -6,6 +6,7 @@ import { QueryResult } from "../cube/schema.ts";
 import { FunctionResult } from "../functions/schema.ts";
 import { fieldsOf } from "../json.ts";
 import type { OneCall } from "../tasks/one.ts";
+import { grantTargetOf } from "./grants.ts";
 
 const ROWS = 10;
 const LONGEST = 6000;
@@ -43,12 +44,14 @@ function functionWords({ summary, warnings, values, tables }: FunctionResult): s
 }
 
 /** What a command that isn't a question did, with the run it started, if it did. */
-function didWords({ command }: OneCall, result: unknown): string {
+function didWords({ command, input }: OneCall, result: unknown): string {
+  const action = grantTargetOf(command, input)?.label;
   const run = fieldsOf(fieldsOf(result).get("run"));
   const [id, status] = [run.get("id"), run.get("status")];
-  return typeof id === "string" && typeof status === "string"
-    ? `${command} started run ${id}, which is ${status}.`
-    : `${command} ran.`;
+  if (typeof id === "string" && typeof status === "string") {
+    return `${action ?? command}: started run ${id}, which is ${status}.`;
+  }
+  return action === undefined ? `${command} ran.` : `Done: ${action}.`;
 }
 
 export function reportOf(call: OneCall, result: unknown): string {
