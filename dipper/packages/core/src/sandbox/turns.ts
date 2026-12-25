@@ -39,6 +39,9 @@ const turnIn =
   async (sandbox, owner, talk) =>
     gate.run(owner, talk.signal, async () => converse(sandbox, talk));
 
+/** The line calculations wait in, for a result that several requests may share. */
+export const inCalculationTurn = calculations.run;
+
 /** Runs a script that may call commands, once the person has their turn. */
 export const scriptTurn = turnIn(scripts);
 

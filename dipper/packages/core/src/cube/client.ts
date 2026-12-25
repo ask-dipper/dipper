@@ -17,12 +17,12 @@ import { displayFor, maskedMembers, memberOf, refuseProbes } from "./personal.ts
 import { queryReader } from "./column-page.ts";
 import type { DecodedPage, DirectPage, FirstPageReader } from "./native-reader.ts";
 import { withFixedOrder } from "./fixed-order.ts";
+import { deepFreeze } from "../deep-freeze.ts";
 import { CommandError } from "../errors.ts";
 import { refuseMissingGranularities } from "./granularities.ts";
 import type { JoinReach } from "./view-reach.ts";
 import { collectFilterMembers, splitMember, translatedJoinError } from "./join-error.ts";
 import { isTimeout, noReply, within, type Upstream } from "../upstream.ts";
-import { deepFreeze } from "../repo/live-files.ts";
 import type { Warehouse } from "../warehouse-settings.ts";
 import { sharedReads } from "./shared-reads.ts";
 import { inCubeTurn } from "./turns.ts";
