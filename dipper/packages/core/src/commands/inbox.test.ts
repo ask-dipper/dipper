@@ -1,5 +1,8 @@
-import { beforeEach, expect, test } from "bun:test";
+import { beforeEach, describe, expect, test } from "bun:test";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import type { Context } from "../command.ts";
+import { addressed } from "../inbox/access.ts";
 import { InboxItem, InboxList } from "../inbox/schema.ts";
 import { RoutineView } from "../routines/schema.ts";
 import { recordRoutineOutcome } from "../routines/validate.ts";
@@ -194,4 +197,40 @@ test("a routine whose record disappeared never falls back to an ordinary chat gr
     result: false,
   });
   expect((await runCommand("inbox.send", input, removed)).ok).toBe(false);
+});
+
+describe("a support account", () => {
+  let support: Context;
+
+  beforeEach(async () => {
+    const file = join(sam.repoDir, "access.yaml");
+    const access = await readFile(file, "utf8");
+    const row = "  - { email: help@dipper.dev, role: developer, support: true }\n";
+    await writeFile(file, access.replace("groups: {", `${row}groups: {`));
+    const person = { email: "help@dipper.dev", groups: [], admin: false, support: true } as const;
+    support = { ...sam, person: { ...person, role: "developer" } };
+  });
+
+  test.each([
+    { text: "Orders look low" },
+    { text: "Can you check?", request: { to: "@sam", investigation: "Orders?" } },
+    { text: "@dipper what sold?" },
+  ])("can't write to a coworker, who couldn't reply: $text", async (message) => {
+    const input = { ...message, to: ["@sam"] };
+    const refused = { ok: false, error: { code: "forbidden" } };
+    expect(await runCommand("inbox.send", input, support)).toMatchObject(refused);
+    const asked = await addressed(support, input).catch((error: unknown) => error);
+    expect(asked).toMatchObject({ code: "forbidden" });
+    for (const reader of [sam, support]) {
+      const inbox = await runCommand("inbox.list", {}, reader);
+      expect(answer(InboxList, inbox).items).toEqual([]);
+    }
+  });
+
+  test("keeps notes to itself, and @dipper answers them", async () => {
+    const note = await runCommand("inbox.send", { text: "@dipper what sold?" }, support);
+    const { id, messages } = answer(InboxItem, note);
+    expect(messages.map(({ author }) => author)).toEqual(["help@dipper.dev", "Dipper"]);
+    expect(await runCommand("inbox.get", { id }, support)).toMatchObject({ ok: true });
+  });
 });

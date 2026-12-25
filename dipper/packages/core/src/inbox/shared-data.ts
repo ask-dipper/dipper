@@ -17,10 +17,11 @@ import { addressedToModel, workspace } from "./access.ts";
 import { commonViewer, sharedRead } from "./audience.ts";
 import type { InboxItem, InboxMessage } from "./schema.ts";
 
+/** A support account counts only on its own, in its notes: nobody shares a thread with one. */
 export function audience(access: Access, participants: readonly string[]): Person[] {
   return participants.map((email) => {
-    const person = access.people.find((p) => !p.support && p.email.toLowerCase() === email);
-    if (!person) {
+    const person = access.people.find((p) => p.email.toLowerCase() === email);
+    if (!person || (person.support && participants.length > 1)) {
       throw new CommandError(
         "forbidden",
         "A participant no longer has access. Start a new thread.",
