@@ -4,7 +4,7 @@
 // Pi login, which pi-ai reads and refreshes itself.
 import { parseArgs } from "node:util";
 import { openAgent, type AgentEvent } from "@dipper/agent";
-import { readConfig } from "@dipper/core";
+import { postgresStores, readConfig } from "@dipper/core";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -41,7 +41,15 @@ function print(event: AgentEvent): void {
   }
 }
 
-const agent = await openAgent(readConfig(), { model: values.model });
+const config = readConfig();
+// Admins' saved AI keys are in the stack's database, where people sign in to it.
+const stores =
+  config.auth === undefined
+    ? undefined
+    : await postgresStores(config.auth.databaseUrl, (error) => {
+        console.error(error);
+      });
+const agent = await openAgent(config, { model: values.model, keychain: stores?.keychain });
 try {
   const { id } = await agent.create(email);
   const runEnd = Promise.withResolvers<AgentEvent>();

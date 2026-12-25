@@ -83,11 +83,12 @@ Dipper writes down each change before it sends it, as one that may or may not ha
 
 ## The keychain
 
-Connections and what people save for [MCP servers](mcp-servers.md#sign-ins-and-keys) are kept in one place, the keychain, in the stack's Postgres. Each is encrypted with AES-256-GCM under a key made from Dipper's sign-in secret (`DIPPER_AUTH_SECRET`), and a connection's address is sealed with its key. If that secret changes, none can be opened: Settings says which, and someone saves each again.
+Connections, [AI providers' keys](models-and-usage.md#providers-and-keys), and what people save for [MCP servers](mcp-servers.md#sign-ins-and-keys) are kept in one place, the keychain, in the stack's Postgres. Each is encrypted with AES-256-GCM under a key made from Dipper's sign-in secret (`DIPPER_AUTH_SECRET`), and each address is sealed with its key. If that secret changes, none can be opened: Settings says which, and someone saves each again.
 
 - **Nobody can read a key back,** and none reaches an AI model, a log, or the client repo. Settings shows who saved it and when.
+- **Kinds of key never mix.** Each is opened only by what uses it: an AI provider's key can't be used by a function, nor a connection's by the chat's AI model.
 - **Sources' keys stay with Dipper Connectors** ([the key](connectors.md#the-key)), which reads them where the loads run.
-- **On a developer's own machine** with the "viewing as" picker, keys live in memory and end with the process.
+- **On a developer's own machine** with the "viewing as" picker, connections and MCP sign-ins live in memory and end with the process, since anyone there can act as anyone. An AI provider's key takes a real sign-in to save, so it is kept.
 
 ## Commands
 
@@ -102,5 +103,4 @@ Connections and what people save for [MCP servers](mcp-servers.md#sign-ins-and-k
 
 ## Later
 
-- **AI providers' keys** move into the keychain too.
 - **Files and forms.** A request's body is JSON.

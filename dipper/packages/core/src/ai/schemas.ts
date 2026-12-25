@@ -174,7 +174,7 @@ export const AiSettings = Type.Object({
   typesafe: AiKeyStatus,
   canSaveKeys: Type.Boolean({
     description:
-      "Whether this Dipper can keep a key for this person: they are signed in, and the server has sign-in and a data folder.",
+      "Whether this Dipper can keep a key for this person: they are signed in, and people sign in to this server.",
   }),
 });
 export type AiSettings = Static<typeof AiSettings>;

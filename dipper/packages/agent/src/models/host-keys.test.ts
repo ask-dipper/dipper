@@ -12,10 +12,12 @@ import {
   heldLimitUsd,
   hostLimitUsd,
   limitMessage,
+  memoryKeychain,
   memoryLedger,
   readClientConfig,
   runCommand,
   type Config,
+  type Keychain,
   type StoredRoutine,
   type UsageAlert,
   type UsageLedger,
@@ -82,6 +84,7 @@ interface Options {
   readonly ledger?: UsageLedger;
   readonly storage?: Storage;
   readonly dataDir?: string;
+  readonly keychain?: Keychain;
   readonly localCodex?: boolean;
   /** The providers whose key is the host's. Left out, OpenAI alone. */
   readonly serverKeys?: readonly string[];
@@ -140,6 +143,9 @@ function routed(live: LiveSettings, asked: string[]): LiveSettings {
   return { ...live, now: () => ({ ...live.now(), router }) };
 }
 
+const keychainIn = ({ keychain }: { readonly keychain?: Keychain }): Keychain =>
+  keychain ?? memoryKeychain();
+
 /** An agent whose OpenAI key is the host's, over made-up providers that say OK and cost real money. */
 async function hosted(options: Options = {}) {
   const { limit, ledger = memoryLedger(), storage = new MemoryStorage() } = options;
@@ -155,7 +161,7 @@ async function hosted(options: Options = {}) {
     aiServerKeys: options.serverKeys ?? ["openai"],
     ...(limit === undefined ? {} : { aiHostLimit: limit }),
   };
-  const keys = aiKeysOf(config, { serverKey: () => HOSTS });
+  const keys = aiKeysOf(config, { keychain: keychainIn(options), serverKey: () => HOSTS });
   const { base, faux, answering, sent } = madeUpModels(options.wrap);
   const live = await openSettings({
     read: async () => readClientConfig(repoDir),
@@ -176,7 +182,11 @@ async function hosted(options: Options = {}) {
     models: live.models,
     live: options.asked === undefined ? live : routed(live, options.asked),
     ...live.now(),
-    contextOf: async (email) => ({ ...(await contextFor(config, email, { name: "chat" })), now }),
+    contextOf: async (email) => ({
+      ...(await contextFor(config, email, { name: "chat" })),
+      aiKeys: keys,
+      now,
+    }),
     clientOf: async () => readClientConfig(repoDir),
     ledger,
     hostLimitUsd: hostLimitUsd(aiHostOf(config)),
@@ -192,6 +202,7 @@ async function hosted(options: Options = {}) {
   const command = async (name: string, input: unknown = {}) =>
     runCommand(name, input, {
       ...(await contextFor(config, "maya@acme.com", { name: "web", via: "session" })),
+      aiKeys: keys,
       now,
       ledger,
       aiCatalog: live.catalog,
@@ -801,6 +812,7 @@ describe("a run that used the host's key", () => {
   it("still counts as the host's when Dipper stopped before writing it down", async () => {
     const folder = await mkdtemp(join(tmpdir(), "dipper-host-"));
     const file = join(folder, "chat.sqlite");
+    const keychain = memoryKeychain();
     const failing: UsageLedger = {
       ...memoryLedger(),
       lasts: true,
@@ -810,6 +822,7 @@ describe("a run that used the host's key", () => {
       storage: await openNodeSqliteStorage(file),
       ledger: failing,
       dataDir: folder,
+      keychain,
     });
     const id = await first.chat();
     await first.agent.send(SAM, id, { text: "Hello" });
@@ -822,6 +835,7 @@ describe("a run that used the host's key", () => {
       storage: await openNodeSqliteStorage(file),
       ledger,
       dataDir: folder,
+      keychain,
     });
     for (let tries = 0; tries < 200 && (await second.all()) === 0; tries += 1) {
       await Bun.sleep(5);

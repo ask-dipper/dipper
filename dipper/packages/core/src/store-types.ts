@@ -45,7 +45,7 @@ export interface CommandStores {
 export interface Stores extends CommandStores {
   /** Ratings of the agent's answers (concept/chat.md#feedback). */
   readonly feedback: FeedbackStore;
-  /** Sealed keys and sign-ins, which only the services for connections and MCP servers open. */
+  /** Sealed keys and sign-ins, which only what uses them opens: connections, MCP servers and the AI models. */
   readonly keychain: Keychain;
 }
 

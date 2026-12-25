@@ -35,7 +35,7 @@ Admins only, but for MCP servers and Stack. Each change commits to the client re
   - **Spending limits.** The month's spend, the workspace's limit, and each person's, and, when a host key is in use, what it cost against the host limit, which can't be edited there ([caps](models-and-usage.md#caps)).
   - **Data connections.** Each connection's key: whether it is set, who entered it, and when, with the same form the chat shows to add or replace it ([the key](connectors.md#the-key)). A source that is on must be turned off before its key can be removed. Entering a key turns nothing on: a developer asks Dipper in chat to do that.
   - **Outside APIs.** The [connections](connections.md) functions use: each one's address, whether it reads or makes changes, who may use one that does, the functions that use it, who saved its key, and when. Adding one takes what the key is for, its name, address, and key. Changing one takes the key again.
-  - Where keys can't be kept, since the stack has no sign-in or no data folder, the page says so once and shows the rest.
+  - Where keys can't be kept, since the stack has no sign-in, the page says so once and shows the rest.
 - **Usage.** The month's AI model use against its fair-use amount and limit, and any overage. By person, it shows answers, cost, and the limit that holds for them, which an admin edits in the row ([models and usage](models-and-usage.md#caps)).
 - **All alerts.** Every person's [alerts](alerts.md#access) with owner, schedule, state, and last run, with Pause and Remove. Results stay with the owner.
 - **All tokens.** Every person's API tokens, with Revoke.

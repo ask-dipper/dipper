@@ -1,8 +1,14 @@
 // The numbered schema changes on this run's Postgres: a new database, one at an older version, and
 // one made before the changes were numbered all end with the same tables, columns, and indexes.
 import { expect, it } from "bun:test";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
-import { testDatabases } from "../test/databases.ts";
+import { fail, testDatabases } from "../test/databases.ts";
+import { aiKeysOf } from "../ai/keys.ts";
+import { postgresStores, storeMigration } from "../stores.ts";
+import { KEY, oldFile, SECRET } from "../test/old-ai-key.ts";
 import { CHANGES } from "./changes.ts";
 import { withAlertRuns } from "../alerts/history.ts";
 import { sqlAlerts } from "../alerts/sql.ts";
@@ -14,7 +20,8 @@ import { applyChanges, checkSchema, updateSchema } from "./update.ts";
 const STARTS = ["schema_empty", "schema_older", "schema_unnumbered"] as const;
 const HISTORY = "schema_history";
 const ALERTS = "schema_alerts";
-const { connect } = testDatabases(...STARTS, HISTORY, ALERTS, "schema_inbox");
+const AI_KEYS = "schema_ai_keys";
+const { connect, urlOf } = testDatabases(...STARTS, HISTORY, ALERTS, AI_KEYS, "schema_inbox");
 
 /**
  * The database's shape: each column with its type, nullability, and default, and each index and
@@ -169,4 +176,29 @@ it("protects unfinished work and retires only messaging during the Inbox upgrade
     { body: { source: "alert" } },
   ]);
   expect(await sqlRoutines(sql).get("old")).toMatchObject({ state: "paused", schedule: null });
+});
+
+it("copies the AI keys an earlier Dipper kept in files, once", async () => {
+  const openai = "https://api.openai.com/v1";
+  const dataDir = await mkdtemp(join(tmpdir(), "dipper-ai-keys-"));
+  await mkdir(join(dataDir, "ai-keys"));
+  await writeFile(join(dataDir, "ai-keys", "openai.json"), await oldFile("openai", openai));
+  const copies = CHANGES.findIndex((change) =>
+    change.some((one) => String(one).includes("aiKeys")),
+  );
+  await updateSchema(connect(AI_KEYS), CHANGES.slice(0, copies));
+  const auth = { secret: SECRET, databaseUrl: urlOf(AI_KEYS) };
+  const migrate = storeMigration({ auth, dataDir }, fail);
+  await migrate?.();
+  const stores = await postgresStores(auth.databaseUrl, fail);
+  try {
+    const keys = aiKeysOf({ auth }, { keychain: stores.keychain });
+    expect(await keys.open("openai", openai)).toBe(KEY);
+    // Removed while its file is still there, it stays removed.
+    await keys.remove("openai");
+    await migrate?.();
+    expect(await keys.status("openai", openai)).toEqual({ source: "none" });
+  } finally {
+    await stores.close();
+  }
 });

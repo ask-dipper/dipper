@@ -44,7 +44,7 @@ function reportDraft(error: unknown): void {
 /** The services of this server, for the web app, the CLI, the chat, and /mcp alike. */
 export function servicesFor(
   config: Pick<Config, "outboundProxyUrl" | "auth" | "publicUrl" | "webUrl"> &
-    Partial<Pick<Config, "repoDir">>,
+    Partial<Pick<Config, "repoDir" | "dataDir">>,
   { stores, mcp, signIn, agent, schedule, capture }: ServiceParts,
 ): Services {
   // Pages reach the agent only through the stack's outbound proxy. Without one, web.read says

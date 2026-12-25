@@ -121,7 +121,9 @@ it("preserves arranged desktops and their versions when older choices still exis
   const sam = await desks.get("sam");
   const team = await desks.get(STARTER);
   expect(sam).toMatchObject({ version: 2, data: { layout: { scene: "pond" } } });
-  await updateSchema(sql, CHANGES, async () => Promise.resolve(["orders.count"]));
+  await updateSchema(sql, CHANGES, {
+    homeMetrics: async () => Promise.resolve(["orders.count"]),
+  });
   expect(await desks.get("sam")).toEqual(sam);
   expect(await desks.get(STARTER)).toEqual(team);
   expect((await desks.get("maya"))?.data.pins).toHaveLength(1);

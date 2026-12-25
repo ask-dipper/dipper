@@ -1,28 +1,9 @@
-import { afterAll, beforeEach, describe, expect, it } from "bun:test";
+import { beforeEach, describe, expect, it } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
-import { mkdtempSync, rmSync } from "node:fs";
-import {
-  chmod,
-  link,
-  lstat,
-  mkdir,
-  readdir,
-  readFile,
-  rename,
-  stat,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import type { Config } from "../config.ts";
-import { aiKeysOf, type AiKeys } from "./keys.ts";
+import { memoryKeychain } from "../keychain/store.ts";
+import { aiKeyRow, aiKeysOf, type AiKeys } from "./keys.ts";
 import { TYPESAFE_ORIGIN } from "./schemas.ts";
-
-const root = mkdtempSync(join(tmpdir(), "dipper-ai-keys-"));
-afterAll(() => {
-  rmSync(root, { recursive: true, force: true });
-});
 
 const OPENAI = "https://api.openai.com/v1";
 const GATEWAY = "https://ai.acme.com/v1";
@@ -30,22 +11,21 @@ const KEY = "sk-made-up-key-1234";
 const SET = { setBy: "sam@acme.com", setAt: new Date("2026-12-01T10:00:00Z") };
 const STATUS = { setBy: SET.setBy, setAt: "2026-12-01T10:00:00.000Z", ending: "1234" };
 
-let dataDir = "";
+let keychain = memoryKeychain();
 beforeEach(() => {
-  dataDir = mkdtempSync(join(root, "data-"));
+  keychain = memoryKeychain();
 });
 const auth = (secret: string): NonNullable<Config["auth"]> => ({ secret, databaseUrl: "unused" });
 const SECRET = "a sign-in secret of 32 characters";
 
 function keysWith(
-  config: Partial<Pick<Config, "auth" | "dataDir" | "aiServerKeys" | "decisions">> = {},
+  config: Partial<Pick<Config, "auth" | "aiServerKeys" | "decisions">> = {},
 ): AiKeys {
   return aiKeysOf(
-    { auth: auth(SECRET), dataDir, ...config },
-    { serverKey: (provider) => `server-key-of-${provider}` },
+    { auth: auth(SECRET), ...config },
+    { keychain, serverKey: (provider) => `server-key-of-${provider}` },
   );
 }
-const fileOf = (provider: string) => join(dataDir, "ai-keys", `${provider}.json`);
 const save = async (provider = "openai", address = OPENAI, key = KEY) =>
   keysWith().save({ provider, address, key, ...SET });
 
@@ -58,14 +38,14 @@ describe("saving a key", () => {
     expect(await keys.open("anthropic", "https://api.anthropic.com")).toBeUndefined();
   });
 
-  it("seals it in a private file that shows only its last four characters", async () => {
+  it("keeps nothing of it in the open", async () => {
     await save();
-    const text = await readFile(fileOf("openai"), "utf8");
-    expect(text).not.toContain(KEY.slice(0, 12));
-    expect(JSON.parse(text)).toMatchObject({ note: { ending: "1234" } });
-    expect((await stat(fileOf("openai"))).mode & 0o777).toBe(0o600);
-    expect((await stat(join(dataDir, "ai-keys"))).mode & 0o777).toBe(0o700);
-    expect(await readdir(join(dataDir, "ai-keys"))).toEqual(["openai.json"]);
+    const sealed = (await keychain.get(aiKeyRow("openai"))) ?? "";
+    expect(sealed).not.toBe("");
+    for (const text of [sealed, Buffer.from(sealed, "base64url").toString("latin1")]) {
+      expect(text).not.toContain(KEY.slice(0, 6));
+      expect(text).not.toContain("openai.com");
+    }
   });
 
   it("shows no ending of a short key", async () => {
@@ -97,22 +77,26 @@ describe("saving a key", () => {
     expect((await rejectionOf(keys.remove(provider))).message).toBe(refused);
   });
 
-  it.each([{ auth: undefined }, { dataDir: undefined }])(
-    "needs a sign-in secret and a data folder: %p",
-    async (missing) => {
-      const { auth: signIn, dataDir: folder } = { auth: auth(SECRET), dataDir, ...missing };
-      const keys = aiKeysOf({
-        ...(signIn === undefined ? {} : { auth: signIn }),
-        ...(folder === undefined ? {} : { dataDir: folder }),
-      });
-      expect(keys.canSave).toBe(false);
-      expect(keysWith().canSave).toBe(true);
-      expect(
-        await rejectionOf(keys.save({ provider: "openai", address: OPENAI, key: KEY, ...SET })),
-      ).toMatchObject({ code: "not_set_up" });
-      expect(await keys.status("openai", OPENAI)).toEqual({ source: "none" });
-    },
-  );
+  it("needs people to sign in", async () => {
+    const keys = aiKeysOf({}, { keychain });
+    expect(keys.canSave).toBe(false);
+    expect(keysWith().canSave).toBe(true);
+    expect(
+      await rejectionOf(keys.save({ provider: "openai", address: OPENAI, key: KEY, ...SET })),
+    ).toMatchObject({ code: "not_set_up" });
+    expect(await keys.status("openai", OPENAI)).toEqual({ source: "none" });
+  });
+
+  it("never falls back on the server's key while it can't see the saved ones", async () => {
+    const keys = aiKeysOf(
+      { auth: auth(SECRET), aiServerKeys: ["openai"] },
+      { serverKey: () => "server-key" },
+    );
+    expect(keys.canSave).toBe(false);
+    expect(await keys.status("openai", OPENAI)).toMatchObject({ source: "unreadable" });
+    expect(await keys.open("openai", OPENAI)).toBeUndefined();
+    expect((await rejectionOf(keys.remove("openai"))).message).toContain("its database");
+  });
 });
 
 describe("a saved key that can't be used", () => {
@@ -147,7 +131,7 @@ describe("a saved key that can't be used", () => {
   it("is unreadable once the sign-in secret changes", async () => {
     await save();
     const keys = keysWith({ auth: auth("another sign-in secret, 32 characters") });
-    expect(await unreadable(keys)).toEqual({ source: "unreadable", ...STATUS });
+    expect(await unreadable(keys)).toEqual({ source: "unreadable" });
   });
 
   it("doesn't give way to the server's key", async () => {
@@ -159,79 +143,8 @@ describe("a saved key that can't be used", () => {
 
   it("can't be moved to another provider", async () => {
     await save("acme", GATEWAY);
-    await rename(fileOf("acme"), fileOf("other"));
-    expect(await unreadable(keysWith(), "other", GATEWAY)).toMatchObject({ source: "unreadable" });
-  });
-
-  it("can't be sent elsewhere by editing the file", async () => {
-    await save();
-    const text = await readFile(fileOf("openai"), "utf8");
-    await writeFile(
-      fileOf("openai"),
-      text.replace("https://api.openai.com", "https://evil.example"),
-    );
-    expect(await unreadable(keysWith())).toMatchObject({ source: "unreadable" });
-    expect(await unreadable(keysWith(), "openai", "https://evil.example/v1")).toMatchObject({
-      source: "unreadable",
-    });
-  });
-
-  it("is unreadable when a character of the seal changes", async () => {
-    await save();
-    const text = await readFile(fileOf("openai"), "utf8");
-    const at = text.lastIndexOf(".") - 5;
-    const swapped = text[at] === "A" ? "B" : "A";
-    await writeFile(fileOf("openai"), text.slice(0, at) + swapped + text.slice(at + 1));
-    expect(await unreadable(keysWith())).toEqual({ source: "unreadable", ...STATUS });
-  });
-
-  it.each(["", "not json", "{}", '{"note":{},"sealed":"x"}'])(
-    "is unreadable when the file says %p",
-    async (text) => {
-      await save();
-      await writeFile(fileOf("openai"), text);
-      expect(await unreadable(keysWith())).toEqual({ source: "unreadable" });
-    },
-  );
-});
-
-describe("links", () => {
-  it.each([
-    ["a symbolic link", symlink],
-    ["a second name", link],
-  ])("reads nothing through %s, and a save replaces it alone", async (_, make) => {
-    await save("acme", GATEWAY);
-    const elsewhere = join(dataDir, "elsewhere.json");
-    await rename(fileOf("acme"), elsewhere);
-    const before = await readFile(elsewhere, "utf8");
-    await make(elsewhere, fileOf("acme"));
-    expect(await keysWith().status("acme", GATEWAY)).toEqual({ source: "unreadable" });
-    expect(await keysWith().open("acme", GATEWAY)).toBeUndefined();
-
-    await save("acme", GATEWAY, "sk-another-key-9999");
-    expect((await lstat(fileOf("acme"))).isFile()).toBe(true);
-    expect(await keysWith().open("acme", GATEWAY)).toBe("sk-another-key-9999");
-    expect(await readFile(elsewhere, "utf8")).toBe(before);
-  });
-
-  it("neither reads, saves nor removes in a folder that is a link", async () => {
-    const elsewhere = join(dataDir, "elsewhere");
-    await mkdir(elsewhere);
-    await writeFile(join(elsewhere, "openai.json"), "mine");
-    await symlink(elsewhere, join(dataDir, "ai-keys"));
-    expect(await keysWith().status("openai", OPENAI)).toEqual({ source: "unreadable" });
-    expect(await rejectionOf(save())).toBeInstanceOf(Error);
-    expect(await rejectionOf(keysWith().remove("openai"))).toBeInstanceOf(Error);
-    expect(await readFile(join(elsewhere, "openai.json"), "utf8")).toBe("mine");
-  });
-
-  it("closes a folder and file others could read", async () => {
-    await save();
-    await chmod(fileOf("openai"), 0o644);
-    await chmod(join(dataDir, "ai-keys"), 0o755);
-    expect(await keysWith().open("openai", OPENAI)).toBe(KEY);
-    expect((await stat(fileOf("openai"))).mode & 0o777).toBe(0o600);
-    expect((await stat(join(dataDir, "ai-keys"))).mode & 0o777).toBe(0o700);
+    await keychain.set(aiKeyRow("other"), (await keychain.get(aiKeyRow("acme"))) ?? "");
+    expect(await unreadable(keysWith(), "other", GATEWAY)).toEqual({ source: "unreadable" });
   });
 });
 

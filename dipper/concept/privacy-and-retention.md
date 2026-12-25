@@ -83,11 +83,9 @@ A thumbs rating shares the private conversation with reviewers. The separate [is
 
 ## Keys
 
-- **AI providers' keys and TypeSafe's** are kept in the stack's data folder, in `ai-keys`, one file each that only the server's account can read. Each is encrypted with a key made from the stack's sign-in secret, and tied to its provider and address ([providers and keys](models-and-usage.md#providers-and-keys)). A copy of the folder without the secret opens nothing. A changed secret means entering the keys again.
-- **Beside each** is who entered it, when, its address, and its last four characters.
+- **Keys for AI providers, TypeSafe, [connections](connections.md) and MCP servers** are in the [keychain](connections.md#the-keychain) in the stack's Postgres. Each is encrypted with a key made from the stack's sign-in secret, with who entered it, when, and the address it is for. A copy of the database without the secret opens nothing. A changed secret means entering the keys again.
 - **Sources' keys** are in Dipper Connectors' settings folder ([the key](connectors.md#the-key)), as Dipper Connectors reads them.
-- **Keys for [connections](connections.md#the-keychain) and MCP servers** are in the keychain in the stack's Postgres, sealed under the same secret.
-- **Host keys** stay in the server's environment. Dipper never copies them to the data folder or the client repo.
+- **Host keys** stay in the server's environment. Dipper never copies them to the keychain, the data folder, or the client repo.
 - **A key never** reaches the client repo, a log, an error, the chat, or an AI model, and no command returns one.
 
 ## Agreements
