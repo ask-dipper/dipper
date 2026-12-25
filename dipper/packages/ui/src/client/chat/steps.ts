@@ -41,6 +41,7 @@ const WORDS: Readonly<Record<string, Words>> = {
   "ai.ask": ["Filled in columns with AI", "Filling in columns with AI"],
   "function.run": ["Ran a function", "Running a function"],
   "function.list": ["Read the functions", "Reading the functions"],
+  "connection.list": ["Read the outside APIs", "Reading the outside APIs"],
   "function.get": ["Read a function", "Reading a function"],
   "function.draft": ["Drafted a function", "Drafting a function"],
   "function.remove": ["Removed a function", "Removing a function"],
