@@ -37,7 +37,7 @@ import { unbucketable } from "./sparkline.ts";
 import { operatorProtected } from "./filter-sources.ts";
 import { settingProblems } from "./filter-rule.ts";
 import { placedComponents } from "./tree.ts";
-import { compareProblems, levelProblems } from "./cell-problems.ts";
+import { compareProblems, namedReadProblems } from "./cell-problems.ts";
 import { sparklineProblems } from "./sparkline.ts";
 
 export function bindingProblems(app: App, weekStart: Weekday): string[] {
@@ -88,7 +88,7 @@ export function bindingProblems(app: App, weekStart: Weekday): string[] {
     }),
     ...sparklineProblems(app),
     ...compareProblems(app),
-    ...levelProblems(app),
+    ...namedReadProblems(app),
   ];
 }
 

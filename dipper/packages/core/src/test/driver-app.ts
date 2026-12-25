@@ -66,6 +66,9 @@ layout:
     reference_lines:
       - { value: { dataset: goals, field: target }, label: Target }
       - { value: { dataset: goals, field: unset }, label: Stretch }
+    layers:
+      - { label: Orders, line: orders.count }
+      - { dataset: goals, label: Goal, line: target }
   - type: scatter
     id: dots
     at: { x: 0, y: 40, w: 12, h: 10 }

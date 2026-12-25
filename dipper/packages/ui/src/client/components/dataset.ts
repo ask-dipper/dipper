@@ -3,8 +3,11 @@ import {
   levelCells,
   settledLevels,
   type Component,
+  loadedLayers,
   type DatasetResult,
+  type LayerRead,
   type LevelRows,
+  type SeriesComponent,
 } from "@dipper/core/browser";
 import { useCallback, useMemo, useRef, type RefObject } from "react";
 import { LOADING, type Load } from "../data/load.ts";
@@ -34,6 +37,22 @@ export function useLevels(component: Component): ReturnType<typeof settledLevels
     [component, loads],
   );
 }
+
+/** The chart's layers whose data has come, and whether any is still on its way. */
+export function useLayers(component: SeriesComponent): {
+  readonly layers: ReturnType<typeof loadedLayers>;
+  readonly waiting: boolean;
+} {
+  const { app, datasets } = usePage();
+  const loads = component.layers === undefined ? undefined : datasets;
+  return useMemo(() => {
+    const layers = loadedLayers(component, app.datasets, (name) => layerIn(loads?.get(name)));
+    return { layers, waiting: layers.length < (component.layers?.length ?? 0) };
+  }, [component, app.datasets, loads]);
+}
+
+const layerIn = (load: Load<DatasetResult> | undefined): LayerRead | undefined =>
+  load?.state === "failed" ? { problem: load.message } : load && loadedValue(load);
 
 export const loadedValue = <T>(load: Load<T>): T | undefined =>
   load.state === "loaded" ? load.value : undefined;

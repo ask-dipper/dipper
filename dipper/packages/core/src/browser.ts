@@ -121,9 +121,11 @@ export {
   seriesLegendId,
   seriesName,
   type ChartData,
+  type ChartLayer,
   type ChartSeries,
   type SeriesColors,
 } from "./apps/charts/series.ts";
+export { HIGH, loadedLayers, LOW, withLayers, type LayerRead } from "./apps/charts/layers.ts";
 export { stackOf, stackTotals } from "./apps/charts/stack.ts";
 export {
   LEVEL_NAMES,

@@ -3,7 +3,7 @@
 // an area), lined up by bucket order. A stack draws the current period only, with both periods' totals in
 // its tooltip. A chart over time can mark the brand's events above their buckets. Horizontal bars
 // take another frame around the same marks (series-frame.tsx). A chart in an app can draw
-// reference lines across its plot. A line chart can read some of its measures off a second axis
+// reference lines across its plot, and layers from other data (layer-marks.tsx). A line chart can read some of its measures off a second axis
 // on the right (right-axis.tsx). Its legend leaves series out of the chart and puts them back
 // (legend-toggle.ts), and the value axis holds still as it does.
 import {
@@ -16,13 +16,14 @@ import {
   type SeriesType,
   referenceMarks,
   COMPARISON,
+  HIGH,
   seriesLegendId,
   type ChartData,
   type ChartSeries,
   stackOf,
 } from "@dipper/core/browser";
 import { isValidElement, useMemo, type ReactNode } from "react";
-import { FixedDomains, FadedSeries, type TooltipRow, type XKind } from "@dipper/charts";
+import { FixedDomains, FadedSeries, rangeOf, type TooltipRow, type XKind } from "@dipper/charts";
 import { formatTick } from "../data/format.ts";
 import { withDepth } from "../data/depth.ts";
 import { percentRows, TOP } from "../data/stack.ts";
@@ -30,6 +31,14 @@ import { ChartNote } from "./chart-note.tsx";
 import { ChartLegend, type LegendItem } from "./chart-legend.tsx";
 import { useDrawIn } from "./draw-in.tsx";
 import { MARKER_ROOM, useEventMarks } from "./event-markers.tsx";
+import {
+  layerBands,
+  layerDomains,
+  layerItems,
+  layerKeys,
+  layerLines,
+  layerRows,
+} from "./layer-marks.tsx";
 import { fadedKeys, useLegendToggle } from "./legend-toggle.ts";
 import { sided, stackRows, tooltipRows } from "./series-tooltip.ts";
 import { domainLinesOf, faded, SERIES_DRAWINGS, type SeriesDrawing } from "./series-types.tsx";
@@ -168,9 +177,11 @@ export function SeriesChart(props: SeriesChartProps): ReactNode {
     domains,
     percent,
   );
-  const marks = scales.series
-    .flatMap((series, index, all) => drawing.marks(series, index, all, reveal > 0))
-    .filter(drawnIn(legend.hidden));
+  const marks = [
+    ...layerBands(data.layers),
+    ...scales.series.flatMap((series, index, all) => drawing.marks(series, index, all, reveal > 0)),
+    ...layerLines(data.layers, drawing.horizontal !== undefined),
+  ].filter(drawnIn(legend.hidden));
   const children = [
     scales.grid,
     ...marks,
@@ -179,7 +190,7 @@ export function SeriesChart(props: SeriesChartProps): ReactNode {
     ...scales.axes,
     ...overlays(marked, reference, {
       showCrosshair: frame.crosshair,
-      rows: rowsOf(scales.series, stacked, percent, legend.hidden),
+      rows: rowsOf({ ...data, series: scales.series }, stacked, percent, legend.hidden),
     }),
   ];
   const plot = {
@@ -187,22 +198,28 @@ export function SeriesChart(props: SeriesChartProps): ReactNode {
     margin: marginOf(marked !== undefined, twoAxes !== undefined),
     reveal,
     xKind: xKindOf(data),
-    domainLines: domainLinesOf(drawing, scales.series),
+    domainLines: [...domainLinesOf(drawing, scales.series), ...layerDomains(data.layers)],
   };
   return (
     <div className="flex h-full flex-col gap-2">
       <ChartLegend items={items} toggle={legend} />
       <div className="min-h-0 flex-1">
         <FixedDomains value={scales.domains}>
-          <FadedSeries value={fadedKeys(legend, items, ["", TOP])}>
+          <FadedSeries value={fadedKeys(legend, items, ["", TOP, HIGH])}>
             {frame.chart(plot, children)}
           </FadedSeries>
         </FixedDomains>
       </div>
-      <ChartNote note={note} />
+      <ChartNote note={noteOf(note, data.gaps)} />
     </div>
   );
 }
+
+/** Why the chart isn't drawn as asked, and which of its layers it leaves out. */
+const noteOf = (note: string | undefined, gaps: readonly string[] = []): string | undefined =>
+  note === undefined && gaps.length === 0
+    ? undefined
+    : [...(note === undefined ? [] : [note]), ...gaps].join(" ");
 
 function useSeriesDrawing({ kind, data, percent }: SeriesChartProps): ResolvedDrawing {
   return useMemo(() => drawingOf(kind, data, percent === true), [kind, data, percent]);
@@ -252,9 +269,10 @@ function useFixedDomains(
     if (axis === undefined) {
       return undefined;
     }
-    const levels = reference.map(({ value }) => value);
+    const { min, max } = rangeOf(drawn, layerKeys(data.layers));
+    const levels = [min, max, ...reference.map(({ value }) => value)];
     return { ...axis, extent: drawnExtent(drawn, data.series, { stacked, levels }) };
-  }, [axis, drawn, data.series, stacked, reference]);
+  }, [axis, drawn, data.series, data.layers, stacked, reference]);
   const [low, high] = useYDomain(id, entry) ?? [];
   return useMemo(() => {
     if (percent) {
@@ -370,18 +388,24 @@ const drawnIn =
   (mark: ReactNode): boolean =>
     !isValidElement(mark) || !hidden.has((mark.key ?? "").replace(/_area$/, ""));
 
-/** Writes the hovered bucket's rows, of the series the legend leaves in the chart. */
+/**
+ * Writes the hovered bucket's rows, of the series and layers the legend leaves in the chart. A date
+ * that only a layer has holds none of the series.
+ */
 function rowsOf(
-  series: readonly ChartSeries[],
+  { series: all, layers }: Pick<ChartData, "series" | "layers">,
   stacked: boolean,
   percent: boolean,
   hidden: ReadonlySet<string>,
 ) {
-  const shown = series.filter(({ key }) => !hidden.has(key));
-  return (point: Readonly<Record<string, unknown>>): TooltipRow[] =>
-    stacked
+  return (point: Readonly<Record<string, unknown>>): TooltipRow[] => {
+    const series = all.filter(({ key }) => key in point);
+    const shown = series.filter(({ key }) => !hidden.has(key));
+    const own = stacked
       ? stackRows(shown, point, percent ? series : undefined)
       : tooltipRows(series, point, hidden);
+    return [...own, ...layerRows(layers, point, hidden)];
+  };
 }
 
 /** The chart's legend items and toggle state, tracked by series identity across data changes. */
@@ -391,12 +415,14 @@ function useSeriesLegend(
   stacked: boolean,
 ) {
   const items = useMemo(
-    () =>
-      legendItems(
+    () => [
+      ...legendItems(
         twoAxes?.series ?? data.series.map(onOneAxis),
         stacked ? undefined : comparisonLabel,
       ),
-    [twoAxes, data.series, stacked, comparisonLabel],
+      ...layerItems(data.layers),
+    ],
+    [twoAxes, data.series, data.layers, stacked, comparisonLabel],
   );
   return { items, legend: useLegendToggle(items) };
 }

@@ -60,7 +60,7 @@ function firstLayoutComponent(app: App): Component {
 }
 
 describe("planComponentCopy", () => {
-  it("brings the dataset a target line reads, under a name the app has free", () => {
+  it("brings the dataset a target line and a layer read, under a name the app has free", () => {
     const goals = { measures: ["goals.revenue"] };
     const { ops, component } = planComponentCopy({
       sourceApp: { ...SOURCE_APP, datasets: { ...SOURCE_APP.datasets, goals } },
@@ -68,12 +68,14 @@ describe("planComponentCopy", () => {
       component: {
         ...{ id: "rev", type: "bar", dataset: "goals", y: ["goals.revenue"] },
         reference_lines: [{ value: { dataset: "goals", field: "goals.revenue" } }],
+        layers: [{ dataset: "goals", label: "Goal", line: "goals.revenue" }],
       },
     });
     expect(ops).toEqual([{ op: "dataset.add", name: "goals_2", dataset: goals }]);
     expect(component).toMatchObject({
       dataset: "goals_2",
       reference_lines: [{ value: { dataset: "goals_2", field: "goals.revenue" } }],
+      layers: [{ dataset: "goals_2", label: "Goal", line: "goals.revenue" }],
     });
   });
 

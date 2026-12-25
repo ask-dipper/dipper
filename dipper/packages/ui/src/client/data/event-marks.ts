@@ -1,24 +1,30 @@
-// Places events on a chart over time. Each bucket covers its own stretch of time, from its start
+// Places events, and the dates a layer marks, on a chart over time. Each bucket covers its own stretch of time, from its start
 // to the next one of its size, and an event goes on the first bucket that holds one of its days in
 // the chart's dates. An event that no bucket holds, such as one after the last bucket, before the
 // first, or on days with no row, isn't marked.
-import { lastDay, minutesOf, type DatasetResult, type Event } from "@dipper/core/browser";
+import { minutesOf, type DatasetResult } from "@dipper/core/browser";
 import type { EventRange } from "../api.ts";
 import { eventRange } from "./event-range.ts";
 
 type Dates = DatasetResult["current"]["dates"];
 
+/** Something on a chart's dates: its days, YYYY-MM-DD, the last included. */
+export interface Dated {
+  readonly first: string;
+  readonly last: string;
+}
+
 /** The events on one bucket, with its date and its row in the plot. */
-interface EventMark {
+interface EventMark<E extends Dated> {
   readonly index: number;
   readonly date: Date;
-  readonly events: readonly Event[];
+  readonly events: readonly E[];
 }
 
 /** Collect events on their buckets in row order. */
-interface Bucket extends EventMark {
+interface Bucket<E extends Dated> extends EventMark<E> {
   readonly end: Date;
-  readonly events: Event[];
+  readonly events: E[];
 }
 
 /**
@@ -26,16 +32,16 @@ interface Bucket extends EventMark {
  * series.ts makes them. `granularity` is the buckets' size, such as week or hour; a day when
  * unknown. `dates` are the days the chart's dataset shows, when it says.
  */
-export function eventMarks(
-  events: readonly Event[],
+export function eventMarks<E extends Dated>(
+  events: readonly E[],
   rows: readonly Record<string, unknown>[],
   dates: Dates,
   granularity?: string,
-): EventMark[] {
+): EventMark<E>[] {
   if (events.length === 0) {
     return [];
   }
-  const buckets: Bucket[] = [];
+  const buckets: Bucket<E>[] = [];
   for (const [index, { date, label }] of rows.entries()) {
     if (date instanceof Date && typeof label === "string") {
       buckets.push({ index, date, end: after(date, granularity), events: [] });
@@ -49,19 +55,17 @@ export function eventMarks(
 }
 
 /** The event's days within the chart's dates, or undefined when it has none there. */
-function daysOf(event: Event, shown: EventRange): { first: string; last: string } | undefined {
-  const { start } = event.dates;
-  const end = lastDay(event);
+function daysOf({ first: start, last: end }: Dated, shown: EventRange): Dated | undefined {
   const first = shown.from !== undefined && shown.from > start ? shown.from : start;
   const last = shown.to !== undefined && shown.to < end ? shown.to : end;
   return first <= last ? { first, last } : undefined;
 }
 
 /** The first bucket that holds part of the days, from the first day's midnight to the last's end. */
-function firstBucket(
-  buckets: readonly Bucket[],
-  days: { first: string; last: string } | undefined,
-): Bucket | undefined {
+function firstBucket<E extends Dated>(
+  buckets: readonly Bucket<E>[],
+  days: Dated | undefined,
+): Bucket<E> | undefined {
   if (days === undefined) {
     return undefined;
   }

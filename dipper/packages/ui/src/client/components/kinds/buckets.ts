@@ -56,9 +56,11 @@ interface BucketChart<D> {
   readonly events: readonly Event[] | undefined;
 }
 
+/** `waiting` says that something `build` draws with is still on its way. */
 export function useBucketChart<C extends Chart, D extends Buckets>(
   component: C,
   build: Build<C, D>,
+  waiting = false,
 ): BucketChart<D> {
   const load = useDataset(component.dataset);
   const { slotMap, app, events, api, savedGrouping } = usePage();
@@ -77,8 +79,8 @@ export function useBucketChart<C extends Chart, D extends Buckets>(
   const levels = useLevels(component);
   // An export waits for the events a chart over time marks, as it waits for its data.
   const awaitsEvents = time && marks && api.listEvents !== undefined;
-  const settled =
-    load.state !== "loading" && !levels.waiting && (!awaitsEvents || events !== undefined);
+  const waits = [levels.waiting, waiting, awaitsEvents && events === undefined];
+  const settled = load.state !== "loading" && !waits.includes(true);
   const box = useChartDrawn(component.id, settled, empty);
   return { drawn, result: loaded?.result, box, levels, events: marks ? events : undefined };
 }

@@ -6,6 +6,7 @@ import {
   type DatasetResult,
   type SeriesComponent,
   chartData,
+  withLayers,
   measuresOf,
   type ChartData,
   isDerived,
@@ -25,7 +26,7 @@ import { AskAboutPoint } from "../ask-about-point.tsx";
 import { AskAboutBar } from "./ask-about-bar.tsx";
 import { barSelection, chartCanSelect, derivedInputs, pointSelection } from "./bar-selection.ts";
 import { useBucketChart } from "./buckets.ts";
-import { hasNoRows } from "../dataset.ts";
+import { hasNoRows, useLayers } from "../dataset.ts";
 import type { Drawing } from "./drawing.ts";
 import { SERIES_DRAWINGS } from "../series-types.tsx";
 
@@ -37,11 +38,21 @@ function chartTitle(
 }
 
 function SeriesView({ component }: { component: SeriesComponent }): ReactNode {
-  const { drawn, result, box, events, levels } = useBucketChart(component, chartData);
+  const { layers, waiting } = useLayers(component);
+  const build = useCallback(
+    (...from: Parameters<typeof chartData>) => withLayers(chartData(...from), layers),
+    [layers],
+  );
+  const { drawn, result, box, events, levels } = useBucketChart(component, build, waiting);
   const title = component.title ?? chartTitle(component, result);
   const skeleton = <ChartSkeleton plot={SERIES_DRAWINGS[component.type].skeleton} />;
   return (
-    <Frame id={component.id} title={title} dataset={component.dataset}>
+    <Frame
+      id={component.id}
+      title={title}
+      dataset={component.dataset}
+      also={component.layers?.flatMap(({ dataset }) => dataset ?? [])}
+    >
       <div ref={box} className="h-full">
         <Loaded load={drawn} tile={{ skeleton }}>
           {({ result: loaded, data }) =>
