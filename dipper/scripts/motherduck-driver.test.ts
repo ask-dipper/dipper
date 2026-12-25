@@ -13,7 +13,9 @@ console.log(JSON.stringify({ driver, token: process.env.MOTHERDUCK_TOKEN,
 async function driver(env: Readonly<Record<string, string>>) {
   // Outside this package, whose scripts are modules, Node reads the file as Cube's container does.
   const cwd = await tempFolder();
-  await copyFile(resolve(import.meta.dirname, "../stack/cube/dipper.js"), join(cwd, "dipper.js"));
+  for (const file of ["dipper.js", "lake-results.js"]) {
+    await copyFile(resolve(import.meta.dirname, "../stack/cube", file), join(cwd, file));
+  }
   return spawnSync(NODE, ["-e", PRINT], { cwd, env, encoding: "utf8" });
 }
 
