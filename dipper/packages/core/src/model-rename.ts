@@ -1,7 +1,7 @@
 // Shared Cube model rename executor (concept/metrics.md#renaming-one, #renaming-a-cube):
 // rewrites Cube views and client repo files, checks broken views and runs the renamed model in a
 // private Cube draft, re-plans under the repo write lock before committing, and rewrites external
-// stores (app drafts, alerts, routines, Inbox charts, personal skills, Home choices).
+// stores (app drafts, alerts, routines, personal skills, Home choices).
 import { isMap, isScalar, isSeq, parseDocument, type Scalar, type YAMLMap } from "yaml";
 import Type, { type Static } from "typebox";
 import type { Context } from "./command.ts";
@@ -61,7 +61,7 @@ export const Renamed = Type.Object({
   }),
   also: Type.Array(Type.String(), {
     description:
-      "What it renamed outside the repo: drafts of apps, hubs, and functions, alerts, routines, charts and answers in Inbox, personal skills, and people's Home. What you can't open is counted, not named.",
+      "What it renamed outside the repo: drafts of apps, hubs, and functions, alerts, routines, personal skills, and people's Home. What you can't open is counted, not named.",
   }),
 });
 export type Renamed = Static<typeof Renamed>;

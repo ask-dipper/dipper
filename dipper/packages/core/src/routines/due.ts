@@ -1,7 +1,6 @@
 // Starts the routines that are due (concept/routines.md#schedule-and-guardrails): one look at every
 // active routine each minute. Each start is a run of the kernel's (work/) with a key made from the
 // routine and the time it was due, so a restart or a second process can't start one twice.
-import { nextTrigger } from "../inbox/triggers.ts";
 import { dueSince, lastDue, oneOffDue, readableCron } from "../schedule/cron.ts";
 import { runId, start } from "../work/runs.ts";
 import { isOver } from "../work/schema.ts";
@@ -19,8 +18,7 @@ export interface DueParts {
   readonly signal?: AbortSignal | undefined;
 }
 
-type Plan =
-  { readonly pause: string } | { readonly key: string; readonly message?: string } | undefined;
+type Plan = { readonly pause: string } | { readonly key: string } | undefined;
 
 function planOneOff({ id, runAt, lastRun }: Routine, at: Date): Plan {
   if (lastRun?.outcome === "waiting") {
@@ -48,16 +46,7 @@ function planRecurring(routine: Routine, timezone: string, at: Date): Plan {
   return due && { key: `routine:${id}:${due.toISOString()}` };
 }
 
-async function planFor({ store, timezone }: DueParts, routine: Routine, at: Date): Promise<Plan> {
-  if (routine.senders) {
-    if (store.inbox === undefined || routine.lastRun?.outcome === "waiting") {
-      return undefined;
-    }
-    const message = (await nextTrigger(store.inbox, routine))?.message;
-    return message === undefined
-      ? undefined
-      : { key: `routine:${routine.id}:message:${message}`, message };
-  }
+function planFor({ timezone }: DueParts, routine: Routine, at: Date): Plan {
   return routine.kind === "one_off"
     ? planOneOff(routine, at)
     : planRecurring(routine, timezone, at);
@@ -75,15 +64,8 @@ async function isGoing({ kernel }: DueParts, { id }: Routine): Promise<boolean> 
 }
 
 /** Its run ended without finishing its work, so it must not be taken for due for ever. */
-async function giveUp(
-  parts: DueParts,
-  routine: Routine,
-  message: string | undefined,
-  at: Date,
-): Promise<void> {
-  if (message !== undefined) {
-    await parts.store.inbox?.consumed(routine.id, message);
-  } else if (routine.kind === "one_off") {
+async function giveUp(parts: DueParts, routine: Routine, at: Date): Promise<void> {
+  if (routine.kind === "one_off") {
     await pause(parts, routine, "Its run didn't finish.", at);
   }
 }
@@ -91,7 +73,7 @@ async function giveUp(
 async function attend(parts: DueParts, routine: Routine): Promise<string | undefined> {
   const { kernel } = parts;
   const at = kernel.now();
-  const plan = await planFor(parts, routine, at);
+  const plan = planFor(parts, routine, at);
   if (plan === undefined) {
     return undefined;
   }
@@ -107,18 +89,17 @@ async function attend(parts: DueParts, routine: Routine): Promise<string | undef
   if (await isGoing(parts, routine)) {
     return undefined;
   }
-  const { key, message } = plan;
+  const { key } = plan;
   const before = await kernel.store.read(runId(key));
   if (before !== undefined) {
     if (isOver(before)) {
-      await giveUp(parts, routine, message, at);
+      await giveUp(parts, routine, at);
     }
     return undefined;
   }
   await settleEarlier(kernel, parts.store, routine);
   const input: RoutineWork = {
     ...{ routine: id, at: at.toISOString() },
-    ...(message === undefined ? {} : { message }),
   };
   const by = { person: owner, via: "clock" } as const;
   return start(kernel, by, { task: ROUTINE_TASK, input, key, origin: originOf(id) });

@@ -25,7 +25,7 @@ const DESCRIPTION = [
   "It may be one Dipper added or one a person wrote. Developers and Dipper's support account only.",
   "A metric, segment, or dimension changes name in its cube, in the cube's access policy, in the SQL of every metric built from it, and in every app, hub, skill, function, and setting in the client repo that names it, all in one commit. Its title stays: change that by drafting it again with metric.draft, segment.draft, or dimension.draft. Refused while it has a draft of its own, which is kept by the name.",
   "A cube's metrics, dimensions, and segments are then all asked for under the new name, such as purchases.count for orders.count. The name changes in the cube's file, in the joins and SQL of other cubes that name it, and in every app, hub, skill, function, and setting in the client repo that names one of its members, all in one commit. Its title and its file's name stay: change the title with cube.change. Refused while a draft would add to the cube or change who sees it.",
-  "Drafts of apps, hubs, and functions, people's alerts, routines, and personal skills, charts in Inbox, and the metrics on people's Home that name it are renamed too. The result names those you can open and counts the rest. Cube must run it under the new name first; if it can't, nothing changes.",
+  "Drafts of apps, hubs, and functions, people's alerts, routines, and personal skills, and the metrics on people's Home that name it are renamed too. The result names those you can open and counts the rest. Cube must run it under the new name first; if it can't, nothing changes.",
 ].join(" ");
 
 /** The name in the input, once it is the shape its kind's names have. */

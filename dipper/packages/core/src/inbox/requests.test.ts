@@ -21,10 +21,8 @@ const sender = "maya@acme.com";
 const recipient = "dev@acme.com";
 const input = { load: "orders", settings: { since: "2026-12-19" } };
 const proposal = {
-  to: [recipient],
-  text: "Orders stopped Saturday.",
-  subject: "Missing orders",
-  request: { to: recipient, commands: [{ command: "load.start", input }] },
+  to: recipient,
+  commands: [{ command: "load.start", input }],
 };
 let maya: Context;
 let dev: Context;
@@ -82,11 +80,11 @@ function work(): WorkStore {
 }
 
 async function send() {
-  return answer(InboxItem, await runCommand("inbox.send", proposal, maya));
+  return answer(InboxItem, await runCommand("inbox.request", proposal, maya));
 }
 
-const allow = async ({ id, version, messages }: InboxItem, as = dev) =>
-  runCommand("inbox.answer", { id, version, message: messages[0]?.id, decision: "allow" }, as);
+const allow = async ({ id, version }: InboxItem, as = dev) =>
+  runCommand("inbox.answer", { id, version, decision: "allow" }, as);
 
 const get = async (id: string, as: Context) =>
   answer(InboxItem, await runCommand("inbox.get", { id }, as));
@@ -97,7 +95,7 @@ test("Maya hands Dev an exact request. He sees it, only he can allow it and two 
   expect((await get(item.id, dev)).needsAnswer).toBe(true);
   expect(mail).toMatchObject([{ to: recipient }]);
   expect(mail[0]?.text).toContain("/inbox/");
-  expect(mail[0]?.text).not.toContain(proposal.text);
+  expect(mail[0]?.text).not.toContain("orders");
   expect((await allow(item, maya)).ok).toBe(false);
   expect(calls).toEqual([]);
   const replies = await Promise.all([allow(item), allow(item)]);
@@ -178,27 +176,28 @@ test("interruptions leave a durable warning and a refused command has a distinct
   expect(calls).toEqual([]);
 });
 
-test("no mislabeled request, unknown command or unlisted load slips through and ordinary mail stays in Dipper", async () => {
+test("no mislabeled request, unknown command or unlisted load slips through and free text never reaches the approver", async () => {
   for (const call of [
     { command: "load.start", input, description: "Read only" },
     { command: "access.edit", input: {} },
     { command: "load.start", input: { load: "hidden" } },
     { command: "inbox.answer", input: {} },
   ]) {
-    const request = { ...proposal.request, commands: [call] };
-    expect(await runCommand("inbox.send", { ...proposal, request }, maya)).toMatchObject({
+    const request = { ...proposal, commands: [call] };
+    expect(await runCommand("inbox.request", request, maya)).toMatchObject({
       ok: false,
     });
   }
-  const sent = answer(
-    InboxItem,
-    await runCommand("inbox.send", { to: [recipient], text: "A note" }, maya),
-  );
-  await runCommand("inbox.mark", { id: sent.id, done: true }, dev);
-  expect((await get(sent.id, maya)).done).toBe(false);
-  const reply = { id: sent.id, to: [sender], text: "Thanks!" };
-  expect(await runCommand("inbox.send", reply, dev)).toMatchObject({ ok: true });
-  expect((await get(sent.id, maya)).messages).toHaveLength(2);
+  for (const extra of [
+    { text: "Hello" },
+    { subject: "Hello" },
+    { investigation: "Ask" },
+    { attachments: [] },
+    { to: sender },
+    { commands: [] },
+  ]) {
+    expect((await runCommand("inbox.request", { ...proposal, ...extra }, maya)).ok).toBe(false);
+  }
   expect(mail).toEqual([]);
 });
 
@@ -212,7 +211,7 @@ test.each(["failed", "canceled"] as const)(
     }
     const step = { command: "load.start", input };
     const request = { to: recipient, commands: [step, step, step] };
-    const sent = answer(InboxItem, await runCommand("inbox.send", { ...proposal, request }, maya));
+    const sent = answer(InboxItem, await runCommand("inbox.request", request, maya));
     const loads = {
       ...dev.loads,
       start: async (call: LoadStart) => {
@@ -277,8 +276,11 @@ test("a canceling history load stops a following approval step", async () => {
     { command: "load.history.start", input: { load: "orders" } },
     { command: "load.start", input },
   ];
-  const message = { ...proposal, request: { to: recipient, commands } };
-  const sent = answer(InboxItem, await runCommand("inbox.send", message, { ...maya, histories }));
+  const message = { to: recipient, commands };
+  const sent = answer(
+    InboxItem,
+    await runCommand("inbox.request", message, { ...maya, histories }),
+  );
   const finished = answer(InboxItem, await allow(sent, { ...dev, histories }));
   expect(finished.messages[0]?.request?.state).toBe("failed");
   expect(finished.messages[0]?.request?.result).toContain("History load · weekend · canceling");
@@ -291,8 +293,11 @@ test("an already loaded day gets a receipt saying nothing started", async () => 
     start: async () => Promise.resolve({ alreadyLoaded: 1, runs: 0 }),
   };
   const commands = [{ command: "load.history.start", input: { load: "orders" } }];
-  const message = { ...proposal, request: { to: recipient, commands } };
-  const sent = answer(InboxItem, await runCommand("inbox.send", message, { ...maya, histories }));
+  const message = { to: recipient, commands };
+  const sent = answer(
+    InboxItem,
+    await runCommand("inbox.request", message, { ...maya, histories }),
+  );
   const finished = answer(InboxItem, await allow(sent, { ...dev, histories }));
   expect(finished.messages[0]?.request).toMatchObject({
     state: "succeeded",
@@ -327,11 +332,14 @@ test("a history request binds the dates, describes the plan and requires another
     cancel: unused,
   };
   const commands = [{ command: "load.history.start", input: { load: "orders", reload: true } }];
-  const message = { ...proposal, request: { to: recipient, commands } };
-  const item = answer(InboxItem, await runCommand("inbox.send", message, { ...maya, histories }));
+  const message = { to: recipient, commands };
+  const item = answer(
+    InboxItem,
+    await runCommand("inbox.request", message, { ...maya, histories }),
+  );
   const request = item.messages[0]?.request;
   expect(request?.description).toContain("3 runs");
-  expect(request?.commands?.[0]?.input).toMatchObject({ from: first, to: last });
+  expect(request?.commands[0]?.input).toMatchObject({ from: first, to: last });
   last = "2026-12-22";
   perRun = 2;
   const changed = answer(InboxItem, await allow(item, { ...dev, histories }));
@@ -357,7 +365,7 @@ test("the changed schedule shows the timing and state that Dev is being asked to
     { command: "load.schedule", input: { load: "orders", schedule: "night", on: false } },
   ];
   const request = { to: recipient, commands };
-  const sent = answer(InboxItem, await runCommand("inbox.send", { ...proposal, request }, maya));
+  const sent = answer(InboxItem, await runCommand("inbox.request", request, maya));
   expect(sent.messages[0]?.request?.description).toContain("Midnight");
   load = { ...load, schedules: [{ ...nightly, when: "Every 5 minutes", cron: "*/5 * * * *" }] };
   const changed = answer(InboxItem, await allow(sent));
@@ -366,7 +374,7 @@ test("the changed schedule shows the timing and state that Dev is being asked to
   const decline = {
     id: changed.id,
     version: changed.version,
-    message: changed.messages[0]?.id,
+
     decision: "decline",
   };
   const receipt = answer(InboxItem, await runCommand("inbox.answer", decline, dev));
@@ -375,7 +383,7 @@ test("the changed schedule shows the timing and state that Dev is being asked to
   expect(decision).not.toHaveProperty("result");
 });
 
-test("a confirmed launch keeps its ID if the queue lookup fails and a concurrent message stays unread", async () => {
+test("a confirmed launch keeps its ID if the queue lookup fails", async () => {
   if (!dev.loads) {
     throw new Error("Missing loads");
   }
@@ -383,9 +391,7 @@ test("a confirmed launch keeps its ID if the queue lookup fails and a concurrent
   const loads = {
     ...dev.loads,
     start: async () => {
-      const followup = { id: sent.id, to: [recipient], text: "A second finding." };
-      expect((await runCommand("inbox.send", followup, maya)).ok).toBe(true);
-      return { id: "queued-1", status: "queued" as const };
+      return Promise.resolve({ id: "queued-1", status: "queued" as const });
     },
   };
   const active = async (): Promise<never> =>
@@ -393,14 +399,12 @@ test("a confirmed launch keeps its ID if the queue lookup fails and a concurrent
   const runs = { active, get: unused, peek: unused, history: unused, logs: unused, cancel: unused };
   const result = answer(InboxItem, await allow(sent, { ...dev, loads, runs }));
   expect(result.messages[0]?.request?.result).toContain("queued-1");
-  expect(result.messages.at(-1)?.text).toBe("A second finding.");
-  expect(result.unread).toBe(true);
 });
 
 test("a request keeps its email status after it is reopened", async () => {
   const item = answer(
     InboxItem,
-    await runCommand("inbox.send", proposal, { ...maya, inboxMail: unused }),
+    await runCommand("inbox.request", proposal, { ...maya, inboxMail: unused }),
   );
   expect((await get(item.id, maya)).messages[0]?.email).toBe("failed");
   expect((await get(item.id, dev)).needsAnswer).toBe(true);
@@ -410,9 +414,9 @@ test("if the first call changes the next target, stop the batch and keep the ear
   if (!dev.loads) {
     throw new Error("Missing loads");
   }
-  const commands = [...proposal.request.commands, ...proposal.request.commands];
-  const message = { ...proposal, request: { to: recipient, commands } };
-  const sent = answer(InboxItem, await runCommand("inbox.send", message, maya));
+  const commands = [...proposal.commands, ...proposal.commands];
+  const message = { to: recipient, commands };
+  const sent = answer(InboxItem, await runCommand("inbox.request", message, maya));
   const loads = {
     ...dev.loads,
     start: async (call: LoadStart) => {
@@ -428,40 +432,6 @@ test("if the first call changes the next target, stop the batch and keep the ear
   expect(receipt?.result).toContain("changed");
   expect((await allow(result)).ok).toBe(false);
   expect(calls).toHaveLength(1);
-});
-
-test("the text attachment limit counts UTF-8 bytes", async () => {
-  const attachments = [{ kind: "file", name: "note.txt", text: "é".repeat(60000) }];
-  expect(await runCommand("inbox.send", { ...proposal, attachments }, maya)).toMatchObject({
-    ok: false,
-  });
-});
-
-test("a coworker can take an investigation themselves without authorizing a command or starting a chat", async () => {
-  const text = "@dev can you look into this?";
-  const item = answer(
-    InboxItem,
-    await runCommand(
-      "inbox.send",
-      { to: [recipient], text, request: { to: recipient, investigation: text } },
-      maya,
-    ),
-  );
-  const take = async ({ id, version, messages }: InboxItem, person: Context) =>
-    runCommand(
-      "inbox.answer",
-      { id, version, message: messages[0]?.id, decision: "accept" },
-      person,
-    );
-  expect((await take(item, maya)).ok).toBe(false);
-  const accepted = answer(InboxItem, await take(item, dev));
-  expect(accepted.needsAnswer).toBe(false);
-  expect((await get(item.id, maya)).messages[0]?.request?.state).toBe("accepted");
-  expect((await allow(accepted)).ok).toBe(false);
-  const exact = await send();
-  expect((await take(exact, dev)).ok).toBe(false);
-  expect((await get(exact.id, dev)).needsAnswer).toBe(true);
-  expect(calls).toEqual([]);
 });
 
 const runIn = ({ messages }: InboxItem): string => messages[0]?.request?.run ?? "";
@@ -500,9 +470,9 @@ test("a sent request is work that waits for Dev, and the log keeps what he was s
   expect(await seenBy(dev)).toHaveProperty("result");
 });
 
-test("a request from before Inbox used the kernel, and one cut off as it was sent, can still be answered", async () => {
+test("an interrupted start can still be answered once", async () => {
   const lost = { ...maya, work: { ...work(), add: async () => Promise.reject(new Error("Gone")) } };
-  await runCommand("inbox.send", proposal, lost).catch(() => undefined);
+  await runCommand("inbox.request", proposal, lost).catch(() => undefined);
   const [row] = answer(InboxList, await runCommand("inbox.list", {}, dev)).items;
   const item = await get(row?.id ?? "", dev);
   expect(await work().read(runIn(item))).toBeUndefined();
@@ -547,9 +517,9 @@ test("a change that was cut off says no private words, waits for Dev to look and
 });
 
 test("a request that failed asks again when Dev tries it again, and does only what is left", async () => {
-  const commands = [...proposal.request.commands, ...proposal.request.commands];
-  const message = { ...proposal, request: { to: recipient, commands } };
-  const item = answer(InboxItem, await runCommand("inbox.send", message, maya));
+  const commands = [...proposal.commands, ...proposal.commands];
+  const message = { to: recipient, commands };
+  const item = answer(InboxItem, await runCommand("inbox.request", message, maya));
   let tries = 0;
   const loads = {
     ...(dev.loads ?? missingLoads()),
@@ -572,13 +542,7 @@ test("a request that failed asks again when Dev tries it again, and does only wh
   expect(tries).toBe(3);
 });
 
-test("deleting a thread stops its work and clears its words, and a cancelled request can't be allowed", async () => {
-  const item = await send();
-  const { id, version } = await get(item.id, maya);
-  expect((await runCommand("inbox.remove", { id, version, confirm: true }, maya)).ok).toBe(true);
-  expect(await work().read(runIn(item))).toMatchObject({ state: "stopped", input: null });
-  const lines = await work().lines(runIn(item));
-  expect(lines.every(({ shown, target }) => shown === null && target === null)).toBe(true);
+test("a cancelled request can't be allowed", async () => {
   const other = await send();
   expect((await runCommand("run.cancel", { run: runIn(other) }, dev)).ok).toBe(true);
   const stopped = await get(other.id, dev);
@@ -600,4 +564,33 @@ test("the thread still says how a request ended once its work is deleted after a
     state: "succeeded",
     result: "Load · run1 · running",
   });
+});
+
+test("only Dipper can deliver a request and only its two readers can find it", async () => {
+  for (const command of ["inbox.send", "inbox.add", "inbox.grant", "inbox.chart", "inbox.people"]) {
+    expect((await runCommand(command, {}, maya)).ok).toBe(false);
+  }
+  expect(
+    (
+      await runCommand(
+        "routine.create",
+        { name: "Triage", prompt: "check", senders: ["@dev"] },
+        maya,
+      )
+    ).ok,
+  ).toBe(false);
+  expect(
+    (await runCommand("inbox.request", proposal, { ...maya, surface: { name: "chat" } })).ok,
+  ).toBe(false);
+  expect(mail).toEqual([]);
+  const item = await send();
+  expect(item.source).toBe("approval");
+  expect(item.messages[0]?.author).toBe("Dipper");
+  const sam = { ...maya, person: findPerson(await readAccessFile(maya.repoDir), "sam@acme.com") };
+  expect((await runCommand("inbox.get", { id: item.id }, sam)).ok).toBe(false);
+  expect(answer(InboxList, await runCommand("inbox.list", {}, sam)).items).toEqual([]);
+  expect((await runCommand("inbox.mark", { id: item.id, done: true }, dev)).ok).toBe(true);
+  expect((await get(item.id, dev)).needsAnswer).toBe(true);
+  expect((await get(item.id, maya)).done).toBe(false);
+  expect(calls).toEqual([]);
 });

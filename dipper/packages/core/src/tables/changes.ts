@@ -379,4 +379,21 @@ export const CHANGES: readonly (readonly Step[])[] = [
       ORDER BY r.at, r.id
       ON CONFLICT (id) DO NOTHING`,
   ],
+  // Do not discard a pending approval or an interrupted operation during upgrade.
+  [
+    `DO $$ BEGIN
+      IF EXISTS (SELECT 1 FROM run WHERE (origin LIKE 'inbox:%' OR
+          (task = 'command:routine.run' AND input ? 'message'))
+          AND state NOT IN ('done','failed','stopped')) THEN
+        RAISE EXCEPTION 'Finish, settle or cancel outstanding Inbox and message-triggered work before upgrading.';
+      END IF;
+    END $$`,
+    "DROP TABLE IF EXISTS inbox_trigger, inbox_permission",
+    "DELETE FROM inbox_thread WHERE body->>'source' = 'message'",
+    `UPDATE routine SET state='paused', paused_reason='Message triggers were removed. Choose a schedule.'
+       WHERE jsonb_typeof(senders) = 'array'`,
+    "UPDATE inbox_thread SET body = body - 'participants'",
+    "UPDATE inbox_member SET summary = summary - 'participants'",
+    "ALTER TABLE routine DROP COLUMN senders",
+  ],
 ];

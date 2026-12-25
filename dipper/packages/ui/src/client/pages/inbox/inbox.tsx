@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { InboxItem, InboxList, InboxPeople } from "@dipper/core/browser";
+import type { InboxItem, InboxList } from "@dipper/core/browser";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
@@ -15,11 +15,8 @@ import { isTyping } from "../../navigation/typing.ts";
 import { Loaded } from "../../states/loaded.tsx";
 import { Problem } from "../../states/problem.tsx";
 import { usePageTitle } from "../../states/title.ts";
-import { inboxDrafts } from "./drafts.ts";
 import { MessageList } from "./list.tsx";
 import { sections, type Mailbox, type OpenThread, type Reader, type View } from "./model.ts";
-import { NewMessage } from "./new.tsx";
-import { InboxSettings } from "./settings.tsx";
 import { Thread } from "./thread.tsx";
 
 interface Props {
@@ -38,33 +35,28 @@ export function InboxPage({ me, open, onOpen = go, api = live }: Props): ReactNo
   const clock = useClock(api);
   const again = useRefreshes(15000) + useInboxChanges() + useAnswers();
   const rows = useLoad(api.inboxList, { again });
-  const people = useLoad(api.inboxPeople);
   return (
     <main className="flex h-[calc(100dvh-var(--chrome,3.5rem))] min-h-0 min-w-0">
       <Loaded load={rows}>
-        {(list) => (
-          <Loaded load={people}>
-            {(directory: InboxPeople) =>
-              clock ? (
-                <Panes
-                  key={me}
-                  reader={{ me, api, directory, clock }}
-                  list={list}
-                  open={open}
-                  onOpen={onOpen}
-                  change={rows.change}
-                />
-              ) : null
-            }
-          </Loaded>
-        )}
+        {(list) =>
+          clock ? (
+            <Panes
+              key={me}
+              reader={{ me, api, clock }}
+              list={list}
+              open={open}
+              onOpen={onOpen}
+              change={rows.change}
+            />
+          ) : null
+        }
       </Loaded>
     </main>
   );
 }
 
 interface PanesProps {
-  readonly reader: Omit<Reader, "drafts">;
+  readonly reader: Reader;
   readonly list: InboxList;
   readonly open: string | undefined;
   readonly onOpen: OpenThread;
@@ -99,7 +91,7 @@ function useSelection({ reader, list, open, onOpen }: PanesProps) {
   const [view, setView] = useView(list, open);
   const groups = sections(list.items, view, reader.clock);
   const order = groups.flatMap((group) => group.rows.map(({ id }) => id));
-  // Pin the desktop's initial choice so a refresh cannot replace a half-written reply.
+  // Pin the desktop's initial choice so a refresh cannot replace the selected item.
   const [reading, setReading] = useState<string>();
   const automatic = reading !== undefined && order.includes(reading) ? reading : order[0];
   const selected = open ?? (desktop ? automatic : undefined);
@@ -226,7 +218,7 @@ function Notice({ undo, restore, action }: ReturnType<typeof useMove>) {
   );
 }
 
-function Empty({ view, onOpen }: { readonly view: View; readonly onOpen: OpenThread }) {
+function Empty({ view }: { readonly view: View }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
       <Pond />
@@ -236,29 +228,17 @@ function Empty({ view, onOpen }: { readonly view: View; readonly onOpen: OpenThr
         </h2>
         <p className="mt-1 max-w-xs text-[13.5px] text-fg-2">
           {view === "done"
-            ? "Messages you mark done will appear here."
-            : "Messages, routine reports and alerts will appear here."}
+            ? "Items you mark done will appear here."
+            : "Reports, alerts and approval requests will appear here."}
         </p>
       </div>
-      {view === "inbox" ? (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            onOpen("new");
-          }}
-        >
-          Write a message
-        </Button>
-      ) : null}
     </div>
   );
 }
 
 function Panes(props: PanesProps) {
   const { open, onOpen, list } = props;
-  const [drafts] = useState(inboxDrafts);
-  const reader = { ...props.reader, drafts };
+  const reader = props.reader;
   const { selected, view, groups, onView, next } = useSelection(props);
   const moves = useMove(props);
   const close = () => {
@@ -266,14 +246,8 @@ function Panes(props: PanesProps) {
   };
   const current = list.items.find((row) => row.id === selected);
   const message = () => {
-    if (selected === "new") {
-      return <NewMessage reader={reader} onOpen={onOpen} />;
-    }
-    if (selected === "settings") {
-      return <InboxSettings reader={reader} onClose={close} />;
-    }
     if (selected === undefined) {
-      return <Empty view={view} onOpen={onOpen} />;
+      return <Empty view={view} />;
     }
     return (
       <Thread
@@ -285,7 +259,7 @@ function Panes(props: PanesProps) {
         onMove={(item) => {
           moves.move(item, next);
         }}
-        onRemoved={next}
+
         moving={moves.action.busy}
       />
     );

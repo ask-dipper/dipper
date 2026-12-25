@@ -1,15 +1,13 @@
 // The kernel's task that runs a routine (concept/routines.md). It starts the turn in the routine's
 // conversation and lets go. When a turn there ends, it looks at how that went: the run is over, or
 // it waits for its owner's answer or for a run the agent follows.
-import { nextTrigger, type InboxTrigger } from "../inbox/triggers.ts";
 import { keyOf, wake } from "../work/runs.ts";
 import type { WorkStore } from "../work/store.ts";
 import { defineTask, Refused, type Answer, type Call, type Task } from "../work/types.ts";
-import { isLimit } from "./decide.ts";
 import { finishRun, lastSummaryOf } from "./finish.ts";
 import { memoOf } from "./history.ts";
 import { routineNotice } from "./notice.ts";
-import type { RoutineEnd, RoutineRunner, RoutineStart } from "./runner.ts";
+import type { RoutineEnd, RoutineRunner } from "./runner.ts";
 import {
   ROUTINE_TASK,
   RoutineResult,
@@ -47,49 +45,30 @@ const later = ({ now }: Call, memo?: RoutineMemo, ms = LOOK_MS): Answer => ({
   ...(memo === undefined ? {} : { memo }),
 });
 
-/** What the run is to keep. The message that started it has had its run. */
-async function over({ store, work }: Turn, result: RoutineResult): Promise<Answer> {
-  if (work.message !== undefined) {
-    await store.inbox?.consumed(work.routine, work.message);
-  }
+function over(result: RoutineResult): Answer {
   return { result, outcome: result.outcome };
 }
 
 const finish = async (turn: Turn, routine: StoredRoutine, end: RoutineEnd): Promise<Answer> =>
-  over(turn, await finishRun(turn.store, routine, { ...turn, end }));
+  over(await finishRun(turn.store, routine, { ...turn, end }));
 
-/** Why it never starts, though it was due: its message is gone, or its owner paused it since. */
-function overtaken({ routine, work }: Turn, trigger: InboxTrigger | undefined): string | undefined {
-  if (work.message !== undefined && trigger?.message !== work.message) {
-    return "Skipped because its message was removed.";
-  }
+function overtaken({ routine, work }: Turn): string | undefined {
   return work.manual !== true && routine.state !== "active"
     ? "Skipped because it was paused."
     : undefined;
 }
 
-/** A message waits its turn while the conversation is busy. A time is skipped. */
-const waitsItsTurn = ({ work }: Turn, start: RoutineStart): boolean =>
-  work.message !== undefined &&
-  "outcome" in start &&
-  start.outcome === "skipped" &&
-  !isLimit(start.reason);
-
 async function begin(turn: Turn): Promise<Answer> {
   const { store, runner, routine, work, call, requestId, at } = turn;
-  const trigger =
-    work.message === undefined || store.inbox === undefined
-      ? undefined
-      : await nextTrigger(store.inbox, routine);
-  const error = overtaken(turn, trigger);
+  const error = overtaken(turn);
   if (error !== undefined) {
     const { conversation } = routine;
-    return over(turn, {
+    return over({
       ...{ at: work.at, outcome: "skipped", summary: null, error, conversation, costUsd: null },
     });
   }
   const previousRun = await lastSummaryOf(store, routine);
-  const start = await runner.start(routine, { requestId, at, previousRun, trigger });
+  const start = await runner.start(routine, { requestId, at, previousRun });
   if (routine.conversation === null && start.conversation !== null) {
     await store.setConversation(routine.id, start.conversation);
   }
@@ -97,9 +76,7 @@ async function begin(turn: Turn): Promise<Answer> {
     const memo = { ...start, waiting: false, questionId: null, costUsd: null };
     return later(call, memo, FIRST_LOOK_MS);
   }
-  return start.outcome === "held" || waitsItsTurn(turn, start)
-    ? later(call)
-    : finish(turn, routine, start);
+  return start.outcome === "held" ? later(call) : finish(turn, routine, start);
 }
 
 async function look(turn: Turn, memo: RoutineMemo): Promise<Answer> {

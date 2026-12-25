@@ -37,17 +37,10 @@ export function validateTiming(
   {
     schedule,
     runAt,
-    senders,
     delivery = "always",
-  }: Pick<RoutineCreateInput, "schedule" | "runAt" | "senders" | "delivery">,
+  }: Pick<RoutineCreateInput, "schedule" | "runAt" | "delivery">,
   now: Date,
 ): ScheduleChoice {
-  if (senders !== undefined) {
-    if (schedule !== undefined || runAt !== undefined) {
-      throw new CommandError("invalid_input", "Give only one of senders, schedule or runAt.");
-    }
-    return { kind: "recurring", schedule: null, runAt: null, delivery };
-  }
   if (schedule !== undefined && runAt === undefined) {
     return { kind: "recurring", schedule: parseCron(schedule).source, runAt: null, delivery };
   }
@@ -249,25 +242,17 @@ function nextRunFor(routine: Routine, context: Context): string | null {
   return next?.toISOString() ?? null;
 }
 
-function recurringSchedule(routine: Routine, isOwner: boolean): string {
-  if (!routine.senders) {
-    return scheduleInWords(routine.schedule ?? "");
-  }
-  return isOwner
-    ? `On messages from ${routine.senders.join(", ")}`
-    : "On messages from selected senders";
-}
-
 /** Formats a routine for the caller, omitting owner-only fields for non-owner admins. */
 export function viewOfRoutine(context: Context, routine: Routine): RoutineView {
   const isOwner = routine.owner === personKey(context.person.email);
   const scheduleInWordsText =
     routine.kind === "recurring"
-      ? recurringSchedule(routine, isOwner)
+      ? routine.schedule !== null
+        ? scheduleInWords(routine.schedule)
+        : "Schedule required"
       : runAtInWords(routine.runAt ?? "", context.timezone);
   const ownerFields = isOwner
     ? {
-        ...(routine.senders ? { senders: routine.senders } : {}),
         prompt: routine.prompt,
         skill: routine.skill,
         skillInputs: routine.skillInputs,

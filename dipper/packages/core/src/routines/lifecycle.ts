@@ -2,7 +2,6 @@
 import { randomUUID } from "node:crypto";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { recipient, workspace } from "../inbox/access.ts";
 import { kept } from "../kept.ts";
 import { parseCron, parseInstant } from "../schedule/cron.ts";
 import { personKey } from "../access/person.ts";
@@ -69,43 +68,11 @@ function updatedInputs(
   return existing.skillInputs;
 }
 
-async function messageSenders(context: Context, names: string[] | undefined) {
-  if (!names) {
-    return {};
-  }
-  const access = await workspace(context);
-  const senders = Array.from(new Set(names.map((name) => recipient(access, name))));
-  if (senders.includes(personKey(context.person.email))) {
-    throw new CommandError(
-      "invalid_input",
-      "Choose coworkers whose messages will start this routine.",
-    );
-  }
-  return { senders };
-}
-
-function messageTiming(existing: Routine, changes: Omit<RoutineUpdateInput, "id">) {
-  if (
-    existing.kind !== "recurring" ||
-    changes.schedule !== undefined ||
-    changes.runAt !== undefined
-  ) {
-    throw new CommandError(
-      "invalid_input",
-      "Use senders on a recurring routine in place of a schedule.",
-    );
-  }
-  return { schedule: null, runAt: null, delivery: changes.delivery ?? existing.delivery };
-}
-
 function updatedTiming(
   existing: Routine,
   changes: Omit<RoutineUpdateInput, "id">,
   now: Date,
-): Pick<RoutineSettings, "schedule" | "runAt" | "delivery" | "senders"> {
-  if (changes.senders) {
-    return messageTiming(existing, changes);
-  }
+): Pick<RoutineSettings, "schedule" | "runAt" | "delivery"> {
   const delivery = changes.delivery ?? existing.delivery;
   if (existing.kind === "recurring") {
     if (changes.runAt !== undefined) {
@@ -113,8 +80,7 @@ function updatedTiming(
     }
     const schedule =
       changes.schedule === undefined ? existing.schedule : parseCron(changes.schedule).source;
-    const senders = changes.schedule === undefined ? existing.senders : null;
-    return { schedule, runAt: null, delivery, ...(senders !== undefined ? { senders } : {}) };
+    return { schedule, runAt: null, delivery };
   }
   if (changes.schedule !== undefined) {
     throw new CommandError("invalid_input", "A one-off routine uses runAt, not schedule.");
@@ -160,7 +126,6 @@ export async function updateRoutine(
   const settings: RoutineSettings = {
     name: (changes.name ?? existing.name).trim(),
     ...timing,
-    ...(await messageSenders(context, changes.senders)),
     ...content,
     updatedAt: nextRoutineRevision(existing.updatedAt, now),
   };
@@ -190,7 +155,6 @@ export async function createRoutine(context: Context, input: RoutineCreateInput)
   await checkActiveLimit(store, owner);
   const now = context.now();
   const timing = validateTiming(input, now);
-  const trigger = await messageSenders(context, input.senders);
   const content = await validateContent(context, input);
   const name = input.name.trim();
   const conversation = await resolveCreateConversation(context, {
@@ -204,7 +168,6 @@ export async function createRoutine(context: Context, input: RoutineCreateInput)
     owner,
     name,
     ...timing,
-    ...trigger,
     ...content,
     conversation,
     grants: [],
@@ -227,6 +190,9 @@ export async function pauseRoutine(context: Context, id: string): Promise<Routin
 
 export async function resumeRoutine(context: Context, id: string): Promise<Routine> {
   const existing = await ownedRoutine(context, id, "turn it back on");
+  if (existing.kind === "recurring" && existing.schedule === null) {
+    throw new CommandError("invalid_input", "Choose a schedule before resuming this routine.");
+  }
   if (existing.state === "completed") {
     throw new CommandError("invalid_input", "A completed one-off routine cannot be resumed.");
   }

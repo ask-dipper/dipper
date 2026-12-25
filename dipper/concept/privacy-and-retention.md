@@ -33,14 +33,13 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 - An image a person pastes into the chat goes to the AI model as pasted, whether or not they have `pii`. A screenshot that shows customer details sends those details to the AI model provider.
 - A screenshot the agent takes of an app ([chat](chat.md#screenshots)) is drawn with the person's access, so values masked for them stay masked in the picture.
 
-- A message sent to [Inbox](inbox.md) is shared with its recipients. Files and the sender's own words are shared as supplied. Each chart runs using its reader's access. An **@Dipper** mention supplies recent shared messages and a common catalog to a tool-free model, masking contact details. Choosing **Discuss privately** creates a private conversation for that reader with a reference to the shared thread. Reading the thread, running a routine or accepting an investigation can bring the sender's words into that private conversation. Message content is treated as untrusted data.
+- [Inbox](inbox.md) approvals show the requester and the named approver the exact actions and receipts. Private results stay with the approver.
 
 ## Retention
 
 | Data | Kept | Then |
 |---|---|---|
-| Shared Inbox threads, text attachments, receipts and each person's read and Done state | The contract term | The starter can permanently delete a shared thread for everyone, including pending message triggers |
-| Permission to send | The contract term | The grantor can revoke it at any time |
+| Inbox notices, approval items, receipts and each person's read and Done state | The contract term | Marking Done changes only the reader's view |
 | Conversations, drafts | The contract term | A person can delete their own conversations at any time. Deleting hides the conversation ([below](#deleted-conversations)) |
 | Each person's [Home](interface.md#home) layout, with its pins, metrics, private notes, links, and filter values, and the last day the bird greeted them | The contract term | A person can remove any item, or start over from the team's layout, at any time. That takes it out of the saved layout. The layout itself stays |
 | Alerts | The contract term | A person can delete their own at any time, which deletes its runs too ([alerts](alerts.md)) |
@@ -74,11 +73,11 @@ history or use this operation to process a shopper's deletion request.
 - Removing the text would need one storage file per conversation, deleted with it. That is not built.
 
 
-### Shared messages and review
+### Private review
 
-Losing workspace access stops access to Inbox. Contributions stay with the other participants. Thread deletion removes the shared record from the live store. Copies in email, a private conversation, a review or a backup follow that copy's retention rules. Deletion never undoes a completed command.
+Losing workspace access stops access to Inbox. Copies in email, private chats and backups follow their own retention rules.
 
-A thumbs rating shares the private conversation with reviewers. The feedback box warns that it can include a coworker's words. Shared threads themselves have no thumbs action. The separate [issue filing command](chat.md#feedback) sends only its reviewed draft and identification details. Before a client rollout, check that the client's agreement covers this sharing, processing by the chosen model provider and retention of coworker messages.
+A thumbs rating shares the private conversation with reviewers. The separate [issue filing command](chat.md#feedback) sends only its reviewed draft and identification details.
 
 ## Keys
 

@@ -2,27 +2,12 @@
 // Node's built-in modules. Everything in @dipper/contracts comes with it, so a new contract needs
 // no line here. dependency-cruiser.config.js enforces the Node-free boundary.
 export {
-  InboxAttachment,
   InboxAnswer,
   InboxRequest,
-  InboxPeople,
-  InboxPermission,
-  InboxGrant,
-  InboxCall,
   Proposal as InboxProposal,
   proposalText,
 } from "./inbox/content.ts";
-export { messageParts } from "./inbox/links.ts";
-export { HANDLES, mentions, outsideThread } from "./inbox/mentions.ts";
-export {
-  InboxAdd,
-  InboxList,
-  InboxItem,
-  InboxRow,
-  InboxMessage,
-  InboxMark,
-  InboxSend,
-} from "./inbox/schema.ts";
+export { InboxList, InboxItem, InboxRow, InboxMessage, InboxMark } from "./inbox/schema.ts";
 export * from "@dipper/contracts";
 export {
   HomeDesktop,

@@ -117,28 +117,14 @@ export async function review(
   proposal: Proposal,
   approver: Person,
 ): Promise<InboxRequest> {
-  const { to, investigation, commands: calls } = proposal;
-  if ((investigation === undefined) === (calls === undefined)) {
-    throw new CommandError("invalid_input", "Ask for specific commands or an investigation.");
-  }
-  if (!eligible(commands, calls ?? [], approver)) {
+  const { to, commands: calls } = proposal;
+  if (!eligible(commands, calls, approver)) {
     throw new CommandError(
       "forbidden",
       "The person named can't run every command. Choose someone with access.",
     );
   }
-  if (investigation !== undefined) {
-    return {
-      to,
-      investigation,
-      description: `Start a private investigation\n${investigation}`,
-      target: "investigation",
-      state: "pending",
-    };
-  }
-  const described = await Promise.all(
-    (calls ?? []).map(async (call) => describe(context, commands, call)),
-  );
+  const described = await Promise.all(calls.map(async (call) => describe(context, commands, call)));
   const target = described.map((item) => item.fingerprint).join(".");
   const description = described.map((item) => item.description).join("\n\n");
   return {
@@ -153,7 +139,7 @@ export async function review(
 /** Pin previews include the title of an app or hub. Recheck that the current reader can open it. */
 export async function canReadTargets(context: Context, request: InboxRequest): Promise<boolean> {
   try {
-    for (const call of request.commands ?? []) {
+    for (const call of request.commands) {
       if (call.command === "pin.add" || call.command === "pin.remove") {
         await targetOf(context, call);
       }

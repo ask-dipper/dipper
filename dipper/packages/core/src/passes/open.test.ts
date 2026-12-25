@@ -115,13 +115,10 @@ describe("work that waits", () => {
         ...{ repoDir: config.repoDir, cube: config.cube, person: findPerson(access, email) },
       });
     const request = { to: SAM, commands: [{ command: "pin.add", input: { app: "sales" } }] };
-    const item = answer(
-      InboxItem,
-      await runCommand("inbox.send", { to: [SAM], text: "Pin it", request }, as("maya@acme.com")),
-    );
+    const item = answer(InboxItem, await runCommand("inbox.request", request, as("maya@acme.com")));
     const dying = { ...stores.work, claim: async () => Promise.reject(new Error("Killed")) };
-    const { id, version, messages } = item;
-    const yes = { id, version, message: messages[0]?.id, decision: "allow" };
+    const { id, version } = item;
+    const yes = { id, version, decision: "allow" };
     await runCommand("inbox.answer", yes, { ...as(SAM), work: dying }).catch(() => undefined);
     return { id, dev: as(SAM) };
   }
