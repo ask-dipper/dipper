@@ -39,10 +39,8 @@ flowchart TB
 
   agentts --> projection["chat/history.ts, chat/events.ts<br/>assemble what the browser reads"]
   projection --> conv["conversations/<br/>documents, questions,<br/>messages, speed"]
-  projection --> phrases
   projection --> follow
   projection --> routines
-  agentts --> phrases["phrases/<br/>exact phrases settled<br/>without the AI model"]
   agentts --> follow["follow/<br/>runs the agent started,<br/>read every 15 seconds"]
   agentts --> routines["routines/<br/>scheduled prompts"]
   agentts --> usage["usage/<br/>spend against caps"]
@@ -54,7 +52,7 @@ flowchart TB
   classDef out fill:#f4ecfb,stroke:#7b4bb7,color:#2e1452
   class index,agentts,ext top
   class sections,tools,hooks,runtime way
-  class projection,conv,phrases,follow,routines,usage work
+  class projection,conv,follow,routines,usage work
   class server,pi,core,model out
 ```
 
@@ -73,7 +71,6 @@ flowchart TB
 | `content/`         | 300   | Pi text blocks, tool names, result labels, and Dipper's notes             |
 | `command-runtime/` | 200   | Running a call through the registry                                       |
 | `follow/`          | 200   | Reading followed runs, and telling the conversation when one ends         |
-| `phrases/`         | 200   | The few exact phrases Dipper settles itself                               |
 | `plans/`           | 100   | Checking a plan's steps against the runs they stand for                   |
 | Top files          | 2,300 | `agent.ts`, `index.ts`, `browser.ts`, `runtime.ts`, `extension.ts`, ...   |
 
@@ -94,25 +91,20 @@ sequenceDiagram
   participant C as core
 
   S->>A: send(email, conversation, message)
-  alt the message is exactly a phrase
-    A->>C: run the phrase's command as the person
-    A-->>S: a fixed reply, no AI model
-  else anything else
-    A->>P: add the message, start a run
-    P->>M: sections/ in cache order, then history
-    M-->>P: a tool call
-    P->>H: beforeTool
-    Note over H: checkHost: may web.read open this page?<br/>checkSetRules: were the set's rules read?<br/>checkWrite: a write asks the person,<br/>unless the judge says they already asked
-    H-->>P: go ahead, or a question, or a refusal
-    P->>T: run the tool
-    T->>C: runCommand as the person
-    C-->>T: an envelope
-    P->>H: afterTool
-    Note over H: label the result as untrusted data,<br/>batch like questions, count turns
-    P->>M: the labeled result
-    M-->>P: more calls, or the answer in words
-    P->>H: afterTools: stop the run at the turn limit<br/>or while questions wait for the person
-  end
+  A->>P: add the message, start a run
+  P->>M: sections/ in cache order, then history
+  M-->>P: a tool call
+  P->>H: beforeTool
+  Note over H: checkHost: may web.read open this page?<br/>checkSetRules: were the set's rules read?<br/>checkWrite: a write asks the person,<br/>unless the judge says they already asked
+  H-->>P: go ahead, or a question, or a refusal
+  P->>T: run the tool
+  T->>C: runCommand as the person
+  C-->>T: an envelope
+  P->>H: afterTool
+  Note over H: label the result as untrusted data,<br/>batch like questions, count turns
+  P->>M: the labeled result
+  M-->>P: more calls, or the answer in words
+  P->>H: afterTools: stop the run at the turn limit<br/>or while questions wait for the person
   A-->>S: events, through watch()
   S-->>S: stream them to the browser
 ```
@@ -154,7 +146,6 @@ flowchart TB
   hooks["hooks"]
   routines["routines"]
   follow["follow"]
-  phrases["phrases"]
   sections["sections"]
   usage["usage"]
   commandRuntime["command-runtime"]
@@ -169,7 +160,6 @@ flowchart TB
   chat -- 13 --> conv
   chat -- 2 --> follow
   chat -- 2 --> hooks
-  chat -- 2 --> phrases
   chat -- 4 --> routines
   tools -- 6 --> hooks
   tools -- 3 --> commandRuntime
@@ -193,9 +183,6 @@ flowchart TB
   routines -- 2 --> content
   follow -- 5 --> conv
   follow -- 3 --> content
-  phrases -- 1 --> commandRuntime
-  phrases -- 2 --> conv
-  phrases -- 4 --> content
   sections -- 2 --> conv
   sections -- 2 --> content
   usage -- 2 --> conv
@@ -209,7 +196,7 @@ flowchart TB
   classDef hub fill:#1f2a44,stroke:#1f2a44,color:#ffffff
   classDef work fill:#eaf7ee,stroke:#2f8f4e,color:#0f3d1f
   class conv hub
-  class chat,tools,models,support,hooks,routines,follow,phrases,sections,usage,commandRuntime,plans,attach,content work
+  class chat,tools,models,support,hooks,routines,follow,sections,usage,commandRuntime,plans,attach,content work
 ```
 
 What this says:
@@ -264,7 +251,6 @@ What this says:
   source label and identifies the kind of table a saved result can supply to a later chart.
   Nothing in it imports another folder.
 - `command-runtime/` connects the model's tool calls to the core command registry. Tools, hooks,
-  phrases, routines and the chat's key forms run commands through it.
 
 ## Keeping this current
 

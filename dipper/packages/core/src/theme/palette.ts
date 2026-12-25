@@ -29,8 +29,7 @@ export const CHART_BACKGROUNDS: Readonly<Record<Mode, string>> = {
 export const OTHER: Readonly<Record<Mode, string>> = { light: "#8e949d", dark: "#606773" };
 
 /**
- * The `dipper` palette: the look-and-feel prototype's series colors
- * (prototypes/look-and-feel/src/styles/tokens.css), as the user approved them, with the first
+ * The `dipper` palette: the series colors the user approved, with the first
  * series in Dipper's own water blue in place of a stock sky blue (DESIGN.md, "Bird and water"). Brand red never
  * appears in charts. palette.test.ts proves both modes pass the checks, and packages/ui's
  * series.test.ts keeps styles.css's --theme-series-* tokens equal to these.

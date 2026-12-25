@@ -71,7 +71,6 @@ export const ModelsFile = Type.Object(
     primary: Type.Optional(AiModelName),
     fast: Type.Optional(AiModelName),
     fallback: Type.Optional(AiModelName),
-    overview: Type.Optional(Type.String()),
     thinking: Type.Optional(ThinkingLevel),
     fast_thinking: Type.Optional(ThinkingLevel),
     router: Type.Optional(
@@ -117,7 +116,6 @@ export interface ClientModels {
   readonly primary: string;
   readonly fast?: string;
   readonly fallback?: string;
-  readonly overview?: string;
   readonly thinking?: ThinkingLevel;
   readonly fastThinking?: ThinkingLevel;
   readonly router?: {

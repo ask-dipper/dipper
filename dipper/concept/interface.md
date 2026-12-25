@@ -1,6 +1,6 @@
 # Interface
 
-The web app's frame: the top bar, search, the pages people move between, and the states every page shares. Each page here is a view over files and commands described elsewhere in this spec. The look comes from the [look-and-feel prototype](../prototypes/look-and-feel/README.md), whose decisions carry over and whose code gets rebuilt under the repo's checks.
+The web app's frame: the top bar, search, the pages people move between, and the states every page shares. Each page here is a view over files and commands described elsewhere in this spec.
 
 ## Principles
 
@@ -8,7 +8,7 @@ The web app's frame: the top bar, search, the pages people move between, and the
 - **Dipper's frame is fixed.** Each person picks the accent color from tested presets ([settings](settings.md)) and clients pick the chart palette ([themes](themes.md)), but the top bar, layout, and bird mark don't change.
 - **Color only as accents.** The top bar is white. Brand red never appears in charts or number tiles, and "bad" uses a clearer red with an arrow or sign.
 - **Warm words in greetings, empty states, and loading lines.** Answers about numbers stay plain.
-- **One bird per area of the screen:** the logo in the top bar, the "Ask Dipper:" row in search, and in the chat either the bird at the pond of an empty chat or the bird under the newest reply, where it dips while working. A page with nothing to show has one too: a page that isn't available, a search that found no app or metric, and an empty app, where it sits at the edge of a small pond. A query card in an outside chat app such as Claude signs its bottom right corner with a 16 px bird, which blinks and says "Made with Dipper" on hover. While a page opens, the bird dips above a warm loading line in the center of the available page. The mark is `prototypes/look-and-feel/bird/bird.svg`: 32 px in the top bar, 48 px as the chat avatar, 16 px as the tab icon.
+- **One bird per area of the screen:** the logo in the top bar, the "Ask Dipper:" row in search, and in the chat either the bird at the pond of an empty chat or the bird under the newest reply, where it dips while working. A page with nothing to show has one too: a page that isn't available, a search that found no app or metric, and an empty app, where it sits at the edge of a small pond. A query card in an outside chat app such as Claude signs its bottom right corner with a 16 px bird, which blinks and says "Made with Dipper" on hover. While a page opens, the bird dips above a warm loading line in the center of the available page. The mark is drawn in `packages/ui/src/client/brand/bird.tsx`: 32 px in the top bar, 48 px as the chat avatar, 16 px as the tab icon.
 
 ## Top bar
 
@@ -116,7 +116,7 @@ For finding and opening any app or hub, not for bulk changes.
 - Open an app filter to see its coverage and adjust its rule. Choose cards shows coverage in place; editors can change connections. Open a card’s filter icon to see its connected filters. Settings in edit mode control the shared label, multiple choice where available, default, required selection and lock. Reset removes the URL override and uses the displayed draft or published default; Clear explicitly requests no value. Stale overrides that conflict with a lock or required choice fall back to the saved default.
 - **Copy link** keeps the input values, hub filters, and the open tab.
 - **Back** undoes a change to the inputs or hub filters, whether the person made it or the agent did ([chat](chat.md#three-kinds-of-agent-action)), since each one changes the URL. Typing in a search box changes the URL in place, so it adds no step for each key.
-- Tiles, charts, and the date filter follow [apps](apps.md) and [datasets](datasets.md). The prototype's "Dashboard" stories set their look.
+- Tiles, charts, and the date filter follow [apps](apps.md) and [datasets](datasets.md).
 
 ## Metrics page and settings
 
@@ -190,4 +190,4 @@ The shared drafts of the model and the data stack ([edit lifecycle](edit-lifecyc
 
 ## Built from
 
-React and Vite on the small Node server ([architecture](../CONCEPT.md#architecture)), shadcn components, and one set of `--theme-*` tokens for the interface and charts. The token values come from the prototype's `src/styles/tokens.css`, and a test forbids hard-coded colors.
+React and Vite on the small Node server ([architecture](../CONCEPT.md#architecture)), shadcn components, and one set of `--theme-*` tokens for the interface and charts. The token values are in `packages/ui/src/client/tokens.css`, and a test forbids hard-coded colors.

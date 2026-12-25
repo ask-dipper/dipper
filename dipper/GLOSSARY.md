@@ -403,10 +403,6 @@ _Avoid_: ceiling, workspace limit
 **Speed**:
 How soon a Developer asks the provider to answer a conversation on local Codex: Standard, Fast (the provider’s priority service), or Ultrafast on the models that offer it where `DIPPER_ULTRAFAST` turns it on. It does not change the thinking level, switch models, or bypass usage caps.
 
-**Phrase**:
-A few exact ways to ask for one cheap thing, such as "dark mode", that Dipper settles itself with a read command and a fixed reply, without the AI model. Anything said another way goes to the AI model.
-_Avoid_: route, intent, shortcut, fast path
-
 **Command set**:
 Some command groups and the agent's rules for them, such as the app commands with the rules for changing an app. Each set is its own section of the prompt.
 _Avoid_: tool group, toolset
