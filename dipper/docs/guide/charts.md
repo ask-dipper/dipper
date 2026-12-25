@@ -64,8 +64,8 @@ On a dashboard, an editor can ask Dipper to draw more on a chart:
   chart’s axis. If the data has no value, the card says so.
 - **A forecast or marked dates:** “Add the forecast to this chart” or “Mark our
   stockouts on this chart.” These go on line, bar and area charts. The legend
-  says whether each one is **Governed** or **Analysis**, which means
-  [Python worked it out](analysis.md).
+  says whether each one is **Governed** or **Not governed**, which means
+  [Python worked it out](investigate-a-change.md).
 
 ## Troubleshooting
 

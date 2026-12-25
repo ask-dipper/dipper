@@ -30,8 +30,8 @@ interface DraftHeadingProps {
 const whoSees = (view: DraftView): string =>
   view.published
     ? "You’re looking at the draft. Viewers see the published app."
-    : view.app?.notebook === true
-      ? "A notebook isn’t published yet. Only its owner sees it."
+    : view.app?.analysis === true
+      ? "An analysis isn’t published yet. Only its owner sees it."
       : "This app isn’t published yet. Only editors see it.";
 
 /** How many changes the draft holds, and when and by whom the last was made, with no full stop. */
@@ -131,7 +131,7 @@ function DraftHeading(props: DraftHeadingProps): ReactNode {
           Review
         </Button>
         {toggle}
-        {view.can.edit && view.app?.notebook !== true ? (
+        {view.can.edit && view.app?.analysis !== true ? (
           <Publish view={view} actions={actions} onReview={review} />
         ) : null}
         {reviewing ? (

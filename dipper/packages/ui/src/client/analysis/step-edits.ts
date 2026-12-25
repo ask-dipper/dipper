@@ -1,4 +1,4 @@
-// The ops a hand edit of a notebook's step sends (concept/notebooks.md#editing-by-hand), the same
+// The ops a hand edit of an analysis's step sends (concept/analyses.md#editing-by-hand), the same
 // ones the agent sends.
 import {
   isDerived,

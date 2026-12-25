@@ -5,7 +5,7 @@ import {
   DatasetResult,
   DatasetSlice,
   SplitDimensionsResult,
-  isAnalysis,
+  isUngoverned,
   membersRead,
   AppId,
   Name,
@@ -62,7 +62,7 @@ const RunInput = Type.Object(
 export const datasetRun = defineCommand({
   name: "dataset.run",
   description:
-    "Runs one of an app's datasets with the person's input values, or the inputs' defaults. Dates resolve in the client's time zone, and the result names the periods it covers. While the date input is compared, every dataset that reads it stops at yesterday, and a dataset with compare: true also returns the period the compare names, kept apart from the current rows. A derived dataset with compare: true runs its SQL over each period, and so does one that reads a dataset with compare: true. Rows a Python function worked out come with analysis: say they are Analysis, never governed. In a notebook it runs nothing and gives the rows the person's last notebook.run returned, with when that was.",
+    "Runs one of an app's datasets with the person's input values, or the inputs' defaults. Dates resolve in the client's time zone, and the result names the periods it covers. While the date input is compared, every dataset that reads it stops at yesterday, and a dataset with compare: true also returns the period the compare names, kept apart from the current rows. A derived dataset with compare: true runs its SQL over each period, and so does one that reads a dataset with compare: true. Rows a Python function worked out come with ungoverned: say they aren't governed. In an analysis it runs nothing and gives the rows the person's last analysis.run returned, with when that was.",
   guidance:
     "Use it to read the numbers behind a component of an app, with the input values on the page, such as when the person asks about what they are looking at.",
   input: RunInput,
@@ -76,7 +76,7 @@ export const datasetRun = defineCommand({
       throw new CommandError("invalid_input", "Choose either sparkline or splitBy, not both.");
     }
     const app = await appToRead(context, input.app, input.draft);
-    if (app.notebook === true) {
+    if (app.analysis === true) {
       return { result: await stepResult(context, app, input), asOf: null };
     }
     const extraMembers = [
@@ -111,7 +111,7 @@ async function stepResult(
   if (input.sparkline === true || input.splitBy !== undefined || input.slice !== undefined) {
     throw new CommandError(
       "invalid_input",
-      "A notebook's step gives only the rows its last run returned. Add a step that splits them.",
+      "An analysis's step gives only the rows its last run returned. Add a step that splits them.",
     );
   }
   const { dataset, draft } = input;
@@ -189,7 +189,7 @@ async function openExport(
   context: Context,
 ): Promise<DatasetDownload> {
   const app = await appToRead(context, input.app, input.draft);
-  const asOf = app.notebook === true ? null : await datasetCoverage(context, app, input.dataset);
+  const asOf = app.analysis === true ? null : await datasetCoverage(context, app, input.dataset);
   const inputs = await inputsIn(context, app, input);
   const { dataset, draft } = input;
   const request = { app, dataset, inputs, draft };
@@ -197,7 +197,7 @@ async function openExport(
   const pieces = await openDatasetCsv(read.context, request);
   return {
     // Whoever opens the file later still sees that its numbers aren't governed.
-    filename: `${input.app}-${dataset}${isAnalysis(app.datasets ?? {}, dataset) ? "-analysis" : ""}.csv`,
+    filename: `${input.app}-${dataset}${isUngoverned(app.datasets ?? {}, dataset) ? "-not-governed" : ""}.csv`,
     pieces,
     get asOf() {
       return read.asOf;

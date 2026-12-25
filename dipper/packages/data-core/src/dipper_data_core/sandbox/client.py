@@ -4,7 +4,7 @@
 `dipper.query` reads rows through query.run. With `show=True`, Dipper also puts its own copy of the
 rows in the run's result, where they stay governed. `dipper.function` returns a saved function, or
 one Dipper ships, to call in the same run (concept/functions.md). `dipper.answer` sets the run's
-answer: text, and at most one table, which the chat shows labeled Analysis.
+answer: text, and at most one table, which the chat shows labeled Not governed.
 """
 
 import math

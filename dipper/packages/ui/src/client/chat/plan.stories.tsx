@@ -103,8 +103,8 @@ export const Failed: Story = {
   },
 };
 
-/** A long analysis plans the same way. */
-export const Analysis: Story = {
+/** A long investigation plans the same way. */
+export const Investigation: Story = {
   args: {
     plan: {
       title: "Why repeat orders fell in October",

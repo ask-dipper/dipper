@@ -1,4 +1,4 @@
-// A notebook's page (concept/notebooks.md): its draft's steps, with Run all in its heading. Notebooks
+// An analysis's page (concept/analyses.md): its draft's steps, with Run all in its heading. Analyses
 // aren't published yet, so there is only ever a draft to show.
 import type { App } from "@dipper/core/browser";
 import { LoaderCircleIcon, PlayIcon } from "lucide-react";
@@ -9,16 +9,16 @@ import { AppView } from "../../app-view/app-view.tsx";
 import { draftReads } from "../../drafts/draft-reads.ts";
 import { PageHeading } from "../../drafts/heading.tsx";
 import type { DraftOnPage } from "../../drafts/use-draft.ts";
-import { withEveryStep } from "../../notebook/steps.ts";
-import { RunsProvider, useNotebookRuns, type Runs } from "../../notebook/use-runs.ts";
+import { withEveryStep } from "../../analysis/steps.ts";
+import { RunsProvider, useAnalysisRuns, type Runs } from "../../analysis/use-runs.ts";
 import type { Setting } from "../../states/opening.tsx";
 
-interface NotebookPageProps extends Setting {
+interface AnalysisPageProps extends Setting {
   readonly app: App;
   readonly draft: DraftOnPage;
   readonly title: string;
   readonly heading: ReactNode;
-  readonly api: AppApi & Pick<Api, "runNotebook">;
+  readonly api: AppApi & Pick<Api, "runAnalysis">;
 }
 
 function RunAll({ running, run }: Runs): ReactNode {
@@ -37,15 +37,15 @@ function RunAll({ running, run }: Runs): ReactNode {
   );
 }
 
-export function NotebookPage(props: NotebookPageProps): ReactNode {
+export function AnalysisPage(props: AnalysisPageProps): ReactNode {
   const { app, draft, title, heading, api, ...page } = props;
   const { view, actions } = draft;
   const reads = useMemo(() => draftReads(api), [api]);
-  const { api: read, runs } = useNotebookRuns({
+  const { api: read, runs } = useAnalysisRuns({
     app: app.id,
     draft,
     reads,
-    runNotebook: api.runNotebook,
+    runAnalysis: api.runAnalysis,
   });
   const shown = useMemo(() => withEveryStep(app), [app]);
   const hasSteps = Object.keys(app.datasets ?? {}).length > 0;

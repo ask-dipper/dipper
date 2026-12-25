@@ -19,10 +19,10 @@ const chart = (id: string, dataset: string, y: number): Component => ({
   at: { x: 0, y, w: 12, h: 12 },
 });
 
-const notebook = (datasets: App["datasets"], layout: Component[]): App => ({
+const analysis = (datasets: App["datasets"], layout: Component[]): App => ({
   id: "refunds",
   title: "Refunds",
-  notebook: true,
+  analysis: true,
   ...(datasets === undefined ? {} : { datasets }),
   layout,
 });
@@ -36,7 +36,7 @@ const names = (app: App) =>
 
 describe("stepsOf", () => {
   it("follows the page from top to bottom, each step after those it reads", () => {
-    const app = notebook({ raw: RAW, total: over("raw"), unused: RAW }, [
+    const app = analysis({ raw: RAW, total: over("raw"), unused: RAW }, [
       note("caveat", 40),
       chart("total_table", "total", 10),
       note("answer", 0),
@@ -51,7 +51,7 @@ describe("stepsOf", () => {
   });
 
   it("puts a step nothing shows after the one declared before it, above the text that follows", () => {
-    const app = notebook({ start: RAW, raw: RAW, more: RAW }, [
+    const app = analysis({ start: RAW, raw: RAW, more: RAW }, [
       note("answer", 0),
       chart("raw_table", "raw", 4),
       note("caveat", 20),
@@ -62,12 +62,12 @@ describe("stepsOf", () => {
   });
 
   it("puts every component of a dataset in its one step", () => {
-    const app = notebook({ raw: RAW }, [chart("first", "raw", 0), chart("second", "raw", 20)]);
+    const app = analysis({ raw: RAW }, [chart("first", "raw", 0), chart("second", "raw", 20)]);
     expect(names(app)).toEqual(["raw: first, second"]);
   });
 
   it("gives the page a component to read each step by, and the same steps again", () => {
-    const app = notebook({ raw: RAW, total: over("raw"), unused: RAW }, [
+    const app = analysis({ raw: RAW, total: over("raw"), unused: RAW }, [
       note("answer", 0),
       chart("total_table", "total", 10),
     ]);

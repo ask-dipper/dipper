@@ -102,7 +102,7 @@ export function AnswerMenu(props: AnswerMenuProps): ReactNode {
   const { answer, callId, png: drawing, ...rest } = props;
   const { png, addToApp } = useAnswerTools();
   const [adding, setAdding] = useState(false);
-  // A verified answer is in an app already. An Analysis result is not an app dataset.
+  // A verified answer is in an app already. What a function worked out is not an app dataset.
   const add = answer.source === undefined && answer.analysis === undefined ? addToApp : undefined;
   const onAdd = (): void => {
     setAdding(true);

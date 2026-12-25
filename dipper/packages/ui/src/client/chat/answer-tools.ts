@@ -37,8 +37,8 @@ export interface AnswerTools {
   readonly addToApp?: AddToApp | undefined;
   /** Whether the person may write skills, and so save an answer's steps as one. */
   readonly writesSkills?: boolean | undefined;
-  /** Whether the person can make a notebook, which only developers can. */
-  readonly makesNotebooks?: boolean | undefined;
+  /** Whether the person can make an analysis, which only developers can. */
+  readonly makesAnalyses?: boolean | undefined;
 }
 
 export const PLAIN_LOOK: Look = {

@@ -1,4 +1,4 @@
-// A notebook's steps, as its page lists them (concept/notebooks.md#steps): its text and datasets in
+// An analysis's steps, as its page lists them (concept/analyses.md#steps): its text and datasets in
 // the order it lays its components out, each dataset with the components that show it, after the
 // datasets it reads.
 import {
@@ -111,7 +111,7 @@ export function rowBefore(steps: readonly Step[], index: number): number {
 }
 
 /**
- * The notebook with a table for each step nothing shows, so the page reads every step's rows. Each
+ * The analysis with a table for each step nothing shows, so the page reads every step's rows. Each
  * takes the row of what comes after it, so the steps keep their order.
  */
 export function withEveryStep(app: App): App {

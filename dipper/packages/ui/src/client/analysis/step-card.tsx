@@ -1,4 +1,4 @@
-// One step of a notebook (concept/notebooks.md): what it runs, when it last ran for this person,
+// One step of an analysis (concept/analyses.md): what it runs, when it last ran for this person,
 // and the components that show its rows. The person changes each in place.
 import { isDerived, isPython, type Component } from "@dipper/core/browser";
 import {
@@ -190,7 +190,7 @@ function ShowAs({ step, steps, runs }: StepProps & { readonly steps: readonly St
   );
 }
 
-/** Under a table's rows: the Analysis label, and room for a bar to scroll a wide one. */
+/** Under a table's rows: the Not governed label, and room for a bar to scroll a wide one. */
 const UNDER_ROWS = 48;
 
 /** The component's height on the page, or less for a table whose few rows wouldn't fill it. */

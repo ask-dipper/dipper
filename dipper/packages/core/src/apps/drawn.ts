@@ -42,10 +42,10 @@ import {
   readsDataset,
   type DatasetResult,
   type Settled,
-  isAnalysis,
+  isUngoverned,
 } from "@dipper/contracts";
 import { figuresOf, kpiChange } from "./check-figures.ts";
-import { analysisOf, extrasOf, problemOr, type DrawReads, type Loaded } from "./draw-reads.ts";
+import { ungovernedOf, extrasOf, problemOr, type DrawReads, type Loaded } from "./draw-reads.ts";
 import type { LoadedLayer } from "./charts/layers.ts";
 import { drawDriverTree } from "./drawn-tree.ts";
 import { cardReads } from "./filter-sources.ts";
@@ -481,9 +481,9 @@ async function marked(
 ): Promise<Drawn> {
   const worked = cardReads(component)
     .map(({ name }) => name)
-    .filter((name) => isAnalysis(app.datasets ?? {}, name));
-  const analysis = await analysisOf(worked, load);
-  return analysis === undefined ? drawn : { ...drawn, analysis };
+    .filter((name) => isUngoverned(app.datasets ?? {}, name));
+  const ungoverned = await ungovernedOf(worked, load);
+  return ungoverned === undefined ? drawn : { ...drawn, ungoverned };
 }
 
 /** What each component would show, in the order asked for. */

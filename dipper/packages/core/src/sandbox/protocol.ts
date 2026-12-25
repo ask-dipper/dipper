@@ -2,6 +2,7 @@
 // line, each way, over the container's standard input and output. Dipper sends the script, then
 // one reply per call; the run sends calls, then one last line saying how it went. The Python side
 // is dipper_data_core.sandbox.pipe.
+import { NotGoverned } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import { Cell, QueryResult } from "../cube/schema.ts";
 import { strict } from "../strict.ts";
@@ -67,12 +68,12 @@ export const ShownQuery = Type.Object(
 export type ShownQuery = Static<typeof ShownQuery>;
 
 /**
- * What code.run returns (concept/sandbox.md#the-sandbox). What the script printed and answered is
- * Analysis, never governed. Only the queries it showed are.
+ * What code.run returns (concept/sandbox.md#the-sandbox). What the script printed and answered
+ * isn't governed. Only the queries it showed are.
  */
 export const CodeResult = Type.Object(
   {
-    label: Type.Literal("Analysis"),
+    label: NotGoverned,
     /** What the script printed. */
     printed: Type.String(),
     /** The script's answer, from dipper.answer. */

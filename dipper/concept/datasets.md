@@ -22,7 +22,7 @@ A dataset and a query can both name **segments**: filters saved in the Cube mode
 - **Compared date ranges**: `compareDateRange` on a time dimension runs the query once per range, such as this month, last month, and the same month last year. Dipper stacks the results into one table with a `compareDateRange` column naming each row's range, and the 10,000-row limit applies to the whole table.
 - **SQL over the rows**: `sql` runs one `SELECT` over the query's rows, as the table `result`, for rounding, ranks, running totals, moving averages, shares of a total, and math across metrics. It runs like a [derived dataset](#derived-datasets), in its own locked-down DuckDB, and sees only the rows Cube returned, so the definitions of the metrics stay in Cube. When Cube's rows pass the 1,000,000 rows SQL reads ([row limits](#row-limits)), Dipper refuses the SQL instead of computing over part of the data. A column the SQL leaves under its own name keeps its title and format.
 
-A chat can [chart these saved results](chat.md#answers) as Analysis without running the query again. This does not make the results app datasets or let a person add the chart to an app.
+A chat can [chart these saved results](chat.md#answers) without running the query again. This does not make the results app datasets or let a person add the chart to an app.
 
 ## Derived datasets
 
@@ -55,7 +55,7 @@ datasets:
 
 - **It never queries Cube itself.** Access, filters, and dates keep one path. A function that reads for itself with `dipper.query` or `dipper.call` is refused, and so is one that isn't published. An app's draft may use function drafts its reader can see.
 - **It gets rows as `function.run` reads them:** every row up to 200,000, masked the same way, with no added zeros, no unfinished periods, and a refusal for a missing one ([time series](functions.md#time-series)). That holds when SQL sits in between too, though the page's own copy of that SQL keeps its zeros and its unfinished week.
-- **Its rows are Analysis, never governed,** and so are those of SQL over them. The card says so in its title bar, which opens the function's warnings, as do AI summaries, `dataset.run`, `app.check`, and the CSV's file name. A card pinned to Home keeps the label. A Home badge has no room for it, so it may not read one.
+- **Its rows aren't governed,** and so are those of SQL over them. The card says so in its title bar, which opens the function's warnings, as do AI summaries, `dataset.run`, `app.check`, and the CSV's file name. A card pinned to Home keeps the label. A Home badge has no room for it, so it may not read one.
 - **An app has at most 8,** so what one page starts fits in one person's line. Opening a page with rows and arguments that already ran starts nothing ([a run](functions.md#a-run)).
 - **It needs the [code sandbox](sandbox.md).** Without one, the app can't be published.
 

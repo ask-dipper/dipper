@@ -86,7 +86,7 @@ export const WorkedOut: Story = {
       state: "loaded",
       value: {
         ...TOTALS,
-        analysis: { label: "Analysis", warnings: ["Unfinished periods were left out."] },
+        ungoverned: { warnings: ["Unfinished periods were left out."] },
       },
     },
   },

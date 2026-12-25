@@ -224,7 +224,7 @@ A staging, intermediate, or mart model reads either with `ref()`. Both are alrea
 
 The same path is meant to grow into a whole new pipe drafted from the chat, as MotherDuck's Flights do with an agent and a script: a source's loader, its staging, the marts on it, the cube, and the load's schedule, each a draft checked by a job in Dipper Connectors and published as the person. Three decisions keep that open:
 
-- **Dipper writes files and Dagster runs them.** A loader is files too, run by a job Dipper starts. Dipper's own [sandbox](sandbox.md) runs analysis and scripts that call commands, never a loader.
+- **Dipper writes files and Dagster runs them.** A loader is files too, run by a job Dipper starts. Dipper's own [sandbox](sandbox.md) runs functions and scripts that call commands, never a loader.
 - **Every layer checks in a scratch place before publish.** For a loader, that is a run into a scratch schema with a cap on rows and time.
 - **Secrets never pass through the agent.** A source's key is entered in a form whose value goes only to Dipper Connectors' settings folder, one JSON file per system, as the client's other secrets stay out of conversations ([hosting](hosting.md#local-stack)). The key form, a loader's check job, and the rest are in [connectors](connectors.md#adding-an-api-source).
 

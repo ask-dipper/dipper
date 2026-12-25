@@ -67,7 +67,7 @@ const DATASET_SUMMARIES: Readonly<Record<string, string>> = {
   cube: "Query Cube measures, dimensions, segments, timeDimension, filters, and compare.",
   derived: "DuckDB SQL SELECT over earlier datasets in the same app.",
   function:
-    "A saved Python function's rows, such as a forecast, given earlier datasets in the same app. They are Analysis, never governed, and the page says so. It needs the code sandbox, and the app publishes once the function is published. An app has at most 8.",
+    "A saved Python function's rows, such as a forecast, given earlier datasets in the same app. They aren't governed, and the page says so. It needs the code sandbox, and the app publishes once the function is published. An app has at most 8.",
 };
 
 const INPUT_SUMMARIES: Readonly<Record<string, string>> = {

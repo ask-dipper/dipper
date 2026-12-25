@@ -92,7 +92,7 @@ Both reach you in your [Inbox](inbox.md), alongside approval requests.
 ## Reuse and explain your work
 
 Check **Apps** for dashboards your team already uses. Type `/` in chat to
-find [skills](skills.md) that repeat a familiar analysis. When a number needs
+find [skills](skills.md) that repeat a familiar job. When a number needs
 extra explanation, like a flash sale, [record an event](events.md).
 
 ## See where your data comes from

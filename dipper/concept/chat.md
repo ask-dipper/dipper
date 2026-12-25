@@ -73,7 +73,7 @@ Under the newest reply, once it has ended and has shown a chart, a table, or a n
 
 - **Alert me** sends "Alert me when this changes. Ask me what to watch for."
 - **Repeat this…** sends "Run this again on a schedule. Ask me how often." It names no cadence: the agent asks, as for any [routine](routines.md).
-- **Keep as a notebook**, for developers, sends "Keep this as a notebook I can rerun." The agent rebuilds the answer's queries and scripts as a [notebook](notebooks.md)'s steps, runs them and checks them against the answer.
+- **Keep as an analysis**, for developers, sends "Keep this as an analysis I can rerun." The agent rebuilds the answer's queries and scripts as the steps of an [analysis](analyses.md), runs them and checks them against the answer.
 - **Save as a skill**, for admins and developers, who write [skills](skills.md#who-writes-them), sends "Save this as a skill."
 - Which buttons show is a rule on the conversation and the person's role. No AI model chooses them. Add to app stays in the answer's "⋯" menu.
 
@@ -85,8 +85,8 @@ A Sankey answer needs a modeled dataset of observed adjacent transitions, not ju
 - A table in an answer, or a chart viewed as a table, is as tall as its rows, up to 320 pixels, and its rows scroll past that, so a table of two rows leaves no empty space under them.
 - A [shared custom component](custom-components.md#sharing-one) can draw an answer when no built-in one fits. The menu then ends with "Custom component", as its card does in an app.
 - The menu holds Add to app, View as table, and Download (CSV or PNG). Thumbs up and down sit under the agent's reply. The card has no Expand button: the panel's makes the chat a full page.
-- Results from a [function](functions.md#result) carry an Analysis label.
-- “Show that as a chart” or “as a table” can draw the rows from an earlier query, function's table, script result, or calculated table in the same conversation. A calculated chart or table is labeled Analysis. A table shows an earlier result's own rows, never rows the agent typed, and may be empty. It keeps the numbers, dates, filters, and level of detail as they were; it does not run the analysis again. If the exact rows are not known or a chart would hide values, the agent says so. The selected group and the broader population remain separate and named, with distinct lines or side-by-side bars. These charts stay in the chat and cannot be added to an app.
+- Results from a [function](functions.md#result) carry a Not governed label.
+- “Show that as a chart” or “as a table” can draw the rows from an earlier query, function's table, script result, or calculated table in the same conversation. A calculated chart or table is labeled Not governed. A table shows an earlier result's own rows, never rows the agent typed, and may be empty. It keeps the numbers, dates, filters, and level of detail as they were; it does not run the calculation again. If the exact rows are not known or a chart would hide values, the agent says so. The selected group and the broader population remain separate and named, with distinct lines or side-by-side bars. These charts stay in the chat and cannot be added to an app.
 - "Add to app" asks which app (or a new one), adds the dataset and component to that app's draft, and opens the draft with the new component highlighted. It is named differently from pinning on the home page so the two don't get confused.
 - **Questions about the data.** The agent answers directly without searching dashboards first. When the person asks about a dashboard or one of its charts, the agent can read the underlying dataset with the page’s filters.
 
@@ -151,7 +151,7 @@ ask({
 
 ## Plans
 
-Most asks are one question and one chart. A longer job, such as bringing in a new source or an analysis that takes several queries, runs over many steps and often several messages, and the person can't tell where it stands. For those the agent writes a plan: the job's steps as a checklist in the chat, which it keeps current.
+Most asks are one question and one chart. A longer job, such as bringing in a new source or a question that takes several queries, runs over many steps and often several messages, and the person can't tell where it stands. For those the agent writes a plan: the job's steps as a checklist in the chat, which it keeps current.
 
 ```ts
 plan({
@@ -164,7 +164,7 @@ plan({
 })
 ```
 
-- **Only for a job of three or more steps.** The tool refuses a shorter plan, and its description, which holds everything the agent is told about plans, says never to plan one question, one chart, or one change. A long analysis plans the same way a pipeline does.
+- **Only for a job of three or more steps.** The tool refuses a shorter plan, and its description, which holds everything the agent is told about plans, says never to plan one question, one chart, or one change. A long investigation plans the same way a pipeline does.
 - **Each call replaces the plan.** The agent sends every step each time: before the first step, and whenever one starts, ends, fails, or starts waiting on the person.
 - **Five states,** each shown by an icon and, where the icon isn't enough, in words: not started, in progress, done, "Didn't work", and "Waiting on you" for a step that needs the person, such as a key to enter, a choice, or a write to allow. A failed step stays in the plan with the later steps not started.
 - **A step that is a real run takes its state from the run.** A step that is one load, build, or check names its run. Dipper reads the run as the person with `run.get` ([data stack](data-stack.md#runs)) and sets the step from it, whatever the agent wrote: in progress while the run is queued or running, done once it succeeded, and failed when it failed or was canceled. A run that succeeded leaves a step the agent marked failed as failed, as when a load ran but brought the wrong rows. The agent is told what changed. A run Dagster doesn't have is refused, and where the run can't be read, as with no Dagster set up, the agent's word stands.
@@ -276,7 +276,7 @@ Everything the chat panel does with a conversation is a `conversation.*` command
 - If the AI model fails, Dipper retries and says the model is busy. If it still fails, the chat shows the problem. Try again resends the last message when that is what can be retried. Retrying a failed send does not post it twice. If submitting a choice or permission fails, the form asks the person to submit it again instead.
 - A run also stops when the agent has asked questions and is waiting for answers, and after 25 turns, when the chat says it stopped after many steps and suggests asking again or narrowing the question.
 - **No promises at the end of a turn.** The agent doesn't end a reply on work it says it will do next, such as "I'll check the dependencies, then remove the fields". It does the work in the same run. It ends a run only with the job done, a question or a write only the person can answer, or a [followed run](#a-followed-run) still going.
-- **View activity.** Under each reply, a folded "View activity · 3 steps" lists what the agent did in plain words ("Queried the data", "Compared two periods", "Read a skill"), one line per command, and holds each Analysis result's card. It names commands only, never their inputs or results, and a command with no words of its own shows by its name, so nothing the agent did is hidden. A `plan` call is the one exception: the [plan](#plans) shows it.
+- **View activity.** Under each reply, a folded "View activity · 3 steps" lists what the agent did in plain words ("Queried the data", "Compared two periods", "Read a skill"), one line per command, and holds each function's result card. It names commands only, never their inputs or results, and a command with no words of its own shows by its name, so nothing the agent did is hidden. A `plan` call is the one exception: the [plan](#plans) shows it.
 
 ### A followed run
 

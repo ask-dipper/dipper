@@ -66,7 +66,7 @@ function keyFormOf(blocks: readonly string[]): { keyForm?: KeyForm } {
 
 function analysisOf(tool: string, blocks: readonly string[]): { analysis?: FunctionResult } {
   const found =
-    tableKindOf(tool) === "analysis" ? resultIn(blocks, fits(FunctionResult)) : undefined;
+    tableKindOf(tool) === "function" ? resultIn(blocks, fits(FunctionResult)) : undefined;
   return found === undefined ? {} : { analysis: found.result };
 }
 
@@ -120,7 +120,7 @@ export function chartTableOf(
   if (kind === "code") {
     return codeTable(blocks, shown);
   }
-  if (kind === "analysis") {
+  if (kind === "function") {
     return functionTable(blocks, shown);
   }
   if (shown !== undefined) {
@@ -224,7 +224,7 @@ function planOf(tool: string, blocks: readonly string[]): { plan?: Plan } {
 }
 
 /**
- * What the chat keeps of a successful call's result: an Analysis result, a code run's script and
+ * What the chat keeps of a successful call's result: a function's result, a code run's script and
  * result with the queries it showed, an answer shown, a query's rows, a new metric's, segment's, or cube's preview, a
  * source's key form, or the agent's plan.
  */

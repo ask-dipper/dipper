@@ -1,5 +1,6 @@
 // Saved Python functions (concept/functions.md): what they are called, what a run takes and
 // returns, and a draft of one.
+import { NotGoverned } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import { QueryInput, QueryResult } from "../cube/schema.ts";
 import { draftBody } from "../drafts/schemas.ts";
@@ -66,10 +67,10 @@ export type FunctionRunInput = Static<typeof FunctionRunInput>;
 /** Beside anything an AI model wrote part of, wherever it is shown. */
 export const AI_NOTE = "AI wrote part of this. Check it before relying on it.";
 
-/** What function.run and ai.ask return. It is Analysis: worked out from governed rows, not governed itself. */
+/** What function.run and ai.ask return. It is worked out from governed rows, and not governed itself. */
 export const FunctionResult = Type.Object(
   {
-    label: Type.Literal("Analysis"),
+    label: NotGoverned,
     function: Type.String(),
     draft: Type.Optional(Type.Literal(true)),
     ai: Type.Optional(Type.Literal(true, { description: "An AI model wrote part of it." })),

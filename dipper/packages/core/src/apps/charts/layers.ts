@@ -4,7 +4,7 @@
 import {
   columnLabel,
   formatCell,
-  isAnalysis,
+  isUngoverned,
   namedColumn,
   type App,
   type Column,
@@ -30,7 +30,7 @@ export type LayerRead = Pick<DatasetResult, "columns" | "current"> | { readonly 
 /** A layer with its data, once that has been read. */
 export interface LoadedLayer {
   readonly layer: Layer;
-  readonly analysis: boolean;
+  readonly ungoverned: boolean;
   readonly read: LayerRead;
 }
 
@@ -43,7 +43,7 @@ export function loadedLayers(
   return layers.flatMap((layer) => {
     const dataset = layer.dataset ?? own;
     const read = readOf(dataset);
-    return read === undefined ? [] : [{ layer, analysis: isAnalysis(datasets, dataset), read }];
+    return read === undefined ? [] : [{ layer, ungoverned: isUngoverned(datasets, dataset), read }];
   });
 }
 
@@ -184,7 +184,7 @@ function sourceOf({ layer, read }: LoadedLayer, data: ChartData): Source | strin
 }
 
 function placed(loaded: LoadedLayer, index: number, data: ChartData): Placed {
-  const { layer, analysis } = loaded;
+  const { layer, ungoverned } = loaded;
   const { label, line, band, markers } = layer;
   const source = sourceOf(loaded, data);
   if (typeof source === "string") {
@@ -199,7 +199,7 @@ function placed(loaded: LoadedLayer, index: number, data: ChartData): Placed {
   const marked = markersOf(rows, at.name, columns.get(markers ?? ""));
   return {
     drawn: {
-      ...{ key, label, analysis, color: colorOf(layer, data.series) },
+      ...{ key, label, ungoverned, color: colorOf(layer, data.series) },
       ...writtenAs(columns.get(line ?? band?.low ?? ""), first),
       line: line !== undefined,
       band: band !== undefined,

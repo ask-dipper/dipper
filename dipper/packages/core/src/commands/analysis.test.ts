@@ -1,4 +1,4 @@
-// Tests for notebooks (concept/notebooks.md): who may use one, what its steps may be, and that a
+// Tests for analyses (concept/analyses.md): who may use one, what its steps may be, and that a
 // step runs only when asked and then shows the person what it returned.
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -51,10 +51,10 @@ async function call(name: string, input: object, more: Partial<Context> = {}, em
 }
 
 const create = async (email = DEV) =>
-  call("app.create", { app: APP, title: "Refund check", notebook: true }, {}, email);
+  call("app.create", { app: APP, title: "Refund check", analysis: true }, {}, email);
 const edit = async (...ops: object[]) => call("app.edit", { app: APP, ops });
 const run = async (step?: string, more: Partial<Context> = {}) =>
-  call("notebook.run", { app: APP, draft: true, ...(step === undefined ? {} : { step }) }, more);
+  call("analysis.run", { app: APP, draft: true, ...(step === undefined ? {} : { step }) }, more);
 const read = async (dataset: string, more: Partial<Context> = {}, email = DEV) =>
   call("dataset.run", { app: APP, dataset, draft: true }, more, email);
 
@@ -76,7 +76,7 @@ const refused = (pattern: RegExp) => ({ ok: false, error: { message: matching(pa
 beforeEach(async () => {
   repo = await draftsRepo(fake.cube);
   customState = memoryCustomState();
-  cubeDrafts = await mkdtemp(join(tmpdir(), "dipper-notebook-"));
+  cubeDrafts = await mkdtemp(join(tmpdir(), "dipper-analysis-"));
   clock = Date.parse("2026-11-11T17:00:00Z");
   received = [];
   fake.draftMembers.set("everyone", [
@@ -85,10 +85,10 @@ beforeEach(async () => {
   ]);
 });
 
-describe("making a notebook", () => {
+describe("making an analysis", () => {
   it("is for developers, and nobody else opens one", async () => {
     expect(await create(EDITOR)).toMatchObject(refused(/Only developers/));
-    expect(await create()).toMatchObject({ ok: true, result: { app: { notebook: true } } });
+    expect(await create()).toMatchObject({ ok: true, result: { app: { analysis: true } } });
     // Maya is an admin, who sees every other app, but not a developer.
     expect(await call("app.draft.get", { app: APP }, {}, "maya@acme.com")).toMatchObject({
       ok: false,
@@ -98,14 +98,14 @@ describe("making a notebook", () => {
 
   it("keeps warehouse and Python steps out of a dashboard", async () => {
     const change = { app: "sales", ops: [add("refunds", RAW)] };
-    expect(await call("app.edit", change)).toMatchObject(refused(/only a notebook can have/));
+    expect(await call("app.edit", change)).toMatchObject(refused(/only an analysis can have/));
   });
 
   it("takes no inputs, and no card that asks Cube for more", async () => {
     await create();
     const input = { type: "number", label: "Weeks" };
     expect(await edit({ op: "input.add", name: "weeks", input })).toMatchObject(
-      refused(/A notebook has no inputs/),
+      refused(/An analysis has no inputs/),
     );
     const totals = add("totals", { measures: ["orders.count"] });
     const card = { id: "orders", type: "kpi", dataset: "totals", field: "orders.count" };
@@ -138,7 +138,7 @@ describe("making a notebook", () => {
   });
 });
 
-describe("notebook.run", () => {
+describe("analysis.run", () => {
   beforeEach(async () => {
     await create();
     await edit(add("refunds", RAW), add("late", LATE), add("clean", CLEAN));
@@ -160,7 +160,7 @@ describe("notebook.run", () => {
       asOf: null,
       result: {
         current: { rows: [{ total: 4 }], truncated: false },
-        analysis: { label: "Analysis" },
+        ungoverned: { warnings: [] },
         ran: { at: "2026-11-11T17:00:04.000Z", changed: false },
       },
     });
@@ -195,7 +195,7 @@ describe("notebook.run", () => {
     ]);
     expect(await read("clean")).toMatchObject({
       ok: true,
-      result: { current: { rows: [{ change_per_period: 3 }] }, analysis: { label: "Analysis" } },
+      result: { current: { rows: [{ change_per_period: 3 }] }, ungoverned: { warnings: [] } },
     });
   });
 
@@ -251,7 +251,7 @@ describe("notebook.run", () => {
     const asked = { app: APP, dataset: "refunds", draft: true };
     expect(await call("export.dataset", asked)).toMatchObject({
       ok: true,
-      result: { filename: "refund-check-refunds-analysis.csv", csv: matching(/late,4/) },
+      result: { filename: "refund-check-refunds-not-governed.csv", csv: matching(/late,4/) },
     });
     expect(await call("dataset.run", { ...asked, sparkline: true })).toMatchObject(
       refused(/only the rows its last run returned/),
