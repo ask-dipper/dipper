@@ -2,22 +2,19 @@
 // and what changes (concept/access.md#changing-people-and-groups). Each change commits as the
 // person and takes effect on the next request.
 import { listed, fieldsOf } from "@dipper/core";
-import { always, type Fields, type Worded, type Wording } from "./approval.ts";
+import { always, textsOf, type Fields, type Worded, type Wording } from "./approval.ts";
 
 const COMMITS = "Dipper commits the change to access.yaml as you. Takes effect straight away.";
 
 /** What Dipper says when a change gives people pii, which shows customer names and emails. */
 const PII = "They will see customer names and emails everywhere in Dipper.";
 
-const emailsOf = (value: unknown): string[] =>
-  Array.isArray(value) ? value.filter((each) => typeof each === "string") : [];
-
 const sentences = (...parts: (string | undefined)[]): string =>
   [...parts.filter((part) => part !== undefined && part !== ""), COMMITS].join(" ");
 
 function createWording(input: unknown): Wording {
   const fields = fieldsOf(input);
-  const people = emailsOf(fields.get("people"));
+  const people = textsOf(fields.get("people"));
   return {
     question: `Add the group ${String(fields.get("group"))}?`,
     allowing: sentences(
@@ -39,8 +36,8 @@ const describing =
 
 /** "a@x.com and the group finance", from a scope command's people and groups. */
 function holdersOf(fields: Fields): string {
-  const groups = emailsOf(fields.get("groups")).map((group) => `the group ${group}`);
-  return listed([...emailsOf(fields.get("people")), ...groups]);
+  const groups = textsOf(fields.get("groups")).map((group) => `the group ${group}`);
+  return listed([...textsOf(fields.get("people")), ...groups]);
 }
 
 function scopeCreateWording(input: unknown): Wording {
@@ -60,9 +57,7 @@ function scopeGiveWording(input: unknown): Wording {
   const fields = fieldsOf(input);
   const scope = String(fields.get("scope"));
   const everyone =
-    emailsOf(fields.get("groups")).length > 0
-      ? "Everyone in a group that carries it holds it."
-      : "";
+    textsOf(fields.get("groups")).length > 0 ? "Everyone in a group that carries it holds it." : "";
   return {
     question: `Give ${scope} to ${holdersOf(fields)}?`,
     allowing: sentences(everyone, scope === "pii" ? PII : undefined),
@@ -94,8 +89,8 @@ const article = (role: unknown): string => (role === "editor" ? "an" : "a");
 function personAddWording(input: unknown): Wording {
   const fields = fieldsOf(input);
   const role = fields.get("role");
-  const groups = emailsOf(fields.get("groups"));
-  const scopes = emailsOf(fields.get("scopes"));
+  const groups = textsOf(fields.get("groups"));
+  const scopes = textsOf(fields.get("scopes"));
   return {
     question: `Let ${String(fields.get("email"))} sign in to Dipper as ${article(role)} ${String(role)}${fields.get("admin") === true ? " and an admin" : ""}?`,
     allowing: sentences(
@@ -130,12 +125,12 @@ const WORDINGS: Readonly<Record<string, Worded>> = {
   "group.describe": describing("group"),
   "group.add_people": always(
     (fields) =>
-      `Add ${listed(emailsOf(fields.get("people")))} to the group ${String(fields.get("group"))}?`,
+      `Add ${listed(textsOf(fields.get("people")))} to the group ${String(fields.get("group"))}?`,
     sentences(),
   ),
   "group.remove_people": always(
     (fields) =>
-      `Remove ${listed(emailsOf(fields.get("people")))} from the group ${String(fields.get("group"))}?`,
+      `Remove ${listed(textsOf(fields.get("people")))} from the group ${String(fields.get("group"))}?`,
     sentences(),
   ),
   "group.rename": always(

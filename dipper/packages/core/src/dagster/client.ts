@@ -207,7 +207,7 @@ export interface DagsterPorts {
   readonly dbtChecks: DbtChecks;
   /** Starts and reads pipe drafts' checks for draft.check. */
   readonly pipeChecks: PipeChecks;
-  /** Runs Dipper Connectors' lookup jobs for source.table.options. */
+  /** Runs the jobs that only read a source, for source.table.options and source.table.key.check. */
   readonly lookups: Lookups;
   /** Starts Dipper Connectors' jobs that delete by name. */
   readonly drops: Drops;

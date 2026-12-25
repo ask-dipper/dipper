@@ -27,6 +27,10 @@ export const always =
   (question: (fields: Fields) => string, allowing: string) =>
   (input: unknown): Wording => ({ question: question(fieldsOf(input)), allowing });
 
+/** The texts of a list in a call's input, such as emails or columns. None where it isn't a list. */
+export const textsOf = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((each) => typeof each === "string") : [];
+
 /**
  * One question for several changes, each on its own line under Allow: what a code run listed, or
  * the drafts publish_cube_drafts was given.
