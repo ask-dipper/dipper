@@ -178,10 +178,10 @@ export function fakeSignIn(overrides: Partial<SignIn> = {}): SignIn {
     mcpChallenge: "Bearer",
     tokens: { create: unexpected, list: unexpected, revoke: unexpected, revokeAll: unexpected },
     accounts: {
-      // The page's session asks for a name on every visit.
+      // Every visit asks for a name, and Home's first steps ask for connected apps.
       profile: async () => Promise.resolve(undefined),
+      connections: async () => Promise.resolve([]),
       rename: unexpected,
-      connections: unexpected,
       disconnect: unexpected,
       sessions: unexpected,
       endSession: unexpected,
