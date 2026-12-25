@@ -298,3 +298,42 @@ test("restart refuses an invalid audit with the candidate image before replacing
   expect(result.stderr).toContain("Nothing was stopped");
   expect(result.stdout).not.toContain("replacing");
 });
+
+describe("the group that lets Dagster start jobs", () => {
+  /** Calls toolkit_socket_group on a made-up system whose socket belongs to group 988. */
+  function socketGroup(system: string, settings: string, env: Record<string, string> = {}) {
+    const bin = join(work, "bin");
+    write(join(bin, "uname"), `#!/bin/sh\necho ${system}\n`);
+    write(join(bin, "stat"), "#!/bin/sh\necho 988\n");
+    run("chmod", "+x", join(bin, "uname"), join(bin, "stat"));
+    write(join(work, "connectors.env"), settings);
+    write(join(work, "docker.sock"), "");
+    return spawnSync(
+      "bash",
+      [
+        "-euo",
+        "pipefail",
+        "-c",
+        'source "$0"; toolkit_socket_group connectors.env "$1"',
+        SCRIPT,
+        env["SOCKET"] ?? "docker.sock",
+      ],
+      { cwd: work, encoding: "utf8", env: { HOME: work, PATH: `${bin}:${PATH}`, ...env } },
+    );
+  }
+
+  test("is the socket's own on Linux", () => {
+    const found = socketGroup("Linux", "DAGSTER_PORT=3001\n# DOCKER_SOCKET_GID=1\n");
+    expect([found.status, found.stdout, found.stderr]).toEqual([0, "988\n", ""]);
+  });
+
+  test.each([
+    ["on a Mac", "Darwin", "DAGSTER_PORT=3001\n", {}],
+    ["when connectors.env sets it", "Linux", "DOCKER_SOCKET_GID=999\n", {}],
+    ["when the environment sets it", "Linux", "", { DOCKER_SOCKET_GID: "999" }],
+    ["without a socket", "Linux", "", { SOCKET: "missing.sock" }],
+  ])("is left alone %s", (_when, system, settings, env) => {
+    const found = socketGroup(system, settings, env);
+    expect([found.status, found.stdout]).toEqual([0, ""]);
+  });
+});
