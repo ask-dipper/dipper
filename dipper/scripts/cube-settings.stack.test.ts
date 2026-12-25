@@ -86,6 +86,7 @@ it("gives Cube only the client's DuckLake reader, signing and readiness settings
   ]);
   expect(settings).toEqual({
     CUBEJS_CACHE_AND_QUEUE_DRIVER: "memory",
+    CUBEJS_REFRESH_KEY_LOCAL_TIME: "true",
     CUBEJS_API_SECRET: "signing",
     CUBEJS_DB_TYPE: "duckdb",
     CUBEJS_DB_DUCKDB_EXTENSIONS: "ducklake,postgres",
@@ -108,6 +109,7 @@ it("keeps Snowflake's signing key with Cube and the web app's credentials out", 
   ]);
   expect(settings).toEqual({
     CUBEJS_CACHE_AND_QUEUE_DRIVER: "memory",
+    CUBEJS_REFRESH_KEY_LOCAL_TIME: "true",
     CUBEJS_API_SECRET: "signing",
     CUBEJS_DB_TYPE: "snowflake",
     CUBEJS_DB_SNOWFLAKE_WAREHOUSE: "reporting",
