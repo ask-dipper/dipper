@@ -70,8 +70,8 @@ A widget can show one component of a published app. It runs the app's own querie
 
 One widget says what to do next and what Dipper has added. It is the same list for everyone, with different steps in it, and [Help](#help) shows it too.
 
-- **Setting up.** While any of the workspace's setup is left, admins and developers get "Set up Dipper": turn on the chat, bring in data, define numbers, build an app, invite people, and set the Home they start with. Everyone doing it sees the same progress. A step the person can't do says whom to ask.
-- **Getting to know Dipper.** Everyone else, and admins and developers once setup is done, gets their own first steps: ask a question, keep an app on Home, use Dipper in Claude or ChatGPT, set an alert, and write a skill.
+- **Setting up.** While there is setup left that they can do, admins and developers get "Set up Dipper": turn on the chat, bring in data, define numbers, build an app, invite people, and set the Home they start with. Everyone doing it sees the same progress. A step the person can't do says whom to ask.
+- **Getting to know Dipper.** Everyone else, and admins and developers once their part of setup is done, gets their own first steps: ask a question, keep an app on Home, use Dipper in Claude or ChatGPT, set an alert, and write a skill.
 - **Done comes from what Dipper keeps,** such as a cube, a second person in `access.yaml`, a pin, or an alert. Nobody marks a step done, and something Dipper can't check isn't a step. Once every step is done, the list goes away.
 - **New in Dipper** follows the steps: what a release added in the last 30 days that the person can use, newest first.
 - **Each button does one thing.** It sends fixed words to the chat, as a [starter](chat.md#starters) does, or opens a page. Without the chat it opens the docs page on how to do it. No AI model writes any of the words.

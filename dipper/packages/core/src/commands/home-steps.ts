@@ -124,12 +124,12 @@ async function stepsOf(
 
 const isLeft = (steps: readonly HomeStep[]): boolean => steps.some(({ done }) => !done);
 
-/** The workspace's setup while any is left, for those who do it, and then the person's own steps. */
+/** The workspace's setup while the person can do any that is left, and then their own steps. */
 async function listOf(context: Context, chat: boolean): Promise<HomeSteps["list"]> {
   const { person } = context;
   if (person.admin || hasRole(person, "developer")) {
     const steps = await stepsOf(context, chat, SETUP_STEPS);
-    if (isLeft(steps)) {
+    if (steps.some(({ done, button }) => !done && button !== undefined)) {
       return { title: "Set up Dipper", steps };
     }
   }
@@ -154,7 +154,7 @@ function newsFor({ person, timezone, now }: Context, chat: boolean): HomeNews[] 
 export const homeStepsGet = defineCommand({
   name: "home.steps.get",
   description:
-    "Reads what the person's home page offers them to do next: the steps that set the workspace up, for its admins and developers while any is left, or else their own first steps, each with whether it is done and what starts it. Also lists what Dipper added in the last 30 days that they can use. A step is done when Dipper keeps what it asks for, such as an alert, and is left out where that can't be checked, as conversations can't without the web server.",
+    "Reads what the person's home page offers them to do next: the steps that set the workspace up, for an admin or developer who can do some that is left, or else their own first steps, each with whether it is done and what starts it. Also lists what Dipper added in the last 30 days that they can use. A step is done when Dipper keeps what it asks for, such as an alert, and is left out where that can't be checked, as conversations can't without the web server.",
   guidance: "Use when someone asks what to do first, what is left to set up, or what is new.",
   input: NOTHING,
   output: HomeSteps,

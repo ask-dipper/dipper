@@ -18,7 +18,7 @@ function useDone(): number {
 
 /** With `short`, a tile one row high shows only the next step. */
 export function GettingStarted({ short }: { readonly short: boolean }): ReactNode {
-  const { api } = useDesk();
+  const { api, chat } = useDesk();
   const load = useLoad(api.getHomeSteps, { again: useDone() });
   return (
     <>
@@ -32,7 +32,7 @@ export function GettingStarted({ short }: { readonly short: boolean }): ReactNod
           href="/help"
           className="-mx-3.5 -mb-3.5 flex shrink-0 items-center justify-between border-t px-3.5 py-2.5 text-caption font-medium text-fg-2 outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         >
-          Help, docs and your AI limit
+          {chat === undefined ? "Help and docs" : "Help, docs and your AI limit"}
           <ChevronRightIcon aria-hidden="true" className="size-3.5" />
         </Link>
       )}

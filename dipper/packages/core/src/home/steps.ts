@@ -60,7 +60,7 @@ export const HomeSteps = Type.Object({
       { title: Type.String(), steps: Type.Array(HomeStep) },
       {
         description:
-          "The workspace's setup for its admins and developers, or else the person's own first steps. Left out once every step is done.",
+          "The workspace's setup, for an admin or developer who can do some that is left, or else the person's own first steps. Left out once every step is done.",
       },
     ),
   ),
@@ -184,14 +184,6 @@ interface News extends Offer {
  * the day it merges and one button that tries it. Delete an entry once it is over 30 days old.
  */
 export const NEWS: readonly News[] = [
-  {
-    added: "2026-12-25",
-    role: "viewer",
-    title: "Find help in one place",
-    about: "Your next steps, the docs and your own AI limit are on the new Help page.",
-    label: "Open Help",
-    page: "/help",
-  },
   {
     added: "2026-12-24",
     role: "viewer",

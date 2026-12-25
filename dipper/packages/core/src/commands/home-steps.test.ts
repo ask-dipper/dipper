@@ -88,7 +88,7 @@ describe("setting the workspace up", () => {
     expect(await done(omar)).toEqual(["data", "numbers", "invite"]);
   });
 
-  it("shows nobody else the setup, and nobody once it is done", async () => {
+  it("goes only to those with some of it left to do", async () => {
     const repoDir = await clientRepo(false);
     const kept = stores();
     const as = (email: string) => ({ ...contextIn(repoDir, email, CUBE), ...kept });
@@ -99,6 +99,9 @@ describe("setting the workspace up", () => {
       join(repoDir, "model", "cubes", "orders.yml"),
       "cubes: [{ name: orders, sql_table: marts.orders, measures: [{ name: count, type: count }] }]\n",
     );
+    // What is left is an admin's.
+    expect((await read(as("omar@acme.com"))).list?.title).toBe("Get to know Dipper");
+    expect((await read(as("maya@acme.com"))).list?.title).toBe("Set up Dipper");
     expect(
       await runCommand("home.starter.set", { version: 0, starterVersion: 0 }, as("maya@acme.com")),
     ).toMatchObject({ ok: true });
@@ -151,7 +154,6 @@ describe("what's new", () => {
     const repoDir = await clientRepo(false);
     const as = (email: string) => contextIn(repoDir, email, CUBE);
     expect(await titles(as("sam@acme.com"))).toEqual([
-      "Find help in one place",
       "Bring a chart from any app onto Home",
       "Answer approval requests in your Inbox",
     ]);
