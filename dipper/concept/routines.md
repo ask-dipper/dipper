@@ -28,7 +28,7 @@ A routine runs a person's prompt or [skill](skills.md) in a private chat, once a
 
 ## Permissions and grants
 
-For a routine on a timer, reads and draft edits normally require no approval in Dipper ([commands](commands.md)), so read-only briefings and workflows such as finding broken apps and drafting a fix work unattended with no grants.
+For a routine on a timer, reads and draft edits normally require no approval in Dipper ([commands](commands.md)), so read-only briefings and work such as finding broken apps and drafting a fix work unattended with no grants.
 
 - **Message-triggered runs** treat the incoming text as untrusted data and link back to the original message. They require permission for every write, even after an earlier approval or a restart. Draft edits and tools of outside MCP servers ask too. Scripts run with read access only. A message sent by a routine never starts another routine.
 - **Permission to send** is managed in [Inbox settings](inbox.md#permission-to-send), separately for each routine.

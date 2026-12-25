@@ -65,7 +65,7 @@ person's role and connection, including a read-only connection. Check setup,
 access to the particular item and the command's input before acting.
 
 For agents doing the work, `guide.list` gives task names and summaries and `guide.get`
-reads the workflow, for example `dipper guide.get '{"name":"build-a-dashboard"}'`.
+reads the steps, for example `dipper guide.get '{"name":"build-a-dashboard"}'`.
 A guide covers decisions and checks across commands. `command.describe` gives
 one command's current input and may suggest related guides in `guides`.
 

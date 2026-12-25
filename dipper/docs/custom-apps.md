@@ -212,7 +212,7 @@ Build the full-page preview and publish loop, a broad curated runtime, governed 
 
 Prove managed warehouse publication, app-generated data in reporting, background computation, reviewed scheduled models and reusable audiences. Test a report on outreach and subsequent purchases. Decide how much of this belongs in the first release after the storage experiments; don't silently equate postponing reverse ETL with abandoning writeback.
 
-Longer term, explore templates, plugin-distributed apps, reusable components and functions, app-specific agent guidance and richer automation. A useful test is installing the same retention tool for another made-up Shopify brand and adapting it conversationally without carrying over the original records.
+Longer term, explore templates, apps that can be copied between brands, reusable components and functions, app-specific agent guidance and richer automation. A useful test is installing the same retention tool for another made-up Shopify brand and adapting it conversationally without carrying over the original records.
 
 ### Experiments before committing to the design
 
