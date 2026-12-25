@@ -1,5 +1,5 @@
 export { preparePrivateSqlite } from "./private-files.ts";
-export type { InboxWriter } from "./inbox/inbox-writer.ts";
+export type { QuickRequest, QuickWriter } from "./ai-calls/quick-writer.ts";
 export { addressed } from "./inbox/access.ts";
 export type { SummaryWriter } from "./apps/summary-writer.ts";
 export { version } from "./version.ts";

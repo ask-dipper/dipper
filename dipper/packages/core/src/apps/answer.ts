@@ -48,10 +48,8 @@ export type AnswerParts = Static<typeof AnswerParts>;
 export const AnswerRequest = Type.Object({ line, ...parts }, strict);
 export type AnswerRequest = Static<typeof AnswerRequest>;
 
-const ChartAnalysis = Type.Object(
-  { grouping: Type.Array(Field, { minItems: 1, maxItems: 2 }) },
-  strict,
-);
+/** The columns a chart groups by. A table has none. */
+const ChartAnalysis = Type.Object({ grouping: Type.Array(Field, { maxItems: 2 }) }, strict);
 
 /** What the chat keeps to draw the answer again. */
 export const Answer = Type.Object({
@@ -91,6 +89,11 @@ const ChartPresentation = Type.Object(
   strict,
 );
 
+const TablePresentation = Type.Object(
+  { type: Type.Literal("table"), title: Type.Optional(Title) },
+  { ...strict, description: "Every row of a named result, as a table. Typed rows can't be one." },
+);
+
 const Cohort = Type.String({ minLength: 1, maxLength: 200 });
 
 export const ChartRequest = Type.Object(
@@ -120,7 +123,7 @@ export const ChartRequest = Type.Object(
         strict,
       ),
     ]),
-    chart: ChartPresentation,
+    chart: Type.Union([ChartPresentation, TablePresentation]),
     cohorts: Type.Optional(
       Type.Object(
         { selected: Cohort, population: Cohort },
@@ -135,6 +138,8 @@ export const ChartRequest = Type.Object(
   strict,
 );
 export type ChartRequest = Static<typeof ChartRequest>;
+export type ChartPresentation = Static<typeof ChartPresentation>;
+export type TablePresentation = Static<typeof TablePresentation>;
 
 /** A result the current conversation already has, with scope metadata when known. */
 export interface ChartResult {

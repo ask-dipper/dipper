@@ -149,8 +149,10 @@ test("the small-screen composer keeps navigation and Send reachable with a long 
 }, 120_000);
 
 test("a group asks @Dipper for restricted costs and common revenue, then Sam opens the same answer", async () => {
-  const plan = (measure: string) =>
-    JSON.stringify({ kind: "query", query: { measures: [measure] } });
+  const plan = (measure: string) => ({
+    tool: "answer",
+    args: { reply: { kind: "query", query: { measures: [measure] } } },
+  });
   const browser = await openBrowser({
     email: maya,
     stores: memoryStores((error) => {
@@ -159,13 +161,18 @@ test("a group asks @Dipper for restricted costs and common revenue, then Sam ope
     replies: [
       plan("margins.cost_of_goods_sold"),
       plan("sales.net_revenue"),
-      JSON.stringify({
-        kind: "chart",
-        measure: "sales.net_revenue",
-        from: "2026-12-12",
-        to: "2026-12-20",
-        granularity: "day",
-      }),
+      {
+        tool: "answer",
+        args: {
+          reply: {
+            kind: "chart",
+            measure: "sales.net_revenue",
+            from: "2026-12-12",
+            to: "2026-12-20",
+            granularity: "day",
+          },
+        },
+      },
     ],
   });
   const { page, errors } = browser;

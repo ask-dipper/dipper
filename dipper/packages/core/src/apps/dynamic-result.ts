@@ -4,15 +4,13 @@ import { cubeForRequest } from "../cube/request.ts";
 import { todayIn } from "../dates/calendar.ts";
 import { CommandError } from "../errors.ts";
 import { chatOffNow } from "../ai-calls/chat-off.ts";
-import { mayRaiseWorkspace } from "../ai/host-key.ts";
-import { readClientConfig } from "../client-config/file.ts";
 import { callerStopped } from "../in-turn.ts";
 import { changeLibrary, records } from "../library/db.ts";
 import { needsWebServer } from "../kept.ts";
 import { maskContacts, seesContacts } from "../privacy/mask.ts";
 import { reportCoverage } from "../query/coverage.ts";
 import { within } from "../upstream.ts";
-import { atLimit, bookGeneration, withWriter } from "../ai-calls/generation.ts";
+import { atLimit, bookGeneration, limitWords, withWriter } from "../ai-calls/generation.ts";
 import type { LimitReached } from "../usage/caps.ts";
 import type { UsageLedger } from "../usage/ledger.ts";
 import { summaryData, summaryImages } from "./summary-evidence.ts";
@@ -125,21 +123,11 @@ function currentCoverage(ctx: Context, prior: Entry, revision: string | null) {
   );
 }
 
-const LIMITS: Readonly<Record<LimitReached, string>> = {
-  workspace:
-    "This workspace has reached its AI limit for this month. An admin can raise it in Settings.",
-  host: "This workspace has used up the AI its host pays for this month. An admin can add the workspace's own key in Settings.",
-  person: "You've reached your AI limit for this month. An admin can raise it in Settings.",
-};
-
-const ONLY_HOST_RAISES =
-  "This workspace has reached its AI limit for this month. An admin can add the workspace's own AI key in Settings to raise it.";
-
 /** A refusal at a limit, which a shared summary keeps only when it stops everyone. */
 class LimitRefusal extends CommandError {
   readonly reached: LimitReached;
-  constructor(reached: LimitReached, canRaise: boolean) {
-    super("not_set_up", reached === "workspace" && !canRaise ? ONLY_HOST_RAISES : LIMITS[reached]);
+  constructor(reached: LimitReached, why: string) {
+    super("not_set_up", why);
     this.reached = reached;
   }
 }
@@ -147,8 +135,7 @@ class LimitRefusal extends CommandError {
 async function checkBudget({ ctx, ledger, writer }: Generation) {
   const reached = await atLimit(ctx, ledger, writer.model);
   if (reached !== undefined) {
-    const canRaise = await mayRaiseWorkspace(ctx, await readClientConfig(ctx.repoDir));
-    throw new LimitRefusal(reached, canRaise);
+    throw new LimitRefusal(reached, await limitWords(ctx, reached));
   }
 }
 

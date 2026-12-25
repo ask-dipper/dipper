@@ -1,6 +1,7 @@
 // Exercise actual transaction boundaries across separately opened servers. Only Dagster
 // and the model are doubles. Access, Postgres, Cube and the commands are Acme's.
 import { expect, it, onTestFinished } from "bun:test";
+import type { QuickWriter } from "../ai-calls/quick-writer.ts";
 import type { Context } from "../command.ts";
 import { contextFor } from "../context.ts";
 import type { Load, LoadRunner, LoadStart } from "../loads/runner.ts";
@@ -176,7 +177,7 @@ it("reruns a chart on its saved day as each reader, and withholds the same restr
   expect((await runCommand("inbox.chart", target, sam)).ok).toBe(false);
   const seen: string[] = [];
   const ask = async (metric: string) => {
-    const text = JSON.stringify({ kind: "query", query: { measures: [metric] } });
+    const value = { reply: { kind: "query", query: { measures: [metric] } } };
     const usage = {
       inputTokens: 18,
       outputTokens: 9,
@@ -184,17 +185,17 @@ it("reruns a chart on its saved day as each reader, and withholds the same restr
       cacheWriteTokens: 0,
       costUsd: 0.01,
     };
-    const inboxWriter = {
+    const quickWriter: QuickWriter = {
       model: "faux/one",
-      plan: async (data: string) => {
+      ask: async ({ data }) => {
         seen.push(data);
-        return Promise.resolve({ text, usage, hostKey: false });
+        return Promise.resolve({ value, usage, hostKey: false });
       },
     };
     const question = { id: sent.id, to: body.to, text: "@Dipper what was the total?" };
     const reply = answer(
       InboxItem,
-      await runCommand("inbox.send", question, { ...maya, inboxWriter }),
+      await runCommand("inbox.send", question, { ...maya, quickWriter }),
     );
     return reply.messages.at(-1)?.text;
   };
