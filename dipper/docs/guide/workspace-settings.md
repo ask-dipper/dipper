@@ -99,17 +99,26 @@ If you change any part of a provider’s address, enter its key again.
 Everything people ask, and the results Dipper reads to answer, goes to the
 provider you choose. Check that provider’s terms before you add it.
 
-**Data connections** on the same page lists the key for each tool Dipper loads
-from, such as Shopify or Klaviyo, with who entered it and when. Add or replace
-one here. Entering a key doesn’t turn a source on: a developer does that when
-they [connect the tool](connect-a-tool.md).
-
-**Outside APIs** holds the tools your saved functions can
-[read from directly](investigate-a-change.md#read-from-another-tool). A developer or an admin adds one with
-its address and a read-only key.
-
 You can also ask Dipper in chat which models you use, or to change them. Keys
 and addresses change only on this page.
+
+### Add keys to your other tools
+
+**Keys to your tools** on the same page lists every key Dipper uses to reach
+another tool, such as Shopify or Klaviyo, with who entered it and when. Choose
+**Add key**, then say what the key is for:
+
+- **Loading data** keeps the tool’s tables in your warehouse up to date.
+  Entering a key doesn’t turn a source on: a developer does that when they
+  [connect the tool](connect-a-tool.md).
+- **Reading** lets saved functions
+  [look something up in the tool](investigate-a-change.md#read-from-another-tool).
+  A developer or an admin adds it, with the tool’s address and a read-only key.
+- **Making changes** lets saved functions change something in the tool, such as
+  pausing an ad. Only developers and admins can run those functions, and people
+  an admin names.
+
+A key only does what it was added for, so a tool can have one for each.
 
 ### Turn AI chat off
 

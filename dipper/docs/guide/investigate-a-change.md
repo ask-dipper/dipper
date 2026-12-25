@@ -65,8 +65,8 @@ Ask “Which functions can I run?” to see yours beside the nine that come with
 A saved function can read straight from another tool’s API, such as today’s spend from your
 ad platform, when no load brings that data in yet.
 
-1. A developer or an admin adds the tool under **Outside APIs** in **Settings → AI and API
-   keys**, with a read-only key.
+1. A developer or an admin opens **Settings → AI and API keys**, chooses **Add key**, then
+   **Reading**, and enters the tool’s address and a read-only key.
 2. Ask Dipper for the function: “Save a function that gets this week’s spend for each
    campaign from the ads API.” Dipper adds the key as each request goes out. The function and
    the chat never see it.

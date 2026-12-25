@@ -7,7 +7,6 @@ import { Input } from "../../../../vendor/shadcn/input.tsx";
 import type { NewConnection } from "../../../ai-api.ts";
 import { ActionDialog } from "../../../components/action-dialog.tsx";
 import { idFrom } from "../mcp-server-form.tsx";
-import { PickOne } from "../pick-one.tsx";
 import { hostOf } from "./names.ts";
 import { Field } from "./provider-dialog.tsx";
 
@@ -16,6 +15,8 @@ export type SavedApi = Omit<NewConnection, "replace">;
 interface ApiDialogProps {
   /** The one whose key to replace, with what Dipper still knows of it. Unset to add one. */
   readonly saved: (Pick<ConnectionView, "id"> & Partial<ConnectionView>) | undefined;
+  /** What a new key is for. A saved one keeps what it was saved for. */
+  readonly does?: Does;
   /** The IDs that are in use. */
   readonly taken: readonly string[];
   readonly onSave: (saved: SavedApi) => Promise<void>;
@@ -24,21 +25,20 @@ interface ApiDialogProps {
 }
 
 /** What the key is for, which never changes once it is saved. */
-type Does = "reads" | "changes";
+export type Does = "reads" | "changes";
 
-const WAYS = [
-  {
-    value: "reads",
-    label: "Reading",
-    about: "Anyone who can run a function can read with it. Dipper refuses any change.",
+const ADDING: Readonly<Record<Does, { readonly title: string; readonly description: string }>> = {
+  reads: {
+    title: "Add a key for reading",
+    description:
+      "Anyone who can run a function can read with it, and nobody sees it. Dipper refuses any change.",
   },
-  {
-    value: "changes",
-    label: "Making changes",
-    about:
-      "Such as pausing an ad. Only developers and admins can use it, and people an admin names in chat.",
+  changes: {
+    title: "Add a key for making changes",
+    description:
+      "Only developers and admins can run a function that uses it, and people an admin names in chat. Nobody sees it.",
   },
-] as const;
+};
 
 const KEY_HINTS: Readonly<Record<Does, string>> = {
   reads: "Make a read-only key in the tool, so it couldn’t change anything even outside Dipper.",
@@ -53,18 +53,10 @@ interface Draft {
   readonly does: Does;
 }
 
-const EMPTY: Draft = { title: "", url: "", header: BEARER, reads: "", does: "reads" };
-
-const draftOf = ({
-  title = "",
-  url = "",
-  header = BEARER,
-  reads = [],
-  changes,
-}: Partial<ConnectionView>): Draft => ({
-  ...{ title, url, header, reads: reads.join(", ") },
-  does: changes === true ? "changes" : "reads",
-});
+const draftOf = (
+  { title = "", url = "", header = BEARER, reads = [], changes }: Partial<ConnectionView>,
+  does: Does = changes === true ? "changes" : "reads",
+): Draft => ({ title, url, header, reads: reads.join(", "), does });
 
 const isHttps = (url: string): boolean => URL.parse(url.trim())?.protocol === "https:";
 
@@ -87,12 +79,11 @@ function savedFrom(id: string, { title, url, header, reads, does }: Draft, key: 
   };
 }
 
-function words(saved: ApiDialogProps["saved"]) {
+function words(saved: ApiDialogProps["saved"], does: Does) {
   return saved === undefined
     ? {
-        title: "Add an API",
-        description: "Published functions can then use it with a key they never see.",
-        submit: { label: "Add API", busy: "Saving…" },
+        ...ADDING[does],
+        submit: { label: "Add key", busy: "Saving…" },
       }
     : {
         title: `Edit ${saved.title ?? saved.id}`,
@@ -103,13 +94,13 @@ function words(saved: ApiDialogProps["saved"]) {
 }
 
 export function ApiDialog(props: ApiDialogProps): ReactNode {
-  const { saved, taken, onSave, ...dialog } = props;
-  const [draft, setDraft] = useState(saved === undefined ? EMPTY : draftOf(saved));
+  const { saved, does, taken, onSave, ...dialog } = props;
+  const [draft, setDraft] = useState(() => draftOf(saved ?? {}, does));
   const key = useRef<HTMLInputElement>(null);
   const id = saved?.id ?? idFrom(draft.title, taken);
   return (
     <ActionDialog
-      {...words(saved)}
+      {...words(saved, draft.does)}
       disabled={draft.title.trim() === "" || !isHttps(draft.url)}
       onSubmit={async () => {
         if (key.current !== null) {
@@ -122,7 +113,6 @@ export function ApiDialog(props: ApiDialogProps): ReactNode {
       <ApiFields
         id={id}
         draft={draft}
-        adding={saved === undefined}
         keyInput={key}
         set={(change) => {
           setDraft({ ...draft, ...change });
@@ -135,25 +125,13 @@ export function ApiDialog(props: ApiDialogProps): ReactNode {
 interface ApiFieldsProps {
   readonly id: string;
   readonly draft: Draft;
-  /** What it does is chosen only as it is added. */
-  readonly adding: boolean;
   readonly keyInput: RefObject<HTMLInputElement | null>;
   readonly set: (change: Partial<Draft>) => void;
 }
 
-function ApiFields({ id, draft, adding, keyInput, set }: ApiFieldsProps): ReactNode {
+function ApiFields({ id, draft, keyInput, set }: ApiFieldsProps): ReactNode {
   return (
     <>
-      {adding ? (
-        <PickOne
-          legend="What the key is for"
-          ways={WAYS}
-          value={draft.does}
-          onValue={(does) => {
-            set({ does });
-          }}
-        />
-      ) : null}
       <Field
         label="Name"
         value={draft.title}
