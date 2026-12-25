@@ -129,30 +129,64 @@ function RemoveDialog({ app, onClose, returnFocusTo }: DialogProps): ReactNode {
   );
 }
 
-function RenameDialog(props: DialogProps): ReactNode {
+function DescriptionField({
+  value,
+  onChange,
+}: {
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+}): ReactNode {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-2">
+      <Label htmlFor={id}>Description</Label>
+      <TextArea
+        id={id}
+        rows={2}
+        placeholder="Leave blank for no description"
+        value={value}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+      />
+    </div>
+  );
+}
+
+function DetailsDialog(props: DialogProps): ReactNode {
   const { app, api, onClose, returnFocusTo } = props;
   const titleId = useId();
   const [title, setTitle] = useState(app.title);
-  // app.set takes a title with no space at either end, so the ends are trimmed for it.
-  const next = title.trim();
+  const originalDescription = app.description ?? "";
+  const [description, setDescription] = useState(originalDescription);
+  const [icon, setIcon] = useState(app.icon);
+  const [color, setColor] = useState(app.color);
+  const name = title.trim();
+  const text = description.trim();
+  const changes = {
+    ...(name === app.title ? {} : { title: name }),
+    ...(text === originalDescription ? {} : { description: text || undefined }),
+    ...(icon === app.icon ? {} : { icon }),
+    ...(color === app.color ? {} : { color }),
+  };
   return (
     <ActionDialog
-      title={`Rename ${app.title}`}
-      description={"The new name applies straight away, for everyone who can see the app."}
-      submit={{ label: "Rename", busy: "Renaming…" }}
-      disabled={next === "" || next === app.title}
+      title="Edit details"
+      description="Changes apply to everyone who can see this app."
+      submit={{ label: "Save", busy: "Saving…" }}
+      disabled={name === "" || Object.keys(changes).length === 0}
       onSubmit={() => {
         setAhead(
           props,
-          (now) => ({ ...now, title: next }),
-          async () => api.renameApp(app.id, next),
+          (now) => ({ ...now, ...changes }),
+          async () => api.setAppDetails(app.id, changes),
         );
       }}
       onClose={onClose}
       returnFocusTo={returnFocusTo}
     >
       <div className="flex flex-col gap-2">
-        <Label htmlFor={titleId}>Title</Label>
+        <Label htmlFor={titleId}>Name</Label>
         <Input
           id={titleId}
           value={title}
@@ -164,45 +198,12 @@ function RenameDialog(props: DialogProps): ReactNode {
         />
         <p className="text-caption text-fg-3">One line, up to {MAX_TITLE} characters.</p>
       </div>
-    </ActionDialog>
-  );
-}
-
-function DescriptionDialog({
-  app,
-  api,
-  callbacks,
-  onClose,
-  returnFocusTo,
-}: DialogProps): ReactNode {
-  const id = useId();
-  const before = app.description ?? "";
-  const [description, setDescription] = useState(before);
-  const next = description.trim();
-  return (
-    <ActionDialog
-      title={`Edit description of ${app.title}`}
-      description="Leave it blank to remove the description."
-      submit={{ label: "Save", busy: "Saving…" }}
-      disabled={next === before}
-      onSubmit={async () => {
-        callbacks.onChanged(await api.setAppDescription(app.id, next === "" ? null : next));
-      }}
-      onClose={onClose}
-      returnFocusTo={returnFocusTo}
-    >
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={id}>Description</Label>
-        <TextArea
-          id={id}
-          rows={3}
-          value={description}
-          autoFocus
-          onChange={(event) => {
-            setDescription(event.target.value);
-          }}
-        />
+      <DescriptionField value={description} onChange={setDescription} />
+      <div className="flex items-center gap-3">
+        <Tile look={{ icon, color }} />
+        <Colors color={color} onPick={setColor} />
       </div>
+      <Icons icon={icon} onPick={setIcon} />
     </ActionDialog>
   );
 }
@@ -285,35 +286,6 @@ function Colors({ color, onPick }: ColorsProps): ReactNode {
         </RadixRadioGroup.Item>
       ))}
     </RadixRadioGroup.Root>
-  );
-}
-
-function IconDialog(props: DialogProps): ReactNode {
-  const { app, api, onClose, returnFocusTo } = props;
-  const [icon, setIcon] = useState(app.icon);
-  const [color, setColor] = useState(app.color);
-  return (
-    <ActionDialog
-      title={`Icon and color for ${app.title}`}
-      description={"How the app looks on the Apps page, for everyone who can see it."}
-      submit={{ label: "Save", busy: "Saving…" }}
-      disabled={icon === app.icon && color === app.color}
-      onSubmit={() => {
-        setAhead(
-          props,
-          (now) => ({ ...now, icon, color }),
-          async () => api.setAppIcon(app.id, { icon, color }),
-        );
-      }}
-      onClose={onClose}
-      returnFocusTo={returnFocusTo}
-    >
-      <div className="flex items-center gap-3">
-        <Tile look={{ icon, color }} />
-        <Colors color={color} onPick={setColor} />
-      </div>
-      <Icons icon={icon} onPick={setIcon} />
-    </ActionDialog>
   );
 }
 
@@ -438,9 +410,7 @@ function GroupList({ load, current, chosen, onChange }: GroupListProps): ReactNo
 }
 
 const DIALOGS = {
-  rename: RenameDialog,
-  description: DescriptionDialog,
-  icon: IconDialog,
+  details: DetailsDialog,
   folder: FolderDialog,
   visibility: VisibilityDialog,
   owner: OwnerDialog,

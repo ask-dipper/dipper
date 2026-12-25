@@ -65,7 +65,7 @@ const meta = {
   title: "Shell/App menu/Dialogs",
   component: MenuDialog,
   args: {
-    dialog: { kind: "rename", app: SALES, callbacks },
+    dialog: { kind: "details", app: SALES, callbacks },
     api,
     notify: ignore,
     onClose: ignore,
@@ -80,10 +80,12 @@ const open = (kind: DialogKind, app: MenuApp = SALES) => ({
   args: { dialog: { kind, app, callbacks } },
 });
 
-export const Rename: Story = open("rename");
-
-/** The icons and colors to pick from, with the app's own picked. */
-export const IconAndColor: Story = open("icon", { ...SALES, icon: "shopping-cart", color: "teal" });
+export const EditDetails: Story = open("details", {
+  ...SALES,
+  description: "Orders and revenue by week.",
+  icon: "shopping-cart",
+  color: "teal",
+});
 
 /** The folder the app is in, to change for another one, a new one, or none. */
 export const Folder: Story = {

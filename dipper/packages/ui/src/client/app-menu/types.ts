@@ -22,9 +22,7 @@ export type MenuApi = Pick<
   | "appHistory"
   | "restoreVersion"
   | "getDraft"
-  | "setAppDescription"
-  | "renameApp"
-  | "setAppIcon"
+  | "setAppDetails"
   | "setAppFolder"
   | "listApps"
   | "setAppVisibility"
@@ -99,7 +97,7 @@ export type MenuPatch = <T extends MenuApp>(app: T) => T;
 
 /** What the page hears back after a change. */
 export interface MenuCallbacks {
-  /** Shows a new name, look, or folder at once, and saves it. Rejects when the save is refused. */
+  /** Shows new details or a folder at once, and saves it. Rejects when the save is refused. */
   readonly onSet: (patch: MenuPatch, save: () => Promise<MenuApp>) => Promise<void>;
   /** A setting changed, or the app was restored: the app as it is now. */
   readonly onChanged: (app: MenuApp) => void;
