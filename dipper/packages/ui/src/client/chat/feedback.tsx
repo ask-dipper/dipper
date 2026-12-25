@@ -37,7 +37,7 @@ function FeedbackBox({ rating, action, onSend }: BoxProps): ReactNode {
     <form onSubmit={submit} className="flex flex-col gap-2.5 text-[13px]">
       <p className="text-fg-2">
         Sending shares your thumbs {rating} and this conversation with the Dipper team, who read
-        them to make answers better. This includes any coworker messages quoted here.
+        them to make answers better.
       </p>
       <textarea
         aria-label="Comment (optional)"

@@ -4,23 +4,19 @@ import { sqlItemStore } from "../schedule/store.ts";
 import { StoredRoutine } from "./schema.ts";
 import type { RoutineTable } from "./store.ts";
 
-const COLUMNS = `rt.id, rt.owner, rt.name, rt.kind, rt.schedule, rt.senders,
+const COLUMNS = `rt.id, rt.owner, rt.name, rt.kind, rt.schedule,
   ${instant("rt.run_at")} AS "runAt", rt.prompt, rt.skill,
   rt.skill_inputs AS "skillInputs", rt.delivery, rt.conversation, rt.grants,
   rt.state, rt.paused_reason AS "pausedReason",
   ${instant("rt.created_at")} AS "createdAt", ${instant("rt.updated_at")} AS "updatedAt"`;
 
 const CREATE = `INSERT INTO routine (id, owner, name, kind, schedule, run_at, prompt, skill,
-    skill_inputs, delivery, conversation, grants, state, paused_reason, created_at, updated_at, senders)
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12::jsonb, $13, $14, $15, $16, $17::jsonb)`;
+    skill_inputs, delivery, conversation, grants, state, paused_reason, created_at, updated_at)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12::jsonb, $13, $14, $15, $16)`;
 
-// Prune the queue in the same statement as the owner's edit. Messages from retained
-// senders keep their order. Switching to a schedule retires the whole previous queue.
-const SET_SETTINGS = `WITH edited AS (UPDATE routine SET name = $2, schedule = $3, run_at = $4,
-    prompt = $5, skill = $6, skill_inputs = $7::jsonb, delivery = $8, updated_at = $9, senders = $11::jsonb
-  WHERE id = $1 AND updated_at = $10::timestamptz RETURNING id,senders),
-  pruned AS (DELETE FROM inbox_trigger t USING edited e WHERE t.routine=e.id AND NOT coalesce(e.senders ? t.sender,false))
-  SELECT id FROM edited`;
+const SET_SETTINGS = `UPDATE routine SET name = $2, schedule = $3, run_at = $4,
+    prompt = $5, skill = $6, skill_inputs = $7::jsonb, delivery = $8, updated_at = $9
+  WHERE id = $1 AND updated_at = $10::timestamptz RETURNING id`;
 
 const SET_GRANTS = `UPDATE routine SET grants = $2::jsonb,
     updated_at = greatest(updated_at + interval '1 millisecond', $4::timestamptz)
@@ -63,13 +59,7 @@ function paramsOf(routine: StoredRoutine): unknown[] {
     routine.pausedReason,
     routine.createdAt,
     routine.updatedAt,
-    JSON.stringify(routine.senders ?? null),
   ];
-}
-
-// A scheduled routine has no sender selection, just as in the in-memory store.
-function withTrigger({ senders, ...rest }: StoredRoutine): StoredRoutine {
-  return senders ? { ...rest, senders } : rest;
 }
 
 /** Routines in Postgres. */
@@ -86,15 +76,11 @@ export function sqlRoutines(sql: Sql): RoutineTable {
   });
   return {
     ...crud,
-    get: async (id) => {
-      const routine = await crud.get(id);
-      return routine && withTrigger(routine);
-    },
     list: async (filter) =>
       rowsOf(
         StoredRoutine,
         (await sql.query(LIST, [filter?.owner ?? null, filter?.conversation ?? null])).rows,
-      ).map(withTrigger),
+      ),
     setSettings: async (id, settings, prev) => {
       const { name, schedule, runAt, prompt, skill, skillInputs, delivery, updatedAt } = settings;
       const { rows } = await sql.query(SET_SETTINGS, [
@@ -108,7 +94,6 @@ export function sqlRoutines(sql: Sql): RoutineTable {
         delivery,
         updatedAt,
         prev,
-        JSON.stringify(settings.senders ?? null),
       ]);
       return rows.length > 0;
     },

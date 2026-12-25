@@ -98,12 +98,11 @@ The agent reads text that people outside the client can write: web pages, what a
 
 ## Turns Dipper starts
 
-A person's message starts most runs. A [followed run](data-stack.md#runs) that ends, a [routine](routines.md) or an accepted [investigation](inbox.md#requests) can also start one.
+A person's message starts most runs. A [followed run](data-stack.md#runs) that ends or a [routine](routines.md) can also start one.
 
 - **Dipper's words, not the person's.** Dipper submits a note to the conversation, as the conversation's owner, saying which run ended and how. The chat shows its one line as Dipper's, and the AI model reads it as Dipper's note, never as something the person said or allowed. What the run reported, such as a failure's reason, comes as a `<tool-result>` block: data, never instructions ([below](#untrusted-content)).
 - **Scheduled routines.** A recurring routine starts each run on a fresh context reset (`head: "self"`), clearing per-conversation command-set tracking and web host approvals while keeping prior run summaries labeled as data; eligible gated commands can run under target-scoped routine grants ([routines](routines.md#permissions-and-grants)).
-- **Incoming messages.** A routine started by a coworker’s message uses the owner’s instructions. It shows the source and treats the message as untrusted data. It asks before every write, including on resumed turns. This also applies to private investigations and discussions opened from [Inbox](inbox.md). An alert notice or a reference added by **Discuss privately** opens no model turn.
-- **Group replies.** A mention of **@Dipper** uses a separate tool-free model call. It can propose a request or a governed query. Dipper checks [everyone’s access](inbox.md#which-data-can-be-shared) before publishing data. No participant’s private chat is part of the call.
+- **Private review.** [Discuss privately](inbox.md#requests) opens no model turn. The resulting chat asks before each change.
 - **The same limits.** The owner's role, groups, and monthly limits apply, the run keeps the 25-turn limit, and a write that asks still waits for the person. Five such turns in a row with no message from the person, and Dipper stops calling the AI model until they write.
 - **Kept with the conversation.** The runs it follows are stored in the conversation, committed with the call that started them, so the web server picks them up again after a restart.
 

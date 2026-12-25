@@ -39,10 +39,10 @@ _Avoid_: job (for one time it ran), execution
 _Today_: Dipper keeps one record of the work it does or waits to do ([work](concept/work.md)), and Inbox requests are the first to use it. Dagster keeps the data stack's runs, which the `run.*` commands read, and routines and alerts each keep their own (#947, #929). Only a chat's question or an Inbox request can wait for a yes (#927)
 
 **Routine**:
-A person's task or workflow with its inputs and a **trigger**: a time, a coworker's message, new data, or a condition turning true. It runs as that person. A one-off runs once. Active, paused, or completed.
+A person's task or workflow with its inputs and a **trigger**: a time, new data, or a condition turning true. It runs as that person. A one-off runs once. Active, paused, or completed.
 _Not_: always an agent, or always on a clock. A load's schedule belongs to the load
 _Avoid_: cron job, scheduled task, automation (as a noun)
-_Today_: a prompt or skill in a private chat, on a time or a message (#929)
+_Today_: a prompt or skill in a private chat, once or on a schedule (#929)
 
 **Connector**:
 An outside system Dipper connects to, such as Shopify or a helpdesk, with its key or sign-in and whatever brings in its data or its tools. It can add datasets, tasks, or both.
@@ -62,10 +62,10 @@ _Not_: Home, which is each person's own page, or a workflow
 _Avoid_: dashboard as a synonym (a dashboard is one kind of app), report, board
 
 **Conversation**:
-Where people and Dipper talk, start runs, and approve them. A **chat** is private to one person. A thread is shared with the people in it.
+Where people and Dipper talk, start runs, and approve them. A **chat** is private to one person.
 _Not_: a run, though one can start or wait there
 _Avoid_: session; "thread" for a chat, in anything people read in Dipper
-_Today_: the `conversation.*` commands cover chats, and `inbox.*` covers threads (#936)
+_Today_: the `conversation.*` commands cover chats, and `inbox.*` covers Inbox items (#936)
 
 **Context**:
 What Dipper knows and reads before it acts: terms, events, the brand context, and Dipper's own agent guides.
@@ -301,17 +301,10 @@ _Avoid_: divider, heading, separator (for the component)
 ## Inbox
 
 **Inbox**
-Where a person receives routine reports and questions, alerts and messages from coworkers. Read and Done states belong to each reader.
-
-**Thread**
-A conversation shared with the people named in it. A mention of **@Dipper** asks for a reply that everyone in it can see.
-_Avoid_: chat, which is private
+Where Dipper delivers reports, questions, alerts and approval decisions. Read and Done states are personal.
 
 **Request**
-A question or exact action for one person in a thread. They can take a question themselves or ask Dipper privately. A command needs their explicit approval. They can decline either kind of request.
-
-**Permission to send**
-A person's choice to let Dipper message particular coworkers without asking in their chats or in one routine.
+A reviewed set of exact actions for one named person to allow or decline. Dipper shows the outcome to that person and the requester.
 
 ## Alerts
 

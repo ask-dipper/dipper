@@ -68,7 +68,7 @@ export function memoryStores(report: Report): OpenStores {
       feedback: memoryFeedback(),
       alerts: memoryAlerts(),
       inbox,
-      routines: memoryRoutines(inbox.keepSenders),
+      routines: memoryRoutines(),
       passes: memoryPasses(),
       work: memoryWork(),
       mcpChoices: memoryMcpChoices(),

@@ -51,8 +51,7 @@ export type AgentContext = Pick<Context, "person" | "timezone" | "surface" | "ro
     /** A signed-in workspace only returns notes the person asks for explicitly. */
     readonly notes?: "automatic" | "explicit";
     /** What happens to an mcp.call first. Left out, each asks (concept/mcp-servers.md). */
-    readonly addressMessage?: (input: unknown) => Promise<unknown>;
-    readonly maySendUnasked?: (input: unknown, origin: Context["origin"]) => Promise<boolean>;
+    readonly addressRequest?: (input: unknown) => Promise<unknown>;
     readonly mcpCallFirst?: (input: unknown) => Promise<McpCallFirst>;
     readonly writeRefusal?: (name: string, input: unknown) => string | undefined;
     readonly run: (

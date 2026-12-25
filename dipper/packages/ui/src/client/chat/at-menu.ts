@@ -59,7 +59,6 @@ export function atOptions({ components, places, metrics }: AtSources, typed: str
   const metricList = [...metrics.values()].map(({ name, title }) => ({ id: name, title }));
   return [
     ...rows("component", components, components.length),
-    ...rows("person", places.people ?? []),
     ...rows("app", places.apps),
     ...rows("hub", places.hubs),
     ...rows("metric", metricList),

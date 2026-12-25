@@ -14,8 +14,7 @@ import {
 } from "@dipper/core";
 import type { AgentContext, WritePreview } from "../runtime.ts";
 import {
-  InboxSend,
-  type InboxAttachment,
+  InboxProposal,
   proposalText,
   Audience,
   audienceText,
@@ -131,36 +130,10 @@ const publishAnywayWording = (input: unknown, shown?: WritePreview): Wording | u
     : undefined;
 };
 
-function attachmentText(attachment: InboxAttachment): string {
-  switch (attachment.kind) {
-    case "file":
-      return `File · ${attachment.name}\n${attachment.text}`;
-    case "link":
-      return `Link · ${attachment.title}\n${attachment.url}`;
-    case "chart":
-      return [
-        `Chart · ${attachment.title}`,
-        `${attachment.measure} by ${attachment.granularity} · ${attachment.date}`,
-        `${attachment.from} through ${attachment.to}`,
-      ].join("\n");
-  }
-}
-
-const messageWording: Worded = (input) => {
-  if (!Value.Check(InboxSend, input)) {
-    return undefined;
-  }
-  const { to, text, subject, attachments, request } = input;
-  const extras = attachments?.map(attachmentText) ?? [];
-  const who = to !== undefined && to.length > 0 ? listed(to) : "yourself";
-  return {
-    question: `Send this message to ${who}?`,
-    allowing: [subject, text, ...extras, request && proposalText(request)]
-      .filter(Boolean)
-      .join("\n\n"),
-  };
-};
-
+const requestWording: Worded = (input) =>
+  Value.Check(InboxProposal, input)
+    ? { question: `Ask ${input.to} for approval?`, allowing: proposalText(input) }
+    : undefined;
 /** Every command with words of its own. Any other write gets the plain question. */
 const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wording | undefined>([
   ...Object.entries(LOAD_WORDINGS),
@@ -175,7 +148,7 @@ const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wordi
   ["app.workbook.edit", editWorkbookWording],
   ["app.workbook.refresh", refreshWorkbookWording],
   ["alert.create", alertWording],
-  ["inbox.send", messageWording],
+  ["inbox.request", requestWording],
   ["skill.create", skillWording],
   ["skill.edit", skillWording],
   ["skill.share", shareWording],

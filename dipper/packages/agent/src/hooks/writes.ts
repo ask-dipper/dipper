@@ -94,16 +94,13 @@ async function firstFor({ command, input, as }: Write): Promise<McpCallFirst> {
   if (!asksFirst(command, input)) {
     return "run";
   }
-  if (command.name === "inbox.send" && (await as.maySendUnasked?.(input, as.origin)) === true) {
-    return "run";
-  }
   return command.name === "mcp.call" ? ((await as.mcpCallFirst?.(input)) ?? "ask") : "ask";
 }
 
 /** The call as it is kept until the person answers, with where a call to an MCP server goes. */
 async function keptCall(as: AgentContext, { command, input }: RunAsk): Promise<CommandCall> {
   const addressed =
-    command === "inbox.send" && as.addressMessage ? await as.addressMessage(input) : input;
+    command === "inbox.request" && as.addressRequest ? await as.addressRequest(input) : input;
   const key = { command, input: canonical(addressed) };
   const server = command === "mcp.call" ? (await as.preview(command, input)).server : undefined;
   return server === undefined ? key : { ...key, server };
@@ -138,7 +135,7 @@ function writeOpenSpec(
   }
   const base = writeQuestion(
     key.command,
-    key.command === "inbox.send" ? JSON.parse(key.input) : input,
+    key.command === "inbox.request" ? JSON.parse(key.input) : input,
     shown,
   );
   if (key.command === "feedback.file") {
@@ -172,7 +169,7 @@ export async function checkWrite(
     }
     return first === "ask" ? await askFirst(runtime, { call, write }, api, context) : first;
   } catch (error) {
-    if (write?.command.name === "inbox.send" && error instanceof CommandError) {
+    if (write?.command.name === "inbox.request" && error instanceof CommandError) {
       return { block: error.message };
     }
     throw error;

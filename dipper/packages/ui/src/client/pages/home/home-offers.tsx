@@ -89,8 +89,8 @@ const FIXED: Readonly<Record<Exclude<HomeThingId, Named>, Words>> = {
     doneOnPress: true,
   },
   inbox: {
-    title: "Share a finding",
-    about: "Send a coworker a message with a chart, a link or a request they can answer.",
+    title: "Review your Inbox",
+    about: "Read reports and alerts, answer routine questions and review approvals.",
     icon: InboxIcon,
     action: "Open Inbox",
     press: { goes: "/inbox" },

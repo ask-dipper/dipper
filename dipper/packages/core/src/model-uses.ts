@@ -1,7 +1,7 @@
 // Everything outside a cube that reads or stores a Cube model reference
 // (concept/metrics.md#changing-or-removing-one, #renaming-one, #joining-cubes): the apps, hubs,
 // skills, functions, shared components, and settings in the client repo, other cubes' SQL, app drafts, people's alerts,
-// routines, charts in Inbox, personal skills, and Home choices. One module owns both finding references and rewriting
+// routines, personal skills, and Home choices. One module owns both finding references and rewriting
 // external stores so every reference-bearing surface stays in sync. What the person can't open is
 // counted, never named (model-use-names.ts).
 import type { Dirent } from "node:fs";
@@ -32,7 +32,6 @@ import {
   type Refs,
   type SqlContext,
 } from "./model/refs.ts";
-import { renameInMessage } from "./inbox/rename.ts";
 import { repoText, type RepoFile } from "./repo/files.ts";
 import { hashOf } from "./drafts/text-edit.ts";
 import { functionFile, workspaceFunctions } from "./functions/shared.ts";
@@ -597,18 +596,8 @@ async function renameOnHomes(context: Context, { metrics }: StoreRename): Promis
   return homesUses(await context.homeDesks.rename(new Map(metrics)));
 }
 
-/** Renames it in the charts and answers people share in Inbox, and says in how many threads. */
-async function renameInInbox(context: Context, { swap }: StoreRename): Promise<Use[]> {
-  const threads = (await context.inbox?.rewrite((message) => renameInMessage(message, swap))) ?? 0;
-  if (threads === 0) {
-    return [];
-  }
-  return [{ words: threads === 1 ? "one Inbox thread" : `${String(threads)} Inbox threads` }];
-}
-
 /**
- * Renames it in every draft of an app, a function, or a component, every alert, routine, Inbox
- * thread, personal skill, and Home that holds it, and returns what it changed, after the uses
+ * Renames it in every draft of an app, a function, or a component, every alert, routine, personal skill, and Home that holds it, and returns what it changed, after the uses
  * given, in words a person can check. Personal skills go last: one unreadable record stops them,
  * and the rest is then done.
  */
@@ -638,7 +627,6 @@ export async function renameInStores(
     ...(await renameInAlerts(context, rename)),
     ...(await renameInRoutines(context, rename)),
     ...(await renameOnHomes(context, rename)),
-    ...(await renameInInbox(context, rename)),
     ...renamePersonal(context, rename.swap).map((skill) => personalSkillUse(context, skill)),
   ]);
 }
