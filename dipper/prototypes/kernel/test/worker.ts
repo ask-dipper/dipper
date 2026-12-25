@@ -1,6 +1,7 @@
 // One process of the crash test. It is killed at any moment, without warning.
 import { server } from "../kernel/db.ts";
 import { kernel, work } from "../kernel/kernel.ts";
+import { rules } from "../layers/rules.ts";
 import { workflow } from "../layers/workflow.ts";
 import { task } from "./kit.ts";
 
@@ -20,7 +21,11 @@ export const tasks = [
     return { result: 1 };
   }, { changes: true, safeAgain: true, ask: () => undefined }),
 ];
+/** $400 each, for one order. Not safe twice. */
+export const pay = task("pay", async ({ order }: { order: string }) => { await log("pay", order); await nap(20); return { result: 1 }; }, {
+  changes: true, ask: () => undefined, once: ({ order }: { order: string }) => order, facts: () => ({ cost: 400 }),
+});
 if (import.meta.main) {
-  const k = await kernel(db, tasks, { leaseMs: 1500 });
+  const k = await kernel(db, [...tasks, pay], { leaseMs: 1500, rules });
   await work(k, { signal: new AbortController().signal, lanes: 3, everyMs: 30, onError: () => undefined });
 }

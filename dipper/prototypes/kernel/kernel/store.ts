@@ -13,10 +13,12 @@ export const SCHEMA = [
      person text NOT NULL, via text NOT NULL, origin text, parent text REFERENCES run, step text,
      state text NOT NULL, due timestamptz, question jsonb, yes text, memo jsonb, result jsonb, error text,
      tries int NOT NULL DEFAULT 0, began boolean NOT NULL DEFAULT false, poked boolean NOT NULL DEFAULT false,
-     holder text, lease timestamptz, created timestamptz NOT NULL, ended timestamptz, seq bigserial,
+     holder text, lease timestamptz,
+     agreed text, because text, facts jsonb, once text, acted timestamptz, created timestamptz NOT NULL, ended timestamptz, seq bigserial,
      UNIQUE (parent, step))`,
   `CREATE INDEX IF NOT EXISTS run_due ON run (due) WHERE state IN ('ready', 'waiting')`,
   `CREATE INDEX IF NOT EXISTS run_lease ON run (lease) WHERE state = 'running'`,
+  `CREATE INDEX IF NOT EXISTS run_acted ON run (task, acted) WHERE acted IS NOT NULL`,
   // A yes given ahead: this person, for this thing, this task and this target.
   `CREATE TABLE IF NOT EXISTS permission (
      person text, origin text, task text, target text, at timestamptz NOT NULL,
@@ -91,4 +93,29 @@ export async function thing(sql: Sql, kind: string, name: string, version?: numb
     version === undefined ? [kind, name] : [kind, name, version],
   );
   return row as unknown as Thing | undefined;
+}
+
+export async function things(sql: Sql, kind: string): Promise<Thing[]> {
+  return (await sql.query(
+    "SELECT DISTINCT ON (name) * FROM thing WHERE kind = $1 ORDER BY name, version DESC", [kind],
+  )) as unknown as Thing[];
+}
+
+// A change counts from the moment it begins. One that failed is known not to have happened.
+const COUNTS = "acted IS NOT NULL AND state <> 'failed'";
+
+export async function total(sql: Sql, task: string, fact: string, since: Date, except: string): Promise<number> {
+  const [row] = await sql.query(
+    `SELECT coalesce(sum((facts->>$2)::numeric), 0)::float8 AS total FROM run
+     WHERE task = $1 AND acted > $3 AND id <> $4 AND ${COUNTS}`,
+    [task, fact, since, except],
+  );
+  return Number(row?.["total"]);
+}
+
+export async function doneOnce(sql: Sql, task: string, once: string, except: string): Promise<boolean> {
+  const rows = await sql.query(
+    `SELECT 1 FROM run WHERE task = $1 AND once = $2 AND id <> $3 AND ${COUNTS} LIMIT 1`, [task, once, except],
+  );
+  return rows.length > 0;
 }

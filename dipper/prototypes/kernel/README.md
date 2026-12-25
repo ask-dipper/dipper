@@ -1,10 +1,13 @@
 # Kernel prototype
 
-One question: would a small kernel make tasks like this one simpler to build than Dipper does today?
+One question: can a small kernel carry both an analysis like the first of these and a decision like the second?
 
 > Every Monday at 9:00, read the customers who bought for the first time last week, group them with
 > k-means, have Dipper name the groups, send them to Klaviyo as segments, save them in a table SQL
 > can join, and tell me what it found.
+
+> When a bestseller runs low, draft the order. Let one person change it and another agree to it,
+> within limits. Send it once. When it arrives, tell me whether the forecast held.
 
 A throwaway. Nothing in Dipper uses it, and no check covers it.
 
@@ -13,9 +16,11 @@ A throwaway. Nothing in Dipper uses it, and no check covers it.
 | Folder | What it knows |
 |---|---|
 | `kernel/` | People, tasks, runs, saved things, questions and the clock. Nothing else |
-| `layers/` | Workflows and routines. Each is an ordinary task |
+| `layers/` | Workflows, routines and the company's rules |
 | `tasks/` | General tasks: run Python, name groups, join rows, save a table, send a message |
-| `connectors/shopify/`, `connectors/klaviyo/` | One outside system each: its address, key, limits and errors |
+| `connectors/` | One outside system each: its address, key, limits and errors |
+| `business/reorder/` | Reordering stock: what to notice, what an order is, what to look at before sending one |
+| `reorder.ts` | The reorder loop as a story |
 | `flow.ts` | The Monday workflow |
 | `python/` | The grouping, on Dipper's own `cluster` function |
 | `main.ts` | The command line. The only file that puts them together |
@@ -33,6 +38,23 @@ cd dipper/prototypes/kernel && pnpm install
 ```bash
 node main.ts try
 ```
+
+```bash
+node reorder.ts
+```
+
+The second plays five weeks of reordering in a few seconds. Its shop, supplier and people are made up.
+
+## Who may do what
+
+A change goes ahead, asks the person it is for, asks someone else, or never happens. The rules in
+`business/reorder/flows.ts` decide which. The strictest rule that fits wins.
+
+- Nobody can agree to what is done in their own name, and an agent can agree to nothing.
+- A yes is for exactly what was shown. Change the order and it is asked again.
+- Rules, limits, and the approver's own rights are looked at again just before it happens.
+- Limits add up over days, whoever makes the change.
+- If nobody can tell whether it happened, it waits for a person to say.
 
 ## Run it on a real store
 
@@ -72,7 +94,7 @@ Customers' emails are kept on your computer in `data/store/`, which git ignores.
 pnpm test
 ```
 
-The crash test also needs an empty Postgres in `DATABASE_URL`.
+The crash and race tests also need an empty Postgres in `DATABASE_URL`.
 
 ## Can an AI write these?
 

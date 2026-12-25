@@ -29,6 +29,8 @@ export const Workflow = Type.Object(
       { minItems: 1 },
     ),
     output: Type.Optional(From),
+    /** Messages the person when a step stops it. A routine already does this for its own. */
+    tell: Type.Optional(Type.Boolean()),
   },
   { additionalProperties: false },
 );
@@ -94,7 +96,12 @@ async function next(flow: Workflow, given: Record<string, unknown>, call: Call):
       return { wait: { runs: true }, start: [{ step: id, task, input: linked(input) }] };
     }
     if (run.state === "failed" || run.state === "unknown" || run.state === "stopped") {
-      throw new Refused(`${id}: ${run.error ?? run.state}`);
+      const why = `${id}: ${run.error ?? run.state}`;
+      const told = call.runs.find(({ step }) => step === `! ${why}`);
+      if (flow.tell !== true || (told !== undefined && !["ready", "running", "waiting"].includes(told.state))) throw new Refused(why);
+      const which = Object.values(given).filter((each) => typeof each === "string").join(", ");
+      const input = { title: `${flow.title}: stopped`, body: `${which}\n${why}\nRun ${run.id}` };
+      return { wait: { runs: true }, start: [{ step: `! ${why}`, task: "message.send", input }] };
     }
     if (run.state !== "done") return { wait: { runs: true } };
     ran.set(id, run.id);

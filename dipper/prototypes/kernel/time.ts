@@ -1,7 +1,7 @@
-// Weekly times in a place's own clock, across daylight saving.
+// Weekly and daily times in a place's own clock, across daylight saving.
 export interface Weekly {
-  /** 0 is Sunday. */
-  readonly weekday: number;
+  /** 0 is Sunday. Left out, it is every day. */
+  readonly weekday?: number;
   readonly hour: number;
   readonly minute: number;
   readonly timezone: string;
@@ -39,7 +39,7 @@ export function midnight(at: Date, timezone: string, days = 0): Date {
 export function nextWeekly(after: Date, { weekday, hour, minute, timezone }: Weekly): Date {
   const { year, month, day } = localOf(after, timezone);
   const today = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
-  const days = (weekday - today + 7) % 7;
+  const days = weekday === undefined ? 0 : (weekday - today + 7) % 7;
   const at = momentOf({ year, month, day: day + days, hour, minute }, timezone);
-  return at > after ? at : momentOf({ year, month, day: day + days + 7, hour, minute }, timezone);
+  return at > after ? at : momentOf({ year, month, day: day + days + (weekday === undefined ? 1 : 7), hour, minute }, timezone);
 }

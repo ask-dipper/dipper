@@ -8,7 +8,7 @@ import { Value } from "typebox/value";
 import type { Db, Sql } from "./db.ts";
 import * as store from "./store.ts";
 import { Later, Refused } from "./types.ts";
-import type { Answer, Call, Caller, Person, Question, Run, Task, Thing } from "./types.ts";
+import type { Answer, Call, Caller, Facts, Person, Question, Rules, Run, Task, Thing } from "./types.ts";
 
 const TRIES = 5;
 const DAY = 86_400_000;
@@ -21,12 +21,13 @@ export interface Kernel {
   readonly now: () => Date;
   /** How long a process may be silent before its work is taken from it. */
   readonly leaseMs: number;
+  readonly rules?: Rules | undefined;
 }
 
 export async function kernel(
   db: Db,
   tasks: readonly Task[],
-  { now = () => new Date(), leaseMs = 60_000 }: Partial<Pick<Kernel, "now" | "leaseMs">> = {},
+  { now = () => new Date(), leaseMs = 60_000, rules }: Partial<Pick<Kernel, "now" | "leaseMs" | "rules">> = {},
 ): Promise<Kernel> {
   for (const statement of store.SCHEMA) {
     await db.query(statement);
@@ -35,7 +36,7 @@ export async function kernel(
   if (byName.size !== tasks.length) {
     throw new Error("Two tasks have the same name.");
   }
-  return { db, tasks: byName, now, leaseMs };
+  return { db, tasks: byName, now, leaseMs, rules };
 }
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
@@ -142,26 +143,78 @@ async function resultOf(sql: Sql, id: string, path: readonly string[], parent: s
   return row["part"];
 }
 
-/** The question to put before it runs, or undefined when it may run now. */
-async function questionFor(k: Kernel, run: Run, task: Task, input: unknown): Promise<Question | undefined> {
-  if (!task.changes) {
-    return undefined;
+/** Whether this person may say yes to it. Nobody can approve what is done in their own name. */
+async function mayAnswer(sql: Sql, id: string | null, run: Run, by: Question["by"]): Promise<boolean> {
+  if (by === null) {
+    return id === run.person;
+  }
+  const person = id === null || id === run.person ? undefined : await store.person(sql, id);
+  return person !== undefined && by.every((each) => person.can.includes("*") || person.can.includes(each));
+}
+
+/** What the rules and the person say: a question to put first, or why it may go ahead now. */
+async function decide(k: Kernel, sql: Sql, run: Run, task: Task, input: unknown): Promise<Question | string | null> {
+  const facts = factsOf(task, input);
+  const total = async (fact: string, days: number): Promise<number> =>
+    Number(facts[fact] ?? 0) + (await store.total(sql, task.name, fact, later(k, -days * DAY), run.id));
+  const act = { task: task.name, facts, caller: { person: run.person, via: run.via }, total };
+  const verdict = await k.rules?.(act, async (kind, name, version) => store.thing(sql, kind, name, version));
+  if (verdict?.then === "never") {
+    throw new Refused(verdict.because);
   }
   const words = task.ask === undefined ? `${task.about} (${task.name})` : task.ask(input as never);
-  if (words === undefined) {
-    return undefined;
+  if (verdict?.then === "go" || (verdict === undefined && words === undefined)) {
+    return verdict?.because ?? null;
   }
-  const seen = createHash("sha256").update(store.json([task.name, words, input])).digest("hex").slice(0, 16);
-  if (run.yes === seen) {
-    return undefined;
+  const { by, because } = verdict?.then === "ask" ? verdict : { by: null, because: null };
+  const question = { words: words ?? task.about, by, because };
+  const seen = createHash("sha256").update(store.json([task.name, question.words, input, by])).digest("hex").slice(0, 16);
+  if (run.yes === seen && (await mayAnswer(sql, run.agreed, run, by))) {
+    return because;
   }
-  const allowed = await k.db.query(
+  const allowed = await sql.query(
     "SELECT 1 FROM permission WHERE person = $1 AND origin = $2 AND task = $3 AND target = $4",
     [run.person, run.origin, task.name, targetOf(task, input)],
   );
-  return allowed.length > 0 ? undefined : { words, seen };
+  return by === null && allowed.length > 0 ? "You said always." : { ...question, seen };
 }
 
+/**
+ * Asks, or marks that it begins, in one save. From here a change may have happened, so work that is
+ * cut off is not simply done again. Changes of one kind go through here one at a time, so two at
+ * once can't both fit under one limit.
+ */
+async function begin(k: Kernel, run: Run, holder: string, task: Task, input: unknown): Promise<boolean> {
+  return k.db.tx(async (sql) => {
+    let because: string | null = null;
+    if (task.changes) {
+      await sql.query("SELECT pg_advisory_xact_lock(hashtext($1))", [task.name]);
+      const decided = await decide(k, sql, run, task, input);
+      if (typeof decided === "object" && decided !== null) {
+        await sql.query(
+          `UPDATE run SET state = 'waiting', question = $3, yes = NULL, agreed = NULL, due = $4, holder = NULL, lease = NULL
+           WHERE id = $1 AND holder = $2 AND ended IS NULL`,
+          [run.id, holder, store.json(decided), later(k, ASK_FOR)],
+        );
+        return false;
+      }
+      because = decided;
+    }
+    const once = task.once?.(input as never) ?? null;
+    if (once !== null && (await store.doneOnce(sql, task.name, once, run.id))) {
+      throw new Refused(`${once} was already done, or may have been.`);
+    }
+    const mine = await sql.query(
+      `UPDATE run SET began = true, question = NULL, because = $3, facts = $4, once = $5,
+         acted = CASE WHEN $6 THEN coalesce(acted, $7) END
+       WHERE id = $1 AND holder = $2 AND ended IS NULL RETURNING id`,
+      [run.id, holder, because, task.changes ? store.json(factsOf(task, input)) : null, once, task.changes, k.now()],
+    );
+    return mine.length > 0;
+  });
+}
+
+const factsOf = (task: Task, input: unknown): Facts => task.facts?.(input as never) ?? {};
 const targetOf = (task: Task, input: unknown): string => task.target?.(input as never) ?? "";
 
 type Outcome =
@@ -227,21 +280,7 @@ async function attempt(k: Kernel, run: Run, holder: string): Promise<void> {
   }
   const input = run.parent === null ? run.input : await filled(k.db, run.input, run.parent);
   check(task, "input", input);
-  const question = await questionFor(k, run, task, input);
-  if (question !== undefined) {
-    await k.db.query(
-      `UPDATE run SET state = 'waiting', question = $3, yes = NULL, due = $4, holder = NULL, lease = NULL
-       WHERE id = $1 AND holder = $2 AND ended IS NULL`,
-      [run.id, holder, store.json(question), later(k, ASK_FOR)],
-    );
-    return;
-  }
-  // From here a change may have happened, so work that is cut off is not simply done again.
-  const [mine] = await k.db.query(
-    "UPDATE run SET began = true, question = NULL WHERE id = $1 AND holder = $2 AND ended IS NULL RETURNING id",
-    [run.id, holder],
-  );
-  if (mine === undefined) {
+  if (!(await begin(k, run, holder, task, input))) {
     return;
   }
   const answer = await task.run(input as never, await callOf(k, run));
@@ -271,6 +310,9 @@ async function callOf(k: Kernel, run: Run): Promise<Call> {
     runs: await store.childrenOf(k.db, run.id),
     result: async (id, path) => resultOf(k.db, id, path, run.id),
     thing: async (kind, name, version) => store.thing(k.db, kind, name, version),
+    things: async (kind) => store.things(k.db, kind),
+    save: async (want, after) => draft(k, run.via === "person" ? run.person : `Dipper for ${run.person}`, want, after),
+    publish: async (kind, name, version) => publish(k, kind, name, version),
   };
 }
 
@@ -290,9 +332,11 @@ async function failed(k: Kernel, run: Run, holder: string, error: unknown): Prom
   }
   const wait = error instanceof Later ? error.ms : 1000 * 2 ** run.tries;
   await k.db.query(
-    `UPDATE run SET state = 'ready', due = $3, error = $4, tries = tries + 1, began = false, holder = NULL, lease = NULL
+    `UPDATE run SET state = 'ready', due = $3, error = $4, tries = tries + 1, began = false, holder = NULL, lease = NULL,
+       acted = CASE WHEN $5 THEN NULL ELSE acted END
      WHERE id = $1 AND holder = $2 AND ended IS NULL`,
-    [run.id, holder, later(k, wait), messageOf(error)],
+    // Told to come back later, it did nothing yet, so it uses up no limit.
+    [run.id, holder, later(k, wait), messageOf(error), error instanceof Later],
   );
 }
 
@@ -349,38 +393,50 @@ export async function work(
   await Promise.all(Array.from({ length: lanes }, lane));
 }
 
-/** A person's yes or no. Only the person it runs as can give it, and only for what they were shown. */
+/** The questions this person can answer: their own, and those the rules send to someone like them. */
+export async function questions(k: Kernel, person: string): Promise<Run[]> {
+  const open = (await k.db.query(
+    "SELECT * FROM run WHERE state = 'waiting' AND question IS NOT NULL ORDER BY seq",
+  )) as unknown as Run[];
+  const mine = await Promise.all(open.map(async (run) => mayAnswer(k.db, person, run, run.question?.by ?? null)));
+  return open.filter((_run, index) => mine[index]);
+}
+
+/** A person's yes or no, to exactly what they were shown. */
 export async function answer(
   k: Kernel,
   caller: Caller,
   id: string,
-  { yes, seen, always = false }: { readonly yes: boolean; readonly seen: string; readonly always?: boolean },
+  want: { readonly yes: boolean; readonly seen: string; readonly always?: boolean; readonly note?: string },
 ): Promise<void> {
   const run = await store.runOf(k.db, id);
-  if (run?.person !== caller.person || run.question === null || run.state !== "waiting") {
+  const question = run?.state === "waiting" ? run.question : null;
+  if (run === undefined || question === null || !(await mayAnswer(k.db, caller.person, run, question.by))) {
     throw new Refused("There is no question here for you.");
   }
   if (caller.via !== "person") {
     throw new Refused("Only a person can answer.");
   }
-  if (run.question.seen !== seen) {
+  if (question.seen !== want.seen) {
     throw new Refused("It changed since you looked. Look again.");
   }
-  if (!yes) {
-    return end(k, run, null, { state: "stopped", error: "You said no." });
+  if (!want.yes) {
+    const who = question.by === null ? "You" : (await store.person(k.db, caller.person))?.name;
+    return end(k, run, null, { state: "stopped", error: `${who ?? "Someone"} said no.${want.note ? ` ${want.note}` : ""}` });
   }
   const task = taskOf(k, run.task);
   await k.db.tx(async (sql) => {
-    if (always && run.origin !== null) {
+    // An "always" is only ever for your own. Someone else's yes is for this one.
+    if (want.always === true && question.by === null && run.origin !== null) {
       const input = run.parent === null ? run.input : await filled(sql, run.input, run.parent);
       await sql.query("INSERT INTO permission VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING", [
         run.person, run.origin, run.task, targetOf(task, input), k.now(),
       ]);
     }
     await sql.query(
-      `UPDATE run SET yes = $2, state = 'ready', due = $3
+      `UPDATE run SET yes = $2, agreed = $4, state = 'ready', due = $3
        WHERE id = $1 AND state = 'waiting' AND question->>'seen' = $2`,
-      [id, seen, k.now()],
+      [id, want.seen, k.now(), caller.person],
     );
   });
 }
@@ -396,12 +452,12 @@ async function mine(k: Kernel, caller: Caller, id: string): Promise<Run> {
   return run;
 }
 
-/** Stops a run and all it started. A change already on its way out may still land. */
+/** Stops a run and all it started. A change on its way out may still land, so that one is unknown. */
 export async function stop(k: Kernel, caller: Caller, id: string): Promise<void> {
   const run = await mine(k, caller, id);
   await k.db.tx(async (sql) => {
     await sql.query(
-      `${FAMILY} UPDATE run SET state = 'stopped', error = $2, ended = $3, due = NULL, holder = NULL, lease = NULL, question = NULL
+      `${FAMILY} UPDATE run SET error = $2, state = CASE WHEN state = 'running' AND acted IS NOT NULL THEN 'unknown' ELSE 'stopped' END, ended = $3, due = NULL, holder = NULL, lease = NULL, question = NULL
        WHERE id IN (SELECT id FROM family) AND ended IS NULL`,
       [id, "You stopped it.", k.now()],
     );
@@ -411,22 +467,63 @@ export async function stop(k: Kernel, caller: Caller, id: string): Promise<void>
   });
 }
 
+const ABOVE = `WITH RECURSIVE above AS (
+  SELECT parent AS id FROM run WHERE id = $1 UNION ALL SELECT run.parent FROM run JOIN above ON run.id = above.id)`;
+
+/** What stopped because of this run looks again. */
+async function revive(k: Kernel, sql: Sql, id: string): Promise<void> {
+  await sql.query(
+    `${ABOVE} UPDATE run SET state = 'ready', due = $2, error = NULL, ended = NULL, tries = 0, began = false
+     WHERE id IN (SELECT id FROM above) AND state = 'failed'`,
+    [id, k.now()],
+  );
+}
+
 /** Carries on from what failed. What was done stays done. Only a person can repeat an unsure change. */
 export async function retry(k: Kernel, caller: Caller, id: string): Promise<void> {
   if (caller.via !== "person") {
     throw new Refused("Only a person can try again.");
   }
   await mine(k, caller, id);
-  await k.db.query(
-    `${FAMILY} UPDATE run SET state = 'ready', due = $2, error = NULL, ended = NULL, tries = 0, began = false, yes = NULL
-     WHERE id IN (SELECT id FROM family) AND state IN ('failed', 'unknown', 'stopped')`,
-    [id, k.now()],
-  );
+  await k.db.tx(async (sql) => {
+    await sql.query(
+      `${FAMILY} UPDATE run SET state = 'ready', due = $2, error = NULL, ended = NULL, tries = 0, began = false, yes = NULL, agreed = NULL, acted = NULL
+       WHERE id IN (SELECT id FROM family) AND state IN ('failed', 'unknown', 'stopped')`,
+      [id, k.now()],
+    );
+    await revive(k, sql, id);
+  });
+}
+
+/** A person checked an unsure change, and it did happen. What was waiting on it carries on. */
+export async function happened(k: Kernel, caller: Caller, id: string, result: unknown): Promise<void> {
+  const run = await mine(k, caller, id);
+  if (caller.via !== "person" || run.state !== "unknown") {
+    throw new Refused("Only a person can settle this, and only while it is unsure.");
+  }
+  check(taskOf(k, run.task), "output", result);
+  await k.db.tx(async (sql) => {
+    await sql.query("UPDATE run SET state = 'done', result = $2, error = NULL WHERE id = $1 AND state = 'unknown'", [
+      id, store.json(result),
+    ]);
+    await revive(k, sql, id);
+  });
 }
 
 /** Saves a new version nobody uses yet. It remembers which published one it was started from. */
-export async function draft(k: Kernel, by: string, want: Pick<Thing, "kind" | "name" | "body">): Promise<number> {
+export async function draft(
+  k: Kernel, by: string, want: Pick<Thing, "kind" | "name" | "body">, after?: number,
+): Promise<number> {
   return k.db.tx(async (sql) => {
+    const [last] = await sql.query(
+      "SELECT version, by, body = $3::jsonb AS same FROM thing WHERE kind = $1 AND name = $2 ORDER BY version DESC LIMIT 1",
+      [want.kind, want.name, store.json(want.body)],
+    );
+    if (after !== undefined && Number(last?.["version"] ?? 0) !== after) {
+      // The same save again, after its process died, is not someone else's.
+      if (last?.["same"] === true && last["by"] === by) return Number(last["version"]);
+      throw new Refused(`${String(last?.["by"])} changed ${want.name} since you looked. Look again.`);
+    }
     const basis = (await store.thing(sql, want.kind, want.name))?.version ?? null;
     const [row] = await sql.query(
       `INSERT INTO thing (kind, name, version, body, by, basis, at)

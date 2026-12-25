@@ -8,7 +8,7 @@ export const Routine = Type.Object(
   {
     title: Type.String(),
     weekly: Type.Object({
-      weekday: Type.Integer({ minimum: 0, maximum: 6 }),
+      weekday: Type.Optional(Type.Integer({ minimum: 0, maximum: 6 })),
       hour: Type.Integer({ minimum: 0, maximum: 23 }),
       minute: Type.Integer({ minimum: 0, maximum: 59 }),
       timezone: Type.String(),
@@ -72,7 +72,7 @@ export const routine: Task = {
       const dropped = missed.length - MISSED;
       if (dropped > 0) {
         const body = `Dipper was off for a long time. The oldest ${String(dropped)} of the ${String(missed.length)} missed runs won't be done.`;
-        start.push({ step: `dropped ${due.toISOString()}`, task: "message.send", input: { title: `${title} missed some weeks`, body } });
+        start.push({ step: `dropped ${due.toISOString()}`, task: "message.send", input: { title: `${title} missed some runs`, body } });
       }
     }
     const until = next <= call.now ? {} : { until: next };

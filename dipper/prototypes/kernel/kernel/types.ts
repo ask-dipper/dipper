@@ -30,8 +30,31 @@ export interface Task {
   readonly ask?: (input: never) => string | undefined;
   /** What an "always" covers, such as one table. */
   readonly target?: (input: never) => string;
+  /** What a rule can look at, such as a cost. Numbers can be added up over time. */
+  readonly facts?: (input: never) => Facts;
+  /** What this may be done to only once, ever, such as one order. A second run is refused. */
+  readonly once?: (input: never) => string;
   readonly run: (input: never, call: Call) => Promise<Answer>;
 }
+
+export type Facts = Readonly<Record<string, number | string>>;
+
+/** A change about to happen, as the rules see it. */
+export interface Act {
+  readonly task: string;
+  readonly facts: Facts;
+  readonly caller: Caller;
+  /** A fact added up over every such change in the last days, this one included, whoever made them. */
+  readonly total: (fact: string, days: number) => Promise<number>;
+}
+
+/** Let it, ask first, or never. `by` is what whoever says yes must be able to do. Null asks the person it is for. */
+export type Verdict =
+  | { readonly then: "go" | "never"; readonly because: string }
+  | { readonly then: "ask"; readonly by: readonly string[] | null; readonly because: string };
+
+/** The company's rules. Undefined means no rule speaks of it, so it asks as the task says. */
+export type Rules = (act: Act, thing: Call["thing"]) => Promise<Verdict | undefined>;
 
 /** What a task is given besides its input. */
 export interface Call {
@@ -46,6 +69,11 @@ export interface Call {
   /** Part of what one of those runs gave. */
   readonly result: (run: string, path: readonly string[]) => Promise<unknown>;
   readonly thing: (kind: string, name: string, version?: number) => Promise<Thing | undefined>;
+  /** The newest version of each, published or not. */
+  readonly things: (kind: string) => Promise<readonly Thing[]>;
+  /** Saves a version after the one it was made from, and refuses if someone saved another since. */
+  readonly save: (want: Pick<Thing, "kind" | "name" | "body">, after?: number) => Promise<number>;
+  readonly publish: (kind: string, name: string, version: number) => Promise<void>;
 }
 
 /** Done, or waiting. A load, a question and a week's sleep are all just waiting. */
@@ -80,6 +108,9 @@ export interface Question {
   readonly words: string;
   /** What exactly was shown. A yes counts only for this. */
   readonly seen: string;
+  /** What whoever answers must be able to do. Null is the person it is for. */
+  readonly by: readonly string[] | null;
+  readonly because: string | null;
 }
 
 export interface Run extends Omit<Child, "step"> {
@@ -93,6 +124,11 @@ export interface Run extends Omit<Child, "step"> {
   readonly parent: string | null;
   readonly question: Question | null;
   readonly yes: string | null;
+  /** Who said yes, and the rule that let it or asked. Kept for good, with the facts it was decided on. */
+  readonly agreed: string | null;
+  readonly because: string | null;
+  readonly facts: Facts | null;
+  readonly acted: Date | null;
   readonly memo: unknown;
   readonly result: unknown;
   readonly tries: number;

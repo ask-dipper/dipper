@@ -5,7 +5,7 @@ import type { Task } from "../kernel/types.ts";
 
 const Input = Type.Object({ title: Type.String(), body: Type.String() });
 
-export const message = (db: Db, show: (title: string, body: string) => void = () => undefined): Task => ({
+export const message = (db: Db, show: (title: string, body: string, person: string) => void = () => undefined): Task => ({
   name: "message.send",
   about: "Sends the person a message",
   input: Input,
@@ -18,7 +18,7 @@ export const message = (db: Db, show: (title: string, body: string) => void = ()
     const added = await db.query("INSERT INTO message VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id", [
       call.id, call.person, title, body, call.now,
     ]);
-    if (added.length > 0) show(title, body);
+    if (added.length > 0) show(title, body, call.person);
     return { result: { sent: true } };
   },
 });
