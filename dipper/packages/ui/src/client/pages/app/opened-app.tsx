@@ -212,15 +212,14 @@ function LivePageBody({
       />
     );
   }
-  return (
+  const shown = { title: settings.title, heading, draft: draftState, editor: app.can.edit, api };
+  return published.analysis === true ? (
+    <AnalysisPage id={app.id} app={published} {...shown} {...page} />
+  ) : (
     <Drafted
       app={published}
-      heading={heading}
       headingDescription={settings.description ?? null}
-      draft={draftState}
-      editor={app.can.edit}
-      title={settings.title}
-      api={api}
+      {...shown}
       {...page}
     />
   );
@@ -305,7 +304,9 @@ function UnpublishedPage(props: DraftPageProps & { readonly id: string }): React
         />
       ) : drawn?.analysis === true ? (
         <AnalysisPage
-          app={drawn}
+          id={id}
+          app={undefined}
+          editor
           draft={draft}
           title={title}
           heading={heading}

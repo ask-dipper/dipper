@@ -2,6 +2,7 @@
 import { stringify } from "yaml";
 import type { Context } from "../../command.ts";
 import { openApp } from "../files.ts";
+import { mustReadCode } from "../permissions.ts";
 import { requireDashboard } from "../workbook.ts";
 import { filesIn } from "../components/code.ts";
 import { readCode } from "../components/files.ts";
@@ -25,6 +26,7 @@ export async function copyAppDraft(
     async () => {
       const source = await openApp(context, from);
       requireDashboard(source);
+      mustReadCode(source, context.person);
       const {
         access: _access,
         owner: _owner,

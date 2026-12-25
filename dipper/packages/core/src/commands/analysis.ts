@@ -4,6 +4,7 @@
 import Type from "typebox";
 import { AppId, Name } from "@dipper/contracts";
 import { appToRead, FromDraft } from "../apps/drafts/draft.ts";
+import { mustEdit } from "../apps/permissions.ts";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { runAnalysis } from "../apps/analysis/run.ts";
@@ -14,9 +15,9 @@ export const analysisRun = defineCommand({
   ...FOR_DEVELOPERS,
   name: "analysis.run",
   description:
-    "Runs an analysis's steps as the person and keeps the rows each returned, which only that person sees. With step, runs that dataset after the ones it reads that changed or never ran; without it, runs them all in order. The first step that fails stops the run, and the message names it. Read a step's rows with dataset.run.",
+    "Runs an analysis's steps as the person and keeps the rows each returned. In the draft only that person sees them. Without draft it runs the published analysis, and everyone it is shared with sees the new rows, less the columns its steps don't share. With step, runs that dataset after the ones it reads that changed or never ran; without it, runs them all in order. The first step that fails stops the run, and the message names it. Read a step's rows with dataset.run.",
   guidance:
-    "Use after you create an analysis or change its steps with app.edit, with draft: true for one that isn't published.",
+    "Use after you create an analysis or change its steps with app.edit, with draft: true. Leave draft out only to refresh a published one for everyone.",
   example: { app: "refund-check", step: "late_refunds", draft: true },
   input: Type.Object({ app: AppId, step: Type.Optional(Name), draft: FromDraft }, strict),
   output: Type.Object({
@@ -28,6 +29,9 @@ export const analysisRun = defineCommand({
     const app = await appToRead(context, id, draft);
     if (app.analysis !== true) {
       throw new CommandError("invalid_input", `${app.title} isn't an analysis.`);
+    }
+    if (draft !== true) {
+      mustEdit(app, context.person);
     }
     return { result: { ran: await runAnalysis(context, { app, draft }, step) } };
   },
