@@ -14,7 +14,7 @@ Monday.
 You don’t need to write a query or know how the data is stored. Dipper loads your
 orders, ad spend and other numbers from the tools you already use, such as Shopify.
 Each number is defined once, so “net revenue” means the same thing in chat, on
-a dashboard and in an email alert. Nobody has to rebuild a spreadsheet every week
+a dashboard and in an alert. Nobody has to rebuild a spreadsheet every week
 to keep it that way.
 
 ## Where to start
@@ -82,8 +82,9 @@ together for your team.
 [Choose what appears on Home](home.md) for a quick daily check. For a closer look,
 [open an app](use-an-app.md) and change its dates and filters.
 
-Want Dipper to do the checking? Set an [alert](alerts.md) for an email when a number
+Want Dipper to do the checking? Set an [alert](alerts.md) for a message when a number
 crosses a threshold, or a [routine](routines.md) for a regular briefing in chat.
+Both reach you in your [Inbox](inbox.md), beside messages from coworkers.
 
 ## Reuse and explain your work
 

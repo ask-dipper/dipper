@@ -7,7 +7,8 @@ commands: [routine.list, routine.get, routine.create, routine.update, routine.pa
 # Schedule a routine in chat
 
 A routine is a question Dipper asks itself on a schedule, with the answer waiting
-in chat when you arrive. Use one for the report you’d otherwise rebuild each
+in chat when you arrive. When a run has news, a question or a failure, its
+conversation also appears in your [Inbox](inbox.md). Use one for the report you’d otherwise rebuild each
 week: Monday’s sales summary, a month-end refund review, a daily stock check.
 
 A routine can run your own wording or a saved [skill](skills.md). It can repeat,
@@ -40,9 +41,19 @@ active routines.
 For a one-time follow-up, stay in your current chat and ask “Check these same
 numbers again tomorrow at noon in this conversation.”
 
+## Start a routine from a message
+
+A routine can wait for a coworker’s message instead of a time. In
+[Inbox](inbox.md), open **Inbox settings**, choose whose messages start it and
+say what Dipper should do, such as “Check the orders mentioned and report any
+missing days.” Then choose **Create routine**.
+
+Each run shows the message that started it. It can read on its own, but it asks
+before every change, whatever you’ve allowed before.
+
 ## Where answers go and what a routine may do
 
-![A routine runs a prompt or saved skill on a schedule in its own chat thread, whereas an alert emails you only when a single number crosses a threshold.](diagram:alerts-vs-routines)
+![A routine runs a prompt or saved skill on a schedule in its own chat thread, whereas an alert messages you only when a single number crosses a threshold.](diagram:alerts-vs-routines)
 
 A routine writes its answer in chat — it doesn’t email you — and it isn’t held
 back by an alert quiet period, so an early-morning briefing arrives on time.
@@ -70,6 +81,6 @@ waits for you every time.
 - **The report isn’t what you wanted.** Reply in the routine’s conversation with
   what to change. Fixing the instructions once is better than correcting every
   run.
-- **You only want to hear about problems.** That’s an [alert](alerts.md): an
-  email when a number crosses a threshold, and silence otherwise.
+- **You only want to hear about problems.** That’s an [alert](alerts.md): a
+  message when a number crosses a threshold, and silence otherwise.
 - **You need it more often than hourly.** Routines run once an hour at most.

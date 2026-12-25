@@ -1,4 +1,4 @@
-// Conceptual comparison for alerts.md and routines.md: exception emails vs. scheduled chat briefings.
+// Conceptual comparison for alerts.md and routines.md: exception messages vs. scheduled chat briefings.
 import type { ReactNode } from "react";
 import { Badge, Card, DiagramCanvas, Lines, type Tone } from "./primitives.tsx";
 
@@ -73,7 +73,7 @@ function AlertPreview() {
       />
       <circle cx="106" cy="58" r="4" fill="var(--theme-bad)" />
       <text x="106" y="72" textAnchor="middle" className="svg-sub-sm">
-        Emails once
+        Sends once
       </text>
       <circle cx="204" cy="28" r="3.5" fill="var(--theme-good)" />
       <text x="210" y="20" textAnchor="middle" className="svg-sub-sm">
@@ -115,10 +115,10 @@ export function AlertsVsRoutinesDiagram({ label }: { label: string }): ReactNode
         badge="ALERT"
         badgeWidth={54}
         tone="warn"
-        title="Email on an exception"
+        title="Message on an exception"
         summary="Watches one number against a threshold."
         bullets={[
-          "Emails you when crossed, then stays quiet",
+          "Messages you when crossed, then stays quiet",
           "Skips runs if no new data arrived",
           "Waits out your workspace’s quiet period",
         ]}
