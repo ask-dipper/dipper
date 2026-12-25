@@ -14,6 +14,18 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Breaking: `dbt_rules`, `dbt_check` and `analytics-check-client` now refuse a dbt
+  project in which rendering a model, test or snapshot could write to the
+  warehouse. dbt renders with the write login, so a macro from an added package
+  could drop a live table while a draft was only being checked. The new model
+  check, `rendered_writes`, follows every macro each node calls, before dbt runs
+  anything ([guide](packages/transformations/README.md#writes-as-sql-renders)).
+  It also refuses the `external` materialization and an added package's own
+  hooks, custom materializations and Python models. `dbt_build` is unchanged.
+  Upgrade step: run `analytics-check-client`, and rewrite each model it names.
+  A model that calls `run_query()` can keep doing so when its SQL is written out
+  as one `select`.
+
 - A run you start now leaves the queue in about half a second instead of about
   three: the Dagster daemon looks at the queue every second. A load into a local
   DuckDB file is about three times as fast, since dlt now hands DuckDB Parquet

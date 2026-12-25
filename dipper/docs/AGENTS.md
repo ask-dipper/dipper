@@ -8,7 +8,7 @@ Docs for people who run or use Dipper. The spec lives in `concept/`, not here. T
   everyone` or `developers`, `commands`), then its title and an opening paragraph with no heading.
   After that, use `##` headings that name the page's own tasks, and end with Troubleshooting only
   when there are genuine failures or fixes to offer. A paragraph that starts `**Who can do this:**`
-  or `**Warning:**` becomes a callout card on the website (task guides include `**Who can do this:**`
+  or `**Warning:**` becomes a callout card on the website (how-to guides include `**Who can do this:**`
   after their opening; overview and triage pages may omit it). A test fails a page that breaks this,
   or that names a command it doesn't list.
 - Guide pages are in plain words for someone who has never built a data pipeline, and cover only

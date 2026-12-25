@@ -24,10 +24,9 @@ import dipper
 def run(data):
     return dipper.function("builtins.stats.trend")(data)
 `;
-const TOP = LTV.replace("Lifetime value", "Top customers").replace(
-  "builtins.stats.trend",
-  "workspace.ltv",
-);
+const TOP = LTV.replace("Lifetime value", "Top customers")
+  .replace("builtins.stats.trend", "workspace.ltv")
+  .replace("run(data)", "run(data=None)");
 
 let cube: FakeCube;
 let repoDir: string;

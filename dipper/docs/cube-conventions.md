@@ -412,7 +412,7 @@ For January 2026 grouped by `shift_view.day` by month, the result is 23 current 
 
 ## Coverage
 
-A result's `asOf` is the time through which its data is known to be complete. Dipper reads the coverage cube first, then the data, without using cached results for either when reporting a time. This example is the **source** coverage that Dipper generates for `freshness.list`. A reporting table needs evidence of its own build.
+A result's `asOf` is the time through which its data is known to be complete. Dipper reads the coverage cube first, then the data, without using Cube's cached results for either when reporting a time. On DuckLake a [repeated query](#repeated-queries) can still skip the lake's files. This example is the **source** coverage that Dipper generates for `freshness.list`. A reporting table needs evidence of its own build.
 
 ```yaml
 # model/cubes/coverage.yml
@@ -457,6 +457,15 @@ A function's time series cannot use the report's publication time to decide whic
 | New inputs through 10:00 and 09:50, build delayed then failed before replacing orders | 12 | 08:40 |
 | Retry succeeds while another load advances both inputs by an hour | 21 | 09:50 |
 | Refund evidence missing | Allowed rows | Unknown |
+
+## Repeated queries
+
+Dashboards ask the same questions again and again, and most tables change a few times a day. What an unchanged question costs depends on the warehouse:
+
+- **DuckLake.** [`stack/cube/lake-results.js`](../stack/cube/lake-results.js) keeps the rows each query returned, in Cube's memory, and answers the same SQL with them until a table it reads changes. Every query first asks the lake's catalog what changed since the last one, so a kept answer is never older than the question, and coverage dates it as it would a new one. It follows views to their tables. A query always runs when its answer can change by itself, as with `now()` or `random()`, or when it reads anything outside the lake. After a catalog change it doesn't know, everything is read again. `dipper.lakeDriver()` turns it on. A `cube.js` that attaches the lake by itself runs every query.
+- **Snowflake.** Snowflake keeps results itself, for a day, and [decides when to use them](https://docs.snowflake.com/en/user-guide/querying-persisted-results). It runs a query again when the SQL calls a function such as `current_timestamp()`, so keep those out of cubes.
+
+A small statement can wake a warehouse that bills by the second. Cube therefore reads its own clock to tell when a cached result is due (`CUBEJS_REFRESH_KEY_LOCAL_TIME`), and the stack stops asking `DIPPER_READY_QUERY` once it has passed.
 
 ## Personal data
 

@@ -6,7 +6,7 @@ import {
   commandsOn,
   describeCommand,
   type AppEditHelpQuery,
-  type CliTaskId,
+  type HelpTopic,
   type Command,
 } from "@dipper/core";
 import { ASK, commandLine, USAGE } from "./usage.ts";
@@ -31,7 +31,7 @@ const LOCAL = new Map<string | undefined, string>([
   ["host", HOST_HELP],
 ]);
 
-const TASKS = [
+const TOPICS = [
   [
     "query",
     "Query and analyze data",
@@ -47,17 +47,17 @@ const TASKS = [
   ["monitor", "Monitor runs and freshness", "See why a load is waiting with run.list or run.get."],
   ["access", "Manage access and usage", "Start with access.list or usage.status."],
   ["guide", "Find instructions", "Find a task with docs.search and read its steps with docs.get."],
-] satisfies [CliTaskId, string, string][];
+] satisfies [HelpTopic, string, string][];
 
-function namespacesOf(task: CliTaskId): string[] {
-  return COMMAND_GROUPS.filter(({ cliTask }) => cliTask === task).map(({ group }) => group);
+function namespacesOf(topic: HelpTopic): string[] {
+  return COMMAND_GROUPS.filter(({ helpTopic }) => helpTopic === topic).map(({ group }) => group);
 }
 
 function index(): string {
-  const groups = TASKS.map(
+  const groups = TOPICS.map(
     ([id, title, start]) => `  ${title}: ${start}\n    ${namespacesOf(id).join(", ")}`,
   );
-  return `${USAGE}\n\nTasks (use dipper help <namespace> to browse):\n${groups.join("\n")}\n\n${ASK}\n\n${VALIDATE}\n\n${MCP}\n\n${REVIEW}\n\n${HOST}`;
+  return `${USAGE}\n\nTopics (use dipper help <namespace> to browse):\n${groups.join("\n")}\n\n${ASK}\n\n${VALIDATE}\n\n${MCP}\n\n${REVIEW}\n\n${HOST}`;
 }
 
 function heading({ name, effects, role }: Command): string {
@@ -160,11 +160,11 @@ function similar(name: string, target: string): boolean {
 
 function scopedIndex(catalog: readonly Command[]): string {
   const allowed = new Set(catalog.map(({ name }) => commandGroup(name)));
-  const tasks = TASKS.flatMap(([id, title]) => {
+  const topics = TOPICS.flatMap(([id, title]) => {
     const groups = namespacesOf(id).filter((group) => allowed.has(group));
     return groups.length === 0 ? [] : [`  ${title}: ${groups.join(", ")}`];
   });
-  return `Tasks for this person (use dipper help --as <email> <namespace>):\n${tasks.join("\n")}`;
+  return `Topics for this person (use dipper help --as <email> <namespace>):\n${topics.join("\n")}`;
 }
 
 function hasEditSelector(query: AppEditHelpQuery = {}): boolean {

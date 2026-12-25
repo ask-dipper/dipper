@@ -14,6 +14,7 @@ import type { Sandbox } from "../sandbox/sandbox.ts";
 import { calculationTurn, scriptTurn } from "../sandbox/turns.ts";
 import { sandboxUnavailableError } from "../sandbox/unavailable.ts";
 import { within } from "../upstream.ts";
+import { wrongCall } from "./arguments.ts";
 import { bundleOf, findFunction, type Bundle } from "./library.ts";
 import type { FunctionResult, FunctionRunInput } from "./schema.ts";
 import { readTables, type ReadTables } from "./tables.ts";
@@ -80,6 +81,10 @@ export async function runFunction(
 ): Promise<{ result: FunctionResult; asOf: string | null }> {
   const sandbox = sandboxOf(context);
   const found = await findFunction(context, name, draft);
+  const wrong = wrongCall(found.source, tables, params);
+  if (wrong !== undefined) {
+    throw new CommandError("invalid_input", `${name} can't take that. ${wrong}`);
+  }
   const bundle = await bundleOf(context, found, draft);
   const call = bundle.reads ? readsFor(name) : denied;
   // One deadline for every table, rather than one each.
