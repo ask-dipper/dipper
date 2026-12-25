@@ -147,9 +147,14 @@ async function concurrentEdits(store: RoutineStore) {
     await store.setGrants(saved.id, [EDIT_GRANT], [], DONE_AT),
     await store.setGrants(saved.id, [], [], DONE_AT),
   ];
+  const text = { prompt: "Watch orders.cost.", skillInputs: { range: "orders.cost" } };
+  const words = [
+    await store.setText(saved.id, text, saved),
+    await store.setText(saved.id, { ...text, prompt: null }, saved),
+  ];
   const latest = await store.get(saved.id);
   await store.remove(saved.id);
-  return { configuration, permissions, latest };
+  return { configuration, permissions, words, latest };
 }
 
 const continuation = {
@@ -258,10 +263,13 @@ export const ROUTINE_ANSWERS = {
   concurrentEdits: {
     configuration: [true, false],
     permissions: [true, false],
+    words: [true, false],
     latest: {
       ...routine("edited", SAM, B_MADE, {
         name: "Updated routine",
         conversation: "conv-linked",
+        prompt: "Watch orders.cost.",
+        skillInputs: { range: "orders.cost" },
         grants: [EDIT_GRANT],
         updatedAt: "2026-11-19T16:00:00.001Z",
       }),

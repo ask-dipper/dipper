@@ -1,8 +1,9 @@
 // Everything outside a cube that reads or stores a Cube model reference
 // (concept/metrics.md#changing-or-removing-one, #renaming-one, #joining-cubes): the apps, hubs,
-// skills, functions, and settings in the client repo, other cubes' SQL, app drafts, people's alerts, and
-// people's Home choices. One module owns both finding references and rewriting external stores so
-// every reference-bearing surface stays in sync.
+// skills, functions, and settings in the client repo, other cubes' SQL, app drafts, people's alerts,
+// routines, personal skills, and Home choices. One module owns both finding references and rewriting
+// external stores so every reference-bearing surface stays in sync. What the person can't open is
+// counted, never named (model-use-names.ts).
 import type { Dirent } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { join } from "node:path";
@@ -34,6 +35,17 @@ import { hashOf } from "./drafts/text-edit.ts";
 import { functionFile, workspaceFunctions } from "./functions/library.ts";
 import { changeText, textMatches } from "./functions/source.ts";
 import { functionDrafts, rewriteFunctionDrafts } from "./functions/stored.ts";
+import {
+  appDraftUse,
+  folderUse,
+  ownedUse,
+  personalSkillUse,
+  useWords,
+  type Use,
+} from "./model-use-names.ts";
+import { Routine } from "./routines/schema.ts";
+import type { StoredRoutine } from "./routines/store.ts";
+import { personalSkills, renamePersonal } from "./skills/personal.ts";
 
 /** The folders of the client repo whose files can name a Cube model member, with what each holds. */
 const FOLDERS = [
@@ -115,24 +127,58 @@ export async function filesNaming(
   return [...read, ...functions].filter(({ file, text }) => fileMatches(file, text, matches));
 }
 
-/**
- * "the app sales" for apps/sales/app.yaml, "the hub team" for hubs/team.yaml, "the function
- * workspace.ltv" for functions/ltv.py, or a top-level file.
- */
-function placeOf(file: string): string {
+/** The app, hub, or skill a file belongs to, or undefined for a function or a top-level file. */
+function placeOf(file: string) {
   // An app or a skill is a folder, and a hub is one file: either way its id comes first.
   const [folder, id = ""] = file.split("/");
-  if (folder === "functions") {
-    return `the function workspace.${id.replace(/\.py$/, "")}`;
-  }
   const noun = FOLDERS.find(([name]) => name === folder)?.[1];
-  return noun === undefined ? file : `the ${noun} ${id.replace(/\.ya?ml$/, "")}`;
+  return noun === undefined ? undefined : { noun, id: id.replace(/\.ya?ml$/, "") };
+}
+
+/**
+ * What the files belong to, each once: "the app sales" for apps/sales/app.yaml, "the function
+ * workspace.ltv" for functions/ltv.py, or a top-level file by its own name.
+ */
+async function placesOf(context: Context, files: readonly string[]): Promise<Use[]> {
+  const places = new Map(
+    files.map((file) => {
+      const place = placeOf(file);
+      return [place === undefined ? file : `${place.noun}:${place.id}`, { file, place }];
+    }),
+  );
+  return Promise.all(
+    [...places.values()].map(async ({ file, place }) =>
+      place === undefined
+        ? { words: file.replace(/^functions\/(.*)\.py$/, "the function workspace.$1") }
+        : folderUse(context, place.noun, place.id),
+    ),
+  );
+}
+
+/** The files the person may read the names of, and what the others belong to, as counts. */
+export async function namedFiles(
+  context: Context,
+  files: readonly string[],
+): Promise<{ files: string[]; hidden: Use[] }> {
+  const read = await Promise.all(
+    files.map(async (file) => {
+      const place = placeOf(file);
+      const use = place && (await folderUse(context, place.noun, place.id));
+      return { file, shown: use === undefined || "words" in use };
+    }),
+  );
+  const kept = read.filter(({ shown }) => shown).map(({ file }) => file);
+  const rest = read.filter(({ shown }) => !shown).map(({ file }) => file);
+  return { files: kept, hidden: await placesOf(context, rest) };
 }
 
 /** The apps, hubs, skills, and functions whose files name it, and the top-level files that do. */
-async function inRepo(repoDir: string, refs: Refs): Promise<string[]> {
-  const files = await filesNaming(repoDir, (text) => textUses(text, refs));
-  return [...new Set(files.map(({ file }) => placeOf(file)))];
+async function inRepo(context: Context, refs: Refs): Promise<Use[]> {
+  const files = await filesNaming(context.repoDir, (text) => textUses(text, refs));
+  return placesOf(
+    context,
+    files.map(({ file }) => file),
+  );
 }
 
 /** Dataset table names and upstream query text for disambiguating derived SQL in an app draft. */
@@ -197,12 +243,12 @@ function mapStrings(value: unknown, changers: StringChangers, key = ""): unknown
 }
 
 /** Which Home layouts use it, without naming the people. */
-function homesWords({ team, people }: HomeUses): string[] {
+function homesUses({ team, people }: HomeUses): Use[] {
   const layouts = team ? ["the starting Home layout"] : [];
   if (people > 0) {
     layouts.push(people === 1 ? "one person's Home" : `the Home of ${String(people)} people`);
   }
-  return layouts;
+  return layouts.map((words) => ({ words }));
 }
 
 /** The app drafts and the alerts that hold it. */
@@ -210,19 +256,46 @@ async function storesHolding(
   context: Context,
   inDraft: (draft: DraftBody) => boolean,
   inAlert: (alert: Alert) => boolean,
-): Promise<string[]> {
+): Promise<Use[]> {
   const apps = (await context.drafts?.list()) ?? [];
   const alerts = (await context.alerts?.list()) ?? [];
   return [
-    ...apps.filter(inDraft).map(({ app }) => `the draft of the app ${app}`),
-    ...alerts.filter(inAlert).map(({ name, owner }) => `${owner}'s alert "${name}"`),
+    ...(await Promise.all(apps.filter(inDraft).map(async ({ app }) => appDraftUse(context, app)))),
+    ...alerts.filter(inAlert).map((alert) => ownedUse(context, "alert", alert)),
   ];
 }
 
-const functionDraftWords = (name: string): string => `the draft of the function ${name}`;
+/** The part of a routine a person writes, which can name a metric. */
+const routineText = ({ prompt, skillInputs }: StoredRoutine): string[] => [
+  prompt ?? "",
+  ...Object.values(skillInputs),
+];
 
-/** What Dipper keeps outside the repo that names it: drafts, alerts, and Home choices. */
-async function inStores(context: Context, refs: Refs): Promise<string[]> {
+/** The routines that may run again: a one-off that has run won't, and a paused one can. */
+const liveRoutines = async (context: Context): Promise<StoredRoutine[]> =>
+  ((await context.routines?.list()) ?? []).filter(({ state }) => state !== "completed");
+
+/** The routines that name it, in their own words or in those of a personal skill they run. */
+async function routinesHolding(context: Context, refs: Refs): Promise<Use[]> {
+  const uses = (text: string): boolean => textUses(text, refs);
+  const routines = await liveRoutines(context);
+  const skills = new Set(
+    routines.every(({ skill }) => skill === null)
+      ? []
+      : personalSkills
+          .list(context)
+          .filter(({ instructions }) => uses(instructions))
+          .map(({ name }) => name),
+  );
+  return routines
+    .filter((routine) => routineText(routine).some(uses) || skills.has(routine.skill ?? ""))
+    .map((routine) => ownedUse(context, "routine", routine));
+}
+
+const functionDraftUse = (name: string): Use => ({ words: `the draft of the function ${name}` });
+
+/** What Dipper keeps outside the repo that names it: drafts, alerts, routines, and Home choices. */
+async function inStores(context: Context, refs: Refs): Promise<Use[]> {
   const held = await storesHolding(
     context,
     (draft) => valueMatches(draft, refs, draftSqlContext(draft)),
@@ -230,14 +303,19 @@ async function inStores(context: Context, refs: Refs): Promise<string[]> {
   );
   const functions = (await functionDrafts(context))
     .filter(({ definition }) => textMatches(definition.source, (text) => textUses(text, refs)))
-    .map(({ name }) => functionDraftWords(name));
+    .map(({ name }) => functionDraftUse(name));
   const layouts = (await context.homeDesks?.all()) ?? [];
   const using = layouts.filter(({ data }) => valueMatches(numbers(data.layout.items), refs));
-  return [...held, ...functions, ...homesWords(homeUses(using))];
+  return [
+    ...held,
+    ...(await routinesHolding(context, refs)),
+    ...functions,
+    ...homesUses(homeUses(using)),
+  ];
 }
 
 /** The model's other members whose SQL names it by full name, `{short}`, or `CUBE.short`. */
-function inModel(model: readonly Located[], target: MemberTarget): string[] {
+function inModel(model: readonly Located[], target: MemberTarget): Use[] {
   const full = `${target.cube}.${target.member}`;
   return model.flatMap(({ cube }) =>
     membersOf(cube)
@@ -245,7 +323,7 @@ function inModel(model: readonly Located[], target: MemberTarget): string[] {
       .filter((member) =>
         sqlOf(member).some((sql) => usesMemberInModelSql(sql, target, cube.name === target.cube)),
       )
-      .map((member) => `${cube.name}.${member.name}`),
+      .map((member) => ({ words: `${cube.name}.${member.name}` })),
   );
 }
 
@@ -288,11 +366,11 @@ export async function usesOf(
 ): Promise<string[]> {
   const target = memberTargetOf(model, name);
   const refs = memberRefs(target);
-  return [
-    ...(await inRepo(context.repoDir, refs)),
+  return useWords([
+    ...(await inRepo(context, refs)),
     ...inModel(searched, target),
     ...(await inStores(context, refs)),
-  ];
+  ]);
 }
 
 /**
@@ -312,9 +390,9 @@ export async function usesOfCube(
       ? []
       : membersOf(cube)
           .filter((member) => sqlOf(member).some((sql) => textUses(sql, refs)))
-          .map((member) => `${cube.name}.${member.name}`),
+          .map((member) => ({ words: `${cube.name}.${member.name}` })),
   );
-  return [...(await inRepo(context.repoDir, refs)), ...built, ...(await inStores(context, refs))];
+  return useWords([...(await inRepo(context, refs)), ...built, ...(await inStores(context, refs))]);
 }
 
 /** Whether the value holds one query that names both sides of a join. */
@@ -379,16 +457,20 @@ async function usesOfBoth(
     .filter(
       ({ file, text }) => /^(?:apps|hubs)\//.test(file) && holdsBoth(readYamlOrText(text), both),
     )
-    .map(({ file }) => placeOf(file));
+    .map(({ file }) => file);
   const built = model.flatMap(({ cube }) =>
     left.includes(cube.name)
       ? membersOf(cube)
           .filter((member) => sqlOf(member).some((sql) => reaches.test(sql)))
-          .map((member) => `${cube.name}.${member.name}`)
+          .map((member) => ({ words: `${cube.name}.${member.name}` }))
       : [],
   );
   const inStore = (each: unknown): boolean => holdsBoth(each, both);
-  return [...new Set(repoUses), ...built, ...(await storesHolding(context, inStore, inStore))];
+  return useWords([
+    ...(await placesOf(context, repoUses)),
+    ...built,
+    ...(await storesHolding(context, inStore, inStore)),
+  ]);
 }
 
 /** Refuses removing a join while any app, hub, draft, alert, or metric reads both sides together. */
@@ -424,42 +506,102 @@ function changerOf(
   return (value) => mapStrings(value, changers);
 }
 
-/** Rewrites every alert that holds the name, and says whose. */
-async function renameInAlerts(context: Context, rename: StoreRename): Promise<string[]> {
-  const done: string[] = [];
+/**
+ * Rewrites every alert that holds the name. Its time of change stays, since a check due before that
+ * time would never run.
+ */
+async function renameInAlerts(context: Context, rename: StoreRename): Promise<Use[]> {
+  const done: Use[] = [];
   for (const alert of (await context.alerts?.list()) ?? []) {
     const next = changerOf(rename, { source: JSON.stringify(alert.query) })(alert);
     if (JSON.stringify(next) !== JSON.stringify(alert) && Value.Check(Alert, next)) {
-      await context.alerts?.update({ ...next, updatedAt: context.now().toISOString() });
-      done.push(`${alert.owner}'s alert "${alert.name}"`);
+      await context.alerts?.update(next);
+      done.push(ownedUse(context, "alert", alert));
+    }
+  }
+  return done;
+}
+
+/** How often a routine its owner is editing at the same moment is read again. */
+const ROUTINE_TRIES = 3;
+
+/** Whether the routine now has the new name, or undefined when it never had the old one. */
+async function renameRoutine(
+  context: Context,
+  { swap }: StoreRename,
+  id: string,
+): Promise<boolean | undefined> {
+  for (let tried = 0; tried < ROUTINE_TRIES; tried += 1) {
+    const routine = await context.routines?.get(id);
+    if (routine === undefined) {
+      return undefined;
+    }
+    const text = {
+      prompt: routine.prompt === null ? null : swap(routine.prompt),
+      skillInputs: Object.fromEntries(
+        Object.entries(routine.skillInputs).map(([key, value]) => [key, swap(value)]),
+      ),
+    };
+    if (
+      JSON.stringify(routineText({ ...routine, ...text })) === JSON.stringify(routineText(routine))
+    ) {
+      return undefined;
+    }
+    if (!Value.Check(Routine, { ...routine, ...text })) {
+      return false;
+    }
+    if ((await context.routines?.setText(id, text, routine)) === true) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Rewrites every routine that holds the name, and says which one still has the old one. */
+async function renameInRoutines(context: Context, rename: StoreRename): Promise<Use[]> {
+  const done: Use[] = [];
+  for (const routine of await liveRoutines(context)) {
+    const renamed = await renameRoutine(context, rename, routine.id);
+    if (renamed !== undefined) {
+      const use = ownedUse(context, "routine", routine);
+      const words = "words" in use ? use.words : "one routine you can't open";
+      done.push(renamed ? use : { words: `${words}, which still has the old name` });
     }
   }
   return done;
 }
 
 /** Whose Home held it, in words, or nothing when nobody's did. */
-async function renameOnHomes(context: Context, { metrics }: StoreRename): Promise<string[]> {
+async function renameOnHomes(context: Context, { metrics }: StoreRename): Promise<Use[]> {
   if (context.homeDesks === undefined || metrics.length === 0) {
     return [];
   }
-  return homesWords(await context.homeDesks.rename(new Map(metrics)));
+  return homesUses(await context.homeDesks.rename(new Map(metrics)));
 }
 
 /**
- * Renames it in every draft of an app or a function, every alert, and every person's Home
- * that holds it, and returns what it changed, in words a person can check.
+ * Renames it in every draft of an app or a function, every alert, routine, personal skill, and
+ * Home that holds it, and returns what it changed, after the uses given, in words a person can
+ * check. Personal skills go last: one unreadable record stops them, and the rest is then done.
  */
-export async function renameInStores(context: Context, rename: StoreRename): Promise<string[]> {
+export async function renameInStores(
+  context: Context,
+  rename: StoreRename,
+  before: readonly Use[] = [],
+): Promise<string[]> {
   const drafts = await rewriteAppDrafts(context, (draft) =>
     changerOf(rename, draftSqlContext(draft))(draft),
   );
   const functions = await rewriteFunctionDrafts(context, (source) =>
     changeText(source, rename.swap),
   );
-  return [
-    ...drafts.map((id) => `the draft of the app ${id}`),
-    ...functions.map(functionDraftWords),
+  return useWords([
+    ...before,
+    ...(await Promise.all(drafts.map(async (id) => appDraftUse(context, id)))),
+    ...functions.map(functionDraftUse),
     ...(await renameInAlerts(context, rename)),
+    ...(await renameInRoutines(context, rename)),
     ...(await renameOnHomes(context, rename)),
-  ];
+    ...renamePersonal(context, rename.swap).map((skill) => personalSkillUse(context, skill)),
+  ]);
 }
