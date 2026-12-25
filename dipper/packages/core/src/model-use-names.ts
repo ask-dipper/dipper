@@ -1,10 +1,12 @@
-// How Dipper names what uses a metric (concept/metrics.md#changing-or-removing-one): a thing the
-// person can open by its name, and any other as a count that carries no ID, title, or owner.
+// How Dipper names what uses a metric (concept/metrics.md#changing-or-removing-one) or a function: a
+// thing the person can open by its name, and any other as a count that carries no ID, title, or
+// owner.
 import type { Alert } from "./alerts/schema.ts";
 import { canSee } from "./apps/permissions.ts";
 import { readApp } from "./apps/files.ts";
 import { personOf } from "./access/person.ts";
 import type { Context } from "./command.ts";
+import { usersOf } from "./functions/library.ts";
 import { readHub, seen } from "./hubs/files.ts";
 import { canRead } from "./library/audience.ts";
 import { repoText } from "./repo/files.ts";
@@ -62,6 +64,21 @@ const MAY_NAME: Record<FolderNoun, (context: Context, id: string) => Promise<boo
 /** The app, hub, or skill of the client repo, by its name when the person can open it. */
 export async function folderUse(context: Context, noun: FolderNoun, id: string): Promise<Use> {
   return (await MAY_NAME[noun](context, id)) ? { words: `the ${noun} ${id}` } : { hidden: noun };
+}
+
+/**
+ * What uses the published function: each function by its name, and the apps the person can't open
+ * as a count, one for each app however many of its functions use it.
+ */
+export async function functionUserNames(context: Context, name: string): Promise<string[]> {
+  const users = await usersOf(context.repoDir, name);
+  const apps = new Set(users.flatMap(({ app }) => app ?? []));
+  const uses = await Promise.all(
+    [...apps].map(async (app) => [app, await folderUse(context, "app", app)] as const),
+  );
+  const hidden = new Map(uses.filter(([, use]) => "hidden" in use));
+  const open = users.filter(({ app }) => app === undefined || !hidden.has(app));
+  return useWords([...open.map((user) => ({ words: user.name })), ...hidden.values()]);
 }
 
 /** An app's draft, named to whoever can see the app as published. */
