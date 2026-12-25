@@ -1,6 +1,6 @@
 // The result of a routine's task in words, for its owner's Inbox. It says what a function answered
 // and shows the first rows of a table.
-import { formatCell } from "@dipper/contracts";
+import { columnLabel, formatCell } from "@dipper/contracts";
 import { Value } from "typebox/value";
 import { QueryResult } from "../cube/schema.ts";
 import { FunctionResult } from "../functions/schema.ts";
@@ -19,7 +19,7 @@ function rowLines({ columns, rows, truncated }: QueryResult): string[] {
     .slice(0, ROWS)
     .map((row) =>
       columns
-        .map((column) => `${column.title}: ${formatCell(row[column.name], column)}`)
+        .map((column) => `${columnLabel(column)}: ${formatCell(row[column.name], column)}`)
         .join(" · "),
     );
   const more = rows.length - lines.length;
