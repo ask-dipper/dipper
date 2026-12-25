@@ -3,7 +3,7 @@
 // agent's tool sends the picture to its AI model as an image, and the chat shows it too.
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { pictureAfter, type Look } from "../apps/components/picture.ts";
+import { pictureAfter, type Look } from "../chat/draft-picture.ts";
 import { readCustomPackage } from "../apps/custom/draft.ts";
 import { openApp } from "../apps/files.ts";
 import { InputValues, inputValues } from "../apps/inputs.ts";

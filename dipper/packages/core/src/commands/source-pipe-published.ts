@@ -10,14 +10,19 @@ import { CommandError } from "../errors.ts";
 import { actor } from "../loads/guard.ts";
 import { Load, LoadRun } from "../loads/runner.ts";
 import { withWaiting } from "../loads/waiting.ts";
-import { checkDataset, PIPE_CHECK_TAGS, PipeCheckNow, PUBLISHED_VERSION } from "../pipes/checks.ts";
+import {
+  checkDataset,
+  PIPE_CHECK_TAGS,
+  PipeCheckNow,
+  PUBLISHED_VERSION,
+} from "../loads/pipe-checks.ts";
 import { publishedPipes, readPublished, type Published } from "../pipes/published.ts";
 import { PIPE_DRAFTS } from "../pipes/stored.ts";
 import { pipeLoad } from "../pipes/turn-on.ts";
 import { git, isGitRoot } from "../repo/git.ts";
 import { NOTHING } from "../strict.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
-import { checkedWaiting } from "../drafts/checks.ts";
+import { checkedWaiting } from "../loads/draft-checks.ts";
 import { checkForPerson, pipeChecksOf } from "../pipes/check-draft.ts";
 import { NamedPipe } from "../pipes/schema.ts";
 

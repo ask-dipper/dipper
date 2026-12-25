@@ -4,7 +4,7 @@ import type { Context } from "../command.ts";
 import { personOf } from "../access/person.ts";
 import { CommandError } from "../errors.ts";
 import { kept } from "../kept.ts";
-import type { HomeRange } from "../metrics/result.ts";
+import type { HomeRange } from "../model/metric-result.ts";
 import { STARTER, type Saved } from "./desk-store.ts";
 import { initialLayout } from "./starter.ts";
 import { addTile, homeTileAt } from "./grid.ts";

@@ -8,8 +8,8 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { Document, isMap } from "yaml";
 import { CommandError } from "../errors.ts";
-import { parseClientYaml, quoted, type ClientBlocks } from "./client-yaml.ts";
-import type { Placement } from "./placement.ts";
+import { parseClientYaml, quoted, type ClientBlocks } from "../toolkit/client-yaml.ts";
+import type { Placement } from "../toolkit/placement.ts";
 
 /** The setting that holds a block's tables. */
 const TABLES = "tables";

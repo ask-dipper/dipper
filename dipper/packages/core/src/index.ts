@@ -29,7 +29,7 @@ export {
 } from "./access/device-request.ts";
 export { signOperatorToken, verifyOperatorToken } from "./access/operator-token.ts";
 export { starterMetroJoin } from "./cubes/join.ts";
-export { geoCubeText } from "./cubes/geo-file.ts";
+export { geoCubeText } from "./geo/geo-file.ts";
 export { calendarCubeText } from "./cubes/calendar-file.ts";
 export { coverageCubeText } from "./cubes/coverage-file.ts";
 export {
@@ -80,7 +80,7 @@ export {
 } from "./ai/schemas.ts";
 export { TYPESAFE, type AiApi } from "./ai-presets.ts";
 export { openSchedule, type OpenSchedule } from "./passes/open.ts";
-export type { PassName } from "./passes/passes.ts";
+export type { PassName } from "./schedule/passes.ts";
 export { writeMessage } from "./alerts/message.ts";
 export { postmarkMail, type Mail } from "./email.ts";
 export {
@@ -139,7 +139,7 @@ export {
   type CliTaskId,
 } from "./commands/catalog.ts";
 export { draft2020 } from "./commands/json-schema.ts";
-export { replyForModel } from "./apps/drafts/reply.ts";
+export { replyForModel } from "./reply-for-model.ts";
 export type { Capture } from "./apps/render.ts";
 export {
   RENDER_COOKIE,
@@ -159,7 +159,7 @@ export {
   runCommand,
 } from "./registry.ts";
 export { compactCommandIndex } from "./commands/catalog.ts";
-export { followedNow } from "./loads/followed.ts";
+export { followedNow } from "./followed.ts";
 export {
   followedThrough,
   notFoundLine,
@@ -209,8 +209,8 @@ export { proxyWebReader } from "./web/proxy-reader.ts";
 export { connectionRefusal } from "./loads/connection-refusal.ts";
 export { cadenceInWords } from "./loads/cadence.ts";
 export { KeyForm } from "./sources/schemas.ts";
-export { CubePreviewResult } from "./cubes/preview-result.ts";
-export { DraftPreview } from "./metrics/segment-preview-result.ts";
+export { CubePreviewResult } from "./model/cube-preview-result.ts";
+export { DraftPreview } from "./model/segment-preview-result.ts";
 export { reviewSince, reviewText } from "./feedback/review.ts";
 export type { Stores, OpenStores } from "./store-types.ts";
 export { memoryStores, postgresStores, storeMigration } from "./stores.ts";
@@ -267,7 +267,7 @@ export { CodeResult, ScriptCall, type RunAsk } from "./sandbox/protocol.ts";
 export { carriesResult, hasChatStep, type ChatStep } from "./chat-steps.ts";
 export { Screenshot } from "@dipper/contracts";
 export { draftPictures } from "./commands/screenshot.ts";
-export { writesCustomDraft } from "./apps/components/picture.ts";
+export { writesCustomDraft } from "./chat/draft-picture.ts";
 export {
   APP_PACKAGES,
   importProblem,
@@ -283,7 +283,7 @@ export { canonical, fieldsOf, isRecord, parsedJson } from "./json.ts";
 export { listed } from "./listed.ts";
 export { CubeQuery, QueryInput, QueryResult } from "./cube/schema.ts";
 export { says, saysQuoted, VALUE_TAG, type QuotedNumber } from "./chat/number-tags.ts";
-export { DEFAULT_THINKING_LEVEL, THINKING_LEVELS, ThinkingLevel } from "./chat/thinking.ts";
+export { DEFAULT_THINKING_LEVEL, THINKING_LEVELS, ThinkingLevel } from "./ai/thinking.ts";
 export { parseYaml } from "./parse.ts";
 export { importsOf } from "./apps/custom/source.ts";
 export type { CodeChecker } from "./apps/components/checks.ts";

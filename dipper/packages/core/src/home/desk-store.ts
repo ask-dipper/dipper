@@ -1,7 +1,7 @@
 // A personal layout and its metric, range and pin choices change as a single versioned record.
 import Type, { type Static } from "typebox";
 import { rowsOf, type Sql } from "../db/sql.ts";
-import { HomeRange } from "../metrics/result.ts";
+import { HomeRange } from "../model/metric-result.ts";
 import { HomeLayout } from "./layout.ts";
 import { PinnedApp, type PinStore } from "./pins.ts";
 import { memoryHomeMetrics, sqlHomeMetrics, type HomeMetricStore } from "./metrics.ts";

@@ -1,6 +1,6 @@
 import type { App } from "@dipper/contracts";
 import { expect, it } from "bun:test";
-import { pictureAfter } from "./picture.ts";
+import { pictureAfter } from "./draft-picture.ts";
 
 const at = { x: 0, y: 0, w: 6, h: 8 };
 const card = (id: string, folder: string) => ({

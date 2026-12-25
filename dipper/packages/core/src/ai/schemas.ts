@@ -3,7 +3,7 @@
 // key on its way out: a key only ever goes in, through ai.key.set.
 import Type, { type Static, type TSchema } from "typebox";
 import { AiApi } from "../ai-presets.ts";
-import { ThinkingLevel } from "../chat/thinking.ts";
+import { ThinkingLevel } from "./thinking.ts";
 import { strict } from "../strict.ts";
 
 const OrNull = <T extends TSchema>(schema: T) => Type.Union([schema, Type.Null()]);

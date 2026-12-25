@@ -26,18 +26,18 @@ on:
       - dipper/packages/core/src/dagster/jobs.ts
       - dipper/packages/core/src/dagster/pipe-checks.ts
       - dipper/packages/core/src/dagster/schedules.ts
-      - dipper/packages/core/src/dbt/checks.ts
+      - dipper/packages/core/src/loads/dbt-checks.ts
       - dipper/packages/core/src/loads/cadence.ts
       - dipper/packages/core/src/loads/calendar.ts
       - dipper/packages/core/src/loads/drop-runner.ts
       - dipper/packages/core/src/loads/history-trim-report.ts
-      - dipper/packages/core/src/loads/connector-jobs.ts
+      - dipper/packages/core/src/toolkit/connector-jobs.ts
       - dipper/packages/core/src/loads/runner.ts
-      - dipper/packages/core/src/pipes/checks.ts
+      - dipper/packages/core/src/loads/pipe-checks.ts
       - dipper/packages/core/src/pipes/turn-on.ts
-      - dipper/packages/core/src/sources/encrypt.ts
-      - dipper/packages/core/src/sources/library.ts
-      - dipper/packages/core/src/sources/schedule-observation.ts
+      - dipper/packages/core/src/toolkit/encrypt.ts
+      - dipper/packages/core/src/toolkit/library.ts
+      - dipper/packages/core/src/loads/schedule-observation.ts
       - dipper/packages/core/src/sources/schemas.ts
       - dipper/packages/core/src/sources/sheet-tabs.ts
       - dipper/packages/core/src/toolkit/releases.ts

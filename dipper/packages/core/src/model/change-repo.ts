@@ -1,12 +1,12 @@
 // Applies client-repo edits after checking model impact, then commits them as the person
 // (concept/edit-lifecycle.md).
-import type { Person } from "./access/access.ts";
-import type { Context } from "./command.ts";
-import { CommandError } from "./errors.ts";
-import { refuseBrokenViews } from "./model/view-check.ts";
-import { applyRepoChanges } from "./repo/change.ts";
-import { repoText, type RepoChange } from "./repo/files.ts";
-import { withWriteLock, type Held } from "./repo/lock.ts";
+import type { Person } from "../access/access.ts";
+import type { Context } from "../command.ts";
+import { CommandError } from "../errors.ts";
+import { refuseBrokenViews } from "./view-check.ts";
+import { applyRepoChanges } from "../repo/change.ts";
+import { repoText, type RepoChange } from "../repo/files.ts";
+import { withWriteLock, type Held } from "../repo/lock.ts";
 
 /**
  * What a change makes of the file: its new text, or undefined to remove it, the commit's one

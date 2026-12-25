@@ -6,9 +6,9 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { Day, type LoadHistory } from "./history.ts";
 import { readClientYaml } from "./current.ts";
-import { checkBlock, clientBlocks, parseClientYaml, sourceBlock } from "../sources/client-yaml.ts";
-import { readLibrary } from "../sources/library.ts";
-import { placementOf, type Placement } from "../sources/placement.ts";
+import { checkBlock, clientBlocks, parseClientYaml, sourceBlock } from "../toolkit/client-yaml.ts";
+import { readLibrary } from "../toolkit/library.ts";
+import { placementOf, type Placement } from "../toolkit/placement.ts";
 
 const START = "history_start";
 const FLOOR = "retain_from";

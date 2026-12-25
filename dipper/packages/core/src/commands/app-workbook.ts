@@ -21,7 +21,7 @@ import { previewOf } from "../apps/workbook/warehouse/results.ts";
 import { stateOf, editState } from "../apps/workbook/state.ts";
 import { materialize, warningsFor } from "../apps/workbook/links.ts";
 import { calculate, valueAt } from "../apps/workbook/calculate.ts";
-import { changeRepoFile } from "../change-repo.ts";
+import { changeRepoFile } from "../model/change-repo.ts";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { strict } from "../strict.ts";

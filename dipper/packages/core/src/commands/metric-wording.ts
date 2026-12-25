@@ -7,10 +7,10 @@ import { visibleMeta } from "../cube/request.ts";
 import { titleOf } from "../cube/wording.ts";
 import { CommandError } from "../errors.ts";
 import { readModel } from "../model/model.ts";
-import { MetricWording } from "../metrics/result.ts";
+import { MetricWording } from "../model/metric-result.ts";
 import { rewordingWarnings } from "../model/wording-check.ts";
 import { setWording, type MeasureRef, type Wording } from "../model/member-edit.ts";
-import { changeRepoFile } from "../change-repo.ts";
+import { changeRepoFile } from "../model/change-repo.ts";
 import { ICON_NAME } from "@dipper/contracts";
 
 const Description = Type.String({

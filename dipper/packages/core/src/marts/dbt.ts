@@ -6,7 +6,7 @@ import { readdir } from "node:fs/promises";
 import { basename, join, sep } from "node:path";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { checkDbtFile } from "../dbt/declarations.ts";
+import { checkDbtFile } from "./declarations.ts";
 import { CommandError, ifMissing } from "../errors.ts";
 import { liveFiles, namesUnder, perFile, type LiveFile } from "../repo/live-files.ts";
 import { checkYaml } from "../parse.ts";

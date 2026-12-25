@@ -14,8 +14,8 @@ import { memoryStores } from "../stores.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import type { UsageEvent } from "../usage/events.ts";
 import { openSchedule } from "./open.ts";
-import { PASS_ANSWERS, playPasses } from "./pass-scenario.ts";
-import { memoryPasses } from "./pass-store.ts";
+import { PASS_ANSWERS, playPasses } from "../schedule/pass-scenario.ts";
+import { memoryPasses } from "../schedule/pass-store.ts";
 import type { ScheduleServices } from "./work.ts";
 
 const fake = fakeCube((cube) => {

@@ -1,7 +1,7 @@
 // What cube.draft and draft.preview of a cube return (concept/metrics.md#adding-a-cube), as schemas
 // with no Node modules, so the chat can draw them too.
 import Type, { type Static } from "typebox";
-import { numbersOf } from "../metrics/preview-result.ts";
+import { numbersOf } from "./metric-preview-result.ts";
 
 /** What a planned cube tells its author, whichever command planned it. */
 export const PlannedCube = {

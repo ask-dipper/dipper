@@ -1,9 +1,9 @@
-// Reads Dipper Connectors' dbt_check runs from Dagster's GraphQL API (dbt/checks.ts): the run, and the
+// Reads Dipper Connectors' dbt_check runs from Dagster's GraphQL API (loads/dbt-checks.ts): the run, and the
 // report its op leaves as metadata, on its output when the check passed and on its failure when
 // it didn't. client.ts asks; this file says what to ask and reads the reply.
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { CHECK_TAGS, CheckProblem, type CheckNode, type DbtCheck } from "../dbt/checks.ts";
+import { CHECK_TAGS, CheckProblem, type CheckNode, type DbtCheck } from "../loads/dbt-checks.ts";
 import { CommandError } from "../errors.ts";
 import type { LoadRun } from "../loads/runner.ts";
 import { Run, runOf } from "./job-runs.ts";

@@ -1,7 +1,7 @@
 // Match the refresh cron Dipper Connectors emits, including its per-job minute offset.
 // Only schedules carrying a cadence setting are refresh schedules (not lookback schedules).
-import { minutesBetween } from "../loads/cadence.ts";
-import type { Load } from "../loads/runner.ts";
+import { minutesBetween } from "./cadence.ts";
+import type { Load } from "./runner.ts";
 
 const EXPRESSIONS: Readonly<Record<string, RegExp>> = {
   daily: /^\d+ \d+ \* \* \*$/u,

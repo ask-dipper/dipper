@@ -1,7 +1,7 @@
 // Which source settings allow trimming, and how to save the confirmed cutoff.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { trimWarnings } from "../sources/library.ts";
+import { trimWarnings } from "../toolkit/library.ts";
 import { changeLoadConfiguration } from "./configuration.ts";
 import { TRIM_JOB } from "./drop-runner.ts";
 import type { Load } from "./runner.ts";

@@ -4,7 +4,7 @@
 // day. It holds totals only, the same for everyone who can query the metric, and whoever reads
 // one is checked against the model first (home.metric.run).
 import Type, { type Static } from "typebox";
-import { HomeMetricResult, type HomeRange } from "../../metrics/result.ts";
+import { HomeMetricResult, type HomeRange } from "../../model/metric-result.ts";
 
 /** A tile as home.metric.run answers with it, and the date it was counted by. */
 export const MirroredTile = Type.Object({

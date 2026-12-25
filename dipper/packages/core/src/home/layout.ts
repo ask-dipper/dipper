@@ -2,7 +2,7 @@
 // visitor each time. An icon has its own ID, even inside a folder, so copies can be named separately.
 import Type, { type Static, type TProperties } from "typebox";
 import { AppId, Input, strict } from "@dipper/contracts";
-import { Metric } from "../metrics/result.ts";
+import { Metric } from "../model/metric-result.ts";
 
 export const DESK_COLUMNS = 12;
 export const DESK_ROWS = 6;

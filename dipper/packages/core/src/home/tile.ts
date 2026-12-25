@@ -12,8 +12,8 @@ import type { DateRangeValue } from "../dates/expression.ts";
 import { CommandError } from "../errors.ts";
 import type { MirroredTile } from "./mirror/store.ts";
 import { homeDates, type HomeDay } from "./range.ts";
-import { metricDescriptions } from "../metrics/list.ts";
-import { canBeOnHome, type DatedMetric, type HomeRange } from "../metrics/result.ts";
+import { metricDescriptions } from "../model/metric-list.ts";
+import { canBeOnHome, type DatedMetric, type HomeRange } from "../model/metric-result.ts";
 
 /** The names of a tile's datasets, its number and that number day by day, and of the input that holds its days. */
 const METRIC = "metric";

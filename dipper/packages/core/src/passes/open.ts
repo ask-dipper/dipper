@@ -8,8 +8,8 @@ import { chatOffReason } from "../ai/settings-file.ts";
 import type { Config } from "../config.ts";
 import { readClientConfig } from "../context.ts";
 import { CommandError } from "../errors.ts";
-import { leases, type Alone } from "./lease.ts";
-import type { PassEnd, PassRecord } from "./pass-store.ts";
+import { leases, type Alone } from "../schedule/lease.ts";
+import type { PassEnd, PassRecord } from "../schedule/pass-store.ts";
 import {
   PASS_NAMES,
   type PassName,
@@ -17,7 +17,7 @@ import {
   type PassStatus,
   type Schedule,
   type ScheduleStatus,
-} from "./passes.ts";
+} from "../schedule/passes.ts";
 import {
   alertParts,
   mailFor,

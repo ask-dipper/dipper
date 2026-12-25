@@ -2,13 +2,13 @@
 // points dipper.config.yaml at it, in one commit as the person.
 import { normalize } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { changeRepoFile, type Edited } from "../change-repo.ts";
-import { checkConfig, CONFIG_FILE } from "../client-config.ts";
+import { changeRepoFile, type Edited } from "../model/change-repo.ts";
+import { checkConfig, CONFIG_FILE } from "../client-config/edit.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { withValues } from "../settings/yaml.ts";
+import { withValues } from "../repo/yaml-edit.ts";
 import { repoText } from "../repo/files.ts";
-import { clientBlocks } from "../sources/client-yaml.ts";
+import { clientBlocks } from "../toolkit/client-yaml.ts";
 import { resolvePalette } from "./palette-check.ts";
 import type { PaletteSetting } from "./palette.ts";
 

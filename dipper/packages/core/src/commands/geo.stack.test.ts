@@ -5,7 +5,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
-import { geoCubeText } from "../cubes/geo-file.ts";
+import { geoCubeText } from "../geo/geo-file.ts";
 import { planJoinIn } from "../cubes/join.ts";
 import { cubesIn, readModel } from "../model/model.ts";
 import { runCommand } from "../registry.ts";

@@ -1,15 +1,15 @@
 // Connect automatic reporting builds to Dagster and the original developer's current access.
-import { resultOf } from "./command.ts";
-import type { Config } from "./config.ts";
-import { dagsterRuns, dagsterTrims } from "./dagster/client.ts";
+import { resultOf } from "../command.ts";
+import type { Config } from "../config.ts";
+import { dagsterRuns, dagsterTrims } from "../dagster/client.ts";
 import {
   trimBuildPass,
   type TrimBuilds,
   type TrimBuildPass,
-} from "./loads/history-trim-reconcile.ts";
-import { runCommand } from "./registry.ts";
-import { ownerContext } from "./passes/owner.ts";
-import type { CommandStores } from "./store-types.ts";
+} from "../loads/history-trim-reconcile.ts";
+import { runCommand } from "../registry.ts";
+import { ownerContext } from "./owner.ts";
+import type { CommandStores } from "../store-types.ts";
 
 export function historyTrimBuildPass(
   config: Config,

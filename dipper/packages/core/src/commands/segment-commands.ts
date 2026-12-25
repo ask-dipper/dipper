@@ -7,7 +7,7 @@ import { segmentDraftSummary } from "../metrics/summary.ts";
 import { PREVIEWED, readDraft } from "../drafts/versioned.ts";
 import { SegmentDraft, SegmentDraftBody } from "../metrics/segment-draft.ts";
 import { previewSegment } from "../metrics/segment-preview.ts";
-import { SegmentPreviewResult } from "../metrics/segment-preview-result.ts";
+import { SegmentPreviewResult } from "../model/segment-preview-result.ts";
 import { SEGMENT_DRAFTS } from "../metrics/stored.ts";
 import { draftShapes, type DraftStep } from "../drafts/kind.ts";
 import { MEMBERS, planOptionsWithDrafts } from "./model-batch.ts";

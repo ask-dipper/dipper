@@ -3,14 +3,14 @@
 // AbortSignal cancellation, and explicit Analysis labeling.
 import Type from "typebox";
 import { Value } from "typebox/value";
-import type { Context, Envelope } from "../../command.ts";
-import { CommandError } from "../../errors.ts";
-import { sandboxUnavailableError } from "../../sandbox/unavailable.ts";
-import { LIMITS, type Limits } from "../../sandbox/limits.ts";
-import { calculationTurn } from "../../sandbox/turns.ts";
-import { functionsUsedBy } from "../../functions/library.ts";
-import { readCustomPackage } from "./draft.ts";
-import type { CustomPythonResult } from "./schema.ts";
+import type { Context, Envelope } from "../command.ts";
+import { CommandError } from "../errors.ts";
+import { sandboxUnavailableError } from "../sandbox/unavailable.ts";
+import { LIMITS, type Limits } from "../sandbox/limits.ts";
+import { calculationTurn } from "../sandbox/turns.ts";
+import { functionsUsedBy } from "./library.ts";
+import { readCustomPackage } from "../apps/custom/draft.ts";
+import type { CustomPythonResult } from "../apps/custom/schema.ts";
 
 const FN_NAME_RE = /^[a-z][a-z0-9_]{0,63}$/;
 const FN_PATH_RE = /^functions\/([a-z][a-z0-9_]{0,63})\.py$/;

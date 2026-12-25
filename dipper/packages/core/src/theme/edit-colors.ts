@@ -1,6 +1,6 @@
 // Changes one exact series label while holding the client repo's write lock.
 import { parseDocument } from "yaml";
-import { changeRepoFile } from "../change-repo.ts";
+import { changeRepoFile } from "../model/change-repo.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { maskContacts } from "../privacy/mask.ts";

@@ -15,7 +15,7 @@ import {
 import type { Context } from "../../command.ts";
 import { visibleMeta } from "../../cube/request.ts";
 import { CommandError } from "../../errors.ts";
-import { metricDescriptions } from "../../metrics/list.ts";
+import { metricDescriptions } from "../../model/metric-list.ts";
 import { openApp } from "../files.ts";
 import { placedComponents } from "../tree.ts";
 import { requireDashboard } from "../workbook.ts";

@@ -10,8 +10,8 @@ import { CommandError } from "../errors.ts";
 import { readClientYaml } from "../loads/current.ts";
 import type { LoadRunner } from "../loads/runner.ts";
 import { changeLoadConfiguration } from "../loads/configuration.ts";
-import { scheduleObservation } from "./schedule-observation.ts";
-import { sourceLoads, unchanged } from "./load-owner.ts";
+import { scheduleObservation } from "../loads/schedule-observation.ts";
+import { sourceLoads, unchanged } from "../loads/load-owner.ts";
 import {
   blockText,
   checkBlock,
@@ -21,8 +21,8 @@ import {
   quoted,
   type ScheduleBlock,
   sourceBlock,
-} from "./client-yaml.ts";
-import { hasPerTableLoads, loadNameForTable, type Placement } from "./placement.ts";
+} from "../toolkit/client-yaml.ts";
+import { hasPerTableLoads, loadNameForTable, type Placement } from "../toolkit/placement.ts";
 import type { AddedSchedule } from "./schemas.ts";
 
 interface FirstSchedule {

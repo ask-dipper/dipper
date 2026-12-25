@@ -8,8 +8,8 @@ import { heldLimitUsd, onHostKey } from "../ai/host-key.ts";
 import { readClientConfig } from "../context.ts";
 import { inTurn } from "../in-turn.ts";
 import type { SummaryWriter } from "../apps/summary-writer.ts";
-import { alertsCrossed, limitCheck, type HostKeyLimits, type LimitReached } from "./caps.ts";
-import { monthIn, type LedgerTotals, type UsageLedger } from "./ledger.ts";
+import { alertsCrossed, limitCheck, type HostKeyLimits, type LimitReached } from "../usage/caps.ts";
+import { monthIn, type LedgerTotals, type UsageLedger } from "../usage/ledger.ts";
 
 export async function withWriter<T>(
   libraryDir: string,

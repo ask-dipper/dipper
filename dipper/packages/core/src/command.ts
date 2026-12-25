@@ -42,7 +42,7 @@ import type { WarehouseFacts } from "./warehouse-settings.ts";
 import type { Feature } from "./features.ts";
 import type { SchemaUpdate } from "./tables/update.ts";
 import type { Quiet } from "./schedule/cron.ts";
-import type { Schedule } from "./passes/passes.ts";
+import type { Schedule } from "./schedule/passes.ts";
 import type { Invites } from "./access/invites.ts";
 import type { AccountStore } from "./access/accounts.ts";
 import type { TokenStore } from "./access/tokens.ts";

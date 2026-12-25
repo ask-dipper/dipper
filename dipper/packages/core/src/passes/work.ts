@@ -1,6 +1,6 @@
 // What each scheduled pass does, and when a process can't do it. open.ts runs them.
 import { alertDelivery } from "../alerts/deliver.ts";
-import { chatOffNow } from "../ai/chat-off.ts";
+import { chatOffNow } from "../ai-calls/chat-off.ts";
 import { CHAT_OFF } from "../ai/settings-file.ts";
 import { runDueAlerts, type SchedulerParts } from "../alerts/scheduler.ts";
 import { runDueSummaries } from "../apps/summary-pass.ts";
@@ -8,7 +8,7 @@ import type { Context } from "../command.ts";
 import type { Config } from "../config.ts";
 import { readClientConfig } from "../context.ts";
 import { mailOf, type SendMail } from "../email.ts";
-import { historyTrimBuildPass } from "../history-trim-builds.ts";
+import { historyTrimBuildPass } from "./trim-builds.ts";
 import { refreshHomeMirror, refreshIsDue } from "../home/mirror/refresh.ts";
 import type { HomeMirror } from "../home/mirror/store.ts";
 import { runDueRoutines } from "../routines/scheduler.ts";
@@ -16,10 +16,10 @@ import type { CommandStores } from "../store-types.ts";
 import { dayOf, startOf } from "../usage/rollup.ts";
 import { addDays } from "../dates/calendar.ts";
 import { nextRun, parseCron } from "../schedule/cron.ts";
-import type { Alone } from "./lease.ts";
+import type { Alone } from "../schedule/lease.ts";
 import { ownerContext } from "./owner.ts";
-import type { PassRecord } from "./pass-store.ts";
-import type { PassName } from "./passes.ts";
+import type { PassRecord } from "../schedule/pass-store.ts";
+import type { PassName } from "../schedule/passes.ts";
 import { forgetOldRuns } from "./retention.ts";
 
 /** The stores the passes read and write. */

@@ -7,7 +7,7 @@ import Type from "typebox";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { repoText } from "../repo/files.ts";
-import { changeRepoFile, removeRepoFile } from "../change-repo.ts";
+import { changeRepoFile, removeRepoFile } from "../model/change-repo.ts";
 import { skillFile } from "../skills/file.ts";
 import { BUILT_IN_NAMES, builtInSkills } from "../skills/built-in.ts";
 import { SKILL_WRITERS, SkillName } from "./skills.ts";

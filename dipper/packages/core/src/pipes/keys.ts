@@ -8,7 +8,7 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { settingTitle } from "../loads/titles.ts";
 import { keyStatus } from "../sources/keys.ts";
-import { CONNECTION, presetOfFile, type Preset } from "../sources/library.ts";
+import { CONNECTION, presetOfFile, type Preset } from "../toolkit/library.ts";
 import type { KeyField } from "../sources/schemas.ts";
 import { sourcesOf } from "../sources/setup.ts";
 import { PipeName, type PipeDraft } from "./schema.ts";

@@ -7,7 +7,7 @@ import { freshnessOf, type SourceCoverage } from "../query/coverage.ts";
 import { cubesByMart } from "../model/reads.ts";
 import type { DraftBodies } from "../drafts/stores.ts";
 import { CommandError, ifRefused } from "../errors.ts";
-import { DBT_BUILD_JOB } from "../loads/connector-jobs.ts";
+import { DBT_BUILD_JOB } from "../toolkit/connector-jobs.ts";
 import { readClientYaml } from "../loads/current.ts";
 import type { Mart } from "../marts/dbt.ts";
 import { feedsOf, readFeeds, type Feeds } from "../marts/feeds.ts";
@@ -15,8 +15,8 @@ import { readModel, type Located } from "../model/model.ts";
 import { memberDrafts } from "../model/open-drafts.ts";
 import { readModelReach, type ModelReach } from "../model/view-reach.ts";
 import { optionalMarts } from "../model/warehouse.ts";
-import { clientBlocks } from "../sources/client-yaml.ts";
-import { readStaging, type Staging } from "../sources/library.ts";
+import { clientBlocks } from "../toolkit/client-yaml.ts";
+import { readStaging, type Staging } from "../toolkit/library.ts";
 import { buildConsumers } from "./consumers.ts";
 import {
   assetLeaf,

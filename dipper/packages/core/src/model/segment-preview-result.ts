@@ -2,7 +2,7 @@
 // no Node modules, so the chat can draw it too.
 import Type, { type Static } from "typebox";
 import { QueryResult } from "../cube/schema.ts";
-import { MetricPreviewResult, Span } from "./preview-result.ts";
+import { MetricPreviewResult, Span } from "./metric-preview-result.ts";
 
 export const SegmentPreview = Type.Object({
   name: Type.String({ description: "The segment's name in queries, such as orders.big_orders." }),

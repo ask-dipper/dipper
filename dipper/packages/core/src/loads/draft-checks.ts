@@ -5,18 +5,18 @@
 // published.
 import Type, { type Static, type TProperties } from "typebox";
 import type { Context } from "../command.ts";
-import type { Drop } from "../loads/drop-runner.ts";
-import { dropDraft, mustBeVersion, readDraft } from "./versioned.ts";
+import type { Drop } from "./drop-runner.ts";
+import { dropDraft, mustBeVersion, readDraft } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { repoText, type RepoChange, type RepoFile } from "../repo/files.ts";
-import type { LoadRun } from "../loads/runner.ts";
-import { dropAfter } from "../loads/drops.ts";
-import { actor } from "../loads/guard.ts";
-import { withWaiting } from "../loads/waiting.ts";
+import type { LoadRun } from "./runner.ts";
+import { dropAfter } from "./drops.ts";
+import { actor } from "./guard.ts";
+import { withWaiting } from "./waiting.ts";
 import { exitedWith, git, GIT_FATAL, isGitRoot } from "../repo/git.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import { deleteScratch, scratchCommit } from "../repo/scratch.ts";
-import { keptKind, type Kept, type KeptKind } from "./kind.ts";
+import { keptKind, type Kept, type KeptKind } from "../drafts/kind.ts";
 
 /**
  * How a kind's drafts are checked: the branch a check commits to, the drop job that deletes the

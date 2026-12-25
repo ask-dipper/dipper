@@ -1,9 +1,9 @@
 // Changes single values in a settings file and leaves the rest, comments included, as it was.
 import { type Document, isCollection, isScalar, parseDocument } from "yaml";
-import { removeIn } from "../client-config.ts";
+import { removeIn } from "../client-config/edit.ts";
 import { CommandError } from "../errors.ts";
-import { printYaml } from "../repo/yaml-print.ts";
-import { quoted } from "../sources/client-yaml.ts";
+import { printYaml } from "./yaml-print.ts";
+import { quoted } from "../toolkit/client-yaml.ts";
 
 function documentOf(text: string, file: string): Document {
   const doc = parseDocument(text);

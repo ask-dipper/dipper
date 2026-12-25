@@ -13,8 +13,8 @@ import {
   type FoundTable,
   type RowsAsked,
   type SampleQuery,
-} from "../warehouse/tables.ts";
-import { quotedName as quoted, textLiteral } from "../warehouse/sql-text.ts";
+} from "./tables.ts";
+import { quotedName as quoted, textLiteral } from "./sql-text.ts";
 
 type FilterOperator = Static<typeof FilterOperator>;
 

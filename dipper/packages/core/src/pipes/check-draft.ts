@@ -1,13 +1,13 @@
 // Runs a versioned pipe draft check and reads its samples with the caller's access.
 import type { Context } from "../command.ts";
-import { checkedWaiting, commitForCheck, type Checking } from "../drafts/checks.ts";
+import { checkedWaiting, commitForCheck, type Checking } from "../loads/draft-checks.ts";
 import type { DraftCheck } from "../drafts/kind.ts";
 import { mustBeVersion, readDraft, type Kept } from "../drafts/versioned.ts";
 import { required } from "../errors.ts";
 import { DROPS } from "../loads/drop-runner.ts";
 import { withWaiting } from "../loads/waiting.ts";
 import { seesContacts } from "../privacy/mask.ts";
-import { readLibrary } from "../sources/library.ts";
+import { readLibrary } from "../toolkit/library.ts";
 import { maskSamples } from "../warehouse/sample-rows.ts";
 import {
   PIPE_CHECK_TAGS,
@@ -16,7 +16,7 @@ import {
   PUBLISHED_VERSION,
   type PipeCheck as Checked,
   type PipeChecks,
-} from "./checks.ts";
+} from "../loads/pipe-checks.ts";
 import { pipeCodeFile, pipeFile, pipeText } from "./draft.ts";
 import type { PipeDraft } from "./schema.ts";
 import { mustHaveKeyFor, mustNotShadow } from "./keys.ts";

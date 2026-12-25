@@ -26,7 +26,7 @@ import { configureTrim, trimSupport } from "../loads/history-trim-configuration.
 import { reviewedByCaller } from "../loads/reviewed-run.ts";
 import { LoadStarted } from "../loads/runner.ts";
 import { headCommit } from "../repo/git.ts";
-import type { Placement } from "../sources/placement.ts";
+import type { Placement } from "../toolkit/placement.ts";
 import { historySetting, planHistoryTrim } from "../loads/history-settings.ts";
 import { FOR_DEVELOPERS } from "./roles.ts";
 

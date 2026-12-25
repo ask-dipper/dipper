@@ -115,7 +115,7 @@ What to notice:
 ## One command call
 
 Follow a call to `runCommand` through the checks shared by the web app, CLI, chat and MCP.
-The registry rejects unknown names before [usage recording](packages/core/src/usage/record.ts)
+The registry rejects unknown names before [usage recording](packages/core/src/usage-record.ts)
 so the log never stores arbitrary text as a command name.
 
 ```mermaid
@@ -354,7 +354,7 @@ flowchart TB
 
   subgraph boundaries["Where coordination lives"]
     direction LR
-    core["core<br/>change-repo.ts checks model views"]
+    core["core<br/>model/change-repo.ts checks model views"]
     ui["ui<br/>routes.tsx composes pages and shell"]
     agent["agent<br/>chat/ assembles history and events"]
   end

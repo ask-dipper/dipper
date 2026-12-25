@@ -3,7 +3,7 @@
 // part of it, and the port that starts and reads its runs. Types only, so the Dagster adapter and
 // each source's part import them without reaching a command.
 import Type, { type Static } from "typebox";
-import type { NonLoadJob } from "../loads/connector-jobs.ts";
+import type { NonLoadJob } from "../toolkit/connector-jobs.ts";
 import type { LoadRun } from "../loads/runner.ts";
 
 /** One thing a connection could load, with the settings that list it as a table. */

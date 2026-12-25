@@ -4,15 +4,15 @@ import { isMap, isScalar, parseDocument, type Document } from "yaml";
 import { holdLimit, mayRaiseWorkspace } from "../ai/host-key.ts";
 import { listPeople } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
-import { changeRepoFile } from "../change-repo.ts";
-import { checkConfig, CONFIG_FILE } from "../client-config.ts";
+import { changeRepoFile } from "../model/change-repo.ts";
+import { checkConfig, CONFIG_FILE } from "../client-config/edit.ts";
 import type { Context } from "../command.ts";
 import { readClientConfig } from "../context.ts";
 import { CommandError } from "../errors.ts";
 import { listed } from "../listed.ts";
 import { printYaml } from "../repo/yaml-print.ts";
 import { personKey } from "../access/person.ts";
-import type { UsageLimitsInput } from "./status.ts";
+import type { UsageLimitsInput } from "../usage/status.ts";
 
 /** Sets the amount at the path, or removes it for null. True when that changed anything. */
 function setAmount(doc: Document, path: readonly string[], usd: number | null): boolean {

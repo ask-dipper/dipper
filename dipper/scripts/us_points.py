@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING
 import shapefile
 from shapely.geometry import box, shape
 from shapely.prepared import prep
-from us_markets import CHECKS, OUTPUT, PEOPLE, metro_by_county, verify
+from us_markets import CHECKS, COUNTIES, OUTPUT, PEOPLE, metro_by_county, verify
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -122,7 +122,7 @@ def main(folder: Path) -> None:
     states = dict(
         re.findall(
             r"\('(\d{5})', .*?, '([A-Z]{2})',",
-            (OUTPUT / "geo_counties.yml").read_text(encoding="utf-8"),
+            COUNTIES.read_text(encoding="utf-8"),
         )
     )
     metros = metro_by_county(folder)

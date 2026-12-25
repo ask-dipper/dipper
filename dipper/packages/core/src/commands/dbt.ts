@@ -24,7 +24,7 @@ import { readClientYaml } from "../loads/current.ts";
 import { projectFiles, readMarts } from "../marts/dbt.ts";
 import { declaredSources } from "../dbt/source-definitions.ts";
 import { DBT_CHECKS, dbtCheckOf, scratchName } from "../dbt/draft-checks.ts";
-import { developerKept } from "../drafts/checks.ts";
+import { developerKept } from "../loads/draft-checks.ts";
 import { previewed } from "../dbt/publish.ts";
 import { removableKind, WholeFile } from "./dbt-kind.ts";
 import { runRules, RulesResult } from "../dbt/rules-check.ts";

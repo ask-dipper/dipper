@@ -4,7 +4,7 @@
 // writes that file from what the pipe's check loaded and the decisions its publisher made, so a
 // staging model can read the tables with source('<pipe>', '<table>').
 import { declaredText, type PiiDecisions } from "../sources/dbt-source.ts";
-import type { CheckedTable } from "./checks.ts";
+import type { CheckedTable } from "../loads/pipe-checks.ts";
 import type { PipeDraft } from "./schema.ts";
 
 /**

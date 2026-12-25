@@ -61,7 +61,7 @@ def main(folder: Path) -> None:
             token = f"'{key}'" if keys[key] == 1 else "NULL"
             name = short_name(row["NAME"]).replace("'", "''")
             values.append(f"('{row['GEOID']}','{name}','{row['USPS']}',{token})")
-        sql = ROOT / f"packages/core/src/cubes/us-places-{i}.sql"
+        sql = ROOT / f"packages/core/src/geo/us-places-{i}.sql"
         sql.write_text(",\n".join(values) + "\n", encoding="utf-8")
         svg = ROOT / f"packages/ui/src/client/components/kinds/us-places-{i}.svg"
         lines = [

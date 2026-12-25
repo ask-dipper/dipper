@@ -1,19 +1,19 @@
 // The source.pipe.draft command and the pipe's registration in the versioned draft commands.
 import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
-import { developerKept } from "../drafts/checks.ts";
+import { developerKept } from "../loads/draft-checks.ts";
 import type { KeptKind } from "../drafts/kind.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { saveDraft, unsummed } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { PIPE_CHECKING, pipeCheck } from "../pipes/check-draft.ts";
-import { PUBLISHED_VERSION } from "../pipes/checks.ts";
+import { PUBLISHED_VERSION } from "../loads/pipe-checks.ts";
 import { pipeCodeFile, pipeFile, pipeProblems, pipeText } from "../pipes/draft.ts";
 import { mustNotShadow } from "../pipes/keys.ts";
 import { sourcePipePublish } from "../pipes/publish-draft.ts";
 import { KeptPipeDraft, NamedPipe, PipeDraft, secretsOf } from "../pipes/schema.ts";
 import { PIPE_DRAFTS } from "../pipes/stored.ts";
-import { readLibrary } from "../sources/library.ts";
+import { readLibrary } from "../toolkit/library.ts";
 import { FOR_AUTHORS, ONLY } from "./roles.ts";
 
 /** Refuses a draft that breaks Dipper Connectors' rules, or takes a library source's name. */

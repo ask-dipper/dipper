@@ -6,7 +6,7 @@ import Type from "typebox";
 import { pricedByDipper } from "../ai/ai-catalog.ts";
 import { parseBaseUrl } from "../ai/base-url.ts";
 import { checkKey, type KeyCheck } from "../ai/catalog.ts";
-import { removeProvider, ROLE_WORDS, saveProvider, unknownProvider } from "../ai/edit-settings.ts";
+import { removeProvider, ROLE_WORDS, saveProvider, unknownProvider } from "../settings/ai.ts";
 import { checkReturn, forgetHeldOnHost, withoutSaved } from "../ai/host-key.ts";
 import { checkJevKey } from "../ai/jev-key.ts";
 import { cannotKeepKeys, cleanKey, type AiKeys } from "../ai/keys.ts";

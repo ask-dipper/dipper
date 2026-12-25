@@ -14,7 +14,7 @@ import type { PlanOptions } from "./draft-deps.ts";
 import { planSegment } from "./plan.ts";
 import { dateOf, hiddenFrom, previewPeriods } from "./preview.ts";
 import type { SegmentDraft } from "./segment-draft.ts";
-import type { SegmentPreview } from "./segment-preview-result.ts";
+import type { SegmentPreview } from "../model/segment-preview-result.ts";
 
 /** How many of the cube's metrics a segment's preview shows. */
 const MOST_METRICS = 2;

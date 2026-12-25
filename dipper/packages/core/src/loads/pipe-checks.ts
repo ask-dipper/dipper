@@ -3,8 +3,8 @@
 // check_<pipe> and reports each table's rows, columns, and a few sample rows.
 import Type, { type Static } from "typebox";
 import { CheckedNow } from "../drafts/schemas.ts";
-import type { NonLoadJob } from "../loads/connector-jobs.ts";
-import { LoadRun } from "../loads/runner.ts";
+import type { NonLoadJob } from "../toolkit/connector-jobs.ts";
+import { LoadRun } from "./runner.ts";
 
 /** One table the check loaded. */
 export const CheckedTable = Type.Object({

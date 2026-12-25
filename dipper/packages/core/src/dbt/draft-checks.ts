@@ -3,14 +3,14 @@
 // (concept/data-stack.md#changing-dbt-models): Dipper Connectors' dbt_check on a draft, under the draft's
 // name, and its latest check.
 import type { Context } from "../command.ts";
-import { CHECK_TAGS, checkBranch, DbtCheck, type DbtChecks } from "./checks.ts";
+import { CHECK_TAGS, checkBranch, DbtCheck, type DbtChecks } from "../loads/dbt-checks.ts";
 import { mustBeVersion, readDraft, saveDraft, type Drafts } from "../drafts/versioned.ts";
 import { required } from "../errors.ts";
 import { DROPS } from "../loads/drop-runner.ts";
 import { withWaiting } from "../loads/waiting.ts";
 import { runRules, type RulesResult } from "./rules-check.ts";
 import { CheckedNow, type Started } from "../drafts/schemas.ts";
-import { checkedWaiting, commitForCheck, type Checking } from "../drafts/checks.ts";
+import { checkedWaiting, commitForCheck, type Checking } from "../loads/draft-checks.ts";
 import type { DraftCheck } from "../drafts/kind.ts";
 import { hashOf } from "../drafts/text-edit.ts";
 import type { RepoFile } from "../repo/files.ts";

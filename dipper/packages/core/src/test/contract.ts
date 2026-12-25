@@ -7,7 +7,7 @@ import { dirname } from "node:path";
 import { Value } from "typebox/value";
 import { COVERAGE_COLUMNS, COVERAGE_RELATION } from "../cubes/coverage-file.ts";
 import { startables } from "../dagster/jobs.ts";
-import { CHECK_JOB, RULES_JOB } from "../dbt/checks.ts";
+import { CHECK_JOB, RULES_JOB } from "../loads/dbt-checks.ts";
 import { CommandError } from "../errors.ts";
 import { intervalOf, minutesBetween } from "../loads/cadence.ts";
 import { baseWindow } from "../loads/calendar.ts";
@@ -19,13 +19,13 @@ import {
   TRIM_JOB,
   TRIM_REPORT_STEP,
 } from "../loads/drop-runner.ts";
-import { DBT_BUILD_JOB, NON_LOAD_JOBS } from "../loads/connector-jobs.ts";
+import { DBT_BUILD_JOB, NON_LOAD_JOBS } from "../toolkit/connector-jobs.ts";
 import { ScheduleRole } from "../loads/runner.ts";
-import { checkDataset, PIPE_CHECK_JOB } from "../pipes/checks.ts";
+import { checkDataset, PIPE_CHECK_JOB } from "../loads/pipe-checks.ts";
 import { pipeLoad } from "../pipes/turn-on.ts";
-import { canMoveLake, readLibrary, trimWarnings } from "../sources/library.ts";
+import { canMoveLake, readLibrary, trimWarnings } from "../toolkit/library.ts";
 import type { SourceSetup } from "../config.ts";
-import { runsAt } from "../sources/schedule-observation.ts";
+import { runsAt } from "../loads/schedule-observation.ts";
 import { sheetTabs } from "../sources/sheet-tabs.ts";
 import { byVersion } from "../toolkit/releases.ts";
 import { Published, type Settings } from "./contract-published.ts";

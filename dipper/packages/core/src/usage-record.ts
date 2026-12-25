@@ -3,8 +3,8 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { AppId } from "@dipper/contracts";
-import { HubId } from "../hubs/schema.ts";
-import type { Context } from "../command.ts";
+import { HubId } from "./hubs/schema.ts";
+import type { Context } from "./command.ts";
 
 /**
  * The commands a page runs to draw an app once it has opened it: each dataset, each input's

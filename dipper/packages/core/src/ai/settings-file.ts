@@ -2,7 +2,7 @@
 // `models`, which model has which role (concept/models-and-usage.md). context.ts reads the file.
 // No key is ever in it: keys.ts keeps those.
 import Type, { type Static } from "typebox";
-import { ThinkingLevel } from "../chat/thinking.ts";
+import { ThinkingLevel } from "./thinking.ts";
 import { CommandError } from "../errors.ts";
 import { strict } from "../strict.ts";
 import { parseBaseUrl } from "./base-url.ts";

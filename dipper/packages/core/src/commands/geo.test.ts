@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { stringify } from "yaml";
-import { geoCubeText, isBuiltinMetro } from "../cubes/geo-file.ts";
+import { geoCubeText, isBuiltinMetro } from "../geo/geo-file.ts";
 import { locationJoin } from "../cubes/location-join.ts";
 import { usLocationSql } from "../cubes/us-location.ts";
 import { hashOf } from "../drafts/text-edit.ts";

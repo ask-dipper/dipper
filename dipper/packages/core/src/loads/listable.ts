@@ -1,6 +1,6 @@
 // One classification for Dagster reads and launches, command checks and Data health.
 // Browser code imports this module too.
-import { DBT_BUILD_JOB, NON_LOAD_JOBS } from "./connector-jobs.ts";
+import { DBT_BUILD_JOB, NON_LOAD_JOBS } from "../toolkit/connector-jobs.ts";
 import type { Load } from "./runner.ts";
 
 export type LoadPlace = "build" | "source";

@@ -1,12 +1,12 @@
 // How a command changes dipper.config.yaml: the rest of the file and its comments stay, and a change
 // Dipper couldn't read back is refused (concept/edit-lifecycle.md).
 import { isMap, parseDocument, type Document } from "yaml";
-import { canonical } from "./json.ts";
-import { withRepoChange } from "./change-repo.ts";
-import type { Context } from "./command.ts";
-import { checkClientConfig, readClientConfig, type ClientConfig } from "./context.ts";
-import { CommandError } from "./errors.ts";
-import { printYaml } from "./repo/yaml-print.ts";
+import { canonical } from "../json.ts";
+import { withRepoChange } from "../model/change-repo.ts";
+import type { Context } from "../command.ts";
+import { checkClientConfig, readClientConfig, type ClientConfig } from "../context.ts";
+import { CommandError } from "../errors.ts";
+import { printYaml } from "../repo/yaml-print.ts";
 
 export const CONFIG_FILE = "dipper.config.yaml";
 

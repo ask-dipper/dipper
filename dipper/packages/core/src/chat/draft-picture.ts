@@ -3,9 +3,9 @@
 import { AppEditOp, type App } from "@dipper/contracts";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import type { ChatStep } from "../../chat-steps.ts";
-import { EditedApp } from "../drafts/schema.ts";
-import { customCards } from "./code.ts";
+import type { ChatStep } from "../chat-steps.ts";
+import { EditedApp } from "../apps/drafts/schema.ts";
+import { customCards } from "../apps/components/code.ts";
 
 const CustomWrite = Type.Object({ id: Type.String() });
 const Ops = Type.Object({ ops: Type.Array(AppEditOp) });

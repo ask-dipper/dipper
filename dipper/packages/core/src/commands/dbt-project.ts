@@ -19,7 +19,7 @@ import {
 import { previewed, publishStep } from "../dbt/publish.ts";
 import { RulesResult } from "../dbt/rules-check.ts";
 import { PROJECT_DRAFTS } from "../dbt/stored.ts";
-import { developerKept } from "../drafts/checks.ts";
+import { developerKept } from "../loads/draft-checks.ts";
 import type { DraftStep, KeptKind } from "../drafts/kind.ts";
 import { Replacements } from "../drafts/replacement.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";

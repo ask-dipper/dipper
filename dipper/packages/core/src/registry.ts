@@ -259,7 +259,7 @@ import { toolkitGet } from "./commands/toolkit.ts";
 import { warehouseCatalog } from "./commands/warehouse-catalog.ts";
 import { warehouseGet, warehouseQuery } from "./commands/warehouse.ts";
 import { browsableOn, forPerson, refusal, unknownCommand } from "./surface.ts";
-import { recorded } from "./usage/record.ts";
+import { recorded } from "./usage-record.ts";
 
 /** Every command, in the order surfaces list them. */
 export const commands: readonly Command[] = [
@@ -613,7 +613,7 @@ export async function downloadDataset(
 /**
  * Every command call on every surface passes through here once, so the surface's rules apply to
  * each, and each is recorded as a usage event: its command, person, surface, app, time taken, and
- * outcome (usage/record.ts). A name that isn't a command is whatever the caller typed, so it
+ * outcome (usage-record.ts). A name that isn't a command is whatever the caller typed, so it
  * isn't recorded, and neither is the app of a call that failed, for the same reason.
  */
 async function call<T extends { readonly ok: boolean }>(

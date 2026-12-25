@@ -4,7 +4,7 @@ import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { kept } from "../kept.ts";
-import { PassName, PassResult, ScheduleStatus, type Schedule } from "../passes/passes.ts";
+import { PassName, PassResult, ScheduleStatus, type Schedule } from "../schedule/passes.ts";
 import { NOTHING } from "../strict.ts";
 
 /** Who runs the stack: developers, and admins whatever their role. */

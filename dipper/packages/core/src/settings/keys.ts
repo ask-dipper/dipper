@@ -7,7 +7,7 @@ import Type, { IsObject, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import { DEFAULT_FAST_MODEL, DEFAULT_PRIMARY_MODEL } from "../ai/settings-file.ts";
 import { DEFAULT_FAILURES } from "../alerts/decide.ts";
-import { CONFIG_FILE } from "../client-config.ts";
+import { CONFIG_FILE } from "../client-config/edit.ts";
 import { mayRun, type Context, type Surface } from "../command.ts";
 import { ClientConfigFile } from "../context.ts";
 import { CLIENT_YAML } from "../loads/client-yaml.ts";

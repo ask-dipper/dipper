@@ -4,9 +4,9 @@ import { datasetMembers, type App } from "@dipper/contracts";
 import type { Meta } from "../cube/client.ts";
 import { titledMember, wordingOf, type MetaMember } from "../cube/wording.ts";
 import { shortName, type ViewReach } from "../cube/view-reach.ts";
-import type { ModelReach } from "../model/view-reach.ts";
-import { catalogKeys } from "../model/match-names.ts";
-import { DEFAULT_METRIC_ICON, type Metric } from "./result.ts";
+import type { ModelReach } from "./view-reach.ts";
+import { catalogKeys } from "./match-names.ts";
+import { DEFAULT_METRIC_ICON, type Metric } from "./metric-result.ts";
 
 function dimensionsForMeasure(
   dimensions: readonly MetaMember[],

@@ -2,8 +2,8 @@
 // job, which builds a draft's commit in a scratch namespace and reports each model's and test's
 // outcome, never a row. Whoever builds a command's context hands one to commands, as with loads.
 import Type, { type Static } from "typebox";
-import type { NonLoadJob } from "../loads/connector-jobs.ts";
-import { LoadRun } from "../loads/runner.ts";
+import type { NonLoadJob } from "../toolkit/connector-jobs.ts";
+import { LoadRun } from "./runner.ts";
 
 /** One model's or test's outcome, as dbt reported it. */
 export const CheckNode = Type.Object({

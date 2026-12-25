@@ -1,5 +1,5 @@
 // Starts a routine on demand and records its run through the scheduler's outcome handling.
-import { chatOffNow } from "../ai/chat-off.ts";
+import { chatOffNow } from "../ai-calls/chat-off.ts";
 import { CHAT_OFF } from "../ai/settings-file.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";

@@ -6,8 +6,8 @@ import { sectionTitles } from "../cubes/listed.ts";
 import { organized, readSections } from "../cubes/organization.ts";
 import { visibleMeta } from "../cube/request.ts";
 import { calculationsOf } from "../cubes/calculation.ts";
-import { metricsOf, withSharedTitles } from "../metrics/list.ts";
-import { MetricList, type Metric } from "../metrics/result.ts";
+import { metricsOf, withSharedTitles } from "../model/metric-list.ts";
+import { MetricList, type Metric } from "../model/metric-result.ts";
 import { readModel, type Located } from "../model/model.ts";
 import { readModelReach } from "../model/view-reach.ts";
 

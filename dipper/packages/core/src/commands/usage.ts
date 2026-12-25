@@ -11,7 +11,7 @@ import { defineCommand, type Caps, type Context } from "../command.ts";
 import { readClientConfig, type ClientConfig } from "../context.ts";
 import { kept } from "../kept.ts";
 import { ownLimit, personLimit } from "../usage/caps.ts";
-import { setLimits } from "../usage/edit-limits.ts";
+import { setLimits } from "../settings/limits.ts";
 import { monthIn, type PersonSpend } from "../usage/ledger.ts";
 import { personKey } from "../access/person.ts";
 import { UsageLimitsInput, UsageStatus } from "../usage/status.ts";

@@ -1,10 +1,10 @@
 // Dagster separates connection and table names with an underscore, which is also legal inside
 // either name. Only a configured pair identifies a per-table job; a prefix is not an owner.
-import type { FindLoad } from "../loads/reload.ts";
+import type { FindLoad } from "./reload.ts";
 import { CommandError } from "../errors.ts";
-import type { ClientBlocks } from "./client-yaml.ts";
-import { CONNECTION, fillsTemplate, TABLE, type Preset } from "./library.ts";
-import { hasPerTableLoads, type Placement } from "./placement.ts";
+import type { ClientBlocks } from "../toolkit/client-yaml.ts";
+import { CONNECTION, fillsTemplate, TABLE, type Preset } from "../toolkit/library.ts";
+import { hasPerTableLoads, type Placement } from "../toolkit/placement.ts";
 
 function configuredJobs(preset: Preset, blocks: ClientBlocks) {
   const path = ["sources", preset.source];

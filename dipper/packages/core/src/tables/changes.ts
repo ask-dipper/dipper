@@ -237,7 +237,7 @@ export const CHANGES: readonly (readonly Step[])[] = [
   // Whether a run's use was on the server's own AI key. Rows from before anyone could enter
   // another were (concept/models-and-usage.md#the-usage-ledger).
   ["ALTER TABLE usage_ledger ADD COLUMN IF NOT EXISTS host_key boolean NOT NULL DEFAULT true"],
-  // When each scheduled pass last ran, and who is making one now (passes/pass-store.ts).
+  // When each scheduled pass last ran, and who is making one now (schedule/pass-store.ts).
   [
     `CREATE TABLE IF NOT EXISTS schedule_pass (
       pass text PRIMARY KEY,

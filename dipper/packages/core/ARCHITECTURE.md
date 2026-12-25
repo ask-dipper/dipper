@@ -247,7 +247,7 @@ flowchart LR
 The run-reading port and queued-run schemas live alongside the load port under `loads/`.
 History trim commands share the report validation and receipt-linked rebuild workflow there.
 `loads/history-trim-reconcile.ts` decides which completed trims still need a first reporting
-build. The root workflow in `history-trim-builds.ts` connects Dagster's readers and runs the
+build. The root workflow in `passes/trim-builds.ts` connects Dagster's readers and runs the
 rebuild command with the original developer's current access.
 `dagster/client.ts` connects those ports to the GraphQL transport. `dagster/job-operations.ts`
 supplies job discovery and launch for draft checks, lookup jobs, and the load adapter in
@@ -312,7 +312,7 @@ flowchart LR
 - `marts/table.ts` infers the warehouse table name from published Cube models. Cube drafts and
   dbt snapshot history reads use the same database and schema rules.
 - `drafts/kind.ts` defines how versioned drafts plug into the shared commands. Each feature
-  owns the rules for the draft it defines. `drafts/checks.ts` handles scratch commits,
+  owns the rules for the draft it defines. `loads/draft-checks.ts` handles scratch commits,
   verification, and cleanup for drafts checked by Dagster. `pipes/check-draft.ts` and
   `pipes/publish-draft.ts` apply those steps to connector drafts. `dbt/draft-checks.ts`,
   `dbt/rules-check.ts`, and `dbt/publish.ts` apply them to models, snapshots, and seeds.

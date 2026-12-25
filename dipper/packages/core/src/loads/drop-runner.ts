@@ -3,7 +3,7 @@
 // model's table. Each takes a name, never a
 // table, and refuses itself while anything still uses what it would delete. Dipper starts one only
 // from the command that owns it (loads/drops.ts), and never lists one as a load.
-import type { NonLoadJob } from "./connector-jobs.ts";
+import type { NonLoadJob } from "../toolkit/connector-jobs.ts";
 import type { LoadRun } from "./run.ts";
 
 /** Each drop job by what it deletes, with the one setting it takes. */

@@ -5,7 +5,7 @@ import { Value } from "typebox/value";
 import { Saved } from "../home/desk-store.ts";
 import { PinnedApp } from "../home/pins.ts";
 import { initialLayout } from "../home/starter.ts";
-import { HOME_METRICS, HomeRange } from "../metrics/result.ts";
+import { HOME_METRICS, HomeRange } from "../model/metric-result.ts";
 import { instant, rowsOf, type Queries } from "../db/sql.ts";
 
 const Choices = Type.Object({

@@ -6,15 +6,20 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { connectorTitle } from "../loads/titles.ts";
-import { PipeName } from "../pipes/schema.ts";
-import { findKeyed, pipeReading } from "../pipes/keys.ts";
-import { clientBlocks, type ClientBlocks } from "./client-yaml.ts";
-import { credentialFiles } from "./credential-files.ts";
-import { keyStatus } from "./keys.ts";
-import { presetOfFile, readLibrary, type Preset } from "./library.ts";
-import { connectionOfFile, isConnectionName, placementOf, type Placement } from "./placement.ts";
-import type { SourceKey, SourceKeyList } from "./schemas.ts";
-import { sourcesOf } from "./setup.ts";
+import { PipeName } from "./schema.ts";
+import { findKeyed, pipeReading } from "./keys.ts";
+import { clientBlocks, type ClientBlocks } from "../toolkit/client-yaml.ts";
+import { credentialFiles } from "../sources/credential-files.ts";
+import { keyStatus } from "../sources/keys.ts";
+import { presetOfFile, readLibrary, type Preset } from "../toolkit/library.ts";
+import {
+  connectionOfFile,
+  isConnectionName,
+  placementOf,
+  type Placement,
+} from "../toolkit/placement.ts";
+import type { SourceKey, SourceKeyList } from "../sources/schemas.ts";
+import { sourcesOf } from "../sources/setup.ts";
 
 /** What the list is made from, read once. */
 interface Found {

@@ -7,7 +7,7 @@ import { CommandError } from "../errors.ts";
 import { isRecord, parsedJson } from "../json.ts";
 import { credentialNote, saveCredential } from "./credential-files.ts";
 export { removeKey } from "./credential-files.ts";
-import type { Placement } from "./placement.ts";
+import type { Placement } from "../toolkit/placement.ts";
 import { publicHostField, type KeyField, type KeyForm, type KeyStatus } from "./schemas.ts";
 
 const Note = Type.Object({

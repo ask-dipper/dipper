@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { expect, test } from "bun:test";
 import type { Context } from "../command.ts";
-import type { DbtCheck, DbtChecks } from "../dbt/checks.ts";
+import type { DbtCheck, DbtChecks } from "../loads/dbt-checks.ts";
 import type { ErrorCode } from "../errors.ts";
 import { runCommand } from "../registry.ts";
 import { git } from "../repo/git.ts";

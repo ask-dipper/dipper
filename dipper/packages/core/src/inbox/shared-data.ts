@@ -8,7 +8,7 @@ import { cubeForRequest, visibleMeta } from "../cube/request.ts";
 import { QueryResult, type CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { canonical } from "../json.ts";
-import { metricDescriptions } from "../metrics/list.ts";
+import { metricDescriptions } from "../model/metric-list.ts";
 import { maskContacts } from "../privacy/mask.ts";
 import { availableChat } from "./store.ts";
 import { canReadTargets } from "./requests.ts";

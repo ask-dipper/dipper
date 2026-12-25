@@ -25,7 +25,7 @@ import {
   isGeography,
   matchLevel,
   readsPlainly,
-} from "./geo-file.ts";
+} from "../geo/geo-file.ts";
 import { LATITUDE, LONGITUDE, resolveFields, ZIP } from "./location-fields.ts";
 import { cityKeySql, stateCodeSql, countrySql, usLocationSql } from "./us-location.ts";
 import type { USLocation } from "./join-schema.ts";

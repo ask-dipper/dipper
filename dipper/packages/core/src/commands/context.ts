@@ -8,7 +8,7 @@ import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { hasContactMask, maskContacts } from "../privacy/mask.ts";
 import { contactsMaskedFor } from "../surface.ts";
-import { changeRepoFile } from "../change-repo.ts";
+import { changeRepoFile } from "../model/change-repo.ts";
 
 const Warnings = Type.Array(Type.String(), {
   description:

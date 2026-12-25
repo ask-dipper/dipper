@@ -3,7 +3,7 @@
 // Commands read the config again here rather than from the context, so a change shows at once.
 import { pricedByDipper } from "./ai-catalog.ts";
 import type { Context } from "../command.ts";
-import { DEFAULT_THINKING_LEVEL } from "../chat/thinking.ts";
+import { DEFAULT_THINKING_LEVEL } from "./thinking.ts";
 import type { ClientConfig } from "../context.ts";
 import { signedIn } from "../surface.ts";
 import { RESERVED_PROVIDERS, TYPESAFE } from "../ai-presets.ts";

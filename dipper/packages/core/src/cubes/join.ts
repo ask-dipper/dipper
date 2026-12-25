@@ -30,7 +30,7 @@ import {
   isGeography,
   matchLevel,
   missingGeoCube,
-} from "./geo-file.ts";
+} from "../geo/geo-file.ts";
 import { countKey, withKeyCounts, type KeyCheck } from "./key-count.ts";
 import { completeKey, keySql, testsKey } from "./key-sql.ts";
 import { locationJoin, matchCounts, removeMatching } from "./location-join.ts";

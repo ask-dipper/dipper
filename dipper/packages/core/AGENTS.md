@@ -28,7 +28,7 @@ rules apply here too.
   with), `settings-file.ts` (what `dipper.config.yaml` says of them), `keys.ts` (keys at rest),
   `catalog.ts` (a provider's own list of models), and `guarded-fetch.ts`, which every request to an
   address an admin can set goes through. `usage/` counts spend and checks the limits.
-  `client-config.ts` edits `dipper.config.yaml` and refuses a change that wouldn't load.
+  `client-config/edit.ts` edits `dipper.config.yaml` and refuses a change that wouldn't load.
 - `loads/` defines the load, history, and drop ports. `dagster/` holds the run and Dagster read
   ports alongside their adapters.
 - `chat/` holds attachments, mentions, and text shared with the agent. `feedback/` holds ratings,
@@ -46,7 +46,7 @@ rules apply here too.
   `schedule/cron.ts` whether a schedule can be read (`readableCron`) and from when its times are
   due (`dueSince`). Whether a run ended is `runEnded` in `loads/waiting.ts`, and whether a history
   load is still going is `historyGoing` in `loads/history.ts`.
-- Work Dipper starts by itself is a pass in `passes/work.ts`, named in `passes/passes.ts`.
+- Work Dipper starts by itself is a pass in `passes/work.ts`, named in `schedule/passes.ts`.
   `passes/open.ts` runs each under a lease and records it, for the web server's timers and for
   `schedule.run` alike.
 - `src/index.ts` is what Node packages import. `src/browser.ts` is what browser code imports: only

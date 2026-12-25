@@ -8,10 +8,10 @@ import { Value } from "typebox/value";
 import type { SourceSetup } from "../config.ts";
 import { CommandError, ifMissing } from "../errors.ts";
 import type { PipelineJobs } from "../loads/listable.ts";
-import { JOB_ROLE_TAG, LISTED_ROLES } from "../loads/connector-jobs.ts";
-import { byVersion, NIGHTLY, OLDEST_TOOLKIT, pinnedVersion } from "../toolkit/releases.ts";
+import { JOB_ROLE_TAG, LISTED_ROLES } from "./connector-jobs.ts";
+import { byVersion, NIGHTLY, OLDEST_TOOLKIT, pinnedVersion } from "./releases.ts";
 import { requireEncryption } from "./encrypt.ts";
-import { KeyField } from "./schemas.ts";
+import { KeyField } from "../sources/schemas.ts";
 import { parsedJson } from "../json.ts";
 
 const Form = Type.Object({

@@ -3,10 +3,10 @@
 // page groups a connector's loads and marks the library's.
 import type { Context } from "../command.ts";
 import { ifRefused } from "../errors.ts";
-import { clientBlocks, type ClientBlocks } from "../sources/client-yaml.ts";
-import { connectionsIn, type ConnectionOfLoad } from "../sources/load-owner.ts";
-import { presetOfLoad, readLibrary, type Preset } from "../sources/library.ts";
-import { hasPerTableLoads, placementOf } from "../sources/placement.ts";
+import { clientBlocks, type ClientBlocks } from "../toolkit/client-yaml.ts";
+import { connectionsIn, type ConnectionOfLoad } from "./load-owner.ts";
+import { presetOfLoad, readLibrary, type Preset } from "../toolkit/library.ts";
+import { hasPerTableLoads, placementOf } from "../toolkit/placement.ts";
 import { readClientYaml } from "./current.ts";
 import type { Load } from "./runner.ts";
 import { connectorTitle } from "./titles.ts";

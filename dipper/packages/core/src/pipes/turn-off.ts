@@ -10,7 +10,7 @@ import { CommandError } from "../errors.ts";
 import { repoText, type RepoFile } from "../repo/files.ts";
 import { readClientYaml } from "../loads/current.ts";
 import type { FindLoad } from "../loads/reload.ts";
-import { blockText, clientBlocks } from "../sources/client-yaml.ts";
+import { blockText, clientBlocks } from "../toolkit/client-yaml.ts";
 import { activeRunReasons } from "../sources/active-runs.ts";
 import { modelReasons, readModels, turnOff } from "../sources/turn-off.ts";
 import { sourceFile } from "../sources/dbt-source.ts";

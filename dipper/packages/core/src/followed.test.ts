@@ -1,11 +1,11 @@
 // Following a run: the reads Dipper makes while it waits aren't the person's.
 import { expect, it } from "bun:test";
-import { rejectionOf } from "../../../../scripts/test/rejection.ts";
-import { clientRepo } from "../commands/client-repo.ts";
-import { runCommand } from "../registry.ts";
-import { fakeCube } from "../test/fake-cube.ts";
-import { memoryUsage } from "../usage/memory.ts";
-import { usageLog } from "../usage/store.ts";
+import { rejectionOf } from "../../../scripts/test/rejection.ts";
+import { clientRepo } from "./commands/client-repo.ts";
+import { runCommand } from "./registry.ts";
+import { fakeCube } from "./test/fake-cube.ts";
+import { memoryUsage } from "./usage/memory.ts";
+import { usageLog } from "./usage/store.ts";
 import { followedNow } from "./followed.ts";
 
 const fake = fakeCube();

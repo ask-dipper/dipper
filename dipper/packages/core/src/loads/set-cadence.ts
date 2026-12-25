@@ -20,7 +20,7 @@ import { hasCustomTiming } from "./calendar.ts";
 import { readCalendar } from "./calendar-file.ts";
 import { changeSchedule } from "./change-schedule.ts";
 import { loadShown } from "./shown.ts";
-import { runsAt } from "../sources/schedule-observation.ts";
+import { runsAt } from "./schedule-observation.ts";
 import { findLoad, loadsOf, namedSchedule } from "./guard.ts";
 import { TIMED_CADENCES } from "./time.ts";
 

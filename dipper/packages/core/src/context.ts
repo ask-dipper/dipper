@@ -36,7 +36,7 @@ import { repoText } from "./repo/files.ts";
 import { latestParsed } from "./repo/parsed-files.ts";
 import { githubIssues } from "./github/issues.ts";
 import { dockerSandbox } from "./sandbox/docker.ts";
-import { HOME_METRICS } from "./metrics/result.ts";
+import { HOME_METRICS } from "./model/metric-result.ts";
 import { parseYaml } from "./parse.ts";
 import { DbtLayersSettings } from "./marts/layer.ts";
 import { SkillsSettings } from "./skills/switch.ts";
@@ -46,7 +46,7 @@ import type { RoutineRunner } from "./routines/runner.ts";
 import type { SignInServices } from "./access/accounts.ts";
 import { proxyWebReader } from "./web/proxy-reader.ts";
 import type { WebReader } from "./web/reader.ts";
-import { pipelineJobs } from "./sources/library.ts";
+import { pipelineJobs } from "./toolkit/library.ts";
 import { capsOf, UsageSettings } from "./usage/settings.ts";
 
 /** A time of day on a 24-hour clock, such as 22:00. */

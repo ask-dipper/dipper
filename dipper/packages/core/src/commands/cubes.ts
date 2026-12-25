@@ -13,7 +13,7 @@ import { planCube } from "../cubes/plan.ts";
 import { joinRepeats, runJoins } from "../cubes/join.ts";
 import { lookupRepeats, plannedOf, previewCube } from "../cubes/preview.ts";
 import { countKey } from "../cubes/key-count.ts";
-import { CubePreviewResult, PlannedCube } from "../cubes/preview-result.ts";
+import { CubePreviewResult, PlannedCube } from "../model/cube-preview-result.ts";
 import { CUBE_DRAFTS } from "../cubes/stored.ts";
 import { ReadVersion, Version } from "../drafts/schemas.ts";
 import { PREVIEWED, readDraft, saveDraft } from "../drafts/versioned.ts";

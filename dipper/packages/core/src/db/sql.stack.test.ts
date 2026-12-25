@@ -23,8 +23,8 @@ import {
   playPins,
   playRanges,
 } from "../test/store-scenarios.ts";
-import { PASS_ANSWERS, playPasses } from "../passes/pass-scenario.ts";
-import { sqlPasses } from "../passes/pass-sql.ts";
+import { PASS_ANSWERS, playPasses } from "../schedule/pass-scenario.ts";
+import { sqlPasses } from "../schedule/pass-sql.ts";
 import { postgresStores, storeMigration } from "../stores.ts";
 import { CHANGES } from "../tables/changes.ts";
 import { updateSchema } from "../tables/update.ts";

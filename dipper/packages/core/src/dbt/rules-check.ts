@@ -6,13 +6,13 @@
 // so the next draft fixes them all. Dipper keeps no copy of the rules.
 import Type, { type Static } from "typebox";
 import type { Context } from "../command.ts";
-import { CHECK_TAGS, checkBranch, CheckProblem, type DbtCheck } from "./checks.ts";
+import { CHECK_TAGS, checkBranch, CheckProblem, type DbtCheck } from "../loads/dbt-checks.ts";
 import { LoadRun } from "../loads/runner.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { pause, runEnded, withWaiting } from "../loads/waiting.ts";
 import { projectFiles } from "../marts/dbt.ts";
 import { declaredSources } from "./source-definitions.ts";
-import { commitForCheck } from "../drafts/checks.ts";
+import { commitForCheck } from "../loads/draft-checks.ts";
 import type { RepoFile } from "../repo/files.ts";
 
 /** How long dbt.draft waits for the rules check, and how often it asks Dagster again. */

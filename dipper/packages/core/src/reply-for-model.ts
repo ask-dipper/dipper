@@ -1,9 +1,9 @@
 // What an AI model reads of a changed draft. The web app reads all of it.
 import Type from "typebox";
 import { Value } from "typebox/value";
-import type { Envelope } from "../../command.ts";
-import { commandDefinition } from "../../registry.ts";
-import { DraftView } from "./schema.ts";
+import type { Envelope } from "./command.ts";
+import { commandDefinition } from "./registry.ts";
+import { DraftView } from "./apps/drafts/schema.ts";
 
 const Changed = Type.Pick(DraftView, ["changes", "code"], { additionalProperties: true });
 

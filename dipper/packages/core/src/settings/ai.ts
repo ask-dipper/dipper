@@ -2,13 +2,13 @@
 // provider's requests go (concept/models-and-usage.md#providers-and-keys). A key goes with the
 // address it was entered for, so a change of address deletes it in the same step.
 import { isMap, isSeq, type Document } from "yaml";
-import { editClientConfig, removeIn, type Around } from "../client-config.ts";
+import { editClientConfig, removeIn, type Around } from "../client-config/edit.ts";
 import type { Context } from "../command.ts";
 import { readClientConfig } from "../context.ts";
 import { CommandError } from "../errors.ts";
 import { needsWebServer } from "../kept.ts";
-import { checkBaseUrl } from "./base-url.ts";
-import { pricedByDipper } from "./ai-catalog.ts";
+import { checkBaseUrl } from "../ai/base-url.ts";
+import { pricedByDipper } from "../ai/ai-catalog.ts";
 import {
   checkReturn,
   forgetHeldOnHost,
@@ -16,11 +16,11 @@ import {
   needsOwnKey,
   onHostKey,
   withoutSaved,
-} from "./host-key.ts";
-import { PUBLIC_ONLY } from "./network.ts";
+} from "../ai/host-key.ts";
+import { PUBLIC_ONLY } from "../ai/network.ts";
 import { aiPreset, customProviderId, RESERVED_PROVIDERS, type AiPreset } from "../ai-presets.ts";
-import { resolveProvider } from "./providers.ts";
-import type { AiModelDetails, AiModelsInput, AiProviderInput, AiRole } from "./schemas.ts";
+import { resolveProvider } from "../ai/providers.ts";
+import type { AiModelDetails, AiModelsInput, AiProviderInput, AiRole } from "../ai/schemas.ts";
 import {
   isReady,
   keyStatusOf,
@@ -29,8 +29,8 @@ import {
   roleModels,
   rolesOf,
   type AiConfig,
-} from "./settings.ts";
-import { DEFAULT_FAST_MODEL, DEFAULT_PRIMARY_MODEL, routingChosen } from "./settings-file.ts";
+} from "../ai/settings.ts";
+import { DEFAULT_FAST_MODEL, DEFAULT_PRIMARY_MODEL, routingChosen } from "../ai/settings-file.ts";
 
 function refuse(message: string): never {
   throw new CommandError("invalid_input", message);

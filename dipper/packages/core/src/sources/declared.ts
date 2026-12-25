@@ -5,7 +5,7 @@ import Type, { type Static } from "typebox";
 import { ColumnYaml, piiOf } from "../dbt/watched.ts";
 import { CommandError } from "../errors.ts";
 import { fileTexts, projectFiles, YAML } from "../marts/dbt.ts";
-import { checkDbtFile } from "../dbt/declarations.ts";
+import { checkDbtFile } from "../marts/declarations.ts";
 import { repoText } from "../repo/files.ts";
 
 const SourceTable = Type.Object({

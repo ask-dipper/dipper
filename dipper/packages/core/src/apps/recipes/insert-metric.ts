@@ -1,7 +1,7 @@
 // Plans the date range input and the dataset behind a metric's live value in a document's text
 // (concept/documents.md#adding-data), reusing the ones the document has.
 import { formatMetricToken, type App, type AppOp } from "@dipper/contracts";
-import type { Metric } from "../../metrics/result.ts";
+import type { Metric } from "../../model/metric-result.ts";
 import { freeName } from "../rename-inputs.ts";
 
 function datasetNameOf(measure: string): string {

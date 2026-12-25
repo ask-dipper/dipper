@@ -105,7 +105,7 @@ is still running.
 - Alerts check each minute, and old alert and routine runs are deleted on a timer of their own.
   Routines and summaries check each minute when the chat agent is running.
 - History trims check Dagster each minute when configured.
-  [Core](../core/src/history-trim-builds.ts) looks for a completed trim that still
+  [Core](../core/src/passes/trim-builds.ts) looks for a completed trim that still
   needs its first reporting build. Once a build exists, a developer decides whether to retry it.
 - Home checks the client's refresh schedule each minute if its [mirror](src/home-mirror.ts) opened.
 - Usage checks hourly and rolls up once per UTC day.
