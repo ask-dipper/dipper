@@ -1,7 +1,7 @@
 ---
 title: Add a custom component to a dashboard
 for: everyone
-commands: [app.edit, app.component.get, app.draft.get, app.check, app.draft.undo, app.publish, app.history, app.restore_version]
+commands: [app.edit, app.component.get, component.list, component.draft, component.remove, app.draft.get, app.check, app.draft.undo, app.publish, app.history, app.restore_version]
 ---
 
 # Add a custom component to a dashboard
@@ -59,7 +59,16 @@ code can calculate anything from it, so check a number it works out before you r
 - **Copy the app:** The copy gets its own code.
 - **Go back:** Restoring a version from **History…** brings back its code too.
 
-A component belongs to one app. To use it in another, ask Dipper to build it there.
+## Use it in another dashboard
+
+1. In the dashboard that has it, ask Dipper to share the component with everyone.
+2. A developer or an admin approves it. Dipper names every dashboard a change would reach before
+   they do.
+3. In any other dashboard, ask Dipper to add it, and say which numbers it should show.
+
+A shared component has one version. When someone improves it, every dashboard that uses it gets the
+improvement. Sharing it gives nobody access to data they couldn't already see. It can't be removed
+while a dashboard still uses it, and Dipper says which ones do.
 
 ## Write the code yourself
 

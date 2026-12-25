@@ -1,11 +1,12 @@
-// How Dipper names what uses a metric (concept/metrics.md#changing-or-removing-one) or a function: a
-// thing the person can open by its name, and any other as a count that carries no ID, title, or
+// How Dipper names what uses a metric (concept/metrics.md#changing-or-removing-one), a function, or a
+// shared component: a thing the person can open by its name, and any other as a count that carries no ID, title, or
 // owner.
 import type { Alert } from "./alerts/schema.ts";
 import { canSee } from "./apps/permissions.ts";
 import { readApp } from "./apps/files.ts";
 import { personOf } from "./access/person.ts";
 import type { Context } from "./command.ts";
+import { appsDrawnBy } from "./apps/components/users.ts";
 import { usersOf } from "./apps/functions.ts";
 import { readHub, seen } from "./hubs/files.ts";
 import { canRead } from "./library/audience.ts";
@@ -81,6 +82,13 @@ export async function functionUserNames(context: Context, name: string): Promise
   // Sorted, since the disk lists files in no set order.
   const names = open.map((user) => user.name).toSorted();
   return useWords([...names.map((words) => ({ words })), ...hidden.values()]);
+}
+
+/** The apps drawn by the published component: each by its name, and those the person can't open as a count. */
+export async function componentUserNames(context: Context, name: string): Promise<string[]> {
+  const apps = await appsDrawnBy(context, name);
+  const uses = await Promise.all(apps.map(async ({ id }) => folderUse(context, "app", id)));
+  return useWords(uses);
 }
 
 /** An app's draft, named to whoever can see the app as published. */

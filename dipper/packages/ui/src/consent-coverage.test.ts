@@ -11,6 +11,7 @@ const DEVELOPER_DESCRIBED = new Set([
   ...DESCRIBED,
   "access",
   "ai",
+  "component",
   "cube",
   "dbt",
   "dimension",

@@ -6,7 +6,7 @@ import { CommandError } from "../../errors.ts";
 import { needsWebServer } from "../../kept.ts";
 import { sandboxPage, type SandboxPage } from "../custom/bundle.ts";
 import { appWithCode } from "../drafts/draft.ts";
-import { customCards, filesIn } from "./code.ts";
+import { codeOf, customCards } from "./code.ts";
 import { cardReads } from "./reads.ts";
 import { declaredOptions } from "./review.ts";
 
@@ -44,7 +44,7 @@ export async function bundleComponent(
   if (card === undefined) {
     throw new CommandError("not_found", `App ${id} has no custom component ${component}.`);
   }
-  const own = filesIn(files, card.folder);
+  const own = codeOf(files, card);
   const declared = declaredOptions(own);
   if ("problem" in declared) {
     throw new CommandError("invalid_input", declared.problem);

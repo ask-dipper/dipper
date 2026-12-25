@@ -1,7 +1,8 @@
-// The code of an app's custom components (concept/custom-components.md#editing-and-publishing):
+// The code of custom components: an app's own (concept/custom-components.md#editing-and-publishing):
 // files in apps/<id>/components/, which a draft changes with component.code ops and a publish
-// commits with app.yaml.
+// commits with app.yaml, and with it the code of the shared components the app uses (shared.ts).
 import {
+  CodePath,
   ComponentFilePath,
   custom,
   MAX_CUSTOM_FILE_BYTES,
@@ -16,7 +17,10 @@ import { CommandError } from "../../errors.ts";
 import type { DraftEntry } from "../drafts/schema.ts";
 import { placedComponents } from "../tree.ts";
 
-/** Each file's text by its path in the app's folder, such as components/bubbles/index.tsx. */
+/**
+ * Each file's text by its path in the app's folder, such as components/bubbles/index.tsx. A shared
+ * component's is under its name, such as workspace.bubbles/index.tsx.
+ */
 export type CodeFiles = Readonly<Record<string, string>>;
 
 /** Whether the path in the app's folder is one a component's file can have. */
@@ -25,9 +29,12 @@ export const isCode = (path: string): boolean => Value.Check(ComponentFilePath, 
 type CodeOp = Extract<AppOp, { op: "component.code" }>;
 type Patch = NonNullable<CodeOp["patches"]>[number];
 
-/** The component's own files, by their paths within its folder. */
-export function filesIn(files: CodeFiles, folder: string): Record<string, string> {
-  const prefix = `components/${folder}/`;
+/** What an edit of one component's code writes, removes, and replaces. */
+export type CodeEdit = Pick<CodeOp, "files" | "patches">;
+
+/** The files under a folder, by their paths within it. */
+function within(files: CodeFiles, folder: string): Record<string, string> {
+  const prefix = `${folder}/`;
   return Object.fromEntries(
     Object.entries(files).flatMap(([path, text]) =>
       path.startsWith(prefix) ? [[path.slice(prefix.length), text]] : [],
@@ -35,13 +42,19 @@ export function filesIn(files: CodeFiles, folder: string): Record<string, string
   );
 }
 
+/** The files of an app's own component, by their paths within its folder. */
+export const filesIn = (files: CodeFiles, folder: string): Record<string, string> =>
+  within(files, `components/${folder}`);
+
+const isPath = (path: string): boolean => Value.Check(CodePath, path);
+
 /** File names become paths on disk, so only the ones a component can have get through. */
-function requirePaths(op: CodeOp): void {
-  const bad = Object.keys(op.files ?? {}).find((path) => !isCode(`components/${op.name}/${path}`));
+function requirePaths(name: string, { files = {} }: CodeEdit): void {
+  const bad = Object.keys(files).find((path) => !isPath(path));
   if (bad !== undefined) {
     throw new CommandError(
       "invalid_input",
-      `The component ${op.name} can't have a file named ${JSON.stringify(bad)}. Use letters, digits, - and _, and end the name in .tsx, .ts, .jsx, .js, .css, or .json, such as parts/row.tsx.`,
+      `The component ${name} can't have a file named ${JSON.stringify(bad)}. Use letters, digits, - and _, and end the name in .tsx, .ts, .jsx, .js, .css, or .json, such as parts/row.tsx.`,
     );
   }
 }
@@ -60,10 +73,10 @@ function patched(text: string, { path, find, replace, all = false }: Patch): str
   return parts.join(replace);
 }
 
-function limitProblem(files: CodeFiles, folder: string): string | undefined {
-  const own = Object.entries(filesIn(files, folder));
+function limitProblem(name: string, files: CodeFiles): string | undefined {
+  const own = Object.entries(files);
   if (own.length > MAX_CUSTOM_FILES) {
-    return `The component ${folder} can have at most ${String(MAX_CUSTOM_FILES)} files.`;
+    return `The component ${name} can have at most ${String(MAX_CUSTOM_FILES)} files.`;
   }
   const sizes = own.map(([path, text]) => ({ path, bytes: Buffer.byteLength(text) }));
   const large = sizes.find(({ bytes }) => bytes > MAX_CUSTOM_FILE_BYTES);
@@ -71,41 +84,51 @@ function limitProblem(files: CodeFiles, folder: string): string | undefined {
     return `${large.path} is over the limit of ${String(MAX_CUSTOM_FILE_BYTES)} bytes for one file.`;
   }
   return sizes.reduce((total, { bytes }) => total + bytes, 0) > MAX_CUSTOM_TOTAL_BYTES
-    ? `The component ${folder} is over the limit of ${String(MAX_CUSTOM_TOTAL_BYTES)} bytes in all.`
+    ? `The component ${name} is over the limit of ${String(MAX_CUSTOM_TOTAL_BYTES)} bytes in all.`
     : undefined;
 }
 
-/** The files with one edit made. Throws when it doesn't apply. */
-function edited(files: CodeFiles, op: CodeOp): CodeFiles {
-  if (op.files === undefined && op.patches === undefined) {
-    throw new CommandError("invalid_input", "component.code needs files, patches, or both.");
-  }
-  requirePaths(op);
+/**
+ * One component's files, by their paths in its folder, with an edit made. Throws when it doesn't
+ * apply.
+ */
+export function editedCode(name: string, files: CodeFiles, edit: CodeEdit): CodeFiles {
+  requirePaths(name, edit);
   const next = new Map(Object.entries(files));
-  const pathOf = (path: string): string => `components/${op.name}/${path}`;
-  for (const [path, text] of Object.entries(op.files ?? {})) {
+  for (const [path, text] of Object.entries(edit.files ?? {})) {
     if (text === null) {
-      next.delete(pathOf(path));
+      next.delete(path);
     } else {
-      next.set(pathOf(path), text);
+      next.set(path, text);
     }
   }
-  for (const patch of op.patches ?? []) {
-    const text = next.get(pathOf(patch.path));
+  for (const patch of edit.patches ?? []) {
+    const text = next.get(patch.path);
     if (text === undefined) {
-      throw new CommandError(
-        "invalid_input",
-        `The component ${op.name} has no file ${patch.path}.`,
-      );
+      throw new CommandError("invalid_input", `The component ${name} has no file ${patch.path}.`);
     }
-    next.set(pathOf(patch.path), patched(text, patch));
+    next.set(patch.path, patched(text, patch));
   }
   const result = Object.fromEntries(next);
-  const problem = limitProblem(result, op.name);
+  const problem = limitProblem(name, result);
   if (problem !== undefined) {
     throw new CommandError("invalid_input", problem);
   }
   return result;
+}
+
+/** The app's files with one of its components edited. */
+function edited(files: CodeFiles, op: CodeOp): CodeFiles {
+  if (op.files === undefined && op.patches === undefined) {
+    throw new CommandError("invalid_input", "component.code needs files, patches, or both.");
+  }
+  const prefix = `components/${op.name}/`;
+  const others = Object.entries(files).filter(([path]) => !path.startsWith(prefix));
+  const own = Object.entries(editedCode(op.name, filesIn(files, op.name), op));
+  return Object.fromEntries([
+    ...others,
+    ...own.map(([path, text]): [string, string] => [`${prefix}${path}`, text]),
+  ]);
 }
 
 /** The files with one of a draft's changes made. Most changes leave them as they are. */
@@ -122,27 +145,42 @@ export const replayCode = (files: CodeFiles, entries: readonly DraftEntry[]): Co
 
 export interface CustomCard {
   readonly card: CustomComponent;
-  readonly folder: string;
+  /** The shared component that draws it, such as workspace.channel_bubbles. */
+  readonly shared?: string;
+  /** The folder of the app's own code that draws it, such as channel-bubbles. */
+  readonly folder?: string;
   readonly entry: string;
 }
 
-/** The app's custom components, with the folder and entry file of each one's code. */
+function cardOf(card: CustomComponent): CustomCard {
+  const shared = custom.sharedOf(card);
+  const folder = custom.folderOf(card);
+  return {
+    card,
+    entry: custom.entryOf(card),
+    ...(shared === undefined ? {} : { shared }),
+    ...(folder === undefined ? {} : { folder }),
+  };
+}
+
+/** The app's custom components, each with where its code is. */
 export const customCards = (app: App): CustomCard[] =>
   placedComponents(app).flatMap(({ component }) =>
-    custom.is(component)
-      ? [
-          {
-            card: component,
-            folder: custom.folderOf(component),
-            entry: custom.entryOf(component),
-          },
-        ]
-      : [],
+    custom.is(component) ? [cardOf(component)] : [],
   );
 
-/** The files that a card uses. A publish leaves the others out. */
+/** The folders of the app's own code that its cards use, each once. */
+export const ownFolders = (app: App): string[] => [
+  ...new Set(customCards(app).flatMap(({ folder }) => folder ?? [])),
+];
+
+/** The code that draws the card, by its paths in the component's folder. */
+export const codeOf = (files: CodeFiles, { shared, folder }: CustomCard): Record<string, string> =>
+  shared === undefined ? filesIn(files, folder ?? "") : within(files, shared);
+
+/** The app's own files that a card uses. A publish leaves the others out. */
 export function usedCode(app: App, files: CodeFiles): CodeFiles {
-  const folders = new Set(customCards(app).map(({ folder }) => folder));
+  const folders = new Set(ownFolders(app));
   return Object.fromEntries(
     Object.entries(files).filter(([path]) => folders.has(path.split("/")[1] ?? "")),
   );

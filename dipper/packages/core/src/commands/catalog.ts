@@ -52,6 +52,8 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
   }),
   ...helpTopic("apps", {
     app: "Read apps and change their settings.",
+    component:
+      "List the components everyone here can put in an app, and save one from an app's own code.",
     hub: "Read hubs, which hold apps as tabs under shared filters, and change them.",
     input: "List the values an app's input can take.",
     theme: "Read the workspace's chart colors, and change them.",

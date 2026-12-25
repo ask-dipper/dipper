@@ -1,4 +1,4 @@
-// A card whose body is code written for its app (concept/custom-components.md). Dipper owns the
+// A card whose body is code, its app's own or a component everyone here shares (concept/custom-components.md). Dipper owns the
 // card: its title, menus, loading, restricted and failed states, and its data. The code draws in a
 // sandboxed frame inside it, and one that fails leaves the rest of the app working.
 import { cardReads, custom, type CustomComponent, type DraftView } from "@dipper/core/browser";
@@ -29,9 +29,13 @@ const DRAW_LIMIT_MS = 20_000;
 const NEVER_DREW = `It didn’t finish drawing within ${String(DRAW_LIMIT_MS / 1000)} seconds.`;
 const NO_FRAME = "Open the app in Dipper to see this component.";
 
-/** The draft's text of the files in the component's folder, which changes when its code does. */
+/** The draft's text of the app's own files that draw the card, which changes when they do. */
 function codeKey(code: DraftView["code"], component: CustomComponent): string {
-  const folder = `components/${custom.folderOf(component)}/`;
+  const own = custom.folderOf(component);
+  if (own === undefined) {
+    return "";
+  }
+  const folder = `components/${own}/`;
   return JSON.stringify(
     (code ?? []).flatMap(({ path, after }) => (path.startsWith(folder) ? [[path, after]] : [])),
   );

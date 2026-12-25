@@ -11,7 +11,7 @@ import { functionSandbox, returnedFixture, type Start } from "../functions/fixtu
 import { openDraftStores } from "../commands/draft.ts";
 import { memoryDrafts } from "../drafts/store.ts";
 import { saveDraft } from "../drafts/versioned.ts";
-import { FUNCTION_DRAFTS } from "../functions/stored.ts";
+import { functionDrafts } from "../functions/stored.ts";
 import { contextIn, fixtureRepo } from "../test/client-repo.ts";
 import { matching } from "../test/matching.ts";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
@@ -297,7 +297,7 @@ describe("a function dataset", () => {
 
   it("uses a draft its author can see, only for the app's own draft", async () => {
     const author = as({ draftStores: openDraftStores(memoryDrafts) });
-    await saveDraft(FUNCTION_DRAFTS, author, {
+    await saveDraft(functionDrafts.drafts, author, {
       definition: { name: "workspace.fresh", source: FORECAST },
       expected: undefined,
     });

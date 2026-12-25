@@ -53,7 +53,7 @@ import type { LoadedLayer } from "./charts/layers.ts";
 import { drawDriverTree } from "./drawn-tree.ts";
 import { cardReads } from "./filter-sources.ts";
 import { datasetRunner, runSparkline } from "./run.ts";
-import { customCards, filesIn, type CodeFiles } from "./components/code.ts";
+import { codeOf, customCards, type CodeFiles } from "./components/code.ts";
 import { compileProblem } from "./components/draw.ts";
 import { cardProblems, codeNotes, unusedOptions } from "./components/review.ts";
 import { checkLayout } from "./layout-review.ts";
@@ -321,7 +321,7 @@ function withProblem(
 
 export interface DrawRequest {
   readonly app: App;
-  /** The code of its custom components, to check it too. */
+  /** The code of its custom components, shared ones too, to check it as well. */
   readonly files?: CodeFiles | undefined;
   /** Whether the app is its draft, which may use function drafts. */
   readonly draft?: boolean | undefined;
@@ -438,7 +438,7 @@ async function reviewCode(
   if (files === undefined || card === undefined) {
     return { warnings: [] };
   }
-  const own = filesIn(files, card.folder);
+  const own = codeOf(files, card);
   const [setting] = cardProblems(app, card.card, own);
   const [uncompiled, types] = await Promise.all([
     compileProblem(context, app, card, files),

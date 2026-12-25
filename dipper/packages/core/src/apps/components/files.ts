@@ -1,11 +1,12 @@
 // Reads the code of an app's custom components from the client repo, as it is or at a commit.
 import { createHash } from "node:crypto";
+import { join } from "node:path";
 import { filesAt, filesUnder } from "../custom/files.ts";
 import { isCode, type CodeFiles } from "./code.ts";
 
 /** The published code of the app's components. */
 export async function readCode(repoDir: string, id: string): Promise<CodeFiles> {
-  return filesUnder(repoDir, id, ["components"], isCode);
+  return filesUnder(join(repoDir, "apps", id), ["components"], isCode);
 }
 
 /** The code as it was at a commit. */

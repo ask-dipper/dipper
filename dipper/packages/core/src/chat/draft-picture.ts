@@ -35,7 +35,9 @@ function changedCards(app: App, ops: readonly AppEditOp[]): string[] {
   const changes = ops.map(touched);
   return customCards(app)
     .filter(({ card: { id }, folder }) =>
-      changes.some((change) => change.card === id || change.folder === folder),
+      changes.some(
+        (change) => change.card === id || (folder !== undefined && change.folder === folder),
+      ),
     )
     .map(({ card }) => card.id);
 }
