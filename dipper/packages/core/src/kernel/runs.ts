@@ -108,7 +108,9 @@ export interface Reply {
 export async function answer(k: Kernel, by: Caller, id: string, reply: Reply): Promise<void> {
   mustBePerson(by, "answer");
   const run = await own(k, by, id);
-  const why = reply.yes ? await barredFrom(k, run, taskOf(k, run.task)) : undefined;
+  // Work this process can't do is checked where it can be done, before anything runs.
+  const task = k.tasks.get(run.task);
+  const why = reply.yes && task !== undefined ? await barredFrom(k, run, task) : undefined;
   if (why !== undefined) {
     throw new Refused(why);
   }

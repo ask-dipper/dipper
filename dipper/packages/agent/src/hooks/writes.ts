@@ -20,13 +20,14 @@ import {
   type StoredRoutine,
   type RunAsk,
   fieldsOf,
+  type CommandCall,
 } from "@dipper/core";
 import { Value } from "typebox/value";
 import type { Question } from "../browser.ts";
 import { withText } from "../content/blocks.ts";
 import { whatOf } from "../conversations/write-answer.ts";
 import { openQuestions } from "../conversations/questions-state.ts";
-import type { CommandCall, OpenSet } from "../conversations/docs.ts";
+import type { OpenSet } from "../conversations/docs.ts";
 import { CODE_ASKS, type CommandResult } from "../command-runtime/run.ts";
 import { checkSetRules } from "./set-rules.ts";
 import { batchProblem, chatWrite, selectionProblem, writeRefusal } from "./write-checks.ts";

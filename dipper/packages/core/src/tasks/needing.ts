@@ -10,6 +10,7 @@ import type { WorkNeeding } from "./schema.ts";
 const KINDS: Readonly<Record<string, string>> = {
   inbox: "An Inbox request",
   alert: "An alert",
+  chat: "A change in a chat",
   routine: "A routine",
 };
 

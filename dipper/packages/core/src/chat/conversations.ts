@@ -11,6 +11,7 @@ import type {
 } from "./conversation-schema.ts";
 import type { Static } from "typebox";
 import type { ChatOffReason } from "../ai/schemas.ts";
+import type { Approvals, ChatWork } from "./approvals.ts";
 import type { ThinkingLevel } from "../ai/thinking.ts";
 
 /** What a new conversation starts with. Left out, the workspace's defaults. */
@@ -73,7 +74,12 @@ export interface Conversations {
     },
   ) => Promise<string>;
   /** Stores the message. The agent answers in the background. */
-  readonly send: (email: string, id: string, message: Static<typeof NewMessage>) => Promise<void>;
+  readonly send: (
+    email: string,
+    id: string,
+    message: Static<typeof NewMessage>,
+    approvals?: Approvals,
+  ) => Promise<void>;
   /**
    * Waits until the agent stops working on the conversation, a question opens, the time is up, or
    * the signal fires, whichever comes first.
@@ -89,7 +95,11 @@ export interface Conversations {
     id: string,
     questionsId: string,
     answers: unknown,
+    /** What keeps an answer about a write. Left out, the chat's own process does. */
+    approvals?: Approvals,
   ) => Promise<AnswerOutcome>;
+  /** What the kernel has the chat do of a write that the person allowed. */
+  readonly work?: ChatWork | undefined;
   /** Takes back a message the agent hasn't read yet, by the ID it was sent with. */
   readonly withdraw: (email: string, id: string, requestId: string) => Promise<WithdrawOutcome>;
   /** Stops the agent's current run, and takes back the messages it hasn't read. */

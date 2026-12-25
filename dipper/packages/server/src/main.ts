@@ -138,7 +138,7 @@ await runUntilShutdown(async (resources, shutdown) => {
   }
   const running: { agent?: Agent } = {};
   const ports = async () => portsOf(running.agent)();
-  const schedule = openPasses(config, stores, ports);
+  const schedule = openPasses(config, stores, ports, () => running.agent?.work);
   const services = servicesFor(config, { stores, mcp, signIn, agent: ports, schedule });
   const agent = await openChat(config, stores, services, resources);
   running.agent = agent;

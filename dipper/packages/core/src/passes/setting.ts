@@ -3,6 +3,7 @@ import type { Context } from "../command.ts";
 import type { Config } from "../config.ts";
 import type { SendMail } from "../email.ts";
 import type { HomeMirror } from "../home/mirror/store.ts";
+import type { ChatWork } from "../chat/approvals.ts";
 import type { PassName } from "../schedule/passes.ts";
 import type { CommandStores } from "../store-types.ts";
 
@@ -24,6 +25,8 @@ export interface ScheduleServices {
   readonly agent?: () => Promise<
     Pick<Context, "routineRunner" | "summaryWriter" | "aiCatalog" | "conversations">
   >;
+  /** What the chat does of the writes people allow in it, once it is open. */
+  readonly chat?: (() => ChatWork | undefined) | undefined;
   /** The Home mirror, which only the web server opens. */
   readonly homeMirror?: HomeMirror | undefined;
   /** Sends email. Unset, Postmark does, where the email settings are set. Tests pass a stand-in. */

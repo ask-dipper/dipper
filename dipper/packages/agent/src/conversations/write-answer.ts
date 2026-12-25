@@ -1,10 +1,8 @@
 // The answer about a write belongs to the conversation. The chat shows the choice while the
 // model also receives a note about the calls that ran or the scope of a refusal.
-import { escapeClosingTag } from "@dipper/core";
-import type { ConversationId } from "@earendil-works/pi-durable";
+import { escapeClosingTag, type CommandCall, type PendingGrant, type Ran } from "@dipper/core";
 import type { Answer } from "../browser.ts";
 import { dipperNote } from "../content/notes.ts";
-import type { CommandCall, PendingGrant } from "./docs.ts";
 
 /**
  * The writes or external commands Dipper asked about in one question, and the question the person
@@ -43,23 +41,6 @@ export function refusedAnswer(asked: AskedWrite, answers: readonly Answer[]): st
       : `The person didn't allow these ${String(asked.calls.length)} calls, so none of them ran: ${asked.calls.map(whatOf).join("; ")}. Don't run them or try another way.`;
   return noted(asked, "Not allowed", note)(typed);
 }
-
-/** How an allowed call went when Dipper ran it: whether it worked, and what the AI model reads. */
-export interface Ran {
-  readonly ok: boolean;
-  /** The command's result or error, labeled as a tool result is. */
-  readonly result: string;
-  readonly openedApp?: { readonly app: string; readonly path: string; readonly title: string };
-  readonly openedConversation?: string | undefined;
-  readonly testRunNote?: string | undefined;
-}
-
-/** Runs an allowed call of a conversation once, and says how it went. It never throws. */
-export type RunAllowed = (
-  conversationId: ConversationId,
-  call: CommandCall,
-  options?: { readonly testRun?: boolean | undefined },
-) => Promise<Ran>;
 
 function permissionScopeNote(grant: PendingGrant | undefined): string {
   return grant === undefined

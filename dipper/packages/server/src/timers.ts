@@ -8,6 +8,7 @@ import {
   type OpenSchedule,
   type OpenStores,
   type PassName,
+  type ChatWork,
 } from "@dipper/core";
 import type { AgentPorts } from "./agent-ports.ts";
 import { MINUTE_MS, startEvery, startMinuteSchedule } from "./schedule.ts";
@@ -48,9 +49,15 @@ const TIMED = [
 ] as const satisfies readonly PassName[];
 
 /** Opens the passes over this server's stores, agent, Home mirror, and log. */
-export function openPasses(config: Config, stores: OpenStores, agent: AgentPorts): OpenSchedule {
+export function openPasses(
+  config: Config,
+  stores: OpenStores,
+  agent: AgentPorts,
+  chat?: () => ChatWork | undefined,
+): OpenSchedule {
   return openSchedule(config, stores, {
     agent,
+    chat,
     homeMirror: stores.homeMirror,
     report: (pass, error) => {
       reportError(EVENTS[pass].failed, error);

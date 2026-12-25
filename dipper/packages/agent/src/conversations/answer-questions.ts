@@ -1,85 +1,133 @@
-// Answering an open question, including the write or host access it approves. The conversation
-// commit settles each set once and submits the answers to the model together when ready.
-import { personKey } from "@dipper/core";
+// Answering an open question. The kernel takes the answer about a write and carries it out
+// (core's chat/allowed.ts). The conversation settles each other set once, in its own commit, and submits
+// the answers to the model together when ready.
+import {
+  personKey,
+  Refused,
+  type AllowedWrite,
+  type AnswerOutcome,
+  type Approvals,
+  type PendingGrant,
+} from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { ConversationId } from "@earendil-works/pi-durable";
+import type { Conversation } from "@earendil-works/pi-durable";
 import { ownConversation, touch, type Store } from "./conversations.ts";
-import type { PendingGrant } from "./docs.ts";
-import type { Ran, RunAllowed } from "./write-answer.ts";
-import type { AnswerOutcome } from "@dipper/core";
-import { startRunning, stopRunning } from "./running.ts";
-import { settleQuestions, submitAnswers, finishWrite, type Starting } from "./questions-state.ts";
+import {
+  closeWrite,
+  lostWrites,
+  saveGrant,
+  settleQuestions,
+  submitAnswers,
+  writeAnswered,
+} from "./questions-state.ts";
+import { whileRunning } from "./running.ts";
 
 const context = BACKGROUND_CONTEXT;
 
-/** Runs the allowed calls one by one, in the order asked, each once. */
-async function runEach(
-  run: RunAllowed,
-  conversationId: ConversationId,
-  starting: Pick<Starting, "calls" | "testRun">,
-): Promise<Ran[]> {
-  const ran: Ran[] = [];
-  for (const call of starting.calls) {
-    // In order, since a later call may build on an earlier one.
-    ran.push(await run(conversationId, call, { testRun: starting.testRun }));
-  }
-  return ran;
-}
-
-/** The person's answer to one set of open questions, and what runs an allowed write. */
+/** The person's answer to one set of open questions, and what carries out an allowed write. */
 interface Answering {
   readonly questionsId: string;
   readonly answers: unknown;
-  readonly run: RunAllowed;
+  readonly approvals: Approvals;
   readonly onGrant?: ((grant: PendingGrant) => Promise<void>) | undefined;
 }
 
+interface Asked {
+  readonly store: Store;
+  readonly email: string;
+  readonly conversation: Conversation;
+}
+
+async function answerOther(
+  { store, email, conversation }: Asked,
+  { questionsId, answers, approvals, onGrant }: Answering,
+): Promise<AnswerOutcome> {
+  const by = personKey(email);
+  const at = { harness: store.harness, conversation: conversation.id };
+  const lost = await lostWrites(store.harness, conversation.id, approvals);
+  const settled = await conversation.commit(async (tx) => {
+    const outcome = await settleQuestions(tx, at, by, { questionsId, answers, lost, onGrant });
+    if (outcome.ok) {
+      const { message } = outcome;
+      await touch(tx, { id: conversation.id, owner: by, message, now: store.now });
+    }
+    return outcome;
+  }, context);
+  if (!settled.ok) {
+    return settled;
+  }
+  await submitAnswers(conversation, settled.draft);
+  return { ok: true };
+}
+
 /**
- * Answers one set of the agent's open questions. The first valid answer wins, checked in the same
- * commit that closes the questions, and a later one is refused with who answered first. An
- * allowed write then runs, once, since only the answer that closed its question starts it. Once no
- * set is left open, the answers reach the agent together as the person's message, each allowed
- * write's with its result.
+ * Answers a write's question. The kernel has the answer before the chat closes the question, so
+ * when Dipper stops in between, the kernel still carries it out and tells the chat.
+ */
+async function answerWrite(
+  { store, email, conversation }: Asked,
+  answering: Answering,
+  { write, allowed }: { readonly write: AllowedWrite; readonly allowed: boolean },
+): Promise<AnswerOutcome> {
+  const by = personKey(email);
+  const { approvals, onGrant } = answering;
+  if (write.grant !== undefined && onGrant !== undefined) {
+    await saveGrant(write.grant, onGrant);
+  }
+  const decided = await approvals.decide(write, allowed);
+  const lost = await lostWrites(store.harness, conversation.id, approvals);
+  const closed = await conversation.commit(async (tx) => {
+    const said = { write, by, allowed: decided.allowed };
+    const done = await closeWrite(tx, conversation.id, said, lost);
+    if (done !== false) {
+      const { message } = done;
+      await touch(tx, { id: conversation.id, owner: by, message, now: store.now });
+    }
+    return done;
+  }, context);
+  if (closed === false && !decided.mine) {
+    return answerOther({ store, email, conversation }, answering);
+  }
+  if (decided.allowed) {
+    await approvals.carryOut(write);
+  } else if (closed !== false) {
+    await submitAnswers(conversation, closed.draft);
+  }
+  return { ok: true };
+}
+
+/**
+ * Answers one set of the agent's open questions. The first valid answer wins, and a later one is
+ * refused. Once no set is left open and no allowed write is running, the answers reach the agent
+ * together as the person's message, each allowed write's with its result.
  */
 export async function answerQuestions(
   store: Store,
   email: string,
   id: string,
-  { questionsId, answers, run, onGrant }: Answering,
+  answering: Answering,
 ): Promise<AnswerOutcome> {
   const conversation = await ownConversation(store, email, id);
-  const by = personKey(email);
+  const asked = { store, email, conversation };
+  const { questionsId, answers } = answering;
+  const write = await writeAnswered(store.harness, conversation.id, {
+    set: questionsId,
+    answers,
+    by: personKey(email),
+  });
+  if (write === undefined) {
+    return answerOther(asked, answering);
+  }
+  if ("problem" in write) {
+    return { ok: false, message: write.problem };
+  }
   const at = { harness: store.harness, conversation: conversation.id };
-  let running: string | undefined;
   try {
-    const settled = await conversation.commit(async (tx) => {
-      const outcome = await settleQuestions(tx, at, by, { questionsId, answers, onGrant });
-      if (!outcome.ok) {
-        return outcome;
-      }
-      if (outcome.run !== undefined) {
-        running = outcome.run.id;
-        startRunning(at, running);
-      }
-      await touch(tx, { id: conversation.id, owner: by, message: outcome.message, now: store.now });
-      return outcome;
-    }, context);
-    if (!settled.ok) {
-      return settled;
+    return await whileRunning(at, async () => answerWrite(asked, answering, write));
+  } catch (error) {
+    if (error instanceof Refused) {
+      return { ok: false, message: error.message };
     }
-    const draft =
-      settled.run === undefined
-        ? settled.draft
-        : await finishWrite(
-            conversation,
-            settled.run,
-            await runEach(run, conversation.id, settled.run),
-          );
-    await submitAnswers(conversation, draft);
-    return { ok: true };
-  } finally {
-    if (running !== undefined) {
-      stopRunning(at, running);
-    }
+    throw error;
   }
 }

@@ -41,9 +41,16 @@ An id that starts `r_` names a piece of this work, so it can't be mixed up with 
 | `run.answer` | Says yes or no to exactly what it asks | The person it runs as. Never an AI model |
 | `run.retry` | Tries it again from where it stopped. A change asks again | The person it runs as |
 | `run.settle` | Says whether a change that was cut off happened | The person it runs as, or an admin. Never an AI model |
-| `run.take_over` | Carries on as you | An admin with the access it needs. Never an AI model. An alert's or a routine's run is only ever its owner's |
+| `run.take_over` | Carries on as you | An admin with the access it needs. Never an AI model. An alert's, a routine's or a chat's is only ever its owner's |
 
-Today this holds [Inbox requests](inbox.md#requests) and the runs of [routines](routines.md) and [alerts](alerts.md). Questions in chat still keep their own (#927).
+Today this holds [Inbox requests](inbox.md#requests), the runs of [routines](routines.md) and [alerts](alerts.md), and the changes a person [answers about in chat](#changes-in-a-chat).
+
+## Changes in a chat
+
+- A question waits in its chat until the person answers. From the answer on, this keeps it: who said yes or no, to what, and how each change went.
+- Changes asked about together are made in order. When one is cut off, the rest don't run.
+- When Dipper stops partway, it goes on by itself and the chat hears how it ended, once. A message the person sends meanwhile stops nothing.
+- A chat's changes run with its owner's access, so nobody else can take them over.
 
 ## The log
 
