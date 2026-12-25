@@ -1,0 +1,963 @@
+{
+  "contacts": {
+    "created_on": {
+      "data_type": "timestamp",
+      "description": "When the contact was created, UTC.",
+      "nullable": true
+    },
+    "default_shipping_address__address__city": {
+      "data_type": "text",
+      "description": "Default shipping city.",
+      "nullable": true
+    },
+    "default_shipping_address__address__country_code": {
+      "data_type": "text",
+      "description": "Default shipping country, ISO 3166-1 alpha-2.",
+      "nullable": true
+    },
+    "default_shipping_address__address__postal_code": {
+      "data_type": "text",
+      "description": "Default shipping postal code.",
+      "nullable": true
+    },
+    "default_shipping_address__address__region": {
+      "data_type": "text",
+      "description": "Default shipping state, province or region.",
+      "nullable": true
+    },
+    "first_name": {
+      "data_type": "text",
+      "description": "First name.",
+      "nullable": true
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Squarespace contact identity; an order's customer ID.",
+      "nullable": false
+    },
+    "last_name": {
+      "data_type": "text",
+      "description": "Last name.",
+      "nullable": true
+    },
+    "locale": {
+      "data_type": "text",
+      "description": "The contact's language and region.",
+      "nullable": true
+    },
+    "primary_email__accepts_marketing__accepts_marketing": {
+      "data_type": "bool",
+      "description": "Whether the contact accepts marketing email.",
+      "nullable": true
+    },
+    "primary_email__accepts_marketing__joined_on": {
+      "data_type": "timestamp",
+      "description": "When the contact joined the marketing list, UTC.",
+      "nullable": true
+    },
+    "primary_email__accepts_marketing__left_on": {
+      "data_type": "timestamp",
+      "description": "When the contact left the marketing list, UTC.",
+      "nullable": true
+    },
+    "primary_email__email": {
+      "data_type": "text",
+      "description": "Primary email address.",
+      "nullable": true
+    }
+  },
+  "discounts": {
+    "criteria__criteria_product_ids": {
+      "data_type": "json",
+      "description": "Products a buy X get Y discount needs, as a JSON list.",
+      "nullable": true
+    },
+    "criteria__eligible_for_discount_quantity": {
+      "data_type": "bigint",
+      "description": "Units a buy X get Y discount applies to.",
+      "nullable": true
+    },
+    "criteria__minimum_cart_total__currency": {
+      "data_type": "text",
+      "description": "ISO 4217 currency code of the smallest cart that qualifies.",
+      "nullable": true
+    },
+    "criteria__minimum_cart_total__value": {
+      "data_type": "decimal",
+      "description": "The smallest cart that qualifies for a CART_TOTAL discount.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "criteria__product_id": {
+      "data_type": "text",
+      "description": "The product a PRODUCT discount needs.",
+      "nullable": true
+    },
+    "criteria__required_full_price_quantity": {
+      "data_type": "bigint",
+      "description": "Units a buy X get Y discount needs at full price.",
+      "nullable": true
+    },
+    "criteria__reward_product_ids": {
+      "data_type": "json",
+      "description": "Products a buy X get Y discount applies to, as a JSON list.",
+      "nullable": true
+    },
+    "criteria__type": {
+      "data_type": "text",
+      "description": "What qualifies: ANY_ORDER, CART_TOTAL, PRODUCT or BUY_X_GET_Y.",
+      "nullable": true
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Squarespace discount identity.",
+      "nullable": false
+    },
+    "is_limited_uses": {
+      "data_type": "bool",
+      "description": "Whether the site-wide number of uses is capped.",
+      "nullable": true
+    },
+    "is_once_per_customer": {
+      "data_type": "bool",
+      "description": "Whether a customer can use it only once.",
+      "nullable": true
+    },
+    "last_redeemed_at": {
+      "data_type": "timestamp",
+      "description": "When the discount was last used, UTC.",
+      "nullable": true
+    },
+    "max_uses_allowed": {
+      "data_type": "bigint",
+      "description": "The most uses allowed, if capped.",
+      "nullable": true
+    },
+    "name": {
+      "data_type": "text",
+      "description": "The discount's name.",
+      "nullable": true
+    },
+    "number_of_uses": {
+      "data_type": "bigint",
+      "description": "Times the discount has been used.",
+      "nullable": true
+    },
+    "status": {
+      "data_type": "text",
+      "description": "ACTIVE, SCHEDULED or EXPIRED.",
+      "nullable": true
+    },
+    "template__discount_amount__currency": {
+      "data_type": "text",
+      "description": "ISO 4217 currency code of a fixed discount.",
+      "nullable": true
+    },
+    "template__discount_amount__value": {
+      "data_type": "decimal",
+      "description": "Amount a fixed discount takes off.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "template__discount_percentage": {
+      "data_type": "decimal",
+      "description": "Percentage taken off each reward item of a buy X get Y discount.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "template__max_applications_per_cart": {
+      "data_type": "bigint",
+      "description": "Times a buy X get Y discount applies to one cart; 0 is no limit.",
+      "nullable": true
+    },
+    "template__percentage": {
+      "data_type": "decimal",
+      "description": "Percentage taken off the cart.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "template__type": {
+      "data_type": "text",
+      "description": "What the discount gives, such as PERCENTAGE or FREE_SHIPPING.",
+      "nullable": true
+    },
+    "trigger__promo_code": {
+      "data_type": "text",
+      "description": "The promo code, if one is needed.",
+      "nullable": true
+    },
+    "trigger__type": {
+      "data_type": "text",
+      "description": "Whether a promo code or the cart alone starts the discount.",
+      "nullable": true
+    },
+    "valid_from": {
+      "data_type": "timestamp",
+      "description": "When the discount starts, UTC.",
+      "nullable": true
+    },
+    "valid_to": {
+      "data_type": "timestamp",
+      "description": "When the discount ends, UTC; null if it does not.",
+      "nullable": true
+    }
+  },
+  "inventory": {
+    "descriptor": {
+      "data_type": "text",
+      "description": "The product's name and the variant's options.",
+      "nullable": true
+    },
+    "is_unlimited": {
+      "data_type": "bool",
+      "description": "Whether stock is unlimited, so not counted.",
+      "nullable": true
+    },
+    "quantity": {
+      "data_type": "bigint",
+      "description": "Units in stock; the last count when stock is unlimited.",
+      "nullable": true
+    },
+    "sku": {
+      "data_type": "text",
+      "description": "The variant's SKU.",
+      "nullable": true
+    },
+    "variant_id": {
+      "data_type": "text",
+      "description": "The variant in stock.",
+      "nullable": false
+    }
+  },
+  "orders": {
+    "billing_address__city": {
+      "data_type": "text",
+      "description": "Billing city.",
+      "nullable": true
+    },
+    "billing_address__country_code": {
+      "data_type": "text",
+      "description": "Billing country, ISO 3166-1 alpha-2.",
+      "nullable": true
+    },
+    "billing_address__postal_code": {
+      "data_type": "text",
+      "description": "Billing postal code.",
+      "nullable": true
+    },
+    "billing_address__state": {
+      "data_type": "text",
+      "description": "Billing state or province.",
+      "nullable": true
+    },
+    "channel": {
+      "data_type": "text",
+      "description": "Where the order was placed: web or pos.",
+      "nullable": true
+    },
+    "channel_name": {
+      "data_type": "text",
+      "description": "The third-party sales channel's name, if any.",
+      "nullable": true
+    },
+    "created_on": {
+      "data_type": "timestamp",
+      "description": "When the order was placed, UTC.",
+      "nullable": false
+    },
+    "customer_email": {
+      "data_type": "text",
+      "description": "The email address entered at checkout; the customer's current address on a recurring subscription order.",
+      "nullable": true
+    },
+    "customer_id": {
+      "data_type": "text",
+      "description": "The customer's contact identity, if any.",
+      "nullable": true
+    },
+    "discount_total__value": {
+      "data_type": "decimal",
+      "description": "Discounts taken off.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "external_order_reference": {
+      "data_type": "text",
+      "description": "The order's reference in the third-party sales channel, if any.",
+      "nullable": true
+    },
+    "fulfilled_on": {
+      "data_type": "timestamp",
+      "description": "When the order was fulfilled, UTC.",
+      "nullable": true
+    },
+    "fulfillment_status": {
+      "data_type": "text",
+      "description": "Fulfillment status: PENDING, FULFILLED or CANCELED.",
+      "nullable": true
+    },
+    "grand_total__currency": {
+      "data_type": "text",
+      "description": "ISO 4217 currency code of the order's amounts.",
+      "nullable": true
+    },
+    "grand_total__value": {
+      "data_type": "decimal",
+      "description": "The order's grand total.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Squarespace order identity; merge key.",
+      "nullable": false
+    },
+    "modified_on": {
+      "data_type": "timestamp",
+      "description": "When the order last changed, UTC.",
+      "nullable": false
+    },
+    "order_number": {
+      "data_type": "text",
+      "description": "The order's number, as the shopper sees it.",
+      "nullable": true
+    },
+    "payment_state": {
+      "data_type": "text",
+      "description": "Payment state, such as PAID, PENDING, FAILED or REFUNDED. A partly refunded order is REFUNDED too.",
+      "nullable": true
+    },
+    "price_tax_interpretation": {
+      "data_type": "text",
+      "description": "Whether the prices paid include tax: INCLUSIVE or EXCLUSIVE.",
+      "nullable": true
+    },
+    "refunded_total__value": {
+      "data_type": "decimal",
+      "description": "Amount refunded so far.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "shipping_address__city": {
+      "data_type": "text",
+      "description": "Shipping city.",
+      "nullable": true
+    },
+    "shipping_address__country_code": {
+      "data_type": "text",
+      "description": "Shipping country, ISO 3166-1 alpha-2.",
+      "nullable": true
+    },
+    "shipping_address__postal_code": {
+      "data_type": "text",
+      "description": "Shipping postal code.",
+      "nullable": true
+    },
+    "shipping_address__state": {
+      "data_type": "text",
+      "description": "Shipping state or province.",
+      "nullable": true
+    },
+    "shipping_option_name": {
+      "data_type": "text",
+      "description": "The shipping service chosen at checkout.",
+      "nullable": true
+    },
+    "shipping_total__value": {
+      "data_type": "decimal",
+      "description": "Shipping charged.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "subtotal__value": {
+      "data_type": "decimal",
+      "description": "The order's subtotal.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "tax_total__value": {
+      "data_type": "decimal",
+      "description": "Tax charged.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "testmode": {
+      "data_type": "bool",
+      "description": "Whether the order was paid for with a payment method in test mode.",
+      "nullable": true
+    }
+  },
+  "orders__discount_lines": {
+    "amount__value": {
+      "data_type": "decimal",
+      "description": "Amount the discount took off.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "description": {
+      "data_type": "text",
+      "description": "What the discount gives, in words.",
+      "nullable": true
+    },
+    "name": {
+      "data_type": "text",
+      "description": "The discount's name.",
+      "nullable": true
+    },
+    "promo_code": {
+      "data_type": "text",
+      "description": "The promo code the shopper entered, if any.",
+      "nullable": true
+    }
+  },
+  "orders__fulfillments": {
+    "carrier_name": {
+      "data_type": "text",
+      "description": "The carrier.",
+      "nullable": true
+    },
+    "service": {
+      "data_type": "text",
+      "description": "The carrier's level of service.",
+      "nullable": true
+    },
+    "ship_date": {
+      "data_type": "timestamp",
+      "description": "When the shipment left, UTC.",
+      "nullable": true
+    },
+    "tracking_number": {
+      "data_type": "text",
+      "description": "The carrier's tracking number.",
+      "nullable": true
+    },
+    "tracking_url": {
+      "data_type": "text",
+      "description": "The carrier's tracking page.",
+      "nullable": true
+    }
+  },
+  "orders__line_items": {
+    "id": {
+      "data_type": "text",
+      "description": "Squarespace line item identity.",
+      "nullable": false
+    },
+    "line_item_type": {
+      "data_type": "text",
+      "description": "The kind of product sold.",
+      "nullable": true
+    },
+    "product_id": {
+      "data_type": "text",
+      "description": "The product sold.",
+      "nullable": true
+    },
+    "product_name": {
+      "data_type": "text",
+      "description": "The product's name when it was sold.",
+      "nullable": true
+    },
+    "quantity": {
+      "data_type": "bigint",
+      "description": "Units bought.",
+      "nullable": true
+    },
+    "sku": {
+      "data_type": "text",
+      "description": "The variant's SKU; null for a digital product.",
+      "nullable": true
+    },
+    "unit_price_paid__value": {
+      "data_type": "decimal",
+      "description": "Price paid for one unit.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "variant_id": {
+      "data_type": "text",
+      "description": "The variant sold; null for a digital product.",
+      "nullable": true
+    },
+    "variant_options": {
+      "data_type": "json",
+      "description": "The options chosen, such as size, as a JSON list of names and values.",
+      "nullable": true
+    }
+  },
+  "orders__shipping_lines": {
+    "amount__value": {
+      "data_type": "decimal",
+      "description": "Amount charged for the option.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "method": {
+      "data_type": "text",
+      "description": "The shipping option chosen.",
+      "nullable": true
+    }
+  },
+  "products": {
+    "created_on": {
+      "data_type": "timestamp",
+      "description": "When the product was created, UTC.",
+      "nullable": true
+    },
+    "description": {
+      "data_type": "text",
+      "description": "The product's description, as HTML.",
+      "nullable": true
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Squarespace product identity.",
+      "nullable": false
+    },
+    "is_visible": {
+      "data_type": "bool",
+      "description": "Whether shoppers see the product.",
+      "nullable": true
+    },
+    "modified_on": {
+      "data_type": "timestamp",
+      "description": "When the product last changed, UTC.",
+      "nullable": true
+    },
+    "name": {
+      "data_type": "text",
+      "description": "The product's name.",
+      "nullable": true
+    },
+    "pricing__base_price__currency": {
+      "data_type": "text",
+      "description": "ISO 4217 currency code of a digital product's prices.",
+      "nullable": true
+    },
+    "pricing__base_price__value": {
+      "data_type": "decimal",
+      "description": "A digital product's price; other kinds are priced by variant.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "pricing__on_sale": {
+      "data_type": "bool",
+      "description": "Whether a digital product is on sale.",
+      "nullable": true
+    },
+    "pricing__sale_price__value": {
+      "data_type": "decimal",
+      "description": "A digital product's sale price.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "store_page_id": {
+      "data_type": "text",
+      "description": "The store page the product is on.",
+      "nullable": true
+    },
+    "tags": {
+      "data_type": "json",
+      "description": "The product's tags, as a JSON list.",
+      "nullable": true
+    },
+    "type": {
+      "data_type": "text",
+      "description": "PHYSICAL, SERVICE, GIFT_CARD or DIGITAL.",
+      "nullable": true
+    },
+    "url": {
+      "data_type": "text",
+      "description": "The product's page.",
+      "nullable": true
+    },
+    "url_slug": {
+      "data_type": "text",
+      "description": "The product's part of its page's address.",
+      "nullable": true
+    },
+    "variant_attributes": {
+      "data_type": "json",
+      "description": "What the variants differ by, such as Size, as a JSON list.",
+      "nullable": true
+    }
+  },
+  "products__variants": {
+    "attributes": {
+      "data_type": "json",
+      "description": "The variant's options, such as its size, as a JSON object.",
+      "nullable": true
+    },
+    "gtin": {
+      "data_type": "text",
+      "description": "The variant's global trade item number.",
+      "nullable": true
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Squarespace variant identity.",
+      "nullable": false
+    },
+    "mpn": {
+      "data_type": "text",
+      "description": "The variant's manufacturer part number.",
+      "nullable": true
+    },
+    "pricing__base_price__currency": {
+      "data_type": "text",
+      "description": "ISO 4217 currency code of the variant's prices.",
+      "nullable": true
+    },
+    "pricing__base_price__value": {
+      "data_type": "decimal",
+      "description": "The variant's price.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "pricing__on_sale": {
+      "data_type": "bool",
+      "description": "Whether the variant sells at its sale price.",
+      "nullable": true
+    },
+    "pricing__sale_price__value": {
+      "data_type": "decimal",
+      "description": "The variant's sale price.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "shipping_measurements__weight__unit": {
+      "data_type": "text",
+      "description": "Unit of the shipping weight: POUND or KILOGRAM.",
+      "nullable": true
+    },
+    "shipping_measurements__weight__value": {
+      "data_type": "decimal",
+      "description": "Shipping weight.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "sku": {
+      "data_type": "text",
+      "description": "The variant's SKU.",
+      "nullable": true
+    },
+    "stock__quantity": {
+      "data_type": "bigint",
+      "description": "Units that can be bought.",
+      "nullable": true
+    },
+    "stock__unlimited": {
+      "data_type": "bool",
+      "description": "Whether stock is unlimited.",
+      "nullable": true
+    }
+  },
+  "store_pages": {
+    "id": {
+      "data_type": "text",
+      "description": "Squarespace store page identity.",
+      "nullable": false
+    },
+    "is_enabled": {
+      "data_type": "bool",
+      "description": "Whether the page is on.",
+      "nullable": true
+    },
+    "title": {
+      "data_type": "text",
+      "description": "The page's title.",
+      "nullable": true
+    },
+    "url_slug": {
+      "data_type": "text",
+      "description": "The page's part of its address.",
+      "nullable": true
+    }
+  },
+  "transactions": {
+    "created_on": {
+      "data_type": "timestamp",
+      "description": "When the document was created, UTC.",
+      "nullable": false
+    },
+    "customer_email": {
+      "data_type": "text",
+      "description": "The customer's or donor's email address; null when not collected.",
+      "nullable": true
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Squarespace transaction document identity; merge key.",
+      "nullable": false
+    },
+    "modified_on": {
+      "data_type": "timestamp",
+      "description": "When the document last changed, UTC.",
+      "nullable": false
+    },
+    "payment_gateway_error": {
+      "data_type": "text",
+      "description": "Why the payment gateway's details could not be read, if they were not.",
+      "nullable": true
+    },
+    "sales_order_id": {
+      "data_type": "text",
+      "description": "The order paid for; null for a donation.",
+      "nullable": true
+    },
+    "total__currency": {
+      "data_type": "text",
+      "description": "ISO 4217 currency code of the document's amounts.",
+      "nullable": true
+    },
+    "total__value": {
+      "data_type": "decimal",
+      "description": "Total of the order or donation.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "total_net_payment__value": {
+      "data_type": "decimal",
+      "description": "The total less refunds and processing fees; 0 for a donation.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "total_net_sales__value": {
+      "data_type": "decimal",
+      "description": "Total sales less discounts.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "total_net_shipping__value": {
+      "data_type": "decimal",
+      "description": "Shipping charged, without shipping discounts or tax.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "total_sales__value": {
+      "data_type": "decimal",
+      "description": "The sales items' total before discounts; 0 for a donation.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "total_taxes__value": {
+      "data_type": "decimal",
+      "description": "Tax charged.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "voided": {
+      "data_type": "bool",
+      "description": "Whether the order was canceled.",
+      "nullable": true
+    }
+  },
+  "transactions__payments": {
+    "amount__currency": {
+      "data_type": "text",
+      "description": "ISO 4217 currency code of the payment.",
+      "nullable": true
+    },
+    "amount__value": {
+      "data_type": "decimal",
+      "description": "Amount paid.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "credit_card_type": {
+      "data_type": "text",
+      "description": "The card's brand, if known.",
+      "nullable": true
+    },
+    "external_transaction_id": {
+      "data_type": "text",
+      "description": "The payment's identity in the payment gateway.",
+      "nullable": true
+    },
+    "gift_card_id": {
+      "data_type": "text",
+      "description": "The Squarespace gift card used, if any.",
+      "nullable": true
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Squarespace payment identity.",
+      "nullable": false
+    },
+    "net_amount__value": {
+      "data_type": "decimal",
+      "description": "The payment's net amount, as Squarespace works it out.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "paid_on": {
+      "data_type": "timestamp",
+      "description": "When the payment was made, UTC.",
+      "nullable": true
+    },
+    "provider": {
+      "data_type": "text",
+      "description": "The payment gateway, such as STRIPE.",
+      "nullable": true
+    },
+    "refunded_amount__value": {
+      "data_type": "decimal",
+      "description": "Amount of the payment refunded.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    }
+  },
+  "transactions__processing_fees": {
+    "amount__currency": {
+      "data_type": "text",
+      "description": "ISO 4217 currency code of the fee.",
+      "nullable": true
+    },
+    "amount__value": {
+      "data_type": "decimal",
+      "description": "Fee in the payment's currency.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "amount_gateway_currency__currency": {
+      "data_type": "text",
+      "description": "ISO 4217 currency code the payment gateway charged the fee in.",
+      "nullable": true
+    },
+    "amount_gateway_currency__value": {
+      "data_type": "decimal",
+      "description": "Fee in the payment gateway's currency.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "exchange_rate": {
+      "data_type": "decimal",
+      "description": "Rate between the gateway's currency and the payment's.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Squarespace processing fee identity.",
+      "nullable": false
+    },
+    "net_amount__value": {
+      "data_type": "decimal",
+      "description": "The fee's net amount, as Squarespace works it out.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "payment_id": {
+      "data_type": "text",
+      "description": "The payment the fee was charged on.",
+      "nullable": false
+    },
+    "refunded_amount__value": {
+      "data_type": "decimal",
+      "description": "Amount of the fee refunded.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    }
+  },
+  "transactions__refunds": {
+    "amount__currency": {
+      "data_type": "text",
+      "description": "ISO 4217 currency code of the refund.",
+      "nullable": true
+    },
+    "amount__value": {
+      "data_type": "decimal",
+      "description": "Amount refunded.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "external_transaction_id": {
+      "data_type": "text",
+      "description": "The refund's identity in the payment gateway.",
+      "nullable": true
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Squarespace refund identity.",
+      "nullable": false
+    },
+    "payment_id": {
+      "data_type": "text",
+      "description": "The payment refunded.",
+      "nullable": false
+    },
+    "refunded_on": {
+      "data_type": "timestamp",
+      "description": "When the refund was issued, UTC.",
+      "nullable": true
+    }
+  },
+  "transactions__sales_line_items": {
+    "discount_amount__value": {
+      "data_type": "decimal",
+      "description": "Discount on the item.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Squarespace sales item identity.",
+      "nullable": false
+    },
+    "total__value": {
+      "data_type": "decimal",
+      "description": "The item's total, as Squarespace works it out.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "total_net_sales__value": {
+      "data_type": "decimal",
+      "description": "The item's sales less discount.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "total_sales__value": {
+      "data_type": "decimal",
+      "description": "The item's quantity times its unit price.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    }
+  }
+}

@@ -1,0 +1,986 @@
+sources:
+- name: squarespace
+  description: 'Raw Squarespace commerce data: orders and transactions merged on their ids by change time, and snapshots of products, inventory, contacts, discounts and store pages.'
+  # Local only (ADR 0029): read the loader's raw file attached read-only.
+  database: '{{ ''raw_squarespace'' if target.name == ''local'' and env_var(''DBT_RAW_ROOT'', '''') else target.database }}'
+  # The loader names its dataset itself; no setting renames it.
+  schema: raw_squarespace
+  tables:
+  - name: orders
+    description: 'Squarespace orders, each at its latest state, by change time.'
+    columns:
+    - name: id
+      config:
+        meta: {pii: false}
+      description: 'Squarespace order identity; merge key.'
+      data_type: text
+    - name: order_number
+      config:
+        meta: {pii: false}
+      description: 'The order''s number, as the shopper sees it.'
+      data_type: text
+    - name: created_on
+      config:
+        meta: {pii: false}
+      description: 'When the order was placed, UTC.'
+      data_type: timestamp with time zone
+    - name: modified_on
+      config:
+        meta: {pii: false}
+      description: 'When the order last changed, UTC.'
+      data_type: timestamp with time zone
+    - name: channel
+      config:
+        meta: {pii: false}
+      description: 'Where the order was placed: web or pos.'
+      data_type: text
+    - name: channel_name
+      config:
+        meta: {pii: false}
+      description: 'The third-party sales channel''s name, if any.'
+      data_type: text
+    - name: external_order_reference
+      config:
+        meta: {pii: false}
+      description: 'The order''s reference in the third-party sales channel, if any.'
+      data_type: text
+    - name: customer_id
+      config:
+        meta: {pii: false}
+      description: 'The customer''s contact identity, if any.'
+      data_type: text
+    - name: customer_email
+      config:
+        meta: {pii: true}
+      description: 'The email address entered at checkout; the customer''s current address on a recurring subscription order.'
+      data_type: text
+    - name: testmode
+      config:
+        meta: {pii: false}
+      description: 'Whether the order was paid for with a payment method in test mode.'
+      data_type: boolean
+    - name: fulfillment_status
+      config:
+        meta: {pii: false}
+      description: 'Fulfillment status: PENDING, FULFILLED or CANCELED.'
+      data_type: text
+    - name: fulfilled_on
+      config:
+        meta: {pii: false}
+      description: 'When the order was fulfilled, UTC.'
+      data_type: timestamp with time zone
+    - name: payment_state
+      config:
+        meta: {pii: false}
+      description: 'Payment state, such as PAID, PENDING, FAILED or REFUNDED. A partly refunded order is REFUNDED too.'
+      data_type: text
+    - name: price_tax_interpretation
+      config:
+        meta: {pii: false}
+      description: 'Whether the prices paid include tax: INCLUSIVE or EXCLUSIVE.'
+      data_type: text
+    - name: shipping_option_name
+      config:
+        meta: {pii: false}
+      description: 'The shipping service chosen at checkout.'
+      data_type: text
+    - name: grand_total__currency
+      config:
+        meta: {pii: false}
+      description: 'ISO 4217 currency code of the order''s amounts.'
+      data_type: text
+    - name: grand_total__value
+      config:
+        meta: {pii: false}
+      description: 'The order''s grand total.'
+      data_type: decimal(38, 9)
+    - name: subtotal__value
+      config:
+        meta: {pii: false}
+      description: 'The order''s subtotal.'
+      data_type: decimal(38, 9)
+    - name: shipping_total__value
+      config:
+        meta: {pii: false}
+      description: 'Shipping charged.'
+      data_type: decimal(38, 9)
+    - name: discount_total__value
+      config:
+        meta: {pii: false}
+      description: 'Discounts taken off.'
+      data_type: decimal(38, 9)
+    - name: tax_total__value
+      config:
+        meta: {pii: false}
+      description: 'Tax charged.'
+      data_type: decimal(38, 9)
+    - name: refunded_total__value
+      config:
+        meta: {pii: false}
+      description: 'Amount refunded so far.'
+      data_type: decimal(38, 9)
+    - name: billing_address__city
+      config:
+        meta: {pii: false}
+      description: 'Billing city.'
+      data_type: text
+    - name: billing_address__state
+      config:
+        meta: {pii: false}
+      description: 'Billing state or province.'
+      data_type: text
+    - name: billing_address__postal_code
+      config:
+        meta: {pii: false}
+      description: 'Billing postal code.'
+      data_type: text
+    - name: billing_address__country_code
+      config:
+        meta: {pii: false}
+      description: 'Billing country, ISO 3166-1 alpha-2.'
+      data_type: text
+    - name: shipping_address__city
+      config:
+        meta: {pii: false}
+      description: 'Shipping city.'
+      data_type: text
+    - name: shipping_address__state
+      config:
+        meta: {pii: false}
+      description: 'Shipping state or province.'
+      data_type: text
+    - name: shipping_address__postal_code
+      config:
+        meta: {pii: false}
+      description: 'Shipping postal code.'
+      data_type: text
+    - name: shipping_address__country_code
+      config:
+        meta: {pii: false}
+      description: 'Shipping country, ISO 3166-1 alpha-2.'
+      data_type: text
+    - name: _dlt_id
+      config:
+        meta: {pii: false}
+      description: 'dlt identity of the row, which its nested rows name as their parent.'
+      data_type: text
+  - name: orders__line_items
+    description: 'The products and variants bought on each order.'
+    columns:
+    - name: id
+      config:
+        meta: {pii: false}
+      description: 'Squarespace line item identity.'
+      data_type: text
+    - name: line_item_type
+      config:
+        meta: {pii: false}
+      description: 'The kind of product sold.'
+      data_type: text
+    - name: product_id
+      config:
+        meta: {pii: false}
+      description: 'The product sold.'
+      data_type: text
+    - name: product_name
+      config:
+        meta: {pii: false}
+      description: 'The product''s name when it was sold.'
+      data_type: text
+    - name: variant_id
+      config:
+        meta: {pii: false}
+      description: 'The variant sold; null for a digital product.'
+      data_type: text
+    - name: sku
+      config:
+        meta: {pii: false}
+      description: 'The variant''s SKU; null for a digital product.'
+      data_type: text
+    - name: variant_options
+      config:
+        meta: {pii: false}
+      description: 'The options chosen, such as size, as a JSON list of names and values.'
+      data_type: json
+    - name: quantity
+      config:
+        meta: {pii: false}
+      description: 'Units bought.'
+      data_type: bigint
+    - name: unit_price_paid__value
+      config:
+        meta: {pii: false}
+      description: 'Price paid for one unit.'
+      data_type: decimal(38, 9)
+    - name: _dlt_parent_id
+      config:
+        meta: {pii: false}
+      description: 'dlt identity of the orders row the entry belongs to.'
+      data_type: text
+  - name: orders__discount_lines
+    description: 'The discounts redeemed on each order.'
+    columns:
+    - name: name
+      config:
+        meta: {pii: false}
+      description: 'The discount''s name.'
+      data_type: text
+    - name: description
+      config:
+        meta: {pii: false}
+      description: 'What the discount gives, in words.'
+      data_type: text
+    - name: promo_code
+      config:
+        meta: {pii: false}
+      description: 'The promo code the shopper entered, if any.'
+      data_type: text
+    - name: amount__value
+      config:
+        meta: {pii: false}
+      description: 'Amount the discount took off.'
+      data_type: decimal(38, 9)
+    - name: _dlt_parent_id
+      config:
+        meta: {pii: false}
+      description: 'dlt identity of the orders row the entry belongs to.'
+      data_type: text
+    - name: _dlt_list_idx
+      config:
+        meta: {pii: false}
+      description: 'Position of the entry in Squarespace''s list.'
+      data_type: bigint
+  - name: orders__shipping_lines
+    description: 'The shipping options chosen on each order.'
+    columns:
+    - name: method
+      config:
+        meta: {pii: false}
+      description: 'The shipping option chosen.'
+      data_type: text
+    - name: amount__value
+      config:
+        meta: {pii: false}
+      description: 'Amount charged for the option.'
+      data_type: decimal(38, 9)
+    - name: _dlt_parent_id
+      config:
+        meta: {pii: false}
+      description: 'dlt identity of the orders row the entry belongs to.'
+      data_type: text
+    - name: _dlt_list_idx
+      config:
+        meta: {pii: false}
+      description: 'Position of the entry in Squarespace''s list.'
+      data_type: bigint
+  - name: orders__fulfillments
+    description: 'The shipments of each order.'
+    columns:
+    - name: ship_date
+      config:
+        meta: {pii: false}
+      description: 'When the shipment left, UTC.'
+      data_type: timestamp with time zone
+    - name: carrier_name
+      config:
+        meta: {pii: false}
+      description: 'The carrier.'
+      data_type: text
+    - name: service
+      config:
+        meta: {pii: false}
+      description: 'The carrier''s level of service.'
+      data_type: text
+    - name: tracking_number
+      config:
+        meta: {pii: false}
+      description: 'The carrier''s tracking number.'
+      data_type: text
+    - name: tracking_url
+      config:
+        meta: {pii: false}
+      description: 'The carrier''s tracking page.'
+      data_type: text
+    - name: _dlt_parent_id
+      config:
+        meta: {pii: false}
+      description: 'dlt identity of the orders row the entry belongs to.'
+      data_type: text
+    - name: _dlt_list_idx
+      config:
+        meta: {pii: false}
+      description: 'Position of the entry in Squarespace''s list.'
+      data_type: bigint
+  - name: transactions
+    description: 'What was paid, refunded and charged in fees for each order or donation, at its latest state, by change time.'
+    columns:
+    - name: id
+      config:
+        meta: {pii: false}
+      description: 'Squarespace transaction document identity; merge key.'
+      data_type: text
+    - name: sales_order_id
+      config:
+        meta: {pii: false}
+      description: 'The order paid for; null for a donation.'
+      data_type: text
+    - name: created_on
+      config:
+        meta: {pii: false}
+      description: 'When the document was created, UTC.'
+      data_type: timestamp with time zone
+    - name: modified_on
+      config:
+        meta: {pii: false}
+      description: 'When the document last changed, UTC.'
+      data_type: timestamp with time zone
+    - name: customer_email
+      config:
+        meta: {pii: true}
+      description: 'The customer''s or donor''s email address; null when not collected.'
+      data_type: text
+    - name: voided
+      config:
+        meta: {pii: false}
+      description: 'Whether the order was canceled.'
+      data_type: boolean
+    - name: payment_gateway_error
+      config:
+        meta: {pii: false}
+      description: 'Why the payment gateway''s details could not be read, if they were not.'
+      data_type: text
+    - name: total__currency
+      config:
+        meta: {pii: false}
+      description: 'ISO 4217 currency code of the document''s amounts.'
+      data_type: text
+    - name: total__value
+      config:
+        meta: {pii: false}
+      description: 'Total of the order or donation.'
+      data_type: decimal(38, 9)
+    - name: total_sales__value
+      config:
+        meta: {pii: false}
+      description: 'The sales items'' total before discounts; 0 for a donation.'
+      data_type: decimal(38, 9)
+    - name: total_net_sales__value
+      config:
+        meta: {pii: false}
+      description: 'Total sales less discounts.'
+      data_type: decimal(38, 9)
+    - name: total_net_shipping__value
+      config:
+        meta: {pii: false}
+      description: 'Shipping charged, without shipping discounts or tax.'
+      data_type: decimal(38, 9)
+    - name: total_taxes__value
+      config:
+        meta: {pii: false}
+      description: 'Tax charged.'
+      data_type: decimal(38, 9)
+    - name: total_net_payment__value
+      config:
+        meta: {pii: false}
+      description: 'The total less refunds and processing fees; 0 for a donation.'
+      data_type: decimal(38, 9)
+    - name: _dlt_id
+      config:
+        meta: {pii: false}
+      description: 'dlt identity of the row, which its nested rows name as their parent.'
+      data_type: text
+  - name: transactions__payments
+    description: 'The payments made for each order or donation.'
+    columns:
+    - name: id
+      config:
+        meta: {pii: false}
+      description: 'Squarespace payment identity.'
+      data_type: text
+    - name: provider
+      config:
+        meta: {pii: false}
+      description: 'The payment gateway, such as STRIPE.'
+      data_type: text
+    - name: credit_card_type
+      config:
+        meta: {pii: false}
+      description: 'The card''s brand, if known.'
+      data_type: text
+    - name: gift_card_id
+      config:
+        meta: {pii: false}
+      description: 'The Squarespace gift card used, if any.'
+      data_type: text
+    - name: external_transaction_id
+      config:
+        meta: {pii: false}
+      description: 'The payment''s identity in the payment gateway.'
+      data_type: text
+    - name: paid_on
+      config:
+        meta: {pii: false}
+      description: 'When the payment was made, UTC.'
+      data_type: timestamp with time zone
+    - name: amount__currency
+      config:
+        meta: {pii: false}
+      description: 'ISO 4217 currency code of the payment.'
+      data_type: text
+    - name: amount__value
+      config:
+        meta: {pii: false}
+      description: 'Amount paid.'
+      data_type: decimal(38, 9)
+    - name: refunded_amount__value
+      config:
+        meta: {pii: false}
+      description: 'Amount of the payment refunded.'
+      data_type: decimal(38, 9)
+    - name: net_amount__value
+      config:
+        meta: {pii: false}
+      description: 'The payment''s net amount, as Squarespace works it out.'
+      data_type: decimal(38, 9)
+    - name: _dlt_parent_id
+      config:
+        meta: {pii: false}
+      description: 'dlt identity of the transactions row the entry belongs to.'
+      data_type: text
+  - name: transactions__refunds
+    description: 'The refunds of each payment, issued through Squarespace.'
+    columns:
+    - name: payment_id
+      config:
+        meta: {pii: false}
+      description: 'The payment refunded.'
+      data_type: text
+    - name: id
+      config:
+        meta: {pii: false}
+      description: 'Squarespace refund identity.'
+      data_type: text
+    - name: external_transaction_id
+      config:
+        meta: {pii: false}
+      description: 'The refund''s identity in the payment gateway.'
+      data_type: text
+    - name: refunded_on
+      config:
+        meta: {pii: false}
+      description: 'When the refund was issued, UTC.'
+      data_type: timestamp with time zone
+    - name: amount__currency
+      config:
+        meta: {pii: false}
+      description: 'ISO 4217 currency code of the refund.'
+      data_type: text
+    - name: amount__value
+      config:
+        meta: {pii: false}
+      description: 'Amount refunded.'
+      data_type: decimal(38, 9)
+    - name: _dlt_parent_id
+      config:
+        meta: {pii: false}
+      description: 'dlt identity of the transactions row the entry belongs to.'
+      data_type: text
+  - name: transactions__processing_fees
+    description: 'The payment gateway''s fees on each payment.'
+    columns:
+    - name: payment_id
+      config:
+        meta: {pii: false}
+      description: 'The payment the fee was charged on.'
+      data_type: text
+    - name: id
+      config:
+        meta: {pii: false}
+      description: 'Squarespace processing fee identity.'
+      data_type: text
+    - name: amount__currency
+      config:
+        meta: {pii: false}
+      description: 'ISO 4217 currency code of the fee.'
+      data_type: text
+    - name: amount__value
+      config:
+        meta: {pii: false}
+      description: 'Fee in the payment''s currency.'
+      data_type: decimal(38, 9)
+    - name: refunded_amount__value
+      config:
+        meta: {pii: false}
+      description: 'Amount of the fee refunded.'
+      data_type: decimal(38, 9)
+    - name: net_amount__value
+      config:
+        meta: {pii: false}
+      description: 'The fee''s net amount, as Squarespace works it out.'
+      data_type: decimal(38, 9)
+    - name: exchange_rate
+      config:
+        meta: {pii: false}
+      description: 'Rate between the gateway''s currency and the payment''s.'
+      data_type: decimal(38, 9)
+    - name: amount_gateway_currency__currency
+      config:
+        meta: {pii: false}
+      description: 'ISO 4217 currency code the payment gateway charged the fee in.'
+      data_type: text
+    - name: amount_gateway_currency__value
+      config:
+        meta: {pii: false}
+      description: 'Fee in the payment gateway''s currency.'
+      data_type: decimal(38, 9)
+    - name: _dlt_parent_id
+      config:
+        meta: {pii: false}
+      description: 'dlt identity of the transactions row the entry belongs to.'
+      data_type: text
+  - name: transactions__sales_line_items
+    description: 'The sales totals of each item sold.'
+    columns:
+    - name: id
+      config:
+        meta: {pii: false}
+      description: 'Squarespace sales item identity.'
+      data_type: text
+    - name: total_sales__value
+      config:
+        meta: {pii: false}
+      description: 'The item''s quantity times its unit price.'
+      data_type: decimal(38, 9)
+    - name: discount_amount__value
+      config:
+        meta: {pii: false}
+      description: 'Discount on the item.'
+      data_type: decimal(38, 9)
+    - name: total_net_sales__value
+      config:
+        meta: {pii: false}
+      description: 'The item''s sales less discount.'
+      data_type: decimal(38, 9)
+    - name: total__value
+      config:
+        meta: {pii: false}
+      description: 'The item''s total, as Squarespace works it out.'
+      data_type: decimal(38, 9)
+    - name: _dlt_parent_id
+      config:
+        meta: {pii: false}
+      description: 'dlt identity of the transactions row the entry belongs to.'
+      data_type: text
+  - name: products
+    description: 'Squarespace products of every kind, with their variants.'
+    columns:
+    - name: id
+      config:
+        meta: {pii: false}
+      description: 'Squarespace product identity.'
+      data_type: text
+    - name: type
+      config:
+        meta: {pii: false}
+      description: 'PHYSICAL, SERVICE, GIFT_CARD or DIGITAL.'
+      data_type: text
+    - name: store_page_id
+      config:
+        meta: {pii: false}
+      description: 'The store page the product is on.'
+      data_type: text
+    - name: name
+      config:
+        meta: {pii: false}
+      description: 'The product''s name.'
+      data_type: text
+    - name: description
+      config:
+        meta: {pii: false}
+      description: 'The product''s description, as HTML.'
+      data_type: text
+    - name: url
+      config:
+        meta: {pii: false}
+      description: 'The product''s page.'
+      data_type: text
+    - name: url_slug
+      config:
+        meta: {pii: false}
+      description: 'The product''s part of its page''s address.'
+      data_type: text
+    - name: is_visible
+      config:
+        meta: {pii: false}
+      description: 'Whether shoppers see the product.'
+      data_type: boolean
+    - name: tags
+      config:
+        meta: {pii: false}
+      description: 'The product''s tags, as a JSON list.'
+      data_type: json
+    - name: variant_attributes
+      config:
+        meta: {pii: false}
+      description: 'What the variants differ by, such as Size, as a JSON list.'
+      data_type: json
+    - name: created_on
+      config:
+        meta: {pii: false}
+      description: 'When the product was created, UTC.'
+      data_type: timestamp with time zone
+    - name: modified_on
+      config:
+        meta: {pii: false}
+      description: 'When the product last changed, UTC.'
+      data_type: timestamp with time zone
+    - name: pricing__base_price__currency
+      config:
+        meta: {pii: false}
+      description: 'ISO 4217 currency code of a digital product''s prices.'
+      data_type: text
+    - name: pricing__base_price__value
+      config:
+        meta: {pii: false}
+      description: 'A digital product''s price; other kinds are priced by variant.'
+      data_type: decimal(38, 9)
+    - name: pricing__sale_price__value
+      config:
+        meta: {pii: false}
+      description: 'A digital product''s sale price.'
+      data_type: decimal(38, 9)
+    - name: pricing__on_sale
+      config:
+        meta: {pii: false}
+      description: 'Whether a digital product is on sale.'
+      data_type: boolean
+    - name: _dlt_id
+      config:
+        meta: {pii: false}
+      description: 'dlt identity of the row, which its nested rows name as their parent.'
+      data_type: text
+  - name: products__variants
+    description: 'The variants of each physical, service and gift card product.'
+    columns:
+    - name: id
+      config:
+        meta: {pii: false}
+      description: 'Squarespace variant identity.'
+      data_type: text
+    - name: sku
+      config:
+        meta: {pii: false}
+      description: 'The variant''s SKU.'
+      data_type: text
+    - name: gtin
+      config:
+        meta: {pii: false}
+      description: 'The variant''s global trade item number.'
+      data_type: text
+    - name: mpn
+      config:
+        meta: {pii: false}
+      description: 'The variant''s manufacturer part number.'
+      data_type: text
+    - name: attributes
+      config:
+        meta: {pii: false}
+      description: 'The variant''s options, such as its size, as a JSON object.'
+      data_type: json
+    - name: pricing__base_price__currency
+      config:
+        meta: {pii: false}
+      description: 'ISO 4217 currency code of the variant''s prices.'
+      data_type: text
+    - name: pricing__base_price__value
+      config:
+        meta: {pii: false}
+      description: 'The variant''s price.'
+      data_type: decimal(38, 9)
+    - name: pricing__sale_price__value
+      config:
+        meta: {pii: false}
+      description: 'The variant''s sale price.'
+      data_type: decimal(38, 9)
+    - name: pricing__on_sale
+      config:
+        meta: {pii: false}
+      description: 'Whether the variant sells at its sale price.'
+      data_type: boolean
+    - name: stock__quantity
+      config:
+        meta: {pii: false}
+      description: 'Units that can be bought.'
+      data_type: bigint
+    - name: stock__unlimited
+      config:
+        meta: {pii: false}
+      description: 'Whether stock is unlimited.'
+      data_type: boolean
+    - name: shipping_measurements__weight__value
+      config:
+        meta: {pii: false}
+      description: 'Shipping weight.'
+      data_type: decimal(38, 9)
+    - name: shipping_measurements__weight__unit
+      config:
+        meta: {pii: false}
+      description: 'Unit of the shipping weight: POUND or KILOGRAM.'
+      data_type: text
+    - name: _dlt_parent_id
+      config:
+        meta: {pii: false}
+      description: 'dlt identity of the products row the entry belongs to.'
+      data_type: text
+  - name: inventory
+    description: 'Current stock of each physical and service product variant.'
+    columns:
+    - name: variant_id
+      config:
+        meta: {pii: false}
+      description: 'The variant in stock.'
+      data_type: text
+    - name: sku
+      config:
+        meta: {pii: false}
+      description: 'The variant''s SKU.'
+      data_type: text
+    - name: descriptor
+      config:
+        meta: {pii: false}
+      description: 'The product''s name and the variant''s options.'
+      data_type: text
+    - name: is_unlimited
+      config:
+        meta: {pii: false}
+      description: 'Whether stock is unlimited, so not counted.'
+      data_type: boolean
+    - name: quantity
+      config:
+        meta: {pii: false}
+      description: 'Units in stock; the last count when stock is unlimited.'
+      data_type: bigint
+  - name: contacts
+    description: 'The site''s contacts: customers, subscribers and donors.'
+    columns:
+    - name: id
+      config:
+        meta: {pii: false}
+      description: 'Squarespace contact identity; an order''s customer ID.'
+      data_type: text
+    - name: first_name
+      config:
+        meta: {pii: true}
+      description: 'First name.'
+      data_type: text
+    - name: last_name
+      config:
+        meta: {pii: true}
+      description: 'Last name.'
+      data_type: text
+    - name: locale
+      config:
+        meta: {pii: false}
+      description: 'The contact''s language and region.'
+      data_type: text
+    - name: created_on
+      config:
+        meta: {pii: false}
+      description: 'When the contact was created, UTC.'
+      data_type: timestamp with time zone
+    - name: primary_email__email
+      config:
+        meta: {pii: true}
+      description: 'Primary email address.'
+      data_type: text
+    - name: primary_email__accepts_marketing__accepts_marketing
+      config:
+        meta: {pii: false}
+      description: 'Whether the contact accepts marketing email.'
+      data_type: boolean
+    - name: primary_email__accepts_marketing__joined_on
+      config:
+        meta: {pii: false}
+      description: 'When the contact joined the marketing list, UTC.'
+      data_type: timestamp with time zone
+    - name: primary_email__accepts_marketing__left_on
+      config:
+        meta: {pii: false}
+      description: 'When the contact left the marketing list, UTC.'
+      data_type: timestamp with time zone
+    - name: default_shipping_address__address__city
+      config:
+        meta: {pii: false}
+      description: 'Default shipping city.'
+      data_type: text
+    - name: default_shipping_address__address__region
+      config:
+        meta: {pii: false}
+      description: 'Default shipping state, province or region.'
+      data_type: text
+    - name: default_shipping_address__address__postal_code
+      config:
+        meta: {pii: false}
+      description: 'Default shipping postal code.'
+      data_type: text
+    - name: default_shipping_address__address__country_code
+      config:
+        meta: {pii: false}
+      description: 'Default shipping country, ISO 3166-1 alpha-2.'
+      data_type: text
+  - name: discounts
+    description: 'The site''s discounts: active, scheduled and expired.'
+    columns:
+    - name: id
+      config:
+        meta: {pii: false}
+      description: 'Squarespace discount identity.'
+      data_type: text
+    - name: name
+      config:
+        meta: {pii: false}
+      description: 'The discount''s name.'
+      data_type: text
+    - name: status
+      config:
+        meta: {pii: false}
+      description: 'ACTIVE, SCHEDULED or EXPIRED.'
+      data_type: text
+    - name: trigger__type
+      config:
+        meta: {pii: false}
+      description: 'Whether a promo code or the cart alone starts the discount.'
+      data_type: text
+    - name: trigger__promo_code
+      config:
+        meta: {pii: false}
+      description: 'The promo code, if one is needed.'
+      data_type: text
+    - name: template__type
+      config:
+        meta: {pii: false}
+      description: 'What the discount gives, such as PERCENTAGE or FREE_SHIPPING.'
+      data_type: text
+    - name: template__discount_amount__currency
+      config:
+        meta: {pii: false}
+      description: 'ISO 4217 currency code of a fixed discount.'
+      data_type: text
+    - name: template__discount_amount__value
+      config:
+        meta: {pii: false}
+      description: 'Amount a fixed discount takes off.'
+      data_type: decimal(38, 9)
+    - name: template__percentage
+      config:
+        meta: {pii: false}
+      description: 'Percentage taken off the cart.'
+      data_type: decimal(38, 9)
+    - name: template__discount_percentage
+      config:
+        meta: {pii: false}
+      description: 'Percentage taken off each reward item of a buy X get Y discount.'
+      data_type: decimal(38, 9)
+    - name: template__max_applications_per_cart
+      config:
+        meta: {pii: false}
+      description: 'Times a buy X get Y discount applies to one cart; 0 is no limit.'
+      data_type: bigint
+    - name: criteria__type
+      config:
+        meta: {pii: false}
+      description: 'What qualifies: ANY_ORDER, CART_TOTAL, PRODUCT or BUY_X_GET_Y.'
+      data_type: text
+    - name: criteria__product_id
+      config:
+        meta: {pii: false}
+      description: 'The product a PRODUCT discount needs.'
+      data_type: text
+    - name: criteria__minimum_cart_total__currency
+      config:
+        meta: {pii: false}
+      description: 'ISO 4217 currency code of the smallest cart that qualifies.'
+      data_type: text
+    - name: criteria__minimum_cart_total__value
+      config:
+        meta: {pii: false}
+      description: 'The smallest cart that qualifies for a CART_TOTAL discount.'
+      data_type: decimal(38, 9)
+    - name: criteria__criteria_product_ids
+      config:
+        meta: {pii: false}
+      description: 'Products a buy X get Y discount needs, as a JSON list.'
+      data_type: json
+    - name: criteria__required_full_price_quantity
+      config:
+        meta: {pii: false}
+      description: 'Units a buy X get Y discount needs at full price.'
+      data_type: bigint
+    - name: criteria__reward_product_ids
+      config:
+        meta: {pii: false}
+      description: 'Products a buy X get Y discount applies to, as a JSON list.'
+      data_type: json
+    - name: criteria__eligible_for_discount_quantity
+      config:
+        meta: {pii: false}
+      description: 'Units a buy X get Y discount applies to.'
+      data_type: bigint
+    - name: is_limited_uses
+      config:
+        meta: {pii: false}
+      description: 'Whether the site-wide number of uses is capped.'
+      data_type: boolean
+    - name: max_uses_allowed
+      config:
+        meta: {pii: false}
+      description: 'The most uses allowed, if capped.'
+      data_type: bigint
+    - name: is_once_per_customer
+      config:
+        meta: {pii: false}
+      description: 'Whether a customer can use it only once.'
+      data_type: boolean
+    - name: number_of_uses
+      config:
+        meta: {pii: false}
+      description: 'Times the discount has been used.'
+      data_type: bigint
+    - name: valid_from
+      config:
+        meta: {pii: false}
+      description: 'When the discount starts, UTC.'
+      data_type: timestamp with time zone
+    - name: valid_to
+      config:
+        meta: {pii: false}
+      description: 'When the discount ends, UTC; null if it does not.'
+      data_type: timestamp with time zone
+    - name: last_redeemed_at
+      config:
+        meta: {pii: false}
+      description: 'When the discount was last used, UTC.'
+      data_type: timestamp with time zone
+  - name: store_pages
+    description: 'The site''s store pages, which products are listed on.'
+    columns:
+    - name: id
+      config:
+        meta: {pii: false}
+      description: 'Squarespace store page identity.'
+      data_type: text
+    - name: title
+      config:
+        meta: {pii: false}
+      description: 'The page''s title.'
+      data_type: text
+    - name: url_slug
+      config:
+        meta: {pii: false}
+      description: 'The page''s part of its address.'
+      data_type: text
+    - name: is_enabled
+      config:
+        meta: {pii: false}
+      description: 'Whether the page is on.'
+      data_type: boolean

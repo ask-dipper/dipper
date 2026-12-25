@@ -133,6 +133,9 @@
       "snowflake": {
         "snowflake_<connection>_load": {}
       },
+      "squarespace": {
+        "squarespace_load": {}
+      },
       "tiktok_ads": {
         "tiktok_ads_load": {}
       },
@@ -232,6 +235,9 @@
           "days_per_run": 30
         },
         "snowflake_<connection>_load": {
+          "days_per_run": 7
+        },
+        "squarespace_load": {
           "days_per_run": 7
         },
         "tiktok_ads_load": {
@@ -718,6 +724,7 @@
       "shopify_store_credit_transactions": "shopify.json",
       "shopify_subscriptions": "shopify.json",
       "snowflake": "snowflake_<connection>.json",
+      "squarespace": "squarespace.json",
       "tiktok_ads": "tiktok_ads.json",
       "veracore": "veracore_<connection>.json"
     },
@@ -1246,6 +1253,21 @@
             "secret": true,
             "kind": "text",
             "required": false
+          }
+        ]
+      },
+      "squarespace.json": {
+        "hosts": [
+          "api.squarespace.com"
+        ],
+        "fields": [
+          {
+            "name": "api_key",
+            "label": "API key",
+            "description": "A Squarespace API key that may read orders, transactions, products, inventory, contacts and discounts, from Settings > Advanced > Developer API Keys.",
+            "secret": true,
+            "kind": "text",
+            "required": true
           }
         ]
       },

@@ -2719,6 +2719,230 @@
           {"name": "subscriptions_canceled", "type": "bigint", "pii": false}
         ]
       },
+      "squarespace": {
+        "stg_squarespace__contacts": [
+          {"name": "contact_id", "type": "varchar", "pii": false},
+          {"name": "first_name", "type": "varchar", "pii": true},
+          {"name": "last_name", "type": "varchar", "pii": true},
+          {"name": "email", "type": "varchar", "pii": true},
+          {"name": "locale", "type": "varchar", "pii": false},
+          {"name": "accepts_marketing", "type": "boolean", "pii": false},
+          {"name": "shipping_city", "type": "varchar", "pii": false},
+          {"name": "shipping_state", "type": "varchar", "pii": false},
+          {"name": "shipping_postal_code", "type": "varchar", "pii": false},
+          {"name": "shipping_country_code", "type": "varchar", "pii": false},
+          {"name": "created_at", "type": "timestamp", "pii": false},
+          {"name": "marketing_joined_at", "type": "timestamp", "pii": false},
+          {"name": "marketing_left_at", "type": "timestamp", "pii": false}
+        ],
+        "stg_squarespace__discounts": [
+          {"name": "discount_id", "type": "varchar", "pii": false},
+          {"name": "discount_name", "type": "varchar", "pii": false},
+          {"name": "discount_status", "type": "varchar", "pii": false},
+          {"name": "trigger_type", "type": "varchar", "pii": false},
+          {"name": "promo_code", "type": "varchar", "pii": false},
+          {"name": "discount_type", "type": "varchar", "pii": false},
+          {"name": "currency_code", "type": "varchar", "pii": false},
+          {"name": "discount_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "max_applications_per_cart", "type": "bigint", "pii": false},
+          {"name": "criteria_type", "type": "varchar", "pii": false},
+          {"name": "required_product_id", "type": "varchar", "pii": false},
+          {"name": "minimum_cart_currency_code", "type": "varchar", "pii": false},
+          {"name": "minimum_cart_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "required_product_ids", "type": "json", "pii": false},
+          {"name": "required_quantity", "type": "bigint", "pii": false},
+          {"name": "reward_product_ids", "type": "json", "pii": false},
+          {"name": "reward_quantity", "type": "bigint", "pii": false},
+          {"name": "is_limited_uses", "type": "boolean", "pii": false},
+          {"name": "max_uses_allowed", "type": "bigint", "pii": false},
+          {"name": "is_once_per_customer", "type": "boolean", "pii": false},
+          {"name": "use_count", "type": "bigint", "pii": false},
+          {"name": "discount_percentage", "type": "decimal(38, 9)", "pii": false},
+          {"name": "valid_from", "type": "timestamp", "pii": false},
+          {"name": "valid_to", "type": "timestamp", "pii": false},
+          {"name": "last_redeemed_at", "type": "timestamp", "pii": false}
+        ],
+        "stg_squarespace__fulfillments": [
+          {"name": "order_id", "type": "varchar", "pii": false},
+          {"name": "fulfillment_index", "type": "bigint", "pii": false},
+          {"name": "carrier_name", "type": "varchar", "pii": false},
+          {"name": "carrier_service", "type": "varchar", "pii": false},
+          {"name": "tracking_number", "type": "varchar", "pii": false},
+          {"name": "tracking_url", "type": "varchar", "pii": false},
+          {"name": "shipped_at", "type": "timestamp", "pii": false}
+        ],
+        "stg_squarespace__inventory": [
+          {"name": "variant_id", "type": "varchar", "pii": false},
+          {"name": "sku", "type": "varchar", "pii": false},
+          {"name": "variant_descriptor", "type": "varchar", "pii": false},
+          {"name": "is_stock_unlimited", "type": "boolean", "pii": false},
+          {"name": "stock_quantity", "type": "bigint", "pii": false}
+        ],
+        "stg_squarespace__order_discounts": [
+          {"name": "order_id", "type": "varchar", "pii": false},
+          {"name": "discount_index", "type": "bigint", "pii": false},
+          {"name": "discount_name", "type": "varchar", "pii": false},
+          {"name": "discount_description", "type": "varchar", "pii": false},
+          {"name": "promo_code", "type": "varchar", "pii": false},
+          {"name": "currency_code", "type": "varchar", "pii": false},
+          {"name": "discount_amount", "type": "decimal(38, 9)", "pii": false}
+        ],
+        "stg_squarespace__order_lines": [
+          {"name": "order_id", "type": "varchar", "pii": false},
+          {"name": "order_line_id", "type": "varchar", "pii": false},
+          {"name": "line_item_type", "type": "varchar", "pii": false},
+          {"name": "product_id", "type": "varchar", "pii": false},
+          {"name": "product_name", "type": "varchar", "pii": false},
+          {"name": "variant_id", "type": "varchar", "pii": false},
+          {"name": "sku", "type": "varchar", "pii": false},
+          {"name": "variant_options", "type": "json", "pii": false},
+          {"name": "quantity", "type": "bigint", "pii": false},
+          {"name": "currency_code", "type": "varchar", "pii": false},
+          {"name": "unit_price_amount", "type": "decimal(38, 9)", "pii": false}
+        ],
+        "stg_squarespace__order_shipping_lines": [
+          {"name": "order_id", "type": "varchar", "pii": false},
+          {"name": "shipping_line_index", "type": "bigint", "pii": false},
+          {"name": "shipping_method", "type": "varchar", "pii": false},
+          {"name": "currency_code", "type": "varchar", "pii": false},
+          {"name": "shipping_amount", "type": "decimal(38, 9)", "pii": false}
+        ],
+        "stg_squarespace__orders": [
+          {"name": "order_id", "type": "varchar", "pii": false},
+          {"name": "order_number", "type": "varchar", "pii": false},
+          {"name": "channel", "type": "varchar", "pii": false},
+          {"name": "channel_name", "type": "varchar", "pii": false},
+          {"name": "external_order_reference", "type": "varchar", "pii": false},
+          {"name": "customer_id", "type": "varchar", "pii": false},
+          {"name": "customer_email", "type": "varchar", "pii": true},
+          {"name": "is_test", "type": "boolean", "pii": false},
+          {"name": "fulfillment_status", "type": "varchar", "pii": false},
+          {"name": "payment_state", "type": "varchar", "pii": false},
+          {"name": "price_tax_interpretation", "type": "varchar", "pii": false},
+          {"name": "shipping_option_name", "type": "varchar", "pii": false},
+          {"name": "currency_code", "type": "varchar", "pii": false},
+          {"name": "grand_total_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "subtotal_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "shipping_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "discount_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "tax_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "refunded_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "billing_city", "type": "varchar", "pii": false},
+          {"name": "billing_state", "type": "varchar", "pii": false},
+          {"name": "billing_postal_code", "type": "varchar", "pii": false},
+          {"name": "billing_country_code", "type": "varchar", "pii": false},
+          {"name": "shipping_city", "type": "varchar", "pii": false},
+          {"name": "shipping_state", "type": "varchar", "pii": false},
+          {"name": "shipping_postal_code", "type": "varchar", "pii": false},
+          {"name": "shipping_country_code", "type": "varchar", "pii": false},
+          {"name": "created_at", "type": "timestamp", "pii": false},
+          {"name": "modified_at", "type": "timestamp", "pii": false},
+          {"name": "fulfilled_at", "type": "timestamp", "pii": false}
+        ],
+        "stg_squarespace__payments": [
+          {"name": "transaction_id", "type": "varchar", "pii": false},
+          {"name": "order_id", "type": "varchar", "pii": false},
+          {"name": "payment_id", "type": "varchar", "pii": false},
+          {"name": "payment_provider", "type": "varchar", "pii": false},
+          {"name": "credit_card_type", "type": "varchar", "pii": false},
+          {"name": "gift_card_id", "type": "varchar", "pii": false},
+          {"name": "external_transaction_id", "type": "varchar", "pii": false},
+          {"name": "currency_code", "type": "varchar", "pii": false},
+          {"name": "payment_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "refunded_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "net_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "paid_at", "type": "timestamp", "pii": false}
+        ],
+        "stg_squarespace__processing_fees": [
+          {"name": "transaction_id", "type": "varchar", "pii": false},
+          {"name": "order_id", "type": "varchar", "pii": false},
+          {"name": "payment_id", "type": "varchar", "pii": false},
+          {"name": "processing_fee_id", "type": "varchar", "pii": false},
+          {"name": "currency_code", "type": "varchar", "pii": false},
+          {"name": "fee_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "refunded_fee_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "net_fee_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "exchange_rate", "type": "decimal(38, 9)", "pii": false},
+          {"name": "gateway_currency_code", "type": "varchar", "pii": false},
+          {"name": "gateway_fee_amount", "type": "decimal(38, 9)", "pii": false}
+        ],
+        "stg_squarespace__product_variants": [
+          {"name": "product_id", "type": "varchar", "pii": false},
+          {"name": "variant_id", "type": "varchar", "pii": false},
+          {"name": "sku", "type": "varchar", "pii": false},
+          {"name": "gtin", "type": "varchar", "pii": false},
+          {"name": "mpn", "type": "varchar", "pii": false},
+          {"name": "variant_attributes", "type": "json", "pii": false},
+          {"name": "currency_code", "type": "varchar", "pii": false},
+          {"name": "base_price_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "sale_price_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "is_on_sale", "type": "boolean", "pii": false},
+          {"name": "stock_quantity", "type": "bigint", "pii": false},
+          {"name": "is_stock_unlimited", "type": "boolean", "pii": false},
+          {"name": "shipping_weight", "type": "decimal(38, 9)", "pii": false},
+          {"name": "shipping_weight_unit", "type": "varchar", "pii": false}
+        ],
+        "stg_squarespace__products": [
+          {"name": "product_id", "type": "varchar", "pii": false},
+          {"name": "product_type", "type": "varchar", "pii": false},
+          {"name": "store_page_id", "type": "varchar", "pii": false},
+          {"name": "product_name", "type": "varchar", "pii": false},
+          {"name": "product_description", "type": "varchar", "pii": false},
+          {"name": "product_url", "type": "varchar", "pii": false},
+          {"name": "url_slug", "type": "varchar", "pii": false},
+          {"name": "is_visible", "type": "boolean", "pii": false},
+          {"name": "tags", "type": "json", "pii": false},
+          {"name": "variant_attributes", "type": "json", "pii": false},
+          {"name": "currency_code", "type": "varchar", "pii": false},
+          {"name": "base_price_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "sale_price_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "is_on_sale", "type": "boolean", "pii": false},
+          {"name": "created_at", "type": "timestamp", "pii": false},
+          {"name": "modified_at", "type": "timestamp", "pii": false}
+        ],
+        "stg_squarespace__refunds": [
+          {"name": "transaction_id", "type": "varchar", "pii": false},
+          {"name": "order_id", "type": "varchar", "pii": false},
+          {"name": "payment_id", "type": "varchar", "pii": false},
+          {"name": "refund_id", "type": "varchar", "pii": false},
+          {"name": "external_transaction_id", "type": "varchar", "pii": false},
+          {"name": "currency_code", "type": "varchar", "pii": false},
+          {"name": "refund_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "refunded_at", "type": "timestamp", "pii": false}
+        ],
+        "stg_squarespace__store_pages": [
+          {"name": "store_page_id", "type": "varchar", "pii": false},
+          {"name": "page_title", "type": "varchar", "pii": false},
+          {"name": "url_slug", "type": "varchar", "pii": false},
+          {"name": "is_enabled", "type": "boolean", "pii": false}
+        ],
+        "stg_squarespace__transaction_lines": [
+          {"name": "transaction_id", "type": "varchar", "pii": false},
+          {"name": "order_id", "type": "varchar", "pii": false},
+          {"name": "transaction_line_id", "type": "varchar", "pii": false},
+          {"name": "currency_code", "type": "varchar", "pii": false},
+          {"name": "sales_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "discount_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "net_sales_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "total_amount", "type": "decimal(38, 9)", "pii": false}
+        ],
+        "stg_squarespace__transactions": [
+          {"name": "transaction_id", "type": "varchar", "pii": false},
+          {"name": "order_id", "type": "varchar", "pii": false},
+          {"name": "customer_email", "type": "varchar", "pii": true},
+          {"name": "is_voided", "type": "boolean", "pii": false},
+          {"name": "payment_gateway_error", "type": "varchar", "pii": false},
+          {"name": "currency_code", "type": "varchar", "pii": false},
+          {"name": "total_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "sales_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "net_sales_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "net_shipping_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "tax_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "net_payment_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "created_at", "type": "timestamp", "pii": false},
+          {"name": "modified_at", "type": "timestamp", "pii": false}
+        ]
+      },
       "tiktok_ads": {
         "stg_tiktok_ads__ad_age_gender_daily_report": [
           {"name": "advertiser_id", "type": "varchar", "pii": false},
@@ -3285,6 +3509,9 @@
       "snowflake": {
         "snowflake_<connection>_load": {}
       },
+      "squarespace": {
+        "squarespace_load": {}
+      },
       "tiktok_ads": {
         "tiktok_ads_load": {}
       },
@@ -3384,6 +3611,9 @@
           "days_per_run": 30
         },
         "snowflake_<connection>_load": {
+          "days_per_run": 7
+        },
+        "squarespace_load": {
           "days_per_run": 7
         },
         "tiktok_ads_load": {
@@ -3685,6 +3915,7 @@
       "shopify_store_credit_transactions": "hourly",
       "shopify_subscriptions": "daily",
       "snowflake": "daily",
+      "squarespace": "hourly",
       "tiktok_ads": "hourly",
       "veracore": "sub_hourly"
     },
@@ -3723,6 +3954,7 @@
       "shopify_store_credit_transactions": "shopify",
       "shopify_subscriptions": "shopify",
       "snowflake": "snowflake",
+      "squarespace": "squarespace",
       "tiktok_ads": "tiktok_ads",
       "veracore": "veracore"
     },
@@ -3793,6 +4025,7 @@
         "shopify_store_credit_transactions",
         "shopify_subscriptions",
         "snowflake",
+        "squarespace",
         "tiktok_ads",
         "veracore"
       ],
@@ -4371,6 +4604,23 @@
         "primary_key",
         "prune_deletes",
         "keep_history"
+      ],
+      "sources.squarespace": [
+        "history_start",
+        "schedule"
+      ],
+      "sources.squarespace.schedule": [
+        "refresh",
+        "at",
+        "calendar",
+        "audits"
+      ],
+      "sources.squarespace.schedule.audits": [
+        "daily"
+      ],
+      "sources.squarespace.schedule.audits.daily": [
+        "at",
+        "calendar"
       ],
       "sources.tiktok_ads": [
         "history_start",
@@ -8162,6 +8412,126 @@
         ],
         "$defs": {"calendar": {"type": "object", "additionalProperties": false, "properties": {"rules": {"type": "array", "maxItems": 32, "items": {"type": "object", "additionalProperties": false, "properties": {"start": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"}, "end": {"anyOf": [{"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"}, {"const": "24:00"}]}, "everyMinutes": {"type": "integer", "minimum": 1, "maximum": 1440}, "weekdays": {"type": "array", "minItems": 1, "maxItems": 7, "uniqueItems": true, "items": {"type": "integer", "minimum": 1, "maximum": 7}}, "monthDay": {"oneOf": [{"type": "integer", "minimum": 1, "maximum": 31}, {"const": "firstWeekday"}]}, "enabled": {"type": "boolean"}}, "required": ["start"], "dependentRequired": {"end": ["everyMinutes"]}, "not": {"required": ["monthDay", "weekdays"]}}}, "zone": {"type": "string", "pattern": "^(UTC|[^/]+/.+)$"}, "pauseUntil": {"type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"}, "offsetMinutes": {"type": "integer", "minimum": -10080, "maximum": 10080}, "except": {"type": "array", "minItems": 1, "maxItems": 366, "items": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"}}, "after": {"type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-zA-Z0-9_]+$"}}}, "minProperties": 1, "dependentRequired": {"offsetMinutes": ["rules"]}, "not": {"required": ["after", "rules"]}}}
       },
+      "sources.squarespace": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "history_start": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The first day of orders and transactions, in the reporting time zone. A date, YYYY-MM-DD."
+          },
+          "schedule": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "refresh": {
+                "enum": [
+                  "hourly",
+                  "daily",
+                  "weekly"
+                ],
+                "description": "How often the load runs, no faster than the source's lane."
+              },
+              "at": {
+                "type": "string",
+                "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                "description": "The time of day a daily or weekly run starts, in the reporting time zone, on the 24-hour clock, such as \"00:00\". Unset, the toolkit picks it."
+              },
+              "calendar": {
+                "$ref": "#/$defs/calendar"
+              },
+              "audits": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "daily": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "at": {
+                        "type": "string",
+                        "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                        "description": "The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."
+                      },
+                      "calendar": {
+                        "allOf": [
+                          {
+                            "$ref": "#/$defs/calendar"
+                          },
+                          {
+                            "properties": {
+                              "rules": {
+                                "contains": {
+                                  "properties": {
+                                    "enabled": {
+                                      "const": true
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "required": [
+              "refresh"
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "refresh": {
+                      "enum": [
+                        "hourly"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "not": {
+                    "required": [
+                      "at"
+                    ]
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "refresh": {
+                      "enum": [
+                        "daily",
+                        "weekly"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "audits": {
+                      "not": {
+                        "required": [
+                          "daily"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "required": [
+          "history_start"
+        ],
+        "$defs": {"calendar": {"type": "object", "additionalProperties": false, "properties": {"rules": {"type": "array", "maxItems": 32, "items": {"type": "object", "additionalProperties": false, "properties": {"start": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"}, "end": {"anyOf": [{"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"}, {"const": "24:00"}]}, "everyMinutes": {"type": "integer", "minimum": 1, "maximum": 1440}, "weekdays": {"type": "array", "minItems": 1, "maxItems": 7, "uniqueItems": true, "items": {"type": "integer", "minimum": 1, "maximum": 7}}, "monthDay": {"oneOf": [{"type": "integer", "minimum": 1, "maximum": 31}, {"const": "firstWeekday"}]}, "enabled": {"type": "boolean"}}, "required": ["start"], "dependentRequired": {"end": ["everyMinutes"]}, "not": {"required": ["monthDay", "weekdays"]}}}, "zone": {"type": "string", "pattern": "^(UTC|[^/]+/.+)$"}, "pauseUntil": {"type": "string", "format": "date-time", "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$"}, "offsetMinutes": {"type": "integer", "minimum": -10080, "maximum": 10080}, "except": {"type": "array", "minItems": 1, "maxItems": 366, "items": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$"}}, "after": {"type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-zA-Z0-9_]+$"}}}, "minProperties": 1, "dependentRequired": {"offsetMinutes": ["rules"]}, "not": {"required": ["after", "rules"]}}}
+      },
       "sources.tiktok_ads": {
         "type": "object",
         "additionalProperties": false,
@@ -8463,6 +8833,7 @@
       "shopify_store_credit_transactions": "shopify.json",
       "shopify_subscriptions": "shopify.json",
       "snowflake": "snowflake_<connection>.json",
+      "squarespace": "squarespace.json",
       "tiktok_ads": "tiktok_ads.json",
       "veracore": "veracore_<connection>.json"
     },
@@ -8991,6 +9362,21 @@
             "secret": true,
             "kind": "text",
             "required": false
+          }
+        ]
+      },
+      "squarespace.json": {
+        "hosts": [
+          "api.squarespace.com"
+        ],
+        "fields": [
+          {
+            "name": "api_key",
+            "label": "API key",
+            "description": "A Squarespace API key that may read orders, transactions, products, inventory, contacts and discounts, from Settings > Advanced > Developer API Keys.",
+            "secret": true,
+            "kind": "text",
+            "required": true
           }
         ]
       },

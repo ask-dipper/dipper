@@ -38,6 +38,7 @@ LOOP_KEY = "loop-fixture-key-not-a-secret"
 FAIRING_KEY = "fairing-fixture-key"
 POSTSCRIPT_KEY = "sk_postscript_fixture_key"
 RIVO_KEY = "rivo-fixture-key-not-a-secret"
+SQUARESPACE_KEY = "squarespace-fixture-key-not-a-secret"
 VERACORE_HOST = "rhu000.veracore.com"
 # The fixture client's connection of each source that takes named
 # connections; a client names its own.
@@ -100,6 +101,7 @@ SETTINGS: dict[str, dict[str, object]] = {
         "shop_domain": "fixture.myshopify.com",
         "access_token": "fixture-token-not-a-secret",
     },
+    "squarespace": {"api_key": SQUARESPACE_KEY},
     "tiktok_ads": {"access_token": TIKTOK_TOKEN, "advertiser_id": ADVERTISER},
     "bigquery_goodday": {"service_account": SERVICE_ACCOUNT},
     "snowflake_heap": {
