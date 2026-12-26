@@ -142,6 +142,24 @@ it("refuses a card without its code, and an undo that would leave one", async ()
   expect(kept.changes).toHaveLength(1);
 });
 
+it("writes and deletes whole files before applying component patches in order", async () => {
+  const repo = await draftsRepo(fake.cube);
+  const path = "index.tsx";
+  await edit(repo, [code({ [path]: V1, "options.json": OPTIONS }), card()]);
+  const draft = await edit(repo, [
+    {
+      ...code({ [path]: V2, "options.json": null }),
+      patches: [
+        { path, find: "two", replace: "three" },
+        { path, find: "three", replace: "$&" },
+      ],
+    },
+  ]);
+  expect(draft.code).toEqual([
+    { path: SOURCE, before: null, after: "export default function Ring() { return <b>$&</b>; }\n" },
+  ]);
+});
+
 it("refuses a patch whose text isn't there once", async () => {
   const repo = await draftsRepo(fake.cube);
   await edit(repo, [code({ "index.tsx": V1 }), card()]);
