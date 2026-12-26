@@ -134,6 +134,7 @@ async function harness(parts: Parts = {}) {
     ...base.context,
     now: () => new Date("2026-11-18T14:00:00.000Z"),
     histories: {
+      plan: vi.fn<LoadHistories["plan"]>(),
       read: async () => Promise.resolve(parts.history ?? HISTORY),
       get: vi.fn<LoadHistories["get"]>(),
       start: vi.fn<LoadHistories["start"]>(),

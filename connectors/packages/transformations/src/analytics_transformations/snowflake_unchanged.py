@@ -13,7 +13,6 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 import jinja2
-from snowflake.connector import Error, SnowflakeConnection
 
 from analytics_transformations.dbt_after_loads import AfterLoads, unchanged
 from analytics_transformations.dbt_runs import Unloaded, inventory
@@ -81,6 +80,8 @@ class Reuse:
 
 def live_inventory(env: Mapping[str, str], manifest: object) -> Unloaded:
     """Run the exact same catalog and table-token queries as the dbt operation."""
+    from snowflake.connector import SnowflakeConnection
+
     database = env["SNOWFLAKE_DATABASE"]
     sql = (PACKAGE / "macros/snowflake_inventory.sql").read_text()
     template = jinja2.Environment(extensions=["jinja2.ext.do"]).from_string(
@@ -164,6 +165,10 @@ def reuse(
     manifest = read_json(kept.folder / MANIFEST)
     if not _supported(manifest):
         return None
+
+    # The long-lived code server and other destinations never need this driver.
+    from snowflake.connector import Error
+
     try:
         now = live_inventory(env, manifest)
     except (Error, OSError, ValueError, KeyError, TypeError, jinja2.TemplateError):
