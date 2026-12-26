@@ -1,7 +1,12 @@
-import { DateRangeValue, FilterChoice, segmentOptions, type Input } from "@dipper/core/browser";
+import {
+  DateRangeValue,
+  FilterChoice,
+  segmentOptions,
+  type Input,
+  ruleText,
+} from "@dipper/core/browser";
 import { Value } from "typebox/value";
 import { formOf, ruleOf } from "./date-range.ts";
-import { ruleText } from "./date-range-text.ts";
 import { segmentTitle } from "./multiple-choice.tsx";
 
 type Operator = FilterChoice["op"];

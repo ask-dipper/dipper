@@ -1,12 +1,23 @@
 // Home's number tiles for Acme, the made-up client: four metrics over the last 7 completed days
 // before the stories' Friday, Nov 6, 2026, with the 7 days before them.
-import type { Column, HomeMetricResult, HomeMetrics, HomeRange } from "@dipper/core/browser";
+import {
+  DEFAULT_HOME_RANGE,
+  homePeriod,
+  type Column,
+  type Dates,
+  type HomeMetricResult,
+  type HomeMetrics,
+  type HomeRange,
+} from "@dipper/core/browser";
 import type { Api, HomeMetricAnswer } from "../src/client/api.ts";
 import { ACME_METRICS } from "./sample-metrics.ts";
 
-const PERIOD: HomeMetrics["period"] = {
-  current: { first: "2026-10-30", last: "2026-11-05" },
-  previous: { first: "2026-10-23", last: "2026-10-29" },
+/** One span of days, as results name them. */
+const span = (first: string, last: string): Dates => ({ match: "in", periods: [{ first, last }] });
+
+const PERIOD = {
+  current: span("2026-10-30", "2026-11-05"),
+  previous: span("2026-10-23", "2026-10-29"),
 };
 
 /** A tile's metric, with its column's format and its number in each period. */
@@ -66,6 +77,7 @@ const SAMPLES: readonly Sample[] = [
 /** What home.metric.list returns for Acme. */
 export const SAMPLE_HOME_METRICS: HomeMetrics = {
   metrics: SAMPLES.map(({ metric }) => metric),
+  range: DEFAULT_HOME_RANGE,
   period: PERIOD,
   chosen: false,
   canChoose: true,
@@ -85,13 +97,13 @@ function resultOf(sample: Sample): HomeMetricResult {
   return {
     columns: [column],
     current: {
-      dates: { match: "in", periods: [PERIOD.current] },
+      dates: PERIOD.current,
       rows: [{ [name]: current }],
       truncated: false,
     },
     comparison: {
       compare: "previous_period",
-      dates: { match: "in", periods: [PERIOD.previous] },
+      dates: PERIOD.previous,
       rows: [{ [name]: previous }],
       truncated: false,
     },
@@ -133,36 +145,9 @@ export async function sampleHomeMetric(name: string): Promise<HomeMetricAnswer> 
 
 type HomeCommands = Pick<Api, "listHomeMetrics" | "runHomeMetric" | "setHome">;
 
-/** The 4 completed weeks before the stories' Friday, whose week began Monday, Nov 2. */
-const WEEKS: HomeMetrics["period"] = {
-  current: { first: "2026-10-05", last: "2026-11-01" },
-  previous: { first: "2026-09-07", last: "2026-10-04" },
-};
-
-/** Those weeks with the current one so far, through Thursday, against the same days before. */
-const WEEKS_SO_FAR: Pick<HomeMetrics, "period" | "inProgress"> = {
-  period: {
-    current: { first: "2026-10-05", last: "2026-11-05" },
-    previous: { first: "2026-08-31", last: "2026-10-01" },
-  },
-  inProgress: {
-    unit: "week",
-    days: { first: "2026-11-02", last: "2026-11-05" },
-    compared: { first: "2026-09-28", last: "2026-10-01" },
-  },
-};
-
-/**
- * The days a choice of weeks or months covers. The samples only know these weeks, so every choice
- * shows them, with the current week when the choice includes one.
- */
-function daysOf(
-  range: HomeRange | undefined,
-): Pick<HomeMetrics, "period" | "range" | "inProgress"> {
-  if (range === undefined) {
-    return { period: PERIOD };
-  }
-  return range.current ? { ...WEEKS_SO_FAR, range } : { period: WEEKS, range };
+/** The dates a filter covers on the stories' Friday, whose week began Monday, Nov 2. */
+function periodOf(range: HomeRange): HomeMetrics["period"] {
+  return homePeriod(range, { today: "2026-11-06", weekStart: "monday" });
 }
 
 /**
@@ -171,11 +156,12 @@ function daysOf(
  */
 export function sampleHome(): HomeCommands {
   let chosen: readonly string[] | undefined;
-  let range: HomeRange | undefined;
+  let range: HomeRange = DEFAULT_HOME_RANGE;
   const home = async (): Promise<HomeMetrics> =>
     Promise.resolve({
       ...SAMPLE_HOME_METRICS,
-      ...daysOf(range),
+      range,
+      period: periodOf(range),
       metrics: chosen?.map(tileOf) ?? SAMPLE_HOME_METRICS.metrics,
       chosen: chosen !== undefined,
     });
@@ -187,7 +173,7 @@ export function sampleHome(): HomeCommands {
         chosen = change.metrics ?? undefined;
       }
       if (change.range !== undefined) {
-        range = change.range ?? undefined;
+        range = change.range;
       }
       return home();
     },

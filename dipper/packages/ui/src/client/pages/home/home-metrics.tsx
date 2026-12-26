@@ -1,6 +1,13 @@
 // Every number settles independently. A slow or failed query must leave the rest usable.
-import { pathOf, todayIn, type HomeMetric, type HomeMetrics } from "@dipper/core/browser";
-import { ChevronDownIcon, Clock3Icon, ClockAlertIcon } from "lucide-react";
+import {
+  COMPARES,
+  pathOf,
+  ruleText,
+  todayIn,
+  type HomeMetric,
+  type HomeMetrics,
+} from "@dipper/core/browser";
+import { ChevronDownIcon, ClockAlertIcon } from "lucide-react";
 import { useCallback, useEffect, type ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import type { HomeMetricAnswer } from "../../api.ts";
@@ -8,7 +15,7 @@ import { Kpi } from "../../components/kpi.tsx";
 import { Sparkline } from "../../components/sparkline.tsx";
 import { formatAsOf, pageAsOf } from "../../data/as-of.ts";
 import { useLoad } from "../../data/load.ts";
-import { periodLabel } from "../../data/periods.ts";
+import { datesLabel } from "../../data/periods.ts";
 import { Link } from "../../navigation/router.tsx";
 import { Loaded } from "../../states/loaded.tsx";
 import { KpiSkeleton } from "../../states/skeleton.tsx";
@@ -16,7 +23,6 @@ import { TileEmpty } from "../../states/tile-states.tsx";
 import { useDesk, type Desk } from "./desk.ts";
 import { HomeDatePicker } from "./home-date-picker.tsx";
 import { HomeRefresh } from "./home-refresh.tsx";
-import { comparedLabel, progressNote, rangeTitle } from "./home-range-words.ts";
 
 export const TILE_TITLE =
   "min-w-0 truncate text-left text-label font-medium text-fg-2 hover:underline";
@@ -67,10 +73,11 @@ function NumberBody({
   );
 }
 
-export function whyNumber(home: HomeMetrics, title: string): string {
-  return `Why did ${title} change over ${periodLabel(
-    home.period.current,
-  )} compared with ${periodLabel(home.period.previous)}?`;
+export function whyNumber({ period }: Pick<HomeMetrics, "period">, title: string): string {
+  const dates = datesLabel(period.current);
+  return period.previous === null
+    ? `What stands out about ${title} over these dates: ${dates}?`
+    : `Why did ${title} change over ${dates} compared with ${datesLabel(period.previous)}?`;
 }
 
 function NumberReading({
@@ -91,19 +98,12 @@ function NumberReading({
   useEffect(() => {
     report(name, read);
   }, [name, read, report]);
-  const progress = progressNote(home);
   return (
     <>
       <div className="flex min-h-[22px] shrink-0 items-center gap-1.5 pr-5">
         <Link href={pathOf({ page: "metrics", metric: name })} title={title} className={TILE_TITLE}>
           {title}
         </Link>
-        {progress === undefined ? null : (
-          <span className="desk-progress shrink-0 text-badge text-fg-3" title={progress}>
-            <Clock3Icon className="hidden size-3.5" aria-label="In progress" />
-            <span>In progress</span>
-          </span>
-        )}
         <span className="ml-auto" />
         <Why question={whyNumber(home, title)} />
       </div>
@@ -130,7 +130,7 @@ export function NumberWidget({
           <p className="text-body text-fg-2">This number isn’t available.</p>
         ) : (
           <NumberReading
-            key={JSON.stringify(list.period)}
+            key={JSON.stringify([list.range, list.period])}
             metric={metric}
             home={list}
             short={short}
@@ -141,19 +141,20 @@ export function NumberWidget({
   );
 }
 
-function datesLabel(home: HomeMetrics): string {
-  return [
-    rangeTitle(home),
-    periodLabel(home.period.current),
-    comparedLabel(home),
-    progressNote(home),
-  ]
-    .filter(Boolean)
-    .join(" · ");
+/** Such as "Month to date · Nov 1 – 5, 2026 · vs. previous period, Oct 1 – 5, 2026". */
+function datesTitle({ range, period }: HomeMetrics): string {
+  const compare = COMPARES.find(({ value }) => value === range?.compare);
+  const compared =
+    compare === undefined || period.previous === null
+      ? []
+      : [`vs. ${compare.label.toLowerCase()}, ${datesLabel(period.previous)}`];
+  // A rule such as "All dates" is its own dates.
+  const dates = new Set([ruleText(range), datesLabel(period.current)]);
+  return [...dates, ...compared].join(" · ");
 }
 
 export function HomeDates(): ReactNode {
-  const { home, onNumbers, desktop } = useDesk();
+  const { home, onNumbers, desktop, calendar } = useDesk();
   if (home.state === "loading") {
     return <span className="text-label text-fg-3">Loading dates…</span>;
   }
@@ -170,23 +171,27 @@ export function HomeDates(): ReactNode {
     );
   }
   const data = home.value;
-  const picker = data.canChoose && desktop.canSave;
+  const days = calendar.state === "loaded" ? calendar.value : undefined;
+  const picker = data.canChoose && desktop.canSave ? days : undefined;
   const label = (
     <>
-      <span className="text-fg-3">Dates</span> <span className="truncate">{rangeTitle(data)}</span>
-      {picker ? <ChevronDownIcon className="size-3.5 shrink-0" aria-hidden="true" /> : null}
+      <span className="text-fg-3">Dates</span>{" "}
+      <span className="truncate">{ruleText(data.range)}</span>
+      {picker === undefined ? null : (
+        <ChevronDownIcon className="size-3.5 shrink-0" aria-hidden="true" />
+      )}
     </>
   );
   return (
     <>
-      {picker ? (
-        <HomeDatePicker home={data} onChange={onNumbers} title={datesLabel(data)}>
-          {label}
-        </HomeDatePicker>
-      ) : (
-        <span className="flex shrink-0 items-center gap-2 text-label" title={datesLabel(data)}>
+      {picker === undefined ? (
+        <span className="flex shrink-0 items-center gap-2 text-label" title={datesTitle(data)}>
           {label}
         </span>
+      ) : (
+        <HomeDatePicker home={data} calendar={picker} onChange={onNumbers} title={datesTitle(data)}>
+          {label}
+        </HomeDatePicker>
       )}
       {!data.metrics.length ? (
         <span className="flex shrink-0 gap-1 text-label text-fg-2">

@@ -7,14 +7,12 @@ import { checkMembers, loadQuery, type LoadRequest } from "../cube/client.ts";
 import { requestFor } from "../query/request.ts";
 import { ROW_LIMIT, SQL_ROW_LIMIT, type Filter, type QueryResult } from "../cube/schema.ts";
 import { todayIn } from "../dates/calendar.ts";
-import { inputDates, resolveComparison } from "../dates/compare.ts";
+import { describeDates, inputDates, resolveComparison } from "../dates/compare.ts";
 import type { Compare, DateRangeValue } from "../dates/expression.ts";
 import {
-  periodOf,
   type Resolved,
   type DatasetResult,
   type DatasetSlice,
-  type Dates,
   compares,
   isDateInputRef,
   isDerived,
@@ -399,7 +397,7 @@ function ranOf(
     result: {
       columns: main.columns,
       current: {
-        dates: dates === null ? null : describe(dates),
+        dates: dates === null ? null : describeDates(dates),
         rows: main.rows,
         truncated: main.truncated,
       },
@@ -408,7 +406,7 @@ function ranOf(
           ? null
           : {
               compare: comparison.compare,
-              dates: describe(comparison.dates),
+              dates: describeDates(comparison.dates),
               rows: prior.rows,
               truncated: prior.truncated,
             },
@@ -514,8 +512,4 @@ function planComparison(
 function datesFor(dataset: CubeDataset, dates: Resolved): Record<string, ResolvedValue> {
   const key = dateKey(dataset);
   return key === undefined ? {} : { [key]: dates };
-}
-
-function describe(dates: Resolved): Dates {
-  return { match: dates.match, periods: "spans" in dates ? dates.spans.map(periodOf) : [] };
 }

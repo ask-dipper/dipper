@@ -1,7 +1,7 @@
 // The period a date filter is compared with (concept/datasets.md#dates).
 import { addDays, addUnits, daysBetween, startOf, type Unit, type Weekday } from "./calendar.ts";
 import type { Compare, DateRangeValue } from "./expression.ts";
-import { resolveDates, type Bounded, type Resolved } from "@dipper/contracts";
+import { periodOf, resolveDates, type Bounded, type Dates, type Resolved } from "@dipper/contracts";
 
 /** Both sides of a comparison, or why there is none. */
 export type Comparison =
@@ -57,6 +57,11 @@ export function inputDates(value: DateRangeValue, today: string, weekStart: Week
   return compared?.ok === true
     ? { match: "in", spans: [compared.current] }
     : resolveDates(value, today, weekStart);
+}
+
+/** The dates as a result names them. */
+export function describeDates(dates: Resolved): Dates {
+  return { match: dates.match, periods: "spans" in dates ? dates.spans.map(periodOf) : [] };
 }
 
 /** The selection as one span, with its calendar step, or the reason it can't be compared. */

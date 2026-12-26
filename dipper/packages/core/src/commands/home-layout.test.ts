@@ -3,6 +3,7 @@ import { playDesks } from "../test/store-scenarios.ts";
 import { beforeEach, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { resultOf } from "../calls/command.ts";
+import { DEFAULT_HOME_RANGE } from "../model/metric-result.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
 import { clientRepo } from "../test/client-repo.ts";
@@ -32,7 +33,7 @@ it("uses one desktop version for pins, numbers, dates and layout edits", async (
   expect(as(sam)).not.toHaveProperty("pins");
   expect(as(sam)).not.toHaveProperty("homeChoices");
   const at = as(sam).now().toISOString();
-  const range = { unit: "month", count: 3, current: false } as const;
+  const range = { operator: "in_current", unit: "quarter", compare: "same_period_last_year" };
   expect(await runCommand("pin.add", { app: "sales" }, as(sam))).toMatchObject({ ok: true });
   expect(await runCommand("pin.add", { app: "sales" }, as(sam))).toMatchObject({ ok: true });
   expect(await read()).toMatchObject({ source: "personal", version: 1 });
@@ -149,6 +150,30 @@ it("leaves a restricted starter icon’s space and id free on a new desk and on 
   });
   expect(await edit([{ op: "reset" }], 1, ana)).toMatchObject({ ok: true });
   expect(JSON.stringify(await as(ana).homeDesks?.get(ana))).not.toContain("sales");
+});
+
+it("covers any dates a date filter can, compared as the filter says", async () => {
+  const set = async (range: unknown) => runCommand("home.set", { range }, as(ana));
+  const period = async () => resultOf(await runCommand("home.metric.list", {}, as(ana)));
+  const between = { operator: "between", start: "2026-11-02", end: "2026-11-08" };
+  await set({ ...between, compare: "same_weekdays_last_year" });
+  expect(await period()).toMatchObject({
+    period: {
+      current: { periods: [{ first: "2026-11-02", last: "2026-11-08" }] },
+      previous: { periods: [{ first: "2025-11-03", last: "2025-11-09" }] },
+    },
+  });
+  // Null is all dates, not the default.
+  await set(null);
+  expect(await period()).toMatchObject({ range: null, period: { current: null, previous: null } });
+  await set({ operator: "before", date: "2026-11-02", compare: "previous_period" });
+  expect(await period()).toMatchObject({ period: { previous: null } });
+  await set(DEFAULT_HOME_RANGE);
+  expect(await period()).toMatchObject({ range: DEFAULT_HOME_RANGE });
+  expect(await set({ operator: "is", unit: "month", values: ["2026-11-05"] })).toMatchObject({
+    ok: false,
+    error: { code: "invalid_input" },
+  });
 });
 
 it("offers Use default when the team changes numbers after a person arranged Home", async () => {

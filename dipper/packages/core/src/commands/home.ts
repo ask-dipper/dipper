@@ -1,12 +1,11 @@
 // Home's number tiles (concept/interface.md#home): which metrics a person's Home shows, and each
-// one's number over the last 7 completed days against the 7 before. Use the team's starting layout before
-// the fallback in dipper.config.yaml. A person can also choose weeks or months in place of
-// the 7 days (home/range.ts). A metric is counted
-// by the date its cube names (concept/metrics.md), so one whose cube names none has no tile.
+// one's number over the person's dates, a date filter like an app's (home/range.ts). Use the
+// team's starting layout before the fallback in dipper.config.yaml. A metric is counted by the
+// date its cube names (concept/metrics.md), so one whose cube names none has no tile.
 // Where the web server keeps a Home mirror, a tile is read from it, and from Cube only when the
 // mirror lacks it (concept/interface.md#home-mirror).
 import Type from "typebox";
-import { changeOf, comparedValue } from "@dipper/contracts";
+import { changeOf, comparedValue, dateRangeProblems, type DateRangeValue } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
 import { visibleMeta } from "../cube/request.ts";
 import { CommandError } from "../errors.ts";
@@ -22,9 +21,10 @@ import {
   withRange,
 } from "../home/initial.ts";
 import { numbers } from "../home/references.ts";
-import { homePeriods } from "../home/range.ts";
+import { homePeriod, rangeOf } from "../home/range.ts";
 import { datedMetrics, dayOf, readTile } from "../home/tile.ts";
 import {
+  DEFAULT_HOME_RANGE,
   HOME_METRICS,
   HomeMetricReading,
   HomeMetrics,
@@ -40,7 +40,7 @@ import { personOf } from "../access/person.ts";
 export const homeMetricList = defineCommand({
   name: "home.metric.list",
   description:
-    "Lists the metrics on the person's home page, in order, and the days their number tiles cover and are compared with: the last 7 completed days and the 7 before them, or the weeks or months the person chose with home.set. They are the metrics the person chose, or else the team's starting numbers, which come from dipper.config.yaml until an admin sets a layout, without the ones the person's groups can't query. It runs no query; home.metric.run reads one metric's number.",
+    "Lists the metrics on the person's home page, in order, and the days their number tiles cover and are compared with: the last 7 completed days and the 7 before them, or the date filter the person chose with home.set. The metrics are the ones the person chose, or else the team's starting numbers, which come from dipper.config.yaml until an admin sets a layout, without the ones the person's groups can't query. It runs no query; home.metric.run reads one metric's number.",
   input: NOTHING,
   output: HomeMetrics,
   effects: "read",
@@ -52,7 +52,7 @@ export const homeMetricList = defineCommand({
 
 export const homeSet = defineCommand({
   name: "home.set",
-  description: `Changes the metrics and the days on the person's own home page. metrics chooses one to ${String(HOME_METRICS)} metrics their groups can query, in this order, each on a cube that names its date and none a target. range chooses the days the number tiles cover, in place of the last 7 completed days: a number of completed weeks or months, and whether to add the current one so far, through yesterday; the tiles compare them with the same length of time before, and a current week or month with the same part of the earlier one. Null puts that choice back to the default: the team's starting numbers, or the last 7 completed days. A choice left out stays as it is. It changes nobody else's home page, and returns the home page's metrics and days as home.metric.list does.`,
+  description: `Changes the metrics and the days on the person's own home page. metrics chooses one to ${String(HOME_METRICS)} metrics their groups can query, in this order, each on a cube that names its date and none a target. range chooses the dates the number tiles cover, as any value an app's date filter takes, with the period to compare with in it. Set compare unless the person wants no comparison. Null is all dates. The default is ${JSON.stringify(DEFAULT_HOME_RANGE)}. A choice left out stays as it is. It changes nobody else's home page, and returns the home page's metrics and days as home.metric.list does.`,
   input: Type.Object(
     {
       expected: Type.Optional(HomeVersions),
@@ -70,9 +70,7 @@ export const homeSet = defineCommand({
         ),
       ),
       range: Type.Optional(
-        Type.Union([HomeRange, Type.Null()], {
-          description: "The weeks or months, or null for the last 7 completed days.",
-        }),
+        Type.Union(HomeRange.anyOf, { description: "The date filter, or null for all dates." }),
       ),
     },
     { additionalProperties: false, minProperties: 1 },
@@ -83,7 +81,10 @@ export const homeSet = defineCommand({
   // The choice belongs to the home page, so Claude and ChatGPT only read it, as with pins. Dipper's
   // own agent changes it when the person asks, as it pins an app.
   mcp: false,
-  example: { metrics: ["sales.net_revenue", "orders.count"], range: null },
+  example: {
+    metrics: ["sales.net_revenue", "orders.count"],
+    range: { operator: "in_current", unit: "month", compare: "previous_period" },
+  },
   run: async ({ metrics, range, expected }, context) => {
     if (metrics === undefined && range === undefined) {
       throw new CommandError("invalid_input", "Choose numbers or days to change.");
@@ -91,6 +92,9 @@ export const homeSet = defineCommand({
     kept(context.homeDesks, "Each person's choices for Home are");
     if (metrics !== undefined && metrics !== null) {
       await refuseUnplaced(context, metrics);
+    }
+    if (range !== undefined && range !== null) {
+      refuseMisdated(range, context.weekStart);
     }
     await saveChoices(context, metrics, range, expected);
     return { result: await homeOf(context) };
@@ -100,7 +104,7 @@ export const homeSet = defineCommand({
 async function saveChoices(
   context: Context,
   metrics: string[] | null | undefined,
-  range: HomeRange | null | undefined,
+  range: HomeRange | undefined,
   expected: HomeVersions | undefined,
 ): Promise<void> {
   const current = await homeToEdit(context);
@@ -116,6 +120,14 @@ async function saveChoices(
     data = { ...data, layout: replaceNumbers(data.layout, names), chosen: metrics !== null };
   }
   await saveHome(context, current.version, range === undefined ? data : withRange(data, range));
+}
+
+/** Refuses dates the schema can't, such as a week that starts on another day than the client's. */
+function refuseMisdated(range: DateRangeValue, weekStart: Context["weekStart"]): void {
+  const problems = dateRangeProblems(range, weekStart);
+  if (problems.length > 0) {
+    throw new CommandError("invalid_input", problems.join(" "));
+  }
 }
 
 /** Refuses metrics that can't be on the person's Home, before anything changes. */
@@ -140,7 +152,7 @@ async function numbersOn(context: Context) {
   return {
     defaults,
     names: mine?.metrics ?? defaults,
-    range: mine?.range,
+    range: rangeOf(mine),
     chosen: mine?.chosen === true,
   };
 }
@@ -160,8 +172,8 @@ export async function homeOf(context: Context): Promise<HomeMetrics> {
   });
   return {
     metrics: metrics.slice(0, HOME_METRICS),
-    ...homePeriods(range, dayOf(context)),
-    ...(range === undefined ? {} : { range }),
+    range,
+    period: homePeriod(range, dayOf(context)),
     chosen:
       chosen ||
       JSON.stringify(names.filter((name) => dated.has(name))) !==
@@ -174,7 +186,7 @@ export async function homeOf(context: Context): Promise<HomeMetrics> {
 export const homeMetricRun = defineCommand({
   name: "home.metric.run",
   description:
-    "Reads one metric as its number tile on the home page shows it: its value over the days home.metric.list names, which are the last 7 completed days or the weeks or months the person chose, and over the same length of time before them as the comparison, counted by the date its cube names, with its value on each day of both for the tile's small line, and its change in percent or points with whether that is good or bad. A metric whose cube names no date can't be read this way. On the web server the tile comes from the Home mirror, as Cube answered it at the last refresh, and asOf says how complete that data was.",
+    "Reads one metric as its number tile on the home page shows it: its value over the dates home.metric.list names, and over the period they are compared with if any, counted by the date its cube names, with its value in each day, week or month of both for the tile's small line, and its change in percent or points with whether that is good or bad. A metric whose cube names no date can't be read this way. On the web server the tile comes from the Home mirror, as Cube answered it at the last refresh, and asOf says how complete that data was.",
   input: Type.Object(
     { metric: Type.String({ description: "The metric's name, such as sales.net_revenue." }) },
     { additionalProperties: false },
@@ -187,14 +199,14 @@ export const homeMetricRun = defineCommand({
   agent: false,
   run: async ({ metric }, context) => {
     const range = await context.homeDesks?.metrics.getRange(personOf(context));
-    return readNumber(context, metric, range);
+    return readNumber(context, metric, rangeOf({ range }));
   },
 });
 
 export async function readNumber(
   context: Context,
   metric: string,
-  range: HomeRange | undefined,
+  range: HomeRange,
 ): Promise<{ result: HomeMetricReading; asOf: string | null }> {
   const key = { metric, range, today: dayOf(context).today };
   const mirrored = await context.homeMirror?.get(key);

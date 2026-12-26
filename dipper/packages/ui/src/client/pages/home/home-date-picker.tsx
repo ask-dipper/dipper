@@ -1,29 +1,37 @@
-import { listed, type HomeMetrics, type HomeRange } from "@dipper/core/browser";
+// Home's Dates: an app's date filter over every number on Home (concept/interface.md#home), with
+// the default one click away.
+import {
+  DEFAULT_HOME_RANGE,
+  listed,
+  todayIn,
+  type CalendarResult,
+  type HomeMetrics,
+  type HomeRange,
+} from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
+import { Value } from "typebox/value";
 import { Button } from "../../../vendor/shadcn/button.tsx";
-import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
+import { Popover, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
 import { useAction } from "../../data/action.ts";
+import { DateRule } from "../../inputs/date-range-control.tsx";
+import { formOf, ruleOf } from "../../inputs/date-range.ts";
+import { FilterPopover } from "../../inputs/filter-popover.tsx";
 import { Problem } from "../../states/problem.tsx";
 import { useDesk } from "./desk.ts";
-import { HomeRangeFields, sameRange } from "./home-range-picker.tsx";
 
 interface PickerProps {
   readonly title: string;
   readonly children: ReactNode;
+  readonly calendar: CalendarResult;
   /** What Home shows now. */
   readonly home: HomeMetrics;
   /** Told what Home shows once the person saves a choice or goes back to the default. */
   readonly onChange: (home: HomeMetrics) => void;
 }
 
-export function HomeDatePicker({ home, onChange, title, children }: PickerProps): ReactNode {
+export function HomeDatePicker(props: PickerProps): ReactNode {
+  const { title, children, onChange } = props;
   const [open, setOpen] = useState(false);
-  const {
-    desktop: { bindings },
-  } = useDesk();
-  const ignored = bindings
-    .filter((each) => each.ignored.includes("Dates"))
-    .map((each) => each.title);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -37,67 +45,73 @@ export function HomeDatePicker({ home, onChange, title, children }: PickerProps)
         </Button>
       </PopoverTrigger>
       {open ? (
-        <PopoverContent
-          aria-label="Dates"
-          align="start"
-          side="top"
-          sideOffset={12}
-          className="w-84 max-w-[calc(100vw-1rem)] p-0"
-        >
-          <div className="border-b px-4 py-3 text-caption text-fg-2">
-            <p>{title}</p>
-            {ignored.length > 0 ? <p>These dates don’t affect {listed(ignored)}.</p> : null}
-          </div>
-          <DateForm
-            home={home}
-            onChange={(changed) => {
-              onChange(changed);
-              setOpen(false);
-            }}
-          />
-        </PopoverContent>
+        <DateForm
+          {...props}
+          onChange={(changed) => {
+            onChange(changed);
+            setOpen(false);
+          }}
+        />
       ) : null}
     </Popover>
   );
 }
 
-function DateForm({ home, onChange }: Pick<PickerProps, "home" | "onChange">): ReactNode {
-  const { api, desktop } = useDesk();
+function DateForm({ home, calendar, onChange }: PickerProps): ReactNode {
+  const { api, desktop, now } = useDesk();
   const [expected] = useState({ version: desktop.version, starterVersion: desktop.starterVersion });
-  const [range, setRange] = useState(home.range);
+  const [form, setForm] = useState(() => formOf(home.range));
   const { busy, problem, run } = useAction();
-  const save = (days: HomeRange | undefined): void => {
+  const rule = ruleOf(form);
+  const ignored = desktop.bindings
+    .filter((each) => each.ignored.includes("Dates"))
+    .map((each) => each.title);
+  const save = (range: HomeRange): void => {
     run(async () => {
-      onChange(await api.setHome({ range: days ?? null }, expected));
+      onChange(await api.setHome({ range }, expected));
     });
   };
   return (
-    <>
-      <div className="px-4 py-3">
-        <HomeRangeFields range={range} onChange={setRange} />
-      </div>
-      <Problem text={problem} className="px-4 pb-2 text-caption text-bad" />
-      <div className="flex items-center justify-end gap-2 border-t px-4 py-3">
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={busy || home.range === undefined}
-          onClick={() => {
-            save(undefined);
-          }}
-        >
-          Use default
-        </Button>
-        <Button
-          size="sm"
-          disabled={busy || sameRange(range, home.range)}
-          onClick={() => {
-            save(range);
-          }}
-        >
-          Save
-        </Button>
-      </div>
-    </>
+    <FilterPopover
+      label="Dates"
+      wide={form.operator === "between"}
+      footer={
+        <footer className="flex shrink-0 items-center justify-end gap-2 border-t px-4 py-2.5">
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy || Value.Equal(home.range, DEFAULT_HOME_RANGE)}
+            onClick={() => {
+              save(DEFAULT_HOME_RANGE);
+            }}
+          >
+            Use default
+          </Button>
+          <Button
+            size="sm"
+            disabled={busy || !rule.ok || Value.Equal(rule.value, home.range)}
+            onClick={() => {
+              if (rule.ok) {
+                save(rule.value);
+              }
+            }}
+          >
+            Save
+          </Button>
+        </footer>
+      }
+    >
+      <h2 className="text-body font-semibold">Dates</h2>
+      <DateRule
+        form={form}
+        weekStart={calendar.weekStart}
+        today={todayIn(calendar.timezone, now)}
+        onChange={setForm}
+      />
+      {ignored.length > 0 ? (
+        <p className="text-caption text-fg-2">These dates don’t affect {listed(ignored)}.</p>
+      ) : null}
+      <Problem text={problem} className="text-caption text-bad" />
+    </FilterPopover>
   );
 }

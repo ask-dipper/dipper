@@ -103,7 +103,7 @@ it("keeps each person's choice of Home's metrics as the store in memory does", a
   expect(await playChoices(sqlHomeDesks(sql))).toEqual(await playChoices(memoryHomeDesks()));
 });
 
-it("keeps each person's weeks or months for Home as the store in memory does", async () => {
+it("keeps each person's dates for Home as the store in memory does", async () => {
   const sql = connect();
   await sql.query("TRUNCATE home_desk");
   expect(await playRanges(sqlHomeDesks(sql))).toEqual(await playRanges(memoryHomeDesks()));

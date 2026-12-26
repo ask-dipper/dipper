@@ -8,7 +8,7 @@ import type { Context } from "../../command.ts";
 import { visibleMeta } from "../../cube/request.ts";
 import { CommandError } from "../../errors.ts";
 import { datedMetrics, dayOf, readTile } from "../tile.ts";
-import type { HomeRange } from "../../model/metric-result.ts";
+import { DEFAULT_HOME_RANGE, type HomeRange } from "../../model/metric-result.ts";
 import { daysKey, type HomeMirror } from "./store.ts";
 
 /** What a refresh needs of a context: the client, its Cube, and where choices and tiles live. */
@@ -27,7 +27,7 @@ export interface Refreshed {
 
 interface Tile {
   readonly metric: string;
-  readonly range: HomeRange | undefined;
+  readonly range: HomeRange;
 }
 
 /** The team layout replaces the configured numbers. Arranged desktops keep their own choices. */
@@ -35,7 +35,7 @@ async function tilesInUse(parts: MirrorParts, dated: ReadonlySet<string>): Promi
   const saved = (await parts.homeDesks?.metrics.all()) ?? [];
   const choices = saved.some(({ person }) => person === STARTER)
     ? saved
-    : [...saved, { metrics: parts.homeMetrics ?? [], range: undefined }];
+    : [...saved, { metrics: parts.homeMetrics ?? [], range: DEFAULT_HOME_RANGE }];
   const tiles = new Map<string, Tile>();
   for (const { metrics, range } of choices) {
     for (const metric of metrics.filter((name) => dated.has(name))) {

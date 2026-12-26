@@ -1,7 +1,7 @@
 // What metric.list returns, as schemas with no Node modules, so browser code can parse it too
 // (concept/metrics.md#metrics-page).
 import Type, { type Static } from "typebox";
-import { AppId, Change, DatasetResult, Period } from "@dipper/contracts";
+import { AppId, Change, DatasetResult, DateRangeValue, Dates } from "@dipper/contracts";
 import { BETTER } from "../cube/schema.ts";
 
 /** The icon of a metric whose definition names none: a chart line. */
@@ -172,28 +172,21 @@ export type HomeMetric = Static<typeof HomeMetric>;
 /** A Home metric with the date it is counted by. */
 export type DatedMetric = HomeMetric & { readonly date: string };
 
-/** How many weeks or months before the current one Home's tiles can cover at most. */
-export const HOME_RANGE_MAX = 12;
-
-/** The weeks or months a person chose for their Home's tiles, in place of the last 7 completed days. */
-export const HomeRange = Type.Object(
-  {
-    unit: Type.Enum(["week", "month"], {
-      description: "Whole weeks, which start on the client's week start, or whole months.",
-    }),
-    count: Type.Integer({
-      minimum: 1,
-      maximum: HOME_RANGE_MAX,
-      description: "How many completed weeks or months before the current one.",
-    }),
-    current: Type.Boolean({
-      description:
-        "Whether to add the current week or month so far, through yesterday. It is in progress, so it is compared with the same part of the earlier week or month.",
-    }),
-  },
-  { additionalProperties: false },
-);
+/**
+ * The dates Home's tiles cover: any value an app's date filter takes, where null is all dates, as
+ * it is there (concept/datasets.md#dates).
+ */
+export const HomeRange = Type.Union([DateRangeValue, Type.Null()]);
 export type HomeRange = Static<typeof HomeRange>;
+
+/** What every tile covers until a person chooses: the last 7 completed days, against the 7 before. */
+export const DEFAULT_HOME_RANGE = {
+  operator: "in_last",
+  count: 7,
+  unit: "day",
+  completed: true,
+  compare: "previous_period",
+} as const satisfies DateRangeValue;
 
 /** What home.metric.list returns: the metrics on the person's Home, and the days their tiles cover. */
 export const HomeMetrics = Type.Object({
@@ -201,22 +194,13 @@ export const HomeMetrics = Type.Object({
     maxItems: HOME_METRICS,
     description: "In the order Home shows them.",
   }),
+  range: HomeRange,
   period: Type.Object(
-    { current: Period, previous: Period },
+    { current: Type.Union([Dates, Type.Null()]), previous: Type.Union([Dates, Type.Null()]) },
     {
       description:
-        "The days the tiles cover, and the days they are compared with: the last 7 completed days and the 7 before them, or the person's weeks or months and the same length of time before them.",
+        "The days range covers today, or null for all dates, and the days they are compared with, or null without a comparison.",
     },
-  ),
-  range: Type.Optional(HomeRange),
-  inProgress: Type.Optional(
-    Type.Object(
-      { unit: HomeRange.properties.unit, days: Period, compared: Period },
-      {
-        description:
-          "The current week or month, when the tiles include it and it has a completed day: the days of it they cover so far, and the days of the earlier week or month those are compared with. Its numbers aren't final.",
-      },
-    ),
   ),
   chosen: Type.Boolean({
     description:
@@ -224,7 +208,7 @@ export const HomeMetrics = Type.Object({
   }),
   canChoose: Type.Boolean({
     description:
-      "Whether a choice of metrics or of weeks or months can be kept. It can't where Dipper has no database set.",
+      "Whether a choice of metrics or of dates can be kept. It can't where Dipper has no database set.",
   }),
   canRefresh: Type.Boolean({
     description:
@@ -237,7 +221,7 @@ const TrendValues = Type.Array(Type.Union([Type.Number(), Type.Null()]));
 
 /**
  * A tile as the Home mirror keeps it: the metric's number over each period, as a dataset result, and its
- * value on each day of both, for the tile's small line.
+ * value in each day, week or month of both, for the tile's small line.
  */
 export const HomeMetricResult = Type.Object({
   ...DatasetResult.properties,
@@ -245,7 +229,7 @@ export const HomeMetricResult = Type.Object({
     { current: TrendValues, previous: TrendValues },
     {
       description:
-        "The metric on each day the tile covers, and on each day it is compared with, in day order. Null on a day it has no value.",
+        "The metric on each day, week or month the tile covers, by how long its dates are, and the same for the dates it is compared with, in order. Null where it has no value.",
     },
   ),
 });

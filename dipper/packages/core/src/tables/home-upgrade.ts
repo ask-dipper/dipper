@@ -1,18 +1,39 @@
 // The last change that knows the old Home tables. Import their union once in the schema
 // transaction, using the same grid and ordering as a fresh desktop.
-import Type from "typebox";
+import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { Saved } from "../home/desk-store.ts";
 import { PinnedApp } from "../home/pins.ts";
 import { initialLayout } from "../home/starter.ts";
-import { HOME_METRICS, HomeRange } from "../model/metric-result.ts";
+import { HOME_METRICS, type HomeRange } from "../model/metric-result.ts";
 import { instant, rowsOf, type Queries } from "../db/sql.ts";
+
+/** The weeks or months Home covered before it took any date filter. */
+const Weeks = Type.Object({
+  unit: Type.Enum(["week", "month"]),
+  count: Type.Integer({ minimum: 1 }),
+  current: Type.Boolean(),
+});
+
+/**
+ * The same dates as a filter. No filter means "4 weeks and this one so far", so that becomes the
+ * last 4 weeks through yesterday.
+ */
+function filterOf({ unit, count, current }: Static<typeof Weeks>): HomeRange {
+  return {
+    operator: "in_last",
+    count,
+    unit,
+    ...(current ? {} : { completed: true }),
+    compare: "previous_period",
+  };
+}
 
 const Choices = Type.Object({
   person: Type.String({ minLength: 1 }),
   pins: Type.Array(PinnedApp),
   metrics: Type.Union([Type.Array(Type.String(), { maxItems: HOME_METRICS }), Type.Null()]),
-  period: Type.Union([HomeRange, Type.Null()]),
+  period: Type.Union([Weeks, Type.Null()]),
 });
 
 const OLD_HOME = `WITH people AS (
@@ -46,7 +67,7 @@ export async function importHome(tx: Queries, defaults: HomeDefaults): Promise<v
       layout: initialLayout(pins, metrics ?? starting),
       pins,
       chosen: metrics !== null,
-      ...(period === null ? {} : { range: period }),
+      ...(period === null ? {} : { range: filterOf(period) }),
     };
     if (!Value.Check(Saved, data)) {
       throw new Error(
@@ -54,5 +75,20 @@ export async function importHome(tx: Queries, defaults: HomeDefaults): Promise<v
       );
     }
     await tx.query("INSERT INTO home_desk(person, version, data) VALUES ($1,1,$2)", [person, data]);
+  }
+}
+
+const SavedWeeks = Type.Object({ person: Type.String(), weeks: Weeks });
+
+/** Home's dates became an app's date filter, which always names its operator. */
+export async function filterHomeDates(tx: Queries): Promise<void> {
+  const { rows } = await tx.query(`SELECT person, data->'range' AS weeks FROM home_desk
+    WHERE jsonb_typeof(data->'range') = 'object' AND NOT data->'range' ? 'operator' FOR UPDATE`);
+  for (const { person, weeks } of rowsOf(SavedWeeks, rows)) {
+    await tx.query(
+      `UPDATE home_desk SET data = jsonb_set(data, '{range}', $2::jsonb), version = version + 1
+        WHERE person = $1`,
+      [person, JSON.stringify(filterOf(weeks))],
+    );
   }
 }

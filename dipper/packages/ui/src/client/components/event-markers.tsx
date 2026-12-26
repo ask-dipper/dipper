@@ -9,6 +9,7 @@ import {
   type DatasetResult,
   type Event,
   type EventType,
+  periodLabel,
 } from "@dipper/core/browser";
 import {
   BadgeDollarSign,
@@ -34,7 +35,6 @@ import {
 } from "@dipper/charts";
 import { useReducedMotion } from "../motion.ts";
 import { eventMarks, type Dated } from "../data/event-marks.ts";
-import { periodLabel } from "../data/periods.ts";
 import { sourced } from "./layer-marks.tsx";
 
 /** Each marker's diameter, in pixels. */

@@ -1,11 +1,10 @@
 // "Is" and "Is not": the chosen periods as removable chips, over a calendar of days or weeks or a
 // grid of months, quarters, or years, from Quilt's DatePeriodPicker.
-import { startOf } from "@dipper/core/browser";
+import { startOf, cellLabel, periodName } from "@dipper/core/browser";
 import { ChevronLeftIcon, ChevronRightIcon, XIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { Calendar } from "../../vendor/shadcn/calendar.tsx";
-import { cellLabel, periodName } from "./date-range-text.ts";
 import { calendarOf, UnitChoice, type FieldsProps } from "./date-range-fields.tsx";
 import { localDateOf, dayOf, gridCells, toggled } from "./date-range.ts";
 

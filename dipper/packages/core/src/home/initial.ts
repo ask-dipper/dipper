@@ -1,10 +1,11 @@
 // Build a desktop without writing on a read. Pre-existing personal choices take precedence
 // over a new team starter. A person who has arranged their own Home owns a snapshot.
+import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { personOf } from "../access/person.ts";
 import { CommandError } from "../errors.ts";
 import { kept } from "../kept.ts";
-import type { HomeRange } from "../model/metric-result.ts";
+import { DEFAULT_HOME_RANGE, type HomeRange } from "../model/metric-result.ts";
 import { STARTER, type Saved } from "./desk-store.ts";
 import { initialLayout } from "./starter.ts";
 import { addTile, homeTileAt } from "./grid.ts";
@@ -97,9 +98,10 @@ export function stale(): never {
   );
 }
 
-export function withRange(data: Saved, range: HomeRange | null): Saved {
+/** The default isn't saved, so whoever goes back to it is on it like someone who never chose. */
+export function withRange(data: Saved, range: HomeRange): Saved {
   const { range: previous, ...rest } = data;
-  return range === null ? rest : { ...rest, range };
+  return Value.Equal(range, DEFAULT_HOME_RANGE) ? rest : { ...rest, range };
 }
 
 export async function saveHome(context: Context, version: number, data: Saved): Promise<void> {

@@ -10,9 +10,11 @@ import { contextFor } from "../context.ts";
 import { readClientConfig } from "../client-config/file.ts";
 import { refreshHomeMirror, refreshIsDue } from "../home/mirror/refresh.ts";
 import type { HomeMirror } from "../home/mirror/store.ts";
+import { DEFAULT_HOME_RANGE, type HomeRange } from "../model/metric-result.ts";
 import { runCommand } from "../registry.ts";
 import { duckdbMirror } from "../home/mirror/duckdb.ts";
-import { dayOf } from "../home/tile.ts";
+import { addDays, startOf } from "../dates/calendar.ts";
+import { dayOf, readTile } from "../home/tile.ts";
 import { memoryHomeDesks } from "../home/desk-store.ts";
 import { initialLayout } from "../home/starter.ts";
 
@@ -49,7 +51,13 @@ describe("the Home mirror against Cube", () => {
       layout: initialLayout([], context.homeMetrics ?? []),
       pins: [],
       chosen: false,
-      range: { unit: "week", count: 4, current: false },
+      range: {
+        operator: "in_last",
+        unit: "week",
+        count: 4,
+        completed: true,
+        compare: "previous_period",
+      },
     });
     const refreshed = await refreshHomeMirror({ ...context, homeDesks, homeMirror });
     // Four metrics over the last 7 completed days, and again over Priya's 4 weeks.
@@ -80,12 +88,52 @@ it("refreshes the team's starting numbers instead of the configured defaults, pl
   const layout = initialLayout([], ["orders.count"]);
   const arranged = memoryHomeDesks();
   await arranged.save("", 0, { layout, pins: [], chosen: false });
-  const range = { unit: "week", count: 3, current: false } as const;
+  const range = {
+    operator: "in_last",
+    unit: "week",
+    count: 3,
+    completed: true,
+    compare: "previous_period",
+  } as const;
   await arranged.save("sam@acme.com", 0, { layout, pins: [], chosen: true, range });
   const refreshed = await refreshHomeMirror({ ...context, homeDesks: arranged, homeMirror });
   expect(refreshed).toEqual({ tiles: 2, failed: 0 });
-  for (const days of [undefined, range]) {
+  for (const days of [DEFAULT_HOME_RANGE, range]) {
     const key = { metric: "orders.count", range: days, today: dayOf(context).today };
     expect(await homeMirror.get(key)).toBeDefined();
+  }
+});
+
+it("reads a tile over every kind of date filter, and compares where the filter can", async () => {
+  const context = await contextFor(config, "sam@acme.com", {
+    name: "cli",
+    via: "process",
+    scope: "write",
+  });
+  const compare = "previous_period";
+  const day = addDays(dayOf(context).today, -40);
+  const compared: HomeRange[] = [
+    { operator: "in_last", count: 90, unit: "day", compare },
+    { operator: "in_last", count: 2, unit: "quarter", completed: true, compare },
+    { operator: "between", start: day, end: addDays(day, 9), compare: "same_period_last_year" },
+    { operator: "is", unit: "month", values: [startOf(day, "month", "monday")], compare },
+    { operator: "on", date: day, compare: "same_weekdays_last_year" },
+  ];
+  const alone: HomeRange[] = [
+    null,
+    { operator: "in_last", count: 7, unit: "day" },
+    { operator: "in_current", unit: "year" },
+    { operator: "not_in_last", count: 1, unit: "month", compare },
+    { operator: "on_or_after", date: day, compare },
+    { operator: "before", date: day },
+    { operator: "is_not", unit: "year", values: ["2020-01-01"] },
+    { operator: "is_not_null" },
+  ];
+  for (const range of [...compared, ...alone]) {
+    const { result } = await readTile(context, "orders.count", range);
+    expect(result.current.rows).toHaveLength(1);
+    expect(result.trend.current.length).toBeGreaterThan(0);
+    expect(result.trend.current.length).toBeLessThanOrEqual(100);
+    expect(result.comparison !== null).toBe(compared.includes(range));
   }
 });

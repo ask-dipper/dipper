@@ -1,23 +1,21 @@
 // One of Home's number tiles, read from Cube (concept/interface.md#home): the metric's number over
-// the days the tile covers and the days before, and its value on each of those days.
+// the dates the tile covers and those it is compared with, and the small line over the same dates.
 import { checkApp } from "../apps/check.ts";
 import type { DatasetResult, App } from "@dipper/contracts";
-import { runDataset } from "../apps/run.ts";
+import { runDataset, runSparkline } from "../apps/run.ts";
 import type { Context } from "../command.ts";
 import { loadMeta, type Meta } from "../cube/client.ts";
 import { afterCoverage, coverageOf } from "../query/coverage.ts";
 import { modelGroups } from "../cube/request.ts";
 import { todayIn } from "../dates/calendar.ts";
-import type { DateRangeValue } from "../dates/expression.ts";
 import { CommandError } from "../errors.ts";
 import type { MirroredTile } from "./mirror/store.ts";
-import { homeDates, type HomeDay } from "./range.ts";
+import type { HomeDay } from "./range.ts";
 import { metricDescriptions } from "../model/metric-list.ts";
 import { canBeOnHome, type DatedMetric, type HomeRange } from "../model/metric-result.ts";
 
-/** The names of a tile's datasets, its number and that number day by day, and of the input that holds its days. */
+/** The names of a tile's dataset and of the input that holds its days. */
 const METRIC = "metric";
-const DAILY = "daily";
 const DAYS = "days";
 
 /** The model's metrics that can be on Home. */
@@ -52,32 +50,31 @@ export const dayOf = (context: Context): HomeDay => ({
 });
 
 /**
- * Reads the metric's tile from Cube as the context's person, over the last 7 completed days or
- * the range. Cube refuses a metric the person's groups can't query.
+ * Reads the metric's tile from Cube as the context's person, over the dates. Cube refuses a metric the person's groups can't query.
  */
 export async function readTile(
   context: Context,
   metric: string,
-  range: HomeRange | undefined,
+  range: HomeRange,
 ): Promise<MirroredTile> {
   const date = await dateOf(context, metric);
-  const app = tileApp({ metric, date, days: homeDates(range, dayOf(context)) }, context);
+  const app = tileApp({ metric, date, days: range }, context);
   // Read before the data, so the data is at least as complete.
   const asOf = await coverageOf(context, [metric, date]);
-  // The days can't be added up into the number, as for a rate, so each is read on its own.
+  // The line's points can't be added up into the number, as for a rate, so each is read on its own.
   const read = afterCoverage(context, asOf);
-  const [result, days] = await Promise.all([
+  const [result, line] = await Promise.all([
     runDataset(read.context, { app, dataset: METRIC, inputs: {} }),
-    runDataset(read.context, { app, dataset: DAILY, inputs: {} }),
+    runSparkline(read.context, { app, dataset: METRIC, inputs: {} }),
   ]);
   const trend = {
-    current: valuesOf(days.current.rows, metric),
-    previous: valuesOf(days.comparison?.rows ?? [], metric),
+    current: valuesOf(line.current.rows, metric),
+    previous: valuesOf(line.comparison?.rows ?? [], metric),
   };
   return { result: { ...result, trend }, asOf: read.asOf, date };
 }
 
-/** The metric in each row, in the rows' order, which is the days'. */
+/** The metric in each row, in the rows' order, which is the dates'. */
 function valuesOf(rows: DatasetResult["current"]["rows"], metric: string): (number | null)[] {
   return rows.map((row) => {
     const value = row[metric];
@@ -106,27 +103,21 @@ interface TileOf {
   readonly metric: string;
   /** The date the metric is counted by. */
   readonly date: string;
-  /** The days the tile covers, with the days it is compared with. */
-  readonly days: DateRangeValue;
+  /** The dates the tile covers, with what they are compared with. */
+  readonly days: HomeRange;
 }
 
-/** The tile as an app of one number over the days and day by day, checked as an app file is. */
+/** The tile as an app of one number over the dates, checked as an app file is. */
 function tileApp({ metric, date, days }: TileOf, context: Context): App {
-  const dateRange = `$${DAYS}`;
   const checked = checkApp(
     {
       id: "home",
       title: "Home",
-      inputs: { [DAYS]: { type: "date_range", default: days } },
+      inputs: { [DAYS]: { type: "date_range", ...(days === null ? {} : { default: days }) } },
       datasets: {
         [METRIC]: {
           measures: [metric],
-          timeDimension: { dimension: date, dateRange },
-          compare: true,
-        },
-        [DAILY]: {
-          measures: [metric],
-          timeDimension: { dimension: date, granularity: "day", dateRange },
+          timeDimension: { dimension: date, dateRange: `$${DAYS}` },
           compare: true,
         },
       },
@@ -135,7 +126,11 @@ function tileApp({ metric, date, days }: TileOf, context: Context): App {
     context.weekStart,
   );
   if (!checked.ok) {
-    throw new Error(`Home's tile for ${metric} isn't a valid app: ${checked.problems.join(" ")}`);
+    // Such as a chosen week that no longer starts on the client's first day of the week.
+    throw new CommandError(
+      "invalid_input",
+      `Home can't read ${metric} over its dates: ${checked.problems.join(" ")}`,
+    );
   }
   return checked.app;
 }
