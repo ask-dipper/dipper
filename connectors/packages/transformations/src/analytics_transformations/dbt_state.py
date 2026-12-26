@@ -19,10 +19,14 @@ per namespace (ADR 0079). Two runs read them:
   them, and the toolkit staging that build left out, reading everything else
   from the namespace the build wrote.
 
+A build that wrote every relation and failed only data tests is kept too, with
+those tests, for checks alone: a check whose draft reads nothing they tested
+need not fail on them (ADR 0110). The next build still builds everything.
+
 A run whose settings (``dbt_settings``) differ from the kept ones reads no
 kept build, as when none is kept: it builds everything. A build forgets the
-kept build before it writes, so a failed build leaves none, and a check that
-a build overlapped builds everything again. The kept files hold no secret and
+kept build before it writes, so any other failed build leaves none, and a check
+that a build overlapped builds everything again. The kept files hold no secret and
 no row of data: the manifest is the one dbt parsed before the build, without
 the SQL it compiled.
 """
@@ -80,7 +84,9 @@ class KeptBuild:
     is the load mark that build read for each source, ``day`` the date
     in the reporting time zone when it read them, and ``unit_tests`` what
     each of its unit tests said (ADR 0086). Only a build in the same namespace
-    compares where data tests write their failures (ADR 0093)."""
+    compares where data tests write their failures (ADR 0093).
+    ``failed_tests`` are the data tests that build failed; only a check reads
+    a build with any (ADR 0110)."""
 
     folder: Path
     skipped: tuple[str, ...]
@@ -91,6 +97,7 @@ class KeptBuild:
     day: str = ""
     unit_tests: Mapping[str, object] = field(default_factory=dict[str, object])
     failure_tables: Mapping[str, str] = field(default_factory=dict[str, str])
+    failed_tests: tuple[str, ...] = ()
 
 
 def _folder(env: Mapping[str, str], namespace: str) -> Path | None:
@@ -129,14 +136,18 @@ def _unbuilt(manifest: object, done: Iterable[str]) -> list[str]:
 
 
 def keep(
-    env: Mapping[str, str], where: Where, skipped: Unloaded, done: Iterable[str]
+    env: Mapping[str, str],
+    where: Where,
+    skipped: Unloaded,
+    done: Iterable[str],
+    failed_tests: Iterable[str] = (),
 ) -> None:
     """Keep the build in ``where.target`` as ``where.namespace``'s last
     successful one, unless a default selector chose what it built or a
     relation is neither in ``done``, what it built or left in place, nor in
     ``skipped``, as when a dbt setting left it out. Its manifest is the one
     ``parse_build`` kept, without the SQL dbt compiled, which can hold what a
-    query returned."""
+    query returned. ``failed_tests`` are the data tests the build failed."""
     folder = _folder(env, where.namespace)
     parsed = where.target / PARSED_MANIFEST
     manifest = read_json(parsed)
@@ -153,6 +164,7 @@ def keep(
         # When the build read the marks: one that ends on the next day is
         # still that day's, so the next day's first build builds every table.
         "day": skipped.day,
+        "failed_tests": sorted(failed_tests),
     }
     _replace(parsed, folder / MANIFEST)
     record = where.target / BUILD
@@ -214,6 +226,7 @@ def last_build(
         day,
         unit_tests,
         failure_tables(manifest),
+        tuple(map(text, sequence(built.get("failed_tests") or []))),
     )
 
 
@@ -300,6 +313,25 @@ def descendants(manifest: object, ids: Iterable[str]) -> set[str]:
             seen.add(id_)
             queue += map(text, sequence(children.get(id_) or []))
     return seen
+
+
+def reads_failed(manifest: object, kept: KeptBuild, modified: Iterable[str]) -> bool:
+    """Whether a node in ``modified``, or one it reads, directly or through
+    others, is read by a data test that ``kept`` failed."""
+    nodes = _nodes(manifest)
+    tested_nodes = {
+        id_
+        for test in kept.failed_tests
+        for id_ in depends_on(nodes.get(test, {}), "nodes")
+    }
+    parents = mapping(mapping(manifest).get("parent_map") or {})
+    queue, seen = list(modified), set[str]()
+    while queue:
+        id_ = queue.pop()
+        if id_ not in seen:
+            seen.add(id_)
+            queue += map(text, sequence(parents.get(id_) or []))
+    return bool(tested_nodes & seen)
 
 
 def depends_on(node: object, kind: str) -> list[str]:

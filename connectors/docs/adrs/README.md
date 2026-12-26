@@ -120,6 +120,7 @@ rules for implementing those choices.
 | 0107 | [Declare each raw column once](0107-declare-each-raw-column-once.md) | Accepted under the owner's request of 2026-12-25 to cut code that costs upkeep and adds little |
 | 0108 | [Let a client's pipes only read](0108-let-a-clients-pipes-only-read.md) | Accepted |
 | 0109 | [Leave sending data out to Dipper](0109-leave-sending-data-out-to-dipper.md) | Accepted |
+| 0110 | [Check a draft beside failed tests it does not read](0110-check-a-draft-beside-failed-tests-it-does-not-read.md) | Accepted |
 
 ## Convention
 

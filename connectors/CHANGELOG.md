@@ -14,6 +14,12 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Fix: a data test that fails on one table no longer fails the check of every
+  dbt draft. A draft that reads nothing the test covers can now pass and be
+  published. Builds still report the failure until the data is fixed
+  ([ADR 0110](docs/adrs/0110-check-a-draft-beside-failed-tests-it-does-not-read.md)).
+  No upgrade step.
+
 - Dagster's Postgres and webserver are checked every 30 seconds once they run,
   not every 5 and 10, so a quiet stack uses less CPU. No upgrade step.
 
