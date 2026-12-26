@@ -1,5 +1,6 @@
 """One real BigQuery dialect query against fake responses, loaded into DuckDB."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -9,11 +10,13 @@ import pytest
 from analytics_client_config import Refresh, SqlFilter, SqlSnapshot
 from dlt.common.pipeline import LoadInfo
 from dlt.pipeline.exceptions import PipelineStepFailed
+from dlt.pipeline.pipeline import Pipeline
 from google.auth.credentials import AnonymousCredentials
 from google.cloud import bigquery
 from google.oauth2 import service_account
 
 from analytics_ingestion.kit import coverage, partitioned, sql, windowed
+from analytics_ingestion.kit.capture import CaptureMismatch, verify_capture
 from analytics_ingestion.kit.writes import Writes
 from tests.bigquery_fakes import CONNECTION, environment, goodday, raw_file
 from tests.duckdb_reads import raw_rows
@@ -133,20 +136,88 @@ def test_only_selected_guarded_tables_need_evidence(
     assert result.queries == 1
 
 
-def test_only_a_proven_package_can_publish_a_tick(
-    result: Result, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+@pytest.fixture
+def tick(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> tuple[dg.JobDefinition, list[datetime]]:
     for name, value in environment(tmp_path).items():
         monkeypatch.setenv(name, value)
-    monkeypatch.setattr(partitioned, "RETRY", dg.RetryPolicy(max_retries=0))
+    monkeypatch.setattr(partitioned, "RETRY", dg.RetryPolicy(max_retries=2))
     plan = partitioned.Plan(None, JOB, Refresh("daily"))
     job = partitioned.capture_by_day("UTC", _source(), plan).resolve_job_def(JOB)
+    assert job.tags["dagster/retry_on_asset_or_op_failure"] == "false"
     published: list[datetime] = []
 
     def publish(_pipeline: object, _name: str, claim: datetime) -> None:
         published.append(claim)
 
     monkeypatch.setattr(coverage, "publish", publish)
+    return job, published
+
+
+@pytest.mark.parametrize(
+    "change", ["_snapshot_at = '2026-01-01'", "_dlt_load_id = 'earlier'"]
+)
+def test_damaged_capture_stops_without_retry(
+    result: Result,
+    tick: tuple[dg.JobDefinition, list[datetime]],
+    monkeypatch: pytest.MonkeyPatch,
+    change: str,
+) -> None:
+    job, published = tick
+    write = Writes.run
+
+    def damage_once(writes: Writes, data: object) -> LoadInfo:
+        info = write(writes, data)
+        if result.queries == 1:
+            with writes.pipeline.sql_client() as client:
+                _ = client.execute_sql(
+                    f"update raw_bigquery_goodday.events set {change} where id = 1"
+                )
+        return info
+
+    monkeypatch.setattr(Writes, "run", damage_once)
+    with dg.instance_for_test() as instance:
+        run = job.execute_in_process(
+            instance=instance, tags=scheduled(END), raise_on_error=False
+        )
+    assert not run.success
+    assert result.queries == 1
+    assert not published and not run.get_asset_materialization_events()
+    [event] = [e for e in run.all_events if e.is_step_failure]
+    failure = event.step_failure_data.user_failure_data
+    assert failure and "repair" in (failure.description or "")
+
+
+def test_missing_package_evidence_needs_repair(tmp_path: Path) -> None:
+    source = _source()
+    pipeline = windowed.pipeline(source.name, environment(tmp_path))
+    with pytest.raises(CaptureMismatch, match="repair"):
+        verify_capture(pipeline, source.table("events"), (END, 2), [])
+
+
+def test_extraction_and_transport_still_retry(
+    result: Result,
+    tick: tuple[dg.JobDefinition, list[datetime]],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    job, published = tick
+    disconnect = False
+
+    def disconnected(
+        pipeline: Pipeline,
+        table: windowed.Table,
+        capture: tuple[datetime, int],
+        ids: Sequence[str],
+    ) -> None:
+        nonlocal disconnect
+        if disconnect:
+            disconnect = False
+            raise ConnectionError("lost connection")
+        verify_capture(pipeline, table, capture, ids)
+
+    monkeypatch.setattr(windowed, "verify_capture", disconnected)
     with dg.instance_for_test() as instance:
 
         def run() -> bool:
@@ -157,26 +228,11 @@ def test_only_a_proven_package_can_publish_a_tick(
         assert run()
         result.size = "3"
         assert not run()
+        assert result.queries == 4
+        assert published == [END]
         assert _rows(tmp_path) == [(END, 1), (END, 2)]
         result.size = "2"
-        write = Writes.run
-        damaged: list[str] = []
-
-        def damage(writes: Writes, data: object) -> LoadInfo:
-            info = write(writes, data)
-            with writes.pipeline.sql_client() as client:
-                _ = client.execute_sql(
-                    f"update raw_bigquery_goodday.events set {change} where id = 1"
-                )
-            damaged.append(change)
-            return info
-
-        with monkeypatch.context() as patch:
-            patch.setattr(Writes, "run", damage)
-            for change in ["_dlt_load_id = 'earlier'", "_snapshot_at = '2026-01-01'"]:
-                assert not run()
-                assert damaged[-1] == change
-                assert published == [END]
+        disconnect = True
         assert run()
         assert published == [END, END]
-        assert result.queries == 5
+        assert result.queries == 6

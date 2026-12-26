@@ -52,9 +52,11 @@ before the load can replace a previous capture.
 After the write, the destination must have exactly that many rows at
 `_snapshot_at`, all from the successful load package, with no rows from that
 package at another instant in this table. Failure here stops success and
-coverage publication but cannot roll back the write. Check the destination
-before retrying. Neither check establishes that upstream data is current,
-visible in full or unique.
+coverage publication but cannot roll back the write. Missing or mismatched
+evidence stops automatic retries. Inspect the capture and the reported load
+IDs across all timestamps and repair misplaced rows before retrying.
+A connection error while checking, or a failed extraction, can still retry.
+Neither check establishes that upstream data is current, visible in full or unique.
 
 Before choosing `primary_key`, [check the source rows](../sql-keys.md) across
 windows. The job `bigquery_key_check` counts how often a candidate key repeats in a

@@ -97,6 +97,7 @@ from analytics_client_config.run_tags import API_BUDGET, READ_FROM
 
 from analytics_ingestion.client import ClientConfig
 from analytics_ingestion.kit import coverage, incremental, windowed
+from analytics_ingestion.kit.capture import CaptureMismatch
 from analytics_ingestion.kit.dagster import (
     dataset_tag,
     job_tags,
@@ -131,7 +132,7 @@ from analytics_ingestion.kit.windowed import (
     pipeline,
 )
 
-# A failed window or snapshot reads the same again, so retrying it is safe.
+# Retry transient failures. stoppable_load excludes unsafe replays.
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 RETRY = dg.RetryPolicy(max_retries=2, delay=30, backoff=dg.Backoff.EXPONENTIAL)
 # The run tag of a run of one day.
@@ -324,10 +325,12 @@ def snapshot_assets(
 def stoppable_load(
     source: WindowedSource, window: tuple[datetime, datetime], tables: list[str]
 ) -> Metadata:
-    """``load``, failing for good when its run is stopped or a key listing would
-    delete a whole table: a retry only reads it all again."""
+    """Stop on cancellation, unsafe pruning or a suspect committed capture.
+    A new package could hide rows written at the wrong instant."""
     try:
         return load(source, os.environ, window, tables)
+    except CaptureMismatch as error:
+        raise dg.Failure(str(error), allow_retries=False) from None
     except PruneRefused as error:
         raise dg.Failure(str(error), error.facts, allow_retries=False) from None
     except Explained as error:

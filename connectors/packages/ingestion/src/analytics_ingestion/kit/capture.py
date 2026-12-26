@@ -8,6 +8,19 @@ from dlt.pipeline.pipeline import Pipeline
 from analytics_ingestion.kit.tables import Table
 
 
+class CaptureMismatch(ValueError):
+    """A committed write needs inspection before a fresh package can mask it."""
+
+    def __init__(self, table: Table, end: datetime, load_ids: Sequence[str]) -> None:
+        packages = ", ".join(load_ids) or "unknown"
+        super().__init__(
+            f"{table.name}: cannot verify stored snapshot size or load at "
+            f"{end.isoformat()} (load IDs: {packages}). The write committed. "
+            "Inspect the capture and all rows from these loads, including other "
+            "timestamps. Check for misplaced rows and repair the data before retrying."
+        )
+
+
 def verify_capture(
     pipeline: Pipeline,
     table: Table,
@@ -17,7 +30,7 @@ def verify_capture(
     """The package and the stamp must identify exactly the same rows."""
     end, expected = capture
     if not load_ids or not table.snapshot_field or expected <= 0:
-        raise ValueError(f"{table.name}: missing snapshot size or load evidence")
+        raise CaptureMismatch(table, end, load_ids)
     named = pipeline.default_schema.naming.normalize_identifier
     with pipeline.sql_client() as client:
         relation = client.make_qualified_table_name(named(table.name))
@@ -34,6 +47,4 @@ def verify_capture(
             *load_ids,
         )
         if not rows or tuple(rows[0]) != (expected, expected):
-            raise ValueError(
-                f"{table.name}: stored snapshot size or load does not match"
-            )
+            raise CaptureMismatch(table, end, load_ids)
