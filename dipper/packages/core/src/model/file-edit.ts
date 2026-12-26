@@ -24,6 +24,8 @@ export interface FileDraft {
 export interface FilePlan {
   readonly name: string;
   readonly file: string;
+  /** The file as it is published. */
+  readonly before: string;
   readonly text: string;
   /** The published file, and whatever else the draft was checked against. */
   readonly checkedInputs: string;
@@ -96,7 +98,7 @@ export async function editFileDraft<D extends FileDraft, P extends FilePlan>(
 }
 
 interface Steps {
-  /** What the preview returns: what the draft tells, and its version. */
+  /** What the preview returns: what the draft tells, its version, and the file now and as drafted. */
   readonly Previewed: TSchema;
   readonly Told: TSchema;
   /** The commit's message for a draft kept by this name. */
@@ -117,7 +119,10 @@ export function fileEditSteps<D extends FileDraft, P extends FilePlan>(
         const planned = await plan(context, kept.definition);
         await check(context, planned);
         const shown = await kind.previewed?.(context, planned);
-        return { ...toldOf(planned), ...shown, version: kept.version };
+        const { file, before, text } = planned;
+        // Last, so what the draft moves is read before two copies of a long file.
+        const files = [{ file, before, text }];
+        return { ...toldOf(planned), ...shown, version: kept.version, files };
       },
     },
     publish: {

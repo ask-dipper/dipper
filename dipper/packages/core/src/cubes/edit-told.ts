@@ -36,31 +36,60 @@ const Side = Type.Object({
   byMonth: Type.Union([QueryResult, Type.Null()]),
 });
 
-/** One cube's changed metrics, as they are now and as the draft makes them. */
+/** One cube's metrics the draft moves, as they are now and as the draft makes them. */
 export const ChangedNumbers = Type.Object({
   cube: Type.String({ description: "The cube whose metrics these are." }),
+  change: Type.Enum(["changed", "reached", "added", "removed"], {
+    description:
+      "Why these are here: the draft changes them, adds them, or removes them, or it reaches them, by changing something they read, such as the cube's SQL, its date, or another metric. One it reaches may stay the same.",
+  }),
+  segment: Type.Optional(
+    Type.String({
+      description:
+        "The segment the draft changes, reaches, adds, or removes, where these numbers are a metric over only the rows it keeps.",
+    }),
+  ),
   metrics: Type.Array(Type.String(), {
-    description: "The changed metrics by their names in queries, such as orders.count.",
+    description: "The metrics by their names in queries, such as orders.count.",
   }),
   days: Type.Optional(Span),
   months: Type.Optional(Span),
   before: Type.Union([Side, Type.Null()], {
     description:
-      "The metrics as the published model has them. Null when Cube can't run them as they are now.",
+      "As the published model has them. Null for one the draft adds, and when Cube can't run them as they are now, which noNumbers says.",
   }),
-  after: Side,
+  after: Type.Union([Side, Type.Null()], {
+    description:
+      "As the draft makes them. Null for one the draft removes, and when Cube can't run them as drafted, which noNumbers says.",
+  }),
 });
 export type ChangedNumbers = Static<typeof ChangedNumbers>;
 
-/** What the draft's preview returns: what it tells, the numbers it moves, and the draft's version. */
+/** The file a draft changes, whole, as it is and as publishing would write it. */
+const DraftedFiles = Type.Array(
+  Type.Object({
+    file: Type.String({ description: "The file's path in the client repo." }),
+    before: Type.String({ description: "Its text now." }),
+    text: Type.String({ description: "Its text as publishing would write it." }),
+  }),
+  {
+    description:
+      "The one file the draft changes, now and as drafted. An AI model reads a long one as diff in place of before and text: only its changed lines, marked - and +.",
+  },
+);
+
+/** What the draft's preview returns: what it tells, the numbers it moves, the file, and the draft's version. */
 export const CubeEditPreviewResult = Type.Object({
   ...CubeEditResult.properties,
-  numbers: Type.Optional(
-    Type.Array(ChangedNumbers, {
-      description:
-        "For each cube, the metrics whose own definition the draft changes, before and after: total is one row over the last 30 completed days (days), or over all time for a cube with no date, and byMonth is one row per month over the last 12 completed months (months), or null for a cube with no date. Left out when the draft changes no metric, and for a metric the person's groups can't query both now and as drafted. A new or removed metric has no pair, and a metric the draft moves another way, such as through the cube's SQL or a metric it reads, isn't shown.",
-    }),
-  ),
+  numbers: Type.Array(ChangedNumbers, {
+    description:
+      "What the draft moves, before and after, only as the person's own groups can query it: total is one row over the last 30 completed days (days), or over all time for a cube with no date, and byMonth is one row per month over the last 12 completed months (months), or null for a cube with no date. Empty when nothing the draft changes has numbers.",
+  }),
+  noNumbers: Type.Array(Type.String(), {
+    description:
+      "What the draft changes that numbers leaves out, and why, such as a dimension, a new title, or a metric the person can't query. Tell the person, and never fill in a number for one.",
+  }),
+  files: DraftedFiles,
 });
 export type CubeEditPreviewResult = Static<typeof CubeEditPreviewResult>;
 
@@ -73,4 +102,11 @@ export const ViewEditTold = toldSchema({
   uses: "What uses each view the draft changes: apps, hubs, skills, functions, settings, drafts, alerts, and people's Home. Publishing changes what each shows, so tell the person first.",
   warnings:
     "What the draft changes that Dipper doesn't block and the person should decide on: which groups would see more or less of a view, and changes outside the view. Tell the person each one before publishing.",
+});
+
+/** What a view's preview returns: what the draft tells, its version, and the file. No data values. */
+export const ViewEditPreviewResult = Type.Object({
+  ...ViewEditTold.properties,
+  version: Version,
+  files: DraftedFiles,
 });
