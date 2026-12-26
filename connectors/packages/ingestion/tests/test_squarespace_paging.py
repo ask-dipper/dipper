@@ -31,6 +31,48 @@ def product(key: str, modified: str = "2026-11-17T20:32:48.132Z") -> Record:
     }
 
 
+def order(key: str, state: str, modified: str = "2026-11-18T10:00:00.000Z") -> Record:
+    return {
+        "id": key,
+        "createdOn": modified,
+        "modifiedOn": modified,
+        "paymentState": state,
+        "lineItems": [{"id": f"{key}-line"}],
+    }
+
+
+def test_orders_in_states_a_cursor_cannot_hold_all_load_once(
+    tmp_path: Path, throttled_adapter: ThrottledAdapter
+) -> None:
+    states = ("PARTIALLY_PAID", "REFUND_PENDING", "REFUND_FAILED")
+    unpaged = [
+        order(f"u{hour}", states[hour % 3], f"2026-11-18T{hour:02}:00:00.000Z")
+        for hour in range(8, 20)
+    ]
+    paged = [order(f"p{number}", "PAID") for number in range(5)]
+    _ = FakeSquarespace(result=[*paged, *unpaged]).install(throttled_adapter)
+
+    report = load(SQUARESPACE, write_settings(tmp_path), (START, END), ["orders"])
+
+    assert report["orders_rows"] == 17
+    assert rows(
+        tmp_path,
+        "select count(*), count(distinct o.id), count(distinct payment_state)"
+        " from raw_squarespace.orders o"
+        " join raw_squarespace.orders__line_items l on l._dlt_parent_id = o._dlt_id",
+    ) == [(17, 17, 4)]
+
+
+def test_more_orders_at_one_second_than_a_page_holds_fail_the_load(
+    tmp_path: Path, throttled_adapter: ThrottledAdapter
+) -> None:
+    tied = [order(f"u{number}", "PARTIALLY_PAID") for number in range(3)]
+    _ = FakeSquarespace(result=list(tied)).install(throttled_adapter)
+
+    with pytest.raises(PipelineStepFailed, match="more orders than one page"):
+        _ = load(SQUARESPACE, write_settings(tmp_path), (START, END), ["orders"])
+
+
 @pytest.mark.parametrize(
     "turns",
     [

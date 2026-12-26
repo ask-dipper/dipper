@@ -14,6 +14,10 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Squarespace orders that are partly paid, or whose refund is pending or failed,
+  now load. Until now they were missing until they left that state.
+  Upgrade step: none. To add past ones, load the days they last changed again.
+
 - Breaking: ingestion and transformations each run one Python server.
   A settings change briefly restarts the affected server. A plain Dagster
   reload can keep old definitions. Upgrade step: update Dipper or any tool
