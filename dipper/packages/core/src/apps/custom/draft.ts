@@ -35,7 +35,12 @@ import { appCan, canSee, mustEdit, mustRestore } from "../permissions.ts";
 import { packageChecks } from "./package-checks.ts";
 import { parseTablesIn, reviewCustomApp } from "./check.ts";
 import { editedFiles } from "./edit-files.ts";
-import { customFilesHash, customTreeAt, readCustomFiles } from "./files.ts";
+import {
+  customFilesHash,
+  customTreeAt,
+  readCustomFiles,
+  type CustomTreeSnapshot,
+} from "./files.ts";
 import type { CreateCustomInput, EditCustomInput } from "./input.ts";
 import { mustAcknowledge, savedChecks, withSavedProblems } from "./saved-checks.ts";
 import type { CustomCheckResult, CustomPackageView } from "./schema.ts";
@@ -672,6 +677,17 @@ export async function discardCustomDraft(
   });
 }
 
+function tablesToRestore(files: Readonly<Record<string, string>>, version: string) {
+  const { tables, problems } = parseTablesIn(files);
+  if (problems.length > 0) {
+    throw new CommandError(
+      "invalid_input",
+      `Cannot restore the app safely. Check the table definitions in ${version}: ${problems.join(" ")}`,
+    );
+  }
+  return tables;
+}
+
 function buildRestoredFiles(
   snapshotFiles: Readonly<Record<string, string>>,
   tables: Readonly<Record<string, unknown>>,
@@ -690,17 +706,18 @@ function prepareRestoredPackage(
   id: string,
   commit: string,
   opened: OpenedCustom,
-  snapshot: { readonly appYaml: string; readonly files: Record<string, string> },
+  snapshot: CustomTreeSnapshot,
 ): { readonly appYaml: string; readonly files: Record<string, string>; readonly summary: string } {
   mustRestore(opened.app, snapshot.appYaml, context.person);
+  const short = commit.slice(0, 7);
   const merged = mergePreservedTables(
-    parseTablesIn(opened.publishedFiles ?? {}).tables,
-    parseTablesIn(snapshot.files).tables,
+    tablesToRestore(opened.publishedFiles ?? {}, "the published app"),
+    tablesToRestore(snapshot.files, `version ${short}`),
   );
   if (!merged.ok) {
     throw new CommandError(
       "invalid_input",
-      `Cannot restore ${commit.slice(0, 7)} safely: ${merged.problems.join(" ")}`,
+      `Cannot restore ${short} safely: ${merged.problems.join(" ")}`,
     );
   }
   const appYaml = withSettings(
@@ -716,8 +733,8 @@ function prepareRestoredPackage(
   const preservedCount = merged.preservedTables.length + merged.preservedColumns.length;
   const summary =
     preservedCount > 0
-      ? `restore code from ${commit.slice(0, 7)} (preserving stored table schemas)`
-      : `restore the version from ${commit.slice(0, 7)}`;
+      ? `restore code from ${short} (preserving stored table schemas)`
+      : `restore the version from ${short}`;
   return { appYaml, files, summary };
 }
 
@@ -732,12 +749,11 @@ export async function restoreCustomVersion(
   replace: boolean,
   expected?: number,
 ): Promise<DraftView> {
-  const opened = await openCustom(context, id, { change: true });
+  await openCustom(context, id, { change: true });
   const snapshot = await customTreeAt(context.repoDir, id, commit);
   if (snapshot === undefined) {
     throw new CommandError("not_found", `The app ${id} has no version at ${commit}.`);
   }
-  const { appYaml, files, summary } = prepareRestoredPackage(context, id, commit, opened, snapshot);
   const now = context.now().toISOString();
   await changeCustomDraft(context, id, expected, "edit", (current) => {
     const prior = current.stored.draft;
@@ -748,6 +764,13 @@ export async function restoreCustomVersion(
         `The draft already has ${String(existingChanges)} changes. Restore with replace: true to discard them.`,
       );
     }
+    const { appYaml, files, summary } = prepareRestoredPackage(
+      context,
+      id,
+      commit,
+      current,
+      snapshot,
+    );
     const custom: CustomDraft = {
       appYaml,
       files,
