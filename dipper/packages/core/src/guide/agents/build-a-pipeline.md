@@ -1,7 +1,7 @@
 ---
 description: Connect a source or continue a pipeline from loading through modeling to freshness.
 for: developers
-commands: [source.add, source.pipe.draft, source.set]
+commands: [source.add, source.pipe.draft, source.set, settings.get, settings.set]
 ---
 
 Work through the pipeline in this order. Scheduling is optional: a successful first load lets
@@ -23,6 +23,15 @@ you shape the data even if the person wants to refresh it by hand.
 4. Shape the raw rows into a table.
 5. Make the table chartable.
 6. Check that freshness shows.
+
+Before loading older dates for an existing project, check whether any incremental models
+only read recent dates. If so, use `settings.get` for `dbt.full_refresh_after_history` and
+check whether the build after loads is running. Never assume older installations support
+the setting. If available, explain the cost and risk of replacing stored history. Confirm
+that irreplaceable observations are protected with `full_refresh: false` and get approval
+before enabling it with `settings.set`. This does not turn on automatic builds. Verify the
+closing build separately from load coverage. After a failed refresh, fix the problem and
+start Build models on the default project to recover. Reconcile one older day.
 
 Dipper's documentation has a page for each. Before you start a step, load its page with `docs.get` and
 follow it. The pages are named connect-a-tool, build-a-connector, load-data, schedules,

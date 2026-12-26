@@ -634,10 +634,34 @@ While its backfill is requested, canceling or failing, its successful runs ask
 for none. When it ends, however it ended, and any of its loads succeeded, the
 sensor asks for one build, keyed by the backfill and when it ended. The sensor
 looks for ended backfills created in the last 30 days; one that ran longer asks
-for no build, and the next load's build reads its days. Other loads build as
+for no closing build. In that case review any incremental models separately.
+Other loads build as
 before while a history load runs. Each tick reads the history loads before the
 runs, and its cursor stops at the first read: a history load that ends between
 the two reads asks for its build on the next tick.
+
+**Older rows and incremental models.** A model that reads only recent days can miss
+older rows even after a successful build. Set `dbt.full_refresh_after_history: true`
+in `client.yaml` to request one full refresh when the sensor sees a completed history
+load with any successful raw run, or a successful late retry
+([ADR 0120](../../docs/adrs/0120-refresh-incremental-models-once-after-loading-history.md)).
+This is off by default. It neither starts the sensor nor applies retroactively.
+Only another full refresh waiting to start can cover that request. An ordinary
+load on the same tick shares it.
+
+Before enabling it, check the cost and protect models whose history cannot be
+recreated with `full_refresh: false`. The job sets `DBT_FULL_REFRESH=true` only
+for that run. Each model's own dbt override wins. The normal selector and
+missing-source exclusions still apply. The changed dbt flags prevent reuse of
+the ordinary build state and vice versa.
+
+If a marked refresh fails or is canceled, the next build of the default
+project refreshes history again. After a failed recovery, ordinary automatic
+builds fail without running dbt. Correct the cause and start `dbt_build` without
+a ref. A successful new history refresh also clears the failure. Keep the
+Dagster run records until the refresh succeeds. A pinned build cannot repair
+the default project's history. Turning off the setting stops this recovery;
+turning it back on checks the last marked result again.
 
 On DuckLake, the `ducklake` profile has dbt retry a commit that lost the race
 for the next snapshot up to 100 times, starting at 100 ms and waiting 1.05

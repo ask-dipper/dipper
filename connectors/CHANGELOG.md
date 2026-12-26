@@ -20,6 +20,11 @@ first whether an upgrade needs any step.
   `stg_squarespace__variants` has the `media_id` of the variant's own image.
   Upgrade step: none. The next load of products brings the images.
 
+- Set `dbt.full_refresh_after_history: true` to refresh incremental models when
+  a history load finishes with data. Ordinary loads keep their usual behavior.
+  Protect irreplaceable history with `full_refresh: false` before opting in.
+  Upgrade step: none.
+
 - New connectors for in-person sales: Square and PayPal POS (formerly Zettle). Each
   loads sales with their items, discounts, refunds, payments and fees, with staging
   models. Square also loads locations and items. They keep no card numbers,

@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 import dagster as dg
 import pytest
-from analytics_client_config.run_tags import LOADS_RAW
+from analytics_client_config.run_tags import HISTORY_REFRESH, LOADS_RAW
 
 # Backfills, events and the remote origin types are internal; the sensor
 # reads backfills and origins, and a run succeeds by an event.
@@ -241,6 +241,77 @@ def _tick(instance: dg.DagsterInstance, cursor: str) -> tuple[list[dg.RunRequest
 
 def _cursor() -> str:
     return (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
+
+
+@pytest.mark.parametrize("waiting", ["none", "ordinary", "refresh"])
+def test_history_refresh_needs_a_build_that_will_read_old_rows(waiting: str) -> None:
+    with dg.instance_for_test() as instance:
+        instance.add_backfill(_backfill(time.time() - 45, time.time() - 2))
+        _add_load(instance, "history-run", "hist")
+        _add_load(instance, "later", None)
+        if waiting != "none":
+            tags = HISTORY_REFRESH if waiting == "refresh" else {}
+            _ = instance.add_run(
+                dg.DagsterRun(
+                    job_name=module.JOB_NAME,
+                    run_id="ahead",
+                    tags=tags,
+                    status=dg.DagsterRunStatus.NOT_STARTED,
+                )
+            )
+        sensor = module.build_definitions(
+            True, full_refresh_after_history=True
+        ).resolve_sensor_def(module.SENSOR_NAME)
+        context = dg.build_sensor_context(instance=instance, cursor=_cursor())
+        tick = sensor.evaluate_tick(context)
+        assert tick.cursor is not None
+        if waiting == "refresh":
+            assert not tick.run_requests
+        else:
+            [request] = tick.run_requests or []
+            assert HISTORY_REFRESH.items() <= request.tags.items()
+            # An overlapping ordinary load can already have spent its run key.
+            assert str(request.run_key).startswith("dbt_build:history:")
+        again = sensor.evaluate_tick(
+            dg.build_sensor_context(instance=instance, cursor=tick.cursor)
+        )
+        assert not again.run_requests
+
+
+def test_a_late_history_retry_also_requires_full_refresh() -> None:
+    with dg.instance_for_test() as instance:
+        _add_load(instance, "late", "finished-earlier")
+        sensor = module.build_definitions(
+            True, full_refresh_after_history=True
+        ).resolve_sensor_def(module.SENSOR_NAME)
+        result = sensor.evaluate_tick(
+            dg.build_sensor_context(instance=instance, cursor=_cursor())
+        )
+        [request] = result.run_requests or []
+        assert HISTORY_REFRESH.items() <= request.tags.items()
+
+
+def test_ordinary_loads_do_not_refresh_unfinished_history() -> None:
+    with dg.instance_for_test() as instance:
+        created = time.time()
+        instance.add_backfill(_backfill(created))
+        _add_load(instance, "loading", "hist")
+        _add_load(instance, "ordinary", None)
+        sensor = module.build_definitions(
+            True, full_refresh_after_history=True
+        ).resolve_sensor_def(module.SENSOR_NAME)
+        started = sensor.evaluate_tick(
+            dg.build_sensor_context(instance=instance, cursor=_cursor())
+        )
+        [ordinary] = started.run_requests or []
+        assert not HISTORY_REFRESH.items() <= ordinary.tags.items()
+        assert ordinary.run_key == "dbt_build:ordinary"
+        instance.update_backfill(_backfill(created, time.time()))
+        ended = sensor.evaluate_tick(
+            dg.build_sensor_context(instance=instance, cursor=started.cursor)
+        )
+        [refresh] = ended.run_requests or []
+        assert HISTORY_REFRESH.items() <= refresh.tags.items()
 
 
 def test_a_tick_builds_a_regular_load() -> None:

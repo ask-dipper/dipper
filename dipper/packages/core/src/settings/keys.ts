@@ -228,6 +228,15 @@ const CLIENT_YAML_VALUES: Readonly<Record<string, TSchema>> = {
   "alerts.slack.dagster_url": Type.String({ pattern: "^https?://\\S+$" }),
 };
 
+/** Only offer new controls when the installed connector contract advertises them. */
+const PUBLISHED_ONLY: Readonly<Record<string, TSchema>> = {
+  "dbt.full_refresh_after_history": Type.Boolean({
+    description:
+      "After a history load writes data, have the build sensor refresh incremental models from scratch. Off by default. Before enabling, check build capacity and protect models that hold irreplaceable history with full_refresh: false.",
+    default: false,
+  }),
+};
+
 /** The parts of client.yaml with commands of their own: source.*, load.*, and source.pipe.*. */
 const OWN_COMMANDS = new Set(["sources", "pipes"]);
 
@@ -241,6 +250,7 @@ function settingOf(key: string, file: SettingsFile, schema: TSchema | undefined)
   const said: Said = SAID[key] ?? {
     about: descriptionOf(schema) ?? `${key} in ${file}.`,
     by: file === CLIENT_YAML ? "developer" : "admin",
+    ...(schema !== undefined && "default" in schema ? { unset: schema.default } : {}),
   };
   return { key, file, ...said, ...(schema === undefined ? {} : { schema }) };
 }
@@ -272,5 +282,7 @@ export function clientYamlSettings(
   published: Readonly<Record<string, readonly string[]>> | undefined,
 ): Setting[] {
   const keys = published === undefined ? Object.keys(CLIENT_YAML_VALUES) : publishedKeys(published);
-  return keys.map((key) => settingOf(key, CLIENT_YAML, CLIENT_YAML_VALUES[key]));
+  return keys.map((key) =>
+    settingOf(key, CLIENT_YAML, CLIENT_YAML_VALUES[key] ?? PUBLISHED_ONLY[key]),
+  );
 }

@@ -67,6 +67,9 @@ CALENDAR = "analytics/calendar"
 DEPENDENCY_DAY = "analytics/dependency-day"
 # The loads the dbt build sensor saw.
 AFTER_LOADS = "analytics/after-loads"
+# An opted-in project must read all history, including old incremental rows.
+HISTORY_REFRESH = {"analytics/full-refresh-after-history": "true"}
+HISTORY_RECOVERY = {"analytics/history-refresh-recovery": "true"}
 # A windowed table's scheduled refresh reads its partitions from this instant
 # on (``kit.incremental`` in ingestion).
 READ_FROM = "analytics/read_from"

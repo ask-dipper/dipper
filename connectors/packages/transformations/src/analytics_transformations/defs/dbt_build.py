@@ -1,35 +1,9 @@
-"""Build the client's dbt project after loads change raw data.
+"""Build the client's dbt project after successful raw loads.
 
-``dbt.build_after_loads`` in client.yaml starts the sensor here; without it the
-sensor starts stopped and ``dbt_build`` runs only when started by hand. The
-sensor watches runs in the ingestion code location (``deploy/dagster``'s
-workspace names it), the only place that writes raw data. When one or more
-raw loads there have succeeded since its last look, it asks for one build.
-The build waits in the run queue for a place and for any build still running,
-and runs beside a load where the instance has room (ADR 0057). While a build
-is still waiting to start, newer loads ask for none: that build reads them too.
-The runs of a history load, a backfill whose runs each load a few days, ask for
-no build while it runs; it asks for one when it ends, however it ended, if
-any of its loads succeeded (ADR 0064). Each build is ``dbt build`` on the
-client's project, through ``analytics-dbt``, so
-it builds the enabled staging, the client's own marts and their tests
-in one run (ADR 0037, ADR 0044). A build without a ``ref`` leaves
-in place each DuckDB view that needs no re-creating since the namespace's last
-successful build (``dbt_state``, ADR 0079). A build the sensor starts also
-leaves in place each table that reads no raw dataset with a load since that
-build and runs affected data tests. The first build of a day builds all
-applicable tables and runs all applicable data tests (ADR 0086, ADR 0093).
-Toolkit staging whose raw tables have not loaded yet, such as a source turned on
-before its first load, is left out with a warning, and the step's
-``skipped_raw_tables`` and ``skipped_models`` metadata list it; a client's
-own model built on it still fails the build. A failed build names every
-failed node first in its reason.
-The project is the image's copy, or
-the client repository's latest commit when one is mounted. A run with a
-``ref`` reads the project and client.yaml from that commit (``client_project``).
-The models build in the environment's namespace, as the
-docs site documents them. ``dbt_build`` is safe to start by hand, so it carries
-the startable tag that Dagster's API reports to tools such as Dipper.
+The sensor and job share a queue with manual builds. A history load asks
+for one build at the end (ADR 0064); on opted-in projects it must be a full
+refresh. See "Building after loads" in the package README for the cursor,
+model selection, missing inputs, retained state and pinned project rules.
 """
 
 import os
@@ -44,6 +18,7 @@ from analytics_client_config import load
 from analytics_client_config.run_tags import (
     AFTER_LOADS,
     DBT_PROJECT,
+    HISTORY_REFRESH,
     LOADS_RAW,
     WORK_LANE,
     startable_tags,
@@ -54,6 +29,7 @@ from dagster._core.definitions.assets.job.asset_job import IMPLICIT_ASSET_JOB_NA
 from dagster._core.execution.backfill import BulkActionsFilter, BulkActionStatus
 from pydantic import Field
 
+from analytics_transformations import history_refresh
 from analytics_transformations.client_project import client_project
 from analytics_transformations.dbt_after_loads import (
     AfterLoads,
@@ -204,17 +180,9 @@ def decide(
     build_waiting: bool,
     backfills: Backfills,
 ) -> Decision:
-    """Ask for a build when loads succeeded, or a history load ended, after
-    ``cursor``.
-
-    ``runs`` are the successful runs Dagster updated after ``cursor``, in any
-    code location, read after ``backfills``. A load of a history load still
-    running asks for no build: the history load asks for one when it ends.
-    The new cursor is the latest update or end seen, up to when the history
-    loads were read. A run seen again asks again under the same run key, and
-    Dagster starts a run key once. When the first tick skipped it for a
-    waiting build that has since started, that key was never used, so the
-    second tick asks for one more build: redundant, never a lost one."""
+    """Read successful runs after the history loads. Hold each active
+    backfill's work for its single closing build. The cursor stops at
+    the earlier read; a repeated request retains its Dagster run key."""
     seen = sorted(runs, key=lambda run: run.updated)
     after = datetime.fromisoformat(cursor)
     ended = [backfill for backfill in backfills.ended if backfill.ended > after]
@@ -311,7 +279,7 @@ def build(
             skipped = replace(skipped, day=today(dbt_env))
             manifest = read_json(where.target / "manifest.json")
             reject_skipped_dependents(manifest, skipped)
-            if ref is None:
+            if ref is None and dbt_env.get("DBT_FULL_REFRESH") != "true":
                 read = Read(where, skipped, manifest)
                 plan = _after_loads(dbt_env, read, by_sensor)
             forget(dbt_env, where.namespace)
@@ -335,8 +303,11 @@ def build(
 
 @dg.op(description="Run dbt build on the client's project.")
 def build_dbt_project(context: dg.OpExecutionContext, config: BuildConfig) -> None:
-    by_sensor = AFTER_LOADS in context.run.tags
-    built = build(os.environ, config.ref, by_sensor=by_sensor)
+    env = history_refresh.environment(context, config.ref)
+    by_sensor = (
+        AFTER_LOADS in context.run.tags and env.get("DBT_FULL_REFRESH") != "true"
+    )
+    built = build(env, config.ref, by_sensor=by_sensor)
     commit, skipped = built.commit, built.skipped
     log_skipped(context.log, skipped)
     context.log.info(
@@ -402,7 +373,19 @@ def _backfills(instance: dg.DagsterInstance, after: datetime) -> Backfills:
     )
 
 
-def _tick(context: dg.SensorEvaluationContext) -> dg.RunRequest | dg.SkipReason:
+def _history_key(backfills: Backfills, runs: Sequence[FinishedRun]) -> str | None:
+    ends = ((b.ended, b.backfill_id) for b in backfills.ended if b.jobs)
+    late = (
+        (run.updated, run.run_id)
+        for run in runs
+        if run.backfill and run.backfill not in backfills.running and is_load(run)
+    )
+    return history_refresh.request_key(ends, late)
+
+
+def _tick(
+    context: dg.SensorEvaluationContext, full_refresh: bool
+) -> dg.RunRequest | dg.SkipReason:
     """With no cursor yet, the sensor starts from now: loads from before it
     ran ask for no build."""
     instance = context.instance
@@ -419,22 +402,36 @@ def _tick(context: dg.SensorEvaluationContext) -> dg.RunRequest | dg.SkipReason:
             statuses=[dg.DagsterRunStatus.SUCCESS], updated_after=after
         )
     )
+    runs = list(map(_finished, records))
+    key = _history_key(backfills, runs) if full_refresh else None
     waiting = instance.get_run_records(
-        filters=dg.RunsFilter(job_name=JOB_NAME, statuses=WAITING), limit=1
+        filters=dg.RunsFilter(
+            job_name=JOB_NAME, statuses=WAITING, tags=HISTORY_REFRESH if key else None
+        ),
+        limit=1,
     )
-    decision = decide(map(_finished, records), cursor, bool(waiting), backfills)
+    decision = decide(runs, cursor, bool(waiting), backfills)
     context.update_cursor(decision.cursor)
-    return decision.request
+    request = decision.request
+    if key and isinstance(request, dg.RunRequest):
+        return dg.RunRequest(
+            run_key=f"{JOB_NAME}:history:{key}",
+            tags={**request.tags, **HISTORY_REFRESH},
+        )
+    return request
 
 
-def build_definitions(build_after_loads: bool) -> dg.Definitions:
+def build_definitions(
+    build_after_loads: bool, *, full_refresh_after_history: bool = False
+) -> dg.Definitions:
     job = dg.JobDefinition(
         graph_def=dg.GraphDefinition(name=JOB_NAME, node_defs=[build_dbt_project]),
         description=(
             "Build the client's dbt project: the toolkit staging its sources "
             "enable, its own models and their tests. A manual run and the "
             "first run each day run all applicable data tests. Later "
-            "automatic builds that day check affected inputs. "
+            "automatic builds that day check affected inputs. History loads "
+            "can request a full refresh when enabled in client.yaml. "
             "A run waits for a build already running. With a mounted client "
             "repository it reads the latest committed project unless a ref is set."
         ),
@@ -446,9 +443,13 @@ def build_definitions(build_after_loads: bool) -> dg.Definitions:
             "dagster/max_runtime": str(int(MAX_RUNTIME.total_seconds())),
         },
     )
+
+    def evaluate(context: dg.SensorEvaluationContext) -> dg.RunRequest | dg.SkipReason:
+        return _tick(context, full_refresh_after_history)
+
     sensor = dg.SensorDefinition(
         name=SENSOR_NAME,
-        evaluation_fn=_tick,
+        evaluation_fn=evaluate,
         job=job,
         minimum_interval_seconds=60,
         description="Starts dbt_build once loads have changed raw data.",
@@ -463,4 +464,7 @@ def build_definitions(build_after_loads: bool) -> dg.Definitions:
 
 @dg.definitions
 def defs() -> dg.Definitions:
-    return build_definitions(load(os.environ).dbt.build_after_loads)
+    dbt = load(os.environ).dbt
+    return build_definitions(
+        dbt.build_after_loads, full_refresh_after_history=dbt.full_refresh_after_history
+    )

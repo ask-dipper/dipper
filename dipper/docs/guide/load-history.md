@@ -1,7 +1,7 @@
 ---
 title: Load history for missing days
 for: developers
-commands: [load.list, load.history, load.history.extend, load.history.preview, load.history.start, load.history.cancel, run.list, run.get]
+commands: [load.list, load.start, load.history, load.history.extend, load.history.preview, load.history.start, load.history.cancel, run.list, run.get, settings.get, settings.set]
 ---
 
 # Load history for missing days
@@ -41,12 +41,26 @@ earlier, load missing days and cancel a history load.
 
 ## While a history load runs
 
-The past days go into the same warehouse tables the source already uses, so
-existing reports pick them up. A new start date is saved in your workspace’s
-settings.
+The past days go into the same warehouse tables the source already uses.
+A new start date is saved in your workspace’s settings.
 
 While a history load runs, the source’s scheduled refreshes are skipped. They
 resume when it ends. If you cancel, the days that finished stay loaded.
+
+## Include older days in reports
+
+Some reporting tables only check recent days when they update. They can miss
+older orders even after a successful load. Before loading history, ask Dipper
+whether your workspace offers a full refresh after history loads. It’s off
+by default. It works when **Build models** runs automatically after loads.
+
+**Warning:** A full refresh can cost more and replace tables. First check that
+your team can recreate the data or has protected tables that keep past
+observations. Then ask Dipper to turn on full refresh after history loads.
+
+When a history load ends with at least one successful run, even if you stopped
+it, look for **Build models** in **Data health**. Once it finishes, check a
+total for one of the older days. Missing days still need to be loaded.
 
 ## Troubleshooting
 
@@ -54,6 +68,9 @@ resume when it ends. If you cancel, the days that finished stay loaded.
   they have no separate past days to load. Run a [regular load](load-data.md).
 - **Load history won’t start.** A source can have only one history load at
   a time. Wait for the current one or cancel it.
+- **The full refresh failed.** Fix the error shown on the run. The next build
+  tries the full refresh again. If that fails too, correct the problem and
+  choose **Run now** beside **Build models** in **Data health**.
 - **Some days failed.** Look at the gaps in **History** and request just that
   range again.
 - **The oldest days never arrive.** A tool can only hand over what it still
