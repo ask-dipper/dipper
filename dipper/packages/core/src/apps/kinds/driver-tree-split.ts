@@ -8,7 +8,8 @@ import {
   type DatasetResult,
   type DatasetSlice,
 } from "@dipper/contracts";
-import { type DriverDatasetState, finiteNumber } from "./driver-tree-math.ts";
+import { finiteNumber, sumNumbers } from "../numbers.ts";
+import type { DriverDatasetState } from "./driver-tree-reconcile.ts";
 
 export interface DriverNodeSplitSpec {
   readonly dimension: string;
@@ -138,11 +139,12 @@ function buildSliceDataset(
   { current, prior }: Pick<SliceEntry, "current" | "prior">,
 ): DatasetResult {
   const { field } = parent;
+  // An empty period would turn a missing value into zero when the other period has a row.
   return {
     columns,
     current: {
       dates: template.current.dates,
-      rows: current === null ? [] : [{ [field]: current }],
+      rows: [{ [field]: current }],
       truncated: false,
     },
     comparison:
@@ -151,7 +153,7 @@ function buildSliceDataset(
         : {
             compare: template.comparison.compare,
             dates: template.comparison.dates,
-            rows: prior === null ? [] : [{ [field]: prior }],
+            rows: [{ [field]: prior }],
             truncated: false,
           },
     note: template.note,
@@ -198,9 +200,8 @@ function buildOtherNode(
   const { parent, parentId, parentOrigin, result } = ctx;
   const otherId = `${parentId}__split__other`;
   const dsKey = `__split__:${otherId}`;
-  const current = tail.reduce((acc, item) => acc + (item.current ?? 0), 0);
-  const prior =
-    result.comparison === null ? null : tail.reduce((acc, item) => acc + (item.prior ?? 0), 0);
+  const current = sumNumbers(tail.map((item) => item.current));
+  const prior = result.comparison === null ? null : sumNumbers(tail.map((item) => item.prior));
   env.states.set(dsKey, {
     status: "ready",
     result: buildSliceDataset(ctx, { current, prior }),
