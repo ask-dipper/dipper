@@ -163,6 +163,47 @@ describe("app.custom.create, edit, get, and check", () => {
     ).toMatchObject({ ok: false, error: { code: "forbidden" } });
   });
 
+  it("adds, replaces and removes named datasets while keeping the others", async () => {
+    const app = "sales-mix";
+    const count = { measures: ["orders.count"] };
+    const costs = { measures: ["orders.cogs"] };
+    await repo.run("omar@acme.com", "app.custom.create", {
+      app,
+      title: "Sales mix",
+      datasets: { total: count, detail: { ...count, limit: 10 }, retired: costs },
+    });
+
+    const edited = await repo.run("omar@acme.com", "app.custom.edit", {
+      app,
+      version: 1,
+      datasets: { detail: costs, retired: null, recent: { ...count, limit: 5 } },
+    });
+    expect(edited).toMatchObject({ ok: true, result: { version: 2, problems: [] } });
+    expect(edited).toHaveProperty("result.app.datasets", {
+      total: count,
+      detail: costs,
+      recent: { ...count, limit: 5 },
+    });
+  });
+
+  it("removes the last dataset only when its capability is removed too", async () => {
+    await createAndPublishCrm();
+    const edit = { app: "retention-crm", version: 0, datasets: { directory: null } };
+    expect(await repo.run("omar@acme.com", "app.custom.edit", edit)).toEqual(
+      failed(
+        "invalid_input",
+        "Custom app capability dataset directory isn't declared in datasets.",
+      ),
+    );
+
+    const edited = await repo.run("omar@acme.com", "app.custom.edit", {
+      ...edit,
+      capabilities: { preferences: true, tables: ["notes"], actions: ["app.create"] },
+    });
+    expect(edited).toMatchObject({ ok: true, result: { problems: [] } });
+    expect(edited).not.toHaveProperty("result.app.datasets");
+  });
+
   it("edits files and capabilities in draft, runs static and Cube checks, and respects draft version", async () => {
     await repo.run("omar@acme.com", "app.custom.create", {
       app: "crm",
