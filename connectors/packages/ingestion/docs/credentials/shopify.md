@@ -39,6 +39,7 @@ Grant only what the sources you run need. All are read scopes.
 | Discounts | `read_discounts`, plus `read_markets` when a discount is limited to markets |
 | Sessions, landing pages, sale costs, gift cards, store credit, subscriptions | `read_reports`, plus protected customer data access |
 
-A run checks the scopes every shop needs first and names any that are missing.
-The discounts source requests Market IDs only when it encounters a market
-restriction. If Shopify denies that read, grant `read_markets` and repeat the load.
+A run first checks the scopes every shop needs. When the discounts source
+finds a discount limited to markets, it checks for `read_markets` before
+requesting market IDs. Without that grant the load fails and keeps the
+stored rows. Grant the scope and repeat the load. Other shops need no change.

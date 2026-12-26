@@ -14,9 +14,10 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
-- Shopify discounts now loads code and automatic discounts limited to markets.
-  The discount's buyer rows hold the eligible market IDs. Shops using these
-  discounts should grant `read_markets` alongside `read_discounts`.
+- The Shopify discounts source now loads code and automatic discounts limited
+  to markets. The discount's buyer rows hold the eligible market IDs. Grant
+  `read_markets` alongside `read_discounts` for these discounts. Without it
+  the load fails and keeps the stored rows. Other shops need no change.
 
 ## 10.0.0
 
