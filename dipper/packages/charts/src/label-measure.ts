@@ -48,7 +48,7 @@ function labelContext(container: Element | null): CanvasRenderingContext2D | nul
 }
 
 /** Rendered width in px of a label in the container's font. */
-export function labelWidth(label: string, container: Element): number {
+export function labelWidth(label: string, container: Element | null): number {
   return labelContext(container)?.measureText(label).width ?? label.length * 0.6 * LABEL_PX;
 }
 

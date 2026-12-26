@@ -13,6 +13,7 @@ const HAND_EDITED = new Set([
   "format",
   "formats",
   "reference_lines",
+  "sections",
   "colors",
   "strokes",
   "cells",

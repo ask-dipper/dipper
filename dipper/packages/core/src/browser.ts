@@ -125,10 +125,12 @@ export {
 } from "./apps/charts/scatter.ts";
 export {
   NO_OVERLAYS,
+  overlaySpecOf,
   scatterOverlays,
   type ScatterOverlays,
   type ScatterOverlaySpec,
 } from "./apps/charts/scatter-overlays.ts";
+export type { SectionMark } from "./apps/charts/scatter-sections.ts";
 export type { XY } from "./apps/charts/trendline.ts";
 export {
   driverNodeTitle,

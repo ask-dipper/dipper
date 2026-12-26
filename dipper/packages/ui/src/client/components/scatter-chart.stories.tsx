@@ -98,6 +98,48 @@ export const ReferenceLines: Story = plotOf({
   },
 });
 
+/** One line on each axis makes four sections, each named with its count, one of them tinted. */
+export const Sections: Story = plotOf({
+  lines: { x: [{ how: "median" }], y: [{ how: "median" }] },
+  sections: [
+    { y: 2, label: "Small, high value" },
+    { x: 2, y: 2, label: "Stars" },
+    { label: "Quiet" },
+    { x: 2, label: "Busy, low value", color: "warning" },
+  ],
+});
+
+/** Two lines on each axis make nine sections, of which the plot names five. */
+export const SectionsBetweenSeveralLines: Story = plotOf({
+  group: CHANNEL.name,
+  lines: { x: [{ value: 300 }, { value: 700 }], y: [{ value: 10_000 }, { value: 30_000 }] },
+  sections: [
+    { label: "Quiet" },
+    { x: 2, y: 2, label: "Typical" },
+    { x: 3, y: 3, label: "Stars", color: "good" },
+    { x: 1, y: 3, label: "Hidden gems" },
+    { x: 3, y: 1, label: "Low value", color: "bad" },
+  ],
+});
+
+/** Lines on one axis alone make bands. In a narrow card a long name loses its count, then its end. */
+export const NarrowBands: Story = {
+  ...plotOf({
+    lines: { x: [{ how: "median" }] },
+    sections: [
+      { label: "Slower than most products" },
+      { x: 2, label: "Faster than most", color: "accent" },
+    ],
+  }),
+  decorators: [
+    (Story) => (
+      <div className="h-80 w-80">
+        <Story />
+      </div>
+    ),
+  ],
+};
+
 /** A line past every point stretches its axis to stay in view. */
 export const ReferenceLinePastThePoints: Story = plotOf({
   lines: { x: [{ value: 1_500, label: "Goal", color: "accent" }] },

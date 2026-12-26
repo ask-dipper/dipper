@@ -1,6 +1,6 @@
 // A scatter plot (concept/apps.md#components): one point per row of its dataset, at two number
 // fields, colored by an optional grouping dimension. It can draw reference lines on either axis
-// and a trendline through its points, and space either axis by powers of ten.
+// with names for the sections they make, and a trendline through its points, and space either axis by powers of ten.
 import { strict } from "../../strict.ts";
 import Type, { type Static, type TSchema } from "typebox";
 import { Member, type Column } from "../../cube/schema.ts";
@@ -22,6 +22,7 @@ import {
   type Grouped,
 } from "./parts.ts";
 import { ScatterReferenceLines } from "./reference-lines.ts";
+import { sectionProblems, Sections } from "./sections.ts";
 import { Trendline, trendlineProblems } from "./trendline.ts";
 
 const TYPE = "scatter";
@@ -92,6 +93,7 @@ const schema = Type.Object(
     tooltip,
     tooltip_title: tooltipTitle,
     reference_lines: Type.Optional(ScatterReferenceLines),
+    sections: Type.Optional(Sections),
     trendline: Type.Optional(Trendline),
   },
   strict,
@@ -194,6 +196,7 @@ function bind(component: ScatterComponent): Bound<Static<typeof answer>> {
         : []),
       ...trendlineProblems(component),
       ...logProblems(component),
+      ...sectionProblems(component),
     ],
     derivedProblems: [],
     datasetProblems: (dataset) => datasetProblems(component, dataset),

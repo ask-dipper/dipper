@@ -34,7 +34,7 @@ export const takesLines = (component: Component): component is SeriesComponent =
 const kindOf = (line: ReferenceLine): Kind => ("value" in line ? "target" : line.how);
 
 /** Where a new target starts: the measure's average, to two digits, so it lands on the chart. */
-function typicalOf(result: DatasetResult | undefined, field: string): number {
+export function typicalOf(result: DatasetResult | undefined, field: string): number {
   const values = (result?.current.rows ?? []).flatMap((row) => {
     const value = row[field];
     return typeof value === "number" ? [value] : [];
@@ -69,15 +69,39 @@ interface LinesProps {
   readonly edit: SendOp;
 }
 
-/** Every line on the chart, each with its controls, and the buttons that add one. */
+/** Every line on a series chart, each with its controls, and the buttons that add one. */
 export function ReferenceLinesPart({ component, fields, result, edit }: LinesProps): ReactNode {
   const { id, y } = component;
-  const lines = component.reference_lines ?? [];
-  const typical = typicalOf(result, y[0] ?? "");
-  const save = async (next: readonly ReferenceLine[]): Promise<void> =>
-    edit(update(id, { reference_lines: next.length === 0 ? null : next }));
+  return (
+    <LineList
+      lines={component.reference_lines ?? []}
+      y={y}
+      fields={fields}
+      typical={typicalOf(result, y[0] ?? "")}
+      onSave={async (next) =>
+        edit(update(id, { reference_lines: next.length === 0 ? null : next }))
+      }
+    />
+  );
+}
+
+interface LineListProps {
+  readonly lines: readonly ReferenceLine[];
+  /** The measures the lines can be of. One axis of a scatter plot names none. */
+  readonly y?: readonly string[];
+  readonly fields?: readonly ShownField[];
+  /** Where a new target starts. */
+  readonly typical: number;
+  /** What names the lines apart from another list's, such as "X axis". */
+  readonly name?: string;
+  readonly onSave: (lines: readonly ReferenceLine[]) => Promise<void>;
+}
+
+export function LineList(props: LineListProps): ReactNode {
+  const { lines, y = [], fields = [], typical, name, onSave: save } = props;
   const put = async (index: number, line: ReferenceLine): Promise<void> =>
     save(lines.map((held, at) => (at === index ? line : held)));
+  const prefix = name === undefined ? "Line" : `${name} line`;
   return (
     <>
       {lines.map((line, index) => (
@@ -85,7 +109,7 @@ export function ReferenceLinesPart({ component, fields, result, edit }: LinesPro
           // A line has no id: its place in the list is what names it.
           key={index}
           role="group"
-          aria-label={`Line ${String(index + 1)}`}
+          aria-label={`${prefix} ${String(index + 1)}`}
           className="flex flex-col gap-2 rounded-md border border-line-faint p-2.5"
         >
           <div className="flex items-center justify-between gap-2">
@@ -124,9 +148,7 @@ export function ReferenceLinesPart({ component, fields, result, edit }: LinesPro
 /** Target, average, or median: a click adds the line, and its controls change it. */
 function AddLine({ count, onAdd }: { count: number; onAdd: (kind: Kind) => void }): ReactNode {
   if (count >= MOST_REFERENCE_LINES) {
-    return (
-      <p className="text-caption text-fg-2">A chart takes at most {MOST_REFERENCE_LINES} lines.</p>
-    );
+    return <p className="text-caption text-fg-2">At most {MOST_REFERENCE_LINES} lines fit here.</p>;
   }
   return (
     <div className="flex flex-wrap items-center gap-1.5">

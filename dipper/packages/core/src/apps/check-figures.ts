@@ -22,7 +22,7 @@ import {
 } from "@dipper/contracts";
 import type { Actual, Drawn } from "./check-result.ts";
 import { referenceMarks, type ReferenceMark } from "./charts/reference-lines.ts";
-import { scatterOverlays } from "./charts/scatter-overlays.ts";
+import { overlaySpecOf, scatterOverlays } from "./charts/scatter-overlays.ts";
 import { scatterData } from "./charts/scatter.ts";
 import { LOW, withLayers, type LoadedLayer } from "./charts/layers.ts";
 import { chartData, type ChartData } from "./charts/series.ts";
@@ -30,7 +30,10 @@ import { stackOf } from "./charts/stack.ts";
 import type { XY } from "./charts/trendline.ts";
 
 type Figures = Partial<
-  Pick<Drawn, "change" | "lines" | "layers" | "trend" | "note" | "highlights" | "highlighted">
+  Pick<
+    Drawn,
+    "change" | "lines" | "sections" | "layers" | "trend" | "note" | "highlights" | "highlighted"
+  >
 >;
 
 /** The most highlighted rows, and places a trendline passes, that a check writes out. */
@@ -125,8 +128,8 @@ function scatterFigures(
   if (data === null) {
     return {};
   }
-  const { x, y, trend, note } = scatterOverlays(
-    { lines: axisLines, trendline: component.trendline },
+  const { x, y, sections, trend, note } = scatterOverlays(
+    overlaySpecOf(component, axisLines),
     data,
     result.current.truncated,
   );
@@ -142,6 +145,14 @@ function scatterFigures(
   return {
     ...said,
     ...(lines.length === 0 ? {} : { lines }),
+    ...(sections.length === 0
+      ? {}
+      : {
+          sections: sections.map(({ label, points }) => ({
+            label,
+            ...(points === undefined ? {} : { points }),
+          })),
+        }),
     ...(trend === undefined ? {} : { trend: { name: trend.name, points: someOf(trend.points) } }),
   };
 }

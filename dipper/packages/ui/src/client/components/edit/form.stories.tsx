@@ -4,6 +4,10 @@ import {
   placedComponents,
   settledLevels,
   combo,
+  overlaySpecOf,
+  scatter,
+  scatterData,
+  scatterOverlays,
   series,
   type App,
   type AppOp,
@@ -11,6 +15,7 @@ import {
   type Column,
   type ComboComponent,
   type DatasetResult,
+  type ScatterComponent,
   type SeriesComponent,
   chartData,
 } from "@dipper/core/browser";
@@ -28,6 +33,7 @@ import {
 } from "../../../../stories/sample.ts";
 import { SamplePage } from "../../../../stories/sample-page.tsx";
 import { ComboChart } from "../combo-chart.tsx";
+import { ScatterChart } from "../scatter-chart.tsx";
 import { SeriesChart } from "../series-chart.tsx";
 import { SharedScalesProvider } from "../shared-scales.tsx";
 import { previewOp } from "../../layout/edit/preview.ts";
@@ -56,7 +62,7 @@ const STACKED_RESULT: DatasetResult = resultOf(
 );
 
 interface WorkbenchProps {
-  readonly initial: SeriesComponent | ComboComponent;
+  readonly initial: SeriesComponent | ComboComponent | ScatterComponent;
   readonly result: DatasetResult;
   readonly scaleEnds?: AxisEnds;
 }
@@ -65,10 +71,21 @@ function LiveChart({
   component,
   result,
 }: {
-  readonly component: SeriesComponent | ComboComponent;
+  readonly component: SeriesComponent | ComboComponent | ScatterComponent;
   readonly result: DatasetResult;
 }): ReactNode {
-  const { y_axis: yAxis, right_axis: rightAxis } = settledLevels(component, () => undefined);
+  const levels = settledLevels(component, () => undefined);
+  const { y_axis: yAxis, right_axis: rightAxis, axisLines } = levels;
+  if (scatter.is(component)) {
+    const data = scatterData(component, result, {});
+    return data === null ? null : (
+      <ScatterChart
+        id={component.id}
+        data={data}
+        overlays={scatterOverlays(overlaySpecOf(component, axisLines), data, false)}
+      />
+    );
+  }
   if (combo.is(component)) {
     const data = comboData(component, result, {});
     return data === null ? null : (
@@ -97,7 +114,8 @@ function EditWorkbench({ initial, result, scaleEnds }: WorkbenchProps): ReactNod
     return Promise.resolve();
   };
   const component = placedComponents(app)[0]?.component ?? initial;
-  const current = combo.is(component) || series.is(component) ? component : initial;
+  const current =
+    combo.is(component) || series.is(component) || scatter.is(component) ? component : initial;
   return (
     <SamplePage datasets={{ [initial.dataset]: { state: "loaded", value: result } }}>
       <SharedScalesProvider>
@@ -173,6 +191,23 @@ export const DualAxisCombo: Story = {
       right_axis: { min: 0, max: 1 },
     },
     result: PARETO,
+  },
+};
+
+/** A scatter plot's lines on each axis, and a box for each section they make. */
+export const ScatterSections: Story = {
+  args: {
+    initial: {
+      id: "returns_by_revenue",
+      type: "scatter",
+      title: "Return rate by revenue",
+      dataset: "weekly_rate",
+      x: REVENUE.name,
+      y: RETURN_RATE.name,
+      reference_lines: { x: [{ how: "median" }], y: [{ how: "median" }] },
+      sections: [{ x: 2, y: 2, label: "Look into", color: "warning" }],
+    },
+    result: WEEKLY_WITH_RATE,
   },
 };
 

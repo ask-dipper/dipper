@@ -213,6 +213,18 @@ const Drawn = Type.Object(
         },
       ),
     ),
+    sections: Type.Optional(
+      Type.Array(
+        Type.Object(
+          { label: Type.String(), points: Type.Optional(Type.Integer()) },
+          { additionalProperties: false },
+        ),
+        {
+          description:
+            "With detail, each section a scatter plot names, and how many points it holds. The count is left out when rows are missing past the row limit.",
+        },
+      ),
+    ),
     layers: Type.Optional(
       Type.Array(
         Type.Object(

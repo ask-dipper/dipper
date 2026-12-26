@@ -25,6 +25,7 @@ export { FadedSeries } from "./series-fade.tsx";
 export { ChartTooltip } from "./tooltip/chart-tooltip.tsx";
 export { TooltipContent } from "./tooltip/tooltip-content.tsx";
 export type { TooltipRow } from "./tooltip/tooltip-content.tsx";
+export { useLabelWidth } from "./use-label-width.ts";
 export { XAxis } from "./x-axis.tsx";
 export { nearestIndex } from "./x-model.ts";
 export type { XKind, XModel } from "./x-model.ts";

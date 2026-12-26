@@ -104,7 +104,7 @@ While editing is on, an editor can change how a component reads by hand, without
 - **Where the menu opens.** Beside the card, on whichever side has room, so the component stays in view as it changes. When neither side has room, as for a card that spans the page or in a narrow window, the menu floats over the page's right edge, or along the bottom of a narrow window, and the component scrolls into view. The page keeps its layout under it. Escape, a click outside it, or the Edit button again closes it.
 - **A format** is picked as $, #, or % (`style`), a number of decimals, and K/M/B (`compact`), with a sample of the measure's value written in it. On a chart or a table it sets only that measure's or column's `formats`, which starts from the `format` the whole component sets. "The model's format", or the card's when it sets one, removes it.
 - **Series.** The menu lists each series the chart draws, with the theme's eight series colors to pick from and, for a series drawn as a line, solid, dashed, or dotted ([series styles](#series-styles)). "Automatic color" gives a series back the color it takes on its own.
-- **Reference lines.** The menu changes each line's kind (target, average, or median), value, label, and color, removes a line, and adds one, within the rules of [reference lines](#reference-lines). A chart that takes none shows none in its menu. For now a scatter plot's reference lines and trendline aren't in its menu: the agent sets them.
+- **Reference lines.** The menu changes each line's kind (target, average, or median), value, label, and color, removes a line, and adds one, within the rules of [reference lines](#reference-lines). A chart that takes none shows none in its menu. A scatter plot's menu lists the lines of each axis apart, then a box to name each [section](#sections) they make, laid out as on the plot, with a tint for the one picked. Removing a line removes the names of sections that no longer exist. For now a scatter plot's trendline isn't in its menu: the agent sets it.
 - **Axis bounds.** Single-axis charts (`line`, `bar`, `stacked_bar`, `area`, `stacked_area` without `percent: true`) edit `Min` and `Max` on `y_axis`, and dual-axis charts (`combo`, and `line` with `right`) edit `Left axis` (`y_axis`) and `Right axis` (`right_axis`). On a percent-formatted axis, values read and enter as whole percents (such as `25` or `25%` for `0.25`). A chart on a shared `scale` keeps its `scale` name while editing `Min` and `Max`, shows ends set by sibling charts as placeholders, and refuses conflicting ends. Reset clears the bounds (keeping `scale` when set).
 - **A scatter plot's axes** are each linear or logarithmic (`x_scale`, `y_scale`).
 - **Every field change shows at once** and is the same `component.update` op the agent sends, so the first one starts the draft, and Review, Undo, and Publish treat it as any other change ([edit lifecycle](edit-lifecycle.md)). A change the app refuses says why and isn't kept.
@@ -223,6 +223,26 @@ A line, bar, stacked bar, area, stacked area, combo, or scatter chart can set th
 - A chart takes at most 4 entries.
 - **A scatter plot** sets its lines for each axis on its own, under `x` and `y`: `reference_lines: { x: [{ how: median }], y: [{ value: 50, label: Target }] }`. A `y` line runs across the plot and an `x` line up it, with its text at its top. Either axis can be left out, and each takes at most 4 entries. An average or a median is of every point's value on that axis, whatever its group, drawn in `neutral`, and takes no `of`, since an axis draws one field. Each line's value is written in its axis's number format, and both axes grow to keep their lines in view.
 - For now only charts in apps take `reference_lines`. A chart in a chat answer and a combo chart draw none, and a bar chart with `horizontal: true` is refused them.
+
+### Sections
+
+A scatter plot's reference lines cut it into sections, and `sections` names any of them. One line on each axis makes a 2x2. Two on each make nine, and lines on one axis alone make bands.
+
+```yaml
+reference_lines: { x: [{ how: median }], y: [{ how: median }] }
+sections:
+  - { x: 1, y: 2, label: Fast starters }
+  - { x: 2, y: 2, label: Steady sellers }
+  - { x: 2, y: 1, label: Slow movers, color: warning }
+```
+
+- **`x` and `y`** say which section: `x` counts columns from the left and `y` counts rows from the bottom, each from 1. Left out, each is 1. They follow where the lines sit on the axis, not the order the file lists them in.
+- **`label`** is written in the section's corner nearest the plot's edges, with how many of the plot's points it holds. It keeps clear of the lines' own texts. Where it doesn't fit it loses its count, then its end, and is left out when even that has no room.
+- **`color`** is one of the theme's, and tints the section and its name. Left out, there is no tint.
+- A point on a line belongs to the section right of it, or above it. The count is of every point, whatever the legend leaves out. When rows are missing past the 10,000-row limit there is no count.
+- A plot with a line that isn't drawn, such as one whose number has no value yet, names no sections, since the ones beside it would be wrong.
+- `app.check` refuses a section the lines don't make and one named twice, and with `detail` gives each section's count.
+- Any section can go unnamed. For now only a scatter plot in an app takes them.
 
 ## Numbers from data
 

@@ -1,11 +1,14 @@
 // What a scatter plot draws over its points (concept/apps.md#reference-lines, #trendlines): a
 // dashed vertical line at each of its x axis's reference lines, with what each is at its top, and
-// its trendline. Its y axis's reference lines are a series chart's (reference-lines.tsx).
+// its trendline, and the sections its lines make (scatter-sections.tsx). Its y axis's reference lines are a series chart's (reference-lines.tsx).
 import type { ReferenceMark, ScatterOverlays, ScatterData, XY } from "@dipper/core/browser";
 import { scaleLinear } from "@visx/scale";
 import { useId, type ReactNode } from "react";
-import { chartCssVars, useChartStable, logDomain, type XModel } from "@dipper/charts";
-import { GAP, MarkText, TEXT_HEIGHT } from "./reference-lines.tsx";
+import { chartCssVars, useChartStable, logDomain } from "@dipper/charts";
+import { counted } from "../data/format.ts";
+import { MarkText } from "./reference-lines.tsx";
+import { SectionLabels, SectionTints } from "./scatter-sections.tsx";
+import { numberAt, xTexts } from "./scatter-texts.ts";
 
 /**
  * The x axis's ends when it has reference lines: round numbers that hold every point and every
@@ -58,11 +61,6 @@ export function domainsOf(
   return { ...xDomainOf(data, overlays.x), ...yDomainOf(data, overlays.y) };
 }
 
-/** Where a number sits across a scatter plot, whose x is always a number. */
-function numberAt(x: XModel): (value: number) => number {
-  return x.kind === "number" ? (value) => x.scale(value) : () => 0;
-}
-
 const NO_DOMAINS: Record<string, [number, number]> = {};
 
 interface XLinesProps {
@@ -97,26 +95,12 @@ function XReferenceLines({ marks }: XLinesProps): ReactNode {
 
 XReferenceLines.displayName = "XReferenceLines";
 
-/**
- * What each x line is, at its top: on the side of the line with more room, and one row down for
- * each line before it, so two texts never overlap.
- */
+/** What each x line is, at its top. */
 function XReferenceLabels({ marks }: XLinesProps): ReactNode {
   const { x: model, innerWidth } = useChartStable();
-  const xAt = numberAt(model);
-  return marks.map((mark, row) => {
-    const x = xAt(mark.value);
-    const left = x > innerWidth / 2;
-    return (
-      <MarkText
-        key={mark.key}
-        mark={mark}
-        x={left ? x - GAP : x + GAP}
-        y={TEXT_HEIGHT * (row + 1) - GAP}
-        anchor={left ? "end" : "start"}
-      />
-    );
-  });
+  return xTexts(marks, numberAt(model), innerWidth).map((text) => (
+    <MarkText key={text.mark.key} {...text} />
+  ));
 }
 
 XReferenceLabels.displayName = "XReferenceLabels";
@@ -159,6 +143,13 @@ function TrendlinePath({ points }: TrendlineProps): ReactNode {
 
 TrendlinePath.displayName = "TrendlinePath";
 
+/** What the chart draws under its points: a tint on each section that sets a color. */
+export function underlays({ sections }: ScatterOverlays): ReactNode[] {
+  return sections.some(({ color }) => color !== undefined)
+    ? [<SectionTints key="section-tints" sections={sections} />]
+    : [];
+}
+
 /** The chart's children that draw the overlays, over its points. */
 export function overlayMarks(overlays: ScatterOverlays): ReactNode[] {
   return [
@@ -169,15 +160,25 @@ export function overlayMarks(overlays: ScatterOverlays): ReactNode[] {
   ];
 }
 
-/** The x lines' texts, which the chart draws last. */
+/** The x lines' texts, then the sections' names, which the chart draws last. */
 export function overlayLabels(overlays: ScatterOverlays): ReactNode[] {
-  return overlays.x.length === 0 ? [] : [<XReferenceLabels key="x-labels" marks={overlays.x} />];
+  return [
+    ...(overlays.x.length === 0 ? [] : [<XReferenceLabels key="x-labels" marks={overlays.x} />]),
+    ...(overlays.sections.length === 0
+      ? []
+      : [<SectionLabels key="section-labels" overlays={overlays} />]),
+  ];
 }
 
-/** What the plot draws over its points, for a screen reader: its trendline, then each line. */
+/** What the plot draws over its points, for a screen reader: its trendline, lines and sections. */
 export function overlaySummary(overlays: ScatterOverlays): string[] {
   return [
     ...(overlays.trend === undefined ? [] : [overlays.trend.name.toLowerCase()]),
     ...[...overlays.x, ...overlays.y].map((mark) => mark.hint),
+    ...overlays.sections.map(({ label, points }) =>
+      points === undefined
+        ? `section ${label}`
+        : `section ${label} with ${counted(points, "point")}`,
+    ),
   ];
 }
