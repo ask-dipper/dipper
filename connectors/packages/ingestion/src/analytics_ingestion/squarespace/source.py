@@ -43,7 +43,7 @@ from dlt.sources.helpers.rest_client.paginators import (
 from dlt.sources.rest_api import rest_api_source
 from dlt.sources.rest_api.typing import EndpointResource, RESTAPIConfig
 
-from analytics_ingestion.kit.http import retrying_session
+from analytics_ingestion.kit.http import MINUTE_BACKOFF, retrying_session
 from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.rest import Row, TableSpec, resource
 from analytics_ingestion.kit.settings_file import text_value
@@ -59,8 +59,6 @@ USER_AGENT = "Dipper Connectors"
 # The largest page of contacts and of discounts; the other lists take none.
 PAGE_SIZE = 1000
 PAD = timedelta(seconds=1)
-# Seconds dlt waits before its first retry, doubled for each after it.
-BACKOFF_SECONDS = 5
 # Every state an order's payment can be in.
 PAYMENT_STATES = (
     "NOT_CHARGED",
@@ -89,7 +87,7 @@ def read(env: Mapping[str, str], start: datetime, end: datetime) -> DltSource:
             "auth": BearerTokenAuth(text_value(SETTINGS.read(env), "api_key")),
             "paginator": JSONLinkPaginator(next_url_path="pagination.nextPageUrl"),
             "session": retrying_session(
-                Client(raise_for_status=False, request_backoff_factor=BACKOFF_SECONDS)
+                Client(raise_for_status=False, request_backoff_factor=MINUTE_BACKOFF)
             ),
         },
         "resources": [_resource(spec, start, end) for spec in SPECS],

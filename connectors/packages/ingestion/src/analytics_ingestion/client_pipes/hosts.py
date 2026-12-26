@@ -17,7 +17,11 @@ from requests import PreparedRequest, Response
 from requests.exceptions import InvalidURL
 
 from analytics_ingestion.client_pipes.reads import change_problem
-from analytics_ingestion.kit.http import StandardReasonAdapter, mounted
+from analytics_ingestion.kit.http import (
+    MINUTE_BACKOFF,
+    StandardReasonAdapter,
+    mounted,
+)
 
 if TYPE_CHECKING:
     # requests declares its parameter types only for type checkers.
@@ -66,6 +70,9 @@ class HostBoundAdapter(StandardReasonAdapter):
 
 def bound_session(hosts: frozenset[str], reads: frozenset[str]) -> Session:
     """A retrying session, as dlt's REST client makes, bound to ``hosts``,
-    that sends a POST only to the addresses in ``reads``."""
-    session = Client(raise_for_status=False).session
+    that sends a POST only to the addresses in ``reads``. Its retries outlast
+    a limit counted by the minute, since a pipe can't set its own."""
+    session = Client(
+        raise_for_status=False, request_backoff_factor=MINUTE_BACKOFF
+    ).session
     return mounted(session, HostBoundAdapter(hosts, reads))

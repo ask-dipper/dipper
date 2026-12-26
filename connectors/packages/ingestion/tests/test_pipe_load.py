@@ -2,6 +2,7 @@
 client.yaml lists gets a job and, with a cadence, a schedule, and a run loads
 the pipe as the client repository's latest commit holds it."""
 
+import time
 from pathlib import Path
 
 import dagster as dg
@@ -21,8 +22,10 @@ from analytics_ingestion.client_pipes.load import LoadFailed, load_pipe
 from analytics_ingestion.client_pipes.pipe import parse_pipe
 from analytics_ingestion.client_pipes.source import pipe_source
 from analytics_ingestion.defs.client_pipes import build_definitions
+from analytics_ingestion.kit.http import MINUTE_BACKOFF
 from analytics_ingestion.kit.runtime import target
 from tests.client_files import client
+from tests.conftest import ThrottledAdapter
 from tests.duckdb_reads import raw_count
 from tests.pipe_fakes import PIPE, TOKEN, FakeApi, client_repo, commit
 from tests.source_environment import write_settings
@@ -358,3 +361,25 @@ def test_the_job_explains_unsafe_loader_settings_before_reading(
     ):
         _ = _job(monkeypatch, tmp_path, env).execute_in_process()
     assert not api.requests
+
+
+def test_a_load_waits_out_a_limit_counted_by_the_minute(
+    tmp_path: Path, throttled_adapter: ThrottledAdapter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    waits: list[float] = []
+    real_sleep = time.sleep
+
+    def sleep(seconds: float) -> None:
+        # dlt's own polling sleeps for less than a retry waits.
+        if seconds < MINUTE_BACKOFF:
+            real_sleep(seconds)
+        else:
+            waits.append(seconds)
+
+    monkeypatch.setattr(time, "sleep", sleep)
+    body = '{"data": [{"id": 1}], "next": null}'
+    _ = throttled_adapter("api.example.com", body, [429] * 4)
+    env, _repo = helpdesk_environment(tmp_path)
+
+    assert load_pipe(env, "helpdesk")["rows"] == 1
+    assert sum(waits) > 60

@@ -14,6 +14,15 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Fix: a date in a client's own pipe, such as `initial_value: 2026-01-01` or a
+  request's `since: 2026-01-01T00:00:00Z`, reaches the API and the cursor as the
+  file writes it. An unquoted one was sent in another format, which an API could
+  refuse, or was refused as a cursor's start. No upgrade step.
+
+- Fix: a client's own pipe now waits up to 75 seconds when an API refuses more
+  requests, as the Squarespace source does. A large first load stopped after 15
+  seconds at an API whose limit is counted by the minute. No upgrade step.
+
 - Dagster's Postgres and webserver are checked every 30 seconds once they run,
   not every 5 and 10, so a quiet stack uses less CPU. No upgrade step.
 
