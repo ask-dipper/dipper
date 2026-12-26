@@ -70,11 +70,22 @@ instants, so a consumer that loads hourly reads an hour of events.
   the campaigns' own pages (`include=campaign-messages`). Flow messages are
   not read: Klaviyo reads them one flow action at a time at 60 requests a
   minute, so `flow_daily` carries each message's name instead.
-- **Parallel reads.** Both settings in `klaviyo.json` are optional strings
+- **Parallel reads.** The reader settings in `klaviyo.json` are optional strings
   and default to `"1"`. `event_readers` accepts `"1"`, `"2"` or `"3"`.
   Larger whole-second windows can be read concurrently in disjoint ranges
   of at least one hour each. Each reader buffers at most one pending page;
-  all feed one writer. `profile_readers: "2"` scans the profile ID listing
+  all feed one writer.
+  For large windows with uneven traffic, set `event_slices_per_reader` to
+  `"2"` or `"3"` (default `"1"`). With multiple event readers, this plans up
+  to two or three times as many ranges, still at least an hour each. For
+  example, three readers with `"3"` can share nine ranges in a day. Each
+  reader finishes every metric and cursor in its range before taking the
+  next unclaimed range in time order. This does not increase peak concurrent
+  event requests, but can sustain higher API traffic and cost more requests:
+  each range starts a new listing per selected metric, even if empty, and
+  can flush a partial profile batch. Leave the default for sparse or even
+  traffic, a burst in a single second, or little rate limit headroom.
+  `profile_readers: "2"` scans the profile ID listing
   from both ends. Both scans must be strictly ordered and agree where they
   meet. An empty or inconsistent paired scan fails before replacing the
   listing. More readers can use more of the account's rate limit.
@@ -173,6 +184,11 @@ In `client.yaml`, under `sources.klaviyo`:
   `klaviyo_daily_audit_schedule` when `refresh: hourly`.
 - `schedule.audits.weekly.at`: optional quoted `"HH:MM"` time of day for
   `klaviyo_weekly_audit_schedule` on Sunday.
+
+In Dipper, ask for the Klaviyo key form (`source.key.form`) and enter
+**Event readers** and **Event slices per reader** there. Save the whole form
+with the key and any other settings you want to keep, not in chat. If the
+slices field is absent, the installed connector does not offer it yet.
 
 `klaviyo.json` in `ANALYTICS_SOURCE_SECRETS_ROOT` holds `api_key`, a
 Read-only private key (`pk_...`)

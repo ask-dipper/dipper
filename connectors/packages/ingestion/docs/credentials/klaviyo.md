@@ -12,7 +12,7 @@ Order is used), `excluded_metric_ids`, comma-separated metrics whose
 events are not loaded, such as a bulk sync, and `excluded_list_ids`,
 comma-separated lists whose members are not loaded. Use `included_metric_ids`
 instead of `excluded_metric_ids` to name only the metrics to load.
-`event_readers` and `profile_readers` both default to `"1"`; see
+`event_readers`, `event_slices_per_reader` and `profile_readers` default to `"1"`; see
 [parallel reads](../sources/klaviyo.md#how-it-reads) before raising them.
 
 ## Getting the key

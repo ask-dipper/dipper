@@ -75,5 +75,16 @@ SETTINGS = SettingsFile(
             pattern=r"[123]",
             rule="1, 2 or 3",
         ),
+        Field(
+            "event_slices_per_reader",
+            "Event slices per reader",
+            "With multiple event readers, plan up to 1 (default), 2 or 3 slices "
+            "per reader. Use more only for large, uneven windows. This can "
+            "increase total requests and sustained API traffic without adding readers.",
+            secret=False,
+            required=False,
+            pattern=r"[123]",
+            rule="1, 2 or 3",
+        ),
     ),
 )

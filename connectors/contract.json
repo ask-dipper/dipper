@@ -9736,6 +9736,16 @@
             "required": false,
             "pattern": "[123]",
             "rule": "1, 2 or 3"
+          },
+          {
+            "name": "event_slices_per_reader",
+            "label": "Event slices per reader",
+            "description": "With multiple event readers, plan up to 1 (default), 2 or 3 slices per reader. Use more only for large, uneven windows. This can increase total requests and sustained API traffic without adding readers.",
+            "secret": false,
+            "kind": "text",
+            "required": false,
+            "pattern": "[123]",
+            "rule": "1, 2 or 3"
           }
         ]
       },

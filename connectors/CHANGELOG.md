@@ -20,6 +20,11 @@ first whether an upgrade needs any step.
   `stg_squarespace__variants` has the `media_id` of the variant's own image.
   Upgrade step: none. The next load of products brings the images.
 
+- Klaviyo can spread large, uneven event loads across smaller time ranges.
+  Set `event_slices_per_reader` to `"2"` or `"3"` with multiple event readers.
+  This can increase request totals and sustained traffic, not the number of
+  readers. Upgrade step: none. The default is still one range per reader.
+
 - New connectors for in-person sales: Square and PayPal POS (formerly Zettle). Each
   loads sales with their items, discounts, refunds, payments and fees, with staging
   models. Square also loads locations and items. They keep no card numbers,
