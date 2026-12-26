@@ -202,6 +202,9 @@ ExecStart=/bin/bash -ec "{ cat ${repo}/.env; grep -E '^(CUBEJS_API_SECRET|PGPASS
 `;
 };
 
+/** For installs and builds, so they don't take the processor from the clients already running. */
+export const GIVES_WAY = ["CPUWeight=20", "IOWeight=20"] as const;
+
 /** A service that restarts the client's stacks, as its account, which has no Docker elsewhere. */
 const stackService = (client: string, uid: number, about: string, start: string): string => {
   const { checkout, repo, secrets } = placesOf(client);
@@ -218,6 +221,7 @@ Type=oneshot
 User=${client}
 SupplementaryGroups=docker
 UMask=0022
+${GIVES_WAY.join("\n")}
 WorkingDirectory=${checkout}/dipper
 EnvironmentFile=${secrets}/dagster.conf
 Environment=XDG_RUNTIME_DIR=/run/user/${String(uid)} DIPPER_ENV_FILE=${secrets}/web.conf

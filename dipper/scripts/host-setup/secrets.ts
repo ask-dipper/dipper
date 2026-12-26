@@ -18,7 +18,13 @@ const NEEDS_SIGN_IN = "Give --sign-in the file with the sign-in settings. None a
 
 const random = (): string => randomBytes(32).toString("hex");
 
-async function keep(machine: Machine, client: string, secret: Secret, text: string): Promise<void> {
+/** Encrypts one of the client's credentials for this machine, in place of the one before. */
+export async function keep(
+  machine: Machine,
+  client: string,
+  secret: Secret,
+  text: string,
+): Promise<void> {
   const path = credentialPath(client, secret);
   await machine.run("systemd-creds", ["encrypt", `--name=${client}-${secret}`, "-", path], {
     input: text,

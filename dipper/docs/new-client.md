@@ -74,18 +74,19 @@ that backup, the client's repo, the lake with its catalog, Dagster's database an
    machine that knows it may be the one you lost.
 4. Run `sudo pnpm dipper host setup <client> --copy-to <file>`, then `sudo systemctl start <client>-backup`. Delete the file.
 
-To get a client back, install restic on the new machine, set the same four names in a private shell, and
-run `restic restore latest --target <empty folder>`. Then:
+### Get a client back
 
-1. [Set the client up](#set-up-the-client) as before, stop its web app and
-   both stacks, and put the restored repo in place of the new one.
-2. Follow `RESTORE.md` in the restored `backups/daily/<time>/` folder for Dipper's own data.
-3. Copy the restored `analytics-<client>_lake/_data` into that volume. Restore `ducklake.dump` over the new
-   `ducklake` database with `pg_restore --clean --if-exists`, and `dagster.dump` over `dagster` the same way.
-4. The restored `/run/<client>` holds the old passwords. Encrypt `web.conf` and `key.pem` as this machine's
-   `<client>-web` and `<client>-source-key` credentials with `systemd-creds encrypt --name=…`, so that saved AI and
-   source keys still open. Put the new `PGPASSWORD` in `web.conf` first: the new database has its own.
-5. Run `sudo pnpm dipper host setup <client>` again, and check a known number. Then delete the restored folder.
+This works on a new machine, and on the one it runs on after its data was damaged.
+
+1. On a new machine, [set the client up](#set-up-the-client) as before, with the same `--offset`. Leave out
+   `--copy-to` for now, so the empty client isn't copied over the real one's history.
+2. Set the four names from the copy file in a private root shell, and run
+   `restic restore latest --target <empty folder>`. `restic snapshots` lists earlier ones.
+3. Run `sudo pnpm dipper host restore <client> <folder>`. It stops the client and any load, puts back its repo,
+   lake, databases, chats and the keys that open saved passwords, starts it, and runs the doctor.
+   What was there moves aside, and the end of its output says where.
+4. Check a number you know. Then delete the folder, which holds passwords, and what moved aside.
+   On a new machine, run setup with `--copy-to`.
 
 ### Update a client
 
