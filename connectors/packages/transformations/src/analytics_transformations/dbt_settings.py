@@ -121,14 +121,22 @@ def project_files(env: Mapping[str, str], where: Where) -> str:
     environment variables. A run's temporary checkout path isn't an input.
     """
     paths = [where.project, Path(env["ANALYTICS_TOOLKIT_DBT"])]
-    inputs = sorted(
-        (index, name, _digest(path))
-        for index, root in enumerate(paths)
-        for name, path in _files(root)
-    )
+    inputs: list[tuple[int, str, str]] = []
+    for index, root in enumerate(paths):
+        for name, path in _files(root):
+            # dbt's serialized manifest omits its config call scratch fields.
+            if (
+                path.suffix.lower() in RENDERED_FILES
+                and b"config_call_dict" in path.read_bytes()
+            ):
+                return ""
+            inputs.append((index, name, _digest(path)))
+    inputs.sort()
     # A different adapter can supply different macros even with the same dbt-core.
-    adapters = (version("dbt-adapters"), version("dbt-snowflake"))
-    return hashlib.sha256(json.dumps((inputs, adapters)).encode()).hexdigest()
+    versions = ("dbt-core", "dbt-common", "dbt-adapters", "dbt-snowflake")
+    # A parse kept before the JSON round-trip check cannot qualify.
+    key = ("json-v1", where.namespace, inputs, [version(name) for name in versions])
+    return hashlib.sha256(json.dumps(key).encode()).hexdigest()
 
 
 def _project_files(files: Mapping[str, Path]) -> str:

@@ -242,14 +242,19 @@ def _read(
     env: Mapping[str, str], where: Where, *, views: bool, files: str
 ) -> tuple[Unloaded, object]:
     """Read a fresh graph and the marks before dbt starts writing."""
-    parse_build(env, where)
+    json_graph = parse_build(env, where, verify=bool(files))
     day = today(env)
     skipped = replace(unloaded(env, where, views=views), day=day)
     manifest = read_json(where.target / "manifest.json")
     reject_skipped_dependents(manifest, skipped)
     if skipped.tracked:
         marks = seed_marks(manifest, where.project)
-        skipped = replace(skipped, loads={**skipped.loads, **marks}, files=files)
+        skipped = replace(
+            skipped,
+            loads={**skipped.loads, **marks},
+            files=files,
+            json_graph=json_graph,
+        )
     return skipped, manifest
 
 

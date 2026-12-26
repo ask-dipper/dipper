@@ -527,7 +527,7 @@ defaults; a shared Snowflake deployment sets them in its own Compose override.
 | `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, `SNOWFLAKE_ROLE`, `SNOWFLAKE_DATABASE`, `SNOWFLAKE_WAREHOUSE`, `SNOWFLAKE_PRIVATE_KEY_PATH` | `ingestion`, `transformations` | Set by `snowflake.yaml` | Snowflake identity; the key is a mounted file |
 | `MOTHERDUCK_DATABASE`, `MOTHERDUCK_TOKEN_PATH` | `ingestion`, `transformations` | Set by `motherduck.yaml` | MotherDuck database; the token is a mounted file |
 | `SNOWFLAKE_SCHEMA`, `DBT_STATEMENT_TIMEOUT_SECONDS`, `SNOWFLAKE_DBT_WAREHOUSE`, `SNOWFLAKE_DBT_THREADS`, `SNOWFLAKE_DBT_TIME_ZONE`, `SNOWFLAKE_DBT_STATIC_PARSE` | `transformations` | See the [transformations guide](../../packages/transformations/README.md) | dbt's Snowflake target |
-| `ANALYTICS_DBT_STATE_PATH` | `transformations` | `/var/lib/analytics/artifacts/dbt-state` | Each namespace's last successful dbt build, which later builds and checks compare with ([ADR 0079](../../docs/adrs/0079-build-only-what-changed-since-the-last-build.md)) |
+| `ANALYTICS_DBT_STATE_PATH` | `transformations` | Snowflake: `/var/lib/analytics/snowflake-dbt-state`; otherwise `/var/lib/analytics/artifacts/dbt-state` | Each namespace's last successful dbt build, which later builds and checks compare with ([ADR 0079](../../docs/adrs/0079-build-only-what-changed-since-the-last-build.md)) |
 | `DUCKDB_PATH` | `transformations` and local `ingestion` | `/var/lib/analytics/working/warehouse.duckdb` | dbt's local warehouse file; set the same path for both services |
 | `DUCKLAKE_S3_SETTINGS_HOST_PATH` | `ingestion`, `transformations`, launched runs | Required for an S3 root | Absolute host path of the prefix-scoped writer JSON. See [ADR 0084](../../docs/adrs/0084-store-ducklake-data-in-a-bucket.md) |
 | `DUCKLAKE_CATALOG_HOST`, `DUCKLAKE_CATALOG_PORT`, `DUCKLAKE_CATALOG_DATABASE`, `DUCKLAKE_CATALOG_USER`, `DUCKLAKE_CATALOG_PASSWORD_PATH`, `DUCKLAKE_DATA_PATH` | `ingestion`, `transformations` | Set by `ducklake.yaml` | DuckLake catalog connection and absolute data folder or S3 prefix; the password is a mounted file |
@@ -733,6 +733,13 @@ the toolkit. If builds make loads wait, set `SNOWFLAKE_DBT_WAREHOUSE` to a
 second warehouse the same role can use. Give it the same spending limits.
 `SNOWFLAKE_DBT_THREADS` defaults to eight and `SNOWFLAKE_DBT_TIME_ZONE` to
 UTC. These options apply to dbt commands and leave loads alone.
+
+Snowflake keeps the last build on the `snowflake-dbt-state` volume. Only
+transformations and its runs use that volume after the permissions step.
+It can contain executable project SQL and macros. Never share it with a
+loader or populate it from a backup of shared artifacts. An empty volume
+costs one complete build. Leave `SNOWFLAKE_DBT_STATIC_PARSE` off unless
+the project meets the [conditions for a stable parse](../../packages/transformations/README.md#building-after-loads).
 
 Shopify orders history, a refresh and the dbt build after them
 have run this way against a real Snowflake database; the acceptance tests of

@@ -1,11 +1,10 @@
 """Plan a Snowflake sensor run from the same project's parse and live inputs.
 
-Only the packaged inventory macro runs here. Nothing from the client, the
-kept manifest or the state directory is evaluated as a template or query.
-The usual project comparison, selector and inventory still decide what runs.
-A changed project or unknown input takes the usual path. With work to do,
-dbt build parses the project itself and compares it with the old manifest.
-Never persist dbt's partial-parse cache (it contains environment values).
+Only the packaged inventory macro runs here. The inventory never executes
+code from the kept project. With work to do, dbt may use the verified parse
+from the transformations-only volume. A changed project or unknown input
+takes the usual path. Never persist dbt's partial-parse cache (it contains
+environment values).
 """
 
 import re
@@ -21,13 +20,16 @@ from analytics_transformations.dbt_runs import Unloaded, inventory
 from analytics_transformations.dbt_state import (
     CHANGED,
     MANIFEST,
+    STATE_VARIABLE,
     TOOLKIT_PACKAGE,
     KeptBuild,
     narrowable,
 )
-from analytics_transformations.manifest_values import mapping, read_json
+from analytics_transformations.manifest_values import mapping, read_json, sequence
 
 PACKAGE = Path(__file__).parent / "dbt"
+# The ordinary artifacts volume has other writers. Never run Jinja from it.
+PRIVATE_STATE = Path("/var/lib/analytics/snowflake-dbt-state")
 
 
 def trusted_profile(env: Mapping[str, str]) -> bool:
@@ -115,6 +117,42 @@ def live_inventory(env: Mapping[str, str], manifest: object) -> Unloaded:
     return inventory("\n".join(lines))
 
 
+def _inline_tests(graph: Mapping[str, object]) -> bool:
+    """Only unit tests with all inputs and expected rows in the graph.
+    SQL, CSV, fixtures on disk and omitted seed rows use a fresh parse."""
+    for raw in mapping(graph.get("unit_tests") or {}).values():
+        test = mapping(raw)
+        cases = (*sequence(test.get("given") or []), test.get("expect"))
+        for value in cases:
+            case = mapping(value or {})
+            if case.get("fixture") or case.get("format", "dict") != "dict":
+                return False
+            if not isinstance(case.get("rows"), list):
+                return False
+    return True
+
+
+def _can_build(env: Mapping[str, str], manifest: object, plan: AfterLoads) -> bool:
+    """The graph can drive execution only in the isolated state mount.
+    dbt's JSON omits fixture files, and package seed paths can change
+    between checkouts. Leave those projects to dbt's own parser."""
+    if Path(env.get(STATE_VARIABLE, "")).resolve() != PRIVATE_STATE:
+        return False
+    graph = mapping(manifest)
+    if not plan.narrowing.state or not _inline_tests(graph):
+        return False
+    project = mapping(graph["metadata"]).get("project_name")
+    for key, raw in mapping(graph["nodes"]).items():
+        node = mapping(raw)
+        if node.get("compiled_code") is not None:
+            return False
+        if node["resource_type"] == "seed" and (
+            node.get("package_name") != project or key not in plan.other
+        ):
+            return False
+    return True
+
+
 def reuse(
     env: Mapping[str, str], files: str, kept: KeptBuild | None, day: str
 ) -> Reuse | None:
@@ -137,5 +175,14 @@ def reuse(
         return None
     # Every project and package CSV was compared by content in the digest.
     seeds = {key: value for key, value in kept.loads.items() if key.startswith("seed.")}
-    now = replace(now, loads={**now.loads, **seeds}, day=day, files=files)
-    return Reuse(manifest, now, unchanged(manifest, kept, now))
+    now = replace(
+        now,
+        loads={**now.loads, **seeds},
+        day=day,
+        files=files,
+        json_graph=kept.json_graph,
+    )
+    plan = unchanged(manifest, kept, now)
+    if kept.json_graph and _can_build(env, manifest, plan):
+        plan = replace(plan, narrowing=replace(plan.narrowing, reuse_parse=True))
+    return Reuse(manifest, now, plan)

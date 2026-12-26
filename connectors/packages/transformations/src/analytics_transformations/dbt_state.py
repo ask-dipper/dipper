@@ -31,6 +31,7 @@ no row of data: the manifest is the one dbt parsed before the build, without
 the SQL it compiled.
 """
 
+import hashlib
 import json
 import os
 import shutil
@@ -95,6 +96,7 @@ class KeptBuild:
     failure_tables: Mapping[str, str] = field(default_factory=dict[str, str])
     failed_tests: tuple[str, ...] = ()
     files: str = ""
+    json_graph: bool = False
 
 
 @dataclass(frozen=True)
@@ -150,6 +152,11 @@ def reuse_parse(where: Where, manifest: object) -> None:
     _ = (where.target / PARSED_MANIFEST).write_text(json.dumps(parsed))
 
 
+def _checksum(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
 def keep(
     env: Mapping[str, str],
     where: Where,
@@ -169,10 +176,12 @@ def keep(
     folder.mkdir(parents=True, exist_ok=True)
     built = {
         "invocation": _invocation(manifest),
+        "manifest_sha256": _checksum(parsed),
         "settings": settings(env, where),
         "skipped_models": list(skipped.models),
         "loads": dict(skipped.loads),
         "files": skipped.files,
+        "json_graph": skipped.json_graph,
         # When the build read the marks: one that ends on the next day is
         # still that day's, so the next day's first build builds every table.
         "day": skipped.day,
@@ -214,6 +223,8 @@ def last_build(
         _ = shutil.copyfile(folder / MANIFEST, into / MANIFEST)
     except FileNotFoundError:
         return None
+    if built.get("manifest_sha256") != _checksum(into / MANIFEST):
+        return None
     manifest = read_json(into / MANIFEST)
     invocation = _invocation(manifest)
     if built["invocation"] != invocation:
@@ -240,6 +251,7 @@ def last_build(
         failure_tables(manifest),
         failed_tests=tuple(map(text, sequence(built.get("failed_tests") or []))),
         files=text(built["files"]) if built.get("files") else "",
+        json_graph=built.get("json_graph") is True,
     )
 
 

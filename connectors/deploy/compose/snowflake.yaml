@@ -23,7 +23,17 @@ x-private-key: &private-key
   target: /run/secrets/snowflake_private_key
   read_only: true
 
+# A stable project's verified parse includes executable Jinja. Keep it out
+# of the artifacts volume shared with the loaders and control plane.
+volumes:
+  snowflake-dbt-state:
+    name: ${ANALYTICS_PROJECT}_snowflake-dbt-state
+
 services:
+  permissions:
+    volumes:
+      - snowflake-dbt-state:/state/snowflake-dbt-state
+
   ingestion:
     environment: *snowflake-settings
     volumes: [*private-key]
@@ -35,7 +45,10 @@ services:
       SNOWFLAKE_DBT_TIME_ZONE: ${SNOWFLAKE_DBT_TIME_ZONE:-UTC}
       SNOWFLAKE_DBT_THREADS: ${SNOWFLAKE_DBT_THREADS:-8}
       SNOWFLAKE_DBT_STATIC_PARSE: ${SNOWFLAKE_DBT_STATIC_PARSE:-0}
-    volumes: [*private-key]
+      ANALYTICS_DBT_STATE_PATH: /var/lib/analytics/snowflake-dbt-state
+    volumes:
+      - *private-key
+      - snowflake-dbt-state:/var/lib/analytics/snowflake-dbt-state
 
   webserver:
     environment: *runs-at-once

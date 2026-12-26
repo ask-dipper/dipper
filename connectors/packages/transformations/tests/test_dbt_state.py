@@ -237,11 +237,11 @@ def test_a_kept_build_is_read_with_its_invocation(tmp_path: Path) -> None:
     assert dbt_state.still_kept(env, "local", kept)
 
 
-def test_a_kept_build_being_replaced_is_not_read(tmp_path: Path) -> None:
+@pytest.mark.parametrize("run", ["first", "second"])
+def test_a_changed_parse_is_refused(tmp_path: Path, run: str) -> None:
     env, where = _kept(tmp_path)
-    _ = (tmp_path / "state/local/manifest.json").write_text(
-        json.dumps({"metadata": {"invocation_id": "second"}})
-    )
+    altered = _parsed(run, extra={"raw_code": "select 1"})
+    _ = (tmp_path / "state/local/manifest.json").write_text(json.dumps(altered))
 
     assert dbt_state.last_build(env, where, "local") is None
 

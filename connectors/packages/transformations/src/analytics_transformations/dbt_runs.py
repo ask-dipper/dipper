@@ -29,7 +29,13 @@ from typing import IO
 import dagster as dg
 
 from analytics_transformations.client_dbt import dbt_env, executable
-from analytics_transformations.manifest_values import mapping, read_json, sequence, text
+from analytics_transformations.manifest_values import (
+    JSON_GRAPH,
+    mapping,
+    read_json,
+    sequence,
+    text,
+)
 
 TIMEOUT_SECONDS = 3 * 60 * 60
 # What dbt prints before the error that stopped it.
@@ -110,14 +116,23 @@ def docs_generate(env: Mapping[str, str], where: Where) -> None:
     _ = _run(args, env, "docs generate", where)
 
 
-def parse_build(env: Mapping[str, str], where: Where) -> None:
-    """Parse with build flags, without running hooks or opening the warehouse,
-    and keep the manifest as ``PARSED_MANIFEST``: a build replaces
-    ``manifest.json`` with one that holds the SQL it compiled."""
+def parse_build(env: Mapping[str, str], where: Where, *, verify: bool = False) -> bool:
+    """Keep the uncompiled parse. Return whether it was verified to
+    survive a JSON round trip, before a build replaces manifest.json."""
+    verified = where.target / JSON_GRAPH
+    verified.unlink(missing_ok=True)
     _, _, *options = command(env, "build", where)
-    args = [sys.executable, "-m", "analytics_transformations.build_manifest", *options]
+    verification = ["--verify-graph"] if verify else []
+    args = [
+        sys.executable,
+        "-m",
+        "analytics_transformations.build_manifest",
+        *verification,
+        *options,
+    ]
     _ = _run(args, dbt_env(env), "parse", where)
     _ = shutil.copyfile(where.target / "manifest.json", where.target / PARSED_MANIFEST)
+    return verified.is_file()
 
 
 def run_operation(
@@ -173,8 +188,9 @@ class Unloaded:
     # The warehouse reported individual table changes and inventoried seeds
     # and snapshots too. Missing evidence must never enable this path.
     tracked: bool = False
-    # Exact project digest read before a build with static parsing enabled.
+    # A file match lets us plan. Only a lossless graph can execute SQL.
     files: str = ""
+    json_graph: bool = False
 
     def exclude(self) -> list[str]:
         """dbt selectors that leave out each table's toolkit descendants,
@@ -287,6 +303,8 @@ class Narrowing:
     select: tuple[str, ...] = ()
     state: Path | None = None
     defer: bool = False
+    # Only set after comparing all parse inputs and checking private state.
+    reuse_parse: bool = False
 
     def options(self) -> list[str]:
         # Select each selected model's tests, whatever the project's flags
@@ -322,7 +340,14 @@ def dbt_build(
     options = ["--exclude", *excluded] if excluded else []
     if skip.tracked and narrowing.select:
         options.append("--cache-selected-only")
-    _ = run_output(env, "build", where, *options, *narrowing.options())
+    options.extend(narrowing.options())
+    if narrowing.reuse_parse and narrowing.state is not None:
+        _, _, *paths = command(env, "build", where)
+        manifest = str(narrowing.state / "manifest.json")
+        runner = [sys.executable, "-m", "analytics_transformations.build_from_parse"]
+        _ = _run([*runner, manifest, *paths, *options], dbt_env(env), "build", where)
+    else:
+        _ = run_output(env, "build", where, *options)
 
 
 @dataclass(frozen=True)

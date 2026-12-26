@@ -34,28 +34,39 @@ longer than updating the one report that changed.
   reads use only its declared inputs or its own target and that the hooks
   maintain only that target. It does not vouch for a missing input, a custom
   materialization or a project edit.
-- The usual project comparison and dbt's `state:modified+` still apply. With
-  the packaged profile, a project that always parses the same files and
-  settings into the same graph and configuration can opt into
-  `SNOWFLAKE_DBT_STATIC_PARSE=1`. Compare a digest of the project and packages
-  too. Only with an exact match and no previously skipped branch can the job
-  check the live inventory against the kept graph first. Run only the
-  installed inventory macro, never a template from the kept project. If
-  every input is present, use that graph to plan the build. Return early
-  only if the ordinary selector has no work, including tests. Otherwise run
-  one dbt build, which still parses the project and checks for changes. Pair
-  the unchanged parse with its new invocation ID so overlapping checks see a
-  new build. Do not persist dbt's partial parse file: it can contain
-  environment values.
-- A manual build and the first build of each reporting day still build the
-  project and run its tests. A failed write still invalidates the kept build.
-  A load during a build still changes the next build's inputs.
+- Normally dbt compares a fresh parse with the last build. With the packaged
+  profile, a project that always parses the same files and settings into the
+  same graph and configuration can opt into `SNOWFLAKE_DBT_STATIC_PARSE=1`.
+  Compare the project, its installed packages, settings, namespace and dbt
+  versions. Only with an exact match and no previously skipped branch can
+  the job check live inputs against the kept graph first. Inventory runs only
+  the installed macro and must find every input. Return early only if the
+  selector has no work, including tests.
+- Keep Snowflake build state on a volume private to transformations. A parsed
+  manifest contains executable Jinja. Verify its checksum against the build
+  record and use only the uncompiled parse. Compare its Jinja graph, node
+  configurations and test arguments before and after restoring it. If JSON
+  changes them, allow selection only. When they match, a same-day automatic
+  build with work can pass that graph to dbt in a fresh process. Rebuild the
+  Jinja graph and refresh invocation metadata. For unit tests other than
+  inline dictionary rows, package seeds, a selected seed or shared storage,
+  let dbt parse again. Do not persist dbt's partial
+  parse file: it can contain environment values.
+- A manual build reloads the whole project. The first automatic build of
+  each reporting day parses and runs all models, snapshots and tests. With
+  the same static project, keep its CSV seeds if all are present and none
+  requires work. A failed write still invalidates the kept build. A load
+  during a build still changes the next build's inputs.
 
 ## Consequences
 
 - A single table update no longer rebuilds every report on a source. A merge
   that writes unchanged values can still change the token. Comparing full
   table contents after every load would itself read the data we want to skip.
+- When dbt uses the kept graph, `state:modified+` compares it to itself.
+  The file and settings comparison is the only edit check. A project whose
+  parse reads the clock, a file outside the project and its installed
+  packages or a variable indirectly must not opt in.
 - The job assumes exclusive ownership of the outputs it built. A writer that
   edits a model's rows outside dbt must request a manual build. A wrong
   promise or an undeclared read can leave a report stale until the next

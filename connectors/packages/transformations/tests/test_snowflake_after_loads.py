@@ -72,6 +72,52 @@ def test_reuse_views_seeds_and_snapshots_with_unchanged_inputs() -> None:
     assert set(plan.narrowing.select) == {"state:modified+", "resource_type:function"}
 
 
+def test_daily_sensor_rebuilds_and_checks_everything_but_proven_seeds() -> None:
+    graph = _graph(meta=PROMISE)
+    kept = replace(
+        KEPT,
+        files="same",
+        day="2026-12-22",
+        macros={"macro.dbt.is_incremental": "if execute"},
+    )
+    now = replace(_now(), files="same", day="2026-12-23")
+    daily = after.after_loads(graph, kept, now, by_sensor=True)
+    assert not daily.views and not daily.tables and daily.other == (SEED,)
+    assert set(daily.narrowing.select) == {
+        "state:modified+",
+        "resource_type:model",
+        "resource_type:snapshot",
+        "resource_type:test",
+        "resource_type:unit_test",
+        "resource_type:function",
+    }
+    assert daily.narrowing.state == kept.folder
+    for previous, raw, sensor in (
+        (kept, now, False),
+        (replace(kept, failed_tests=("test.p.bad",)), now, True),
+        (replace(kept, skipped=(VIEW,)), now, True),
+        (replace(kept, files=""), replace(now, files=""), True),
+        (kept, replace(now, files="changed"), True),
+        (kept, replace(now, tracked=False), True),
+        (kept, replace(now, present_tables=(FACT, OTHER, SNAP)), True),
+    ):
+        plan = after.after_loads(graph, previous, raw, by_sensor=sensor)
+        assert plan == after.AfterLoads(after.EVERYTHING)
+
+    for seed in (
+        _node(
+            "seed",
+            "rates",
+            materialized="seed",
+            **{"post-hook": [{"sql": "call audit()"}]},
+        ),
+        _node("seed", "rates", materialized="custom"),
+        {**_node("seed", "rates", materialized="seed"), "checksum": {"name": "path"}},
+    ):
+        graph["nodes"] = {**mapping(graph["nodes"]), SEED: seed}
+        assert not after.after_loads(graph, kept, now, by_sensor=True).other
+
+
 def test_do_not_send_selectors_for_disabled_tests_or_inline_sql() -> None:
     graph = _graph(meta=PROMISE)
     graph["nodes"] = {

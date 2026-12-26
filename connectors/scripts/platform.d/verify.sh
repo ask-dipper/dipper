@@ -124,6 +124,18 @@ for name in ("ingestion", "transformations"):
     assert "/nonexistent/snowflake-private-key:/run/secrets/snowflake_private_key:ro" in context["container_kwargs"]["volumes"]
     assert not any(key.startswith("DUCKLAKE_") for key in env)
     assert not any("ducklake" in value for value in context["container_kwargs"]["volumes"])
+    state = "/var/lib/analytics/snowflake-dbt-state"
+    mounts = context["container_kwargs"]["volumes"]
+    if name == "transformations":
+        assert f"ANALYTICS_DBT_STATE_PATH={state}" in context["env_vars"]
+        assert any(volume.endswith(f"_snowflake-dbt-state:{state}:rw") for volume in mounts)
+    else:
+        assert not any("snowflake-dbt-state" in volume for volume in mounts)
+writers = {
+    name for name, service in services.items()
+    if any(volume.get("source") == "snowflake-dbt-state" for volume in service.get("volumes", []))
+}
+assert writers == {"permissions", "transformations"}, writers
 for name in ("ingestion", "transformations", "webserver", "daemon"):
     assert services[name]["environment"]["DAGSTER_HOME"] == "/opt/dagster/instances/concurrent-writers"
 PYTHON

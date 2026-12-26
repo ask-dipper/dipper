@@ -75,7 +75,27 @@ def after_loads(
         return AfterLoads(EVERYTHING)
     if by_sensor and kept.day == skipped.day:
         return unchanged(manifest, kept, skipped)
+    if by_sensor and skipped.tracked and skipped.files and skipped.files == kept.files:
+        return _daily(manifest, kept, skipped)
     return unchanged_views(manifest, kept, skipped)
+
+
+def _daily(manifest: object, kept: KeptBuild, now: Unloaded) -> AfterLoads:
+    """A new reporting day changes what a model may write, not a CSV.
+    Only the static Snowflake path has compared every project file. Keep
+    ordinary seeds together or refresh them all. Run even seed-only tests."""
+    seeds = tuple(
+        key
+        for key, node in mapping(mapping(manifest)["nodes"]).items()
+        if mapping(node)["resource_type"] == "seed"
+    )
+    if not seeds or kept.skipped or now.models or now.tables:
+        return AfterLoads(EVERYTHING)
+    if _affected(manifest, kept, now).intersection(seeds):
+        return AfterLoads(EVERYTHING)
+    kinds = ("model", *NODE_TYPES)
+    select = (CHANGED, *(f"resource_type:{kind}" for kind in kinds if kind != "seed"))
+    return AfterLoads(Narrowing(select=select, state=kept.folder), other=seeds)
 
 
 def unchanged_views(
@@ -282,8 +302,9 @@ def _varies(node: object, readers: set[str]) -> bool:
     connections or may query the warehouse as it renders."""
     entry = mapping(node)
     config = mapping(entry.get("config") or {})
-    if entry["resource_type"] in ("seed", "snapshot"):
-        return not toolkit_hooks(config)
+    kind = entry["resource_type"]
+    if kind in ("seed", "snapshot"):
+        return config.get("materialized", kind) != kind or not toolkit_hooks(config)
     if entry["resource_type"] == "test":
         if not depends_on(entry, "nodes"):
             return True

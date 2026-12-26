@@ -13,6 +13,7 @@ from analytics_transformations.dbt_runs import Narrowing, Unloaded, Where
 from analytics_transformations.dbt_settings import project_files
 from analytics_transformations.dbt_state import KeptBuild
 from analytics_transformations.defs import dbt_build
+from analytics_transformations.manifest_values import mapping
 from tests.client_repository import dbt_env
 
 SOURCE = "source.p.shop.orders"
@@ -154,6 +155,7 @@ def test_the_digest_covers_code_packages_seeds_and_dbtignore(tmp_path: Path) -> 
     _ = (tmp_path / "dbt_project.yml").write_text("name: p\n")
     before = project_files(env, where)
     assert before
+    assert project_files(env, replace(where, namespace="other")) != before
     for name in (
         "models/sales.sql",
         "models/ORDERS.SQL",
@@ -173,9 +175,59 @@ def test_the_digest_covers_code_packages_seeds_and_dbtignore(tmp_path: Path) -> 
         assert project_files(env, where) != added
         path.unlink()
         assert project_files(env, where) == before
+    _ = (tmp_path / "model.sql").write_text("{{ model.unrendered_config_call_dict }}")
+    assert not project_files(env, where)
 
 
-@pytest.mark.parametrize("adapter", ["dbt-adapters", "dbt-snowflake"])
+def test_only_private_matching_state_can_supply_the_build_graph(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    private = tmp_path / "private"
+    monkeypatch.setattr(quick, "PRIVATE_STATE", private)
+    env = {dbt_state.STATE_VARIABLE: str(private)}
+    changed = replace(_now(), loads={SOURCE: "orders:2"})
+
+    def live(_env: object, _manifest: object) -> Unloaded:
+        return changed
+
+    def reuse(graph: object, settings: dict[str, str]) -> bool:
+        kept = replace(_kept(tmp_path, graph), json_graph=True)
+        plan = quick.reuse(settings, "same", kept, DAY)
+        return plan is not None and plan.plan.narrowing.reuse_parse
+
+    monkeypatch.setattr(quick, "live_inventory", live)
+    graph = _manifest(
+        **{
+            "model.p.held": {
+                "resource_type": "model",
+                "config": {"materialized": "table"},
+            }
+        }
+    )
+    changed = replace(changed, present_tables=(FACT, "model.p.held"))
+    # A matching digest suffices to plan, not to execute the graph.
+    plan = quick.reuse(env, "same", _kept(tmp_path, graph), DAY)
+    assert plan is not None and not plan.plan.narrowing.reuse_parse
+    assert reuse(graph, env)
+    assert not reuse(graph, {dbt_state.STATE_VARIABLE: str(tmp_path / "artifacts")})
+    unit: dict[str, object] = {
+        "depends_on": {"nodes": [FACT]},
+        "given": [{"input": "ref('orders')", "rows": [{"id": 1}]}],
+        "expect": {"rows": [{"id": 1}]},
+    }
+    assert reuse({**graph, "unit_tests": {"unit_test.p.case": unit}}, env)
+    unit["expect"] = {"fixture": "answers", "format": "csv"}
+    assert not reuse({**graph, "unit_tests": {"unit_test.p.case": unit}}, env)
+    extra = {
+        "resource_type": "seed",
+        "config": {"materialized": "seed"},
+        "fqn": ["p", "rates"],
+    }
+    graph["nodes"] = {**mapping(graph["nodes"]), "seed.p.rates": extra}
+    assert not reuse(graph, env)
+
+
+@pytest.mark.parametrize("adapter", ["dbt-adapters", "dbt-snowflake", "dbt-common"])
 def test_adapter_upgrade_invalidates_the_shortcut(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, adapter: str
 ) -> None:
@@ -227,6 +279,7 @@ def test_changed_inputs_need_one_build_then_an_identical_run_needs_none(
         day=DAY,
         present_tables=(FACT, other),
         files=project_files(env, where),
+        json_graph=True,
     )
     dbt_state.keep(env, where, now, dbt_state.Finished((VIEW, FACT, other)))
     first = dbt_state.last_build(env, where, "local")
@@ -273,6 +326,7 @@ def test_changed_inputs_need_one_build_then_an_identical_run_needs_none(
     second = dbt_state.last_build(env, where, "local")
     assert second is not None and second.invocation == "second"
     assert second.loads == new and second.files == first.files
+    assert second.json_graph
     assert "private value" not in (second.folder / dbt_state.MANIFEST).read_text()
 
     repeated = dbt_build.build(env, by_sensor=True)

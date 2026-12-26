@@ -27,12 +27,15 @@ first whether an upgrade needs any step.
 
 - On Snowflake, an automatic dbt build now checks which raw tables changed,
   rather than rebuilding everything that reads the same source. It can leave
-  unchanged views, tables, seeds and reviewed snapshots in place. The first
-  build of the day and a build started by hand still run the whole project.
+  unchanged views, tables, seeds and reviewed snapshots in place. Projects
+  with a stable graph can opt into reusing a verified parse and keeping
+  unchanged seeds across days. Daily builds still run every model and test.
   A build now uses eight threads by default. You can set its thread count,
   warehouse and time zone separately from loads. See the
   [build guide](packages/transformations/README.md#building-after-loads).
-  Upgrade step: none.
+  A new private volume starts empty. Snowflake no longer reads the old
+  `artifacts/dbt-state` folder. If rolling back, clear that stale state
+  before the first old-version build. Upgrade step: none.
 
 ## 10.0.0
 
