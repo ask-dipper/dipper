@@ -7,7 +7,7 @@ import type { Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
 import { SourceList } from "../sources/schemas.ts";
 import { answer } from "../test/result.ts";
-import { contractWithSheets, KEY, setUp } from "../test/sources.ts";
+import { contractWithSheets, KEY, NO_SOURCES, setUp } from "../test/sources.ts";
 
 /** The source's entry in source.list. */
 async function entry(context: Context, source: string) {
@@ -21,6 +21,66 @@ function contractOf({ sources }: Context): string {
   }
   return sources.contract;
 }
+
+test("Prequel exports need a listed connector, separate GCS form and delivery start.", async () => {
+  const { context, clientYaml } = await setUp();
+  const source = "postscript_prequel";
+  const file = `${source}.json`;
+  const hosts = ["storage.googleapis.com", "oauth2.googleapis.com"];
+  const block = `sources.${source}`;
+  const input = { source, historyStart: "2024-01-01" };
+  const { loads: _loads, ...offline } = context;
+  expect(await entry(context, source)).toBeUndefined();
+  expect(await runCommand("source.add", input, offline)).toMatchObject({ ok: false });
+  const fields = [
+    { name: "bucket", kind: "text", required: true },
+    { name: "prefix", kind: "text", required: false },
+    { name: "service_account", kind: "json", required: true },
+    {
+      name: "include_private",
+      kind: "text",
+      required: false,
+      pattern: "yes|no",
+      rule: "yes or no",
+    },
+  ].map((field) => ({ ...field, secret: true, label: field.name, description: field.name }));
+  const contract = {
+    ...NO_SOURCES,
+    client_yaml: {
+      connectors: { [source]: source },
+      settings: { sources: [source], [block]: ["history_start"] },
+      blocks: {
+        [block]: {
+          type: "object",
+          additionalProperties: false,
+          required: ["history_start"],
+          properties: { history_start: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" } },
+        },
+      },
+    },
+    startable_jobs: {
+      ...NO_SOURCES.startable_jobs,
+      by_source: { [source]: { postscript_prequel_load: {} } },
+    },
+    secrets_folder: {
+      ...NO_SOURCES.secrets_folder,
+      files: { [source]: file },
+      forms: { [file]: { hosts, fields } },
+    },
+  };
+  await writeFile(contractOf(context), JSON.stringify(contract));
+  expect(await entry(context, source)).toBeDefined();
+  expect(await runCommand("source.key.form", { source }, context)).toMatchObject({ ok: true });
+  const values = {
+    bucket: "fixture",
+    service_account: JSON.stringify({ type: "service_account" }),
+  };
+  expect(
+    await runCommand("source.key.set", { source, values, confirmed: { file, hosts } }, offline),
+  ).toMatchObject({ ok: true });
+  expect(await runCommand("source.add", input, offline)).toMatchObject({ ok: true });
+  expect(await clientYaml()).toContain("postscript_prequel:");
+});
 
 const invalid = { ok: false, error: { code: "invalid_input" } };
 

@@ -1,0 +1,290 @@
+models:
+- name: stg_postscript_prequel__dim_messages
+  description: Latest unambiguous Postscript dim_messages rows. Missing rows do not establish consent.
+  config:
+    meta:
+      grain: One row per Postscript message_id
+      key:
+      - message_id
+  data_tests:
+  - prequel_unambiguous:
+      arguments:
+        versions: source('postscript_prequel', 'dim_messages')
+        identity: message_id
+  columns:
+  - name: message_id
+    data_type: varchar
+    description: Postscript message id.
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+    - unique
+  - name: shop_id
+    data_type: bigint
+    description: Postscript shop id.
+    config:
+      meta: {pii: false}
+  - name: postscript_message_id
+    data_type: varchar
+    description: Postscript postscript message id.
+    config:
+      meta: {pii: false}
+  - name: direction
+    data_type: varchar
+    description: Postscript direction.
+    config:
+      meta: {pii: false}
+  - name: message_service
+    data_type: varchar
+    description: Postscript message service.
+    config:
+      meta: {pii: false}
+  - name: failed_at
+    data_type: timestamp
+    description: Postscript failed at in UTC.
+    config:
+      meta: {pii: false}
+  - name: failed
+    data_type: boolean
+    description: Postscript failed.
+    config:
+      meta: {pii: false}
+  - name: type_id
+    data_type: bigint
+    description: Postscript type id.
+    config:
+      meta: {pii: false}
+  - name: type
+    data_type: varchar
+    description: Postscript type.
+    config:
+      meta: {pii: false}
+  - name: type_name
+    data_type: varchar
+    description: Postscript type name (private; opt-in only).
+    config:
+      meta: {pii: true}
+  - name: text
+    data_type: varchar
+    description: Postscript text (private; opt-in only).
+    config:
+      meta: {pii: true}
+  - name: media_url
+    data_type: varchar
+    description: Postscript media url (private; opt-in only).
+    config:
+      meta: {pii: true}
+  - name: updated_at
+    data_type: timestamp
+    description: Postscript updated at in UTC.
+    config:
+      meta: {pii: false}
+- name: stg_postscript_prequel__dim_subscribers
+  description: Latest unambiguous Postscript dim_subscribers rows. Missing rows do not establish consent.
+  config:
+    meta:
+      grain: One row per Postscript subscriber_id
+      key:
+      - subscriber_id
+  data_tests:
+  - prequel_unambiguous:
+      arguments:
+        versions: source('postscript_prequel', 'dim_subscribers')
+        identity: subscriber_id
+  columns:
+  - name: subscriber_id
+    data_type: varchar
+    description: Postscript subscriber id.
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+    - unique
+  - name: postscript_subscriber_id
+    data_type: varchar
+    description: Postscript postscript subscriber id.
+    config:
+      meta: {pii: false}
+  - name: raw_subscriber_id
+    data_type: bigint
+    description: Postscript raw subscriber id.
+    config:
+      meta: {pii: false}
+  - name: customer_id
+    data_type: bigint
+    description: Postscript customer id.
+    config:
+      meta: {pii: false}
+  - name: shop_id
+    data_type: bigint
+    description: Postscript shop id.
+    config:
+      meta: {pii: false}
+  - name: do_not_send
+    data_type: boolean
+    description: Postscript do not send.
+    config:
+      meta: {pii: false}
+  - name: do_not_send_at
+    data_type: timestamp
+    description: Postscript do not send at in UTC.
+    config:
+      meta: {pii: false}
+  - name: do_not_send_reason
+    data_type: varchar
+    description: Postscript do not send reason (private; opt-in only).
+    config:
+      meta: {pii: true}
+  - name: is_international
+    data_type: boolean
+    description: Postscript is international.
+    config:
+      meta: {pii: false}
+  - name: transactional_only
+    data_type: boolean
+    description: Postscript transactional only.
+    config:
+      meta: {pii: false}
+  - name: current_opt_in_source
+    data_type: varchar
+    description: Postscript current opt in source (private; opt-in only).
+    config:
+      meta: {pii: true}
+  - name: first_opt_in_source
+    data_type: varchar
+    description: Postscript first opt in source (private; opt-in only).
+    config:
+      meta: {pii: true}
+  - name: first_opt_in_source_detail
+    data_type: varchar
+    description: Postscript first opt in source detail (private; opt-in only).
+    config:
+      meta: {pii: true}
+  - name: phone_number
+    data_type: varchar
+    description: Postscript phone number (private; opt-in only).
+    config:
+      meta: {pii: true}
+  - name: email
+    data_type: varchar
+    description: Postscript email (private; opt-in only).
+    config:
+      meta: {pii: true}
+  - name: tags
+    data_type: varchar
+    description: Postscript tags (private; opt-in only).
+    config:
+      meta: {pii: true}
+  - name: created_at
+    data_type: timestamp
+    description: Postscript created at in UTC.
+    config:
+      meta: {pii: false}
+  - name: updated_at
+    data_type: timestamp
+    description: Postscript updated at in UTC.
+    config:
+      meta: {pii: false}
+- name: stg_postscript_prequel__fct_messages
+  description: Latest unambiguous Postscript fct_messages rows. Missing rows do not establish consent.
+  config:
+    meta:
+      grain: One row per Postscript message_id
+      key:
+      - message_id
+  data_tests:
+  - prequel_unambiguous:
+      arguments:
+        versions: source('postscript_prequel', 'fct_messages')
+        identity: message_id
+  columns:
+  - name: message_id
+    data_type: varchar
+    description: Postscript message id.
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+    - unique
+  - name: direction
+    data_type: varchar
+    description: Postscript direction.
+    config:
+      meta: {pii: false}
+  - name: shop_id
+    data_type: bigint
+    description: Postscript shop id.
+    config:
+      meta: {pii: false}
+  - name: subscriber_id
+    data_type: varchar
+    description: Postscript subscriber id.
+    config:
+      meta: {pii: false}
+  - name: created_at
+    data_type: timestamp
+    description: Postscript created at in UTC.
+    config:
+      meta: {pii: false}
+  - name: updated_at
+    data_type: timestamp
+    description: Postscript updated at in UTC.
+    config:
+      meta: {pii: false}
+- name: stg_postscript_prequel__fct_platform_actions
+  description: Latest unambiguous Postscript fct_platform_actions rows. Missing rows do not establish consent.
+  config:
+    meta:
+      grain: One row per Postscript platform_action_id
+      key:
+      - platform_action_id
+  data_tests:
+  - prequel_unambiguous:
+      arguments:
+        versions: source('postscript_prequel', 'fct_platform_actions')
+        identity: platform_action_id
+  columns:
+  - name: platform_action_id
+    data_type: varchar
+    description: Postscript platform action id.
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+    - unique
+  - name: platform_action_detail_id
+    data_type: varchar
+    description: Postscript platform action detail id.
+    config:
+      meta: {pii: false}
+  - name: action_type
+    data_type: varchar
+    description: Postscript action type.
+    config:
+      meta: {pii: false}
+  - name: subscriber_id
+    data_type: varchar
+    description: Postscript subscriber id.
+    config:
+      meta: {pii: false}
+  - name: message_id
+    data_type: varchar
+    description: Postscript message id.
+    config:
+      meta: {pii: false}
+  - name: shop_id
+    data_type: bigint
+    description: Postscript shop id.
+    config:
+      meta: {pii: false}
+  - name: action_performed_at
+    data_type: timestamp
+    description: Postscript action performed at in UTC.
+    config:
+      meta: {pii: false}
+  - name: updated_at
+    data_type: timestamp
+    description: Postscript updated at in UTC.
+    config:
+      meta: {pii: false}

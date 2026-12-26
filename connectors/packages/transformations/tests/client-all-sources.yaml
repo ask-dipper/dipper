@@ -62,6 +62,8 @@ sources:
   okendo: {}
   postscript:
     history_start: '2026-01-01'
+  postscript_prequel:
+    history_start: '2026-01-01'
   rivo:
     history_start: '2026-01-01'
   roster:

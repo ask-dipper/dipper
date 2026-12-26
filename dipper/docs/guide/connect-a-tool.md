@@ -41,6 +41,19 @@ access keys too, whatever their role.
    once and check the result. Then [switch on a schedule](schedules.md) so it
    stays current.
 
+## Connect Postscript exports
+
+For Parquet files delivered by Prequel, ask for **Postscript Prequel**, not the
+Postscript API. If Dipper doesn't list it, upgrade Dipper Connectors first.
+In the key form, enter the dedicated Google Cloud Storage bucket, optional
+export folder and a service account key with list and read access. Leave
+private fields blank unless approved to load contacts, tags and message content.
+
+Ask to load history by UTC **delivery date**. A day can have several deliveries.
+Replay late deliveries, even when their records are older. Don't treat a missing
+subscriber as permission to send. Change the export or privacy choice only
+after removing the old source and its data, then reload history.
+
 ## Connect your own warehouse
 
 BigQuery and Snowflake work a little differently, because you choose which

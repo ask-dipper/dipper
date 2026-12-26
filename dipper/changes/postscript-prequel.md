@@ -1,0 +1,1 @@
+- Developers can connect Postscript Parquet exports from Google Cloud Storage. Upgrade step: use a Dipper Connectors release that lists `postscript_prequel`.

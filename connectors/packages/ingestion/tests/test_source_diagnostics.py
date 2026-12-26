@@ -308,8 +308,27 @@ def test_northbeam_hides_the_signed_query_on_transport_failure(
     _safe_chain(_northbeam_failure(tmp_path, "sales-0.csv"))
 
 
+def test_prequel_drops_private_provider_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+    from datetime import date
+
+    from analytics_ingestion.kit.gcs import Bucket
+    from analytics_ingestion.postscript_prequel.delivery import Export
+    from analytics_ingestion.postscript_prequel.models import MODELS
+
+    def denied(_self: Bucket, _prefix: str) -> None:
+        raise RuntimeError(ECHO)
+
+    monkeypatch.setattr(Bucket, "list", denied)
+    export = Export(Bucket("fixture", {}), "", False)
+    day = date(2024, 1, 1)
+    with pytest.raises(RuntimeError, match="delivery missing") as problem:
+        _ = list(export.read(MODELS["dim_subscribers"], (day, day)))
+    _safe_chain(problem.value)
+
+
 def test_every_connector_accounts_for_provider_diagnostics() -> None:
     echo_cases = {
+        "postscript_prequel": test_prequel_drops_private_provider_errors,
         "ga4": test_ga4_masks_a_bearer_token,
         "google_ads": test_google_error_masks_a_bearer_token,
         "klaviyo": test_klaviyo_masks_its_private_key_in_error_details,

@@ -55,6 +55,10 @@ How to work:
    an already loaded table. Record the model name, draft version, and the run ID of each check
    or build as you go. Ask for a go-ahead where a command requires it, not again in prose.
 4. For step 1, look in `source.list` first. Build a connector only for a tool it doesn't have.
+   For Postscript, distinguish the API (`postscript`) from Prequel Parquet exports to GCS
+   (`postscript_prequel`). Offer the latter only if listed. Use UTC delivery dates for
+   export history, not row update dates. Default to omitting private fields. A missing
+   subscriber or an ambiguous version is never permission to send.
    The person enters the key in the form `source.key.form` shows. Never ask for a key, a token,
    or a password in the chat.
 5. After starting a run, say what it is for and end your turn, with the run on the plan.

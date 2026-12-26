@@ -1,0 +1,234 @@
+"""Prequel replay order cannot change the set of subscriber versions."""
+
+import json
+from collections.abc import Generator, Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import BinaryIO
+
+import duckdb
+import pytest
+
+from analytics_ingestion.kit.gcs import Bucket, Object
+from analytics_ingestion.kit.windowed import load
+from analytics_ingestion.postscript_prequel.delivery import Export
+from analytics_ingestion.postscript_prequel.models import MODELS
+from analytics_ingestion.postscript_prequel.rows import version
+from analytics_ingestion.postscript_prequel.source import POSTSCRIPT_PREQUEL
+from tests.duckdb_reads import source_rows
+from tests.source_environment import write_settings
+
+
+def test_versions_are_stable_and_disagreement_is_not_an_exact_repeat() -> None:
+    model = MODELS["dim_subscribers"]
+    row = {
+        "subscriber_id": "abc",
+        "_updated_at": datetime(2024, 1, 1, tzinfo=UTC),
+        "do_not_send": True,
+    }
+    assert version(model, row) == version(model, dict(reversed(row.items())))
+    assert version(model, row) != version(model, {**row, "do_not_send": False})
+
+
+DAY = datetime(2024, 2, 2, tzinfo=UTC)
+END = datetime(2024, 2, 3, tzinfo=UTC)
+NAME = "dim_subscribers"
+MODEL = MODELS[NAME]
+PART = "export/data/part.parquet"
+MANIFEST = "export/_manifests/dim_subscribers/dt=2024-02-02/first.json"
+RECORD: dict[str, object] = {
+    "model_name": NAME,
+    "file_format": "PARQUET",
+    "end_time": DAY.isoformat(),
+    "files": [{"data_file_key": PART}],
+}
+
+
+class Fixture(Bucket):
+    def __init__(self, root: Path) -> None:
+        super().__init__("fixture", {})
+        self.files = {PART: root / "data", MANIFEST: root / "manifest"}
+        _ = self.files[MANIFEST].write_text(json.dumps(RECORD))
+        self.write("('a',true,'2023-01-02')")
+
+    def write(self, values: str) -> None:
+        types = {
+            "text": "varchar",
+            "bigint": "bigint",
+            "timestamp": "timestamptz",
+            "bool": "boolean",
+        }
+        fields = [
+            f"null::{types[kind]} as {name}"
+            for name, (kind, _) in MODEL.fields.items()
+            if name not in {"subscriber_id", "do_not_send", "_updated_at", "email"}
+        ]
+        with duckdb.connect() as db:
+            _ = db.execute("set timezone = 'UTC'")
+            _ = db.execute(f"""
+                copy (select id::varchar as subscriber_id,
+                opted::boolean as do_not_send,
+                stamp::timestamptz as _updated_at, 'private' as email,
+                'hidden' as payload,
+                {", ".join(fields)} from (values {values}) t(id,opted,stamp))
+                to '{self.files[PART]}' (format parquet)
+            """)
+
+    def list(self, prefix: str) -> Iterator[Object]:
+        for name, path in self.files.items():
+            if name.startswith(prefix):
+                yield Object(name, "1", path.stat().st_size)
+
+    @contextmanager
+    def download(self, obj: Object) -> Generator[BinaryIO]:
+        with self.files[obj.name].open("rb") as file:
+            yield file
+
+
+@pytest.fixture
+def bucket(tmp_path: Path) -> Fixture:
+    return Fixture(tmp_path)
+
+
+def read(bucket: Fixture, private: bool = False) -> list[dict[str, object]]:
+    return list(
+        Export(bucket, "export/", private).read(MODEL, (DAY.date(), DAY.date()))
+    )
+
+
+def test_project_only_approved_fields(bucket: Fixture) -> None:
+    assert read(bucket)[0]["email"] is None
+    assert read(bucket, True)[0]["email"] == "private"
+    assert "payload" not in read(bucket, True)[0]
+
+
+def test_multiple_manifests_and_batches(bucket: Fixture, tmp_path: Path) -> None:
+    second = MANIFEST.replace("first", "second")
+    other = PART.replace("part", "second")
+    bucket.files[second] = tmp_path / "second"
+    bucket.files[other] = tmp_path / "other"
+    bucket.files[PART].rename(bucket.files[other])
+    _ = bucket.files[second].write_text(
+        json.dumps(RECORD | {"files": [{"data_file_key": other}]})
+    )
+    bucket.write(",".join(f"('{index}',true,'2023-01-01')" for index in range(2050)))
+    assert len(read(bucket)) == 2051
+
+
+def test_only_ended_utc_days_can_advance_coverage(tmp_path: Path) -> None:
+    from analytics_ingestion.kit.windowed import WindowRead
+
+    opened = POSTSCRIPT_PREQUEL.read(
+        write_settings(tmp_path), DAY, DAY.replace(hour=19)
+    )
+    assert isinstance(opened, WindowRead)
+    assert opened.coverage_end is None
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "exclude (shop_id)",
+        "replace ('bad' as shop_id)",
+        "replace (_updated_at::timestamp_ns as _updated_at)",
+    ],
+)
+def test_reject_incomplete_or_lossy_schema(bucket: Fixture, change: str) -> None:
+    path = bucket.files[PART]
+    with duckdb.connect() as db:
+        _ = db.execute(
+            f"create table bad as select * {change} from read_parquet('{path}')"
+        )
+        _ = db.execute(f"copy bad to '{path}' (format parquet)")
+    with pytest.raises(RuntimeError, match="delivery missing"):
+        _ = read(bucket)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"model_name": "other"},
+        {"file_format": "CSV"},
+        {"end_time": "bad"},
+        {"files": []},
+        {"files": [{"data_file_key": "export/../private.parquet"}]},
+        {"files": [{"data_file_key": "foreign/file.parquet"}]},
+        {"files": [{"data_file_key": PART}] * 2},
+    ],
+)
+def test_invalid_manifest(bucket: Fixture, change: dict[str, object]) -> None:
+    _ = bucket.files[MANIFEST].write_text(json.dumps(RECORD | change))
+    with pytest.raises(RuntimeError, match="delivery missing"):
+        _ = read(bucket)
+
+
+@pytest.mark.parametrize(
+    "problem", ["missing", "truncated", "absent", "null_id", "null_time"]
+)
+def test_bad_delivery(bucket: Fixture, problem: str) -> None:
+    if problem == "missing":
+        del bucket.files[PART]
+    elif problem == "absent":
+        del bucket.files[MANIFEST]
+    elif problem == "truncated":
+        with bucket.files[PART].open("rb+") as file:
+            _ = file.truncate(40)
+    elif problem == "null_id":
+        bucket.write("(null,false,'2024-01-01')")
+    else:
+        bucket.write("('a',false,null)")
+    with pytest.raises(RuntimeError, match="delivery missing"):
+        _ = read(bucket)
+
+
+def test_version_merge_across_loads(
+    bucket: Fixture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def open_bucket(*_args: object) -> Fixture:
+        return bucket
+
+    monkeypatch.setattr(
+        "analytics_ingestion.postscript_prequel.source.Bucket", open_bucket
+    )
+    env = write_settings(
+        tmp_path,
+        {
+            "postscript_prequel": {
+                "bucket": "fixture",
+                "prefix": "export",
+                "service_account": {},
+            }
+        },
+    )
+
+    def run() -> None:
+        report = load(POSTSCRIPT_PREQUEL, env, (DAY, END), [NAME])
+        assert report["coverage_end"] == END.isoformat()
+
+    bucket.write("('a',true,'2023-01-02'),('b',false,'2023-01-01')")
+    run()
+    bucket.write(
+        "('a',false,'2023-01-01'),('a',true,'2023-01-02'),"
+        "('b',false,'2023-01-01'),('b',true,'2023-01-02'),"
+        "('c',true,'2023-01-02'),('c',false,'2023-01-02')"
+    )
+    run()
+    run()
+    bucket.write("('b',false,'2023-01-02'),('a',true,'2023-01-01 19:00:00-05')")
+    run()
+    assert source_rows(
+        tmp_path,
+        "postscript_prequel",
+        "select subscriber_id, do_not_send from "
+        "raw_postscript_prequel.dim_subscribers order by "
+        "subscriber_id,_updated_at,do_not_send",
+    ) == [
+        ("a", False),
+        ("a", True),
+        ("b", False),
+        ("b", False),
+        ("b", True),
+        ("c", False),
+        ("c", True),
+    ]

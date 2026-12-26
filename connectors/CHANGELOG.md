@@ -18,6 +18,9 @@ first whether an upgrade needs any step.
   now load. Until now they were missing until they left that state.
   Upgrade step: none. To add past ones, load the days they last changed again.
 
+- Connect [Postscript exports](packages/ingestion/docs/sources/postscript-prequel.md)
+  from Prequel in Google Cloud Storage. Replay UTC deliveries without replacing
+  newer subscriber, message or action versions. Private fields are opt-in.
 - Breaking: ingestion and transformations each run one Python server.
   A settings change briefly restarts the affected server. A plain Dagster
   reload can keep old definitions. Upgrade step: update Dipper or any tool
