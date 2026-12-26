@@ -57,7 +57,7 @@ beforeEach(() => {
   work = mkdtempSync(join(tmpdir(), "dipper-prepare-"));
   release = join(work, "release");
   // Getting the library or the browser fails, as it does without a network.
-  const line = `echo "$*" >> "${work}/ran"; [[ "$*" != setup:native && "$*" != "${BROWSER}" ]]`;
+  const line = `echo "$*" >> "${work}/ran"; [ "$*" != setup:native ] && [ "$*" != "${BROWSER}" ]`;
   script(join(work, "bin/pnpm"), line);
 });
 afterEach(() => {
