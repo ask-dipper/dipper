@@ -1,13 +1,19 @@
 """Standalone, disposable reader. Neither file names nor cell data go to logs."""
 
 import json
+import re
 import resource
 import sys
+from collections.abc import Iterator
 from io import BytesIO
+from typing import cast
+from xml.etree.ElementTree import Element
 from zipfile import ZipFile
 
 from openpyxl import load_workbook
+from openpyxl.utils.cell import coordinate_to_tuple
 from openpyxl.xml import DEFUSEDXML, LXML
+from openpyxl.xml.functions import iterparse
 
 MIB = 1024 * 1024
 
@@ -28,6 +34,69 @@ def _check(data: bytes) -> None:
             raise ValueError
 
 
+_NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+_ROW = _NS + "row"
+_CELL = _NS + "c"
+_ROW_PATH = [_NS + "worksheet", _NS + "sheetData", _ROW]
+
+
+def _position(row: Element, previous: int) -> int:
+    reference = row.get("r", str(previous + 1))
+    if not re.fullmatch(r"[1-9][0-9]{0,4}", reference):
+        raise ValueError
+    index = int(reference)
+    if not previous < index <= 20000:
+        raise ValueError
+    column = 0
+    for cell in row:
+        if cell.tag != _CELL:
+            raise ValueError
+        column = _column(cell.get("r"), index, column)
+    return index
+
+
+def _column(reference: str | None, index: int, previous: int) -> int:
+    if reference is None:
+        column = previous + 1
+    else:
+        if not re.fullmatch(r"[A-Za-z]{1,3}[1-9][0-9]{0,4}", reference):
+            raise ValueError
+        row, column = coordinate_to_tuple(reference)
+        if row != index:
+            raise ValueError
+    if not previous < column <= 256:
+        raise ValueError
+    return column
+
+
+def _coordinates(data: bytes, sheet: object) -> None:
+    # Read-only openpyxl silently skips descending rows and overwrites or
+    # truncates cells. Validate the exact member selected by pinned openpyxl
+    # before using its iterator. Fail closed if its private path changes.
+    path: object = vars(sheet).get("_worksheet_path")
+    if not isinstance(path, str):
+        raise ValueError
+    with ZipFile(BytesIO(data)) as archive, archive.open(path) as member:
+        events = cast(
+            Iterator[tuple[str, Element]],
+            iterparse(member, events=("start", "end"), forbid_dtd=True),
+        )
+        stack: list[str] = []
+        previous = 0
+        for event, node in events:
+            if event == "start":
+                if node.tag == _CELL and stack != _ROW_PATH:
+                    raise ValueError
+                stack.append(node.tag)
+            else:
+                if node.tag == _ROW:
+                    if stack != _ROW_PATH:
+                        raise ValueError
+                    previous = _position(node, previous)
+                    node.clear()
+                _ = stack.pop()
+
+
 def read(data: bytes, title: str) -> list[tuple[int, str]]:
     _check(data)
     book = load_workbook(
@@ -38,6 +107,7 @@ def read(data: bytes, title: str) -> list[tuple[int, str]]:
         if sheet.sheet_state != "visible":
             raise ValueError
         # Producer-supplied dimensions can understate the actual sheet.
+        _coordinates(data, sheet)
         sheet.reset_dimensions()
         result: list[tuple[int, str]] = []
         size = 0

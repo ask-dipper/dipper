@@ -58,7 +58,9 @@ trailing blanks are not preserved. Row numbers start at one and retain gaps.
 Each load validates the selection before handing any rows to dlt. Pending
 uploads (temporary 0du IDs), duplicate IDs, invalid pages, failed downloads,
 unclean scans of requested files, empty or missing sheets, formula or error
-cells, damaged files and limit violations fail the read. No read coverage
+cells, damaged files and limit violations fail the read. Row and cell
+positions must increase in order; a missing coordinate means the next
+position. A cell that names another row fails the read. No read coverage
 is published for a failure. Retry after correcting the input or letting
 BILL complete the upload. A failed item blocks the whole selection; use a
 separate narrower selection for independent recovery, not partial success.
