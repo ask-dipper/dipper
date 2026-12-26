@@ -148,13 +148,10 @@ def _definitions(
 def _activity(
     client: RESTClient,
     settings: Settings,
-    metric: Callable[[], str],
     window: tuple[datetime, datetime],
-    *,
-    load_updated_profiles: bool,
+    conversion: Callable[[], str] | None,
 ) -> Iterator[DltResource]:
     """Share event pages only with resources that need them."""
-    start, end = window
     found = event_pages(client, settings, window)
     events = dlt.resource(found, name="event_pages")
 
@@ -172,10 +169,8 @@ def _activity(
     def conversions(page: Mapping[str, object]) -> Rows:
         # dlt interleaves transformer iterators. Finish this page before
         # another can flush its incomplete batch. Never buffer a window.
-        return iter(list(profile_rows(client, page, metric(), pending)))
-
-    def flows() -> Rows:
-        yield from flow_daily(client, metric(), account_days(client, start, end))
+        assert conversion is not None
+        return iter(list(profile_rows(client, page, conversion(), pending)))
 
     for name, rows in (
         (EVENTS_TABLE.name, event_rows),
@@ -184,12 +179,11 @@ def _activity(
         found = dlt.transformer(step(rows), data_from=events, name=name)
         yield _hinted(name, found)
     name = PROFILES_TABLE.name
-    if load_updated_profiles:
+    if conversion is None:
         profiles = dlt.resource(_created(changed_profiles(client, window)), name=name)
     else:
         profiles = dlt.transformer(step(conversions), data_from=events, name=name)
     yield _hinted(name, profiles)
-    yield _hinted("flow_daily", dlt.resource(_created(flows()), name="flow_daily"))
 
 
 @dlt.source(name=SOURCE, max_table_nesting=0)
@@ -203,6 +197,9 @@ def klaviyo(
     client = rest_client(settings.api_key)
     metric = cache(lambda: conversion_metric(client, settings))
 
+    def flows() -> Rows:
+        yield from flow_daily(client, metric(), account_days(client, start, end))
+
     def values() -> Rows:
         yield from campaign_values(client, metric())
 
@@ -214,12 +211,9 @@ def klaviyo(
     )
     yield _hinted(PROFILE_IDS.name, listed)
     yield from _activity(
-        client,
-        settings,
-        metric,
-        (start, end),
-        load_updated_profiles=load_updated_profiles,
+        client, settings, (start, end), None if load_updated_profiles else metric
     )
+    yield _hinted("flow_daily", dlt.resource(_created(flows()), name="flow_daily"))
 
 
 def read(
