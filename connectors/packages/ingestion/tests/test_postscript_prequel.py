@@ -4,8 +4,10 @@ import json
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from importlib import import_module
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, Protocol, cast
+from unittest.mock import patch
 
 import duckdb
 import pytest
@@ -139,25 +141,39 @@ def test_reused_part_across_days(bucket: Fixture) -> None:
     ]
 
 
+class Reader(Protocol):
+    def iter_batches(self, **kwargs: object) -> object: ...
+
+
+class Parquet(Protocol):
+    ParquetFile: type[Reader]
+
+    def read_table(self, path: Path) -> object: ...
+    def write_table(self, table: object, path: Path, **kwargs: object) -> None: ...
+
+
+def test_prefix_encoding_refused_before_iteration(bucket: Fixture) -> None:
+    path = bucket.files[PART]
+    bucket.write(
+        ",".join(f"(repeat('x',4096)||'{n:04d}',true,'2023-01-01')" for n in range(24))
+    )
+    parquet = cast(Parquet, import_module("pyarrow.parquet"))
+    parquet.write_table(
+        parquet.read_table(path),
+        path,
+        use_dictionary=False,
+        column_encoding={"subscriber_id": "DELTA_BYTE_ARRAY"},
+    )
+    with patch.object(parquet.ParquetFile, "iter_batches", autospec=True) as batches:
+        with pytest.raises(RuntimeError, match="delivery missing"):
+            _ = read(bucket)
+        batches.assert_not_called()
+
+
 def test_small_groups_do_not_share_a_batch(
     bucket: Fixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from importlib import import_module
-    from typing import Protocol, cast
-    from unittest.mock import patch
-
     from analytics_ingestion.postscript_prequel import rows
-
-    class Reader(Protocol):
-        def iter_batches(self, **kwargs: object) -> object: ...
-
-    class Parquet(Protocol):
-        ParquetFile: type[Reader]
-
-        def read_table(self, path: Path) -> object: ...
-        def write_table(
-            self, table: object, path: Path, *, row_group_size: int
-        ) -> None: ...
 
     path = bucket.files[PART]
     bucket.write(

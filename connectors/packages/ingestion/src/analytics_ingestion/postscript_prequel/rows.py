@@ -46,6 +46,7 @@ class _Schema(Protocol):
 
 
 class _Chunk(Protocol):
+    encodings: tuple[str, ...]
     path_in_schema: str
     total_uncompressed_size: int
     total_compressed_size: int
@@ -147,6 +148,10 @@ def _check_groups(metadata: _Metadata, projection: list[str]) -> None:
         for column in range(group.num_columns):
             chunk = group.column(column)
             if chunk.path_in_schema in projection:
+                # Prefix compression can expand distinct strings arbitrarily
+                # before Arrow exposes even the first dictionary batch.
+                if "DELTA_BYTE_ARRAY" in chunk.encodings:
+                    raise ValueError("Unsupported prefix-compressed Parquet text")
                 sizes = (chunk.total_compressed_size, chunk.total_uncompressed_size)
                 size += max(sizes)
                 if min(sizes) < 0 or size > GROUP_BYTES:

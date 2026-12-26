@@ -35,7 +35,8 @@ allow space for the largest file plus the dlt working set. The reader refuses
 projected column chunks totaling over 256 MiB per row group (counting the
 larger of compressed and uncompressed size per chunk), or a batch over
 16 MiB counting Arrow buffers plus expanded string bytes. Request smaller
-row groups or narrower exports if needed. Reusing an immutable part on
+row groups or narrower exports if needed. Use plain or dictionary-encoded
+strings: prefix compression (DELTA_BYTE_ARRAY) is rejected before decoding. Reusing an immutable part on
 different dates is safe; duplicate references within one date are rejected.
 
 ## Versions and privacy
