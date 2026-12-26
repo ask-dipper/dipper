@@ -1,0 +1,1 @@
+- Alerts and routines show the correct next run when clocks change. They skip times that never occur and run at both occurrences of a repeated time. Upgrade step: none.
