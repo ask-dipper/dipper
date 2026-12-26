@@ -38,18 +38,24 @@ COLUMN = re.compile(
 )
 
 
+# In indented json.dumps output an object's closing brace is on its own
+# line at the opening key's indentation. Newlines inside strings are escaped.
+REPEATED_SCHEMA = re.compile(
+    r'^( +)"(\$defs|schedule)": (\{\n.*?^\1\})', re.MULTILINE | re.DOTALL
+)
+
+
 def render(contract: dict[str, object]) -> str:
-    """The text of ``contract.json``. A column takes one line, and so does each
-    copy of the calendar under ``client_yaml.blocks.<block>.$defs``, so that the
-    file stays below the 500 KB that a commit accepts."""
-    client = cast(dict[str, object], contract["client_yaml"])
-    definitions = {"calendar": client["calendar"]}
-    expanded = json.dumps(definitions, indent=2).replace("\n", "\n        ")
-    text = COLUMN.sub(_one_line, json.dumps(contract, indent=2))
-    return (
-        text.replace(f'"$defs": {expanded}', f'"$defs": {json.dumps(definitions)}')
-        + "\n"
-    )
+    """Keep each column and each repeated schedule or calendar definition on
+    one line. The published contract must fit the 500 KB commit limit."""
+    text = REPEATED_SCHEMA.sub(_compact_schema, json.dumps(contract, indent=2))
+    return COLUMN.sub(_one_line, text) + "\n"
+
+
+def _compact_schema(match: re.Match[str]) -> str:
+    indent, name, value = match.groups()
+    compact = json.dumps(json.loads(value), separators=(",", ":"))
+    return f'{indent}"{name}": {compact}'
 
 
 def _one_line(column: re.Match[str]) -> str:
