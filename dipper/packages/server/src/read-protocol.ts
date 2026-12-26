@@ -35,6 +35,7 @@ const ReaderConfig = Type.Object(
     sandboxUnavailable: Type.Optional(Type.Enum(["no_image", "no_runtime"])),
     webUrl: Type.Optional(Type.String()),
     publicUrl: Type.Optional(Type.String()),
+    clientIpHeader: Type.Optional(Type.String()),
     client: Type.Optional(Type.String()),
     release: Type.Optional(Type.String()),
     dataDir: Type.Optional(Type.String()),

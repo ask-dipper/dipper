@@ -50,6 +50,8 @@ export interface Ways {
    * Left out, sign-in names the local server's own address.
    */
   readonly baseUrl?: string;
+  /** The header the proxy names the visitor's address in. Left out, X-Forwarded-For. */
+  readonly proxyHeader?: string | undefined;
 }
 
 /** The sign-in endpoints shared by the SQLite and Postgres tests. */
@@ -105,7 +107,7 @@ export async function start(ways: Ways = {}): Promise<Started> {
     secret: ways.secret ?? randomUUID(),
     baseUrl,
     database,
-    proxyHeader: "x-forwarded-for",
+    proxyHeader: ways.proxyHeader ?? "x-forwarded-for",
     ...(ways.google === true ? { google: GOOGLE } : {}),
     sendLink,
     isListed: ways.isListed ?? (async (email) => Promise.resolve(listed.has(email))),

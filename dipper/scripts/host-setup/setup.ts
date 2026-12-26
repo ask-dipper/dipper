@@ -178,6 +178,15 @@ async function choicesFor(machine: Machine, asked: Asked): Promise<Choices> {
   return saved;
 }
 
+/** This run's choices. A tunnel can't serve a client only the Tailscale network reaches. */
+async function settled(machine: Machine, asked: Asked): Promise<Choices> {
+  const choices = await choicesFor(machine, asked);
+  if (asked.tunnel !== undefined && choices.tailscale) {
+    throw new Error("--tunnel serves a public address. Give --url on a client's first run too.");
+  }
+  return choices;
+}
+
 /** Setup installs stable releases. A client moved to nightly since is past what it can carry on. */
 async function refuseNightly(machine: Machine, client: string): Promise<void> {
   const { repo } = placesOf(client);
@@ -407,7 +416,7 @@ export async function setUp(
   if (gaps.length > 0) {
     throw new Error(`This machine needs a few things first:\n  - ${gaps.join("\n  - ")}`);
   }
-  const choices = await choicesFor(machine, asked);
+  const choices = await settled(machine, asked);
   const { client } = choices;
   const { registry, checkout } = placesOf(client);
   await refuseNightly(machine, client);
