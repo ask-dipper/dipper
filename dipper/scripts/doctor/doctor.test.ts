@@ -4,7 +4,7 @@ import type { dagsterAsk } from "@dipper/core";
 import { Value } from "typebox/value";
 import { dagsterFindings, jobsStart } from "./dagster.ts";
 import type { Finding } from "./finding.ts";
-import { backup, containers, dagsterUrl, disk, type Run } from "./machine.ts";
+import { backup, containers, dagsterUrl, disk, updates, type Run } from "./machine.ts";
 import { webFindings } from "./web.ts";
 
 type Ask = ReturnType<typeof dagsterAsk>;
@@ -226,6 +226,20 @@ describe("the machine", () => {
       Promise.resolve(args.at(-1)?.endsWith(".timer") === true ? timer : service);
     expect((await backup(run, "juno")).level).toBe(level);
   });
+
+  test.each<[Finding["level"], string, string]>([
+    ["ok", "ActiveState=active", "Result=success"],
+    ["ok", "ActiveState=active", "Result=exec-condition"],
+    ["problem", "ActiveState=active", "Result=exit-code"],
+    ["missing", "ActiveState=inactive", "Result=success"],
+  ])(
+    "is %s with an update timer that is %s and a last run of %s",
+    async (level, timer, service) => {
+      const run: Run = async (...args) =>
+        Promise.resolve(args.at(-1)?.endsWith(".timer") === true ? timer : service);
+      expect((await updates(run, "juno")).level).toBe(level);
+    },
+  );
 });
 
 describe("the web app", () => {

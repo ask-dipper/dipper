@@ -86,6 +86,9 @@ export interface Places {
   readonly userUnits: string;
   readonly webService: string;
   readonly restartService: string;
+  readonly updateService: string;
+  /** Names the versions whose upgrade steps a person says they did. */
+  readonly reviewed: string;
 }
 
 export function placesOf(client: string): Places {
@@ -105,6 +108,8 @@ export function placesOf(client: string): Places {
     userUnits: `${home}/.config/systemd/user`,
     webService: `${client}-web.service`,
     restartService: `${client}-restart.service`,
+    updateService: `${client}-update.service`,
+    reviewed: `${REGISTRY}/${client}.reviewed`,
   };
 }
 
@@ -116,6 +121,7 @@ export const servicesOf = (client: string): readonly string[] => [
   `${client}-credentials.service`,
   `${client}-private.service`,
   `${client}-backup.timer`,
+  `${client}-update.timer`,
 ];
 
 const credentials = (client: string): string => `[Unit]
@@ -193,14 +199,15 @@ ExecStart=/bin/bash -ec "{ cat ${repo}/.env; grep -E '^(CUBEJS_API_SECRET|PGPASS
 `;
 };
 
-const restart = (client: string, uid: number): string => {
+/** A service that restarts the client's stacks, as its account, which has no Docker elsewhere. */
+const stackService = (client: string, uid: number, about: string, start: string): string => {
   const { checkout, repo, secrets } = placesOf(client);
   const needs = `docker.service user@${String(uid)}.service ${client}-private.service ${client}-cube-config.service`;
   const containers = ["postgres", "transformations", "ingestion", "webserver", "daemon"]
     .map((service) => `analytics-${client}-${service}-1`)
     .join(" ");
   return `[Unit]
-Description=Restart ${client} from its pinned Dipper and Dipper Connectors releases
+Description=${about}
 Requires=${needs}
 After=${needs}
 [Service]
@@ -213,10 +220,40 @@ EnvironmentFile=${secrets}/dagster.conf
 Environment=XDG_RUNTIME_DIR=/run/user/${String(uid)} DIPPER_ENV_FILE=${secrets}/web.conf
 Environment=PATH=${PATH}
 BindReadOnlyPaths=/run/${client}-cube-config/client.conf:${repo}/.env
-TimeoutStartSec=40min
-ExecStart=/bin/bash -ec "pnpm client:restart ${client}"
-ExecStartPost=/usr/bin/docker update --restart unless-stopped ${containers}
+${start}
+ExecStopPost=/usr/bin/docker update --restart unless-stopped ${containers}
 `;
+};
+
+const restart = (client: string, uid: number): string =>
+  stackService(
+    client,
+    uid,
+    `Restart ${client} from its pinned Dipper and Dipper Connectors releases`,
+    `TimeoutStartSec=40min
+ExecStart=/bin/bash -ec "pnpm client:restart ${client}"`,
+  );
+
+/** What `host update --due` exits with when there is nothing newer. */
+export const NOTHING_DUE = 3;
+
+/**
+ * On a night with no new release, ExecCondition ends it there without a failure, which it does for
+ * any code from 1 to 254. So only that one code gets there. Only root can start the backup.
+ */
+const update = (client: string, uid: number): string => {
+  // systemd splits an unbraced variable into words, and drops one that isn't set.
+  const command = `node scripts/host-update/main.ts ${client} $DIPPER_REVIEWED`;
+  return stackService(
+    client,
+    uid,
+    `Move ${client} to the latest stable releases of Dipper and Dipper Connectors`,
+    `EnvironmentFile=-${placesOf(client).reviewed}
+TimeoutStartSec=5h
+ExecCondition=/bin/bash -c "${command} --due; case $$? in 0) exit 0;; ${String(NOTHING_DUE)}) exit 1;; *) exit 255;; esac"
+ExecStartPre=+/usr/bin/systemctl start ${client}-backup.service
+ExecStart=/usr/bin/env ${command}`,
+  );
 };
 
 const BACKUPS_KEPT = 7;
@@ -252,10 +289,10 @@ ExecStart=/bin/bash -ec "runuser -u ${client} -- /bin/bash -ec '${prune}'"
 `;
 };
 
-const backupTimer = ({ client, timezone }: Choices): string => `[Unit]
-Description=Back up ${client} each night
+const nightly = (about: string, time: string, { timezone }: Choices): string => `[Unit]
+Description=${about}
 [Timer]
-OnCalendar=*-*-* 01:30:00 ${timezone}
+OnCalendar=*-*-* ${time} ${timezone}
 RandomizedDelaySec=10min
 Persistent=true
 [Install]
@@ -373,7 +410,10 @@ export function filesOf(
     unit(`${client}-cube-config.service`, cubeSettings(client)),
     unit(`${client}-restart.service`, restart(client, uid)),
     unit(`${client}-backup.service`, backup(client)),
-    unit(`${client}-backup.timer`, backupTimer(choices)),
+    unit(`${client}-backup.timer`, nightly(`Back up ${client} each night`, "01:30:00", choices)),
+    unit(`${client}-update.service`, update(client, uid)),
+    // After the backup, and in US Pacific time after the day's stable releases too.
+    unit(`${client}-update.timer`, nightly(`Update ${client} each night`, "03:30:00", choices)),
     unit(`${SANDBOX_SERVICE}.d/${client}.conf`, sandboxAccess(client)),
     { path: join(userUnits, webService), text: web(choices), mode: 0o644, own: true },
     {

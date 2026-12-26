@@ -229,6 +229,9 @@ async function makeCheckout(
   await account.run(`${checkout}/dipper`, "pnpm install --frozen-lockfile", [], { show: true });
 }
 
+/** Where a checkout keeps the library whose release command builds a client's images. */
+export const connectorsIn = (checkout: string): string => `${checkout}/connectors`;
+
 const fetchTag = async (account: Account, checkout: string, tag: string): Promise<string> =>
   account.run(checkout, 'git fetch --quiet --no-tags origin "refs/tags/$1:refs/tags/$1"', [tag]);
 
@@ -387,7 +390,7 @@ export async function setUp(
   const tag = `connectors-v${pins.connectors}`;
   await fetchTag(account, checkout, tag);
   const build = './scripts/platform local release "$1"';
-  await account.run(`${checkout}/connectors`, build, [tag], { group: "docker", show: true });
+  await account.run(connectorsIn(checkout), build, [tag], { group: "docker", show: true });
   step("Credentials");
   await makePasswords(machine, choices, signIn);
   await makeSourceKey(machine, client, account);

@@ -2,7 +2,7 @@ import { privateDecrypt, publicEncrypt } from "node:crypto";
 import { describe, expect, test } from "bun:test";
 import { accountOf } from "./account.ts";
 import { askedFrom, signInFrom, type Asked } from "./choices.ts";
-import { clientEnv, filesOf, freeOffset, portsAt, type Choices } from "./layout.ts";
+import { clientEnv, filesOf, freeOffset, NOTHING_DUE, portsAt, type Choices } from "./layout.ts";
 import { thisMachine, type Machine } from "./machine.ts";
 import { makePasswords, makeSourceKey } from "./secrets.ts";
 import { setUp } from "./setup.ts";
@@ -103,6 +103,14 @@ describe("the files", () => {
 
   test("serve the web app where the firewall and the proxy expect it", () => {
     expect(text("beta-blankets-web.service")).toContain("DIPPER_WEB_URL=http://127.0.0.1:5210");
+  });
+
+  test("end a night with no new release quietly, and any other stop as a failure", () => {
+    const service = text("beta-blankets-update.service");
+    expect(service).toContain(`${String(NOTHING_DUE)}) exit 1;; *) exit 255;;`);
+    expect(service).toContain(
+      "ExecStartPre=+/usr/bin/systemctl start beta-blankets-backup.service",
+    );
   });
 
   test("leave the client's account only what it owns", () => {
