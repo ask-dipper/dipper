@@ -82,15 +82,16 @@ To restart it with no change, run `sudo systemctl start <client>-restart`.
 Copy its backups and repo somewhere else first. Nothing here can be undone, and setup never does it for you.
 
 1. Remove its DNS record and tunnel. On Tailscale, `sudo tailscale serve --https=<port> off`.
-2. Stop and disable `<client>-backup.timer`, `<client>-private.service` and `<client>-credentials.service`, and run
-   `sudo loginctl disable-linger <client>`, which stops its web app.
+2. Stop and disable `<client>-backup.timer`, `<client>-private.service` and `<client>-credentials.service`. Run
+   `sudo loginctl disable-linger <client>` and stop its `user@<uid>.service`, which stops its web app.
 3. Remove the containers, volumes and networks of its two Compose projects, `dipper-<client>` and `analytics-<client>`.
-   List them first by their `com.docker.compose.project` label.
+   List them first by their `com.docker.compose.project` label. Then remove the images named after it.
 4. Run `sudo nft delete table inet dipper_<client>`, with `_` for each `-` in the name.
 5. Delete `/etc/systemd/system/<client>-*`, `/etc/systemd/system/dipper-sandbox-docker.service.d/<client>.conf`,
-   `/etc/dipper-host/<client>.*` and `/etc/credstore.encrypted/<client>-*`. Check that no other client's name
-   starts the same way. Then run `sudo systemctl daemon-reload`.
-6. Run `sudo userdel --remove <client>`, which deletes `/srv/<client>`.
+   `/etc/dipper-host/<client>.*` and `/etc/credstore.encrypted/<client>-*`. Check first that no other client's
+   name starts the same way. Then run `sudo systemctl daemon-reload`.
+6. Run `sudo setfacl -x u:<client> /run/dipper-sandbox/docker.sock`, then `sudo userdel --remove <client>`,
+   which deletes `/srv/<client>`.
 7. Remove its redirect URI from the OAuth client.
 
 ## 1. Hosting
@@ -341,7 +342,9 @@ configured on the Docker daemon, such as `runsc` for gVisor. Verify that the nam
 that runtime. Dipper passes the name to Docker and never retries a failed run without it.
 Use a dedicated sandbox daemon or isolated host. `pnpm dipper host setup` makes that daemon,
 `dipper-sandbox-docker.service`, when the machine has none. The web account must have no access to the
-Docker daemon that controls ingestion, its mounts, or the workspace private key.
+Docker daemon that controls ingestion, its mounts, or the workspace private key. Name the
+dedicated daemon in the web service's `DOCKER_HOST`. `pnpm client:restart` builds the sandbox image
+on the main daemon and copies it there, so the account that runs the restart needs both.
 
 Without a runtime, or with the ordinary `runc` runtime, code runs, functions and offline
 Python pipe tests are unavailable. Sign-in and queries still work. The exception

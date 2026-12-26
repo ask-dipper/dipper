@@ -1,10 +1,33 @@
 // Display the progress and spans of a history load in the History dialog.
-import { listed, type HistoryLoad, type HistorySpan } from "@dipper/core/browser";
+import {
+  addDays,
+  historyDaysIn,
+  listed,
+  type HistoryDays,
+  type HistoryLoad,
+  type HistorySpan,
+} from "@dipper/core/browser";
 import { counted, spanWords } from "../../data/format.ts";
 
 /** How much of its days a history load has loaded, as "32%". */
 export const percentOf = (run: HistoryLoad): string =>
   `${String(Math.floor((run.loaded / Math.max(1, run.days)) * 100))}%`;
+
+/** The days once the first one moves earlier: none of the days it adds is loaded yet. */
+export function extendedDays(days: HistoryDays, first: string): HistoryDays {
+  if (first >= days.first) {
+    return days;
+  }
+  const added = { from: first, to: addDays(days.first, -1) };
+  const [oldest, ...later] = days.missing;
+  const joins = oldest?.from === days.first;
+  return {
+    ...days,
+    first,
+    missingDays: days.missingDays + historyDaysIn(added),
+    missing: joins ? [{ from: first, to: oldest.to }, ...later] : [added, ...days.missing],
+  };
+}
 
 // Words ------------------------------------------------------------------------------------------
 

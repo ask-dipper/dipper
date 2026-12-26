@@ -234,6 +234,29 @@ export const ExtendHistory: Story = {
   },
 };
 
+/** An earlier start date shows at once, while Dagster still checks it. */
+export const CheckingStartDate: Story = {
+  args: {
+    api: {
+      ...withHistory("gaps"),
+      loadHistory: async (load) => {
+        const history = await sampleHistory("gaps").loadHistory(load);
+        return { ...history, canExtend: true };
+      },
+      extendHistory: never,
+    },
+    runsLoads: true,
+  },
+  play: async (context) => {
+    await openOrders(context);
+    const body = within(context.canvasElement.ownerDocument.body);
+    await userEvent.click(await body.findByRole("button", { name: "Extend history…" }));
+    await userEvent.click(await body.findByRole("button", { name: "Earlier start date" }));
+    await userEvent.click(await body.findByRole("button", { name: /December 1st, 2022/u }));
+    await userEvent.click(await body.findByRole("button", { name: "Save start date" }));
+  },
+};
+
 /** A history load under way, with Cancel. */
 export const HistoryRunning: Story = {
   args: { api: withHistory("running"), runsLoads: true },

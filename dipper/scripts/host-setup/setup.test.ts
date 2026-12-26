@@ -288,7 +288,7 @@ describe("the credentials", () => {
     expect(calls.map(({ input }) => input)).toEqual([undefined]);
     const google = ["DIPPER_GOOGLE_CLIENT_ID=new", "DIPPER_GOOGLE_CLIENT_SECRET=new"];
     await makePasswords(machine, CHOICES, google);
-    expect(calls.at(-1)?.input).toBe(`PGPASSWORD=kept\n${google.join("\n")}\n`);
+    expect(calls.at(-2)?.input).toBe(`PGPASSWORD=kept\n${google.join("\n")}\n`);
   });
 
   test("keep their sign-in settings when a later run gives none, and need them at first", async () => {
@@ -304,7 +304,8 @@ describe("the credentials", () => {
   test("give ingestion a private key that opens what Dipper's public key locks", async () => {
     const { machine, calls } = fake();
     await makeSourceKey(machine, "beta-blankets", accountOf(machine, "beta-blankets", 1010));
-    const [kept, shared] = calls;
+    const [kept, narrowed, shared] = calls;
+    expect(narrowed?.line).toBe("chmod 0600 /etc/credstore.encrypted/beta-blankets-source-key");
     expect(kept?.line).toContain("--name=beta-blankets-source-key");
     expect(shared?.line).toContain("--groups=10001");
     expect(shared?.input).toStartWith("-----BEGIN PUBLIC KEY-----\n");

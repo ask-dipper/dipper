@@ -23,6 +23,8 @@ async function keep(machine: Machine, client: string, secret: Secret, text: stri
   await machine.run("systemd-creds", ["encrypt", `--name=${client}-${secret}`, "-", path], {
     input: text,
   });
+  // It is written for everyone to read. It is encrypted, but nobody else needs it.
+  await machine.run("chmod", ["0600", path]);
 }
 
 /** A later run's sign-in settings replace the first's. The passwords stay: databases hold them. */

@@ -81,8 +81,8 @@ interface TrimControlProps extends Pick<DialogProps, "reading" | "changes" | "cl
 }
 
 function TrimControl({ reading, load, changes, clock }: TrimControlProps): ReactNode {
-  const { history, refresh } = reading;
-  if (changes === undefined || history.state !== "loaded") {
+  const { history, refresh, extending } = reading;
+  if (changes === undefined || extending || history.state !== "loaded") {
     return null;
   }
   const shown = history.value;
@@ -111,29 +111,19 @@ function TrimControl({ reading, load, changes, clock }: TrimControlProps): React
   );
 }
 
-function historyExtension(
-  load: string,
-  history: LoadHistory | undefined,
-  extend: HealthCommands["extendHistory"] | undefined,
-  refresh: () => void,
-): ReactNode {
+function HistoryExtension({ reading }: { readonly reading: OpenHistory }): ReactNode {
+  const { history, extending, extend } = reading;
+  const shown = history.state === "loaded" ? history.value : undefined;
   if (
-    history?.canExtend !== true ||
-    history.days === undefined ||
-    historyGoing(history.historyLoads[0]) ||
+    shown?.days === undefined ||
+    // Until Dagster has the date client.yaml does, load.history doesn't say canExtend.
+    (shown.canExtend !== true && !extending) ||
+    historyGoing(shown.historyLoads[0]) ||
     extend === undefined
   ) {
     return null;
   }
-  return (
-    <ExtendHistory
-      first={history.days.first}
-      save={async (from) => {
-        await extend(load, from);
-        refresh();
-      }}
-    />
-  );
+  return <ExtendHistory first={shown.days.first} checking={extending} save={extend} />;
 }
 
 /** Everything about the load's days in one dialog: the strip, the words, and loading them. */
@@ -161,8 +151,8 @@ export function HistoryDialog({ load, reading, changes, clock, close }: DialogPr
           </DialogDescription>
         </DialogHeader>
         <RetentionNote history={shown} />
-        {historyExtension(load.name, shown, changes?.api.extendHistory, refresh)}
-        <Problem text={problem} className="text-label text-bad" />
+        <HistoryExtension reading={reading} />
+        <Problem text={problem ?? reading.refused} className="text-label text-bad" />
         {history.state === "loading" ? (
           <div role="status" aria-label="Reading the load’s days" className="flex flex-col gap-3">
             <Block className="h-3.5 w-full" />
@@ -179,6 +169,7 @@ export function HistoryDialog({ load, reading, changes, clock, close }: DialogPr
             load={load}
             history={history.value}
             acts={acts}
+            waiting={reading.extending}
             after={after}
             clock={clock}
             close={close}
@@ -241,13 +232,15 @@ interface BodyProps {
   readonly load: OneLoad;
   readonly history: LoadHistory;
   readonly acts: Acts | undefined;
+  /** Whether Dagster is still checking an earlier start date, which a start waits for. */
+  readonly waiting: boolean;
   /** What the last start here said, if one started. */
   readonly after: HistoryStarted | undefined;
   readonly clock: Clock;
   readonly close: () => void;
 }
 
-function HistoryBody({ load, history, acts, after, clock, close }: BodyProps): ReactNode {
+function HistoryBody({ load, history, acts, waiting, after, clock, close }: BodyProps): ReactNode {
   const { days } = history;
   const run = history.historyLoads[0];
   if (days === undefined) {
@@ -287,6 +280,7 @@ function HistoryBody({ load, history, acts, after, clock, close }: BodyProps): R
           days={days}
           run={run}
           acts={acts}
+          waiting={waiting}
           after={after}
           clock={clock}
           close={close}
@@ -301,13 +295,24 @@ interface NotRunningProps {
   readonly days: HistoryDays;
   readonly run: HistoryLoad | undefined;
   readonly acts: Acts | undefined;
+  /** Whether Dagster is still checking an earlier start date, which a start waits for. */
+  readonly waiting: boolean;
   readonly after: HistoryStarted | undefined;
   readonly clock: Clock;
   readonly close: () => void;
 }
 
 /** How the last history load went, if one ran, then the form for a developer. */
-function NotRunning({ load, days, run, acts, after, clock, close }: NotRunningProps): ReactNode {
+function NotRunning({
+  load,
+  days,
+  run,
+  acts,
+  waiting,
+  after,
+  clock,
+  close,
+}: NotRunningProps): ReactNode {
   return (
     <>
       {run === undefined ? null : (
@@ -339,6 +344,7 @@ function NotRunning({ load, days, run, acts, after, clock, close }: NotRunningPr
             days={days}
             start={acts.start}
             starting={acts.starting}
+            waiting={waiting}
             close={close}
           />
         </div>

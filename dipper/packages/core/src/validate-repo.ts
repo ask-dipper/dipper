@@ -6,6 +6,7 @@ import { readAccessFile } from "./access/file.ts";
 import { validateApps } from "./apps/validate.ts";
 import { validateHubs } from "./hubs/validate.ts";
 import { dateWarnings } from "./cubes/date-check.ts";
+import { preAggregationReports } from "./cubes/pre-aggregations.ts";
 import { viewReports } from "./model/view-check.ts";
 import { homeMetricProblems } from "./home/tile.ts";
 import { definitionsOf } from "./cube/definitions.ts";
@@ -55,6 +56,7 @@ export async function validateRepo(
     validateFunctions(config.repoDir),
     validateComponents(config.repoDir),
     dateWarnings(config.repoDir, zone),
+    preAggregationReports(config.repoDir),
     viewReports(config.repoDir),
   ]);
   const home = await validateHome(repo, client.homeMetrics);
