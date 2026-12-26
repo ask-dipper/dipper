@@ -3,7 +3,6 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import {
-  CUSTOM_APP_RUNTIME,
   mergePreservedTables,
   type App,
   type CustomSavedChecks,
@@ -39,91 +38,9 @@ import { customFilesHash, customTreeAt, readCustomFiles } from "./files.ts";
 import type { CreateCustomInput, EditCustomInput } from "./input.ts";
 import { mustAcknowledge, savedChecks, withSavedProblems } from "./saved-checks.ts";
 import type { CustomCheckResult, CustomPackageView } from "./schema.ts";
+import { starterPackage } from "./starter.ts";
 
 type StoredDraft = Stored<DraftBody>;
-
-function starterEntry(title: string): string {
-  return `import { useEffect, useState } from "react";
-import { dipper } from "@dipper/app-sdk";
-
-interface Viewer {
-  readonly email: string;
-  readonly name: string;
-  readonly role: string;
-}
-
-export default function App() {
-  const [viewer, setViewer] = useState<Viewer | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    void dipper.user.current().then(
-      (current) => {
-        if (active) setViewer(current);
-      },
-      () => {},
-    );
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  return (
-    <main
-      style={{
-        minHeight: "100vh",
-        padding: 24,
-        background: "var(--theme-page)",
-        color: "var(--theme-text)",
-        fontFamily: "var(--theme-font)",
-      }}
-    >
-      <section
-        style={{
-          maxWidth: 720,
-          padding: 24,
-          background: "var(--theme-card)",
-          border: "1px solid var(--theme-border)",
-          borderRadius: "var(--theme-radius-card)",
-          boxShadow: "var(--theme-shadow-card)",
-        }}
-      >
-        <h1 style={{ margin: "0 0 8px", fontSize: "var(--theme-size-headline)", fontWeight: 600, letterSpacing: "-0.02em" }}>
-          {${JSON.stringify(title)}}
-        </h1>
-        <p style={{ margin: 0, fontSize: "var(--theme-size-body)", color: "var(--theme-text-2)" }}>
-          Ask Dipper to build your custom interface, datasets, and shared tables.
-        </p>
-        {viewer === null ? null : (
-          <p style={{ margin: "12px 0 0", fontSize: "var(--theme-size-caption)", color: "var(--theme-text-3)" }}>
-            Signed in as {viewer.name} ({viewer.role})
-          </p>
-        )}
-      </section>
-    </main>
-  );
-}
-`;
-}
-
-function starterYaml(context: Context, input: CreateCustomInput, entry: string): string {
-  const hasDatasets = Object.keys(input.datasets ?? {}).length > 0;
-  const doc = {
-    id: input.app,
-    title: input.title,
-    owner: context.person.email,
-    icon: "sparkles",
-    ...(hasDatasets ? { datasets: input.datasets } : {}),
-    custom: {
-      version: 1,
-      runtime: CUSTOM_APP_RUNTIME,
-      entry,
-      capabilities: input.capabilities ?? {},
-    },
-    layout: [],
-  };
-  return stringify(doc, { lineWidth: 100 });
-}
 
 function parseCheckedApp(
   id: string,
@@ -345,12 +262,7 @@ export async function createCustomAppDraft(
   input: CreateCustomInput,
 ): Promise<DraftView> {
   const store = storeOf(context.drafts);
-  const entry = input.entry ?? "src/App.tsx";
-  const files: Record<string, string> =
-    input.files !== undefined && Object.keys(input.files).length > 0
-      ? { ...input.files }
-      : { [entry]: starterEntry(input.title) };
-  const appYaml = starterYaml(context, input, entry);
+  const { appYaml, files } = starterPackage(input, context.person.email);
   const parsed = parseCheckedApp(input.app, appYaml, context);
   if (parsed.app === undefined) {
     throw new CommandError("invalid_input", parsed.problems.join(" "));

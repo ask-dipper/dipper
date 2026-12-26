@@ -8,6 +8,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { beforeEach, describe, expect, it } from "bun:test";
 import { memoryCustomState } from "../apps/custom/state-store.ts";
+import { CustomPackageView } from "../apps/custom/schema.ts";
 import { runCommand } from "../registry.ts";
 import { commitFiles, git } from "../repo/git.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
@@ -99,22 +100,37 @@ async function createAndPublishCrm(): Promise<void> {
   expect(published.ok).toBe(true);
 }
 
+async function draftFiles(app: string): Promise<CustomPackageView["files"]> {
+  const read = await repo.run("omar@acme.com", "app.custom.get", { app, draft: true });
+  if (!read.ok) {
+    throw new Error(read.error.message);
+  }
+  return Value.Parse(CustomPackageView, read.result).files;
+}
+
 describe("app.custom.create, edit, get, and check", () => {
   it("keeps JSX punctuation in a starter title, uses @dipper/app-sdk, and passes app.custom.check", async () => {
     const title = 'Sales < 30 days {region} "East"';
     const app = "title-lab";
     await repo.run("omar@acme.com", "app.custom.create", { app, title });
-    const pkg = await repo.run("omar@acme.com", "app.custom.get", { app, draft: true });
-    const Starter = Type.Object({
-      result: Type.Object({ files: Type.Object({ "src/App.tsx": Type.String() }) }),
-    });
-    const source = Value.Parse(Starter, pkg).result.files["src/App.tsx"];
+    const source = (await draftFiles(app))["src/App.tsx"];
     expect(source).toContain(`{${JSON.stringify(title)}}`);
     expect(source).toContain('from "@dipper/app-sdk"');
     expect(source).toContain("dipper.user.current()");
     expect(await repo.run("omar@acme.com", "app.custom.check", { app, draft: true })).toMatchObject(
       { ok: true, result: { ok: true, problems: [] } },
     );
+  });
+
+  it("keeps the supplied files for a plain JavaScript entry without adding a starter", async () => {
+    const app = "revenue";
+    const entry = "src/main.js";
+    const files = { [entry]: "export default function App() { return null; }" };
+    const owner = "omar@acme.com";
+    expect(
+      (await repo.run(owner, "app.custom.create", { app, title: "Revenue", entry, files })).ok,
+    ).toBe(true);
+    expect(await draftFiles(app)).toEqual(files);
   });
 
   it("finds @dipper/app-sdk and dipper.query in docs.search and reads custom-app-sdk", async () => {
