@@ -77,6 +77,21 @@ ad platform, when no load brings that data in yet.
 
 A key added here only reads. Dipper refuses any request meant to change something in the tool.
 
+## Change something in another tool
+
+A saved function can also make changes, such as pausing ads that lose money. It needs a
+key of its own, added in **Settings → AI and API keys** with **Add key**, then
+[**Making changes**](workspace-settings.md#add-keys-to-your-other-tools).
+
+1. Ask Dipper to run the function. It lists every change it would make and makes none.
+2. Check the list and answer the question. Dipper asks each time, whichever approval
+   setting you use, and sends only the changes you saw, each once.
+3. To repeat it, ask for a [routine](routines.md) that runs the function. Your yes then
+   covers that code, its inputs and a limit on how many changes each run makes.
+
+If the tool never answers, the change may have happened. Dipper doesn’t send it again, so
+look in the tool.
+
 ## Turning a finding into a dashboard chart
 
 If you say “Show that as a chart,” Dipper charts the rows it already calculated
