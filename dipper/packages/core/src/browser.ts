@@ -185,6 +185,7 @@ export { CubePreviewResult } from "./model/cube-preview-result.ts";
 export { AudiencePreviewResult } from "./cubes/audience-preview.ts";
 export { ReviewPreviewResult } from "./cubes/review-draft.ts";
 export { CubeEditPreviewResult } from "./cubes/edit-told.ts";
+export { lineDiff, type DiffLine } from "./drafts/line-diff.ts";
 export { KeptDimensionDraft } from "./dimensions/draft.ts";
 export { CubeDetails } from "./cubes/change-result.ts";
 export {
@@ -390,8 +391,4 @@ export {
   type LineageTarget,
 } from "./lineage/graph.ts";
 export { CustomRecord } from "./apps/custom/state-store.ts";
-export {
-  CustomActionPreview,
-  CustomActionRunResult,
-  CustomPythonResult,
-} from "./apps/custom/schema.ts";
+export { CustomActionPreview, CustomActionRunResult } from "./apps/custom/schema.ts";

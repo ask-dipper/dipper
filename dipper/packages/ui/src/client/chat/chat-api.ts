@@ -63,8 +63,8 @@ export interface ChatApi extends Pick<
   | "getRun"
   | "loadHistory"
   | "setSourceKey"
-  | "saveApi"
-  | "tryApi"
+  | "saveConnection"
+  | "tryConnection"
   | "listRoutines"
   | "pauseRoutine"
   | "resumeRoutine"
@@ -193,8 +193,8 @@ export const chatApi: ChatApi = {
   getRun: api.getRun,
   loadHistory: api.loadHistory,
   setSourceKey: api.setSourceKey,
-  saveApi: api.saveApi,
-  tryApi: api.tryApi,
+  saveConnection: api.saveConnection,
+  tryConnection: api.tryConnection,
   listRoutines: api.listRoutines,
   pauseRoutine: api.pauseRoutine,
   resumeRoutine: api.resumeRoutine,

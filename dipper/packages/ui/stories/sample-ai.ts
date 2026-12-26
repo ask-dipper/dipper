@@ -569,16 +569,16 @@ const ADS: ConnectionList["connections"][number] = {
 };
 
 /** The outside APIs functions reach, one of which has to be saved again. */
-export const APIS: ConnectionList = {
+export const CONNECTIONS: ConnectionList = {
   connections: [MAIL, ADS],
   unreadable: ["gorgias"],
   canSave: true,
 };
 
-type ApiCalls = Pick<Api, "listApis" | "saveApi" | "removeApi">;
+type ConnectionCalls = Pick<Api, "listConnections" | "saveConnection" | "removeConnection">;
 
-function sampleApis(): ApiCalls {
-  let list = APIS;
+function sampleConnections(): ConnectionCalls {
+  let list = CONNECTIONS;
   const drop = (id: string): void => {
     list = {
       ...list,
@@ -587,8 +587,8 @@ function sampleApis(): ApiCalls {
     };
   };
   return {
-    listApis: async () => Promise.resolve(list),
-    saveApi: async ({ connection: id, title, url, header, reads, changes }) => {
+    listConnections: async () => Promise.resolve(list),
+    saveConnection: async ({ connection: id, title, url, header, reads, changes }) => {
       drop(id);
       const saved = {
         ...{ ...MAIL, id, title, url, header, reads: [...reads], usedBy: [] },
@@ -597,7 +597,7 @@ function sampleApis(): ApiCalls {
       list = { ...list, connections: [...list.connections, saved] };
       return Promise.resolve();
     },
-    removeApi: async (id) => {
+    removeConnection: async (id) => {
       drop(id);
       return Promise.resolve();
     },
@@ -618,6 +618,6 @@ export function sampleAi(
     ...aiReplies(settings),
     ...usageReplies(usage),
     ...sourceReplies(sources),
-    ...sampleApis(),
+    ...sampleConnections(),
   };
 }

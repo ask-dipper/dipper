@@ -68,6 +68,17 @@ export const DimensionDraft: Story = { args: withDrafts, play: opening(/Discount
 /** The draft of who sees the cube open: each field now and after, and what stops showing. */
 export const AccessDraft: Story = { args: withDrafts, play: opening(/Who sees it/) };
 
+/** A cube file edit shows the numbers, why some are missing, and the YAML changes. */
+export const EditDraft: Story = {
+  args: withDrafts,
+  play: async (context) => {
+    await opening(/Edit of/)(context);
+    const canvas = within(context.canvasElement);
+    await canvas.findByText("Without numbers");
+    await canvas.findByText("model/cubes/orders.yml");
+  },
+};
+
 /** A review of the cube's columns open: what is personal data, and how many rows have a value. */
 export const ReviewDraft: Story = { args: withDrafts, play: opening(/Column review/) };
 

@@ -44,6 +44,8 @@ export interface Diff {
   readonly removed: string[];
   readonly retitled: string[];
   readonly changed: string[];
+  /** Changed members whose calculation, not just wording, formatting, or visibility, differs. */
+  readonly recalculated: string[];
   readonly moved: string[];
 }
 
@@ -128,6 +130,18 @@ function movedIn(before: readonly string[], after: readonly string[]): string[] 
   return kept.filter((_, index) => !stay.has(index));
 }
 
+/** Keep unfamiliar Cube keys: they may affect the result, even if Dipper doesn't read them. */
+function calculation({
+  title: _title,
+  description: _description,
+  format: _format,
+  meta: _meta,
+  public: _public,
+  ...rest
+}: Fields): Fields {
+  return rest;
+}
+
 export function diffOf([list, noun]: (typeof LISTS)[number], before: Side, after: Side): Diff {
   const was = new Map(listOf(before.raw[list]).map((each) => [nameOf(each), each]));
   const now = listOf(after.raw[list]);
@@ -145,6 +159,11 @@ export function diffOf([list, noun]: (typeof LISTS)[number], before: Side, after
     removed: [...was.keys()].filter((name) => !namesIn(now).includes(name)),
     retitled: namesIn(differs.filter((each) => was.get(nameOf(each))?.["title"] !== each["title"])),
     changed: namesIn(differs.filter((each) => !sameBut(each))),
+    recalculated: namesIn(
+      differs.filter(
+        (each) => !isDeepStrictEqual(calculation(was.get(nameOf(each)) ?? {}), calculation(each)),
+      ),
+    ),
     moved: movedIn([...was.keys()], namesIn(now)),
   };
 }

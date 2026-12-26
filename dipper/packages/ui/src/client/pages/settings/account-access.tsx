@@ -18,7 +18,7 @@ import { LINK, Row, Rows, Section, SettingsPanel } from "./parts.tsx";
 
 export type AccountAccessApi = Pick<
   Api,
-  "listConnections" | "revokeConnection" | "listSessions" | "revokeSession" | "calendar"
+  "listConnectedApps" | "revokeConnectedApp" | "listSessions" | "revokeSession" | "calendar"
 >;
 
 interface AccountAccessProps {
@@ -33,9 +33,7 @@ export function AccountAccessSection({
   admin,
   everyone = false,
 }: AccountAccessProps): ReactNode {
-  const connections = useLoad(
-    useCallback(async () => api.listConnections(everyone), [api, everyone]),
-  );
+  const apps = useLoad(useCallback(async () => api.listConnectedApps(everyone), [api, everyone]));
   const sessions = useLoad(useCallback(async () => api.listSessions(everyone), [api, everyone]));
   const clock = useClock(api);
   return (
@@ -45,7 +43,7 @@ export function AccountAccessSection({
     >
       {everyone ? null : <ConnectChat />}
       <Section title="Connected apps">
-        <Loaded load={connections}>
+        <Loaded load={apps}>
           {(rows) => <AppTable api={api} rows={rows} owners={everyone} clock={clock} />}
         </Loaded>
       </Section>
@@ -145,7 +143,7 @@ function permission(scopes: readonly string[]): string {
 }
 
 function AppTable({ api, rows, owners, clock }: TableProps<ConnectionInfo>): ReactNode {
-  const { shown, endRow } = useEnded(rows, api.revokeConnection);
+  const { shown, endRow } = useEnded(rows, api.revokeConnectedApp);
   if (clock === undefined) {
     return null;
   }

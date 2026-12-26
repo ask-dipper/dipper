@@ -2,12 +2,11 @@
 // column's widest values across every row the table has. The browser fits the columns to it, so
 // they keep their widths whichever rows are in view, while the table sorts and scrolls. A column
 // with its own width holds that instead (concept/apps.md#column-widths-and-wrapping).
-import type { Column } from "@dipper/core/browser";
+import { valueRoom, type Column } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { TEXT_CUT } from "./table-cell.tsx";
 import { alignOf } from "./table-features.ts";
-import { valueRoom } from "./table-widths.ts";
 
 interface TableSizerProps {
   /** The columns the table shows, in order. */

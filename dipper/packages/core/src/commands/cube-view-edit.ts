@@ -5,7 +5,7 @@
 // view, and a publish commits the file as the person.
 import Type from "typebox";
 import { defineCommand, type Command, type Context } from "../command.ts";
-import { ViewEditTold } from "../cubes/edit-told.ts";
+import { ViewEditPreviewResult, ViewEditTold } from "../cubes/edit-told.ts";
 import { VIEW_EDIT_DRAFTS } from "../cubes/stored.ts";
 import { viewEditSummary } from "../cubes/summary.ts";
 import { ViewName } from "../cubes/view-draft.ts";
@@ -60,6 +60,7 @@ const { edit, kept } = fileEditKind(
     key: "view",
     Name: ViewName,
     Told: ViewEditTold,
+    Previewed: ViewEditPreviewResult,
     Body: ViewEditBody,
     noun: "Cube view",
     guidance:

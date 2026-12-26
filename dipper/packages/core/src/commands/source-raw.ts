@@ -9,7 +9,7 @@ import { requireCubeDrafts } from "../model/cube-draft.ts";
 import { datasetOf } from "../loads/guard.ts";
 import { RawTables } from "../sources/raw-result.ts";
 import { charactersAsked, FEW_ROWS, MOST_ROWS, MOST_TEXT } from "../warehouse/sample-rows.ts";
-import { readRawRows, readRawTables, type FoundTable } from "../warehouse/tables.ts";
+import { readRawTables, readRows, type FoundTable } from "../warehouse/tables.ts";
 
 /**
  * Developers and people with the warehouse scope only: not admins, and never Claude or ChatGPT. The
@@ -78,7 +78,7 @@ export const sourceRawLook = defineCommand({
       };
     }
     const found = tableNamed(tables, name, load);
-    const sample = await readRawRows(context, found, {
+    const { rows: sample } = await readRows(context, found, {
       rows: rows ?? FEW_ROWS,
       longest: characters,
     });

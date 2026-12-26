@@ -7,15 +7,9 @@ import { displayOf, type Cells, type Settled, type Display } from "./table-displ
 /** How far one press of an arrow key on a column's edge resizes it. */
 export const WIDTH_STEP = 16;
 
-/** The padding a cell keeps on each side of its value, which the column's width includes. */
-const CELL_PADDING = 8;
-
 /** A width kept between the narrowest and widest a column can be, in whole pixels. */
 export const clampWidth = (width: number): number =>
   Math.round(Math.min(COLUMN_WIDTH.max, Math.max(COLUMN_WIDTH.min, width)));
-
-/** The room a column's value has inside its cell's padding. */
-export const valueRoom = (width: number): number => width - 2 * CELL_PADDING;
 
 /** Whether the column's text wraps: unless it says not to. Numbers, dates, and pictures never do. */
 export function wrapsOf(cells: Settled | undefined, column: Column): boolean {

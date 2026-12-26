@@ -41,7 +41,7 @@ const STOPPED =
 
 export type TranscriptApi = Pick<
   ChatApi,
-  "getRun" | "loadHistory" | "setSourceKey" | "saveApi" | "tryApi"
+  "getRun" | "loadHistory" | "setSourceKey" | "saveConnection" | "tryConnection"
 >;
 
 interface RowViewProps {

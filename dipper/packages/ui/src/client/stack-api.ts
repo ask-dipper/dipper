@@ -465,9 +465,9 @@ function tokenCommands(run: Run) {
 /** Connected apps and sign-ins: the person's own, or everyone's for an admin. */
 function accountCommands(run: Run) {
   return {
-    listConnections: async (everyone: boolean): Promise<ConnectionInfo[]> =>
+    listConnectedApps: async (everyone: boolean): Promise<ConnectionInfo[]> =>
       run("connected_app.list", { everyone }, Type.Array(ConnectionInfo)),
-    revokeConnection: async (id: string): Promise<void> => {
+    revokeConnectedApp: async (id: string): Promise<void> => {
       await run("connected_app.revoke", { id }, RevokedAccess);
     },
     listSessions: async (everyone: boolean): Promise<SessionInfo[]> =>

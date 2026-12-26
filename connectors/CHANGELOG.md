@@ -14,12 +14,17 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Squarespace orders that are partly paid, or whose refund is pending or failed,
+  now load. Until now they were missing until they left that state.
+  Upgrade step: none. To add past ones, load the days they last changed again.
+
 - New Klaviyo connections can load all profiles changed in a window,
   including consent changes without conversions. Upgrade step: none for
   existing loads. To opt in, set `sources.klaviyo.load_updated_profiles`
   to `true` before the first load. Reconnect with the same choice to resume
   retained data. See the
   [Klaviyo guide](packages/ingestion/docs/sources/klaviyo.md#settings).
+
 - Breaking: ingestion and transformations each run one Python server.
   A settings change briefly restarts the affected server. A plain Dagster
   reload can keep old definitions. Upgrade step: update Dipper or any tool

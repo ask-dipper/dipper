@@ -9,6 +9,7 @@ import type {
 } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { Period } from "../../chat/draft-card.tsx";
+import { FileChanges } from "./draft-changes.tsx";
 import { columnLabel, counted, formatCell, formatCount } from "../../data/format.ts";
 
 /** Groups as people read them: everyone as Everyone, and none as Nobody. */
@@ -166,17 +167,36 @@ export function ReviewDraftView({ preview }: { preview: ReviewPreviewResult }): 
   );
 }
 
-type Changed = NonNullable<CubeEditPreviewResult["numbers"]>[number];
+type Changed = CubeEditPreviewResult["numbers"][number];
 
-/** One cube's changed metrics over the preview's period: each as it is now, and after the draft. */
+/** What stands in for a number one side doesn't have: the metric isn't there, or Cube can't run it. */
+function absentText(change: Changed["change"], side: "before" | "after"): string {
+  const gone = side === "before" ? change === "added" : change === "removed";
+  return gone ? "Not defined" : "Unavailable";
+}
+
+/** Which metrics these are, beside the period, where that isn't plain from the numbers. */
+function AboutNumbers({ numbers }: { numbers: Changed }): ReactNode {
+  const { change, segment } = numbers;
+  return (
+    <>
+      {segment === undefined ? null : ` · Only rows in ${segment}`}
+      {change === "reached" ? " · A calculation or source it uses changed" : null}
+    </>
+  );
+}
+
+/** One cube's moved metrics over the preview's period: each as it is now, and after the draft. */
 function ChangedNumbers({ numbers }: { numbers: Changed }): ReactNode {
-  const { before, after, days } = numbers;
+  const { before, after, days, change } = numbers;
   const [now] = before?.total.rows ?? [];
-  const [next] = after.total.rows;
+  const [next] = after?.total.rows ?? [];
+  const columns = (after ?? before)?.total.columns ?? [];
   return (
     <table className="w-full text-left text-label">
       <caption className="pb-1 text-left text-caption text-fg-3">
         <Period days={days} />
+        <AboutNumbers numbers={numbers} />
       </caption>
       <thead className="text-caption text-fg-3">
         <tr>
@@ -186,14 +206,18 @@ function ChangedNumbers({ numbers }: { numbers: Changed }): ReactNode {
         </tr>
       </thead>
       <tbody>
-        {after.total.columns.map((column) => (
+        {columns.map((column) => (
           <tr key={column.name} className="border-t border-line-faint">
             <td className="py-1.5 pr-3 font-medium text-foreground">{columnLabel(column)}</td>
             <td className="py-1.5 pr-3 text-right text-fg-2 tabular-nums">
-              {before === null ? "Can't run" : formatCell(now?.[column.name] ?? null, column)}
+              {before === null
+                ? absentText(change, "before")
+                : formatCell(now?.[column.name] ?? null, column)}
             </td>
             <td className="py-1.5 text-right text-foreground tabular-nums">
-              {formatCell(next?.[column.name] ?? null, column)}
+              {after === null
+                ? absentText(change, "after")
+                : formatCell(next?.[column.name] ?? null, column)}
             </td>
           </tr>
         ))}
@@ -202,9 +226,9 @@ function ChangedNumbers({ numbers }: { numbers: Changed }): ReactNode {
   );
 }
 
-/** An edit of a cube's file: its warnings, what it changes, the numbers it moves, and what uses it. */
+/** An edit of a cube's file: its warnings, what it changes and what uses it, the numbers it moves, and its lines. */
 export function EditDraftView({ preview }: { preview: CubeEditPreviewResult }): ReactNode {
-  const { warnings, changes, uses, numbers = [] } = preview;
+  const { warnings, changes, uses, numbers, noNumbers, files } = preview;
   return (
     <div className="flex flex-col gap-4 text-label text-pretty text-fg-2">
       {warnings.map((warning) => (
@@ -216,9 +240,21 @@ export function EditDraftView({ preview }: { preview: CubeEditPreviewResult }): 
         ))}
       </ul>
       {numbers.map((each) => (
-        <ChangedNumbers key={each.cube} numbers={each} />
+        <ChangedNumbers
+          key={`${each.cube} ${each.change} ${each.segment ?? each.metrics.join(",")}`}
+          numbers={each}
+        />
       ))}
+      {noNumbers.length === 0 ? null : (
+        <section className="flex flex-col gap-1">
+          <h3 className="text-caption font-medium text-fg-3">Without numbers</h3>
+          {noNumbers.map((why) => (
+            <p key={why}>{why}</p>
+          ))}
+        </section>
+      )}
       {uses.length === 0 ? null : <p>{uses.join(" ")}</p>}
+      <FileChanges files={files} />
     </div>
   );
 }

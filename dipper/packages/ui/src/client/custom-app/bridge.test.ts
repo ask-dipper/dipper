@@ -96,7 +96,7 @@ describe("dispatchBridgeCall", () => {
       "tables.insert",
       "tables.update",
       "tables.delete",
-      "python.run",
+      "function",
     ]) {
       expect(
         await send(fakeApi({}), method, undefined, { capture: true, isDraft: true }),
@@ -134,7 +134,7 @@ describe("dispatchBridgeCall", () => {
       "dipper.tables.update requires { table, id, patch, version? }.",
     ],
     ["tables.delete", { table: "notes" }, "dipper.tables.delete requires { table, id }."],
-    ["python.run", undefined, "dipper.python.run requires { fn, input? }."],
+    ["function", undefined, "dipper.function requires { name, params? }."],
     ["actions.request", {}, "dipper.actions.request requires { command, payload? }."],
     ["toString", {}, 'SDK method "toString" is not enabled.'],
   ])("refuses a bad %s call before it reaches the host", async (method, payload, error) => {
@@ -308,19 +308,19 @@ describe("dispatchBridgeCall", () => {
     }
   });
 
-  it("routes dipper.python.run with AbortSignal and requires host confirmation for dipper.actions.request", async () => {
+  it("routes dipper.function with AbortSignal and requires host confirmation for dipper.actions.request", async () => {
     const { signal } = new AbortController();
     const analysis = {
       label: "Custom calculation" as const,
-      function: "forecast",
-      draft: false,
-      output: { p50: 4200 },
-      printed: "",
+      function: "apps.crm.forecast",
+      warnings: [],
+      values: { p50: 4200 },
+      tables: {},
       ms: 320,
     };
     const input = { app: "winback-report", title: "Winback Report" };
     const created = { id: "winback-report", path: "/apps/winback-report" };
-    const runCustomPython = vi.fn(async () => Promise.resolve(analysis));
+    const runCustomFunction = vi.fn(async () => Promise.resolve(analysis));
     const previewCustomAction = vi.fn(async () =>
       Promise.resolve({
         app: "crm",
@@ -337,13 +337,13 @@ describe("dispatchBridgeCall", () => {
     const runCustomAction = vi.fn(async () =>
       Promise.resolve({ command: "app.create", result: created }),
     );
-    const api = fakeApi({ runCustomPython, previewCustomAction, runCustomAction });
+    const api = fakeApi({ runCustomFunction, previewCustomAction, runCustomAction });
 
     const discount = { discount: 15 };
     expect(
-      await send(api, "python.run", { fn: "forecast", input: discount }, { signal }),
+      await send(api, "function", { name: "forecast", params: discount }, { signal }),
     ).toMatchObject({ ok: true, result: analysis });
-    expect(runCustomPython).toHaveBeenCalledWith("crm", "forecast", discount, {
+    expect(runCustomFunction).toHaveBeenCalledWith("crm", "forecast", discount, {
       draft: false,
       signal,
     });

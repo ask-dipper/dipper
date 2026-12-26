@@ -10,19 +10,18 @@ import {
   readCustomPackage,
 } from "../apps/custom/draft.ts";
 import { CreateCustomInput, EditCustomInput } from "../apps/custom/input.ts";
-import { runCustomPython } from "../apps/custom/python.ts";
-import { runCustomAppDataset, runCustomAppQuery } from "../apps/custom/read.ts";
 import {
-  CustomBundleResult,
-  CustomCheckResult,
-  CustomPackageView,
-  CustomPythonResult,
-} from "../apps/custom/schema.ts";
+  runCustomAppDataset,
+  runCustomAppFunction,
+  runCustomAppQuery,
+} from "../apps/custom/read.ts";
+import { CustomBundleResult, CustomCheckResult, CustomPackageView } from "../apps/custom/schema.ts";
 import { InputValues } from "../apps/inputs.ts";
 import { FromDraft } from "../apps/drafts/draft.ts";
 import { CreatedApp, EditedApp } from "../apps/drafts/schema.ts";
 import { defineCommand } from "../command.ts";
 import { QueryInput, QueryResult } from "../cube/schema.ts";
+import { FunctionResult, FunctionRunInput } from "../functions/schema.ts";
 import { strict } from "../strict.ts";
 import { asCreated, linked } from "./app-drafts.ts";
 
@@ -157,31 +156,19 @@ export const appCustomQuery = defineCommand({
   run: async (input, context) => runCustomAppQuery(context, input),
 });
 
-export const appPythonRun = defineCommand({
-  name: "app.python.run",
-  summary: "Runs a declared on-demand Python function for a custom app in the sandbox.",
+export const appCustomFunction = defineCommand({
+  name: "app.custom.function",
+  summary: "Runs one of a custom app's own Python functions.",
   description:
-    "Executes functions/<name>.py declared in a custom app's capabilities.functions inside Dipper's isolated, no-network Python container with bounded JSON I/O and AbortSignal cancellation. What it returns is never a governed metric.",
+    "Runs functions/<name>.py, declared in the custom app's capabilities.functions, as function.run runs any saved function, with the arguments the app gives. It has no network and can't read through Dipper. What it returns is labeled Custom calculation, never a governed metric.",
   input: Type.Object(
-    {
-      app: AppId,
-      fn: Type.String({
-        minLength: 1,
-        maxLength: 96,
-        description:
-          "Function name (e.g. simulate_winback) or path (functions/simulate_winback.py).",
-      }),
-      input: Type.Optional(
-        Type.Unknown({ description: "JSON-serializable input passed to run(input)." }),
-      ),
-      draft: FromDraft,
-    },
+    { app: AppId, name: Name, params: FunctionRunInput.properties.params, draft: FromDraft },
     strict,
   ),
-  output: CustomPythonResult,
+  output: FunctionResult,
   effects: "read",
   mcp: false,
   agent: false,
   role: "viewer",
-  run: async (input, context) => ({ result: await runCustomPython(context, input) }),
+  run: async (input, context) => runCustomAppFunction(context, input),
 });

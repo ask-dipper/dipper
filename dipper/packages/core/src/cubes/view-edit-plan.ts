@@ -335,6 +335,7 @@ export async function planViewEdit(context: Context, draft: ViewEditDraft): Prom
   return {
     name,
     file,
+    before: live,
     text,
     checkedInputs: hashOf(
       JSON.stringify([draft.base, access, ...model.map(({ text: source }) => source)]),

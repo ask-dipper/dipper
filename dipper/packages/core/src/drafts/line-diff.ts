@@ -1,6 +1,6 @@
 // A file as it is now against the file a draft would write, line by line, for the pages that show
-// a draft's SQL and YAML as they would change (concept/interface.md#drafts-in-the-app). The files
-// are a model's few hundred lines at most, so a plain longest-common-run table is enough.
+// a draft's SQL and YAML as they would change (concept/interface.md#drafts-in-the-app), and for an
+// AI model that reads a preview of a long one.
 
 export type DiffLine =
   | { readonly change: "same" | "removed" | "added"; readonly text: string }
@@ -61,9 +61,12 @@ function nearChange(lines: readonly DiffLine[], at: number): boolean {
     .some(({ change }) => change !== "same");
 }
 
-/** The two files' lines, with long runs of kept lines far from any change folded into a count. */
-export function lineDiff(before: string | undefined, after: string): DiffLine[] {
-  const lines = allLines(linesOf(before), linesOf(after));
+/** Only compare the changed region, then fold lines far from any change. */
+export function lineDiff(before: string | undefined, after: string): DiffLine[] | undefined {
+  const lines = changedLines(linesOf(before), linesOf(after));
+  if (lines === undefined) {
+    return undefined;
+  }
   const shown: DiffLine[] = [];
   lines.forEach((line, at) => {
     if (line.change !== "same" || nearChange(lines, at)) {
@@ -78,4 +81,42 @@ export function lineDiff(before: string | undefined, after: string): DiffLine[] 
     }
   });
   return shown;
+}
+
+/** More lines than this take too long to compare. */
+const MOST_LINES = 3000;
+
+const SIGN = { same: " ", removed: "-", added: "+" } as const;
+
+/** Keep the common edges out of the quadratic comparison, even for a large file with a small edit. */
+function changedLines(before: string[], after: string[]): DiffLine[] | undefined {
+  const end = Math.min(before.length, after.length);
+  let start = 0;
+  let tail = 0;
+  while (start < end && before[start] === after[start]) {
+    start += 1;
+  }
+  while (start + tail < end && before.at(-tail - 1) === after.at(-tail - 1)) {
+    tail += 1;
+  }
+  const middle = (lines: string[]) => lines.slice(start, lines.length - tail);
+  if (Math.max(before.length, after.length) - start - tail > MOST_LINES) {
+    return undefined;
+  }
+  return [
+    ...before.slice(0, start).map((text) => ({ change: "same" as const, text })),
+    ...allLines(middle(before), middle(after)),
+    ...before.slice(before.length - tail).map((text) => ({ change: "same" as const, text })),
+  ];
+}
+
+/** The two files' changed lines as text, marked - or +. Omit huge rewrites rather than comparing unbounded files. */
+export function diffText(before: string, after: string): string | undefined {
+  return lineDiff(before, after)
+    ?.map((line) =>
+      line.change === "folded"
+        ? `... ${String(line.count)} unchanged`
+        : `${SIGN[line.change]}${line.text}`,
+    )
+    .join("\n");
 }

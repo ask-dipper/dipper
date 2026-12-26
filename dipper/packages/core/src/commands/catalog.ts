@@ -223,7 +223,7 @@ const NEEDS: ReadonlyMap<string, Ready> = new Map([
   ["code.run", sandbox],
   ["code.read", sandbox],
   ["source.pipe.test", sandbox],
-  ["app.python.run", sandbox],
+  ["app.custom.function", sandbox],
   ["dbt.draft", dbtChecks],
   ["dbt.edit", dbtChecks],
   ["dbt.snapshot.draft", dbtChecks],

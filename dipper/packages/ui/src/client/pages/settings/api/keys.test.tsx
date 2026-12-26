@@ -7,7 +7,7 @@ import {
   AI_NEW,
   AI_SETTINGS,
   ANTHROPIC,
-  APIS,
+  CONNECTIONS,
   FIREWORKS,
   GATEWAY,
   sampleAi,
@@ -303,7 +303,7 @@ it("puts the focus on what stays once a connection's row goes with its key", asy
   const of = async (others: SourceKeyList["others"]): Promise<void> => {
     let connections = SOURCE_KEYS.connections;
     open(AI_SETTINGS, {
-      listApis: async () => Promise.resolve({ ...APIS, canSave: !readsOnly }),
+      listConnections: async () => Promise.resolve({ ...CONNECTIONS, canSave: !readsOnly }),
       listSourceKeys: async () => Promise.resolve({ ...SOURCE_KEYS, connections, others }),
       removeSourceKey: async () => {
         connections = connections.filter(({ label }) => label !== "BigQuery Vendor");

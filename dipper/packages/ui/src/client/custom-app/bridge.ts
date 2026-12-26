@@ -14,7 +14,7 @@ export type BridgeApi = Pick<
   Api,
   | "runCustomDataset"
   | "runCustomQuery"
-  | "runCustomPython"
+  | "runCustomFunction"
   | "previewCustomAction"
   | "runCustomAction"
   | "getCustomPref"
@@ -81,9 +81,9 @@ const TableDeletePayload = Type.Object({
   id: Type.String({ minLength: 1, maxLength: 120 }),
 });
 
-const PythonRunPayload = Type.Object({
-  fn: Type.String({ minLength: 1, maxLength: 96 }),
-  input: Type.Optional(Type.Unknown()),
+const FunctionPayload = Type.Object({
+  name: Type.String({ minLength: 1, maxLength: 64 }),
+  params: Type.Optional(RecordMap),
 });
 
 const ActionRequestPayload = Type.Object({
@@ -280,11 +280,11 @@ const HANDLERS: Readonly<Record<string, MethodHandler>> = {
     async ({ table, id }, { api, appId, isDraft }) =>
       api.deleteAppRecord(appId, table, id, isDraft),
   ),
-  "python.run": checked(
-    PythonRunPayload,
-    "dipper.python.run requires { fn, input? }.",
-    async ({ fn, input }, { api, appId, isDraft, signal }) =>
-      api.runCustomPython(appId, fn, input, {
+  function: checked(
+    FunctionPayload,
+    "dipper.function requires { name, params? }.",
+    async ({ name, params = {} }, { api, appId, isDraft, signal }) =>
+      api.runCustomFunction(appId, name, params, {
         draft: isDraft,
         ...(signal === undefined ? {} : { signal }),
       }),

@@ -25,10 +25,10 @@ const HERE: SessionInfo = {
 };
 
 it("disconnects an app and signs out another device, but never this one", async () => {
-  const revokeConnection = vi.fn(async () => Promise.resolve());
+  const revokeConnectedApp = vi.fn(async () => Promise.resolve());
   const revokeSession = vi.fn(async () => Promise.reject(new Error("The server is away.")));
   const api = {
-    listConnections: async () => Promise.resolve([APP]),
+    listConnectedApps: async () => Promise.resolve([APP]),
     listSessions: async () =>
       Promise.resolve([
         HERE,
@@ -47,7 +47,7 @@ it("disconnects an app and signs out another device, but never this one", async 
         weekStart: "monday" as const,
         dataStart: "2024-01-01",
       }),
-    revokeConnection,
+    revokeConnectedApp,
     revokeSession,
   };
   render(<AccountAccessSection api={api} admin={false} />);
@@ -58,7 +58,7 @@ it("disconnects an app and signs out another device, but never this one", async 
   fireEvent.click(screen.getByRole("button", { name: "Disconnect Claude" }));
   fireEvent.click(screen.getByRole("button", { name: "Yes, disconnect" }));
   await screen.findByText("No apps are connected.");
-  expect(revokeConnection).toHaveBeenCalledWith("c1");
+  expect(revokeConnectedApp).toHaveBeenCalledWith("c1");
 
   expect(screen.getByText("This device")).toBeDefined();
   expect(screen.queryByRole("button", { name: "Sign out Chrome on macOS" })).toBeNull();

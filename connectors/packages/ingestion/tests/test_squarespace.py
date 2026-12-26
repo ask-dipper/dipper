@@ -11,17 +11,15 @@ from dlt.pipeline.exceptions import PipelineStepFailed
 
 from analytics_ingestion.kit.http import MINUTE_BACKOFF
 from analytics_ingestion.kit.windowed import load
-from analytics_ingestion.squarespace.source import (
-    PAYMENT_STATES,
-    SQUARESPACE,
-    USER_AGENT,
-)
+from analytics_ingestion.squarespace.paging import PAGED_STATES, UNPAGED_STATES
+from analytics_ingestion.squarespace.source import SQUARESPACE, USER_AGENT
 from tests.conftest import ThrottledAdapter
 from tests.source_environment import SQUARESPACE_KEY, write_settings
 from tests.squarespace_fakes import (
     CONTACTS,
     END,
     HOST,
+    ORDERS,
     START,
     FakeSquarespace,
     Record,
@@ -141,16 +139,14 @@ def test_a_window_reads_every_page_of_orders_changed_in_it_in_any_payment_state(
         ("last",),
         ("o2",),
     ]
+    window = {
+        "modifiedAfter": "2026-11-18T06:59:59.0Z",
+        "modifiedBefore": "2026-11-19T07:00:00.0Z",
+    }
     assert api.asked == [
-        (
-            "/1.0/commerce/orders",
-            {
-                "modifiedAfter": "2026-11-18T06:59:59.0Z",
-                "modifiedBefore": "2026-11-19T07:00:00.0Z",
-                "paymentStates": ",".join(PAYMENT_STATES),
-            },
-        ),
-        ("/1.0/commerce/orders", {"cursor": "2"}),
+        (ORDERS, {**window, "paymentStates": ",".join(PAGED_STATES)}),
+        (ORDERS, {"cursor": "2"}),
+        (ORDERS, {**window, "paymentStates": ",".join(UNPAGED_STATES)}),
     ]
     assert {request.headers["Authorization"] for request in api.requests} == {
         f"Bearer {SQUARESPACE_KEY}"

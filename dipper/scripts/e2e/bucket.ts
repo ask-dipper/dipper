@@ -18,7 +18,7 @@ export async function verifyBucket(): Promise<void> {
   assert.match(invalid.message, /unknown column|could not bind/iu);
   const mart = await dipper({
     command: "mart.rows",
-    input: { mart: "fct_trim_orders", rows: 1, columns: ["order_id"] },
+    input: { mart: "fct_trim_orders", rows: 1 },
   });
   assert(mart.ok, "mart.rows failed");
   assert.match(JSON.stringify(listAt(mart.result, "rows")[0]), /bucket-\d{4}/u);

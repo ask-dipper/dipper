@@ -11,6 +11,16 @@ import { crossedEnds } from "./y-axis.ts";
 /** The narrowest and widest a column's own width can be, in pixels. */
 export const COLUMN_WIDTH = { min: 48, max: 960 } as const;
 
+/** The padding a cell keeps on each side of its value, which the column's width includes. */
+const CELL_PADDING = 8;
+/** The sort arrow's room beside a heading, and the gap between them, sorted or not. */
+const ARROW_ROOM = 16;
+
+/** The room a column's value has inside its cell's padding. */
+export const valueRoom = (width: number): number => width - 2 * CELL_PADDING;
+/** The room a column's heading has beside its sort arrow. The page cuts a longer one. */
+export const headingRoom = (width: number): number => Math.max(0, valueRoom(width) - ARROW_ROOM);
+
 const CellDisplay = Type.Object(
   {
     show: Type.Optional(

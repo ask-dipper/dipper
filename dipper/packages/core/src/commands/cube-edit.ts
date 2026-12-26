@@ -52,10 +52,7 @@ const { edit, kept } = fileEditKind(
     live: liveOf,
     plan: planCubeEdit,
     check: checkCubeEdit,
-    previewed: async (context, plan) => {
-      const numbers = await editNumbers(context, plan);
-      return numbers.length === 0 ? {} : { numbers };
-    },
+    previewed: editNumbers,
   },
   {
     name: "cube.edit",
@@ -67,7 +64,7 @@ const { edit, kept } = fileEditKind(
     Body: CubeEditBody,
     noun: "cube",
     guidance:
-      "Show the person what the draft changes and what uses it with draft.preview, then run draft.publish with the version it returns.",
+      "Show the person what the draft changes, the numbers it moves, and what uses it with draft.preview, then run draft.publish with the version it returns.",
     summary: cubeEditSummary,
   },
 );

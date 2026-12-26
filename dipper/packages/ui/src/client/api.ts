@@ -23,7 +23,6 @@ import {
   ComponentBundleResult,
   CustomBundleResult,
   CustomPackageView,
-  CustomPythonResult,
   CustomRecord,
   DiscardedApp,
   DOWNLOAD_TIME_LIMIT_MS,
@@ -32,6 +31,7 @@ import {
   EditedApp,
   Event,
   ExportedFile,
+  FunctionResult,
   HomeMetrics,
   HomeSteps,
   type HomeRange,
@@ -514,16 +514,16 @@ export const api = {
     ),
   runCustomQuery: async (app: string, query: QueryInput, draft?: boolean): Promise<QueryAnswer> =>
     queryAnswer(successful(await post("app.custom.query", { app, query, ...from(draft) }))),
-  runCustomPython: async (
+  runCustomFunction: async (
     app: string,
-    fn: string,
-    input: unknown,
+    name: string,
+    params: Readonly<Record<string, unknown>>,
     options?: { readonly draft?: boolean; readonly signal?: AbortSignal },
-  ): Promise<CustomPythonResult> =>
+  ): Promise<FunctionResult> =>
     run(
-      "app.python.run",
-      { app, fn, input, ...from(options?.draft) },
-      CustomPythonResult,
+      "app.custom.function",
+      { app, name, params, ...from(options?.draft) },
+      FunctionResult,
       options?.signal,
     ),
   previewCustomAction: async (
