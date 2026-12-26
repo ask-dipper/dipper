@@ -4,9 +4,13 @@
 import { expect, test } from "bun:test";
 import type { ScriptedReply } from "@dipper/agent/testing";
 import { memoryStores } from "@dipper/core";
-import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { copyAcmeRepo, openBrowser, openChat, sendChat } from "../test/browser.ts";
+import {
+  copyAcmeRepo,
+  givePriyaWarehouse,
+  openBrowser,
+  openChat,
+  sendChat,
+} from "../test/browser.ts";
 
 const app = "slow-returns";
 
@@ -215,11 +219,7 @@ test("an editor with the warehouse scope looks through its tables and shares an 
     throw error;
   });
   const repoDir = await copyAcmeRepo();
-  const access = join(repoDir, "access.yaml");
-  const priya = "email: priya@acme.com, role: editor, groups: [marketing]";
-  const people = await readFile(access, "utf8");
-  expect(people).toContain(priya);
-  await writeFile(access, people.replace(priya, `${priya}, scopes: [warehouse]`));
+  await givePriyaWarehouse(repoDir);
   const browser = await openBrowser({
     email: "priya@acme.com",
     repoDir,

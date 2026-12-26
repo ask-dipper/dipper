@@ -63,7 +63,7 @@ Developers, and editors with the [`warehouse` scope](access.md#warehouse-access)
 
 A step's numbers aren't governed. When one is worth relying on, its header has a button that asks the agent to make it something everyone can use. **Make a metric** is on SQL steps, and **Save as a function** is on Python ones.
 
-The agent makes an ordinary draft of a [metric](metrics.md), of a [cube](metrics.md#adding-a-cube) when none has the rows, or of a [function](functions.md). It compares the draft's numbers with the step's, and publishes only when a person says so. Only a developer publishes a metric or a cube, and a developer or an admin a function. Then the step can use what was published in place of its own code. It follows the `build-an-analysis` guide too.
+The agent makes an ordinary draft of a [metric](metrics.md), of a [cube](metrics.md#adding-a-cube) when none has the rows, or of a [function](functions.md). It compares the draft's numbers with the step's, and publishes only when a person says so. Only a developer publishes a metric or a cube, and a developer or an admin a function. For an editor with the `warehouse` scope, the agent drafts the metric or the function and says who publishes it. When no cube has the rows, it says what a developer needs to add. Then the step can use what was published in place of its own code. It follows the `build-an-analysis` guide too.
 
 ## Keeping a chat answer
 

@@ -1,5 +1,5 @@
 // The metrics' drafts on the Metrics page (concept/interface.md#drafts-in-the-app): for the people
-// who may publish them, each draft shows in its cube's group, narrowed by the search and the area
+// who may draft them, each draft they may see shows in its cube's group, narrowed by the search and the area
 // like the metrics beside it.
 import type { ListedDraft, Metric, MetricList } from "@dipper/core/browser";
 import { useCallback, useState, type ReactNode } from "react";
@@ -46,7 +46,7 @@ interface DraftingProps {
 /** The page's drafts: which are listed, which is open, and what publishing or discarding one does. */
 export function useDrafting({ api, load, browse, notify }: DraftingProps): Drafting {
   const loaded = load.state === "loaded" ? load.value : undefined;
-  const drafts = useKeptDrafts(api, loaded?.can.addMetric === true ? ["metric"] : []);
+  const drafts = useKeptDrafts(api, loaded?.can.draftMetric === true ? ["metric"] : []);
   const [open, setOpen] = useState<string>();
   const rows = draftRows(drafts, loaded?.metrics ?? [], browse);
   const opened = rows.find((row) => row.draft.name === open);
@@ -70,6 +70,7 @@ export function useDrafting({ api, load, browse, notify }: DraftingProps): Draft
           key={`${opened.draft.name}@${String(opened.draft.version)}`}
           row={opened}
           api={api}
+          publishes={loaded?.can.addMetric === true}
           notify={notify}
           onPublished={(name, title) => {
             pick(name);

@@ -7,6 +7,7 @@
 // commands (app-drafts.ts).
 import Type, { type TProperties, type TSchema } from "typebox";
 import { Value } from "typebox/value";
+import type { Person } from "../access/access.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { mayRun } from "../calls/command.ts";
 import type { DraftStores, OpenStore } from "../drafts/stores.ts";
@@ -30,7 +31,7 @@ import { publishDraftBatch } from "./model-batch.ts";
 import { Planned } from "./model-drafts.ts";
 import type { DraftKindMeta, DraftStep, KeptKind } from "../drafts/kind.ts";
 import { Started, type CheckedKind, type DraftCheck } from "../loads/draft-checks.ts";
-import { FOR_AUTHORS, ONLY as AUTHORS_ONLY } from "./roles.ts";
+import { FOR_AUTHORS, FOR_WAREHOUSE_READERS, ONLY as AUTHORS_ONLY } from "./roles.ts";
 import { functionKind } from "./function-drafts.ts";
 import { segmentKept } from "./segment-commands.ts";
 import { pipeKind } from "./source-pipes.ts";
@@ -85,22 +86,27 @@ const ONLY =
   "Developers and Dipper's support account only, and admins too for who sees a cube, functions, and components.";
 
 /** An editor reads and discards the functions and components they drafted, so these take an editor. */
-const OWN = `${ONLY} An editor may too, for a function or a component they drafted.`;
+const OWN = `${ONLY} An editor may too, for a function or a component they drafted, or a metric when they hold the warehouse scope.`;
 
-/** Who may see a kind's drafts. */
+/** Who may see every draft of a kind, and publish them. */
 const gateOf = (kind: KeptKind) => ({
   ...FOR_AUTHORS,
-  ...(kind.editors === true ? { role: "editor" as const } : {}),
   ...(kind.orAdmin === true ? { orAdmin: true as const } : {}),
 });
 
+const mayPublish = (person: Person, kind: KeptKind): boolean => mayRun(person, gateOf(kind));
+
+/** Whether the person may see drafts of the kind, if only their own. */
+const maySee = (person: Person, kind: KeptKind): boolean =>
+  mayPublish(person, kind) || kind.drafters?.(person) === true;
+
 /** The kind the input names, once the person may see its drafts and the name is one it keeps. */
-function kindOf(context: Context, noun: string, name?: string): CheckedKind {
+function kindOf(context: Context, noun: string, name?: string, may = maySee): CheckedKind {
   const kind = KINDS.find((each) => each.noun === noun);
   if (kind === undefined) {
     throw new CommandError("invalid_input", `There are no drafts of the kind ${noun}.`);
   }
-  if (!mayRun(context.person, gateOf(kind))) {
+  if (!may(context.person, kind)) {
     throw new CommandError(
       "forbidden",
       `Drafts of the kind ${noun} are for developers and Dipper's support account.`,
@@ -143,7 +149,7 @@ const draftList = defineCommand({
   run: async ({ kind }, context) => {
     const kinds =
       kind === undefined
-        ? KINDS.filter((each) => each.kept(context) && mayRun(context.person, gateOf(each)))
+        ? KINDS.filter((each) => each.kept(context) && maySee(context.person, each))
         : [kindOf(context, kind)];
     const lists = await Promise.all(kinds.map(async (each) => each.list(context)));
     return { result: lists.flat() };
@@ -273,7 +279,7 @@ async function runStep(context: Context, step: "preview" | "publish", raw: unkno
     throw new CommandError("invalid_input", "Name the draft's kind and name.");
   }
   const { kind: noun, name, version, ...extra } = raw;
-  const kind = kindOf(context, noun, name);
+  const kind = kindOf(context, noun, name, step === "publish" ? mayPublish : maySee);
   checkExtra(step, kind, extra);
   return { result: await stepOf(kind, step).run({ name, version, extra }, context) };
 }
@@ -305,11 +311,11 @@ const BatchPublishResult = Type.Object({
 
 const draftPreview = defineCommand({
   name: "draft.preview",
-  description: `Returns what publishing a draft would do, and its version to publish, without saving or publishing anything. ${ONLY} Use draft.query to split or filter open Cube drafts by dimensions, dates, or filters. A metric, segment, or cube runs in Cube from a draft the live model never holds, with the person's own groups: someone whose groups wouldn't see it gets why, and no numbers. A metric returns its description and SQL, the groups that would see it, and its numbers, the last 30 completed days as one number and the last 12 completed months by month, or one all-time number for a cube with no date, beside up to two existing metrics, and under before the metric as it is now when the draft changes one. A segment returns the cube's count of rows and first metric over the rows it matches beside every row, for the last 30 completed days. A cube returns its file, who would see each metric and dimension, and its metrics' numbers, with the mart's rows and the key's distinct values for a key dbt doesn't test. Who sees a cube returns who would see each metric and dimension before and after, who gains and who loses the cube, and what uses it. A review of a cube's columns returns what it records, what was recorded before, and what Cube counts in each column: the rows with a value and, for a unique one, its distinct values. A Cube view is checked in Cube and returns its fields, join paths, audience, and what uses it, but no data. A dbt model returns each file as it is now and as publishing would write it, its latest check and whether that built this version, what reads the model, and the columns it stops flagging as personal data. A dbt snapshot returns the same, but for the columns, with notes that its history starts at the first build after it's published and that a version is dated when a build sees the change. A dbt seed returns its YAML file the same way, but of its CSV, now and as publishing would write it, only the header, the first ten rows, and counts, and for a change to a published seed, the rows it adds, removes, and changes and the columns it adds, removes, retypes, or flags differently as personal data. A dimension, a pipe, a function, and a component have no preview: function.run with draft tries a function, a card in an app's draft shows a component, draft.publish has Cube run a dimension first, and draft.check.get shows what a pipe's check loaded.`,
+  description: `Returns what publishing a draft would do, and its version to publish, without saving or publishing anything. ${ONLY} An editor with the warehouse scope may too, for a metric they drafted. Use draft.query to split or filter open Cube drafts by dimensions, dates, or filters. A metric, segment, or cube runs in Cube from a draft the live model never holds, with the person's own groups: someone whose groups wouldn't see it gets why, and no numbers. A metric returns its description and SQL, the groups that would see it, and its numbers, the last 30 completed days as one number and the last 12 completed months by month, or one all-time number for a cube with no date, beside up to two existing metrics, and under before the metric as it is now when the draft changes one. A segment returns the cube's count of rows and first metric over the rows it matches beside every row, for the last 30 completed days. A cube returns its file, who would see each metric and dimension, and its metrics' numbers, with the mart's rows and the key's distinct values for a key dbt doesn't test. Who sees a cube returns who would see each metric and dimension before and after, who gains and who loses the cube, and what uses it. A review of a cube's columns returns what it records, what was recorded before, and what Cube counts in each column: the rows with a value and, for a unique one, its distinct values. A Cube view is checked in Cube and returns its fields, join paths, audience, and what uses it, but no data. A dbt model returns each file as it is now and as publishing would write it, its latest check and whether that built this version, what reads the model, and the columns it stops flagging as personal data. A dbt snapshot returns the same, but for the columns, with notes that its history starts at the first build after it's published and that a version is dated when a build sees the change. A dbt seed returns its YAML file the same way, but of its CSV, now and as publishing would write it, only the header, the first ten rows, and counts, and for a change to a published seed, the rows it adds, removes, and changes and the columns it adds, removes, retypes, or flags differently as personal data. A dimension, a pipe, a function, and a component have no preview: function.run with draft tries a function, a card in an app's draft shows a component, draft.publish has Cube run a dimension first, and draft.check.get shows what a pipe's check loaded.`,
   input: stepInput(Named.properties, "preview"),
   output: outputs("preview"),
   effects: "read",
-  ...FOR_AUTHORS,
+  ...FOR_WAREHOUSE_READERS,
   orAdmin: true,
   example: { kind: "metric", name: "orders.big_orders" },
   run: async (raw, context) => runStep(context, "preview", raw),
@@ -333,7 +339,7 @@ const draftPublish = defineCommand({
   run: async (raw, context) => {
     if (Value.Check(BatchPublish, raw)) {
       for (const item of raw.drafts) {
-        kindOf(context, item.kind, item.name);
+        kindOf(context, item.kind, item.name, mayPublish);
       }
       return { result: await publishDraftBatch(context, raw.drafts) };
     }
