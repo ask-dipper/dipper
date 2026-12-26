@@ -3,7 +3,6 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import {
-  CUSTOM_APP_RUNTIME,
   mergePreservedTables,
   type App,
   type CustomSavedChecks,
@@ -33,98 +32,16 @@ import {
 import type { CustomDraft, DraftBody, DraftView } from "../drafts/schema.ts";
 import { appFile, findApp, folderProblems, openApp } from "../files.ts";
 import { appCan, canSee, mustEdit, mustRestore } from "../permissions.ts";
-import { appCubeProblems } from "../validate.ts";
+import { packageChecks } from "./package-checks.ts";
 import { parseTablesIn, reviewCustomApp } from "./check.ts";
 import { editedFiles } from "./edit-files.ts";
 import { customFilesHash, customTreeAt, readCustomFiles } from "./files.ts";
 import type { CreateCustomInput, EditCustomInput } from "./input.ts";
 import { mustAcknowledge, savedChecks, withSavedProblems } from "./saved-checks.ts";
 import type { CustomCheckResult, CustomPackageView } from "./schema.ts";
+import { starterPackage } from "./starter.ts";
 
 type StoredDraft = Stored<DraftBody>;
-
-function starterEntry(title: string): string {
-  return `import { useEffect, useState } from "react";
-import { dipper } from "@dipper/app-sdk";
-
-interface Viewer {
-  readonly email: string;
-  readonly name: string;
-  readonly role: string;
-}
-
-export default function App() {
-  const [viewer, setViewer] = useState<Viewer | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    void dipper.user.current().then(
-      (current) => {
-        if (active) setViewer(current);
-      },
-      () => {},
-    );
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  return (
-    <main
-      style={{
-        minHeight: "100vh",
-        padding: 24,
-        background: "var(--theme-page)",
-        color: "var(--theme-text)",
-        fontFamily: "var(--theme-font)",
-      }}
-    >
-      <section
-        style={{
-          maxWidth: 720,
-          padding: 24,
-          background: "var(--theme-card)",
-          border: "1px solid var(--theme-border)",
-          borderRadius: "var(--theme-radius-card)",
-          boxShadow: "var(--theme-shadow-card)",
-        }}
-      >
-        <h1 style={{ margin: "0 0 8px", fontSize: "var(--theme-size-headline)", fontWeight: 600, letterSpacing: "-0.02em" }}>
-          {${JSON.stringify(title)}}
-        </h1>
-        <p style={{ margin: 0, fontSize: "var(--theme-size-body)", color: "var(--theme-text-2)" }}>
-          Ask Dipper to build your custom interface, datasets, and shared tables.
-        </p>
-        {viewer === null ? null : (
-          <p style={{ margin: "12px 0 0", fontSize: "var(--theme-size-caption)", color: "var(--theme-text-3)" }}>
-            Signed in as {viewer.name} ({viewer.role})
-          </p>
-        )}
-      </section>
-    </main>
-  );
-}
-`;
-}
-
-function starterYaml(context: Context, input: CreateCustomInput, entry: string): string {
-  const hasDatasets = Object.keys(input.datasets ?? {}).length > 0;
-  const doc = {
-    id: input.app,
-    title: input.title,
-    owner: context.person.email,
-    icon: "sparkles",
-    ...(hasDatasets ? { datasets: input.datasets } : {}),
-    custom: {
-      version: 1,
-      runtime: CUSTOM_APP_RUNTIME,
-      entry,
-      capabilities: input.capabilities ?? {},
-    },
-    layout: [],
-  };
-  return stringify(doc, { ...WRITTEN_OUT, lineWidth: 100 });
-}
 
 function parseCheckedApp(
   id: string,
@@ -269,17 +186,6 @@ function evaluateDraft(
   return { ...merged, app, ...reviewed };
 }
 
-/** How the draft's saved checks went on this version, when it has any. */
-async function savedIn(
-  context: Context,
-  {
-    app,
-    files,
-  }: { readonly app?: App | undefined; readonly files: Readonly<Record<string, string>> },
-): Promise<CustomSavedChecks | undefined> {
-  return app === undefined ? undefined : savedChecks(context, app, files);
-}
-
 const withSaved = (review: CustomReview, saved: CustomSavedChecks | undefined): CustomReview =>
   saved === undefined ? review : { ...review, saved };
 
@@ -357,12 +263,7 @@ export async function createCustomAppDraft(
   input: CreateCustomInput,
 ): Promise<DraftView> {
   const store = storeOf(context.drafts);
-  const entry = input.entry ?? "src/App.tsx";
-  const files: Record<string, string> =
-    input.files !== undefined && Object.keys(input.files).length > 0
-      ? { ...input.files }
-      : { [entry]: starterEntry(input.title) };
-  const appYaml = starterYaml(context, input, entry);
+  const { appYaml, files } = starterPackage(input, context.person.email);
   const parsed = parseCheckedApp(input.app, appYaml, context);
   if (parsed.app === undefined) {
     throw new CommandError("invalid_input", parsed.problems.join(" "));
@@ -512,7 +413,7 @@ export async function readCustomDraftView(context: Context, id: string): Promise
   const opened = await openCustom(context, id, { change: false });
   const { draft, custom } = customDraftIn(opened);
   const { app, review, drift, problems } = evaluateDraft(context, opened, draft, custom);
-  const saved = await savedIn(context, { app, files: custom.files });
+  const saved = app === undefined ? undefined : await savedChecks(context, app, custom.files);
   return {
     id: draft.app,
     version: opened.stored.version,
@@ -599,34 +500,6 @@ function filterFiles(
   );
 }
 
-/** Compiles the app where this process can, as rendering it does, or says why it didn't. */
-async function compile(
-  context: Context,
-  pkg: Pick<CustomPackageView, "id" | "app" | "files">,
-  problems: readonly string[],
-): Promise<Pick<CustomCheckResult, "compiled" | "notCompiled"> & { readonly errors: string[] }> {
-  const { bundleCustomApp } = context;
-  const { custom } = pkg.app;
-  if (problems.length > 0 || custom === undefined) {
-    const notCompiled = "Fix the problems first. Dipper compiles the code once they are gone.";
-    return { compiled: false, notCompiled, errors: [] };
-  }
-  if (bundleCustomApp === undefined) {
-    const notCompiled =
-      "Dipper's web server compiles custom apps, and this check ran without it, so an error in the code can remain. Check again with the web server running.";
-    return { compiled: false, notCompiled, errors: [] };
-  }
-  try {
-    await bundleCustomApp({ kind: "app", id: pkg.id, entry: custom.entry, files: pkg.files });
-    return { compiled: true, errors: [] };
-  } catch (error) {
-    if (!(error instanceof CommandError)) {
-      throw error;
-    }
-    return { compiled: false, errors: [error.message] };
-  }
-}
-
 /**
  * Runs all static, capability, migration, and Cube checks on a custom app (published or draft),
  * then compiles it where this process can.
@@ -637,11 +510,7 @@ export async function checkCustomPackage(
   draft = false,
 ): Promise<CustomCheckResult> {
   const pkg = await readCustomPackage(context, id, draft);
-  const cube = await appCubeProblems(context, pkg.app);
-  const found = [...pkg.problems, ...cube];
-  const { errors, ...compiled } = await compile(context, pkg, found);
-  const saved = draft ? await savedIn(context, pkg) : undefined;
-  const problems = withSavedProblems([...found, ...errors], saved);
+  const { problems, saved, ...compiled } = await packageChecks(context, pkg, draft);
   return {
     id,
     ok: problems.length === 0,
@@ -697,9 +566,7 @@ async function publishableApp(
   evaluated: EvaluatedDraft & Pick<CustomDraft, "files">,
   acknowledged: readonly string[],
 ): Promise<App> {
-  const cube = evaluated.app === undefined ? [] : await appCubeProblems(context, evaluated.app);
-  const saved = await savedIn(context, evaluated);
-  const problems = withSavedProblems([...evaluated.problems, ...cube], saved);
+  const { problems, saved } = await packageChecks(context, evaluated, true);
   if (evaluated.app === undefined || problems.length > 0) {
     throw new CommandError("invalid_input", `The draft can't be published: ${problems.join(" ")}`);
   }
