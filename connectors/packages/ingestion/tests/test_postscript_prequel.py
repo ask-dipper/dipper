@@ -139,6 +139,41 @@ def test_reused_part_across_days(bucket: Fixture) -> None:
     ]
 
 
+def test_small_groups_do_not_share_a_batch(
+    bucket: Fixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from importlib import import_module
+    from typing import Protocol, cast
+    from unittest.mock import patch
+
+    from analytics_ingestion.postscript_prequel import rows
+
+    class Reader(Protocol):
+        def iter_batches(self, **kwargs: object) -> object: ...
+
+    class Parquet(Protocol):
+        ParquetFile: type[Reader]
+
+        def read_table(self, path: Path) -> object: ...
+        def write_table(
+            self, table: object, path: Path, *, row_group_size: int
+        ) -> None: ...
+
+    path = bucket.files[PART]
+    bucket.write(
+        ",".join(f"('{n:04d}'||repeat('x',4096),true,'2023-01-01')" for n in range(24))
+    )
+    parquet = cast(Parquet, import_module("pyarrow.parquet"))
+    parquet.write_table(parquet.read_table(path), path, row_group_size=4)
+    monkeypatch.setattr(rows, "BATCH_BYTES", 49152)
+    iterate = parquet.ParquetFile.iter_batches
+    with patch.object(
+        parquet.ParquetFile, "iter_batches", autospec=True, side_effect=iterate
+    ) as batches:
+        assert len(read(bucket)) == 24
+        assert batches.call_count == 6
+
+
 def test_decoded_text_budget_before_python_rows(
     bucket: Fixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:

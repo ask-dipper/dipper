@@ -71,7 +71,12 @@ class _File(Protocol):
     @property
     def metadata(self) -> _Metadata: ...
     def iter_batches(
-        self, *, columns: list[str], batch_size: int, use_threads: bool
+        self,
+        *,
+        row_groups: list[int],
+        columns: list[str],
+        batch_size: int,
+        use_threads: bool,
     ) -> Iterator[_Batch]: ...
 
 
@@ -181,12 +186,13 @@ def rows(file: BinaryIO, model: Model, private: bool) -> Iterator[dict[str, obje
     _check_groups(reader.metadata, projection)
     text_indexes = [projection.index(name) for name in strings]
     count = 0
-    for batch in reader.iter_batches(
-        columns=projection, batch_size=2048, use_threads=False
-    ):
-        _check_batch(batch, text_indexes)
-        for row in batch.to_pylist():
-            count += 1
-            yield _normalize(model, row)
+    for index in range(reader.metadata.num_row_groups):
+        for batch in reader.iter_batches(
+            row_groups=[index], columns=projection, batch_size=2048, use_threads=False
+        ):
+            _check_batch(batch, text_indexes)
+            for row in batch.to_pylist():
+                count += 1
+                yield _normalize(model, row)
     if count != reader.metadata.num_rows:
         raise ValueError("Incomplete Postscript row group")
