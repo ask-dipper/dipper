@@ -21,8 +21,10 @@ Within the root it lists
 `_manifests/<model>/dt=YYYY-MM-DD/*.json`. Each manifest must name the
 model, PARQUET format, a zoned ISO end time and a nonempty files list.
 Each data_file_key is relative to the bucket, including the root. Use
-immutable file names and publish manifests after the data. Generation and
-length are checked at download, not against an earlier vendor inventory.
+immutable file names and publish manifests after the data. Each download must match
+the listed generation and length and the stored CRC32C checksum returned
+by GCS. Missing, ambiguous or mismatched checksums fail the read. These
+checks do not validate against an earlier vendor inventory.
 
 A missing closed-day manifest for any selected model fails the read.
 A no-row delivery needs a typed empty Parquet file. Today can be read
