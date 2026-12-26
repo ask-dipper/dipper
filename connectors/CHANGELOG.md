@@ -32,6 +32,11 @@ first whether an upgrade needs any step.
 - Squarespace history loads finish several times sooner: one run now takes 90 days
   instead of 7. An unscheduled load can also catch up after 90 days instead of 7.
 
+- Fix: a VeraCore refresh can confirm a quiet order period with one wider
+  request. If VeraCore refuses its waiting list, the refresh keeps confirmed
+  orders, leaves packages for the next complete read and reports the
+  failure without advancing source coverage. Upgrade step: none.
+
 ## 10.0.0
 
 - Breaking: a client's own pipes load by day, as the built-in sources do. A person

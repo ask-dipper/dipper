@@ -13,8 +13,16 @@ import dagster as dg
 import pytest
 from analytics_client_config import Refresh
 from analytics_client_config.run_tags import READ_FROM
+from dagster._core.storage.tags import (
+    BACKFILL_ID_TAG,
+    PARENT_RUN_ID_TAG,
+    RUN_KEY_TAG,
+    SCHEDULE_NAME_TAG,
+    SCHEDULED_EXECUTION_TIME_TAG,
+)
 
 from analytics_ingestion.kit.dagster import BACKGROUND_PRIORITY
+from analytics_ingestion.kit.incremental import live_refresh, retry_from
 from analytics_ingestion.kit.partitioned import Plan, partitioned_capture
 from analytics_ingestion.kit.partitioned_schedules import RANGE_END, RANGE_START
 from analytics_ingestion.kit.windowed import Table, WindowedSource
@@ -47,6 +55,42 @@ CHANGED = dg.AssetKey(["raw", NAME, "changes"])
 
 
 ZONE = ZoneInfo("America/New_York")
+
+
+def test_only_a_live_refresh_can_extend_a_refused_read() -> None:
+    start = datetime(2026, 2, 5, 1, tzinfo=UTC)
+    hour = timedelta(hours=1)
+    first = start - timedelta(days=3)
+    tags = {
+        SCHEDULE_NAME_TAG: "orders_refresh_schedule",
+        SCHEDULED_EXECUTION_TIME_TAG: start.isoformat(),
+    }
+    assert live_refresh(tags)
+    for minutes in (15, 60, 61, 180, 720, 1439):
+        end = start + timedelta(minutes=minutes)
+        expected = start - hour if minutes <= 60 else end - timedelta(days=1)
+        assert retry_from((start, end), first) == expected
+    assert retry_from((start, start + 24 * hour), first) is None
+    assert retry_from((start, start + 30 * hour), first) is None
+    # Neither a short overlap nor a 24-hour read can cross local midnight
+    # on the first day of configured history.
+    floor = datetime(2026, 3, 8, tzinfo=ZONE)
+    began = floor.astimezone(UTC)
+    for hours in (1, 4):
+        assert (
+            retry_from((began + timedelta(minutes=15), began + hours * hour), floor)
+            == began
+        )
+        assert retry_from((began, began + hours * hour), floor) is None
+    for other in (
+        {},
+        {SCHEDULE_NAME_TAG: "orders_refresh_schedule"},
+        tags | {SCHEDULE_NAME_TAG: "orders_daily_audit_schedule"},
+        tags | {BACKFILL_ID_TAG: "backfill"},
+        tags | {PARENT_RUN_ID_TAG: "parent"},
+        tags | {RUN_KEY_TAG: "run:repair"},
+    ):
+        assert not live_refresh(other)
 
 
 def today() -> str:

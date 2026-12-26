@@ -55,8 +55,9 @@ a source knows this module exists.
 * **Retries.** A failed window or snapshot is retried in place by its
   step's ``RETRY`` policy, and only there: the run is not relaunched after a
   step fails. A step that fails without retries (a cancelled run, a stop at
-  its max runtime, a plain run that refuses, a key listing that would delete
-  a whole table) is not retried at all.
+  its max runtime, a plain run that refuses, an incomplete refresh that
+  saved confirmed tables, a key listing that would delete a whole table)
+  is not retried at all.
 * **One step at a time.** The windowed and snapshot steps write one dlt
   pipeline, so a run takes them in turn (``kit.dagster.load_job``).
 * **Schedule.** One refresh schedule at the ``schedule.refresh`` cadence in
@@ -236,11 +237,21 @@ def windowed_assets(
         else:
             span = (context.partition_key_range.start, context.partition_key_range.end)
             window = run_window(context, started)
-        metadata = stoppable_load(source, window, list(chosen))
+        requested: tuple[datetime, datetime] | windowed.RefreshWindow = window
+        if not plain and incremental.live_refresh(context.run.tags):
+            earlier = incremental.retry_from(window, days.daily.start)
+            requested = windowed.RefreshWindow(window, earlier)
+        try:
+            metadata = stoppable_load(source, requested, list(chosen))
+        except windowed.Incomplete as partial:
+            # Report the tables that actually loaded. No source-wide coverage
+            # and no in-place retry that could repeat those writes.
+            yield from results(keys, partial.saved, partial.metadata)
+            raise dg.Failure(str(partial), allow_retries=False) from None
         loading = {
             key: key in selected for key in keys.values() if key not in days.weekly
         }
-        at = held_back(
+        at = incremental.held_back_snapshots(
             context.instance, snapshots, windowed.coverage_end(metadata, window[1])
         )
         claim = incremental.held_back_windowed(context.instance, loading, span[1], at)
@@ -307,7 +318,7 @@ def snapshot_assets(
         chosen = [name for name, key in keys.items() if key in selected]
         metadata = stoppable_load(source, (first, started), chosen)
         others = [key for key in daily.values() if key not in selected]
-        claim = held_back(context.instance, others, started)
+        claim = incremental.held_back_snapshots(context.instance, others, started)
         if only_snapshots and claim is not None:
             coverage.publish(pipeline(source.name, os.environ), source.name, claim)
         yield from results(keys, chosen, metadata)
@@ -316,7 +327,9 @@ def snapshot_assets(
 
 
 def stoppable_load(
-    source: WindowedSource, window: tuple[datetime, datetime], tables: list[str]
+    source: WindowedSource,
+    window: tuple[datetime, datetime] | windowed.RefreshWindow,
+    tables: list[str],
 ) -> Metadata:
     """``load``, failing for good when its run is stopped or a key listing would
     delete a whole table: a retry only reads it all again."""
@@ -347,32 +360,13 @@ def results(
     keys: Mapping[str, dg.AssetKey], chosen: Iterable[str], metadata: Metadata
 ) -> Iterator[dg.MaterializeResult[None]]:
     """One materialization per table loaded, with its rows and the load."""
-    facts = windowed.read_facts(metadata)
     for name in chosen:
+        facts = windowed.read_facts(metadata, name)
         yield dg.MaterializeResult(
             value=None,
             asset_key=keys[name],
             metadata={**facts, "dagster/row_count": metadata[f"{name}_rows"]},
         )
-
-
-def held_back(
-    instance: dg.DagsterInstance,
-    snapshots: Iterable[dg.AssetKey],
-    claim: datetime | None,
-) -> datetime | None:
-    """``claim``, no later than the start of each snapshot table's last read;
-    None while one has never been read."""
-    if claim is None:
-        return None
-    for key in snapshots:
-        event = instance.get_latest_materialization_event(key)
-        found = None if event is None else event.asset_materialization
-        if found is None:
-            return None
-        read = datetime.fromisoformat(str(found.metadata["window_end"].value))
-        claim = min(claim, read)
-    return claim
 
 
 def gap_free(
@@ -439,7 +433,7 @@ def log_days(
     every = daily.get_partition_keys_in_range(dg.PartitionKeyRange(first, last))
     for name, key in keys.items():
         for day in every:
-            facts = windowed.read_facts(metadata)
+            facts = windowed.read_facts(metadata, name)
             if day == last:
                 facts["dagster/row_count"] = metadata[f"{name}_rows"]
             context.log_event(

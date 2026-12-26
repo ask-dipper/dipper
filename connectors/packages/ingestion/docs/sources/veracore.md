@@ -58,10 +58,11 @@ Each successful list must explicitly contain its array. Only a paged package
 response can use `ShippingUnits: null` to mark the end.
 
 For `api/Orders` only, an HTTP 500 on a dated range longer than one hour
-uses the timeout split budget below. A 404 is empty only for `All` periods
-of at least one day with both `Orders: []` and the vendor's specific
-“unable to retrieve any orders” error for `All`. All other 404s fail the
-read, including missing routes and unconfirmed waiting lists.
+uses the timeout split budget below. Outside a live refresh, a 404 is
+empty only for `All` periods of at least one day with both `Orders: []`
+and the vendor's specific “unable to retrieve any orders” error for
+`All`. A missing route always fails the read. A refresh needs a successful
+list even for a quiet day.
 A transient HTTP 503 retries the same request, not two halves.
 Retry from the last confirmed interval. Orders, warehouse orders and canceled orders also
 split dated requests when VeraCore reports `Execution Timeout Expired`.
@@ -85,6 +86,40 @@ unprocessed order is therefore read by every run, and its row is replaced
 once the window that holds its stream assignment is read. An order assigned
 between the two requests is read twice and loads once. The dated response
 wins, including its products, even if the date range was split.
+
+### A refused order list on a live refresh
+
+Only an original scheduled refresh gets the following handling
+([ADR 0118](../../../../docs/adrs/0118-keep-confirmed-reads-when-a-related-list-is-refused.md)).
+Manual runs, re-executions, history loads, audits and separate repair runs
+use ordinary windows.
+
+- **Quiet period.** If VeraCore refuses the original dated `All` request
+  with its specific HTTP 404 and no rows, ask once more with the same end.
+  For a period of an hour or less, start an hour earlier. For a longer period
+  under a day, ask for the 24 hours ending at that instant. Stop at
+  `history_start`. Never widen a split range or a period of a day or more.
+  A second refusal, partial answer or 5,000 or more orders fails the read.
+  Merge confirmed orders by ID. Only orders get the extra read; the load
+  claims only its original window.
+- **Waiting list.** Check `Unprocessed` once before reading orders or
+  packages. Only the specific HTTP 404 refusal for that status with
+  `Orders: []` allows the rest of the read to continue. Keep existing
+  packages and skip their request. Save confirmed dated orders and other
+  selected tables. The run fails without an in-place step retry and
+  publishes no source coverage. The next refresh resumes from the last
+  read shared by the selected tables and asks for the waiting list again.
+  A successful empty list is different: packages can load normally.
+
+The orders materialization records rows and distinct IDs for the dated
+response (`window_rows`, `window_keys`) or the wider one (`overlap_start`,
+`overlap_rows`, `overlap_keys`). Neither includes the waiting list.
+`snapshot_rows`, `snapshot_keys` and `shared_keys` describe that list
+and its overlap with the dated response. If the list was refused, only
+`current_list: unknown` appears in their place. These are counts, never
+the IDs themselves. The table's row count covers the combined write.
+
+### Order lines
 
 Multi-box orders can repeat identical shipments and shipping units. Each
 identical shipment counts once per order and each identical unit once per
@@ -186,8 +221,8 @@ In this repository, the reference Dagster consumer (`kit.partitioned`) runs it:
   includes them.
 - `veracore_<connection>_load` is startable by hand for any partition or
   range, and is serialized on the `veracore-<connection>` exclusive-resource
-  tag. A failed window is retried in place. One connection's failure, such
-  as a rejected sign-in, never fails another's job.
+  tag. A failed window is retried in place unless the waiting-list rule
+  above applies. A rejected sign-in never fails another connection's job.
 - A connection's `schedule` block adds
   `veracore_<connection>_refresh_schedule`, stopped at first. A daily or
   weekly tick reads the last 3 days and today as one window, with offers,

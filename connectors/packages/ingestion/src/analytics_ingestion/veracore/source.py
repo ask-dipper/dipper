@@ -29,19 +29,18 @@ resource more for each Dynamic Reporting table (``reports``):
 
 dlt pages, retries and writes nested lists as nested tables. Only the
 columns ``tables`` declares load; names, street addresses and anything else
-are dropped before dlt sees them. A response with an ``Error`` fails the read
-rather than loading nothing.
+are dropped before dlt sees them. A live refresh checks the waiting list
+before reading orders or packages. See ``order_period`` for the two specific
+refusals it can handle.
 """
 
-import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import date, datetime, timedelta
+from functools import partial
 from typing import cast
-from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
 import dlt
-from dlt.extract.source import DltSource
 from dlt.sources.helpers.rest_client.paginators import (
     BasePaginator,
     PageNumberPaginator,
@@ -63,6 +62,13 @@ from analytics_ingestion.veracore.api import (
     session,
     sign_in,
 )
+from analytics_ingestion.veracore.order_period import (
+    EXECUTION_TIMEOUT,
+    ORDER_REFUSAL,
+    OrderPeriod,
+    Retry,
+    order_id,
+)
 from analytics_ingestion.veracore.report_tables import REPORTS
 from analytics_ingestion.veracore.settings import SETTINGS
 from analytics_ingestion.veracore.table import Table
@@ -72,7 +78,6 @@ SOURCE = "veracore"
 PAGE_SIZE = 1000
 # VeraCore's 400 answer to a range holding 5,000 or more orders.
 CAP = "5000+ orders"
-EXECUTION_TIMEOUT = "Execution Timeout Expired"
 MAX_TIMEOUT_SPLITS = 7
 
 
@@ -88,7 +93,9 @@ def source(name: str, time_zone: str) -> windowed.WindowedSource:
     settings = SETTINGS.connection(name)
     zone = ZoneInfo(time_zone)
 
-    def window(env: Mapping[str, str], start: datetime, end: datetime) -> DltSource:
+    def window(
+        env: Mapping[str, str], start: datetime, end: datetime
+    ) -> windowed.WindowRead:
         return read(env, settings, (start, end), windowed.capture_day(zone))
 
     manifest = tuple(table.manifest for table in (*TABLES.values(), *REPORTS.values()))
@@ -100,11 +107,11 @@ def read(
     file: SettingsFile,
     window: tuple[datetime, datetime],
     day: date,
-) -> DltSource:
+) -> windowed.WindowRead:
     """Every table: the windowed ones over ``[start, end)``, the snapshots
     in full, a daily copy stamped ``day``. Settings fail before any
     request."""
-    start, end = window
+    period = OrderPeriod(window)
     settings = file.read(env)
     asked = reports.Asked(settings, window, day)
     api = reports.Api(base_url(text_value(settings, "host")), sign_in(env, file))
@@ -115,59 +122,28 @@ def read(
             "session": session(),
         },
         "resources": [
-            *(resource(table, start, end, file.name) for table in TABLES.values()),
+            *(resource(table, period, file.name) for table in TABLES.values()),
             *(reports.resource(report, api, asked) for report in REPORTS.values()),
         ],
     }
     # Times stay VeraCore's text; staging reads them, with or without offset.
     schema = dlt.Schema(SOURCE)
     schema.remove_type_detection("iso_timestamp")
-    return rest_api_source(config, name=SOURCE, schema=schema)
-
-
-ORDER_REFUSAL = re.compile(
-    r"unable to retrieve any orders for the provided parameters\W+status\W+(\w+)", re.I
-)
-
-
-def _order_range(response: Response) -> timedelta | None:
-    # Inspect this request, not the original window: the paginator may have
-    # split it or be asking for the unbounded waiting list.
-    query = parse_qs(urlsplit(response.request.url or "").query)
-    if query.get("request.status") != ["All"]:
-        return None
-    start, end = (
-        datetime.fromisoformat(query[f"request.streamAssignedUTC{bound}Date"][0])
-        for bound in ("Start", "End")
+    opened = rest_api_source(config, name=SOURCE, schema=schema)
+    return windowed.WindowRead(
+        opened, window[1], period.inputs, partial(period.prepare, api)
     )
-    return end - start
 
 
-def _order_refusal(response: Response) -> dict[str, object] | None:
-    span = _order_range(response)
-    if span is None:
-        return None
-    if response.status_code == 500 and span > timedelta(hours=1):
-        # The query limit can return HTML. Give the paginator the same empty
-        # refusal as a timeout, never partial orders from a failed call.
-        return {"Error": EXECUTION_TIMEOUT}
-    if response.status_code == 404 and span >= timedelta(days=1):
-        try:
-            body = json_object(cast(object, response.json())) or {}
-        except ValueError:
-            return None
-        refusal = ORDER_REFUSAL.match(
-            str(body.get("Error") or body.get("error")).strip()
-        )
-        if refusal and refusal[1].lower() == "all" and body.get("Orders") == []:
-            return {"Orders": []}
-    return None
-
-
-def _list_body(table: Table, connection: str, response: Response) -> dict[str, object]:
+def _list_body(
+    table: Table, connection: str, response: Response, period: OrderPeriod
+) -> dict[str, object]:
     body = None
-    if table.name == "orders" and response.status_code in (404, 500):
-        body = _order_refusal(response)
+    if table.name == "orders":
+        if period.overlap_start is not None:
+            body = period.covering_list(response)
+        elif response.status_code in (404, 500):
+            body = period.refusal(response)
     if body is not None:
         response.status_code = 200
     elif response.status_code not in (200, 400):
@@ -188,10 +164,14 @@ def _list_body(table: Table, connection: str, response: Response) -> dict[str, o
     return body
 
 
-def _check_list(table: Table, connection: str, response: Response) -> Response:
-    body = _list_body(table, connection, response)
+def _check_list(
+    table: Table, connection: str, response: Response, period: OrderPeriod
+) -> Response:
+    body = _list_body(table, connection, response, period)
     rows = body.get(table.selector)
     failure = body.get("Error") or body.get("error")
+    if isinstance(failure, Retry):
+        return response
     if failure:
         if (
             table.bounds
@@ -221,12 +201,11 @@ def _check_list(table: Table, connection: str, response: Response) -> Response:
     return response
 
 
-def resource(
-    table: Table, start: datetime, end: datetime, connection: str
-) -> EndpointResource:
+def resource(table: Table, period: OrderPeriod, connection: str) -> EndpointResource:
     def check(response: Response, *_args: object, **__: object) -> Response:
-        return _check_list(table, connection, response)
+        return _check_list(table, connection, response, period)
 
+    start, end = period.window
     params: dict[str, object] = {}
     if table.bounds is not None and table.paged:
         low, high = table.bounds
@@ -244,7 +223,7 @@ def resource(
         "endpoint": {
             "path": table.path,
             "data_selector": table.selector,
-            "paginator": paginator(table, start, end),
+            "paginator": paginator(table, period),
             "params": params,
             "response_actions": [check],
         },
@@ -267,13 +246,14 @@ def resource(
     return found
 
 
-def paginator(table: Table, start: datetime, end: datetime) -> BasePaginator:
+def paginator(table: Table, period: OrderPeriod) -> BasePaginator:
     if table.paged:
         return PageNumberPaginator(
             base_page=1, page_param="request.page", total_path=None
         )
     if table.bounds is not None:
-        return HalvingPaginator(table, start, end)
+        # dlt copies the paginator. Keep the read shared with its response hook.
+        return HalvingPaginator(table, lambda: period)
     return SinglePagePaginator()
 
 
@@ -282,12 +262,19 @@ class HalvingPaginator(BasePaginator):
     table with a ``status`` is first asked once without bounds, for the rows
     of its other status."""
 
-    def __init__(self, table: Table, start: datetime, end: datetime) -> None:
+    def __init__(
+        self,
+        table: Table,
+        period: Callable[[], OrderPeriod],
+    ) -> None:
         super().__init__()
         assert table.bounds is not None
         self.bounds = table.bounds
         self.status = table.status
-        self.window = (start, end)
+        self.window = period().window
+        self.period = period
+        self.assigned: set[str] = set()
+        self.dated_rows = 0
         self.waiting: dict[str, object] = {}
         self.timeout_splits = 0
         # Ranges still to ask, the next one last; None is the unbounded ask.
@@ -296,7 +283,15 @@ class HalvingPaginator(BasePaginator):
     def init_request(self, request: Request) -> None:
         self.timeout_splits = 0
         self.waiting.clear()
-        self.ranges = [self.window] if self.status is None else [self.window, None]
+        self.assigned.clear()
+        self.dated_rows = 0
+        self.ranges = [self.window]
+        if self.status is not None:
+            waiting = self.period().waiting
+            if waiting is None:
+                self.ranges.append(None)
+            else:
+                self._prefer_assigned(waiting.copy(), unbounded=True)
         self._has_next_page = True
         self._ask(request)
 
@@ -304,7 +299,10 @@ class HalvingPaginator(BasePaginator):
         self, response: Response, data: list[object] | None = None
     ) -> None:
         asked = self.ranges.pop()
-        if failure := error(response):
+        failure = error(response)
+        if isinstance(failure, Retry):
+            self.ranges.append((failure.start, self.window[1]))
+        elif failure:
             if EXECUTION_TIMEOUT in str(failure):
                 if self.timeout_splits >= MAX_TIMEOUT_SPLITS:
                     _ = refuse_errors(response)
@@ -318,17 +316,24 @@ class HalvingPaginator(BasePaginator):
         """dlt yields this page after update_state. Hold only the waiting list
         until the last successful range, so an order assigned during the read
         always keeps its newer details and products, regardless of merge order."""
+        measure = self.period().waiting is not None
         for row in data:
-            identity = (json_object(row) or {}).get("ID")
-            if not isinstance(identity, (str, int)) or not str(identity).strip():
-                raise ValueError("VeraCore api/Orders returned a record without id")
+            identity = order_id(row)
             if unbounded:
-                self.waiting[str(identity)] = row
+                self.waiting[identity] = row
             else:
-                _ = self.waiting.pop(str(identity), None)
+                _ = self.waiting.pop(identity, None)
+                if measure:
+                    self.assigned.add(identity)
+                    self.dated_rows += 1
         if unbounded:
             data.clear()
         elif not self.ranges:
+            if measure:
+                self.period().record(
+                    self.dated_rows, len(self.assigned), len(self.waiting)
+                )
+                self.assigned.clear()
             data.extend(self.waiting.values())
             self.waiting.clear()
 
