@@ -210,7 +210,7 @@ test("a developer starts a blank analysis from New app and runs its first step",
   expect(browser.errors).toEqual([]);
 }, 90_000);
 
-test("an editor with the warehouse scope looks through its tables, and can make an analysis", async () => {
+test("an editor with the warehouse scope looks through its tables and shares an analysis", async () => {
   const stores = memoryStores((error) => {
     throw error;
   });
@@ -231,16 +231,52 @@ test("an editor with the warehouse scope looks through its tables, and can make 
   await browser.goto("/data");
   const layers = page.getByRole("navigation", { name: "Layers of data" });
   await layers.getByRole("link", { name: "Models" }).click();
-  await page.getByRole("button", { name: "rows", exact: true }).click();
+  await page.getByRole("button", { name: "Rows", exact: true }).click();
   await page.getByRole("cell").first().waitFor({ timeout: 30_000 });
   await layers.getByRole("link", { name: "Staging" }).click();
   await page.waitForURL(/\/data\/staging/);
-  await page.getByRole("button", { name: "lineage", exact: true }).click();
+  await page.getByRole("button", { name: "Lineage", exact: true }).click();
   await page.waitForURL(/view=lineage/);
   expect(await page.getByRole("button", { name: /Clean up|Publish/ }).count()).toBe(0);
 
   await browser.goto("/apps");
   await page.getByRole("button", { name: "New app" }).click();
-  await page.getByRole("menuitem", { name: /^Analysis/ }).waitFor();
+  await page.getByRole("menuitem", { name: /^Analysis/ }).click();
+  const dialog = page.getByRole("dialog", { name: "New analysis" });
+  await dialog.getByLabel("Name").fill("Which returns are refunds?");
+  await dialog.getByRole("button", { name: "Create analysis" }).click();
+  await page.getByRole("button", { name: /^Add a step/ }).click();
+  const adding = page.getByRole("dialog", { name: "Add a step" });
+  await adding.getByRole("textbox").fill("outcomes");
+  await adding.getByRole("button", { name: "SQL on warehouse tables" }).click();
+  const step = page.getByRole("region", { name: "outcomes", exact: true });
+  const code = step.getByRole("textbox", { name: "Code of outcomes" });
+  await code.fill(
+    "select return_outcome as outcome, count(*) as returns from lake.marts.fct_loop_returns group by 1",
+  );
+  await code.press("Control+Enter");
+  await step.getByText(/^3 rows, ran /).waitFor({ timeout: 30_000 });
+
+  // The editor picks what others see, then publishes it to everyone.
+  const others = step.getByRole("group", { name: /others see$/ });
+  await others.getByRole("button", { name: "outcome" }).click();
+  await others.getByRole("button", { name: "outcome", pressed: true }).waitFor();
+  await page.getByRole("button", { name: /^Publish/ }).click();
+  await page.getByRole("complementary", { name: "Draft" }).waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Settings for Which returns are refunds?" }).click();
+  await page.getByRole("menuitem", { name: /Visibility/ }).click();
+  const sees = page.getByRole("dialog", { name: "Who sees Which returns are refunds?" });
+  await sees.getByRole("radio", { name: /^Workspace/ }).click();
+  await sees.getByRole("button", { name: "Save" }).click();
+  await sees.waitFor({ state: "detached" });
+
+  // A viewer gets its rows, with the column the editor picked and without the code.
+  const address = new URL(page.url()).pathname;
+  await browser.signInAs("sam@acme.com");
+  await browser.goto(address);
+  await step.getByRole("cell", { name: "refund" }).waitFor();
+  await step.getByRole("cell", { name: "[hidden]" }).first().waitFor();
+  expect(await page.getByRole("textbox", { name: /^Code of/ }).count()).toBe(0);
+  expect(await page.getByRole("button", { name: /^(Run|Edit|Publish)/ }).count()).toBe(0);
   expect(browser.errors).toEqual([]);
-}, 90_000);
+}, 150_000);
