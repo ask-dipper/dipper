@@ -3638,7 +3638,7 @@
           "days_per_run": 7
         },
         "squarespace_load": {
-          "days_per_run": 7
+          "days_per_run": 90
         },
         "tiktok_ads_load": {
           "days_per_run": 7

@@ -14,6 +14,9 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Squarespace history loads finish several times sooner: one run now takes 90 days
+  instead of 7. An unscheduled load can also catch up after 90 days instead of 7.
+
 ## 10.0.0
 
 - Breaking: a client's own pipes load by day, as the built-in sources do. A person

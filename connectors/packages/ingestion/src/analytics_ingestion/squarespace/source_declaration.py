@@ -37,5 +37,7 @@ SOURCE = SourceDeclaration(
     loader=_loader,
     declared_columns=_declared,
     incremental=True,
+    # Squarespace answers a year in seconds; starting a run takes longer.
+    days_per_run=90,
     rows="Squarespace orders and transactions",
 )
