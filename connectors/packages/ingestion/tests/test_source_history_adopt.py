@@ -3,7 +3,9 @@ confirms them (ADR 0110)."""
 
 import shutil
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -12,12 +14,11 @@ import dlt
 import duckdb
 import pytest
 from dlt.common.schema.typing import TTableSchemaColumns
-from dlt.pipeline.pipeline import Pipeline
 
 from analytics_ingestion.defs.source_history_adopt import OP_NAME, job
 from analytics_ingestion.defs.sources import build_definitions
 from analytics_ingestion.fairing.source import FAIRING
-from analytics_ingestion.kit.adopt import check
+from analytics_ingestion.kit.adopt import Checked, check
 from analytics_ingestion.kit.runtime import target
 from analytics_ingestion.kit.schema import column
 from analytics_ingestion.kit.tables import Table
@@ -122,9 +123,10 @@ def test_a_preview_reports_the_copy_and_records_nothing(
     found = facts(start(instance, "preview"))
 
     assert found["rows"] == {"responses": 4}
-    assert found["empty_days"] == {"responses": [str(QUIET)]}
-    assert (found["days"], found["recorded"]) == (5, {})
-    assert found["absent_tables"] == []
+    assert found["rows:responses"] == 4
+    assert found["empty_days:responses"] == str(QUIET)
+    assert (found["days"], found["absent_tables"]) == (5, "")
+    assert not {"unchecked:responses", "recorded:responses"} & set(found)
     assert not instance.get_materialized_partitions(KEY)
     assert not copy.asked
 
@@ -138,7 +140,7 @@ def test_the_next_load_goes_on_from_the_adopted_days(
     refused = refresh(tmp_path, monkeypatch, instance)
     assert not refused.success
 
-    assert facts(adopt(instance))["recorded"] == {"responses": 5}
+    assert facts(adopt(instance))["recorded:responses"] == 5
     copy.asked.clear()
     copy.responses.append(response("new", datetime.now(UTC).isoformat()))
     assert refresh(tmp_path, monkeypatch, instance).success
@@ -151,6 +153,21 @@ def test_the_next_load_goes_on_from_the_adopted_days(
             "select count(*), count(distinct id) from raw_fairing.responses"
         ).fetchall()
     assert held == [(5, 5)]
+
+
+@pytest.mark.usefixtures("copy")
+def test_empty_days_in_a_row_are_reported_as_one_span(
+    instance: dg.DagsterInstance, tmp_path: Path
+) -> None:
+    warehouse(
+        tmp_path,
+        "delete from raw_fairing.responses "
+        f"where cast(updated_at as date) between '{QUIET}' and '{LAST}'",
+    )
+    found = facts(start(instance, "preview"))
+
+    assert found["empty_day_count:responses"] == 3
+    assert found["empty_days:responses"] == f"{QUIET} to {LAST}"
 
 
 @pytest.mark.usefixtures("copy")
@@ -168,7 +185,7 @@ def test_a_day_already_recorded_keeps_its_own_record(
 ) -> None:
     _ = adopt(instance)
 
-    assert facts(adopt(instance))["recorded"] == {"responses": 0}
+    assert facts(adopt(instance))["recorded:responses"] == 0
 
 
 @pytest.mark.usefixtures("copy")
@@ -241,6 +258,7 @@ def test_an_apply_needs_the_preview_of_the_same_days_and_rows(
     preview = start(instance, "preview").run_id
     other = start(instance, "apply", preview_run_id=preview, leave_out=str(QUIET))
     assert "does not match" in problem(other)
+    assert "Nothing was recorded" in problem(other)
 
     warehouse(
         tmp_path,
@@ -249,10 +267,18 @@ def test_an_apply_needs_the_preview_of_the_same_days_and_rows(
     )
     changed = start(instance, "apply", preview_run_id=preview)
     assert "row counts changed" in problem(changed)
+    assert "Nothing was recorded" in problem(changed)
     assert not instance.get_materialized_partitions(KEY)
 
 
-CHILD: TTableSchemaColumns = {"sku": column("sku", "text", nullable=True)}
+DECLARED: dict[str, TTableSchemaColumns] = {
+    "orders": {
+        "id": column("id", "bigint", nullable=False),
+        "total": column("total", "decimal", nullable=True),
+        "updated_at": column("updated_at", "timestamp", nullable=True),
+    },
+    "orders__lines": {"sku": column("sku", "text", nullable=True)},
+}
 ORDERS = Table(
     "orders",
     ("id",),
@@ -262,42 +288,164 @@ ORDERS = Table(
 )
 
 
-def nested_copy(root: Path) -> Pipeline:
-    """Orders with their lines, and no notes, as another pipeline merges them."""
+CROSSED = "has 2 rows whose _dlt_root_id is not the root of their row in orders"
+
+
+def checked(
+    root: Path,
+    change: str = "select 1",
+    table: Table = ORDERS,
+    declared: dict[str, TTableSchemaColumns] = DECLARED,
+) -> Checked:
+    """What the check finds in two orders with a line each and no notes, as
+    another pipeline merges them, after ``change``."""
     pipeline = duckdb_pipeline(root)
-    rows = [
-        {"id": n, "updated_at": noon(LAST), "lines": [{"sku": "s"}]} for n in (1, 2)
-    ]
-    _ = pipeline.run(
-        dlt.resource(rows, name="orders", primary_key="id", write_disposition="merge")
+    order = {"total": Decimal(1), "updated_at": noon(LAST), "lines": [{"sku": "s"}]}
+    rows = [{"id": 1, **order}, {"id": 2, **order}]
+    orders = dlt.resource(
+        rows,
+        name="orders",
+        primary_key="id",
+        write_disposition="merge",
+        columns=DECLARED["orders"],
     )
-    return pipeline
+    _ = pipeline.run(orders)
+    with pipeline.sql_client() as opened:
+        _ = opened.execute_sql(change)
+    where = (pipeline.destination, "raw")
+    return check(where, [table], declared, ([str(LAST)], ZoneInfo("America/New_York")))
 
 
 @pytest.mark.parametrize(
     ("change", "problems"),
     [
-        ("select 1", []),
         (
             "delete from raw.orders where id = 1",
-            ["orders__lines has 1 rows without a row in orders"],
+            ["orders__lines has 1 rows whose _dlt_parent_id is no row of orders"],
+        ),
+        (
+            (
+                "alter table raw.orders__lines alter _dlt_root_id drop not null; "
+                "update raw.orders__lines set _dlt_root_id = null"
+            ),
+            [f"orders__lines {CROSSED}"],
+        ),
+        (
+            "alter table raw.orders alter total type decimal(10, 2)",
+            ["orders: total holds fewer digits than its declared decimal"],
+        ),
+        (
+            "insert into raw.orders__lines select * from raw.orders__lines",
+            ["orders__lines repeats 2 values of _dlt_id"],
+        ),
+        (
+            "update raw.orders set _dlt_id = 'same'",
+            ["orders repeats 1 values of _dlt_id"],
+        ),
+        (
+            (
+                "update raw.orders__lines as line set _dlt_root_id = other._dlt_id "
+                "from raw.orders as other where other._dlt_id != line._dlt_root_id"
+            ),
+            [f"orders__lines {CROSSED}"],
         ),
     ],
 )
-def test_nested_rows_need_their_parent_and_missing_tables_are_named(
+def test_a_merge_can_replace_every_nested_row_and_round_nothing(
     tmp_path: Path, change: str, problems: list[str]
 ) -> None:
-    pipeline = nested_copy(tmp_path)
-    with pipeline.sql_client() as opened:
-        _ = opened.execute_sql(change)
-
-    found = check(
-        (pipeline.destination, "raw"),
-        [ORDERS],
-        {"orders__lines": CHILD},
-        ([str(LAST)], ZoneInfo("UTC")),
-    )
+    found = checked(tmp_path, change)
 
     assert found.problems == problems
+
+
+@pytest.mark.parametrize(
+    ("change", "problem"),
+    [
+        (
+            "alter table raw.orders alter updated_at type timestamp",
+            "updated_at is a timestamp without a time zone, not with one",
+        ),
+        (
+            (
+                "alter table raw.orders add column account_id bigint default 1; "
+                "alter table raw.orders alter account_id set not null"
+            ),
+            "account_id is NOT NULL, but a load can leave it empty",
+        ),
+        (
+            "alter table raw.orders alter total set not null",
+            "total is NOT NULL, but a load can leave it empty",
+        ),
+        (
+            "alter table raw.orders alter id type integer",
+            "id holds smaller numbers than its declared bigint",
+        ),
+    ],
+)
+def test_a_column_a_load_or_staging_would_trip_on_is_refused(
+    tmp_path: Path, change: str, problem: str
+) -> None:
+    found = checked(tmp_path, change)
+
+    assert found.problems == [f"orders: {problem}"]
+
+
+def test_a_source_without_declared_columns_may_have_required_ones(
+    tmp_path: Path,
+) -> None:
+    """A SQL source's columns are as strict as its database's."""
+    strict = "alter table raw.orders alter total set not null"
+
+    assert checked(tmp_path, strict, declared={}).problems == []
+
+
+def test_a_nested_table_the_copy_lacks_is_named_and_not_refused(
+    tmp_path: Path,
+) -> None:
+    found = checked(tmp_path)
+
+    assert found.problems == []
     assert found.absent == ["orders__notes"]
-    assert found.rows["orders__lines"] == 2
+    assert found.rows == {"orders": 2, "orders__lines": 2}
+    assert (found.empty_days, found.unchecked) == ({"orders": []}, {})
+
+
+def test_the_preview_names_what_it_could_not_check(tmp_path: Path) -> None:
+    text = "alter table raw.orders alter updated_at type varchar"
+    found = checked(tmp_path, text, declared={})
+
+    assert found.problems == []
+    assert found.unchecked == {"orders": ["columns", "days"]}
+    assert found.empty_days == {}
+
+
+def test_a_table_whose_source_declares_no_columns_still_needs_its_key(
+    tmp_path: Path,
+) -> None:
+    gone = (
+        "alter table raw.orders alter id drop not null; "
+        "update raw.orders set id = null where id = 1"
+    )
+
+    assert checked(tmp_path, gone, declared={}).problems == [
+        "orders has 1 rows without id"
+    ]
+
+
+def test_names_are_looked_up_as_dlt_stores_them(tmp_path: Path) -> None:
+    camel = replace(ORDERS, primary_key=("Id",), window_field="updatedAt")
+    found = checked(tmp_path, table=camel, declared={})
+
+    assert found.problems == []
+    assert found.empty_days == {"orders": []}
+
+
+def test_a_timestamp_without_a_time_zone_is_utc(tmp_path: Path) -> None:
+    """02:00 UTC the day after is still the last day in New York."""
+    late = (
+        "alter table raw.orders alter updated_at type timestamp "
+        f"using timestamp '{TODAY} 02:00:00'"
+    )
+
+    assert checked(tmp_path, late, declared={}).empty_days == {"orders": []}

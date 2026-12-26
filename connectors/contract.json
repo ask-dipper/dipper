@@ -9984,8 +9984,13 @@
       "days",
       "mode",
       "rows",
-      "absent_tables",
+      "absent_tables"
+    ],
+    "metadata_by_table": [
+      "rows",
+      "empty_day_count",
       "empty_days",
+      "unchecked",
       "recorded"
     ]
   }

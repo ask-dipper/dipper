@@ -247,6 +247,7 @@ def history_adoption() -> dict[str, object]:
         "settings": typed(settings),
         "lane": source_history_adopt.job.tags[RUN_LANE],
         "metadata": list(source_history_adopt.METADATA),
+        "metadata_by_table": list(source_history_adopt.TABLE_METADATA),
     }
 
 

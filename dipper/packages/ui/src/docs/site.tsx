@@ -53,6 +53,7 @@ export const navigation = [
       "seeds",
       "make-it-chartable",
       "when-something-goes-wrong",
+      "adopt-copied-history",
       "trim-history",
       "remove-a-source",
     ],

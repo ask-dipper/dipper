@@ -33,6 +33,23 @@ def test_env_derives_sources_zone_and_target(tmp_path: Path) -> None:
     }
 
 
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("SNOWFLAKE_DBT_THREADS", "0"),
+        ("SNOWFLAKE_DBT_THREADS", "2.5"),
+        ("SNOWFLAKE_DBT_TIME_ZONE", "not/a/zone"),
+    ],
+)
+def test_invalid_snowflake_build_settings_fail_before_connecting(
+    tmp_path: Path, key: str, value: str
+) -> None:
+    client = write_client(tmp_path, warehouse="snowflake")
+    env = {"ANALYTICS_ENVIRONMENT": "development", **client, key: value}
+    with pytest.raises(ConfigError, match=key):
+        _ = dbt_env(env)
+
+
 def test_no_enabled_sources_is_an_empty_list(tmp_path: Path) -> None:
     env = dbt_env({"ANALYTICS_ENVIRONMENT": "ci", **write_client(tmp_path)})
     assert env["ANALYTICS_ENABLED_SOURCES"] == ""

@@ -18,6 +18,7 @@ import {
 import { firstHistorySpan, historyPlan } from "../loads/history-plan.ts";
 import { actor, historiesOf, namedLoad, NO_TRIMS } from "../loads/guard.ts";
 import { canExtend, historySetting, type HistorySetting } from "../loads/history-settings.ts";
+import { canAdopt } from "../loads/history-adopt-ask.ts";
 import { trimSupport } from "../loads/history-trim-configuration.ts";
 import { trimActivity } from "../loads/history-trim-report.ts";
 import { FOR_DEVELOPERS } from "./roles.ts";
@@ -106,7 +107,9 @@ export const loadHistory = defineCommand({
       };
     }
     const history = await historiesOf(context).read(load, context.signal);
-    return { result: await configuredHistory(context, history) };
+    const adoptable = hasRole(context.person, "developer") && (await canAdopt(context, history));
+    const result = await configuredHistory(context, history);
+    return { result: adoptable ? { ...result, canAdopt: true as const } : result };
   },
 });
 

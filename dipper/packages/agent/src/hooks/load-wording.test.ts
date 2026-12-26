@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { LOAD_WORDINGS } from "./load-wording.ts";
 
 test("Checking a key names the columns, the table and the days, and says the source bills.", () => {
@@ -43,4 +43,49 @@ test("New times name the schedule once, in the question.", () => {
   );
   expect(wording?.question).toBe("Change when Squarespace · Keep up to date runs?");
   expect(wording?.effect).toStartWith("Before: Daily at 6:11 AM");
+});
+
+describe("Recording copied history", () => {
+  const input = {
+    load: "shopify_orders_load",
+    from: "2026-11-01",
+    to: "2026-11-10",
+    leaveOut: [
+      { from: "2026-11-04", to: "2026-11-05" },
+      { from: "2026-11-07", to: "2026-11-07" },
+    ],
+    rows: 1234,
+    emptyDays: 1,
+    unchecked: ["refunds"],
+    absentTables: ["orders__discount_codes"],
+  };
+  const asked = (given: object) =>
+    LOAD_WORDINGS["load.history.adopt.apply"]?.(given, {
+      title: "Shopify orders",
+      summary: undefined,
+    });
+
+  test("names the days, what is left out, and what loads then skip.", () => {
+    const wording = asked(input);
+    expect(wording?.question).toBe(
+      "Record the copied days of Shopify orders from 2026-11-01 to 2026-11-10 as loaded?",
+    );
+    const effect = wording?.effect;
+    expect(effect).toContain("Loads then skip these days");
+    expect(effect).toContain("leaves out 2026-11-04 to 2026-11-05 and 2026-11-07");
+    expect(effect).toContain("1,234 rows and 1 empty day across");
+  });
+
+  test("names what Dipper couldn't check and the tables the copy lacks.", () => {
+    const effect = asked(input)?.effect;
+    expect(effect).toContain("couldn't fully check refunds");
+    expect(effect).toContain("The copy doesn't have orders__discount_codes");
+  });
+
+  test("says what naming only some tables leads to.", () => {
+    expect(asked(input)?.effect).not.toContain("other tables");
+    expect(asked({ ...input, tables: ["orders"] })?.effect).toContain(
+      "other tables lack these days",
+    );
+  });
 });

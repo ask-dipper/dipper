@@ -13,7 +13,7 @@ never changes a row.
 import os
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 from zoneinfo import ZoneInfo
 
@@ -44,16 +44,9 @@ from analytics_ingestion.registry import default_registry
 
 JOB_NAME = "source_history_adopt"
 OP_NAME = "adopt_history"
-METADATA = (
-    "source",
-    "tables",
-    "days",
-    "mode",
-    "rows",
-    "absent_tables",
-    "empty_days",
-    "recorded",
-)
+METADATA = ("source", "tables", "days", "mode", "rows", "absent_tables")
+# Reported once a table, as `rows:responses`, for a reader that shows no JSON.
+TABLE_METADATA = ("rows", "empty_day_count", "empty_days", "unchecked", "recorded")
 SETTINGS = ("source", "tables", "first_day", "last_day", "leave_out", "mode")
 
 
@@ -99,6 +92,19 @@ class _Copied:
 
 def _listed(value: str) -> list[str]:
     return [part.strip() for part in value.split(",") if part.strip()]
+
+
+def _spans(days: Sequence[str]) -> list[str]:
+    """Sorted ``days`` with each run of days in a row as its ends, so a long
+    gap stays short enough to read."""
+    spans: list[tuple[str, str]] = []
+    for day in days:
+        before = (date.fromisoformat(day) - timedelta(days=1)).isoformat()
+        if spans and spans[-1][1] == before:
+            spans[-1] = (spans[-1][0], day)
+        else:
+            spans.append((day, day))
+    return [first if first == last else f"{first} to {last}" for first, last in spans]
 
 
 def _day(value: str) -> str:
@@ -164,8 +170,7 @@ def _check(env: Mapping[str, str], copied: _Copied) -> Checked:
     )
     if found.problems:
         raise ValueError(
-            "A load can't continue from these tables. Nothing was recorded. "
-            + ". ".join(found.problems)
+            "A load can't continue from these tables. " + ". ".join(found.problems)
         )
     return found
 
@@ -211,22 +216,41 @@ def _record(context: dg.OpExecutionContext, copied: _Copied) -> dict[str, int]:
 def _operate(
     context: dg.OpExecutionContext, env: Mapping[str, str], ask: AdoptConfig
 ) -> dict[str, dg.MetadataValue]:
-    copied = _copied(env, ask)
-    hold(context, resource_tag(copied.source), copied.source)
-    found = _check(env, copied)
-    recorded: dict[str, int] = {}
-    if ask.mode == "apply":
-        _confirmed(context.instance, ask, found.rows)
-        recorded = _record(context, copied)
+    try:
+        copied = _copied(env, ask)
+        hold(context, resource_tag(copied.source), copied.source)
+        found = _check(env, copied)
+        if ask.mode == "apply":
+            _confirmed(context.instance, ask, found.rows)
+    except (ValueError, OSError, RuntimeError, DestinationException) as error:
+        raise dg.Failure(
+            f"Nothing was recorded. {error}", allow_retries=False
+        ) from None
+    # A failure from here on may have recorded some days.
+    recorded = _record(context, copied) if ask.mode == "apply" else {}
+    names = [table.name for table in copied.tables]
+    empty = found.empty_days
+    by_table: dict[str, Mapping[str, int | list[str]]] = {
+        "rows": found.rows,
+        "empty_day_count": {table: len(days) for table, days in empty.items()},
+        "empty_days": {table: _spans(days) for table, days in empty.items()},
+        "unchecked": found.unchecked,
+        "recorded": recorded,
+    }
     return {
         "source": dg.MetadataValue.text(copied.source),
-        "tables": dg.MetadataValue.json([table.name for table in copied.tables]),
+        "tables": dg.MetadataValue.text(", ".join(names)),
         "days": dg.MetadataValue.int(len(copied.days)),
         "mode": dg.MetadataValue.text(ask.mode),
         "rows": dg.MetadataValue.json(found.rows),
-        "absent_tables": dg.MetadataValue.json(found.absent),
-        "empty_days": dg.MetadataValue.json(found.empty_days),
-        "recorded": dg.MetadataValue.json(recorded),
+        "absent_tables": dg.MetadataValue.text(", ".join(found.absent)),
+        **{
+            f"{label}:{table}": dg.MetadataValue.int(value)
+            if isinstance(value, int)
+            else dg.MetadataValue.text(", ".join(value))
+            for label, values in by_table.items()
+            for table, value in values.items()
+        },
     }
 
 

@@ -26,9 +26,14 @@ first whether an upgrade needs any step.
   add columns the raw table already has. Snowflake names them in upper case, so
   none matched. No upgrade step.
 
-- On Snowflake, a dbt build now runs up to eight models at a time, not one, so a
-  large project finishes sooner. Other warehouses still build one at a time. No
-  upgrade step.
+- On Snowflake, an automatic dbt build now checks which raw tables changed,
+  rather than rebuilding everything that reads the same source. It can leave
+  unchanged views, tables, seeds and reviewed snapshots in place. The first
+  build of the day and a build started by hand still run the whole project.
+  A build now uses eight threads by default. You can set its thread count,
+  warehouse and time zone separately from loads. See the
+  [build guide](packages/transformations/README.md#building-after-loads).
+  No upgrade step.
 
 - Fix: Shopify loads now fail if a page omits the requested record or returns
   a different one. This prevents a partial read from replacing a snapshot or

@@ -170,6 +170,11 @@ class Unloaded:
     present_tables: tuple[str, ...] = ()
     loads: Mapping[str, str] = field(default_factory=dict[str, str])
     day: str = ""
+    # The warehouse reported individual table changes and inventoried seeds
+    # and snapshots too. Missing evidence must never enable this path.
+    tracked: bool = False
+    # Exact project digest read before a build with static parsing enabled.
+    files: str = ""
 
     def exclude(self) -> list[str]:
         """dbt selectors that leave out each table's toolkit descendants,
@@ -184,6 +189,7 @@ SKIPPED_MODEL = "analytics-skipped-model "
 PRESENT_VIEW = "analytics-present-view "
 PRESENT_TABLE = "analytics-present-table "
 RAW_LOADED = "analytics-raw-loaded "
+TRACKED = "analytics-tracked-relations"
 
 
 def _marked(output: str, mark: str) -> tuple[str, ...]:
@@ -199,12 +205,18 @@ def unloaded(env: Mapping[str, str], where: Where, *, views: bool = False) -> Un
     """The toolkit's raw tables that have not loaded and, with ``views``, the
     views and tables already built and each source's load mark."""
     output = run_operation(env, "analytics_missing_raw_tables", {"views": views}, where)
+    return inventory(output)
+
+
+def inventory(output: str) -> Unloaded:
+    """Read the records the inventory macro printed."""
     return Unloaded(
         _marked(output, MISSING_RAW),
         _marked(output, SKIPPED_MODEL),
         _marked(output, PRESENT_VIEW),
         _marked(output, PRESENT_TABLE),
         dict(line.split(" ", 1) for line in _marked(output, RAW_LOADED)),
+        tracked=TRACKED in output.splitlines(),
     )
 
 
@@ -308,6 +320,8 @@ def dbt_build(
     them, even when the build fails."""
     excluded = skip.exclude()
     options = ["--exclude", *excluded] if excluded else []
+    if skip.tracked and narrowing.select:
+        options.append("--cache-selected-only")
     _ = run_output(env, "build", where, *options, *narrowing.options())
 
 

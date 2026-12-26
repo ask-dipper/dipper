@@ -41,6 +41,7 @@ const NAMED = [DBT_BUILD_JOB, ...Object.keys(NON_LOAD_JOBS)];
  */
 export const JOBS_SINCE: Readonly<Record<string, string>> = {
   source_table_empty: "9.0.0",
+  source_history_adopt: "10.0.0",
   bigquery_key_check: "10.0.0",
   snowflake_key_check: "10.0.0",
 };
@@ -87,7 +88,12 @@ function jobsOf(contract: Published): Jobs {
     ...Object.entries(contract.source_jobs ?? {}).map(
       ([name, job]) => [name, job.settings] as const,
     ),
-    ...[contract.raw_look, contract.google_sheets_tabs ?? [], contract.client_pipes.check_job]
+    ...[
+      contract.raw_look,
+      contract.google_sheets_tabs ?? [],
+      contract.history_adoption ?? [],
+      contract.client_pipes.check_job,
+    ]
       .flat()
       .map(({ name, settings }) => [name, settings] as const),
   ]);

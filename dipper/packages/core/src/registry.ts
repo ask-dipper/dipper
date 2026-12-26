@@ -205,6 +205,11 @@ import { dagsterCommands } from "./commands/dagster.ts";
 import { loadSchedulePreview, loadScheduleApply } from "./commands/load-calendar.ts";
 import { loadHistoryExtend } from "./commands/load-history-extend.ts";
 import {
+  loadHistoryAdoptApply,
+  loadHistoryAdoptPreview,
+  loadHistoryAdoptStatus,
+} from "./commands/load-history-adopt.ts";
+import {
   loadHistoryTrimApply,
   loadHistoryTrimPreview,
   loadHistoryTrimRebuild,
@@ -493,6 +498,9 @@ export const commands: readonly Command[] = [
   loadScheduleApply,
   loadHistory,
   loadHistoryExtend,
+  loadHistoryAdoptPreview,
+  loadHistoryAdoptApply,
+  loadHistoryAdoptStatus,
   loadHistoryTrimPreview,
   loadHistoryTrimApply,
   loadHistoryTrimStatus,

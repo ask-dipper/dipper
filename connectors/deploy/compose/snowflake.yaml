@@ -29,7 +29,12 @@ services:
     volumes: [*private-key]
 
   transformations:
-    environment: *snowflake-settings
+    environment:
+      <<: *snowflake-settings
+      SNOWFLAKE_DBT_WAREHOUSE: ${SNOWFLAKE_DBT_WAREHOUSE:-}
+      SNOWFLAKE_DBT_TIME_ZONE: ${SNOWFLAKE_DBT_TIME_ZONE:-UTC}
+      SNOWFLAKE_DBT_THREADS: ${SNOWFLAKE_DBT_THREADS:-8}
+      SNOWFLAKE_DBT_STATIC_PARSE: ${SNOWFLAKE_DBT_STATIC_PARSE:-0}
     volumes: [*private-key]
 
   webserver:

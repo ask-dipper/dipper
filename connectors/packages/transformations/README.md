@@ -152,10 +152,16 @@ Each value is read from the environment. Verify a value in `dbt/profiles.yml`,
 | `MOTHERDUCK_DATABASE` | Profile | The `motherduck` target's database, a DuckLake on MotherDuck's storage ([ADR 0096](../../docs/adrs/0096-add-motherduck-as-a-serving-warehouse.md)). It defaults to empty so dbt can render other targets |
 | `MOTHERDUCK_TOKEN_PATH` | `analytics-dbt` | Absolute path of the file holding the MotherDuck access token. Read only for the `motherduck` target; `analytics-dbt` passes the token to DuckDB as `MOTHERDUCK_TOKEN`, so it never appears in the profile's path. Never set `MOTHERDUCK_TOKEN` yourself |
 | `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, `SNOWFLAKE_PRIVATE_KEY_PATH`, `SNOWFLAKE_ROLE`, `SNOWFLAKE_DATABASE`, `SNOWFLAKE_WAREHOUSE`, `SNOWFLAKE_SCHEMA` | Profile | Snowflake connection for the `snowflake` target. They default to empty so dbt can render other targets without credentials |
+| `SNOWFLAKE_DBT_THREADS` | Profile | Positive integer. Default: `8` |
+| `SNOWFLAKE_DBT_WAREHOUSE` | Profile | Warehouse for dbt. Defaults to `SNOWFLAKE_WAREHOUSE`. The same role needs usage on both |
+| `SNOWFLAKE_DBT_TIME_ZONE` | Profile | IANA time zone for dbt sessions. Default: `UTC` |
+| `SNOWFLAKE_DBT_STATIC_PARSE` | Build job | Set to `1` only for a [project with a stable parse](#building-after-loads). Off by default |
 | `DBT_STATEMENT_TIMEOUT_SECONDS` | Profile | Snowflake statement timeout (default `0`, no limit) |
 | `ANALYTICS_ENVIRONMENT` | `analytics-dbt`, `dbt_docs` job, required | `local`, `ci`, `development` or `production`. Selects the dbt target with `client.yaml`, and the namespace the docs site documents |
 
-Snowflake sessions use UTC. Snowflake builds eight models at a time, and every other target one.
+The other targets use one thread. The session time zone changes what
+`current_date` and timestamp casts mean in dbt. It does not change the
+client's reporting day or a view reader's session.
 
 Mounted files: `client.yaml` at `ANALYTICS_CLIENT_CONFIG`, the client's dbt
 project at `DBT_PROJECT_DIR`, and on the local stack the raw files under
@@ -569,7 +575,7 @@ default selector, has a versioned model with an enforced contract or an
 `on-run-end` hook of its own, every
 view of a run whose environment or project flags make a warning fail or
 filter resource types, and
-every view on Snowflake, on a build of a `ref`, after a
+every view on a manual or first daily Snowflake build, on a build of a `ref`, after a
 change of settings, of `dbt_project.yml`, of a variable the project reads or
 of dbt's version, and when no build
 is kept. The step's `kept_views` output metadata
@@ -577,7 +583,8 @@ counts the views left in place.
 
 A build the `dbt_build_after_loads` sensor starts also leaves tables in place
 ([ADR 0086](../../docs/adrs/0086-build-only-the-tables-a-load-affects.md)).
-The `analytics_missing_raw_tables` operation reads, for each dbt source, the
+On DuckDB, DuckLake and MotherDuck the `analytics_missing_raw_tables`
+operation reads, for each dbt source, the
 last load and the number of loads that dlt recorded in the `_dlt_loads` table
 of each raw dataset the source reads, and how many rows the source's raw
 tables hold, since a load may delete rows after dlt records it. A successful
@@ -595,6 +602,43 @@ seed over 1 MiB. A model whose unit test is new or changed is built so the
 test runs. When a later automatic build that day can reuse a toolkit view,
 an unchanged unit test alone does not force it to rebuild unless its inputs
 changed. Otherwise a test of one view could cause unrelated data scans.
+
+On Snowflake the operation reads **each table's own change mark** instead
+([ADR 0111](../../docs/adrs/0111-compare-snowflake-build-inputs-by-table.md)).
+It compares the table's creation time, last DDL and Snowflake's data change
+token. Changing a row in place counts. Writing the same rows again may
+count too. Only ordinary tables with unquoted names in the target database
+can supply a mark. A missing mark or a missing output selects that branch.
+A view stays only if its upstream inputs are unchanged: Snowflake can fix the
+columns of a `select *` view when it creates it. A seed stays when unchanged;
+for a client CSV over 1 MiB the job compares its contents, not just its path.
+
+A snapshot, a model that queries the warehouse while rendering (including
+`is_incremental()`), and a model with its own hooks normally run on every
+build, along with their dependents. To allow reuse on Snowflake after
+reviewing **one model or snapshot**, set this on it:
+
+```sql
+{{ config(meta={"analytics_inputs_only": true}) }}
+```
+
+This promises that any extra reads are of the model's own target or inputs
+declared with `source()` or `ref()`. Hooks may only maintain that target, and
+may be skipped until a declared input changes or the next daily build. Do
+not set this on a model that writes an audit row on every run or reads an
+undeclared table. Review it again when the model or its macros change.
+
+**Optional: a project with a stable parse.** Set
+`SNOWFLAKE_DBT_STATIC_PARSE=1` only when the project, including dependencies,
+resolves the same graph and configuration from the same files and settings.
+For example, a conditional `ref()` based on the clock, a file outside the
+project or a per-run flag rules it out. A matching project may finish a quiet
+automatic build after checking live marks and outputs, without starting dbt.
+When an input has changed, a complete inventory lets the job go straight
+to `dbt build` with the affected models and tests. That command still parses
+the project and checks it against the last successful build. A missing input,
+named connections, functions, custom run hooks or previously skipped models
+require the ordinary pre-build checks.
 
 On the same reporting day, automatic builds run data tests of rebuilt models
 and tests downstream of any changed or unknown load mark, even through views

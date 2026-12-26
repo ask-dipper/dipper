@@ -121,6 +121,7 @@ rules for implementing those choices.
 | 0108 | [Let a client's pipes only read](0108-let-a-clients-pipes-only-read.md) | Accepted |
 | 0109 | [Leave sending data out to Dipper](0109-leave-sending-data-out-to-dipper.md) | Accepted |
 | 0110 | [Adopt copied history through a reviewed job](0110-adopt-copied-history-through-a-reviewed-job.md) | Proposed |
+| 0111 | [Compare Snowflake build inputs by table](0111-compare-snowflake-build-inputs-by-table.md) | Proposed |
 
 ## Convention
 

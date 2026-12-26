@@ -30,7 +30,7 @@ PROJECT_FILES = ("dbt_project.yml", "vars.yml")
 # is the whole of a literal, quoted as in SQL or in a YAML string. A name that
 # is not a literal cannot be compared.
 ENV_VAR = re.compile(r"""\benv_var\s*\(\s*(?:(''|""|'|")(\w+)\1\s*(?=[,)]))?""")
-RENDERED_FILES = (".sql", ".yml", ".yaml", ".py")
+RENDERED_FILES = (".sql", ".yml", ".yaml", ".py", ".jinja", ".jinja2", ".j2")
 # dbt keeps variables with this prefix out of everything but the profile.
 SECRET_PREFIX = "DBT_ENV_SECRET_"
 NAMESPACE = "DBT_NAMESPACE"
@@ -85,13 +85,16 @@ RENDERING = (
 
 
 def _digest(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else ""
+    if not path.is_file():
+        return ""
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def _files(folder: Path) -> Iterable[tuple[str, Path]]:
     """Each file under ``folder`` by its path from ``folder``, installed and
-    linked packages included, hidden folders and a dbt project's own
-    artifact folders aside."""
+    linked packages and hidden model folders included. Ignore Git and a
+    dbt project's own artifacts, which can change on every invocation."""
     seen: set[str] = set()
     for root, folders, files in os.walk(folder, followlinks=True):
         real = os.path.realpath(root)
@@ -102,13 +105,30 @@ def _files(folder: Path) -> Iterable[tuple[str, Path]]:
         project = "dbt_project.yml" in files
         artifacts: frozenset[str] = SKIPPED_FOLDERS if project else frozenset()
         folders[:] = [
-            name
-            for name in folders
-            if name not in artifacts and not name.startswith(".")
+            name for name in folders if name not in artifacts and name != ".git"
         ]
         for name in files:
             path = Path(root) / name
-            yield path.relative_to(folder).as_posix(), path
+            if name not in (".git", ".user.yml") and path.is_file():
+                yield path.relative_to(folder).as_posix(), path
+
+
+def project_files(env: Mapping[str, str], where: Where) -> str:
+    """The exact inputs to a parse, including linked packages and large seeds.
+
+    Unlike the settings used by dbt's state selector, this digest changes on
+    *any* project edit. Never keep the files or the partial parser's copy of
+    environment variables. A run's temporary checkout path isn't an input.
+    """
+    paths = [where.project, Path(env["ANALYTICS_TOOLKIT_DBT"])]
+    inputs = sorted(
+        (index, name, _digest(path))
+        for index, root in enumerate(paths)
+        for name, path in _files(root)
+    )
+    # A different adapter can supply different macros even with the same dbt-core.
+    adapters = (version("dbt-adapters"), version("dbt-snowflake"))
+    return hashlib.sha256(json.dumps((inputs, adapters)).encode()).hexdigest()
 
 
 def _project_files(files: Mapping[str, Path]) -> str:
@@ -132,14 +152,15 @@ def _variables_read(
     parses or while it builds, so the files are read rather than what dbt
     noted while parsing."""
     names: set[str] = set()
-    for path in files.values():
-        if not path.name.endswith(RENDERED_FILES):
+    for key, path in files.items():
+        if path.suffix.lower() not in RENDERED_FILES:
             continue
         read = _names(path)
         if read is None or (NAMESPACE in read and not _within(path, toolkit)):
             return UNCOMPARABLE
-        # A profile may name the warehouse from a secret, which is not kept.
-        if path.name == "profiles.yml" and any(map(_secret, read)):
+        # Only the profile passed to dbt can choose the warehouse. Packages
+        # often ship their own integration-test profiles with secret names.
+        if key == "profile/profiles.yml" and any(map(_secret, read)):
             return UNCOMPARABLE
         names |= read
     names -= {NAMESPACE}

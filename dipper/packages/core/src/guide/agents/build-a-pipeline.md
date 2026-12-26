@@ -27,7 +27,8 @@ you shape the data even if the person wants to refresh it by hand.
 Dipper's documentation has a page for each. Before you start a step, load its page with `docs.get` and
 follow it. The pages are named connect-a-tool, build-a-connector, load-data, schedules,
 shape-tables, make-it-chartable, and freshness. For a particular task, read google-sheets
-for tabs, load-history for missing days, trim-history for removing older data, snapshots
+for tabs, load-history for missing days, adopt-copied-history for history copied from another
+pipeline, trim-history for removing older data, snapshots
 for row history, or seeds for CSV tables. For waiting and failures, use runs-and-the-queue
 and when-something-goes-wrong. Read a command's input with `command.describe` before you
 run it for the first time. Load the specialist instructions with `guide.get` only when

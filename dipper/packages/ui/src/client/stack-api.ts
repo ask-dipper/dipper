@@ -88,6 +88,10 @@ import {
   EmptyPreview,
   EmptyStatus,
   type EmptiedTable,
+  AdoptStarted,
+  AdoptStatus,
+  type AdoptAsk,
+  type AdoptReviewed,
   TrimPreview,
   TrimStatus,
   SettingsChanged,
@@ -299,6 +303,17 @@ function trimHistoryCommands(run: Run) {
   };
 }
 
+function adoptHistoryCommands(run: Run) {
+  return {
+    preview: async (ask: AdoptAsk): Promise<AdoptStarted> =>
+      run("load.history.adopt.preview", ask, AdoptStarted),
+    apply: async (ask: AdoptAsk & AdoptReviewed): Promise<AdoptStarted> =>
+      run("load.history.adopt.apply", ask, AdoptStarted),
+    status: async (id: string): Promise<AdoptStatus> =>
+      run("load.history.adopt.status", { run: id }, AdoptStatus),
+  };
+}
+
 function emptyTableCommands(run: Run) {
   return {
     preview: async (at: EmptiedTable): Promise<EmptyPreview> =>
@@ -359,6 +374,7 @@ function healthCommands(run: Run) {
     cancelHistory: async (id: string): Promise<HistoryLoad> =>
       (await run("load.history.cancel", { id }, HistoryCanceled)).historyLoad,
     trimHistory: trimHistoryCommands(run),
+    adoptHistory: adoptHistoryCommands(run),
     emptyTable: emptyTableCommands(run),
     /** Every run asked for since an instant, of any job, newest first, for the run timeline. */
     runHistory: async (since: string, signal?: AbortSignal): Promise<RunHistory> =>
@@ -596,6 +612,7 @@ export type AlertStartCommands = Pick<
   "alertFromDataset" | "previewAlert" | "createAlert"
 >;
 export type EmptyTableCommands = ReturnType<typeof emptyTableCommands>;
+export type AdoptHistoryCommands = ReturnType<typeof adoptHistoryCommands>;
 export type TrimHistoryCommands = ReturnType<typeof trimHistoryCommands>;
 export type HealthCommands = ReturnType<typeof healthCommands>;
 export type PeopleCommands = ReturnType<typeof peopleCommands>;

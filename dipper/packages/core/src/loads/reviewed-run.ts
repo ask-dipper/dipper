@@ -7,9 +7,14 @@ import type { OneRun } from "./run-reader.ts";
 /** How long a preview stands before the person must review it again. */
 const REVIEW_MS = 15 * 60_000;
 
-/** The run, refused where it is another job's. */
-export async function checkedRun(context: Context, id: string, job: string): Promise<OneRun> {
-  const run = await context.runs?.get(id, context.signal);
+/** The run, refused where it is another job's. `peek` leaves out its reports, so it reads no events. */
+export async function checkedRun(
+  context: Context,
+  id: string,
+  job: string,
+  how: "get" | "peek" = "get",
+): Promise<OneRun> {
+  const run = await context.runs?.[how](id, context.signal);
   if (run?.job !== job) {
     throw new CommandError("not_found", `Dagster has no ${job} run with that ID.`);
   }

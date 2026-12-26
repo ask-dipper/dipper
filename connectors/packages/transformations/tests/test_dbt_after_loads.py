@@ -282,6 +282,20 @@ def test_a_table_whose_sql_may_read_the_warehouse_unseen_is_built(sql: str) -> N
     assert _left(manifest) == ("model.p.fct_a",)
 
 
+def test_a_fresh_parse_can_reorder_the_same_dependencies() -> None:
+    model = "model.p.stg_o"
+    reads = {model: sorted([ORDERS, ADS])}
+    kept = dbt_state.KeptBuild(Path("state"), (), uncompared=reads, loads=LOADS)
+
+    def parsed(*parents: str) -> dict[str, object]:
+        return _tables(stg_o={"depends_on": {"nodes": list(parents)}})
+
+    assert not dbt_state.moved(parsed(ORDERS, ADS), kept)
+    assert not dbt_state.moved(parsed(ADS, ORDERS), kept)
+    assert dbt_state.moved(parsed(ORDERS, "source.p.shop.prices"), kept) == {model}
+    assert dbt_state.moved(parsed(ORDERS), kept) == {model}
+
+
 def test_tables_downstream_of_a_node_that_reads_another_node_are_built() -> None:
     reads = {"model.p.stg_o": ["model.client.orders"]}
     kept = dbt_state.KeptBuild(Path("state"), (), uncompared=reads, loads=LOADS)

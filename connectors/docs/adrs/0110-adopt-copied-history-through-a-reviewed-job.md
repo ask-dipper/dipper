@@ -30,11 +30,14 @@ full. It takes a source, its tables that load by day, the first and last day and
 any days to leave out. It takes no SQL or relation names, and changes no row.
 
 - It refuses unless every chosen table is in the source's own raw dataset with its
-  declared columns and types, dlt's columns, one row per key, and a parent for
-  each nested row. Extra columns are allowed.
+  declared columns and compatible types, dlt's columns, one row per key and
+  distinct dlt row IDs. Each nested row must name a parent under the same root.
+  For a declared table, a load must be able to omit an extra column or leave a
+  nullable one empty: neither may be `NOT NULL`.
 - The last day must have ended, and no day may come before the source's
-  `history_start`. A preview lists the days in which a table has no row and the
-  nested tables the copy lacks, for the person to judge.
+  `history_start`. A preview lists the days in which a table has no row, the
+  nested tables the copy lacks and any columns or days it could not check,
+  for the person to judge.
 - An apply names a successful preview of the same settings, at most 15 minutes
   old, checks the tables again, and refuses if the row counts changed. It holds
   the source's exclusive resource.
@@ -50,6 +53,7 @@ Copying the tables is the person's own step, outside Dipper Connectors.
   refreshes fill it, and a load started by hand refuses until it is loaded if it is
   too old to catch up.
 - A wrong claim hides missing data: nothing reads an adopted day again unless a
-  person loads it. The preview's empty days are the only warning.
+  person loads it. A few rows can hide an incomplete day. Check the old
+  pipeline's run records and compare table counts and keys before applying.
 - A snapshot table needs no adoption, since its next load reads it in full.
 - Published coverage follows the first load after adoption, as after any other.

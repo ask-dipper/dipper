@@ -147,6 +147,9 @@ History trim commands share the report validation and receipt-linked rebuild wor
 `loads/history-trim-reconcile.ts` decides which completed trims still need a first reporting
 build. The workflow in `passes/trim-builds.ts` connects Dagster's readers and runs the
 rebuild command with the original developer's current access.
+`loads/history-adopt-ask.ts` checks the copied days a person names, and `loads/history-adopt-report.ts`
+reads the job's whole report. `toolkit/connector-jobs.ts` holds that job's names and compares them with
+the contract.
 `dagster/client.ts` connects those ports to the GraphQL transport. `dagster/job-operations.ts`
 supplies job discovery and launch for draft checks, lookup jobs, and the load adapter in
 `dagster/load-jobs.ts`. `dagster/recent-runs.ts` finds each load's and schedule's newest runs: it

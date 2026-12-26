@@ -8,6 +8,7 @@ import { TRIM_JOB, TRIM_REVISION_LABELS } from "../loads/drop-runner.ts";
 import { REFUSAL_KIND, TRIM_REPORT_LABELS } from "../loads/history-trim-report.ts";
 import { PIPE_CHECK_JOB } from "../loads/pipe-checks.ts";
 import { sheetTabs } from "../sources/sheet-tabs.ts";
+import { adoptionProblems } from "../toolkit/connector-jobs.ts";
 import type { Published } from "./contract-published.ts";
 
 /** An entry for each label, with the JSON its label is given. */
@@ -83,6 +84,10 @@ function trimProblems({ drop_jobs: { jobs } }: Published): string[] {
   ];
 }
 
+/** The same check the commands make before they start the job, so its settings and step too. */
+const adoptProblems = ({ history_adoption: published }: Published): string[] =>
+  published === undefined ? [] : adoptionProblems(published);
+
 /** Toolkits up to 8.2.0 don't list the fields of a tab. */
 function tabProblems({ source_jobs: jobs }: Published): string[] {
   const { job, entry, asking, options } = sheetTabs;
@@ -102,6 +107,7 @@ export function reportProblems(contract: Published): string[] {
     ...modelCheckProblems(contract),
     ...pipeCheckProblems(contract),
     ...trimProblems(contract),
+    ...adoptProblems(contract),
     ...tabProblems(contract),
   ];
 }

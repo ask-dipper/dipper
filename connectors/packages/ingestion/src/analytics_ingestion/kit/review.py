@@ -1,5 +1,5 @@
-"""Read the preview a person reviewed before a job deletes what it counted
-(ADR 0065, ADR 0103)."""
+"""Read the preview a person reviewed before a job acts on what it counted
+(ADR 0065, ADR 0103, ADR 0110)."""
 
 from collections.abc import Mapping
 from datetime import UTC, datetime
@@ -21,7 +21,7 @@ def successful_run(
         or found.job_name != job
         or found.status != dg.DagsterRunStatus.SUCCESS
     ):
-        raise ValueError(f"Use a successful {job} run to review the deletion")
+        raise ValueError(f"Use a successful {job} run as the preview")
     return found
 
 

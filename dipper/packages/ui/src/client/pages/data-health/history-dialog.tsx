@@ -26,6 +26,7 @@ import type { HealthCommands } from "../../stack-api.ts";
 import { Block } from "../../states/skeleton.tsx";
 import { TileError } from "../../states/tile-states.tsx";
 import { ExtendHistory } from "./extend-history.tsx";
+import { HistoryAdopt } from "./history-adopt.tsx";
 import { HistoryForm } from "./history-form.tsx";
 import { counted, formatDay } from "../../data/format.ts";
 import { HistoryEnded, HistoryRunning } from "./history-run.tsx";
@@ -38,7 +39,7 @@ import type { Clock } from "../../data/clock.ts";
 export interface HistoryChanges {
   readonly api: Pick<
     HealthCommands,
-    "extendHistory" | "startHistory" | "cancelHistory" | "trimHistory"
+    "extendHistory" | "startHistory" | "cancelHistory" | "trimHistory" | "adoptHistory"
   >;
   /** Reads the runs again, once a history load starts or is canceled. */
   readonly started: () => void;
@@ -103,6 +104,30 @@ function TrimControl({ reading, load, changes, clock }: TrimControlProps): React
       pending={shown.trimPending}
       trimRun={shown.trimRun?.id}
       clock={clock}
+      changed={() => {
+        changes.started();
+        refresh();
+      }}
+    />
+  );
+}
+
+function AdoptControl({ reading, load, changes }: Omit<TrimControlProps, "clock">): ReactNode {
+  const { history, refresh } = reading;
+  if (changes === undefined || history.state !== "loaded") {
+    return null;
+  }
+  const { canAdopt, days } = history.value;
+  if (canAdopt !== true || days === undefined) {
+    return null;
+  }
+  return (
+    <HistoryAdopt
+      key={days.first}
+      api={changes.api.adoptHistory}
+      load={load}
+      first={days.first}
+      today={days.last}
       changed={() => {
         changes.started();
         refresh();
@@ -184,6 +209,7 @@ export function HistoryDialog({ load, reading, changes, clock, close }: DialogPr
             close={close}
           />
         )}
+        <AdoptControl reading={reading} load={load.name} changes={changes} />
         <TrimControl reading={reading} load={load.name} changes={changes} clock={clock} />
       </DialogContent>
     </Dialog>

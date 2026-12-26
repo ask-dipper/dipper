@@ -32,6 +32,7 @@ import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import NoReturn
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from analytics_client_config import ENVIRONMENTS, ConfigError, load
 from analytics_client_config.ducklake_storage import (
@@ -71,6 +72,17 @@ def _secret(env: Mapping[str, str], name: str) -> str:
     return secret
 
 
+def _snowflake_settings(env: Mapping[str, str]) -> None:
+    # dbt's int filter silently turns malformed values into zero.
+    threads = env.get("SNOWFLAKE_DBT_THREADS", "8")
+    if not threads.isascii() or not threads.isdecimal() or not threads.strip("0"):
+        raise ConfigError("SNOWFLAKE_DBT_THREADS must be a positive integer")
+    try:
+        _ = ZoneInfo(env.get("SNOWFLAKE_DBT_TIME_ZONE", "UTC"))
+    except (ValueError, ZoneInfoNotFoundError):
+        raise ConfigError("SNOWFLAKE_DBT_TIME_ZONE must be an IANA time zone") from None
+
+
 def dbt_env(env: Mapping[str, str]) -> dict[str, str]:
     """``env`` plus the variables generated from its client configuration.
 
@@ -97,6 +109,8 @@ def dbt_env(env: Mapping[str, str]) -> dict[str, str]:
         REPORTING_TIME_ZONE: config.reporting_time_zone,
         TARGET: target,
     }
+    if target == "snowflake":
+        _snowflake_settings(env)
     if target == "motherduck":
         generated[MOTHERDUCK_TOKEN] = _secret(env, "MOTHERDUCK_TOKEN_PATH")
     if target == "ducklake":

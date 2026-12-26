@@ -86,6 +86,7 @@ const EXISTING_RUN = new Set([
   "run.cancel",
   "run.logs",
   "load.history.cancel",
+  "load.history.adopt.status",
   "load.history.trim.status",
   "source.table.empty.status",
 ]);
