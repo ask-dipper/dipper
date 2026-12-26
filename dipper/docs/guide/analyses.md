@@ -11,7 +11,7 @@ repeat orders?” An **analysis** holds that work on one page, as text and steps
 can run again. Each step runs a query or some Python, and can build on the steps
 above it.
 
-Numbers from warehouse tables and Python carry a **Not governed** label, because
+Numbers from warehouse tables and Python carry a **Custom calculation** label, because
 nobody has defined them for the whole company. For numbers people check every
 week, [build a dashboard](build-an-app.md).
 

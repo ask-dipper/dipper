@@ -96,6 +96,7 @@ const TABLE = {
 const CHART = {
   line: "Orders by day",
   source: { table: TABLE },
+  how: "Counts the orders of each day.",
   chart: { type: "line", x: "day", y: ["orders"] },
 };
 const SHOWN: ScriptedReply = {

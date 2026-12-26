@@ -19,7 +19,9 @@ create an access key for you in that tool.
 
 ## Build and test the connector
 
-1. Ask Dipper for the connector, and be specific about the data you want:
+1. Ask Dipper for the connector, and be specific about the data you want. Developers who are
+   admins can also start from **Settings → AI and API keys**: choose **Add key**, **Loading
+   data**, then **Add a custom connector**, which opens the chat.
 
    > Build a connector for our help desk. Load tickets and replies, but leave
    > out attachments. Here’s the link to the API documentation.

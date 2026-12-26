@@ -14,6 +14,7 @@ import {
   isDerived,
   type App,
   type SqlDataset,
+  type Ungoverned,
 } from "@dipper/contracts";
 import type { ResolvedValue } from "./query.ts";
 
@@ -39,6 +40,8 @@ interface PeriodTable {
 
 /** What a calculation returns for one period. */
 interface Worked extends QueryResult {
+  /** How, in a sentence. Without one, those of the datasets it reads stand. */
+  readonly how?: string | undefined;
   readonly warnings?: readonly string[];
 }
 
@@ -46,14 +49,20 @@ interface Worked extends QueryResult {
 export type Calculate = (tables: readonly PeriodTable[], values: Values) => Promise<Worked>;
 
 /** The calculation of a dataset whose SQL runs in turn with the request's other runs. */
-export function sqlOver({ sql }: SqlDataset, inputs: App["inputs"], runSql: RunSql): Calculate {
+export function sqlOver(
+  { sql, how }: SqlDataset,
+  inputs: App["inputs"],
+  runSql: RunSql,
+): Calculate {
   const prepared = prepareSql(sql, inputs ?? {});
-  return async (tables, values) =>
-    runSql({
+  return async (tables, values) => ({
+    ...(await runSql({
       sql: prepared.sql,
       tables,
       parameters: sqlParameters(prepared, inputs ?? {}, values),
-    });
+    })),
+    how,
+  });
 }
 
 export interface DerivedRun {
@@ -112,11 +121,18 @@ export async function runDerived(run: DerivedRun): Promise<Ran> {
           ? null
           : { ...period.comparison, rows: prior.rows, truncated: prior.truncated },
       note: period.note,
-      ...(ungoverned ? { ungoverned: { warnings } } : {}),
+      ...(ungoverned ? { ungoverned: { ...howOf(main, upstreams), warnings } } : {}),
     },
     compared,
     warnings,
   };
+}
+
+/** The calculation's own sentence, or else those of the datasets it reads. */
+function howOf({ how }: Worked, upstreams: readonly Upstream[]): Pick<Ungoverned, "how"> {
+  const said =
+    how === undefined ? upstreams.flatMap(({ result }) => result.ungoverned?.how ?? []) : [how];
+  return said.length === 0 ? {} : { how: [...new Set(said)] };
 }
 
 async function loadUpstreams({ app, name, upstream }: DerivedRun): Promise<Upstream[]> {

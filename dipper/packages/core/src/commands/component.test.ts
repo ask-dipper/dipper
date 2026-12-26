@@ -261,7 +261,12 @@ describe("a shared component outside a dashboard", () => {
   const chart = async (input: object, person = "sam") =>
     runCommand(
       "answer.chart",
-      { line: "Orders against the goal", source: { ref: "q3f9a1" }, chart: input },
+      {
+        how: "Counts the orders.",
+        line: "Orders against the goal",
+        source: { ref: "q3f9a1" },
+        chart: input,
+      },
       {
         ...contextOf(person),
         chartResult: async () =>

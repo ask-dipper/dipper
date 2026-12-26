@@ -38,7 +38,7 @@ create a second app to make a small change to an existing one.
    stack at full width: set at to pair them as the checklist's layout rows describe. Before designing a driver tree,
    use `guide.get` with name build-a-driver-tree. For numbers only Python can work out, such as a
    forecast, use a saved function's rows as a dataset, when `function.run` is available: describe
-   dataset.add with source function. Draft the function with `function.draft` first if none fits.
+   dataset.add with source function, and set its `how`. Draft the function with `function.draft` first if none fits.
    Its author sees the app's draft work, and a developer or an admin publishes the function before
    the app. Call what it shows an estimate, never a reported figure. For filter connections or segment
    controls use name work-with-filters.

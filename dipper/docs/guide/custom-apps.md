@@ -118,7 +118,7 @@ app is allowed to do:
   and edit conflicts, and can be queried directly from **Ask Dipper** alongside
   your governed metrics.
 - **On-demand Python:** Calculations declared in a custom app run in Dipper’s
-  no-network Python sandbox and are always labeled **Not governed**, never
+  no-network Python sandbox and are always labeled **Custom calculation**, never
   metrics.
 - **Host-owned confirmations:** When a published custom app asks Dipper to
   create a dashboard, alert, routine, or model draft, Dipper always opens its

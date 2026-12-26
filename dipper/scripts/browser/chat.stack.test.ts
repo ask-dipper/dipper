@@ -149,6 +149,7 @@ describe("browser chat end-to-end", () => {
             command: "answer.chart",
             input: {
               line: "Monthly net revenue",
+              how: "Adds up net revenue by month.",
               chart: { type: "bar", x: "month", y: ["revenue"] },
               source: {
                 table: {

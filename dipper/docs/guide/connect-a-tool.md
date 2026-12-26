@@ -32,7 +32,7 @@ access keys too, whatever their role.
    tool’s admin settings. Ask Dipper to open the key form for that tool.
    The form shows which addresses the key will be sent to. Check them,
    then enter the key. Admins can also do this in **Settings → AI and API
-   keys**: choose **Add key**, then **Loading data**. **Enter keys only in a form, never in a
+   keys**: choose **Add key**, then **Loading data**, and pick a ready-made connector. **Enter keys only in a form, never in a
    chat message.**
 3. Ask Dipper to turn on the source. Dipper asks for the settings this tool
    needs, such as your shop ID, and shows how often the source can refresh.

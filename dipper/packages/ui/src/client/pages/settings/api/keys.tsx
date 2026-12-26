@@ -3,10 +3,11 @@
 // (concept/connections.md). What a key is for never changes, so each row says it.
 import { useCallback, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { ConnectionList, SourceKey, SourceKeyList } from "@dipper/core/browser";
+import { usePageChat } from "../../../page-chat.ts";
 import { SearchBox } from "../../../components/search-box.tsx";
 import { Loaded } from "../../../states/loaded.tsx";
 import { Section } from "../parts.tsx";
-import { AddKey } from "./add-key.tsx";
+import { AddKey, type AddKeyProps } from "./add-key.tsx";
 import type { SavedApi } from "./api-dialog.tsx";
 import { ApiRows } from "./apis.tsx";
 import { ConnectionRows } from "./connections.tsx";
@@ -23,7 +24,15 @@ const MANY = 8;
 interface KeysProps extends PartProps {
   /** Whether this person can enter keys for loading here: they signed in as themselves. */
   readonly canEnter: boolean;
+  /** Whether this person can build a connector, which developers do in chat. */
+  readonly builds: boolean;
 }
+
+/** What the agent is asked for a connector the library lacks. */
+const buildRequest = (tool: string): string =>
+  tool === ""
+    ? "Build a custom connector. Ask me which tool it’s for, what data I need, and for a link to its API documentation."
+    : `Build a custom connector for ${tool}. Ask me what data I need and for a link to its API documentation.`;
 
 /** The source whose first key is being entered. */
 interface Adding {
@@ -31,8 +40,23 @@ interface Adding {
   readonly turn: number;
 }
 
+/** What this person can add a key for loading to, and how they have another connector built. */
+function useForLoading(
+  list: SourceKeyList | undefined,
+  { canEnter, builds }: Pick<KeysProps, "canEnter" | "builds">,
+): Pick<AddKeyProps, "sources" | "onBuild"> {
+  const ask = usePageChat()?.ask;
+  if (list?.set_up !== true || !canEnter) {
+    return { sources: [], onBuild: undefined };
+  }
+  const onBuild = (tool: string): void => {
+    ask?.({ text: buildRequest(tool) });
+  };
+  return { sources: list.others, onBuild: builds && ask !== undefined ? onBuild : undefined };
+}
+
 export function KeysSection(props: KeysProps): ReactNode {
-  const { api, opened, toast, canEnter } = props;
+  const { api, opened, toast } = props;
   const sources = useFresh(useCallback(async () => api.listSourceKeys(), [api]));
   const apis = useFresh(useCallback(async () => api.listApis(), [api]));
   const [adding, setAdding] = useState<Adding>();
@@ -41,6 +65,7 @@ export function KeysSection(props: KeysProps): ReactNode {
   const staying = useFirstOf(add, section);
   const loading = loaded(sources);
   const functions = loaded(apis);
+  const forLoading = useForLoading(loading, props);
   const start = (source: NewSource): void => {
     // A new turn starts over, even for the source whose form is open.
     setAdding((before) => ({ source, turn: (before?.turn ?? 0) + 1 }));
@@ -57,7 +82,7 @@ export function KeysSection(props: KeysProps): ReactNode {
       title="Keys to your tools"
       aside={
         <AddKey
-          sources={loading?.set_up === true && canEnter ? loading.others : []}
+          {...forLoading}
           functions={functions?.canSave === true}
           taken={idsOf(functions)}
           buttonRef={add}

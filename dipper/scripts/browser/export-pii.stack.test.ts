@@ -38,6 +38,7 @@ describe("browser CSV export and PII scope boundaries", () => {
         command: "answer.chart",
         input: {
           line: "VIP orders by contact",
+          how: "Counts the orders of each contact.",
           chart: { type: "bar", x: "contact", y: ["orders"] },
           source: {
             table: {

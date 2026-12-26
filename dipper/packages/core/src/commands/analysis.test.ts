@@ -245,7 +245,7 @@ describe("analysis.run", () => {
     const asked = { app: APP, dataset: "refunds", draft: true };
     expect(await call("export.dataset", asked)).toMatchObject({
       ok: true,
-      result: { filename: "refund-check-refunds-not-governed.csv", csv: matching(/late,4/) },
+      result: { filename: "refund-check-refunds-custom-calculation.csv", csv: matching(/late,4/) },
     });
     expect(await call("dataset.run", { ...asked, sparkline: true })).toMatchObject(
       refused(/only the rows its last run returned/),

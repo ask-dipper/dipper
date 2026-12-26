@@ -108,7 +108,7 @@ describe("app.python.run", () => {
       throw new Error("Expected valid CustomPythonResult");
     }
     expect(res.result).toMatchObject({
-      label: "Not governed",
+      label: "Custom calculation",
       function: "forecast",
       draft: false,
       output: { p50: 4200 },

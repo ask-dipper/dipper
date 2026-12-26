@@ -246,7 +246,7 @@ export { dagsterAsk } from "./dagster/client.ts";
 export { REFRESH, startOnlyDagster } from "./dagster/start-only-fake.ts";
 export { escapeAttribute, escapeClosingTag } from "./chat/closing-tag.ts";
 export { appEditHelp, type AppEditHelpQuery } from "./commands/app-edit-help.ts";
-export { firstSentence } from "./commands/describe-input.ts";
+export { firstSentence } from "./listed.ts";
 export { type AttachedFiles } from "./chat/attached-files.ts";
 export { previewCsv } from "./dbt/csv-preview.ts";
 export { csvRow } from "./dbt/seed-csv.ts";

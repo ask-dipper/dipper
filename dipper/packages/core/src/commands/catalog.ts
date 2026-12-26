@@ -2,6 +2,7 @@
 // line each, then one command's details (concept/agent-runtime.md). Each lists only what the
 // person's surface and role allow. The registry hands in its list, so this module needs no import
 // of it.
+import { firstSentence } from "../listed.ts";
 import Type, { IsObject } from "typebox";
 import { defineCommand, type Command, type Context } from "../command.ts";
 import { mayRun } from "../calls/command.ts";
@@ -10,7 +11,7 @@ import { CommandError } from "../errors.ts";
 import { RemoteCommand as CommandDetails } from "../hosts/catalog.ts";
 import { draft2020 } from "./json-schema.ts";
 import { browsableOn, connectionOf, credentialAllowsWrite, offersLoads } from "../surface.ts";
-import { componentHelp, firstSentence, opsShown, pointersShown } from "./describe-input.ts";
+import { componentHelp, opsShown, pointersShown } from "./describe-input.ts";
 
 export type HelpTopic = "query" | "apps" | "model" | "connect" | "monitor" | "access" | "guide";
 

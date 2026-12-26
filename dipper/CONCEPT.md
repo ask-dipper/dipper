@@ -50,7 +50,7 @@ Principles:
 - Clients choose which AI providers may handle their data, and can run Dipper on [keys of their own](concept/models-and-usage.md#providers-and-keys). Within those limits, people should be able to bring their own AI connection without giving the workspace their credentials ([Personal AI proposal](concept/personal-ai.md)).
 - No subagents.
 - Governed components.
-- Governed metrics. Results from functions are labeled Not governed.
+- Governed metrics. Results from functions are labeled Custom calculation.
 - Every metric and dimension is defined once, in the Cube model, so the same word means the same number on every surface.
 - Customer personal data is flagged and shown only to people with the `pii` scope and the AI models working for them.
 - Central core, per-client config.

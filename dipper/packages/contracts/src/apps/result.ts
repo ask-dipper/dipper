@@ -22,13 +22,21 @@ export type Dates = Static<typeof Dates>;
 
 const { rows: Rows, truncated: Truncated } = QueryResult.properties;
 
-/** The label on what a function or a script returned. Saved chats from 2026-12-25 and before say Analysis. */
-export const NOT_GOVERNED = "Not governed" as const;
-export const NotGoverned = Type.Enum([NOT_GOVERNED, "Analysis"]);
+/** The label on numbers that aren't governed. Chats saved before 2026-12-27 say Not governed or Analysis. */
+export const CUSTOM_CALCULATION = "Custom calculation" as const;
+export const CustomCalculation = Type.Enum([CUSTOM_CALCULATION, "Not governed", "Analysis"]);
 
 /** On rows that Python worked out or that came straight from the warehouse, wherever they are shown. */
 export const Ungoverned = Type.Object(
-  { warnings: Type.Array(Type.String()) },
+  {
+    how: Type.Optional(
+      Type.Array(Type.String(), {
+        description:
+          "How the numbers were worked out, a sentence for each calculation behind them.",
+      }),
+    ),
+    warnings: Type.Array(Type.String()),
+  },
   {
     additionalProperties: false,
     description:
@@ -36,6 +44,18 @@ export const Ungoverned = Type.Object(
   },
 );
 export type Ungoverned = Static<typeof Ungoverned>;
+
+/** One mark for everything a card shows, or undefined when all of it is governed. */
+export function marksOf(marks: readonly Ungoverned[]): Ungoverned | undefined {
+  if (marks.length === 0) {
+    return undefined;
+  }
+  const how = [...new Set(marks.flatMap((mark) => mark.how ?? []))];
+  return {
+    ...(how.length === 0 ? {} : { how }),
+    warnings: [...new Set(marks.flatMap(({ warnings }) => warnings))],
+  };
+}
 
 export const DatasetResult = Type.Object({
   columns: QueryResult.properties.columns,

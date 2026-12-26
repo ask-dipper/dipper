@@ -23,6 +23,7 @@ export {
   derivedProblems,
   functionParams,
   isUngoverned,
+  unexplained,
   prepareSql,
   readsDateRange,
   rewriteDerivedSql,
@@ -43,8 +44,9 @@ export {
   readsDataset,
 } from "./apps/reads.ts";
 export {
-  NOT_GOVERNED,
-  NotGoverned,
+  CUSTOM_CALCULATION,
+  CustomCalculation,
+  marksOf,
   Ungoverned,
   DatasetResult,
   DatasetSlice,
@@ -187,6 +189,7 @@ export {
   Dataset,
   type DerivedDataset,
   FunctionDataset,
+  How,
   PythonDataset,
   HIDDEN,
   HIDDEN_CODE,

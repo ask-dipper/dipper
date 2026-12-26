@@ -23,6 +23,7 @@ const run = (command: string, input: Json): ScriptedReply => ({
 
 const answer = run("answer.chart", {
   line: "Returns by outcome",
+  how: "Counts the returns that ended in each outcome.",
   chart: { type: "bar", x: "outcome", y: ["returns"] },
   source: {
     table: {

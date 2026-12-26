@@ -2,7 +2,6 @@
 // components apps use, a "..." menu in its top-right corner headed by the plain line describing its
 // query, and under it the "as of" time and a link to the published app it is from if any. The rows are the ones saved with the
 // conversation, so the card draws the same answer every time.
-import { UngovernedLabel } from "../components/ungoverned-label.tsx";
 import {
   ANSWER,
   custom,
@@ -10,6 +9,7 @@ import {
   readsDataset,
   type CustomComponent,
   type DataComponent,
+  type DatasetResult,
 } from "@dipper/core/browser";
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import type { AppApi } from "../api.ts";
@@ -57,6 +57,13 @@ function asTable(component: Drawable): DataComponent {
   return { type: "table", id: component.id, dataset: ANSWER, ...title };
 }
 
+/** The rows, marked when something worked them out. Older conversations kept no mark. */
+function markedResult({ analysis, result }: ShownAnswer): DatasetResult {
+  return analysis === undefined || result.ungoverned !== undefined
+    ? result
+    : { ...result, ungoverned: { warnings: result.note === null ? [] : [result.note] } };
+}
+
 interface AnswerCardProps {
   readonly answer: ShownAnswer;
   /** The call that made the answer, which names it to the server. */
@@ -82,7 +89,7 @@ function Drawn({ answer, callId, look }: AnswerCardProps & { look: Look }): Reac
       inputs: {},
       api: component === undefined ? NO_READS : readsOf(component, bundleShared),
       slotMap: theme.colors,
-      datasets: new Map([[ANSWER, { state: "loaded", value: answer.result }]]),
+      datasets: new Map([[ANSWER, { state: "loaded", value: markedResult(answer) }]]),
       weekStart,
       timezone,
       savedGrouping: answer.analysis?.grouping,
@@ -123,7 +130,6 @@ function Drawn({ answer, callId, look }: AnswerCardProps & { look: Look }): Reac
           />
         </div>
       </div>
-      {answer.analysis === undefined ? null : <UngovernedLabel note={answer.result.note} />}
       <Below answer={answer} timezone={timezone} png={png} />
     </section>
   );

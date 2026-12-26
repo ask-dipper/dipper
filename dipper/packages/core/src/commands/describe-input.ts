@@ -2,6 +2,7 @@
 // commands): the JSON Schema, made short where it would repeat. A command whose input is a list of
 // ops lists them by name until one op is asked for, and a part another command describes points
 // there. Only what is shown changes: the command still checks its input against its whole schema.
+import { firstSentence } from "../listed.ts";
 import Value from "typebox/value";
 import type { TSchema } from "typebox";
 import { Component, KINDS } from "@dipper/contracts";
@@ -11,12 +12,6 @@ import { SAME_AS } from "../strict.ts";
 import { isRecord } from "../json.ts";
 
 type Schema = Record<string, unknown>;
-
-/** The first sentence of a description. */
-export function firstSentence(text: string): string {
-  const end = text.indexOf(". ");
-  return end < 0 ? text : text.slice(0, end + 1);
-}
 
 /** The op a schema is for: its const op, or undefined when it names none. */
 function opName(schema: unknown): string | undefined {

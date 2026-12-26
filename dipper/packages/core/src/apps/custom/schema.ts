@@ -6,7 +6,7 @@ import {
   CustomFilePath,
   CustomReview,
   CustomTableSchema,
-  NOT_GOVERNED,
+  CUSTOM_CALCULATION,
 } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import { strict } from "../../strict.ts";
@@ -66,7 +66,7 @@ export type CustomBundleResult = Static<typeof CustomBundleResult>;
 /** The result returned by app.python.run (concept/custom-apps.md). */
 export const CustomPythonResult = Type.Object(
   {
-    label: Type.Literal(NOT_GOVERNED),
+    label: Type.Literal(CUSTOM_CALCULATION),
     function: Type.String(),
     draft: Type.Boolean(),
     output: Type.Unknown(),

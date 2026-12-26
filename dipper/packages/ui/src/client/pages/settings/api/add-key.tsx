@@ -1,6 +1,6 @@
 // The one button that adds a key for another tool. It asks what the key is for first, since a key
 // saved for one thing can never do another (concept/settings.md#workspace).
-import { CommandEmpty } from "cmdk";
+import { CommandEmpty, useCommandState } from "cmdk";
 import { PlusIcon } from "lucide-react";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "../../../../vendor/shadcn/button.tsx";
@@ -39,9 +39,11 @@ const USES: readonly Use[] = [
   },
 ];
 
-interface AddKeyProps {
-  /** The sources a key for loading can be added for. */
+export interface AddKeyProps {
+  /** The library's sources a key for loading can be added for. */
   readonly sources: readonly NewSource[];
+  /** Asks the chat for a connector the library lacks. Left out for someone who can't build one. */
+  readonly onBuild: ((tool: string) => void) | undefined;
   /** Whether this person can save a key for functions. */
   readonly functions: boolean;
   readonly buttonRef: RefObject<HTMLButtonElement | null>;
@@ -53,14 +55,14 @@ interface AddKeyProps {
 }
 
 export function AddKey(props: AddKeyProps): ReactNode {
-  const { sources, functions, buttonRef, onSource, taken, onSave } = props;
+  const { sources, onBuild, functions, buttonRef, onSource, taken, onSave } = props;
   const [does, setDoes] = useState<Does>();
-  if (sources.length === 0 && !functions) {
+  if (sources.length === 0 && onBuild === undefined && !functions) {
     return null;
   }
   return (
     <>
-      <AddKeyButton {...{ sources, functions, buttonRef, onSource }} onApi={setDoes} />
+      <AddKeyButton {...{ sources, onBuild, functions, buttonRef, onSource }} onApi={setDoes} />
       {does === undefined ? null : (
         <ApiDialog
           saved={undefined}
@@ -82,7 +84,7 @@ interface AddKeyButtonProps extends Omit<AddKeyProps, "taken" | "onSave"> {
 }
 
 function AddKeyButton(props: AddKeyButtonProps): ReactNode {
-  const { sources, functions, buttonRef, onSource, onApi } = props;
+  const { sources, onBuild, functions, buttonRef, onSource, onApi } = props;
   const [open, setOpen] = useState(false);
   // The form that opens takes the focus, so the closing list mustn't take it back.
   const leaving = useRef(false);
@@ -116,6 +118,13 @@ function AddKeyButton(props: AddKeyButtonProps): ReactNode {
             leave();
             onSource(source);
           }}
+          onBuild={
+            onBuild &&
+            ((tool) => {
+              leave();
+              onBuild(tool);
+            })
+          }
           onApi={(does) => {
             leave();
             onApi(does);
@@ -128,14 +137,15 @@ function AddKeyButton(props: AddKeyButtonProps): ReactNode {
 
 /** What the key is for, and for one that loads data, which source. */
 function Choices(props: Omit<AddKeyButtonProps, "buttonRef">): ReactNode {
-  const { sources, functions, onSource, onApi } = props;
+  const { sources, onBuild, functions, onSource, onApi } = props;
   const [picking, setPicking] = useState(false);
   if (picking) {
-    return <Sources sources={sources} onPick={onSource} />;
+    return <Sources {...{ sources, onBuild }} onPick={onSource} />;
   }
+  const loads = sources.length > 0 || onBuild !== undefined;
   return (
     <Uses
-      uses={USES.filter(({ value }) => (value === "loads" ? sources.length > 0 : functions))}
+      uses={USES.filter(({ value }) => (value === "loads" ? loads : functions))}
       onPick={(use) => {
         if (use === "loads") {
           setPicking(true);
@@ -175,19 +185,34 @@ function Uses({ uses, onPick }: UsesProps): ReactNode {
   );
 }
 
-interface SourcesProps {
-  readonly sources: readonly NewSource[];
+interface SourcesProps extends Pick<AddKeyProps, "sources" | "onBuild"> {
   readonly onPick: (source: NewSource) => void;
 }
 
-/** The sources a key can be added for, to search and pick from. */
-function Sources({ sources, onPick }: SourcesProps): ReactNode {
+/** The library's connectors to search and pick from, and a way to have one built. */
+function Sources({ sources, onBuild, onPick }: SourcesProps): ReactNode {
+  const [typed, setTyped] = useState("");
   return (
-    <Command label="Sources">
-      <CommandInput autoFocus placeholder="Search sources" className="text-body" />
+    <Command label="Connectors">
+      <CommandInput
+        autoFocus
+        placeholder="Search connectors"
+        className="text-body"
+        value={typed}
+        onValueChange={setTyped}
+      />
+      <div className="px-3.5 pt-3 pb-1">
+        <p className="text-label font-medium text-fg-2">Ready-made connectors</p>
+        <p className="text-caption text-pretty text-fg-3">
+          Kept up to date by Dipper. Just add your key.
+        </p>
+      </div>
       <CommandList className="p-1.5">
         <CommandEmpty className="px-3 py-5 text-center text-label text-pretty text-fg-3">
-          No source by that name. Ask Dipper in chat to build a pipe for it.
+          {sources.length === 0
+            ? "Every ready-made connector has a key already."
+            : "No ready-made connector by that name."}
+          {onBuild === undefined ? " A developer can build one in chat." : null}
         </CommandEmpty>
         {sources.map((each) => (
           <CommandItem
@@ -203,6 +228,44 @@ function Sources({ sources, onPick }: SourcesProps): ReactNode {
           </CommandItem>
         ))}
       </CommandList>
+      {onBuild === undefined ? null : <BuildOne typed={typed.trim()} onBuild={onBuild} />}
     </Command>
+  );
+}
+
+interface BuildOneProps {
+  readonly typed: string;
+  readonly onBuild: (tool: string) => void;
+}
+
+/** Has a connector built in chat, for the tool searched for when no ready-made one matches. */
+function BuildOne({ typed, onBuild }: BuildOneProps): ReactNode {
+  const tool = useCommandState(({ filtered }) => filtered.count) === 0 ? typed : "";
+  return (
+    <div className="border-t p-1.5">
+      <button
+        type="button"
+        className="flex w-full items-center gap-2.5 rounded-control px-2 py-1.5 text-left transition-colors hover:bg-hover"
+        onKeyDown={(event) => {
+          // The list would take Enter for the connector it has marked.
+          if (event.key === "Enter") {
+            event.stopPropagation();
+          }
+        }}
+        onClick={() => {
+          onBuild(tool);
+        }}
+      >
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-control bg-sunken text-fg-2">
+          <PlusIcon aria-hidden="true" className="size-4" />
+        </span>
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-body font-medium text-foreground">
+            {tool === "" ? "Add a custom connector" : `Build one for ${tool}`}
+          </span>
+          <span className="text-caption text-fg-3">Dipper builds it with you in chat.</span>
+        </span>
+      </button>
+    </div>
   );
 }

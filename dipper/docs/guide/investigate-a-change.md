@@ -10,9 +10,10 @@ Orders jumped on Friday. Was that a real change or an ordinary busy day? Dipper
 can run the statistics for you: whether a day sits outside its usual range,
 whether a trend is real, and which channels or products moved the total.
 
-These results carry a **Not governed** label. A metric is a number your team has
+These results carry a **Custom calculation** label. A metric is a number your team has
 defined and checks. These are calculations Dipper ran for this one question.
-The label tells you which you’re reading.
+The label tells you which you’re reading. On a chart or a table it shows when you
+hover over the card, and it opens to one sentence on how the numbers were worked out.
 
 **Who can do this:** Anyone who can read the numbers can ask Dipper to investigate them, in
 workspaces where the code sandbox is set up.
@@ -103,7 +104,7 @@ To keep watching the finding, put one of these on a dashboard:
 - **A chart of a defined metric.** Ask for one, then [add it to an app](build-an-app.md).
 - **The calculation itself.** If you can edit the dashboard, ask “Save that as a
   function and add it to the Sales dashboard.” It runs again on the dashboard’s own data and
-  follows its filters. The card keeps its **Not governed** label. A developer or an
+  follows its filters. The card keeps its **Custom calculation** label. A developer or an
   admin publishes the function before the dashboard can be published.
 
 ## Troubleshooting

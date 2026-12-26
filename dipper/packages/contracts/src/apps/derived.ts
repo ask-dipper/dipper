@@ -169,6 +169,20 @@ export function isUngoverned(datasets: Datasets, name: string): boolean {
   return false;
 }
 
+/**
+ * The Python and warehouse datasets behind this one that no `how` explains. A dataset's own sentence
+ * covers the ones it reads.
+ */
+export function unexplained(datasets: Datasets, name: string): string[] {
+  const dataset = datasetAt(datasets, name);
+  if (dataset === undefined || !isDerived(dataset) || dataset.how !== undefined) {
+    return [];
+  }
+  return dataset.source === "derived"
+    ? [...new Set(upstreamsOf(datasets, name).flatMap((above) => unexplained(datasets, above)))]
+    : [name];
+}
+
 /** Whether a dataset's dates come from a date input: its own dateRange, or one it reads through. */
 export function readsDateRange(datasets: Datasets, name: string): boolean {
   for (const [, dataset] of walkDatasets(datasets, name)) {

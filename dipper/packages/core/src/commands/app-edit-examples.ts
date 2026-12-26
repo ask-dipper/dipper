@@ -256,6 +256,7 @@ export const DATASET_EXAMPLES: Readonly<Record<string, AppEditExample>> = {
       function: "builtins.stats.trend",
       tables: { data: "by_week" },
       params: { value: "orders.net_revenue", time: "orders.ordered_at.week" },
+      how: "Fits a straight line through weekly net revenue to show how much it rises or falls each week.",
     },
   }),
 };

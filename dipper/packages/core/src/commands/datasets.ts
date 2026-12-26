@@ -197,7 +197,7 @@ async function openExport(
   const pieces = await openDatasetCsv(read.context, request);
   return {
     // Whoever opens the file later still sees that its numbers aren't governed.
-    filename: `${input.app}-${dataset}${isUngoverned(app.datasets ?? {}, dataset) ? "-not-governed" : ""}.csv`,
+    filename: `${input.app}-${dataset}${isUngoverned(app.datasets ?? {}, dataset) ? "-custom-calculation" : ""}.csv`,
     pieces,
     get asOf() {
       return read.asOf;

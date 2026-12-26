@@ -4,7 +4,7 @@ import { describe, expect, it } from "bun:test";
 import { FunctionCard } from "./function-card.tsx";
 
 const RESULT: FunctionResult = {
-  label: "Not governed",
+  label: "Custom calculation",
   function: "workspace.pause_ads",
   warnings: [],
   values: {},

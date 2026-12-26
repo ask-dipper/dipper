@@ -2,6 +2,7 @@
 // failure as its message, so one component's problem doesn't stop the others.
 import {
   levelCells,
+  marksOf,
   series,
   settledLevels,
   type Ungoverned,
@@ -31,9 +32,7 @@ export async function ungovernedOf(
 ): Promise<Ungoverned | undefined> {
   const loaded = await Promise.all([...new Set(names)].map(load));
   const marks = loaded.flatMap((each) => ("result" in each ? (each.result.ungoverned ?? []) : []));
-  return marks.length === 0
-    ? undefined
-    : { warnings: [...new Set(marks.flatMap(({ warnings }) => warnings))] };
+  return marksOf(marks);
 }
 
 /** What the component's lines, scales and highlights are drawn with, from the data they read. */
