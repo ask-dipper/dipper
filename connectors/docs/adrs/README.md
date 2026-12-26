@@ -60,8 +60,8 @@ rules for implementing those choices.
 | 0047 | [Describe each settings file a person fills in](0047-describe-each-settings-file-a-person-fills-in.md) | Accepted; amended by 0048 |
 | 0048 | [Publish the shape of each source's block in client.yaml](0048-publish-the-shape-of-each-source-block.md) | Accepted; extended by 0067 |
 | 0049 | [Run a client's own pipes from its repository](0049-run-a-clients-own-pipes-from-its-repository.md) | Accepted; extended by 0050, 0051 and 0108; amended by 0061 |
-| 0050 | [Load a client's published pipes on a schedule](0050-load-a-clients-published-pipes-on-a-schedule.md) | Accepted; amended by 0112 |
-| 0051 | [Run a pipe's Python in a process of its own](0051-run-a-pipes-python-in-a-process-of-its-own.md) | Accepted; extended by 0092 and 0108; amended by 0112 |
+| 0050 | [Load a client's published pipes on a schedule](0050-load-a-clients-published-pipes-on-a-schedule.md) | Accepted; amended by 0113 |
+| 0051 | [Run a pipe's Python in a process of its own](0051-run-a-pipes-python-in-a-process-of-its-own.md) | Accepted; extended by 0092 and 0108; amended by 0113 |
 | 0052 | [Keep a client's dbt project in `transform/`](0052-keep-a-clients-dbt-project-in-transform.md) | Accepted |
 | 0053 | [Name each load's dataset on its job](0053-name-each-loads-dataset-on-its-job.md) | Accepted |
 | 0054 | [Run a check beside a load where the warehouse allows](0054-run-a-check-beside-a-load-where-the-warehouse-allows.md) | Superseded by 0057 |
@@ -122,7 +122,7 @@ rules for implementing those choices.
 | 0109 | [Leave sending data out to Dipper](0109-leave-sending-data-out-to-dipper.md) | Accepted |
 | 0110 | [Build on DuckDB 2 and read the bucket directly](0110-build-on-duckdb-2-and-read-the-bucket-directly.md) | Accepted under the owner's request of 2026-12-26 to make builds on a bucket faster |
 | 0111 | [Check a draft beside failed tests it does not read](0111-check-a-draft-beside-failed-tests-it-does-not-read.md) | Accepted |
-| 0112 | [Load a client's pipes by day](0113-load-a-clients-pipes-by-day.md) | Accepted on 2026-12-26 by the owner |
+| 0113 | [Load a client's pipes by day](0113-load-a-clients-pipes-by-day.md) | Accepted on 2026-12-26 by the owner |
 
 ## Convention
 

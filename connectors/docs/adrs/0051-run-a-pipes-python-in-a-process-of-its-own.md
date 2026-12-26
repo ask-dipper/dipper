@@ -10,7 +10,7 @@ running the code inside Dagster or waiting for a container per run. Extends
 Python resources until a later record allowed them. Extended on 2026-12-13 by
 [0092](0092-restrict-system-calls-in-python-pipe-processes.md), which
 requires a kernel filter before the child can receive code. Amended on
-2026-12-26 by [0112](0113-load-a-clients-pipes-by-day.md): the function takes
+2026-12-26 by [0113](0113-load-a-clients-pipes-by-day.md): the function takes
 `since` and `until`, the days to read.
 
 ## Context

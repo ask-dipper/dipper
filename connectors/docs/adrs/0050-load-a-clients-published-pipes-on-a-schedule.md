@@ -7,7 +7,7 @@ Date: 2026-11-21
 Accepted on 2026-11-21: the owner asked for scheduled loads of published
 pipes, the next step [0049](0049-run-a-clients-own-pipes-from-its-repository.md)
 names. Extends 0049. Amended on 2026-12-26 by
-[0112](0113-load-a-clients-pipes-by-day.md): pipes load by day, keep no
+[0113](0113-load-a-clients-pipes-by-day.md): pipes load by day, keep no
 cursor and publish coverage, and definitions read the pipe's file.
 
 ## Context
