@@ -12,15 +12,15 @@ Commerce and Contacts APIs on ``api.squarespace.com``.
   fulfilled or refunded later lands once, at its latest state. The merge
   replaces the record's nested rows. A list of orders leaves out those whose
   payment is pending, failed or partly paid unless asked for each payment
-  state, so it is asked for all of them.
+  state, so it is asked for all of them, in two lists.
 * The rest (``squarespace.snapshots``) are read in full and replaced by each
   load, so a record Squarespace no longer has leaves raw.
 
 Every list but the discounts pages by cursor (``squarespace.paging``), which
-also finds the products their pages skip. Discounts page by offset, oldest
-first, so one created during the read shifts no page. The bounds are
-documented only as "after" and "before", so the window starts a second early;
-merge makes the overlap harmless.
+also finds the products their pages skip and the orders a cursor can't list.
+Discounts page by offset, oldest first, so one created during the read shifts
+no page. The bounds are documented only as "after" and "before", so the window
+starts a second early; merge makes the overlap harmless.
 
 Squarespace allows 300 requests a minute, then answers 429 for a minute.
 The lists are read one after another, and the retries wait 75 seconds in
@@ -29,7 +29,7 @@ all, which outlasts that minute.
 
 from collections.abc import Callable, Mapping
 from dataclasses import replace
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import cast
 
 from dlt.extract.source import DltSource
@@ -43,8 +43,14 @@ from analytics_ingestion.kit.http import MINUTE_BACKOFF, retrying_session
 from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.rest import Row, TableSpec, resource
 from analytics_ingestion.kit.settings_file import text_value
-from analytics_ingestion.kit.windowed import WindowedSource, utc_text
-from analytics_ingestion.squarespace.paging import CursorPages, ProductPages
+from analytics_ingestion.kit.windowed import WindowedSource
+from analytics_ingestion.squarespace.paging import (
+    PAGED_STATES,
+    CursorPages,
+    OrderPages,
+    ProductPages,
+    changed_in,
+)
 from analytics_ingestion.squarespace.sales import ORDERS, TRANSACTIONS
 from analytics_ingestion.squarespace.settings import SETTINGS
 from analytics_ingestion.squarespace.snapshots import (
@@ -60,18 +66,6 @@ BASE_URL = "https://api.squarespace.com/"
 USER_AGENT = "Dipper Connectors"
 # The largest page of contacts and of discounts; the other lists take none.
 PAGE_SIZE = 1000
-PAD = timedelta(seconds=1)
-# Every payment state the order list can page with. Squarespace documents
-# REFUND_PENDING, REFUND_FAILED and PARTIALLY_PAID too, but its cursor can't hold
-# them: asked for any of those, a live site refused its own second page.
-PAYMENT_STATES = (
-    "NOT_CHARGED",
-    "AUTHORIZED",
-    "PAID",
-    "REFUNDED",
-    "PENDING",
-    "FAILED",
-)
 
 SPECS = (ORDERS, TRANSACTIONS, *SNAPSHOTS)
 # The manifest: what this source can load, for any orchestrator.
@@ -100,11 +94,12 @@ def _resource(spec: TableSpec, start: datetime, end: datetime) -> EndpointResour
     params: dict[str, object] = {}
     shape: Callable[[object], Row] | None = None
     if spec.window is not None:
-        params["modifiedAfter"] = utc_text(start - PAD, ".0Z")
-        params["modifiedBefore"] = utc_text(end, ".0Z")
+        params.update(changed_in(start, end, PAGED_STATES if spec is ORDERS else ()))
     if spec is ORDERS:
-        params["paymentStates"] = ",".join(PAYMENT_STATES)
-    elif spec is TRANSACTIONS:
+        return _once_each(replace(spec, paginator=OrderPages(start, end)), params)
+    if spec is PRODUCTS:
+        return _once_each(replace(spec, paginator=ProductPages()), params)
+    if spec is TRANSACTIONS:
         shape = _transaction
     elif spec is CONTACTS:
         params["pageSize"] = PAGE_SIZE
@@ -117,12 +112,15 @@ def _resource(spec: TableSpec, start: datetime, end: datetime) -> EndpointResour
                 limit=PAGE_SIZE, total_path=None, has_more_path="hasNextPage"
             ),
         )
-    elif spec is PRODUCTS:
-        built = resource(replace(spec, paginator=ProductPages()), params)
-        steps = built.get("processing_steps") or []
-        built["processing_steps"] = [*steps, {"filter": _first_seen()}]
-        return built
     return resource(spec, params, shape)
+
+
+def _once_each(spec: TableSpec, params: Mapping[str, object]) -> EndpointResource:
+    """``spec``'s resource when its pages can repeat a record."""
+    built = resource(spec, params)
+    steps = built.get("processing_steps") or []
+    built["processing_steps"] = [*steps, {"filter": _first_seen()}]
+    return built
 
 
 def _first_seen() -> Callable[[Row], bool]:
