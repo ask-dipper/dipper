@@ -240,7 +240,10 @@ export function EditDraftView({ preview }: { preview: CubeEditPreviewResult }): 
         ))}
       </ul>
       {numbers.map((each) => (
-        <ChangedNumbers key={`${each.cube} ${each.change} ${each.segment ?? ""}`} numbers={each} />
+        <ChangedNumbers
+          key={`${each.cube} ${each.change} ${each.segment ?? each.metrics.join(",")}`}
+          numbers={each}
+        />
       ))}
       {noNumbers.length === 0 ? null : (
         <section className="flex flex-col gap-1">

@@ -88,6 +88,12 @@ interface Named {
   readonly name: string;
 }
 
+/** Both {products.cost} (a member) and {products}.cost (a raw column) read products. */
+function readsCube(names: readonly string[]): (sql: string) => boolean {
+  const prefix = cubePrefixPattern(names);
+  return (sql) => prefix.test(sql.replace(/\{(\w+)\}\./g, "$1."));
+}
+
 /** Every member of the model as drafted whose own SQL reads what changes, and theirs in turn. */
 function reachedFrom(model: readonly ModelCube[], { cubes, members }: Seeds): Seeds {
   const wholes = new Set(cubes);
@@ -117,13 +123,13 @@ function reachedFrom(model: readonly ModelCube[], { cubes, members }: Seeds): Se
     for (const { cube } of targets.filter(isDate)) {
       wholes.add(cube.name);
     }
-    const inWhole = wholes.size === 0 ? undefined : cubePrefixPattern([...wholes]);
+    const inWhole = wholes.size === 0 ? undefined : readsCube([...wholes]);
     const readsOne = (each: Named): boolean => targets.some((target) => reads(each, target));
     const found = all.filter(
       (each) =>
         !reached.has(each.name) &&
         (wholes.has(each.cube.name) ||
-          sqlOf(each.member).some((sql) => inWhole?.test(sql) === true) ||
+          (inWhole !== undefined && sqlOf(each.member).some(inWhole)) ||
           readsOne(each)),
     );
     if (found.length === 0) {
@@ -150,10 +156,10 @@ function throughJoins({ before, after }: CubePair): string[] {
   if (names.length === 0 || after === undefined) {
     return [];
   }
-  const joined = cubePrefixPattern(names);
+  const joined = readsCube(names);
   const { cube } = after;
   return LISTS.flatMap(([list]) => cube[list] ?? [])
-    .filter((member) => sqlOf(member).some((sql) => joined.test(sql)))
+    .filter((member) => sqlOf(member).some(joined))
     .map(({ name }) => `${cube.name}.${name}`);
 }
 
@@ -171,7 +177,7 @@ function countedBy(cube: ModelCube | undefined, measures: Diff | undefined): str
   if (cube === undefined) {
     return [];
   }
-  const touched = new Set([...(measures?.changed ?? []), ...(measures?.added ?? [])]);
+  const touched = new Set([...(measures?.recalculated ?? []), ...(measures?.added ?? [])]);
   const rank = ({ name, type }: ModelMember): number =>
     (touched.has(name) ? 2 : 0) + (type === "count" ? 0 : 1);
   return (cube.measures ?? [])
@@ -187,8 +193,9 @@ function ownMoves(pair: CubePair): Move[] {
   const measures = diffs.find(({ list }) => list === "measures");
   const segments = diffs.find(({ list }) => list === "segments");
   return (["changed", "added", "removed"] as const).flatMap((change): Move[] => {
-    const metrics = full(cube, measures?.[change] ?? []);
-    const filters = full(cube, segments?.[change] ?? []);
+    const key = change === "changed" ? "recalculated" : change;
+    const metrics = full(cube, measures?.[key] ?? []);
+    const filters = full(cube, segments?.[key] ?? []);
     const side = change === "removed" ? pair.before : pair.after;
     const by = filters.length === 0 ? [] : countedBy(side?.cube, measures);
     return [
@@ -257,8 +264,8 @@ function bounded(moves: readonly Move[]): Moves {
 /** Each member the draft changes, adds, or removes itself. */
 function ownMemberNames(pairs: readonly CubePair[]): string[] {
   return pairs.flatMap((pair) =>
-    pair.diffs.flatMap(({ changed, added, removed }) =>
-      full(cubeOf(pair), [...changed, ...added, ...removed]),
+    pair.diffs.flatMap(({ recalculated, added, removed }) =>
+      full(cubeOf(pair), [...recalculated, ...added, ...removed]),
     ),
   );
 }
@@ -274,9 +281,20 @@ function membersWithout(pair: CubePair): string[] {
       retitled.filter((name) => !changed.includes(name)),
     ),
   );
+  const details = diffs.flatMap(({ changed, recalculated }) =>
+    full(
+      cube,
+      changed.filter((name) => !recalculated.includes(name)),
+    ),
+  );
   const reasons: string[] = [];
+  if (details.length > 0) {
+    reasons.push(
+      `Only the wording, format, metadata, or visibility changed for ${named(details)}. The calculation stayed the same.`,
+    );
+  }
   if (dimensions !== undefined) {
-    const changed = full(cube, [...dimensions.changed, ...dimensions.added]);
+    const changed = full(cube, [...dimensions.recalculated, ...dimensions.added]);
     if (changed.length > 0) {
       const what = changed.length === 1 ? "is a dimension" : "are dimensions";
       reasons.push(
@@ -346,7 +364,9 @@ export function movesOf(
   const reached = reachedFrom(next, {
     cubes: new Set(pairs.filter(whole).map(cubeOf)),
     members: new Set([
-      ...pairs.flatMap((pair) => pair.diffs.flatMap(({ changed }) => full(cubeOf(pair), changed))),
+      ...pairs.flatMap((pair) =>
+        pair.diffs.flatMap(({ recalculated }) => full(cubeOf(pair), recalculated)),
+      ),
       ...pairs.flatMap(throughJoins),
     ]),
   });

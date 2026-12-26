@@ -4,7 +4,8 @@
 // groups can't query. What has no numbers is said, with why.
 import { policyNamesOf } from "../access/access.ts";
 import type { Context } from "../command.ts";
-import { loadMembers, type CubeConnection, type Members } from "../cube/client.ts";
+import { cubeCouldNotRun, loadMembers, type CubeConnection, type Members } from "../cube/client.ts";
+import type { QueryResult } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { previewNumbers, type Numbers } from "../metrics/preview.ts";
 import { withSavedDraft } from "../model/cube-draft.ts";
@@ -20,26 +21,25 @@ interface Version {
   readonly visible: Members;
 }
 
-type Ran = Partial<Pick<Numbers, "days" | "months">> & {
-  readonly shown: ChangedNumbers["before"];
-  readonly why?: string;
-};
+interface Reading {
+  readonly version: Version;
+  readonly value: Numbers | CommandError;
+}
 
-/** The numbers in this version of the model, or why Cube has none. */
-async function run(context: Context, move: Move, { side, words, cube }: Version): Promise<Ran> {
+/** Keep a query failure separate from an empty result and from a member that didn't exist. */
+async function run(context: Context, move: Move, version: Version): Promise<Reading> {
   const { metrics, segment, dates } = move;
   try {
-    const { total, byMonth, ...periods } = await previewNumbers(
+    const value = await previewNumbers(
       context,
-      cube,
+      version.cube,
       { metrics, ...(segment === undefined ? {} : { segments: [segment] }) },
-      dates[side],
+      dates[version.side],
     );
-    return { ...periods, shown: total && { total, byMonth } };
+    return { version, value };
   } catch (error) {
     if (error instanceof CommandError) {
-      const what = [...(segment === undefined ? [] : [segment]), ...metrics].join(", ");
-      return { shown: null, why: `Cube couldn't run ${what} ${words}. ${error.message}` };
+      return { version, value: error };
     }
     throw error;
   }
@@ -85,33 +85,94 @@ function seenOf(move: Move, versions: readonly Version[]): { seen?: Move; withou
 const NOTHING_MOVES =
   "No metric or segment calculation changed, so there are no numbers to compare.";
 
-/** One move as the preview tells it, or only why it has no numbers. */
-async function toldOf(
+interface Report {
+  readonly numbers: ChangedNumbers[];
+  readonly without: string[];
+  /** Bound the work of isolating a failed query across the whole preview. */
+  retries: number;
+}
+
+/** Only split a query Cube rejected. Timeouts and connection failures affect every metric. */
+function rejected({ value }: Reading): boolean {
+  return (
+    value instanceof CommandError && (cubeCouldNotRun(value) || value.code === "invalid_input")
+  );
+}
+
+/** Keep the date column and this metric from the side that already succeeded. */
+function single(reading: Reading, metrics: string[], name: string): Reading {
+  const { version, value } = reading;
+  if (value instanceof CommandError) {
+    return reading;
+  }
+  const keep = (column: string) => column === name || !metrics.includes(column);
+  const select = (result: QueryResult | null): QueryResult | null =>
+    result && {
+      ...result,
+      columns: result.columns.filter((column) => keep(column.name)),
+      rows: result.rows.map((row) =>
+        Object.fromEntries(Object.entries(row).filter(([column]) => keep(column))),
+      ),
+    };
+  return {
+    version,
+    value: { ...value, total: select(value.total), byMonth: select(value.byMonth) },
+  };
+}
+
+/** Report any successful side even when the other could not run. */
+function record(report: Report, move: Move, readings: Reading[]): void {
+  const { dates: _dates, ...named } = move;
+  const shown: ChangedNumbers = { ...named, before: null, after: null };
+  for (const { version, value } of readings) {
+    if (value instanceof CommandError) {
+      const what = [move.segment, ...move.metrics].filter((name) => name !== undefined).join(", ");
+      report.without.push(`Cube couldn't run ${what} ${version.words}. ${value.message}`);
+    } else if (value.total !== null) {
+      const { total, byMonth, ...periods } = value;
+      shown[version.side] = { total, byMonth };
+      Object.assign(shown, periods);
+    }
+  }
+  if (shown.before !== null || shown.after !== null) {
+    report.numbers.push(shown);
+  }
+}
+
+/** Retry just the failed side, one metric at a time. No retry can add an unapproved member. */
+async function compare(
   context: Context,
   move: Move,
-  versions: readonly Version[],
-): Promise<{ told?: ChangedNumbers; without: string[] }> {
+  versions: Version[],
+  report: Report,
+): Promise<void> {
   const { seen, without } = seenOf(move, versions);
+  report.without.push(...without);
   if (seen === undefined) {
-    return { without };
+    return;
   }
-  const shown: Pick<ChangedNumbers, "before" | "after"> = { before: null, after: null };
-  let periods: Pick<ChangedNumbers, "days" | "months"> = {};
+  const batch: Reading[] = [];
   for (const version of versions) {
-    const { shown: result, why, ...span } = await run(context, seen, version);
-    if (why !== undefined) {
-      without.push(why);
-    }
-    if (result !== null) {
-      shown[version.side] = result;
-      periods = span;
-    }
+    batch.push(await run(context, seen, version));
   }
-  if (shown.before === null && shown.after === null) {
-    return { without };
+  const { metrics } = seen;
+  if (metrics.length === 1 || !batch.some(rejected) || metrics.length > report.retries) {
+    record(report, seen, batch);
+    return;
   }
-  const { dates: _dates, ...named } = seen;
-  return { told: { ...named, ...periods, ...shown }, without };
+  report.retries -= metrics.length;
+  for (const name of metrics) {
+    const one = { ...seen, metrics: [name] };
+    const results: Reading[] = [];
+    for (const reading of batch) {
+      results.push(
+        rejected(reading)
+          ? await run(context, one, reading.version)
+          : single(reading, metrics, name),
+      );
+    }
+    record(report, one, results);
+  }
 }
 
 /** What Cube has for each move, one after another, so it is asked for one cube's numbers at a time. */
@@ -132,16 +193,11 @@ async function ranMoves(
   const now = await versionOf("before", context.cube, "as published");
   return withSavedDraft(context, [plan], async (cube) => {
     const drafted = await versionOf("after", cube, "as drafted");
-    const numbers: ChangedNumbers[] = [];
-    const without: string[] = [];
+    const report: Report = { numbers: [], without: [], retries: 12 };
     for (const move of moves) {
-      const ran = await toldOf(context, move, versionsOf(move, now, drafted));
-      if (ran.told !== undefined) {
-        numbers.push(ran.told);
-      }
-      without.push(...ran.without);
+      await compare(context, move, versionsOf(move, now, drafted), report);
     }
-    return { numbers, without };
+    return report;
   });
 }
 

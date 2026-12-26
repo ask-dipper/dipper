@@ -33,7 +33,7 @@ function visible(now: readonly string[], drafted: readonly string[]): void {
 }
 
 /** Cube answers each check of a member, then these numbers in order: as drafted, then as it is now. */
-function answers(numbers: readonly number[]): void {
+function answers(numbers: readonly (number | undefined)[]): void {
   const left = [...numbers];
   fake.replies.push(
     ...Array.from({ length: 30 }, () => (query: unknown) => {
@@ -59,15 +59,15 @@ function parsedQuery(query: unknown): { measures: string[]; limit: number | unde
   return { measures, limit };
 }
 
-async function previewOf(edits: readonly (readonly [string, string])[]) {
+async function previewOf(edits: readonly (readonly [string, string])[], cube = "orders") {
   resultOf(
     await runCommand(
       "cube.edit",
-      { cube: "orders", edits: edits.map(([old, next]) => ({ old, new: next })) },
+      { cube, edits: edits.map(([old, next]) => ({ old, new: next })) },
       who,
     ),
   );
-  const outcome = await runCommand("draft.preview", { kind: "cube.edit", name: "orders" }, who);
+  const outcome = await runCommand("draft.preview", { kind: "cube.edit", name: cube }, who);
   return Value.Parse(CubeEditPreviewResult, resultOf(outcome));
 }
 
@@ -159,6 +159,40 @@ it("shows every metric a change to what the cube reads may move", async () => {
   ]);
   // The cost is absent from the caller's member list.
   expect(preview.noNumbers.join(" ")).toContain("You can't query orders.cogs");
+});
+
+async function joinedCost(): Promise<void> {
+  const text = ORDERS.replace("sql: cost", 'sql: "{products}.cost"');
+  await writeFile(join(repoDir, FILE), text);
+  await commitAll(repoDir, "Read cost from the products table");
+  visible(["count", "cogs"], ["count", "cogs"]);
+  answers([5, 9]);
+}
+
+it("follows a raw column of a joined cube when its table changes", async () => {
+  await joinedCost();
+  const preview = await previewOf([["dim_products", "dim_products_v2"]], "products");
+  expect(preview.numbers).toMatchObject([
+    {
+      change: "reached",
+      metrics: ["orders.cogs"],
+      before: total("cogs", 9),
+      after: total("cogs", 5),
+    },
+  ]);
+});
+
+it("follows a raw column of a joined cube when the join changes", async () => {
+  await joinedCost();
+  const preview = await previewOf([["many_to_one", "one_to_one"]]);
+  expect(preview.numbers).toMatchObject([
+    {
+      change: "reached",
+      metrics: ["orders.cogs"],
+      before: total("cogs", 9),
+      after: total("cogs", 5),
+    },
+  ]);
 });
 
 it("shows a metric that reads a changed one, and leaves out one that doesn't", async () => {
@@ -260,6 +294,42 @@ it("says why a dimension, a title, and who sees the cube have no numbers", async
   expect(why).toContain("who can see orders");
 });
 
+it("does not recalculate the cube when only its date description changes", async () => {
+  const dated = ORDERS.replace("    joins:", "    meta: { date: placed }\n    joins:").replace(
+    "    dimensions:\n",
+    "    dimensions:\n      - name: placed\n        description: Placed\n        type: time\n        sql: placed_at\n",
+  );
+  await writeFile(join(repoDir, FILE), dated);
+  await commitAll(repoDir, "Set the date");
+  visible(["count"], ["count"]);
+  for (const list of [fake.members, fake.draftMembers]) {
+    list.get("everyone")?.push({ name: "orders.placed", kind: "dimension", type: "time" });
+  }
+  answers([2, 2, 2, 2]);
+  const preview = await previewOf([["description: Placed", "description: Date placed"]]);
+  expect(preview.numbers).toEqual([]);
+  expect(preview.noNumbers.join(" ")).toContain("orders.placed");
+  expect(preview.noNumbers.join(" ")).not.toContain("new values");
+  expect(fake.queries).toMatchObject([{ limit: 1 }]);
+});
+
+it("does not rerun a metric or its readers when only its description changes", async () => {
+  const text = ORDERS.replace(
+    "    dimensions:\n",
+    '      - name: doubled\n        sql: "{count} * 2"\n        type: number\n    dimensions:\n',
+  );
+  await writeFile(join(repoDir, FILE), text);
+  await commitAll(repoDir, "Add doubled");
+  visible(["count", "doubled"], ["count", "doubled"]);
+  answers([10, 10, 20, 20]);
+  const preview = await previewOf([
+    ["Orders placed, less those", "Orders placed, excluding those"],
+  ]);
+  expect(preview.numbers).toEqual([]);
+  expect(preview.noNumbers.join(" ")).toContain("orders.count");
+  expect(fake.queries).toMatchObject([{ limit: 1 }]);
+});
+
 it("says so when the draft changes only the file's comments", async () => {
   visible(["count"], ["count"]);
   answers([]);
@@ -279,6 +349,27 @@ it("says Cube couldn't run the metric as it is now, and still shows the draft", 
   ]);
   expect(preview.numbers).toMatchObject([{ before: null, after: total("count", 7) }]);
   expect(preview.noNumbers.join(" ")).toContain("Cube couldn't run orders.count as published");
+});
+
+it("keeps a healthy metric when the published query fails for another metric", async () => {
+  visible(["count", "cogs"], ["count", "cogs"]);
+  // Draft group succeeds. Published group fails, then just the cost fails on its own.
+  answers([7, undefined, 10, undefined]);
+  const preview = await previewOf([
+    [COUNT, "        type: count_distinct\n        sql: id\n        meta:"],
+    ["sql: cost", "sql: cost * 2"],
+  ]);
+  expect(preview.numbers).toMatchObject([
+    { metrics: ["orders.count"], before: total("count", 10), after: total("count", 7) },
+    { metrics: ["orders.cogs"], before: null, after: total("cogs", 7) },
+  ]);
+  expect(preview.numbers[0]?.after?.total.columns.map(({ name }) => name)).toEqual([
+    "orders.count",
+  ]);
+  expect(preview.numbers[0]?.after?.total.rows).toEqual([{ "orders.count": 7 }]);
+  expect(preview.noNumbers.join(" ")).toContain("orders.cogs as published");
+  expect(preview.noNumbers.join(" ")).not.toContain("orders.count");
+  expect(fake.queries.filter((query) => parsedQuery(query).limit !== 1)).toHaveLength(4);
 });
 
 it("shows both versions of a view's file without returning data", async () => {
