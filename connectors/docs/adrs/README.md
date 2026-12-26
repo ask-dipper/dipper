@@ -122,6 +122,7 @@ rules for implementing those choices.
 | 0109 | [Leave sending data out to Dipper](0109-leave-sending-data-out-to-dipper.md) | Accepted |
 | 0110 | [Build on DuckDB 2 and read the bucket directly](0110-build-on-duckdb-2-and-read-the-bucket-directly.md) | Accepted under the owner's request of 2026-12-26 to make builds on a bucket faster |
 | 0111 | [Check a draft beside failed tests it does not read](0111-check-a-draft-beside-failed-tests-it-does-not-read.md) | Accepted |
+| 0112 | [Keep small load changes in the catalog until the nightly compaction](0112-keep-small-load-changes-in-the-catalog.md) | Accepted by the owner on 2026-12-26 |
 | 0113 | [Load a client's pipes by day](0113-load-a-clients-pipes-by-day.md) | Accepted on 2026-12-26 by the owner |
 
 ## Convention
