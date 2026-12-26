@@ -42,6 +42,7 @@ const WORDS: Readonly<Record<string, Words>> = {
   "function.run": ["Ran a function", "Running a function"],
   "function.list": ["Read the functions", "Reading the functions"],
   "connection.list": ["Read the outside APIs", "Reading the outside APIs"],
+  "connection.key.form": ["Showed a key form", "Showing a key form"],
   "connection.request": ["Looked in an outside tool", "Looking in an outside tool"],
   "function.apply": ["Made changes in another tool", "Making changes in another tool"],
   "connection.share": ["Changed who may use an outside API", "Changing who may use an outside API"],

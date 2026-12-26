@@ -264,6 +264,7 @@ const NEVER_GROUPS: readonly string[] = [
 const NEVER: readonly string[] = [
   "ai.model.test",
   "app.add_answer",
+  "connection.key.form",
   "connection.request",
   "connection.remove",
   "connection.save",

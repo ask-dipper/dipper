@@ -5,6 +5,7 @@
 import { Agent as HttpAgent, request as httpRequest, type IncomingMessage } from "node:http";
 import { Agent as HttpsAgent, request as httpsRequest } from "node:https";
 import { CommandError } from "../errors.ts";
+import { USER_AGENT } from "./outside.ts";
 import type { WebPage, WebReader } from "./reader.ts";
 import { pageText } from "./page-text.ts";
 
@@ -48,7 +49,7 @@ function proxyAnswer(url: string, status: unknown, cause?: unknown): CommandErro
 async function send(at: URL, agents: Agents, signal: AbortSignal): Promise<Reply> {
   const headers = {
     accept: "text/html, text/plain, application/json, */*;q=0.5",
-    "user-agent": "Dipper",
+    "user-agent": USER_AGENT,
   };
   const response = await new Promise<IncomingMessage>((resolve, reject) => {
     const outgoing =

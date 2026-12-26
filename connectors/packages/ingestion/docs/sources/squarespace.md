@@ -5,9 +5,10 @@
 of one Squarespace site's store. The code location registers it when
 `client.yaml` lists `squarespace`.
 
-It was built from Squarespace's published API reference and is proven by
-offline tests. **It has not yet read a live site**: see
-[before the first real run](#before-the-first-real-run).
+It was built from Squarespace's published API reference and first read a live
+site in December 2026. That site showed how the lists really page
+([how it reads](#how-it-reads)); the offline tests page the same way. Check a new
+site's [first load](#check-a-first-load) too.
 
 ## What it loads
 
@@ -67,8 +68,15 @@ orchestrator and keeps no cursor.
   `financial_status` downstream.
 - **The window starts a second early.** Squarespace documents its bounds only
   as "after" and "before". Merge makes the overlap harmless.
-- **Pages follow `pagination.nextPageUrl`.** It holds the cursor alone, which
-  Squarespace requires. Discounts page by offset, oldest first.
+- **Pages follow `pagination.nextPageCursor`.** Contacts have a cursor but no
+  `nextPageUrl`. A page that says more follow but has no cursor fails the load.
+  Discounts page by offset, oldest first.
+- **Every product is accounted for.** Squarespace pages products by offset, and
+  products that a bulk edit changed at one instant come in another order on each
+  request, so pages repeat some and skip others. When a read has repeats, the
+  source asks for that instant alone, then for the whole list again, until it has
+  as many different products as Squarespace listed. After ten rounds the load
+  fails and keeps the last snapshot.
 - **The rate limit is 300 requests a minute**, then a minute of 429 answers.
   Lists are read one after another, and retries wait 75 seconds in all.
 
@@ -113,13 +121,16 @@ In `client.yaml`, under `sources.squarespace`:
   issued in the payment gateway.
 - `REFUNDED` covers partly refunded orders too: compare the refunded amount
   with the total.
+- An order's `total_discounts_amount` includes discounts on shipping. A
+  transaction's net sales leave only product discounts out, so they can be more
+  than the subtotal less the order's discounts.
 - Donations are in `transactions`, with no order, and not in `orders`.
 - Test orders are loaded; staging marks them `is_test`.
 - Inventory has no history: each read replaces the last.
 - Squarespace does not say which items a shipment held, or whether a
   transaction's sales item has its order line's identity.
 
-## Before the first real run
+## Check a first load
 
 Load one day into a local warehouse, then check against the site's admin:
 

@@ -92,6 +92,18 @@ export const ManageSchedules: Story = {
   },
 };
 
+/** A new cadence shows on its row at once, while Dagster still checks it. */
+export const CheckingSchedule: Story = {
+  args: { runsLoads: true, api: sampleApi({ applySchedules: never }) },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const often = { name: /^How often Shopify orders Keep up to date runs/u };
+    await userEvent.click(await body.findByRole("button", often));
+    await userEvent.click(await body.findByRole("radio", { name: "Daily" }));
+    await userEvent.click(await body.findByRole("button", { name: "Run daily" }));
+  },
+};
+
 /** A pipe's draft as a developer sees it, given its latest check. */
 const pipeDraft = (check = KLAVIYO_CHECK) => ({
   runsLoads: true,

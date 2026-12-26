@@ -23,6 +23,13 @@ first whether an upgrade needs any step.
   requests, as the Squarespace source does. A large first load stopped after 15
   seconds at an API whose limit is counted by the minute. No upgrade step.
 
+- Fix: Squarespace loads now read every contact and product. Contacts stopped
+  after the first 1,000. Products changed together in a bulk edit could load twice
+  while others were left out, which failed the uniqueness tests. A load now
+  fails if it can't find every product. The next refresh replaces both tables,
+  and the history of orders and transactions doesn't need loading again. No
+  upgrade step.
+
 - Dagster's Postgres and webserver are checked every 30 seconds once they run,
   not every 5 and 10, so a quiet stack uses less CPU. No upgrade step.
 

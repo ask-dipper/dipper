@@ -45,6 +45,15 @@ const VERBS: ReadonlyMap<string, Verb> = new Map<string, Verb>([
     },
   ],
   [
+    "setup",
+    {
+      usage: "setup <client> --timezone <zone> --admin <email> --sign-in <file> [...]",
+      about:
+        "Set a new client up on this Linux machine, from its account to a running web app. Needs root.",
+      run: ["node", "scripts/host-setup/main.ts"],
+    },
+  ],
+  [
     "restart",
     {
       usage: "restart <client> [--nightly-commit <full SHA>]",
@@ -82,7 +91,7 @@ const VERBS: ReadonlyMap<string, Verb> = new Map<string, Verb>([
   [
     "backup",
     {
-      usage: "backup [--client <client>] [--to <folder>]",
+      usage: "backup [--client <client>] [--to <folder>] [--database -]",
       about:
         "Copy the stack's database and Dipper's data folder into a private folder, with the steps to restore them.",
       run: ["stack/client.sh", "bash", "stack/backup.sh"],
