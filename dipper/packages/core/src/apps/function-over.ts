@@ -13,7 +13,8 @@ import { calculated, resultOf, sandboxOf } from "../functions/calculate.ts";
 import type { FunctionResult } from "../functions/schema.ts";
 import { foundFunction, sharedFunction, wholeBundle, type Bundle } from "../functions/shared.ts";
 import { columnsOf, sentTable } from "../functions/tables.ts";
-import { listed } from "../listed.ts";
+import { describeSource } from "../functions/source.ts";
+import { firstSentence, listed } from "../listed.ts";
 import { maskFor } from "../surface.ts";
 import type { Calculate } from "./derived-run.ts";
 import { readsForItself } from "./function-datasets.ts";
@@ -70,6 +71,18 @@ function shown(asked: Asked, { tables }: Pick<FunctionResult, "tables">) {
   );
 }
 
+/**
+ * The dataset's own sentence on how it works, or the first of a saved function's docstring. A step's
+ * docstring is part of its code, which not everyone may see.
+ */
+function howOf(dataset: Asked["dataset"], source: string): string | undefined {
+  if (dataset.how !== undefined || dataset.source === "python") {
+    return dataset.how;
+  }
+  const described = describeSource(source);
+  return "problems" in described ? undefined : firstSentence(described.summary);
+}
+
 /** Runs the function over one period's rows, or reuses an equal run (functions/calculate.ts). */
 export function functionOver(context: Context, asked: Asked): Calculate {
   const { name, dataset, inputs = {} } = asked;
@@ -95,6 +108,6 @@ export function functionOver(context: Context, asked: Asked): Calculate {
     const { returned } = await calculated(context, bundle, given);
     const columns = columnsOf(tables.map(({ result }) => result));
     const result = resultOf(returned, { columns, warnings: [] });
-    return { ...shown(asked, result), warnings: result.warnings };
+    return { ...shown(asked, result), how: howOf(dataset, source), warnings: result.warnings };
   };
 }

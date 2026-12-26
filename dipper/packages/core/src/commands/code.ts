@@ -4,7 +4,7 @@
 // first isn't run inside the run. In the chat the run lists it, and the agent asks once for all of
 // them after the run. Over MCP the call is refused, since no one could say yes to it by name.
 // What a script works out isn't governed. Rows it shows from a query stay governed.
-import { NOT_GOVERNED } from "@dipper/contracts";
+import { CUSTOM_CALCULATION } from "@dipper/contracts";
 import Type from "typebox";
 import { asksFirst } from "../asks.ts";
 import { runsAlone } from "../chat-steps.ts";
@@ -160,7 +160,7 @@ function resultOf({ done, calls, ms }: Finished, { asks, shown }: Kept): CodeRes
   }
   const { printed, answer, table } = done;
   return {
-    label: NOT_GOVERNED,
+    label: CUSTOM_CALCULATION,
     printed,
     ...(answer === undefined ? {} : { answer }),
     ...(table === undefined ? {} : { table }),

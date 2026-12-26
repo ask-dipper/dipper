@@ -270,6 +270,7 @@ const CODE: Rule = {
     `- If a run fails, read its error, fix the script, and run it once more. Draft edits made before the error stay, so don't repeat them. Say so if it fails again.`,
     `- Numbers a script works out aren't governed metrics, and only shown queries stay governed. Say in a few words how you worked a number out, and leave its tag off. Dipper keeps the script and what it returned under "View activity."`,
     `- To keep such a number on a dashboard, such as a forecast, save the calculation with function.draft and add a dataset with source: function over the app's own datasets. Its rows aren't governed either. The function is published before the app.`,
+    `- Say how the math works wherever such a number is shown: every dataset with source function, python or warehouse, SQL that adds math over one, and every answer.chart takes how, one plain sentence that a card's Custom calculation label opens to. Give the math and any cutoffs, such as "Divides prints sold by prints made. Slow means over 5 years old and under 10% sold." When you change the calculation, change its how too.`,
   ],
 };
 

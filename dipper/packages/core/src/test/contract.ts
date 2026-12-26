@@ -2,8 +2,9 @@
 // tags, roles, steps, coverage and cadences Dipper names in its own code are the ones the file publishes.
 // contract-reports.ts does the same for what the jobs report. contract.yml runs this, with the file's
 // path, on the contract Dipper Connectors has in this repo now. released-contracts.ts has the released ones.
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { Value } from "typebox/value";
 import { COVERAGE_COLUMNS } from "../cubes/coverage-file.ts";
 import { COVERAGE_RELATION } from "../cube/built-in.ts";
@@ -243,6 +244,16 @@ function cadenceProblems({ client_yaml: { cadences } }: Published): string[] {
     .map((cadence) => `Dipper can't time the cadence ${cadence}.`);
 }
 
+/** Where the web app keeps each connector's logo (packages/ui/src/client/components/source-icon.tsx). */
+const LOGOS = join(import.meta.dirname, "../../../ui/public/logos");
+
+/** Whether each of the library's connectors has a logo. */
+function logoProblems({ client_yaml: { connectors } }: Published): string[] {
+  return [...new Set(Object.values(connectors ?? {}))]
+    .filter((name) => !existsSync(join(LOGOS, `${name}.png`)))
+    .map((name) => `${name} has no logo in packages/ui/public/logos.`);
+}
+
 /** What the parser accepts and Dipper still can't use. */
 async function missingParts(setup: SourceSetup): Promise<string[]> {
   const presets = await readLibrary(setup, { forKeyWrite: true });
@@ -306,6 +317,7 @@ export async function contractProblems(
     ...roleProblems(contract),
     ...coverageProblems(contract),
     ...cadenceProblems(contract),
+    ...logoProblems(contract),
     ...reportProblems(contract),
   ];
 }

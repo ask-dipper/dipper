@@ -1,6 +1,6 @@
 // What a function worked out (concept/functions.md#result): its summary and warnings, with its other
 // values and its tables behind "How this was worked out" for whoever wants them.
-import type { DatasetResult, FunctionResult } from "@dipper/core/browser";
+import { CUSTOM_CALCULATION, type DatasetResult, type FunctionResult } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { More } from "../components/more.tsx";
 import { DataTable } from "../components/data-table.tsx";
@@ -88,7 +88,7 @@ export function FunctionCard({ result }: { readonly result: FunctionResult }): R
     >
       <p className="flex flex-wrap items-center gap-2 text-caption">
         <span title={result.function} className="rounded-chip bg-sunken px-2 py-1 font-medium">
-          Not governed
+          {CUSTOM_CALCULATION}
         </span>
         {result.draft === true ? <span className="text-fg-2">Draft function</span> : null}
       </p>

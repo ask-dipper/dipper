@@ -17,6 +17,7 @@ const TABLE: ChartResult["table"] = {
   ],
   truncated: false,
 };
+const HOW = "Groups customers by how often they order.";
 const AS_OF = "2026-11-02T09:00:00Z";
 
 /** Runs answer.chart in a conversation whose result q3f9a1 is this one. */
@@ -26,7 +27,7 @@ async function show(input: object, saved: Partial<ChartResult["table"]> = {}) {
     ...fake.as("sam@acme.com", "fixtures/client"),
     chartResult: async (ref: string) => Promise.resolve(ref === "q3f9a1" ? result : undefined),
   };
-  const request = { line: "Customer groups", source: { ref: "q3f9a1" }, ...input };
+  const request = { line: "Customer groups", how: HOW, source: { ref: "q3f9a1" }, ...input };
   return runCommand("answer.chart", request, context);
 }
 const table = { type: "table", title: "Groups" };
@@ -37,7 +38,12 @@ it("shows every row of a saved result as a table", async () => {
     result: {
       analysis: { grouping: [] },
       app: { layout: { fill: { ...table, dataset: "answer" } } },
-      result: { columns: TABLE.columns, current: { rows: TABLE.rows }, note: "Check the groups." },
+      result: {
+        columns: TABLE.columns,
+        current: { rows: TABLE.rows },
+        note: "Check the groups.",
+        ungoverned: { how: [HOW], warnings: ["Check the groups."] },
+      },
     },
     asOf: AS_OF,
   });

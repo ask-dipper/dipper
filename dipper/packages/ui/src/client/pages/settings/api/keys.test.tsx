@@ -17,7 +17,8 @@ import {
 } from "../../../../../stories/sample-ai.ts";
 import { MAYA, sampleApi } from "../../../../../stories/sample.ts";
 import { failing, never } from "../../../../../test/client/fake-api.ts";
-import { ApiError, type Api } from "../../../api.ts";
+import { ApiError, type Api, type Session } from "../../../api.ts";
+import { PageChatProvider, type PageChat } from "../../../page-chat.ts";
 import { ApiSettingsSection } from "./page.tsx";
 
 const KEY = "sk-made-up-0000-7777";
@@ -25,6 +26,27 @@ const KEY = "sk-made-up-0000-7777";
 function open(settings: AiSettings = AI_SETTINGS, more: Partial<Api> = {}): void {
   const api = sampleApi({ ...sampleAi(settings), ...more });
   render(<ApiSettingsSection api={api} session={MAYA} />);
+}
+
+/** Opens the connectors to pick from beside a chat, and keeps what the chat is asked. */
+async function connectorsFor(role: Session["role"]): Promise<string[]> {
+  const asked: string[] = [];
+  const chat: PageChat = {
+    conversations: undefined,
+    ask: ({ text }) => {
+      asked.push(text);
+    },
+    open: () => undefined,
+  };
+  render(
+    <PageChatProvider value={chat}>
+      <ApiSettingsSection api={sampleApi(sampleAi(AI_SETTINGS))} session={{ ...MAYA, role }} />
+    </PageChatProvider>,
+  );
+  await press("Add key");
+  await press(/^Loading data/u);
+  await screen.findByText("Ready-made connectors");
+  return asked;
 }
 
 const button = async (name: string | RegExp): Promise<HTMLElement> =>
@@ -393,6 +415,32 @@ it("lets a new connection be left when its form can't be read", async () => {
   await waitFor(() => {
     expect(screen.queryByText("Dipper Connectors isn’t answering.")).toBeNull();
   });
+});
+
+it("asks the chat for a custom connector, by name when no ready-made one matches", async () => {
+  const asked = await connectorsFor("developer");
+  await press(/^Add a custom connector Dipper builds/u);
+  expect(asked).toHaveLength(1);
+  expect(asked[0]).toStartWith("Build a custom connector. Ask me which tool");
+  await waitFor(() => {
+    expect(screen.queryByText("Ready-made connectors")).toBeNull();
+  });
+  await press("Add key");
+  await press(/^Loading data/u);
+  fireEvent.change(await screen.findByPlaceholderText("Search connectors"), {
+    target: { value: "Recharge" },
+  });
+  await press(/^Build one for Recharge/u);
+  expect(asked[1]).toStartWith("Build a custom connector for Recharge. Ask me what data");
+});
+
+it("offers a custom connector only to people who can build one", async () => {
+  await connectorsFor("editor");
+  expect(screen.queryByRole("button", { name: /custom connector/u })).toBeNull();
+  fireEvent.change(await screen.findByPlaceholderText("Search connectors"), {
+    target: { value: "Recharge" },
+  });
+  expect(await screen.findByText(/A developer can build one in chat\./u)).toBeTruthy();
 });
 
 it("takes a failed limit's error away once the limit is put back or changed", async () => {

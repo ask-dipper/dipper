@@ -4,7 +4,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import type { App, DatasetResult } from "@dipper/contracts";
+import { unexplained, type App, type DatasetResult } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { functionSandbox, returnedFixture, type Start } from "../functions/fixtures.ts";
@@ -160,6 +160,7 @@ describe("a function dataset", () => {
     cube.replies.push(weeks(MONDAYS), weeks(MONDAYS));
     const result = await run(overSql, "forecast");
     expect(result.ungoverned).toEqual({
+      how: ["Forecast."],
       warnings: ["Unfinished periods were left out."],
     });
     expect(sent()).toEqual([[10, 20, 30]]);
@@ -259,8 +260,20 @@ describe("a function dataset", () => {
     const result = await run({ forecast, best }, "best");
     expect(result).toMatchObject({
       current: { rows: [{ m: 3 }] },
-      ungoverned: { warnings: ["Unfinished periods were left out."] },
+      ungoverned: { how: ["Forecast."], warnings: ["Unfinished periods were left out."] },
     });
+  });
+
+  it("says how in the dataset's own words, which cover what it reads", async () => {
+    cube.replies.push(weeks(MONDAYS), weeks(MONDAYS));
+    const worded = { ...forecast, how: "Carries the last four weeks forward." } as const;
+    const best: Datasets[string] = { source: "derived", sql: "SELECT expected FROM forecast" };
+    const how = "Takes the best week of the forecast.";
+    expect((await run({ forecast: worded, best }, "best")).ungoverned?.how).toEqual([worded.how]);
+    const own = { forecast: worded, best: { ...best, how } };
+    expect((await run(own, "best")).ungoverned?.how).toEqual([how]);
+    expect(unexplained({ forecast, best }, "best")).toEqual(["forecast"]);
+    expect(unexplained(own, "best")).toEqual([]);
   });
 
   it("starts one run for each of 8, however many read them", async () => {

@@ -393,12 +393,12 @@ it("shows a server's picture once it loads, and a plain tile where it has none",
   const row = await screen.findByRole("listitem", { name: "Gorgias" });
   const picture = row.querySelector("img");
   expect(picture?.getAttribute("src")).toStartWith("/api/mcp/icons/gorgias?of=https");
-  expect(row.querySelector("svg.lucide-headset")).not.toBeNull();
+  expect(row.querySelector("svg.lucide-plug")).not.toBeNull();
   fireEvent.load(picture ?? row);
-  expect(row.querySelector("svg.lucide-headset")).toBeNull();
+  expect(row.querySelector("svg.lucide-plug")).toBeNull();
   fireEvent.error(picture ?? row);
   expect(row.querySelector("img")).toBeNull();
-  expect(row.querySelector("svg.lucide-headset")).not.toBeNull();
+  expect(row.querySelector("svg.lucide-plug")).not.toBeNull();
 });
 
 it("reads the servers again after a save that failed, since a limit may have changed", async () => {

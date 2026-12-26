@@ -6,6 +6,7 @@ import type { Session } from "../../../api.ts";
 import { useToast } from "../../../components/toast.tsx";
 import { useAnswers } from "../../../data/change-signal.ts";
 import { useClock } from "../../../data/clock.ts";
+import { isDeveloper } from "../../../data/person.ts";
 import { useHash } from "../../../navigation/router.tsx";
 import { Loaded } from "../../../states/loaded.tsx";
 import { TileError } from "../../../states/tile-states.tsx";
@@ -107,6 +108,7 @@ export function ApiSettingsSection({ api: calls, session }: ApiSettingsProps): R
           <KeysSection
             {...{ api, opened, reader, toast }}
             canEnter={session.signedIn && !session.picked}
+            builds={isDeveloper(session)}
           />
         </>
       )}
