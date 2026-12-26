@@ -3,6 +3,7 @@
 // YAML. A line break inside a value is always indented under its key, so nothing in the input can
 // pass for a line of its own.
 import { stringify } from "yaml";
+import { WRITTEN_OUT } from "../repo/yaml-print.ts";
 
 /** Characters that don't show, or turn text around. Line breaks and tabs are kept. */
 const UNSEEN = /(?![\n\t])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu;
@@ -18,6 +19,6 @@ const escaped = (char: string): string =>
 export const seen = (text: string): string => text.replaceAll(UNSEEN, escaped);
 
 export function exactCall(command: string, input: unknown): string {
-  const written = seen(stringify(input, { lineWidth: 0 }).trimEnd());
+  const written = seen(stringify(input, { ...WRITTEN_OUT, lineWidth: 0 }).trimEnd());
   return `${command}\n${written.replaceAll(/^(?=.)/gmu, "  ")}`;
 }

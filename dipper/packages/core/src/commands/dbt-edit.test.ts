@@ -82,3 +82,31 @@ it("refuses YAML that dbt would run, from dbt.edit and dbt.draft alike", async (
     await rm(repoDir, { recursive: true, force: true });
   }
 });
+
+it("drafts a model keyed by several columns, with the key written out where its test names it", async () => {
+  const repoDir = await fixtureRepo();
+  try {
+    const who = authorIn(fake, "omar@acme.com", repoDir);
+    const column = (name: string) => ({
+      name,
+      description: `The ${name}.`,
+      type: "varchar",
+      pii: false,
+    });
+    const draft = {
+      model: "fct_order_lines",
+      description: "One row per order line.",
+      sql: "select 'a' as order_id, '1' as line_id",
+      key: ["order_id", "line_id"],
+      columns: [column("order_id"), column("line_id")],
+    };
+    expect(await runCommand("dbt.draft", draft, who)).toMatchObject({ ok: true });
+    const got = answer(dbtGet.output, await runCommand("dbt.get", { name: draft.model }, who));
+    const key = String.raw`\n\s+- order_id\n\s+- line_id\n`;
+    const written = new RegExp(`key:${key}[^]*unique_combination:[^]*columns:${key}`, "u");
+    const yaml: unknown = expect.stringMatching(written);
+    expect(got).toMatchObject({ draft: { yaml } });
+  } finally {
+    await rm(repoDir, { recursive: true, force: true });
+  }
+});

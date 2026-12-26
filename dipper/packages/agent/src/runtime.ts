@@ -109,7 +109,9 @@ export interface Runtime {
    * can't end while its hook waits for it.
    */
   readonly stopRun: (conversationId: ConversationId) => void;
-  /** Starts work that nothing waits for. A failure is reported, unless closing caused it. */
+  /** Tells the host of a failure to log, unless closing caused it. */
+  readonly report: (error: unknown) => void;
+  /** Starts work that nothing waits for. A failure goes to `report`. */
   readonly inBackground: (work: () => Promise<void>) => void;
 }
 

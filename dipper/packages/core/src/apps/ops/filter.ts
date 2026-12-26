@@ -20,6 +20,7 @@ import { Value } from "typebox/value";
 import { CommandError } from "../../errors.ts";
 import { cardReads, protection, sourceNames, mappingOf } from "../filter-sources.ts";
 import { placedComponents, docPath } from "../tree.ts";
+import { WRITTEN_OUT } from "../../repo/yaml-print.ts";
 
 type Configure = Extract<AppOp, { op: "input.configure" }>;
 type Connection = Configure["connections"][number];
@@ -149,7 +150,7 @@ function savePath(
   const key = shared || forward ? variantName(all, name) : name;
   all[key] = next;
   pending.delete(key);
-  doc.setIn(["datasets", key], doc.createNode(next));
+  doc.setIn(["datasets", key], doc.createNode(next, WRITTEN_OUT));
   return key;
 }
 function variantName(datasets: Record<string, Dataset>, name: string): string {

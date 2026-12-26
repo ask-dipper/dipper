@@ -17,6 +17,7 @@ import {
 import { docPath, type Location } from "../tree.ts";
 import { standardSections } from "./sections.ts";
 import { newBlock, placedBy, type Placing } from "./placing.ts";
+import { WRITTEN_OUT } from "../../repo/yaml-print.ts";
 
 function idOf(node: unknown): unknown {
   return isMap(node) ? node.get("id") : undefined;
@@ -174,7 +175,7 @@ export function add(doc: Document, component: Component, request: Request = {}):
   list.items.push(
     doc.createNode(
       { id, type, at: placeOf(block), ...fields },
-      { flow: !driverTree.is(component) },
+      { ...WRITTEN_OUT, flow: !driverTree.is(component) },
     ),
   );
   write(doc, list, place(blocks, block));
@@ -192,6 +193,9 @@ export function addFill(doc: Document, component: Component, request?: Request):
     );
   }
   const { id, type, at: _, ...fields } = component;
-  const fillNode = doc.createNode({ id, type, ...fields }, { flow: !driverTree.is(component) });
+  const fillNode = doc.createNode(
+    { id, type, ...fields },
+    { ...WRITTEN_OUT, flow: !driverTree.is(component) },
+  );
   doc.set("layout", doc.createNode({ fill: fillNode }, { flow: false }));
 }

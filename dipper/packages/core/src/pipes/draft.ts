@@ -2,6 +2,7 @@
 import { Document } from "yaml";
 import { codeProblems } from "./code.ts";
 import { secretsOf, type PipeDraft } from "./schema.ts";
+import { WRITTEN_OUT } from "../repo/yaml-print.ts";
 
 /** The folder in the client repo that holds the client's own pipes. */
 export const PIPES_FOLDER = "pipes";
@@ -107,14 +108,17 @@ export const pipeCodeFile = (pipe: string): string => `${PIPES_FOLDER}/${pipe}.p
 /** The pipe's file as Dipper Connectors reads it, with its description as a comment. Its code is apart. */
 export function pipeText(draft: PipeDraft): string {
   const { hosts, client, reads, resource_defaults: defaults, resources, python } = draft;
-  const document = new Document({
-    hosts,
-    client,
-    ...(reads === undefined ? {} : { reads }),
-    ...(python === undefined ? {} : { python }),
-    ...(defaults === undefined ? {} : { resource_defaults: defaults }),
-    resources,
-  });
+  const document = new Document(
+    {
+      hosts,
+      client,
+      ...(reads === undefined ? {} : { reads }),
+      ...(python === undefined ? {} : { python }),
+      ...(defaults === undefined ? {} : { resource_defaults: defaults }),
+      resources,
+    },
+    WRITTEN_OUT,
+  );
   document.commentBefore = ` ${draft.description.replaceAll("\n", " ")}`;
   return document.toString({ lineWidth: 0 });
 }
