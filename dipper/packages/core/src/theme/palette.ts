@@ -19,7 +19,7 @@ export interface Palette {
  */
 export const CHART_BACKGROUNDS: Readonly<Record<Mode, string>> = {
   light: "#ffffff",
-  dark: "#171a20",
+  dark: "#181c23",
 };
 
 /**
