@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { accountOf } from "./account.ts";
 import { askedFrom, signInFrom, type Asked } from "./choices.ts";
 import { clientEnv, filesOf, freeOffset, portsAt, type Choices } from "./layout.ts";
-import type { Machine } from "./machine.ts";
+import { thisMachine, type Machine } from "./machine.ts";
 import { makePasswords, makeSourceKey } from "./secrets.ts";
 import { setUp } from "./setup.ts";
 
@@ -135,7 +135,7 @@ function fake(
   const machine: Machine = {
     run: async (program, args, options) => {
       calls.push({ line: [program, ...args].join(" "), input: options?.input });
-      return program === "id"
+      return program === "id" && !("id" in answers)
         ? Promise.reject(new Error("no such user"))
         : Promise.resolve(answers[program] ?? "");
     },
@@ -174,7 +174,8 @@ describe("setting up", () => {
     // Port 3010 is busy, and gamma has 20.
     expect(said.join("\n")).toContain("https://host-01.example.ts.net:8430");
     expect(written.size).toBe(0);
-    const looks = /^(?:which|id|ls|ss|tailscale status|docker ps|docker inspect) /u;
+    const looks =
+      /^(?:env (?:PATH=\S+ )?which|id|ls|ss|tailscale status|docker ps|docker inspect) /u;
     expect(calls.filter(({ line }) => !looks.test(line))).toEqual([]);
   });
 
@@ -198,6 +199,27 @@ describe("setting up", () => {
     });
     expect(await refusal(machine)).toContain("with other choices");
     expect(written.size).toBe(0);
+  });
+
+  test("a client that has moved to nightly is left alone", async () => {
+    const { machine, written } = fake(
+      {
+        ...SANDBOX,
+        "/etc/dipper-host/beta.json": JSON.stringify({ ...CHOICES, client: "beta" }),
+        "/srv/beta/projects/clients/beta": "",
+      },
+      { id: "1010", setpriv: "DIPPER_VERSION=nightly" },
+    );
+    expect(await refusal(machine)).toContain("now runs nightly");
+    expect(written.size).toBe(0);
+  });
+
+  test("a step of the client's gets a session of its own, and still gives what it prints", async () => {
+    const line = 'read -r word; echo "$word"; ps -o pgid= -p $$ | tr -d " "; echo $$';
+    const options = { input: "hello\n", apart: true };
+    const [word, group, pid] = (await thisMachine.run("bash", ["-c", line], options)).split("\n");
+    expect(word).toBe("hello");
+    expect(group).toBe(pid ?? "");
   });
 });
 

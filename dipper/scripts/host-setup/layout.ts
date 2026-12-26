@@ -126,6 +126,8 @@ Type=oneshot
 RemainAfterExit=yes
 RuntimeDirectory=${client}
 RuntimeDirectoryMode=0711
+# A load that starts during a restart still finds its key.
+RuntimeDirectoryPreserve=restart
 WorkingDirectory=/run/${client}
 UMask=0077
 ${["web", "dagster", "catalog", "reader", "source-key"]

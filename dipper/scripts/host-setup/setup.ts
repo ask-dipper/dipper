@@ -3,7 +3,7 @@
 import { dirname } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { accountOf, type Account } from "./account.ts";
+import { accountOf, PATH, type Account } from "./account.ts";
 import type { Asked } from "./choices.ts";
 import {
   clientEnv,
@@ -21,8 +21,8 @@ import type { Machine } from "./machine.ts";
 import { makePasswords, makeSourceKey } from "./secrets.ts";
 
 const ORIGIN = "https://github.com/ask-dipper/dipper.git";
-const TOOLS =
-  "docker git node pnpm uv jq lsof curl python3 flock nft setfacl systemctl systemd-creds runuser setpriv";
+const CLIENT_TOOLS = "docker git node pnpm uv jq lsof curl python3 flock";
+const ROOT_TOOLS = "nft setfacl systemctl systemd-creds runuser setpriv";
 
 export interface Context {
   /** The commit of Dipper this command runs from, which the client's checkout starts at. */
@@ -33,15 +33,16 @@ export interface Context {
 
 /** Everything the machine is missing, so it can all be fixed at once. */
 async function missing(machine: Machine, asked: Asked): Promise<readonly string[]> {
-  const tools = asked.url === undefined ? `${TOOLS} tailscale` : TOOLS;
-  const found = await Promise.all(
-    tools.split(" ").map(async (tool) =>
-      machine.run("which", [tool]).then(
-        () => undefined,
-        () => `${tool} isn't installed.`,
-      ),
-    ),
-  );
+  const look = async (tool: string, where: readonly string[]) =>
+    machine.run("env", [...where, "which", tool]).then(
+      () => undefined,
+      () => `${tool} isn't installed${where.length === 0 ? "" : ` in ${PATH}`}.`,
+    );
+  const own = asked.url === undefined ? `${ROOT_TOOLS} tailscale` : ROOT_TOOLS;
+  const found = await Promise.all([
+    ...CLIENT_TOOLS.split(" ").map(async (tool) => look(tool, [`PATH=${PATH}`])),
+    ...own.split(" ").map(async (tool) => look(tool, [])),
+  ]);
   const sandbox = machine.exists(SANDBOX_SOCKET)
     ? undefined
     : `No sandbox Docker daemon answers at ${SANDBOX_SOCKET}. Code runs need one of their own (docs/new-client.md#isolate-code-runs).`;
@@ -142,6 +143,23 @@ async function choicesFor(machine: Machine, asked: Asked): Promise<Choices> {
     );
   }
   return saved;
+}
+
+/** Setup installs stable releases. A client moved to nightly since is past what it can carry on. */
+async function refuseNightly(machine: Machine, client: string): Promise<void> {
+  const { repo } = placesOf(client);
+  if (!machine.exists(repo)) {
+    return;
+  }
+  const account = accountOf(machine, client, Number(await machine.run("id", ["-u", client])));
+  const pins = await Promise.all(
+    ["dipper.env", "toolkit.env"].map(async (file) => account.read(`${repo}/${file}`)),
+  );
+  if (pins.some((text) => /^[A-Z]+_VERSION=nightly$/mu.test(text))) {
+    throw new Error(
+      `${client} now runs nightly, and setup only carries on a client on stable releases. To restart it, run systemctl start ${placesOf(client).restartService}.`,
+    );
+  }
 }
 
 /** Makes the account, its folders, and lets its services run while nobody is signed in. */
@@ -304,6 +322,7 @@ export async function setUp(
   const choices = await choicesFor(machine, asked);
   const { client } = choices;
   const { registry, checkout } = placesOf(client);
+  await refuseNightly(machine, client);
   machine.say(`Setting up ${client}:\n${summary(choices)}`);
   if (asked.dryRun) {
     machine.say("\nThis was a dry run. Nothing changed.");

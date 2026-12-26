@@ -3,7 +3,8 @@
 import { placesOf } from "./layout.ts";
 import type { Machine, RunOptions } from "./machine.ts";
 
-const PATH = "/usr/local/bin:/usr/bin:/bin";
+/** Where the client's programs are looked up. */
+export const PATH = "/usr/local/bin:/usr/bin:/bin";
 
 export interface Account {
   readonly uid: number;
@@ -46,7 +47,7 @@ export function accountOf(machine: Machine, client: string, uid: number): Accoun
           ...["env", "-i", `--chdir=${cwd}`, ...settings],
           ...bash,
         ],
-        options,
+        { ...options, apart: true },
       );
     },
   };
