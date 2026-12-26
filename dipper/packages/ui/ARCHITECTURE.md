@@ -251,7 +251,9 @@ What this says:
   reads the history, watches events, and refreshes it. [kept-conversations.ts](src/client/chat/kept-conversations.ts)
   keeps the ones already read, so they show at once while they are read again. [chat-api.ts](src/client/chat/chat-api.ts) uses
   `callRoute` and `watchRoute` in [api.ts](src/client/api.ts) to reach the
-  [chat routes](../server/src/chat.ts).
+  [chat routes](../server/src/chat.ts). [panel.tsx](src/client/chat/panel.tsx) puts the
+  same composer and [transcript](src/client/chat/transcript.tsx) in the chat panel and Inbox.
+  [rows.ts](src/client/chat/rows.ts) combines saved messages and live events for the transcript.
 - **Trace a request on the server** in the [server map](../server/ARCHITECTURE.md).
 
 ## Keeping this current
