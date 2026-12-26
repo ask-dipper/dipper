@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { copiesIn, tokensOf } from "./clones.ts";
+import { copiesIn } from "./clones.ts";
 
 const APP = `import { readApp } from "./read.ts";
 
@@ -61,11 +61,37 @@ test("leaves out short runs, interfaces, and type aliases", () => {
     ),
   ).toEqual([]);
   const types = "interface Api {\n  get: (id: string) => Promise<string>;\n}\ntype Id = string;\n";
-  expect(tokensOf("a/types.ts", types)).toEqual([]);
+  expect(
+    copiesIn(
+      new Map([
+        ["a.ts", types],
+        ["b.ts", types],
+      ]),
+      1,
+    ),
+  ).toEqual([]);
 });
 
-test("reads JSX text as text", () => {
-  const shapes = tokensOf("a/page.tsx", "const page = <p>Don't stop</p>;").map((t) => t.shape);
-  expect(shapes).toContain("text");
-  expect(shapes.filter((shape) => shape === "name")).toHaveLength(3);
+test("counts exactly one window and keeps operators and literal kinds distinct", () => {
+  const files = new Map([
+    ["a.ts", "const total = cost + 3;"],
+    ["b.ts", "const next = index + 1n;"],
+    ["c.ts", "const prior = index - 1;"],
+    ["d.ts", 'const label = key + "s";'],
+  ]);
+  expect(copiesIn(files, 7)).toEqual([
+    "a.ts:1-1 and b.ts:1-1 share the same code with different names. Move it into one function both call.",
+  ]);
+  expect(copiesIn(files, 8)).toEqual([]);
+});
+
+test("matches renamed JSX tags and text but distinguishes an expression", () => {
+  const files = new Map([
+    ["a.tsx", "const page = <p>Don't stop</p>;"],
+    ["b.tsx", "const heading = <strong>Continue</strong>;"],
+    ["c.tsx", "const title = <strong>{label}</strong>;"],
+  ]);
+  expect(copiesIn(files, 12)).toEqual([
+    "a.tsx:1-1 and b.tsx:1-1 share the same code with different names. Move it into one function both call.",
+  ]);
 });
