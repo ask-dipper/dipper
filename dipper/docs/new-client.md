@@ -250,7 +250,9 @@ On a built or publicly served web app, set `DIPPER_SANDBOX_RUNTIME` to a kernel 
 configured on the Docker daemon, such as `runsc` for gVisor. Verify that the name maps to
 that runtime. Dipper passes the name to Docker and never retries a failed run without it.
 Use a dedicated sandbox daemon or isolated host. The web account must have no access to the
-Docker daemon that controls ingestion, its mounts, or the workspace private key.
+Docker daemon that controls ingestion, its mounts, or the workspace private key. Name the
+dedicated daemon in the web service's `DOCKER_HOST`. `pnpm client:restart` builds the sandbox image
+on the main daemon and copies it there, so the account that runs the restart needs both.
 
 Without a runtime, or with the ordinary `runc` runtime, code runs, functions and offline
 Python pipe tests are unavailable. Sign-in and queries still work. The exception
