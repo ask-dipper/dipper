@@ -10,18 +10,23 @@ import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { parse } from "yaml";
+import { CubeDataset, CubeQuery, datasetMembers } from "@dipper/contracts";
+import { membersOf as queryMembers } from "./cube/client.ts";
 import { numbers } from "./home/references.ts";
 import { homeUses, type HomeUses } from "./home/desk-store.ts";
 import { Alert } from "./alerts/schema.ts";
 import { componentFile, publishedComponents } from "./apps/components/shared.ts";
 import { componentDrafts } from "./apps/components/stored.ts";
 import { rewriteAppDrafts } from "./apps/drafts/draft.ts";
+import { draftState } from "./apps/drafts/replay.ts";
 import type { DraftBody } from "./apps/drafts/schema.ts";
 import type { Context } from "./command.ts";
 import { CommandError, ifMissing } from "./errors.ts";
+import { isRecord } from "./json.ts";
 import { membersOf, sqlOf, type Located } from "./model/model.ts";
 import {
   allMembersOf,
+  cubePrefixPattern,
   datasetNamesInYaml,
   cubeRefs,
   granularitiesOf,
@@ -59,8 +64,8 @@ const FOLDERS = [
 /** The files at the client repo's top that can name one. */
 const FILES = ["dipper.config.yaml", "terms.yml", "events.yaml", "context.md"];
 
-/** The keys a query holds its members under, for cross-join checks. */
-const QUERY_KEYS = ["measures", "dimensions", "segments"];
+/** Member lists in Cube queries and app datasets. */
+const QUERY_ARRAYS = ["measures", "dimensions", "segments", "timeDimensions"];
 
 /** One file of the client repo a rename rewrote. */
 export interface Rewritten {
@@ -420,17 +425,32 @@ export async function usesOfCube(
   return useWords([...(await inRepo(context, refs)), ...built, ...(await inStores(context, refs))]);
 }
 
+/** Filter values can look like member names. Search the whole query only for unfamiliar shapes. */
+function queryReferences(value: Record<string, unknown>): string {
+  if (Value.Check(CubeDataset, value)) {
+    return datasetMembers(value).join(" ");
+  }
+  if (Value.Check(CubeQuery, value)) {
+    return queryMembers(value).join(" ");
+  }
+  return JSON.stringify(value);
+}
+
 /** Whether the value holds one query that names both sides of a join. */
-function holdsBoth(value: unknown, both: RegExp): boolean {
+function holdsBoth(value: unknown, both: (names: string) => boolean): boolean {
   if (Array.isArray(value)) {
     return value.some((each) => holdsBoth(each, both));
   }
-  if (typeof value !== "object" || value === null) {
+  if (!isRecord(value)) {
     return false;
   }
-  const isQuery = QUERY_KEYS.some((key) => key in value);
+  // A dataset can itself be named "measures". Only a query has a list there.
+  const time = value["timeDimension"];
+  const isQuery =
+    QUERY_ARRAYS.some((key) => Array.isArray(value[key])) ||
+    (isRecord(time) && typeof time["dimension"] === "string");
   return (
-    (isQuery && both.test(JSON.stringify(value))) ||
+    (isQuery && both(queryReferences(value))) ||
     Object.values(value).some((each: unknown) => holdsBoth(each, both))
   );
 }
@@ -442,10 +462,21 @@ function readYamlOrText(text: string): unknown {
     return value;
   } catch (error) {
     if (error instanceof Error) {
-      return { measures: text };
+      return { measures: [text] };
     }
     throw error;
   }
+}
+
+/** An edit can add one half of a query to the other, or remove a query entirely. */
+function draftQueries(draft: DraftBody, weekStart: Context["weekStart"]): unknown {
+  if (draft.workbook) {
+    return draft.workbook;
+  }
+  if (draft.custom) {
+    return readYamlOrText(draft.custom.appYaml);
+  }
+  return draftState(draft, undefined, weekStart).doc.toJS();
 }
 
 /** The cubes that reach the cube through joins, or that the cube reaches, itself among them. */
@@ -472,11 +503,10 @@ async function usesOfBoth(
   sides: { readonly left: readonly string[]; readonly right: readonly string[] },
 ): Promise<string[]> {
   const { left, right } = sides;
-  const any = (cubes: readonly string[]): string =>
-    String.raw`(?<![\w.])(?:${cubes.join("|")})\.[a-z]`;
-  const both = new RegExp(String.raw`^(?=[\s\S]*${any(left)})(?=[\s\S]*${any(right)})`);
+  const leftPattern = cubePrefixPattern(left);
+  const rightPattern = cubePrefixPattern(right);
+  const both = (text: string) => leftPattern.test(text) && rightPattern.test(text);
   const reaches = new RegExp(String.raw`\{(?:${right.join("|")})[.}]`);
-  const rightPattern = new RegExp(any(right));
   const files = await filesNaming(context.repoDir, (text) => rightPattern.test(text));
   const repoUses = files
     .filter(
@@ -491,11 +521,12 @@ async function usesOfBoth(
       : [],
   );
   const inStore = (each: unknown): boolean => holdsBoth(each, both);
+  const inDraft = (draft: DraftBody) => inStore(draftQueries(draft, context.weekStart));
   const tasks = (await liveRoutines(context)).filter(({ task }) => inStore(task));
   return useWords([
     ...(await placesOf(context, repoUses)),
     ...built,
-    ...(await storesHolding(context, inStore, inStore)),
+    ...(await storesHolding(context, inDraft, inStore)),
     ...tasks.map((routine) => ownedUse(context, "routine", routine)),
   ]);
 }
