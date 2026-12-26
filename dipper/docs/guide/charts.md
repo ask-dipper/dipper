@@ -64,8 +64,12 @@ On a dashboard, an editor can ask Dipper to draw more on a chart:
   chart’s axis. If the data has no value, the card says so.
 - **A forecast or marked dates:** “Add the forecast to this chart” or “Mark our
   stockouts on this chart.” These go on line, bar and area charts. The legend
-  says whether each one is **Governed** or **Not governed**, which means
-  [Python worked it out](investigate-a-change.md).
+  says **Custom calculation** beside one that
+  [Python worked out](investigate-a-change.md).
+
+**Custom calculation** also shows on a card when you hover over it, if something
+beyond your team’s metrics worked its numbers out. Hover over the label to read
+how, in one sentence. Ask Dipper to reword the sentence if it isn’t clear.
 
 ## Troubleshooting
 

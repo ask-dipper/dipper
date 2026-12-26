@@ -1,7 +1,7 @@
 // A chart's layers (concept/apps.md#chart-layers): each one's shaded band under the chart's own
 // marks and its dashed line over them, its place in the legend, and its values in the tooltip. The
 // dates a layer marks draw with the chart's events (event-markers.tsx).
-import { HIGH, LOW, type ChartLayer } from "@dipper/core/browser";
+import { CUSTOM_CALCULATION, HIGH, LOW, type ChartLayer } from "@dipper/core/browser";
 import { Area, BandLine, Line, type LineConfig, type TooltipRow } from "@dipper/charts";
 import { curveMonotoneX } from "@visx/curve";
 import type { ReactNode } from "react";
@@ -10,9 +10,9 @@ import type { LegendItem } from "./chart-legend.tsx";
 
 const NONE: readonly ChartLayer[] = [];
 
-/** The layer's name with whether its numbers are governed or a Python function's. */
+/** The layer's name, marked when a Python function worked it out. */
 export const sourced = ({ label, ungoverned }: ChartLayer): string =>
-  `${label} · ${ungoverned ? "Not governed" : "Governed"}`;
+  ungoverned ? `${label} · ${CUSTOM_CALCULATION}` : label;
 
 const plotted = (layers: readonly ChartLayer[] = NONE): ChartLayer[] =>
   layers.filter(({ line, band }) => line || band);

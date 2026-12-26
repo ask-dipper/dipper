@@ -42,6 +42,14 @@ const Shared = Type.Optional(
   }),
 );
 
+/** What a card's Custom calculation label opens to (concept/datasets.md#function-datasets). */
+export const How = Type.String({
+  minLength: 1,
+  maxLength: 200,
+  description:
+    "How the numbers are worked out, in one plain sentence for someone who doesn't write code, such as: Divides the prints sold by the prints made, and calls a set slow when it is over 5 years old and under 10% sold. Say the math and any cutoffs, not the function's or the columns' names.",
+});
+
 /** SQL over the datasets declared above it (concept/datasets.md#derived-datasets). */
 export const SqlDataset = Type.Object(
   {
@@ -63,6 +71,7 @@ export const SqlDataset = Type.Object(
           "Also runs the SQL over the period in the date input's compare, which a chart or KPI that reads it needs to show the comparison. The datasets it reads fetch that period for it and need no change.",
       }),
     ),
+    how: Type.Optional(How),
     shared: Shared,
   },
   strict,
@@ -109,6 +118,7 @@ export const FunctionDataset = Type.Object(
           "Also runs the function over the period in the date input's compare. The datasets it reads fetch that period for it and need no change.",
       }),
     ),
+    how: Type.Optional(How),
     shared: Shared,
   },
   strict,
@@ -126,6 +136,7 @@ export const PythonDataset = Type.Object(
       description:
         "Python with one function, run, which takes each table as a pandas DataFrame argument and returns a DataFrame, as a saved function does. Only in an analysis.",
     }),
+    how: Type.Optional(How),
     shared: Shared,
   },
   strict,
@@ -142,6 +153,7 @@ export const WarehouseDataset = Type.Object(
       description:
         "One SELECT in the warehouse's own SQL, as warehouse.query takes it, with each table named in full. Up to 10,000 rows. Only in an analysis.",
     }),
+    how: Type.Optional(How),
     shared: Shared,
   },
   strict,

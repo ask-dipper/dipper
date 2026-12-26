@@ -43,6 +43,7 @@ import {
   type DatasetResult,
   type Settled,
   isUngoverned,
+  unexplained,
 } from "@dipper/contracts";
 import { figuresOf, kpiChange } from "./check-figures.ts";
 import { ungovernedOf, extrasOf, problemOr, type DrawReads, type Loaded } from "./draw-reads.ts";
@@ -479,11 +480,23 @@ async function marked(
   drawn: Drawn,
   { app, load }: DrawReads,
 ): Promise<Drawn> {
+  const datasets = app.datasets ?? {};
   const worked = cardReads(component)
     .map(({ name }) => name)
-    .filter((name) => isUngoverned(app.datasets ?? {}, name));
+    .filter((name) => isUngoverned(datasets, name));
   const ungoverned = await ungovernedOf(worked, load);
-  return ungoverned === undefined ? drawn : { ...drawn, ungoverned };
+  if (ungoverned === undefined) {
+    return drawn;
+  }
+  const silent = [...new Set(worked.flatMap((name) => unexplained(datasets, name)))].map(
+    (name) =>
+      `Dataset ${name} doesn't say how it works its numbers out. Set how on it to one plain sentence, which people read on the card.`,
+  );
+  return {
+    ...drawn,
+    ungoverned,
+    ...(silent.length === 0 ? {} : { warnings: [...(drawn.warnings ?? []), ...silent] }),
+  };
 }
 
 /** What each component would show, in the order asked for. */

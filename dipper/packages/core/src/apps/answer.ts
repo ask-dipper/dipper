@@ -9,6 +9,7 @@ import {
   DatasetResult,
   type Dates,
   Field,
+  How,
   Title,
   AnswerComponent,
   App,
@@ -119,6 +120,7 @@ export const ResultRef = Type.String({
 export const ChartRequest = Type.Object(
   {
     line,
+    how: How,
     source: Type.Union([
       Type.Object({ ref: ResultRef }, strict),
       Type.Object(

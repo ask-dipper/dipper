@@ -19,7 +19,7 @@ Built: keeping a chat answer as an analysis, running it, adding and editing step
 - Only an analysis can have the `warehouse` and `python` sources. On a dashboard, Python is a saved [function](functions.md), which someone reviews before it is published.
 - The page lists steps in the order of the layout, each after the steps it reads. A step no component shows gets a table, after the step declared before it.
 - An analysis has no inputs and no filter bar. It can't show a custom component, a driver tree, a dynamic summary, a sparkline or a badge on Home, which ask for more than a step's own rows.
-- Whatever a warehouse table or Python has a part in is marked Not governed. SQL over such a step is too.
+- Whatever a warehouse table or Python has a part in is marked Custom calculation. SQL over such a step is too.
 - Dipper reads the type of a warehouse step's column from its values. A time with a time zone stays text.
 
 ## Running steps

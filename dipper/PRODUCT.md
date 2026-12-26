@@ -53,8 +53,8 @@ Three claims, held equally. The combination is the position; none leads.
 ## Capabilities and Constraints
 
 - Numbers carry their standing: governed by default, and
-  **Not governed** for functions and scripts. A design never hides or softens these
-  labels.
+  **Custom calculation** for functions and scripts. On a card that label shows on hover, and opens
+  to one sentence on the math.
 - Customer personal data is shown only to people with the `pii` scope
   ([privacy](concept/privacy-and-retention.md)).
 - Changes to an app go through a draft that an editor publishes or discards
