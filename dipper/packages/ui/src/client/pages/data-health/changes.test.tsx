@@ -4,6 +4,7 @@ import { expect, it } from "bun:test";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { HistoryLoad, LoadRun, OneRun } from "@dipper/core/browser";
 import { ACME_LOADS, HEALTH_NOW } from "../../../../stories/sample-health.ts";
+import { sampleHistory } from "../../../../stories/sample-history.ts";
 import { sampleApi } from "../../../../stories/sample.ts";
 import { ApiError } from "../../api.ts";
 import { DataHealthPage } from "./data-health.tsx";
@@ -363,4 +364,56 @@ it("blocks review while an audit has no enabled windows but permits an empty ref
   expect(button("Review changes").disabled).toBe(true);
   rerender(form(false));
   expect(button("Review changes").disabled).toBe(false);
+});
+
+/** Picks the day before the first one in Shopify orders' History dialog, and saves it. */
+async function extendOrders() {
+  const extend = command<[string, string]>();
+  const { loadHistory } = sampleHistory("gaps");
+  const api = sampleApi({
+    listLoads: async () => Promise.resolve(ACME_LOADS),
+    loadHistory: async (load) => ({ ...(await loadHistory(load)), canExtend: true }),
+    extendHistory: extend.call,
+  });
+  render(<DataHealthPage api={api} now={HEALTH_NOW} runsLoads />);
+  const openHistory = async () => {
+    fireEvent.click(await screen.findByRole("button", { name: "History of Shopify orders" }));
+    await screen.findByText(/^History starts/u);
+  };
+  await openHistory();
+  click("Extend history…");
+  click("Earlier start date");
+  fireEvent.click(await screen.findByRole("button", { name: /December 31st, 2022/u }));
+  click("Save start date");
+  await waitFor(() => {
+    expect(screen.queryByRole("button", { name: "Save start date" })).toBeNull();
+  });
+  return { extend, openHistory };
+}
+
+it("shows an earlier start date at once, and lets nothing start until Dagster has it", async () => {
+  const { extend } = await extendOrders();
+  expect(extend.calls).toEqual([["shopify_orders_dlt_load", "2022-12-31"]]);
+  expect(screen.queryByText("History starts Dec 31, 2022")).not.toBeNull();
+  expect(screen.queryByText(/Dagster is checking the new start date/u)).not.toBeNull();
+  const start = screen.getByRole<HTMLButtonElement>("button", { name: /^Load 39 days$/u });
+  expect(start.disabled).toBe(true);
+  await extend.answer(undefined);
+  await waitFor(() => {
+    expect(screen.queryByText(/Dagster is checking/u)).toBeNull();
+  });
+  expect(button("Extend history…").disabled).toBe(false);
+});
+
+it("puts the old start date back when Dagster refuses it, and says why on the closed card", async () => {
+  const { extend, openHistory } = await extendOrders();
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  await extend.fail("Dagster couldn’t verify it.");
+  expect(screen.queryByText("Shopify orders: Dagster couldn’t verify it.")).not.toBeNull();
+  await openHistory();
+  expect(screen.queryByText("History starts Jan 1, 2023")).not.toBeNull();
+  expect(screen.queryByText("Dagster couldn’t verify it.")).not.toBeNull();
 });
