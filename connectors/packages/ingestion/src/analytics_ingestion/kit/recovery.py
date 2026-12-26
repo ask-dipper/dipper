@@ -4,12 +4,18 @@ read after a table's first loaded day, however old (``plan.gap_start``), and
 how a tick splits them into runs."""
 
 from collections.abc import Iterable, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 
 import dagster as dg
 
 from analytics_ingestion.kit.incremental import complete_days
-from analytics_ingestion.kit.plan import Plan, gap_start
+from analytics_ingestion.kit.plan import (
+    Materialized,
+    Plan,
+    gap_start,
+    materialized_days,
+)
 from analytics_ingestion.kit.reads import WEEKLY_RERUN_DAYS
 
 
@@ -37,7 +43,9 @@ class TickDays:
     ) -> tuple[str, str]:
         """One bounded reread. Older gaps are the refresh's responsibility."""
         first = self._first(self.plan.rerun_days)
-        recovery = _lookback_start(instance, self, windowed)
+        if len(self.keys) == 1:
+            return first, first
+        _, recovery = _lookback(instance, self, materialized_days(instance, windowed))
         if recovery is not None:
             first = min(first, recovery)
         before = max(self.plan.days_per_run, self.plan.rerun_days)
@@ -57,111 +65,52 @@ class TickDays:
         rerun = 0 if narrow else self.plan.refresh_rerun_days
         first = self._first(rerun)
         before = max(self.plan.days_per_run, rerun)
-        windowed = tuple(windowed)
-        short = _cut_short(instance, self, windowed, first)
-        if short is not None:
+        loaded = materialized_days(instance, windowed)
+        short, recent = _lookback(instance, self, loaded)
+        if short is not None and short < first:
             if len(self.keys) - 1 - self.keys.index(short) > before:
                 return _spans(self.keys, first, short, before)
             first = short
-        repair = _repair_start(instance, self, windowed)
+        gap = gap_start(instance, self.daily, loaded, self.keys)
+        repair = min((day for day in (gap, recent) if day is not None), default=None)
         return _spans(self.keys, first, repair, before)
 
 
-def _resume_window_start(
-    instance: dg.DagsterInstance,
-    window: tuple[str | None, Sequence[str]],
-    key: dg.AssetKey,
-) -> str | None:
-    """Earliest day in ``window[1][:-1]`` where recovery for ``key`` starts:
-    ``window[1][0]`` when ``window[0]`` materialized, or when ``key`` has
-    started loading (materialized in ``window[1]``, including today) and either
-    ``window[0] is None`` (``history_start``) or an earlier partition
-    materialized; else its earliest materialized day in ``window[1][:-1]``. Any
-    materialized predecessor counts as started while ``gap_free()`` still
-    withholds coverage past an incomplete predecessor."""
-    preceding, span = window
-    recent = span[:-1]
-    materialized = instance.get_materialized_partitions(key)
-    if preceding is not None and preceding in materialized:
-        return recent[0]
-    started = [part for part in materialized if span[0] <= part <= span[-1]]
-    if not started:
-        return None
-    if preceding is None or any(part < span[0] for part in materialized):
-        return recent[0]
-    prior = [part for part in started if part <= recent[-1]]
-    return min(prior) if prior else None
+def _lookback_days(days: TickDays, partitions: AbstractSet[str]) -> Sequence[str]:
+    """Days before today to check for a table that has started loading.
+    A read just before the look-back starts recovery at its beginning.
+    Otherwise the table needs a read in the window, even if only today.
+    With no earlier history, start at its first read unless the window
+    reaches the source's configured first day."""
+    start = max(0, len(days.keys) - 1 - days.span_days)
+    recent = days.keys[start:-1]
+    if not recent or (start and days.keys[start - 1] in partitions):
+        return recent
+    first = min(
+        (day for day in partitions if recent[0] <= day <= days.keys[-1]),
+        default=None,
+    )
+    if first is None:
+        return ()
+    if not start or any(day < recent[0] for day in partitions):
+        return recent
+    return [day for day in recent if day >= first]
 
 
-def _asset_resume_day(
-    instance: dg.DagsterInstance,
-    daily: dg.DailyPartitionsDefinition,
-    window: tuple[str | None, Sequence[str]],
-    key: dg.AssetKey,
-) -> str | None:
-    """Earliest day in ``window[1][:-1]`` that ``key`` still needs once it has
-    started in ``window[1]``, or None when nothing before today needs recovery."""
-    _, span = window
-    recent = span[:-1]
-    if not recent:
-        return None
-    start = _resume_window_start(instance, window, key)
-    if start is None:
-        return None
-    candidates = [day for day in recent if day >= start]
-    complete = complete_days(instance, daily, key, candidates)
-    for day in candidates:
-        if day not in complete:
-            return day
-    return None
-
-
-def _lookback_start(
-    instance: dg.DagsterInstance, days: TickDays, windowed: Iterable[dg.AssetKey]
-) -> str | None:
-    """Earliest day before today in the last ``days.span_days`` that any
-    started windowed asset still needs; None when none does."""
-    window = _recovery_span(days.keys, days.span_days)
-    found = [
-        day
-        for key in windowed
-        if (day := _asset_resume_day(instance, days.daily, window, key)) is not None
-    ]
-    return min(found, default=None)
-
-
-def _repair_start(
-    instance: dg.DagsterInstance, days: TickDays, windowed: Iterable[dg.AssetKey]
-) -> str | None:
-    """Earliest day before today that any started windowed asset still needs:
-    in the last ``days.span_days``, or anywhere after its first loaded day
-    (``plan.gap_start``)."""
-    windowed = tuple(windowed)
-    found = [
-        day
-        for key in windowed
-        if (day := gap_start(instance, days.daily, key, days.keys))
-    ]
-    recent = _lookback_start(instance, days, windowed)
-    return min([*found, recent] if recent else found, default=None)
-
-
-def _cut_short(
-    instance: dg.DagsterInstance,
-    days: TickDays,
-    windowed: Iterable[dg.AssetKey],
-    first: str,
-) -> str | None:
-    """The earliest day in the look-back before ``first`` that any of
-    ``windowed`` read only in part."""
-    _, span = _recovery_span(days.keys, days.span_days)
-    found: list[str] = []
-    for key in windowed:
-        materialized = instance.get_materialized_partitions(key)
-        read = [day for day in span[:-1] if day < first and day in materialized]
-        complete = complete_days(instance, days.daily, key, read)
-        found.extend(day for day in read if day not in complete)
-    return min(found, default=None)
+def _lookback(
+    instance: dg.DagsterInstance, days: TickDays, loaded: Materialized
+) -> tuple[str | None, str | None]:
+    """The first partial day and the first day needing any recovery in the
+    look-back. One check of the latest reads finds both, excluding today."""
+    partial: list[str] = []
+    needed: list[str] = []
+    for key, partitions in loaded.items():
+        candidates = _lookback_days(days, partitions)
+        complete = complete_days(instance, days.daily, key, candidates)
+        missing = [day for day in candidates if day not in complete]
+        needed.extend(missing)
+        partial.extend(day for day in missing if day in partitions)
+    return min(partial, default=None), min(needed, default=None)
 
 
 def _spans(
@@ -180,11 +129,3 @@ def _spans(
         return [(repair, keys[today])]
     end = min(start + before, keys.index(first) - 1)
     return [(repair, keys[end]), (first, keys[today])]
-
-
-def _recovery_span(
-    keys: Sequence[str], span_days: int
-) -> tuple[str | None, Sequence[str]]:
-    window_start = max(0, len(keys) - 1 - span_days)
-    preceding = keys[window_start - 1] if window_start > 0 else None
-    return preceding, keys[window_start:]
