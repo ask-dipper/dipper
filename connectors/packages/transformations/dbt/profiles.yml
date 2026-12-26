@@ -1,3 +1,11 @@
+# dbt builds on DuckDB 2.0, while Cube and Dipper still read with 1.5. These keep
+# what 2.0 changed in SQL as it is in 1.5, so a model and a query agree: `~`
+# matches the whole text, and // and % by zero give null (ADR 0110).
+x-duckdb-1-5-sql: &duckdb-1-5-sql
+  regex_match_operator_semantics: full
+  error_on_division_by_zero: false
+  lambda_syntax: enable_single_arrow
+
 analytics:
   # analytics-dbt sets DBT_TARGET from ANALYTICS_ENVIRONMENT and client.yaml's
   # warehouse; plain dbt has no default target.
@@ -8,6 +16,9 @@ analytics:
       path: "{{ env_var('DUCKDB_PATH', '/var/lib/analytics/working/warehouse.duckdb') }}"
       schema: main
       threads: 1
+      # The source_drop job opens this file with DuckDB 1.5.
+      config_options: {storage_compatibility_version: v1.5.0}
+      settings: *duckdb-1-5-sql
     # dbt renders unused outputs too, so the warehouse outputs default to empty
     # values. Development and production differ only in their credentials.
     # The lake attaches as `lake`, with metadata schema `lake`, as the loaders
@@ -29,6 +40,7 @@ analytics:
       # fails at once (ADR 0064). The loaders set the same values, in
       # packages/ingestion/src/analytics_ingestion/kit/runtime.py.
       settings:
+        <<: *duckdb-1-5-sql
         preserve_insertion_order: false
         ducklake_max_retry_count: 100
         ducklake_retry_wait_ms: 100
@@ -54,6 +66,7 @@ analytics:
       is_ducklake: true
       schema: main
       threads: 1
+      settings: *duckdb-1-5-sql
     snowflake:
       type: snowflake
       account: "{{ env_var('SNOWFLAKE_ACCOUNT', '') }}"
