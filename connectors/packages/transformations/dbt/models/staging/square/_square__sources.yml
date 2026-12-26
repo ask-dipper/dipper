@@ -1,0 +1,28 @@
+sources:
+- name: square
+  description: 'Raw Square sales data: orders, payments and refunds merged on their ids by change time, and snapshots of locations and items.'
+  # Local only (ADR 0029): read the loader's raw file attached read-only.
+  database: '{{ ''raw_square'' if target.name == ''local'' and env_var(''DBT_RAW_ROOT'', '''') else target.database }}'
+  # The loader names its dataset itself; no setting renames it.
+  schema: raw_square
+  tables:
+  - name: locations
+    description: 'The places the seller sells from, active or not.'
+  - name: orders
+    description: 'Square orders, each at its latest state, by change time. A return can be an order of its own.'
+  - name: orders__line_items
+    description: 'The items of each order.'
+  - name: orders__return_line_items
+    description: 'The items each order gives back.'
+  - name: payments
+    description: 'Square payments, each at its latest state, by change time.'
+  - name: payments__processing_fee
+    description: 'Square''s fees on each payment.'
+  - name: refunds
+    description: 'Square refunds, each at its latest state, by change time.'
+  - name: refunds__processing_fee
+    description: 'Square''s fees given back with each refund.'
+  - name: items
+    description: 'The items the seller lists now, with their variations.'
+  - name: items__variations
+    description: 'The variations of each item, such as its sizes.'

@@ -1,0 +1,259 @@
+{
+  "purchases": {
+    "amount": {
+      "data_type": "bigint",
+      "description": "Total with tax, in minor units; negative in a refund.",
+      "nullable": true
+    },
+    "country": {
+      "data_type": "text",
+      "description": "The merchant's country, ISO 3166-1 alpha-2.",
+      "nullable": true
+    },
+    "currency": {
+      "data_type": "text",
+      "description": "ISO 4217 currency code of the purchase's amounts.",
+      "nullable": true
+    },
+    "custom_amount_sale": {
+      "data_type": "bool",
+      "description": "Whether the seller typed in one amount instead of choosing products.",
+      "nullable": true
+    },
+    "exchange_type": {
+      "data_type": "text",
+      "description": "RETURN for the items given back in an exchange; MONEY_IN, MONEY_OUT or EVEN_OUT for the new ones.",
+      "nullable": true
+    },
+    "global_purchase_number": {
+      "data_type": "bigint",
+      "description": "The receipt number across the merchant's cash registers.",
+      "nullable": true
+    },
+    "gps_coordinates__latitude": {
+      "data_type": "decimal",
+      "description": "Latitude of the sale, to two decimals, which is about a kilometer.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "gps_coordinates__longitude": {
+      "data_type": "decimal",
+      "description": "Longitude of the sale, to two decimals.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "purchase_number": {
+      "data_type": "bigint",
+      "description": "The receipt number.",
+      "nullable": true
+    },
+    "purchase_uuid1": {
+      "data_type": "text",
+      "description": "PayPal POS purchase identity; merge key.",
+      "nullable": false
+    },
+    "refund": {
+      "data_type": "bool",
+      "description": "Whether the purchase is a refund.",
+      "nullable": true
+    },
+    "refunds_purchase_uuid1": {
+      "data_type": "text",
+      "description": "The purchase a refund gives back.",
+      "nullable": true
+    },
+    "return_exchange_purchase_uuid": {
+      "data_type": "text",
+      "description": "The purchase that holds the items given back in an exchange.",
+      "nullable": true
+    },
+    "sale_exchange_purchase_uuid": {
+      "data_type": "text",
+      "description": "The purchase that holds the new items of an exchange.",
+      "nullable": true
+    },
+    "service_charge__amount": {
+      "data_type": "bigint",
+      "description": "A charge added to the purchase, such as delivery, in minor units.",
+      "nullable": true
+    },
+    "source": {
+      "data_type": "text",
+      "description": "Where the purchase was made: POS, WEB_SHOP or SDK.",
+      "nullable": true
+    },
+    "taxation_mode": {
+      "data_type": "text",
+      "description": "Whether the prices include tax, such as INCLUSIVE.",
+      "nullable": true
+    },
+    "taxation_type": {
+      "data_type": "text",
+      "description": "The kind of tax, such as VAT.",
+      "nullable": true
+    },
+    "timestamp": {
+      "data_type": "timestamp",
+      "description": "When the purchase was made, UTC.",
+      "nullable": false
+    },
+    "vat_amount": {
+      "data_type": "bigint",
+      "description": "Tax in the total, in minor units.",
+      "nullable": true
+    }
+  },
+  "purchases__discounts": {
+    "name": {
+      "data_type": "text",
+      "description": "The discount's name, if any.",
+      "nullable": true
+    },
+    "percentage": {
+      "data_type": "decimal",
+      "description": "Percent taken off, for such a discount.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "quantity": {
+      "data_type": "decimal",
+      "description": "Times the discount was given.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "value": {
+      "data_type": "bigint",
+      "description": "Amount taken off, in minor units.",
+      "nullable": true
+    }
+  },
+  "purchases__payments": {
+    "amount": {
+      "data_type": "bigint",
+      "description": "Amount paid, tip included, in minor units.",
+      "nullable": true
+    },
+    "attributes__card_type": {
+      "data_type": "text",
+      "description": "The card's brand, for a card payment.",
+      "nullable": true
+    },
+    "gratuity_amount": {
+      "data_type": "bigint",
+      "description": "Tip in the amount, in minor units.",
+      "nullable": true
+    },
+    "references__refunds_payment": {
+      "data_type": "text",
+      "description": "The payment a refund gives back.",
+      "nullable": true
+    },
+    "type": {
+      "data_type": "text",
+      "description": "How it was paid, such as IZETTLE_CARD or IZETTLE_CASH.",
+      "nullable": true
+    },
+    "uuid": {
+      "data_type": "text",
+      "description": "PayPal POS payment identity.",
+      "nullable": false
+    }
+  },
+  "purchases__products": {
+    "barcode": {
+      "data_type": "text",
+      "description": "The variant's barcode.",
+      "nullable": true
+    },
+    "discount_value": {
+      "data_type": "bigint",
+      "description": "Discount on the line, in minor units.",
+      "nullable": true
+    },
+    "name": {
+      "data_type": "text",
+      "description": "The product's name when it was sold.",
+      "nullable": true
+    },
+    "product_uuid": {
+      "data_type": "text",
+      "description": "The product, if it is in the library.",
+      "nullable": true
+    },
+    "quantity": {
+      "data_type": "decimal",
+      "description": "Units sold; negative in a refund.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "row_taxable_amount": {
+      "data_type": "bigint",
+      "description": "Amount of the line that tax is charged on, in minor units.",
+      "nullable": true
+    },
+    "sku": {
+      "data_type": "text",
+      "description": "The variant's SKU.",
+      "nullable": true
+    },
+    "type": {
+      "data_type": "text",
+      "description": "PRODUCT, CUSTOM_AMOUNT or GIFTCARD.",
+      "nullable": true
+    },
+    "unit_name": {
+      "data_type": "text",
+      "description": "The unit the quantity counts, such as kg.",
+      "nullable": true
+    },
+    "unit_price": {
+      "data_type": "bigint",
+      "description": "Price of one unit, in minor units.",
+      "nullable": true
+    },
+    "variant_name": {
+      "data_type": "text",
+      "description": "The variant's name when it was sold.",
+      "nullable": true
+    },
+    "variant_uuid": {
+      "data_type": "text",
+      "description": "The variant, if it is in the library.",
+      "nullable": true
+    },
+    "vat_percentage": {
+      "data_type": "decimal",
+      "description": "Tax rate of the line, in percent.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    }
+  },
+  "transactions": {
+    "amount": {
+      "data_type": "bigint",
+      "description": "Amount in minor units; negative when it left the account, as a fee does.",
+      "nullable": true
+    },
+    "originating_transaction_uuid": {
+      "data_type": "text",
+      "description": "What the money moved for; the payment, for a payment or its fee.",
+      "nullable": false
+    },
+    "originator_transaction_type": {
+      "data_type": "text",
+      "description": "The kind of transaction, such as PAYMENT, PAYMENT_FEE or PAYOUT.",
+      "nullable": false
+    },
+    "timestamp": {
+      "data_type": "timestamp",
+      "description": "When it reached the account, UTC; can be hours after the sale.",
+      "nullable": false
+    }
+  }
+}

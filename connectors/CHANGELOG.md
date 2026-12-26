@@ -14,6 +14,14 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- New connectors for in-person sales: Square and PayPal POS (formerly Zettle). Each
+  loads sales with their items, discounts, refunds, payments and fees, with staging
+  models. Square also loads locations and items. They keep no card numbers,
+  buyer details or notes. Add `square` or `paypal_pos` under `sources` to turn
+  one on. PayPal POS gives only the last three years of sales. A custom pipe
+  that uses either name must be removed first.
+  Upgrade step: none.
+
 - Squarespace orders that are partly paid, or whose refund is pending or failed,
   now load. Until now they were missing until they left that state.
   Upgrade step: none. To add past ones, load the days they last changed again.

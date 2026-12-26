@@ -37,7 +37,7 @@ it("teaches the custom app steps the chat prompt no longer carries", async () =>
   const guides = await agentGuidesFor(person("editor"));
   const custom = guides.find(({ name }) => name === "build-a-custom-app")?.instructions ?? "";
   for (const step of [
-    "def run(input)",
+    "dipper.function(name, params?)",
     "dipper.actions.request",
     "customer_key",
     "app.restore_version",

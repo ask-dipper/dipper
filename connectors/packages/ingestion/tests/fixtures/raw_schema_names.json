@@ -53,6 +53,9 @@
   "okendo": [
     "raw_okendo"
   ],
+  "paypal_pos": [
+    "raw_paypal_pos"
+  ],
   "postscript": [
     "raw_postscript"
   ],
@@ -117,6 +120,9 @@
   "snowflake.example": [
     "raw_snowflake_example",
     "raw_example"
+  ],
+  "square": [
+    "raw_square"
   ],
   "squarespace": [
     "raw_squarespace"

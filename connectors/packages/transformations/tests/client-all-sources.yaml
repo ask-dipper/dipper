@@ -60,6 +60,8 @@ sources:
   northbeam:
     history_start: '2026-01-01'
   okendo: {}
+  paypal_pos:
+    history_start: '2026-01-01'
   postscript:
     history_start: '2026-01-01'
   rivo:
@@ -102,6 +104,8 @@ sources:
           window_column: time
           primary_key:
           - event_id
+  square:
+    history_start: '2026-01-01'
   squarespace:
     history_start: '2026-01-01'
   tiktok_ads:
