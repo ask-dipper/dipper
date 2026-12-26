@@ -77,6 +77,8 @@ def test_pages_and_follow_ups_load_complete_orders_with_exact_money(
 
     report = run(tmp_path, shop, window=NARROW)
 
+    assert report["orders_unread_listings"] == 0
+    assert "order_ids_unread_listings" not in report
     assert report["orders_rows"] == PAGE_SIZE + 6
     assert report["order_ids_rows"] == PAGE_SIZE + 6
     assert shop.calls.count("orders_page") == 2
@@ -128,8 +130,8 @@ def test_order_date_floor_applies_to_update_windows_and_reconciliation(
         retain_from=datetime(2026, 1, 1, 8, tzinfo=UTC),
     )
     env = write_settings(tmp_path)
-    _ = load(source, env, WINDOW, ["order_ids"])
-    _ = load(source, env, WINDOW, ["orders"])
+    assert "orders_unread_listings" not in load(source, env, WINDOW, ["order_ids"])
+    assert load(source, env, WINDOW, ["orders"])["orders_unread_listings"] == 0
 
     for table in ("orders", "orders__lines", "order_ids"):
         assert rows(tmp_path, f"select order_id from {{s}}.{table}") == [
@@ -201,7 +203,8 @@ def test_an_order_changed_during_the_read_waits_for_its_next_window(
         fake.orders["gid://shopify/Order/1"]["updatedAt"] = "2026-10-01T01:30:00Z"
 
     shop.on_orders_page = touch
-    _ = run(tmp_path, shop, ["orders"], NARROW)
+    report = run(tmp_path, shop, ["orders"], NARROW)
+    assert report["orders_unread_listings"] == 1
     assert rows(tmp_path, "select order_id from {s}.orders") == [
         ("gid://shopify/Order/2",)
     ]

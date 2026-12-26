@@ -22,6 +22,11 @@ first whether an upgrade needs any step.
   that uses either name must be removed first.
   Upgrade step: none.
 
+- Shopify orders now reports how many retained listings the load could not
+  read in full, even when the load succeeds. Look for `unread_listings` beside
+  the rows loaded on the orders materialization.
+  Upgrade step: none.
+
 - Squarespace orders that are partly paid, or whose refund is pending or failed,
   now load. Until now they were missing until they left that state.
   Upgrade step: none. To add past ones, load the days they last changed again.
