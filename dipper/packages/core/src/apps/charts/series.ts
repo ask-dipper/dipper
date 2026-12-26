@@ -54,7 +54,7 @@ export interface ChartLayer {
   readonly key: string;
   readonly label: string;
   /** Whether a Python function worked it out, so it isn't governed. */
-  readonly analysis: boolean;
+  readonly ungoverned: boolean;
   readonly color: string;
   /** What its numbers are written as. */
   readonly column: Column;

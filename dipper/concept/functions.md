@@ -23,7 +23,7 @@ One Python file. Its docstring says what it answers, the first line as a summary
 - `function.run` takes a function's name, a query for each table, and its other arguments. Dipper runs the queries as the person, so their role, groups, and masking apply as for any query ([access](access.md)), and an answer can't hold a row they couldn't read.
 - Dipper checks the names of the arguments before it runs a query. Python checks their values.
 - A table has up to 200,000 rows. A query with more is refused, not sampled, unless it sets its own limit, which the result says.
-- The function runs once in the [sandbox](sandbox.md), with no network and no keys. One whose source reads through `dipper.query` or `dipper.call` may run read commands as the person. Any other can call nothing. None can change anything.
+- The function runs once in the [sandbox](sandbox.md), with no network and no keys. One whose source reads through `dipper.query` or `dipper.call` may run read commands as the person, and one that names a [connection](connections.md) with `dipper.http` may use that outside API. Any other can call nothing. None changes anything as it runs: what one asks another tool to change waits until it has ended, and only `function.apply` then [makes the changes](connections.md#making-changes).
 - An equal run gives the earlier result, and starts no container. Equal means the same function and all it uses, the same rows, the same arguments, and the same UTC day. Each person's own queries always run first, so nobody gets a result from rows they can't see. The newest 64 results are kept in memory, at most 16 MB, and failures aren't. A function that reads for itself always runs.
 - A script in the sandbox calls functions the same way, on DataFrames it already has.
 - `function.list` has every function with how to call it. `function.get` shows one's source, what it uses, and what uses it.
@@ -34,7 +34,7 @@ The one check every table gets. Unfinished periods are left out, by the client's
 
 ## Result
 
-Every run returns the same shape: a summary in plain words when the function gives one, warnings, values, and tables of up to 10,000 rows each. It is always labeled Analysis, never governed. The chat keeps each result's card under "View activity": the label, the summary, and the warnings, with the values and tables under "How this was worked out."
+Every run returns the same shape: a summary in plain words when the function gives one, warnings, values, and tables of up to 10,000 rows each. It is always labeled Not governed. The chat keeps each result's card under "View activity": the label, the summary, and the warnings, with the values and tables under "How this was worked out."
 
 ## AI columns
 
@@ -45,7 +45,7 @@ Every run returns the same shape: a summary in plain words when the function giv
 - Every row comes back exactly once, with each value of the declared kind, or the model is asked once more and then the call fails.
 - One question takes up to 200 rows and 48,000 characters. Text is at most 120 characters a cell, so free text fits about 100 rows. A bigger question is refused before it costs anything.
 - Contact details are hidden from the model unless the person may see them, in the CLI too.
-- The result is Analysis, and says that AI wrote part of it. So do a script that used it and any chart or table made from them. New columns end in "(AI)", in a download too.
+- The result isn't governed, and says that AI wrote part of it. So do a script that used it and any chart or table made from them. New columns end in "(AI)", in a download too.
 - It counts toward the [AI limits](models-and-usage.md#caps). It changes nothing, so chat doesn't stop to ask, but it spends money, so a sign-in that only reads, a personal token, and a saved function can't use it.
 
 ## Who writes them

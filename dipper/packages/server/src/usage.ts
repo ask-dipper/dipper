@@ -37,5 +37,6 @@ export async function openStores(config: Config): Promise<OpenStores> {
     : postgresStores(config.auth.databaseUrl, reportStores, {
         makeTables: true,
         repoDir: config.repoDir,
+        keyFiles: config,
       });
 }

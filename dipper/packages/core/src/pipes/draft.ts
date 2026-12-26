@@ -60,6 +60,17 @@ function keysProblem(draft: PipeDraft): string | undefined {
     : undefined;
 }
 
+/** Dipper Connectors sends a POST only to these addresses, each at one of the pipe's hosts. */
+function readsProblem({ reads = [], hosts }: PipeDraft): string | undefined {
+  const stray = reads.find((path) => {
+    const url = path.includes("://") ? URL.parse(path) : undefined;
+    return url !== undefined && (url?.protocol !== "https:" || !hosts.includes(url.host));
+  });
+  return stray === undefined
+    ? undefined
+    : `reads has ${stray}, which isn't an https address at one of hosts.`;
+}
+
 function headersProblem({ client }: PipeDraft): string | undefined {
   const signIn = Object.keys(client.headers ?? {}).find((name) =>
     SIGN_IN_HEADERS.has(name.toLowerCase()),
@@ -76,6 +87,7 @@ export function pipeProblems(draft: PipeDraft): string[] {
   return [
     baseUrlProblem(draft),
     keysProblem(draft),
+    readsProblem(draft),
     headersProblem(draft),
     strayIn(draft.client.headers, "client.headers"),
     strayIn(draft.client.paginator, "client.paginator"),
@@ -94,10 +106,11 @@ export const pipeCodeFile = (pipe: string): string => `${PIPES_FOLDER}/${pipe}.p
 
 /** The pipe's file as Dipper Connectors reads it, with its description as a comment. Its code is apart. */
 export function pipeText(draft: PipeDraft): string {
-  const { hosts, client, resource_defaults: defaults, resources, python } = draft;
+  const { hosts, client, reads, resource_defaults: defaults, resources, python } = draft;
   const document = new Document({
     hosts,
     client,
+    ...(reads === undefined ? {} : { reads }),
     ...(python === undefined ? {} : { python }),
     ...(defaults === undefined ? {} : { resource_defaults: defaults }),
     resources,

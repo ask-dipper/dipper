@@ -9,6 +9,7 @@ import type {
   AiProvider,
   AiProviderInput,
   AiSettings,
+  ConnectionList,
   KeyForm,
   KeyStatus,
   SourceKey,
@@ -513,6 +514,66 @@ function sourceReplies(first: SourceKeyList): Partial<Api> {
   };
 }
 
+const MAIL: ConnectionList["connections"][number] = {
+  id: "klaviyo",
+  title: "Klaviyo",
+  url: "https://a.klaviyo.com/api",
+  header: "Authorization: Klaviyo-API-Key {key}",
+  reads: ["/campaign-values-reports"],
+  savedBy: "maya@acme.com",
+  savedAt: "2026-11-03T15:20:00.000Z",
+  usedBy: ["workspace.campaign_results"],
+};
+
+/** One that makes changes, which an admin shared with a group. */
+const ADS: ConnectionList["connections"][number] = {
+  ...MAIL,
+  id: "meta-ads",
+  title: "Meta Ads",
+  url: "https://graph.facebook.com/v25.0",
+  header: "Authorization: Bearer {key}",
+  reads: [],
+  changes: true,
+  users: { people: [], groups: ["marketing"] },
+  usedBy: ["workspace.pause_weak_ads"],
+};
+
+/** The outside APIs functions reach, one of which has to be saved again. */
+export const APIS: ConnectionList = {
+  connections: [MAIL, ADS],
+  unreadable: ["gorgias"],
+  canSave: true,
+};
+
+type ApiCalls = Pick<Api, "listApis" | "saveApi" | "removeApi">;
+
+function sampleApis(): ApiCalls {
+  let list = APIS;
+  const drop = (id: string): void => {
+    list = {
+      ...list,
+      connections: list.connections.filter((each) => each.id !== id),
+      unreadable: list.unreadable.filter((each) => each !== id),
+    };
+  };
+  return {
+    listApis: async () => Promise.resolve(list),
+    saveApi: async ({ connection: id, title, url, header, reads, changes }) => {
+      drop(id);
+      const saved = {
+        ...{ ...MAIL, id, title, url, header, reads: [...reads], usedBy: [] },
+        ...(changes ? { changes } : {}),
+      };
+      list = { ...list, connections: [...list.connections, saved] };
+      return Promise.resolve();
+    },
+    removeApi: async (id) => {
+      drop(id);
+      return Promise.resolve();
+    },
+  };
+}
+
 /**
  * An Api whose AI settings, limits, and connection keys change as the page changes them. The key
  * "wrong" is refused, and one for Acme's gateway can't be checked.
@@ -527,5 +588,6 @@ export function sampleAi(
     ...aiReplies(settings),
     ...usageReplies(usage),
     ...sourceReplies(sources),
+    ...sampleApis(),
   };
 }

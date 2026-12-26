@@ -42,6 +42,12 @@ def test_a_pipe_keeps_its_secret_as_a_reference_until_filled() -> None:
         (("type: bearer", "type: oauth2_client_credentials"), "must be one of"),
         (("resources:", "python: loader.py\nresources:"), "python must be a mapping"),
         (("- name: tickets", "- name: Tickets!"), "needs a name"),
+        (("resources:", "reads: tickets\nresources:"), "reads must list"),
+        (("resources:", "reads: ['a?b=1']\nresources:"), "with no \\?"),
+        (
+            ("resources:", "reads: ['https://evil.example.net/x']\nresources:"),
+            "at one of hosts",
+        ),
     ],
 )
 def test_a_pipe_that_breaks_a_rule_is_refused(

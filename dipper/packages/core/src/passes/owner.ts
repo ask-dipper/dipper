@@ -3,8 +3,7 @@
 import { accessLists } from "../access/file.ts";
 import type { Context } from "../command.ts";
 import type { Config } from "../config.ts";
-import { contextFor } from "../context.ts";
-import type { CommandStores } from "../store-types.ts";
+import { contextFor, type ContextOptions } from "../context.ts";
 
 /**
  * The owner's context, or undefined when access.yaml no longer lists them. Its surface is the
@@ -13,10 +12,10 @@ import type { CommandStores } from "../store-types.ts";
 export async function ownerContext(
   config: Config,
   owner: string,
-  stores: CommandStores,
+  options: Pick<ContextOptions, "stores" | "connections">,
 ): Promise<Context | undefined> {
   if (!(await accessLists(config.repoDir, owner))) {
     return undefined;
   }
-  return contextFor(config, owner, { name: "schedule" }, { stores });
+  return contextFor(config, owner, { name: "schedule" }, options);
 }

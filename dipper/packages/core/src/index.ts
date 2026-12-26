@@ -1,6 +1,8 @@
 export { preparePrivateSqlite } from "./private-files.ts";
 export type { QuickRequest, QuickWriter } from "./ai-calls/quick-writer.ts";
 export { addressed } from "./inbox/access.ts";
+export { exactCall, seen } from "./calls/exact-call.ts";
+export { explainChange, worthExplaining, type Asked } from "./ai-calls/explain.ts";
 export type { SummaryWriter } from "./apps/summary-writer.ts";
 export { version } from "./version.ts";
 export { queryPreview } from "./chat/query-preview.ts";
@@ -93,7 +95,8 @@ export {
 export { saveRoutineGrant } from "./routines/lifecycle.ts";
 export { SKIPPED_AT } from "./routines/decide.ts";
 export { type RoutineStore } from "./routines/store.ts";
-export type { StoredRoutine } from "./routines/schema.ts";
+export { routineAction } from "./routines/calls.ts";
+export { callOf, TaskCall, type StoredRoutine } from "./routines/schema.ts";
 export { grantMatches, grantTargetOf, isGrantable } from "./routines/grants.ts";
 export type {
   PreviousRoutineRun,
@@ -112,6 +115,7 @@ export { asksFirst } from "./asks.ts";
 export { batchRefusal, givesOnlySchedule, mayAutoAllow } from "./auto-allow.ts";
 export { typesafeDecider, type Decider, type YesNo } from "./typesafe/client.ts";
 export {
+  changesShown,
   draftPublishApproval,
   draftsIn,
   removeSummary,
@@ -204,6 +208,8 @@ export { mcpUseOf } from "./commands/mcp-tools.ts";
 export { KNOWN_MCP_SERVERS, withClientOf } from "./mcp/known.ts";
 export { readMcpServers, whereOf, type McpServer } from "./mcp/file.ts";
 export { clientDocument, MCP_CLIENT_PATH } from "./mcp/oauth.ts";
+export { openConnections } from "./connections/service.ts";
+export { ApplyInput, applyWords, dataHoursOf } from "./connections/apply.ts";
 export { openMcpServers } from "./mcp/open.ts";
 export type { McpServers } from "./mcp/service.ts";
 export type { McpUse } from "./mcp/schema.ts";
@@ -215,6 +221,7 @@ export { CubePreviewResult } from "./model/cube-preview-result.ts";
 export { DraftPreview } from "./model/segment-preview-result.ts";
 export { reviewSince, reviewText } from "./feedback/review.ts";
 export type { Stores, OpenStores } from "./store-types.ts";
+export { memoryKeychain, type Keychain } from "./keychain/store.ts";
 export { memoryStores, postgresStores, storeMigration } from "./stores.ts";
 export type { LostEvents } from "./usage/store.ts";
 export type { UsageEvent, UsageLog } from "./usage/events.ts";
@@ -280,7 +287,6 @@ export {
 export { Answer, type ChartResult } from "./apps/answer.ts";
 export { KIND_HINTS } from "@dipper/contracts";
 export { plainWordLines } from "./chat/plain-words.ts";
-export { DEFAULT_HOME_DAYS } from "./home/range.ts";
 export { canonical, fieldsOf, isRecord, parsedJson } from "./json.ts";
 export { listed } from "./listed.ts";
 export { CubeQuery, QueryInput, QueryResult } from "./cube/schema.ts";

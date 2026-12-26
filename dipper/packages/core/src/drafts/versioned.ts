@@ -37,12 +37,19 @@ export interface Drafts<D extends Definition> {
 /** A stored draft with its version. */
 export type Kept<D> = Body<D> & { readonly version: number };
 
-/** Says what publishing a draft would do, for whoever is asked to allow it. */
+/** What publishing a draft would do, for whoever is asked to allow it. */
+export interface DraftTold {
+  /** In plain words: what changes, who sees it, and anything to be careful of. */
+  readonly summary: string;
+  /** How it works, such as a metric's SQL, which the question keeps under Details. */
+  readonly details?: string;
+}
+
 export type DraftSummary = (
   context: Context,
   name: string,
   version: number,
-) => Promise<string | undefined>;
+) => Promise<DraftTold | undefined>;
 
 /** What the approval gate needs to ask a person before publishing a draft. */
 export interface DraftPublishApproval {
@@ -96,12 +103,13 @@ export async function readDraft<D extends Definition>(
  */
 export function summaryOf<D extends Definition>(
   drafts: Drafts<D>,
-  say: (kept: Kept<D>, context: Context) => Promise<string | undefined>,
+  say: (kept: Kept<D>, context: Context) => Promise<DraftTold | string | undefined>,
 ): DraftSummary {
   return async (context, name, version) => {
     try {
       const kept = await readDraft(drafts, context, name);
-      return kept.version === version ? await say(kept, context) : undefined;
+      const told = kept.version === version ? await say(kept, context) : undefined;
+      return typeof told === "string" ? { summary: told } : told;
     } catch (error) {
       if (error instanceof CommandError) {
         return undefined;

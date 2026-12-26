@@ -1,6 +1,7 @@
 // On-demand Python function execution for custom apps (concept/custom-apps.md):
 // runs functions/<name>.py in Dipper's isolated, no-network Docker sandbox with bounded JSON I/O,
-// AbortSignal cancellation, and explicit Analysis labeling.
+// AbortSignal cancellation, and an explicit label that its result isn't governed.
+import { NOT_GOVERNED } from "@dipper/contracts";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../../command.ts";
@@ -92,7 +93,7 @@ function parseOutput(answer: string | undefined, fnName: string): unknown {
   return parsed.output;
 }
 
-/** Runs one declared functions/<name>.py inside the no-network sandbox and returns Analysis. */
+/** Runs one declared functions/<name>.py inside the no-network sandbox. What it returns isn't governed. */
 export async function runCustomPython(
   context: Context,
   input: {
@@ -145,7 +146,7 @@ export async function runCustomPython(
     );
   }
   return {
-    label: "Analysis",
+    label: NOT_GOVERNED,
     function: fnName,
     draft: input.draft === true,
     output: parseOutput(finished.done.answer, fnName),

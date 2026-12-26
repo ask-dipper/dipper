@@ -8,6 +8,7 @@ import {
   listed,
   columnLabel,
   mapChart,
+  spanWords,
   type Column,
   type DatasetResult,
   type MapComponent,
@@ -55,26 +56,7 @@ export const monthWords = (day: string): string => MONTH_YEAR.format(utcDateOf(d
 /** A day within the year, such as "Nov 6". */
 export const monthDayWords = (day: string): string => MONTH_DAY.format(utcDateOf(day));
 
-/** A span of days, both YYYY-MM-DD. */
-interface Span {
-  readonly from: string;
-  readonly to: string;
-}
-
-/** A span as "Mar 3 – 9, 2024", "Mar 3 – Apr 2, 2024", or "Jan 1, 2023 – Jul 21, 2026". */
-export function spanWords({ from, to }: Span): string {
-  if (from === to) {
-    return formatDay(from);
-  }
-  if (from.slice(0, 4) !== to.slice(0, 4)) {
-    return `${formatDay(from)} – ${formatDay(to)}`;
-  }
-  const sameMonth = from.slice(0, 7) === to.slice(0, 7);
-  const end = sameMonth ? String(Number(to.slice(8, 10))) : monthDayWords(to);
-  return `${monthDayWords(from)} – ${end}, ${to.slice(0, 4)}`;
-}
-
-export { columnLabel };
+export { columnLabel, spanWords };
 
 /**
  * The columns' labels as one title, such as "Cost of goods sold and net sales with a cost", or

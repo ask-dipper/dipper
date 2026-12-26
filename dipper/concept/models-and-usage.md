@@ -40,7 +40,7 @@ An admin brings the client's own keys, for the providers Dipper comes with or fo
 
 - **Providers Dipper comes with:** OpenAI, Anthropic, OpenRouter, Fireworks, Groq, Together, DeepSeek, and xAI. Each needs only a key. Its address can be changed, such as to a regional one or the client's own gateway.
 - **Custom providers.** An admin adds one with a name, a request format, and a base URL. The format is OpenAI chat completions, OpenAI responses, or Anthropic messages. A server that takes no key can be marked so.
-- **Where they are written.** Providers, addresses, and models are in `dipper.config.yaml`, and each change commits as the admin. A key never is: it stays in the server's data folder, encrypted ([privacy](privacy-and-retention.md#keys)).
+- **Where they are written.** Providers, addresses, and models are in `dipper.config.yaml`, and each change commits as the admin. A key never is: it stays in the [keychain](connections.md#the-keychain), encrypted.
 - **Checked, then saved.** Dipper asks the provider with the key before it keeps it. A key the provider refuses isn't saved. When the provider can't be asked, the key is saved and Dipper says it wasn't checked.
 - **Never shown again.** Dipper shows only who entered a key, when, and its last four characters. Replacing it takes the same form.
 - **A key belongs to its address.** It is sent only to the base URL it was entered for, path included, since a shared gateway can serve another account at another path. A slash on the end makes no difference. Changing any other part of a provider's address deletes its saved key, and the admin enters the new one. A file changed by hand to point somewhere else gets no key.
@@ -100,7 +100,7 @@ A [dynamic summary](apps.md#dynamic-summaries) on an app runs on the fast model:
 
 - Pi Durable keeps token and cost totals for each conversation in its `pi.usage` document, priced from pi-ai's catalog of AI models, or from the price an admin entered for a model the catalog lacks. Failed and retried attempts count.
 - [AI columns](functions.md#ai-columns) use the same kind of call, one or two for each `ai.ask`, for the person who asked. They count toward the same limits as chat.
-- A dynamic summary isn't a conversation, so it has no `pi.usage` document. Dipper prices its answer the same way and adds it straight to the ledger, for the person it ran as: the app's owner in the background, or whoever opened the view.
+- A dynamic summary isn't a conversation, so it has no `pi.usage` document. Dipper prices its answer the same way and adds it straight to the ledger, for the person it ran as: the app's owner in the background, or whoever opened the view. The [summary on an approval](commands.md) counts the same way, for whoever asked for the change.
 - After each run, Dipper adds the run's cost to a usage ledger in the stack's Postgres, by client, person, surface (chat), and month in the client's time zone.
 - The unit is AI model cost in US dollars at list price, not tokens, so moving between a cheap and an expensive AI model is counted fairly.
 - Questions asked in Claude or ChatGPT through the [external MCP](external-mcp.md) use the person's own Claude or ChatGPT plan and cost nothing here.

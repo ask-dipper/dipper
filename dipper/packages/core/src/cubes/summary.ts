@@ -36,12 +36,15 @@ export const cubeDraftSummary = summaryOf(CUBE_DRAFTS, async ({ definition }, co
     narrowed.length === 0
       ? ""
       : ` ${narrowed.join(", ")} ${narrowed.length === 1 ? "is" : "are"} for fewer groups.`;
-  const keyed = key.tested ? "" : ` Cube counts its key, ${key.column}, first.`;
+  const keyed = key.tested ? {} : { details: `Cube counts its key, ${key.column}, first.` };
   const source =
     definition.warehouse === undefined
       ? `the dbt mart ${mart}`
       : `the warehouse table or view ${definition.table ?? mart}`;
-  return `Adds the cube "${title}" on ${source}, for ${who} to query, with ${counted(metrics.length, "metric")} and ${counted(dimensions, "dimension")}. ${description}${fewer}${keyed}`;
+  return {
+    summary: `Adds the cube "${title}" on ${source}, for ${who} to query, with ${counted(metrics.length, "metric")} and ${counted(dimensions, "dimension")}. ${description}${fewer}`,
+    ...keyed,
+  };
 });
 
 /**
@@ -97,7 +100,10 @@ export const viewDraftSummary = summaryOf(VIEW_DRAFTS, async ({ definition }, co
     multiFact === undefined
       ? ""
       : ` Facts: ${pathsOf(paths.slice(0, multiFact.facts ?? 2))}. Shared dimensions: ${pathsOf(paths.slice(multiFact.facts ?? 2))}.`;
-  return `${changes ? "Changes" : "Adds"} the Cube view "${title}" for ${groups.join(", ")}: ${fields.join(", ")}.${shared}${calculation}${used}`;
+  return {
+    summary: `${changes ? "Changes" : "Adds"} the Cube view "${title}" for ${groups.join(", ")}, with ${counted(fields.length, "field")}.${used}`,
+    details: `Fields: ${fields.join(", ")}.${shared}${calculation}`,
+  };
 });
 
 /** What publishing a cube's file draft changes, who sees less, and what uses what it changes. */

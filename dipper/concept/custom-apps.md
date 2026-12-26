@@ -10,7 +10,7 @@ Standard reports stay dashboards and formula models stay spreadsheets. A custom 
 
 A person does not need to pick an app type before asking a question.
 
-1. **Start with analysis in chat.** Ask a business question and get a governed answer.
+1. **Start in chat.** Ask a business question and get a governed answer.
 2. **Make it interactive beside chat.** Ask for sliders, filters, a visual builder, or a bespoke layout. Dipper opens a live, isolated preview pane beside the conversation where interactions respond immediately in the browser with no extra AI model call.
 3. **Add durable state in draft storage.** When the tool needs notes, assignments, saved scenarios, or personal views, Dipper adds typed table schemas backed by isolated draft scratch storage.
 4. **Save and publish as an app.** Publishing runs automated checks, reviews declared capabilities, commits the app files to the client repo, and gives the tool a home on the [Apps page](interface.md#apps-page).
@@ -22,7 +22,7 @@ Custom apps follow the same app permissions as dashboards and spreadsheets ([edi
 
 - **Any editor** who can see a custom app can create, edit its shared draft, and publish revisions.
 - **Locked.** The owner or an admin can lock the app (`locked: true`), restricting edits and publishes to the owner and admins.
-- **Viewers** always see the latest published version, never an unpublished draft. They can interact with the UI, run allowed on-demand Python analysis, and save their own personal preferences, but cannot edit app code, publish, or approve restricted Dipper actions.
+- **Viewers** always see the latest published version, never an unpublished draft. They can interact with the UI, run allowed on-demand Python, and save their own personal preferences, but cannot edit app code, publish, or approve restricted Dipper actions.
 
 Because generated code can request new data or commands, every publish shows a **capability diff** (datasets read, shared tables, Python functions, and permitted commands) alongside automated checks before confirming.
 
@@ -63,7 +63,7 @@ Dipper host shell (identity, access, draft/publish, capability review, approvals
   1. Dipper's platform allowlist for custom apps,
   2. the app's declared capabilities in `app.yaml`, and
   3. the signed-in person's current role, groups, and scopes ([access](access.md)).
-- **Host-owned confirmations.** Consequential commands (such as `app.create` or `metric.draft`) always open Dipper's own confirmation dialog outside the iframe, showing the exact command, inputs, and consequences. Generated UI cannot approve itself, and an unpublished draft cannot run production actions or mutate live records merely by rendering.
+- **Host-owned confirmations.** Consequential commands (such as `app.create` or `metric.draft`) always open Dipper's own confirmation dialog outside the iframe, showing what it does and, under Details, the exact command and inputs, open from the start. Generated UI cannot approve itself, and an unpublished draft cannot run production actions or mutate live records merely by rendering.
 - **Immersive full screen.** Any custom app can expand to fill 100% of the viewport (for wallboards, war rooms, or dense tools), leaving only a minimal host exit control to return to Dipper's shell.
 
 ## Testing a custom app
@@ -87,7 +87,7 @@ Expensive or statistical calculations live in `functions/*.py` rather than runni
 - Invoked on demand via `dipper.python.run(name, input)` using the same isolated, no-network container runtime and curated Python stack as [sandbox](sandbox.md) (pandas, NumPy, SciPy, statsmodels, scikit-learn, DuckDB).
 - Bounded by time, memory, input/output payload limits, and cancellation when the person changes inputs or leaves the page.
 - They may call the [functions](functions.md) Dipper ships and the workspace's own, by `dipper.function(name)`, unless one reads through commands. They are `apps.<app>.<name>` in `function.run`, for whoever can open the app.
-- Results are always **Analysis**, never governed metrics, and carry the inputs and version needed to explain them.
+- Results are always labeled **Not governed**, and carry the inputs and version needed to explain them.
 
 ## Persistence, privacy, and safe upgrades
 
@@ -120,4 +120,4 @@ Expensive or statistical calculations live in `functions/*.py` rather than runni
 - One-way analytical warehouse publication (DuckLake and Snowflake schemas managed through Dipper Connectors jobs).
 - Promoting an app's Python function into a reviewed, scheduled dbt/warehouse model.
 - Cross-app table read grants and reusable custom app templates.
-- Reverse ETL and outbound external destinations (such as reconciling saved segments to Klaviyo lists).
+- Sending from an app to another tool. A [function](connections.md#making-changes) does it, from chat or a routine.

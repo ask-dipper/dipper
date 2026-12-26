@@ -79,9 +79,22 @@ const askMcpSecret: SecretCommand["ask"] = async ({ server: id }, caller, termin
   return { ...saw, provider, secret };
 };
 
+/** Asks for an outside API's key, and says which host it goes to. */
+const askConnectionKey: SecretCommand["ask"] = async (input, _caller, terminal) => {
+  const { title, url } = input;
+  if (typeof url !== "string" || !URL.canParse(url)) {
+    throw new CallError("invalid_input", "Give the API's address as url, such as https://….");
+  }
+  terminal.show("\nMake a read-only key in the tool, so it couldn't change anything.\n");
+  const key = await askSecret(terminal, `${typeof title === "string" ? title : "API"} key`);
+  await confirmSave(terminal, `The key goes to ${new URL(url).host}.`);
+  return { ...input, key };
+};
+
 const SECRETS = new Map<string, SecretCommand>([
   ["source.key.set", { names: "source", holds: "values", ask: askSourceKey }],
   ["ai.key.set", { names: "provider", holds: "key", ask: askAiKey }],
+  ["connection.save", { names: "connection", holds: "key", ask: askConnectionKey }],
   ["mcp.secret.set", { names: "server", holds: "secret", ask: askMcpSecret }],
 ]);
 

@@ -1,48 +1,36 @@
 // The alert form (concept/alerts.md#the-check): a preset check on one of a component's measures,
-// a schedule, and a preview on current data before the alert is made. Advanced shows the SQL and
-// the cron expression the choices wrote, for the person to change.
+// a schedule, and a preview on current data before the alert is made.
 import {
   checkValues,
   COMPARISONS,
-  cronOf,
-  loadScheduleInWords,
   pathOf,
   presetName,
-  presetSql,
   type AlertStart,
   type AlertView,
   type CheckResult,
   type Comparison,
 } from "@dipper/core/browser";
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Input } from "../../../vendor/shadcn/input.tsx";
 import { Problem } from "../../states/problem.tsx";
-import type { AlertCheck, AlertCommands } from "../../stack-api.ts";
+import type { AlertCommands } from "../../stack-api.ts";
 import { useAction } from "../../data/action.ts";
 import { Choice } from "../../inputs/fields.tsx";
 import { Link } from "../../navigation/location.tsx";
 import { Delivery, delivery, type Channel } from "./delivery.tsx";
 import { DEFAULT_TIMING, plainOf, ScheduleChoices, type Timing } from "./schedule.tsx";
-import { TextArea } from "../text-area.tsx";
+import { usePageChat } from "../../page-chat.ts";
 
 type FormApi = Pick<AlertCommands, "previewAlert" | "createAlert">;
-
-/** The schedule in words, whose cron parser loads the first time the form shows. */
-const ScheduleWords = lazy(async () => {
-  const inWords = await loadScheduleInWords();
-  return {
-    default: function InWords({ schedule }: { readonly schedule: string }): ReactNode {
-      return `${inWords(schedule)}, in your workspace’s time zone.`;
-    },
-  };
-});
 
 interface AlertFormProps {
   readonly api: FormApi;
   readonly start: AlertStart;
   /** The app the alert comes from, which its page and messages link back to. */
   readonly app: string;
+  readonly dataset: string;
+  readonly onClose: () => void;
 }
 
 const LABEL = "flex flex-col gap-1.5 text-label font-medium";
@@ -55,7 +43,6 @@ const COMPARISON_OPTIONS = Object.entries(COMPARISONS).map(([value, { words }]) 
 const comparisonOf = (value: string): Comparison =>
   value === "below" || value === "reaches" ? value : "above";
 
-/** What the person chose, and what they typed over it under Advanced. */
 interface Draft {
   readonly channel: Channel;
   readonly measure: string;
@@ -64,8 +51,6 @@ interface Draft {
   readonly timing: Timing;
   readonly name?: string | undefined;
   readonly note: string;
-  readonly sql?: string | undefined;
-  readonly schedule?: string | undefined;
 }
 
 /** The preset the person chose, once its threshold is a number, and what it is called until then. */
@@ -76,22 +61,6 @@ function presetOf({ measure, comparison, ...draft }: Draft, start: AlertStart) {
   const preset = { measure, comparison, threshold: ready ? threshold : 0 };
   const name = ready ? presetName(preset, title) : `${title} ${COMPARISONS[comparison].words}`;
   return { ready, preset, name };
-}
-
-/** The form's values as the alert takes them, or what is still missing. */
-function settingsOf(draft: Draft, start: AlertStart) {
-  const { ready, preset, name } = presetOf(draft, start);
-  const { sql } = draft;
-  const timing = plainOf(draft.timing);
-  const check: AlertCheck = sql === undefined ? { preset } : { sql };
-  return {
-    ready: ready || sql !== undefined,
-    name: draft.name ?? name,
-    /** What the command takes, which writes the same SQL and cron line the form shows. */
-    asked: { check, schedule: draft.schedule ?? timing },
-    sql: sql ?? presetSql(preset),
-    schedule: draft.schedule ?? cronOf(timing),
-  };
 }
 
 /** What the check would do now, such as "This would send now: value 60,112, threshold 50,000." */
@@ -109,15 +78,7 @@ const FIRST: Omit<Draft, "measure"> = {
   note: "",
 };
 
-function WhenAndWhere({
-  draft,
-  settings,
-  change,
-}: {
-  readonly draft: Draft;
-  readonly settings: ReturnType<typeof settingsOf>;
-  readonly change: (patch: Partial<Draft>) => void;
-}) {
+function WhenAndWhere({ draft, change }: PartProps) {
   return (
     <>
       <div className={LABEL}>
@@ -125,13 +86,11 @@ function WhenAndWhere({
         <ScheduleChoices
           timing={draft.timing}
           onChange={(timing) => {
-            change({ timing, schedule: undefined });
+            change({ timing });
           }}
         />
         <span className="text-caption font-normal text-fg-3">
-          <Suspense fallback={null}>
-            <ScheduleWords schedule={settings.schedule} />
-          </Suspense>
+          Times use your workspace’s time zone.
         </span>
       </div>
       <Delivery
@@ -144,7 +103,7 @@ function WhenAndWhere({
   );
 }
 
-export function AlertForm({ api, start, app }: AlertFormProps): ReactNode {
+export function AlertForm({ api, start, app, dataset, onClose }: AlertFormProps): ReactNode {
   const [draft, setDraft] = useState<Draft>({ ...FIRST, measure: start.measures[0]?.name ?? "" });
   const [preview, setPreview] = useState<string>();
   const [made, setMade] = useState<AlertView>();
@@ -153,22 +112,21 @@ export function AlertForm({ api, start, app }: AlertFormProps): ReactNode {
     setDraft({ ...draft, ...changes });
     setPreview(undefined);
   };
-  const settings = settingsOf(draft, start);
+  const { ready, preset, name } = presetOf(draft, start);
   const make = async () => {
-    const { name, asked } = settings;
     const note = draft.note.trim();
     const alert = {
-      name,
+      name: draft.name ?? name,
       channel: draft.channel,
       query: start.query,
-      ...asked.check,
-      schedule: asked.schedule,
+      preset,
+      schedule: plainOf(draft.timing),
       app,
     };
     setMade(await api.createAlert(note === "" ? alert : { ...alert, note }));
   };
   const check = async () => {
-    setPreview(previewWords(await api.previewAlert(start.query, settings.asked.check)));
+    setPreview(previewWords(await api.previewAlert(start.query, preset)));
   };
   if (made !== undefined) {
     return <Made alert={made} />;
@@ -178,22 +136,64 @@ export function AlertForm({ api, start, app }: AlertFormProps): ReactNode {
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        run(make);
+        if (ready && !busy) {
+          run(make);
+        }
       }}
     >
       <Condition draft={draft} start={start} change={change} />
-      <WhenAndWhere {...{ draft, settings, change }} />
-      <Words draft={draft} name={settings.name} change={change} />
-      <Advanced sql={settings.sql} schedule={settings.schedule} change={change} />
+      <WhenAndWhere {...{ draft, change }} />
+      <Words draft={draft} name={draft.name ?? name} change={change} />
+      <CustomAlert
+        app={app}
+        dataset={dataset}
+        measure={draft.measure}
+        onClose={onClose}
+        busy={busy}
+      />
       <Footer
         preview={preview}
         problem={problem}
-        disabled={busy || !settings.ready}
+        disabled={busy || !ready}
         onPreview={() => {
           run(check);
         }}
       />
     </form>
+  );
+}
+
+function CustomAlert({
+  app,
+  dataset,
+  measure,
+  onClose,
+  busy,
+}: Pick<AlertFormProps, "app" | "dataset" | "onClose"> & {
+  readonly measure: string;
+  readonly busy: boolean;
+}): ReactNode {
+  const chat = usePageChat();
+  if (chat === undefined) {
+    return null;
+  }
+  return (
+    <p className="text-label text-fg-2">
+      Need a different condition or schedule?{" "}
+      <button
+        type="button"
+        className="font-medium text-brand-strong hover:underline"
+        disabled={busy}
+        onClick={() => {
+          onClose();
+          chat.ask({
+            text: `Help me set a custom alert for ${measure} in the ${dataset} dataset on ${app}. Use the current filters and ask me about the condition and schedule before creating it.`,
+          });
+        }}
+      >
+        Ask Dipper
+      </button>
+    </p>
   );
 }
 
@@ -242,7 +242,7 @@ function Condition({ draft, start, change }: PartProps & { readonly start: Alert
             value={draft.measure}
             options={start.measures.map(({ name, title }) => ({ value: name, label: title }))}
             onChange={(measure) => {
-              change({ measure, sql: undefined });
+              change({ measure });
             }}
           />
         ) : (
@@ -253,7 +253,7 @@ function Condition({ draft, start, change }: PartProps & { readonly start: Alert
           value={draft.comparison}
           options={COMPARISON_OPTIONS}
           onChange={(value) => {
-            change({ comparison: comparisonOf(value), sql: undefined });
+            change({ comparison: comparisonOf(value) });
           }}
         />
         <Input
@@ -263,7 +263,7 @@ function Condition({ draft, start, change }: PartProps & { readonly start: Alert
           placeholder="50000"
           value={draft.threshold}
           onChange={(event) => {
-            change({ threshold: event.target.value, sql: undefined });
+            change({ threshold: event.target.value });
           }}
         />
       </div>
@@ -299,49 +299,6 @@ function Words({ draft, name, change }: PartProps & { readonly name: string }): 
         />
       </label>
     </>
-  );
-}
-
-/** The check's SQL and the schedule's cron expression, as written, to change by hand. */
-function Advanced({
-  sql,
-  schedule,
-  change,
-}: Pick<PartProps, "change"> & { readonly sql: string; readonly schedule: string }): ReactNode {
-  return (
-    <details className="flex flex-col gap-3 text-label">
-      <summary className="cursor-pointer font-medium text-fg-2">Advanced</summary>
-      <label className={`${LABEL} mt-3`}>
-        Check
-        <TextArea
-          className="min-h-24 font-mono text-caption"
-          aria-label="Check SQL"
-          spellCheck={false}
-          value={sql}
-          onChange={(event) => {
-            change({ sql: event.target.value });
-          }}
-        />
-        <span className="text-caption font-normal text-fg-3">
-          One SELECT over the table result that returns one row with a true or false column named
-          triggered.
-        </span>
-      </label>
-      <label className={`${LABEL} mt-3`}>
-        Schedule
-        <Input
-          className="h-8 font-mono"
-          aria-label="Cron expression"
-          value={schedule}
-          onChange={(event) => {
-            change({ schedule: event.target.value });
-          }}
-        />
-        <span className="text-caption font-normal text-fg-3">
-          Minute, hour, day of the month, month, and day of the week. The minute is one number.
-        </span>
-      </label>
-    </details>
   );
 }
 

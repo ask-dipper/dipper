@@ -111,8 +111,8 @@ All table methods require `capabilities.tables: [<table>]` and a matching
 - **`dipper.python.run(fn, input?)`**
   - Runs `functions/<fn>.py` inside Dipper's isolated, no-network Python sandbox.
   - Requires `capabilities.functions: [<fn>]` and a configured sandbox runtime.
-  - Returns `Promise<{ label: "Analysis"; function: string; draft: boolean; output: unknown; printed: string; ms: number }>`.
-  - Always label Python results as **Analysis**, never governed metrics.
+  - Returns `Promise<{ label: "Not governed"; function: string; draft: boolean; output: unknown; printed: string; ms: number }>`.
+  - Always label Python results as **Not governed**.
   - Blocked in read-only screenshots.
 
 ### Host-confirmed actions

@@ -6,13 +6,14 @@ import type { Person } from "../access/access.ts";
 import { findApp } from "../apps/files.ts";
 import type { Commands, Context } from "../command.ts";
 import { mayRun, resultOf } from "../calls/command.ts";
+import { exactCall } from "../calls/exact-call.ts";
 import { CommandError } from "../errors.ts";
 import { findHub } from "../hubs/files.ts";
 import { canonical } from "../json.ts";
 import { HistoryPreview } from "../loads/history.ts";
 import { namedLoad } from "../loads/guard.ts";
 import type { LoadSchedule } from "../loads/runner.ts";
-import { inboxAction, type InboxCall, type InboxRequest, type Proposal } from "./content.ts";
+import { actionOf, type InboxCall, type InboxRequest, type Proposal } from "./content.ts";
 
 function definition({ lastRun, nextRunAt, usualSeconds, ...schedule }: LoadSchedule) {
   return schedule;
@@ -26,16 +27,18 @@ function scheduleLabel(schedules: LoadSchedule[], name: unknown) {
   if (!schedule) {
     throw new CommandError("not_found", "That schedule no longer exists.");
   }
-  const { title, when, timeZone, on, cron } = schedule;
-  return [title, when, cron, timeZone, on ? "on" : "off"].filter(Boolean).join(" · ");
+  const { title, when, timeZone, on } = schedule;
+  return [title, when, timeZone, `${on ? "on" : "off"} now`].filter(Boolean).join(" · ");
 }
 
 async function loadTarget(context: Context, name: string, schedule: unknown) {
   const { lastRun, nextRunAt, usualSeconds, schedules, ...load } = await namedLoad(context, name);
   return {
-    label: [load.title, load.location, load.dataset, scheduleLabel(schedules, schedule)]
-      .filter(Boolean)
-      .join(" · "),
+    label: [load.title, scheduleLabel(schedules, schedule)].filter(Boolean).join(" · "),
+    notes: [
+      `Loads into: ${[load.location, load.dataset].filter(Boolean).join(" · ")}`,
+      ...schedules.filter(({ name: each }) => each === schedule).map(({ cron }) => `Cron: ${cron}`),
+    ],
     identity: { ...load, schedules: schedules.map(definition) },
   };
 }
@@ -46,11 +49,11 @@ async function targetOf(context: Context, { input }: InboxCall) {
   }
   if (typeof input["app"] === "string") {
     const app = await findApp(context, input["app"]);
-    return { label: app.title, identity: app };
+    return { label: app.title, notes: [], identity: app };
   }
   if (typeof input["hub"] === "string") {
     const { hub } = await findHub(context, input["hub"]);
-    return { label: hub.title, identity: hub };
+    return { label: hub.title, notes: [], identity: hub };
   }
   throw new CommandError("invalid_input", "This call has no target Dipper can check.");
 }
@@ -93,22 +96,17 @@ async function describe(context: Context, commands: Commands, call: InboxCall) {
   if (!spec || spec.effects !== "write" || !Value.Check(spec.input, input)) {
     throw new CommandError("invalid_input", `Check the input to ${command} with command.describe.`);
   }
-  const { label, identity } = await targetOf(context, call);
+  const { label, notes, identity } = await targetOf(context, call);
   const bound =
     command === "load.history.start"
       ? await history(context, commands, call)
       : { call, detail: undefined };
-  const description = [
-    `${inboxAction[command]} · ${label}`,
-    bound.detail,
-    `${command} ${canonical(bound.call.input)}`,
-  ]
-    .filter(Boolean)
-    .join("\n");
+  const description = [`${actionOf(call)} · ${label}`, bound.detail].filter(Boolean).join("\n");
+  const details = [exactCall(command, bound.call.input), ...notes].join("\n");
   const fingerprint = createHash("sha256")
-    .update(canonical({ description, identity }))
+    .update(canonical({ description, details, identity }))
     .digest("hex");
-  return { description, call: bound.call, fingerprint };
+  return { description, details, call: bound.call, fingerprint };
 }
 
 export async function review(
@@ -131,6 +129,7 @@ export async function review(
     to,
     commands: described.map((item) => item.call),
     description,
+    details: described.map((item) => item.details).join("\n\n"),
     target,
     state: "pending",
   };

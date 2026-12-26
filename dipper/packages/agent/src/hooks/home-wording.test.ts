@@ -9,18 +9,25 @@ const ask = (changes: unknown[]) =>
   );
 
 it("says what will be erased before starting Home over", () => {
-  const { question, options } = ask([{ op: "reset" }]);
+  const { question, effect } = ask([{ op: "reset" }]);
   expect(question).toBe("Start over on Home?");
-  expect(options[0]?.description).toContain("notes");
-  expect(options[0]?.description).toContain("can’t undo");
+  expect(effect).toContain("notes");
+  expect(effect).toContain("can’t undo");
 });
 it("summarizes a batch of Home edits without repeating private notes", () => {
-  const { options } = ask([
+  const { effect } = ask([
     { op: "write", id: "memo", text: "Private reminder" },
     { op: "remove", id: "folder-4" },
   ]);
-  const details = options[0]?.description;
-  expect(details).toContain("note");
-  expect(details).toContain("folder");
-  expect(details).not.toContain("Private reminder");
+  expect(effect).toContain("note");
+  expect(effect).toContain("folder");
+  expect(effect).not.toContain("Private reminder");
+});
+
+it("words any date filter Home takes, and what it is compared with", () => {
+  const words = (range: unknown) =>
+    writeQuestion("home.set", { range }, { title: undefined, summary: undefined }).effect;
+  const month = { operator: "in_current", unit: "month", compare: "same_period_last_year" };
+  expect(words(month)).toContain("Month to date, compared with the same period last year.");
+  expect(words(null)).toContain("All dates, with no comparison.");
 });

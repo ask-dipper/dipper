@@ -10,12 +10,12 @@ import {
 import { Value } from "typebox/value";
 import { compactEdit, cellSummary } from "./workbook-impact.ts";
 import type { Question } from "../browser.ts";
-import type { Worded, Wording } from "./approval.ts";
+import { briefly, type Worded, type Wording } from "./approval.ts";
 import { fieldsOf } from "@dipper/core";
 
 export const createWorkbookWording: Worded = (input) => ({
   question: `Create the spreadsheet ${String(fieldsOf(input).get("title"))}?`,
-  allowing: "Start with one blank sheet. Only you and admins can see it until you share it.",
+  effect: "Start with one blank sheet. Only you and admins can see it until you share it.",
 });
 
 function cellWords(cell: WorkbookCell) {
@@ -227,7 +227,7 @@ export function editWorkbookWording(
   if (ops.length === 1 && ops[0]?.op === "addWarehouse") {
     return {
       question: `Add ${ops[0].name} to ${title}?`,
-      allowing: "Add a read-only warehouse tab. Each person needs access to its data.",
+      effect: "Add a read-only warehouse tab. Each person needs access to its data.",
     };
   }
   const names = new Map(shown.sheets);
@@ -235,13 +235,17 @@ export function editWorkbookWording(
   if (compactEdit(ops, purpose)) {
     return {
       question: editQuestion(purpose, title),
-      allowing: shown.summary ?? workbookSummary(ops, names),
+      effect: shown.summary ?? workbookSummary(ops, names),
     };
   }
   const lines = ops.flatMap((op) => operationWords(op, names));
   return {
     question: `Save changes to ${title}?`,
-    allowing: `${lines.join(" ")} Protected changes go to Review. Independent edits save immediately.`,
+    effect: [
+      ...briefly(lines),
+      "Changes to protected cells go to Review. The rest save at once.",
+    ].join("\n"),
+    details: lines.join("\n"),
   };
 }
 
@@ -256,13 +260,13 @@ export function refreshWorkbookWording(
   if (fields.has("confirm")) {
     return {
       question: `Apply the reviewed refresh to ${name} in ${title}?`,
-      allowing:
+      effect:
         "Apply the changed rows or periods. Missing values will return #N/A in the affected references.",
     };
   }
   return {
     question: `Refresh ${name} in ${title}?`,
-    allowing:
+    effect:
       "Update warehouse data and recalculate formulas. You’ll review any change to the rows or periods used by formulas first.",
   };
 }

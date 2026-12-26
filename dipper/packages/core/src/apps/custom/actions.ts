@@ -9,6 +9,7 @@ import { resultOf, type Envelope } from "../../calls/command.ts";
 import { CommandError } from "../../errors.ts";
 import { describeErrors } from "../../schema/describe.ts";
 import { readCustomPackage } from "./draft.ts";
+import { exactCall } from "../../calls/exact-call.ts";
 import type { CustomActionPreview, CustomActionRunResult } from "./schema.ts";
 
 /** Registry callbacks injected from registry.ts to avoid import cycles. */
@@ -71,6 +72,7 @@ export async function previewCustomAction(
     description: target.description,
     role: target.role,
     input: { ...input.input },
+    details: exactCall(target.name, input.input),
     canApprove: allowed,
     ...(allowed
       ? {}

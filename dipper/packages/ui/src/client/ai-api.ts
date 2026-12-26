@@ -8,6 +8,8 @@ import {
   AiModelTested,
   type AiProviderInput,
   AiSettings,
+  ConnectionChanged,
+  ConnectionList,
   KeyForm,
   SourceKeyList,
   type UsageLimitsInput,
@@ -28,6 +30,19 @@ const keyOf = (source: string, connection: string | undefined): object => ({
   source,
   ...(connection === undefined ? {} : { connection }),
 });
+
+/** An outside API to save, with its key, and whether it takes the place of a saved one. */
+export interface NewConnection {
+  readonly connection: string;
+  readonly title: string;
+  readonly url: string;
+  readonly header: string;
+  readonly reads: readonly string[];
+  /** Whether its key makes changes. Otherwise it only reads. */
+  readonly changes: boolean;
+  readonly key: string;
+  readonly replace: boolean;
+}
 
 function buildAiCommands(run: Run) {
   return {
@@ -58,6 +73,12 @@ function buildAiCommands(run: Run) {
       run("source.key.form", keyOf(source, connection), KeyForm),
     removeSourceKey: async (source: string, connection?: string): Promise<unknown> =>
       run("source.key.remove", keyOf(source, connection), Type.Unknown()),
+    /** The outside APIs functions reach. Never a key. */
+    listApis: async (): Promise<ConnectionList> => run("connection.list", {}, ConnectionList),
+    saveApi: async (connection: NewConnection): Promise<unknown> =>
+      run("connection.save", connection, ConnectionChanged),
+    removeApi: async (connection: string): Promise<unknown> =>
+      run("connection.remove", { connection }, ConnectionChanged),
   };
 }
 

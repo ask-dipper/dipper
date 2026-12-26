@@ -297,13 +297,24 @@ export const LoweringLimit: Story = {
 /** A connection's own fields under its row. */
 export const EnteringConnectionKey: Story = { play: press("Add key for Klaviyo") };
 
+/** Adding a key asks what it is for first. */
+export const AddingKey: Story = { play: press("Add key") };
+
+/** Picks what a new key is for. */
+const addKey =
+  (use: RegExp): NonNullable<Story["play"]> =>
+  async (context) => {
+    await press("Add key")(context);
+    await userEvent.click(await within(document.body).findByRole("button", { name: use }));
+  };
+
 /** The sources a key can be added for. */
-export const AddingConnection: Story = { play: press("Add connection") };
+export const AddingConnection: Story = { play: addKey(/^Loading data/u) };
 
 /** A source with named connections asks for a name first. */
 export const NamingConnection: Story = {
   play: async (context) => {
-    await press("Add connection")(context);
+    await addKey(/^Loading data/u)(context);
     await userEvent.click(
       await within(document.body).findByRole("option", { name: "Google Sheets" }),
     );
@@ -358,3 +369,9 @@ export const Failed: Story = {
     }),
   },
 };
+
+/** A key for functions to read with. */
+export const AddingReadingKey: Story = { play: addKey(/^Reading/u) };
+
+/** A key for functions to make changes with. */
+export const AddingChangesKey: Story = { play: addKey(/^Making changes/u) };

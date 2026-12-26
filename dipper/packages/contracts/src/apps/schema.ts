@@ -32,6 +32,16 @@ export function parseRef(value: unknown): { name: string; bound?: "start" | "end
 
 export { CubeDataset, DatasetFilter, type DatasetMemberFilter } from "./dataset.ts";
 
+/** On any step of an analysis but a metrics one, whose columns the Cube model describes. */
+const Shared = Type.Optional(
+  Type.Array(Type.String({ minLength: 1 }), {
+    uniqueItems: true,
+    maxItems: 200,
+    description:
+      "Only in an analysis: the names of the columns people see once it is published. Any other column shows them [hidden]. Leave out personal data, such as names, emails and addresses.",
+  }),
+);
+
 /** SQL over the datasets declared above it (concept/datasets.md#derived-datasets). */
 export const SqlDataset = Type.Object(
   {
@@ -53,6 +63,7 @@ export const SqlDataset = Type.Object(
           "Also runs the SQL over the period in the date input's compare, which a chart or KPI that reads it needs to show the comparison. The datasets it reads fetch that period for it and need no change.",
       }),
     ),
+    shared: Shared,
   },
   strict,
 );
@@ -67,7 +78,7 @@ export const FunctionDataset = Type.Object(
     function: Type.String({
       pattern: `^(?:builtins\\.${PART}\\.${PART}|workspace\\.${PART})$`,
       description:
-        "A function everyone here shares: builtins.stats.trend for one Dipper ships, or workspace.forecast. It can't be one that reads for itself with dipper.query or dipper.call.",
+        "A function everyone here shares: builtins.stats.trend for one Dipper ships, or workspace.forecast. It can't be one that reads for itself with dipper.query, dipper.http or dipper.call.",
     }),
     tables: Type.Record(Type.String({ pattern: "^[A-Za-z_][A-Za-z0-9_]*$" }), Name, {
       minProperties: 1,
@@ -98,19 +109,70 @@ export const FunctionDataset = Type.Object(
           "Also runs the function over the period in the date input's compare. The datasets it reads fetch that period for it and need no change.",
       }),
     ),
+    shared: Shared,
   },
   strict,
 );
 export type FunctionDataset = Static<typeof FunctionDataset>;
 
-/** A dataset worked out from datasets declared above it, with SQL or Python. */
-export type DerivedDataset = SqlDataset | FunctionDataset;
+/** Python written in an analysis's step, over the steps above it (concept/analyses.md#steps). */
+export const PythonDataset = Type.Object(
+  {
+    source: Type.Literal("python"),
+    tables: FunctionDataset.properties.tables,
+    code: Type.String({
+      minLength: 1,
+      maxLength: 20_000,
+      description:
+        "Python with one function, run, which takes each table as a pandas DataFrame argument and returns a DataFrame, as a saved function does. Only in an analysis.",
+    }),
+    shared: Shared,
+  },
+  strict,
+);
+export type PythonDataset = Static<typeof PythonDataset>;
 
-export const Dataset = Type.Union([CubeDataset, SqlDataset, FunctionDataset]);
+/** A SELECT over the warehouse's own tables, in an analysis (concept/analyses.md#steps). */
+export const WarehouseDataset = Type.Object(
+  {
+    source: Type.Literal("warehouse"),
+    sql: Type.String({
+      minLength: 1,
+      maxLength: 20_000,
+      description:
+        "One SELECT in the warehouse's own SQL, as warehouse.query takes it, with each table named in full. Up to 10,000 rows. Only in an analysis.",
+    }),
+    shared: Shared,
+  },
+  strict,
+);
+export type WarehouseDataset = Static<typeof WarehouseDataset>;
+
+/** What a value reads as to people who may not see it. */
+export const HIDDEN = "[hidden]";
+
+/** What a step's code reads as to people who may only see what an analysis returned. */
+export const HIDDEN_CODE = "-- Only developers see this step's code.";
+
+/** A dataset Cube doesn't answer: SQL or Python over the datasets declared above it, or an analysis's own SELECT, which reads none of them. */
+export type DerivedDataset = SqlDataset | FunctionDataset | PythonDataset | WarehouseDataset;
+
+export const Dataset = Type.Union([
+  CubeDataset,
+  SqlDataset,
+  FunctionDataset,
+  PythonDataset,
+  WarehouseDataset,
+]);
 export type Dataset = Static<typeof Dataset>;
 
 export function isDerived(dataset: Dataset): dataset is DerivedDataset {
-  return dataset.source === "derived" || dataset.source === "function";
+  return dataset.source !== undefined && dataset.source !== "cube";
+}
+
+/** Whether Python works the dataset out: a saved function's, or an analysis step's own. */
+export function isPython(dataset: Dataset): dataset is FunctionDataset | PythonDataset {
+  return dataset.source === "function" || dataset.source === "python";
 }
 
 // Inputs (concept/datasets.md#inputs).
@@ -301,6 +363,12 @@ export const App = Type.Object(
     datasets: Type.Optional(Type.Record(Type.String(), Dataset)),
     workbook: Type.Optional(Workbook),
     custom: Type.Optional(CustomApp),
+    analysis: Type.Optional(
+      Type.Literal(true, {
+        description:
+          "Makes the app an analysis: its datasets are steps that run when someone runs them, and only it may read the warehouse's own tables or hold Python.",
+      }),
+    ),
     layout: Layout,
   },
   strict,

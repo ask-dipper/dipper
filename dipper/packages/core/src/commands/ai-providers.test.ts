@@ -2,8 +2,6 @@
 // to it, and what is written to dipper.config.yaml.
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { findPerson } from "../access/access.ts";
 import { checkJevKey } from "../ai/jev-key.ts";
 import type { Surface } from "../calls/caller.ts";
@@ -234,24 +232,19 @@ describe("ai.provider.save", () => {
   it("deletes the key when requests go to another address, even on the same host", async () => {
     const admin = await aiAdmin(gateway());
     await admin.run("ai.key.set", theKey());
-    const status = async () => {
-      const file = join(admin.dataDir, "ai-keys", "acme-gateway.json");
-      return readFile(file, "utf8").then(
-        () => "kept",
-        () => "gone",
-      );
-    };
+    const status = async (path: string) =>
+      (await admin.context.aiKeys?.status("acme-gateway", `${fake.base}${path}`))?.source;
     const save = async (baseUrl: string) =>
       admin.run("ai.provider.save", { id: "acme-gateway", baseUrl });
     await save(`${fake.base}/v1/`);
-    expect(await status()).toBe("kept");
+    expect(await status("/v1")).toBe("saved");
     // One gateway may serve another account at another path.
     expect(await save(`${fake.base}/v2`)).toMatchObject({ ok: true });
-    expect(await status()).toBe("gone");
+    expect(await status("/v1")).toBe("none");
     await admin.run("ai.key.set", theKey(GOOD_KEY, "/v2"));
-    expect(await status()).toBe("kept");
+    expect(await status("/v2")).toBe("saved");
     expect(await save("https://ai.acme.com/v2")).toMatchObject({ ok: true });
-    expect(await status()).toBe("gone");
+    expect(await status("/v2")).toBe("none");
     expect(await admin.file()).toContain("name: Acme gateway");
   });
 

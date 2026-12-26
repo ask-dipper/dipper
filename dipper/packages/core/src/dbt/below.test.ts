@@ -83,7 +83,7 @@ models:
     expect(paths).toContain("transform/seeds/exchange_tags.csv");
     expect(paths).toContain("transform/seeds/exchange_tags.yml");
     expect(paths).toContain("transform/snapshots/snap_products.yml");
-    const summary = await dbtDraftSummary(context, "fct_exchanges", 1);
+    const { summary } = (await dbtDraftSummary(context, "fct_exchanges", 1)) ?? {};
     expect(summary).toContain("dbt seed exchange_tags");
     expect(summary).toContain("dbt snapshot snap_products");
   });

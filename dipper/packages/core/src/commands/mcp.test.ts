@@ -11,10 +11,10 @@ import { memoryMcpChoices } from "../mcp/choices.ts";
 import { readMcpServers, serverNamed } from "../mcp/file.ts";
 import { mcpAddresses } from "../mcp/oauth.ts";
 import { mcpRecords } from "../mcp/records.ts";
-import { sealWith } from "../mcp/seal.ts";
+import { sealWith } from "../keychain/seal.ts";
 import { McpServerList } from "../mcp/schema.ts";
 import { liveMcpServers, type McpServersOptions } from "../mcp/service.ts";
-import { memoryMcpVault } from "../mcp/vault.ts";
+import { memoryKeychain } from "../keychain/store.ts";
 import { runCommand } from "../registry.ts";
 import { testContext } from "../test/context.ts";
 import { HELPDESK, Helpdesk, type HelpdeskOptions } from "../test/mcp.ts";
@@ -44,7 +44,7 @@ beforeEach(async () => {
 /** A workspace with a helpdesk to reach, and its people's contexts. */
 function workspace(options: HelpdeskOptions = {}, live: Partial<McpServersOptions> = {}) {
   const desk = new Helpdesk(options);
-  const vault = memoryMcpVault();
+  const vault = memoryKeychain();
   const mcp = liveMcpServers({
     records: mcpRecords(vault, sealWith("a secret only this test uses, 32 chars")),
     fetch: desk.fetch,
@@ -828,7 +828,7 @@ describe("Google's servers", () => {
   const google = () => {
     const desk = new Helpdesk({ client: CLIENT });
     const records = mcpRecords(
-      memoryMcpVault(),
+      memoryKeychain(),
       sealWith("a secret only this test uses, 32 chars"),
     );
     let waiting: (() => Promise<unknown>) | undefined;

@@ -32,20 +32,30 @@ export const inboxAction: Readonly<Record<InboxCall["command"], string>> = {
   "pin.remove": "Unpin from Home",
 };
 
-/** A sender sees the proposed action and every argument. The recipient also sees
- * the resolved target and the current load plan after the server checks them. */
-export function proposalText({ to, commands }: Proposal): string {
-  const steps = commands.map(
-    ({ command, input }) => `${inboxAction[command]}\n${command} ${JSON.stringify(input)}`,
-  );
-  return [`Request for ${to}`, ...steps].filter(Boolean).join("\n");
-}
+/** What one call does, in words, such as "Switch off a load schedule". */
+export const actionOf = ({ command, input }: InboxCall): string =>
+  command === "load.schedule" && typeof input["on"] === "boolean"
+    ? `Switch ${input["on"] ? "on" : "off"} a load schedule`
+    : inboxAction[command];
+
+/** What each action would touch, as the sender's question says it: "Start a load: orders". */
+export const proposedActions = (commands: readonly InboxCall[]): string[] =>
+  commands.map((call) => {
+    const { input } = call;
+    const on = [input["load"], input["app"], input["hub"]].find((each) => typeof each === "string");
+    return typeof on === "string" ? `${actionOf(call)}: ${on}` : actionOf(call);
+  });
 
 export const InboxRequest = Type.Object({
   to: Proposal.properties.to,
   /** An inaccessible target is shown without its inputs. */
   commands: Type.Array(InboxCall),
+  /** What each action does and to what, in Dipper's own plain words. */
   description: Type.String(),
+  /** The exact calls. */
+  details: Type.Optional(Type.String()),
+  /** A fast AI model's short account of it, only to help the reader. */
+  summary: Type.Optional(Type.String()),
   target: Type.String(),
   state: Type.Enum([
     "pending",

@@ -191,6 +191,10 @@ Dipper’s standard library of **pipes** and staging models for bringing data fr
 The part of a connector that loads its data into the warehouse: code from **Dipper Connectors**, or one client's own. People who aren't developers don't need this word. They build, test, and turn on a connector.
 _Avoid_: pipeline, integration, sync
 
+**Connection**:
+A saved key and the address it may be used at. Functions use an outside API through one and never see its key. Each is for reading or for making changes, and never both.
+_Avoid_: credential, integration, secret
+
 **Load**:
 A job for bringing source data into the warehouse. When external job control is connected, Dipper can list and start jobs marked as safe to run by hand.
 _Avoid_: job, sync, refresh (for the job itself)
@@ -211,9 +215,13 @@ _Avoid_: last run time, newest row time
 Defined in the Cube model or the governed component library, and so trusted on every surface.
 _Avoid_: official, certified, modeled (for components)
 
+**Not governed**:
+The label on a number that code worked out beyond a query: a function's or a script's, or a warehouse table's own.
+_Avoid_: calling a function's results governed, or an analysis
+
 **Analysis**:
-A result computed by code beyond a query, labeled Analysis: a function, or a script in the sandbox.
-_Avoid_: calling a function's results governed
+An app for deeper work than cubes allow: text, and steps that each run a query or some Python over the steps above.
+_Avoid_: notebook, document, report; "analysis" for one number a function worked out
 
 **Function**:
 A task written in Python: it takes data and returns data in a known shape. One Dipper ships, one the workspace shares, or one app's own.

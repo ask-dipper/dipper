@@ -5,7 +5,7 @@ import { Cell, Member, QueryResult } from "../cube/schema.ts";
 import { Day } from "../dates/calendar.ts";
 import { Compare } from "../dates/expression.ts";
 
-export const Period = Type.Object({
+const Period = Type.Object({
   first: Type.Union([Day, Type.Null()], {
     description: "The first day, or null for an open start.",
   }),
@@ -22,16 +22,20 @@ export type Dates = Static<typeof Dates>;
 
 const { rows: Rows, truncated: Truncated } = QueryResult.properties;
 
-/** On rows a Python function worked out, wherever they are shown. */
-export const AnalysisMark = Type.Object(
-  { label: Type.Literal("Analysis"), warnings: Type.Array(Type.String()) },
+/** The label on what a function or a script returned. Saved chats from 2026-12-25 and before say Analysis. */
+export const NOT_GOVERNED = "Not governed" as const;
+export const NotGoverned = Type.Enum([NOT_GOVERNED, "Analysis"]);
+
+/** On rows that Python worked out or that came straight from the warehouse, wherever they are shown. */
+export const Ungoverned = Type.Object(
+  { warnings: Type.Array(Type.String()) },
   {
     additionalProperties: false,
     description:
-      "Set when a Python function worked out any of the rows. They are Analysis, never governed figures.",
+      "Set when Python worked out any of the rows, or an analysis read them from the warehouse's own tables. They are not governed figures.",
   },
 );
-export type AnalysisMark = Static<typeof AnalysisMark>;
+export type Ungoverned = Static<typeof Ungoverned>;
 
 export const DatasetResult = Type.Object({
   columns: QueryResult.properties.columns,
@@ -47,7 +51,20 @@ export const DatasetResult = Type.Object({
   note: Type.Union([Type.String(), Type.Null()], {
     description: "Why there is no comparison, when the viewer asked for one.",
   }),
-  analysis: Type.Optional(AnalysisMark),
+  ungoverned: Type.Optional(Ungoverned),
+  ran: Type.Optional(
+    Type.Object(
+      {
+        at: Type.Union([Type.String(), Type.Null()], {
+          description: "When it last ran, or null when it hasn't, so it has no rows.",
+        }),
+        changed: Type.Boolean({
+          description: "Whether the step, or one it reads, changed or ran again since.",
+        }),
+      },
+      { description: "Set on an analysis's step, whose rows are kept from its last run." },
+    ),
+  ),
   totals: Type.Optional(
     Type.Record(Type.String(), Cell, {
       description:

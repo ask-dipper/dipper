@@ -8,7 +8,7 @@ import { oneTask, ONE_TASK, OneResult } from "../tasks/one.ts";
 import { isOver } from "../kernel/schema.ts";
 import { defineTask, Refused, type Answer, type Call, type Task } from "../kernel/types.ts";
 import { over, routineParts, tooLate, type Turn } from "./begin.ts";
-import { grantFor, needsOf, needsWords } from "./calls.ts";
+import { routineAction } from "./calls.ts";
 import { finishRun, lastSummaryOf } from "./finish.ts";
 import { reportOf } from "./report.ts";
 import type { PlainEnd } from "./runner.ts";
@@ -46,21 +46,18 @@ async function finish(turn: Turn, requestId: string, end: PlainEnd): Promise<Ans
   return over(await finishRun(turn.store, turn.routine, { requestId, at, end }));
 }
 
-async function begin(turn: Turn, task: TaskCall, requestId: string): Promise<Answer> {
-  const { routine } = turn;
+function begin(turn: Turn, task: TaskCall): Answer {
   const late = tooLate(turn);
   if (late !== undefined) {
     return late;
   }
-  const needs = needsOf(routine);
-  if (needs !== undefined) {
-    return finish(turn, requestId, failed(needsWords(needs), true));
-  }
-  const input = callOf(task);
+  const action = routineAction(task);
+  // Setting the routine up was its owner's yes to exactly this call, each time it runs.
+  const allowed = action === undefined ? undefined : `Its owner set it up to do this: ${action}.`;
   return {
     wait: { runs: true },
-    start: [{ step: "task", task: ONE_TASK, input, allowed: grantFor(routine, input) }],
-    memo: { updatedAt: routine.updatedAt },
+    start: [{ step: "task", task: ONE_TASK, input: callOf(task), allowed }],
+    memo: { updatedAt: turn.routine.updatedAt },
   };
 }
 
@@ -74,7 +71,7 @@ function plainTask(store: RoutineStore): Task {
         throw new Refused("The routine was removed.");
       }
       if (child === undefined) {
-        return begin({ store, routine, work }, routine.task, id);
+        return begin({ store, routine, work }, routine.task);
       }
       if (!isOver(child)) {
         return { wait: { runs: true } };

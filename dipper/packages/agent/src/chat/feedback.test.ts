@@ -43,7 +43,7 @@ it.each([false, true])(
       const approval = await pending.promise;
       await stop();
       const body = `${input.body}\n\n---\nFiled by ${email}\nConversation: ${id}\nClient: acme\nRelease: dev`;
-      expect(approval.questions[0]?.options[0]?.description).toContain(`${input.title}\n\n${body}`);
+      expect(approval.questions[0]?.sends).toContain(`${input.title}\n\n${body}`);
       expect(sent).toHaveLength(0);
       if (changed) {
         details.push("Release: replacement");

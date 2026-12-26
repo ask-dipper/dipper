@@ -3,6 +3,7 @@
 // pass does lives in core, where schedule.run makes the same ones. Here is only when each is made
 // and what the log says of it.
 import {
+  openConnections,
   openSchedule,
   type Config,
   type OpenSchedule,
@@ -58,6 +59,7 @@ export function openPasses(
   return openSchedule(config, stores, {
     agent,
     chat,
+    connections: openConnections(config, stores.keychain),
     homeMirror: stores.homeMirror,
     report: (pass, error) => {
       reportError(EVENTS[pass].failed, error);

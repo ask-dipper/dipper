@@ -45,7 +45,7 @@ rules for implementing those choices.
 | 0032 | [Read secrets from environment files](0032-read-secrets-from-environment-files.md) | Accepted |
 | 0033 | [Check data quality with Elementary](0033-check-data-quality-with-elementary.md) | Accepted; freshness thresholds narrowed by 0039 |
 | 0034 | [Serve dashboards with Metabase through Cube](0034-serve-dashboards-with-metabase-through-cube.md) | Deprecated by 0039 |
-| 0035 | [Send data to operational tools with dlt](0035-send-data-to-operational-tools-with-dlt.md) | Accepted |
+| 0035 | [Send data to operational tools with dlt](0035-send-data-to-operational-tools-with-dlt.md) | Superseded by 0109 |
 | 0036 | [Upgrade clients one at a time on pinned toolkit versions](0036-upgrade-clients-one-at-a-time-on-pinned-toolkit-versions.md) | Accepted; extended by 0066 and 0073; release flow amended by 0082 |
 | 0037 | [Build marts in place in the serving warehouse](0037-build-marts-in-place-in-the-serving-warehouse.md) | Accepted; scheduling amended by 0044 and 0064; amended by 0079 |
 | 0038 | [Serve each client from DuckLake or Snowflake](0038-serve-each-client-from-ducklake-or-snowflake.md) | Accepted; extended by 0078; amended by 0096 |
@@ -59,9 +59,9 @@ rules for implementing those choices.
 | 0046 | [Tag the schedules client.yaml times](0046-tag-the-schedules-client-yaml-times.md) | Accepted; extended by 0063 and 0077 |
 | 0047 | [Describe each settings file a person fills in](0047-describe-each-settings-file-a-person-fills-in.md) | Accepted; amended by 0048 |
 | 0048 | [Publish the shape of each source's block in client.yaml](0048-publish-the-shape-of-each-source-block.md) | Accepted; extended by 0067 |
-| 0049 | [Run a client's own pipes from its repository](0049-run-a-clients-own-pipes-from-its-repository.md) | Accepted; extended by 0050 and 0051; amended by 0061 |
+| 0049 | [Run a client's own pipes from its repository](0049-run-a-clients-own-pipes-from-its-repository.md) | Accepted; extended by 0050, 0051 and 0108; amended by 0061 |
 | 0050 | [Load a client's published pipes on a schedule](0050-load-a-clients-published-pipes-on-a-schedule.md) | Accepted |
-| 0051 | [Run a pipe's Python in a process of its own](0051-run-a-pipes-python-in-a-process-of-its-own.md) | Accepted; extended by 0092 |
+| 0051 | [Run a pipe's Python in a process of its own](0051-run-a-pipes-python-in-a-process-of-its-own.md) | Accepted; extended by 0092 and 0108 |
 | 0052 | [Keep a client's dbt project in `transform/`](0052-keep-a-clients-dbt-project-in-transform.md) | Accepted |
 | 0053 | [Name each load's dataset on its job](0053-name-each-loads-dataset-on-its-job.md) | Accepted |
 | 0054 | [Run a check beside a load where the warehouse allows](0054-run-a-check-beside-a-load-where-the-warehouse-allows.md) | Superseded by 0057 |
@@ -118,6 +118,8 @@ rules for implementing those choices.
 | 0105 | [Keep a MotherDuck lake as the brand's own](0105-keep-a-motherduck-lake-as-the-brands-own.md) | Accepted by the owner's request of 2026-12-25 to support MotherDuck alongside DuckLake and Snowflake |
 | 0106 | [Keep no raw schema migration code](0106-keep-no-raw-schema-migration-code.md) | Accepted under the owner's request of 2026-12-25 to cut code that costs upkeep and adds little |
 | 0107 | [Declare each raw column once](0107-declare-each-raw-column-once.md) | Accepted under the owner's request of 2026-12-25 to cut code that costs upkeep and adds little |
+| 0108 | [Let a client's pipes only read](0108-let-a-clients-pipes-only-read.md) | Accepted |
+| 0109 | [Leave sending data out to Dipper](0109-leave-sending-data-out-to-dipper.md) | Accepted |
 
 ## Convention
 

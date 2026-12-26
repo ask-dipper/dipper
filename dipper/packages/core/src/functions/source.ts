@@ -114,10 +114,16 @@ export function usesOf(source: string): string[] {
   return [...new Set([...found].map((match) => match[2] ?? ""))];
 }
 
+/** The connections the source reads outside APIs through, whose IDs it writes out in dipper.http("..."). */
+export function connectionsIn(source: string): string[] {
+  const found = source.matchAll(/\bhttp\(\s*(["'])([a-z][a-z0-9-]{0,39})\1/g);
+  return [...new Set([...found].map((match) => match[2] ?? ""))];
+}
+
 /** Whether the source runs commands, so its run needs Dipper to answer them. */
 export function readsCommands(source: string): boolean {
   return (
-    /\bdipper\s*\.\s*(?:query|call)\b/.test(source) ||
-    /^\s*from\s+dipper\s+import\b[^\n]*\b(?:query|call)\b/m.test(source)
+    /\bdipper\s*\.\s*(?:query|call|http)\b/.test(source) ||
+    /^\s*from\s+dipper\s+import\b[^\n]*\b(?:query|call|http)\b/m.test(source)
   );
 }

@@ -164,7 +164,8 @@ import { queryRun } from "./commands/query.ts";
 import { skillPreview, skillPublish, skillRemove } from "./commands/skill-writes.ts";
 import { skillGet, skillList } from "./commands/skills.ts";
 import { termPreview, termList, termPublish, termRemove } from "./commands/terms.ts";
-import { connectionList, connectionRevoke } from "./commands/connections.ts";
+import { connectionCommands } from "./commands/connections.ts";
+import { connectedAppList, connectedAppRevoke } from "./commands/connected-apps.ts";
 import { personNameSet, whoami } from "./commands/people.ts";
 import { sessionList, sessionRevoke } from "./commands/sessions.ts";
 import { sourceSet, sourceTableSet } from "./commands/source-settings.ts";
@@ -253,6 +254,7 @@ import { stackGet } from "./commands/stack.ts";
 import { toolkitGet } from "./commands/toolkit.ts";
 import { workCommands } from "./commands/work.ts";
 import { warehouseCatalog } from "./commands/warehouse-catalog.ts";
+import { analysisRun } from "./commands/analysis.ts";
 import { warehouseGet, warehouseQuery } from "./commands/warehouse.ts";
 import { browsableOn, forPerson, refusal, unknownCommand } from "./surface.ts";
 import { recorded } from "./usage-record.ts";
@@ -444,10 +446,11 @@ export const commands: readonly Command[] = [
   homeStepsGet,
   whoami,
   personNameSet,
-  connectionList,
-  connectionRevoke,
+  connectedAppList,
+  connectedAppRevoke,
   sessionList,
   sessionRevoke,
+  ...connectionCommands,
   mcpList,
   mcpServerAdd,
   mcpServerEdit,
@@ -481,6 +484,7 @@ export const commands: readonly Command[] = [
   warehouseCatalog,
   warehouseGet,
   warehouseQuery,
+  analysisRun,
   loadList,
   loadStart,
   loadSchedule,

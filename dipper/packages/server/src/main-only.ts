@@ -116,6 +116,11 @@ export function mainOnlyContext({
   };
 }
 
+function connections(): NonNullable<Context["connections"]> {
+  const use = onMain("connections");
+  return { list: use, get: use, save: use, share: use, remove: use, read: use, change: use };
+}
+
 function conversations(): NonNullable<Context["conversations"]> {
   const use = onMain("conversations");
   return {
@@ -171,6 +176,7 @@ export function mainOnly(): Required<Omit<ContextOptions, Elsewhere>> {
     served: true,
     readOnlyHome: false, // Workers only run with Postgres.
     mcp: mcpServers(),
+    connections: connections(),
     conversations: conversations(),
     quickWriter: { model: "", ask: onMain("the quick writer") },
     summaryWriter: summaryWriter(),

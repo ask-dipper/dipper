@@ -2,7 +2,7 @@
 // components apps use, a "..." menu in its top-right corner headed by the plain line describing its
 // query, and under it the "as of" time and a link to the published app it is from if any. The rows are the ones saved with the
 // conversation, so the card draws the same answer every time.
-import { AnalysisLabel } from "../components/analysis-label.tsx";
+import { UngovernedLabel } from "../components/ungoverned-label.tsx";
 import {
   ANSWER,
   custom,
@@ -123,7 +123,7 @@ function Drawn({ answer, callId, look }: AnswerCardProps & { look: Look }): Reac
           />
         </div>
       </div>
-      {answer.analysis === undefined ? null : <AnalysisLabel note={answer.result.note} />}
+      {answer.analysis === undefined ? null : <UngovernedLabel note={answer.result.note} />}
       <Below answer={answer} timezone={timezone} png={png} />
     </section>
   );

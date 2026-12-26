@@ -45,7 +45,7 @@ def _described(pipe: Pipe, values: Mapping[str, str]) -> list[DltResource]:
         **settings,
         "client": {
             **cast(dict[str, object], client),
-            "session": bound_session(pipe.hosts),
+            "session": bound_session(pipe.hosts, pipe.reads),
         },
     }
     # parse_pipe admits only keys RESTAPIConfig names; dlt checks their values
@@ -57,7 +57,7 @@ def sender_for(pipe: Pipe, values: Mapping[str, str], limits: Limits) -> Sender:
     """What sends the code's requests: the pipe's session and its sign-in."""
     client = cast(Mapping[str, object], pipe.rest_api_config(values)["client"])
     auth = create_auth(cast(AuthConfig, client["auth"])) if "auth" in client else None
-    return Sender(pipe, values, bound_session(pipe.hosts), auth, limits)
+    return Sender(pipe, values, bound_session(pipe.hosts, pipe.reads), auth, limits)
 
 
 def _coded(resource: CodeResource, sender: Sender) -> DltResource:

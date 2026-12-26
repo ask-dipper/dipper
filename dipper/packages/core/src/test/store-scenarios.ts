@@ -1,10 +1,12 @@
 // Shared store scenarios for pins, Home choices, and MCP servers: unit tests check memory stores against them,
 // and sql.stack.test.ts holds Postgres to the same answers.
+import type { ChangeStore } from "../connections/changes.ts";
+import type { OutsideChange } from "../connections/schema.ts";
 import { STARTER, type HomeDeskStore, type Saved } from "../home/desk-store.ts";
 import { initialLayout } from "../home/starter.ts";
 import type { PinnedApp } from "../home/pins.ts";
 import type { McpChoiceStore } from "../mcp/choices.ts";
-import type { McpVault, VaultRow } from "../mcp/vault.ts";
+import type { Keychain, KeychainRow } from "../keychain/store.ts";
 
 const SAM = "sam@acme.com";
 const MAYA = "maya@acme.com";
@@ -61,9 +63,18 @@ export async function playRanges(store: HomeDeskStore): Promise<unknown> {
   const choices = store.metrics;
   const never = await choices.getRange(SAM);
   const data = desktop(["orders.count"]);
-  const range = { unit: "month", count: 1, current: true } as const;
-  await store.save(SAM, 0, { ...data, range: { unit: "week", count: 4, current: false } });
-  await store.save(MAYA, 0, { ...desktop([]), range: { unit: "month", count: 12, current: true } });
+  const range = { operator: "in_current", unit: "month" } as const;
+  await store.save(SAM, 0, {
+    ...data,
+    range: {
+      operator: "in_last",
+      unit: "week",
+      count: 4,
+      completed: true,
+      compare: "previous_period",
+    },
+  });
+  await store.save(MAYA, 0, { ...desktop([]), range: null });
   const first = await choices.getRange(SAM);
   await store.save(SAM, 1, { ...data, range });
   const second = await choices.getRange(SAM);
@@ -95,9 +106,28 @@ export async function playMcpChoices(store: McpChoiceStore): Promise<unknown> {
   return { before, sam: [...(await store.list(SAM))], maya: [...(await store.list(MAYA))] };
 }
 
+/** Three changes in other tools, one of them answered, then the oldest forgotten. */
+export async function playChanges(store: ChangeStore): Promise<unknown> {
+  const change: Omit<OutsideChange, "id" | "at" | "connection"> = {
+    ...{ person: SAM, function: "workspace.pause", request: "ads PATCH /ads/1" },
+    state: "unsure",
+    ...{ status: null, answer: null },
+  };
+  await store.add({ ...change, id: "a", at: "2025-11-18T12:00:00.000Z", connection: "ads" });
+  await store.add({ ...change, id: "b", at: "2026-11-18T12:00:00.000Z", connection: "mail" });
+  await store.add({ ...change, id: "c", at: "2026-11-18T12:00:00.000Z", connection: "ads" });
+  await store.end("c", { state: "refused", status: 404, answer: "no such ad" });
+  return {
+    all: await store.list({ limit: 2 }),
+    ads: await store.list({ connection: "ads", limit: 10 }),
+    forgotten: await store.forget("2026-01-01T00:00:00.000Z"),
+    left: (await store.list({ limit: 10 })).map(({ id }) => id),
+  };
+}
+
 /** Sealed rows for two people and the workspace, one replaced, then removed by person and server. */
-export async function playMcpVault(vault: McpVault): Promise<unknown> {
-  const rows: VaultRow[] = [
+export async function playKeychain(vault: Keychain): Promise<unknown> {
+  const rows: KeychainRow[] = [
     { server: "gorgias", owner: SAM, kind: "tokens" },
     { server: "gmail", owner: SAM, kind: "tokens" },
     { server: "gorgias", owner: MAYA, kind: "tokens" },
@@ -110,13 +140,14 @@ export async function playMcpVault(vault: McpVault): Promise<unknown> {
   }
   await vault.set({ server: "gorgias", owner: SAM, kind: "tokens" }, "sealed-again");
   const kept = await read();
+  const tokens = (await vault.list("tokens")).map(({ server, owner }) => `${server} ${owner}`);
   // The workspace's owner is an empty name, which must not match everyone.
   await vault.remove({ server: "gorgias", owner: "" });
   const withoutClient = await read();
   await vault.remove({ owner: SAM });
   const withoutSam = await read();
   await vault.remove({ server: "gorgias" });
-  return { kept, withoutClient, withoutSam, withoutServer: await read() };
+  return { kept, tokens, withoutClient, withoutSam, withoutServer: await read() };
 }
 
 /** A first edit, racing browsers, a workspace default, a model rename and a daily greeting. */

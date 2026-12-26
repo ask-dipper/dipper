@@ -555,8 +555,8 @@ on without a restart. Or set `models.primary` in the client's `dipper.config.yam
 AI this way, set `DIPPER_AI_HOST_LIMIT` beside the key: the US dollars a month your keys may cost, or
 `none` ([what it does](public-hosting.md#optional-enable-in-app-chat)). Keep credentials out of
 the client repo. An explicit `--model` takes precedence. Without either model, chat stays off.
-Entered keys are encrypted with a key made from `DIPPER_AUTH_SECRET`, in `ai-keys` in
-`DIPPER_DATA_DIR`. After changing that secret, enter them again.
+Entered keys are in Dipper's Postgres database, encrypted with a key made from
+`DIPPER_AUTH_SECRET`. After changing that secret, enter them again.
 A release, public address or tunnel never uses the developer's personal Pi login. Only
 `pnpm web:chat` on the development server's local loopback address defaults to that account.
 

@@ -13,6 +13,7 @@ import { Button } from "../../vendor/shadcn/button.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { Problem } from "../states/problem.tsx";
 import { useWarehousePreview } from "./warehouse-preview.tsx";
+import { ApprovalWords } from "../components/approval-words.tsx";
 import { useAction } from "../data/action.ts";
 import { AnsweredQuestions } from "./answered.tsx";
 import { ProgressLine } from "./messages.tsx";
@@ -131,11 +132,14 @@ interface QuestionProps {
   readonly onNext: (() => void) | undefined;
 }
 
+/** Side by side when no option needs words of its own, as Allow and Don't allow don't. */
 function choicesClass(question: Question) {
+  const plain =
+    question.effect !== undefined && question.options.every(({ description }) => !description);
   return cn(
     "flex min-w-0 gap-1.5",
-    question.warehouse
-      ? "[&>button]:w-auto [&>button]:flex-auto [&>button]:gap-1.5 [&>button]:px-2"
+    plain
+      ? "flex-wrap [&>button]:w-auto [&>button]:flex-auto [&>button]:gap-1.5 [&>button]:px-2"
       : "flex-col",
   );
 }
@@ -178,6 +182,13 @@ function Sends({ text }: { readonly text: string }): ReactNode {
   );
 }
 
+/** What a permission question asks the person to allow. The agent's own questions have none. */
+function Allowing({ question: { effect, summary, details } }: Pick<QuestionProps, "question">) {
+  return effect === undefined ? null : (
+    <ApprovalWords effect={effect} summary={summary} details={details} />
+  );
+}
+
 function QuestionFields(props: QuestionProps): ReactNode {
   const { question, choice, onChange, onNext } = props;
   const preview = useWarehousePreview(question.warehouse);
@@ -189,19 +200,15 @@ function QuestionFields(props: QuestionProps): ReactNode {
         {question.question}
       </legend>
       {preview.card}
+      <Allowing question={question} />
       {question.sends === undefined ? null : <Sends text={question.sends} />}
-      {question.warehouse ? (
-        <p className="text-caption whitespace-pre-line text-fg-2">
-          {question.options[0]?.description}
-        </p>
-      ) : null}
       <div role={multi ? "group" : "radiogroup"} className={choicesClass(question)}>
         {question.options.map((option) => (
           <OptionButton
             key={option.label}
             disabled={preview.blocked && option.label === "Allow"}
             label={option.label}
-            description={question.warehouse ? undefined : option.description}
+            description={option.description}
             chosen={choice.picked.includes(option.label)}
             multi={multi}
             onClick={() => {

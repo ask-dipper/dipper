@@ -376,10 +376,10 @@ function Transcript({ api, chat, rows }: TranscriptProps) {
   const rated = ratedRows(rows, view.running);
   const latest = [...rated.keys()].at(-1);
   const places = replyPlaces(rows);
-  const { writesSkills = false } = useAnswerTools();
+  const { writesSkills = false, makesAnalyses = false } = useAnswerTools();
   const steps = useMemo(
-    () => nextStepsOf(rows, { running: view.running, writesSkills }),
-    [rows, view.running, writesSkills],
+    () => nextStepsOf(rows, { running: view.running, writesSkills, makesAnalyses }),
+    [rows, view.running, writesSkills, makesAnalyses],
   );
   const entries = useMemo(() => keyedRows(rows, current), [rows, current]);
   const [initial] = useState(() => new Set(entries.map((entry) => entry.key)));

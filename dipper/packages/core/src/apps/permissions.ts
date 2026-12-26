@@ -4,10 +4,10 @@ import { Value } from "typebox/value";
 import { parse } from "yaml";
 import { hasRole, type Person } from "../access/access.ts";
 import { CommandError } from "../errors.ts";
-import type { App, AppCan } from "@dipper/contracts";
+import { HIDDEN_CODE, type App, type AppCan } from "@dipper/contracts";
 
 /** The settings of an app that decide who sees and changes it. */
-export type Shared = Pick<App, "owner" | "locked" | "archived" | "access">;
+export type Shared = Pick<App, "owner" | "locked" | "archived" | "access" | "analysis">;
 
 function isOwner(app: Shared, person: Person): boolean {
   return app.owner?.toLowerCase() === person.email.toLowerCase();
@@ -30,11 +30,13 @@ export function canSee(app: Shared, person: Person): boolean {
 
 /**
  * Any editor who can see an app can edit it: rename it, set its visibility, archive and restore
- * it. Once it is locked, only its owner and admins can.
+ * it. Once it is locked, only its owner and admins can. Only developers edit an analysis, since its
+ * steps can read the warehouse's own tables, which no access rule covers
+ * (concept/analyses.md#sharing).
  */
 export function canEdit(app: Shared, person: Person): boolean {
   return (
-    hasRole(person, "editor") &&
+    hasRole(person, app.analysis === true ? "developer" : "editor") &&
     canSee(app, person) &&
     (app.locked !== true || person.admin || isOwner(app, person))
   );
@@ -51,6 +53,37 @@ export function canLock(app: Shared, person: Person): boolean {
 /** Only admins hand an app to another owner, whatever their role. */
 export function canSetOwner(person: Person): boolean {
   return person.admin;
+}
+
+/** Whether the person sees what the app's steps run. Only developers do in an analysis. */
+const readsCode = (app: Shared, person: Person): boolean =>
+  app.analysis !== true || hasRole(person, "developer");
+
+/** Throws unless the person may copy from the app, which takes the code of its steps along. */
+export function mustReadCode(app: Shared, person: Person): void {
+  if (!readsCode(app, person)) {
+    throw new CommandError("forbidden", "Only developers can copy from an analysis.");
+  }
+}
+
+/** The app as the person may read it: an analysis keeps its steps' code from all but developers. */
+export function withCodeFor(app: App, person: Person): App {
+  if (readsCode(app, person) || app.datasets === undefined) {
+    return app;
+  }
+  return {
+    ...app,
+    datasets: Object.fromEntries(
+      Object.entries(app.datasets).map(([name, dataset]) => [
+        name,
+        dataset.source === "python"
+          ? { ...dataset, code: HIDDEN_CODE }
+          : dataset.source === "warehouse" || dataset.source === "derived"
+            ? { ...dataset, sql: HIDDEN_CODE }
+            : dataset,
+      ]),
+    ),
+  };
 }
 
 /** What the person may do with the app. An archived app only comes back: nothing else changes. */
@@ -74,6 +107,9 @@ export type Titled = Shared & { readonly title: string };
 export function mustEdit(item: Titled, person: Person): void {
   if (!hasRole(person, "editor")) {
     throw new CommandError("forbidden", `Changing ${item.title} needs the editor role or higher.`);
+  }
+  if (item.analysis === true && !hasRole(person, "developer")) {
+    throw new CommandError("forbidden", "Only developers can change an analysis.");
   }
   if (!canEdit(item, person)) {
     throw new CommandError(

@@ -30,7 +30,9 @@ interface DraftHeadingProps {
 const whoSees = (view: DraftView): string =>
   view.published
     ? "You’re looking at the draft. Viewers see the published app."
-    : "This app isn’t published yet. Only editors see it.";
+    : view.app?.analysis === true
+      ? "This analysis isn’t published yet. Only its owner sees it."
+      : "This app isn’t published yet. Only editors see it.";
 
 /** How many changes the draft holds, and when and by whom the last was made, with no full stop. */
 function draftSummary(view: DraftView, timezone: string): string {

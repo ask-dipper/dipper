@@ -8,6 +8,7 @@ import {
   CHAT_OFF,
   contextFor,
   fixtureRepo,
+  memoryKeychain,
   memoryLedger,
   readClientConfig,
   TYPESAFE,
@@ -16,7 +17,7 @@ import {
   type Config,
   type StoredRoutine,
 } from "@dipper/core";
-import { describe, expect, it, onTestFinished } from "bun:test";
+import { beforeEach, describe, expect, it, onTestFinished } from "bun:test";
 import { createModels, type Provider } from "@earendil-works/pi-ai/models";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
@@ -29,6 +30,11 @@ const SAM = "sam@acme.com";
 const KEY = "sk-first-key-0001";
 const NEXT_KEY = "sk-second-key-0002";
 const HELLO = { text: "Hello" };
+
+let keychain = memoryKeychain();
+beforeEach(() => {
+  keychain = memoryKeychain();
+});
 
 /** A workspace of its own, whose AI settings a test writes as an admin's commands would. */
 async function workspace(settings = "") {
@@ -44,7 +50,7 @@ async function workspace(settings = "") {
     auth: { secret: "a sign-in secret of 32 characters", databaseUrl: "unused" },
     aiLocal: true,
   };
-  const keys = aiKeysOf(config);
+  const keys = aiKeysOf(config, { keychain });
   return { config, keys, write, save: saver(keys) };
 }
 
@@ -56,7 +62,7 @@ async function settingsFor(config: Config) {
   const pi = builtinModels();
   return openSettings({
     read: async () => readClientConfig(config.repoDir),
-    keys: aiKeysOf(config),
+    keys: aiKeysOf(config, { keychain }),
     network: { privateHosts: [], local: true },
     base: pi,
     builtin: pi,
@@ -69,7 +75,7 @@ async function settingsFor(config: Config) {
 }
 
 async function open(config: Config, options: Parameters<typeof openAgent>[1] = {}): Promise<Agent> {
-  const agent = await openAgent(config, options);
+  const agent = await openAgent(config, { keychain, ...options });
   onTestFinished(async () => agent.close());
   return agent;
 }
@@ -339,7 +345,10 @@ describe("a key", () => {
     recorded.setProvider(recording);
     const live = await openSettings({
       read: async () => readClientConfig(config.repoDir),
-      keys: aiKeysOf({ ...config, aiServerKeys: ["openai"] }, { serverKey: () => undefined }),
+      keys: aiKeysOf(
+        { ...config, aiServerKeys: ["openai"] },
+        { keychain, serverKey: () => undefined },
+      ),
       network: { privateHosts: [], local: true },
       base: recorded,
       builtin: recorded,

@@ -56,7 +56,7 @@ developer subscription.
   [spending limits](guide/workspace-settings.md#set-spending-limits). None of it needs a restart.
   Dipper commits everything but the keys to the client’s `dipper.config.yaml`. To record overage,
   change `usage.fair_use` with `settings.set`, from the CLI on this machine.
-- Dipper keeps those keys in `ai-keys` in `DIPPER_DATA_DIR`, encrypted with a key made from
+- Dipper keeps those keys in its Postgres database, encrypted with a key made from
   `DIPPER_AUTH_SECRET`. Back up the two separately. Changing the secret means entering the keys
   again.
 - To set a provider's key yourself instead, put it in a protected file for this web service only, such

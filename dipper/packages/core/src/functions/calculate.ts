@@ -2,6 +2,7 @@
 // reuse of an equal run's result (concept/functions.md#a-run). Nothing here reads a table or an app,
 // so an app's dataset can run a function too (apps/function-over.ts).
 import { createHash } from "node:crypto";
+import { NOT_GOVERNED } from "@dipper/contracts";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
@@ -43,7 +44,7 @@ export const denied: Talk["call"] = async (name): Promise<Envelope> =>
     ok: false,
     error: {
       code: "forbidden",
-      message: `This function can't run ${name}. Write dipper.query or dipper.call out in its source, so Dipper sees that it reads.`,
+      message: `This function can't run ${name}. Write dipper.query, dipper.http or dipper.call out in its source, so Dipper sees that it reads.`,
     },
   });
 
@@ -141,7 +142,7 @@ export function resultOf(
   input: Pick<ReadTables, "columns" | "warnings">,
 ): Omit<FunctionResult, "function" | "ms"> {
   return {
-    label: "Analysis",
+    label: NOT_GOVERNED,
     ...(summary === null ? {} : { summary }),
     warnings: [...warnings, ...input.warnings],
     values,
@@ -160,12 +161,17 @@ export function resultOf(
 
 type Column = QueryResult["columns"][number];
 
+/** A column's name read as words, such as Average weeks for average_weeks. */
+export function titleFrom(name: string): string {
+  const words = name.replaceAll("_", " ");
+  return words.slice(0, 1).toUpperCase() + words.slice(1);
+}
+
 /** A column handed back unchanged keeps its title and format. A new one's name is read as words. */
 function titled(column: Column, known: ReadTables["columns"]): Column {
   const same = known.get(column.name);
   if (same !== undefined && same.type === column.type) {
     return same;
   }
-  const words = column.name.replaceAll("_", " ");
-  return { ...column, title: words.slice(0, 1).toUpperCase() + words.slice(1) };
+  return { ...column, title: titleFrom(column.name) };
 }

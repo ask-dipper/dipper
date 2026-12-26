@@ -1,0 +1,98 @@
+---
+title: Investigate a change in sales
+for: everyone
+commands: [function.list, function.run, function.draft, event.list, query.run, answer.chart]
+---
+
+# Investigate a change in sales
+
+Orders jumped on Friday. Was that a real change or an ordinary busy day? Dipper
+can run the statistics for you: whether a day sits outside its usual range,
+whether a trend is real, and which channels or products moved the total.
+
+These results carry a **Not governed** label. A metric is a number your team has
+defined and checks. These are calculations Dipper ran for this one question.
+The label tells you which you’re reading.
+
+**Who can do this:** Anyone who can read the numbers can ask Dipper to investigate them, in
+workspaces where the code sandbox is set up.
+
+## Investigate a change
+
+1. Start with a fair comparison: two periods of the same length, both complete.
+
+   > Compare orders last week with the week before. Which sales channels changed
+   > the most?
+
+2. Narrow it down based on what you see:
+
+   - **One unusual day:** “Was Friday outside the usual range for a Friday?”
+     Comparing a Friday with other Fridays avoids being fooled by your normal
+     weekly pattern.
+   - **A longer shift:** “Are weekly orders trending down over the last six months?”
+   - **Two numbers together:** “Did ad spend and orders move together over the
+     last 12 weeks?”
+   - **What’s behind the total:** “Which products explain the drop in net revenue
+     last month?”
+   - **Trying out values:** “What would weekly orders be at $20k of ad spend and
+     15% off?” This reads your past weeks. It isn’t a forecast.
+   - **Bought together:** “Which products end up in the same order more often than
+     chance?”
+   - **Grouping similar items:** “Group our customers by order count and total
+     spend over the last year.”
+
+3. Check what else was happening at the same time. Ask “Which dates and filters
+   did you use, and did any events overlap?” Dipper lists
+   [events your team has recorded](events.md), such as a flash sale or a site
+   outage. A sale on the same day is a strong clue, though it isn’t proof on
+   its own.
+
+## Save a calculation you’ll want again
+
+Ask Dipper to keep it: “Save that as a function we can all run.” Dipper writes it as a
+**function**, tries it on your data and saves a draft.
+
+- Any editor can draft functions and run their own drafts.
+- A developer or an admin publishes one for everyone. Until then, only they and its
+  author see it.
+- Functions can use each other, so a saved one can be a step in the next: “Group our
+  customers, then check which group’s orders are falling.”
+
+Ask “Which functions can I run?” to see yours beside the nine that come with Dipper.
+
+## Read from another tool
+
+A saved function can read straight from another tool’s API, such as today’s spend from your
+ad platform, when no load brings that data in yet.
+
+1. A developer or an admin opens **Settings → AI and API keys**, chooses **Add key**, then
+   **Reading**, and enters the tool’s address and a read-only key.
+2. Ask Dipper for the function: “Save a function that gets this week’s spend for each
+   campaign from the ads API.” Dipper adds the key as each request goes out. The function and
+   the chat never see it.
+3. A developer or an admin publishes the function, and then anyone who can run it can ask for it.
+
+A key added here only reads. Dipper refuses any request meant to change something in the tool.
+
+## Turning a finding into a dashboard chart
+
+If you say “Show that as a chart,” Dipper charts the rows it already calculated
+without rerunning the statistics or fetching newer data. That chart stays in
+your conversation, and it doesn’t create a new metric.
+
+To keep watching the finding, put one of these on a dashboard:
+
+- **A chart of a defined metric.** Ask for one, then [add it to an app](build-an-app.md).
+- **The calculation itself.** If you can edit the dashboard, ask “Save that as a
+  function and add it to the Sales dashboard.” It runs again on the dashboard’s own data and
+  follows its filters. The card keeps its **Not governed** label. A developer or an
+  admin publishes the function before the dashboard can be published.
+
+## Troubleshooting
+
+- **A day is missing.** Don’t read it as zero. [Check how fresh the data is](freshness.md),
+  then ask again for a range of complete days.
+- **Too little history.** A trend needs enough points to mean anything. Ask
+  for the daily figures and read them yourself, or widen the period.
+- **Two numbers moved together.** That alone doesn’t tell you one caused the
+  other. Both may follow something else, such as the season.

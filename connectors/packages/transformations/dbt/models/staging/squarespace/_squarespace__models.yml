@@ -284,12 +284,12 @@ models:
     data_type: varchar
     description: 'The product''s name when it was sold.'
     config:
-      meta: {pii: true}
+      meta: {pii: false}
   - name: variant_options
     data_type: json
     description: 'The options chosen, such as size, as a JSON list of names and values.'
     config:
-      meta: {pii: true}
+      meta: {pii: false}
   - name: product_id
     data_type: varchar
     description: 'The product sold.'

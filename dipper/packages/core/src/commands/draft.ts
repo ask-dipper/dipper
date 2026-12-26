@@ -356,8 +356,8 @@ const draftSummary = defineCommand({
   agent: false,
   run: async ({ kind, name, version }, context) => {
     const { approval } = kindOf(context, kind, name);
-    const summary = await approval.summary(context, name, version);
-    return { result: { summary: summary ?? null } };
+    const told = await approval.summary(context, name, version);
+    return { result: { summary: told?.summary ?? null, details: told?.details ?? null } };
   },
 });
 

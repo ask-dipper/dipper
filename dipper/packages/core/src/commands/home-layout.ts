@@ -26,6 +26,7 @@ import {
   HomeWidget,
   HomeVersions,
 } from "../home/layout.ts";
+import { rangeOf } from "../home/range.ts";
 import { numbers, pinTimes, shortcuts } from "../home/references.ts";
 import { audience, checkAddition, sharedLayout, visibleLayout } from "../home/visibility.ts";
 import { availableFilters, homeBindings, widgetComponents } from "../home/widgets.ts";
@@ -41,7 +42,7 @@ async function desktop(context: Context, current: CurrentHome): Promise<HomeDesk
   const visible = visibleLayout(data.layout, access);
   const layout = { ...visible, filters: availableFilters(visible, access.apps) };
   const canSave = context.homeDesks !== undefined;
-  const bindings = homeBindings(context, layout, access, data.range);
+  const bindings = homeBindings(context, layout, access, rangeOf(data));
   return {
     layout,
     version,
@@ -114,7 +115,7 @@ async function edited(context: Context, data: Saved, changes: HomeEdit[]): Promi
     (change) => change.op === "filter" || (change.op === "add" && change.item.kind === "component"),
   );
   if (validate) {
-    homeBindings(context, visibleLayout(layout, access), access, data.range, true);
+    homeBindings(context, visibleLayout(layout, access), access, rangeOf(data), true);
   }
   const chosen =
     data.chosen ||

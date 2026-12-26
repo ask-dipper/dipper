@@ -186,7 +186,7 @@ const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
  * Whether the web server's picker works: only when its address is this machine, and no other. Only
  * then does a page opened with `?as=` draw as that person, as export.app needs.
  */
-export function pickerIsOn(config: Config): boolean {
+export function pickerIsOn(config: Pick<Config, "publicUrl" | "webUrl">): boolean {
   return (
     config.publicUrl === undefined &&
     config.webUrl !== undefined &&

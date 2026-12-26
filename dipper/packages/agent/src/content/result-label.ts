@@ -27,7 +27,7 @@ export function resultNameIn(blocks: readonly string[]): string | undefined {
   return NAME.exec(blocks[0] ?? "")?.[1];
 }
 
-export type TableKind = "query" | "code" | "chart" | "analysis";
+export type TableKind = "query" | "code" | "chart" | "function";
 
 /** Which table a later turn can read from this command. Only these results get a name. */
 export function tableKindOf(command: string): TableKind | undefined {
@@ -40,7 +40,7 @@ export function tableKindOf(command: string): TableKind | undefined {
   if (command === "answer.chart") {
     return "chart";
   }
-  return command === "function.run" || command === "ai.ask" ? "analysis" : undefined;
+  return command === "function.run" || command === "ai.ask" ? "function" : undefined;
 }
 
 /** An attribute value with its quotes and angle brackets escaped. */

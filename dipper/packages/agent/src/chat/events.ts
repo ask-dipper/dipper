@@ -178,7 +178,26 @@ function questionEvents(before: QuestionsState | null, after: QuestionsState): A
   const opened = after.open
     .filter(({ id }) => !shown.has(id))
     .map(({ id, kind, questions }): AgentEvent => ({ type: "questions", id, kind, questions }));
-  return [...closed, ...opened, ...ranEvents(before, after), ...unaskedEvents(before, after)];
+  return [
+    ...closed,
+    ...opened,
+    ...summaryEvents(before, after),
+    ...ranEvents(before, after),
+    ...unaskedEvents(before, after),
+  ];
+}
+
+/** The summary of each question that was waiting for one, now written or given up on. */
+function summaryEvents(before: QuestionsState | null, after: QuestionsState): AgentEvent[] {
+  const waiting = new Set(
+    before?.open.flatMap(({ id, questions }) => (questions[0]?.summary === null ? [id] : [])),
+  );
+  return after.open.flatMap(({ id, questions }): AgentEvent[] => {
+    const summary = questions[0]?.summary;
+    return waiting.has(id) && summary !== null
+      ? [{ type: "question_summary", id, ...(summary === undefined ? {} : { summary }) }]
+      : [];
+  });
 }
 
 /** Each write Dipper let run without asking since `before`, for its step (hooks/auto-allow.ts). */

@@ -1,0 +1,66 @@
+// What a function would change in other tools: the changes its run asked for, kept in order, and
+// names for its code and for the list, so a yes counts only for what was shown.
+import { createHash } from "node:crypto";
+import { CommandError } from "../errors.ts";
+import type { Proposed } from "../functions/schema.ts";
+import { canonical } from "../json.ts";
+import { hasContactMask } from "../privacy/mask.ts";
+import type { ApiRequest } from "./schema.ts";
+import { changeWords } from "./words.ts";
+
+const nameOf = (value: unknown): string =>
+  createHash("sha256").update(canonical(value)).digest("hex").slice(0, 16);
+
+export function proposed(
+  requests: readonly ApiRequest[],
+  sources: Readonly<Record<string, string>>,
+): Proposed {
+  return { requests: requests.map(changeWords), code: nameOf(sources), seen: nameOf(requests) };
+}
+
+/** Refuses to send what Dipper blanked out: the function saw [email] where a customer's address was. */
+export function checkWhole(requests: readonly ApiRequest[]): void {
+  if (requests.some((request) => hasContactMask(JSON.stringify(request)))) {
+    throw new CommandError(
+      "forbidden",
+      "The function would send customers' contact details, which Dipper hides from you. Someone who may see them has to run it.",
+    );
+  }
+}
+
+const LISTED = 10;
+
+/** The list for a message, a line each. */
+export function changeLines(requests: readonly string[]): string {
+  const more = requests.length - LISTED;
+  return [
+    ...requests.slice(0, LISTED).map((each) => `- ${each}`),
+    ...(more > 0 ? [`- And ${String(more)} more.`] : []),
+  ].join("\n");
+}
+
+interface Allowed {
+  readonly name: string;
+  readonly code: string;
+  readonly seen?: string | undefined;
+}
+
+/** Refuses when the code, or the list where the person saw one, isn't what was allowed. */
+export function checkAllowed({ name, code, seen }: Allowed, now: Proposed): void {
+  const lists =
+    now.requests.length === 0
+      ? "It would change nothing now."
+      : `It would now make these changes:\n${changeLines(now.requests)}`;
+  if (now.code !== code) {
+    throw new CommandError(
+      "forbidden",
+      `${name} was changed since someone allowed this, so nothing was sent. ${lists}\nLook at it again with function.run, then allow it with the new code.`,
+    );
+  }
+  if (seen !== undefined && now.seen !== seen) {
+    throw new CommandError(
+      "conflict",
+      `What ${name} would change is different now, so nothing was sent. ${lists}\nRun function.run again and ask about the new list.`,
+    );
+  }
+}

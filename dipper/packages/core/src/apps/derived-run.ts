@@ -65,8 +65,8 @@ export interface DerivedRun {
   /** Runs a dataset declared above, as the person. */
   readonly upstream: (name: string) => Promise<Ran>;
   readonly calculate: Calculate;
-  /** Whether a function works the rows out. SQL over a function's rows is Analysis without it. */
-  readonly analysis?: boolean;
+  /** Whether a function works the rows out. SQL over a function's rows isn't governed either. */
+  readonly ungoverned?: boolean;
 }
 
 interface Upstream extends Ran {
@@ -100,8 +100,8 @@ export async function runDerived(run: DerivedRun): Promise<Ran> {
   ]);
   const said = [...upstreams, main, ...(prior === undefined ? [] : [prior])];
   const warnings = [...new Set(said.flatMap((each) => each.warnings ?? []))];
-  const analysis =
-    run.analysis === true || upstreams.some(({ result }) => result.analysis !== undefined);
+  const ungoverned =
+    run.ungoverned === true || upstreams.some(({ result }) => result.ungoverned !== undefined);
   const period = periodOf(upstreams);
   return {
     result: {
@@ -112,7 +112,7 @@ export async function runDerived(run: DerivedRun): Promise<Ran> {
           ? null
           : { ...period.comparison, rows: prior.rows, truncated: prior.truncated },
       note: period.note,
-      ...(analysis ? { analysis: { label: "Analysis" as const, warnings } } : {}),
+      ...(ungoverned ? { ungoverned: { warnings } } : {}),
     },
     compared,
     warnings,

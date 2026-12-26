@@ -1,6 +1,13 @@
 // Checks on an app's function datasets (concept/datasets.md#function-datasets): what the app's file
 // alone says, and before it is published, whether its functions are there and take what it gives.
-import { isAnalysis, kpi, type App, type Component, type FunctionDataset } from "@dipper/contracts";
+import {
+  isDerived,
+  isUngoverned,
+  kpi,
+  type App,
+  type Component,
+  type FunctionDataset,
+} from "@dipper/contracts";
 import { CommandError } from "../errors.ts";
 import { wrongCall } from "../functions/arguments.ts";
 import { foundFunction, publishedFunction, wholeBundle } from "../functions/shared.ts";
@@ -8,6 +15,39 @@ import { cardReads } from "./filter-sources.ts";
 
 /** With comparisons they make 16 runs, which one person's line holds (sandbox/turns.ts). */
 const MOST = 8;
+
+/** Components that ask Cube or an AI model for more than a step's kept rows. */
+const LIVE = new Set(["custom", "driver_tree", "dynamic_summary"]);
+
+/** What an app may hold only as an analysis, or not as one (concept/analyses.md#steps). */
+export function analysisProblems(app: App, components: readonly Component[]): string[] {
+  if (app.analysis !== true) {
+    return Object.entries(app.datasets ?? {}).flatMap(([name, dataset]) =>
+      dataset.source === "python" || dataset.source === "warehouse"
+        ? [`Dataset ${name} has source: ${dataset.source}, which only an analysis can have.`]
+        : isDerived(dataset) && dataset.shared !== undefined
+          ? [`Dataset ${name} has shared, which only an analysis's step takes.`]
+          : [],
+    );
+  }
+  const whole = [
+    ...(Object.keys(app.inputs ?? {}).length > 0
+      ? ["has no inputs. Write values in its steps"]
+      : []),
+    ...(app.workbook !== undefined || app.custom !== undefined
+      ? ["can't also be a spreadsheet or a custom app"]
+      : []),
+    ...(Array.isArray(app.layout) ? [] : ["lists its steps in order, so nothing fills the page"]),
+  ];
+  const cards = components.flatMap((component) =>
+    LIVE.has(component.type)
+      ? [`${component.id} is a ${component.type}, which an analysis can't show.`]
+      : kpi.is(component) && (component.sparkline === true || component.homeBadge !== undefined)
+        ? [`${component.id} is in an analysis, so it takes no sparkline or homeBadge.`]
+        : [],
+  );
+  return [...whole.map((why) => `An analysis ${why}.`), ...cards];
+}
 
 /** The app's function datasets, with their names. */
 export const functionDatasets = (app: App): [string, FunctionDataset][] =>
@@ -22,7 +62,7 @@ export function functionDatasetProblems(app: App, components: readonly Component
     (component) =>
       kpi.is(component) &&
       component.homeBadge !== undefined &&
-      cardReads(component).some(({ name }) => isAnalysis(app.datasets ?? {}, name)),
+      cardReads(component).some(({ name }) => isUngoverned(app.datasets ?? {}, name)),
   );
   return [
     ...(count > MOST
@@ -32,7 +72,7 @@ export function functionDatasetProblems(app: App, components: readonly Component
       : []),
     ...badges.map(
       ({ id }) =>
-        `${id} has a homeBadge and shows what a Python function worked out, and a badge on Home has no room to say it is Analysis. Remove the homeBadge.`,
+        `${id} has a homeBadge and shows what a Python function worked out, and a badge on Home has no room to say it isn't governed. Remove the homeBadge.`,
     ),
   ];
 }
@@ -71,4 +111,4 @@ export async function publishedFunctionProblems(app: App, repoDir: string): Prom
 }
 
 export const readsForItself = (name: string, used: string): string =>
-  `Dataset ${name} can't use ${used}, which reads for itself with dipper.query or dipper.call, so the app couldn't tell what it shows. Use a function that gets all its rows from tables.`;
+  `Dataset ${name} can't use ${used}, which reads for itself with dipper.query, dipper.http or dipper.call, so the app couldn't tell what it shows. Use a function that gets all its rows from tables.`;

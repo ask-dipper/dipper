@@ -34,7 +34,6 @@
     "inputsFromSearch": "stays: reads the inputs out of a page's address. dataset.run takes them as input.",
     "isMentionKind": "stays: draws and types @-mentions in the message box. A message's text holds the same tags from any surface.",
     "landing": "stays: places and sizes blocks while someone drags them. app.edit takes the place it works out.",
-    "loadScheduleInWords": "stays: loads the code that words a schedule, which core uses too, only when a form needs it.",
     "mentionName": "stays: draws and types @-mentions in the message box. A message's text holds the same tags from any surface.",
     "mentionNamed": "stays: draws and types @-mentions in the message box. A message's text holds the same tags from any surface.",
     "mentionPath": "stays: draws and types @-mentions in the message box. A message's text holds the same tags from any surface.",

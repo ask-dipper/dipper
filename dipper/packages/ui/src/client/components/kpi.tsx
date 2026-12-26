@@ -19,10 +19,10 @@ import {
   type Column,
   type DatasetResult,
   type NumberFormat,
+  COMPARES,
 } from "@dipper/core/browser";
 import { columnLabel, formatNumber } from "../data/format.ts";
 import { datesLabel } from "../data/periods.ts";
-import { COMPARES } from "../inputs/date-range.ts";
 import { ChangePill } from "./change-pill.tsx";
 import { CountUp } from "./count-up.tsx";
 import { FitValue } from "./fit-value.tsx";

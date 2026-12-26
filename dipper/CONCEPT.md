@@ -20,10 +20,10 @@ Business intelligence is one use: orders come in, become models and metrics, and
 
 | Step | Built | Not built |
 |---|---|---|
-| Bring in | [Connectors](concept/connectors.md), a client's own pipes, and [tables a client already has](concept/data-stack.md#who-runs-the-stack) | Files from chat as data, and pushed data |
+| Bring in | [Connectors](concept/connectors.md), a client's own pipes, [tables a client already has](concept/data-stack.md#who-runs-the-stack), and a function that reads an [outside API](concept/connections.md) | Files from chat as data, and pushed data |
 | Shape | dbt models, [metrics](concept/metrics.md), and [functions](concept/functions.md) in Python | A function's result written to the warehouse, such as a score for each customer |
 | Send out, to people | [Apps](concept/apps.md) and their exports, [chat](concept/chat.md), [alerts](concept/alerts.md), [routines](concept/routines.md), the [Inbox](concept/inbox.md), and Claude or ChatGPT | Slack |
-| Send out, to other tools | One tool call at a time to a [connected service](concept/mcp-servers.md), from chat or a routine, within the limits the workspace sets | Sending a table's rows to a tool on a schedule |
+| Send out, to other tools | One tool call at a time to a [connected service](concept/mcp-servers.md), from chat or a routine, within the limits the workspace sets, and [a function's changes](concept/connections.md#making-changes), up to 50 at a time, on a schedule too | Sending a large table's rows, such as every customer's score |
 
 So the churn example doesn't work from end to end yet. The [roadmap](#roadmap) says what is missing.
 
@@ -50,7 +50,7 @@ Principles:
 - Clients choose which AI providers may handle their data, and can run Dipper on [keys of their own](concept/models-and-usage.md#providers-and-keys). Within those limits, people should be able to bring their own AI connection without giving the workspace their credentials ([Personal AI proposal](concept/personal-ai.md)).
 - No subagents.
 - Governed components.
-- Governed metrics. Results from functions are labeled Analysis.
+- Governed metrics. Results from functions are labeled Not governed.
 - Every metric and dimension is defined once, in the Cube model, so the same word means the same number on every surface.
 - Customer personal data is flagged and shown only to people with the `pii` scope and the AI models working for them.
 - Central core, per-client config.
@@ -91,8 +91,9 @@ Each part of the spec has its own file in [`concept/`](concept/).
 |---|---|---|
 | Core | [Command registry](concept/commands.md) | One typed definition per action, the `effects` flag, role checks, generated adapters |
 | | [Agent runtime](concept/agent-runtime.md) | Pi Durable, the in-app and repo agents, untrusted content, `web.read`, constraints |
-| | [Sandbox and code](concept/sandbox.md) | One execution model: commands as the only writes, code that calls them, analysis, isolation and limits |
+| | [Sandbox and code](concept/sandbox.md) | One execution model: commands as the only writes, code that calls them, what a run works out, isolation and limits |
 | | [Functions](concept/functions.md) | Saved Python functions: where they live, what a run gets and returns, and who writes them |
+| | [Connections](concept/connections.md) | Saved keys for outside APIs, how functions read and make changes through them, who may, the record, the keychain |
 | | [Statistics](concept/statistics.md) | The nine functions Dipper ships, for trends, anomalies, differences, groups, and what explains a change |
 | | [AI models and usage](concept/models-and-usage.md) | AI model providers and their keys, choosing models, metering, caps |
 | | [Personal AI](concept/personal-ai.md) | Proposed: ChatGPT on a person's own plan in Dipper chat, workspace controls and support |
@@ -109,6 +110,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Custom apps](concept/custom-apps.md) | Full-page bespoke UI, isolated runtime, shared app tables, on-demand Python, and host-owned approvals |
 | | [Custom components](concept/custom-components.md) | A card in a grid app drawn by its own code, with the app's data, filters, and downloads |
 | | [Custom code](concept/custom-code.md) | The packages, styles, and limits of the code in custom apps and components |
+| | [Analyses](concept/analyses.md) | Deeper work over cubes, warehouse tables and Python: steps, how they run, who sees them |
 | | [Themes](concept/themes.md) | The palette, series colors, validation |
 | | [Edit lifecycle](concept/edit-lifecycle.md) | Drafts, publish, drift, history |
 | | [Access](concept/access.md) | Roles (viewer, editor, developer, admin), groups, `access.yaml`, column rules in Cube, Restricted and Workspace visibility |
@@ -141,7 +143,7 @@ The [public roadmap](https://github.com/orgs/ask-dipper/projects/1/views/1) hold
 Two gaps stop a use like churn scores from working from end to end. Neither is designed or scheduled yet.
 
 - **Keep a function's result in the warehouse,** on a schedule, so a score is a table like any other ([functions](concept/functions.md#later)).
-- **Send a table's rows to another tool:** segments and scores to Klaviyo, conversions to Meta, and tags to Shopify. The plan that remains is a load in reverse, run by Dipper Connectors ([ADR 0035](../connectors/docs/adrs/0035-send-data-to-operational-tools-with-dlt.md), paused as Phase 7 of [its roadmap](../connectors/ROADMAP.md)).
+- **Send a table's rows to another tool:** segments and scores to Klaviyo, conversions to Meta, and tags to Shopify. A [function](concept/connections.md#making-changes) does it today for up to 50 changes a run. A tool that takes many rows in one request, as Klaviyo and Meta do, fits in that. What is missing is sending only the rows that changed since the last run.
 
 #### Work with an existing stack
 

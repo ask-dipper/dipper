@@ -116,12 +116,12 @@ describe("a chart's layers", () => {
     expect(data?.layers).toMatchObject([
       {
         label: "Forecast",
-        analysis: true,
+        ungoverned: true,
         column: { format: "currency" },
         color: "var(--chart-1)",
       },
       {
-        ...{ label: "Out", analysis: false, line: false, band: false },
+        ...{ label: "Out", ungoverned: false, line: false, band: false },
         markers: [
           { day: "2026-11-11", text: "Blue mug" },
           { day: "2026-11-12", text: "Red mug" },

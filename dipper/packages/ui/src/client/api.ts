@@ -377,12 +377,12 @@ export type QueryAnswer = QueryResult & AsOf;
 export type HomeMetricAnswer = HomeMetricResult & AsOf;
 
 /**
- * The choices to change on the person's Home, as home.set takes them. Null puts one back to the
- * default, and one left out stays as it is.
+ * The choices to change on the person's Home, as home.set takes them. Null metrics are the
+ * team's, a null range is all dates, and one left out stays as it is.
  */
 export interface HomeChange {
   readonly metrics?: readonly string[] | null;
-  readonly range?: HomeRange | null;
+  readonly range?: HomeRange;
 }
 
 /** A dataset's CSV, ready to save. */
@@ -425,6 +425,11 @@ export type AddTo = { readonly app: string } | { readonly title: string };
 interface Sharing {
   readonly visibility: "restricted" | "workspace";
   readonly groups?: readonly string[];
+}
+
+interface AppDetails extends Look {
+  readonly title?: string;
+  readonly description?: string | undefined;
 }
 
 const setApp = async (app: string, settings: object): Promise<AppSummary> =>
@@ -671,12 +676,12 @@ export const api = {
     run("app.workbook.refresh", { app, sheetId, revision, confirm }, WarehouseRefresh),
   editWorkbook: async (app: string, revision: number, ops: WorkbookOp[]): Promise<WorkbookSaved> =>
     run("app.workbook.edit", { app, revision, ops }, WorkbookSaved),
-  renameApp: async (app: string, title: string): Promise<AppSummary> => setApp(app, { title }),
-  setAppDescription: async (app: string, description: string | null): Promise<AppSummary> =>
-    setApp(app, { description }),
-  // The picker sets both: one it leaves out goes back to the plain one.
-  setAppIcon: async (app: string, { icon, color }: Look): Promise<AppSummary> =>
-    setApp(app, { icon: icon ?? null, color: color ?? null }),
+  setAppDetails: async (app: string, details: AppDetails): Promise<AppSummary> =>
+    setApp(app, {
+      ...details,
+      ...("description" in details ? { description: details.description ?? null } : {}),
+      ...("color" in details ? { color: details.color ?? null } : {}),
+    }),
   setAppFolder: async (app: string, folder: string | null): Promise<AppSummary> =>
     setApp(app, { folder }),
   /** Renames a folder for everyone, with every app in it. */
@@ -773,7 +778,7 @@ export const api = {
   runHomeMetric,
   /** Reads every tile some person's Home shows into the Home mirror now. */
   refreshHome: async (): Promise<unknown> => run("home.mirror.refresh", {}, Type.Unknown()),
-  /** Changes the metrics or the days on the person's own Home, or puts them back to the default. */
+  /** Changes the metrics or the dates on the person's own Home. */
   setHome: async (
     change: HomeChange,
     expected?: Pick<HomeDesktop, "version" | "starterVersion">,
@@ -792,6 +797,13 @@ export const api = {
   getStack: async (): Promise<StackInfo> => run("stack.get", {}, StackInfo),
   calendar: async (): Promise<CalendarResult> => run("calendar.get", {}, CalendarResult),
   runDataset,
+  /** Runs an analysis's step, or all of them, in its draft or as published. */
+  runAnalysis: async (app: string, step?: string, draft?: boolean): Promise<unknown> =>
+    run(
+      "analysis.run",
+      { app, ...from(draft), ...(step === undefined ? {} : { step }) },
+      Type.Object({ ran: Type.Array(Type.String()) }),
+    ),
   listSplitDimensions: async (
     app: string,
     dataset: string,

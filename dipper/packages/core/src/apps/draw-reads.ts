@@ -4,7 +4,7 @@ import {
   levelCells,
   series,
   settledLevels,
-  type AnalysisMark,
+  type Ungoverned,
   type App,
   type Component,
   type DatasetResult,
@@ -25,15 +25,15 @@ export interface DrawReads {
 }
 
 /** The mark on what a component shows when a function worked any of it out, or undefined. */
-export async function analysisOf(
+export async function ungovernedOf(
   names: readonly string[],
   load: DrawReads["load"],
-): Promise<AnalysisMark | undefined> {
+): Promise<Ungoverned | undefined> {
   const loaded = await Promise.all([...new Set(names)].map(load));
-  const marks = loaded.flatMap((each) => ("result" in each ? (each.result.analysis ?? []) : []));
+  const marks = loaded.flatMap((each) => ("result" in each ? (each.result.ungoverned ?? []) : []));
   return marks.length === 0
     ? undefined
-    : { label: "Analysis", warnings: [...new Set(marks.flatMap(({ warnings }) => warnings))] };
+    : { warnings: [...new Set(marks.flatMap(({ warnings }) => warnings))] };
 }
 
 /** What the component's lines, scales and highlights are drawn with, from the data they read. */

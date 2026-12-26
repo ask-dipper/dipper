@@ -1,15 +1,19 @@
 // The Apps page's folders: they gather apps, open and close on a click, and give way to a search.
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "bun:test";
-import { appSummary, fakeApi } from "../../../test/client/fake-api.ts";
+import { appSummary, fakeApi, hubSummary } from "../../../test/client/fake-api.ts";
 import { MenuDialog } from "../app-menu/dialogs.tsx";
 import type { MenuPatch } from "../app-menu/types.ts";
 import { AppsPage } from "../pages/apps/apps.tsx";
 
 const APPS = [
   appSummary("ads", "Ads"),
-  appSummary("oct", "October", { folder: "Reviews", updatedAt: "2026-10-01T14:00:00.000Z" }),
-  appSummary("nov", "November", { folder: "reviews", updatedAt: "2026-11-01T14:00:00.000Z" }),
+  appSummary("oct", "October", { folder: "Reviews", updatedAt: "2026-12-01T14:00:00.000Z" }),
+  appSummary("nov", "November", {
+    folder: "reviews",
+    createdAt: "2026-10-20T14:00:00.000Z",
+    updatedAt: "2026-11-01T14:00:00.000Z",
+  }),
   appSummary("stock", "Stock", { folder: "Operations", updatedAt: "2026-10-15T14:00:00.000Z" }),
 ];
 
@@ -17,7 +21,11 @@ const api = fakeApi({
   listApps: async () => Promise.resolve(APPS),
   listHubs: async () => Promise.resolve([]),
   listPins: async () => Promise.resolve([]),
-  recentApps: async () => Promise.resolve([]),
+  recentApps: async () =>
+    Promise.resolve([
+      { id: "stock", openedAt: "2026-12-03T14:00:00.000Z" },
+      { id: "oct", openedAt: "2026-12-02T14:00:00.000Z" },
+    ]),
   calendar: async () => Promise.resolve({ weekStart: "monday", timezone: "America/New_York" }),
 });
 
@@ -58,14 +66,59 @@ it("lists folders first, and opens and closes one on a click", async () => {
   again.unmount();
 });
 
-it("orders folders by the apps in them when the list is by time, and by name otherwise", async () => {
-  const byTime = show("?sort=updated-desc");
-  await screen.findByRole("button", { name: /^Reviews\s*2 apps$/ });
-  expect(titles()).toEqual(["Reviews", "Operations", "Ads"]);
-  byTime.unmount();
-  show("?sort=title-desc");
-  await screen.findByRole("button", { name: /^Reviews\s*2 apps$/ });
-  expect(titles()).toEqual(["Reviews", "Operations", "Ads"]);
+it("keeps folders alphabetical and orders their contents by last update", async () => {
+  show("?sort=updated-desc");
+  fireEvent.click(await screen.findByRole("button", { name: /^Reviews\s*2 apps$/ }));
+  expect(titles()).toEqual(["Operations", "Reviews", "October", "November", "Ads"]);
+});
+
+it("offers three orders and keeps the search when choosing one", async () => {
+  show("?q=reviews&sort=updated-desc");
+  await screen.findByRole("link", { name: /November/ });
+  expect(titles()).toEqual(["October", "November"]);
+  fireEvent.pointerDown(screen.getByRole("button", { name: /^Sort: Last updated/ }), { button: 0 });
+  const choices = await screen.findAllByRole("menuitemradio");
+  expect(choices.map((choice) => choice.textContent)).toEqual([
+    "Name: A–Z",
+    "Last updated: newest first",
+    "Created: newest first",
+  ]);
+  fireEvent.click(screen.getByRole("menuitemradio", { name: /Created/ }));
+  await waitFor(() => {
+    expect(window.location.search).toBe("?q=reviews&sort=created-desc");
+  });
+  expect(titles()).toEqual(["November", "October"]);
+});
+
+it("orders apps and hubs together by creation date, breaking ties by name", async () => {
+  const mixed = {
+    ...api,
+    listApps: async () => Promise.resolve([appSummary("stock", "Stock"), appSummary("ads", "Ads")]),
+    listHubs: async () =>
+      Promise.resolve([hubSummary("sales", "Sales", { createdAt: "2026-12-01T14:00:00.000Z" })]),
+  };
+  window.history.replaceState(null, "", "/apps?sort=created-desc");
+  render(<AppsPage api={mixed} person={{ email: "sam@acme.com", editor: false }} />);
+  await waitFor(() => {
+    expect(titles()).toEqual(["Sales", "Ads", "Stock"]);
+  });
+});
+
+it("uses opening history in Recently opened and restores the sort when leaving", async () => {
+  show("?filter=recent&sort=updated-desc");
+  await screen.findByRole("link", { name: /Stock/ });
+  expect(titles()).toEqual(["Stock", "October"]);
+  expect(screen.queryByRole("button", { name: /^Sort:/ })).toBeNull();
+  const filters = within(screen.getByRole("group", { name: "Quick filters" }));
+  fireEvent.click(filters.getByRole("button", { name: /^All/ }));
+  await screen.findByRole("button", { name: /^Sort: Last updated/ });
+});
+
+it.each(["title-desc", "updated-asc", "created-asc"])("falls back to A–Z for %s", async (sort) => {
+  show(`?q=reviews&sort=${sort}`);
+  await screen.findByRole("link", { name: /November/ });
+  expect(titles()).toEqual(["November", "October"]);
+  expect(screen.getByRole("button", { name: "Sort: Name: A–Z" })).toBeDefined();
 });
 
 it("finds an app in a closed folder, and all of a folder's apps by its name", async () => {

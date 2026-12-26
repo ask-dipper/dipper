@@ -1,0 +1,1 @@
+- The chart alert form now offers threshold checks and hourly, daily or weekly schedules. Choose Ask Dipper in the form to describe a custom condition or schedule in chat. Upgrade step: none.

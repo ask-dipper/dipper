@@ -7,6 +7,7 @@ import type { Api } from "../api.ts";
 import { hasCode, useLoad } from "../data/load.ts";
 import type { PublishedDraft, SeenDraft } from "../stack-api.ts";
 import { ActionDialog } from "../components/action-dialog.tsx";
+import { ApprovalDetails } from "../components/approval-words.tsx";
 
 interface DraftDialogProps {
   /** What the draft is called, such as the metric's title. */
@@ -32,8 +33,15 @@ async function atVersion(write: () => Promise<void>, onStale: () => void): Promi
 /** Says when a published metric's change shows. A kind that takes longer says its own. */
 const AT_ONCE = "Takes effect straight away.";
 
-/** What publishing changes, in Dipper's words, or a plain line while they load or when there are none. */
-function useSummary(api: Pick<Api, "keptDraftSummary">, draft: SeenDraft, effect: string): string {
+/**
+ * What publishing changes, in Dipper's words, or a plain line while they load or when there are
+ * none, and how it works, such as a metric's SQL.
+ */
+function useSummary(
+  api: Pick<Api, "keptDraftSummary">,
+  draft: SeenDraft,
+  effect: string,
+): { readonly says: string; readonly details: string | null } {
   const { kind, name, version } = draft;
   const summary = useLoad(
     useCallback(
@@ -43,10 +51,11 @@ function useSummary(api: Pick<Api, "keptDraftSummary">, draft: SeenDraft, effect
     { followWrites: false },
   );
   if (summary.state === "loading") {
-    return "Reading what it changes…";
+    return { says: "Reading what it changes…", details: null };
   }
-  const said = summary.state === "loaded" ? summary.value : null;
-  return `${said === null ? "" : `${said} `}${effect}`;
+  const told = summary.state === "loaded" ? summary.value : { summary: null, details: null };
+  const says = told.summary === null ? effect : `${told.summary} ${effect}`;
+  return { says, details: told.details };
 }
 
 export function PublishDraftDialog(
@@ -60,10 +69,11 @@ export function PublishDraftDialog(
   },
 ): ReactNode {
   const { title, draft, api, onStale, onClose, effect = AT_ONCE, pii } = props;
+  const { says, details } = useSummary(api, draft, effect);
   return (
     <ActionDialog
       title={`Publish ${title}?`}
-      description={useSummary(api, draft, effect)}
+      description={says}
       submit={{ label: "Publish", busy: "Publishing…" }}
       onSubmit={async () =>
         atVersion(async () => {
@@ -72,7 +82,9 @@ export function PublishDraftDialog(
         }, onStale)
       }
       onClose={onClose}
-    />
+    >
+      {details === null ? null : <ApprovalDetails text={details} />}
+    </ActionDialog>
   );
 }
 

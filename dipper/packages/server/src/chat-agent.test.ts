@@ -52,7 +52,7 @@ it("logs the host's limit with what went on their keys", () => {
     cube: { apiUrl: "http://127.0.0.1:1/cubejs-api/v1", secret: "test" },
   };
   const stores = memoryOnly();
-  const mcp = openMcpServers(config, stores.mcpVault);
+  const mcp = openMcpServers(config, stores.keychain);
   const services = servicesFor({}, { stores, mcp, agent: portsOf(undefined) });
   chatAgentOptions(config, stores, services).onAlert({
     alert: "host_80",

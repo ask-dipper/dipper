@@ -7,7 +7,9 @@ import { initialLayout } from "../home/starter.ts";
 import { numbers, shortcuts } from "../home/references.ts";
 import { fail, testDatabases } from "../test/databases.ts";
 import { postgresStores, storeMigration } from "../stores.ts";
+import { DEFAULT_HOME_RANGE } from "../model/metric-result.ts";
 import { CHANGES } from "./changes.ts";
+import { filterHomeDates } from "./home-upgrade.ts";
 import { updateSchema } from "./update.ts";
 
 const { connect, urlOf } = testDatabases(
@@ -15,6 +17,7 @@ const { connect, urlOf } = testDatabases(
   "home_startup",
   "home_arranged",
   "home_shortcuts",
+  "home_dates",
 );
 const beforeHome = CHANGES.findIndex((change) =>
   change.join(" ").includes("CREATE TABLE IF NOT EXISTS home_desk"),
@@ -43,9 +46,11 @@ async function checkOtherHomes(desks: ReturnType<typeof sqlHomeDesks>): Promise<
     expect(numbers(row?.data.layout.items ?? [])).toEqual(["orders.count"]);
   }
   expect((await desks.get("priya"))?.data.range).toEqual({
+    operator: "in_last",
     unit: "week",
     count: 4,
-    current: false,
+    completed: true,
+    compare: "previous_period",
   });
 }
 
@@ -63,7 +68,7 @@ it("converts pins, chosen numbers, dates and defaults before the first read and 
     version: 1,
     data: {
       chosen: true,
-      range: { unit: "month", count: 3, current: true },
+      range: { operator: "in_last", unit: "month", count: 3, compare: "previous_period" },
       pins: [
         { id: "hub:sales", pinnedAt: "2026-01-01T00:00:00.000Z" },
         { id: "weekly-sales", pinnedAt: "2026-01-02T00:00:00.000Z" },
@@ -121,7 +126,9 @@ it("preserves arranged desktops and their versions when older choices still exis
   const sam = await desks.get("sam");
   const team = await desks.get(STARTER);
   expect(sam).toMatchObject({ version: 2, data: { layout: { scene: "pond" } } });
-  await updateSchema(sql, CHANGES, async () => Promise.resolve(["orders.count"]));
+  await updateSchema(sql, CHANGES, {
+    homeMetrics: async () => Promise.resolve(["orders.count"]),
+  });
   expect(await desks.get("sam")).toEqual(sam);
   expect(await desks.get(STARTER)).toEqual(team);
   expect((await desks.get("maya"))?.data.pins).toHaveLength(1);
@@ -167,4 +174,34 @@ it("takes metric shortcuts off saved Homes, with the folders that held nothing e
   expect(items).toEqual([note, folder("mixed", [app]), folder("empty", []), number]);
   expect(await desks.get(STARTER)).toMatchObject({ version: 4, data: { layout: { items: [] } } });
   expect(await desks.get("maya")).toMatchObject({ version: 3 });
+});
+
+it("turns saved weeks and months into date filters, and leaves other Homes alone", async () => {
+  const sql = connect("home_dates");
+  const filters = CHANGES.findIndex((change) => change.includes(filterHomeDates));
+  await updateSchema(sql, CHANGES.slice(0, filters));
+  const save = async (person: string, dates: object) =>
+    sql.query("INSERT INTO home_desk (person,version,data) VALUES ($1,3,$2)", [
+      person,
+      { layout: initialLayout([], []), pins: [], chosen: false, ...dates },
+    ]);
+  await save("sam", { range: { unit: "week", count: 4, current: false } });
+  await save("maya", { range: { unit: "month", count: 2, current: true } });
+  await save("li", {});
+  await updateSchema(sql);
+  const desks = sqlHomeDesks(sql);
+  const compared = { operator: "in_last", compare: "previous_period" };
+  expect(await desks.get("sam")).toMatchObject({
+    version: 4,
+    data: { range: { ...compared, unit: "week", count: 4, completed: true } },
+  });
+  const maya = await desks.get("maya");
+  expect(maya?.data.range).toEqual({
+    operator: "in_last",
+    unit: "month",
+    count: 2,
+    compare: "previous_period",
+  });
+  expect(await desks.get("li")).toMatchObject({ version: 3 });
+  expect(await desks.metrics.getRange("li")).toEqual(DEFAULT_HOME_RANGE);
 });

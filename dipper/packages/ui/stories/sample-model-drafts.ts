@@ -133,7 +133,7 @@ export function sampleModelDrafts(more: Partial<Api> = {}): Partial<Api> {
     listKeptDrafts: async () => Promise.resolve([SALES_DRAFT]),
     getModelDraft: async () => Promise.resolve(SALES_KEPT),
     previewModelDraft: async () => Promise.resolve(SALES_PREVIEW),
-    keptDraftSummary: async () => Promise.resolve(null),
+    keptDraftSummary: async () => Promise.resolve({ summary: null, details: null }),
     ...more,
   };
 }

@@ -67,9 +67,12 @@ const withDrafts = sampleApi({
   previewMetricDraft: async (name) =>
     Promise.resolve(name === "orders.count" ? ORDERS_COUNT_PREVIEW : BIG_ORDERS_PREVIEW),
   keptDraftSummary: async () =>
-    Promise.resolve(
-      'Adds the metric "Big orders" to orders, for everyone to query. Orders worth over $200, less those cancelled since. Calculated as a count of rows, where {CUBE}.order_value > 200 AND NOT {CUBE}.is_cancelled.',
-    ),
+    Promise.resolve({
+      summary:
+        'Adds the metric "Big orders" to orders, for everyone to query. Orders worth over $200, less those cancelled since.',
+      details:
+        "Calculated as a count of rows, where {CUBE}.order_value > 200 AND NOT {CUBE}.is_cancelled.",
+    }),
 });
 
 /** Drafts show in their cube's group, each with the Draft mark. */

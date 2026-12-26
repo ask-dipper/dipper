@@ -3,7 +3,7 @@
 // concept/sandbox.md). The hook only refuses and asks: the call runs only through the person's
 // "Allow" answer, never through anything the AI model calls. Dipper then runs the exact call(s)
 // kept with the question as the person, once, and reports the result (hooks/allowed.ts, conversations/write-answer.ts).
-import type { Context as PiContext } from "@earendil-works/chord/context";
+import { BACKGROUND_CONTEXT, type Context as PiContext } from "@earendil-works/chord/context";
 import type {
   ConversationId,
   HookApi,
@@ -17,6 +17,7 @@ import {
   grantMatches,
   mayRun,
   unreadVersion,
+  worthExplaining,
   type Command,
   type StoredRoutine,
   type RunAsk,
@@ -27,9 +28,10 @@ import { Value } from "typebox/value";
 import type { Question } from "../browser.ts";
 import { withText } from "../content/blocks.ts";
 import { whatOf } from "../conversations/write-answer.ts";
-import { openQuestions } from "../conversations/questions-state.ts";
+import { openQuestions, summarizeQuestion } from "../conversations/questions-state.ts";
 import type { OpenSet } from "../conversations/docs.ts";
 import { CODE_ASKS, type CommandResult } from "../command-runtime/run.ts";
+import { detailsOf } from "./approval.ts";
 import { checkSetRules } from "./set-rules.ts";
 import { batchProblem, chatWrite, selectionProblem } from "./write-checks.ts";
 import { grantOffer, recurringRoutineFor, withGrantOption } from "../routines/routine-grants.ts";
@@ -223,7 +225,8 @@ async function askFirst(
   if (!guarded && routine === undefined && (await runsUnasked(runtime, judged, api, context))) {
     return undefined;
   }
-  await openWrite(runtime, { conversationId: api.conversationId, callId: call.id }, spec, context);
+  const asking = { conversationId: api.conversationId, callId: call.id, as: write.as };
+  await openWrite(runtime, asking, spec, context);
   return {
     block: `Dipper asked the person whether to run ${whatOf(key)}. End your turn now. If they allow it, Dipper runs it itself, and their answer arrives as their next message with the result. Don't run it again.`,
   };
@@ -235,20 +238,42 @@ interface AskingCall {
   readonly callId: string;
 }
 
+/**
+ * Asks the person, then has a fast AI model sum up a long question for them. The question can be
+ * answered the whole time: the summary only joins it when it is ready (concept/commands.md).
+ */
 async function openWrite(
   runtime: Runtime,
-  { conversationId, callId }: AskingCall,
+  { conversationId, callId, as }: AskingCall & { readonly as: AgentContext },
   { question, ...set }: WriteSpec,
   context: PiContext,
 ): Promise<void> {
+  const id = `write-${callId}`;
+  const { effect = "", details = "", sends = "" } = question;
+  const asked = { question: question.question, effect, details: detailsOf(details, sends) };
+  const explain = worthExplaining(asked) ? as.explain : undefined;
   await runtime.harness().commit(async (tx) => {
     await openQuestions(tx, conversationId, {
       ...set,
-      id: `write-${callId}`,
+      id,
       kind: "write",
-      questions: [question],
+      questions: [explain === undefined ? question : { ...question, summary: null }],
     });
   }, context);
+  if (explain === undefined) {
+    return;
+  }
+  runtime.inBackground(async () => {
+    let summary: string | undefined;
+    try {
+      summary = await explain(asked);
+    } finally {
+      // Without a summary, the place kept for it goes.
+      await runtime.harness().commit(async (tx) => {
+        await summarizeQuestion(tx, conversationId, { set: id, summary });
+      }, BACKGROUND_CONTEXT);
+    }
+  });
 }
 
 /** Keeps the exact calls the person can allow, whether from a code run, ask_together, or a cube draft batch. */
@@ -260,7 +285,8 @@ export async function keepBatch(
 ): Promise<void> {
   const as = await ownerContext(runtime, runtime.harness(), from.conversationId, context);
   const calls = await Promise.all(asks.map(async (ask) => keptCall(as, ask)));
-  await openWrite(runtime, from, { calls, question }, context);
+  const { conversationId, callId } = from;
+  await openWrite(runtime, { conversationId, callId, as }, { calls, question }, context);
 }
 
 /** Scripted writes always wait for an answer, even when a routine has a grant. */
@@ -291,7 +317,7 @@ async function askScript(
     if ("block" in spec) {
       return spec.block;
     }
-    await openWrite(runtime, asking, spec, context);
+    await openWrite(runtime, { ...asking, as }, spec, context);
   } else {
     const question = await runQuestion(as, asks);
     if ("refused" in question) {

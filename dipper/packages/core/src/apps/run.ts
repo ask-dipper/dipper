@@ -3,21 +3,20 @@
 // them as function.run would read them, whatever the page shows (concept/datasets.md#function-datasets).
 import type { Context } from "../command.ts";
 import { loadEveryRow } from "../cube/all-rows.ts";
-import { loadQuery, type LoadRequest } from "../cube/client.ts";
+import { checkMembers, loadQuery, type LoadRequest } from "../cube/client.ts";
 import { requestFor } from "../query/request.ts";
 import { ROW_LIMIT, SQL_ROW_LIMIT, type Filter, type QueryResult } from "../cube/schema.ts";
 import { todayIn } from "../dates/calendar.ts";
-import { inputDates, resolveComparison } from "../dates/compare.ts";
+import { describeDates, inputDates, resolveComparison } from "../dates/compare.ts";
 import type { Compare, DateRangeValue } from "../dates/expression.ts";
 import {
-  periodOf,
   type Resolved,
   type DatasetResult,
   type DatasetSlice,
-  type Dates,
   compares,
   isDateInputRef,
   isDerived,
+  isPython,
   parseFixedDateRange,
   type App,
   type CubeDataset,
@@ -40,6 +39,8 @@ import {
 import { runDerived, sqlOver, type DerivedRun, type Ran } from "./derived-run.ts";
 import { functionOver } from "./function-over.ts";
 import { findDataset } from "./run-find.ts";
+import { keptResult } from "./analysis/kept.ts";
+import { shownTo } from "./analysis/reader.ts";
 import { sliceFilters, splitDataset, unsplittable } from "./split.ts";
 import { totalsDataset } from "./totals.ts";
 import { bucketed, sparklineBucket, unbucketable } from "./sparkline.ts";
@@ -156,35 +157,59 @@ function sharedRuns() {
 }
 
 /** Runs derived datasets for one set of input values, given how to read the datasets above. */
-function derivedRunner(context: Context, request: Omit<DatasetRequest, "dataset">) {
+export function derivedRunner(
+  context: Context,
+  request: Omit<DatasetRequest, "dataset">,
+): (name: string, dataset: DerivedDataset, upstream: DerivedRun["upstream"]) => Promise<Ran> {
   const { app, draft } = request;
   const { inputs } = app;
   const runSql = sqlTurns({ owner: context.person.email, signal: context.signal });
-  return async (name: string, dataset: DerivedDataset, upstream: DerivedRun["upstream"]) => {
+  return async (name, dataset, upstream) => {
+    if (dataset.source === "warehouse") {
+      throw onlyInAnalysis(name);
+    }
     const values = inputValues(app, request.inputs, context.weekStart);
-    const analysis = dataset.source === "function";
     return runDerived({
       app,
       name,
       values: resolved(values, todayIn(context.timezone, context.now()), context),
       upstream,
-      calculate: analysis
-        ? functionOver(context, { name, dataset, inputs, draft })
+      calculate: isPython(dataset)
+        ? functionOver(context, { app: app.id, name, dataset, inputs, draft })
         : sqlOver(dataset, inputs, runSql),
-      analysis,
+      ungoverned: isPython(dataset),
     });
   };
 }
 
+/** Reads an analysis's steps: what each last returned, as the person may see it. */
+function stepReader(
+  context: Context,
+  request: Omit<DatasetRequest, "dataset">,
+): (step: string) => Promise<DatasetResult> {
+  const check = async (dataset: CubeDataset): Promise<ReadonlySet<string>> => {
+    const { current } = planDataset(context, { ...request, dataset: "" }, dataset);
+    return (await checkMembers(context.cube, loadRequest(context, dataset, current))).personal;
+  };
+  return async (name) =>
+    keptResult(context, request, name, async (result) =>
+      shownTo(context, request, name, { result, check }),
+    );
+}
+
 /**
  * Runs an app's datasets for one set of input values. Components and derived datasets share
- * each read, keeping the current period alone separate from a read with a comparison.
+ * each read, keeping the current period alone separate from a read with a comparison. An analysis's
+ * aren't run here: each gives what its last run returned (analysis/run.ts).
  */
 export function datasetRunner(
   context: Context,
   request: Omit<DatasetRequest, "dataset">,
 ): (dataset: string) => Promise<DatasetResult> {
   const { app } = request;
+  if (app.analysis === true) {
+    return stepReader(context, request);
+  }
   const once = sharedRuns();
   const derived = derivedRunner(context, request);
 
@@ -195,8 +220,10 @@ export function datasetRunner(
         return runCube(context, { ...request, dataset: name }, dataset, "page", compare);
       }
       return derived(name, dataset, async (upstream) =>
-        dataset.source === "function"
-          ? forFunction(upstream, compare, { includeIncomplete: dataset.includeIncomplete })
+        isPython(dataset)
+          ? forFunction(upstream, compare, {
+              includeIncomplete: dataset.source === "function" && dataset.includeIncomplete,
+            })
           : forSql(upstream, compare),
       );
     });
@@ -222,7 +249,7 @@ export function datasetRunner(
   // again over rows read this way.
   async function forFunction(name: string, compare: boolean, read: FunctionRead): Promise<Ran> {
     const dataset = findDataset(app, name);
-    if (dataset.source === "function") {
+    if (isPython(dataset) || dataset.source === "warehouse") {
       return page(name, compare);
     }
     return once(JSON.stringify(["function", compare, read, name]), async () =>
@@ -287,8 +314,15 @@ export async function runSplit(
   return (await runCube(context, request, split, "split")).result;
 }
 
+/** checkApp keeps these out of any other app, so only an app nobody checked gets here. */
+const onlyInAnalysis = (name: string): CommandError =>
+  new CommandError(
+    "invalid_input",
+    `Dataset ${name} reads the warehouse, which only an analysis can.`,
+  );
+
 /** A page may need table totals, a split never does, and SQL needs every row. */
-async function runCube(
+export async function runCube(
   context: Context,
   request: DatasetRequest,
   dataset: CubeDataset,
@@ -363,7 +397,7 @@ function ranOf(
     result: {
       columns: main.columns,
       current: {
-        dates: dates === null ? null : describe(dates),
+        dates: dates === null ? null : describeDates(dates),
         rows: main.rows,
         truncated: main.truncated,
       },
@@ -372,7 +406,7 @@ function ranOf(
           ? null
           : {
               compare: comparison.compare,
-              dates: describe(comparison.dates),
+              dates: describeDates(comparison.dates),
               rows: prior.rows,
               truncated: prior.truncated,
             },
@@ -478,8 +512,4 @@ function planComparison(
 function datesFor(dataset: CubeDataset, dates: Resolved): Record<string, ResolvedValue> {
   const key = dateKey(dataset);
   return key === undefined ? {} : { [key]: dates };
-}
-
-function describe(dates: Resolved): Dates {
-  return { match: dates.match, periods: "spans" in dates ? dates.spans.map(periodOf) : [] };
 }

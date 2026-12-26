@@ -100,22 +100,16 @@ export type Run = <T extends TSchema>(
   signal?: AbortSignal,
 ) => Promise<Static<T>>;
 
-/** A check as Dipper writes it from a preset, or as the person wrote it. */
-export type AlertCheck =
-  | { readonly preset: Preset; readonly sql?: never }
-  | { readonly preset?: never; readonly sql: string };
-
-/** What a person sets on a new alert. */
-interface AlertDetails {
+/** The chart form creates threshold alerts on a standard schedule. */
+interface NewAlert {
+  readonly preset: Preset;
   readonly channel?: AlertView["channel"];
   readonly name: string;
   readonly note?: string;
   readonly query: AlertQuery;
-  readonly schedule: string | PlainSchedule;
+  readonly schedule: PlainSchedule;
   readonly app?: string;
 }
-
-type NewAlert = AlertDetails & AlertCheck;
 
 /** A draft at the version the page showed: its kind, such as metric, and the name it is kept by. */
 export interface SeenDraft {
@@ -174,8 +168,8 @@ function alertCommands(run: Run) {
       inputs: Readonly<Record<string, unknown>>,
     ): Promise<AlertStart> => run("alert.from_dataset", { app, dataset, inputs }, AlertStart),
     /** What a check finds on current data. Nothing is saved or sent. */
-    previewAlert: async (query: AlertQuery, check: AlertCheck): Promise<CheckResult> =>
-      run("alert.preview", { query, ...check }, CheckResult),
+    previewAlert: async (query: AlertQuery, preset: Preset): Promise<CheckResult> =>
+      run("alert.preview", { query, preset }, CheckResult),
     createAlert: async (alert: NewAlert): Promise<AlertView> =>
       run("alert.create", alert, AlertView),
     /** The person's alerts, or everyone's for an admin. */
@@ -237,9 +231,9 @@ function metricAndDraftCommands(run: Run) {
     /** The drafts of one kind nobody has published yet, for the people who may publish them. */
     listKeptDrafts: async (kind: string): Promise<ListedDraft[]> =>
       run("draft.list", { kind }, Type.Array(ListedDraft)),
-    /** What publishing the draft would do, in Dipper's own words, or null when there is nothing to say. */
-    keptDraftSummary: async (draft: SeenDraft): Promise<string | null> =>
-      (await run("draft.summary", draft, DraftSummary)).summary,
+    /** What publishing the draft would do, in Dipper's own words, null when there is nothing to say. */
+    keptDraftSummary: async (draft: SeenDraft): Promise<DraftSummary> =>
+      run("draft.summary", draft, DraftSummary),
     publishKeptDraft: async (draft: PublishedDraft): Promise<void> => {
       await run("draft.publish", draft, DraftNamed);
     },
@@ -469,9 +463,9 @@ function tokenCommands(run: Run) {
 function accountCommands(run: Run) {
   return {
     listConnections: async (everyone: boolean): Promise<ConnectionInfo[]> =>
-      run("connection.list", { everyone }, Type.Array(ConnectionInfo)),
+      run("connected_app.list", { everyone }, Type.Array(ConnectionInfo)),
     revokeConnection: async (id: string): Promise<void> => {
-      await run("connection.revoke", { id }, RevokedAccess);
+      await run("connected_app.revoke", { id }, RevokedAccess);
     },
     listSessions: async (everyone: boolean): Promise<SessionInfo[]> =>
       run("session.list", { everyone }, Type.Array(SessionInfo)),

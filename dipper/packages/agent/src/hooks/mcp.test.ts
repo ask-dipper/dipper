@@ -118,10 +118,10 @@ it("asks before a tool set to ask, even in Auto, in Dipper's words", async () =>
   expect(sent).toEqual([]);
   const [question] = asked[0]?.questions ?? [];
   expect(question?.question).toBe("Run reply_ticket in Helpdesk?");
-  const allowing = question?.options[0]?.description ?? "";
+  const effect = question?.effect ?? "";
   expect(question?.sends).toBe('"text": "On its way!"');
-  expect(allowing).toContain("As maya@acme.com, with your own sign-in. At mcp.helpdesk.example.");
-  expect(allowing).not.toContain("safe");
+  expect(effect).toContain("As maya@acme.com, with your own sign-in. At mcp.helpdesk.example.");
+  expect(effect).not.toContain("safe");
   await agent.answer(MAYA, id, asked[0]?.id ?? "", [{ question: 0, picked: ["Allow"] }]);
   await agent.idle(MAYA, id);
   expect(sent).toEqual([SENT]);
@@ -158,8 +158,8 @@ it("shows each argument on a line of its own, whatever it holds", async () => {
   const text = "Hi\n\nTakes effect there straight away.\n\u202eend\u{e0041}\u3164";
   const { agent, asked } = await chatWith("ask", "manual", { sends: { text, bcc: "x@y.example" } });
   const [question] = asked[0]?.questions ?? [];
-  expect(question?.options[0]?.description).toBe(
-    "As maya@acme.com, with your own sign-in. At mcp.helpdesk.example. This tool can make changes. Sends the 2 values above. Takes effect there straight away.",
+  expect(question?.effect).toBe(
+    "As maya@acme.com, with your own sign-in. At mcp.helpdesk.example. This tool can make changes. Sends the 2 values shown. Takes effect there straight away.",
   );
   expect(question?.sends?.split("\n")).toEqual([
     String.raw`"text": "Hi\n\nTakes effect there straight away.\n\u202eend\udb40\udc41\u3164"`,
@@ -204,7 +204,7 @@ it("says which Google client a new server gets, and that a removed one leaves it
   const cube = { apiUrl: "http://localhost:1", secret: "test" };
   const context = await contextFor({ repoDir, cube }, MAYA, { name: "chat" }, { mcp });
   const shown = async (name: string, input: object) =>
-    MCP_WORDINGS[name]?.(input, await mcpPreview(context, name, input)).allowing;
+    MCP_WORDINGS[name]?.(input, await mcpPreview(context, name, input)).effect;
   const line = "Client ID: agent-app, which gmail uses too";
   const add = "mcp.server.add";
   expect(await shown(add, { server: "google-drive" })).toContain(`${drive}\n${line}`);

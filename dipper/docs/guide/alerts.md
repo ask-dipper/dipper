@@ -20,7 +20,9 @@ sees them. Inbox always works. Email needs your workspace to have email set up.
 1. Start from a chart or from chat.
 
    - **From a chart:** on a published dashboard, set the filters you want, hover
-     over the chart and choose the bell icon (**Alert me**).
+     over the chart, open the **⋯** menu and choose **Alert me**. For a custom
+     condition or schedule, choose **Ask Dipper** if chat is available. Dipper
+     asks for the details in chat before creating the alert.
    - **From chat:** open **Ask** and describe what you want watched:
 
      > At 9 am every day, email me if we had fewer than 50 orders yesterday.

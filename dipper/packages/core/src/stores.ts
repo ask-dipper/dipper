@@ -5,12 +5,14 @@ import { memoryInbox } from "./inbox/store.ts";
 import { sqlAlerts } from "./alerts/sql.ts";
 import { withAlertRuns } from "./alerts/history.ts";
 import { memoryAlerts, type AlertTable } from "./alerts/store.ts";
+import { memoryChanges, sqlChanges } from "./connections/changes.ts";
 import { sqlCustomState } from "./apps/custom/state-sql.ts";
 import { memoryCustomState } from "./apps/custom/state-store.ts";
 import { memoryFeedback, sqlFeedback } from "./feedback/feedback.ts";
 import { memoryHomeDesks, sqlHomeDesks } from "./home/desk-store.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "./mcp/choices.ts";
-import { memoryMcpVault, sqlMcpVault } from "./mcp/vault.ts";
+import { savedAiKeys } from "./ai/saved-files.ts";
+import { memoryKeychain, sqlKeychain } from "./keychain/store.ts";
 import { sqlRoutines } from "./routines/sql.ts";
 import { withRuns } from "./routines/history.ts";
 import { memoryRoutines, type RoutineTable } from "./routines/store.ts";
@@ -73,7 +75,8 @@ export function memoryStores(report: Report): OpenStores {
       passes: memoryPasses(),
       work: memoryWork(),
       mcpChoices: memoryMcpChoices(),
-      mcpVault: memoryMcpVault(),
+      outsideChanges: memoryChanges(),
+      keychain: memoryKeychain(),
       customState: memoryCustomState(),
     },
     { report },
@@ -90,15 +93,22 @@ export interface DatabaseOptions {
   readonly makeTables?: boolean;
   /** The workspace whose default numbers are applied during the Home upgrade. */
   readonly repoDir?: string;
+  /** Where a Dipper before this one kept AI keys in files, which the update copies. */
+  readonly keyFiles?: Pick<Config, "auth" | "dataDir"> | undefined;
   /** The most connections to open at a time, for a thread that is one of several. */
   readonly connections?: number;
 }
 
+type Workspace = Pick<Config, "auth" | "dataDir"> & { readonly repoDir?: string | undefined };
+
 /** Only a saved pin or date without a metric selection needs workspace defaults. */
-async function upgrade(sql: Sql, repoDir: string | undefined): Promise<SchemaUpdate> {
-  const defaults =
-    repoDir === undefined ? undefined : async () => (await readClientConfig(repoDir)).homeMetrics;
-  return updateSchema(sql, undefined, defaults);
+async function upgrade(sql: Sql, { repoDir, ...files }: Workspace): Promise<SchemaUpdate> {
+  return updateSchema(sql, undefined, {
+    ...(repoDir === undefined
+      ? {}
+      : { homeMetrics: async () => (await readClientConfig(repoDir)).homeMetrics }),
+    aiKeys: async () => savedAiKeys(files),
+  });
 }
 
 /**
@@ -108,10 +118,10 @@ async function upgrade(sql: Sql, repoDir: string | undefined): Promise<SchemaUpd
 async function sqlStores(
   sql: Sql & { readonly close: () => Promise<void> },
   report: Report,
-  { makeTables = false, repoDir }: DatabaseOptions = {},
+  { makeTables = false, repoDir, keyFiles }: DatabaseOptions = {},
 ): Promise<OpenStores> {
   try {
-    await (makeTables ? upgrade(sql, repoDir) : checkSchema(sql));
+    await (makeTables ? upgrade(sql, { ...keyFiles, repoDir }) : checkSchema(sql));
   } catch (error) {
     await sql.close();
     throw error;
@@ -128,7 +138,8 @@ async function sqlStores(
       passes: sqlPasses(sql),
       work: sqlWork(sql),
       mcpChoices: sqlMcpChoices(sql),
-      mcpVault: sqlMcpVault(sql),
+      outsideChanges: sqlChanges(sql),
+      keychain: sqlKeychain(sql),
       customState: sqlCustomState(sql),
     },
     { report, close: sql.close },
@@ -150,16 +161,17 @@ export async function postgresStores(
  * a database.
  */
 export function storeMigration(
-  { auth, repoDir }: Pick<Config, "auth"> & Partial<Pick<Config, "repoDir">>,
+  workspace: Workspace,
   report: Report,
 ): (() => Promise<SchemaUpdate>) | undefined {
+  const { auth } = workspace;
   if (auth === undefined) {
     return undefined;
   }
   return async () => {
     const sql = postgres(auth.databaseUrl, report);
     try {
-      return await upgrade(sql, repoDir);
+      return await upgrade(sql, workspace);
     } catch (error) {
       const why = error instanceof Error ? error.message : "";
       throw new CommandError("upstream", `The database couldn't be updated. ${why}`.trim());

@@ -104,6 +104,9 @@ class Trial(BaseModel):
     since: JsonValue = None
     settings: list[str] = Field(default_factory=list)
     imports: list[str]
+    base_url: str = ""
+    # Where a POST only reads. None for a Dipper Connectors from before pipes only read.
+    reads: list[str] | None = None
 
 
 class Response:
@@ -149,6 +152,10 @@ class Http:
         """Start with every saved page unused."""
         self._pages = list(trial.pages)
         self._settings = frozenset(trial.settings)
+        self._base = trial.base_url
+        self._reads = (
+            None if trial.reads is None else frozenset(self._address(path) for path in trial.reads)
+        )
         self.asked: list[dict[str, JsonValue]] = []
 
     def get(self, path: str, **options: object) -> Response:
@@ -165,6 +172,7 @@ class Http:
         if unknown:
             msg = f"http.request takes no {', '.join(sorted(unknown))}"
             raise TypeError(msg)
+        self._only_reads(method.upper(), path)
         self._named(options)
         params = options.get("params")
         said = json.dumps(params, default=str) if params else ""
@@ -183,6 +191,25 @@ class Http:
     def setting(self, name: str) -> dict[str, str]:
         """A value from the pipe's key form, by name. Dipper Connectors fills it in as it sends."""
         return {"setting": name}
+
+    def _address(self, path: str) -> str:
+        """The whole address a path names, without its query or the slash at its end."""
+        whole = path if "://" in path else f"{self._base.rstrip('/')}/{path.lstrip('/')}"
+        return re.split(r"[?#]", whole, maxsplit=1)[0].rstrip("/")
+
+    def _only_reads(self, method: str, path: str) -> None:
+        """Refuse what could change something in the tool, as Dipper Connectors does."""
+        if self._reads is None or method == "GET":
+            return
+        if method != "POST":
+            msg = f"A pipe only reads, so it can't send {method}"
+            raise HttpError(msg)
+        if self._address(path) not in self._reads:
+            msg = (
+                f"A pipe only reads, so it can't POST to {path}. If a POST there changes nothing, "
+                "list its path in the pipe's reads"
+            )
+            raise HttpError(msg)
 
     def _named(self, value: object) -> None:
         """Refuse a setting the draft's python.settings doesn't list, as Dipper Connectors does."""

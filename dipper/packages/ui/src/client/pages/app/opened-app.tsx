@@ -30,6 +30,7 @@ import { ArchivedRestore } from "../../states/archived.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import type { Setting } from "../../states/opening.tsx";
 import { AppHeading } from "./app-heading.tsx";
+import { AnalysisPage } from "./analysis-page.tsx";
 import { AppMenuProvider } from "../../app-menu/context.tsx";
 import { AppView } from "../../app-view/app-view.tsx";
 import { AppMenuItems } from "../../app-menu/items.tsx";
@@ -49,6 +50,7 @@ export type PageApi = AppApi &
     | "listApps"
     | "theme"
     | "calendar"
+    | "runAnalysis"
     | "editWorkbook"
     | "refreshWorkbook"
   >;
@@ -210,15 +212,14 @@ function LivePageBody({
       />
     );
   }
-  return (
+  const shown = { title: settings.title, heading, draft: draftState, editor: app.can.edit, api };
+  return published.analysis === true ? (
+    <AnalysisPage id={app.id} app={published} {...shown} {...page} />
+  ) : (
     <Drafted
       app={published}
-      heading={heading}
       headingDescription={settings.description ?? null}
-      draft={draftState}
-      editor={app.can.edit}
-      title={settings.title}
-      api={api}
+      {...shown}
       {...page}
     />
   );
@@ -300,6 +301,17 @@ function UnpublishedPage(props: DraftPageProps & { readonly id: string }): React
           timezone={page.timezone}
           draft={draft}
           api={api}
+        />
+      ) : drawn?.analysis === true ? (
+        <AnalysisPage
+          id={id}
+          app={undefined}
+          editor
+          draft={draft}
+          title={title}
+          heading={heading}
+          api={api}
+          {...page}
         />
       ) : (
         <Drafted

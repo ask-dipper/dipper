@@ -27,6 +27,7 @@ import { drawProblems } from "../components/draw.ts";
 import { publishedCode, visibleCode } from "../components/shared.ts";
 import { codeHash, readCode } from "../components/files.ts";
 import { cardsWithoutCode, codeProblems, missingCode } from "../components/review.ts";
+import { rowsToPublish } from "../analysis/kept.ts";
 import { appFile, findApp, folderProblems, openApp } from "../files.ts";
 import { requireDashboard } from "../workbook.ts";
 import {
@@ -675,6 +676,7 @@ export async function publishAppDraft(
   mustBeAt(id, checked.stored, expected, { action: "publish", readWith: "app.draft.get" });
   const draft = draftIn(checked);
   const { state, app, text, files } = await checkedState(context, checked, draft);
+  const publishRows = app.analysis === true ? await rowsToPublish(context, app) : undefined;
   requireUse(draft, state.files, files, checked.code);
   const all = { ...(await publishedCode(context.repoDir, app)), ...files };
   const undrawn = await drawProblems(context, app, all, {
@@ -712,6 +714,7 @@ export async function publishAppDraft(
       if (changes.length > 0) {
         await applyRepoChanges(context, changes, message, gitRoot, false);
       }
+      await publishRows?.();
       const warning = await releaseDraft(store, id, marked);
       return warning === undefined ? { app, message } : { app, message, warning };
     },

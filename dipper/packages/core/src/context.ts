@@ -9,6 +9,7 @@ import { readClientConfig } from "./client-config/file.ts";
 import { readAccessFile } from "./access/file.ts";
 import { featuresOf } from "./features.ts";
 import { folderFiles } from "./chat/attached-files.ts";
+import type { Connections } from "./connections/service.ts";
 import type { Conversations } from "./chat/conversations.ts";
 import type { Context } from "./command.ts";
 import type { Surface } from "./calls/caller.ts";
@@ -23,7 +24,7 @@ import { fileStore, type Report } from "./drafts/file.ts";
 import { githubIssues } from "./github/issues.ts";
 import { sandboxFor } from "./sandbox/docker.ts";
 import type { McpServers } from "./mcp/service.ts";
-import { commandStoresOf, type CommandStores } from "./store-types.ts";
+import { commandStoresOf, type CommandStores, type Stores } from "./store-types.ts";
 import type { RoutineRunner } from "./routines/runner.ts";
 import type { SignInServices } from "./access/accounts.ts";
 import { proxyWebReader } from "./web/proxy-reader.ts";
@@ -35,7 +36,7 @@ export interface ContextOptions extends SignInServices {
   /** Told of a draft file that couldn't be read, which the draft list leaves out. */
   readonly report?: Report | undefined;
   /** Where commands record usage, pins, Home's metrics and the ledger. Unset, they keep none. */
-  readonly stores?: CommandStores | undefined;
+  readonly stores?: (CommandStores & Partial<Pick<Stores, "keychain">>) | undefined;
   /** A server with only temporary stores can show Home but cannot keep personal choices. */
   readonly readOnlyHome?: boolean;
   /** Reads the ID of the sign-in the call came from. */
@@ -44,6 +45,8 @@ export interface ContextOptions extends SignInServices {
   readonly web?: WebReader | undefined;
   /** The process's MCP servers, which hold the sign-ins in progress. */
   readonly mcp?: McpServers | undefined;
+  /** The outside APIs functions read through a saved key. */
+  readonly connections?: Connections | undefined;
   /** Runner for starting routine turns in chat conversations. */
   readonly routineRunner?: RoutineRunner | undefined;
   /** People's chats, which the web server's agent holds. */
@@ -128,6 +131,7 @@ function servicesOf(
     readOnlyHome = false,
     web,
     mcp,
+    connections,
     routineRunner,
     conversations,
     heldAnswers,
@@ -144,6 +148,7 @@ function servicesOf(
   | SignInPorts
   | "web"
   | "mcp"
+  | "connections"
   | "routineRunner"
   | "conversations"
   | "heldAnswers"
@@ -160,6 +165,7 @@ function servicesOf(
     ...signInOf(config, signIn),
     web: reader,
     mcp,
+    connections,
     routineRunner,
     conversations,
     heldAnswers,
@@ -223,7 +229,7 @@ export async function contextFor(
     ...options.code,
     ...(options.capture === undefined ? {} : { capture: options.capture }),
     ...(options.sandbox === undefined ? {} : { sandbox: options.sandbox }),
-    aiKeys: aiKeysOf(config),
+    aiKeys: aiKeysOf(config, { keychain: options.stores?.keychain }),
     aiHost: aiHostOf(config),
     aiNetwork: aiNetworkOf(config),
     aiCatalog: options.aiCatalog,

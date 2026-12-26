@@ -29,7 +29,8 @@ create an access key for you in that tool.
    Most tools need only settings. For an awkward one, Dipper may write a small
    piece of Python and test it without contacting the tool.
 3. Open the key form, check the addresses your key will be sent to and enter
-   the key. **Enter your key only in the form, never in chat.**
+   the key. **Enter your key only in the form, never in chat.** A connector only
+   reads, so Dipper never uses this key to change anything in the tool.
 4. Ask for a test load. Dipper reads up to 1,000 rows from each list into
    a separate test area. Look at the tables, the columns and the sample rows.
    Is it the data you expected?

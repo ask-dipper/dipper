@@ -99,7 +99,7 @@ const pipeDraft = (check = KLAVIYO_CHECK) => ({
     listKeptDrafts: async () => Promise.resolve([KLAVIYO_DRAFT]),
     getPipeDraft: async () => Promise.resolve(KLAVIYO_KEPT),
     getPipeCheck: async () => Promise.resolve(check),
-    keptDraftSummary: async () => Promise.resolve(null),
+    keptDraftSummary: async () => Promise.resolve({ summary: null, details: null }),
   }),
 });
 

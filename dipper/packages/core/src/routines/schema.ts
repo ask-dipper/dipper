@@ -125,12 +125,6 @@ export const RoutineView = Type.Object({
       "When it next runs, as an ISO 8601 instant, or null when it is paused or completed.",
   }),
   ...Type.Partial(OwnerFields).properties,
-  needs: Type.Optional(
-    Type.String({
-      description:
-        "What its task would change, while its owner hasn't permitted that. It runs nothing until they do.",
-    }),
-  ),
 });
 export type RoutineView = Static<typeof RoutineView>;
 

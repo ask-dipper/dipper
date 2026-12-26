@@ -5,7 +5,7 @@ export {
   InboxAnswer,
   InboxRequest,
   Proposal as InboxProposal,
-  proposalText,
+  proposedActions,
 } from "./inbox/content.ts";
 export { InboxList, InboxItem, InboxRow, InboxMessage, InboxMark } from "./inbox/schema.ts";
 export * from "@dipper/contracts";
@@ -165,16 +165,16 @@ export { missingSelection, startValue } from "./apps/filter-rule.ts";
 export { operatorProtected, savedOperators } from "./apps/filter-sources.ts";
 export { parseInput } from "./apps/inputs.ts";
 export { inputsFromSearch, inputsToSearch } from "./apps/url.ts";
-export { inputDates } from "./dates/compare.ts";
+export { describeDates, inputDates } from "./dates/compare.ts";
+export { homePeriod } from "./home/range.ts";
 export { indexNames, phraseOf, spansIn, type Named, type NameIndex } from "./model/match-names.ts";
 export {
   canBeOnHome,
+  DEFAULT_HOME_RANGE,
   DEFAULT_METRIC_ICON,
-  HOME_METRICS,
   HomeMetric,
   HomeMetricResult,
   HomeMetrics,
-  HOME_RANGE_MAX,
   HomeRange,
   Metric,
   MetricList,
@@ -215,6 +215,12 @@ export {
   SessionInfo,
 } from "./access/accounts.ts";
 export { NewToken, RevokedToken, TokenDays, TokenInfo } from "./access/tokens.ts";
+export {
+  BEARER,
+  ConnectionChanged,
+  ConnectionList,
+  type ConnectionView,
+} from "./connections/schema.ts";
 export { changedUses, looserThan, stricterOf, useIn } from "./mcp/policy.ts";
 export {
   type KnownMcpServer,
@@ -250,10 +256,9 @@ export {
   RoutineView,
   type RoutineGrant,
 } from "./routines/schema.ts";
-export { COMPARISONS, presetName, presetSql, type Comparison, Preset } from "./alerts/preset.ts";
+export { COMPARISONS, presetName, type Comparison, Preset } from "./alerts/preset.ts";
 export { cronOf, CRON_DAYS, PlainSchedule } from "./schedule/plain.ts";
 export { clockTime } from "./schedule/clock.ts";
-export { loadScheduleInWords } from "./schedule/load-words.ts";
 export { RecentApp } from "./usage/events.ts";
 export { UsageStatus, type UsageLimitsInput } from "./usage/status.ts";
 export { ConnectorsVersion, StackInfo, ToolkitRelease } from "./toolkit/schema.ts";

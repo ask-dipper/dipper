@@ -17,7 +17,7 @@ interface CommandSet {
 const COMMAND_SETS: readonly CommandSet[] = [
   { name: "query", groups: ["query"] },
   { name: "answers", groups: ["answer"] },
-  { name: "functions", groups: ["function"] },
+  { name: "functions", groups: ["function", "connection"] },
   {
     name: "model",
     groups: [
@@ -33,7 +33,7 @@ const COMMAND_SETS: readonly CommandSet[] = [
       "workspace",
     ],
   },
-  { name: "apps", groups: ["app", "hub", "input", "theme", "pin"] },
+  { name: "apps", groups: ["app", "hub", "input", "analysis", "theme", "pin"] },
   { name: "alerts", groups: ["alert", "schedule"] },
   { name: "routines", groups: ["routine", "inbox"] },
   { name: "brand", groups: ["term", "event", "context"] },

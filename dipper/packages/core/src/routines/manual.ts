@@ -10,7 +10,6 @@ import { start } from "../kernel/runs.ts";
 import { isOver, type Run } from "../kernel/schema.ts";
 import { advance } from "../kernel/steps.ts";
 import type { Kernel } from "../kernel/types.ts";
-import { refuseUnpermitted } from "./calls.ts";
 import { ownedRoutine, routinesOf } from "./lifecycle.ts";
 import { memoOf, originOf } from "./history.ts";
 import { settleEarlier } from "./look-again.ts";
@@ -68,7 +67,6 @@ export async function runRoutineNow(
     );
   }
   if (routine.task) {
-    refuseUnpermitted(routine);
     return { id, conversation: null, status: await runPlain(context, commands, routine) };
   }
   const runner = await runnerOf(context);

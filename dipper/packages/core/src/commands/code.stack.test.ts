@@ -33,7 +33,7 @@ dipper.answer(f"{int(frame['orders.count'].sum())} orders", table=frame)
     expect(await run(code)).toMatchObject({
       ok: true,
       result: {
-        label: "Analysis",
+        label: "Not governed",
         printed: "3 months\n",
         answer: ORDERS,
         calls: [{ command: "query.run", ok: true }],

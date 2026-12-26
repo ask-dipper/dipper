@@ -222,7 +222,7 @@ function runtimeOf(
     readonly live: LiveSettings;
     readonly keeper: ModelKeeper;
     readonly now: () => Date;
-    readonly late: { runner?: RoutineRunner };
+    readonly late: Late;
   },
 ): Runtime {
   const { current, live, keeper } = deps;
@@ -243,6 +243,13 @@ function runtimeOf(
     ),
     harness: harnessOf,
     stopRun: runStopper(harnessOf, setup.onError),
+    inBackground: (work) => {
+      work().catch((error: unknown) => {
+        if (!droppedOnClose(error, deps.late.closed === true)) {
+          (setup.onError ?? throwLater)(error);
+        }
+      });
+    },
     ...(setup.feedback === undefined ? {} : { gaps: { feedback: setup.feedback, now: deps.now } }),
     onCommand: setup.onCommand,
     experimentInstructions: setup.experimentInstructions,
@@ -288,6 +295,7 @@ interface Late {
   runner?: RoutineRunner;
   spending?: Spending | undefined;
   recorder?: RunRecorder;
+  closed?: boolean;
 }
 
 /** What a run may still use of the host's keys. It has every request on one ask the limit too. */
@@ -414,7 +422,7 @@ interface Accounts {
   /** Called with a conversation's ID before a message starts a run in it. */
   readonly beforeRun: (id: string) => Promise<void>;
   readonly routines: RoutineStore | undefined;
-  readonly late: { runner?: RoutineRunner };
+  readonly late: Late;
   /** Told as each turn that a message, an answer or a followed run started ends. */
   readonly turns: TurnEnds;
 }
@@ -740,10 +748,9 @@ function answerer(
 }
 
 function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
-  const { recorder, models, live, current } = accounts;
+  const { recorder, models, live, current, late } = accounts;
   const own = async (email: string, id: string) => ownConversation(store, email, id);
-  let closed = false;
-  const isClosed = (): boolean => closed;
+  const isClosed = (): boolean => late.closed === true;
   const afterRun = afterRunner(store, accounts, isClosed);
   const approval = approvalConversations(store, () => runtime.judge !== undefined);
   const stopFollowing = followFor(store, runtime.backend.personContext, accounts, {
@@ -788,7 +795,7 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
     usage: async (email, id) => usageOf(store.harness, (await own(email, id)).id),
     routineRunner: openRoutineRunner(store, runtime, accounts, isClosed),
     close: async () => {
-      closed = true;
+      late.closed = true;
       stopFollowing();
       recorder.close();
       await store.harness.close(context);

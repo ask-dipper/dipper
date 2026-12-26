@@ -14,8 +14,6 @@ import { placedComponents } from "../apps/tree.ts";
 import { parseInput } from "../apps/inputs.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { dayOf } from "./tile.ts";
-import { homeDates } from "./range.ts";
 import type { HomeRange } from "../model/metric-result.ts";
 import type { HomeBinding, HomeComponent, HomeLayout } from "./layout.ts";
 
@@ -85,16 +83,24 @@ type Values = Record<string, unknown>;
 interface Filters {
   readonly shared: Values;
   readonly names: ReadonlySet<string>;
-  readonly dates: unknown;
+  readonly dates: HomeRange;
   readonly strict: boolean;
 }
 
-/** One unambiguous date input can follow Home. Explicit per-widget values take priority. */
+/**
+ * One unambiguous date input can follow Home, unless Home covers all dates and the input requires
+ * some. Explicit per-widget values take priority.
+ */
 function appliedValues({ inputs, tile }: Source, { shared, dates }: Filters): Values {
   const dateNames = Object.keys(inputs).filter((name) => inputs[name]?.type === "date_range");
   const inherited = Object.entries(shared).filter(([name]) => Object.hasOwn(inputs, name));
   const [date] = dateNames;
-  const period = dateNames.length === 1 && date !== undefined ? { [date]: dates } : {};
+  const period =
+    dateNames.length === 1 &&
+    date !== undefined &&
+    (dates !== null || inputs[date]?.required !== true)
+      ? { [date]: dates }
+      : {};
   return { ...period, ...Object.fromEntries(inherited), ...tile.inputs };
 }
 
@@ -183,7 +189,7 @@ export function homeBindings(
   context: Context,
   layout: HomeLayout,
   access: { apps: ReadonlyMap<string, App>; titles: ReadonlyMap<string, string> },
-  range: HomeRange | undefined,
+  dates: HomeRange,
   strict = false,
 ): HomeBinding[] {
   const available = sources(layout, access.apps, access.titles);
@@ -194,6 +200,6 @@ export function homeBindings(
       throw new CommandError("invalid_input", `No compatible widgets share the filter ${name}.`);
     }
   }
-  const filters = { shared, names, dates: homeDates(range, dayOf(context)), strict };
+  const filters = { shared, names, dates, strict };
   return available.map((source) => binding(context, source, filters));
 }

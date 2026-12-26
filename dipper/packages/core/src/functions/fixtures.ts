@@ -9,7 +9,7 @@ import type { FunctionResult } from "./schema.ts";
 /** What function.run returns for the run that `returnedFixture` answers. */
 export function analysisFixture(): FunctionResult {
   return {
-    label: "Analysis",
+    label: "Not governed",
     function: "builtins.stats.trend",
     summary: "Orders grew by about 3 per week.",
     warnings: [],

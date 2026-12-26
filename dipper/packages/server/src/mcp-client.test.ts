@@ -56,7 +56,7 @@ it("forgets the MCP sign-ins of someone taken out of access.yaml by hand", async
 
 it("forgets the sign-ins and tokens of someone taken out over Dipper's own MCP server", async () => {
   const config = testConfig({ repoDir: await fixtureRepo() });
-  const mcp = openMcpServers(config, memoryOnly().mcpVault);
+  const mcp = openMcpServers(config, memoryOnly().keychain);
   const forget = spyOn(mcp, "forgetPerson");
   const revoked: string[] = [];
   const { tokens, ...signIn } = fakeSignIn({ methods: ["email"] });

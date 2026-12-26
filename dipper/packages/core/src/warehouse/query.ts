@@ -31,7 +31,7 @@ export interface Queried {
  * The draft cube over a checked SELECT (warehouse/select.ts): one more row than the most, so a
  * query that had more says so, each as its number and its JSON.
  */
-async function checkedSql(context: Context, input: string): Promise<string> {
+async function checkedSql(context: Context, input: string, most: number): Promise<string> {
   const kind = context.warehouse?.kind ?? context.cube.warehouse ?? "duckdb";
   if (context.cube.warehouse !== undefined && dbtSqlOf(kind) !== context.cube.warehouse) {
     throw new CommandError(
@@ -41,7 +41,7 @@ async function checkedSql(context: Context, input: string): Promise<string> {
   }
   if (kind === "snowflake") {
     const { select, order } = await snowflakeSelect(input);
-    return `SELECT ROW_NUMBER() OVER (ORDER BY ${order}) AS dipper_n, TO_JSON(OBJECT_CONSTRUCT_KEEP_NULL(dipper_result.*)) AS dipper_row FROM (${select}) AS dipper_result ORDER BY dipper_n LIMIT ${String(MOST_ROWS + 1)}`;
+    return `SELECT ROW_NUMBER() OVER (ORDER BY ${order}) AS dipper_n, TO_JSON(OBJECT_CONSTRUCT_KEEP_NULL(dipper_result.*)) AS dipper_row FROM (${select}) AS dipper_result ORDER BY dipper_n LIMIT ${String(most + 1)}`;
   }
   if (dbtSqlOf(kind) !== "duckdb") {
     throw new CommandError(
@@ -50,7 +50,7 @@ async function checkedSql(context: Context, input: string): Promise<string> {
     );
   }
   const select = await checkSelect(input);
-  return `select row_number() over () as dipper_n, to_json(dipper_result)::varchar as dipper_row from (${select}) as dipper_result limit ${String(MOST_ROWS + 1)}`;
+  return `select row_number() over () as dipper_n, to_json(dipper_result)::varchar as dipper_row from (${select}) as dipper_result limit ${String(most + 1)}`;
 }
 
 const DIMENSIONS = [
@@ -97,8 +97,12 @@ function cut(value: unknown): unknown {
 }
 
 /** Check every SELECT before creating a draft. Cube runs it as Dipper with every group. */
-export async function queryWarehouse(context: Context, sql: string): Promise<Queried> {
-  const checked = await checkedSql(context, sql);
+export async function queryWarehouse(
+  context: Context,
+  sql: string,
+  most = MOST_ROWS,
+): Promise<Queried> {
+  const checked = await checkedSql(context, sql, most);
   const n = `${CUBE}.dipper_n`;
   const found = await withStandaloneCube(
     context,
@@ -107,13 +111,13 @@ export async function queryWarehouse(context: Context, sql: string): Promise<Que
       loadAsEveryGroup(
         context,
         cube,
-        { dimensions: [n, `${CUBE}.dipper_row`], order: [[n, "asc"]], limit: MOST_ROWS + 1 },
+        { dimensions: [n, `${CUBE}.dipper_row`], order: [[n, "asc"]], limit: most + 1 },
         (message) => `The warehouse couldn't run the query. ${message}`,
       ),
   );
-  const rows = found.rows.slice(0, MOST_ROWS).map((row) => {
+  const rows = found.rows.slice(0, most).map((row) => {
     const values = Object.entries(unpack(row[`${CUBE}.dipper_row`]));
     return Object.fromEntries(values.map(([column, value]) => [column, cut(value)]));
   });
-  return { rows, truncated: found.rows.length > MOST_ROWS };
+  return { rows, truncated: found.truncated || found.rows.length > most };
 }

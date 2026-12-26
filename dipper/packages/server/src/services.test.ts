@@ -39,7 +39,7 @@ it("offers a read-only Home without a database even while the server has tempora
     {},
     {
       stores,
-      mcp: openMcpServers(config, stores.mcpVault),
+      mcp: openMcpServers(config, stores.keychain),
       agent: async () => Promise.resolve({}),
     },
   );
@@ -124,7 +124,7 @@ async function serve() {
   const agent = async () => Promise.resolve(running.agent ?? {});
   const services = servicesFor(config, {
     stores,
-    mcp: openMcpServers(config, stores.mcpVault),
+    mcp: openMcpServers(config, stores.keychain),
     signIn,
     agent,
     schedule: openPasses(config, stores, agent),

@@ -19,6 +19,7 @@ const DEVELOPER_DESCRIBED = new Set([
   "home",
   "metric",
   "model",
+  "analysis",
   "person",
   "routine",
   "run",

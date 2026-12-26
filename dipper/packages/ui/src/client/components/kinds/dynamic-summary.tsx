@@ -6,6 +6,7 @@ import {
   type DynamicSummary,
   type DynamicSummaryResult,
   inputLabel,
+  ruleText,
 } from "@dipper/core/browser";
 import { RefreshCwIcon } from "lucide-react";
 import { useCallback, useEffect, useEffectEvent, useState, type ReactNode } from "react";
@@ -16,7 +17,6 @@ import { settle } from "../../data/load.ts";
 import { useReportDrawn } from "../../data/ready.tsx";
 import { useEvery, useRefreshedAt } from "../../data/refresh.ts";
 import { sinceText } from "../../data/when.ts";
-import { ruleText } from "../../inputs/date-range-text.ts";
 import { useSearch } from "../../navigation/location.tsx";
 import { usePage } from "../../page.ts";
 import { Frame } from "../frame.tsx";

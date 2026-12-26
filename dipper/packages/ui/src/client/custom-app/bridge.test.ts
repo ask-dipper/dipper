@@ -311,7 +311,7 @@ describe("dispatchBridgeCall", () => {
   it("routes dipper.python.run with AbortSignal and requires host confirmation for dipper.actions.request", async () => {
     const { signal } = new AbortController();
     const analysis = {
-      label: "Analysis" as const,
+      label: "Not governed" as const,
       function: "forecast",
       draft: false,
       output: { p50: 4200 },
@@ -330,6 +330,7 @@ describe("dispatchBridgeCall", () => {
         description: "Creates an app in a draft.",
         role: "editor" as const,
         input,
+        details: "app.create",
         canApprove: true,
       }),
     );

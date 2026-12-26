@@ -19,9 +19,10 @@ export type { FormatCell, Formats } from "./apps/format.ts";
 export {
   boundsOf,
   compares,
+  comparesItself,
   derivedProblems,
   functionParams,
-  isAnalysis,
+  isUngoverned,
   prepareSql,
   readsDateRange,
   rewriteDerivedSql,
@@ -42,17 +43,18 @@ export {
   readsDataset,
 } from "./apps/reads.ts";
 export {
-  AnalysisMark,
+  NOT_GOVERNED,
+  NotGoverned,
+  Ungoverned,
   DatasetResult,
   DatasetSlice,
+  Dates,
   ExportedFile,
   OptionsResult,
-  Period,
   Screenshot,
   SplitDimension,
   SplitDimensionsResult,
 } from "./apps/result.ts";
-export type { Dates } from "./apps/result.ts";
 export { COLUMN_WIDTH } from "./apps/kinds/cells.ts";
 export { combo } from "./apps/kinds/combo.ts";
 export type { ComboComponent } from "./apps/kinds/combo.ts";
@@ -185,6 +187,10 @@ export {
   Dataset,
   type DerivedDataset,
   FunctionDataset,
+  PythonDataset,
+  HIDDEN,
+  HIDDEN_CODE,
+  WarehouseDataset,
   SqlDataset,
   DraftInfo,
   FoundApp,
@@ -197,6 +203,7 @@ export {
   Visibility,
   inputRefProblem,
   isDerived,
+  isPython,
   parseRef,
   writeRef,
 } from "./apps/schema.ts";
@@ -314,6 +321,15 @@ export { NOTHING, SAME_AS, strict } from "./strict.ts";
 
 export { ICON_NAME, isIconName } from "./icon-name.ts";
 export { periodOf, resolveDates } from "./dates/resolve.ts";
+export {
+  cellLabel,
+  COMPARES,
+  periodLabel,
+  periodName,
+  RULE_LABELS,
+  ruleText,
+  spanWords,
+} from "./dates/words.ts";
 export type { Bounded, Period as DatePeriod, Resolved, Span } from "./dates/resolve.ts";
 export { pieceAt } from "./sql/scan.ts";
 export type { SqlParameter, SqlParameters } from "./sql/parameter.ts";

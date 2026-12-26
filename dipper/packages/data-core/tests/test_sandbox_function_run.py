@@ -6,7 +6,7 @@ from pathlib import Path
 
 from dipper_data_core.sandbox.bridge import run
 from dipper_data_core.sandbox.function_run import MOST_ROWS, Given, Returned, execute
-from dipper_data_core.sandbox.pipe import End
+from dipper_data_core.sandbox.pipe import Call, End
 from pydantic import JsonValue, TypeAdapter
 
 CODE = "from dipper_data_core.sandbox.function_run import main\nmain()\n"
@@ -166,3 +166,104 @@ def test_dipper_and_python_agree_on_what_a_run_sends_and_returns() -> None:
     contract = TypeAdapter(dict[str, JsonValue]).validate_json(file.read_text())
     result = execute(Given.model_validate(contract["given"]))
     assert result.model_dump(mode="json") == contract["returned"]
+
+
+CAMPAIGNS = """
+import dipper
+
+def run():
+    mail = dipper.http("mail")
+    names, path = [], "/campaigns"
+    while path:
+        found = mail.get(path, params={"size": 2, "after": None, "status": ["sent", "live"]})
+        names += [each["name"] for each in found.json()["data"]]
+        path = found.json()["next"]
+    late = mail.post("/reports/search", json={"days": 7}, headers={"revision": "2026-01"})
+    return {"names": names, "late": [late.status, late.ok, late.text, late.headers["retry-after"]]}
+"""
+
+
+def _answer(text: str, status: int = 200, **headers: str) -> str:
+    result = {"status": status, "headers": headers, "text": text}
+    return json.dumps({"envelope": {"ok": True, "result": result}})
+
+
+def test_a_function_reads_an_outside_api_through_dipper(tmp_path: Path) -> None:
+    start = {
+        "code": CODE,
+        "functions": {"workspace.campaigns": CAMPAIGNS},
+        "given": {"name": "workspace.campaigns"},
+    }
+    following = "https://api.mail.example/v1/campaigns?page=2"
+    lines = [
+        json.dumps(start),
+        _answer(json.dumps({"data": [{"name": "Spring"}], "next": following})),
+        _answer(json.dumps({"data": [{"name": "Fall"}], "next": None})),
+        _answer("slow down", 429, **{"retry-after": "5"}),
+    ]
+    reader, writer = io.StringIO("\n".join(lines) + "\n"), io.StringIO()
+    run(reader, writer, tmp_path)
+    *asked, end = writer.getvalue().splitlines()
+    done = End.model_validate_json(end).done
+    assert done.error is None
+    assert done.answer is not None
+    returned = Returned.model_validate_json(done.answer)
+    assert returned.values == {
+        "names": ["Spring", "Fall"],
+        "late": [429, False, "slow down", "5"],
+    }
+    params: JsonValue = {"size": 2, "status": ["sent", "live"]}
+    page: dict[str, JsonValue] = {"connection": "mail", "method": "GET", "params": params}
+    assert [Call.model_validate_json(line) for line in asked] == [
+        Call(call="connection.request", input={**page, "path": "/campaigns"}),
+        Call(call="connection.request", input={**page, "path": following}),
+        Call(
+            call="connection.request",
+            input={
+                "connection": "mail",
+                "method": "POST",
+                "path": "/reports/search",
+                "json": {"days": 7},
+                "headers": {"revision": "2026-01"},
+            },
+        ),
+    ]
+
+
+PAUSE = """
+import dipper
+
+def run():
+    ads = dipper.http("ads")
+    told = [
+        ads.patch("/ads/1", json={"status": "PAUSED"}),
+        ads.post("/notes", json={"text": "Paused"}),
+        ads.put("/ads/2", params={"live": False}),
+        ads.delete("/ads/3"),
+    ]
+    return {"told": told}
+"""
+
+
+def test_a_change_waits_and_has_no_answer(tmp_path: Path) -> None:
+    start = {
+        "code": CODE,
+        "functions": {"workspace.pause": PAUSE},
+        "given": {"name": "workspace.pause"},
+    }
+    held = json.dumps({"envelope": {"ok": True, "result": {"held": True}}})
+    reader, writer = io.StringIO("\n".join([json.dumps(start), *[held] * 4]) + "\n"), io.StringIO()
+    run(reader, writer, tmp_path)
+    *asked, end = writer.getvalue().splitlines()
+    done = End.model_validate_json(end).done
+    assert done.error is None
+    assert done.answer is not None
+    assert Returned.model_validate_json(done.answer).values == {"told": [None] * 4}
+    sent = [Call.model_validate_json(line).input for line in asked]
+    assert [(each["method"], each["path"]) for each in sent] == [
+        ("PATCH", "/ads/1"),
+        ("POST", "/notes"),
+        ("PUT", "/ads/2"),
+        ("DELETE", "/ads/3"),
+    ]
+    assert sent[0]["json"] == {"status": "PAUSED"}

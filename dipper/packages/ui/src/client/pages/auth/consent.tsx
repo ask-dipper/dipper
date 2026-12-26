@@ -84,7 +84,10 @@ function DeveloperDisclosure(): ReactNode {
         <h2 className="font-semibold text-foreground">If you allow data-stack changes</h2>
         <p>The app can also act as a developer. It can:</p>
         <ul className="list-disc space-y-1.5 pl-5 marker:text-fg-3">
-          <li>Run read-only SQL against the warehouse, including unmasked personal data.</li>
+          <li>
+            Run read-only SQL against the warehouse, including unmasked personal data, by itself or
+            as an analysis’s steps.
+          </li>
           <li>
             Draft, edit, rename, preview and publish metrics, segments, dimensions, cubes, views,
             joins, dbt models, snapshots, seeds and custom pipes.

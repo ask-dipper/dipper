@@ -164,17 +164,17 @@ const APPROVAL_QUESTION: OpenQuestions = {
     {
       header: "Permission",
       question: "Publish Weekly sales?",
+      effect:
+        "Everyone who can open Weekly sales sees the new version. Takes effect straight away.",
+      details: "app.publish\n  app: weekly-sales\n  version: 4",
       options: [
-        {
-          label: "Allow once",
-          description: "Publish draft version 4 to everyone who can open Weekly sales.",
-        },
+        { label: "Allow once", description: "" },
         {
           label: "Allow always for this routine",
           description:
             "Publish app weekly-sales on future runs of Monday sales briefing without asking.",
         },
-        { label: "Don't allow", description: "Don't publish the draft." },
+        { label: "Don't allow", description: "" },
       ],
     },
   ],
