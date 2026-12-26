@@ -58,6 +58,7 @@ export function registeredChatSteps(): string[] {
     harness: unavailable,
     seesImages: true,
     stopRun: unavailable,
+    report: unavailable,
     inBackground: unavailable,
     gaps: { feedback: { reportGap: unavailable }, now: unavailable },
   });

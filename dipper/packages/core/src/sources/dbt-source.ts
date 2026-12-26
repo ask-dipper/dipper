@@ -5,6 +5,7 @@ import { Document, isMap, isSeq, parseDocument, type YAMLMap } from "yaml";
 import { CommandError } from "../errors.ts";
 import { repoText, type RepoFile } from "../repo/files.ts";
 import { projectFiles } from "../marts/dbt.ts";
+import { WRITTEN_OUT } from "../repo/yaml-print.ts";
 
 /** Each declared table names the columns its publisher marked as personal data. */
 export function piiInput(description: string): TRecord<string, TArray<TString>> {
@@ -97,7 +98,10 @@ function tablesFor(
 
 function freshText(source: DeclaredSource, tables: readonly WrittenTable[]): string {
   const { name, description, schema } = source;
-  const doc = new Document({ version: 2, sources: [{ name, description, schema, tables }] });
+  const doc = new Document(
+    { version: 2, sources: [{ name, description, schema, tables }] },
+    WRITTEN_OUT,
+  );
   doc.commentBefore = source.comment;
   return doc.toString({ lineWidth: 100 });
 }
@@ -161,7 +165,7 @@ function mergeTableNodes(
     const updated = updates.get(key);
     if (updated !== undefined) {
       if (!seen.has(key)) {
-        merged.push(doc.createNode(updated));
+        merged.push(doc.createNode(updated, WRITTEN_OUT));
         seen.add(key);
       }
       continue;
@@ -172,7 +176,7 @@ function mergeTableNodes(
   }
   for (const [key, table] of updates) {
     if (!seen.has(key)) {
-      merged.push(doc.createNode(table));
+      merged.push(doc.createNode(table, WRITTEN_OUT));
     }
   }
   return merged;
@@ -189,7 +193,7 @@ function updateSourceEntry(
   }
   const tablesNode: unknown = entry.get("tables", true);
   if (tablesNode === undefined) {
-    entry.set("tables", doc.createNode([...updates.values()]));
+    entry.set("tables", doc.createNode([...updates.values()], WRITTEN_OUT));
     return;
   }
   if (!isSeq(tablesNode)) {
@@ -230,12 +234,15 @@ function updateText(
     updateSourceEntry(doc, entry, updates, { ...options, source });
   } else {
     sources.items.push(
-      doc.createNode({
-        name: source.name,
-        description: source.description,
-        schema: source.schema,
-        tables: [...updates.values()],
-      }),
+      doc.createNode(
+        {
+          name: source.name,
+          description: source.description,
+          schema: source.schema,
+          tables: [...updates.values()],
+        },
+        WRITTEN_OUT,
+      ),
     );
   }
   return doc.toString({ lineWidth: 100 });

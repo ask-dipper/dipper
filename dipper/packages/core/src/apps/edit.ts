@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { Workbook } from "@dipper/contracts";
 import { isMap, isNode, isScalar, parseDocument, type Document, type YAMLMap } from "yaml";
 import { CommandError } from "../errors.ts";
-import { keepFormat } from "../repo/yaml-print.ts";
+import { keepFormat, WRITTEN_OUT } from "../repo/yaml-print.ts";
 import { workbookDocument } from "./workbook/file.ts";
 
 /** A setting's value: text, a flag, or a map of text and lists of text, written on one line. */
@@ -77,7 +77,7 @@ function applyChange(doc: Document, settings: YAMLMap, { key, value }: KeyChange
     }
     return;
   }
-  const node = doc.createNode(value, { flow: key !== "workbook" });
+  const node = doc.createNode(value, { ...WRITTEN_OUT, flow: key !== "workbook" });
   const pair = settings.items[at];
   if (pair === undefined) {
     settings.items.splice(insertAt(settings, key), 0, doc.createPair(key, node));
