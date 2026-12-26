@@ -65,6 +65,7 @@ def test_a_table_accepts_the_settings_of_a_windowed_table() -> None:
         "row_filter",
         "keep_history",
         "schedule",
+        "verify_snapshot_size",
     ]
     assert settings()["sources.snowflake.<connection>.tables.<table>"] == [
         "window_column",

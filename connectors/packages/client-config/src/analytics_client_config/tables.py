@@ -27,6 +27,7 @@ class SqlSnapshot:
     schedule: Refresh | None = None
     columns: tuple[str, ...] | None = None
     row_filter: SqlFilter | None = None
+    verify_snapshot_size: bool = False
 
 
 @dataclass(frozen=True)

@@ -22,6 +22,11 @@ first whether an upgrade needs any step.
   that uses either name must be removed first.
   Upgrade step: none.
 
+- Retained BigQuery snapshots can set `verify_snapshot_size: true` to refuse an
+  empty, unknown-size or incomplete query result before writing. The load also
+  checks the stored capture before reporting success. Off by default.
+  Upgrade step: none.
+
 - Squarespace orders that are partly paid, or whose refund is pending or failed,
   now load. Until now they were missing until they left that state.
   Upgrade step: none. To add past ones, load the days they last changed again.

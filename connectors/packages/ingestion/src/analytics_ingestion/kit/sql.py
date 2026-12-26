@@ -28,7 +28,7 @@ from analytics_client_config import SqlSnapshot, SqlTable, SqlWindowedTable
 from dlt.common.schema.typing import TSchemaContract
 from dlt.extract.resource import DltResource
 from dlt.extract.source import DltSource
-from dlt.sources.sql_database import sql_database, sql_table
+from dlt.sources.sql_database import TableLoader, sql_database, sql_table
 from dlt.sources.sql_database.schema_types import SelectAny, TypeEngineAny
 
 from analytics_ingestion.kit import windowed
@@ -140,6 +140,7 @@ def read_tables(
     database: Database,
     window: tuple[datetime, datetime],
     time_zone: str,
+    loader: type[TableLoader] | None = None,
 ) -> DltSource:
     """One resource per table: windowed tables keep the rows in ``window``,
     snapshots every row; a date window column reads the days of
@@ -172,6 +173,7 @@ def read_tables(
         credentials=engine,
         schema=schema,
         table_names=list(tables),
+        table_loader_class=loader,
         chunk_size=CHUNK_SIZE,
         reflection_level="full_with_precision",
         # dlt's own default warns that this setting is deprecated.

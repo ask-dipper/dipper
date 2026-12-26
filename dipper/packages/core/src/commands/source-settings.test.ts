@@ -286,6 +286,38 @@ test("source.table.set changes one table, and guards how its rows are kept.", as
   );
 });
 
+test("A developer can require a complete next capture only with contract support.", async () => {
+  const yaml = YAML.replace("keep_history: false", "keep_history: true");
+  const { context, clientYaml } = await setup({ yaml });
+  if (context.sources === undefined) {
+    throw new Error("Missing fixture contract");
+  }
+  const set = async (value: unknown) =>
+    runCommand(
+      "source.table.set",
+      {
+        ...VENDOR,
+        table: "orders",
+        settings: { verify_snapshot_size: value },
+      },
+      context,
+    );
+  holds("orders");
+  expect(await set(true)).toMatchObject(refusal("verify_snapshot_size"));
+  expect(await clientYaml()).toBe(yaml);
+  await copyFile(await contractWithSelection(), context.sources.contract);
+  expect(await set("yes")).toMatchObject(refusal("verify_snapshot_size"));
+  const unretained = { ...VENDOR, table: "refunds", settings: { verify_snapshot_size: true } };
+  expect(await runCommand("source.table.set", unretained, context)).toMatchObject(
+    refusal("keep_history"),
+  );
+  expect(await clientYaml()).toBe(yaml);
+  expect(await set(true)).toMatchObject({ ok: true });
+  expect(await clientYaml()).toContain("verify_snapshot_size: true");
+  expect(await set(false)).toMatchObject({ ok: true });
+  expect(await clientYaml()).toContain("verify_snapshot_size: false");
+});
+
 test("Snapshot selection needs contract support and an empty table, including to clear it.", async () => {
   const { context, clientYaml } = await setup();
   if (context.sources === undefined) {

@@ -48,6 +48,7 @@ const NEXT_LOAD = new Set([
   "collect_tax_id",
   "approved_metafields",
   "prune_deletes",
+  "verify_snapshot_size",
   "header_row",
   "data_start_row",
   "header_aliases",

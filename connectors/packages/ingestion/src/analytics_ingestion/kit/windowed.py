@@ -26,7 +26,7 @@ which tables, which window and when.
 """
 
 from collections.abc import Callable, Collection, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -39,6 +39,7 @@ from dlt.extract.source import DltSource
 from dlt.pipeline.exceptions import PipelineStepFailed
 from dlt.pipeline.pipeline import Pipeline
 
+from analytics_ingestion.kit.capture import verify_capture
 from analytics_ingestion.kit.progress import attempt
 from analytics_ingestion.kit.prune import Listing, prune, replace_empty_snapshot
 from analytics_ingestion.kit.runtime import target
@@ -57,6 +58,7 @@ class WindowRead:
 
     source: DltSource
     coverage_end: datetime | None
+    snapshot_sizes: Mapping[str, int] = field(default_factory=dict[str, int])
 
 
 class Explained(Exception):
@@ -304,8 +306,16 @@ def _load(
             if table in chosen
         }
         captures = [t for t in source.tables if t.snapshot_field and t.name in chosen]
+        sizes: Mapping[str, int] = (
+            window_read.snapshot_sizes if isinstance(window_read, WindowRead) else {}
+        )
         for table in captures:
-            if not counts.get(table.name):
+            if table.name in sizes:
+                verify_capture(
+                    writes.pipeline, table, (end, sizes[table.name]), info.loads_ids
+                )
+                counts[table.name] = sizes[table.name]
+            elif not counts.get(table.name):
                 replace_empty_snapshot(writes.pipeline, table, end, info.loads_ids)
         return {
             **({"read_started_at": began.isoformat()} if captures else {}),

@@ -69,3 +69,32 @@ def test_select_a_snapshot(source: str) -> None:
     assert isinstance(table, SqlSnapshot)
     assert table.columns == ("id",)
     assert table.row_filter and table.row_filter.equals == " A "
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_bigquery_can_check_a_retained_snapshot(value: bool) -> None:
+    text, body = _table(
+        "bigquery", {"keep_history": True, "verify_snapshot_size": value}
+    )
+    block = DEFAULT_REGISTRY.blocks["sources.bigquery.<connection>"]
+    validate(body, block, cls=Draft202012Validator)
+    table = parse(text).sources.connections_of(bigquery.SOURCE)["vendor"].tables["t"]
+    assert isinstance(table, SqlSnapshot)
+    assert table.verify_snapshot_size is value
+
+
+@pytest.mark.parametrize(
+    ("source", "table"),
+    [
+        ("snowflake", {"keep_history": True, "verify_snapshot_size": True}),
+        ("bigquery", {"verify_snapshot_size": True}),
+        ("bigquery", {"keep_history": False, "verify_snapshot_size": False}),
+        ("bigquery", {"keep_history": True, "verify_snapshot_size": "yes"}),
+        ("bigquery", {"keep_history": True, "verify_snapshot_size": None}),
+        ("bigquery", {**WINDOW, "verify_snapshot_size": True}),
+    ],
+)
+def test_size_check_needs_retained_bigquery_snapshot(
+    source: str, table: dict[str, object]
+) -> None:
+    test_invalid_sql_selection(source, table)

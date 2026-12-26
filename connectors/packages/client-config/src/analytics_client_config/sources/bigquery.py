@@ -2,8 +2,9 @@
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
+from typing import cast
 
 from analytics_client_config.connections import distinct_table_names, tables
 from analytics_client_config.reader import Reader
@@ -17,7 +18,7 @@ from analytics_client_config.schema import (
     text_schema,
 )
 from analytics_client_config.sources import SAMPLE_WINDOW, SourceDeclaration
-from analytics_client_config.tables import SqlTable, sql_table
+from analytics_client_config.tables import SqlSnapshot, SqlTable, sql_table
 
 # Bare, as the parser names them in errors; the JSON Schema anchors them.
 _PROJECT = r"[A-Za-z0-9][A-Za-z0-9_-]*"
@@ -48,6 +49,39 @@ class BigQueryConnection:
     tables: Mapping[str, SqlTable]
 
 
+_VERIFY = "verify_snapshot_size"
+
+
+def _table(reader: Reader, rules: Rules) -> SqlTable:
+    if not reader.has(_VERIFY):
+        return sql_table(reader, rules)
+    enabled = reader.boolean(_VERIFY, False)
+    settings = reader.values.copy()
+    del settings[_VERIFY]
+    table = sql_table(Reader(reader.origin, reader.path, settings), rules)
+    if not isinstance(table, SqlSnapshot) or not table.keep_history:
+        raise reader.error("requires keep_history: true", _VERIFY)
+    return replace(table, verify_snapshot_size=enabled)
+
+
+def _tables_schema(rules: Rules) -> Schema:
+    tables = tables_schema(rules)
+    table = cast(Schema, tables["additionalProperties"])
+    properties = cast(Schema, table["properties"])
+    properties[_VERIFY] = {
+        "type": "boolean",
+        "description": "With keep_history: true, require a nonempty capture "
+        "matching the query row count.",
+    }
+    table["dependentSchemas"] = {
+        _VERIFY: {
+            "required": ["keep_history"],
+            "properties": {"keep_history": {"const": True}},
+        }
+    }
+    return tables
+
+
 def _parse(source: Reader, rules: Rules) -> BigQueryConnection:
     source.only(*_REQUIRED[:-1], "schedule", "tables")
     return BigQueryConnection(
@@ -57,7 +91,7 @@ def _parse(source: Reader, rules: Rules) -> BigQueryConnection:
         location=source.text("location", re.compile(_LOCATION)),
         history_start=source.day("history_start"),
         schedule=rules.schedule(source),
-        tables=tables(source, lambda table: sql_table(table, rules)),
+        tables=tables(source, lambda table: _table(table, rules)),
     )
 
 
@@ -78,7 +112,7 @@ def _schema(rules: Rules) -> Schema:
                 "The first day windowed tables load, in the reporting time zone."
             ),
             "schedule": schedule_schema(rules),
-            "tables": tables_schema(rules),
+            "tables": _tables_schema(rules),
         },
         _REQUIRED,
         empty=False,

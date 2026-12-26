@@ -4300,7 +4300,8 @@
         "columns",
         "row_filter",
         "keep_history",
-        "schedule"
+        "schedule",
+        "verify_snapshot_size"
       ],
       "sources.bigquery.<connection>.tables.<table>.row_filter": [
         "column",
@@ -5433,6 +5434,10 @@
                       }
                     }
                   ]
+                },
+                "verify_snapshot_size": {
+                  "type": "boolean",
+                  "description": "With keep_history: true, require a nonempty capture matching the query row count."
                 }
               },
               "dependentRequired": {
@@ -5517,7 +5522,19 @@
                     }
                   }
                 }
-              ]
+              ],
+              "dependentSchemas": {
+                "verify_snapshot_size": {
+                  "required": [
+                    "keep_history"
+                  ],
+                  "properties": {
+                    "keep_history": {
+                      "const": true
+                    }
+                  }
+                }
+              }
             },
             "description": "Each table or view to load, by its source name."
           }

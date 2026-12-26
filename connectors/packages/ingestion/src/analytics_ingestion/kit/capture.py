@@ -1,0 +1,39 @@
+"""Destination evidence for retained snapshots, before reporting a load."""
+
+from collections.abc import Sequence
+from datetime import datetime
+
+from dlt.pipeline.pipeline import Pipeline
+
+from analytics_ingestion.kit.tables import Table
+
+
+def verify_capture(
+    pipeline: Pipeline,
+    table: Table,
+    capture: tuple[datetime, int],
+    load_ids: Sequence[str],
+) -> None:
+    """The package and the stamp must identify exactly the same rows."""
+    end, expected = capture
+    if not load_ids or not table.snapshot_field or expected <= 0:
+        raise ValueError(f"{table.name}: missing snapshot size or load evidence")
+    named = pipeline.default_schema.naming.normalize_identifier
+    with pipeline.sql_client() as client:
+        relation = client.make_qualified_table_name(named(table.name))
+        stamp = client.escape_column_name(named(table.snapshot_field))
+        loaded = client.escape_column_name("_dlt_load_id")
+        params = ", ".join("%s" for _ in load_ids)
+        package = f"{loaded} in ({params})"
+        rows = client.execute_sql(
+            f"select count(*), count(case when {stamp} = %s and {package} then 1 end) "
+            f"from {relation} where {stamp} = %s or {package}",
+            end,
+            *load_ids,
+            end,
+            *load_ids,
+        )
+        if not rows or tuple(rows[0]) != (expected, expected):
+            raise ValueError(
+                f"{table.name}: stored snapshot size or load does not match"
+            )

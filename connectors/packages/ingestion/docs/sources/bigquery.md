@@ -41,6 +41,21 @@ read with one service account. Each table is one of two kinds:
   capture](../sql-keys.md#keep-each-capture) for each `_snapshot_at`. A
   scheduled read uses its scheduled instant, even if it starts late.
 
+For a snapshot with `keep_history: true`, optionally set
+`verify_snapshot_size: true` on that table. Leave it out (the default) if empty
+captures are valid. On every read, including a retry of the same scheduled
+instant, the original query must report a positive row count and the stream
+must deliver exactly that many rows. This checks the selected columns and
+filtered result without another BigQuery query. Failure stops extraction
+before the load can replace a previous capture.
+
+After the write, the destination must have exactly that many rows at
+`_snapshot_at`, all from the successful load package, with no rows from that
+package at another instant in this table. Failure here stops success and
+coverage publication but cannot roll back the write. Check the destination
+before retrying. Neither check establishes that upstream data is current,
+visible in full or unique.
+
 Before choosing `primary_key`, [check the source rows](../sql-keys.md) across
 windows. The job `bigquery_key_check` counts how often a candidate key repeats in a
 range of days, without loading; inspect the repeated groups. If a line

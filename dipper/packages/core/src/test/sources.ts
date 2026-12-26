@@ -406,6 +406,7 @@ export async function contractWithSelection(): Promise<string> {
   const table = tables.additionalProperties;
   const properties = {
     ...table.properties,
+    verify_snapshot_size: { type: "boolean", description: "Check capture size." },
     columns: {
       type: "array",
       minItems: 1,
@@ -421,7 +422,19 @@ export async function contractWithSelection(): Promise<string> {
       description: "Rows to load.",
     },
   };
-  const selected = { ...tables, additionalProperties: { ...table, properties } };
+  const selected = {
+    ...tables,
+    additionalProperties: {
+      ...table,
+      properties,
+      dependentSchemas: {
+        verify_snapshot_size: {
+          required: ["keep_history"],
+          properties: { keep_history: { const: true } },
+        },
+      },
+    },
+  };
   const updated = { ...block, properties: { ...block.properties, tables: selected } };
   const clientYaml = { ...CONTRACT.client_yaml, blocks: { ...BLOCKS, [name]: updated } };
   return (await contractFile({ ...CONTRACT, client_yaml: clientYaml })).file;

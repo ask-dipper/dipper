@@ -88,6 +88,14 @@ How to work:
    With `keep_history`, explain that current Connectors labels a scheduled capture by its
    scheduled instant. The data reflects when it actually ran. A manual read doesn't fill
    in a missed capture. Older releases label every capture by its actual start.
+   For a retained BigQuery table, offer `verify_snapshot_size: true` only if
+   `source.list` shows it. Ask first, then use `source.table.set` even on a loaded
+   table, or include it with `keep_history: true` when adding one. It defaults off.
+   The next read must return a known, positive count matching all rows streamed
+   after filtering. A mismatch stops the write, even on retry. A separate check
+   of the stored capture can fail after writing, without advancing coverage.
+   This cannot detect missing data upstream. If unsupported, ask for a Connectors
+   upgrade rather than promising verification or silently omitting the check.
    Key checks use the listed filter and cannot establish uniqueness outside it.
    A BigQuery or Snowflake table
    with a `window_column` merges rows on its `primary_key`, so before its first load ask what

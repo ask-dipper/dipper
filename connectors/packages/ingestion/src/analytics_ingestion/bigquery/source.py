@@ -20,12 +20,14 @@ from collections.abc import Mapping
 from datetime import datetime
 
 import sqlalchemy as sa
+from analytics_client_config import SqlSnapshot
 from analytics_client_config.sources.bigquery import BigQueryConnection
 from dlt.extract.source import DltSource
 from dlt.sources.sql_database.schema_types import TypeEngineAny
 from google.cloud import bigquery
 
 from analytics_ingestion.bigquery.settings import SETTINGS as BIGQUERY
+from analytics_ingestion.bigquery.snapshot_size import checking_loader
 from analytics_ingestion.kit import sql, windowed
 from analytics_ingestion.kit.google import service_account_credentials
 from analytics_ingestion.kit.settings_file import json_value
@@ -42,9 +44,21 @@ def source(
     relation = f"{connection.project}.{connection.dataset}"
     tables = connection.tables
 
-    def read(env: Mapping[str, str], start: datetime, end: datetime) -> DltSource:
+    def read(
+        env: Mapping[str, str], start: datetime, end: datetime
+    ) -> DltSource | windowed.WindowRead:
         opened = database(env, name, connection)
-        return sql.read_tables(opened, (start, end), time_zone)
+        sizes = {
+            table: 0
+            for table, spec in tables.items()
+            if isinstance(spec, SqlSnapshot) and spec.verify_snapshot_size
+        }
+        if not sizes:
+            return sql.read_tables(opened, (start, end), time_zone)
+        checked = sql.read_tables(
+            opened, (start, end), time_zone, checking_loader(sizes)
+        )
+        return windowed.WindowRead(checked, end, sizes)
 
     label = f"{SOURCE}.{name}"
     manifest = sql.manifest(label, tables, relation)
