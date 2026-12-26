@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 
 from analytics_client_config import ClientConfig
+from analytics_client_config.sources import northbeam_touchpoints as touchpoints_config
 
 from analytics_ingestion.kit.windowed import WindowedSource
 from analytics_ingestion.northbeam_touchpoints.settings import SETTINGS
@@ -16,11 +17,13 @@ def _declared() -> Declared:
 
 
 def _loader(
-    _config: ClientConfig, _env: Mapping[str, str], _connection: str | None
+    config: ClientConfig, _env: Mapping[str, str], _connection: str | None
 ) -> WindowedSource:
     from analytics_ingestion.northbeam_touchpoints.source import windowed
 
-    return windowed()
+    options = config.sources.get(touchpoints_config.SOURCE)
+    assert options is not None
+    return windowed(options.history_start)
 
 
 SOURCE = SourceDeclaration(

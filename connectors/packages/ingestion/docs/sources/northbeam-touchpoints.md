@@ -9,7 +9,10 @@ overlaps two prior reporting days to pick up late files; reload older correction
 ## File days and coverage
 
 Reporting-day windows read each UTC day they touch, including partial first
-and last days but not a midnight end. This may include an adjacent calendar day.
+and last days but not a midnight end. This may include an adjacent calendar day,
+but never a UTC file day before `history_start`. For example, a Tokyo partition
+starting January 1 does not need a December 31 report. January 1 is still required
+once that UTC day has ended.
 The day comes from the basename
 `touchpoints-report-YYYY_MM_DD_HH_MM_SS_<integer>-<integer>.csv`, never an
 interaction or purchase timestamp. Both integers are opaque. Every matching

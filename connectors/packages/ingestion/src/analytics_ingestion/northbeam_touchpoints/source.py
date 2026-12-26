@@ -3,7 +3,7 @@
 import csv
 import re
 from collections.abc import Iterator, Mapping
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from io import TextIOWrapper
 from typing import BinaryIO
 
@@ -14,7 +14,12 @@ from dlt.extract.source import DltSource
 from analytics_ingestion.kit.gcs import Bucket
 from analytics_ingestion.kit.schema import DECLARED_ONLY, text_columns, with_table
 from analytics_ingestion.kit.settings_file import json_value, text_value
-from analytics_ingestion.kit.windowed import Table, WindowedSource, day_source
+from analytics_ingestion.kit.windowed import (
+    Table,
+    WindowedSource,
+    WindowRead,
+    read_days,
+)
 from analytics_ingestion.northbeam_touchpoints.settings import SETTINGS
 
 FIELDS = {
@@ -138,5 +143,11 @@ def reports(resources: list[DltResource]) -> list[DltResource]:
     return resources
 
 
-def windowed() -> WindowedSource:
-    return day_source("northbeam_touchpoints", (TABLE,), read, "UTC")
+def windowed(history_start: date) -> WindowedSource:
+    # The first reporting partition can open on the preceding UTC file day.
+    floor = datetime.combine(history_start, time.min, UTC)
+
+    def window(env: Mapping[str, str], start: datetime, end: datetime) -> WindowRead:
+        return read_days(lambda days: read(env, days), max(start, floor), end, "UTC")
+
+    return WindowedSource("northbeam_touchpoints", (TABLE,), window)
