@@ -1,4 +1,6 @@
-"""Exercise the dbt run's cache on the disposable S3 fixture, never a provider."""
+"""Share a table with loads on the disposable S3 fixture, never a provider.
+
+dbt and loads pin different DuckDB versions, so each must read what the other wrote."""
 
 import os
 import sys
@@ -18,54 +20,30 @@ def attach(conn: duckdb.DuckDBPyConnection) -> None:
     )
 
 
-def warm() -> None:
+def create() -> None:
     with duckdb.connect() as conn:
         attach(conn)
-        # Read through DuckLake, as dbt did. A direct read_blob has different
-        # validation metadata and can legitimately fetch the object again.
-        _ = conn.execute("SET cache_httpfs_profile_type = 'temp'")
         orders = conn.execute(
             "SELECT count(DISTINCT (shop_id, order_id)) "
             "FROM lake.raw_shopify_orders.orders"
         ).fetchone()
         assert orders == (2002,)
-        hits = conn.execute(
-            "SELECT cache_hit_count > 0, cache_miss_count "
-            "FROM cache_httpfs_cache_access_info_query() WHERE cache_type = 'data'"
-        ).fetchone()
-        assert hits == (True, 0), f"expected warm blocks from dbt, got {hits}"
-
-        # Warm a data file before the ingestion container changes its rows.
+        # A data file whose rows the ingestion container then changes.
         _ = conn.execute(
             "CREATE TABLE lake.main.cache_probe AS SELECT i FROM range(16384) t(i)"
         )
-        assert conn.execute(
-            "SELECT min(i) FROM lake.main.cache_probe WHERE i%2=0"
-        ).fetchone() == (0,)
 
 
 def verify() -> None:
     with duckdb.connect() as conn:
         attach(conn)
-        _ = conn.execute("SET cache_httpfs_profile_type = 'temp'")
-        # Only the original data file has rows in this range. A new process
-        # must hit its warmed block and still apply the positional deletes.
-        old = conn.execute(
-            "SELECT i FROM lake.main.cache_probe WHERE i < 16384 ORDER BY i"
-        ).fetchall()
-        assert old == [(i,) for i in range(1, 16384, 2)]
         actual = conn.execute(
             "SELECT i FROM lake.main.cache_probe ORDER BY i"
         ).fetchall()
         assert actual == [(i,) for i in (*range(1, 16384, 2), *range(16384, 24576))]
-        hits = conn.execute(
-            "SELECT cache_hit_count > 0, cache_miss_count "
-            "FROM cache_httpfs_cache_access_info_query() WHERE cache_type = 'data'"
-        ).fetchone()
-        assert hits == (True, 0), f"expected warm blocks from ingestion, got {hits}"
 
 
 if __name__ == "__main__":
     os.environ.update(dbt_env(os.environ))
     assert os.environ["DBT_ENV_SECRET_DUCKLAKE_ENDPOINT"] == "http://object-store:9000"
-    {"warm": warm, "verify": verify}[sys.argv[1]]()
+    {"create": create, "verify": verify}[sys.argv[1]]()

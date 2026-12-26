@@ -1,4 +1,4 @@
-"""One disposable DuckLake block cache for the stack's loaders and dbt."""
+"""One disposable DuckLake block cache for the stack's loaders."""
 
 import hashlib
 import logging
@@ -97,7 +97,7 @@ class BucketCache:
 
     def configure(self, conn: _Connection, db_error: type[Exception]) -> None:
         """Cache immutable Parquet blocks, never listings or arbitrary URLs.
-        Only the two adapters depend on DuckDB and supply its exception type."""
+        Only the adapter depends on DuckDB and supplies its exception type."""
         for setting, value in BUCKET_READ_SETTINGS:
             _ = conn.execute(f"SET GLOBAL {setting} = {value}")
         folder = self._folder()

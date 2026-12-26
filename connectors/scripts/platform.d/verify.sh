@@ -85,16 +85,13 @@ import sys
 
 with open(sys.argv[1]) as file:
     services = json.load(file)["services"]
-working = set()
-for name in ("ingestion", "transformations"):
-    env = services[name]["environment"]
-    context = json.loads(env["DAGSTER_CONTAINER_CONTEXT"])["docker"]
-    if name == "ingestion":
-        assert "LOAD__WORKERS=1" in context["env_vars"], "DuckLake runs must load one job at a time"
-    mounts = context["container_kwargs"]["volumes"]
-    [volume] = [m for m in mounts if m.endswith((":/var/lib/analytics/working", ":/var/lib/analytics/working:rw"))]
-    working.add(volume.split(":")[0])
-assert len(working) == 1, "DuckLake loads and builds need the same writable working volume"
+env = services["ingestion"]["environment"]
+context = json.loads(env["DAGSTER_CONTAINER_CONTEXT"])["docker"]
+assert "LOAD__WORKERS=1" in context["env_vars"], "DuckLake runs must load one job at a time"
+mounts = context["container_kwargs"]["volumes"]
+assert any(
+    m.endswith((":/var/lib/analytics/working", ":/var/lib/analytics/working:rw")) for m in mounts
+), "DuckLake loads need the writable working volume for their read cache"
 for name in ("ingestion", "transformations", "webserver", "daemon"):
     assert services[name]["environment"]["DAGSTER_HOME"] == "/opt/dagster/instances/concurrent-writers"
 PYTHON
