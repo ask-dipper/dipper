@@ -3,12 +3,13 @@ import type { Context } from "../../command.ts";
 import { stale, storeOf, type Stored } from "../../drafts/store.ts";
 import { hashOf } from "../../drafts/text-edit.ts";
 import { repoText } from "../../repo/files.ts";
-import { withWriteLock } from "../../repo/lock.ts";
+import { git } from "../../repo/git.ts";
+import { withWriteLock, type Held } from "../../repo/lock.ts";
 import { sameCode, type CodeFiles } from "../components/code.ts";
 import { codeHash, readCode } from "../components/files.ts";
 import { readCustomFiles } from "../custom/files.ts";
 import { appFile } from "../files.ts";
-import type { AppDraftStore, DraftBody } from "./schema.ts";
+import type { DraftBody } from "./schema.ts";
 
 interface Opened {
   readonly stored: Stored<DraftBody>;
@@ -29,14 +30,26 @@ export function publishMarker(
   };
 }
 
+/** Keep the marker until scratch cleanup succeeds, so the next editor can retry it. */
+async function clearDraft(
+  context: Context,
+  draft: DraftBody,
+  version: number,
+): Promise<number | undefined> {
+  if (draft.custom) {
+    await context.customState?.clearDraftScope(draft.app);
+  }
+  return storeOf(context.drafts).update(draft.app, version, null);
+}
+
 /** The commit succeeded. A failure to clear the draft is a warning to the editor. */
 export async function releaseDraft(
-  store: AppDraftStore,
-  id: string,
+  context: Context,
+  draft: DraftBody,
   version: number,
 ): Promise<string | undefined> {
   try {
-    const cleared = await store.update(id, version, null);
+    const cleared = await clearDraft(context, draft, version);
     return cleared === undefined ? "Published, but the draft remains." : undefined;
   } catch (error) {
     if (!(error instanceof Error)) {
@@ -54,7 +67,7 @@ function sameChanges(draft: DraftBody, entries: readonly string[]): boolean {
 }
 
 /** The published app must contain the exact changes the draft still holds. */
-async function committed(repoDir: string, draft: DraftBody): Promise<boolean> {
+async function matchesFiles(repoDir: string, draft: DraftBody): Promise<boolean> {
   const { app, sent, custom } = draft;
   if (!sent) {
     return false;
@@ -77,18 +90,35 @@ async function committed(repoDir: string, draft: DraftBody): Promise<boolean> {
   return sameChanges(draft, sent.entries);
 }
 
-/** Caller holds the write lock. Never clear a newer draft or its scratch data. */
-async function recover<T extends Opened>(context: Context, id: string, opened: T): Promise<T> {
+/** A crash after the file writes can leave a matching package uncommitted. */
+async function pendingCommit(repoDir: string, id: string): Promise<boolean> {
+  const status = await git(repoDir, [
+    "--no-optional-locks",
+    "status",
+    "--porcelain",
+    "--untracked-files=normal",
+    "--",
+    `apps/${id}`,
+  ]);
+  return status !== "";
+}
+
+async function recover<T extends Opened>(
+  context: Context,
+  id: string,
+  opened: T,
+  held: Held,
+): Promise<T> {
   const { draft, version } = opened.stored;
-  if (!draft || draft.app !== id || !(await committed(context.repoDir, draft))) {
+  if (!draft || draft.app !== id || !(await matchesFiles(context.repoDir, draft))) {
     return opened;
   }
-  const updated = await storeOf(context.drafts).update(id, version, null);
+  if (held.gitRoot && (await pendingCommit(context.repoDir, id))) {
+    return opened;
+  }
+  const updated = await clearDraft(context, draft, version);
   if (updated === undefined) {
     throw stale(id);
-  }
-  if (draft.custom) {
-    await context.customState?.clearDraftScope(id);
   }
   return { ...opened, stored: { version: updated, draft: undefined } };
 }
@@ -98,16 +128,16 @@ export async function withDraftRecovery<T extends Opened>(
   context: Context,
   id: string,
   read: () => Promise<T>,
-  held = false,
+  held?: Held,
 ): Promise<T> {
   const opened = await read();
   if (!opened.stored.draft?.sent) {
     return opened;
   }
   if (held) {
-    return recover(context, id, opened);
+    return recover(context, id, opened, held);
   }
-  return withWriteLock(context.repoDir, async () => recover(context, id, await read()), {
+  return withWriteLock(context.repoDir, async (lock) => recover(context, id, await read(), lock), {
     signal: context.signal,
   });
 }

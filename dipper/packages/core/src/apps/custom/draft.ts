@@ -18,7 +18,7 @@ import { hashOf } from "../../drafts/text-edit.ts";
 import { CommandError } from "../../errors.ts";
 import { applyRepoChanges, type FileChange } from "../../repo/change.ts";
 import { repoText } from "../../repo/files.ts";
-import { withWriteLock } from "../../repo/lock.ts";
+import { withWriteLock, type Held } from "../../repo/lock.ts";
 import { checkApp } from "../check.ts";
 import { publishConflict, type PublishedApp } from "../drafts/draft.ts";
 import { appIn, changedSince, formatted, SETTINGS, withSettings } from "../drafts/replay.ts";
@@ -158,7 +158,7 @@ interface OpenedCustom {
 async function openCustom(
   context: Context,
   id: string,
-  { change, held }: { readonly change: boolean; readonly held?: boolean },
+  { change, held }: { readonly change: boolean; readonly held?: Held },
 ): Promise<OpenedCustom> {
   return withDraftRecovery(context, id, async () => readCustomDraft(context, id, change), held);
 }
@@ -327,8 +327,8 @@ async function changeCustomDraft(
 ): Promise<void> {
   await withWriteLock(
     context.repoDir,
-    async () => {
-      const opened = await openCustom(context, id, { change: true, held: true });
+    async (held) => {
+      const opened = await openCustom(context, id, { change: true, held });
       const { stored } = opened;
       mustBeAt(id, stored, expected, { action, readWith: "app.draft.get" });
       const body = next(opened);
@@ -541,9 +541,11 @@ function buildEditedBody(
       receipt(context, now, defaultEditSummary(input, touched), touched),
     ],
   };
-  return existingDraft === undefined
-    ? newBody(context, input.app, now, nextCustom, { published: opened.publishedText })
-    : { ...existingDraft, custom: nextCustom, updatedAt: now };
+  if (!existingDraft) {
+    return newBody(context, input.app, now, nextCustom, { published: opened.publishedText });
+  }
+  const { sent: _sent, ...prior } = existingDraft;
+  return { ...prior, custom: nextCustom, updatedAt: now };
 }
 
 /** Edits a custom app's shared draft atomically (starting a draft from published files if needed). */
@@ -820,8 +822,8 @@ async function commitCustomPublish(
   const { id, app, draft, checked, appYaml, files, message } = input;
   return withWriteLock(
     context.repoDir,
-    async ({ gitRoot }) => {
-      const opened = await openCustom(context, id, { change: true, held: true });
+    async (held) => {
+      const opened = await openCustom(context, id, { change: true, held });
       if (!publishedUnchanged(opened, checked)) {
         throw publishConflict(id);
       }
@@ -841,10 +843,9 @@ async function commitCustomPublish(
         opened.publishedFiles,
       );
       if (changes.length > 0) {
-        await applyRepoChanges(context, changes, message, gitRoot, false);
+        await applyRepoChanges(context, changes, message, held.gitRoot, false);
       }
-      const warning = await releaseDraft(store, id, marked);
-      await context.customState?.clearDraftScope(id);
+      const warning = await releaseDraft(context, draft, marked);
       return warning === undefined ? { app, message } : { app, message, warning };
     },
     { signal: context.signal },

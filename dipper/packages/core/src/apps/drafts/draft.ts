@@ -19,7 +19,7 @@ import { fits } from "../../drafts/stores.ts";
 import { CommandError } from "../../errors.ts";
 import { applyRepoChanges, type FileChange } from "../../repo/change.ts";
 import { repoText } from "../../repo/files.ts";
-import { withWriteLock } from "../../repo/lock.ts";
+import { withWriteLock, type Held } from "../../repo/lock.ts";
 import { customCards, replayCode, sameCode, usedCode, type CodeFiles } from "../components/code.ts";
 import { drawProblems } from "../components/draw.ts";
 import { publishedCode, visibleCode } from "../components/shared.ts";
@@ -177,7 +177,7 @@ async function readAppDraft(
 export async function openAppDraft(
   context: Context,
   id: string,
-  { change, held }: { readonly change: boolean; readonly held?: boolean },
+  { change, held }: { readonly change: boolean; readonly held?: Held },
 ): Promise<OpenedAppDraft> {
   return withDraftRecovery(context, id, async () => readAppDraft(context, id, change), held);
 }
@@ -406,8 +406,8 @@ export async function changeAppDraft(
 ): Promise<number> {
   return withWriteLock(
     context.repoDir,
-    async () => {
-      const opened = await openAppDraft(context, id, { change: true, held: true });
+    async (held) => {
+      const opened = await openAppDraft(context, id, { change: true, held });
       mustBeAt(id, opened.stored, expected, { action: "edit", readWith: "app.draft.get" });
       const draft = current(context, opened, id);
       if (draft === undefined) {
@@ -611,8 +611,8 @@ export async function publishAppDraft(
   );
   return withWriteLock(
     context.repoDir,
-    async ({ gitRoot }) => {
-      const opened = await openAppDraft(context, id, { change: true, held: true });
+    async (held) => {
+      const opened = await openAppDraft(context, id, { change: true, held });
       if (
         !isVersion(opened.stored, checked.stored.version) ||
         opened.text !== checked.text ||
@@ -625,10 +625,10 @@ export async function publishAppDraft(
       const sent = publishMarker(draft, text, sameCode(files, opened.code) ? undefined : files);
       const marked = written(await store.update(id, opened.stored.version, { ...draft, sent }), id);
       if (changes.length > 0) {
-        await applyRepoChanges(context, changes, message, gitRoot, false);
+        await applyRepoChanges(context, changes, message, held.gitRoot, false);
       }
       await publishRows?.();
-      const warning = await releaseDraft(store, id, marked);
+      const warning = await releaseDraft(context, draft, marked);
       return warning === undefined ? { app, message } : { app, message, warning };
     },
     { signal: context.signal },
