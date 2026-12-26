@@ -159,6 +159,7 @@ ExecStart=/usr/bin/env \"DIPPER_ENV_FILE=$4\" \"DIPPER_DATA_DIR=$8\" \"DIPPER_SA
         if [[ $pid =~ ^[1-9][0-9]*$ ]]; then
           web_service_url=$(served_url "$pid")
           if answers "$pid" "$web_service_url"; then
+            # Already there, unless the service was stopped or its daemon changed.
             share_sandbox_image "$pid" "$5"
             return
           fi
