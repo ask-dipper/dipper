@@ -4,7 +4,9 @@ Date: 2026-12-26
 
 ## Status
 
-Proposed. Amends the timing in [0044](0044-build-a-clients-dbt-project-after-its-loads.md).
+Accepted by the owner on 2026-12-26, choosing a wait of up to five minutes
+for overlapping scheduled loads. Amends the timing in
+[0044](0044-build-a-clients-dbt-project-after-its-loads.md).
 
 ## Context
 
