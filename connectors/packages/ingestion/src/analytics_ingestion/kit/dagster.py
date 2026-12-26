@@ -51,10 +51,9 @@ from dagster._core.definitions.unresolved_asset_job_definition import (
 )
 from dagster._core.scheduler.instigation import InstigatorStatus
 from dagster._core.storage.tags import (
+    AUTO_RETRY_RUN_ID_TAG,
     BACKFILL_ID_TAG,
     PARENT_RUN_ID_TAG,
-    RETRY_NUMBER_TAG,
-    ROOT_RUN_ID_TAG,
     RUN_KEY_TAG,
     SCHEDULE_NAME_TAG,
     SCHEDULED_EXECUTION_TIME_TAG,
@@ -335,20 +334,22 @@ def tick(context: dg.ScheduleEvaluationContext) -> datetime:
 def _new_observation(tags: Mapping[str, str]) -> bool:
     if BACKFILL_ID_TAG in tags or tags.get(RUN_KEY_TAG, "").endswith(":repair"):
         return True
-    parent = tags.get(PARENT_RUN_ID_TAG)
-    # The daemon numbers retries by run group size, including manual runs.
-    # A manual re-execution's own retry is not a retry of the root tick.
-    return parent is not None and (
-        RETRY_NUMBER_TAG not in tags or parent != tags.get(ROOT_RUN_ID_TAG)
-    )
+    return PARENT_RUN_ID_TAG in tags
 
 
 def snapshot_time(context: dg.AssetExecutionContext) -> datetime:
     """One stamp across step retries and recovery of a crashed run's package."""
     run = context.run
-    parent = run.tags.get(PARENT_RUN_ID_TAG)
-    owner = parent if parent and RETRY_NUMBER_TAG in run.tags else run.run_id
-    record = context.instance.get_run_record_by_id(owner)
+    record = context.instance.get_run_record_by_id(run.run_id)
+    # The daemon links the failed run to its one automatic relaunch before
+    # submitting it. A manual re-execution may inherit even the retry number.
+    if parent_id := run.tags.get(PARENT_RUN_ID_TAG):
+        parent = context.instance.get_run_record_by_id(parent_id)
+        if parent and parent.dagster_run.tags.get(AUTO_RETRY_RUN_ID_TAG) == run.run_id:
+            run = parent.dagster_run
+            # Launch failed before execution: there was no capture to reuse.
+            if parent.start_time is not None:
+                record = parent
     if record is None or record.start_time is None:
         raise dg.Failure("Missing snapshot run start", allow_retries=False)
     started = datetime.fromtimestamp(record.start_time, UTC)

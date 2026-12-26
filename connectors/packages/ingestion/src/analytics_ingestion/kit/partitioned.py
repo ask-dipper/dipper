@@ -306,7 +306,7 @@ def snapshot_assets(
         selected = context.selected_asset_keys
         chosen = [name for name, key in keys.items() if key in selected]
         start, end = first, started.replace(microsecond=0)
-        if all(source.table(name).snapshot_field for name in chosen):
+        if any(source.table(name).snapshot_field for name in chosen):
             # A full observation has no lower bound. The first tick can
             # coincide with the first day of a sibling windowed table.
             start = EPOCH

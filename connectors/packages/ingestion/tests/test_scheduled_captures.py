@@ -9,6 +9,7 @@ import dagster as dg
 import pytest
 from analytics_client_config import Refresh, SqlSnapshot
 from dagster._core.storage.tags import (
+    AUTO_RETRY_RUN_ID_TAG,
     BACKFILL_ID_TAG,
     PARENT_RUN_ID_TAG,
     RETRY_NUMBER_TAG,
@@ -32,6 +33,8 @@ FIRST = date(2026, 1, 1)
 MIDNIGHT = datetime.combine(FIRST, time(), ZoneInfo(ZONE)).astimezone(UTC)
 JOB = "store_balances_load"
 SCHEDULE = "store_balances_refresh_schedule"
+AUTOMATIC = "cada6b5c-dc3c-4974-bdae-d68d96242275"
+EMPTY_RETRY = "4da99685-8f5f-453b-840a-d9c6e9ee7261"
 
 
 def scheduled(at: datetime) -> dict[str, str]:
@@ -62,14 +65,12 @@ def test_only_a_real_tick_can_replace_a_capture(changes: dict[str, str]) -> None
     assert scheduling.capture_time(JOB, {**scheduled(MIDNIGHT), **changes}, now) == now
 
 
-def test_a_daemon_retry_and_the_two_fall_back_hours_keep_their_own_instants() -> None:
+def test_the_two_fall_back_hours_keep_their_own_instants() -> None:
     now = datetime(2026, 11, 1, 10, tzinfo=UTC)
-    # A manual re-execution can already have joined the run group.
-    retry = {PARENT_RUN_ID_TAG: "root", ROOT_RUN_ID_TAG: "root", RETRY_NUMBER_TAG: "2"}
     for hour in (8, 9):
         instant = now.replace(hour=hour)
         tags = scheduled(instant.astimezone(ZoneInfo(ZONE)))
-        assert scheduling.capture_time(JOB, {**tags, **retry}, now) == instant
+        assert scheduling.capture_time(JOB, tags, now) == instant
 
 
 @pytest.mark.parametrize(
@@ -112,8 +113,8 @@ def test_delayed_capture_retries_one_slot_and_manual_reads_stay_distinct(
     fake.run("create table balances (units integer)", "insert into balances values (1)")
     with dg.instance_for_test() as instance:
 
-        def run(tags: dict[str, str]) -> str:
-            result = job.execute_in_process(instance=instance, tags=tags)
+        def run(tags: dict[str, str], run_id: str | None = None) -> str:
+            result = job.execute_in_process(instance=instance, tags=tags, run_id=run_id)
             assert result.success
             return result.run_id
 
@@ -122,10 +123,12 @@ def test_delayed_capture_retries_one_slot_and_manual_reads_stay_distinct(
             **scheduled(MIDNIGHT),
             PARENT_RUN_ID_TAG: root,
             ROOT_RUN_ID_TAG: root,
-            RETRY_NUMBER_TAG: "1",
+            # A manual re-execution can already have joined the run group.
+            RETRY_NUMBER_TAG: "2",
         }
+        instance.add_run_tags(root, {AUTO_RETRY_RUN_ID_TAG: AUTOMATIC})
         fake.run("update balances set units = 2")
-        _ = run(retry)
+        _ = run(retry, AUTOMATIC)
         fake.run("update balances set units = 3")
         before = datetime.now(UTC)
         _ = run({})
@@ -136,7 +139,8 @@ def test_delayed_capture_retries_one_slot_and_manual_reads_stay_distinct(
             # No column selection or filter. An empty reply still replaces
             # the old capture, but not either of the two manual observations.
             fake.run("delete from balances")
-            _ = run(retry)
+            instance.add_run_tags(root, {AUTO_RETRY_RUN_ID_TAG: EMPTY_RETRY})
+            _ = run(retry, EMPTY_RETRY)
     raw = "raw_" + source.name.replace(".", "_")
     rows = source_rows(
         tmp_path,
@@ -181,13 +185,85 @@ def test_manual_read_keeps_one_capture_after_a_failure_after_commit(
             ROOT_RUN_ID_TAG: manual.run_id,
             RETRY_NUMBER_TAG: "1",
         }
-        assert job.execute_in_process(instance=instance, tags=retry).success
+        instance.add_run_tags(manual.run_id, {AUTO_RETRY_RUN_ID_TAG: AUTOMATIC})
+        assert job.execute_in_process(
+            instance=instance, tags=retry, run_id=AUTOMATIC
+        ).success
 
     assert source_rows(
         tmp_path,
         source.name,
         "select _snapshot_at, units from raw_bigquery_goodday.balances",
     ) == [(claims[0], 3)]
+
+
+@pytest.mark.parametrize("on_schedule", [True, False])
+def test_retry_of_a_run_that_never_started_and_manual_replays(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, on_schedule: bool
+) -> None:
+    fake = bq.FakeBigQuery(tmp_path).install(monkeypatch)
+    fake.run("create table balances (units integer)", "insert into balances values (1)")
+    for key, value in bq.environment(tmp_path).items():
+        monkeypatch.setenv(key, value)
+    source = bq.goodday(replace(bq.CONNECTION, tables={"balances": SqlSnapshot(True)}))
+    plan = Plan(None, "store_load", Refresh("daily"), table_schedules={})
+    job = capture_by_day(ZONE, source, plan).resolve_job_def(JOB)
+    original = scheduled(MIDNIGHT) if on_schedule else {}
+    with dg.instance_for_test() as instance:
+        _ = instance.add_run(
+            dg.DagsterRun(
+                job_name=JOB,
+                run_id="timeout",
+                status=dg.DagsterRunStatus.FAILURE,
+                tags={**original, AUTO_RETRY_RUN_ID_TAG: AUTOMATIC},
+            )
+        )
+        retry = {
+            **original,
+            ROOT_RUN_ID_TAG: "timeout",
+            PARENT_RUN_ID_TAG: "timeout",
+            RETRY_NUMBER_TAG: "1",
+        }
+        before = datetime.now(UTC)
+        assert job.execute_in_process(
+            instance=instance, tags=retry, run_id=AUTOMATIC
+        ).success
+        # Even copied retry tags cannot turn a manual replay into an automatic one.
+        for units in (2, 3):
+            fake.run(f"update balances set units = {units}")
+            assert job.execute_in_process(
+                instance=instance, tags={**retry, PARENT_RUN_ID_TAG: AUTOMATIC}
+            ).success
+    rows = source_rows(
+        tmp_path,
+        source.name,
+        "select _snapshot_at, units from raw_bigquery_goodday.balances order by 1",
+    )
+    assert [row[1] for row in rows] == [1, 2, 3]
+    assert (rows[0][0] == MIDNIGHT) == on_schedule
+    for stamp, _ in rows[1 if on_schedule else 0 :]:
+        assert isinstance(stamp, datetime) and stamp >= before
+
+
+def test_a_mixed_snapshot_run_keeps_the_retained_tables_schedule(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = bq.FakeBigQuery(tmp_path).install(monkeypatch)
+    fake.run("create table balances (units integer)", "insert into balances values (1)")
+    for key, value in bq.environment(tmp_path).items():
+        monkeypatch.setenv(key, value)
+    tables = {"balances": SqlSnapshot(True), "inventory_by_item": SqlSnapshot()}
+    source = bq.goodday(replace(bq.CONNECTION, tables=tables))
+    job = capture_by_day(
+        ZONE, source, Plan(None, JOB, Refresh("daily"))
+    ).resolve_job_def(JOB)
+    with dg.instance_for_test() as instance:
+        assert job.execute_in_process(
+            instance=instance, tags=scheduled(MIDNIGHT)
+        ).success
+    assert source_rows(
+        tmp_path, source.name, "select _snapshot_at from raw_bigquery_goodday.balances"
+    ) == [(MIDNIGHT,)]
 
 
 def test_a_manual_retry_replaces_the_recovered_pending_package(
