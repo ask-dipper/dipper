@@ -2,13 +2,12 @@
 // (concept/apps.md#bars-and-heatmaps), an address drawn as a picture or a link
 // (concept/apps.md#images-and-links), and text cut or wrapped at its column's width
 // (concept/apps.md#column-widths-and-wrapping).
-import type { Column, DatasetResult } from "@dipper/core/browser";
+import { valueRoom, type Column, type DatasetResult } from "@dipper/core/browser";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { TableCell } from "../../vendor/shadcn/table.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import type { Display } from "./table-display.ts";
 import { paintColor, type Bar, type Paint } from "./table-paint.ts";
-import { valueRoom } from "./table-widths.ts";
 
 interface PaintedCellProps {
   readonly paint: Paint;

@@ -4,11 +4,13 @@ import {
   formatsOf,
   numberFormatOf,
   styleOf,
+  table,
   withLabels,
   type Column,
   type DataComponent,
 } from "@dipper/contracts";
 import type { Drawn } from "./check-result.ts";
+import { cutHeading } from "./heading-fit.ts";
 
 interface Display {
   readonly component: DataComponent;
@@ -25,14 +27,20 @@ function suggestedUnit(name: string): string | undefined {
   return undefined;
 }
 
-function checkColumn(component: DataComponent, column: Column, warnings: string[]): void {
+function checkLabel(component: DataComponent, column: Column, warnings: string[]): void {
   const label = columnLabel(column);
+  if (table.is(component)) {
+    const warning = cutHeading(component.cells, column.name, label);
+    if (warning !== undefined) {
+      warnings.push(warning);
+    }
+  }
   if (/^[\w.]+_[\w.]+$/u.test(label)) {
     warnings.push(`${column.name}: replace the raw label “${label}” with a readable title.`);
   }
-  if (column.type !== "number") {
-    return;
-  }
+}
+
+function checkNumber(component: DataComponent, column: Column, warnings: string[]): void {
   const set = numberFormatOf(formatsOf(component), column.name);
   const unit = suggestedUnit(column.name);
   if (unit !== undefined && set?.style === undefined && column.format === undefined) {
@@ -107,10 +115,11 @@ export function checkPresentation(rows: Drawn[], displays: ReadonlyMap<string, D
       columns.filter((c) => names.has(c.name)),
       "labels" in component ? component.labels : undefined,
     );
-    const warnings: string[] = [];
+    const warnings = [...(row.warnings ?? [])];
     for (const column of shown) {
-      checkColumn(component, column, warnings);
+      checkLabel(component, column, warnings);
       if (column.type === "number") {
+        checkNumber(component, column, warnings);
         compareFormats(component, column, seen, warnings);
       }
     }
