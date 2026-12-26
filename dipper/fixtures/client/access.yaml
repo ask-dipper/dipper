@@ -9,7 +9,7 @@ people:
     role: developer
     support: true
     groups: [finance, marketing]
-    scopes: [pii, lake]
+    scopes: [pii, warehouse]
 # A group is a team: an app or a hub is shared with groups.
 groups:
   finance: Margins and COGS

@@ -88,7 +88,7 @@ function ModeChoice(): ReactNode {
   );
 }
 
-/** The pages the menu opens. Data is there only for the developers and admins who may open it. */
+/** The pages the menu opens. Data is there only for those who may open it. */
 function Pages({ session }: { session: Session }): ReactNode {
   return (
     <>

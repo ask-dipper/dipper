@@ -152,7 +152,7 @@ export type WarehouseDataset = Static<typeof WarehouseDataset>;
 export const HIDDEN = "[hidden]";
 
 /** What a step's code reads as to people who may only see what an analysis returned. */
-export const HIDDEN_CODE = "-- Only developers see this step's code.";
+export const HIDDEN_CODE = "-- Only people who can query the warehouse see this step's code.";
 
 /** A dataset Cube doesn't answer: SQL or Python over the datasets declared above it, or an analysis's own SELECT, which reads none of them. */
 export type DerivedDataset = SqlDataset | FunctionDataset | PythonDataset | WarehouseDataset;

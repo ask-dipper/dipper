@@ -3,7 +3,7 @@
 // any command reaches.
 import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
-import { hasRole, type Person, type Role } from "../access/access.ts";
+import { hasRole, readsWarehouse, type Person, type Role } from "../access/access.ts";
 import { CommandError, type ErrorCode } from "../errors.ts";
 import { describeErrors, describeKeys } from "../schema/describe.ts";
 import type { CallContext, McpProfile } from "./caller.ts";
@@ -77,6 +77,11 @@ export interface CommandSpec<
   /** True for a command an admin may run whatever their role (concept/access.md#roles). */
   readonly orAdmin?: true;
   /**
+   * True for a command someone with the warehouse scope may run whatever their role
+   * (concept/access.md#warehouse-access).
+   */
+  readonly orWarehouse?: true;
+  /**
    * True for a write that changes only a draft, of an app, a hub, or a new metric, which the
    * person reviews before publishing, so the in-app agent runs it without asking (concept/agent-runtime.md, "Writes go
    * to drafts").
@@ -133,17 +138,18 @@ export function failure(code: ErrorCode, message: string): Failure {
 }
 
 /** What decides who may run a command. */
-type Gate = Pick<Command, "role" | "support" | "admin" | "orSupport" | "orAdmin">;
+type Gate = Pick<Command, "role" | "support" | "admin" | "orSupport" | "orAdmin" | "orWarehouse">;
 
 /**
- * Whether the person's role is high enough, or they are a support account or an admin and the
- * command lets those in.
+ * Whether the person's role is high enough, or they are a support account, an admin, or someone
+ * with the warehouse scope and the command lets those in.
  */
 function hasRoleFor(person: Person, command: Gate): boolean {
   return (
     hasRole(person, command.role) ||
     (command.orSupport === true && person.support) ||
-    (command.orAdmin === true && person.admin)
+    (command.orAdmin === true && person.admin) ||
+    (command.orWarehouse === true && readsWarehouse(person))
   );
 }
 
@@ -167,12 +173,14 @@ function whoRuns({
   role,
   orAdmin,
   orSupport,
-}: Pick<Gate, "role" | "orAdmin" | "orSupport"> & {
+  orWarehouse,
+}: Pick<Gate, "role" | "orAdmin" | "orSupport" | "orWarehouse"> & {
   readonly name: string;
 }): string {
   const others = [
     ...(orAdmin === true ? ["an admin"] : []),
     ...(orSupport === true ? ["Dipper's support account"] : []),
+    ...(orWarehouse === true ? ["the warehouse scope"] : []),
   ];
   const last = others.pop();
   const listed = others.map((each) => `, ${each}`).join("");

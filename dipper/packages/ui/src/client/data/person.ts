@@ -23,9 +23,20 @@ export function nameOf(name: string | undefined, email: string | null): string |
 export const isDeveloper = (session: Pick<Session, "role">): boolean =>
   session.role === "developer";
 
-/** Whether the person may open the Data page: cube.list is for developers and admins. */
-export const canBrowseData = (session: Pick<Session, "role" | "admin">): boolean =>
-  session.admin || isDeveloper(session);
+/**
+ * Whether the person may read the warehouse's own tables: developers, and whoever holds the
+ * warehouse scope, which the session lists with their groups.
+ */
+export const readsWarehouse = (session: Pick<Session, "role" | "groups">): boolean =>
+  isDeveloper(session) || session.groups.includes("warehouse");
+
+/** Whether the person may make an analysis: an editor who reads the warehouse. */
+export const makesAnalyses = (session: Pick<Session, "role" | "groups">): boolean =>
+  session.role !== null && session.role !== "viewer" && readsWarehouse(session);
+
+/** Whether the person may open the Data page, as cube.list says who may. */
+export const canBrowseData = (session: Pick<Session, "role" | "admin" | "groups">): boolean =>
+  session.admin || readsWarehouse(session);
 
 /** How many admins a sentence names before it counts the rest. */
 const NAMED = 3;

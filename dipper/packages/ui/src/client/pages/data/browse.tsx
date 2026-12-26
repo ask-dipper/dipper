@@ -163,7 +163,7 @@ interface BrowseProps extends Asked {
   readonly joined: readonly Joined[];
   /** Whether the icon opens the icons to pick another. */
   readonly changesIcons: boolean;
-  /** Whether the layers row is shown (developer role), enabling the Lineage tab. */
+  /** Whether the layers row is shown (whoever reads the warehouse), enabling the Lineage tab. */
   readonly layers: boolean;
   /** Told the cube's new icon once it is saved. */
   readonly onIcon: (icon: string) => void;
@@ -274,7 +274,7 @@ export function Browse(props: BrowseProps): ReactNode {
           drafts={props.drafts}
           viewer={props.viewer}
           refresh={props.refresh}
-          api={layers ? api : undefined}
+          api={changesIcons ? api : undefined}
         />
       }
       badge={<DraftCount rows={drafting.rows} />}

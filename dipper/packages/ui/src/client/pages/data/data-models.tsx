@@ -1,5 +1,5 @@
 // The Data page's Models and Staging layers (concept/interface.md, "Data page"), at /data/models
-// and /data/staging, for developers: the dbt models beneath the cubes. Models holds the client's
+// and /data/staging, for whoever reads the warehouse: the dbt models beneath the cubes. Models holds the client's
 // marts; Staging holds its staging and intermediate models and the tables Dipper Connectors cleans for
 // each source. The client's own models come from its dbt project and the cleaned tables from
 // Dipper Connectors' published list, so the page reads files and reads the warehouse only for Rows. A
@@ -158,6 +158,8 @@ interface ModelsPageProps {
   readonly layer?: ModelLayer;
   /** The model in the address. Without one, the page opens on the layer's first model. */
   readonly model?: string | undefined;
+  /** Whether the person changes the models, and so sees their drafts and the cleanup. */
+  readonly builds?: boolean;
   readonly api?: ModelsApi;
 }
 
@@ -171,12 +173,11 @@ export function ModelsPage(props: ModelsPageProps): ReactNode {
 }
 
 function Layer(props: ModelsPageProps): ReactNode {
-  const { layer = "models", model: named, api = dipperApi } = props;
+  const { layer = "models", model: named, builds = true, api = dipperApi } = props;
   const says = SAYS[layer];
   usePageTitle("Data");
   const around = useAround(api);
-  // Only developers read the layer, and only they may publish a model.
-  const drafts = useKeptDrafts(api, ["dbt"]);
+  const drafts = useKeptDrafts(api, builds ? ["dbt"] : []);
   const [toast, notify] = useToast();
   if (around.state === "loading") {
     return <LayerLoading layer={layer} />;
@@ -192,7 +193,9 @@ function Layer(props: ModelsPageProps): ReactNode {
     <>
       <LayerOf
         layer={layer}
-        action={layer === "models" ? <ModelCleanup api={api} notify={notify} /> : undefined}
+        action={
+          layer === "models" && builds ? <ModelCleanup api={api} notify={notify} /> : undefined
+        }
         all={around.value.listed.filter((each) => each.layer === layer)}
         named={named}
         none={says.none}

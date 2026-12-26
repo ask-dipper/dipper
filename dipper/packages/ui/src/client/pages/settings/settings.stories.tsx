@@ -196,7 +196,7 @@ export const ProfileLong: Story = {
     const session = sampleSession({
       current: "alexandra.konstantinopoulou-whitfield@acme-international-holdings.com",
       name: "Alexandra Konstantinopoulou-Whitfield de la Fuente y Montenegro",
-      groups: ["everyone", "marketing", "finance", "pii", "lake", "wholesale", "retail-ops"],
+      groups: ["everyone", "marketing", "finance", "pii", "warehouse", "wholesale", "retail-ops"],
       admins: ["maya@acme.com", "li@acme.com", "jordan@acme.com", "priya@acme.com"],
     });
     return { session, api: apiFor(session) };

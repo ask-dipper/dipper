@@ -15,17 +15,19 @@ it("puts a person in a group everywhere the page says so, with the group's scope
 });
 
 it("gives a scope to a group, and so to its people", () => {
-  const access = holds({ kind: "scope", name: "lake", groups: ["marketing"] }, true)(ACCESS);
-  expect(access.groups[1]?.scopes).toEqual(["lake"]);
+  const access = holds({ kind: "scope", name: "warehouse", groups: ["marketing"] }, true)(ACCESS);
+  expect(access.groups[1]?.scopes).toEqual(["warehouse"]);
   expect(access.scopes[1]?.groups).toEqual(["marketing"]);
-  expect(access.people[1]?.groupScopes).toEqual(["lake"]);
+  expect(access.people[1]?.groupScopes).toEqual(["warehouse"]);
 });
 
 it("changes only what it names", () => {
   const access = people(["sam@acme.com"], { role: "editor" })(ACCESS);
   expect(access.people.map(({ role }) => role)).toEqual(["editor", "editor", "developer"]);
-  expect(describes({ kind: "scope", name: "lake" }, "Raw rows")(ACCESS).scopes[1]).toMatchObject({
-    name: "lake",
+  expect(
+    describes({ kind: "scope", name: "warehouse" }, "Raw rows")(ACCESS).scopes[1],
+  ).toMatchObject({
+    name: "warehouse",
     description: "Raw rows",
   });
 });

@@ -58,8 +58,8 @@ Admins control who can sign in and what they can see under **Workspace**:
   themselves.
 - **Groups and scopes:** Create groups (such as `finance` or `marketing`) with
   **Add group** and attach scopes that everyone in the group inherits. Create
-  custom sensitive-data scopes with **Add scope**; the built-in `pii` and `lake`
-  scopes can have their descriptions edited, though they can’t be renamed or
+  custom sensitive-data scopes with **Add scope**; the built-in `pii`
+  and `warehouse` scopes can have their descriptions edited, though they can’t be renamed or
   removed.
 - **Rename or remove safely:** Open the **…** menu beside any custom group or
   scope and choose **Rename…** or **Remove…**. Renaming updates every file that

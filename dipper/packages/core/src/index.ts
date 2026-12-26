@@ -11,7 +11,14 @@ export { maskContacts } from "./privacy/mask.ts";
 export { type Command, type Context } from "./command.ts";
 export { failure, mayRun, resultOf, type Envelope } from "./calls/command.ts";
 export { type McpProfile, type Surface } from "./calls/caller.ts";
-export { builds, parseAccess, policyNamesOf, type Access, type Person } from "./access/access.ts";
+export {
+  builds,
+  parseAccess,
+  policyNamesOf,
+  WAREHOUSE,
+  type Access,
+  type Person,
+} from "./access/access.ts";
 export type { Session } from "./access/result.ts";
 export { agentGuidesFor } from "./guide/agent.ts";
 export { guidePages, type GuidePage } from "./guide/pages.ts";

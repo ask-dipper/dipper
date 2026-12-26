@@ -1,4 +1,4 @@
-// The row above the Data page's card, for developers: the layers of the client's data, from the
+// The row above the Data page's card, for whoever reads the warehouse: the layers of the client's data, from the
 // cubes everyone asks questions of, down to the dbt marts beneath them, the staging tables those
 // read, and the raw tables the loads wrote.
 import {
@@ -173,7 +173,7 @@ function LayerTabs({
       </nav>
       {action === undefined ? (
         <p className="ml-auto text-caption text-fg-3">
-          Only developers see models, staging, and raw tables
+          Only developers and people with the warehouse scope see models, staging, and raw tables
         </p>
       ) : (
         <div className="ml-auto">{action}</div>
@@ -183,7 +183,7 @@ function LayerTabs({
 }
 
 interface DataFrameProps {
-  /** The layer on screen. Without one there is no row: an admin who isn't a developer sees cubes only. */
+  /** The layer on screen. Without one there is no row: an admin who can't read the warehouse sees cubes only. */
   readonly layer?: Layer | undefined;
   readonly action?: ReactNode;
   readonly children: ReactNode;
@@ -223,7 +223,7 @@ export function LayerLine({ layer, action, children }: DataFrameProps): ReactNod
 }
 
 interface LayerOfProps<T> {
-  /** The layer on screen. Without one there is no layers row (for admins who aren't developers). */
+  /** The layer on screen. Without one there is no layers row (for admins who can't read the warehouse). */
   readonly layer?: Layer | undefined;
   readonly action?: ReactNode;
   /** Everything the layer holds, in the order its picker lists them. */

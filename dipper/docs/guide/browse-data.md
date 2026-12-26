@@ -14,9 +14,11 @@ dashboards.
 
 **Who can do this:** Developers see every layer (**Cubes**, **Models**,
 **Staging**, **Raw tables**) plus **Lineage**, and can pick cube icons and
-review drafts here. Workspace admins who aren’t developers can also open
-**Data** from the account menu, where they see **Cubes** and cube-access drafts
-only. Viewers and editors don’t see the Data page.
+review drafts here. People with the
+[warehouse scope](access.md#let-an-analyst-query-the-warehouse) see the same
+layers and can’t change anything. Other workspace admins can also open **Data**
+from the account menu, where they see **Cubes** and cube-access drafts only.
+Nobody else sees the Data page.
 
 ## Browse a cube’s rows and columns
 
@@ -39,13 +41,13 @@ one — that saves immediately.
 
 ## Inspect models, staging and raw tables
 
-Developers see a layer bar above the table to step beneath the cubes:
+Developers and people with the warehouse scope see a layer bar above the table to step beneath the cubes:
 
 - **Models:** Your workspace’s [reporting tables](shape-tables.md). Switch
   between **columns**, **rows** (first 50 warehouse rows), **SQL** and
   **lineage**. Below the title, **Built from** and **Used by** chips jump
   directly to upstream tables or downstream cubes. If a removed model still has
-  a leftover table, **Clean up removed model…** appears here too.
+  a leftover table, **Clean up removed model…** appears here too, for developers.
 - **Staging:** Your staging and intermediate models plus the cleaned tables
   Dipper Connectors provides for each connected source.
 - **Raw tables:** The exact rows a source load wrote before any cleaning. Switch
