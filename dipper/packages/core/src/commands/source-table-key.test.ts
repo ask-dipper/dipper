@@ -1,6 +1,6 @@
 // A developer checks a table's merge key before its first load: which job starts, with what, and what
 // is refused before anything reads the source.
-import { writeFile } from "node:fs/promises";
+import { copyFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, vi } from "bun:test";
 import type { Context } from "../command.ts";
@@ -9,7 +9,7 @@ import { startFakeDagster } from "../dagster/fake.ts";
 import type { Lookups } from "../loads/lookups.ts";
 import { runCommand } from "../registry.ts";
 import { matching } from "../test/matching.ts";
-import { setUp } from "../test/sources.ts";
+import { contractWithSelection, setUp } from "../test/sources.ts";
 
 const YAML = `version: 1
 sources:
@@ -33,9 +33,9 @@ const ASK = {
   to: "2026-11-03",
 };
 
-async function setup(parts: Partial<Context> = {}) {
+async function setup(parts: Partial<Context> = {}, yaml = YAML) {
   const base = await setUp();
-  await writeFile(join(base.repoDir, "client.yaml"), YAML);
+  await writeFile(join(base.repoDir, "client.yaml"), yaml);
   const start = vi.fn<Lookups["start"]>().mockResolvedValue({ id: "check-1", status: "queued" });
   const lookups: Lookups = { start, read: vi.fn<Lookups["read"]>() };
   return { start, context: { ...base.context, lookups, ...parts } };
@@ -67,6 +67,22 @@ test("It starts the source's own job as the person, for a table client.yaml does
       { "dipper/started-by": "omar@acme.com", "dipper/surface": "web" },
     ],
   ]);
+});
+
+test("The key counts describe only the configured row filter, not a future windowed merge.", async () => {
+  const yaml = YAML.replace("keep_history: false", "row_filter: { column: kind, equals: stock }");
+  const { context, start } = await setup({}, yaml);
+  if (context.sources === undefined) {
+    throw new Error("Missing fixture contract");
+  }
+  const input = { ...ASK, table: "orders" };
+  expect(await runCommand("source.table.key.check", input, context)).toMatchObject({ ok: false });
+  expect(start).not.toHaveBeenCalled();
+  await copyFile(await contractWithSelection(), context.sources.contract);
+  expect(await runCommand("source.table.key.check", input, context)).toMatchObject({
+    ok: true,
+    result: { next: matching(/row_filter.*unfiltered/u) },
+  });
 });
 
 test.each<[string, object, string, RegExp]>([

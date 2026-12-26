@@ -12,8 +12,8 @@ Each read is a SQL query over one table, through dlt's built-in
 `sql_database` source and the `sqlalchemy-bigquery` driver, in `kit.sql`,
 which the [Snowflake source](snowflake.md) shares. dlt reflects the
 table's column types and streams the result in chunks of 1,000 rows. Tests use
-a SQLite stand-in for BigQuery and DuckDB for the destination. Custom SQL and
-column selection are not supported.
+a SQLite stand-in for BigQuery and DuckDB for the destination. Snapshots can [select columns and rows](../sql-keys.md#select-a-snapshot).
+Custom SQL is not supported.
 
 ## Connections
 
@@ -35,7 +35,8 @@ read with one service account. Each table is one of two kinds:
   complete key listing. If the table really is empty at the source,
   [confirm it](../confirm-an-empty-table.md) with `source_table_empty`. A row access
   policy can also return no rows without an error, so check the key's access first.
-- **Snapshot**: it names nothing. Every load reads the whole table and
+- **Snapshot**: no window or merge key. Every load reads the full selection
+  (`columns` and `row_filter`, both optional; by default the whole table) and
   replaces it. With `keep_history: true`, every load instead adds its rows
   as one more read, stamped with `_snapshot_at`, the end of the load's
   window (the run's start in the reference consumer). The table merges on

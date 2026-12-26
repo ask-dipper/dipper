@@ -31,14 +31,17 @@ function openParents(doc: Document, path: readonly string[]): void {
 }
 
 /**
- * The block as a YAML node, its dates and times in double quotes, as client.yaml writes them, so
- * YAML readers take them as text rather than as timestamps of their own.
+ * Quote dates and YAML 1.1 booleans so the Connectors reader gets the original
+ * text, including column names and exact-match values like "on".
  */
 export function quoted(doc: Document, block: unknown): Node {
   const node = doc.createNode(block, WRITTEN_OUT);
   visit(node, {
     Scalar(_key, scalar) {
-      if (typeof scalar.value === "string" && /^\d{4}-\d{2}-\d{2}/u.test(scalar.value)) {
+      if (
+        typeof scalar.value === "string" &&
+        /^(?:\d{4}-\d{2}-\d{2}|(?:yes|no|on|off)$)/iu.test(scalar.value)
+      ) {
         scalar.type = Scalar.QUOTE_DOUBLE;
       }
     },

@@ -4096,8 +4096,14 @@
         "window_column",
         "primary_key",
         "prune_deletes",
+        "columns",
+        "row_filter",
         "keep_history",
         "schedule"
+      ],
+      "sources.bigquery.<connection>.tables.<table>.row_filter": [
+        "column",
+        "equals"
       ],
       "sources.bigquery.<connection>.tables.<table>.schedule": [
         "refresh",
@@ -4639,7 +4645,13 @@
         "window_column",
         "primary_key",
         "prune_deletes",
+        "columns",
+        "row_filter",
         "keep_history"
+      ],
+      "sources.snowflake.<connection>.tables.<table>.row_filter": [
+        "column",
+        "equals"
       ],
       "sources.squarespace": [
         "history_start",
@@ -4999,6 +5011,7 @@
                 },
                 "primary_key": {
                   "type": "array",
+                  "uniqueItems": true,
                   "minItems": 1,
                   "items": {
                     "type": "string",
@@ -5009,6 +5022,37 @@
                 "prune_deletes": {
                   "type": "boolean",
                   "description": "Read every key of a windowed table to remove rows deleted at the source (default true). Turn it off for a table too large to list in full; deleted rows then stay in raw."
+                },
+                "columns": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                  },
+                  "description": "Snapshot only: load just these top-level column names. Omit for all."
+                },
+                "row_filter": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "column": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                      "description": "A top-level text column."
+                    },
+                    "equals": {
+                      "type": "string",
+                      "pattern": "\\S",
+                      "description": "The exact text to match, not SQL."
+                    }
+                  },
+                  "required": [
+                    "column",
+                    "equals"
+                  ],
+                  "description": "Snapshot only: {column, equals} keeps rows matching one text value. The column need not be in columns. Use non-secret text: settings are committed."
                 },
                 "keep_history": {
                   "type": "boolean",
@@ -5170,8 +5214,24 @@
               "not": {
                 "type": "object",
                 "required": [
-                  "window_column",
-                  "keep_history"
+                  "window_column"
+                ],
+                "anyOf": [
+                  {
+                    "required": [
+                      "keep_history"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "columns"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "row_filter"
+                    ]
+                  }
                 ]
               },
               "allOf": [
@@ -8465,6 +8525,7 @@
                 },
                 "primary_key": {
                   "type": "array",
+                  "uniqueItems": true,
                   "minItems": 1,
                   "items": {
                     "type": "string",
@@ -8475,6 +8536,37 @@
                 "prune_deletes": {
                   "type": "boolean",
                   "description": "Read every key of a windowed table to remove rows deleted at the source (default true). Turn it off for a table too large to list in full; deleted rows then stay in raw."
+                },
+                "columns": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                  },
+                  "description": "Snapshot only: load just these top-level column names. Omit for all."
+                },
+                "row_filter": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "column": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                      "description": "A top-level text column."
+                    },
+                    "equals": {
+                      "type": "string",
+                      "pattern": "\\S",
+                      "description": "The exact text to match, not SQL."
+                    }
+                  },
+                  "required": [
+                    "column",
+                    "equals"
+                  ],
+                  "description": "Snapshot only: {column, equals} keeps rows matching one text value. The column need not be in columns. Use non-secret text: settings are committed."
                 },
                 "keep_history": {
                   "type": "boolean",
@@ -8495,8 +8587,24 @@
               "not": {
                 "type": "object",
                 "required": [
-                  "window_column",
-                  "keep_history"
+                  "window_column"
+                ],
+                "anyOf": [
+                  {
+                    "required": [
+                      "keep_history"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "columns"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "row_filter"
+                    ]
+                  }
                 ]
               }
             },
