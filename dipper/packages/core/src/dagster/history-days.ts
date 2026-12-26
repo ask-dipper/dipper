@@ -20,38 +20,48 @@ export function partitionRangeOf(
 /** The days one table is loaded for, as spans of keys. */
 export type LoadedSpans = readonly { readonly startKey: string; readonly endKey: string }[];
 
-/** A span of days by their places among the keys, both ends included. */
-interface Places {
-  from: number;
-  to: number;
-}
-
 /** The most spans of missing days load.history lists. */
 const MOST_MISSING = 20;
 
-const within = (spans: LoadedSpans, day: string): boolean =>
-  spans.some(({ startKey, endKey }) => startKey <= day && day <= endKey);
+/** Find the first matching key in the ordered list, then visit only the keys in the span. */
+export function* placesIn(keys: readonly string[], first: string, last: string): Generator<number> {
+  let low = 0;
+  let high = keys.length;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if ((keys[mid] ?? "") < first) {
+      low = mid + 1;
+    } else {
+      high = mid;
+    }
+  }
+  for (let at = low; at < keys.length; at += 1) {
+    const key = keys[at];
+    if (key === undefined || key > last) {
+      break;
+    }
+    yield at;
+  }
+}
 
 /**
  * Whether each day is loaded: whether every table has it. A table's spans may reach past the
  * keys, as when the load's first day moved later.
  */
 export function loadedDays(keys: readonly string[], tables: readonly LoadedSpans[]): boolean[] {
-  return keys.map((day) => tables.length > 0 && tables.every((spans) => within(spans, day)));
-}
-
-/** The runs of consecutive places, oldest first. */
-function spansOf(places: readonly number[]): Places[] {
-  const spans: Places[] = [];
-  for (const at of places) {
-    const last = spans.at(-1);
-    if (last?.to === at - 1) {
-      last.to = at;
-    } else {
-      spans.push({ from: at, to: at });
+  // Only advance a day if every earlier table covered it. An overlap within
+  // one table cannot count twice or make up for a missing day in another.
+  const covered = new Uint32Array(keys.length);
+  for (const [table, spans] of tables.entries()) {
+    for (const { startKey, endKey } of spans) {
+      for (const at of placesIn(keys, startKey, endKey)) {
+        if (covered[at] === table) {
+          covered[at] = table + 1;
+        }
+      }
     }
   }
-  return spans;
+  return keys.map((_, at) => tables.length > 0 && covered[at] === tables.length);
 }
 
 /** The load's days as load.history gives them. */
@@ -60,16 +70,29 @@ export function daysOf(
   loaded: readonly boolean[],
   perRun: number,
 ): NonNullable<LoadHistory["days"]> {
-  const missing = loaded.flatMap((each, at) => (each ? [] : [at]));
+  const missing: { from: string; to: string }[] = [];
+  let gap: { from: string; to: string } | undefined;
+  let missingDays = 0;
+  for (const [at, key] of keys.entries()) {
+    if (loaded[at] === true) {
+      gap = undefined;
+      continue;
+    }
+    missingDays += 1;
+    if (gap !== undefined) {
+      gap.to = key;
+    } else if (missing.length < MOST_MISSING) {
+      gap = { from: key, to: key };
+      missing.push(gap);
+    }
+  }
   return {
     first: keys[0] ?? "",
     last: keys.at(-1) ?? "",
     perRun,
-    loaded: keys.length - missing.length,
-    missingDays: missing.length,
-    missing: spansOf(missing)
-      .slice(0, MOST_MISSING)
-      .map(({ from, to }) => ({ from: keys[from] ?? "", to: keys[to] ?? "" })),
+    loaded: keys.length - missingDays,
+    missingDays,
+    missing,
   };
 }
 
@@ -78,10 +101,18 @@ export function daysOf(
  * consecutive days, as a backfill policy splits them.
  */
 export function runsFor(places: readonly number[], perRun: number): number {
-  return spansOf(places).reduce(
-    (runs, { from, to }) => runs + historyRunsFor(to - from + 1, perRun),
-    0,
-  );
+  let runs = 0;
+  let consecutive = 0;
+  let previous: number | undefined;
+  for (const at of places) {
+    if (previous !== undefined && at !== previous + 1) {
+      runs += historyRunsFor(consecutive, perRun);
+      consecutive = 0;
+    }
+    consecutive += 1;
+    previous = at;
+  }
+  return runs + historyRunsFor(consecutive, perRun);
 }
 
 /** What a history load asks for: its first and last days, and whether to load loaded days again. */
@@ -120,7 +151,11 @@ export function chosenDays(
     throw new CommandError("invalid_input", `from, ${from}, is after to, ${to}.`);
   }
   const [start, end] = [placeOf(keys, from, load), placeOf(keys, to, load)];
-  const asked = keys.slice(start, end + 1).map((_key, at) => start + at);
-  const places = reload ? asked : asked.filter((at) => loaded[at] !== true);
-  return { places, alreadyLoaded: asked.length - places.length };
+  const places: number[] = [];
+  for (let at = start; at <= end; at += 1) {
+    if (reload || loaded[at] !== true) {
+      places.push(at);
+    }
+  }
+  return { places, alreadyLoaded: end - start + 1 - places.length };
 }

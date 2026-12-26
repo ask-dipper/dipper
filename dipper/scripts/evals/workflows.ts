@@ -16,6 +16,7 @@ export function historyFixture(): {
     throw new Error("No external operations in experiments");
   }
   const histories: NonNullable<Context["histories"]> = {
+    plan: async (name, signal) => histories.read(name, signal),
     async read(name) {
       if (name !== load) {
         return forbidden();

@@ -39,11 +39,24 @@ x-code-location: &code-location
     permissions: {condition: service_completed_successfully}
     postgres: {condition: service_healthy}
   healthcheck:
-    test: ["CMD", "dagster", "api", "grpc-health-check", "-p", "4000"]
+    # The same health RPC as dagster api grpc-health-check, without importing Dagster.
+    test:
+      - CMD
+      - python
+      - -c
+      - |
+        import grpc
+        from grpc_health.v1 import health_pb2, health_pb2_grpc
+
+        with grpc.insecure_channel("localhost:4000") as channel:
+            request = health_pb2.HealthCheckRequest(service="DagsterApi")
+            reply = health_pb2_grpc.HealthStub(channel).Check(request, timeout=5)
+            raise SystemExit(reply.status != health_pb2.HealthCheckResponse.SERVING)
     interval: 60s
     timeout: 10s
     retries: 3
-    start_period: 30s
+    # Keep probing promptly when loading definitions takes over 30 seconds.
+    start_period: 90s
     start_interval: 1s
 
 # A package's offline check image (scripts/platform <target> check): the
@@ -65,7 +78,7 @@ x-control: &control
   build:
     <<: *python-build
     args: {PROJECT_DIR: deploy/dagster}
-  environment:
+  environment: &control-environment
     <<: *python-environment
     ANALYTICS_NETWORK: ${ANALYTICS_PROJECT:?Set project name}_network
   group_add: ["${DOCKER_SOCKET_GID:-0}"]
@@ -95,18 +108,19 @@ services:
   postgres:
     <<: *service
     image: *postgres-image
+    # This database holds Dagster metadata. Leave room for runs and the OS file cache.
+    command: ["postgres", "-c", "shared_buffers=64MB"]
     environment:
       POSTGRES_USER: dagster
       POSTGRES_DB: dagster
       POSTGRES_PASSWORD: ${DAGSTER_POSTGRES_PASSWORD:?Set metadata password}
     volumes: [postgres:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U dagster -d dagster"]
+      # TCP skips the temporary socket-only server that runs init scripts.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "dagster", "-d", "dagster"]
       interval: 30s
       timeout: 5s
       retries: 3
-      # Probe every second only until the first pass, for up to start_period, then use the
-      # normal interval.
       start_period: 60s
       start_interval: 1s
 
@@ -121,10 +135,13 @@ services:
     build:
       <<: *python-build
       args: {PROJECT_DIR: packages/ingestion}
-    command: ["dagster", "code-server", "start", "-h", "0.0.0.0", "-p", "4000", "-m", "analytics_ingestion.definitions"]
+    command: ["serve-location", "analytics_ingestion.definitions"]
     environment:
       <<: *python-environment
       DAGSTER_CURRENT_IMAGE: ${INGESTION_IMAGE:-analytics-ingestion:local}
+      # dlt buffers each open table separately during extraction and normalization.
+      # Flush sooner on wide, multi-table history loads without rotating files.
+      DATA_WRITER__BUFFER_MAX_ITEMS: "500"
     volumes:
       - *client-config
       - ingestion-state:/var/lib/analytics/ingestion
@@ -150,7 +167,7 @@ services:
       args: {TOOLKIT_VERSION: local}
       additional_contexts:
         "analytics-transformations:local": "service:transformations-toolkit"
-    command: ["dagster", "code-server", "start", "-h", "0.0.0.0", "-p", "4000", "-m", "analytics_transformations.definitions"]
+    command: ["serve-location", "analytics_transformations.definitions"]
     environment:
       <<: *python-environment
       DAGSTER_CURRENT_IMAGE: ${TRANSFORMATIONS_IMAGE:-analytics-client-transformations:local}
@@ -176,6 +193,10 @@ services:
 
   daemon:
     <<: *control
+    environment:
+      <<: *control-environment
+      # Looking for runs to retry reads and saves cursors even on an empty queue.
+      DAGSTER_EVENT_LOG_CONSUMER_DAEMON_INTERVAL_SECONDS: "15"
     command: ["dagster-daemon", "run", "-w", "/opt/dagster/workspace.yaml"]
     healthcheck:
       test: ["CMD", "dagster-daemon", "liveness-check"]

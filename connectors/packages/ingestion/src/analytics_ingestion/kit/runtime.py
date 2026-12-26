@@ -35,7 +35,6 @@ from dlt.destinations.impl.ducklake.configuration import DuckLakeCredentials
 from dlt.destinations.impl.motherduck.configuration import MotherDuckCredentials
 from dlt.pipeline.pipeline import Pipeline
 
-from analytics_ingestion.kit.ducklake_storage import BucketDestination, dlt_storage
 from analytics_ingestion.kit.progress import ProgressLog
 from analytics_ingestion.kit.source_encryption import KEY_PATH, read_file
 
@@ -111,6 +110,9 @@ def _duckdb_settings(root: Path) -> dict[str, object]:
     DuckLake connection is in memory, so it has no spill directory of its own."""
     return {
         "threads": cpus(),
+        # The 2 GiB run also holds Dagster, dlt, the catalog and allocations
+        # outside DuckDB's buffer manager. Spill large merges to leave room.
+        "memory_limit": "768MiB",
         "preserve_insertion_order": False,
         "temp_directory": str(root / "duckdb.tmp"),
     }
@@ -209,6 +211,9 @@ class DuckLake:
         string in connection errors, which runs log. libpq reads it from the
         process environment, so it is set for the whole process; a run
         process writes to one target, so it holds one catalog password."""
+        # The storage adapter loads native DuckDB. Only a run needs it.
+        from analytics_ingestion.kit.ducklake_storage import dlt_storage
+
         os.environ["PGPASSWORD"] = self.password()
         catalog = ConnectionStringCredentials(
             {
@@ -346,6 +351,10 @@ class Target:
                     **DUCKLAKE_INLINING,
                 }
                 if isinstance(self.warehouse.data_path, Bucket):
+                    from analytics_ingestion.kit.ducklake_storage import (
+                        BucketDestination,
+                    )
+
                     return BucketDestination(credentials=lake)
                 return dlt.destinations.ducklake(credentials=lake)
             case MotherDuck():

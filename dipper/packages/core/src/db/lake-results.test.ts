@@ -3,7 +3,7 @@
 // test in scripts/lake-reader.stack.test.ts runs it on a real one.
 import { createRequire } from "node:module";
 import { DuckDBInstance } from "@duckdb/node-api";
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, vi } from "bun:test";
 
 type Rows = Record<string, unknown>[];
 interface Driver {
@@ -96,6 +96,52 @@ const KEPT = { read: false };
 const READ = { read: true };
 
 describe("lakeDriverOn", () => {
+  it("releases rows after ten minutes without a cache hit or insertion", async () => {
+    const { run } = await lake();
+    vi.useFakeTimers();
+    try {
+      await run(TOTAL);
+      vi.advanceTimersByTime(9 * 60_000);
+      expect(await run(TOTAL)).toMatchObject(KEPT);
+      vi.advanceTimersByTime(2 * 60_000);
+      expect(await run(TOTAL)).toMatchObject(KEPT);
+      vi.advanceTimersByTime(10 * 60_000);
+      expect(await run(TOTAL)).toMatchObject(READ);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("starts fresh after a long backfill instead of replaying every snapshot", async () => {
+    const { run, connection } = await lake();
+    await run(TOTAL);
+    await connection.run(`
+      INSERT INTO ducklake.ducklake_snapshot SELECT i, now() FROM range(2, 1002) t(i);
+      INSERT INTO ducklake.ducklake_snapshot_changes
+        SELECT i, 'inserted_into_table:3' FROM range(2, 1002) t(i);
+    `);
+    expect(await run(TOTAL)).toMatchObject(READ);
+    expect(await run(TOTAL)).toMatchObject(KEPT);
+  });
+
+  it("doesn't keep a large text value just because it occupies one cell", async () => {
+    const { run } = await lake();
+    const sql = "SELECT repeat('x', 5000000) AS text FROM lake.marts.orders";
+    await run(TOTAL);
+    await run(sql);
+    expect((await run(sql)).read).toBe(true);
+    expect(await run(TOTAL)).toMatchObject(KEPT);
+  });
+
+  it("charges long SQL against the cache even for a single number", async () => {
+    const { run } = await lake();
+    await run(TOTAL);
+    for (let index = 0; index < 100; index += 1) {
+      await run(`${TOTAL} /* ${String(index)} ${"x".repeat(180_000)} */`);
+    }
+    expect(await run(TOTAL)).toMatchObject(READ);
+  });
+
   it("answers a repeated query without reading the lake until its table changes", async () => {
     const { commit, run } = await lake();
     expect(await run(TOTAL)).toEqual({ rows: [{ total: 10 }], read: true });

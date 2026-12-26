@@ -15,11 +15,6 @@ from analytics_client_config.ducklake_storage import (
     read_settings,
     storage_location,
 )
-from boto3 import client
-from boto3.exceptions import Boto3Error
-from boto3.s3.transfer import TransferConfig
-from botocore.config import Config
-from botocore.exceptions import BotoCoreError, ClientError
 
 from analytics_ingestion.backup.archive import relative_key
 
@@ -70,6 +65,9 @@ class Disk:
 
 @contextmanager
 def request(operation: str) -> Generator[None, None, None]:
+    from boto3.exceptions import Boto3Error
+    from botocore.exceptions import BotoCoreError, ClientError
+
     try:
         yield
     except (Boto3Error, BotoCoreError, ClientError, OSError):
@@ -81,6 +79,11 @@ def request(operation: str) -> Generator[None, None, None]:
 
 class Objects:
     def __init__(self, location: Bucket) -> None:
+        # Defining the backup schedule needs no S3 client in the code server.
+        from boto3 import client
+        from boto3.s3.transfer import TransferConfig
+        from botocore.config import Config
+
         settings = read_settings(location)
         self.transfer = TransferConfig(
             use_threads=False, preferred_transfer_client="classic"

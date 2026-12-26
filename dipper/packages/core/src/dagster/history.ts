@@ -19,6 +19,7 @@ import {
   daysOf,
   loadedDays,
   partitionRangeOf,
+  placesIn,
   runsFor,
   type LoadedSpans,
 } from "./history-days.ts";
@@ -55,7 +56,7 @@ const BACKFILL = `fragment Backfill on PartitionBackfill {
 }`;
 
 /** The job's tables, its days, and its newest history loads. */
-const HISTORY = `query History(
+const historyQuery = (fragment: string) => `query History(
   $pipeline: PipelineSelector!
   $repository: RepositorySelector!
   $set: String!
@@ -86,7 +87,12 @@ const HISTORY = `query History(
   }
 }
 
-${BACKFILL}`;
+${fragment}`;
+
+const HISTORY = historyQuery(BACKFILL);
+// Starting checks for a conflicting backfill. Fetching every run and its tags here
+// would repeat the most expensive part of listing history.
+const BEFORE_START = historyQuery("fragment Backfill on PartitionBackfill { id status }");
 
 const ONE = `query HistoryLoad($id: String!) {
   partitionBackfillOrError(backfillId: $id) {
@@ -172,7 +178,7 @@ const AssetNode = Type.Object({
   }),
 });
 
-const History = Type.Object({
+const HistoryDays = Type.Object({
   assetNodes: Type.Array(AssetNode),
   pipelineOrError: Type.Object({
     __typename: Type.String(),
@@ -183,9 +189,21 @@ const History = Type.Object({
       }),
     ),
   }),
+});
+
+const History = Type.Object({
+  ...HistoryDays.properties,
   partitionSetOrError: Type.Object({
     __typename: Type.String(),
     backfills: Type.Optional(Type.Array(Backfill)),
+  }),
+});
+
+const BeforeStart = Type.Object({
+  ...HistoryDays.properties,
+  partitionSetOrError: Type.Object({
+    __typename: Type.String(),
+    backfills: Type.Optional(Type.Array(Type.Pick(Backfill, ["id", "status"]))),
   }),
 });
 
@@ -224,29 +242,42 @@ const STATUSES: Readonly<Record<string, HistoryLoad["status"]>> = {
   FAILING: "failed",
 };
 
-/** The days a run of the history load loads, of the history load's days. */
-function daysOfRun(days: readonly string[], tags: Static<typeof Tags>): string[] {
+/** Visit only the requested days in this run's range. A backfill can skip loaded days. */
+function* daysOfRun(days: readonly string[], tags: Static<typeof Tags>) {
   const day = tagValue(tags, DAY_TAG);
   if (day !== undefined) {
-    return [day];
+    yield day;
+    return;
   }
   const range = partitionRangeOf(tags);
-  return range === undefined
-    ? []
-    : days.filter((each) => range.first <= each && each <= range.last);
+  if (range === undefined) {
+    return;
+  }
+  for (const at of placesIn(days, range.first, range.last)) {
+    yield days[at] ?? "";
+  }
 }
 
-/** How each day's newest run went, as Dagster names it. Dagster lists runs newest first. */
-function dayStatuses(days: readonly string[], runs: Backfill["runs"]): Map<string, string> {
-  const statuses = new Map<string, string>();
+/** Dagster lists runs newest first. Even a retry still in flight supersedes an older result. */
+function dayCounts(days: readonly string[], runs: Backfill["runs"]) {
+  const seen = new Set<string>();
+  const counts = { loaded: 0, failed: 0, canceled: 0 };
   for (const { status, tags } of runs) {
     for (const day of daysOfRun(days, tags)) {
-      if (!statuses.has(day)) {
-        statuses.set(day, status);
+      if (seen.has(day)) {
+        continue;
+      }
+      seen.add(day);
+      if (status === "SUCCESS") {
+        counts.loaded += 1;
+      } else if (status === "FAILURE") {
+        counts.failed += 1;
+      } else if (status === "CANCELED") {
+        counts.canceled += 1;
       }
     }
   }
-  return statuses;
+  return counts;
 }
 
 /** Stopping a history load also stops its runs, so the connection must allow both. */
@@ -255,8 +286,6 @@ const isCancelable = ({ hasCancelPermission, runs }: Backfill): boolean =>
 
 function historyLoadOf(backfill: Backfill): HistoryLoad {
   const days = [...(backfill.partitionNames ?? [])].sort();
-  const statuses = [...dayStatuses(days, backfill.runs).values()];
-  const counted = (status: string) => statuses.filter((each) => each === status).length;
   const startedBy = tagValue(backfill.tags, STARTED_BY_TAG);
   return {
     id: backfill.id,
@@ -265,9 +294,7 @@ function historyLoadOf(backfill: Backfill): HistoryLoad {
     from: days[0] ?? "",
     to: days.at(-1) ?? "",
     days: backfill.numPartitions ?? days.length,
-    loaded: counted("SUCCESS"),
-    failed: counted("FAILURE"),
-    canceled: counted("CANCELED"),
+    ...dayCounts(days, backfill.runs),
     startedAt: instant(backfill.timestamp),
     ...(typeof backfill.endTimestamp === "number"
       ? { endedAt: instant(backfill.endTimestamp) }
@@ -296,7 +323,7 @@ function perRunOf(tables: readonly AssetNode[], days: number): number {
   return Math.max(1, Math.min(...each, days));
 }
 
-/** What Dipper knows of a load's past: its days, which are loaded, and its history loads. */
+/** What Dipper knows of a load's past: its days and which are loaded. */
 interface Past {
   /** The job's day keys, oldest first. Empty for a load with no days. */
   readonly keys: string[];
@@ -304,22 +331,22 @@ interface Past {
   /** The tables kept by day, which a history load loads. */
   readonly tables: AssetNode[];
   readonly perRun: number;
-  readonly historyLoads: HistoryLoad[];
 }
 
-async function past(ask: Ask, job: Startable, signal: AbortSignal | undefined): Promise<Past> {
+function historyVariables(job: Startable) {
   const { repositoryLocationName, repositoryName, jobName } = job.selector;
-  const variables = {
+  return {
     pipeline: { repositoryLocationName, repositoryName, pipelineName: jobName },
     repository: { repositoryLocationName, repositoryName },
     set: `${jobName}_partition_set`,
     limit: NEWEST,
   };
-  const {
-    assetNodes,
-    pipelineOrError: found,
-    partitionSetOrError: set,
-  } = await ask({ query: HISTORY, variables, signal }, History);
+}
+
+function past(
+  jobName: string,
+  { assetNodes, pipelineOrError: found }: Static<typeof HistoryDays>,
+): Past {
   if (found.__typename === "PipelineNotFoundError") {
     throw new CommandError("not_found", `There is no load named ${jobName}.`);
   }
@@ -334,16 +361,16 @@ async function past(ask: Ask, job: Startable, signal: AbortSignal | undefined): 
     loaded: loadedDays(keys, tables.map(loadedSpansOf)),
     tables,
     perRun: perRunOf(tables, keys.length),
-    historyLoads: (set.backfills ?? []).map(historyLoadOf),
   };
 }
 
 async function read(ask: Ask, job: Startable, signal: AbortSignal | undefined) {
-  const { keys, loaded, perRun, historyLoads } = await past(ask, job, signal);
+  const result = await ask({ query: HISTORY, variables: historyVariables(job), signal }, History);
+  const { keys, loaded, perRun } = past(job.selector.jobName, result);
   const history: LoadHistory = {
     load: job.load.name,
     ...(keys.length > 0 ? { days: daysOf(keys, loaded, perRun) } : {}),
-    historyLoads,
+    historyLoads: (result.partitionSetOrError.backfills ?? []).map(historyLoadOf),
   };
   return history;
 }
@@ -385,20 +412,38 @@ function launchedId(
   );
 }
 
+async function beforeStart(ask: Ask, job: Startable, signal: AbortSignal | undefined) {
+  const result = await ask(
+    { query: BEFORE_START, variables: historyVariables(job), signal },
+    BeforeStart,
+  );
+  const busy = result.partitionSetOrError.backfills
+    ?.map(({ id, status }) => ({ id, status: STATUSES[status] ?? "running" }))
+    .find(historyGoing);
+  return { ...past(job.selector.jobName, result), busy };
+}
+
+async function plan(ask: Ask, job: Startable, signal: AbortSignal | undefined) {
+  const { keys, loaded, perRun, busy } = await beforeStart(ask, job, signal);
+  return {
+    ...(keys.length > 0 ? { days: daysOf(keys, loaded, perRun) } : {}),
+    ...(busy === undefined ? {} : { blockedBy: busy.id }),
+  };
+}
+
 async function start(
   ask: Ask,
   job: Startable,
   { load, from, to, reload, tags }: HistoryStart,
   signal: AbortSignal | undefined,
 ): Promise<HistoryStarted> {
-  const { keys, loaded, tables, perRun, historyLoads } = await past(ask, job, signal);
+  const { keys, loaded, tables, perRun, busy } = await beforeStart(ask, job, signal);
   if (keys.length === 0) {
     throw new CommandError(
       "invalid_input",
       `${load} has no past days to load: it reads its source whole each run, so load.start brings it up to date.`,
     );
   }
-  const busy = historyLoads.find(historyGoing);
   if (busy !== undefined) {
     throw new CommandError(
       "conflict",
@@ -504,6 +549,7 @@ export function historiesThrough(
   find: (load: string, signal: AbortSignal | undefined) => Promise<Startable>,
 ): LoadHistories {
   return {
+    plan: async (load, signal) => plan(ask, await find(load, signal), signal),
     read: async (load, signal) => read(ask, await find(load, signal), signal),
     get: async (id, signal) => one(ask, id, signal),
     start: async (asked, signal) =>

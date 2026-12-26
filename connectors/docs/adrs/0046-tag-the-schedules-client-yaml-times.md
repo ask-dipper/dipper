@@ -5,6 +5,8 @@ Date: 2026-11-21
 ## Status
 
 Accepted by the owner on 2026-11-21.
+The code server choice was superseded by
+[0114](0114-restart-code-locations-to-read-new-definitions.md) on 2026-12-26.
 Extended by [0063](0063-let-a-client-name-the-time-of-day-a-daily-load-runs.md), which tags the configurable time of day as well as cadence, and by [0077](0077-pair-source-refreshes-with-described-audit-schedules.md), which adds `analytics/schedule-role` and tags audit schedules with their time setting.
 
 ## Context
