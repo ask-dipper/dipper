@@ -115,11 +115,15 @@ async function harness(parts: Parts = {}) {
     `${base.repoDir}/client.yaml`,
     JSON.stringify({ sources: { shopify_orders: { history_start: "2026-11-01" } } }),
   );
-  base.loads.list
-    .mockReset()
-    .mockResolvedValue([
-      { name: LOAD, title: "Orders", location: "ingestion", settings: [], schedules: [] },
-    ]);
+  base.loads.list.mockReset().mockResolvedValue([
+    {
+      name: parts.history?.load ?? LOAD,
+      title: "Orders",
+      location: "ingestion",
+      settings: [],
+      schedules: [],
+    },
+  ]);
   const startAdopt = vi
     .fn<HistoryAdoptions["startAdopt"]>()
     .mockResolvedValue({ id: "new", status: "queued" });
@@ -379,6 +383,22 @@ describe("load.history.adopt.apply", () => {
 });
 
 describe("load.history", () => {
+  it("does not offer or start adoption for a custom connector with days", async () => {
+    const load = "pipe_helpdesk_load";
+    const { context, preview, startAdopt } = await harness({ history: { ...HISTORY, load } });
+    const history = await runCommand("load.history", { load }, context);
+    expect(history).toMatchObject({ ok: true, result: { load, days: HISTORY.days } });
+    expect(history).not.toHaveProperty("result.canAdopt");
+    expect(await preview({ ...ASK, load })).toMatchObject({
+      ok: false,
+      error: {
+        code: "invalid_input",
+        message: matching(/isn't one of Dipper Connectors' sources/u),
+      },
+    });
+    expect(startAdopt).not.toHaveBeenCalled();
+  });
+
   it("offers it to developers, where the toolkit has the job", async () => {
     const { context } = await harness();
     const read = async (as: Context) => runCommand("load.history", { load: LOAD }, as);

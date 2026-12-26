@@ -62,9 +62,11 @@ missing rows stay missing until you load that day again.
 
 ## Troubleshooting
 
-- **There’s no Record copied history button.** The load reads its source in full each time, so it
-  has no days to record, or Dipper Connectors is too old. Ask whoever hosts your workspace to
-  upgrade it.
+- **There’s no Record copied history button.** Only built-in sources that load by day can record
+  copied history. For a connector your team built, [load the days](load-history.md) instead. A
+  source read in full each time has no days to record. If a built-in source loads by day and you
+  still don’t see the button as a Developer, ask whoever hosts your workspace to check the Dipper
+  Connectors version.
 - **A table lacks a column.** The other pipeline never loaded it. If your source’s old rows can go
   without it, ask whoever runs the warehouse to add it to the copy, then check again. Never do that
   for a column whose name starts with `_dlt_`. Otherwise [load the history](load-history.md) from the
