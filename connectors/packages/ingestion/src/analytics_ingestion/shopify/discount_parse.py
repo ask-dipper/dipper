@@ -236,7 +236,8 @@ def _app(discount: JsonObject) -> Row:
     }
 
 
-def parse_discount(shop_id: str, node: JsonObject) -> Row:
+def discount_identity(node: JsonObject) -> tuple[str, str, str]:
+    """Validate the ID against the type, including in the snapshot used for pruning."""
     discount = as_object(node.get("discount"), "discount")
     kind = required_str(discount, "__typename")
     if kind in CODE_TYPES:
@@ -245,7 +246,12 @@ def parse_discount(shop_id: str, node: JsonObject) -> Row:
         method, node_kind = "automatic", "DiscountAutomaticNode"
     else:
         raise ContractError(f"Unknown discount type: {kind}")
-    discount_id = gid(node.get("id"), node_kind, "id")
+    return gid(node.get("id"), node_kind, "id"), kind, method
+
+
+def parse_discount(shop_id: str, node: JsonObject) -> Row:
+    discount_id, kind, method = discount_identity(node)
+    discount = as_object(node.get("discount"), "discount")
     keys: Row = {"shop_id": shop_id, "discount_id": discount_id}
     combines = as_object(discount.get("combinesWith"), "combinesWith")
     buyer_selection, buyers = _buyers(keys, discount)

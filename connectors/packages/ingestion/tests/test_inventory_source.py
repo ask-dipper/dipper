@@ -205,6 +205,30 @@ def test_a_bad_inventory_page_keeps_the_previous_snapshot(
     assert count(tmp_path, table) == before
 
 
+def test_a_level_listing_requires_real_location_ids(tmp_path: Path) -> None:
+    bad = {**location(1), "id": "gid://shopify/Product/1"}
+    source = FakeInventoryShop(locations=[bad])
+    with pytest.raises(PipelineStepFailed, match="Location ID"):
+        _ = run(tmp_path, source, ["inventory_levels"])
+
+
+def test_a_level_from_another_location_cannot_replace_the_snapshot(
+    tmp_path: Path,
+) -> None:
+    class SwappedLevels(FakeInventoryShop):
+        @override
+        def _levels(self, scope: str, start: int) -> JsonObject:
+            page = super()._levels("gid://shopify/Location/2", start)
+            node = as_object(page["node"], "node")
+            return {"node": {**node, "id": scope}}
+
+    _ = run(tmp_path, shop(), ["inventory_levels"])
+    wrong = SwappedLevels(locations=[location(1)], levels=[level(1, 2)])
+    with pytest.raises(PipelineStepFailed, match="another location"):
+        _ = run(tmp_path, wrong, ["inventory_levels"])
+    assert count(tmp_path, "inventory_levels") == 3
+
+
 def test_a_level_that_breaks_the_field_contract_fails_the_load(
     tmp_path: Path,
 ) -> None:

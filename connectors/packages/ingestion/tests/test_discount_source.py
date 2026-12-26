@@ -289,6 +289,44 @@ def test_an_empty_first_page_with_more_codes_fails_the_load(tmp_path: Path) -> N
         _ = run(tmp_path, shop, ["discount_codes"])
 
 
+@pytest.mark.parametrize("updated", ["2026-09-01T00:00:00Z", "2026-10-01T00:30:00Z"])
+def test_a_code_listing_cannot_attach_codes_to_an_automatic_discount(
+    tmp_path: Path, updated: str
+) -> None:
+    shop = FakeDiscountShop()
+    broken = basic_code(1, updated=updated)
+    broken["id"] = "gid://shopify/DiscountAutomaticNode/1"
+    shop.add(broken)
+
+    with pytest.raises(PipelineStepFailed, match="DiscountCodeNode"):
+        _ = run(tmp_path, shop, ["discount_codes"])
+
+
+def test_a_bad_discount_id_cannot_prune_a_live_discount(tmp_path: Path) -> None:
+    shop = FakeDiscountShop()
+    shop.add(basic_code(1))
+    shop.add(app_automatic(2))
+    _ = run(tmp_path, shop)
+
+    shop.discounts[BASIC]["id"] = "gid://shopify/DiscountAutomaticNode/1"
+    with pytest.raises(PipelineStepFailed, match="DiscountCodeNode"):
+        _ = run(tmp_path, shop, ["discount_ids"])
+    assert count(tmp_path, "discounts") == 2
+
+
+def test_new_codes_survive_when_creation_times_do_not_follow_ids(
+    tmp_path: Path,
+) -> None:
+    old = "2026-09-01T00:00:00Z"
+    shop = FakeDiscountShop(code_size=2)
+    # The highest ID is old. The next code and one on a later page are new.
+    shop.add(basic_code(1, updated=old, codes=[code(1), code(2), code(3, created=old)]))
+
+    _ = run(tmp_path, shop, ["discount_codes"])
+
+    assert codes(tmp_path) == ["CODE1", "CODE2"]
+
+
 def test_an_older_code_cannot_hide_a_newer_one_on_the_same_page(tmp_path: Path) -> None:
     old = "2026-09-01T00:00:00Z"
     shop = FakeDiscountShop()

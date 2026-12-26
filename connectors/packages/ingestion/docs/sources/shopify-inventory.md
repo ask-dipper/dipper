@@ -73,7 +73,8 @@ minute.
 - The tables hold inventory as Shopify has it now, and keep no past versions.
 - A null node means Shopify deleted the record or location during the read.
   If Shopify omits the node, returns a different ID or leaves out a selected
-  field, the load fails and the previous snapshot stays in place.
+  field, the load fails and the previous snapshot stays in place. Each level
+  must belong to the location the page was requested for.
 - An inventory item that stocks more than one variant fails the load.
 - Shopify pages at most 25,000 nodes of a connection. Inventory items and a
   location's levels page by cursor alone, since Shopify documents no ID order
