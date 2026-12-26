@@ -198,7 +198,7 @@ function ShownOnce({ made }: { readonly made: NewToken }): ReactNode {
   return (
     <section
       aria-label="Your new token"
-      className="flex flex-col gap-3 rounded-card border border-brand bg-card p-5 shadow-card"
+      className="flex flex-col gap-3 rounded-card border border-brand bg-card p-5"
     >
       <p className="text-body font-semibold text-foreground">
         Copy your new token now. Dipper can&apos;t show it again.

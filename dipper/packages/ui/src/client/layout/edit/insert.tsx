@@ -147,7 +147,7 @@ function InsertTrigger({ y, empty = false }: Omit<InsertProps, "edit">): ReactNo
         className={`flex items-center justify-center text-fg-2 transition-opacity hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 ${empty ? "mx-auto" : "absolute inset-x-0 h-2 -translate-y-1/2 [@media(hover:hover)]:opacity-0"}`}
       >
         <span className="h-px flex-1 bg-line-strong" />
-        <span className="flex size-6 items-center justify-center rounded-full border bg-card shadow-card">
+        <span className="flex size-6 items-center justify-center rounded-full bg-card shadow-card">
           <Plus className="size-4" />
         </span>
         <span className="h-px flex-1 bg-line-strong" />

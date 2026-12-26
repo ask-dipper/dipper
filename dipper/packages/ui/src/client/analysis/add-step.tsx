@@ -108,7 +108,7 @@ export function AddStep({ spot, edit, send }: AddProps): ReactNode {
           className={`-my-3 flex h-6 items-center text-fg-2 transition-opacity hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 ${last ? "my-0" : "[@media(hover:hover)]:opacity-0"}`}
         >
           <span className="h-px flex-1 bg-line-strong" />
-          <span className="flex h-6 items-center gap-1 rounded-full border bg-card px-1.5 text-caption font-medium shadow-card">
+          <span className="flex h-6 items-center gap-1 rounded-full bg-card px-1.5 text-caption font-medium shadow-card">
             <PlusIcon className="size-3.5" />
             {last ? <span className="pr-1">Add a step</span> : null}
           </span>

@@ -48,7 +48,7 @@ function isCut(load: DatasetLoad | undefined): boolean {
   );
 }
 
-const HEADING = "min-w-0 flex-1 py-0.5 text-body font-medium wrap-anywhere text-fg-2";
+const HEADING = "min-w-0 flex-1 py-0.5 text-body font-semibold wrap-anywhere text-foreground";
 
 /**
  * The card's title, as a heading. A card with no title, outside editing, keeps the space, so its
@@ -88,7 +88,7 @@ const LOOK = {
   briefing: {
     surface: "bg-brand-tint",
     rows: "@container/briefing grid-rows-[auto_minmax(0,1fr)]",
-    bar: "flex min-w-0 items-center gap-2 [&>h2]:truncate [&>h2]:text-lead [&>h2]:font-semibold [&>h2]:text-foreground",
+    bar: "flex min-w-0 items-center gap-2 [&>h2]:truncate [&>h2]:text-lead",
     actions: "flex cursor-default items-center gap-2",
   },
   /**

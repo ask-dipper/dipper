@@ -137,7 +137,7 @@ function Conversations(): ReactNode {
     <>
       <button
         type="button"
-        className="self-start text-label font-medium text-fg-2 hover:underline"
+        className="self-start text-label font-semibold text-foreground hover:underline"
         onClick={() => {
           chat?.ask({ text: "" });
         }}
@@ -156,7 +156,7 @@ function Recents(): ReactNode {
   const { begin } = useDrag();
   return (
     <>
-      <h2 className="shrink-0 text-label font-medium text-fg-2">Recent apps</h2>
+      <h2 className="shrink-0 text-label font-semibold text-foreground">Recent apps</h2>
       <Loaded load={reads} tile={{ skeleton: <LoadingLine />, compact: true }}>
         {(rows) =>
           rows.length ? (

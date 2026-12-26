@@ -295,7 +295,7 @@ export function AgentAnswer({
   return (
     // At most 48rem wide, so its lines stay easy to read in the chat as a full page.
     <div className="flex min-w-0 max-w-3xl flex-col">
-      <article className="relative min-w-0 rounded-card border bg-card p-4 shadow-card">
+      <article className="relative min-w-0 rounded-card bg-card p-4 shadow-card">
         <AnswerPlaceProvider value={place}>
           <AnswerMarkdown text={text} streaming={streaming} />
         </AnswerPlaceProvider>

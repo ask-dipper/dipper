@@ -2,18 +2,18 @@
 name: Dipper
 description: A calm, well-lit workspace where a brand's numbers are the loudest thing on the page.
 colors:
-  page: "#f6f9fc"
+  page: "#eff3f8"
   card: "#ffffff"
   popover: "#ffffff"
-  hover: "#eff3f8"
+  hover: "#e6ecf3"
   selected: "#e3eefb"
-  sunken: "#edf1f6"
+  sunken: "#e9eef4"
   text: "#1f2430"
   text-2: "#545b69"
-  text-3: "#636c7c"
-  border-faint: "#edf1f6"
-  border: "#e2e7ee"
-  border-strong: "#cbd3de"
+  text-3: "#606978"
+  border-faint: "#e4e9f0"
+  border: "#d5dce6"
+  border-strong: "#b4bfcd"
   accent: "#d9574f"
   accent-strong: "#b8423b"
   accent-tint: "#fcebe9"
@@ -138,7 +138,7 @@ components:
 
 <!-- impeccable:design-map -->
 Name: Dipper
-Colors: page #f6f9fc, card #ffffff, popover #ffffff, hover #eff3f8, selected #e3eefb, sunken #edf1f6, text #1f2430, text-2 #545b69, text-3 #636c7c, border-faint #edf1f6, border #e2e7ee, border-strong #cbd3de, accent #d9574f (+30 more in the frontmatter)
+Colors: page #eff3f8, card #ffffff, popover #ffffff, hover #e6ecf3, selected #e3eefb, sunken #e9eef4, text #1f2430, text-2 #545b69, text-3 #606978, border-faint #e4e9f0, border #d5dce6, border-strong #b4bfcd, accent #d9574f (+30 more in the frontmatter)
 Fonts: Plus Jakarta Sans Variable (display, headline, title, lead, body, label, caption, badge)
 Spacing: control-gap 8px, gutter 16px, page 24px, row-unit 72px
 Radius: mark 4px, chip 8px, md 10px, control 12px, card 16px, full 9999px

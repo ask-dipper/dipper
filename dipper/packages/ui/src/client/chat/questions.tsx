@@ -461,7 +461,7 @@ export function QuestionsForm({ open, onAnswer }: QuestionsFormProps): ReactNode
     <form
       ref={form}
       aria-label="The agent's questions"
-      className="flex min-w-0 flex-col gap-3 rounded-card border bg-card p-4 shadow-card"
+      className="flex min-w-0 flex-col gap-3 rounded-card bg-card p-4 shadow-card"
       onSubmit={(event) => {
         event.preventDefault();
         run(async () => onAnswer(answers));

@@ -376,7 +376,7 @@ function DockedExpanded(props: DockedViewProps): ReactNode {
   return (
     <section
       aria-label={`Plan: ${plan.title}`}
-      className="mb-2 flex min-w-0 flex-col overflow-hidden rounded-card border bg-card shadow-card"
+      className="mb-2 flex min-w-0 flex-col overflow-hidden rounded-card bg-card shadow-card"
     >
       <div className="flex items-center gap-2 px-3.5 py-2.5">
         <button

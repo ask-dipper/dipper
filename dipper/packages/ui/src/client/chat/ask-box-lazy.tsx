@@ -13,7 +13,7 @@ function PendingAskBox({ placeholder, context }: ComponentProps<typeof LoadedAsk
   return (
     <div
       aria-busy="true"
-      className="relative flex min-w-0 flex-col rounded-card border bg-card p-1.5 pl-4 shadow-card"
+      className="relative flex min-w-0 flex-col rounded-card border bg-card p-1.5 pl-4"
     >
       {context}
       <div className="flex min-w-0 items-end gap-2">

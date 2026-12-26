@@ -535,7 +535,7 @@ export function AskBox(props: AskBoxProps): ReactNode {
     <div
       ref={anchor}
       {...dropOn(attached.add)}
-      className="relative flex min-w-0 flex-col rounded-card border bg-card p-1.5 pl-4 shadow-card focus-within:border-line-strong"
+      className="relative flex min-w-0 flex-col rounded-card border bg-card p-1.5 pl-4 focus-within:border-line-strong"
     >
       <Menus
         anchor={props.floatMenus === true ? anchor : undefined}

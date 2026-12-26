@@ -293,7 +293,7 @@ function ViewportControls({
     <div
       data-node-interactive="true"
       data-export-hidden="true"
-      className="absolute right-4 bottom-4 z-20 flex items-center gap-1 rounded-control border border-border bg-card p-1 shadow-card"
+      className="absolute right-4 bottom-4 z-20 flex items-center gap-1 rounded-control bg-card p-1 shadow-card"
     >
       <ExpandAllButton allExpanded={allExpanded} onToggleExpandAll={onToggleExpandAll} />
       <span className="h-4 w-px bg-border" aria-hidden="true" />
@@ -313,7 +313,7 @@ function TreeOverlayBadges({ layout }: { readonly layout: TreeLayout }): ReactNo
           key={junction.id}
           aria-label={OPERATORS[junction.operator].label}
           title={OPERATORS[junction.operator].label}
-          className="pointer-events-none absolute flex size-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-line-strong bg-card text-fg-2 shadow-card"
+          className="pointer-events-none absolute flex size-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-line-strong bg-card text-fg-2"
           style={{ left: junction.x, top: junction.y }}
         >
           <OperatorGlyph operator={junction.operator} />
@@ -479,7 +479,7 @@ function UnreconciledBadge({
   }
   return (
     <div
-      className="pointer-events-none absolute left-3 z-20 rounded-control border border-border bg-card/95 px-2.5 py-1 text-caption text-fg-2 shadow-card"
+      className="pointer-events-none absolute left-3 z-20 rounded-control bg-card/95 px-2.5 py-1 text-caption text-fg-2 shadow-card"
       style={{ top: top + 12 }}
     >
       {message}
