@@ -57,7 +57,9 @@ has it now; its nested rows are replaced with it. `discount_codes` reads
 every redeem code of each code discount updated in the window. An app can
 add codes without advancing the discount's `updated_at`, so it then lists
 every active or scheduled code discount and reads each one's codes newest
-first, down to the first created before the window's start. The listing
+first, through the page that reaches a code created before the window's
+start. It checks the entire page. If it sees a newer code after one before
+the window, it reads all remaining pages for that discount. The listing
 carries each discount's ten newest codes, so a discount with no new code
 costs no request of its own. `discount_ids` lists every discount's ID, 250
 to a request, whatever the window. Any caller loads it with
@@ -127,9 +129,12 @@ often use codes of discounts last changed long ago.
 - A load reads every code of each code discount updated in its window. A bulk
   discount can hold hundreds of thousands of codes, about one request per
   250.
-- A discount deleted while its children are read is left out of that load.
-- A field missing from a node Shopify returns fails the load, since it means
-  the API changed.
+- A null node means the discount disappeared during the read. A missing
+  node or selected field fails the load. Each code page must carry the
+  requested code discount's full ID. The ID snapshot also checks that the ID
+  matches the type of discount before pruning. The read checks code IDs in
+  order on every page, including the first page in the listing. An empty page
+  that claims more codes follow fails the load.
 
 ## Settings
 

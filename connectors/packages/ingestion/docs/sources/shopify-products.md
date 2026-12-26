@@ -77,8 +77,8 @@ Another orchestrator can call the same `load` on its own schedule.
 - A record deleted while its children are read is left out of that load. A
   record changed while its children are read can hold children of both
   states until the next load.
-- A field missing from a node Shopify returns fails the load, since it means
-  the API changed.
+- A page that omits the requested node, returns another ID or leaves out a
+  selected field fails the load. The previous catalog snapshot stays in place.
 - A publication with more than one page of sales channels fails the load.
 
 ## Settings

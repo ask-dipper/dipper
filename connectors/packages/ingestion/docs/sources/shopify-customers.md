@@ -97,9 +97,10 @@ The listing is sorted by ID, which for customers is numeric. A search follows
 its own cursor, and after 20,000 nodes, before Shopify's 25,000-node cursor
 limit, a new search starts after the last ID read (`id:>N`,
 `extract.listing`). A customer out of ID order fails the load. A customer
-deleted while its children are read is left out of that load. A customer that
-breaks the field contract fails the load, with an error that names the field
-and never the value. The source reads GraphQL with the Shopify client every
+deleted while its children are read is left out of that load. A page that
+omits the customer or contact node, returns another ID or breaks the field
+contract fails the load. Errors name the field and never its value.
+The source reads GraphQL with the Shopify client every
 Shopify source shares (`shopify.client`), which spends Shopify's query cost
 and retries throttled and failed requests.
 

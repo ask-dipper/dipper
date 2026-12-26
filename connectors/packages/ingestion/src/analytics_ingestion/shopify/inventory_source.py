@@ -33,8 +33,9 @@ from analytics_ingestion.shopify.client import (
     ShopifyClient,
     Transport,
 )
+from analytics_ingestion.shopify.errors import SourceError
 from analytics_ingestion.shopify.extract import Shop, nodes
-from analytics_ingestion.shopify.graphql import complete
+from analytics_ingestion.shopify.graphql import complete, page_node
 from analytics_ingestion.shopify.inventory_model import (
     ITEM_COLUMNS,
     ITEM_NESTED_TABLES,
@@ -70,7 +71,7 @@ from analytics_ingestion.shopify.inventory_queries import (
 from analytics_ingestion.shopify.jsonvalue import (
     JsonObject,
     as_object,
-    required_str,
+    gid,
 )
 from analytics_ingestion.shopify.pipeline import (
     Children,
@@ -188,14 +189,18 @@ def _records(shop: Shop, entity: Entity) -> Iterator[object]:
     scopes: Sequence[str | None] = [None]
     if listing.scope is not None:
         scopes = [
-            required_str(node, "id")
+            gid(node.get("id"), "Location", "location.id")
             for node in _nodes(client, LOCATION_IDS, "locations")
         ]
     for scope in scopes:
         for node in _nodes(client, listing.page_query, listing.connection, scope):
             whole = complete(client, node, listing.kind, listing.nested)
-            if whole is not None:
-                yield entity.parse(shop_id, whole)
+            if whole is None:
+                continue
+            row = entity.parse(shop_id, whole)
+            if scope is not None and row["location_id"] != scope:
+                raise SourceError("Inventory level belongs to another location")
+            yield row
 
 
 def _nodes(
@@ -210,9 +215,10 @@ def _nodes(
             variables["id"] = scope
         data = client.query(document, variables, path=f"{name}_page")
         if scope is not None:
-            if data.get("node") is None:
+            location = page_node(data, scope)
+            if location is None:
                 return None
-            data = as_object(data.get("node"), name)
+            data = location
         return as_object(data.get(name), name)
 
     return nodes(page, name)

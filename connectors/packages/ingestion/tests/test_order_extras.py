@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import override
 
 import pytest
 from dlt.pipeline.exceptions import PipelineStepFailed
 
-from analytics_ingestion.shopify.jsonvalue import objects
+from analytics_ingestion.shopify.jsonvalue import JsonObject, as_object, objects
 from analytics_ingestion.shopify.order_queries import (
     EXTRA_FULFILLMENT_PAGE,
     EXTRA_LINE_PAGE,
@@ -136,6 +137,37 @@ def test_many_fulfillments_paginate_through_fulfillment_orders(tmp_path: Path) -
     assert rows(tmp_path, "select count(*) from {s}.orders__fulfillments__lines") == [
         (total + EXTRA_LINE_PAGE,)
     ]
+
+
+@pytest.mark.parametrize(
+    ("field", "message"),
+    [
+        ("order", "missing: order"),
+        ("node", "missing: node"),
+        ("id", "another identity"),
+    ],
+)
+def test_an_incomplete_fulfillment_page_fails_the_load(
+    tmp_path: Path, field: str, message: str
+) -> None:
+    class BadPage(FakeShop):
+        @override
+        def _route(self, query: str, variables: JsonObject) -> JsonObject:
+            page = super()._route(query, variables)
+            if field in page:
+                return {}
+            if field == "id" and "node" in page:
+                node = as_object(page["node"], "node")
+                return {"node": {**node, "id": "gid://shopify/FulfillmentOrder/2"}}
+            return page
+
+    shop = BadPage()
+    shop.add(order(1, updated=minute(1)))
+    items = [fulfillment(n) for n in range(1, FULFILLMENT_LIMIT + 2)]
+    owner = {**fulfillment_order(1), "fulfillments": items}
+    shop.extras[ORDER] = {"fulfillmentOrders": [owner], "fulfillments": items}
+    with pytest.raises(PipelineStepFailed, match=message):
+        _ = run(tmp_path, shop)
 
 
 def test_exactly_fulfillment_limit_fulfillments_use_exact_count(tmp_path: Path) -> None:

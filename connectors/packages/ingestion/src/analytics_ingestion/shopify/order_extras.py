@@ -17,7 +17,7 @@ from itertools import batched
 from analytics_ingestion.shopify.client import ShopifyClient
 from analytics_ingestion.shopify.errors import SourceError
 from analytics_ingestion.shopify.extract import nodes
-from analytics_ingestion.shopify.graphql import follow, rest
+from analytics_ingestion.shopify.graphql import follow, page_node, rest
 from analytics_ingestion.shopify.jsonvalue import (
     JsonObject,
     as_object,
@@ -72,7 +72,7 @@ class _Extras:
         self.node = node
         self.order_id = required_str(node, "id")
         self.version = version
-        self._check(node)
+        self._same_version(node)
 
     def read(self) -> JsonObject:
         node = self.node
@@ -91,15 +91,10 @@ class _Extras:
             "metafields": self._connection("metafields"),
         }
 
-    def _check(self, order: object) -> JsonObject:
-        if order is None:
+    def _same_version(self, order: JsonObject | None) -> JsonObject:
+        if order is None or required_str(order, "updatedAt") != self.version:
             raise _Moved
-        data = as_object(order, "order")
-        if data.get("id") != self.order_id:
-            raise SourceError("Order read returned another identity")
-        if required_str(data, "updatedAt") != self.version:
-            raise _Moved
-        return data
+        return order
 
     def _fulfillments(
         self, fulfillment_orders: Sequence[JsonObject]
@@ -119,7 +114,7 @@ class _Extras:
             {"id": self.order_id},
             path="order_fulfillments",
         )
-        order = self._check(data.get("order"))
+        order = self._same_version(page_node(data, self.order_id, field="order"))
         items = objects(order.get("fulfillments"), "fulfillments")
         expected, precision = _fulfillments_count(order)
         if precision == "EXACT" and len(items) == expected:
@@ -153,11 +148,10 @@ class _Extras:
             {"id": fo_id, "after": after},
             path="order_fulfillments:fulfillment_order",
         )
-        node = data.get("node")
-        if node is None:
+        fo_node = page_node(data, fo_id)
+        if fo_node is None:
             raise _Moved
-        fo_node = as_object(node, "FulfillmentOrder")
-        self._check(fo_node.get("order"))
+        self._same_version(page_node(fo_node, self.order_id, field="order"))
         return as_object(fo_node.get("fulfillments"), "fulfillments")
 
     def _connection(self, name: str) -> list[JsonObject]:
@@ -167,7 +161,7 @@ class _Extras:
                 {"id": self.order_id, "after": cursor},
                 path=f"order_extras:{name}",
             )
-            return self._check(data.get("order"))
+            return self._same_version(page_node(data, self.order_id, field="order"))
 
         return _pages(self.node, name, fetch)
 

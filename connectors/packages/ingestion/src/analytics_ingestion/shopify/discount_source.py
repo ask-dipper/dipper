@@ -47,7 +47,11 @@ from analytics_ingestion.shopify.discount_model import (
     IDS_TABLE,
     TABLE_DESCRIPTIONS,
 )
-from analytics_ingestion.shopify.discount_parse import parse_code, parse_discount
+from analytics_ingestion.shopify.discount_parse import (
+    discount_identity,
+    parse_code,
+    parse_discount,
+)
 from analytics_ingestion.shopify.discount_queries import (
     CODE_DISCOUNTS,
     CODES_AFTER,
@@ -61,10 +65,11 @@ from analytics_ingestion.shopify.discount_queries import (
 )
 from analytics_ingestion.shopify.errors import SourceError
 from analytics_ingestion.shopify.extract import Shop, after_id, listing, next_cursor
-from analytics_ingestion.shopify.graphql import follow
+from analytics_ingestion.shopify.graphql import follow, page_node
 from analytics_ingestion.shopify.jsonvalue import (
     JsonObject,
     as_object,
+    gid,
     objects,
     optional_instant,
     required_str,
@@ -157,7 +162,8 @@ def _ids(shop: Shop) -> Iterator[Row]:
     """The ID of every discount Shopify has now."""
     shop_id = shop.shop_id
     for node in listing(shop.client, DISCOUNT_IDS, "discountNodes", ""):
-        yield {"shop_id": shop_id, "discount_id": required_str(node, "id")}
+        discount_id, _, _ = discount_identity(node)
+        yield {"shop_id": shop_id, "discount_id": discount_id}
 
 
 def _complete(client: ShopifyClient, node: JsonObject) -> JsonObject | None:
@@ -202,65 +208,81 @@ def _codes(shop: Shop, window: str, start: datetime) -> Iterator[Row]:
     whose newest code is older than ``start``, costs no more requests."""
     shop_id = shop.shop_id
     read: set[str] = set()
-    for node in listing(shop.client, CODE_DISCOUNTS, "codeDiscountNodes", window):
-        discount_id = required_str(node, "id")
+    for discount_id, node in _code_discounts(shop.client, window):
         read.add(discount_id)
-        listed = _listed(node)
-        if next_cursor(listed, set(), "codes") is None:
-            codes = objects(listed.get("nodes"), "codes")
-        else:
-            codes = list(_pages(shop.client, discount_id, ascending=True))
-        yield from (parse_code(shop_id, discount_id, code) for code in codes)
-    for node in listing(shop.client, CODE_DISCOUNTS, "codeDiscountNodes", USABLE):
-        discount_id = required_str(node, "id")
+        for page in _pages(shop.client, discount_id, node, newest_first=False):
+            yield from (parse_code(shop_id, discount_id, code) for code in page)
+    for discount_id, node in _code_discounts(shop.client, USABLE):
         if discount_id in read:
             continue
-        for code in _newest(shop.client, discount_id, _listed(node)):
-            created = optional_instant(code, "createdAt")
-            if created is not None and created < start:
-                break
+        pages = _pages(shop.client, discount_id, node, newest_first=True)
+        for code in _recent(pages, start):
             yield parse_code(shop_id, discount_id, code)
 
 
-def _listed(node: JsonObject) -> JsonObject:
-    """The page of newest codes a listing carries with a code discount."""
-    return as_object(as_object(node.get("discount"), "discount").get("codes"), "codes")
+def _code_discounts(
+    client: ShopifyClient, search: str
+) -> Iterator[tuple[str, JsonObject]]:
+    for node in listing(client, CODE_DISCOUNTS, "codeDiscountNodes", search):
+        yield gid(node.get("id"), "DiscountCodeNode", "discount.id"), node
 
 
-def _newest(
-    client: ShopifyClient, discount_id: str, listed: JsonObject
-) -> Iterator[JsonObject]:
-    """A code discount's codes, newest first, from the ``listed`` page on."""
-    codes = objects(listed.get("nodes"), "codes")
-    yield from codes
-    if codes and next_cursor(listed, set(), "codes") is not None:
-        last = int(required_str(codes[-1], "id").rsplit("/", 1)[-1])
-        yield from _pages(client, discount_id, ascending=False, at=last)
+def _recent(pages: Iterator[list[JsonObject]], start: datetime) -> Iterator[JsonObject]:
+    """Finish a fetched page before stopping. If a new code followed an old
+    one, ID order cannot tell us when to stop on this discount."""
+    seen_old = False
+    out_of_order = False
+    for page in pages:
+        for code in page:
+            created = optional_instant(code, "createdAt")
+            if created is not None and created < start:
+                seen_old = True
+                continue
+            if seen_old:
+                out_of_order = True
+            yield code
+        if seen_old and not out_of_order:
+            return
+
+
+def _code_page(
+    node: JsonObject, *, ascending: bool, at: int | None = None
+) -> tuple[list[JsonObject], int | None]:
+    """Check the whole page before a reader can stop at the first old code.
+    Return the ID for the next search, or None on the last page."""
+    discount = as_object(node.get("discount"), "discount")
+    page = as_object(discount.get("codes"), "codes")
+    codes = objects(page.get("nodes"), "codes")
+    more = next_cursor(page, set(), "codes") is not None
+    if more and not codes:
+        raise SourceError("A page of codes was empty but not the last")
+    for code in codes:
+        identity = gid(code.get("id"), "DiscountRedeemCode", "code.id")
+        number = int(identity.rsplit("/", 1)[-1])
+        if at is not None and (number <= at if ascending else number >= at):
+            raise SourceError("codes did not come in ID order")
+        at = number
+    return codes, at if more else None
 
 
 def _pages(
-    client: ShopifyClient, discount_id: str, *, ascending: bool, at: int = 0
-) -> Iterator[JsonObject]:
-    """A code discount's codes past ID ``at``, in ID order or its reverse;
-    none once it is deleted."""
-    document = CODES_AFTER if ascending else CODES_BEFORE
-    while True:
-        search = after_id(at) if ascending else f"id:<{at}"
+    client: ShopifyClient, discount_id: str, node: JsonObject, *, newest_first: bool
+) -> Iterator[list[JsonObject]]:
+    """Use the listing's newest codes unless a full read needs more pages.
+    In that case start at the lowest ID so each search moves forward."""
+    codes, at = _code_page(node, ascending=False)
+    if newest_first or at is None:
+        yield codes
+    else:
+        at = 0
+    document = CODES_BEFORE if newest_first else CODES_AFTER
+    while at is not None:
+        search = f"id:<{at}" if newest_first else after_id(at)
         data = client.query(
             document, {"id": discount_id, "search": search}, path="codes"
         )
-        if data.get("node") is None:
+        parent = page_node(data, discount_id)
+        if parent is None:
             return
-        node = as_object(data["node"], "node")
-        page = _listed(node)
-        codes = objects(page.get("nodes"), "codes")
-        for code in codes:
-            number = int(required_str(code, "id").rsplit("/", 1)[-1])
-            if (number <= at) if ascending else (number >= at):
-                raise SourceError("codes did not come in ID order")
-            at = number
-            yield code
-        if next_cursor(page, set(), "codes") is None:
-            return
-        if not codes:
-            raise SourceError("A page of codes was empty but not the last")
+        codes, at = _code_page(parent, ascending=not newest_first, at=at)
+        yield codes
