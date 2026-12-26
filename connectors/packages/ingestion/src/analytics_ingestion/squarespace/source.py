@@ -61,7 +61,9 @@ USER_AGENT = "Dipper Connectors"
 # The largest page of contacts and of discounts; the other lists take none.
 PAGE_SIZE = 1000
 PAD = timedelta(seconds=1)
-# Every state an order's payment can be in.
+# Every payment state the order list can page with. Squarespace documents
+# REFUND_PENDING, REFUND_FAILED and PARTIALLY_PAID too, but its cursor can't hold
+# them: asked for any of those, a live site refused its own second page.
 PAYMENT_STATES = (
     "NOT_CHARGED",
     "AUTHORIZED",
@@ -69,9 +71,6 @@ PAYMENT_STATES = (
     "REFUNDED",
     "PENDING",
     "FAILED",
-    "REFUND_PENDING",
-    "REFUND_FAILED",
-    "PARTIALLY_PAID",
 )
 
 SPECS = (ORDERS, TRANSACTIONS, *SNAPSHOTS)
