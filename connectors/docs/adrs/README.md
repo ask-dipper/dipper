@@ -124,6 +124,7 @@ rules for implementing those choices.
 | 0111 | [Check a draft beside failed tests it does not read](0111-check-a-draft-beside-failed-tests-it-does-not-read.md) | Accepted |
 | 0112 | [Keep small load changes in the catalog until the nightly compaction](0112-keep-small-load-changes-in-the-catalog.md) | Accepted by the owner on 2026-12-26 |
 | 0113 | [Load a client's pipes by day](0113-load-a-clients-pipes-by-day.md) | Accepted on 2026-12-26 by the owner |
+| 0116 | [Group overlapping scheduled loads before building](0116-group-overlapping-scheduled-loads-before-building.md) | Proposed |
 
 ## Convention
 

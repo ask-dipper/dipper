@@ -623,10 +623,24 @@ jobs do not trigger builds. This includes `source_drop` and
 `source_table_drop`: deleting data is not a load.
 
 If any loads succeeded since its last look, the sensor asks for one build.
-While a build it asked for is still waiting to start, newer loads ask for
-no other: that build reads them. On its first tick
-the sensor only notes the time, so loads from before it started ask for no
-build. Each build's `analytics/after-loads` tag names the jobs that led to it.
+Overlapping scheduled loads can share it. Suppose orders finish while refunds
+are still loading. The sensor remembers that orders succeeded and checks
+again a minute later. When refunds finish, one build reads both. If refunds
+fail, orders still get their build. Starting a third load after orders finish
+does not extend the wait.
+
+The sensor allows up to five minutes from the first success, reserving the last
+minute for the next check. It never sleeps or holds a run slot. The actual
+start still depends on Dagster's checks and queue. It waits only for scheduled
+raw loads that were running at that first success and had started less than
+five minutes earlier. This keeps one slow load from delaying later groups.
+A run missing its schedule or timing information, a load started by hand
+and a history load do not cause a wait. A manual build starts as before.
+
+While a build is waiting to start, newer loads ask for no other: that build
+reads them. On its first tick the sensor only notes the time, so loads from
+before it started ask for no build. Each build's `analytics/after-loads`
+tag names the jobs that led to it.
 
 A history load, a backfill whose runs each load a few days, asks for one build
 when it ends, not one per run ([ADR 0064](../../docs/adrs/0064-retry-ducklake-commits-and-build-once-per-history-load.md)).
@@ -646,9 +660,8 @@ values, in `analytics_ingestion.kit.runtime`.
 
 `dbt.build_after_loads: true` in `client.yaml` starts the sensor running;
 without it the sensor ships stopped, and `dbt_build` runs only when started by
-hand or when the sensor is turned on in Dagster. A load that read nothing new
-still counts as a load, so a client with frequent loads builds as often as they
-succeed.
+hand or when the sensor is turned on in Dagster. A successful load still
+counts even if the source had nothing new to send.
 
 ### Where a run reads the project
 

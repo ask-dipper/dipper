@@ -14,6 +14,11 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Overlapping scheduled loads can now share one automatic dbt build. The
+  sensor waits up to five minutes from the first success and asks for the
+  build sooner if the other loads finish or fail. Manual builds, loads
+  started by hand and history loads keep their timing.
+
 ## 10.0.0
 
 - Breaking: a client's own pipes load by day, as the built-in sources do. A person
