@@ -58,7 +58,7 @@ function RowMenu({
         <button
           type="button"
           aria-label={`More actions for ${title}`}
-          className="absolute top-1.5 right-1 flex size-6 items-center justify-center rounded-md text-fg-3 opacity-0 transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:bg-hover hover:text-foreground focus-visible:opacity-100"
+          className="absolute top-1.5 right-1 flex size-6 items-center justify-center rounded-md text-fg-3 transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:bg-hover hover:text-foreground focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(hover:hover)]:opacity-0"
         >
           <MoreHorizontalIcon aria-hidden="true" className="size-3.5" />
         </button>
@@ -171,7 +171,7 @@ const SidebarRow = memo(function SidebarRow({
             ) : null}
           </div>
         </div>
-        <div className="mt-1 flex shrink-0 items-center gap-1.5 group-focus-within/row:opacity-0 group-hover/row:opacity-0">
+        <div className="mt-1 flex shrink-0 items-center gap-1.5">
           {waiting === true ? <WaitingMark /> : null}
           {showUnread ? <UnreadDot /> : null}
         </div>
@@ -320,7 +320,7 @@ function filterConversations(
   });
 }
 
-export function ChatSidebar({
+export const ChatSidebar = memo(function ChatSidebar({
   conversations,
   current,
   routines,
@@ -372,4 +372,4 @@ export function ChatSidebar({
       </div>
     </nav>
   );
-}
+});

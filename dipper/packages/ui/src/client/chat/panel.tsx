@@ -1,6 +1,7 @@
 // Ask Dipper floats over the page or expands to fill it below the top bar.
 import {
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -572,13 +573,6 @@ function useConversationActions(chat: ChatController, copyId: boolean) {
   };
 }
 
-function canShowSidebar(hasPreview: boolean, expanded: boolean, width: number, viewport: number) {
-  if (hasPreview) {
-    return false;
-  }
-  return (expanded ? viewport : width) >= SIDEBAR_MIN_WIDTH;
-}
-
 function PanelSidebar({
   open,
   chat,
@@ -609,6 +603,31 @@ function PanelSidebar({
   );
 }
 
+function useLiveWide(
+  panel: RefObject<HTMLElement | null>,
+  fallback: boolean,
+  active: boolean,
+): boolean {
+  const [observed, setObserved] = useState<boolean>();
+  useEffect(() => {
+    const element = panel.current;
+    if (!active || element === null || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(([entry]) => {
+      const boxWidth = entry?.borderBoxSize[0]?.inlineSize ?? entry?.contentRect.width ?? 0;
+      if (boxWidth > 0) {
+        setObserved(boxWidth >= SIDEBAR_MIN_WIDTH);
+      }
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, [panel, active]);
+  return active ? (observed ?? fallback) : fallback;
+}
+
 function usePanelLayout(
   panel: RefObject<HTMLElement | null>,
   workbook: boolean,
@@ -621,7 +640,13 @@ function usePanelLayout(
   const expanded = baseExpanded || hasPreview;
   const edges = useEdges(panel, expanded, workbook, chat);
   const [sidebarCollapsed, toggleSidebar] = useSidebarCollapsed();
-  const sidebarAvailable = canShowSidebar(hasPreview, expanded, edges.width, edges.viewport);
+  const wideEnough = useLiveWide(
+    panel,
+    (expanded ? edges.viewport : edges.width) >= SIDEBAR_MIN_WIDTH,
+    !hasPreview && !expanded,
+  );
+  const sidebarAvailable =
+    !hasPreview && (expanded ? edges.viewport >= SIDEBAR_MIN_WIDTH : wideEnough);
   return {
     preview,
     hasPreview,

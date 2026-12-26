@@ -346,7 +346,7 @@ function SidebarToggle({
       aria-label={open ? "Hide conversations sidebar" : "Show conversations sidebar"}
       title={open ? "Hide sidebar" : "Show sidebar"}
       onClick={onToggle}
-      className="relative"
+      className="relative z-10"
     >
       {open ? <PanelLeftCloseIcon /> : <PanelLeftIcon />}
       {!open && hasUnread ? (
@@ -384,7 +384,7 @@ function HeaderActions({
   readonly sidebarOpen: boolean;
 }): ReactNode {
   return (
-    <div className="ml-auto flex items-center gap-0.5">
+    <div className="relative z-10 ml-auto flex items-center gap-0.5">
       {chat.approval === undefined ? null : <ApprovalMenu {...chat.approval} />}
       {sidebarOpen ? null : (
         <Recent

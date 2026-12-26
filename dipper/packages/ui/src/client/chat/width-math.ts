@@ -1,8 +1,8 @@
-// The chat panel's width as numbers (concept/chat.md): 460 pixels by default or 520 above a sheet,
-// between 320 and 960, and never more than 60% of the window. At 680 pixels or wider the panel
-// shows a conversation sidebar beside the thread. Each browser remembers the width a person set. A
-// window too narrow to leave the page 320 pixels beside the panel has no popup: the chat is a full
-// page there.
+// The chat panel's width as numbers: 460 pixels by default or 520 above a sheet, between 320 and
+// 960, and never more than 60% of the window. At 680 pixels or wider the panel shows a
+// conversation sidebar beside the thread. Each browser remembers the width a person set. A window
+// too narrow to leave the page 320 pixels beside the panel has no popup: the chat is a full page
+// there.
 import type { KeptKey } from "../browser/stored.ts";
 
 /** The width of a panel nobody has resized. */
