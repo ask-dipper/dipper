@@ -3,6 +3,7 @@
 // number, so no schedule runs more than once an hour.
 import { CronExpressionParser } from "cron-parser";
 import { CommandError } from "../errors.ts";
+import { DAY_MS, formatter, instantsAt, MINUTE_MS, wall } from "./local-time.ts";
 
 /** A schedule as sets of the values each field allows. Null is a field left as `*`. */
 export interface Cron {
@@ -88,42 +89,51 @@ export function isIntraday(cron: Cron): boolean {
   return cron.hours.size > 1;
 }
 
-const formats = new Map<string, Intl.DateTimeFormat>();
+/** How far back a schedule's missed time still runs, as after the server was down. */
+export const LOOKBACK_MS = 7 * DAY_MS;
+/** How far ahead a schedule's next time is looked for. */
+const AHEAD_MS = 366 * DAY_MS;
 
-/** The minutes since midnight on the time zone's clock at an instant. */
-function minuteOfDay(timezone: string, at: Date): number {
-  const format =
-    formats.get(timezone) ??
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: timezone,
-      hourCycle: "h23",
-      hour: "numeric",
-      minute: "numeric",
-    });
-  formats.set(timezone, format);
-  const parts = new Map(format.formatToParts(at).map(({ type, value }) => [type, value]));
-  return Number(parts.get("hour") ?? 0) * 60 + Number(parts.get("minute") ?? 0);
+/** When cron names both a day of the month and a weekday, either one counts. */
+function matchesDay({ months, days, weekdays }: Cron, day: Date): boolean {
+  if (!months.has(day.getUTCMonth() + 1)) {
+    return false;
+  }
+  if (days === null && weekdays === null) {
+    return true;
+  }
+  return days?.has(day.getUTCDate()) === true || weekdays?.has(day.getUTCDay()) === true;
 }
 
-/**
- * The schedule's time next before or after the instant, in the time zone. Undefined for a schedule
- * with no time at all, such as one on February 30.
- */
+/** Visit calendar days, resolving only scheduled hours, in case an hour repeats or is skipped. */
 function timeBy(cron: Cron, timezone: string, from: Date, step: "prev" | "next"): Date | undefined {
   try {
-    const times = CronExpressionParser.parse(cron.source, { currentDate: from, tz: timezone });
-    return times[step]().toDate();
+    const clock = formatter(timezone);
+    const at = from.getTime();
+    const firstDay = Math.floor(wall(at, clock) / DAY_MS) * DAY_MS;
+    const forward = step === "next";
+    const limit = forward ? AHEAD_MS : LOOKBACK_MS;
+    for (let elapsed = 0; elapsed <= limit + DAY_MS; elapsed += DAY_MS) {
+      const day = firstDay + (forward ? elapsed : -elapsed);
+      if (!matchesDay(cron, new Date(day))) {
+        continue;
+      }
+      const times = [...cron.hours].flatMap((hour) =>
+        instantsAt(day + (hour * 60 + cron.minute) * MINUTE_MS, clock),
+      );
+      const eligible = times.filter((time) => (forward ? time > at : time <= at));
+      if (eligible.length > 0) {
+        return new Date(forward ? Math.min(...eligible) : Math.max(...eligible));
+      }
+    }
+    return undefined;
   } catch (error) {
-    if (error instanceof Error) {
+    if (error instanceof CommandError || error instanceof RangeError) {
       return undefined;
     }
     throw error;
   }
 }
-
-const MINUTE_MS = 60_000;
-/** How far back a schedule's missed time still runs, as after the server was down. */
-export const LOOKBACK_MS = 7 * 24 * 60 * MINUTE_MS;
 
 /** An ISO 8601 instant with an explicit Z or ±HH:MM offset. */
 const INSTANT_PARTS =
@@ -216,8 +226,7 @@ export function lastDue(
   { now, since }: { readonly now: Date; readonly since: Date },
 ): Date | undefined {
   const earliest = Math.max(since.getTime(), now.getTime() - LOOKBACK_MS);
-  // A time at `now` itself counts, and the library looks strictly before.
-  const at = timeBy(cron, timezone, new Date(now.getTime() + 1), "prev");
+  const at = timeBy(cron, timezone, now, "prev");
   return at !== undefined && at.getTime() > earliest ? at : undefined;
 }
 
@@ -240,14 +249,12 @@ export function inQuiet(quiet: Quiet | undefined, timezone: string, now: Date): 
   if (quiet === undefined) {
     return false;
   }
-  const at = minuteOfDay(timezone, now);
+  const local = new Date(wall(now.getTime(), formatter(timezone)));
+  const at = local.getUTCHours() * 60 + local.getUTCMinutes();
   const start = minutesOf(quiet.start);
   const end = minutesOf(quiet.end);
   return start <= end ? at >= start && at < end : at >= start || at < end;
 }
-
-/** How far ahead a schedule's next time is looked for. */
-const AHEAD_MS = 366 * 24 * 60 * MINUTE_MS;
 
 /**
  * When the schedule next runs after the instant, in the time zone: its next time, or when the
@@ -263,9 +270,12 @@ export function nextRun(
     return undefined;
   }
   let at = next.getTime();
-  // A whole day of quiet would never end, and the settings allow no such period.
-  for (let held = 0; held < 24 * 60 && inQuiet(quiet, timezone, new Date(at)); held += 1) {
+  // A local day can last longer than 24 hours when the clocks go back.
+  while (inQuiet(quiet, timezone, new Date(at))) {
     at += MINUTE_MS;
+    if (at > next.getTime() + 2 * DAY_MS) {
+      return undefined;
+    }
   }
   return new Date(at);
 }

@@ -2,10 +2,10 @@
 // Dipper Connectors' test_calendar.py cover the same day and lane boundary cases.
 import { CommandError } from "../errors.ts";
 import { parseInstant } from "../schedule/cron.ts";
+import { DAY_MS, formatter, instantsAt, MINUTE_MS, wall } from "../schedule/local-time.ts";
 import { baseWindow, type Calendar, type CalendarTiming, type CalendarWindow } from "./calendar.ts";
 
 const DAY = 1440;
-const MINUTE = 60_000;
 const invalid = (message: string) => new CommandError("invalid_input", message);
 
 function minute(clock: string): number {
@@ -93,25 +93,6 @@ function validateRule(rule: CalendarWindow): void {
   }
 }
 
-function formatter(timeZone: string): Intl.DateTimeFormat {
-  try {
-    return new Intl.DateTimeFormat("sv-SE", {
-      timeZone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    });
-  } catch (error) {
-    if (!(error instanceof RangeError)) {
-      throw error;
-    }
-    throw invalid("Choose an IANA time zone such as America/New_York or UTC.");
-  }
-}
-
 function validateDates(value: Calendar): void {
   if (value.zone !== undefined) {
     if (value.zone !== "UTC" && !value.zone.includes("/")) {
@@ -149,22 +130,9 @@ export function validateCalendar(value: Calendar, minimum: number): void {
   }
 }
 
-// The UTC value of the displayed wall clock, rounded to the minute.
-function wall(instant: number, clock: Intl.DateTimeFormat): number {
-  return Date.parse(`${clock.format(instant).replace(" ", "T")}:00Z`);
-}
-
 function resolve(local: number, clock: Intl.DateTimeFormat): number | undefined {
-  // Test the offsets after and before the local day. The later valid instant
-  // wins during a fold. Neither round-trips during a spring gap.
-  for (const delta of [2, -2]) {
-    const sample = local + delta * MINUTE * DAY;
-    const at = local - (wall(sample, clock) - sample);
-    if (wall(at, clock) === local) {
-      return at;
-    }
-  }
-  return undefined;
+  // Dagster runs a repeated minute once, at its later instant.
+  return instantsAt(local, clock).at(-1);
 }
 
 /** A datetime-local input is in the schedule's zone, never the browser's. */
@@ -183,10 +151,10 @@ function bounds(timing: CalendarTiming, now: Date) {
   const { value } = timing;
   const clock = formatter(value.zone ?? timing.zone);
   const from = Math.max(now.getTime() + 1, Date.parse(value.pauseUntil ?? "") || 0);
-  const shift = (value.offsetMinutes ?? 0) * MINUTE;
+  const shift = (value.offsetMinutes ?? 0) * MINUTE_MS;
   // During a fold, a later instant can have an earlier local clock. A shift
   // across midnight can put its original window on the preceding rule day.
-  const first = Math.floor((wall(from, clock) - shift) / (DAY * MINUTE)) - 1;
+  const first = Math.floor((wall(from, clock) - shift) / DAY_MS) - 1;
   const excluded = new Set(value.except);
   return { clock, from, shift, first, excluded };
 }
@@ -205,7 +173,7 @@ function startAt(local: number, clock: Intl.DateTimeFormat, preset: boolean) {
     return instant;
   }
   for (let i = 1; i <= DAY; i++) {
-    const later = resolve(local + i * MINUTE, clock);
+    const later = resolve(local + i * MINUTE_MS, clock);
     if (later !== undefined) {
       return later;
     }
@@ -223,9 +191,9 @@ function intervalStarts(
   every: number,
 ): string[] {
   const { clock, from } = bounds(timing, now);
-  const anchor = Math.floor(now.getTime() / MINUTE) * MINUTE;
-  const phase = minute(start) * MINUTE - (wall(anchor, clock) - anchor);
-  const period = every * MINUTE;
+  const anchor = Math.floor(now.getTime() / MINUTE_MS) * MINUTE_MS;
+  const phase = minute(start) * MINUTE_MS - (wall(anchor, clock) - anchor);
+  const period = every * MINUTE_MS;
   const first = phase + Math.ceil((from - phase) / period) * period;
   return Array.from({ length: count }, (_, n) => new Date(first + n * period).toISOString());
 }
@@ -258,9 +226,9 @@ function windowStarts(
   // Even a rule for the 31st recurs within 62 days.
   const limit = first + 63 * (count + excluded.size + 1);
   for (let n = first; n < limit; n++) {
-    const date = new Date(n * DAY * MINUTE);
+    const date = new Date(n * DAY_MS);
     for (const minuteOfDay of starts(date.getUTCDate(), ((date.getUTCDay() + 6) % 7) + 1)) {
-      const local = date.getTime() + shift + minuteOfDay * MINUTE;
+      const local = date.getTime() + shift + minuteOfDay * MINUTE_MS;
       if (excluded.has(new Date(local).toISOString().slice(0, 10))) {
         continue;
       }

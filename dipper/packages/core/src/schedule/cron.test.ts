@@ -114,6 +114,13 @@ describe("lastDue", () => {
 });
 
 describe("lastDue when the clocks change", () => {
+  it("finds the first run during a half-hour rollback until the second is due", () => {
+    const zone = "Australia/Lord_Howe";
+    const since = "2026-04-04T14:00:00Z";
+    expect(due("45 1 * * *", "2026-04-04T15:01:00Z", since, zone)).toBe("2026-04-04T14:45:00.000Z");
+    expect(due("45 1 * * *", "2026-04-04T15:15:00Z", since, zone)).toBe("2026-04-04T15:15:00.000Z");
+  });
+
   it("skips a time the clocks jump over, and runs one they repeat both times", () => {
     // Clocks went forward on Mar 8, 2026: there was no 2:30 AM.
     expect(due("30 2 * * *", "2026-03-08T20:00:00Z", "2026-03-07T20:00:00Z")).toBeUndefined();

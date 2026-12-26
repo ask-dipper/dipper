@@ -46,10 +46,46 @@ describe("nextRun", () => {
     expect(next("0 9 * * 1", "2026-11-18T14:20:00Z")).toBe("2026-11-23T14:00:00.000Z");
   });
 
+  it("skips missing clock times, including when the next hour also runs", () => {
+    const before = "2026-03-08T06:00:00Z";
+    expect(next("30 2 * * *", before)).toBe("2026-03-09T06:30:00.000Z");
+    expect(next("30 2,3 * * *", before)).toBe("2026-03-08T07:30:00.000Z");
+  });
+
+  it("shows both occurrences of a repeated clock time and then moves on", () => {
+    const daily = "30 1 * * *";
+    expect(next(daily, "2026-11-01T05:00:00Z")).toBe("2026-11-01T05:30:00.000Z");
+    expect(next(daily, "2026-11-01T05:30:00Z")).toBe("2026-11-01T06:30:00.000Z");
+    expect(next(daily, "2026-11-01T05:45:00Z")).toBe("2026-11-01T06:30:00.000Z");
+    expect(next(daily, "2026-11-01T06:30:00Z")).toBe("2026-11-02T06:30:00.000Z");
+  });
+
+  it("handles half-hour clock changes", () => {
+    const settings = { timezone: "Australia/Lord_Howe" };
+    const after = new Date("2026-04-04T14:50:00Z");
+    expect(nextRun(parseCron("45 1 * * *"), settings, after)?.toISOString()).toBe(
+      "2026-04-04T15:15:00.000Z",
+    );
+    const before = new Date("2026-10-03T15:00:00Z");
+    expect(nextRun(parseCron("15 2 * * *"), settings, before)?.toISOString()).toBe(
+      "2026-10-04T15:15:00.000Z",
+    );
+  });
+
   it("says when a quiet period that holds the time ends", () => {
     const quiet = { start: "22:00", end: "06:00" };
     expect(next("0 5 * * *", "2026-11-18T14:00:00Z", quiet)).toBe("2026-11-19T11:00:00.000Z");
     expect(next("0 9 * * *", "2026-11-18T13:00:00Z", quiet)).toBe("2026-11-18T14:00:00.000Z");
+  });
+
+  it("waits through the extra hour when the quiet period spans a rollback", () => {
+    const quiet = { start: "00:30", end: "00:15" };
+    expect(next("30 0 * * *", "2026-11-01T04:00:00Z", quiet)).toBe("2026-11-02T05:15:00.000Z");
+  });
+
+  it("checks a leap day against the one-year limit in the client's time zone", () => {
+    expect(next("0 9 29 2 *", "2027-02-28T13:59:59Z")).toBeUndefined();
+    expect(next("0 9 29 2 *", "2027-02-28T14:00:00Z")).toBe("2028-02-29T14:00:00.000Z");
   });
 
   it("finds none for a day that doesn't come within a year", () => {
