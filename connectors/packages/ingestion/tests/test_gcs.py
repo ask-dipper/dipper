@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import requests
+from google.auth.exceptions import RefreshError, TransportError
 from requests.adapters import HTTPAdapter
 
 from analytics_ingestion.kit import gcs
@@ -37,6 +38,53 @@ def serve(monkeypatch: pytest.MonkeyPatch, pages: list[requests.Response]) -> li
 
     monkeypatch.setattr(HTTPAdapter, "send", send)
     return urls
+
+
+def test_token_transport_recovers(monkeypatch: pytest.MonkeyPatch) -> None:
+    urls = serve(monkeypatch, [reply(b"{}")])
+    credentials = Held()
+
+    def refresh(_: object) -> None:
+        if not attempts:
+            attempts.append(1)
+            raise TransportError("private")
+        credentials.token = "fresh"
+
+    attempts: list[int] = []
+    with (
+        patch.object(credentials, "token", None),
+        patch.object(gcs, "sleep"),
+        patch.object(gcs, "service_account_credentials", return_value=credentials),
+        patch.object(credentials, "refresh", side_effect=refresh) as renewed,
+    ):
+        assert list(gcs.Bucket("test-bucket", {}).list("test/")) == []
+    assert renewed.call_count == 2
+    assert len(urls) == 1
+
+
+@pytest.mark.parametrize(
+    ("failure", "attempts", "message"),
+    [
+        (TransportError("private"), 3, "token endpoint connection interrupted"),
+        (RefreshError("private", retryable=True), 1, "token endpoint unavailable"),
+        (RefreshError("private"), 1, "invalid credentials"),
+    ],
+)
+def test_token_failure_is_bounded_and_safe(
+    failure: Exception, attempts: int, message: str
+) -> None:
+    credentials = Held()
+    with (
+        patch.object(credentials, "token", None),
+        patch.object(gcs, "sleep"),
+        patch.object(gcs, "service_account_credentials", return_value=credentials),
+        patch.object(credentials, "refresh", side_effect=failure) as renewed,
+        pytest.raises(RuntimeError, match=message) as caught,
+    ):
+        _ = list(gcs.Bucket("test-bucket", {}).list("test/"))
+    assert renewed.call_count == attempts
+    assert caught.value.__context__ is None
+    assert "private" not in str(caught.value)
 
 
 def test_retry_page_and_interrupted_download(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -11,6 +11,7 @@ from typing import BinaryIO
 from urllib.parse import quote
 
 import requests
+from google.auth.exceptions import RefreshError, TransportError
 from google.auth.transport.requests import Request
 from pydantic import BaseModel, Field
 
@@ -82,6 +83,13 @@ def _retry[T](operation: str, read: Callable[[], T]) -> T:
             except _Refused as error:
                 detail = f"HTTP {error.status}"
                 transient = error.status == 429 or 500 <= error.status < 600
+            except TransportError:
+                detail = "token endpoint connection interrupted"
+                transient = True
+            except RefreshError as error:
+                # Google Auth already retried temporary token endpoint responses.
+                if getattr(error, "retryable", False) is True:
+                    detail = "token endpoint unavailable"
             except requests.Timeout:
                 detail = "timeout"
                 transient = True
