@@ -102,11 +102,12 @@ services:
     volumes: [postgres:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U dagster -d dagster"]
-      interval: 5s
+      interval: 30s
       timeout: 5s
-      retries: 12
-      # Probe every second during start_period only, then use the normal interval.
-      start_period: 5s
+      retries: 3
+      # Probe every second only until the first pass, for up to start_period, then use the
+      # normal interval.
+      start_period: 60s
       start_interval: 1s
 
   ingestion:
@@ -167,10 +168,10 @@ services:
     command: ["dagster-webserver", "-h", "0.0.0.0", "-p", "3000", "-w", "/opt/dagster/workspace.yaml"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:3000/server_info', timeout=5)"]
-      interval: 10s
+      interval: 30s
       timeout: 10s
-      retries: 12
-      start_period: 30s
+      retries: 3
+      start_period: 120s
       start_interval: 1s
 
   daemon:
