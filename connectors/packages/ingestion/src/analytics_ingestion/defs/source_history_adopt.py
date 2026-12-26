@@ -11,19 +11,25 @@ never changes a row.
 """
 
 import os
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 from zoneinfo import ZoneInfo
 
 import dagster as dg
-from analytics_client_config import load, raw_dataset_name, raw_target_name
+from analytics_client_config import (
+    ClientConfig,
+    load,
+    raw_dataset_name,
+    raw_target_name,
+)
 from analytics_client_config.run_tags import WORK_LANE, startable_tags
 from dlt.common.destination.exceptions import DestinationException
 from pydantic import Field
 
 from analytics_ingestion.declared_columns import declared
+from analytics_ingestion.defs.retention import check_retention
 from analytics_ingestion.defs.sources import (
     configured_source,
     first_day,
@@ -32,12 +38,9 @@ from analytics_ingestion.defs.sources import (
 from analytics_ingestion.kit import windowed
 from analytics_ingestion.kit.adopt import Checked, check
 from analytics_ingestion.kit.dagster import hold, run_setting
+from analytics_ingestion.kit.history_trim import HistoryTrim, preview_trim
 from analytics_ingestion.kit.raw_assets import table_path
-from analytics_ingestion.kit.review import (
-    reviewed_output,
-    reviewed_rows,
-    successful_run,
-)
+from analytics_ingestion.kit.review import reviewed_output, successful_run
 from analytics_ingestion.kit.runtime import resource_tag, target
 from analytics_ingestion.kit.tables import Table
 from analytics_ingestion.registry import default_registry
@@ -47,6 +50,13 @@ OP_NAME = "adopt_history"
 METADATA = ("source", "tables", "days", "mode", "rows", "absent_tables")
 # Reported once a table, as `rows:responses`, for a reader that shows no JSON.
 TABLE_METADATA = ("rows", "empty_day_count", "empty_days", "unchecked", "recorded")
+# What a person judged in a preview, by the metadata that reports it.
+REVIEWED = {
+    "absent_tables": "absent tables",
+    "rows": "row counts",
+    "unchecked": "unchecked columns or days",
+    "empty_days": "empty days",
+}
 SETTINGS = ("source", "tables", "first_day", "last_day", "leave_out", "mode")
 
 
@@ -81,13 +91,16 @@ class AdoptConfig(dg.Config):
 
 @dataclass(frozen=True)
 class _Copied:
-    """The tables and days to record, and the days' partitions."""
+    """The tables and days to record, the days' partitions, and what the
+    source's retention is checked against."""
 
     source: str
     tables: Sequence[Table]
     days: Sequence[str]
     daily: dg.DailyPartitionsDefinition
     zone: ZoneInfo
+    config: ClientConfig
+    history_trim: Callable[[], HistoryTrim] | None
 
 
 def _listed(value: str) -> list[str]:
@@ -153,6 +166,8 @@ def _copied(env: Mapping[str, str], ask: AdoptConfig) -> _Copied:
         [day for day in every if day not in out],
         daily,
         zone,
+        config,
+        declaration.history_trim,
     )
 
 
@@ -162,6 +177,7 @@ def _check(env: Mapping[str, str], copied: _Copied) -> Checked:
     pipeline = windowed.pipeline(copied.source, env)
     if pipeline.has_pending_data:
         raise ValueError(f"{copied.source} has an unfinished load. Run its load first.")
+    trim = check_retention(env, copied.source, copied.config)
     found = check(
         (pipeline.destination, raw_dataset_name(copied.source)),
         copied.tables,
@@ -172,20 +188,61 @@ def _check(env: Mapping[str, str], copied: _Copied) -> Checked:
         raise ValueError(
             "A load can't continue from these tables. " + ". ".join(found.problems)
         )
+    if trim is not None and copied.history_trim is not None:
+        counts = preview_trim(pipeline, trim, copied.history_trim())
+        if early := [table for table, count in counts.items() if count]:
+            raise ValueError(
+                f"The copy has rows from before {trim.cutoff}, the cutoff of a "
+                f"history trim already applied, in {', '.join(early)}. Take them "
+                "out of the copy, then preview again."
+            )
     return found
 
 
-def _confirmed(
-    instance: dg.DagsterInstance, ask: AdoptConfig, counts: Mapping[str, int]
-) -> None:
+def _findings(found: Checked) -> dict[str, dg.MetadataValue]:
+    """What the check found, as a run reports it."""
+    empty = found.empty_days
+    by_table: dict[str, Mapping[str, int | list[str]]] = {
+        "rows": found.rows,
+        "empty_day_count": {table: len(days) for table, days in empty.items()},
+        "empty_days": {table: _spans(days) for table, days in empty.items()},
+        "unchecked": found.unchecked,
+    }
+    return {
+        "rows": dg.MetadataValue.json(found.rows),
+        "absent_tables": dg.MetadataValue.text(", ".join(found.absent)),
+        **{
+            f"{label}:{table}": dg.MetadataValue.int(value)
+            if isinstance(value, int)
+            else dg.MetadataValue.text(", ".join(value))
+            for label, values in by_table.items()
+            for table, value in values.items()
+        },
+    }
+
+
+def _labelled(
+    metadata: Mapping[str, dg.MetadataValue], label: str
+) -> dict[str, dg.MetadataValue]:
+    """The metadata named ``label`` or ``label:<table>``."""
+    return {
+        name: value
+        for name, value in metadata.items()
+        if name.partition(":")[0] == label
+    }
+
+
+def _confirmed(instance: dg.DagsterInstance, ask: AdoptConfig, found: Checked) -> None:
     preview = successful_run(instance, ask.preview_run_id, JOB_NAME)
     wanted = {**ask.model_dump(), "mode": "preview"}
     if any(
         (run_setting(preview, OP_NAME, name) or "") != wanted[name] for name in SETTINGS
     ):
         raise ValueError("The preview does not match the requested source and days")
-    if reviewed_rows(reviewed_output(instance, preview, OP_NAME)) != counts:
-        raise ValueError("The preview's row counts changed. Preview again.")
+    reported, now = reviewed_output(instance, preview, OP_NAME), _findings(found)
+    for label, what in REVIEWED.items():
+        if _labelled(reported, label) != _labelled(now, label):
+            raise ValueError(f"The preview's {what} changed. Preview again.")
 
 
 def _record(context: dg.OpExecutionContext, copied: _Copied) -> dict[str, int]:
@@ -221,35 +278,29 @@ def _operate(
         hold(context, resource_tag(copied.source), copied.source)
         found = _check(env, copied)
         if ask.mode == "apply":
-            _confirmed(context.instance, ask, found.rows)
-    except (ValueError, OSError, RuntimeError, DestinationException) as error:
+            _confirmed(context.instance, ask, found)
+    except (
+        dg.Failure,
+        ValueError,
+        OSError,
+        RuntimeError,
+        DestinationException,
+    ) as error:
         raise dg.Failure(
             f"Nothing was recorded. {error}", allow_retries=False
         ) from None
     # A failure from here on may have recorded some days.
     recorded = _record(context, copied) if ask.mode == "apply" else {}
     names = [table.name for table in copied.tables]
-    empty = found.empty_days
-    by_table: dict[str, Mapping[str, int | list[str]]] = {
-        "rows": found.rows,
-        "empty_day_count": {table: len(days) for table, days in empty.items()},
-        "empty_days": {table: _spans(days) for table, days in empty.items()},
-        "unchecked": found.unchecked,
-        "recorded": recorded,
-    }
     return {
         "source": dg.MetadataValue.text(copied.source),
         "tables": dg.MetadataValue.text(", ".join(names)),
         "days": dg.MetadataValue.int(len(copied.days)),
         "mode": dg.MetadataValue.text(ask.mode),
-        "rows": dg.MetadataValue.json(found.rows),
-        "absent_tables": dg.MetadataValue.text(", ".join(found.absent)),
+        **_findings(found),
         **{
-            f"{label}:{table}": dg.MetadataValue.int(value)
-            if isinstance(value, int)
-            else dg.MetadataValue.text(", ".join(value))
-            for label, values in by_table.items()
-            for table, value in values.items()
+            f"recorded:{table}": dg.MetadataValue.int(count)
+            for table, count in recorded.items()
         },
     }
 

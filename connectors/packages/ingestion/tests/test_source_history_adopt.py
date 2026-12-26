@@ -15,7 +15,7 @@ import duckdb
 import pytest
 from dlt.common.schema.typing import TTableSchemaColumns
 
-from analytics_ingestion.defs.source_history_adopt import OP_NAME, job
+from analytics_ingestion.defs import source_history_adopt as module
 from analytics_ingestion.defs.sources import build_definitions
 from analytics_ingestion.fairing.source import FAIRING
 from analytics_ingestion.kit.adopt import Checked, check
@@ -25,6 +25,8 @@ from analytics_ingestion.kit.tables import Table
 from analytics_ingestion.kit.windowed import load
 from tests.client_files import client
 from tests.conftest import ThrottledAdapter
+from tests.dagster_runs import report
+from tests.history_adopt import problem, run_adoption, warehouse
 from tests.source_environment import write_settings
 from tests.test_fairing import FakeFairing, response
 from tests.test_kit_coverage import duckdb as duckdb_pipeline
@@ -70,41 +72,17 @@ def instance() -> Iterator[dg.DagsterInstance]:
         yield opened
 
 
-def warehouse(root: Path, sql: str) -> None:
-    [path] = root.rglob("*.duckdb")
-    with duckdb.connect(str(path)) as db:
-        _ = db.execute(sql)
-
-
 def start(
     instance: dg.DagsterInstance, mode: str, **settings: str
 ) -> dg.ExecuteInProcessResult:
     asked = {"source": "fairing", "first_day": str(FIRST), "last_day": str(LAST)}
-    config = {**asked, "mode": mode, **settings}
-    return job.execute_in_process(
-        instance=instance,
-        run_config={"ops": {OP_NAME: {"config": config}}},
-        raise_on_error=False,
-    )
+    return run_adoption(instance, mode, {**asked, **settings})
 
 
 def adopt(instance: dg.DagsterInstance, **settings: str) -> dg.ExecuteInProcessResult:
     preview = start(instance, "preview", **settings)
     assert preview.success
     return start(instance, "apply", preview_run_id=preview.run_id, **settings)
-
-
-def facts(result: dg.ExecuteInProcessResult) -> dict[str, object]:
-    [event] = [e for e in result.all_events if e.is_successful_output]
-    metadata = event.step_output_data.metadata
-    return {name: value.value for name, value in metadata.items()}
-
-
-def problem(result: dg.ExecuteInProcessResult) -> str:
-    [event] = [e for e in result.all_events if e.is_step_failure]
-    failure = event.step_failure_data.user_failure_data
-    assert failure is not None
-    return failure.description or ""
 
 
 def refresh(
@@ -120,7 +98,7 @@ def refresh(
 def test_a_preview_reports_the_copy_and_records_nothing(
     copy: FakeFairing, instance: dg.DagsterInstance
 ) -> None:
-    found = facts(start(instance, "preview"))
+    found = report(start(instance, "preview"))
 
     assert found["rows"] == {"responses": 4}
     assert found["rows:responses"] == 4
@@ -140,7 +118,7 @@ def test_the_next_load_goes_on_from_the_adopted_days(
     refused = refresh(tmp_path, monkeypatch, instance)
     assert not refused.success
 
-    assert facts(adopt(instance))["recorded:responses"] == 5
+    assert report(adopt(instance))["recorded:responses"] == 5
     copy.asked.clear()
     copy.responses.append(response("new", datetime.now(UTC).isoformat()))
     assert refresh(tmp_path, monkeypatch, instance).success
@@ -164,7 +142,7 @@ def test_empty_days_in_a_row_are_reported_as_one_span(
         "delete from raw_fairing.responses "
         f"where cast(updated_at as date) between '{QUIET}' and '{LAST}'",
     )
-    found = facts(start(instance, "preview"))
+    found = report(start(instance, "preview"))
 
     assert found["empty_day_count:responses"] == 3
     assert found["empty_days:responses"] == f"{QUIET} to {LAST}"
@@ -185,7 +163,7 @@ def test_a_day_already_recorded_keeps_its_own_record(
 ) -> None:
     _ = adopt(instance)
 
-    assert facts(adopt(instance))["recorded:responses"] == 0
+    assert report(adopt(instance))["recorded:responses"] == 0
 
 
 @pytest.mark.usefixtures("copy")
@@ -268,6 +246,43 @@ def test_an_apply_needs_the_preview_of_the_same_days_and_rows(
     changed = start(instance, "apply", preview_run_id=preview)
     assert "row counts changed" in problem(changed)
     assert "Nothing was recorded" in problem(changed)
+    assert not instance.get_materialized_partitions(KEY)
+
+
+@pytest.mark.usefixtures("copy")
+def test_an_apply_refuses_other_empty_days_at_the_same_row_counts(
+    instance: dg.DagsterInstance, tmp_path: Path
+) -> None:
+    preview = start(instance, "preview").run_id
+    warehouse(
+        tmp_path,
+        "update raw_fairing.responses set updated_at = updated_at + interval 2 day "
+        f"where cast(updated_at as date) = '{FIRST}'",
+    )
+
+    changed = problem(start(instance, "apply", preview_run_id=preview))
+
+    assert changed.startswith("Nothing was recorded")
+    assert "empty days changed" in changed
+    assert not instance.get_materialized_partitions(KEY)
+
+
+@pytest.mark.usefixtures("copy")
+def test_an_apply_refuses_days_the_preview_could_still_check(
+    instance: dg.DagsterInstance, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def undeclared(_source: str) -> dict[str, TTableSchemaColumns]:
+        return {}
+
+    monkeypatch.setattr(module, "declared", undeclared)
+    preview = start(instance, "preview").run_id
+    text = "alter table raw_fairing.responses alter updated_at type varchar"
+    warehouse(tmp_path, text)
+
+    changed = problem(start(instance, "apply", preview_run_id=preview))
+
+    assert changed.startswith("Nothing was recorded")
+    assert "unchecked columns or days changed" in changed
     assert not instance.get_materialized_partitions(KEY)
 
 

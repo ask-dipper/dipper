@@ -38,9 +38,13 @@ any days to leave out. It takes no SQL or relation names, and changes no row.
   `history_start`. A preview lists the days in which a table has no row, the
   nested tables the copy lacks and any columns or days it could not check,
   for the person to judge.
+- The same retention check as a load's refuses a pending trim or settings that
+  disagree with an applied cutoff. A copy with rows older than the applied
+  cutoff is refused too. The job never deletes them.
 - An apply names a successful preview of the same settings, at most 15 minutes
-  old, checks the tables again, and refuses if the row counts changed. It holds
-  the source's exclusive resource.
+  old. It checks the tables again and refuses if the row counts, empty days,
+  absent tables or unchecked parts changed. Both runs hold the source's
+  exclusive resource.
 - Each day is recorded as read to its end, marked `adopted`. A day a load already
   recorded keeps its own record, so an interrupted apply can run again.
 

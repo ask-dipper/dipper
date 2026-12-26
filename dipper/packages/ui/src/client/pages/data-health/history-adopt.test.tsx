@@ -3,9 +3,12 @@
 import { expect, it, vi } from "bun:test";
 import type { AdoptStatus } from "@dipper/core/browser";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { sampleAdoption } from "../../../../stories/sample-history.ts";
+import { ACME_LOADS, HEALTH_NOW } from "../../../../stories/sample-health.ts";
+import { sampleAdoption, sampleHistory } from "../../../../stories/sample-history.ts";
+import { sampleApi } from "../../../../stories/sample.ts";
 import { ApiError } from "../../api.ts";
 import type { AdoptHistoryCommands } from "../../stack-api.ts";
+import { DataHealthPage } from "./data-health.tsx";
 import { HistoryAdopt } from "./history-adopt.tsx";
 
 const button = async (name: string | RegExp) => screen.findByRole("button", { name });
@@ -27,7 +30,9 @@ async function opened(api: Partial<AdoptHistoryCommands> = {}) {
       load={LOAD}
       first="2023-01-01"
       today="2026-11-18"
+      waiting={false}
       changed={changed}
+      onGoing={() => undefined}
     />,
   );
   fireEvent.click(await button("Record copied history"));
@@ -191,3 +196,108 @@ it("says to keep the dialog open while a run goes", async () => {
   fireEvent.click(await button("Check the copy"));
   expect((await screen.findByRole("status")).textContent).toContain("Keep this open");
 });
+
+/** Checks a copy in Shopify orders' History dialog, where its start date can move earlier too. */
+async function openedInDialog(api: Partial<AdoptHistoryCommands>) {
+  const { loadHistory } = sampleHistory("gaps");
+  const extending = Promise.withResolvers<undefined>();
+  render(
+    <DataHealthPage
+      api={sampleApi({
+        listLoads: async () => Promise.resolve(ACME_LOADS),
+        loadHistory: async (load) => ({
+          ...(await loadHistory(load)),
+          canAdopt: true,
+          canExtend: true,
+        }),
+        extendHistory: async () => extending.promise,
+        adoptHistory: { ...sampleAdoption(), ...api },
+      })}
+      now={HEALTH_NOW}
+      runsLoads
+    />,
+  );
+  fireEvent.click(await button("History of Shopify orders"));
+  fireEvent.click(await button("Record copied history"));
+  await pick("Last full day copied", /November 10th/u);
+  fireEvent.click(await button("Check the copy"));
+  await button(/as loaded/u);
+  return extending;
+}
+
+const canExtend = async (can: boolean) =>
+  waitFor(async () => {
+    expect((await button("Extend history…")).hasAttribute("disabled")).toBe(!can);
+  });
+
+async function extend() {
+  fireEvent.click(await button("Extend history…"));
+  await pick("Earlier start date", /December 31st, 2022/u);
+  fireEvent.click(await button("Save start date"));
+  await screen.findByText(/Dagster is checking the new start date/u);
+}
+
+it("can't extend history while days are being recorded, and can once that ends", async () => {
+  const applied = Promise.withResolvers<undefined>();
+  const { apply, status } = sampleAdoption();
+  let running = true;
+  await openedInDialog({
+    apply: async (ask) => {
+      await applied.promise;
+      return apply(ask);
+    },
+    status: async (id) => {
+      const now = await status(id);
+      return id === "adopt-apply" && running ? { run: { ...now.run, status: "running" } } : now;
+    },
+  });
+  await canExtend(true);
+  await record();
+  await canExtend(false);
+  applied.resolve(undefined);
+  await screen.findByText(/Recording the days…/u);
+  await canExtend(false);
+  running = false;
+  // The form reads the run again every four seconds.
+  expect(await screen.findByText(/^Recorded\./u, {}, { timeout: 6000 })).toBeTruthy();
+  await canExtend(true);
+}, 10_000);
+
+it("can't extend history while recording may have started, until the copy is checked again", async () => {
+  await openedInDialog({ apply: failsOnce(new ApiError("No answer.", { code: "upstream" })) });
+  await record();
+  expect((await screen.findByRole("alert")).textContent).toContain("Recording may have started");
+  await canExtend(false);
+  fireEvent.click(await button("Extend history…"));
+  expect(screen.queryByLabelText("Earlier start date")).toBeNull();
+  expect(screen.getByRole("alert").textContent).toContain("Recording may have started");
+
+  fireEvent.click(await button("Check the copy"));
+  await canExtend(true);
+});
+
+it.each(["saved", "refused"])(
+  "keeps a refused recording, its reason and its answers while a start date is %s",
+  async (outcome) => {
+    const refusal = new ApiError("Wait for this load's runs to finish.", { code: "conflict" });
+    const extending = await openedInDialog({ apply: failsOnce(refusal) });
+    await record();
+    await screen.findByText(refusal.message);
+    await canExtend(true);
+
+    await extend();
+    expect(screen.getByText(refusal.message)).toBeTruthy();
+    expect((await button(/as loaded/u)).hasAttribute("disabled")).toBe(true);
+    expect((await button("Check the copy")).hasAttribute("disabled")).toBe(true);
+
+    if (outcome === "saved") {
+      extending.resolve(undefined);
+    } else {
+      extending.reject(new ApiError("Dagster refused the date."));
+    }
+    await canExtend(true);
+    expect(screen.getByText(refusal.message)).toBeTruthy();
+    fireEvent.click(await button(/as loaded/u));
+    expect(await screen.findByText(/^Recorded\./u)).toBeTruthy();
+  },
+);

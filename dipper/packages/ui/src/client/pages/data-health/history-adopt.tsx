@@ -27,7 +27,11 @@ interface Props {
   /** The load's first day, and today. */
   readonly first: string;
   readonly today: string;
+  /** Whether Dagster is still checking an earlier start date, which a check or an apply waits for. */
+  readonly waiting: boolean;
   readonly changed: () => void;
+  /** Told whether a check or an apply is going, or an apply may be with no run to follow. */
+  readonly onGoing: (going: boolean) => void;
 }
 
 /** The run being read, and exactly what it was asked, so an apply repeats its preview. */
@@ -83,7 +87,7 @@ const mayHaveStarted = (error: unknown): boolean =>
 const MAY_BE_RECORDING =
   "Recording may have started, so don’t record these days again yet. Look for a “Record copied history” run under Runs in Data health. If there is one, open History again once it ends to see the recorded days. If there is none, check the copy again.";
 
-function useWork({ api, load, changed }: Props) {
+function useWork({ api, load, changed }: Pick<Props, "api" | "load" | "changed">) {
   const [work, setWork] = useState<Work>();
   // Set once an apply may have started without a run to follow, so its check can't start another.
   const [unsure, setUnsure] = useState(false);
@@ -148,6 +152,7 @@ export function HistoryAdopt(props: Props): ReactNode {
         variant="ghost"
         size="sm"
         className="self-start"
+        disabled={props.waiting}
         onClick={() => {
           setOpen(true);
         }}
@@ -160,12 +165,20 @@ export function HistoryAdopt(props: Props): ReactNode {
 }
 
 function AdoptForm(props: Props): ReactNode {
-  const { first, today } = props;
+  const { first, today, waiting, onGoing } = props;
   const [days, setDays] = useState<CopiedDays>({ from: first, to: undefined, leaveOut: [] });
   const state = useWork(props);
-  const { work, status, busy, reset } = state;
+  const { work, status, unsure, reset } = state;
   const running =
     work !== undefined && (status.state !== "loaded" || inFlight(status.value.run.status));
+  const going = state.busy || running || unsure;
+  useEffect(() => {
+    onGoing(going);
+    return () => {
+      onGoing(false);
+    };
+  }, [going, onGoing]);
+  const busy = state.busy || waiting;
   return (
     <section className="flex flex-col gap-2 border-t border-border pt-4">
       <h3 className="text-label font-semibold">Record copied history</h3>
@@ -195,7 +208,7 @@ function AdoptForm(props: Props): ReactNode {
           work={work}
           status={status}
           busy={busy}
-          unsure={state.unsure}
+          unsure={unsure}
           again={(missed) => {
             const leaveOut = joinedSpans([...days.leaveOut, ...missed]);
             setDays({ ...days, leaveOut });

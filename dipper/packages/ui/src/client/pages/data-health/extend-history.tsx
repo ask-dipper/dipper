@@ -11,13 +11,15 @@ interface Props {
   readonly first: string;
   /** Whether Dagster is still checking the date saved last. */
   readonly checking: boolean;
+  /** Whether copied history is being checked or recorded, or may be, which a new date waits for. */
+  readonly locked: boolean;
   readonly save: (from: string) => void;
 }
 
 /** How many years back the calendar's year dropdown lets a developer extend history. */
 const EXTEND_YEARS = 20;
 
-export function ExtendHistory({ first, checking, save }: Props): ReactNode {
+export function ExtendHistory({ first, checking, locked, save }: Props): ReactNode {
   const [open, setOpen] = useState(false);
   const [from, setFrom] = useState<string>();
   const id = useId();
@@ -37,6 +39,7 @@ export function ExtendHistory({ first, checking, save }: Props): ReactNode {
           type="button"
           variant="outline"
           size="sm"
+          disabled={locked}
           onClick={() => {
             setFrom(undefined);
             setOpen(true);

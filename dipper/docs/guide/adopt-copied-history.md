@@ -41,9 +41,10 @@ which days the copy holds, so you check the copy and record its days as loaded.
    columns with those of a new load.
 7. If the copy lacks some nested tables, check that the other pipeline never had rows for them, and
    confirm it.
-8. Choose **Record … as loaded** within 15 minutes of the check. Dipper checks the tables again,
-   and records nothing if their rows changed. Closing **History** doesn’t stop the recording. Open it
-   again once the run ends to see the recorded days.
+8. Choose **Record … as loaded** within 15 minutes of the check. Dipper checks the tables again.
+   If the row counts, empty days, missing tables or checks it couldn’t make have changed, it records
+   nothing. Closing **History** doesn’t stop the recording. Open it again once the run ends to see
+   the recorded days.
 
 In chat, ask Dipper to record the history you copied. It checks the copy, shows you what it found,
 and asks before it records anything. You can also name only some of the source’s tables there. One

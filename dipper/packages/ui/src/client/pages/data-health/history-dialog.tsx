@@ -112,9 +112,14 @@ function TrimControl({ reading, load, changes, clock }: TrimControlProps): React
   );
 }
 
-function AdoptControl({ reading, load, changes }: Omit<TrimControlProps, "clock">): ReactNode {
+interface AdoptControlProps extends Omit<TrimControlProps, "clock"> {
+  readonly onGoing: (going: boolean) => void;
+}
+
+/** Stays while Dagster checks an earlier start date, so the form keeps what it says. */
+function AdoptControl({ reading, load, changes, onGoing }: AdoptControlProps): ReactNode {
   const { history, refresh, extending } = reading;
-  if (changes === undefined || extending || history.state !== "loaded") {
+  if (changes === undefined || history.state !== "loaded") {
     return null;
   }
   const { canAdopt, days } = history.value;
@@ -123,11 +128,12 @@ function AdoptControl({ reading, load, changes }: Omit<TrimControlProps, "clock"
   }
   return (
     <HistoryAdopt
-      key={days.first}
       api={changes.api.adoptHistory}
       load={load}
       first={days.first}
       today={days.last}
+      waiting={extending}
+      onGoing={onGoing}
       changed={() => {
         changes.started();
         refresh();
@@ -136,7 +142,12 @@ function AdoptControl({ reading, load, changes }: Omit<TrimControlProps, "clock"
   );
 }
 
-function HistoryExtension({ reading }: { readonly reading: OpenHistory }): ReactNode {
+interface ExtensionProps {
+  readonly reading: OpenHistory;
+  readonly locked: boolean;
+}
+
+function HistoryExtension({ reading, locked }: ExtensionProps): ReactNode {
   const { history, extending, extend } = reading;
   const shown = history.state === "loaded" ? history.value : undefined;
 
@@ -149,7 +160,9 @@ function HistoryExtension({ reading }: { readonly reading: OpenHistory }): React
   ) {
     return null;
   }
-  return <ExtendHistory first={shown.days.first} checking={extending} save={extend} />;
+  return (
+    <ExtendHistory first={shown.days.first} checking={extending} locked={locked} save={extend} />
+  );
 }
 
 /** Everything about the load's days in one dialog: the strip, the words, and loading them. */
@@ -157,6 +170,7 @@ export function HistoryDialog({ load, reading, changes, clock, close }: DialogPr
   const { history, refresh } = reading;
   const shown = history.state === "loaded" ? history.value : undefined;
   const { problem, acts, after } = useActs(load.name, refresh, changes);
+  const [adopting, setAdopting] = useState(false);
   const days = shown?.days;
   return (
     <Dialog
@@ -177,7 +191,7 @@ export function HistoryDialog({ load, reading, changes, clock, close }: DialogPr
           </DialogDescription>
         </DialogHeader>
         <RetentionNote history={shown} />
-        <HistoryExtension reading={reading} />
+        <HistoryExtension reading={reading} locked={adopting} />
         <Problem text={problem ?? reading.refused} className="text-label text-bad" />
         {history.state === "loading" ? (
           <div role="status" aria-label="Reading the load’s days" className="flex flex-col gap-3">
@@ -201,7 +215,7 @@ export function HistoryDialog({ load, reading, changes, clock, close }: DialogPr
             close={close}
           />
         )}
-        <AdoptControl reading={reading} load={load.name} changes={changes} />
+        <AdoptControl reading={reading} load={load.name} changes={changes} onGoing={setAdopting} />
         <TrimControl reading={reading} load={load.name} changes={changes} clock={clock} />
       </DialogContent>
     </Dialog>

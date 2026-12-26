@@ -39,7 +39,9 @@ once Dagster knows which days it holds
    pipeline's records. Put every missed or partial day in `leave_out`, and preview
    again.
 7. Within 15 minutes, start it again with the same settings, `mode: apply` and the
-   preview's run ID as `preview_run_id`.
+   preview's run ID as `preview_run_id`. If the row counts, empty days, absent
+   tables or what could not be checked changed since the preview, it records
+   nothing: preview again.
 8. If you left days out, load those days as history.
 9. Start the source's load. It reads on from the last adopted day. It refuses while
    a day is unloaded that is too old for one run to reach. How far back a run
@@ -47,6 +49,11 @@ once Dagster knows which days it holds
    others. If it refuses, load history from the day it names.
 
 Only the tables that load by day need this. A snapshot's next load reads it in full.
+
+If you trimmed the source's history, a run refuses what a load would: a
+`retain_from` whose trim has not run, or one lowered or removed after its trim. It
+also refuses a copy with rows from before the cutoff. Take those rows out of the
+copy, not the original.
 
 If the preview says a table lacks a declared column, the other pipeline never
 loaded it. Load that table's history from the source instead, or add the column
