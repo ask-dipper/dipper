@@ -5,10 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from analytics_ingestion.google_ads import source
 from tests.conftest import ThrottledAdapter
-from tests.source_environment import write_settings
-from tests.test_google_ads import GoogleAds, Row, fake_credentials, metrics, read, rows
+from tests.google_ads_fakes import GoogleAds, Row, environment, metrics, read, rows
 
 
 def test_shopping_product_daily_row_without_product_item_id_loads_empty_key(
@@ -16,8 +14,7 @@ def test_shopping_product_daily_row_without_product_item_id_loads_empty_key(
     monkeypatch: pytest.MonkeyPatch,
     throttled_adapter: ThrottledAdapter,
 ) -> None:
-    monkeypatch.setattr(source, "service_account_credentials", fake_credentials)
-    env = write_settings(tmp_path)
+    env = environment(tmp_path, monkeypatch)
 
     def unattributed_product(resource: str, start: date, _end: date) -> list[Row]:
         if resource != "shopping_performance_view":
