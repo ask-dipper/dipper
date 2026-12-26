@@ -1,0 +1,18 @@
+sources:
+- name: paypal_pos
+  description: 'Raw PayPal POS (formerly Zettle) data: purchases with their items, discounts and payments, and the account transactions, by the time they happened.'
+  # Local only (ADR 0029): read the loader's raw file attached read-only.
+  database: '{{ ''raw_paypal_pos'' if target.name == ''local'' and env_var(''DBT_RAW_ROOT'', '''') else target.database }}'
+  # The loader names its dataset itself; no setting renames it.
+  schema: raw_paypal_pos
+  tables:
+  - name: purchases
+    description: 'PayPal POS purchases, with their items, discounts and payments. A refund is a purchase of its own, with negative amounts.'
+  - name: purchases__products
+    description: 'The items of each purchase.'
+  - name: purchases__discounts
+    description: 'The discounts on each whole purchase.'
+  - name: purchases__payments
+    description: 'How each purchase was paid.'
+  - name: transactions
+    description: 'Money in and out of the merchant''s PayPal POS account: payments, their fees and payouts.'

@@ -354,8 +354,10 @@ def test_every_connector_accounts_for_provider_diagnostics() -> None:
         "impact_radius",
         "loop_returns",
         "okendo",
+        "paypal_pos",
         "postscript",
         "rivo",
+        "square",
         "squarespace",
         # Custom failures use status codes or local instructions.
         "extensiv",  # Sign-in status or missing token.
