@@ -1,6 +1,6 @@
 // Runs programs as the client's own account. It has no Docker access of its own, so a step that
 // needs its group gets it for that one program.
-import { placesOf } from "./layout.ts";
+import { GIVES_WAY, placesOf } from "./layout.ts";
 import type { Machine, RunOptions } from "./machine.ts";
 
 /** Where the client's programs are looked up. */
@@ -40,15 +40,20 @@ export function accountOf(machine: Machine, client: string, uid: number): Accoun
       // --norc: Bash takes Node's pipes for a remote shell's, and would read the machine's bashrc.
       const bash = ["/bin/bash", "--norc", "-euo", "pipefail", "-c", line, "setup", ...words];
       const groups = group === undefined ? "--clear-groups" : `--groups=${group}`;
-      return machine.run(
+      const program = [
         "setpriv",
-        [
-          ...[`--reuid=${client}`, `--regid=${client}`, groups],
-          ...["env", "-i", `--chdir=${cwd}`, ...settings],
-          ...bash,
-        ],
-        { ...options, apart: true },
-      );
+        ...[`--reuid=${client}`, `--regid=${client}`, groups],
+        ...["env", "-i", `--chdir=${cwd}`, ...settings],
+        ...bash,
+      ];
+      // Only the long steps show what they print.
+      const scope = ["systemd-run", "--quiet", "--scope", "--slice=system.slice"];
+      const aside =
+        options.show === true
+          ? [...scope, ...GIVES_WAY.map((each) => `--property=${each}`), "--"]
+          : [];
+      const [first = "", ...rest] = [...aside, ...program];
+      return machine.run(first, rest, { ...options, apart: true });
     },
   };
   return account;
