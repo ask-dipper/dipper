@@ -3,6 +3,7 @@
 import type { ServerResponse } from "node:http";
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
+import { hearingWaits } from "../gate.ts";
 import { fixtureRepo } from "../test/client-repo.ts";
 import { contextFor } from "../context.ts";
 import { requestFor } from "../query/request.ts";
@@ -28,27 +29,54 @@ interface Held {
 
 let fake: FakeCube;
 let held: Held[];
+let changed: PromiseWithResolvers<void>;
+let pending: number;
+let waiting: number;
+
+function signalChange(): void {
+  changed.resolve();
+  changed = Promise.withResolvers();
+}
+
+function queued() {
+  waiting += 1;
+  signalChange();
+  return () => {
+    waiting -= 1;
+  };
+}
+
+async function tracked<T>(read: () => Promise<T>): Promise<T> {
+  pending += 1;
+  try {
+    return await hearingWaits(queued, read);
+  } finally {
+    pending -= 1;
+    signalChange();
+  }
+}
 
 /** Starts a query as the person, told apart by its limit. */
 async function ask(owner: string | undefined, limit: number, signal?: AbortSignal) {
   const cube: CubeConnection = owner === undefined ? fake.cube : { ...fake.cube, owner };
-  return loadQuery(cube, {
-    query: { measures: ["orders.count"], limit },
-    groups: ["everyone"],
-    timezone: "UTC",
-    signal,
-    modelGroups: async () => Promise.resolve(["everyone"]),
-  });
+  return tracked(async () =>
+    loadQuery(cube, {
+      query: { measures: ["orders.count"], limit },
+      groups: ["everyone"],
+      timezone: "UTC",
+      signal,
+      modelGroups: async () => Promise.resolve(["everyone"]),
+    }),
+  );
 }
 
-/** Waits until everything that can reach Cube has: nothing more came in the last moment. */
+/** Every outstanding query has either reached Cube or joined the queue for a turn. */
 async function settled(): Promise<void> {
-  let before: number;
-  do {
-    before = fake.queries.length;
-    await new Promise((resolve) => setTimeout(resolve, 60));
-  } while (fake.queries.length > before);
+  while (held.length + waiting < pending) {
+    await changed.promise;
+  }
 }
+
 /** The limits of the queries Cube has, in order: each comes on a connection of its own, in any order. */
 const limits = () => held.map(({ limit }) => Number(limit)).toSorted((a, b) => a - b);
 
@@ -60,7 +88,7 @@ async function taken(limit: number): Promise<ServerResponse> {
     if (found !== undefined) {
       return found.response;
     }
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await changed.promise;
   }
 }
 
@@ -72,10 +100,14 @@ async function answer(limit: number, body = ROWS, status = 200): Promise<void> {
 
 beforeEach(async () => {
   held = [];
+  changed = Promise.withResolvers();
+  pending = 0;
+  waiting = 0;
   fake = await startFakeCube({
     load(query, response) {
       const limit = typeof query === "object" && query !== null && "limit" in query && query.limit;
       held.push({ limit, response });
+      signalChange();
     },
   });
   fake.members.set("everyone", [{ name: "orders.count", kind: "measure" }]);
@@ -100,12 +132,12 @@ describe("queries from many people", () => {
     await answer(501);
     expect(await light).toMatchObject({ rows: [{ "orders.count": 12 }] });
     await background;
-    while (held.length > 0) {
-      expect(held.length).toBeLessThanOrEqual(4);
+    while (pending > 0) {
+      expect(held).toHaveLength(Math.min(4, pending));
       for (const { response } of held.splice(0)) {
         response.end(ROWS);
       }
-      await new Promise((resolve) => setTimeout(resolve, 15));
+      await settled();
     }
     expect(await Promise.all(heavy)).toHaveLength(120);
   }, 20_000);
@@ -113,18 +145,17 @@ describe("queries from many people", () => {
   it("take turns as the person whose request it is", async () => {
     configureCubeGate({ slots: 2, perOwner: 1 });
     const config = { repoDir: await fixtureRepo(), cube: fake.cube };
-    const count = async (email: string) => {
-      const context = await contextFor(config, email, {
-        name: "cli",
-        via: "process",
-        scope: "write",
+    const count = async (email: string) =>
+      tracked(async () => {
+        const context = await contextFor(config, email, {
+          name: "cli",
+          via: "process",
+          scope: "write",
+        });
+        return loadQuery(context.cube, requestFor(context, { measures: ["orders.count"] }));
       });
-      return loadQuery(context.cube, requestFor(context, { measures: ["orders.count"] }));
-    };
     const all = [count("sam@acme.com"), count("sam@acme.com"), count("dev@acme.com")];
-    while (held.length < 2) {
-      await settled();
-    }
+    await settled();
     // One of sam's and dev's. Neither set a limit, so each asks for a row more than a page holds.
     expect(limits()).toEqual([10_001, 10_001]);
     await answer(10_001);
