@@ -109,6 +109,8 @@ def test_the_example_blocks_are_valid() -> None:
 
 
 GOOD: list[tuple[str, Block]] = [
+    ("sources.bill", {"vendor_scope": "009Alpha,009Beta"}),
+    ("sources.bill", {"vendor_scope": "ALL", "xlsx_worksheet": "Sheet 1"}),
     ("sources.okendo", None),
     ("sources.okendo", {"schedule": {"refresh": "daily"}}),
     ("sources.okendo", {"schedule": {"refresh": "daily", "calendar": {"rules": []}}}),
@@ -197,6 +199,9 @@ GOOD: list[tuple[str, Block]] = [
 ]
 
 BAD: list[tuple[str, Block]] = [
+    ("sources.bill", {}),
+    ("sources.bill", {"vendor_scope": "*"}),
+    ("sources.bill", {"vendor_scope": "ALL", "xlsx_worksheet": ""}),
     (
         "sources.bigquery.<connection>",
         {

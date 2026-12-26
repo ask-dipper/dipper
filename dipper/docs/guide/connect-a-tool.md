@@ -41,6 +41,24 @@ access keys too, whatever their role.
    once and check the result. Then [switch on a schedule](schedules.md) so it
    stays current.
 
+## Connect BILL accounts payable
+
+Check that your library lists BILL. If not, upgrade the library first. Enter
+the production organization ID, developer key and dedicated read-only user's
+login in the key form, never in chat. This connector needs a BILL organization
+that supports developer-key login.
+
+Ask Dipper to connect BILL for specific vendor IDs. Give `vendor_scope` as
+comma-separated IDs without spaces. Choose `ALL` only if you want the whole
+account. Dipper loads vendor IDs, bills and document metadata, not names or
+file contents.
+
+**Warning:** To import raw cells, also give `xlsx_worksheet` as the exact,
+non-sensitive title of a visible worksheet in every selected XLSX. Its cells
+can contain personal data. Restrict access first. A missing worksheet or
+unreadable file stops the load. Previously loaded rows stay until replaced or
+removed. Ask Dipper before changing scope: it may require removing the old data.
+
 ## Connect your own warehouse
 
 BigQuery and Snowflake work a little differently, because you choose which

@@ -1,4 +1,38 @@
 {
+ "bill": {
+  "attachments": {
+   "_dlt_id": "text",
+   "_dlt_load_id": "text",
+   "bill_id": "text",
+   "document_id": "text",
+   "imported_rows": "bigint",
+   "is_xlsx": "bool",
+   "vendor_id": "text"
+  },
+  "bills": {
+   "_dlt_id": "text",
+   "_dlt_load_id": "text",
+   "amount": "decimal(38, 9)",
+   "bill_id": "text",
+   "due_date": "date",
+   "vendor_id": "text"
+  },
+  "vendors": {
+   "_dlt_id": "text",
+   "_dlt_load_id": "text",
+   "archived": "bool",
+   "vendor_id": "text"
+  },
+  "worksheet_rows": {
+   "_dlt_id": "text",
+   "_dlt_load_id": "text",
+   "bill_id": "text",
+   "cells_json": "text",
+   "document_id": "text",
+   "row_number": "bigint",
+   "vendor_id": "text"
+  }
+ },
  "extensiv": {
   "order_billing": {
    "_dlt_id": "text",

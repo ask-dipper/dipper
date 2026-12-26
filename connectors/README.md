@@ -36,6 +36,7 @@ marts live outside the library ([ADR 0039](docs/adrs/0039-focus-the-toolkit-on-s
 | Analytics | Google Analytics 4, Google Search Console |
 | Customer experience | Gorgias, Okendo, Fairing, Loop Returns, Rivo, Roster |
 | Fulfillment | Extensiv, VeraCore |
+| Accounts payable | [BILL](packages/ingestion/docs/sources/bill.md) vendors, bills, documents and optional XLSX rows |
 | Warehouses and files | BigQuery, Snowflake, Google Sheets |
 
 Each source has a guide in [`packages/ingestion/docs/sources/`](packages/ingestion/docs/sources/).

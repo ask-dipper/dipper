@@ -29,6 +29,8 @@ dependencies = [
     "joserfc==1.8.0",
     "google-auth==2.49.1",
     "requests==2.34.2",
+    "openpyxl==3.1.5",
+    "defusedxml==0.7.1",
     "urllib3==2.8.0",
     "dulwich==1.2.21",
     "pyyaml==6.0.3",
@@ -39,6 +41,7 @@ analytics_client_config = { path = "../client-config", editable = false }
 
 [dependency-groups]
 dev = [
+    "types-openpyxl==3.1.5.20250919",
     "basedpyright==1.40.2",
     "boto3-stubs-lite==1.43.0",
     "mypy-boto3-s3==1.43.106",

@@ -27,6 +27,8 @@ models:
     +meta:
       owner: Analytics Platform
     staging:
+      bill:
+        +enabled: "{{ 'bill' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       extensiv:
         +enabled: "{{ ',extensiv.' in ',' ~ env_var('ANALYTICS_ENABLED_SOURCES') }}"
       fairing:
@@ -119,6 +121,8 @@ models:
 sources:
   analytics_toolkit:
     staging:
+      bill:
+        +enabled: "{{ 'bill' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       extensiv:
         +enabled: "{{ ',extensiv.' in ',' ~ env_var('ANALYTICS_ENABLED_SOURCES') }}"
       fairing:

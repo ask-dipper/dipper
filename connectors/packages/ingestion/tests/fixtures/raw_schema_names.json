@@ -3,6 +3,9 @@
     "raw_bigquery_example",
     "raw_example"
   ],
+  "bill": [
+    "raw_bill"
+  ],
   "extensiv.example": [
     "raw_extensiv_example"
   ],

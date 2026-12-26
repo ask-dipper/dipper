@@ -68,6 +68,12 @@ SNOWFLAKE_KEY = (
 # Each settings file by its name under ANALYTICS_SOURCE_SECRETS_ROOT, without
 # the .json suffix.
 SETTINGS: dict[str, dict[str, object]] = {
+    "bill": {
+        "dev_key": "fixture-key",
+        "organization_id": "008Example",
+        "username": "fixture@example.invalid",
+        "password": "fixture-password",
+    },
     "fairing": {"api_key": FAIRING_KEY},
     "postscript": {"api_key": POSTSCRIPT_KEY},
     "rivo": {"api_key": RIVO_KEY},

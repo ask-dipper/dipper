@@ -1,0 +1,134 @@
+models:
+- name: stg_bill__vendors
+  description: 'BILL vendors, as last observed. Missing records are not pruned.'
+  config:
+    meta:
+      grain: One row per vendor
+      key:
+      - vendor_id
+  columns:
+  - name: vendor_id
+    data_type: varchar
+    description: 'BILL vendor identifier.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+    - unique
+  - name: archived
+    data_type: boolean
+    description: 'Whether BILL marks this vendor archived.'
+    config:
+      meta: {pii: false}
+- name: stg_bill__bills
+  description: 'BILL bills, as last observed. Missing records are not pruned.'
+  config:
+    meta:
+      grain: One row per accounts payable bill
+      key:
+      - bill_id
+  columns:
+  - name: bill_id
+    data_type: varchar
+    description: 'BILL accounts payable bill identifier, not the user-entered invoice number.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+    - unique
+  - name: vendor_id
+    data_type: varchar
+    description: 'BILL vendor identifier.'
+    config:
+      meta: {pii: false}
+  - name: due_date
+    data_type: date
+    description: 'Payment due date.'
+    config:
+      meta: {pii: false}
+  - name: amount
+    data_type: decimal(38, 9)
+    description: 'Bill amount in the local currency reported by BILL, without conversion.'
+    config:
+      meta: {pii: false}
+- name: stg_bill__attachments
+  description: 'BILL attachments, as last observed. Missing records are not pruned.'
+  config:
+    meta:
+      grain: One row per final bill document
+      key:
+      - document_id
+  columns:
+  - name: document_id
+    data_type: varchar
+    description: 'Final BILL document identifier.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+    - unique
+  - name: bill_id
+    data_type: varchar
+    description: 'BILL accounts payable bill identifier, not the user-entered invoice number.'
+    config:
+      meta: {pii: false}
+  - name: vendor_id
+    data_type: varchar
+    description: 'BILL vendor identifier.'
+    config:
+      meta: {pii: false}
+  - name: is_xlsx
+    data_type: boolean
+    description: 'Whether the document has an XLSX extension.'
+    config:
+      meta: {pii: false}
+  - name: imported_rows
+    data_type: bigint
+    description: 'Nonempty rows read on this pass, zero for skipped files.'
+    config:
+      meta: {pii: false}
+- name: stg_bill__worksheet_rows
+  description: 'BILL worksheet rows, as last observed. Missing records are not pruned.'
+  config:
+    meta:
+      grain: One row per nonempty row of the selected worksheet per document
+      key:
+      - document_id
+      - row_number
+  data_tests:
+  - unique_combination:
+      name: bill_worksheet_rows_unique_key
+      arguments:
+        columns:
+        - document_id
+        - row_number
+  columns:
+  - name: document_id
+    data_type: varchar
+    description: 'Final BILL document identifier.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+  - name: bill_id
+    data_type: varchar
+    description: 'BILL accounts payable bill identifier, not the user-entered invoice number.'
+    config:
+      meta: {pii: false}
+  - name: vendor_id
+    data_type: varchar
+    description: 'BILL vendor identifier.'
+    config:
+      meta: {pii: false}
+  - name: row_number
+    data_type: bigint
+    description: 'One-based position in the worksheet, including gaps.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+  - name: cells_json
+    data_type: varchar
+    description: 'Raw worksheet cells in column order as a JSON array. May contain personal information.'
+    config:
+      meta: {pii: true}

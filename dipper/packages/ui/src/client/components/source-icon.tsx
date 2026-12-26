@@ -37,6 +37,7 @@ const TONE_CLASS: Readonly<Record<Tone, string>> = { ...TINT, sunken: "bg-sunken
  */
 export const LOGOS = [
   "bigquery",
+  "bill",
   "extensiv",
   "fairing",
   "ga4",

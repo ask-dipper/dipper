@@ -20,6 +20,8 @@ sources:
           window_column: updated_at
           primary_key:
           - id
+  bill:
+    vendor_scope: 009Example
   extensiv:
     east:
       customer_id: '12'

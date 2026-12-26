@@ -1,0 +1,92 @@
+{
+  "attachments": {
+    "bill_id": {
+      "data_type": "text",
+      "description": "BILL accounts payable bill identifier, not the user-entered invoice number.",
+      "nullable": true
+    },
+    "document_id": {
+      "data_type": "text",
+      "description": "Final BILL document identifier.",
+      "nullable": false
+    },
+    "imported_rows": {
+      "data_type": "bigint",
+      "description": "Nonempty rows read on this pass, zero for skipped files.",
+      "nullable": true
+    },
+    "is_xlsx": {
+      "data_type": "bool",
+      "description": "Whether the document has an XLSX extension.",
+      "nullable": true
+    },
+    "vendor_id": {
+      "data_type": "text",
+      "description": "BILL vendor identifier.",
+      "nullable": true
+    }
+  },
+  "bills": {
+    "amount": {
+      "data_type": "decimal",
+      "description": "Bill amount in the local currency reported by BILL, without conversion.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "bill_id": {
+      "data_type": "text",
+      "description": "BILL accounts payable bill identifier, not the user-entered invoice number.",
+      "nullable": false
+    },
+    "due_date": {
+      "data_type": "date",
+      "description": "Payment due date.",
+      "nullable": true
+    },
+    "vendor_id": {
+      "data_type": "text",
+      "description": "BILL vendor identifier.",
+      "nullable": true
+    }
+  },
+  "vendors": {
+    "archived": {
+      "data_type": "bool",
+      "description": "Whether BILL marks this vendor archived.",
+      "nullable": true
+    },
+    "vendor_id": {
+      "data_type": "text",
+      "description": "BILL vendor identifier.",
+      "nullable": false
+    }
+  },
+  "worksheet_rows": {
+    "bill_id": {
+      "data_type": "text",
+      "description": "BILL accounts payable bill identifier, not the user-entered invoice number.",
+      "nullable": true
+    },
+    "cells_json": {
+      "data_type": "text",
+      "description": "Raw cells in column order as a JSON array. May contain personal data.",
+      "nullable": true
+    },
+    "document_id": {
+      "data_type": "text",
+      "description": "Final BILL document identifier.",
+      "nullable": false
+    },
+    "row_number": {
+      "data_type": "bigint",
+      "description": "One-based position in the worksheet, including gaps.",
+      "nullable": false
+    },
+    "vendor_id": {
+      "data_type": "text",
+      "description": "BILL vendor identifier.",
+      "nullable": true
+    }
+  }
+}
