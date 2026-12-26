@@ -50,6 +50,22 @@ def test_open_then_replay_only_looks_up_the_issue(post: Mock) -> None:
     }
 
 
+@pytest.mark.parametrize("lookup", [found(), found({**ISSUE, "team": {"id": "other"}})])
+def test_unavailable_issue_requires_team_access(post: Mock, lookup: Mock) -> None:
+    post.side_effect = [lookup, response({"data": {"team": {"id": TEAM}}})]
+    DESTINATION.send(RECOVER)
+    assert post.call_count == 2
+    assert all(
+        "mutation" not in call.kwargs["json"]["query"] for call in post.call_args_list
+    )
+
+
+def test_lost_team_access_is_not_a_deleted_issue(post: Mock) -> None:
+    post.side_effect = [found(), response({"data": {"team": {"id": "other"}}})]
+    with pytest.raises(RuntimeError, match="not confirmed"):
+        DESTINATION.send(RECOVER)
+
+
 def test_comment_replay_checks_issue_and_team(post: Mock) -> None:
     comment = {"id": "recovered", "issue": ISSUE}
     post.side_effect = [
@@ -78,8 +94,6 @@ def test_comment_replay_checks_issue_and_team(post: Mock) -> None:
         Mock(status_code=200, content=b"private"),
         requests.Timeout("private"),
         response({"errors": ["private"], "data": {"issues": {"nodes": [ISSUE]}}}),
-        found(),
-        found({**ISSUE, "team": {"id": "other"}, "comments": {"nodes": []}}),
         found({**ISSUE, "id": "other", "comments": {"nodes": []}}),
         found({**ISSUE, "comments": {"nodes": [{"id": "other"}]}}),
     ],

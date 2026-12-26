@@ -221,15 +221,22 @@ def _repair(run: dg.DagsterRun) -> bool:
     return run.tags.get(RUN_KEY_TAG, "").endswith(":repair")
 
 
+def regular_run(run: dg.DagsterRun) -> bool:
+    """A regular refresh may carry partition range tags, just like history."""
+    name = run.tags.get(SCHEDULE_NAME_TAG, "")
+    return (
+        BACKFILL_ID_TAG not in run.tags
+        and not name.endswith(_AUDIT_SUFFIXES)
+        and not _repair(run)
+    )
+
+
 def _succeeded(instance: dg.DagsterInstance, job: str, local: datetime) -> bool:
     midnight = local.replace(hour=0, minute=0, second=0, microsecond=0)
     filters = dg.RunsFilter(job_name=job, updated_after=midnight.astimezone(UTC))
     for record in instance.get_run_records(filters=filters):
         run = record.dagster_run
-        name = run.tags.get(SCHEDULE_NAME_TAG, "")
-        if BACKFILL_ID_TAG in run.tags or name.endswith(_AUDIT_SUFFIXES):
-            continue
-        if _repair(run):
+        if not regular_run(run):
             continue
         if run.status != dg.DagsterRunStatus.SUCCESS:
             return False

@@ -9,10 +9,7 @@ from uuid import UUID
 import dagster as dg
 from analytics_client_config.run_tags import LOADS_RAW
 from dagster._core.storage.tags import (
-    ASSET_PARTITION_RANGE_END_TAG,
-    ASSET_PARTITION_RANGE_START_TAG,
     AUTO_RETRY_RUN_ID_TAG,
-    BACKFILL_ID_TAG,
     PARTITION_NAME_TAG,
     RETRY_NUMBER_TAG,
     WILL_RETRY_TAG,
@@ -20,15 +17,10 @@ from dagster._core.storage.tags import (
 from pydantic import BaseModel, Field
 
 from analytics_ingestion.client import ClientConfig, client_config
+from analytics_ingestion.kit.calendar_ticks import regular_run
 from analytics_ingestion.linear import Incident, Linear, read_key
 
 STATUSES = (dg.DagsterEventType.RUN_SUCCESS, dg.DagsterEventType.RUN_FAILURE)
-HISTORY = (
-    BACKFILL_ID_TAG,
-    PARTITION_NAME_TAG,
-    ASSET_PARTITION_RANGE_START_TAG,
-    ASSET_PARTITION_RANGE_END_TAG,
-)
 PAGE = 50
 Kind = Literal["load", "build"]
 
@@ -36,6 +28,7 @@ Kind = Literal["load", "build"]
 class Streak(BaseModel):
     issue: str | None = None
     once: bool = False
+    last_run: str | None = None
 
 
 class Cursor(BaseModel):
@@ -43,10 +36,14 @@ class Cursor(BaseModel):
     through: int
     initial_run: int
     jobs: dict[str, Streak] = Field(default_factory=dict)
+    held: dict[str, int] = Field(default_factory=dict)
 
     def observe(self, run: dg.DagsterRun, kind: Kind) -> Incident | None:
         job = f"{kind}:{run.job_name}"
         state = self.jobs.setdefault(job, Streak())
+        if state.last_run == run.run_id:
+            return None
+        state.last_run = run.run_id
         # Only failures matter while healthy, only successes while open.
         if run.is_success != bool(state.issue):
             state.once = False
@@ -59,15 +56,15 @@ class Cursor(BaseModel):
         seed = f"linear:{self.team}:{run.run_id}"
         token = str(UUID(bytes=sha256(seed.encode()).digest()[:16], version=4))
         if state.issue:
-            del self.jobs[job]
+            self.jobs[job] = Streak(last_run=run.run_id)
             return Incident(kind, state.issue, token)
-        self.jobs[job] = Streak(issue=token)
+        self.jobs[job] = Streak(issue=token, last_run=run.run_id)
         return Incident(kind, token)
 
 
 def kind_of(run: dg.DagsterRun) -> Kind | None:
     origin = run.remote_job_origin
-    if not origin or any(key in run.tags for key in HISTORY):
+    if not origin or PARTITION_NAME_TAG in run.tags or not regular_run(run):
         return None
     if origin.location_name == "ingestion" and LOADS_RAW.items() <= run.tags.items():
         return "load"
@@ -87,10 +84,9 @@ def latest(instance: dg.DagsterInstance) -> int:
     )
 
 
-def page(instance: dg.DagsterInstance, after: int) -> list[dg.EventLogRecord]:
+def page(instance: dg.DagsterInstance, after: int, end: int) -> list[dg.EventLogRecord]:
     # Freeze an upper bound before either read. Taking PAGE *after* merging
     # avoids advancing past a full page of events of the opposite status.
-    end = latest(instance)
     records: list[dg.EventLogRecord] = []
     for status in STATUSES:
         query = dg.RunStatusChangeRecordsFilter(
@@ -132,21 +128,66 @@ def eligible(instance: dg.DagsterInstance, run: dg.DagsterRun, baseline: int) ->
     return first is not None and first.storage_id > baseline
 
 
+def first_terminal(instance: dg.DagsterInstance, event: dg.EventLogRecord) -> bool:
+    # A monitor and a worker can both report a terminal event. The per-run
+    # log can use different storage IDs from the shared status index.
+    first = instance.get_records_for_run(event.run_id, of_type=set(STATUSES), limit=1)
+    return bool(
+        first.records and first.records[0].event_log_entry == event.event_log_entry
+    )
+
+
+def process(
+    instance: dg.DagsterInstance,
+    cursor: Cursor,
+    event: dg.EventLogRecord,
+    held_job: str | None,
+) -> Incident | Literal["wait"] | None:
+    run = instance.get_run_by_id(event.run_id)
+    if not run or not (kind := kind_of(run)):
+        return None
+    job = f"{kind}:{run.job_name}"
+    if job != held_job and (held_job or job in cursor.held):
+        return None
+    if not eligible(instance, run, cursor.initial_run) or not first_terminal(
+        instance, event
+    ):
+        return None
+    state = retry_state(instance, run)
+    if state == "wait":
+        cursor.held[job] = event.storage_id - 1
+        return "wait"
+    if state == "count" and run.is_success == (
+        event.event_type == dg.DagsterEventType.RUN_SUCCESS
+    ):
+        return cursor.observe(run, kind)
+    return None
+
+
+def resume(instance: dg.DagsterInstance, cursor: Cursor, job: str) -> Incident | None:
+    # Keep one offset, not an unbounded queue of subsequent runs, per held job.
+    records = page(instance, cursor.held[job], cursor.through)
+    for event in records:
+        result = process(instance, cursor, event, job)
+        if result == "wait":
+            return None
+        cursor.held[job] = event.storage_id
+        if result:
+            return result
+    if len(records) < PAGE or cursor.held[job] >= cursor.through:
+        del cursor.held[job]
+    return None
+
+
 def drain(instance: dg.DagsterInstance, cursor: Cursor) -> Incident | None:
-    for event in page(instance, cursor.through):
-        run = instance.get_run_by_id(event.run_id)
-        kind = kind_of(run) if run else None
-        if run and kind and eligible(instance, run, cursor.initial_run):
-            # Event storage can be ahead of run storage and retry tags.
-            state = retry_state(instance, run)
-            if state == "wait":
-                break
-            if state == "count":
-                incident = cursor.observe(run, kind)
-                if incident:
-                    cursor.through = event.storage_id
-                    return incident
+    for job in list(cursor.held):
+        if incident := resume(instance, cursor, job):
+            return incident
+    for event in page(instance, cursor.through, latest(instance)):
+        result = process(instance, cursor, event, None)
         cursor.through = event.storage_id
+        if isinstance(result, Incident):
+            return result
     return None
 
 

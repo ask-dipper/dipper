@@ -337,17 +337,20 @@ Set `alerts.linear.team_id` to that team's lowercase UUID to enable
   Investigate the failed runs locally. Slack, if enabled, still reports each
   failure independently.
 - Counts tagged raw loads in ingestion and `dbt_build` in transformations,
-  by job name in completion event order. Excludes partition and backfill
-  runs, cancellations and checks. A daemon retry replaces its parent.
-  Manual reruns count separately. An unresolved retry decision holds the
-  cursor until Dagster records the child or decides not to retry.
+  by job name in completion event order. Includes windowed refreshes.
+  Excludes single partitions, backfills, audits, repairs, cancellations and
+  checks. A daemon retry replaces its parent. Manual reruns count separately.
+  An unresolved retry decision holds only that job until Dagster records
+  the child or decides not to retry.
 - The first tick and a change of team start fresh, ignoring runs already
   created. Existing issues stay with the previous team. With the same team
   and saved cursor, even after disabling and re-enabling, the sensor catches
-  up on retained events, up to 50 events and one delivery per tick. It needs
+  up on retained events, up to 50 per page plus one page per held job,
+  and one delivery per tick. It needs
   retained run records and a shared ordered event index. A reset cursor
   loses open issue tracking.
 - A failed lookup or delivery fails the tick without advancing. Check the
-  key and team access, including whether an issue was moved. Retries check
+  key and team access. If an issue disappears from a team that is still
+  readable, the sensor logs a warning and skips the recovery. Retries check
   the same issue and comment IDs before creating anything. This relies on
   Linear enforcing those IDs, not an atomic transaction with Dagster.

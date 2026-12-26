@@ -12,12 +12,16 @@ from dagster._core.remote_origin import (
     RemoteRepositoryOrigin,
 )
 from dagster._core.storage.tags import (
+    ASSET_PARTITION_RANGE_END_TAG,
+    ASSET_PARTITION_RANGE_START_TAG,
     AUTO_RETRY_RUN_ID_TAG,
     BACKFILL_ID_TAG,
     PARENT_RUN_ID_TAG,
     PARTITION_NAME_TAG,
     RETRY_NUMBER_TAG,
     ROOT_RUN_ID_TAG,
+    RUN_KEY_TAG,
+    SCHEDULE_NAME_TAG,
     WILL_RETRY_TAG,
 )
 
@@ -167,6 +171,66 @@ def test_completion_order_replay_and_downtime() -> None:
         h.finish(h.start())
         h.tick()
         assert h.sent[-1].issue_id != issue.issue_id
+
+
+def test_windowed_refresh_counts_without_history_audits_or_repairs() -> None:
+    span = {
+        ASSET_PARTITION_RANGE_START_TAG: "2026-01-01",
+        ASSET_PARTITION_RANGE_END_TAG: "2026-01-03",
+        SCHEDULE_NAME_TAG: "private_schedule",
+    }
+    with dg.instance_for_test() as instance:
+        h = History(instance)
+        h.tick()
+        h.finish(h.start(tags=span))
+        for extra in (
+            {BACKFILL_ID_TAG: "history"},
+            {RUN_KEY_TAG: "refresh:repair"},
+            {SCHEDULE_NAME_TAG: "private_daily_audit_schedule"},
+        ):
+            h.finish(h.start(tags={**span, **extra}))
+        h.tick()
+        assert not h.sent
+        h.finish(h.start(tags=span))
+        h.tick()
+        assert len(h.sent) == 1
+
+
+def test_pending_job_does_not_block_build_or_reorder_its_own_runs() -> None:
+    with dg.instance_for_test() as instance:
+        h = History(instance)
+        h.tick()
+        pending = h.start(tags={WILL_RETRY_TAG: "true"})
+        h.finish(pending)
+        h.finish(h.start())
+        h.finish(h.start("dbt_build"))
+        h.finish(h.start("dbt_build"))
+        h.tick()
+        assert [item.kind for item in h.sent] == ["build"]
+        h.finish(h.start(), ok=True)
+        h.tick()
+        instance.add_run_tags(pending.run_id, {WILL_RETRY_TAG: "false"})
+        h.tick()
+        assert [item.kind for item in h.sent] == ["build", "load"]
+
+
+def test_duplicate_terminal_events_do_not_change_the_streak_twice() -> None:
+    with dg.instance_for_test() as instance:
+        h = History(instance)
+        h.tick()
+        first = h.start()
+        h.finish(first)
+        h.tick()
+        h.finish(first)
+        h.tick()
+        assert not h.sent
+        second = h.start()
+        h.finish(second)
+        h.tick()
+        h.finish(second, ok=True)
+        h.finish(h.start(), ok=True)
+        h.tick()
+        assert len(h.sent) == 1
 
 
 def test_isolation_and_new_team() -> None:

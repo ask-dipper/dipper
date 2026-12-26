@@ -1,5 +1,6 @@
 """Linear receives fixed text and opaque identifiers only, never a Dagster run."""
 
+import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -9,6 +10,7 @@ import requests
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 ENDPOINT = "https://api.linear.app/graphql"
+TEAM = "query($id: String!) { team(id: $id) { id } }"
 LOOKUP = """query($id: ID!) {
   issues(filter: {id: {eq: $id}}, includeArchived: true) { nodes { id team { id } } }
 }"""
@@ -66,6 +68,7 @@ class Created(BaseModel):
 
 
 class Data(BaseModel):
+    team: Identity | None = None
     issues: Issues | None = None
     created: Created | None = None
 
@@ -116,6 +119,21 @@ class Linear:
             raise RuntimeError(ERROR)
         return issue
 
+    def unavailable(self, nodes: list[Issue], expected: str) -> bool:
+        if nodes and (len(nodes) != 1 or nodes[0].id != expected):
+            raise RuntimeError(ERROR)
+        if nodes and nodes[0].team.id == self.team:
+            return False
+        # A moved or deleted issue must not send a recovery to a different
+        # team or strand unrelated jobs. Never treat lost team access as removal.
+        team = self.request(TEAM, {"id": self.team}).team
+        if not team or team.id != self.team:
+            raise RuntimeError(ERROR)
+        logging.getLogger(__name__).warning(
+            "Skipping recovery: issue no longer visible in the configured Linear team"
+        )
+        return True
+
     def delivered(self, incident: Incident) -> bool:
         variables: dict[str, str | dict[str, str]] = {"id": incident.issue_id}
         if incident.comment_id:
@@ -124,6 +142,8 @@ class Linear:
         if result.issues is None:
             raise RuntimeError(ERROR)
         nodes = result.issues.nodes
+        if incident.comment_id and self.unavailable(nodes, incident.issue_id):
+            return True
         if not nodes and not incident.comment_id:
             return False
         if len(nodes) != 1:
