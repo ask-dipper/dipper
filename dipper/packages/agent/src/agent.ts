@@ -212,6 +212,11 @@ function runtimeOf(
   },
 ): Runtime {
   const { current, live, keeper } = deps;
+  const report = (error: unknown): void => {
+    if (!droppedOnClose(error, deps.late.closed === true)) {
+      (setup.onError ?? throwLater)(error);
+    }
+  };
   return {
     get seesImages() {
       return current().seesImages;
@@ -229,12 +234,9 @@ function runtimeOf(
     ),
     harness: harnessOf,
     stopRun: runStopper(harnessOf, setup.onError),
+    report,
     inBackground: (work) => {
-      work().catch((error: unknown) => {
-        if (!droppedOnClose(error, deps.late.closed === true)) {
-          (setup.onError ?? throwLater)(error);
-        }
-      });
+      work().catch(report);
     },
     ...(setup.feedback === undefined ? {} : { gaps: { feedback: setup.feedback, now: deps.now } }),
     onCommand: setup.onCommand,

@@ -10,7 +10,7 @@ import { readAccessFile } from "../access/file.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { changeRepoFile } from "../model/change-repo.ts";
-import { keepFormat } from "../repo/yaml-print.ts";
+import { keepFormat, WRITTEN_OUT } from "../repo/yaml-print.ts";
 import { checkHub } from "../hubs/check.ts";
 import { appsNamedIn, checkHubText, findHub, hubFile, seen } from "../hubs/files.ts";
 import { hubVersions, restorableHub } from "../hubs/history.ts";
@@ -154,7 +154,7 @@ function inFileOrder({ id, title, description, icon, color, apps, filters }: Hub
 
 /** The hub file's text, keeping the comment above the old file's first line. */
 function textOf(before: string | undefined, hub: Hub): string {
-  const doc = new Document(inFileOrder(hub));
+  const doc = new Document(inFileOrder(hub), WRITTEN_OUT);
   if (before !== undefined) {
     doc.commentBefore = topComment(before) ?? null;
   }
