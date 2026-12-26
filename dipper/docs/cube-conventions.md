@@ -156,7 +156,9 @@ Dipper adds many-to-one and one-to-one joins between cubes. A single pair of col
 dipper cube.join.preview '{"cube":"shipments","to":"shipping_services","columns":[{"column":"region_code","to_column":"region_code"},{"column":"service_code","to_column":"service_code"}]}'
 ```
 
-Every pair must match, and the two columns in a pair must have the same warehouse type. If they differ, make their types match in dbt before joining. Cube checks that the joined mart has no duplicate combinations or nulls in any key column, then tries a query across the proposed join. Use the same input with `cube.join.add` to save it. If a shipment has no matching service, its metrics show under an empty service rather than dropping the shipment. Write custom join SQL or other join types in the client repo. Dipper manages each dated cube's join to the [calendar cube](#calendar) itself.
+Every pair must match, and the two columns in a pair must have the same warehouse type. If they differ, make their types match in dbt before joining. Name each column once on each side. Dipper writes these names without quotes, so `region` and `REGION` refer to the same column.
+
+For a composite key, Dipper uses a dbt `unique_combination` test on the joined columns when each also has a `not_null` test. Otherwise Cube counts the rows and the distinct complete keys. A difference means a key repeats or has a missing part, so the join is refused. Cube then tries a query across the proposed join. Use the same input with `cube.join.add` to save it. If a shipment has no matching service, its metrics show under an empty service rather than dropping the shipment. Write custom join SQL or other join types in the client repo. Dipper manages each dated cube's join to the [calendar cube](#calendar) itself.
 
 For a US metropolitan CBSA code, use `to: geo` and `to_column: metro_code`. If neither the cube nor its file exists, `cube.join.preview` checks the [US metro cube](#us-metros) in a private draft, and `cube.join.add` installs it in the same commit as the join. Neither replaces an existing cube or file.
 

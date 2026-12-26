@@ -7,7 +7,7 @@ import type { Warehouse } from "../warehouse-settings.ts";
 import { invalidInput } from "../errors.ts";
 import type { Mart } from "../marts/dbt.ts";
 import { keyMeasures, type KeyCheck } from "./key-count.ts";
-import { checkColumns } from "./join.ts";
+import { checkColumns } from "./join-plan.ts";
 import { completeKey, keySql, testsKey } from "./key-sql.ts";
 import { aliasOf, type LookupAsk, type StoredLookup } from "../model/lookups.ts";
 import { columnOf, findMart } from "./members.ts";
