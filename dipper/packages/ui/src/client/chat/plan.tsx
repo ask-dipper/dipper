@@ -20,24 +20,16 @@ import { useState, type ReactNode } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { Link } from "../navigation/router.tsx";
 import { isFinished } from "./rows.ts";
-import { useRuns, type GetRun, type Runs } from "./use-runs.ts";
+import { useRuns, type GetRun } from "./use-runs.ts";
 import { statusFrom, type Plan, type PlanStatus, type PlanStep } from "@dipper/agent/browser";
 
-/** The plan with each run's state in place of what the plan said of its step. */
-function withRuns(plan: Plan, runs: Runs): Plan {
-  const steps = plan.steps.map((step): PlanStep => {
-    const run = step.run === undefined ? undefined : runs[step.run];
-    if (run === undefined) {
-      return step;
-    }
-    const { queued: _was, ...rest } = step;
-    return {
-      ...rest,
-      status: statusFrom(run.status, step.status),
-      ...(run.status === "queued" ? { queued: true } : {}),
-    };
-  });
-  return { ...plan, steps };
+interface LiveStep extends PlanStep {
+  readonly note: string | undefined;
+}
+
+interface LivePlan extends Plan {
+  readonly steps: LiveStep[];
+  readonly done: number;
 }
 
 interface Look {
@@ -102,10 +94,33 @@ const NOTE_CLASS: Partial<Record<PlanStatus, string>> = {
   failed: "text-bad",
 };
 
-function StepLine({ step, run }: { readonly step: PlanStep; readonly run?: OneRun }): ReactNode {
+/** Only steps still running in this plan may use a reading cached by an earlier plan. */
+function useLivePlan(plan: Plan, getRun: GetRun): LivePlan {
+  const watched = plan.steps.map((step) => ({
+    step,
+    id: step.status === "running" ? step.run : undefined,
+  }));
+  const runs = useRuns(
+    watched.flatMap(({ id }) => id ?? []),
+    getRun,
+    watched.flatMap(({ step, id }) => (step.queued === true && id !== undefined ? [id] : [])),
+  );
+  const steps = watched.map(({ step, id }) => {
+    const run = id === undefined ? undefined : runs[id];
+    const current =
+      run === undefined
+        ? step
+        : { ...step, status: statusFrom(run.status, step.status), queued: run.status === "queued" };
+    return { ...current, note: noteOf(current, run) };
+  });
+  const done = steps.filter((step) => step.status === "done").length;
+  return { ...plan, steps, done };
+}
+
+function StepLine({ step }: { readonly step: LiveStep }): ReactNode {
   const look = LOOKS[step.status];
   const Icon = look.icon;
-  const note = noteOf(step, run);
+  const { note } = step;
   return (
     <li className="flex min-w-0 items-start gap-2.5" data-status={step.status}>
       <Icon aria-hidden className={cn("h-lh w-3.5 shrink-0", look.iconClass)} />
@@ -134,26 +149,19 @@ function StepLine({ step, run }: { readonly step: PlanStep; readonly run?: OneRu
   );
 }
 
-function Steps({ plan, runs }: { readonly plan: Plan; readonly runs: Runs }): ReactNode {
+function Steps({ plan }: { readonly plan: LivePlan }): ReactNode {
   return (
     <ol className="flex flex-col gap-1.5 text-body">
-      {plan.steps.map((step, index) => {
-        const run = step.run === undefined ? undefined : runs[step.run];
-        return (
-          // A plan's steps keep their order, and two may share their words.
-          <StepLine
-            key={`${String(index)} ${step.text}`}
-            step={step}
-            {...(run === undefined ? {} : { run })}
-          />
-        );
-      })}
+      {plan.steps.map((step, index) => (
+        // A plan's steps keep their order, and two may share their words.
+        <StepLine key={`${String(index)} ${step.text}`} step={step} />
+      ))}
     </ol>
   );
 }
 
 /** A finished plan: one line, which opens to the steps. */
-function Finished({ plan, runs }: { readonly plan: Plan; readonly runs: Runs }): ReactNode {
+function Finished({ plan }: { readonly plan: LivePlan }): ReactNode {
   const [open, setOpen] = useState(false);
   const count = plan.steps.length;
   return (
@@ -180,7 +188,7 @@ function Finished({ plan, runs }: { readonly plan: Plan; readonly runs: Runs }):
       </button>
       {open ? (
         <div className="ml-5 min-w-0">
-          <Steps plan={plan} runs={runs} />
+          <Steps plan={plan} />
         </div>
       ) : null}
     </section>
@@ -192,21 +200,11 @@ interface PlanCardProps {
   readonly getRun: GetRun;
 }
 
-function useLivePlan(written: Plan, getRun: GetRun) {
-  // Only a step the plan left running may have moved since: an ended run stays as it ended.
-  const watched = written.steps.flatMap(({ run, status }) =>
-    run !== undefined && status === "running" ? [run] : [],
-  );
-  const runs = useRuns(watched, getRun);
-  return { plan: withRuns(written, runs), runs };
-}
-
 export function PlanCard({ plan: written, getRun }: PlanCardProps): ReactNode {
-  const { plan, runs } = useLivePlan(written, getRun);
+  const plan = useLivePlan(written, getRun);
   if (isFinished(plan)) {
-    return <Finished plan={plan} runs={runs} />;
+    return <Finished plan={plan} />;
   }
-  const done = plan.steps.filter((step) => step.status === "done").length;
   return (
     <section
       aria-label={`Plan: ${plan.title}`}
@@ -217,10 +215,10 @@ export function PlanCard({ plan: written, getRun }: PlanCardProps): ReactNode {
           {plan.title}
         </h3>
         <p className="shrink-0 text-caption text-fg-3 tabular-nums">
-          {done} of {plan.steps.length} done
+          {plan.done} of {plan.steps.length} done
         </p>
       </header>
-      <Steps plan={plan} runs={runs} />
+      <Steps plan={plan} />
     </section>
   );
 }
@@ -233,7 +231,7 @@ const DOT_CLASS: Readonly<Record<PlanStatus, string>> = {
   waiting: "bg-warning",
 };
 
-function activeStepOf(plan: Plan): PlanStep | undefined {
+function activeStepOf(plan: LivePlan): LiveStep | undefined {
   return (
     plan.steps.find((step) => step.status === "running") ??
     plan.steps.find((step) => step.status === "waiting") ??
@@ -262,9 +260,9 @@ function SegmentedBar({ plan }: { readonly plan: Plan }): ReactNode {
   );
 }
 
-function ProgressTrack({ plan, done }: { readonly plan: Plan; readonly done: number }): ReactNode {
+function ProgressTrack({ plan }: { readonly plan: LivePlan }): ReactNode {
   const total = plan.steps.length;
-  const percent = total === 0 ? 0 : Math.round((done / total) * 100);
+  const percent = total === 0 ? 0 : Math.round((plan.done / total) * 100);
   return (
     <div aria-hidden className="h-[2px] w-full overflow-hidden bg-line-faint">
       <div
@@ -307,25 +305,15 @@ function DismissButton({ onDismiss }: { readonly onDismiss: () => void }): React
 }
 
 interface DockedViewProps {
-  readonly plan: Plan;
-  readonly runs: Runs;
-  readonly done: number;
+  readonly plan: LivePlan;
   readonly allDone: boolean;
-  readonly active: PlanStep | undefined;
+  readonly active: LiveStep | undefined;
   readonly onToggle: () => void;
   readonly onDismiss: () => void;
 }
 
-function statusNoteOf(active: PlanStep | undefined, runs: Runs): string | undefined {
-  if (active === undefined) {
-    return undefined;
-  }
-  const run = active.run === undefined ? undefined : runs[active.run];
-  return noteOf(active, run);
-}
-
-function collapsedMeta(props: Pick<DockedViewProps, "plan" | "runs" | "allDone" | "active">) {
-  const { plan, runs, allDone, active } = props;
+function collapsedMeta(props: Pick<DockedViewProps, "plan" | "allDone" | "active">) {
+  const { plan, allDone, active } = props;
   const total = plan.steps.length;
   if (allDone) {
     return {
@@ -341,13 +329,13 @@ function collapsedMeta(props: Pick<DockedViewProps, "plan" | "runs" | "allDone" 
     total,
     label: active?.text ?? plan.title,
     says: LOOKS[status].says,
-    note: statusNoteOf(active, runs),
+    note: active?.note,
     noteTone: NOTE_CLASS[status],
   };
 }
 
 function DockedCollapsed(props: DockedViewProps): ReactNode {
-  const { plan, done, allDone, active, onToggle, onDismiss } = props;
+  const { plan, allDone, active, onToggle, onDismiss } = props;
   const { total, label, says, note, noteTone } = collapsedMeta(props);
   return (
     <div className="mb-2 flex items-center gap-1.5 rounded-full border bg-card pr-1.5 transition-colors hover:bg-hover">
@@ -370,10 +358,10 @@ function DockedCollapsed(props: DockedViewProps): ReactNode {
         <SegmentedBar plan={plan} />
         <span className="shrink-0 text-caption text-fg-3 tabular-nums">
           <span className="sr-only">
-            {done} of {total} done
+            {plan.done} of {total} done
           </span>
           <span aria-hidden>
-            {done}/{total}
+            {plan.done}/{total}
           </span>
         </span>
         <ChevronUpIcon aria-hidden className="size-3.5 shrink-0 text-fg-3" />
@@ -384,7 +372,7 @@ function DockedCollapsed(props: DockedViewProps): ReactNode {
 }
 
 function DockedExpanded(props: DockedViewProps): ReactNode {
-  const { plan, runs, done, allDone, active, onToggle, onDismiss } = props;
+  const { plan, allDone, active, onToggle, onDismiss } = props;
   return (
     <section
       aria-label={`Plan: ${plan.title}`}
@@ -402,16 +390,16 @@ function DockedExpanded(props: DockedViewProps): ReactNode {
             {plan.title}
           </span>
           <span className="shrink-0 text-caption text-fg-3 tabular-nums">
-            {done} of {plan.steps.length} done
+            {plan.done} of {plan.steps.length} done
           </span>
           <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 text-fg-3" />
         </button>
         <DismissButton onDismiss={onDismiss} />
       </div>
       <div className="max-h-[min(12rem,32vh)] overflow-y-auto px-3.5 pb-3">
-        <Steps plan={plan} runs={runs} />
+        <Steps plan={plan} />
       </div>
-      {allDone ? null : <ProgressTrack plan={plan} done={done} />}
+      {allDone ? null : <ProgressTrack plan={plan} />}
     </section>
   );
 }
@@ -427,12 +415,9 @@ interface DockedPlanProps extends PlanCardProps {
  */
 export function DockedPlan({ plan: written, getRun, onDismiss }: DockedPlanProps): ReactNode {
   const [open, setOpen] = useState(false);
-  const { plan, runs } = useLivePlan(written, getRun);
-  const done = plan.steps.filter((step) => step.status === "done").length;
+  const plan = useLivePlan(written, getRun);
   const props: DockedViewProps = {
     plan,
-    runs,
-    done,
     allDone: isFinished(plan),
     active: activeStepOf(plan),
     onToggle: () => {
