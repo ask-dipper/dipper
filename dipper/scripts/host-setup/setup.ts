@@ -327,8 +327,7 @@ export async function setUp(
   await account.run(`${checkout}/connectors`, build, [tag], { group: "docker", show: true });
   step("Credentials");
   await makePasswords(machine, choices, signIn);
-  const image = `analytics-ingestion:${pins.connectors}`;
-  await makeSourceKey(machine, client, { account, image });
+  await makeSourceKey(machine, client, account);
   step("Services");
   await writeFiles(machine, choices, { account, admins });
   await turnOn(machine, client, account);

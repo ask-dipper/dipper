@@ -1,6 +1,7 @@
 // Makes a client's credentials. Each is encrypted for this machine as it is made, and only memory
 // ever holds it in the clear.
-import { randomBytes } from "node:crypto";
+import { generateKeyPair, randomBytes } from "node:crypto";
+import { promisify } from "node:util";
 import {
   CONTAINER_USER,
   CREDENTIALS,
@@ -65,61 +66,33 @@ export async function makePasswords(
   await keep(machine, client, "web", `${web.join("\n")}\n`);
 }
 
-const TOOL = "analytics_ingestion.kit.prepare_settings";
-
 /**
- * The key pair source keys are encrypted with (connectors/docs/encrypted-source-settings.md). Dipper
- * gets the public half and ingestion alone the private one.
+ * The key pair source keys are encrypted with. Dipper gets the public half and ingestion alone the
+ * private one. Its size and format are the ones the toolkit's contract publishes, under
+ * secrets_folder.encryption.
  */
 export async function makeSourceKey(
   machine: Machine,
   client: string,
-  { account, image }: { readonly account: Account; readonly image: string },
+  account: Account,
 ): Promise<void> {
   const { settings } = placesOf(client);
-  const publicKey = `${settings}/source-settings.pub`;
-  if (machine.exists(publicKey)) {
+  if (machine.exists(`${settings}/source-settings.pub`)) {
     return;
   }
-  const work = await machine.run("mktemp", ["-d", "-p", "/run", "dipper-setup.XXXXXXXX"]);
-  const container = String(CONTAINER_USER);
-  const tool = async (mounts: readonly string[], ...args: readonly string[]) =>
-    machine.run("docker", [
-      ...["run", "--rm", "--network", "none", "--read-only", "--cap-drop", "ALL"],
-      ...["--entrypoint", "python"],
-      ...mounts.flatMap((mount) => ["--mount", `type=bind,${mount}`]),
-      ...[image, "-m", TOOL, ...args],
-    ]);
-  try {
-    const owned = ["-d", "-m", "0700", "-o", container, "-g", container];
-    await machine.run("install", [...owned, `${work}/private`, `${work}/none`, `${work}/next`]);
-    await tool([`src=${work}/private,dst=/private`], "create-key", "/private/key.pem");
-    await tool(
-      [
-        `src=${work}/none,dst=/input,readonly`,
-        `src=${work}/next,dst=/output`,
-        `src=${work}/private/key.pem,dst=/key.pem,readonly`,
-      ],
-      ...["prepare", "/input", "/output", "/key.pem"],
-    );
-    const name = `--name=${client}-source-key`;
-    const pem = `${work}/private/key.pem`;
-    await machine.run("systemd-creds", [
-      "encrypt",
-      name,
-      pem,
-      credentialPath(client, "source-key"),
-    ]);
-    const made = await machine.read(`${work}/next/source-settings.pub`);
-    // New files take the folder's group, which is how ingestion reads the keys Dipper saves. The
-    // folder moves in whole, so having it means it is ready.
-    const folder = [
-      'rm -rf "$1.new"; mkdir -p "$1.new"; chgrp "$2" "$1.new"; chmod 2750 "$1.new"',
-      'cat >"$1.new/source-settings.pub"; chmod 0640 "$1.new/source-settings.pub"; mv -T "$1.new" "$1"',
-    ];
-    const options = { input: made, group: container };
-    await account.run("/", folder.join("; "), [settings, container], options);
-  } finally {
-    await machine.run("rm", ["-rf", work]);
-  }
+  const { publicKey, privateKey } = await promisify(generateKeyPair)("rsa", {
+    modulusLength: 4096,
+    publicKeyEncoding: { type: "spki", format: "pem" },
+    privateKeyEncoding: { type: "pkcs8", format: "pem" },
+  });
+  await keep(machine, client, "source-key", privateKey);
+  // New files take the folder's group, which is how ingestion reads the keys Dipper saves. The
+  // folder moves in whole, so having it means it is ready.
+  const folder = [
+    'rm -rf "$1.new"; mkdir -p "$1.new"; chgrp "$2" "$1.new"; chmod 2750 "$1.new"',
+    'cat >"$1.new/source-settings.pub"; chmod 0640 "$1.new/source-settings.pub"; mv -T "$1.new" "$1"',
+  ];
+  const group = String(CONTAINER_USER);
+  const options = { input: publicKey, group };
+  await account.run("/", folder.join("; "), [settings, group], options);
 }

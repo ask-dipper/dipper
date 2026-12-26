@@ -1,8 +1,10 @@
+import { privateDecrypt, publicEncrypt } from "node:crypto";
 import { describe, expect, test } from "bun:test";
+import { accountOf } from "./account.ts";
 import { askedFrom, signInFrom, type Asked } from "./choices.ts";
 import { clientEnv, filesOf, freeOffset, portsAt, type Choices } from "./layout.ts";
 import type { Machine } from "./machine.ts";
-import { makePasswords } from "./secrets.ts";
+import { makePasswords, makeSourceKey } from "./secrets.ts";
 import { setUp } from "./setup.ts";
 
 const NEEDED = ["beta", "--timezone", "America/Denver", "--admin", "ada@example.com"];
@@ -227,5 +229,17 @@ describe("the credentials", () => {
     const google = ["DIPPER_GOOGLE_CLIENT_ID=new", "DIPPER_GOOGLE_CLIENT_SECRET=new"];
     await makePasswords(machine, CHOICES, google);
     expect(calls.at(-1)?.input).toBe(`PGPASSWORD=kept\n${google.join("\n")}\n`);
+  });
+
+  test("give ingestion a private key that opens what Dipper's public key locks", async () => {
+    const { machine, calls } = fake();
+    await makeSourceKey(machine, "beta-blankets", accountOf(machine, "beta-blankets", 1010));
+    const [kept, shared] = calls;
+    expect(kept?.line).toContain("--name=beta-blankets-source-key");
+    expect(shared?.line).toContain("SupplementaryGroups=10001");
+    expect(shared?.input).toStartWith("-----BEGIN PUBLIC KEY-----\n");
+    const locked = publicEncrypt(shared?.input ?? "", Buffer.from("made up"));
+    expect(privateDecrypt(kept?.input ?? "", locked).toString()).toBe("made up");
+    expect(calls.map(({ line }) => line).join()).not.toContain("PRIVATE KEY");
   });
 });

@@ -59,7 +59,7 @@ export function freeOffset(
 
 /** The account Dipper Connectors' containers run as, and the group its Postgres image does. */
 export const CONTAINER_USER = 10_001;
-export const POSTGRES_USER = 70;
+const POSTGRES_USER = 70;
 /** The Docker daemon that runs Dipper's code and nothing else. */
 export const SANDBOX_SOCKET = "/run/dipper-sandbox/docker.sock";
 /** Holds the choices each client on this machine was set up with, and no secret. */
@@ -91,14 +91,14 @@ export interface Places {
 export function placesOf(client: string): Places {
   const home = `/srv/${client}`;
   const data = `${home}/.dipper/clients/${client}`;
-  const connectors = `${data}/connectors`;
+  const loads = `${data}/connectors`;
   return {
     home,
     data,
-    connectors,
+    connectors: loads,
     checkout: `${home}/projects/dipper`,
     repo: `${home}/projects/clients/${client}`,
-    settings: `${connectors}/source-settings`,
+    settings: `${loads}/source-settings`,
     secrets: `/run/${client}`,
     registry: `${REGISTRY}/${client}.json`,
     firewall: `${REGISTRY}/${client}.nft`,
