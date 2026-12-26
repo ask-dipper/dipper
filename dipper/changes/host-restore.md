@@ -1,0 +1,1 @@
+- `pnpm dipper host restore <client> <folder>` gets a client that `host setup` made back from its nightly off-machine copy, on the same machine or a new one: its repo, lake, databases, chats and saved keys. Nothing is deleted, since what was there moves aside. `host setup` now ends by naming only the steps that client still needs. Upgrade step: none.

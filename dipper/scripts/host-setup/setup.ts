@@ -7,6 +7,7 @@ import { accountOf, PATH, type Account } from "./account.ts";
 import type { Asked } from "./choices.ts";
 import {
   clientEnv,
+  credentialPath,
   filesOf,
   freeOffset,
   placesOf,
@@ -81,7 +82,8 @@ const Saved = Type.Object({
   tailscale: Type.Boolean(),
 });
 
-const readSaved = async (machine: Machine, path: string): Promise<Choices> =>
+/** What setup settled for a client, from the file that keeps it. */
+export const readSaved = async (machine: Machine, path: string): Promise<Choices> =>
   Value.Parse(Saved, JSON.parse(await machine.read(path)));
 
 async function takenOffsets(machine: Machine): Promise<ReadonlySet<number>> {
@@ -379,24 +381,34 @@ export async function runDoctor(account: Account, client: string): Promise<void>
   await account.run(`${checkout}/dipper`, doctor, [repo], { group: "docker", show: true });
 }
 
-const summary = ({ client, offset, url, tailscale }: Choices): string =>
+const summary = ({ client, offset, url, tailscale }: Choices, tunneled: boolean): string =>
   `  Account   ${client}, in ${placesOf(client).home}
   Ports     ${Object.entries(portsAt(offset))
     .map(([name, port]) => `${name} ${String(port)}`)
     .join(", ")}
-  Address   ${url}${tailscale ? " (this machine's Tailscale)" : " (your own proxy)"}
+  Address   ${url}${tailscale ? " (this machine's Tailscale)" : tunneled ? " (Cloudflare Tunnel)" : " (your own proxy)"}
   Warehouse DuckLake, on this machine's disk`;
 
-const next = ({ client, offset, url, tailscale }: Choices): string => `
-${client} is running at ${url}. What is left:
-  1. For Google sign-in, add this redirect URI to the OAuth client:
-     ${url}/api/auth/callback/google${
-       tailscale
-         ? ""
-         : `\n  2. Point your proxy, or the tunnel's public hostname in Cloudflare, for ${url} at http://127.0.0.1:${String(portsAt(offset).web)}.`
-     }
-  ${tailscale ? "2" : "3"}. Sign in, and add an AI key in Settings and the sources in chat.
-  ${tailscale ? "3" : "4"}. Without --copy-to, the nightly backup stays on this machine and leaves out the lake,\n     the client's repo and its passwords. Run setup again with it to send a copy elsewhere.`;
+/** What only a person can do, for what this client has. */
+function next(
+  { client, offset, url, tailscale }: Choices,
+  { copied, tunneled }: { readonly copied: boolean; readonly tunneled: boolean },
+): string {
+  const web = `http://127.0.0.1:${String(portsAt(offset).web)}`;
+  const steps = [
+    `For Google sign-in, add this redirect URI to the OAuth client:\n     ${url}/api/auth/callback/google`,
+    ...(tunneled ? [`In Cloudflare, route the tunnel's ${url} to ${web}.`] : []),
+    ...(tailscale || tunneled ? [] : [`Point your proxy for ${url} at ${web}.`]),
+    "Sign in, and add an AI key in Settings and the sources in chat.",
+    ...(copied
+      ? []
+      : [
+          "Without --copy-to, the nightly backup stays on this machine and leaves out the lake,\n     the client's repo and its passwords. Run setup again with it to send a copy elsewhere.",
+        ]),
+  ];
+  const list = steps.map((text, index) => `  ${String(index + 1)}. ${text}`).join("\n");
+  return `\n${client} is running at ${url}. What is left:\n${list}`;
+}
 
 /** The lines of the private files this run was given. */
 export interface Secrets {
@@ -420,7 +432,8 @@ export async function setUp(
   const { client } = choices;
   const { registry, checkout } = placesOf(client);
   await refuseNightly(machine, client);
-  machine.say(`Setting up ${client}:\n${summary(choices)}`);
+  const tunneled = tunnel !== undefined || machine.exists(credentialPath(client, "tunnel"));
+  machine.say(`Setting up ${client}:\n${summary(choices, tunneled)}`);
   if (asked.dryRun) {
     machine.say("\nThis was a dry run. Nothing changed.");
     return;
@@ -446,7 +459,7 @@ export async function setUp(
   await makePasswords(machine, choices, signIn);
   await makeSourceKey(machine, client, account);
   const copied = await keepGiven(machine, { client, secret: "offsite" }, copyTo);
-  const tunneled = await keepGiven(machine, { client, secret: "tunnel" }, tunnel);
+  await keepGiven(machine, { client, secret: "tunnel" }, tunnel);
   step("Services");
   await writeFiles(machine, choices, { account, admins });
   if (copied) {
@@ -464,5 +477,5 @@ export async function setUp(
   }
   step("Checking that everything works");
   await runDoctor(account, client);
-  machine.say(next(choices));
+  machine.say(next(choices, { copied, tunneled }));
 }

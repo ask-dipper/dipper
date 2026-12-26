@@ -202,10 +202,10 @@ ExecStart=/bin/bash -ec "{ cat ${repo}/.env; grep -E '^(CUBEJS_API_SECRET|PGPASS
 `;
 };
 
-/** A service that restarts the client's stacks, as its account, which has no Docker elsewhere. */
 /** For installs and builds, so they don't take the processor from the clients already running. */
 export const GIVES_WAY = ["CPUWeight=20", "IOWeight=20"] as const;
 
+/** A service that restarts the client's stacks, as its account, which has no Docker elsewhere. */
 const stackService = (client: string, uid: number, about: string, start: string): string => {
   const { checkout, repo, secrets } = placesOf(client);
   const needs = `docker.service user@${String(uid)}.service ${client}-private.service ${client}-cube-config.service`;
