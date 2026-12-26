@@ -4,6 +4,55 @@
 The code location registers it when `client.yaml` lists `klaviyo` with a
 `history_start`.
 
+## Optional audience reports
+
+Enable `klaviyo_audience` independently of `klaviyo`. It uses the
+[same key](../credentials/klaviyo.md), not the conversion metric, event
+filters, profile settings or list membership exclusions. An existing
+`klaviyo` load neither reads these endpoints nor needs new scopes.
+
+In Dipper, check `source.list` first. If the preset is absent, upgrade
+Dipper Connectors. Verify permissions before using `source.add` with
+`source: klaviyo_audience`, a `historyStart` date and daily cadence.
+Load history for the series, then run a regular refresh for the current
+definitions and list sizes. Verify the run succeeded and check the four
+tables with `source.tables` and their data in the warehouse. Switch on the
+schedule when ready. Removing either preset leaves the shared key in place.
+
+The standalone equivalent is a source block with `history_start`:
+
+```yaml
+sources:
+  klaviyo_audience:
+    history_start: 2025-01-01
+    schedule: {refresh: daily}
+```
+
+The source writes `raw_klaviyo_audience`. The four staging views use the
+prefix `stg_klaviyo_audience__`:
+
+| Table | Grain and behavior |
+| --- | --- |
+| [forms](https://developers.klaviyo.com/en/reference/get_forms) | Current form ID, name and status. Replaced in full. |
+| [form_daily](https://developers.klaviyo.com/en/reference/query_form_series) | Form ID and account date. Views, unique views, submissions and Klaviyo's fractional submission rate. |
+| [segment_daily](https://developers.klaviyo.com/en/reference/query_segment_series) | Segment ID and account date. Total, added, removed and signed net membership change. Klaviyo has no data before June 1, 2023. |
+| [list_counts_daily](https://developers.klaviyo.com/en/reference/get_list) | List ID and UTC observation date. Name, observation time and all profiles, not just profiles with marketing consent. |
+
+History reads only the two series. A run groups up to 59 reporting days.
+Each request covers all groups for at most 60 calendar days in the
+account time zone. A refresh rereads recent days, not all history. A
+partial current day may change and does not advance complete coverage.
+Daily rows merge on ID and date. Null statistics stay null. A missing
+permission, unknown account time zone or malformed response fails the read.
+
+Each series endpoint allows two requests per minute and 225 per day.
+Leave room for other reporting tools when scheduling history. The list
+reader pages through current lists, then requests `additional-fields[list]=profile_count`
+once per list, spacing those details by at least 4.1 seconds (15 per minute).
+A thousand lists take at least 68 minutes. No member or profile scan runs.
+A later read on the same UTC day updates that day's observation. Missed
+days stay missing and deleting a list does not delete prior observations.
+
 ## What it loads
 
 Dataset `raw_klaviyo`, from Klaviyo's REST API at revision `2026-10-15`:

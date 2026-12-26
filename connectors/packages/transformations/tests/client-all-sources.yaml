@@ -46,6 +46,8 @@ sources:
     history_start: '2026-01-01'
   klaviyo:
     history_start: '2026-01-01'
+  klaviyo_audience:
+    history_start: '2026-01-01'
   loop_returns:
     shop_id: gid://shopify/Shop/1
     history_start: '2026-01-01'

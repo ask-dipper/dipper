@@ -25,3 +25,14 @@ Who: a Klaviyo user with the Owner, Admin or Manager role.
    `campaigns:read`, `flows:read`, `lists:read`, `segments:read`,
    `profiles:read` and `events:read`.
 3. Copy the key; Klaviyo shows it once.
+
+## Optional audience reports
+
+Only `klaviyo_audience` needs `forms:read`. It also requires `accounts:read`,
+`segments:read` and `lists:read`. Check all four scopes on the saved key
+in Klaviyo before enabling it. A saved key alone does not prove access.
+If a restricted key lacks a scope, create one for the same account with
+the additional access and all permissions the existing loads use. In the
+secure key form, preserve existing optional settings when replacing the
+shared key. Never paste it into chat. Run a regular audience refresh and
+check for permission errors before scheduling it.

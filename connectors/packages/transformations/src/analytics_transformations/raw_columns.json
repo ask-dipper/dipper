@@ -890,6 +890,44 @@
    "updated": "timestamp with time zone"
   }
  },
+ "klaviyo_audience": {
+  "form_daily": {
+   "_dlt_id": "text",
+   "_dlt_load_id": "text",
+   "date_day": "date",
+   "form_id": "text",
+   "submit_rate": "double",
+   "submits": "bigint",
+   "viewed_form": "bigint",
+   "viewed_form_uniques": "bigint"
+  },
+  "forms": {
+   "_dlt_id": "text",
+   "_dlt_load_id": "text",
+   "id": "text",
+   "name": "text",
+   "status": "text"
+  },
+  "list_counts_daily": {
+   "_dlt_id": "text",
+   "_dlt_load_id": "text",
+   "date_day": "date",
+   "list_id": "text",
+   "list_name": "text",
+   "observed_at": "timestamp with time zone",
+   "profile_count": "bigint"
+  },
+  "segment_daily": {
+   "_dlt_id": "text",
+   "_dlt_load_id": "text",
+   "date_day": "date",
+   "members_added": "bigint",
+   "members_removed": "bigint",
+   "net_members_changed": "bigint",
+   "segment_id": "text",
+   "total_members": "bigint"
+  }
+ },
  "loop_returns": {
   "returns": {
    "_dlt_id": "text",

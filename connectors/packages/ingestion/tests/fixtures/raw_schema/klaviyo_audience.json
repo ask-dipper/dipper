@@ -1,0 +1,106 @@
+{
+  "form_daily": {
+    "date_day": {
+      "data_type": "date",
+      "description": "Day in the Klaviyo account time zone.",
+      "nullable": false,
+      "primary_key": true
+    },
+    "form_id": {
+      "data_type": "text",
+      "description": "Klaviyo form ID.",
+      "nullable": false,
+      "primary_key": true
+    },
+    "submit_rate": {
+      "data_type": "double",
+      "description": "Submission rate as a fraction, reported by Klaviyo."
+    },
+    "submits": {
+      "data_type": "bigint",
+      "description": "Form submissions."
+    },
+    "viewed_form": {
+      "data_type": "bigint",
+      "description": "Form views, including repeat views."
+    },
+    "viewed_form_uniques": {
+      "data_type": "bigint",
+      "description": "Unique form viewers."
+    }
+  },
+  "forms": {
+    "id": {
+      "data_type": "text",
+      "description": "Klaviyo form ID.",
+      "nullable": false,
+      "primary_key": true
+    },
+    "name": {
+      "data_type": "text",
+      "description": "Current form name."
+    },
+    "status": {
+      "data_type": "text",
+      "description": "Current form status."
+    }
+  },
+  "list_counts_daily": {
+    "date_day": {
+      "data_type": "date",
+      "description": "UTC day of observation.",
+      "nullable": false,
+      "primary_key": true
+    },
+    "list_id": {
+      "data_type": "text",
+      "description": "Klaviyo list ID.",
+      "nullable": false,
+      "primary_key": true
+    },
+    "list_name": {
+      "data_type": "text",
+      "description": "List name at observation."
+    },
+    "observed_at": {
+      "data_type": "timestamp",
+      "description": "UTC time when the list count was retrieved.",
+      "nullable": false
+    },
+    "profile_count": {
+      "data_type": "bigint",
+      "description": "All profiles in the list, irrespective of marketing consent.",
+      "nullable": false
+    }
+  },
+  "segment_daily": {
+    "date_day": {
+      "data_type": "date",
+      "description": "Day in the Klaviyo account time zone.",
+      "nullable": false,
+      "primary_key": true
+    },
+    "members_added": {
+      "data_type": "bigint",
+      "description": "Members added."
+    },
+    "members_removed": {
+      "data_type": "bigint",
+      "description": "Members removed."
+    },
+    "net_members_changed": {
+      "data_type": "bigint",
+      "description": "Signed change in segment size."
+    },
+    "segment_id": {
+      "data_type": "text",
+      "description": "Klaviyo segment ID.",
+      "nullable": false,
+      "primary_key": true
+    },
+    "total_members": {
+      "data_type": "bigint",
+      "description": "Segment size."
+    }
+  }
+}

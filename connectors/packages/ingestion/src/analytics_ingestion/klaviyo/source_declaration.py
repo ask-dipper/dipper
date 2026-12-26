@@ -37,3 +37,33 @@ SOURCE = SourceDeclaration(
     reads=(Reads(frozenset({"segment_members"}), "weekly"), Reads(prunes, "weekly")),
     rows="Klaviyo events",
 )
+
+
+def _audience_columns() -> Declared:
+    from analytics_ingestion.klaviyo.audience import TABLES
+
+    return {table.name: named_columns(table.columns) for table in TABLES}
+
+
+def _audience(
+    _config: ClientConfig, _env: Mapping[str, str], _connection: str | None
+) -> WindowedSource:
+    from analytics_ingestion.klaviyo.audience import AUDIENCE
+
+    return AUDIENCE
+
+
+SOURCES = (
+    SOURCE,
+    SourceDeclaration(
+        name="klaviyo_audience",
+        connector="klaviyo",
+        settings=SETTINGS,
+        loader=_audience,
+        declared_columns=_audience_columns,
+        # Leave room for the account and reporting calendars to differ.
+        days_per_run=59,
+        max_runtime=timedelta(hours=4),
+        rows="Klaviyo form and segment reports",
+    ),
+)

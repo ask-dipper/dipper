@@ -1,0 +1,185 @@
+models:
+- name: stg_klaviyo_audience__forms
+  description: One row per current form from Klaviyo.
+  config:
+    meta:
+      grain: One row per current form
+      key:
+      - form_id
+  columns:
+  - name: form_id
+    data_type: varchar
+    description: Klaviyo form ID.
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+    - unique
+  - name: form_name
+    data_type: varchar
+    description: Current name of the form.
+    config:
+      meta: {pii: false}
+  - name: status
+    data_type: varchar
+    description: Current publication status.
+    config:
+      meta: {pii: false}
+- name: stg_klaviyo_audience__form_daily
+  description: One row per form and account day from Klaviyo.
+  config:
+    meta:
+      grain: One row per form and account day
+      key:
+      - form_id
+      - date_day
+  data_tests:
+  - unique_combination:
+      name: klaviyo_audience_form_daily_unique_key
+      arguments:
+        columns:
+        - form_id
+        - date_day
+  columns:
+  - name: form_id
+    data_type: varchar
+    description: Klaviyo form ID.
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+  - name: date_day
+    data_type: date
+    description: Calendar day in the Klaviyo account time zone.
+    config:
+      meta:
+        pii: false
+        temporal:
+          kind: source_date
+    data_tests:
+    - not_null
+  - name: viewed_form
+    data_type: bigint
+    description: Views including repeats.
+    config:
+      meta: {pii: false}
+  - name: viewed_form_uniques
+    data_type: bigint
+    description: Unique viewers.
+    config:
+      meta: {pii: false}
+  - name: submits
+    data_type: bigint
+    description: Form submissions.
+    config:
+      meta: {pii: false}
+  - name: submit_rate
+    data_type: decimal(38, 9)
+    description: Submission rate reported by Klaviyo as a fraction.
+    config:
+      meta: {pii: false}
+- name: stg_klaviyo_audience__segment_daily
+  description: One row per segment and account day from Klaviyo.
+  config:
+    meta:
+      grain: One row per segment and account day
+      key:
+      - segment_id
+      - date_day
+  data_tests:
+  - unique_combination:
+      name: klaviyo_audience_segment_daily_unique_key
+      arguments:
+        columns:
+        - segment_id
+        - date_day
+  columns:
+  - name: segment_id
+    data_type: varchar
+    description: Klaviyo segment ID.
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+  - name: date_day
+    data_type: date
+    description: Calendar day in the Klaviyo account time zone.
+    config:
+      meta:
+        pii: false
+        temporal:
+          kind: source_date
+    data_tests:
+    - not_null
+  - name: total_members
+    data_type: bigint
+    description: Total profiles in the segment.
+    config:
+      meta: {pii: false}
+  - name: members_added
+    data_type: bigint
+    description: Profiles added.
+    config:
+      meta: {pii: false}
+  - name: members_removed
+    data_type: bigint
+    description: Profiles removed.
+    config:
+      meta: {pii: false}
+  - name: net_members_changed
+    data_type: bigint
+    description: Signed change in segment size.
+    config:
+      meta: {pii: false}
+- name: stg_klaviyo_audience__list_counts_daily
+  description: One row per list and observed UTC day from Klaviyo.
+  config:
+    meta:
+      grain: One row per list and observed UTC day
+      key:
+      - list_id
+      - date_day
+  data_tests:
+  - unique_combination:
+      name: klaviyo_audience_list_counts_daily_unique_key
+      arguments:
+        columns:
+        - list_id
+        - date_day
+  columns:
+  - name: list_id
+    data_type: varchar
+    description: Klaviyo list ID.
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+  - name: date_day
+    data_type: date
+    description: UTC date of the observation.
+    config:
+      meta:
+        pii: false
+        temporal:
+          kind: source_date
+    data_tests:
+    - not_null
+  - name: observed_at
+    data_type: timestamp
+    description: UTC instant the count was retrieved.
+    config:
+      meta:
+        pii: false
+        temporal:
+          kind: instant
+          timezone: UTC
+  - name: list_name
+    data_type: varchar
+    description: Name when the count was retrieved.
+    config:
+      meta: {pii: false}
+  - name: profile_count
+    data_type: bigint
+    description: All profiles, including those without marketing consent.
+    config:
+      meta: {pii: false}

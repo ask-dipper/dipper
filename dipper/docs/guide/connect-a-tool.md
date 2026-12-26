@@ -41,6 +41,23 @@ access keys too, whatever their role.
    once and check the result. Then [switch on a schedule](schedules.md) so it
    stays current.
 
+## Track Klaviyo audience changes
+
+Ask Dipper to check for `klaviyo_audience`. This optional source runs separately
+from the usual Klaviyo load. If it isn't listed, ask your host to upgrade
+Dipper Connectors first.
+
+Check the shared key in Klaviyo for read access to accounts, forms, segments
+and lists. An older key may not include forms. If you need to replace it,
+keep the same account, all existing permissions and the settings in the key
+form. You don't need to turn on profile or membership loads.
+
+Choose a daily refresh and tell Dipper how far back to load form performance
+and segment changes. Both use the Klaviyo account’s day. Segment data starts
+June 1, 2023. List sizes are different: each refresh records the current
+count, including profiles without marketing consent. You get the last
+observation per list per UTC day, not past counts for days you missed.
+
 ## Connect your own warehouse
 
 BigQuery and Snowflake work a little differently, because you choose which
