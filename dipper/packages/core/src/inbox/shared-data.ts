@@ -2,6 +2,7 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { availableChat, needsAnswerFrom } from "./store.ts";
 import { asItStands } from "./progress.ts";
+import { withWork } from "./notice.ts";
 import { canReadTargets } from "./requests.ts";
 import { personOf } from "../access/person.ts";
 import { addressedToModel, workspace } from "./access.ts";
@@ -40,6 +41,9 @@ export async function publicItem(context: Context, item: InboxItem): Promise<Inb
 async function rendered(context: Context, item: InboxItem): Promise<InboxItem> {
   if (item.source === "alert") {
     return availableChat(item);
+  }
+  if (item.source === "work") {
+    return withWork(context.work, item);
   }
   if (!item.messages.some((m) => m.request !== undefined)) {
     return item;

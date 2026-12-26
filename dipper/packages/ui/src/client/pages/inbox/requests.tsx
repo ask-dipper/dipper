@@ -126,7 +126,7 @@ function ReviewChanges({
 }
 
 /** The decision panel, for what only this person can answer. */
-function Panel({ children }: { readonly children: ReactNode }) {
+export function Panel({ children }: { readonly children: ReactNode }): ReactNode {
   return (
     <div className="rounded-control bg-background px-4 py-4">
       <div className={`${COLUMN} flex flex-col gap-3 [@media(max-height:450px)]:gap-1`}>
@@ -136,8 +136,13 @@ function Panel({ children }: { readonly children: ReactNode }) {
   );
 }
 
-/** Asks the person who allowed a change that was cut off whether it ran, once they have looked. */
-function Settle({ run, item, reader, update }: SharedProps & { readonly run: string }) {
+/** Asks whether a change that was cut off ran, once the person has looked. */
+export function Settle({
+  run,
+  item,
+  reader,
+  update,
+}: SharedProps & { readonly run: string }): ReactNode {
   const action = useAction({ again: true });
   const settle = (happened: boolean) => {
     action.run(async () => {
