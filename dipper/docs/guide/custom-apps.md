@@ -88,8 +88,12 @@ the app’s shared draft; viewers keep seeing the published version until someon
 publishes.
 
 Restoring an older version from **History…** puts the older code into a draft
-for review while **keeping all stored team records and additive table schemas
-intact**. Code rollback never wipes operational data.
+for review. It keeps your team’s records, any tables and columns added since
+that version, and the app’s current sharing and lock settings.
+
+If Dipper can’t read a table definition in either version, it names the file
+and leaves the draft unchanged. Ask a developer to check that definition
+before trying again.
 
 ## Data, privacy, and approvals
 
