@@ -105,16 +105,23 @@ def _forms(client: RESTClient) -> Rows:
         }
 
 
-def _detail(client: RESTClient, key: str) -> dict[str, object]:
+def _detail(client: RESTClient, key: str) -> dict[str, object] | None:
     try:
         response = client.get(
             f"lists/{key}", params={"additional-fields[list]": "profile_count"}
         )
         response.raise_for_status()
     except HTTPError as error:
-        problem = redacted_http_error(
-            error, "Klaviyo list count request failed; check lists:read"
-        )
+        status = error.response.status_code if error.response is not None else None
+        if status == 404:
+            # A list can disappear between the listing and its paced detail read.
+            return None
+        message = "Klaviyo list count request failed"
+        if status is not None:
+            message += f" (HTTP {status})"
+        if status == 403:
+            message += "; check lists:read"
+        problem = redacted_http_error(error, message)
     else:
         doc = resource_object(cast(object, response.json()))
         data = resource_object(doc.get("data"))
@@ -129,6 +136,8 @@ def _counts(client: RESTClient) -> Rows:
         if index:
             sleep(4.1)
         attrs = _detail(client, key)
+        if attrs is None:
+            continue
         observed = datetime.now(UTC)
         yield {
             "list_id": key,

@@ -272,3 +272,50 @@ def test_utc_observations_merge_only_within_the_same_day(
         "select date_day, profile_count from raw_klaviyo_audience.list_counts_daily "
         "order by date_day",
     ) == [(date(2025, 6, 1), 11), (date(2025, 6, 2), 12)]
+
+
+def test_deleted_list_does_not_discard_other_observations(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pauses: list[float] = []
+    monkeypatch.setattr(audience, "sleep", pauses.append)
+    FakeKlaviyo(
+        {
+            "lists": [[record("list", "Gone"), record("list", "L")]],
+            "lists/L": [{"data": record("list", "L", name="News", profile_count=5)}],
+        },
+        failures={"lists/Gone": [404]},
+    ).install(monkeypatch)
+    stream = audience.audience(rest_client("pk_fixture"), (DAY, DAY))
+    rows = list(stream.with_resources("list_counts_daily"))
+    assert len(rows) == 1
+    assert rows[0]["list_id"] == "L"
+    assert pauses == [4.1]
+
+
+@pytest.mark.parametrize("status", [400, 403])
+def test_list_failure_preserves_status_and_only_suggests_scope_for_forbidden(
+    monkeypatch: pytest.MonkeyPatch, status: int
+) -> None:
+    FakeKlaviyo(
+        {"lists": [[record("list", "L")]]},
+        failures={"lists/L": [(status, "pk_fixture")]},
+    ).install(monkeypatch)
+    stream = audience.audience(rest_client("pk_fixture"), (DAY, DAY))
+    with pytest.raises(ResourceExtractionError, match=f"HTTP {status}") as error:
+        _ = list(stream.with_resources("list_counts_daily"))
+    assert ("lists:read" in str(error.value)) == (status == 403)
+    assert "pk_fixture" not in str(error.value)
+
+
+def test_form_rate_outside_klaviyos_documented_fraction_is_invalid(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    form = _form(2)
+    stats = form["statistics"]
+    assert isinstance(stats, dict)
+    stats["submit_rate"] = [2.0]
+    report = {"date_times": [MOMENT], "results": [form]}
+    FakeKlaviyo(reports={"form-series-reports": report}).install(monkeypatch)
+    with pytest.raises(ValueError, match="submit_rate"):
+        _ = list(daily(rest_client("pk_fixture"), FORM, (DAY, DAY)))

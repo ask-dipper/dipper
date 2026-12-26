@@ -34,7 +34,7 @@ prefix `stg_klaviyo_audience__`:
 | Table | Grain and behavior |
 | --- | --- |
 | [forms](https://developers.klaviyo.com/en/reference/get_forms) | Current form ID, name and status. Replaced in full. |
-| [form_daily](https://developers.klaviyo.com/en/reference/query_form_series) | Form ID and account date. Views, unique views, submissions and Klaviyo's fractional submission rate. |
+| [form_daily](https://developers.klaviyo.com/en/reference/query_form_series) | Form ID and account date. Views, unique views, submissions and Klaviyo's submission rate, a fraction in [0, 1] as specified by Query Form Series. |
 | [segment_daily](https://developers.klaviyo.com/en/reference/query_segment_series) | Segment ID and account date. Total, added, removed and signed net membership change. Klaviyo has no data before June 1, 2023. |
 | [list_counts_daily](https://developers.klaviyo.com/en/reference/get_list) | List ID and UTC observation date. Name, observation time and all profiles, not just profiles with marketing consent. |
 
@@ -50,7 +50,9 @@ Leave room for other reporting tools when scheduling history. The list
 reader pages through current lists, then requests `additional-fields[list]=profile_count`
 once per list, spacing those details by at least 4.1 seconds (15 per minute).
 A thousand lists take at least 68 minutes. No member or profile scan runs.
-A later read on the same UTC day updates that day's observation. Missed
+A list that disappears before its detail read (HTTP 404) has no observation.
+Other detail errors fail the read. A later read on the same UTC day updates
+that day's observation. Missed
 days stay missing and deleting a list does not delete prior observations.
 
 ## What it loads
