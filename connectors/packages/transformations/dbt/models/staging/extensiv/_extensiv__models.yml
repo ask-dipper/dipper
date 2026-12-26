@@ -139,6 +139,16 @@ models:
     description: 'Tracking number.'
     config:
       meta: {pii: false}
+  - name: ship_to_name
+    data_type: varchar
+    description: "Recipient name, only collected by opt-in."
+    config:
+      meta: {pii: true}
+  - name: ship_to_company_name
+    data_type: varchar
+    description: "Recipient company, only collected by opt-in."
+    config:
+      meta: {pii: true}
   - name: ship_to_city
     data_type: varchar
     description: 'Ship-to city.'
@@ -738,6 +748,16 @@ models:
       meta: {pii: false}
   - name: charge_amount
     data_type: decimal(38, 9)
-    description: "Invoice currency billed for this detail. Missing rates or unit counts use the subtotal only on a single detail."
+    description: "Rate times units, or the rate alone if units are missing. Without a rate, only a sole line can use the subtotal."
     config:
       meta: {pii: false}
+  - name: warehouse_transaction_price_calc_id
+    data_type: bigint
+    description: "Extensiv price calculation ID for this detail, when supplied."
+    config:
+      meta: {pii: false}
+  - name: charge_label
+    data_type: varchar
+    description: "Free-text billing detail label, only collected by opt-in. May include tracking numbers."
+    config:
+      meta: {pii: true}

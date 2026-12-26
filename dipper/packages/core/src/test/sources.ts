@@ -388,6 +388,44 @@ export async function contractWithSheets(): Promise<string> {
   return file;
 }
 
+/** A named connection before and after its optional sensitive fields shipped. */
+export async function extensivContract(current: boolean): Promise<string> {
+  const { client_yaml: clientYaml, startable_jobs: jobs, secrets_folder: secrets } = CONTRACT;
+  const key = "sources.extensiv.<connection>";
+  const properties = {
+    customer_id: { type: "string" },
+    ...(current
+      ? {
+          collect_recipient_names: { type: "boolean" },
+          collect_charge_labels: { type: "boolean" },
+        }
+      : {}),
+  };
+  return (
+    await contractFile({
+      ...CONTRACT,
+      client_yaml: {
+        ...clientYaml,
+        connectors: { ...clientYaml.connectors, extensiv: "extensiv" },
+        settings: {
+          ...clientYaml.settings,
+          sources: [...clientYaml.settings.sources, "extensiv"],
+          [key]: Object.keys(properties),
+        },
+        blocks: { ...BLOCKS, [key]: { type: "object", additionalProperties: false, properties } },
+      },
+      startable_jobs: {
+        ...jobs,
+        by_source: { ...jobs.by_source, extensiv: { "extensiv_<connection>_load": {} } },
+      },
+      secrets_folder: {
+        ...secrets,
+        files: { ...secrets.files, extensiv: "extensiv_<connection>.json" },
+      },
+    })
+  ).file;
+}
+
 /** The contract with the first day of Shopify orders as a date, as Dipper Connectors takes it now. */
 export async function contractWithDays(): Promise<string> {
   const orders = BLOCKS["sources.shopify_orders"];

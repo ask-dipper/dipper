@@ -29,6 +29,12 @@ first whether an upgrade needs any step.
   to the average queue wait and five seconds to the average retry wait.
   No upgrade step.
 
+- Extensiv adds billing detail price calculation IDs and exact amounts. Missing
+  units now use the rate alone. Recipient names and billing detail labels are
+  separate sensitive settings, off by default. Upgrade step: wait for
+  `raw_upgrade` before staging and reload historical billing windows to
+  populate amounts. See [Extensiv](packages/ingestion/docs/sources/extensiv.md).
+
 - Squarespace history loads finish several times sooner: one run now takes 90 days
   instead of 7. An unscheduled load can also catch up after 90 days instead of 7.
 

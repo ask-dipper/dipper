@@ -14,13 +14,16 @@
    "_dlt_list_idx": "bigint",
    "_dlt_parent_id": "text",
    "_dlt_root_id": "text",
+   "charge_amount": "decimal(38, 9)",
    "charge_index": "bigint",
+   "charge_label": "text",
    "charge_per_unit": "decimal(38, 9)",
    "charge_type": "bigint",
    "detail_index": "bigint",
    "num_units": "decimal(38, 9)",
    "sku": "text",
-   "subtotal": "decimal(38, 9)"
+   "subtotal": "decimal(38, 9)",
+   "warehouse_transaction_price_calc_id": "bigint"
   },
   "orders": {
    "_dlt_id": "text",
@@ -53,7 +56,9 @@
    "routing_info__tracking_number": "text",
    "ship_cancel_date": "timestamp with time zone",
    "ship_to__city": "text",
+   "ship_to__company_name": "text",
    "ship_to__country": "text",
+   "ship_to__name": "text",
    "ship_to__state": "text",
    "ship_to__zip": "text",
    "total_volume": "decimal(38, 9)",

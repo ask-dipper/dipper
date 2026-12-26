@@ -17,18 +17,9 @@ select
     charges.sku,
     charges.charge_per_unit,
     charges.num_units,
-    cast(
-        case
-            when
-                charges.charge_per_unit is not null
-                and charges.num_units is not null
-                then charges.charge_per_unit * charges.num_units
-            when count(*) over (
-                partition by
-                    billing.connection, billing._dlt_id, charges.charge_index
-            ) = 1 then charges.subtotal
-        end as decimal(38, 9)
-    ) as charge_amount
+    charges.charge_amount,
+    charges.warehouse_transaction_price_calc_id,
+    charges.charge_label
 from charges
 inner join billing
     on

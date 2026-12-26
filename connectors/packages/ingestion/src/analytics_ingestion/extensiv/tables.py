@@ -5,9 +5,8 @@ between an object and its field, so ``readOnly.orderId`` is
 ``read_only__order_id``. A list of objects becomes a nested table, such as
 ``orders__items``. Only the columns declared here load, and they exist even
 before a row fills them, so staging can read them. Any other field Extensiv
-returns is dropped, including every name, company, street, phone, email and
-free-text note; an order keeps only its ship-to city, state, postal code and
-country.
+returns is dropped. Recipient names and charge labels require separate
+connection opt-ins.
 
 Times are declared timestamps: Extensiv writes them in the facility's time
 zone without an offset, and ``source`` converts each to UTC before it loads.
@@ -106,6 +105,8 @@ ORDERS = TableSpec(
         "routing_info__mode": _text("Carrier service."),
         "routing_info__scac_code": _text("Carrier SCAC code."),
         "routing_info__tracking_number": _text("Tracking number."),
+        "ship_to__name": _text("Sensitive ship-to recipient name, by opt-in only."),
+        "ship_to__company_name": _text("Sensitive ship-to company, by opt-in only."),
         "ship_to__city": _text("Ship-to city."),
         "ship_to__state": _text("Ship-to state or province."),
         "ship_to__zip": _text("Ship-to postal code."),
@@ -253,6 +254,13 @@ BILLING = TableSpec(
         "charges": {
             "charge_index": _id("Position of this charge within the order, from zero."),
             "detail_index": _id("Position within the charge, from zero."),
+            "warehouse_transaction_price_calc_id": _id(
+                "Extensiv price calculation ID for this detail."
+            ),
+            "charge_label": _text("Sensitive detail label, by opt-in only."),
+            "charge_amount": _number(
+                "Exact detail amount in invoice currency, if known."
+            ),
             "charge_type": _id("Extensiv charge type code."),
             "subtotal": _number(
                 "Charge subtotal in invoice currency, repeated across details."

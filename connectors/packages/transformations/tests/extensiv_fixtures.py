@@ -26,6 +26,7 @@ select cast(key as bigint) as read_only__order_id, '#' || key as reference_num,
     cast(null as {TS}) as earliest_ship_date, cast(null as {TS}) as ship_cancel_date,
     'UPS' as routing_info__carrier, 'Ground' as routing_info__mode,
     'UPSN' as routing_info__scac_code, '1Z' || key as routing_info__tracking_number,
+    'A' as ship_to__name, 'B' as ship_to__company_name,
     'Philadelphia' as ship_to__city, 'PA' as ship_to__state,
     '19103' as ship_to__zip, 'US' as ship_to__country,
     cast(2 as {DEC}) as num_units1, cast(1.5 as {DEC}) as total_weight,
@@ -55,10 +56,11 @@ select 'o101' as _dlt_parent_id, charge::bigint as charge_index,
     detail::bigint as detail_index, 2::bigint as charge_type,
     amount::{DEC} as subtotal, 'BLANKET-1' as sku,
     rate::{DEC} as charge_per_unit,
-    units::{DEC} as num_units
-from (values (0, 0, 8, 2.5, 2), (0, 1, 8, 3, null), (1, 0, 20, 5, null),
-    (2, 0, 4, null, null), (2, 1, 4, null, null))
-    as c(charge, detail, amount, rate, units);
+    units::{DEC} as num_units, expense::{DEC} as charge_amount,
+    42::bigint as warehouse_transaction_price_calc_id, 'C' as charge_label
+from (values (0, 0, 8, 2.5, 2, 5), (0, 1, 8, 3, null, 3), (1, 0, 20, 5, null, 5),
+    (2, 0, 4, null, null, null), (2, 1, 4, null, null, null))
+    as c(charge, detail, amount, rate, units, expense);
 
 -- Order 102 was canceled and never shipped, so it has no package.
 create table RAW_SCHEMA.orders__packages as

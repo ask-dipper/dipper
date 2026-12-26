@@ -41,7 +41,9 @@
           {"name": "sku", "type": "varchar", "pii": false},
           {"name": "charge_per_unit", "type": "decimal(38, 9)", "pii": false},
           {"name": "num_units", "type": "decimal(38, 9)", "pii": false},
-          {"name": "charge_amount", "type": "decimal(38, 9)", "pii": false}
+          {"name": "charge_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "warehouse_transaction_price_calc_id", "type": "bigint", "pii": false},
+          {"name": "charge_label", "type": "varchar", "pii": true}
         ],
         "stg_extensiv__order_items": [
           {"name": "connection", "type": "varchar", "pii": false},
@@ -88,6 +90,8 @@
           {"name": "carrier_service", "type": "varchar", "pii": false},
           {"name": "carrier_scac_code", "type": "varchar", "pii": false},
           {"name": "tracking_number", "type": "varchar", "pii": false},
+          {"name": "ship_to_name", "type": "varchar", "pii": true},
+          {"name": "ship_to_company_name", "type": "varchar", "pii": true},
           {"name": "ship_to_city", "type": "varchar", "pii": false},
           {"name": "ship_to_state", "type": "varchar", "pii": false},
           {"name": "ship_to_postal_code", "type": "varchar", "pii": false},
@@ -4122,7 +4126,9 @@
         "facility_id",
         "time_zone",
         "history_start",
-        "schedule"
+        "schedule",
+        "collect_recipient_names",
+        "collect_charge_labels"
       ],
       "sources.extensiv.<connection>.schedule": [
         "refresh",
@@ -5284,6 +5290,14 @@
             "required": [
               "refresh"
             ]
+          },
+          "collect_recipient_names": {
+            "type": "boolean",
+            "description": "Load sensitive ship-to names and company names on orders. Off by default. Turning off does not erase earlier rows."
+          },
+          "collect_charge_labels": {
+            "type": "boolean",
+            "description": "Load sensitive billing detail labels, which may contain tracking numbers. Off by default. Turning off does not erase earlier rows."
           }
         },
         "required": [

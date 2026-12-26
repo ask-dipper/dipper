@@ -1,0 +1,1 @@
+- Developers can turn on recipient names and billing detail labels separately for each Extensiv connection. Both are off by default. Upgrade step: use a Dipper Connectors version that lists these settings.

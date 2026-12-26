@@ -19,7 +19,15 @@ from analytics_client_config.sources import SAMPLE_WINDOW, SourceDeclaration
 
 _ID = r"[1-9][0-9]*"
 _ID_PATTERN = re.compile(_ID)
-_SETTINGS = ("customer_id", "facility_id", "time_zone", "history_start", "schedule")
+_SETTINGS = (
+    "customer_id",
+    "facility_id",
+    "time_zone",
+    "history_start",
+    "schedule",
+    "collect_recipient_names",
+    "collect_charge_labels",
+)
 
 
 @dataclass(frozen=True)
@@ -33,6 +41,8 @@ class ExtensivConnection:
     time_zone: str
     history_start: date
     schedule: Refresh | None
+    collect_recipient_names: bool = False
+    collect_charge_labels: bool = False
 
 
 def _parse(source: Reader, rules: Rules) -> ExtensivConnection:
@@ -48,6 +58,8 @@ def _parse(source: Reader, rules: Rules) -> ExtensivConnection:
         time_zone=zone,
         history_start=source.day("history_start"),
         schedule=rules.schedule(source),
+        collect_recipient_names=source.boolean("collect_recipient_names", False),
+        collect_charge_labels=source.boolean("collect_charge_labels", False),
     )
 
 
@@ -69,6 +81,17 @@ def _schema(rules: Rules) -> Schema:
                 "The first day of orders and receipts, in the reporting time zone."
             ),
             "schedule": schedule_schema(rules),
+            "collect_recipient_names": {
+                "type": "boolean",
+                "description": "Load sensitive ship-to names and company names on "
+                "orders. Off by default. Turning off does not erase earlier rows.",
+            },
+            "collect_charge_labels": {
+                "type": "boolean",
+                "description": "Load sensitive billing detail labels, which may "
+                "contain tracking numbers. Off by default. Turning off does not "
+                "erase earlier rows.",
+            },
         },
         ("customer_id", "facility_id", "time_zone", "history_start"),
         empty=False,

@@ -34,6 +34,13 @@ run it for the first time. Load the specialist instructions with `guide.get` onl
 you reach the step: name build-a-mart for step 4 and name build-a-cube for step 5. Don't
 repeat earlier work. If a step isn't available here, explain what's missing.
 
+For Extensiv, check the connection settings in `source.list` before using
+`source.add` or `source.set`. Only offer `collect_recipient_names` (ship-to name and company)
+and `collect_charge_labels` (billing detail text that may include tracking numbers) if listed.
+Both are off by default. Confirm each sensitive field group and connection separately.
+Never ask for samples or include values in chat or grants. Explain that turning off
+only clears values on rows read again, not all history.
+
 How to work:
 
 1. Start from the table or result the person asks for, not from connecting a tool. If they say
