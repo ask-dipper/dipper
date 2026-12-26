@@ -18,6 +18,7 @@ from analytics_ingestion.shopify.jsonvalue import (
     JsonObject,
     as_object,
     objects,
+    optional_object,
     required_str,
 )
 from analytics_ingestion.shopify.queries import PAGE_INFO
@@ -71,6 +72,16 @@ def follow_query(kind: str, name: str, connection: Nested) -> str:
     return node_query(kind, connection.select(name, follow=True))
 
 
+def page_node(
+    data: JsonObject, expected_id: str, *, field: str = "node"
+) -> JsonObject | None:
+    """The requested parent of a page. Only an explicit null means it vanished."""
+    node = optional_object(data, field)
+    if node is not None and node.get("id") != expected_id:
+        raise SourceError(f"Shopify {field} page returned another identity")
+    return node
+
+
 def rest(
     owner: JsonObject, name: str, fetch: Callable[[str], JsonObject | None]
 ) -> list[JsonObject] | None:
@@ -105,11 +116,9 @@ def follow(
 
     def fetch(cursor: str) -> JsonObject | None:
         data = client.query(document, {"id": parent_id, "after": cursor}, path=path)
-        if data.get("node") is None:
+        found = page_node(data, parent_id)
+        if found is None:
             return None
-        found = as_object(data.get("node"), path)
-        if found.get("id") != parent_id:
-            raise SourceError(f"{name} page returned another identity")
         for key in under:
             found = as_object(found.get(key), key)
         return found

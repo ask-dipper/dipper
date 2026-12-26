@@ -71,10 +71,10 @@ minute.
 ## Known limits
 
 - The tables hold inventory as Shopify has it now, and keep no past versions.
-- A record or location deleted while it is read is left out of that load.
-- A field missing from a node Shopify returns fails the load, since it means
-  the API changed. So does an inventory item that stocks more than one
-  variant.
+- A null node means Shopify deleted the record or location during the read.
+  If Shopify omits the node, returns a different ID or leaves out a selected
+  field, the load fails and the previous snapshot stays in place.
+- An inventory item that stocks more than one variant fails the load.
 - Shopify pages at most 25,000 nodes of a connection. Inventory items and a
   location's levels page by cursor alone, since Shopify documents no ID order
   for them to restart a search from, so a shop with more variants than that

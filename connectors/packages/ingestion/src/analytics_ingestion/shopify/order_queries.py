@@ -328,11 +328,11 @@ def order_fulfillments_query() -> str:
 
 def fulfillment_order_fulfillments_query() -> str:
     """One page of fulfillments of a fulfillment order, with its order version."""
-    return (
-        "query($id: ID!, $after: String) { node(id: $id) { "
-        "... on FulfillmentOrder { order { id updatedAt } "
+    return node_query(
+        "FulfillmentOrder",
+        "order { id updatedAt } "
         f"fulfillments(first: {FULFILLMENT_ORDER_FULFILLMENT_PAGE}, after: $after) "
-        f"{{ nodes {{ {FULFILLMENT_FIELDS} }} {PAGE_INFO} }} }} }} }}"
+        f"{{ nodes {{ {FULFILLMENT_FIELDS} }} {PAGE_INFO} }}",
     )
 
 

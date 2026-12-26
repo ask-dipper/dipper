@@ -127,9 +127,9 @@ often use codes of discounts last changed long ago.
 - A load reads every code of each code discount updated in its window. A bulk
   discount can hold hundreds of thousands of codes, about one request per
   250.
-- A discount deleted while its children are read is left out of that load.
-- A field missing from a node Shopify returns fails the load, since it means
-  the API changed.
+- A null node means the discount disappeared during the read. A missing
+  node or selected field fails the load. Each code page must also carry the
+  requested discount's full ID.
 
 ## Settings
 

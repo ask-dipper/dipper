@@ -114,10 +114,10 @@ Shopify's 25,000-node cursor limit, a new search starts at the second the last
 order read was created (`created_at:>=`) and skips the orders of that second
 already read (`extract.listing`). No order is skipped or read twice; an order
 out of creation order, or a search that brings no new order, fails the load.
-An order that
-changes or is deleted while its children are read is left out of that load;
-its change gives it an `updated_at` in a later window, which reads it. When an
-order's inline fulfillments reach the array limit, the source paginates
+An order that changes or is deleted while its children are read is left out
+of that load. A later window picks up the changed order by `updated_at`.
+If a page omits the requested parent or returns a different ID, the load
+fails. When an order's inline fulfillments reach the array limit, the source paginates
 `FulfillmentOrder.fulfillments` and checks the result against Shopify's exact
 `fulfillmentsCount`. An order that breaks the field contract, whose
 transactions or fulfillments Shopify does not count exactly, or whose refunds

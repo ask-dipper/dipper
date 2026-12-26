@@ -61,7 +61,7 @@ from analytics_ingestion.shopify.discount_queries import (
 )
 from analytics_ingestion.shopify.errors import SourceError
 from analytics_ingestion.shopify.extract import Shop, after_id, listing, next_cursor
-from analytics_ingestion.shopify.graphql import follow
+from analytics_ingestion.shopify.graphql import follow, page_node
 from analytics_ingestion.shopify.jsonvalue import (
     JsonObject,
     as_object,
@@ -249,9 +249,9 @@ def _pages(
         data = client.query(
             document, {"id": discount_id, "search": search}, path="codes"
         )
-        if data.get("node") is None:
+        node = page_node(data, discount_id)
+        if node is None:
             return
-        node = as_object(data["node"], "node")
         page = _listed(node)
         codes = objects(page.get("nodes"), "codes")
         for code in codes:

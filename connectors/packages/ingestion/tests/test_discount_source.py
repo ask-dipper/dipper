@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import override
 
 import pytest
 from dlt.pipeline.exceptions import PipelineStepFailed
@@ -12,7 +13,7 @@ from dlt.pipeline.exceptions import PipelineStepFailed
 from analytics_ingestion.kit.windowed import Metadata, load
 from analytics_ingestion.shopify import extract
 from analytics_ingestion.shopify.discount_source import TABLES, windowed
-from analytics_ingestion.shopify.jsonvalue import as_object
+from analytics_ingestion.shopify.jsonvalue import JsonObject, as_object
 from tests.customer_fakes import metafield
 from tests.discount_fakes import (
     FakeDiscountShop,
@@ -288,6 +289,20 @@ def test_a_bulk_discount_reads_its_codes_page_after_page(tmp_path: Path) -> None
 
     assert codes(tmp_path) == [f"CODE{n}" for n in range(1, 6)]
     assert shop.calls.count("codes") == 3
+
+
+def test_a_code_page_for_another_discount_fails_the_load(tmp_path: Path) -> None:
+    class SwappedCodes(FakeDiscountShop):
+        @override
+        def _follow(self, query: str, variables: JsonObject) -> JsonObject:
+            page = super()._follow(query, variables)
+            node = as_object(page["node"], "node")
+            return {"node": {**node, "id": "gid://shopify/DiscountAutomaticNode/1"}}
+
+    shop = SwappedCodes(code_size=1)
+    shop.add(basic_code(1, codes=[code(1), code(2)]))
+    with pytest.raises(PipelineStepFailed, match="another identity"):
+        _ = run(tmp_path, shop, ["discount_codes"])
 
 
 def test_discounts_whose_ids_do_not_follow_creation_are_each_read_once(

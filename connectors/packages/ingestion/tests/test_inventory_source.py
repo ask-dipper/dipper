@@ -5,12 +5,14 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import override
 
 import pytest
 from dlt.pipeline.exceptions import PipelineStepFailed
 
 from analytics_ingestion.kit.windowed import Metadata, load
 from analytics_ingestion.shopify.inventory_source import TABLES, windowed
+from analytics_ingestion.shopify.jsonvalue import JsonObject, as_object
 from tests.duckdb_reads import raw_count, raw_file, source_rows
 from tests.inventory_fakes import (
     FakeInventoryShop,
@@ -171,6 +173,36 @@ def test_a_location_deleted_during_the_read_is_left_out(tmp_path: Path) -> None:
         tmp_path,
         "select distinct location_id from raw_shopify_inventory.inventory_levels",
     ) == [("gid://shopify/Location/1",)]
+
+
+@pytest.mark.parametrize("table", ["inventory_levels", "inventory_items"])
+@pytest.mark.parametrize("missing", [True, False], ids=["omitted", "wrong-id"])
+def test_a_bad_inventory_page_keeps_the_previous_snapshot(
+    tmp_path: Path, table: str, missing: bool
+) -> None:
+    class BadPage(FakeInventoryShop):
+        @override
+        def _route(self, query: str, variables: JsonObject) -> JsonObject:
+            page = super()._route(query, variables)
+            if "node" not in page:
+                return page
+            if missing:
+                return {}
+            node = as_object(page["node"], "node")
+            return {"node": {**node, "id": f"{variables['id']}0"}}
+
+    _ = run(tmp_path, shop(), [table])
+    before = count(tmp_path, table)
+    broken = BadPage(
+        locations=[location(1)],
+        levels=[level(1, 1)],
+        items=[item(1, codes=3)],
+        child_size=2,
+    )
+    message = "missing: node" if missing else "another identity"
+    with pytest.raises(PipelineStepFailed, match=message):
+        _ = run(tmp_path, broken, [table])
+    assert count(tmp_path, table) == before
 
 
 def test_a_level_that_breaks_the_field_contract_fails_the_load(

@@ -185,6 +185,7 @@ def route_extras(
         found = [_full(orders, extras, str(item)) for item in ids]
         return {"nodes": [None if item is None else _served(item) for item in found]}
     if "... on FulfillmentOrder { order { id updatedAt } fulfillments(" in query:
+        assert "node(id: $id) { id " in query
         return _fulfillment_order_fulfillments_page(orders, extras, variables)
     if any(f"... on {kind} {{" in query for kind in EXTRA_LINES):
         return _lines_page(extras, query, variables)
@@ -246,6 +247,7 @@ def _fulfillment_order_fulfillments_page(
                 page = nodes_page(served, start, FULFILLMENT_ORDER_FULFILLMENT_PAGE)
                 return {
                     "node": {
+                        "id": fo["id"],
                         "order": {"id": full["id"], "updatedAt": full["updatedAt"]},
                         "fulfillments": page,
                     }

@@ -34,7 +34,7 @@ from analytics_ingestion.shopify.client import (
     Transport,
 )
 from analytics_ingestion.shopify.extract import Shop, nodes
-from analytics_ingestion.shopify.graphql import complete
+from analytics_ingestion.shopify.graphql import complete, page_node
 from analytics_ingestion.shopify.inventory_model import (
     ITEM_COLUMNS,
     ITEM_NESTED_TABLES,
@@ -210,9 +210,10 @@ def _nodes(
             variables["id"] = scope
         data = client.query(document, variables, path=f"{name}_page")
         if scope is not None:
-            if data.get("node") is None:
+            location = page_node(data, scope)
+            if location is None:
                 return None
-            data = as_object(data.get("node"), name)
+            data = location
         return as_object(data.get(name), name)
 
     return nodes(page, name)

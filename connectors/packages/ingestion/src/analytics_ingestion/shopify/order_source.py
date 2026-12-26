@@ -41,7 +41,7 @@ from analytics_ingestion.kit.windowed import Table, WindowedSource
 from analytics_ingestion.shopify.client import ExecutionLimits, ShopifyClient, Transport
 from analytics_ingestion.shopify.errors import SourceError
 from analytics_ingestion.shopify.extract import REQUIRED_SCOPES, Shop
-from analytics_ingestion.shopify.graphql import follow, rest
+from analytics_ingestion.shopify.graphql import follow, page_node, rest
 from analytics_ingestion.shopify.jsonvalue import (
     JsonObject,
     as_object,
@@ -257,11 +257,9 @@ class Reader:
                 {"id": order_id, "search": f"id:{suffix}", "after": cursor},
                 path="sales_page",
             )
-            if data.get("order") is None:
+            parent = page_node(data, order_id, field="order")
+            if parent is None:
                 return None
-            parent = as_object(data.get("order"), "sales order")
-            if parent.get("id") != order_id:
-                raise SourceError("Sales page returned another order")
             matches = objects(
                 as_object(parent.get("agreements"), "agreements").get("nodes"),
                 "agreements",
