@@ -3,7 +3,7 @@
 // Publish that says how many changes it sends. Editors see the draft drawn with its changed components
 // marked. Viewers never see any of it.
 import { Problem } from "../states/problem.tsx";
-import { checksToAcknowledge, type DraftView } from "@dipper/core/browser";
+import { checksToAcknowledge, listed, type DraftView } from "@dipper/core/browser";
 import { Undo2Icon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
@@ -50,6 +50,34 @@ function Waiting({ view }: { view: DraftView }): ReactNode {
   const undrawn = view.app === null ? "The draft can’t be drawn until its problems are fixed." : "";
   const said = [blocked, undrawn].filter(Boolean).join(" ");
   return said === "" ? null : <p className="mr-2 text-warning">{said}</p>;
+}
+
+/** The unpublished changes to cubes the preview reads, and those it had to leave out. */
+function CubeDraftsNotice({ view }: { view: DraftView }): ReactNode {
+  const { drafts = [], warnings = [] } = view.cubeDrafts ?? {};
+  if (drafts.length + warnings.length === 0) {
+    return null;
+  }
+  const names = listed([...new Set(drafts.map(({ name }) => name))]);
+  return (
+    <div
+      role="status"
+      data-export-hidden
+      className="min-w-0 basis-full text-label wrap-anywhere text-fg-2"
+    >
+      {drafts.length === 0 ? null : (
+        <p>
+          Previewing cube drafts: {names}. Publish any changes this app needs before publishing the
+          app.
+        </p>
+      )}
+      {warnings.map((warning) => (
+        <p key={warning} className="text-warning">
+          {warning}
+        </p>
+      ))}
+    </div>
+  );
 }
 
 /** Takes out the person's own last change, as the shortcut does. Review undoes any one. */
@@ -144,6 +172,7 @@ function DraftHeading(props: DraftHeadingProps): ReactNode {
           />
         ) : null}
       </aside>
+      <CubeDraftsNotice view={view} />
       <Problem
         text={reviewing ? undefined : actions.problem}
         className="basis-full text-destructive"

@@ -218,6 +218,7 @@ it("blocks a publish when the code doesn't compile or draw, and only for what ch
   expect(await refusal(publish(repo, failing))).toContain("ring doesn't draw: x is undefined");
   expect(opened[0]).toContain("/apps/sales?summaryCached=1");
   expect(opened[0]).toContain("summaryDraft=1");
+  expect(opened[0]).toContain("publishedCubes=1");
   await publish(repo);
   await edit(repo, [{ op: "layout.move", id: "margin", x: 0, y: 40 }]);
   await publish(repo, failing);

@@ -9,7 +9,6 @@ import {
   changeAppDraft,
   openAppDraft,
   publishAppDraft,
-  readDraftView,
   withEntries,
 } from "../apps/drafts/draft.ts";
 import { publishWorkbook } from "../apps/workbook/review.ts";
@@ -30,6 +29,7 @@ import { AppId, CustomSavedPath } from "@dipper/contracts";
 import { summarize } from "../apps/summary.ts";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { readPreviewedDraft } from "./app-cube-drafts.ts";
 import { hashOf } from "../drafts/text-edit.ts";
 
 export const appPublish = defineCommand({
@@ -169,6 +169,6 @@ export const appRestoreVersion = defineCommand({
       },
       version,
     );
-    return { result: await readDraftView(context, id) };
+    return { result: await readPreviewedDraft(context, id) };
   },
 });

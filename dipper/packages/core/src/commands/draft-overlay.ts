@@ -14,10 +14,12 @@ import {
   VIEW_DRAFTS,
   VIEW_EDIT_DRAFTS,
 } from "../cubes/stored.ts";
+import { liveViewFile } from "../cubes/view-edit-plan.ts";
 import { planView } from "../cubes/view-plan.ts";
 import { DIMENSION_DRAFTS } from "../dimensions/stored.ts";
 import { seesDraft } from "../drafts/authored.ts";
 import { Version } from "../drafts/schemas.ts";
+import type { DraftBodies } from "../drafts/stores.ts";
 import { listDrafts, readDraft, type Drafts } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { METRIC_DRAFTS, SEGMENT_DRAFTS } from "../metrics/stored.ts";
@@ -59,20 +61,26 @@ type CubeDraftKind = Static<typeof CubeDraftKind>;
 type SelectedDraft = Static<typeof SelectedDraft>;
 type AppliedDraft = Static<typeof DraftRef>;
 
-async function listIfStored<D extends object>(
+async function listIfStored<D extends object, K extends CubeDraftKind>(
   drafts: Drafts<D>,
   context: Context,
-  kind: CubeDraftKind,
-): Promise<SelectedDraft[]> {
+  kind: K,
+) {
   if (drafts.store(context) === undefined) {
     return [];
   }
   return (await listDrafts(drafts, context))
     .filter((kept) => seesDraft(context, kept))
-    .map(({ name }) => ({ kind, name }));
+    .map(({ name, version, definition }) => ({ kind, name, version, definition }));
 }
 
-async function allOpenCubeDrafts(context: Context): Promise<SelectedDraft[]> {
+/** Keep the version we checked for visibility, and the definition for locating its source files. */
+export type OpenCubeDraft = {
+  [K in CubeDraftKind]: AppliedDraft & { kind: K; definition: DraftBodies[K]["definition"] };
+}[CubeDraftKind];
+
+/** Every open Cube-model draft the person may see. */
+export async function allOpenCubeDrafts(context: Context): Promise<OpenCubeDraft[]> {
   const lists = await Promise.all([
     listIfStored(CUBE_DRAFTS, context, "cube"),
     listIfStored(CUBE_EDIT_DRAFTS, context, "cube.edit"),
@@ -209,7 +217,7 @@ export async function overlayOf(
 }
 
 /** The cube a draft of a cube or one of its members is on. A view's draft is on none. */
-function cubeOf({ kind, name }: SelectedDraft): string | undefined {
+export function cubeOf({ kind, name }: SelectedDraft): string | undefined {
   if (kind === "cube.view" || kind === "cube.view.edit") {
     return undefined;
   }
@@ -222,16 +230,18 @@ function cubeOf({ kind, name }: SelectedDraft): string | undefined {
  */
 async function mustStillFit(
   context: Context,
-  { kind, name }: SelectedDraft,
+  draft: OpenCubeDraft,
   edits: ReadonlyMap<string, string>,
 ): Promise<void> {
-  if (kind !== "cube.edit") {
+  if (draft.kind === "cube.edit") {
+    await liveOf(context, draft.definition);
+  } else if (draft.kind === "cube.view.edit") {
+    await liveViewFile(context, draft.definition);
+  } else {
     return;
   }
-  const { definition } = await readDraft(CUBE_EDIT_DRAFTS, context, name);
-  await liveOf(context, definition);
-  if (edits.has(definition.file)) {
-    throw new CommandError("conflict", `Another open draft changes ${definition.file} too.`);
+  if (edits.has(draft.definition.file)) {
+    throw new CommandError("conflict", `Another open draft changes ${draft.definition.file} too.`);
   }
 }
 
@@ -242,27 +252,47 @@ interface Previewed<T> {
   readonly warnings: string[];
 }
 
+/** The drafts that fit the model, laid over it, and why each other one was left out. */
+interface FittingDrafts extends DraftOverlay {
+  readonly warnings: string[];
+}
+
+/** Throws for a draft that builds on one the person may not see, without naming that one. */
+function mustBeSeen(laid: readonly AppliedDraft[], seen: readonly AppliedDraft[]): void {
+  for (const { kind, name, version } of laid) {
+    const draft = seen.find((s) => s.kind === kind && s.name === name);
+    if (!draft) {
+      throw new CommandError("forbidden", "It builds on a draft someone else is making.");
+    }
+    if (draft.version !== version) {
+      throw new CommandError("conflict", "A draft changed while it was being read. Try again.");
+    }
+  }
+}
+
 /**
- * The open drafts of these cubes and their members laid over the model, for a preview that would
- * otherwise only see what is published. Each is laid on its own, so one that no longer fits the
- * model is left out and named in a warning, not a reason to refuse the preview. Where the preview
- * can't be worked out without it, the refusal says so too.
+ * Lays each of the `open` drafts over the model on its own, so one that no longer fits the model
+ * is left out and named in a warning. `seen` is every draft the person may see, which one of these
+ * may build on.
  */
-export async function withDraftsOf<T>(
+export async function layFitting(
   context: Context,
-  cubes: readonly string[],
-  preview: (over: Context) => Promise<T>,
-): Promise<Previewed<T>> {
-  const open = (await allOpenCubeDrafts(context)).filter((draft) =>
-    cubes.includes(cubeOf(draft) ?? ""),
-  );
+  open: readonly OpenCubeDraft[],
+  seen: readonly OpenCubeDraft[],
+  check?: (edits: ReadonlyMap<string, string>) => Promise<void>,
+): Promise<FittingDrafts> {
   let edits: ReadonlyMap<string, string> = new Map();
   const drafts: AppliedDraft[] = [];
   const warnings: string[] = [];
   for (const each of open) {
+    if (drafts.some(({ kind, name }) => kind === each.kind && name === each.name)) {
+      continue; // Already included as a dependency of an earlier draft.
+    }
     try {
       await mustStillFit(context, each, edits);
       const laid = await layDrafts(context, [each], { includeDeps: true, under: edits });
+      mustBeSeen(laid.drafts, seen);
+      await check?.(laid.edits);
       ({ edits } = laid);
       drafts.push(
         ...laid.drafts.filter(
@@ -278,6 +308,23 @@ export async function withDraftsOf<T>(
       );
     }
   }
+  return { edits, drafts, warnings };
+}
+
+/**
+ * The open drafts of these cubes and their members laid over the model, for a preview that would
+ * otherwise only see what is published. One that no longer fits the model is left out and named in
+ * a warning, not a reason to refuse the preview. Where the preview can't be worked out without it,
+ * the refusal says so too.
+ */
+export async function withDraftsOf<T>(
+  context: Context,
+  cubes: readonly string[],
+  preview: (over: Context) => Promise<T>,
+): Promise<Previewed<T>> {
+  const seen = await allOpenCubeDrafts(context);
+  const open = seen.filter((draft) => cubes.includes(cubeOf(draft) ?? ""));
+  const { edits, drafts, warnings } = await layFitting(context, open, seen);
   const over = edits.size === 0 ? context : { ...context, modelEdits: edits };
   const result = await preview(over).catch((error: unknown) => {
     if (error instanceof CommandError && drafts.length + warnings.length > 0) {

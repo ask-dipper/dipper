@@ -53,6 +53,9 @@ create a second app to make a small change to an existing one.
    against the metric or SQL before setting formats: a ratio isn't always a percent. Keep deliberate
    differences the person requested. Read the draft with
    `app.draft.get`: { "app": "the-app-id" }. Its problems must be empty, and keep its version.
+   If `cubeDrafts` is present, the preview includes unpublished changes. Tell the person which
+   drafts it uses and which it skipped. Check both drafts together. Publish only with approval,
+   starting with any cube changes the app needs, then check the app again.
    Before reporting a match, check the draft itself. A preview opening or branches adding up
    isn't enough. Give `app.check` draft: true, the same inputs and expected values from an
    independent calculation, such as [{"component":"headline","current":60,"comparison":45}].

@@ -8,11 +8,12 @@ import { AppId, Name } from "@dipper/contracts";
 import { defineCommand } from "../command.ts";
 import { InHub, inputsIn } from "../hubs/app-inputs.ts";
 import { appWithCode, FromDraft } from "../apps/drafts/draft.ts";
+import { overCubeDrafts } from "./app-cube-drafts.ts";
 
 export const appCheck = defineCommand({
   name: "app.check",
   description:
-    "Says what each component of an app shows, without opening the page: whether it drew, came back empty, or failed and why, with its first rows and a KPI's change written as the page writes them. Run it with draft: true after changing an app. To verify KPI or driver tree numbers, pass expected totals from an independent calculation and the same inputs. Drawing a component does not verify its numbers.",
+    "Says what each component of an app shows, without opening the page: whether it drew, came back empty, or failed and why, with its first rows and a KPI's change written as the page writes them. Run it with draft: true after changing an app. Check cubeDrafts for unpublished changes it used or skipped. To verify KPI or driver tree numbers, pass expected totals from an independent calculation and the same inputs. Drawing a component does not verify its numbers.",
   input: Type.Object(
     {
       app: AppId,
@@ -59,8 +60,10 @@ export const appCheck = defineCommand({
   effects: "read",
   mcp: "analyst",
   role: "viewer",
-  run: async (input, context) => {
-    const { app, files } = await appWithCode(context, input.app, input.draft);
+  run: async (input, live) => {
+    const { app, files } = await appWithCode(live, input.app, input.draft);
+    const { context, ...preview } =
+      input.draft === true ? await overCubeDrafts(live, app) : { context: live };
     const inputs = await inputsIn(context, app, input);
     const { components, expected, detail, expand, splits } = input;
     const { draft } = input;
@@ -72,6 +75,7 @@ export const appCheck = defineCommand({
     return {
       result: {
         ...checked,
+        ...preview,
         ...(input.hub === undefined ? {} : { inputs: { ...inputs } }),
       },
     };

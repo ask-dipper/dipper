@@ -186,6 +186,14 @@ interface News extends Offer {
 export const NEWS: readonly News[] = [
   {
     added: "2026-12-26",
+    role: "developer",
+    title: "Try a cube change in a dashboard",
+    about: "Check a chart against a draft metric before publishing either change.",
+    label: "Open Apps",
+    page: "/apps",
+  },
+  {
+    added: "2026-12-26",
     role: "admin",
     title: "Let an analyst query the warehouse",
     about: "They run SQL on any table and share analyses. Models and metrics stay with developers.",

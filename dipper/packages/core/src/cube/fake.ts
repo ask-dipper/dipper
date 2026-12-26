@@ -52,7 +52,14 @@ export interface FakeCubeOptions {
    * Answers each /load itself, in place of the queued replies: at once, later, or never, as a Cube
    * that holds a query does.
    */
-  readonly load?: (query: unknown, response: ServerResponse, cache: unknown) => void;
+  readonly load?: (
+    query: unknown,
+    response: ServerResponse,
+    cache: unknown,
+    draft: string | undefined,
+  ) => void;
+  /** Why a draft model can't compile, when a test needs Cube to refuse its /meta. */
+  readonly draftError?: (draft: string) => { status: number; message: string } | undefined;
   /** What each /meta waits for before it is answered, as a slow Cube makes a caller wait. */
   readonly beforeMeta?: () => Promise<void>;
 }
@@ -93,16 +100,16 @@ export async function startFakeCube(options: FakeCubeOptions = {}): Promise<Fake
       return withTotal(query, typeof next === "function" ? next(query) : next);
     };
     request.on("end", () => {
-      const { groups, drafted } = claimsOf(request.headers.authorization ?? "");
+      const { groups, draft } = claimsOf(request.headers.authorization ?? "");
       const body: unknown = text === "" ? undefined : JSON.parse(text);
       const isMeta = request.url?.endsWith("/meta") === true;
-      if (!isMeta && options.load !== undefined) {
-        options.load(received(body), response, cacheOf(body));
-        return;
+      if (isMeta) {
+        void sendMeta(response, options, model, groups, draft);
+      } else if (options.load !== undefined) {
+        options.load(received(body), response, cacheOf(body), draft);
+      } else {
+        send(response, queued(received(body)));
       }
-      const listed = drafted && draftMembers.size > 0 ? draftMembers : members;
-      const reply = isMeta ? meta({ ...model, members: listed }, groups) : queued(received(body));
-      void sendAfter(isMeta ? options.beforeMeta : undefined, response, reply);
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -123,12 +130,23 @@ export async function startFakeCube(options: FakeCubeOptions = {}): Promise<Fake
   };
 }
 
-async function sendAfter(
-  wait: (() => Promise<void>) | undefined,
+async function sendMeta(
   response: ServerResponse,
-  reply: object | undefined,
+  options: FakeCubeOptions,
+  model: Pick<FakeCube, "members" | "draftMembers" | "cubeMeta" | "cubeWording" | "metaReads">,
+  groups: string[],
+  draft: string | undefined,
 ): Promise<void> {
-  await wait?.();
+  const error = draft === undefined ? undefined : options.draftError?.(draft);
+  if (error !== undefined) {
+    response.writeHead(error.status, { "content-type": "application/json" });
+    response.end(JSON.stringify({ error: error.message }));
+    return;
+  }
+  const members =
+    draft !== undefined && model.draftMembers.size > 0 ? model.draftMembers : model.members;
+  const reply = meta({ ...model, members }, groups);
+  await options.beforeMeta?.();
   send(response, reply);
 }
 
@@ -149,17 +167,20 @@ function withTotal(query: unknown, reply: Record<string, unknown> | undefined): 
 }
 
 /**
- * Reads the groups from the token without checking it, and whether it names a draft.
+ * Reads the groups from the token without checking it, and the draft it names, if any.
  * cube.test.ts checks the signature.
  */
-function claimsOf(authorization: string): { groups: string[]; drafted: boolean } {
+function claimsOf(authorization: string): { groups: string[]; draft?: string } {
   const [, payload = ""] = authorization.split(".");
   const claims: unknown = JSON.parse(Buffer.from(payload, "base64url").toString() || "{}");
   if (typeof claims !== "object" || claims === null) {
-    return { groups: [], drafted: false };
+    return { groups: [] };
   }
   const groups = "groups" in claims && Array.isArray(claims.groups) ? claims.groups : [];
-  return { groups: groups.filter((g) => typeof g === "string"), drafted: "draft" in claims };
+  return {
+    groups: groups.filter((g) => typeof g === "string"),
+    ...("draft" in claims && typeof claims.draft === "string" ? { draft: claims.draft } : {}),
+  };
 }
 
 /** A reply to Dipper's query of a coverage cube: each source's time, or null for unknown. */

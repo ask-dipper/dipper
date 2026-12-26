@@ -113,7 +113,13 @@ export interface PublishedApp {
 export const FromDraft = Type.Optional(
   Type.Boolean({
     description:
-      "True reads the app as its draft would publish it, for Review. Editors who can edit the app only; an app with no draft answers not_found.",
+      "Read the app's draft. Editors only; no draft answers not_found. Dashboard previews include relevant Cube drafts you can read with draft.query. See app.draft.get for the list.",
+  }),
+);
+
+export const PublishedCubes = Type.Optional(
+  Type.Boolean({
+    description: "Check the app draft against published cubes only, as app.publish does.",
   }),
 );
 

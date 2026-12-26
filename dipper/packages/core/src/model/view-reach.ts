@@ -42,7 +42,7 @@ export interface ModelReach extends JoinReach {
 }
 
 /** The views one model file defines. None for a file that can't be read as views. */
-const viewsIn = perFile((entry): LooseView[] => {
+export const viewsIn = perFile((entry): LooseView[] => {
   const checked = checkRead(LooseViewFile, modelYaml(entry), {});
   return "problems" in checked ? [] : (checked.value.views ?? []);
 });
@@ -90,6 +90,18 @@ function hasPath(
 }
 
 const MEASURE_TOKEN = /\{([A-Za-z_][A-Za-z0-9_]*)(?:\.([A-Za-z_][A-Za-z0-9_]*))?\}/g;
+
+/** References in a member's SQL, including same-cube calculations and raw joined columns. */
+export function referencesIn(cube: string, sql: string): string[] {
+  const refs: string[] = [];
+  for (const [, first = "", second] of sql
+    .replace(/\{(\w+)\}\.(\w+)/g, "{$1.$2}")
+    .matchAll(MEASURE_TOKEN)) {
+    const source = second === undefined || first === "CUBE" ? cube : first;
+    refs.push(`${source}.${second ?? first}`);
+  }
+  return refs;
+}
 
 interface ParsedViewMembers {
   /** The cube each measure a path includes is counted in. */
@@ -259,7 +271,10 @@ function buildViewReach(
 }
 
 /** Computes directed join reachability and view field origins from parsed cubes and view YAML files. */
-function buildModelReach(cubes: readonly ModelCube[], viewFiles: readonly LiveFile[]): ModelReach {
+export function buildModelReach(
+  cubes: readonly ModelCube[],
+  viewFiles: readonly LiveFile[],
+): ModelReach {
   const cubesByName = new Map(cubes.map((cube) => [cube.name, cube]));
   const graph = buildGraph(cubes);
   const canReach = (fact: string, target: string): boolean => hasPath(graph, fact, target);

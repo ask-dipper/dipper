@@ -270,6 +270,10 @@ export const EditingADraft: Story = {
     heading: (
       <PageHeading
         view={draftView(WEEKLY_SALES, {
+          cubeDrafts: {
+            drafts: [{ kind: "cube.edit", name: "orders", version: 2 }],
+            warnings: [],
+          },
           changes: ["c1", "c2", "c3", "c4"].map((id) => ({
             id,
             summary: "move a card",

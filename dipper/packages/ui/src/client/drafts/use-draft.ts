@@ -174,6 +174,8 @@ interface Session {
   readonly scope: Scope;
   state: DraftState;
   revision: number;
+  /** A slow preview can span several refresh intervals. Let it finish before reading again. */
+  reading: boolean;
   /** Settles once the change in flight, and every edit waiting behind it, has run. */
   queue: Promise<void>;
   /** How many changes are in flight or waiting. */
@@ -205,6 +207,7 @@ function useDraftState(scope: Scope) {
       scope,
       state: initial(scope),
       revision: 0,
+      reading: false,
       queue: Promise.resolve(),
       waiting: 0,
       ending: false,
@@ -258,24 +261,30 @@ function useDraftView(scope: Scope, editor: boolean, onEnd: DraftOptions["onEnd"
   );
   const refresh = useCallback(() => {
     const session = active();
-    if (session === undefined || session.state.busy) {
+    if (session === undefined || session.state.busy || session.reading) {
       return;
     }
+    session.reading = true;
     const revision = ++session.revision;
     const current = () => active() === session && session.revision === revision;
-    void scope.api.getDraft(scope.app).then(
-      (next) => {
-        if (current() && newer(next, session.state.view)) {
-          show(next);
-        }
-      },
-      (error: unknown) => {
-        // A failed read keeps the draft, unless someone else ended it.
-        if (current() && session.state.view !== undefined && hasCode(error, "not_found")) {
-          finish({ how: "gone" });
-        }
-      },
-    );
+    void scope.api
+      .getDraft(scope.app)
+      .then(
+        (next) => {
+          if (current() && newer(next, session.state.view)) {
+            show(next);
+          }
+        },
+        (error: unknown) => {
+          // A failed read keeps the draft, unless someone else ended it.
+          if (current() && session.state.view !== undefined && hasCode(error, "not_found")) {
+            finish({ how: "gone" });
+          }
+        },
+      )
+      .finally(() => {
+        session.reading = false;
+      });
   }, [active, scope, show, finish]);
   useRefresh(refresh, editor);
   return { ...draft, show, finish };

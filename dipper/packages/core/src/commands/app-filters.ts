@@ -13,7 +13,8 @@ import {
 } from "@dipper/contracts";
 import { strict } from "../strict.ts";
 import { defineCommand, type Context } from "../command.ts";
-import { appToRead, FromDraft } from "../apps/drafts/draft.ts";
+import { appToRead, FromDraft, PublishedCubes } from "../apps/drafts/draft.ts";
+import { contextToRead } from "./app-cube-drafts.ts";
 import { canEdit } from "../apps/permissions.ts";
 import { placedComponents } from "../apps/tree.ts";
 import { sourceNames, protection, mappingOf } from "../apps/filter-sources.ts";
@@ -28,16 +29,16 @@ export const appFilters = defineCommand({
   name: "app.filters",
   description:
     "Inspect dashboard filter settings and each card’s sources. Editors also see compatible fields and segments for mapping filters in app.edit. Read draft: true when editing an existing draft.",
-  input: Type.Object({ app: AppId, draft: FromDraft }, strict),
+  input: Type.Object({ app: AppId, draft: FromDraft, publishedCubes: PublishedCubes }, strict),
   output: FilterPicker,
   effects: "read",
   mcp: "analyst",
   thread: true,
   role: "viewer",
-  run: async ({ app, draft }, context) => {
-    const opened = await appToRead(context, app, draft);
+  run: async (input, context) => {
+    const opened = await appToRead(context, input.app, input.draft);
     const catalog = canEdit(opened, context.person)
-      ? await filterCatalog(context)
+      ? await filterCatalog(await contextToRead(context, opened, input))
       : { dimensions: [], cubes: [] };
     return { result: picker(opened, catalog) };
   },

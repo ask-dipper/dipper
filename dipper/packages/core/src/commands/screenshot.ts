@@ -7,6 +7,8 @@ import { pictureAfter, type Look } from "../chat/draft-picture.ts";
 import { readCustomPackage } from "../apps/custom/draft.ts";
 import { openApp } from "../apps/files.ts";
 import { InputValues, inputValues } from "../apps/inputs.ts";
+import { offers } from "../surface.ts";
+import { draftQuery } from "./draft-query.ts";
 import { appToRead } from "../apps/drafts/draft.ts";
 import { Screenshot, AppId, Name, type App } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
@@ -48,6 +50,10 @@ function dashboardTarget(
   }
   const url = new URL(target.url);
   url.searchParams.set("summaryDraft", "1");
+  // The browser draws as the same person, but it doesn't know the original connection's profile.
+  if (!offers(context.surface, draftQuery)) {
+    url.searchParams.set("publishedCubes", "1");
+  }
   return { ...target, url: url.href };
 }
 

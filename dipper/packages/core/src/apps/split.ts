@@ -174,7 +174,7 @@ export async function listSplitDimensions(
   }
   const [meta, reach] = await Promise.all([
     visibleMeta(context),
-    readModelReach(context.repoDir).catch((): ModelReach => EMPTY_REACH),
+    readModelReach(context.repoDir, context.modelEdits).catch((): ModelReach => EMPTY_REACH),
   ]);
   const measureCubes = new Set((dataset.measures ?? []).map(cubeOf));
   const ctx: CollectContext = {

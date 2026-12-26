@@ -7,7 +7,7 @@
 import type { App, DraftView, LiveApp } from "@dipper/core/browser";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Api, AppApi } from "../../api.ts";
-import { draftReads } from "../../drafts/draft-reads.ts";
+import { cubeDraftsKey, draftReads } from "../../drafts/draft-reads.ts";
 import { Notice } from "../../components/notice.tsx";
 import { useWrites } from "../../data/change-signal.ts";
 import { menuPins, usePins, type PinsApi } from "../../data/pins.ts";
@@ -349,7 +349,8 @@ interface DraftedProps extends Omit<DraftPageProps, "draft" | "reopen" | "api"> 
  */
 function Drafted({ app, draft, editor, title, heading, api, ...page }: DraftedProps): ReactNode {
   const { view, actions } = draft;
-  const draftApi = useMemo(() => draftReads(api), [api]);
+  const cubeDrafts = cubeDraftsKey(view);
+  const draftApi = useMemo(() => draftReads(api, { cubeDrafts }), [api, cubeDrafts]);
   const changes = useMemo(
     () =>
       view === undefined || view.app === null
@@ -392,9 +393,9 @@ function Drafted({ app, draft, editor, title, heading, api, ...page }: DraftedPr
       ) : (
         // One view, whether it draws the published app or its draft, so the first gesture keeps
         // the loaded data. A change to anything but the layout's arrangement draws afresh, so its
-        // datasets run again.
+        // datasets run again. So does a change to the open Cube drafts the draft reads.
         <AppView
-          key={drawKey(shown)}
+          key={`${drawKey(shown)}${cubeDrafts}`}
           app={shown}
           saved={saved}
           api={drawn === undefined ? api : draftApi}

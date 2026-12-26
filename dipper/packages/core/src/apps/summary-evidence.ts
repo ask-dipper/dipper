@@ -177,6 +177,10 @@ export async function summaryImages(ctx: Context, view: SummaryView): Promise<st
   url.searchParams.set("summaryCapture", "1");
   if (view.draft) {
     url.searchParams.set("summaryDraft", "1");
+    // If the data used only published cubes, the image must too, even if a draft just opened.
+    if (ctx.cube.draft === undefined) {
+      url.searchParams.set("publishedCubes", "1");
+    }
   }
   const charts = view.sources.filter((card) => !kpi.is(card) && card.type !== "table");
   const selected = charts.length > 0 ? charts : view.sources;

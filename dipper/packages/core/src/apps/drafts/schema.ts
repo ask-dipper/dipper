@@ -201,6 +201,24 @@ export const DraftChange = Type.Object(
 );
 export type DraftChange = Static<typeof DraftChange>;
 
+/** The unpublished Cube changes a dashboard draft's preview reads, of those the person may see. */
+export const CubeDraftsRead = Type.Object(
+  {
+    drafts: Type.Array(
+      Type.Object({ kind: Type.String(), name: Type.String(), version: Type.Integer() }, strict),
+    ),
+    warnings: Type.Array(Type.String(), {
+      description: "Each open draft left out of the preview, and why.",
+    }),
+  },
+  {
+    ...strict,
+    description:
+      "Unpublished cube changes used in this preview. Publish any the app needs before app.publish.",
+  },
+);
+export type CubeDraftsRead = Static<typeof CubeDraftsRead>;
+
 /** What app.draft.get and every draft change return. */
 export const DraftView = Type.Object(
   {
@@ -243,6 +261,7 @@ export const DraftView = Type.Object(
         "Whether the published file changed since the draft began, besides its settings. Publishing replaces those changes with the draft.",
     }),
     problems: Type.Array(Type.String(), { description: "Why the draft can't be published yet." }),
+    cubeDrafts: Type.Optional(CubeDraftsRead),
     driverTrees: Type.Optional(
       Type.Array(
         Type.Object(

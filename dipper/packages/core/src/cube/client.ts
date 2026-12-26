@@ -703,19 +703,22 @@ function failureFor(status: number, body: unknown): CommandError {
     );
   }
   const failed = new CommandError("upstream", `Cube failed (${String(status)}): ${message}`);
-  FAILED_QUERIES.add(failed);
+  FAILED_QUERIES.set(failed, status);
   return failed;
 }
 
 /** The errors of queries Cube answered and couldn't run, such as one of a table that isn't there. */
-const FAILED_QUERIES = new WeakSet<object>();
+const FAILED_QUERIES = new WeakMap<object, number>();
 
 /**
  * True when Cube answered and said it couldn't run the query: its SQL failed in the warehouse.
  * False when Cube gave no answer, refused the token, or the caller stopped waiting.
  */
-export function cubeCouldNotRun(error: unknown): boolean {
-  return typeof error === "object" && error !== null && FAILED_QUERIES.has(error);
+export function cubeCouldNotRun(error: unknown, status?: number): boolean {
+  if (typeof error !== "object" || error === null) {
+    return false;
+  }
+  return status === undefined ? FAILED_QUERIES.has(error) : FAILED_QUERIES.get(error) === status;
 }
 
 /** A short-lived HS256 JWT. Cube verifies it with its API secret and reads the groups. */

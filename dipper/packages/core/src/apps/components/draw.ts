@@ -63,6 +63,8 @@ async function undrawn(
   const url = new URL(target.url);
   if (draft) {
     url.searchParams.set("summaryDraft", "1");
+    // This decides a publish, so the page must not read cube drafts nobody has published.
+    url.searchParams.set("publishedCubes", "1");
   }
   const failures = await (context.drawCheck ?? drawnInChromium)({
     ...target,
