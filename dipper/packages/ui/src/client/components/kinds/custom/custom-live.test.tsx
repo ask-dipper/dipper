@@ -47,6 +47,23 @@ const pause = async (): Promise<void> => {
   });
 };
 
+it("waits for hello, then sends a new chart palette without repeating the data", async () => {
+  const { show } = draw();
+  const { element, sent, say } = await frame();
+  fireEvent.load(element);
+  const first = { "--chart-1": "#345678" };
+  show({ chart: first });
+  expect(sent).toEqual([]);
+  say({ type: "dipper:hello" });
+  expect(last(sent, "dipper:theme")).toMatchObject({ vars: first });
+  const next = { "--chart-1": "#654321" };
+  const count = sent.length;
+  show({ chart: next });
+  expect(sent.slice(count)).toEqual([
+    { type: "dipper:theme", dark: false, accent: null, vars: next },
+  ]);
+});
+
 it("sends new inputs at once while the data loads, then only the data that changed", async () => {
   const { show, props } = await pressed();
   go("?region=East");

@@ -50,6 +50,7 @@ export const LOADED: Load<DatasetResult> = { state: "loaded", value: result };
 type Sent = Readonly<Record<string, unknown>>;
 
 interface Drawn {
+  readonly chart?: Readonly<Record<string, string>>;
   readonly totals?: Load<DatasetResult>;
   readonly goals?: Load<DatasetResult>;
   readonly canEdit?: boolean;
@@ -81,8 +82,9 @@ export function draw(first: Drawn = {}): {
     conversations: undefined,
   };
   const report = (_id: string, isDrawn: boolean) => drawn.push(isDrawn);
-  const chart = { "--chart-1": "#123456" };
-  function Card({ totals = LOADED, goals, canEdit = false, card = component }: Drawn): ReactNode {
+  const palette = { "--chart-1": "#123456" };
+  function Card(props: Drawn): ReactNode {
+    const { totals = LOADED, goals, canEdit = false, card = component } = props;
     const [inputs, change] = useInputs(app, "monday");
     const datasets = useMemo(
       () => new Map([["totals", totals], ...(goals ? [["goals", goals] as const] : [])]),
@@ -103,7 +105,7 @@ export function draw(first: Drawn = {}): {
         changes.push(said);
         change(...said);
       },
-      chart,
+      chart: props.chart ?? palette,
     };
     return (
       <PageChatProvider value={chat}>
