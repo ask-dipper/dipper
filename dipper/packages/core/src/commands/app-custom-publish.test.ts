@@ -1,10 +1,12 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, it } from "bun:test";
+import { expect, it, mock } from "bun:test";
+import type { CustomBundler } from "../apps/custom/bundler.ts";
 import { memoryCustomState } from "../apps/custom/state-store.ts";
 import { memoryAppDrafts } from "../apps/drafts/draft.ts";
 import type { AppDraftStore } from "../apps/drafts/schema.ts";
 import { hashOf } from "../drafts/text-edit.ts";
+import { CommandError } from "../errors.ts";
 import { runCommand } from "../registry.ts";
 import { clientRepo, commitAll, contextIn } from "../test/client-repo.ts";
 import { draftsRepo, salesCube, shareCustomApp } from "../test/drafts-repo.ts";
@@ -24,6 +26,53 @@ async function editedApp() {
   expect(edited.ok).toBe(true);
   return { repo, file, before };
 }
+
+it("keeps the published code and the draft when the draft fails to compile", async () => {
+  const { repo, file, before } = await editedApp();
+  const draft = await repo.drafts.get(app);
+  const problem = "Custom app failed to compile: src/App.tsx, line 2.";
+  const bundleCustomApp: CustomBundler = async () =>
+    Promise.reject(new CommandError("invalid_input", problem));
+  const context = { ...repo.as(owner), bundleCustomApp };
+  const check = await runCommand("app.custom.check", { app, draft: true }, context);
+  expect(check).toMatchObject({ ok: true, result: { compiled: false, problems: [problem] } });
+  const publish = await runCommand("app.publish", { app, version: draft.version }, context);
+  expect(publish).toMatchObject({
+    ok: false,
+    error: { code: "invalid_input", message: `The draft can't be published: ${problem}` },
+  });
+  expect(await readFile(file, "utf8")).toBe(before);
+  expect(await repo.drafts.get(app)).toEqual(draft);
+});
+
+it("compiles the exact files it publishes even when no one ran a preview", async () => {
+  const { repo, file } = await editedApp();
+  const bundleCustomApp = mock(async () => Promise.resolve({ code: "compiled", hash: "hash" }));
+  const sent = await runCommand("app.publish", { app }, { ...repo.as(owner), bundleCustomApp });
+  expect(sent.ok).toBe(true);
+  expect(bundleCustomApp).toHaveBeenCalledTimes(1);
+  expect(bundleCustomApp).toHaveBeenCalledWith({
+    kind: "app",
+    id: app,
+    entry: path,
+    files: { [path]: source },
+  });
+  expect(await readFile(file, "utf8")).toBe(source);
+});
+
+it("refuses a publish when another edit arrives during compilation", async () => {
+  const { repo, file, before } = await editedApp();
+  const newer = "export default function App() { return <p>Latest</p>; }";
+  const bundleCustomApp: CustomBundler = async () => {
+    const edit = await repo.run(owner, "app.custom.edit", { app, files: { [path]: newer } });
+    expect(edit.ok).toBe(true);
+    return { code: "compiled", hash: "hash" };
+  };
+  const sent = await runCommand("app.publish", { app }, { ...repo.as(owner), bundleCustomApp });
+  expect(sent).toMatchObject({ ok: false, error: { code: "conflict" } });
+  expect(await readFile(file, "utf8")).toBe(before);
+  expect((await repo.drafts.get(app)).draft?.custom?.files[path]).toBe(newer);
+});
 
 function keepMarked(store: AppDraftStore): AppDraftStore {
   return {

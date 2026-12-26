@@ -80,6 +80,11 @@ Review then shows when they ran and what failed:
 
 Any change to the draft after a run needs another run.
 
+When you choose **Publish**, Dipper’s web server also compiles the exact code
+in the draft. If that fails, the draft stays open for fixes and the published
+app stays as it was. If someone edits the draft during that check, review
+the new version before publishing again.
+
 ## Edit a published custom app and restore safely
 
 Once published, open the app and choose **Ask** in the top bar to iterate
