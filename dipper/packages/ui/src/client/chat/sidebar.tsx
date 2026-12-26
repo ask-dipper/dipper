@@ -305,6 +305,21 @@ export interface ChatSidebarProps extends Pick<
   readonly now?: Date | undefined;
 }
 
+function filterConversations(
+  conversations: readonly ConversationSummary[],
+  filter: FilterKind,
+  query: string,
+  routines: ReadonlyMap<string, RoutineView> | undefined,
+): readonly ConversationSummary[] {
+  const trimmed = query.trim().toLowerCase();
+  return conversations.filter((conversation) => {
+    if (filter === "routines" && routines?.has(conversation.id) !== true) {
+      return false;
+    }
+    return trimmed === "" || nameOf(conversation.title).toLowerCase().includes(trimmed);
+  });
+}
+
 export function ChatSidebar({
   conversations,
   current,
@@ -322,20 +337,9 @@ export function ChatSidebar({
   const clockNow = now ?? new Date();
   const hasRoutines = routines !== undefined && routines.size > 0;
   const activeFilter: FilterKind = hasRoutines ? filter : "all";
-  const trimmed = query.trim().toLowerCase();
-
   const visible = useMemo(
-    () =>
-      conversations.filter((conversation) => {
-        if (activeFilter === "routines" && routines?.has(conversation.id) !== true) {
-          return false;
-        }
-        if (trimmed !== "" && !nameOf(conversation.title).toLowerCase().includes(trimmed)) {
-          return false;
-        }
-        return true;
-      }),
-    [conversations, activeFilter, routines, trimmed],
+    () => filterConversations(conversations, activeFilter, query, routines),
+    [conversations, activeFilter, query, routines],
   );
 
   return (
