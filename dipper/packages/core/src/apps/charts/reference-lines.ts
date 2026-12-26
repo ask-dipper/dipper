@@ -3,6 +3,7 @@
 // current period, one line for each series, or one of a stack's totals.
 import { formatNumber, levelOf, type LineAt, type ThemeColor } from "@dipper/contracts";
 import type { ChartData, ChartSeries } from "./series.ts";
+import { numbers } from "../numbers.ts";
 import { stackTotals } from "./stack.ts";
 
 export interface ReferenceMark {
@@ -29,9 +30,6 @@ type Computed = Extract<LineAt<number>, { how: unknown }>;
 export const themeColor = (color: ThemeColor): string => `var(--theme-${color})`;
 
 export const LEVEL_NAMES = { average: "Average", median: "Median" } as const;
-
-const numbers = (values: readonly unknown[]): number[] =>
-  values.filter((value) => typeof value === "number");
 
 /** A value as the series writes its numbers. */
 const written = (value: number, series: ChartSeries | undefined): string =>

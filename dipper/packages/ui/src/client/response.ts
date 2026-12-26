@@ -1,4 +1,5 @@
 // What the UI sees when a response cannot be read or an API call fails.
+import { CommandEnvelope as Envelope } from "@dipper/core/browser";
 import type { Static, TSchema } from "typebox";
 import { Value } from "typebox/value";
 
@@ -21,4 +22,39 @@ export function parsed<T extends TSchema>(schema: T, value: unknown): Static<T> 
     throw new ApiError(UNREADABLE);
   }
   return value;
+}
+
+export async function readJson(response: Response): Promise<unknown> {
+  return response.json().catch((cause: unknown) => {
+    throw new ApiError(UNREADABLE, { cause });
+  });
+}
+
+export function requestError(
+  cause: unknown,
+  signal: AbortSignal,
+  deadline: AbortSignal,
+  timeoutMs: number,
+): ApiError {
+  if (!signal.aborted) {
+    return cause instanceof ApiError
+      ? cause
+      : new ApiError("Can't reach Dipper's server.", { cause });
+  }
+  const timedOut = deadline.aborted && signal.reason === deadline.reason;
+  return new ApiError(
+    timedOut
+      ? `Dipper didn't answer within ${String(timeoutMs / 1000)} seconds.`
+      : "The request was canceled.",
+    { cause },
+  );
+}
+
+/** A successful command envelope, or an ApiError with the command's message. */
+export function successful(body: unknown): Extract<Static<typeof Envelope>, { ok: true }> {
+  const envelope = parsed(Envelope, body);
+  if (!envelope.ok) {
+    throw new ApiError(envelope.error.message, { code: envelope.error.code });
+  }
+  return envelope;
 }

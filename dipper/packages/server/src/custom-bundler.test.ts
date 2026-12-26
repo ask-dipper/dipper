@@ -1,8 +1,10 @@
 import { spawnSync } from "node:child_process";
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, onTestFinished } from "bun:test";
+import { contextFor, fixtureRepo, runCommand, startFakeCube } from "@dipper/core";
+import { testConfig } from "../test/server-harness.ts";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { tempFolder } from "../../../scripts/test/temp-folder.ts";
@@ -70,6 +72,54 @@ export default function App() { return <div>Tokens</div>; }
     expect(overridePos).toBeGreaterThan(defaultPos);
     expect(out.code).toContain("dipper:theme");
     expect(out.code).toContain("dipper:key");
+  });
+
+  it("keeps a custom app in draft until its entry compiles on the server", async () => {
+    const fake = await startFakeCube();
+    onTestFinished(() => {
+      fake.close();
+    });
+    const repoDir = await fixtureRepo();
+    onTestFinished(async () => rm(repoDir, { recursive: true, force: true }));
+    const config = testConfig({
+      repoDir,
+      dataDir: await tempFolder(),
+      cube: fake.cube,
+    });
+    const context = await contextFor(
+      config,
+      "priya@acme.com",
+      { name: "web", via: "picker" },
+      { code: { bundleCustomApp: bundle } },
+    );
+    const app = "custom-compile";
+    const entry = "src/App.tsx";
+    const source = "export function App() { return <main>My report</main>; }";
+    const created = await runCommand(
+      "app.custom.create",
+      { app, title: "My report", files: { [entry]: source } },
+      context,
+    );
+    expect(created.ok).toBe(true);
+    const refused = await runCommand("app.publish", { app }, context);
+    if (refused.ok) {
+      throw new Error("Published a draft that cannot compile.");
+    }
+    expect(refused.error.code).toBe("invalid_input");
+    expect(refused.error.message).toContain("src/App.tsx has no default export");
+    const fixed = await runCommand(
+      "app.custom.edit",
+      {
+        app,
+        version: 1,
+        patches: [{ path: entry, find: "export function", replace: "export default function" }],
+      },
+      context,
+    );
+    expect(fixed).toMatchObject({ ok: true, result: { version: 2 } });
+    expect(await runCommand("app.publish", { app, version: 2 }, context)).toMatchObject({
+      ok: true,
+    });
   });
 
   it("returns cached output for identical files without recompiling", async () => {

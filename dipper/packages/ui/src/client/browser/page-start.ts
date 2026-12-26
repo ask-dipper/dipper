@@ -6,6 +6,8 @@
 // Leaving a page out, or a read, only makes it slower. A read listed here must be one the page
 // always asks, with the same input, and never a write.
 
+import type { EarlyRead } from "./early-reads.ts";
+
 type Input = Readonly<Record<string, unknown>>;
 
 export interface PageStart {
@@ -140,15 +142,16 @@ export function startPage(
     JSON.stringify(input, (_key, value: unknown) =>
       typeof value === "string" ? (here[parts.indexOf(value)] ?? value) : value,
     );
-  const answers = new Map<string, Promise<Response>>();
+  const answers = new Map<string, EarlyRead>();
   for (const [command, input] of [...reads, ...shell]) {
     const path = `/api/commands/${command}`;
     const body = bodyOf(input);
     const headers = { "content-type": "application/json" };
-    const answer = ask(path, { method: "POST", headers, body });
+    const controller = new AbortController();
+    const answer = ask(path, { method: "POST", headers, body, signal: controller.signal });
     // The page's own request reports a failure.
     answer.catch(() => undefined);
-    answers.set(`${path} ${body}`, answer);
+    answers.set(`${path} ${body}`, { answer, controller });
   }
   globalThis.dipperReads = answers;
   for (const file of code) {

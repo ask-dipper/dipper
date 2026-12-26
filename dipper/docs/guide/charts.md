@@ -72,6 +72,10 @@ On a dashboard, an editor can ask Dipper to draw more on a chart:
 - **A driver tree asks for one total per period.** Ask Dipper to keep the date
   filter and comparison but remove grouping by day or category. For a rate,
   ask it to divide the two period totals rather than average the daily rates.
+- **A driver tree shows a change without saying how much each driver contributed.**
+  Check that the drivers explain the total in both periods. For a rate, check
+  whether the number you divide by was zero in either period. A small gap
+  appears under **Other (unattributed)** and in the waterfall under **Not attributed**.
 - **Bars are side by side when you asked for stacked.** Rates, averages and
   counts of unique customers don’t add up to a meaningful total, so Dipper
   won’t stack them. Side by side is the honest comparison.

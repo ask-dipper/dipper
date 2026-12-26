@@ -55,8 +55,23 @@ export type ColumnFact = Static<typeof ColumnFact>;
 const Meta = Type.Object({ [FACTS_KEY]: Type.Array(Type.Unknown()) });
 const Named = Type.Object({ name: Type.String({ pattern: COLUMN_NAME }) });
 
+const columnKey = (name: string): string => name.toLowerCase();
+
 /** SQL names match in any case. */
-export const sameColumn = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+export const sameColumn = (a: string, b: string): boolean => columnKey(a) === columnKey(b);
+
+/** The first repeated column, as the person spelled it the second time. */
+export function repeatedColumn(columns: readonly string[]): string | undefined {
+  const seen = new Set<string>();
+  for (const column of columns) {
+    const key = columnKey(column);
+    if (seen.has(key)) {
+      return column;
+    }
+    seen.add(key);
+  }
+  return undefined;
+}
 
 /** The recorded list as the file has it, with entries Dipper can't read. */
 export const rawFacts = (cube: { readonly meta?: unknown }): readonly unknown[] =>

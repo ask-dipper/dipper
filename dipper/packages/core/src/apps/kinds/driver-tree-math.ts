@@ -1,5 +1,6 @@
 // Variance math, reconciliation, and primary-driver scoring for driver trees
 // (concept/apps.md#driver-trees). Pure and browser-safe so the UI and app.check share exact math.
+import { finiteNumber } from "../numbers.ts";
 import type { Column } from "../../cube/schema.ts";
 import {
   type App,
@@ -11,18 +12,12 @@ import {
   type DriverRelation,
   type DatasetResult,
 } from "@dipper/contracts";
-import {
-  evaluateFormula,
-  parseFormula,
-  shapleyImpacts,
-  type FormulaAst,
-} from "./driver-tree-formula.ts";
+import { relationMath, type DriverImpact } from "./driver-tree-impact.ts";
 import {
   childSign,
   reconcileChildren,
   type DriverDatasetState,
   type EdgeAttribution,
-  type ParentModel,
   type ParentSummary,
   type ResolvedDriverNode,
 } from "./driver-tree-reconcile.ts";
@@ -46,17 +41,6 @@ const EMPTY_VALUES = {
   delta: null,
   pctChange: null,
 };
-
-export function finiteNumber(value: unknown): number | null {
-  if (typeof value === "number") {
-    return Number.isFinite(value) ? value : null;
-  }
-  if (typeof value === "string" && value.trim() !== "") {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : null;
-  }
-  return null;
-}
 
 function readRowValue(
   rows: readonly Readonly<Record<string, unknown>>[],
@@ -141,140 +125,6 @@ function mergedFormat(
   return nodeFormat === undefined ? treeFormat : { ...treeFormat, ...nodeFormat };
 }
 
-function logMean(a: number, b: number): number {
-  if (Math.abs(a - b) <= 1e-9) {
-    return (a + b) / 2;
-  }
-  return (a - b) / Math.log(a / b);
-}
-
-interface QuotientOperands {
-  readonly parentCur: number;
-  readonly parentPrior: number;
-  readonly numCur: number;
-  readonly numPrior: number;
-  readonly denCur: number;
-  readonly denPrior: number;
-}
-
-function toQuotientOperands(
-  parent: ParentSummary,
-  num: ResolvedDriverNode,
-  den: ResolvedDriverNode,
-): QuotientOperands | undefined {
-  if (
-    parent.current === null ||
-    parent.prior === null ||
-    num.current === null ||
-    num.prior === null ||
-    den.current === null ||
-    den.prior === null
-  ) {
-    return undefined;
-  }
-  return {
-    parentCur: parent.current,
-    parentPrior: parent.prior,
-    numCur: num.current,
-    numPrior: num.prior,
-    denCur: den.current,
-    denPrior: den.prior,
-  };
-}
-
-function allPositive(op: QuotientOperands): boolean {
-  return Object.values(op).every((value) => value > 0);
-}
-
-function formulaAst(parent: ParentSummary): FormulaAst | undefined {
-  if (parent.formula === undefined) {
-    return undefined;
-  }
-  const parsed = parseFormula(parent.formula);
-  return "problem" in parsed ? undefined : parsed.ast;
-}
-
-function periodValues(
-  children: readonly ResolvedDriverNode[],
-  pick: (child: ResolvedDriverNode) => number | null,
-): ReadonlyMap<string, number> | undefined {
-  const values = new Map<string, number>();
-  for (const child of children) {
-    const value = pick(child);
-    if (value === null) {
-      return undefined;
-    }
-    values.set(child.id, value);
-  }
-  return values;
-}
-
-function formulaImpacts(
-  parent: ParentSummary,
-  children: readonly ResolvedDriverNode[],
-): readonly (number | null)[] {
-  const ast = formulaAst(parent);
-  const prior = periodValues(children, (child) => child.prior);
-  const current = periodValues(children, (child) => child.current);
-  if (ast === undefined || prior === undefined || current === undefined) {
-    return children.map(() => null);
-  }
-  return shapleyImpacts(
-    ast,
-    children.map((child) => child.id),
-    { prior, current },
-  );
-}
-
-/** Each real child's contribution to the parent's change, in the parent's units. */
-function computeImpacts(
-  parent: ParentSummary,
-  children: readonly ResolvedDriverNode[],
-): readonly (number | null)[] {
-  if (parent.relation === "formula") {
-    return formulaImpacts(parent, children);
-  }
-  return computeMultipliers(parent, children).map((multiplier, index) => {
-    const delta = children[index]?.delta ?? null;
-    return multiplier === null || delta === null ? null : multiplier * delta;
-  });
-}
-
-function quotientModel(values: readonly number[]): number | null {
-  const [num, den] = values;
-  if (num === undefined || den === undefined || Math.abs(den) <= 1e-12) {
-    return null;
-  }
-  return num / den;
-}
-
-function formulaModel(parent: ParentSummary, children: readonly ResolvedDriverNode[]): ParentModel {
-  const ast = formulaAst(parent);
-  if (ast === undefined) {
-    return () => null;
-  }
-  return (values) =>
-    evaluateFormula(
-      ast,
-      new Map(children.map(({ id }, index) => [id, values[index] ?? Number.NaN])),
-    );
-}
-
-/** What the parent's relation says it is, from its children's values in one period. */
-function parentModel(parent: ParentSummary, children: readonly ResolvedDriverNode[]): ParentModel {
-  if (parent.relation === "product") {
-    return (values) => values.reduce((acc, value) => acc * value, 1);
-  }
-  if (parent.relation === "quotient") {
-    return quotientModel;
-  }
-  if (parent.relation === "formula") {
-    return formulaModel(parent, children);
-  }
-  const signs = children.map((child) => childSign(child.node, parent.relation));
-  return (values) => values.reduce((sum, value, index) => sum + (signs[index] ?? 1) * value, 0);
-}
-
 function operatorFor(
   relation: DriverRelation,
   child: DriverNode,
@@ -317,10 +167,12 @@ function edgeSentiment(
   return sentimentOf(delta, direction);
 }
 
+const NO_IMPACT: DriverImpact = { delta: null, multiplier: null };
+
 interface BuildAttributionInput {
   readonly parent: ParentSummary;
   readonly child: ResolvedDriverNode;
-  readonly impact: number | null;
+  readonly impact: DriverImpact;
   readonly totalAbsImpact: number;
   readonly index: number;
 }
@@ -337,20 +189,22 @@ function computeShareOfParent(parent: ParentSummary, child: ResolvedDriverNode):
 }
 
 function buildEdgeAttribution(input: BuildAttributionInput): EdgeAttribution {
-  const { parent, child, impact, totalAbsImpact, index } = input;
-  const shareOfParent = computeShareOfParent(parent, child);
-  const hasCompare = parent.prior !== null && child.prior !== null && impact !== null;
+  const { parent, child, totalAbsImpact, index } = input;
+  const { delta, multiplier } = input.impact;
+  const shareOfParent =
+    parent.prior !== null && delta === null ? null : computeShareOfParent(parent, child);
+  const hasCompare = parent.prior !== null && delta !== null;
   const mode = edgeMode(parent.relation, hasCompare);
-  const pp = hasCompare && Math.abs(parent.prior) > 1e-9 ? impact / Math.abs(parent.prior) : null;
-  const impactShare =
-    hasCompare && totalAbsImpact > 1e-9 ? Math.abs(impact) / totalAbsImpact : null;
+  const pp = hasCompare && Math.abs(parent.prior) > 1e-9 ? delta / Math.abs(parent.prior) : null;
+  const impactShare = hasCompare && totalAbsImpact > 1e-9 ? Math.abs(delta) / totalAbsImpact : null;
   return {
-    delta: hasCompare ? impact : null,
+    delta,
+    multiplier,
     shareOfParent,
     impactShare,
     pp,
     childPctChange: child.pctChange,
-    sentiment: edgeSentiment(child, mode, impact, parent.direction),
+    sentiment: edgeSentiment(child, mode, delta, parent.direction),
     operator: operatorFor(parent.relation, child.node, index),
     mode,
   };
@@ -359,94 +213,22 @@ function buildEdgeAttribution(input: BuildAttributionInput): EdgeAttribution {
 function applyEdgeAttributions(
   parent: ParentSummary,
   children: readonly ResolvedDriverNode[],
+  realImpacts: readonly DriverImpact[] = [],
 ): ResolvedDriverNode[] {
-  // A synthetic Other holds what the relation leaves over, so its own change is its contribution.
-  const real = children.filter((child) => child.isSynthetic !== true);
-  const realImpacts = computeImpacts(parent, real);
-  const impacts = children.map((child) =>
-    child.isSynthetic === true ? child.delta : (realImpacts[real.indexOf(child)] ?? null),
+  const impacts = children.map((child, index) =>
+    child.isSynthetic === true ? { delta: child.delta, multiplier: 1 } : realImpacts[index],
   );
-  const totalAbsImpact = impacts.reduce<number>(
-    (total, impact) => (impact === null ? total : total + Math.abs(impact)),
-    0,
-  );
+  const totalAbsImpact = impacts.reduce((total, impact) => total + Math.abs(impact?.delta ?? 0), 0);
   return children.map((child, index) => ({
     ...child,
     attribution: buildEdgeAttribution({
       parent,
       child,
-      impact: impacts[index] ?? null,
+      impact: impacts[index] ?? NO_IMPACT,
       totalAbsImpact,
       index,
     }),
   }));
-}
-
-function productMultipliers(children: readonly ResolvedDriverNode[]): readonly (number | null)[] {
-  const [a, b] = children;
-  if (a === undefined || b === undefined) {
-    return [];
-  }
-  if (a.current === null || a.prior === null || b.current === null || b.prior === null) {
-    return [null, null];
-  }
-  return [(b.prior + b.current) / 2, (a.prior + a.current) / 2];
-}
-
-function quotientMultipliers(
-  parent: ParentSummary,
-  children: readonly ResolvedDriverNode[],
-): readonly (number | null)[] {
-  const [num, den] = children;
-  if (num === undefined || den === undefined) {
-    return [];
-  }
-  const op = toQuotientOperands(parent, num, den);
-  if (op === undefined) {
-    return [null, null];
-  }
-  if (allPositive(op)) {
-    const mean = logMean(op.parentCur, op.parentPrior);
-    return [mean / logMean(op.numCur, op.numPrior), -mean / logMean(op.denCur, op.denPrior)];
-  }
-  const midDen = (op.denPrior + op.denCur) / 2;
-  if (Math.abs(midDen) <= 1e-9) {
-    return [null, null];
-  }
-  const midParent = (op.parentPrior + op.parentCur) / 2;
-  return [1 / midDen, -midParent / midDen];
-}
-
-function formulaMultipliers(
-  parent: ParentSummary,
-  children: readonly ResolvedDriverNode[],
-): readonly (number | null)[] {
-  return formulaImpacts(parent, children).map((impact, index) => {
-    const delta = children[index]?.delta ?? null;
-    return impact === null || delta === null || Math.abs(delta) <= 1e-12 ? null : impact / delta;
-  });
-}
-
-/** What one unit of each child's own change is worth in the parent's units. */
-function computeMultipliers(
-  parent: ParentSummary,
-  children: readonly ResolvedDriverNode[],
-): readonly (number | null)[] {
-  const real = children.filter((child) => child.isSynthetic !== true);
-  if (parent.relation === "product") {
-    return productMultipliers(real);
-  }
-  if (parent.relation === "quotient") {
-    return quotientMultipliers(parent, real);
-  }
-  if (parent.relation === "formula") {
-    return formulaMultipliers(parent, real);
-  }
-  if (parent.relation === "directional") {
-    // Related drivers have no arithmetic to the parent, so no amount is theirs to claim.
-    return children.map(() => null);
-  }
-  return children.map((child) => childSign(child.node, parent.relation));
 }
 
 function unattributedScore(child: ResolvedDriverNode): number {
@@ -512,16 +294,22 @@ function expandNode(
       reconciliation: { status: "directional" },
     };
   }
+  const relation = relationMath(parent, mapped);
   const reconciled = reconcileChildren({
     nodeId: base.id,
     depth: base.depth,
     parent,
     children: mapped,
-    model: parentModel(parent, mapped),
+    model: relation.model,
   });
+  const { status } = reconciled.info;
+  const impacts =
+    parent.delta !== null && (status === "reconciled" || status === "adjusted")
+      ? relation.impacts()
+      : [];
   return {
     ...base,
-    children: applyEdgeAttributions(parent, reconciled.children),
+    children: applyEdgeAttributions(parent, reconciled.children, impacts),
     reconciliation: reconciled.info,
   };
 }
@@ -593,11 +381,10 @@ function propagateRootImpacts(
   if (node.children.length === 0) {
     return node;
   }
-  const localMults = computeMultipliers(parentSummary(node), node.children);
   return {
     ...node,
-    children: node.children.map((child, index) => {
-      const localMult = localMults[index] ?? null;
+    children: node.children.map((child) => {
+      const localMult = child.attribution?.multiplier ?? null;
       const nextMult = multiplier !== null && localMult !== null ? multiplier * localMult : null;
       const updated = { ...child, attribution: rootAttributionFor(child, multiplier, ctx) };
       return propagateRootImpacts(updated, nextMult, ctx);
