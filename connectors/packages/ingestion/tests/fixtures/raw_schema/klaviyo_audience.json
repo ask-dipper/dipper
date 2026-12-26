@@ -69,7 +69,7 @@
     },
     "profile_count": {
       "data_type": "bigint",
-      "description": "All profiles in the list, irrespective of marketing consent.",
+      "description": "All profiles, with or without marketing consent.",
       "nullable": false
     }
   },
