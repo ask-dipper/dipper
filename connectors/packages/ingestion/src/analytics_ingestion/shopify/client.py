@@ -46,11 +46,12 @@ from analytics_ingestion.shopify.transport import (
 )
 
 # Seconds before each retry of a read, unless Shopify asks for longer; a read
-# makes one attempt more than there are delays. Throttled responses (GraphQL
+# gets six attempts in total. Retry the same page through a short outage rather
+# than starting a long load over. Throttled responses (GraphQL
 # THROTTLED and HTTP 429) get longer exponential backoff because ShopifyQL
 # enforces an unpublished analytical rate limit whose window resets over tens
 # of seconds even when the Admin GraphQL leaky bucket reports high capacity.
-RETRY_DELAYS = (1.0, 2.0)
+RETRY_DELAYS = (1.0, 2.0, 5.0, 15.0, 30.0)
 THROTTLE_RETRY_DELAYS = (2.0, 4.0, 8.0, 16.0, 32.0)
 READ_ATTEMPTS = max(len(RETRY_DELAYS), len(THROTTLE_RETRY_DELAYS)) + 1
 # Longest wait for one response, within the client's remaining time budget.

@@ -50,7 +50,11 @@ each loaded package.
 
 The shared Shopify client rejects search warnings even when data is present.
 If GraphQL returns only internal server errors, the client discards any partial
-data and retries the same page within the existing request budget.
+data and retries the same page. Transport errors, temporary HTTP failures
+and internal errors get waits of 1, 2, 5, 15 and 30 seconds. A throttle
+uses 2, 4, 8, 16 and 32 seconds instead. The client honors longer waits
+Shopify requests. These errors share six attempts per read and the load's
+existing request, time and byte limits.
 
 If a key listing would delete every eligible order row for a shop, the load fails
 before pruning, and Dagster does not retry it. Check the account and the

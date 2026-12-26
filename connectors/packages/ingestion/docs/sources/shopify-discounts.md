@@ -84,7 +84,8 @@ by ID, which for codes is numeric, and each page is a new search past the last
 ID read (`id:>N`, or `id:<N` newest first). So no read relies on a cursor past
 Shopify's 25,000-node limit. The source reads GraphQL with the Shopify client every
 Shopify source shares (`shopify.client`), which spends Shopify's query cost
-and retries throttled and failed requests, rather than with dlt's
+and [retries transient errors on the same page](shopify-orders.md#how-it-reads),
+rather than with dlt's
 `rest_api`: a discount's item lists and metafields are nested connections
 that each need their own pages.
 

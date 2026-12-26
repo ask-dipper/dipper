@@ -18,6 +18,8 @@ first whether an upgrade needs any step.
   to markets. The discount's buyer rows hold the eligible market IDs. Grant
   `read_markets` alongside `read_discounts` for these discounts. Without it
   the load fails and keeps the stored rows. Other shops need no change.
+- Shopify GraphQL reads now retry the same page through a short outage, up
+  to six attempts in all, within the load's existing limits.
 
 ## 10.0.0
 
