@@ -160,6 +160,12 @@ describe("the files", () => {
     );
   });
 
+  test("give way to the clients already running, while one restarts or updates", () => {
+    for (const service of ["restart", "update"]) {
+      expect(text(`beta-blankets-${service}.service`)).toContain("CPUWeight=20\nIOWeight=20\n");
+    }
+  });
+
   test("leave the client's account only what it owns", () => {
     const owned = files.filter(({ own }) => own === true).map(({ path }) => path);
     expect(owned).toHaveLength(2);
@@ -397,4 +403,15 @@ describe("the credentials", () => {
     expect(privateDecrypt(kept?.input ?? "", locked).toString()).toBe("made up");
     expect(calls.map(({ line }) => line).join()).not.toContain("PRIVATE KEY");
   });
+});
+
+test("a long step runs aside at low priority, and a short one as it is", async () => {
+  const { machine, calls } = fake();
+  const account = accountOf(machine, "beta", 1010);
+  await account.run("/", "true");
+  await account.run("/", "pnpm install", [], { show: true });
+  expect(calls[0]?.line).toStartWith("setpriv --reuid=beta ");
+  expect(calls[1]?.line).toStartWith(
+    "systemd-run --quiet --scope --slice=system.slice --property=CPUWeight=20 --property=IOWeight=20 -- setpriv --reuid=beta ",
+  );
 });

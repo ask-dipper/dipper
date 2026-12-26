@@ -77,7 +77,7 @@ Then send your changes together. This puts the ask box and the bird in the top c
 the grid, which has 12 columns and 6 rows counted from 0:
 
 ```sh
-dipper home.layout.edit '{"version":0,"changes":[{"op":"place","items":[{"id":"ask","x":0,"y":0},{"id":"bird","x":10,"y":0}]}]}'
+dipper home.layout.edit '{"version":0,"changes":[{"op":"place","items":[{"id":"ask","x":0,"y":0},{"id":"bird","x":11,"y":0}]}]}'
 ```
 
 `dipper home.layout.edit --help` lists every change you can make and the sizes each widget can

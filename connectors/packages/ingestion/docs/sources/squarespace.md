@@ -97,7 +97,11 @@ In this repository, the reference Dagster consumer (`kit.partitioned`) runs it:
   `squarespace_daily_audit_schedule` rereads yesterday and today and reads
   every snapshot once a day. At `daily` or `weekly` the refresh reads it all.
 - A first load is a Dagster backfill of the days you want. An order lands on
-  the day it last changed, not the day it was placed.
+  the day it last changed, not the day it was placed. It runs 90 days per run
+  (`days_per_run`), since Squarespace answers in seconds and most of a short
+  run is starting and saving.
+- Squarespace's API may hold no transactions for a shop's oldest orders: one
+  shop's began in June 2020. The orders still carry their own totals.
 
 Another orchestrator can call the same `load` with its own windows.
 

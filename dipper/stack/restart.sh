@@ -123,17 +123,18 @@ check_runs() {
   local containers server address query runs jobs
   containers=$(docker ps -q --filter "label=com.docker.compose.project=$ANALYTICS_PROJECT")
   [[ -n $containers ]] || return 0
-  query='{"query":"{ runsOrError(filter: {statuses: [QUEUED, NOT_STARTED, STARTING, STARTED, CANCELING]}) { ... on Runs { results { jobName } } } }"}'
+  query='{"query":"{ runsOrError(filter: {statuses: [QUEUED, NOT_STARTED, STARTING, STARTED, CANCELING]}) { ... on Runs { results { jobName } } } partitionBackfillsOrError(filters: {statuses: [REQUESTED, CANCELING, FAILING]}) { ... on PartitionBackfills { results { id } } } }"}'
   server=$(docker ps -q --filter "label=com.docker.compose.project=$ANALYTICS_PROJECT" --filter label=com.docker.compose.service=webserver)
   if [[ ! $server =~ ^[[:alnum:]]+$ ]] || ! address=$(docker port "$server" 3000/tcp) ||
     [[ ! $address =~ ^127\.0\.0\.1:[0-9]+$ ]] || ! runs=$(curl --fail --silent --show-error --max-time 10 \
     --header 'Content-Type: application/json' --data "$query" "http://$address/graphql") ||
-    ! jq -se 'length == 1 and (.[0] | .errors == null and (.data.runsOrError.results | type == "array"))' <<<"$runs" >/dev/null; then
+    ! jq -se 'length == 1 and (.[0] | .errors == null and ([.data.runsOrError, .data.partitionBackfillsOrError] | all(.results | type == "array")))' <<<"$runs" >/dev/null; then
     echo "Cannot verify whether Dagster has active runs; not restarting." >&2
     exit 1
   fi
-  if ! jq -e '.data.runsOrError.results == []' <<<"$runs" >/dev/null; then
-    jobs=$(jq -r '[.data.runsOrError.results[].jobName] | join(", ")' <<<"$runs")
+  # A history load starts its runs a few at a time, so there are moments when none is active.
+  jobs=$(jq -r '[.data.runsOrError.results[].jobName] + (.data.partitionBackfillsOrError.results | map("a history load")) | unique | join(", ")' <<<"$runs")
+  if [[ -n $jobs ]]; then
     if ((SECONDS < wait_until)); then
       echo "Waiting for runs to finish ($jobs)."
       sleep 60
