@@ -6,6 +6,7 @@
 // (telemetry/log.ts). The chat's agent always starts, and answers once an AI model is named: with
 // --model, in Settings, or in dipper.config.yaml, with no restart.
 // `pnpm web:chat` names one and signs in to it with the developer's own Pi login.
+import { setDefaultResultOrder } from "node:dns";
 import { parseArgs } from "node:util";
 import { openAgent, type Agent } from "@dipper/agent";
 import {
@@ -117,6 +118,10 @@ function openReaders(stores: Stores, resources: AsyncDisposableStack): ReadPool 
   resources.defer(readers.close);
   return readers;
 }
+
+// Some hosts reach the internet over an IPv6 route that resets connections, which cuts AI replies off
+// partway. Try a name's IPv4 addresses first. Node still falls back to IPv6 when IPv4 can't connect.
+setDefaultResultOrder("ipv4first");
 
 const settings = readConfig(undefined, { development: values.dev });
 const config =
