@@ -1,6 +1,15 @@
 import { NODE } from "../test/node.ts";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createHmac, randomBytes } from "node:crypto";
+import {
+  chmodSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,8 +32,8 @@ function commit(message: string): string {
   return git("rev-parse", "HEAD");
 }
 
-function push(input: string) {
-  return spawnSync(NODE, [SCRIPT], {
+function push(input: string, script = SCRIPT) {
+  return spawnSync(NODE, [script], {
     cwd: repo,
     env: { PATH: `${repo}/.git/bin:/usr/bin:/bin` },
     input,
@@ -96,6 +105,85 @@ test.each(["path", "message", "tag", "ref"])("rejects a name in a %s", (surface)
   const dest = surface === "ref" ? "refs/heads/preview-finch" : "refs/tags/preview";
   expect(push(`${REF} ${oid} ${dest} ${ZERO}\n`).stderr).toContain("blocked name");
 });
+
+// Use a synthetic receipt and pin in a private copy of the scanner. The real hook has no switch
+// for adding pins, and these tests need neither the publisher's files nor public history.
+function approval(id: string): string {
+  const key = randomBytes(32);
+  const data = execFileSync("git", ["cat-file", "commit", id], { cwd: repo });
+  const pin = createHmac("sha256", key).update(id).update(data).update("\0finch").digest("hex");
+  const script = join(repo, ".git/pre-push.ts");
+  const source = readFileSync(SCRIPT, "utf8");
+  writeFileSync(join(repo, ".git/reviewed-message"), key, { mode: 0o600 });
+  cpSync(new URL("./files.ts", import.meta.url), join(repo, ".git/files.ts"));
+  writeFileSync(script, source.replace(/(const PUBLIC_MESSAGE =\s*)"[\da-f]{64}"/, `$1"${pin}"`));
+  git("update-ref", "refs/remotes/origin/main", id);
+  return script;
+}
+
+const newBranch = (id: string) => `${REF} ${id} refs/heads/feature ${ZERO}\n`;
+
+test("only the reviewed match on main may pass in a new branch's history", () => {
+  const reviewed = commit("Note on Finch");
+  const script = approval(reviewed);
+  const tip = commit("Ordinary change");
+  const input = newBranch(tip);
+  expect(push(input).status).toBe(1); // The local file cannot authorize a new exception.
+  expect(push(input, script).status).toBe(0);
+  expect(push(`${REF} ${tip} ${REF} ${base}\n`, script).status).toBe(1);
+  expect(push(`${REF} ${tip} refs/tags/release ${ZERO}\n`, script).status).toBe(1);
+  expect(push(input.replace("feature", "finch"), script).status).toBe(1);
+  const repeated = commit("Note on Finch");
+  git("update-ref", "refs/remotes/origin/main", repeated);
+  const result = push(newBranch(repeated), script);
+  expect(result.stderr).toContain("blocked name");
+  expect(result.stderr).not.toMatch(/finch/i);
+});
+
+test("a review requires the exact receipt and a known ancestor of origin/main", () => {
+  const reviewed = commit("Note on Finch");
+  const script = approval(reviewed);
+  const input = newBranch(commit("Ordinary change"));
+  git("update-ref", "refs/remotes/origin/main", base);
+  expect(push(input, script).status).toBe(1);
+  git("update-ref", "-d", "refs/remotes/origin/main");
+  expect(push(input, script).status).toBe(1);
+  git("update-ref", "refs/remotes/origin/main", reviewed);
+  expect(push(input, script).status).toBe(0);
+  const path = join(repo, ".git/reviewed-message");
+  chmodSync(path, 0o644);
+  expect(push(input, script).status).toBe(1);
+  chmodSync(path, 0o600);
+  writeFileSync(path, randomBytes(32));
+  expect(push(input, script).status).toBe(1);
+  rmSync(path);
+  expect(push(input, script).status).toBe(1);
+});
+
+test.each(["header", "second occurrence", "second name", "path", "content", "credentials"])(
+  "still checks %s in a reviewed commit",
+  (surface) => {
+    if (surface === "header") {
+      git("config", "user.name", "Finch");
+    }
+    if (surface === "second name") {
+      writeFileSync(join(repo, ".git/blocked-names"), "Finch\nNote\n");
+    }
+    writeFileSync(
+      join(repo, surface === "path" ? "finch.txt" : "notes"),
+      surface === "content" ? "Finch" : "Hello",
+    );
+    const id = commit(surface === "second occurrence" ? "Finch on Finch" : "Note on Finch");
+    git("config", "user.name", "Dipper Test");
+    const script = approval(id);
+    if (surface === "credentials") {
+      writeFileSync(join(repo, ".git/bin/gitleaks"), "#!/bin/sh\nexit 1\n");
+    }
+    const result = push(newBranch(commit("Ordinary change")), script);
+    expect(result.stderr).toContain(surface === "credentials" ? "Gitleaks" : "blocked name");
+    expect(result.stderr).not.toMatch(/finch/i);
+  },
+);
 
 test("rejects a name in UTF-16 text in either byte order", () => {
   const contents = Buffer.from("VELVET FINCH", "utf16le");
