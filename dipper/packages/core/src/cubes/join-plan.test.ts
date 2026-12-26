@@ -1,7 +1,7 @@
 import { expect, it } from "bun:test";
 import type { Mart } from "../marts/dbt.ts";
 import { cubesIn } from "../model/model.ts";
-import { planJoinIn } from "./join.ts";
+import { planJoinIn } from "./join-plan.ts";
 
 const model = cubesIn(
   "shipping.yml",

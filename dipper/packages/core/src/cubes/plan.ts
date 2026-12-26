@@ -24,7 +24,7 @@ import { printCube, type Printed } from "./print.ts";
 import { tableOf, type KnownTables } from "../marts/table.ts";
 import { peersOf, tablesOf, withLookups } from "../model/reads.ts";
 import { isModelName } from "../model/names.ts";
-import { planJoinIn, type JoinPlan } from "./join.ts";
+import { planJoinIn, type JoinPlan } from "./join-plan.ts";
 import { datedCube, type Dated } from "./calendar-join.ts";
 
 /** A member of the planned cube, as its author is told of it. */
