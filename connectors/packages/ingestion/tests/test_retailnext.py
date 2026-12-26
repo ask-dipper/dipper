@@ -4,6 +4,7 @@ import io
 import json
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -14,7 +15,7 @@ from requests.adapters import HTTPAdapter
 from analytics_ingestion.kit.windowed import load
 from analytics_ingestion.retailnext import api
 from analytics_ingestion.retailnext.settings import SETTINGS
-from analytics_ingestion.retailnext.source import RETAILNEXT
+from analytics_ingestion.retailnext.source import RETAILNEXT, read
 from analytics_ingestion.retailnext.window import Hours, finishes
 from tests.conftest import ThrottledAdapter
 from tests.duckdb_reads import source_rows
@@ -94,9 +95,16 @@ def test_repeat_window_crosses_utc_midnight(
 ) -> None:
     calls = throttled_adapter(HOST, answer)
     env = write_settings(tmp_path)
-    for _ in range(2):
-        report = load(RETAILNEXT, env, (START, END), ["traffic"])
-        assert report["coverage_end"] == "2025-01-02T00:30:00+00:00"
+
+    class Clock:
+        @staticmethod
+        def now(_zone: object) -> datetime:
+            return END
+
+    with patch("analytics_ingestion.retailnext.source.datetime", Clock):
+        for _ in range(2):
+            report = load(RETAILNEXT, env, (START, END), ["traffic"])
+            assert report["coverage_end"] == "2025-01-02T00:30:00+00:00"
     assert len(calls) == 4
     assert source_rows(
         tmp_path,
@@ -183,6 +191,44 @@ def test_redirect_never_replays_a_post(monkeypatch: pytest.MonkeyPatch) -> None:
     ):
         _ = api.stores(session, "example", "UTC")
     assert asked == [f"https://{HOST}/v2/location"]
+
+
+def test_capped_locations_count_archived_nodes(
+    throttled_adapter: ThrottledAdapter,
+) -> None:
+    archived = {**STORE, "archive_date": "2020-01-01"}
+    _ = throttled_adapter(HOST, json.dumps({"nodes": [[STORE], [archived] * 9999]}))
+    with (
+        api.connection({"access_key": "a", "secret_key": "b"}) as session,
+        pytest.raises(ValueError, match="location limit"),
+    ):
+        _ = api.stores(session, "example", "Asia/Tokyo")
+
+
+def test_adjacent_history_owns_intervals_by_start(tmp_path: Path) -> None:
+    settings = {
+        **FIXTURES["retailnext"],
+        "time_zone": "Asia/Kathmandu",
+        "open_time": "05:00",
+        "close_time": "07:00",
+    }
+    env = write_settings(tmp_path, {"retailnext": settings})
+    hours = Hours.parse(SETTINGS.parse(settings))
+    midnight = END.replace(minute=0)
+
+    def keys(start: datetime, end: datetime) -> list[datetime]:
+        through = read(env, start, end).coverage_end
+        assert through is not None and through == end
+        return [
+            instant
+            for _, slots in hours.days(start, through)
+            for instant in slots.values()
+        ]
+
+    split = keys(START, midnight) + keys(midnight, END)
+    assert (
+        split == keys(START, END) == [START.replace(minute=45), END.replace(minute=15)]
+    )
 
 
 def test_pre_traffic_day_is_empty(

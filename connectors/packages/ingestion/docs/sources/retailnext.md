@@ -17,8 +17,9 @@ was a collection problem. A returned null stays null, not zero.
 
 Reporting days select a UTC window. The connector intersects it with
 the configured store hours, including opening and excluding closing.
-It keeps half hours starting in the window and finished by the earlier
-of now and the window end. Coverage stops at that half-hour boundary.
+It keeps completed half hours whose start is in the window, even if the
+interval crosses the reporting day boundary. Coverage stops at the earlier
+of the requested end and the start of the current unfinished half hour.
 The business day may cross UTC midnight. All active stores must share
 the configured zone. No overnight hours or holiday exceptions. Avoid
 hours spanning a clock change: time groups have no offset, so the read
@@ -39,7 +40,8 @@ old data.
 - [RetailNext API](https://retailnext.atlassian.net/wiki/spaces/PUBLICDOCS/pages/174817482/API):
   HTTPS Basic with access and secret keys. POST `/v2/location` filters
   for stores and requests extra fields. The nested nodes response is
-  unpaged (10,000 node limit). POST `/v2/datamine` for one store and one
+  unpaged. At 10,000 nodes including archived stores, the load refuses
+  to assume the list is complete. POST `/v2/datamine` for one store and one
   absolute calendar date through the next midnight, with explicit
   `time_ranges`, `time_zone` and a time grouping of 30 minutes.
 - [Getting started, Traffic Data](https://retailnext.atlassian.net/wiki/spaces/PUBLICDOCS/pages/2546630685):

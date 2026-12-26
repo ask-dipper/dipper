@@ -98,7 +98,8 @@ def read(env: Mapping[str, str], start: datetime, end: datetime) -> WindowRead:
     values = SETTINGS.read(env)
     subscription = text_value(values, "subscription")
     hours = Hours.parse(values)
-    through = hours.floor(min(end, datetime.now(UTC)))
+    # Historical windows own intervals by start. Only now can cut one short.
+    through = min(end, hours.floor(datetime.now(UTC)))
 
     def extract() -> Iterator[dict[str, object]]:
         with api.connection(values) as session:

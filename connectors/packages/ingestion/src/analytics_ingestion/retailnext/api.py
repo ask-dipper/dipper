@@ -111,6 +111,8 @@ def stores(session: Session, subscription: str, zone: str) -> list[Store]:
         "where": {"and": [{"location_types": ["store"]}]},
     }
     locations = post(session, subscription, "location", (body, Locations))
+    if sum(map(len, locations.nodes)) >= 10_000:
+        raise ValueError("RetailNext location limit reached; narrow token scope")
     active = [s for group in locations.nodes for s in group if s.archive_date is None]
     if not locations.ok or not active or len({s.uuid for s in active}) != len(active):
         raise ValueError(
