@@ -3,6 +3,9 @@
 // so load filtering and People-facing job titles share one catalog. Browser code imports titles.ts,
 // so keep this module free of Node built-ins.
 
+/** Location metadata promising a new server on a clean shutdown, even after a bad edit. */
+export const RESTART_LOCATION = { key: "analytics/reload", value: "restart" } as const;
+
 /** The tag Dipper Connectors puts on every startable job, saying what kind of job it is. */
 export const JOB_ROLE_TAG = "analytics/job-role";
 

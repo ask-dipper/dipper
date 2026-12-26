@@ -69,7 +69,7 @@ export async function listJobs(
 ): Promise<Startable[]> {
   const [{ repositoriesOrError, workspaceOrError }, newest] = await Promise.all([
     ask({ query: LIST, signal }, Listed),
-    newestRuns(ask, signal),
+    newestRuns(ask, memory, signal),
   ]);
   if (repositoriesOrError.nodes === undefined) {
     throw new CommandError("upstream", "Dagster couldn't list its jobs.");
@@ -92,23 +92,13 @@ export async function listJobs(
   return startables(nodes, await recentRuns(ask, runnersOf(nodes), { newest, memory }, signal));
 }
 
-/** Every repository's jobs by name and tags. `what` names what was asked for, for the refusal. */
-async function namedJobs(
-  ask: Ask,
-  what: string,
-  signal: AbortSignal | undefined,
-): Promise<Static<typeof Named>> {
+/** Every repository's jobs by name and tags. */
+async function namedJobs(ask: Ask, signal: AbortSignal | undefined): Promise<Static<typeof Named>> {
   const { repositoriesOrError } = await ask({ query: NAMES, signal }, Names);
   if (repositoriesOrError.nodes === undefined) {
-    throw new CommandError("upstream", `Dagster couldn't list its ${what}.`);
+    throw new CommandError("upstream", "Dagster couldn't list its jobs.");
   }
   return repositoriesOrError.nodes;
-}
-
-/** Every code location Dagster has loaded, in its order, each once. */
-export async function listLocations(ask: Ask, signal: AbortSignal | undefined): Promise<string[]> {
-  const repositories = await namedJobs(ask, "code locations", signal);
-  return [...new Set(repositories.map(({ location }) => location.name))];
 }
 
 /** Starts the job with the settings and tags; startedRun reads Dagster's answer. */
@@ -186,7 +176,7 @@ export async function findJob(
   name: string,
   signal: AbortSignal | undefined,
 ): Promise<Startable | undefined> {
-  const place = placeOf(await namedJobs(ask, "jobs", signal), name);
+  const place = placeOf(await namedJobs(ask, signal), name);
   if (place === undefined) {
     return undefined;
   }

@@ -60,6 +60,16 @@ Read `webApp` and `startServer` in [server.ts](src/server.ts) in registration or
    [client.ts](src/client.ts) serves the page after the API routes.
    [errors.ts](src/errors.ts) handles errors passed along by the routes.
 
+## Compiling custom apps and components
+
+[The compiler](src/custom-bundler.ts) shares a build among cards that ask for the same code.
+It keeps up to 48 finished bundles or 16 million characters of JavaScript and CSS, whichever
+comes first. It drops the least recently used bundles first and releases them all after ten
+minutes without a cache hit or insertion. The next request builds the app again.
+
+[The web launcher](../../stack/web-server.sh) sets `MIMALLOC_PURGE_DELAY=0` by default
+so Rolldown can return free pages to the operating system as it finishes a build.
+
 ## Reads on worker threads
 
 One thread uses one core, so a page of big queries would keep chat, sign-in and everyone's small

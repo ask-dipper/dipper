@@ -236,10 +236,9 @@ test.each(["failed", "canceled"] as const)(
 function weekendHistory(): LoadHistories {
   const day = "2026-12-19";
   return {
-    read: async (name) =>
+    read: unused,
+    plan: async () =>
       Promise.resolve({
-        load: name,
-        historyLoads: [],
         days: {
           first: day,
           last: day,
@@ -311,10 +310,9 @@ test("a history request binds the dates, describes the plan and requires another
   let last = "2026-12-21";
   let perRun = 1;
   const histories: LoadHistories = {
-    read: async (name) =>
+    read: unused,
+    plan: async () =>
       Promise.resolve({
-        load: name,
-        historyLoads: [],
         days: {
           first,
           last,

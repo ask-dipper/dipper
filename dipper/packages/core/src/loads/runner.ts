@@ -269,7 +269,9 @@ export interface ScheduleSwitch {
 
 /** How a reload of the code location that holds a load went. */
 export type Reloaded =
-  { readonly ok: true; readonly load?: Load } | { readonly ok: false; readonly reason: string };
+  | { readonly ok: true; readonly load?: Load }
+  // Another location may own the edit only when this one loaded successfully.
+  | { readonly ok: false; readonly reason: string; readonly unchanged?: true };
 
 /** Which code location to reload, and how to tell from its loads that the change took. */
 export interface ReloadUntil {
@@ -287,7 +289,7 @@ export interface LoadRunner {
     failed?: (failure: LocationFailure) => void,
   ) => Promise<Load[]>;
   /**
-   * Every code location Dagster has loaded, in its order, whether or not it holds a load yet. A
+   * Every code location in the workspace, including ones that failed to load. A
    * client's first source or pipe goes in a location that lists none until then.
    */
   readonly locations: (signal?: AbortSignal) => Promise<string[]>;

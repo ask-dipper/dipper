@@ -15,30 +15,13 @@ import type {
 } from "../loads/runner.ts";
 import type { Ask } from "./ask.ts";
 import { scheduleIdOf } from "./as-schedule.ts";
-import {
-  findJob,
-  launch,
-  launchAs,
-  listJobs,
-  listLocations,
-  noLoad,
-  type Lister,
-} from "./job-operations.ts";
+import { findJob, launch, launchAs, listJobs, noLoad, type Lister } from "./job-operations.ts";
 import type { Startable } from "./jobs.ts";
-import { LocationResult } from "./reply.ts";
-import { reasonOf } from "./run-logs.ts";
-import { RELOAD, SWITCH_OFF, SWITCH_ON } from "./queries.ts";
+import { listLocations, reloadLocation } from "./locations.ts";
+import { SWITCH_OFF, SWITCH_ON } from "./queries.ts";
 
 const Switched = Type.Object({
   switched: Type.Object({ __typename: Type.String(), message: Type.Optional(Type.String()) }),
-});
-
-const Reloaded = Type.Object({
-  reloaded: Type.Object({
-    __typename: Type.String(),
-    message: Type.Optional(Type.String()),
-    locationOrLoadError: LocationResult,
-  }),
 });
 
 export type ReadJobs = () => Promise<PipelineJobs>;
@@ -105,40 +88,13 @@ async function switchSchedule(
   return (await startableLoad(ask, load, jobs, signal)).load;
 }
 
-/**
- * Dagster answers a reload only once the code location has loaded every definition again, which
- * takes about 20 seconds on a client's ingestion location and longer behind another reload.
- */
-const RELOAD_TIMEOUT_MS = 60_000;
-
-/** Reloads the code location, and says whether its definitions loaded again. */
-async function reload(ask: Ask, location: string): Promise<ReloadOutcome> {
-  const { reloaded } = await ask(
-    { query: RELOAD, variables: { location }, signal: undefined, timeoutMs: RELOAD_TIMEOUT_MS },
-    Reloaded,
-  );
-  if (reloaded.__typename !== "WorkspaceLocationEntry") {
-    return { ok: false, reason: reasonOf(reloaded.message) };
-  }
-  const loaded = reloaded.locationOrLoadError;
-  const outcome: ReloadOutcome =
-    loaded?.__typename === "PythonError"
-      ? { ok: false, reason: reasonOf(loaded.message, loaded.causes) }
-      : { ok: true };
-  return outcome;
-}
-
-/**
- * Reloads the location, then checks its loads show the change `settled` looks for. A Dagster
- * that serves definitions it loaded once, as `dagster api grpc` does, reloads without reading
- * client.yaml again, so the check catches a change that didn't take.
- */
+/** Even a healthy server can be reading the wrong file. Check the requested change too. */
 async function reloadUntil(
   dagster: Lister,
   { location, settled, only }: ReloadUntil,
   jobs: PipelineJobs | undefined,
 ): Promise<ReloadOutcome> {
-  const outcome = await reload(dagster.ask, location);
+  const outcome = await reloadLocation(dagster.ask, location);
   if (!outcome.ok) {
     return outcome;
   }
@@ -148,8 +104,8 @@ async function reloadUntil(
   }
   return {
     ok: false,
-    reason:
-      "Its code location reloaded with the schedule as it was, so it may not read client.yaml again on a reload.",
+    unchanged: true,
+    reason: "The code location loaded, but its jobs and schedules don't show this change.",
   };
 }
 

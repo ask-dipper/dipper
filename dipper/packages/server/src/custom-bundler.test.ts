@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { describe, expect, it, onTestFinished } from "bun:test";
+import { describe, expect, it, onTestFinished, vi } from "bun:test";
 import { contextFor, fixtureRepo, runCommand, startFakeCube } from "@dipper/core";
 import { testConfig } from "../test/server-harness.ts";
 import { createHash } from "node:crypto";
@@ -132,6 +132,41 @@ export default function App() { return <div>Tokens</div>; }
     const first = await bundle(input);
     const second = await bundle(input);
     expect(second).toBe(first);
+  });
+
+  it("evicts by the size of JavaScript and CSS and keeps recently used bundles", async () => {
+    const mib = 1024 * 1024;
+    const compiled: string[] = [];
+    const cached = createCustomBundler(async ({ id }) => {
+      compiled.push(id);
+      return Promise.resolve({ code: "x".repeat(5 * mib), css: "y".repeat(mib), hash: id });
+    });
+    const app = async (id: string) =>
+      cached({ kind: "app", id, entry: "view.tsx", files: { "view.tsx": id } });
+    await app("a");
+    await app("b");
+    await app("a");
+    await app("c");
+    await app("a");
+    await app("b");
+    expect(compiled).toEqual(["a", "b", "c", "b"]);
+  });
+
+  it("releases bundles after ten idle minutes and refreshes on a cache hit", async () => {
+    vi.useFakeTimers();
+    try {
+      const cached = createCustomBundler(async () => Promise.resolve({ code: "app", hash: "a" }));
+      const app = async () => cached({ kind: "app", id: "a", entry: "view.tsx", files: {} });
+      const first = await app();
+      vi.advanceTimersByTime(9 * 60_000);
+      expect(await app()).toBe(first);
+      vi.advanceTimersByTime(2 * 60_000);
+      expect(await app()).toBe(first);
+      vi.advanceTimersByTime(10 * 60_000);
+      expect(await app()).not.toBe(first);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("compiles once for cards that ask for the same code together, and again after a failure", async () => {

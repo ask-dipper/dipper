@@ -8,7 +8,6 @@ import { CommandError } from "../errors.ts";
 import {
   Day,
   HistoryCanceled,
-  historyGoing,
   HistoryPreview,
   HistoryStarted,
   LoadHistory,
@@ -156,7 +155,7 @@ export const loadHistoryPreview = defineCommand({
   mcp: "developer",
   run: async ({ load, from, to, reload = false }, context) => {
     await namedLoad(context, load);
-    const { days, historyLoads } = await historiesOf(context).read(load, context.signal);
+    const { days, blockedBy } = await historiesOf(context).plan(load, context.signal);
     if (days === undefined) {
       throw new CommandError(
         "invalid_input",
@@ -168,7 +167,6 @@ export const loadHistoryPreview = defineCommand({
       ...(to === undefined ? {} : { to }),
     });
     const plan = historyPlan(days, span, reload);
-    const busy = historyLoads.find(historyGoing);
     return {
       result: {
         load,
@@ -180,7 +178,7 @@ export const loadHistoryPreview = defineCommand({
         ...(reload || plan.skipped === undefined ? {} : { skipped: plan.skipped }),
         ...(!reload || plan.again === undefined ? {} : { again: plan.again }),
         approximate: plan.approximate,
-        ...(busy === undefined ? {} : { blockedBy: busy.id }),
+        ...(blockedBy === undefined ? {} : { blockedBy }),
       },
     };
   },

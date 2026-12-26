@@ -1,5 +1,9 @@
 {
   "format": 1,
+  "code_location_reload": {
+    "key": "analytics/reload",
+    "value": "restart"
+  },
   "ducklake_backup": {
     "backup_job": "lake_backup",
     "freshness_job": "lake_backup_freshness",

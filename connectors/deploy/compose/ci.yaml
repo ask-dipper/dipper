@@ -1,7 +1,7 @@
 # CI stays fixture-only (ADR 0029): it adds no ports, source credentials,
 # raw-file attachment or ingestion state in dbt to compose.yaml.
 #
-# These probes import Dagster. Avoid repeatedly competing with startup for
+# Stagger startup probes to avoid repeatedly competing with services for
 # CPU while still detecting readiness promptly.
 x-slow-start: &slow-start
   healthcheck:

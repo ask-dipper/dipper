@@ -157,11 +157,10 @@ export const HistoryCanceled = Type.Object({ historyLoad: HistoryLoad });
 
 export type HistoryLoad = Static<typeof HistoryLoad>;
 
-/** A history load that hasn't ended. */
-type GoingHistoryLoad = HistoryLoad & { readonly status: "running" | "canceling" };
-
 /** Whether a history load hasn't ended: it is running or canceling. */
-export const historyGoing = (load: HistoryLoad | undefined): load is GoingHistoryLoad =>
+export const historyGoing = <T extends Pick<HistoryLoad, "status">>(
+  load: T | undefined,
+): load is T & { readonly status: "running" | "canceling" } =>
   load?.status === "running" || load?.status === "canceling";
 export type LoadHistory = Static<typeof LoadHistory>;
 export type HistoryDays = NonNullable<LoadHistory["days"]>;
@@ -183,6 +182,14 @@ export interface HistoryStart {
 
 /** Reads a load's past days and history loads, and starts and cancels history loads. */
 export interface LoadHistories {
+  /** The days and any active backfill, without reading all past runs. */
+  readonly plan: (
+    load: string,
+    signal?: AbortSignal,
+  ) => Promise<{
+    readonly days?: HistoryDays;
+    readonly blockedBy?: string;
+  }>;
   readonly read: (load: string, signal?: AbortSignal) => Promise<LoadHistory>;
   /** Reads one history load by its id, or throws not_found when Dagster has no such backfill. */
   readonly get: (id: string, signal?: AbortSignal) => Promise<HistoryLoad>;
