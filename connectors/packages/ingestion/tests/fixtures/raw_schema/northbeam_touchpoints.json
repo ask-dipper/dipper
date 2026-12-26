@@ -1,0 +1,104 @@
+{
+  "touchpoints": {
+    "_loaded_at": {
+      "data_type": "text",
+      "description": "UTC time the file was read, as ISO text.",
+      "nullable": false
+    },
+    "_source_file": {
+      "data_type": "text",
+      "description": "GCS object name including its folder.",
+      "nullable": false
+    },
+    "ad_id": {
+      "data_type": "text",
+      "description": "Ad identifier.",
+      "nullable": true
+    },
+    "ad_interaction_time": {
+      "data_type": "text",
+      "description": "Interaction time as reported.",
+      "nullable": true
+    },
+    "ad_name": {
+      "data_type": "text",
+      "description": "Ad name.",
+      "nullable": true
+    },
+    "adset_id": {
+      "data_type": "text",
+      "description": "Ad set identifier.",
+      "nullable": true
+    },
+    "adset_name": {
+      "data_type": "text",
+      "description": "Ad set name.",
+      "nullable": true
+    },
+    "attribution_model": {
+      "data_type": "text",
+      "description": "Attribution model supplied on this row.",
+      "nullable": true
+    },
+    "campaign_id": {
+      "data_type": "text",
+      "description": "Campaign identifier.",
+      "nullable": true
+    },
+    "campaign_name": {
+      "data_type": "text",
+      "description": "Campaign name.",
+      "nullable": true
+    },
+    "category": {
+      "data_type": "text",
+      "description": "Interaction category.",
+      "nullable": true
+    },
+    "customer_id": {
+      "data_type": "text",
+      "description": "Customer identifier as reported.",
+      "nullable": true
+    },
+    "lag_days": {
+      "data_type": "text",
+      "description": "Reported lag in days.",
+      "nullable": true
+    },
+    "order_number": {
+      "data_type": "text",
+      "description": "Order number as reported, which may be blank.",
+      "nullable": true
+    },
+    "order_source": {
+      "data_type": "text",
+      "description": "Order origin.",
+      "nullable": true
+    },
+    "order_value": {
+      "data_type": "text",
+      "description": "Reported order value.",
+      "nullable": true
+    },
+    "platform": {
+      "data_type": "text",
+      "description": "Marketing platform.",
+      "nullable": true
+    },
+    "purchase_time": {
+      "data_type": "text",
+      "description": "Purchase time as reported.",
+      "nullable": true
+    },
+    "revenue_credit": {
+      "data_type": "text",
+      "description": "Revenue credit reported for this touch.",
+      "nullable": true
+    },
+    "transaction_credit": {
+      "data_type": "text",
+      "description": "Transaction credit reported for this touch.",
+      "nullable": true
+    }
+  }
+}

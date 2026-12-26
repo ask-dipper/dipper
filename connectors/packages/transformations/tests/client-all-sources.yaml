@@ -59,6 +59,8 @@ sources:
     history_start: '2026-01-01'
   northbeam:
     history_start: '2026-01-01'
+  northbeam_touchpoints:
+    history_start: '2026-01-01'
   okendo: {}
   postscript:
     history_start: '2026-01-01'

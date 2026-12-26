@@ -1,0 +1,8 @@
+sources:
+- name: northbeam_touchpoints
+  description: Northbeam customer journey CSV exports, by UTC file day.
+  database: '{{ ''raw_northbeam_touchpoints'' if target.name == ''local'' and env_var(''DBT_RAW_ROOT'', '''') else target.database }}'
+  schema: raw_northbeam_touchpoints
+  tables:
+  - name: touchpoints
+    description: All reported touches as text, replaced by object name on reread.

@@ -1362,6 +1362,32 @@
    "visits": "text"
   }
  },
+ "northbeam_touchpoints": {
+  "touchpoints": {
+   "_dlt_id": "text",
+   "_dlt_load_id": "text",
+   "_loaded_at": "text",
+   "_source_file": "text",
+   "ad_id": "text",
+   "ad_interaction_time": "text",
+   "ad_name": "text",
+   "adset_id": "text",
+   "adset_name": "text",
+   "attribution_model": "text",
+   "campaign_id": "text",
+   "campaign_name": "text",
+   "category": "text",
+   "customer_id": "text",
+   "lag_days": "text",
+   "order_number": "text",
+   "order_source": "text",
+   "order_value": "text",
+   "platform": "text",
+   "purchase_time": "text",
+   "revenue_credit": "text",
+   "transaction_credit": "text"
+  }
+ },
  "okendo": {
   "reviews": {
    "_dlt_id": "text",

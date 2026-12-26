@@ -41,6 +41,22 @@ access keys too, whatever their role.
    once and check the result. Then [switch on a schedule](schedules.md) so it
    stays current.
 
+## Connect Northbeam journey reports
+
+Ask for **Northbeam touchpoints** (`northbeam_touchpoints`) for customer journey CSV
+files in Google Cloud Storage. The **Northbeam** API connector loads ad performance
+instead. If only that connector appears, ask your host to upgrade Dipper Connectors.
+
+In the key form enter the bucket name, the report folder ending in `/` (or
+`touchpoints-report-` at the bucket root), and the JSON key of a Google service
+account that can list and read the objects. Confirm the addresses
+`oauth2.googleapis.com` and `storage.googleapis.com`.
+
+Choose a first reporting day with files for every finished UTC day it touches.
+The date in the filename counts, not the purchase date. If an export is missing,
+restore it and reload those days. Dipper keeps repeated touches and every
+attribution model. An absent report for today doesn't count as a finished day.
+
 ## Connect your own warehouse
 
 BigQuery and Snowflake work a little differently, because you choose which

@@ -36,6 +36,10 @@ first whether an upgrade needs any step.
 - Squarespace history loads finish several times sooner: one run now takes 90 days
   instead of 7. An unscheduled load can also catch up after 90 days instead of 7.
 
+- The optional `northbeam_touchpoints` source loads Northbeam customer journey CSVs
+  from Google Cloud Storage, separately from the ad performance API. Rereading
+  a report replaces just that file and keeps identical touches.
+
 ## 10.0.0
 
 - Breaking: a client's own pipes load by day, as the built-in sources do. A person

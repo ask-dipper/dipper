@@ -95,6 +95,11 @@ SETTINGS: dict[str, dict[str, object]] = {
     "loop_returns": {"api_key": LOOP_KEY},
     "meta_ads": {"access_token": "secret-token", "ad_account_id": ACCOUNT},
     "northbeam": {"api_key": NORTHBEAM_KEY, "client_id": NORTHBEAM_CLIENT},
+    "northbeam_touchpoints": {
+        "bucket": "fixture-reports",
+        "prefix": "reports/",
+        "service_account": SERVICE_ACCOUNT,
+    },
     "okendo": {"user_id": OKENDO_USER, "api_key": OKENDO_KEY},
     "roster": {"api_token": ROSTER_TOKEN},
     "shopify": {
