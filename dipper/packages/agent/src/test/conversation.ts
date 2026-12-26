@@ -24,7 +24,10 @@ export const Waited = Type.Object({
 
 interface Options extends Pick<TestAgentOptions, "responses" | "tokensPerSecond" | "judge"> {
   readonly web?: WebReader;
-  readonly ports?: Pick<Context, "loads" | "histories" | "inboxMail" | "pagesUrl" | "work">;
+  readonly ports?: Pick<
+    Context,
+    "attachedFiles" | "loads" | "histories" | "inboxMail" | "pagesUrl" | "work"
+  >;
   /** Holds a pin back until it resolves. */
   readonly pinning?: () => Promise<void>;
 }
