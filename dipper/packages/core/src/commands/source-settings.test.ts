@@ -106,7 +106,7 @@ const refusal = (message: string, code: ErrorCode = "invalid_input") => ({
 
 test("BILL worksheet opt-in cannot mix previously loaded rows with another selection.", async () => {
   const { context, clientYaml } = await setup({
-    yaml: "version: 1\nsources:\n  bill:\n    vendor_scope: 009Alpha\n",
+    yaml: 'version: 1\nsources:\n  bill:\n    vendor_scope: 009Alpha\n    history_start: "2026-01-01"\n',
   });
   if (!context.sources) {
     throw new Error("No sources fixture");

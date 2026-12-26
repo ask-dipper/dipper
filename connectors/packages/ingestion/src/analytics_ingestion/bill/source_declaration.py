@@ -19,11 +19,11 @@ def _declared() -> Declared:
 def _loader(
     config: ClientConfig, _env: Mapping[str, str], _connection: str | None
 ) -> WindowedSource:
-    from analytics_ingestion.bill.source import snapshot
+    from analytics_ingestion.bill.source import windowed
 
     options = config.sources.get(bill.SOURCE)
     assert options is not None
-    return snapshot(options)
+    return windowed(options)
 
 
 SOURCE = SourceDeclaration(
@@ -32,4 +32,6 @@ SOURCE = SourceDeclaration(
     settings=SETTINGS,
     loader=_loader,
     declared_columns=_declared,
+    days_per_run=1,
+    rows="updated BILL bills and their documents",
 )

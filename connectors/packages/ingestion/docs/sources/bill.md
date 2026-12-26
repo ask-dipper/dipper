@@ -1,7 +1,7 @@
 # BILL accounts payable
 
-A daily full scan suits modest accounts: the API needs a separate document
-listing for each bill. There is no date window or history job. Set up
+A daily refresh reads bills by last update. Each selected bill needs its
+own document listing, so history runs cover one reporting day each. Set up
 [credentials](../credentials/bill.md), then enable `bill` with an explicit
 vendor selection. For example, the source block for two fictional vendors:
 
@@ -9,14 +9,21 @@ vendor selection. For example, the source block for two fictional vendors:
 sources:
   bill:
     vendor_scope: "009Example,009Sample"
+    history_start: "2026-01-01"
 ```
 
 In Dipper, a Developer checks `source.list`, uses the key form, then gives
-`source.add` those settings. Use `source.set` before loading to change them.
+`source.add` the vendor settings and `historyStart` (first day of updates).
+Use `source.set` before loading to change the selection. Load history first.
 Run `bill_load` and review the results before enabling its schedule.
 Select up to 50 comma-separated vendor IDs, or explicitly choose `ALL` for
 the organization. The connector applies [server-side filters](https://developer.bill.com/docs/filterable-fields)
-and checks returned IDs. It never falls back to a wider read.
+and checks returned IDs. It never falls back to a wider read. Vendors
+are a separate snapshot. Bills use [BILL list searches](https://developer.bill.com/docs/search-op-with-lists)
+with UTC `updatedTime` at or after the start and strictly before the end.
+Only the first request includes filters. Continuations send the cursor and
+page size, and every bill must still match both vendor and time bounds.
+`bill_updated_at` records that instant on bills, documents and worksheet rows.
 
 ## What lands
 
@@ -56,6 +63,14 @@ is published for a failure. Retry after correcting the input or letting
 BILL complete the upload. A failed item blocks the whole selection; use a
 separate narrower selection for independent recovery, not partial success.
 
+A document-only change might not update the bill. Find the bill's current
+last update in BILL, convert to the reporting day and ask Dipper for
+`load.history.preview` with `load: bill_load`, that day as both `from`
+and `to`, and `reload: true`. Extend history first if necessary. Confirm
+the preview and use `load.history.start` with those same arguments. Follow
+`load.history`, then run a regular load. Use the latest bill update day
+if it changed again. History reads current documents, not prior versions.
+
 Rereads merge entities by final IDs and replace the complete row group of
 each successfully read document, even if shorter. Missing records are never
 pruned: an unannounced omission by the API cannot be distinguished from a
@@ -67,11 +82,15 @@ atomic multi-table warehouse transaction; pending writes use normal dlt recovery
 
 - 100 records per page, 20,000 IDs per entity, 2,000 calls, 128 MiB of
   responses, 8 MiB per response. A full final page without an explicit
-  end cursor is refused. GET retries twice on rate limits and selected
+  null nextPage is refused, as is an empty continuation: BILL does not
+  guarantee how an exact multiple ends. Narrow the selection where possible;
+  a single ambiguous vendor/day may remain blocked. GET retries twice on rate limits and selected
   server errors. Connect/read timeouts are 5/20 seconds; a ten-minute
   budget is checked between calls and chunks, not a hard wall-clock limit.
 - Up to 50 workbooks. Each isolated reader allows 512 ZIP entries, 32 MiB
   expanded, 200:1 per entry, 384 MiB address space, 10 CPU seconds and
   15 seconds elapsed. Per worksheet: 20,000 row positions, 256 columns,
-  64 KiB JSON per row, 4 MiB JSON total. Per scan: 50,000 worksheet rows
-  and 16 MiB JSON. Larger inputs need a smaller scope or smaller files.
+  64 KiB JSON per row, 4 MiB JSON total. Per window: 50,000 worksheet rows
+  and 16 MiB JSON. Use daily history chunks for larger ranges. Regular
+  refreshes can include overlap days. Even one day may exceed the caps;
+  that requires smaller scope or files, not a larger unbounded scan.

@@ -4,6 +4,7 @@
    "_dlt_id": "text",
    "_dlt_load_id": "text",
    "bill_id": "text",
+   "bill_updated_at": "timestamp with time zone",
    "document_id": "text",
    "imported_rows": "bigint",
    "is_xlsx": "bool",
@@ -14,6 +15,7 @@
    "_dlt_load_id": "text",
    "amount": "decimal(38, 9)",
    "bill_id": "text",
+   "bill_updated_at": "timestamp with time zone",
    "due_date": "date",
    "vendor_id": "text"
   },
@@ -27,6 +29,7 @@
    "_dlt_id": "text",
    "_dlt_load_id": "text",
    "bill_id": "text",
+   "bill_updated_at": "timestamp with time zone",
    "cells_json": "text",
    "document_id": "text",
    "row_number": "bigint",

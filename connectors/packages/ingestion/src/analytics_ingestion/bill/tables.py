@@ -36,6 +36,11 @@ CELLS_JSON: tuple[Literal["text"], str] = (
     "Raw cells in column order as a JSON array. May contain personal data.",
 )
 
+UPDATED: tuple[Literal["timestamp"], str] = (
+    "timestamp",
+    "When BILL last updated the parent bill, UTC.",
+)
+
 SPECS = (
     TableSpec(
         "vendors",
@@ -50,11 +55,13 @@ SPECS = (
         {
             "bill_id": BILL_ID,
             "vendor_id": VENDOR_ID,
+            "bill_updated_at": UPDATED,
             "due_date": DUE_DATE,
             "amount": AMOUNT,
         },
         ("bill_id",),
         "One row per accounts payable bill, as last observed.",
+        window="bill_updated_at",
     ),
     TableSpec(
         "attachments",
@@ -63,11 +70,13 @@ SPECS = (
             "document_id": DOCUMENT_ID,
             "bill_id": BILL_ID,
             "vendor_id": VENDOR_ID,
+            "bill_updated_at": UPDATED,
             "is_xlsx": IS_XLSX,
             "imported_rows": IMPORTED_ROWS,
         },
         ("document_id",),
         "One row per final bill document, as last observed.",
+        window="bill_updated_at",
     ),
     TableSpec(
         "worksheet_rows",
@@ -76,6 +85,7 @@ SPECS = (
             "document_id": DOCUMENT_ID,
             "bill_id": BILL_ID,
             "vendor_id": VENDOR_ID,
+            "bill_updated_at": UPDATED,
             "row_number": ROW_NUMBER,
             "cells_json": CELLS_JSON,
         },
@@ -84,5 +94,6 @@ SPECS = (
             "row_number",
         ),
         "One row per nonempty worksheet row per document, as last observed.",
+        window="bill_updated_at",
     ),
 )

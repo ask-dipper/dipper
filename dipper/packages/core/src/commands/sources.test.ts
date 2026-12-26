@@ -105,7 +105,11 @@ test("An existing load's key restarts only its own server, even when another is 
 test("BILL needs an advertised preset and explicit vendor scope, never implicit worksheet access.", async () => {
   const { context, settingsDir, clientYaml } = await setUp();
   const { loads: _loads, ...offline } = context;
-  const input = { source: "bill", settings: { vendor_scope: "009Alpha" } };
+  const input = {
+    source: "bill",
+    historyStart: "2026-01-01",
+    settings: { vendor_scope: "009Alpha" },
+  };
   const before = await clientYaml();
   expect(await entry(context, "bill")).toBeUndefined();
   expect((await runCommand("source.add", input, offline)).ok).toBe(false);
@@ -114,7 +118,13 @@ test("BILL needs an advertised preset and explicit vendor scope, never implicit 
   expect(await entry(context, "bill")).toMatchObject({
     takes: { vendor_scope: "Choose vendors.", xlsx_worksheet: "Opt in to personal data." },
   });
-  expect((await runCommand("source.add", { source: "bill" }, offline)).ok).toBe(false);
+  expect(
+    (await runCommand("source.add", { source: "bill", historyStart: input.historyStart }, offline))
+      .ok,
+  ).toBe(false);
+  expect(
+    (await runCommand("source.add", { source: "bill", settings: input.settings }, offline)).ok,
+  ).toBe(false);
   expect(await clientYaml()).toBe(before);
   expect(await runCommand("source.add", input, offline)).toMatchObject({ ok: true });
   expect(await clientYaml()).toContain("vendor_scope: 009Alpha");

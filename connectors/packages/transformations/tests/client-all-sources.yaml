@@ -22,6 +22,7 @@ sources:
           - id
   bill:
     vendor_scope: 009Example
+    history_start: '2026-01-01'
   extensiv:
     east:
       customer_id: '12'

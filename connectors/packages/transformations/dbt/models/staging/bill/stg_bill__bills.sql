@@ -6,6 +6,7 @@ with source as (
 select
     source.bill_id,
     source.vendor_id,
+    {{ utc_timestamp('source.bill_updated_at') }} as bill_updated_at,
     source.due_date,
     source.amount
 from source

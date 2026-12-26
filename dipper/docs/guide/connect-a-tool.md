@@ -48,7 +48,8 @@ the production organization ID, developer key and dedicated read-only user's
 login in the key form, never in chat. This connector needs a BILL organization
 that supports developer-key login.
 
-Ask Dipper to connect BILL for specific vendor IDs. Give `vendor_scope` as
+Ask Dipper to connect BILL for specific vendor IDs and give the first day
+of bill updates you need. Give `vendor_scope` as
 comma-separated IDs without spaces. Choose `ALL` only if you want the whole
 account. Dipper loads vendor IDs, bills and document metadata, not names or
 file contents.
@@ -58,6 +59,17 @@ non-sensitive title of a visible worksheet in every selected XLSX. Its cells
 can contain personal data. Restrict access first. A missing worksheet or
 unreadable file stops the load. Previously loaded rows stay until replaced or
 removed. Ask Dipper before changing scope: it may require removing the old data.
+
+## Reload a changed BILL document
+
+[Load history](load-history.md) first, then run a regular load. History reads
+one day of bill updates per run. A document edit alone may not update its
+bill. To recover an older document, find the bill’s **last update** in BILL,
+not the invoice date or upload date. Convert it to your reporting time zone.
+In **Data health → Loads → History** for BILL, select that day as both ends,
+choose to reload already loaded days, check the preview and start the load.
+Extend history first if that day is before your current start. Run a regular
+load afterwards. If the bill changed again, use its new update day.
 
 ## Connect your own warehouse
 

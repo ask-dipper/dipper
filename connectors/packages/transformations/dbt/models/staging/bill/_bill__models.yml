@@ -41,6 +41,11 @@ models:
     description: 'BILL vendor identifier.'
     config:
       meta: {pii: false}
+  - name: bill_updated_at
+    data_type: timestamp
+    description: 'Last update of the associated bill in BILL, in UTC.'
+    config:
+      meta: {pii: false}
   - name: due_date
     data_type: date
     description: 'Payment due date.'
@@ -75,6 +80,11 @@ models:
   - name: vendor_id
     data_type: varchar
     description: 'BILL vendor identifier.'
+    config:
+      meta: {pii: false}
+  - name: bill_updated_at
+    data_type: timestamp
+    description: 'Last update of the associated bill in BILL, in UTC.'
     config:
       meta: {pii: false}
   - name: is_xlsx
@@ -118,6 +128,11 @@ models:
   - name: vendor_id
     data_type: varchar
     description: 'BILL vendor identifier.'
+    config:
+      meta: {pii: false}
+  - name: bill_updated_at
+    data_type: timestamp
+    description: 'Last update of the associated bill in BILL, in UTC.'
     config:
       meta: {pii: false}
   - name: row_number

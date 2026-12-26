@@ -5,6 +5,11 @@
       "description": "BILL accounts payable bill identifier, not the user-entered invoice number.",
       "nullable": true
     },
+    "bill_updated_at": {
+      "data_type": "timestamp",
+      "description": "When BILL last updated the parent bill, UTC.",
+      "nullable": true
+    },
     "document_id": {
       "data_type": "text",
       "description": "Final BILL document identifier.",
@@ -39,6 +44,11 @@
       "description": "BILL accounts payable bill identifier, not the user-entered invoice number.",
       "nullable": false
     },
+    "bill_updated_at": {
+      "data_type": "timestamp",
+      "description": "When BILL last updated the parent bill, UTC.",
+      "nullable": true
+    },
     "due_date": {
       "data_type": "date",
       "description": "Payment due date.",
@@ -66,6 +76,11 @@
     "bill_id": {
       "data_type": "text",
       "description": "BILL accounts payable bill identifier, not the user-entered invoice number.",
+      "nullable": true
+    },
+    "bill_updated_at": {
+      "data_type": "timestamp",
+      "description": "When BILL last updated the parent bill, UTC.",
       "nullable": true
     },
     "cells_json": {

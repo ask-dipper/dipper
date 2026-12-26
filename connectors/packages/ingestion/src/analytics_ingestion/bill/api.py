@@ -31,19 +31,24 @@ def required(item: Row, field: str) -> str:
 
 
 @contextmanager
-def _private_request() -> Generator[None]:
+def private_request() -> Generator[None]:
     # urllib3's DEBUG record includes the full URL, including signed queries.
-    logger = logging.getLogger("urllib3.connectionpool")
+    loggers = (
+        logging.getLogger("urllib3.connectionpool"),
+        logging.getLogger("urllib3.connection"),
+    )
     thread = threading.get_ident()
 
     def other_threads(record: logging.LogRecord) -> bool:
         return record.thread != thread
 
-    logger.addFilter(other_threads)
+    for logger in loggers:
+        logger.addFilter(other_threads)
     try:
         yield
     finally:
-        logger.removeFilter(other_threads)
+        for logger in loggers:
+            logger.removeFilter(other_threads)
 
 
 def _unique(pairs: list[tuple[str, object]]) -> Row:
@@ -136,7 +141,7 @@ class Gateway:
             raise ValueError("BILL: invalid origin")
         prepared.headers["Accept-Encoding"] = "identity"
         with (
-            _private_request(),
+            private_request(),
             closing(StandardReasonAdapter()) as adapter,
             adapter.send(prepared, stream=True, timeout=(5, 20)) as response,
         ):
@@ -182,4 +187,5 @@ class Gateway:
             if token in seen or len(token) > 2048:
                 raise ValueError("BILL: invalid pagination")
             seen.add(token)
-            params["page"] = token
+            # The cursor represents the original search. BILL forbids repeating filters.
+            params = {"page": token, "max": "100"}
