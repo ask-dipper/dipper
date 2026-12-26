@@ -15,22 +15,17 @@ const CHECKED = /^(packages\/[^/]+\/src|scripts)\/.+\.tsx?$/;
 const SKIPPED =
   /\.(test|stories)\.tsx?$|\.d\.ts$|^packages\/ui\/src\/vendor\/|^packages\/ui\/src\/client\/prototypes\//;
 
-interface Token {
-  readonly shape: string;
-  readonly line: number;
-}
-
-function shapeOf(node: ts.Node): string {
+function shapeOf(node: ts.Node): ts.SyntaxKind {
   if (ts.isIdentifier(node) || ts.isPrivateIdentifier(node)) {
-    return "name";
+    return ts.SyntaxKind.Identifier;
   }
   if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node) || ts.isJsxText(node)) {
-    return "text";
+    return ts.SyntaxKind.StringLiteral;
   }
   if (ts.isNumericLiteral(node) || ts.isBigIntLiteral(node)) {
-    return "number";
+    return ts.SyntaxKind.NumericLiteral;
   }
-  return String(node.kind);
+  return node.kind;
 }
 
 function isSkipped(node: ts.Node): boolean {
@@ -44,9 +39,10 @@ function isSkipped(node: ts.Node): boolean {
 }
 
 /** The file's tokens in order, with names and literals blanked and imports and types left out. */
-export function tokensOf(path: string, text: string): Token[] {
+function tokensOf(path: string, text: string): { shapes: string; lines: number[] } {
   const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
-  const tokens: Token[] = [];
+  let shapes = "";
+  const lines: number[] = [];
   const visit = (node: ts.Node): void => {
     if (isSkipped(node) || node.kind === ts.SyntaxKind.EndOfFileToken) {
       return;
@@ -54,13 +50,15 @@ export function tokensOf(path: string, text: string): Token[] {
     const children = node.getChildren(source);
     if (children.length === 0) {
       const { line } = source.getLineAndCharacterOfPosition(node.getStart(source));
-      tokens.push({ shape: shapeOf(node), line: line + 1 });
+      // One code unit per syntax kind lets every overlapping window share the same string.
+      shapes += String.fromCharCode(shapeOf(node));
+      lines.push(line + 1);
       return;
     }
     children.forEach(visit);
   };
   visit(source);
-  return tokens;
+  return { shapes, lines };
 }
 
 interface Place {
@@ -97,12 +95,12 @@ class Runs {
 export function copiesIn(files: ReadonlyMap<string, string>, window = WINDOW): string[] {
   const runs = new Runs();
   for (const [path, text] of files) {
-    const tokens = tokensOf(path, text);
-    for (let start = 0; start + window <= tokens.length; start++) {
-      const run = tokens.slice(start, start + window);
-      const first = run[0]?.line ?? 0;
-      const last = run.at(-1)?.line ?? first;
-      runs.add(run.map((token) => token.shape).join(" "), { path, first, last });
+    const { shapes, lines } = tokensOf(path, text);
+    for (let start = 0; start + window <= shapes.length; start++) {
+      const end = start + window;
+      const first = lines[start] ?? 0;
+      const last = lines[end - 1] ?? first;
+      runs.add(shapes.slice(start, end), { path, first, last });
     }
   }
   return [...runs.pairs.values()].map(
