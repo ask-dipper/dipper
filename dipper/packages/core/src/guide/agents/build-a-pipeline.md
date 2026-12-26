@@ -105,7 +105,6 @@ for what stops and what stays. Never tell anyone to edit client.yaml by hand.
 
 What Dipper can't do yet. Say so when it comes up, and don't work around it:
 
-- Freshness for a connector the person built.
 - Clearing out the test areas that test loads and checks leave behind.
 
 Who does what. Developers build every step, and Dipper's support account can too. An admin

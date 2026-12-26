@@ -43,5 +43,6 @@ a developer, who can [change its schedule](schedules.md).
   see). A load time on its own can’t date a dashboard — a developer can check
   which sources the table names and whether the last successful build recorded
   their times. A separately built summary can also have its own build time.
-- **The data comes from a connector your team built.** Custom connectors don’t
-  report freshness yet. Check the source’s last load in **Data health** instead.
+- **The data comes from a connector your team built.** It shows a time once its
+  data is loaded by day, or in full. If it was set up without a date to load by,
+  ask a developer to [add one](build-a-connector.md).

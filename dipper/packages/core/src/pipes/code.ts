@@ -17,9 +17,11 @@ interface Coded {
   readonly code?: string;
 }
 
-/** Whether the code defines the function at its top level. */
+/** Whether the code defines the function at its top level, with the arguments a load gives it. */
 const defines = (code: string, name: string): boolean =>
-  new RegExp(String.raw`^def ${name}\s*\(`, "m").test(code);
+  new RegExp(String.raw`^def ${name}\s*\(\s*http\s*,\s*since\s*,\s*until\s*,?\s*\)`, "m").test(
+    code,
+  );
 
 function resourceProblem(
   resource: Coded["resources"][number],
@@ -34,7 +36,7 @@ function resourceProblem(
     return `${name} names a Python function, so it may set only ${[...CODED_KEYS].join(", ")}, not ${extra.join(", ")}.`;
   }
   if (code !== undefined && !defines(code, python)) {
-    return `code must define ${python} as def ${python}(http, since=None), which ${name} names.`;
+    return `code must define ${python} as def ${python}(http, since, until), which ${name} names.`;
   }
   return undefined;
 }

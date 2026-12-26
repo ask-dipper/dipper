@@ -59,7 +59,9 @@ export async function extendHistory(
   if (setting === undefined) {
     throw new CommandError(
       "invalid_input",
-      "This load’s history start can’t be extended in Dipper.",
+      found.origin === "pipe"
+        ? "This connector’s own file says where its history starts. Set an earlier initial_value in its draft (source.pipe.draft), check it, publish it, then load the days with load.history.start."
+        : "This load’s history start can’t be extended in Dipper.",
     );
   }
   checkExtension(from, setting);

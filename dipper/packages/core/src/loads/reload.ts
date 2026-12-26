@@ -80,6 +80,23 @@ export async function loadOnceReloaded(
     : { result: load };
 }
 
+/**
+ * The load `find` looks for, once Dagster has read the client repo again: a load it lists already
+ * may have changed, as when a pipe is published again.
+ */
+export async function loadReadAgain(
+  runner: LoadRunner,
+  find: FindLoad,
+): Promise<{ result: Load } | { reason: string }> {
+  if (find(await runner.list()) !== undefined) {
+    const read = await reloadAll(runner, (now) => find(now) !== undefined);
+    if (!read.ok) {
+      return { reason: read.reason };
+    }
+  }
+  return loadOnceReloaded(runner, find);
+}
+
 /** Reloads each code location until the load `find` looks for is gone, after a change is undone. */
 export async function reloadUntilGone(runner: LoadRunner, find: FindLoad): Promise<Reloaded> {
   const locations = await runner.locations();
