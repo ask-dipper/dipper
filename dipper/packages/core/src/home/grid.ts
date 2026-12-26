@@ -13,7 +13,7 @@ const SIZES: Record<Exclude<HomeAddition, { target: string }>["kind"], Dimension
   number: { size: [2, 2], min: [2, 1], max: [4, 3] },
   component: { size: [4, 3], min: [2, 2], max: [10, 6] },
   note: { size: [2, 2], min: [2, 1], max: [4, 4] },
-  bird: { size: [2, 2], min: [2, 2], max: [4, 3] },
+  bird: SMALL,
   chats: { size: [4, 2], min: [3, 2], max: [6, 5] },
   tips: { size: [4, 3], min: [3, 1], max: [6, 6] },
   recents: { size: [4, 1], min: [2, 1], max: [8, 2] },
@@ -33,7 +33,7 @@ export function sizeGuide(): string {
 }
 
 export const sizeRange = ({ min, max }: Dimensions): string =>
-  `${min.join("×")} to ${max.join("×")}`;
+  [...new Set([min.join("×"), max.join("×")])].join(" to ");
 
 interface Spot {
   readonly x: number;
@@ -205,12 +205,8 @@ export function foldDesk(
     .toSorted((a, b) => Number(b.kind === "bird") - Number(a.kind === "bird") || inOrder(a, b));
   let height = 0;
   for (const item of widgets) {
-    // Two widgets cannot share a three-column row. Use its full width and keep the bird
-    // close to the shortcuts, leaving room for a number above the fold.
-    const next =
-      cols === 3
-        ? { ...item, w: cols, h: item.kind === "bird" ? 1 : item.h }
-        : { ...item, w: Math.min(item.w, cols) };
+    // Two widgets cannot share a three-column row. Use its full width.
+    const next = { ...item, w: cols === 3 ? cols : Math.min(item.w, cols) };
     const spot = free(next, placed, cols, height + next.h) ?? { ...next, x: 0, y: height };
     height = Math.max(height, spot.y + spot.h);
     placed.push(spot);
