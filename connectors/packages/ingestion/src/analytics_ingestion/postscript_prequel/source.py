@@ -1,7 +1,7 @@
 """Merge identical projected versions only; staging resolves the current row."""
 
 from collections.abc import Mapping
-from datetime import date
+from datetime import UTC, date, datetime, time
 
 import dlt
 from dlt.extract.resource import DltResource
@@ -10,7 +10,7 @@ from dlt.extract.source import DltSource
 from analytics_ingestion.kit.gcs import Bucket
 from analytics_ingestion.kit.schema import DECLARED_ONLY, columns, with_table
 from analytics_ingestion.kit.settings_file import json_value, text_value
-from analytics_ingestion.kit.windowed import WindowedSource, day_source
+from analytics_ingestion.kit.windowed import WindowedSource, WindowRead, read_days
 from analytics_ingestion.postscript_prequel.delivery import Export
 from analytics_ingestion.postscript_prequel.models import MODELS, Model
 from analytics_ingestion.postscript_prequel.settings import SETTINGS
@@ -42,13 +42,12 @@ def _read(env: Mapping[str, str], days: tuple[date, date]) -> DltSource:
 
 
 def windowed(first_delivery: date) -> WindowedSource:
-    def read(env: Mapping[str, str], days: tuple[date, date]) -> DltSource:
-        # The reporting-zone partition may start on the prior UTC day.
-        return _read(env, (max(first_delivery, days[0]), days[1]))
+    floor = datetime.combine(first_delivery, time(), UTC)
 
-    return day_source(
-        "postscript_prequel",
-        tuple(model.table for model in MODELS.values()),
-        read,
-        "UTC",
+    def read(env: Mapping[str, str], start: datetime, end: datetime) -> WindowRead:
+        # Clamp before calculating completed-day coverage as well as listing.
+        return read_days(lambda days: _read(env, days), max(start, floor), end, "UTC")
+
+    return WindowedSource(
+        "postscript_prequel", tuple(model.table for model in MODELS.values()), read
     )

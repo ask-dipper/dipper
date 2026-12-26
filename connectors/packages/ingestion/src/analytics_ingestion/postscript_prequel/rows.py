@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from importlib import import_module
 from typing import BinaryIO, Protocol, cast
 
+from analytics_ingestion.postscript_prequel.errors import Invalid
 from analytics_ingestion.postscript_prequel.models import PRIVATE, Model
 
 
@@ -113,7 +114,7 @@ def _scalar(kind: str, value: object) -> object:
         return value
     if kind == "timestamp" and type(value) is datetime:
         return value.astimezone(UTC) if value.tzinfo else value.replace(tzinfo=UTC)
-    raise ValueError("Unexpected Postscript value type")
+    raise Invalid("Unexpected Postscript value type")
 
 
 def version(model: Model, row: Mapping[str, object]) -> str:
@@ -132,7 +133,7 @@ def _normalize(model: Model, row: dict[str, object]) -> dict[str, object]:
     }
     key = result[model.key]
     if not isinstance(key, str) or not key.strip() or result["_updated_at"] is None:
-        raise ValueError("Missing Postscript version identity")
+        raise Invalid("Missing Postscript version identity")
     result["version_hash"] = version(model, result)
     return result
 
@@ -151,11 +152,14 @@ def _check_groups(metadata: _Metadata, projection: list[str]) -> None:
                 # Prefix compression can expand distinct strings arbitrarily
                 # before Arrow exposes even the first dictionary batch.
                 if "DELTA_BYTE_ARRAY" in chunk.encodings:
-                    raise ValueError("Unsupported prefix-compressed Parquet text")
+                    raise Invalid(
+                        "Unsupported prefix-compressed Parquet text",
+                        chunk.path_in_schema,
+                    )
                 sizes = (chunk.total_compressed_size, chunk.total_uncompressed_size)
                 size += max(sizes)
                 if min(sizes) < 0 or size > GROUP_BYTES:
-                    raise ValueError("Oversized projected Parquet row group")
+                    raise Invalid("Oversized projected Parquet row group")
 
 
 def _check_batch(batch: _Batch, text_indexes: list[int]) -> None:
@@ -164,13 +168,13 @@ def _check_batch(batch: _Batch, text_indexes: list[int]) -> None:
     compute = cast(_Compute, import_module("pyarrow.compute"))
     size = batch.nbytes
     if size > BATCH_BYTES:
-        raise ValueError("Oversized Arrow buffers")
+        raise Invalid("Oversized Arrow buffers")
     for index in text_indexes:
         column = batch.column(index)
         lengths = compute.binary_length(column.dictionary)
         size += compute.sum(compute.take(lengths, column.indices)).as_py() or 0
     if size > BATCH_BYTES:
-        raise ValueError("Oversized decoded Parquet batch")
+        raise Invalid("Oversized decoded Parquet batch")
 
 
 def rows(file: BinaryIO, model: Model, private: bool) -> Iterator[dict[str, object]]:
@@ -181,13 +185,13 @@ def rows(file: BinaryIO, model: Model, private: bool) -> Iterator[dict[str, obje
         file, page_checksum_verification=True, read_dictionary=strings
     )
     schema = reader.schema_arrow
-    if len(set(schema.names)) != len(schema.names) or not set(projection) <= set(
-        schema.names
-    ):
-        raise ValueError("Incomplete or ambiguous Postscript schema")
+    if len(set(schema.names)) != len(schema.names):
+        raise Invalid("Duplicate Parquet columns")
     for name in projection:
+        if name not in schema.names:
+            raise Invalid("Missing Parquet column", name)
         if not _compatible(model.fields[name][0], str(schema.field(name).type)):
-            raise ValueError("Wrong Postscript column type")
+            raise Invalid("Wrong Postscript column type", name)
     _check_groups(reader.metadata, projection)
     text_indexes = [projection.index(name) for name in strings]
     count = 0
@@ -200,4 +204,4 @@ def rows(file: BinaryIO, model: Model, private: bool) -> Iterator[dict[str, obje
                 count += 1
                 yield _normalize(model, row)
     if count != reader.metadata.num_rows:
-        raise ValueError("Incomplete Postscript row group")
+        raise Invalid("Incomplete Postscript row group")

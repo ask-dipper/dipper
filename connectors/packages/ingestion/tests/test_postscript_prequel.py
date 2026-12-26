@@ -123,12 +123,30 @@ def test_history_begins_at_first_utc_delivery(
     tokyo = ZoneInfo("Asia/Tokyo")
     window = (DAY.replace(tzinfo=tokyo), END.replace(tzinfo=tokyo))
     reader = source.windowed(DAY.date())
-    assert load(reader, env, window, [NAME])["dim_subscribers_rows"] == 1
+    report = load(reader, env, window, [NAME])
+    assert report["dim_subscribers_rows"] == 1
+    assert report["coverage_end"] == ""
     del bucket.files[MANIFEST]
     from dlt.pipeline.exceptions import PipelineStepFailed
 
     with pytest.raises(PipelineStepFailed, match="delivery missing"):
         _ = load(reader, env, window, [NAME])
+
+
+def test_access_failure_names_only_the_affected_day(
+    bucket: Fixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = bucket.list
+
+    def listing(prefix: str) -> Iterator[Object]:
+        if "2024-02-03" in prefix:
+            raise RuntimeError("GCS object listing failed: HTTP 403")
+        yield from original(prefix)
+
+    monkeypatch.setattr(bucket, "list", listing)
+    export = Export(bucket, "export/", False)
+    with pytest.raises(RuntimeError, match="2024-02-03 UTC: GCS access denied"):
+        _ = list(export.read(MODEL, (DAY.date(), END.date())))
 
 
 def test_reused_part_across_days(bucket: Fixture) -> None:
@@ -255,7 +273,8 @@ def test_reject_incomplete_or_lossy_schema(bucket: Fixture, change: str) -> None
             f"create table bad as select * {change} from read_parquet('{path}')"
         )
         _ = db.execute(f"copy bad to '{path}' (format parquet)")
-    with pytest.raises(RuntimeError, match="delivery missing"):
+    field = "_updated_at" if "_updated_at" in change else "shop_id"
+    with pytest.raises(RuntimeError, match=f"2024-02-02 UTC.*{field}"):
         _ = read(bucket)
 
 
@@ -292,7 +311,14 @@ def test_bad_delivery(bucket: Fixture, problem: str) -> None:
         bucket.write("(null,false,'2024-01-01')")
     else:
         bucket.write("('a',false,null)")
-    with pytest.raises(RuntimeError, match="delivery missing"):
+    reason = {
+        "absent": "Missing delivery",
+        "missing": "Missing data object",
+        "truncated": "Parquet",
+        "null_id": "version identity",
+        "null_time": "version identity",
+    }[problem]
+    with pytest.raises(RuntimeError, match=f"2024-02-02 UTC.*{reason}"):
         _ = read(bucket)
 
 
