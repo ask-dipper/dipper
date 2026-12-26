@@ -227,7 +227,17 @@ async function openedInDialog(api: Partial<AdoptHistoryCommands>) {
 
 const canExtend = async (can: boolean) =>
   waitFor(async () => {
-    expect((await button("Extend history…")).hasAttribute("disabled")).toBe(!can);
+    const extendButton = await button("Extend history…");
+    expect(extendButton.hasAttribute("disabled")).toBe(!can);
+    const reason = /Finish checking or recording the copied days/u;
+    if (can) {
+      expect(extendButton.getAttribute("aria-describedby")).toBeNull();
+      expect(screen.queryByText(reason)).toBeNull();
+    } else {
+      const label = screen.getByText(reason);
+      expect(label.id).not.toBe("");
+      expect(extendButton.getAttribute("aria-describedby")).toBe(label.id);
+    }
   });
 
 async function extend() {

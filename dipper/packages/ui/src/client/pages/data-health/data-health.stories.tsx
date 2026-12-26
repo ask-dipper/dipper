@@ -254,7 +254,7 @@ export const RecordCopiedHistory: Story = {
       ...withHistory("never"),
       loadHistory: async (load) => {
         const history = await sampleHistory("never").loadHistory(load);
-        return { ...history, canAdopt: true };
+        return { ...history, canAdopt: true, canExtend: true };
       },
       adoptHistory: sampleAdoption(),
     },
