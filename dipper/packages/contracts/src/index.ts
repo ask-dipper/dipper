@@ -124,6 +124,8 @@ export type { LineAt } from "./apps/kinds/reference-lines.ts";
 export type { AxisAt } from "./apps/kinds/y-axis.ts";
 export { MOST_REFERENCE_LINES, levelOf } from "./apps/kinds/reference-lines.ts";
 export type { ReferenceLine } from "./apps/kinds/reference-lines.ts";
+export { hasSection, sectionPlace } from "./apps/kinds/sections.ts";
+export type { Section } from "./apps/kinds/sections.ts";
 export {
   sankey,
   prepareSankey,

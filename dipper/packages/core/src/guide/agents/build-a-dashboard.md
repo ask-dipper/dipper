@@ -97,6 +97,10 @@ create a second app to make a small change to an existing one.
 - When a target, a limit or a threshold is in the data, read it from there: a KPI's compare, a
   reference line's or a highlight's value, and an axis end take { dataset, field }. Type a number
   only when nothing holds it.
+- To sort a scatter plot's points into groups a person can act on, such as a 2x2, set its
+  reference_lines and name the sections they make with sections. A median on each axis compares
+  each point with all the others. To compare it with ones like it, such as products of its age,
+  work out that gap in the dataset and draw a line at 0.
 - To show a forecast with its range, unusual periods, or dates such as stockouts on a chart, add
   the chart's layers, each from its own dataset, rather than a second chart. A forecast's first
   row is the chart's last date, so the two lines meet.

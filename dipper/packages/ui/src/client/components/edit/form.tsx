@@ -7,13 +7,15 @@ import type { SendOp } from "../../data/app-edit.ts";
 import { ComponentSettings } from "./custom-settings.tsx";
 import { AxisBounds, axesTitle, takesAxes } from "./axis-bounds.tsx";
 import { AxisScales } from "./axis-scales.tsx";
-import { shownFields } from "./fields.ts";
+import { shownFields, type ShownField } from "./fields.ts";
 import { FieldList, fieldsTitle } from "./field-list.tsx";
 import { KpiFormat } from "./formats.tsx";
 import { CardActions } from "./card-actions.tsx";
 import { KpiOptions } from "./kpi-options.tsx";
 import { NoteText } from "./note-text.tsx";
 import { ReferenceLinesPart, takesLines } from "./reference-lines.tsx";
+import { ScatterLines } from "./scatter-lines.tsx";
+import { SectionNames } from "./section-names.tsx";
 import { SeriesStyles, takesStyles } from "./series-styles.tsx";
 import { MENU_BOX, OwnTitle } from "./title-box.tsx";
 
@@ -83,6 +85,34 @@ function KindForm({
   ) : null;
 }
 
+interface LinesFormProps extends Pick<FormProps, "component" | "edit"> {
+  readonly fields: readonly ShownField[];
+  readonly result: DatasetResult | undefined;
+}
+
+/** A chart's reference lines, and the sections a scatter plot's make. */
+function LinesForm({ component, fields, result, edit }: LinesFormProps): ReactNode {
+  if (takesLines(component)) {
+    return (
+      <MenuSection title="Reference lines">
+        <ReferenceLinesPart component={component} fields={fields} result={result} edit={edit} />
+      </MenuSection>
+    );
+  }
+  return scatter.is(component) ? (
+    <>
+      <MenuSection title="Reference lines">
+        <ScatterLines component={component} result={result} edit={edit} />
+      </MenuSection>
+      {component.reference_lines === undefined ? null : (
+        <MenuSection title="Sections">
+          <SectionNames component={component} edit={edit} />
+        </MenuSection>
+      )}
+    </>
+  ) : null;
+}
+
 export function ComponentForm({ component, shown, scaleEnds, edit }: FormProps): ReactNode {
   const { id } = component;
   const dataset = "dataset" in component ? (component.dataset ?? "") : "";
@@ -124,11 +154,7 @@ export function ComponentForm({ component, shown, scaleEnds, edit }: FormProps):
           <SeriesStyles component={component} result={result} edit={edit} />
         </MenuSection>
       ) : null}
-      {takesLines(component) ? (
-        <MenuSection title="Reference lines">
-          <ReferenceLinesPart component={component} fields={fields} result={result} edit={edit} />
-        </MenuSection>
-      ) : null}
+      <LinesForm component={component} fields={fields} result={result} edit={edit} />
       <CardActions component={component} edit={edit} />
     </div>
   );

@@ -271,6 +271,10 @@ _Avoid_: widget, plugin, custom app (which fills the whole page)
 A line across a chart at a preset value, or at the average or median of what it draws. It is horizontal, or on a scatter plot's x axis, vertical.
 _Avoid_: annotation, goal line, threshold
 
+**Section**:
+A part of a scatter plot between its reference lines, which the plot can name and tint. One line on each axis makes four.
+_Avoid_: quadrant, zone, region
+
 **Trendline**:
 One line through a scatter plot's points that shows how y moves with x: linear, logarithmic, exponential, or a moving average.
 _Avoid_: regression line, line of best fit, trend line

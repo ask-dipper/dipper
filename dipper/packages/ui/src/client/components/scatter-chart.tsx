@@ -29,7 +29,13 @@ import { ChartLegend } from "./chart-legend.tsx";
 import { revealMotion, useDrawIn } from "./draw-in.tsx";
 import { fadedKeys, useLegendToggle } from "./legend-toggle.ts";
 import { ReferenceLabels, referenceLines } from "./reference-lines.tsx";
-import { overlayLabels, overlayMarks, overlaySummary, domainsOf } from "./scatter-overlays.tsx";
+import {
+  overlayLabels,
+  overlayMarks,
+  overlaySummary,
+  domainsOf,
+  underlays,
+} from "./scatter-overlays.tsx";
 
 /** As a series chart's, with room on the right for half of the last x label. */
 const MARGIN = { top: 8, right: 16, bottom: 40, left: 56 };
@@ -77,6 +83,7 @@ export function ScatterChart({ id, data, overlays = NO_OVERLAYS }: ScatterChartP
                 style={{ height: "100%" }}
               >
                 <Grid horizontal numTicksRows={4} rowTickValues={yTicks} />
+                {underlays(overlays)}
                 {points(groups, legend.hidden, reveal > 0)}
                 {referenceLines(overlays.y)}
                 {overlayMarks(overlays)}

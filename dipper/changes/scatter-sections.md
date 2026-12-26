@@ -1,0 +1,1 @@
+- Name the sections a scatter plot's reference lines make, such as the four corners of a 2x2. Each name shows how many points it holds and can tint its section. Any number of lines works, and a scatter plot's lines and section names are now in its Edit menu. Upgrade step: none.

@@ -17,7 +17,7 @@ export function referenceLines(marks: readonly ReferenceMark[]): ReactNode[] {
 }
 
 /** Where each line's text sits: above its line, or below one too near the plot's top. */
-function placed(
+export function placed(
   marks: readonly ReferenceMark[],
   yOf: (value: number) => number,
 ): { mark: ReferenceMark; y: number }[] {

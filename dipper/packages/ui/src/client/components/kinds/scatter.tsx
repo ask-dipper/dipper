@@ -4,6 +4,7 @@ import {
   scatter,
   type DatasetResult,
   type ScatterComponent,
+  overlaySpecOf,
   scatterOverlays,
   scatterData,
 } from "@dipper/core/browser";
@@ -36,11 +37,7 @@ function ScatterView({ component }: { component: ScatterComponent }): ReactNode 
       const overlays =
         data === null
           ? undefined
-          : scatterOverlays(
-              { lines: axisLines, trendline: component.trendline },
-              data,
-              result.current.truncated,
-            );
+          : scatterOverlays(overlaySpecOf(component, axisLines), data, result.current.truncated);
       return { result, data, overlays };
     },
     [component, slotMap, axisLines],

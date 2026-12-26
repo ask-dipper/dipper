@@ -1,7 +1,12 @@
 // One reference line's value, color, measure, and label (concept/apps.md#reference-lines). A
 // target has a value and a color. An average or a median has the measure it is of, when the chart
 // draws several, and draws in that measure's color.
-import { THEME_COLORS, type ReferenceLine, themeColor } from "@dipper/core/browser";
+import {
+  THEME_COLORS,
+  type ReferenceLine,
+  type ThemeColor,
+  themeColor,
+} from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { Choice } from "../../inputs/fields.tsx";
 import { columnLabel } from "../../data/format.ts";
@@ -66,22 +71,41 @@ function TargetParts({
           await (value === undefined ? Promise.resolve() : onChange({ ...line, value }));
         }}
       />
-      <div role="group" aria-label="Color" className="flex h-8 shrink-0 items-center gap-1.5">
-        {THEME_COLORS.map((color) => (
-          <button
-            key={color}
-            type="button"
-            title={color}
-            aria-label={color}
-            aria-pressed={(line.color ?? "neutral") === color}
-            className="size-5 rounded-full ring-offset-2 ring-offset-popover aria-pressed:ring-2 aria-pressed:ring-ring"
-            style={{ background: themeColor(color) }}
-            onClick={() => {
-              void onChange({ ...line, color });
-            }}
-          />
-        ))}
-      </div>
+      <ColorDots
+        label="Color"
+        value={line.color ?? "neutral"}
+        onPick={(color) => {
+          void onChange({ ...line, color });
+        }}
+      />
+    </div>
+  );
+}
+
+interface ColorDotsProps {
+  readonly label: string;
+  readonly value: ThemeColor | undefined;
+  readonly onPick: (color: ThemeColor) => void;
+}
+
+/** The theme's colors, one of them picked. */
+export function ColorDots({ label, value, onPick }: ColorDotsProps): ReactNode {
+  return (
+    <div role="group" aria-label={label} className="flex h-8 shrink-0 items-center gap-1.5">
+      {THEME_COLORS.map((color) => (
+        <button
+          key={color}
+          type="button"
+          title={color}
+          aria-label={color}
+          aria-pressed={value === color}
+          className="size-5 rounded-full ring-offset-2 ring-offset-popover aria-pressed:ring-2 aria-pressed:ring-ring"
+          style={{ background: themeColor(color) }}
+          onClick={() => {
+            onPick(color);
+          }}
+        />
+      ))}
     </div>
   );
 }
