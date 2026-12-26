@@ -3,7 +3,7 @@
 // do. A page for developers is shown only to the people who build.
 import { readdir, readFile } from "node:fs/promises";
 import Type, { type Static, type TSchema } from "typebox";
-import { hasRole, type Person } from "../access/access.ts";
+import { builds, type Person } from "../access/access.ts";
 import { MARKDOWN_PARTS, parseYaml } from "../parse.ts";
 
 const FOLDER = new URL("../../../../docs/guide/", import.meta.url);
@@ -56,11 +56,6 @@ export async function guidePages(): Promise<GuidePage[]> {
     pages.map(({ name, header, text }) => ({ name, ...header, text })),
   );
   return loaded;
-}
-
-/** Whether the person builds: a developer, or Dipper's support account. */
-export function builds(person: Person): boolean {
-  return hasRole(person, "developer") || person.support;
 }
 
 /** Whether the page is shown to the person. */

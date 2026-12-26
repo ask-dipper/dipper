@@ -25,7 +25,7 @@ it("shows all that would be sent outside the options, and says when there is mor
   const onAnswer = vi.fn(async () => Promise.resolve());
   const long = `"text": "${"Hello. ".repeat(400)}"\n"bcc": "someone@elsewhere.example"`;
   render(<QuestionsForm open={asking(long)} onAnswer={onAnswer} />);
-  expect(screen.getByRole("radio", { name: /^Allow/u }).textContent).not.toContain("bcc");
+  expect(screen.getByRole("button", { name: "Allow" }).textContent).not.toContain("bcc");
   expect(screen.getByText(/bcc/u).closest("button")).toBeNull();
   const more = screen.getByRole("button", { name: /^Show all [\d,]+ characters it sends$/u });
   fireEvent.click(more);

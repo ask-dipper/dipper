@@ -73,7 +73,7 @@ Under the newest reply, once it has ended and has shown a chart, a table, or a n
 
 - **Alert me** sends "Alert me when this changes. Ask me what to watch for."
 - **Repeat this…** sends "Run this again on a schedule. Ask me how often." It names no cadence: the agent asks, as for any [routine](routines.md).
-- **Keep as an analysis**, for developers, sends "Keep this as an analysis I can rerun." The agent rebuilds the answer's queries and scripts as the steps of an [analysis](analyses.md), runs them and checks them against the answer.
+- **Keep as an analysis**, for developers and editors with the [`warehouse` scope](access.md#warehouse-access), sends "Keep this as an analysis I can rerun." The agent rebuilds the answer's queries and scripts as the steps of an [analysis](analyses.md), runs them and checks them against the answer.
 - **Save as a skill**, for admins and developers, who write [skills](skills.md#who-writes-them), sends "Save this as a skill."
 - Which buttons show is a rule on the conversation and the person's role. No AI model chooses them. Add to app stays in the answer's "⋯" menu.
 
@@ -100,7 +100,20 @@ The agent is a colleague who knows the brand's data: it digs into the numbers, a
 - **Match the question.** For a lookup, it gives the requested value without starting a wider investigation. For trends or questions about why something changed, it compares like periods, checks relevant events and shows how much different groups contributed. It distinguishes evidence from possible explanations.
 - **Say what matters.** It points out stale data, outliers, misleading definitions and conflicting numbers when they affect the answer, and says what it couldn't verify.
 - **Reads are free; changes wait.** It reads as much as the answer needs, and anything that changes what others see waits for the person's say ([commands](commands.md)).
-- **Plain words for everyone.** It says what the person gets, not what the system does. Someone who doesn't build also gets the list of plain words and never hears the names of what sits underneath, such as dbt or Dagster. Someone who builds gets the working words and the exact error on top.
+- **Plain words for everyone.** It says what the person gets, not what the system does. How technical the words get is [theirs to pick](#how-technical-it-talks).
+
+### How technical it talks
+
+Each person has a level, picked with a slider in Settings → Profile or by asking in chat (`person.fluency.set`). It changes the agent's words and nothing else: what they may see and do stays with their [role](access.md#roles), and warnings, what a change does, and who sees it are said at every level.
+
+| Level | Who it suits | How the agent talks |
+| --- | --- | --- |
+| Not technical (`plain`) | Someone who wants answers and may not know what SQL is | Everyday words. No SQL, no column names, and the list of plain words for Dipper's own |
+| Good with data (`data`) | An analyst who knows SQL, not dbt | Tables, joins, metrics and SQL freely. Never names what sits underneath, such as dbt or Dagster |
+| Technical (`technical`) | Someone at home with pipelines and ETL who doesn't build them | General technical terms freely. Explains a tool such as dbt the first time, and offers the exact error |
+| Data engineer (`engineer`) | Someone who builds the data stack | The full working words, with file paths and errors quoted exactly |
+
+Until someone picks, a person who builds has Data engineer and everyone else has Not technical. The level holds from the next message, in open conversations and in routines too. It doesn't reach Claude or ChatGPT connected through the [external MCP](external-mcp.md), which talk as their own settings say.
 
 ## Asking questions
 

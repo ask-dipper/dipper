@@ -17,6 +17,7 @@ import {
 import { readExpression } from "../metrics/expression.ts";
 import { isPersonal } from "../model/policy.ts";
 import type { ViewDraft } from "./view-draft.ts";
+import { WRITTEN_OUT } from "../repo/yaml-print.ts";
 
 /**
  * Read only the files Dipper owns: cube.view.draft never replaces a hand-written view or another
@@ -170,7 +171,7 @@ export async function planView(context: Context, draft: ViewDraft): Promise<View
   }
   await mustCalculate(context, draft.multi_fact);
   const view = nativeOf(draft, model);
-  const text = stringify({ views: [view] }, { lineWidth: 0 });
+  const text = stringify({ views: [view] }, { ...WRITTEN_OUT, lineWidth: 0 });
   const reports = await viewReports(
     repoDir,
     new Map([...(context.modelEdits ?? []), [file, text]]),

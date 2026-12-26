@@ -12,14 +12,18 @@ import { personalSkills } from "./personal.ts";
 import { checkedMethod, revisePersonal } from "./personal-writes.ts";
 import { switchedOff } from "./switch.ts";
 import type { EditSkill, SwitchSkill, SkillDetail, ReviewSkill } from "./personal-schema.ts";
+import { WRITTEN_OUT } from "../repo/yaml-print.ts";
 
 function publication(s: SkillDetail) {
-  const yaml = stringify({
-    name: s.name,
-    dipperTitle: s.title,
-    description: s.description,
-    ...(s.inputs.length > 0 ? { inputs: s.inputs } : {}),
-  });
+  const yaml = stringify(
+    {
+      name: s.name,
+      dipperTitle: s.title,
+      description: s.description,
+      ...(s.inputs.length > 0 ? { inputs: s.inputs } : {}),
+    },
+    WRITTEN_OUT,
+  );
   return `---\n${yaml}---\n\n${s.instructions}\n`;
 }
 

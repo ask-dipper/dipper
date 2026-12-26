@@ -1,6 +1,6 @@
 // The Data page (concept/interface.md, "Data page"), which the avatar menu opens: the cubes a
 // person's groups can query behind the heading, one cube's rows across the page, and what each
-// column means behind its heading. Only developers and admins may open it. A developer can
+// column means behind its heading. Only admins and whoever reads the warehouse may open it. A developer can
 // change a cube's icon. Cube decides what a person sees, so a cube or column a person can't see
 // is only counted.
 import type { CubeList } from "@dipper/core/browser";
@@ -96,7 +96,7 @@ function CubeContent(props: LoadedProps): ReactNode {
         layer={layers ? "cubes" : undefined}
         all={list.cubes}
         named={named}
-        none={<EmptyCubes author={layers} restricted={list.restrictedCubes > 0} />}
+        none={<EmptyCubes author={changesIcons} restricted={list.restrictedCubes > 0} />}
         reason="This data may not exist, or your groups may not be able to see it."
         back={{ label: "Go to Data", href: "/data" }}
       >
@@ -128,7 +128,7 @@ function CubeContent(props: LoadedProps): ReactNode {
 export function DataPage(props: DataPageProps): ReactNode {
   const { layers = false, api = dipperApi } = props;
   const page = <CubesPage {...props} />;
-  // Only a developer sees the layers row, so only then are the models read for it.
+  // Only someone who reads the warehouse sees the layers row, so only then are the models read for it.
   return layers ? <LayersKnown api={api}>{page}</LayersKnown> : page;
 }
 

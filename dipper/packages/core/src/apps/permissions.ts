@@ -2,7 +2,7 @@
 // these rules from the command layer, which also tells the page what to offer (AppCan).
 import { Value } from "typebox/value";
 import { parse } from "yaml";
-import { hasRole, type Person } from "../access/access.ts";
+import { hasRole, makesAnalyses, readsWarehouse, type Person } from "../access/access.ts";
 import { CommandError } from "../errors.ts";
 import { HIDDEN_CODE, type App, type AppCan } from "@dipper/contracts";
 
@@ -30,13 +30,13 @@ export function canSee(app: Shared, person: Person): boolean {
 
 /**
  * Any editor who can see an app can edit it: rename it, set its visibility, archive and restore
- * it. Once it is locked, only its owner and admins can. Only developers edit an analysis, since its
- * steps can read the warehouse's own tables, which no access rule covers
+ * it. Once it is locked, only its owner and admins can. Only developers, and editors with
+ * the warehouse scope, edit an analysis, since its steps can read the warehouse's own tables, which no access rule covers
  * (concept/analyses.md#sharing).
  */
 export function canEdit(app: Shared, person: Person): boolean {
   return (
-    hasRole(person, app.analysis === true ? "developer" : "editor") &&
+    (app.analysis === true ? makesAnalyses(person) : hasRole(person, "editor")) &&
     canSee(app, person) &&
     (app.locked !== true || person.admin || isOwner(app, person))
   );
@@ -55,18 +55,33 @@ export function canSetOwner(person: Person): boolean {
   return person.admin;
 }
 
-/** Whether the person sees what the app's steps run. Only developers do in an analysis. */
+/** What someone who can't read the warehouse is missing. An admin or a developer can give it. */
+const NEEDS = "the developer role, or the warehouse scope, which an admin can give you";
+
+/** Throws unless the person may make, change, and run analyses. */
+export function mustMakeAnalyses(person: Person): void {
+  if (!makesAnalyses(person)) {
+    throw new CommandError(
+      "forbidden",
+      hasRole(person, "editor")
+        ? `Making an analysis takes ${NEEDS}.`
+        : "Making an analysis needs the editor role or higher.",
+    );
+  }
+}
+
+/** Whether the person sees what the app's steps run. In an analysis, that names warehouse tables. */
 const readsCode = (app: Shared, person: Person): boolean =>
-  app.analysis !== true || hasRole(person, "developer");
+  app.analysis !== true || readsWarehouse(person);
 
 /** Throws unless the person may copy from the app, which takes the code of its steps along. */
 export function mustReadCode(app: Shared, person: Person): void {
   if (!readsCode(app, person)) {
-    throw new CommandError("forbidden", "Only developers can copy from an analysis.");
+    throw new CommandError("forbidden", `Copying from an analysis takes ${NEEDS}.`);
   }
 }
 
-/** The app as the person may read it: an analysis keeps its steps' code from all but developers. */
+/** The app as the person may read it: an analysis keeps its steps' code from anyone who can't read the warehouse. */
 export function withCodeFor(app: App, person: Person): App {
   if (readsCode(app, person) || app.datasets === undefined) {
     return app;
@@ -108,8 +123,8 @@ export function mustEdit(item: Titled, person: Person): void {
   if (!hasRole(person, "editor")) {
     throw new CommandError("forbidden", `Changing ${item.title} needs the editor role or higher.`);
   }
-  if (item.analysis === true && !hasRole(person, "developer")) {
-    throw new CommandError("forbidden", "Only developers can change an analysis.");
+  if (item.analysis === true) {
+    mustMakeAnalyses(person);
   }
   if (!canEdit(item, person)) {
     throw new CommandError(

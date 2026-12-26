@@ -12,7 +12,7 @@ import { cubesByMart, cubesOn } from "../model/reads.ts";
 import { readModel } from "../model/model.ts";
 import { martRows } from "./mart-rows.ts";
 import { martSql } from "./mart-sql.ts";
-import { FOR_AUTHORS } from "./roles.ts";
+import { FOR_WAREHOUSE_READERS } from "./roles.ts";
 
 /** Whether the mart's name, its description, or one of its columns' names holds the word. */
 function holds(mart: Mart, word: string): boolean {
@@ -23,7 +23,7 @@ function holds(mart: Mart, word: string): boolean {
 const martList = defineCommand({
   name: "mart.list",
   description:
-    "Lists the dbt models in the client's dbt project, marts and any others, and its seeds and snapshots, by name: each one's description, its layer (staging, intermediate, or mart), how many columns the project's YAML describes, what feeds it (the models and staging tables its SQL reads), the models that read it, and the cubes already on it. With search, only the marts whose name, description, or a column's name holds the word. mart.get returns one mart's columns. It reads only files in the client repo, never the warehouse, and a mart the YAML doesn't describe has no columns. Developers and Dipper's support account only.",
+    "Lists the dbt models in the client's dbt project, marts and any others, and its seeds and snapshots, by name: each one's description, its layer (staging, intermediate, or mart), how many columns the project's YAML describes, what feeds it (the models and staging tables its SQL reads), the models that read it, and the cubes already on it. With search, only the marts whose name, description, or a column's name holds the word. mart.get returns one mart's columns. It reads only files in the client repo, never the warehouse, and a mart the YAML doesn't describe has no columns. Developers, people with the warehouse scope and Dipper's support account only.",
   input: Type.Object(
     {
       search: Type.Optional(
@@ -35,7 +35,7 @@ const martList = defineCommand({
   output: Type.Array(ModelSummary),
   effects: "read",
   thread: true,
-  ...FOR_AUTHORS,
+  ...FOR_WAREHOUSE_READERS,
   run: async ({ search }, { repoDir }) => {
     const [marts, model, feeds] = await Promise.all([
       readRelations(repoDir),
@@ -62,7 +62,7 @@ const martList = defineCommand({
 const martGet = defineCommand({
   name: "mart.get",
   description:
-    "Returns one mart of the client's dbt project as the project's YAML describes it: its description, its columns with their descriptions, and what dbt's tests say of a column, which is whether it is unique, never empty, or points to another mart's column. Also how to read it in dbt, what feeds it (the models and staging tables its SQL reads), the models that read it, and the cubes already on it. For a pass-through staging model with no model YAML, columns come from its declared source YAML. For library-hosted staging models outside the client repo, use source.tables or warehouse.catalog for columns and warehouse.query for rows. It reads only files in the client repo, never the warehouse, so it returns no rows. Developers and Dipper's support account only.",
+    "Returns one mart of the client's dbt project as the project's YAML describes it: its description, its columns with their descriptions, and what dbt's tests say of a column, which is whether it is unique, never empty, or points to another mart's column. Also how to read it in dbt, what feeds it (the models and staging tables its SQL reads), the models that read it, and the cubes already on it. For a pass-through staging model with no model YAML, columns come from its declared source YAML. For library-hosted staging models outside the client repo, use source.tables or warehouse.catalog for columns and warehouse.query for rows. It reads only files in the client repo, never the warehouse, so it returns no rows. Developers, people with the warehouse scope and Dipper's support account only.",
   input: Type.Object(
     { name: Type.String({ description: "The mart's name, as mart.list gives it." }) },
     { additionalProperties: false },
@@ -70,7 +70,7 @@ const martGet = defineCommand({
   output: ModelDetail,
   effects: "read",
   thread: true,
-  ...FOR_AUTHORS,
+  ...FOR_WAREHOUSE_READERS,
   run: async ({ name }, { repoDir }) => {
     const [marts, model, feeds] = await Promise.all([
       readRelations(repoDir),

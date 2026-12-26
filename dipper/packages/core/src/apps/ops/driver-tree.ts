@@ -4,6 +4,7 @@ import { MAX_TREE_DEPTH, type AppOp } from "@dipper/contracts";
 import { CommandError } from "../../errors.ts";
 import { setFields } from "./fields.ts";
 import { componentNode } from "./layout.ts";
+import { WRITTEN_OUT } from "../../repo/yaml-print.ts";
 
 export type DriverTreeOp = Extract<AppOp, { op: `driver_tree.node.${string}` }>;
 
@@ -138,7 +139,7 @@ function addNode(
   op: Extract<DriverTreeOp, { op: "driver_tree.node.add" }>,
 ): void {
   const parent = locateNode(root, op.component, op.parent);
-  const created = doc.createNode(op.node);
+  const created = doc.createNode(op.node, WRITTEN_OUT);
   if (!isMap(created)) {
     throw new CommandError("invalid_input", "Driver tree node must be a map.");
   }

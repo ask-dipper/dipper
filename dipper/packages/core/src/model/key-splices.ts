@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 import { Document, isMap, isNode, isScalar, isSeq, type Pair, type YAMLMap } from "yaml";
 import type { CommandError } from "../errors.ts";
 import { block, columnOf, unreadable, type Splice } from "./write.ts";
-import { lineEnd } from "../repo/yaml-print.ts";
+import { lineEnd, WRITTEN_OUT } from "../repo/yaml-print.ts";
 
 /** The keys to set, or to remove where the value is undefined. */
 export type MetaChanges = Readonly<Record<string, unknown>>;
@@ -117,13 +117,15 @@ export function valueIn(meta: YAMLMap, key: string): unknown {
 
 /** The key and its value, at a column: lines after the first are indented to it. */
 export function printPair(key: string, value: unknown, column: number): string {
-  const printed = new Document({ [key]: value }).toString({ lineWidth: LINE_WIDTH - column });
+  const printed = new Document({ [key]: value }, WRITTEN_OUT).toString({
+    lineWidth: LINE_WIDTH - column,
+  });
   return block(printed, column);
 }
 
 /** A list or a map on one line, as the model's files write aliases. */
 function flow(value: unknown): string {
-  const doc = new Document(value);
+  const doc = new Document(value, WRITTEN_OUT);
   if (isMap(doc.contents) || isSeq(doc.contents)) {
     doc.contents.flow = true;
   }

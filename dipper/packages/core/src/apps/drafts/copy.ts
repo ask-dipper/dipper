@@ -8,6 +8,7 @@ import { filesIn } from "../components/code.ts";
 import { readCode } from "../components/files.ts";
 import { createAppDraft, entriesOf } from "./draft.ts";
 import type { DraftEntry } from "./schema.ts";
+import { WRITTEN_OUT } from "../../repo/yaml-print.ts";
 
 interface Copy {
   readonly from: string;
@@ -34,7 +35,10 @@ export async function copyAppDraft(
         archived: _archived,
         ...content
       } = source;
-      return stringify({ ...content, id, title, owner: context.person.email }, { lineWidth: 100 });
+      return stringify(
+        { ...content, id, title, owner: context.person.email },
+        { ...WRITTEN_OUT, lineWidth: 100 },
+      );
     },
     async () => copiedCode(context, from),
   );

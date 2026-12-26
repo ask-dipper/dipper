@@ -16,5 +16,12 @@ export const FOR_AUTHORS = {
 /** Who may run these: developers, not Dipper's support account, and MCP as FOR_AUTHORS has it. */
 export const FOR_DEVELOPERS = { role: "developer", mcp: "developer" } as const;
 
+/** Who may run these: FOR_AUTHORS, and anyone with the warehouse scope, since they change nothing. */
+export const FOR_WAREHOUSE_READERS = { ...FOR_AUTHORS, orWarehouse: true } as const;
+
 /** Who may run FOR_AUTHORS commands, as each one's description ends. */
 export const ONLY = "Developers and Dipper's support account only.";
+
+/** Who may run FOR_WAREHOUSE_READERS commands, the same way. */
+export const READERS_ONLY =
+  "Developers, people with the warehouse scope and Dipper's support account only.";

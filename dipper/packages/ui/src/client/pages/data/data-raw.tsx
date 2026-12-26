@@ -1,5 +1,5 @@
 // The Data page's Raw tables layer (concept/connectors.md, "Looking at raw tables"), at
-// /data/raw, for developers: what each load wrote to the warehouse, before any cleaning. Dipper
+// /data/raw, for whoever reads the warehouse: what each load wrote to the warehouse, before any cleaning. Dipper
 // reads the tables and a table's first rows at once, through Cube's read-only login.
 import type { RawTable } from "@dipper/core/browser";
 import { useCallback, type ReactNode } from "react";

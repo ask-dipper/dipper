@@ -239,6 +239,7 @@
   "metric.list": "6a22fdf2",
   "metric.set_wording": "a5e69902",
   "model.rename": "e0528579",
+  "person.fluency.set": "cb876b26",
   "person.name.set": "b3e35dd8",
   "pin.add": "f841b0ca",
   "pin.list": "5486bf9f",
@@ -341,6 +342,6 @@
   "warehouse.get": "ec23b897",
   "warehouse.query": "1f541989",
   "web.read": "289d4da1",
-  "whoami": "0691a2fe",
+  "whoami": "9d2da791",
   "workspace.validate": "84649968"
 }

@@ -2,7 +2,7 @@
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
-import { mayRun } from "../calls/command.ts";
+import { readsWarehouse } from "../access/access.ts";
 import { CommandError, invalidInput } from "../errors.ts";
 import { queryWarehouse, type Queried, MOST_ROWS } from "./query.ts";
 import { quotedName, textLiteral } from "./sql-text.ts";
@@ -27,8 +27,11 @@ const ColumnRow = Type.Object({
 });
 
 export function requireReader(context: Context): void {
-  if (!mayRun(context.person, { role: "developer" })) {
-    throw new CommandError("forbidden", "Only developers can inspect warehouse relations.");
+  if (!readsWarehouse(context.person)) {
+    throw new CommandError(
+      "forbidden",
+      "Only developers and people with the warehouse scope can inspect warehouse tables.",
+    );
   }
   if (context.cubeDrafts === undefined) {
     throw new CommandError("not_set_up", "Mount the Cube drafts folder to read the warehouse.");

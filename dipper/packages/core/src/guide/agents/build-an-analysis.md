@@ -1,6 +1,6 @@
 ---
 description: Keep a chat answer as an analysis, build one, or make a step a metric or a saved function.
-for: developers
+for: analysts
 commands: [app.create, app.edit, analysis.run, dataset.run, metric.draft, function.draft]
 ---
 
@@ -46,6 +46,10 @@ A step with no component shows its rows as a table, so add a component only for 
 
 Read the step and those above it with `app.draft.get`, or `app.get` once it is published. The rest is
 the usual draft, which the person approves before you publish it.
+
+Only a developer adds a metric or a cube. For an editor with the warehouse scope, say which metric is
+needed and how the step works it out, so they can ask a developer. An editor drafts a function, and a
+developer or an admin publishes it.
 
 - **A metric**, from SQL. Look with `discover` for one that already counts this, and offer it instead
   of a twin. When a cube already has the step's rows, one for each thing counted, use `metric.draft`

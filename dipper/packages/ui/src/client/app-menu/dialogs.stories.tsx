@@ -26,7 +26,7 @@ const SALES: MenuApp = appSummary("weekly-sales", "Weekly sales", {
 const ACCESS = {
   groups: [
     { name: "pii", description: "Customer names and emails" },
-    { name: "lake", description: "Raw, staging, and mart tables in the sandbox" },
+    { name: "warehouse", description: "Every warehouse table, with SQL" },
     { name: "finance", description: "Margins, COGS, and the planner" },
     { name: "marketing", description: "Ad spend and email" },
   ],

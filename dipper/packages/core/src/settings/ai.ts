@@ -32,6 +32,7 @@ import {
   type AiConfig,
 } from "../ai/settings.ts";
 import { DEFAULT_FAST_MODEL, DEFAULT_PRIMARY_MODEL, routingChosen } from "../ai/settings-file.ts";
+import { WRITTEN_OUT } from "../repo/yaml-print.ts";
 
 function refuse(message: string): never {
   throw new CommandError("invalid_input", message);
@@ -258,7 +259,7 @@ const withoutUnset = (fields: Readonly<Record<string, unknown>>): Record<string,
 /** Saves what the admin said of a model, over what the file has of it. */
 function writeModel(doc: Document, model: string, details: AiModelDetails): void {
   const path = ["ai_providers", providerIdOf(model), "models"];
-  const entry = doc.createNode(modelEntry(model, details), { flow: true });
+  const entry = doc.createNode(modelEntry(model, details), { ...WRITTEN_OUT, flow: true });
   const models = doc.getIn(path);
   if (!isSeq(models)) {
     doc.setIn(path, doc.createNode([]));

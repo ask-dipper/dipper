@@ -42,23 +42,32 @@ async function answerTo(tool: string, args: JsonObject) {
     ],
   });
   let asked: number | undefined;
+  let question: string | undefined;
   try {
     const { id } = await agent.create(DEV);
     await agent.send(DEV, id, { text: "Sort out the reporting refresh." });
     await agent.idle(DEV, id);
-    asked = (await agent.get(DEV, id))?.questions.length;
+    const open = (await agent.get(DEV, id))?.questions;
+    asked = open?.length;
+    question = open?.[0]?.questions[0]?.question;
   } finally {
     await agent.close();
   }
   const answers = seen.flatMap((m) => (m.role === "toolResult" ? [messageText(m.content)] : []));
-  return { answer: answers.at(-1), asked };
+  return { answer: answers.at(-1), asked, question };
 }
 
 const command = async (name: string, input: JsonObject) =>
   answerTo("run_command", { command: name, input });
 
-it("asks before a start, which the connection allows", async () => {
-  expect(await command("load.start", { load: REFRESH.job })).toMatchObject({ asked: 1 });
+it("asks before a start, which the connection allows, by the load's title", async () => {
+  const loads = await (await as()).loads?.list();
+  const title = loads?.find(({ name }) => name === REFRESH.job)?.title;
+  expect(title).toBeString();
+  expect(title).not.toBe(REFRESH.job);
+  const { asked, question } = await command("load.start", { load: REFRESH.job });
+  expect(asked).toBe(1);
+  expect(question).toBe(`Start the load ${String(title)}?`);
 });
 
 it("says why instead of asking to switch the schedule or cancel a run", async () => {

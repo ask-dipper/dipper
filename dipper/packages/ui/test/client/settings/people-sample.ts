@@ -53,7 +53,7 @@ export const ACCESS: AccessList = {
       people: ["maya@acme.com"],
       groups: [],
     },
-    { name: "lake", builtIn: true, people: [], groups: [] },
+    { name: "warehouse", builtIn: true, people: [], groups: [] },
     {
       name: "profitability",
       description: "COGS and margin",

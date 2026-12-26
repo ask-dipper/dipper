@@ -50,6 +50,18 @@ That depends on your role. Each role includes everything the one before it can d
 decides who uses Dipper and what they see. Being an admin doesn’t let you
 build data, so a viewer can be an admin.
 
+## Let an analyst query the warehouse
+
+Some people are at home in SQL but shouldn’t change your sources, models or
+metrics. Give them the **Editor** role and the **warehouse** scope. They can
+then ask Dipper to run SQL on any table, look through models and raw tables on
+the [Data page](browse-data.md), and build analyses to share. Developers can
+already do all of this.
+
+The scope covers every table Dipper can read. That includes customer details,
+and numbers your metrics hide from some groups, such as margin. It can’t be
+limited to certain tables, so give it only to people who may see all of that.
+
 ## Add a colleague
 
 As an admin, open **Settings → People**. Enter the person’s email address,

@@ -11,6 +11,7 @@ import { CommandError } from "../errors.ts";
 import { parseClientYaml, type ClientBlocks } from "../toolkit/client-yaml.ts";
 import { quoted } from "../repo/yaml-edit.ts";
 import type { Placement } from "../toolkit/placement.ts";
+import { WRITTEN_OUT } from "../repo/yaml-print.ts";
 
 /** The setting that holds a block's tables. */
 const TABLES = "tables";
@@ -109,5 +110,5 @@ export function withoutTable(
 
 /** The table as client.yaml writes it. */
 export function tableText(table: string, settings: unknown): string {
-  return new Document({ [table]: settings }).toString().trimEnd();
+  return new Document({ [table]: settings }, WRITTEN_OUT).toString().trimEnd();
 }

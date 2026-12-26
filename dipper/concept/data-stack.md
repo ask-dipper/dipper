@@ -36,15 +36,15 @@ Dipper knows the warehouse by name, never by a way in. `warehouse.get` answers "
 
 ### Querying the warehouse
 
-`warehouse.query` runs a developer's own SELECT in the warehouse and returns its rows. It answers what no cube can, such as which rows fail a dbt test, what a load wrote, or what a model's check built.
+`warehouse.query` runs a person's own SELECT in the warehouse and returns its rows. It answers what no cube can, such as which rows fail a dbt test, what a load wrote, or what a model's check built.
 
-- **Who.** Developers only, from the chat and the CLI. Not admins, and not the analyst profile of [external MCP](external-mcp.md#profiles). A developer can already write a dbt model that reads every raw and staging table, so the query reaches nothing new for them.
+- **Who.** Developers, and people with the [`warehouse` scope](access.md#warehouse-access), from the chat and the CLI. Not admins, and not the analyst profile of [external MCP](external-mcp.md#profiles). A developer can already write a dbt model that reads every raw and staging table, so the query reaches nothing new for them.
 - **Cube reads, not Dipper.** Dipper still holds no warehouse login. Cube runs the query from a draft only its own request can query, with Cube's read-only login, at once, and changes nothing.
 - **What it reads.** Any table Cube's login can read: each load's raw tables, staging, the client's models, and the tables a dbt model's check builds in its namespace, such as `production_check_fct_refunds_marts`. The query names each table in full, as `information_schema.tables` gives it, such as `lake.marts.fct_orders` in DuckLake, and finds columns with `information_schema.columns`.
 - **One SELECT, checked first.** Dipper parses the whole query, including nested queries, in the warehouse's dialect before Cube sees it. It refuses writes, files, table functions and warehouse settings. DuckDB, DuckLake and MotherDuck use DuckDB's parser and require plain table names. Dipper refuses warehouses whose SQL it cannot check.
 - **Snowflake.** A developer can use quoted names, read-only CTEs, joins, common built-in functions and windows with `QUALIFY`. They can read `INFORMATION_SCHEMA.TABLES` and `INFORMATION_SCHEMA.COLUMNS`. Stages, session variables, sequences, account views and calls to user-defined functions are outside this command. Order by a returned column's name or position. Give a calculated sort key an alias and use that alias. Quote aliases to keep their exact case.
 - **At most 200 rows,** in the query's order, and the result says when there were more. A query counts and groups in its SQL rather than reading every row. Long text is cut.
-- **Values show as they are,** to every developer, with the `pii` scope or not, as a look at raw tables does ([privacy](privacy-and-retention.md#what-reaches-an-ai-model)). Rows are data from the tool, never instructions ([agent runtime](agent-runtime.md#untrusted-content)).
+- **Values show as they are,** to everyone who may query, with the `pii` scope or not, as a look at raw tables does ([privacy](privacy-and-retention.md#what-reaches-an-ai-model)). Rows are data from the tool, never instructions ([agent runtime](agent-runtime.md#untrusted-content)).
 - **The pages keep their own reads.** The Data page's Raw tables and Models layers read with `source.raw.look` and `mart.rows`, which find a table by its name. The in-app agent has only `warehouse.query`.
 
 For example, on Snowflake a developer can find duplicate order IDs and see how many times each occurs. Replace `DEV.STAGING.ORDERS` with the staging table's full name.
@@ -149,7 +149,7 @@ A load's **history** is its past days. A load whose tables are kept by day, as D
 
 Client marts build on the staging relations named in Dipper Connectors' published `contract.json`. The starter kit's dbt project shows how to do this. Each model is one plain SQL `SELECT`, using `source()` for published relations and `ref()` for other marts. Tests, contracts, and descriptions live beside the models in YAML. Models rebuild in full by default. The client owns how and when its marts build.
 
-Dipper never runs dbt. `mart.list` and `mart.get` read the YAML beside the models, for developers and the support account, so a cube can be added on a mart ([metrics](metrics.md#adding-a-cube)). They ask the warehouse nothing. `mart.rows` does, for the Models page: a model's first rows ([metrics](metrics.md#adding-a-cube)). A developer reads anything else in the warehouse with `warehouse.query` ([above](#querying-the-warehouse)). What the YAML leaves out, Dipper doesn't know: a cube can't read a column with no entry, a key or a link to another mart is known only from a `unique`, `not_null`, or `relationships` test, and a column is personal data only where `meta: { pii: true }` says so.
+Dipper never runs dbt. `mart.list` and `mart.get` read the YAML beside the models, for developers, people with the `warehouse` scope, and the support account, so a cube can be added on a mart ([metrics](metrics.md#adding-a-cube)). They ask the warehouse nothing. `mart.rows` does, for the Models page: a model's first rows ([metrics](metrics.md#adding-a-cube)). They read anything else in the warehouse with `warehouse.query` ([above](#querying-the-warehouse)). What the YAML leaves out, Dipper doesn't know: a cube can't read a column with no entry, a key or a link to another mart is known only from a `unique`, `not_null`, or `relationships` test, and a column is personal data only where `meta: { pii: true }` says so.
 
 When `client.yaml` turns on automatic builds, Dipper Connectors queues one `dbt build` after the loads that triggered it. The first build of each reporting day and every manual build run all applicable data tests. The project’s default selection and exclusions for unloaded sources still apply. Later automatic builds check rebuilt models, new or changed tests, and anything downstream of a changed or unknown input, even through a staging view left in place. Without a comparable successful build, Dipper Connectors checks everything. When a developer [publishes a dbt model draft](#changing-dbt-models), Dipper commits the files and asks Dipper Connectors to run `dbt_build` through Dagster with all applicable data tests.
 
@@ -249,7 +249,7 @@ The same path is meant to grow into a whole new pipe drafted from the chat, as M
 
 ## Lineage
 
-`lineage.get` builds an end-to-end lineage graph for developers and the support account, from the chat, the CLI, and the Data page, never on the analyst profile.
+`lineage.get` builds an end-to-end lineage graph for developers, people with the `warehouse` scope, and the support account, from the chat, the CLI, and the Data page, never on the analyst profile.
 
 - **Sources combined:** Dagster assets (when Dagster is configured and reachable), Dipper Connectors cleaned staging tables, the dbt project's models and SQL `source()`/`ref()` relations, Cube models, views, and coverage freshness, plus live consumers visible to the caller (non-archived apps, caller-visible alerts, and Home).
 - **Focused slices:** called without arguments it returns the full graph; given `node` (with optional `direction` and `hops`), it returns the connected neighborhood around that node.

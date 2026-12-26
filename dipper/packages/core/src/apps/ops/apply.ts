@@ -3,7 +3,7 @@
 import { isMap, type Document, type YAMLMap } from "yaml";
 import type { Weekday } from "../../dates/calendar.ts";
 import { CommandError } from "../../errors.ts";
-import { keepFormat } from "../../repo/yaml-print.ts";
+import { keepFormat, WRITTEN_OUT } from "../../repo/yaml-print.ts";
 import { checkApp } from "../check.ts";
 import { smallestSize, TRENDED_KPI, type App, shrunkTooFar, type AppOp } from "@dipper/contracts";
 import { configure } from "./filter.ts";
@@ -177,7 +177,7 @@ function editEntry(doc: Document, op: EntryOp): void {
       addDataset(doc, op);
       return;
     case "input.add":
-      doc.setIn(entryPath(doc, "input", op.name, false), doc.createNode(op.input));
+      doc.setIn(entryPath(doc, "input", op.name, false), doc.createNode(op.input, WRITTEN_OUT));
       return;
     case "dataset.update":
       setFields(doc, entryNode(doc, "dataset", op.name), op.set);
@@ -203,7 +203,7 @@ function addDataset(doc: Document, op: Extract<EntryOp, { op: "dataset.add" }>):
   const path = entryPath(doc, "dataset", op.name, false);
   const { before } = op;
   if (before === undefined) {
-    doc.setIn(path, doc.createNode(op.dataset));
+    doc.setIn(path, doc.createNode(op.dataset, WRITTEN_OUT));
     return;
   }
   const next = entryNode(doc, "dataset", before);

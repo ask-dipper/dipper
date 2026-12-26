@@ -109,7 +109,8 @@ export const scopeOps: readonly AccessOp[] = [
   }),
   editOp({
     name: "scope.describe",
-    about: "Changes what access.yaml says a scope lets people see, built-in pii and lake included.",
+    about:
+      "Changes what access.yaml says a scope lets people see, built-in pii and warehouse included.",
     fields: { scope: ScopeName, description: ScopeDescription },
     edit:
       (_context, { scope, description }) =>
@@ -125,7 +126,7 @@ export const scopeOps: readonly AccessOp[] = [
   editOp({
     name: "scope.give",
     about:
-      "Gives a scope to listed people, to groups, or both, built-in pii and lake included: pii shows them customer names and emails. A group that carries a scope gives it to everyone in the group. Someone who already holds it stays as they are.",
+      "Gives a scope to listed people, to groups, or both, built-in pii and warehouse included: pii shows them customer names and emails, and warehouse lets them query every warehouse table with SQL, customer details and numbers that metrics hide included. A group that carries a scope gives it to everyone in the group. Someone who already holds it stays as they are.",
     fields: { scope: ScopeName, people: People, groups: Groups },
     edit: holding("Give", giveScope),
   }),

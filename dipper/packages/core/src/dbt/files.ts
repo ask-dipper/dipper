@@ -10,7 +10,7 @@ import { parseDocument, YAMLMap, YAMLSeq, type Document } from "yaml";
 import { CommandError } from "../errors.ts";
 import { projectFiles, readMarts, YAML } from "../marts/dbt.ts";
 import { layerOf, readLayerFolders } from "../marts/layer.ts";
-import { printYaml } from "../repo/yaml-print.ts";
+import { printYaml, WRITTEN_OUT } from "../repo/yaml-print.ts";
 import type { DbtColumn, DbtDraft } from "./draft.ts";
 import { keptEntry } from "./kept.ts";
 import { layerSection } from "./layers.ts";
@@ -124,7 +124,7 @@ export function typedColumn(
 
 /** A YAML entry as a node, with each column's config and plain tests on one line. */
 export function entryNodeOf(doc: Document, entry: Record<string, unknown>): unknown {
-  const node: unknown = doc.createNode(entry);
+  const node: unknown = doc.createNode(entry, WRITTEN_OUT);
   const columns: unknown = node instanceof YAMLMap ? node.get("columns") : undefined;
   for (const column of columns instanceof YAMLSeq ? columns.items : []) {
     flowColumn(column);
@@ -169,12 +169,13 @@ export function withEntry(file: string, text: string | undefined, entry: Entry):
   const held: unknown = items.items[at];
   const was: unknown = held instanceof YAMLMap ? held.toJS(doc) : undefined;
   const node = entry.node(doc, was);
-  mustAddPlainText(file, was, node instanceof YAMLMap ? node.toJS(doc) : node);
   if (at === -1) {
     items.add(node);
   } else {
     items.set(at, node);
   }
+  // An alias in the entry can only be read once the entry, with its anchor, is in the document.
+  mustAddPlainText(file, was, node instanceof YAMLMap ? node.toJS(doc) : node);
   return printYaml(doc);
 }
 

@@ -132,15 +132,85 @@ interface QuestionProps {
   readonly onNext: (() => void) | undefined;
 }
 
-/** Side by side when no option needs words of its own, as Allow and Don't allow don't. */
-function choicesClass(question: Question) {
-  const plain =
-    question.effect !== undefined && question.options.every(({ description }) => !description);
-  return cn(
-    "flex min-w-0 gap-1.5",
-    plain
-      ? "flex-wrap [&>button]:w-auto [&>button]:flex-auto [&>button]:gap-1.5 [&>button]:px-2"
-      : "flex-col",
+/** Whether plain buttons say it all, as for Allow and Don't allow, with no words of their own. */
+const isDecision = ({ effect, multiSelect, options }: Question): boolean =>
+  effect !== undefined &&
+  multiSelect !== true &&
+  options.every(({ description }) => description === "");
+
+interface ChoicesProps extends Pick<QuestionProps, "question" | "choice" | "onChange"> {
+  /** Until a preview of the change is ready, it can't be allowed. */
+  readonly blocked: boolean;
+}
+
+/** The choice after clicking Other, which opens or closes its text box. */
+const toggleOther = (multi: boolean, choice: Choice): Choice => ({
+  picked: multi ? choice.picked : [],
+  other: choice.other === undefined ? "" : undefined,
+});
+
+/** Allow, Don't allow and Other, as the buttons they are: a click on either of the first answers. */
+function Decision({ question, choice, onChange, blocked }: ChoicesProps): ReactNode {
+  const ownWords = choice.other !== undefined;
+  return (
+    <div className="flex min-w-0 flex-wrap gap-2 pt-1">
+      {question.options.map(({ label }, index) => (
+        <Button
+          key={label}
+          type="button"
+          size="sm"
+          data-choice
+          // Submit is the filled button while the person types their own answer.
+          variant={index === 0 && !ownWords ? "default" : "outline"}
+          disabled={blocked && label === "Allow"}
+          onClick={() => {
+            onChange(pick(question, choice, label));
+          }}
+        >
+          {label}
+        </Button>
+      ))}
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        aria-expanded={ownWords}
+        onClick={() => {
+          onChange(toggleOther(false, choice));
+        }}
+      >
+        Other
+      </Button>
+    </div>
+  );
+}
+
+function Options({ question, choice, onChange, blocked }: ChoicesProps): ReactNode {
+  const multi = question.multiSelect === true;
+  return (
+    <div role={multi ? "group" : "radiogroup"} className="flex min-w-0 flex-col gap-1.5">
+      {question.options.map((option) => (
+        <OptionButton
+          key={option.label}
+          disabled={blocked && option.label === "Allow"}
+          label={option.label}
+          description={option.description}
+          chosen={choice.picked.includes(option.label)}
+          multi={multi}
+          onClick={() => {
+            onChange(pick(question, choice, option.label));
+          }}
+        />
+      ))}
+      <OptionButton
+        label="Other"
+        chosen={choice.other !== undefined}
+        multi={multi}
+        onClick={() => {
+          onChange(toggleOther(multi, choice));
+        }}
+      />
+    </div>
   );
 }
 
@@ -160,7 +230,7 @@ function Sends({ text }: { readonly text: string }): ReactNode {
       <p className="text-caption font-medium">What it sends</p>
       <pre
         className={cn(
-          "w-full rounded-control border bg-sunken px-3 py-2 font-mono text-caption wrap-anywhere whitespace-pre-wrap text-foreground",
+          "w-full rounded-control bg-sunken px-3 py-2 font-mono text-caption wrap-anywhere whitespace-pre-wrap text-foreground",
           cut && "max-h-40 overflow-hidden",
         )}
       >
@@ -192,40 +262,22 @@ function Allowing({ question: { effect, summary, details } }: Pick<QuestionProps
 function QuestionFields(props: QuestionProps): ReactNode {
   const { question, choice, onChange, onNext } = props;
   const preview = useWarehousePreview(question.warehouse);
-  const multi = question.multiSelect === true;
+  const Choices = isDecision(question) ? Decision : Options;
   return (
     // A fieldset is never narrower than its longest line unless told it may be.
     <fieldset className="flex min-w-0 flex-col gap-2">
-      <legend className="mb-2 max-w-full text-body font-medium wrap-anywhere">
+      <legend
+        className={cn(
+          "mb-2 max-w-full wrap-anywhere",
+          question.effect === undefined ? "text-body font-medium" : "text-lead font-semibold",
+        )}
+      >
         {question.question}
       </legend>
       {preview.card}
       <Allowing question={question} />
       {question.sends === undefined ? null : <Sends text={question.sends} />}
-      <div role={multi ? "group" : "radiogroup"} className={choicesClass(question)}>
-        {question.options.map((option) => (
-          <OptionButton
-            key={option.label}
-            disabled={preview.blocked && option.label === "Allow"}
-            label={option.label}
-            description={option.description}
-            chosen={choice.picked.includes(option.label)}
-            multi={multi}
-            onClick={() => {
-              onChange(pick(question, choice, option.label));
-            }}
-          />
-        ))}
-        <OptionButton
-          label="Other"
-          chosen={choice.other !== undefined}
-          multi={multi}
-          onClick={() => {
-            const on = choice.other === undefined;
-            onChange({ picked: multi ? choice.picked : [], other: on ? "" : undefined });
-          }}
-        />
-      </div>
+      <Choices question={question} choice={choice} onChange={onChange} blocked={preview.blocked} />
       {choice.other === undefined ? null : (
         <Input
           aria-label={`Other answer to: ${question.question}`}
@@ -301,7 +353,9 @@ function useFocusFirstOption(sent: boolean): RefObject<HTMLFormElement | null> {
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (!typing()) {
-      form.current?.querySelector<HTMLElement>('[role="radio"], [role="checkbox"]')?.focus();
+      form.current
+        ?.querySelector<HTMLElement>('[role="radio"], [role="checkbox"], [data-choice]')
+        ?.focus();
     }
   }, [sent]);
   return form;

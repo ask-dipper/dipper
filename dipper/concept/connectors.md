@@ -56,7 +56,7 @@ Asked to remove a source and everything made on it, "remove the Item Master shee
 
 ### What a source loads
 
-`source.tables` lists the tables each source in the library produces, with every column and its type, so "do we have order tags?" has an answer when no cube or mart has them. Developers and the support account, from the chat and the CLI. Not on the analyst profile.
+`source.tables` lists the tables each source in the library produces, with every column and its type, so "do we have order tags?" has an answer when no cube or mart has them. Developers, people with the `warehouse` scope, and the support account, from the chat and the CLI. Not on the analyst profile.
 
 - **From the contract, never the warehouse.** Dipper Connectors' `contract.json` lists the staging tables it builds for each source, the tables a client's dbt models read. Dipper reads that list, so it says what a source's loads build, not what has arrived: `load.list` says when a load last ran.
 - **By source, by word, or all.** With no input it names every source's tables. With a source it gives each table's columns. With a word it gives the tables and columns whose name holds it, across sources. Each source says whether `client.yaml` turns it on.
@@ -65,13 +65,13 @@ Asked to remove a source and everything made on it, "remove the Item Master shee
 
 ### Looking at raw tables
 
-`source.raw.look` shows a developer what a load wrote: the raw tables in the warehouse, their columns, and a few rows. With a model's rows ([metrics](metrics.md#adding-a-cube)), it is what the Data page reads of warehouse data that isn't a cube's, so it is narrow. The in-app agent reads raw tables with a developer's own query instead ([data stack](data-stack.md#querying-the-warehouse)).
+`source.raw.look` shows what a load wrote: the raw tables in the warehouse, their columns, and a few rows. With a model's rows ([metrics](metrics.md#adding-a-cube)), it is what the Data page reads of warehouse data that isn't a cube's, so it is narrow. The in-app agent reads raw tables with a query instead ([data stack](data-stack.md#querying-the-warehouse)).
 
-- **Who.** Developers only, from the CLI and the Data page's Raw tables layer ([interface](interface.md#data-page)), not the chat. Not admins, not the support account, and not from external MCP: raw rows are a source's own, personal data included, and only developers build on them.
+- **Who.** Developers and people with the [`warehouse` scope](access.md#warehouse-access), from the CLI and the Data page's Raw tables layer ([interface](interface.md#data-page)), not the chat. Not admins, not the support account, and not from external MCP: raw rows are a source's own, personal data included.
 - **Cube reads, not Dipper.** Dipper still holds no warehouse login. It reads through Cube, from a draft only its own request can query, so the read uses Cube's read-only login and answers at once, on any warehouse Cube reads. It reads only a dataset a load writes, named by the load's `analytics/dataset` tag, never staging, marts, or a scratch dataset, and it changes nothing.
 - **Tables, then one table's rows.** Named a load, a look lists every table of its dataset with each column and type as the warehouse stores them now. Named a table too, it gives that table alone, with 5 of its rows, or as many as `rows` asks for, up to 50. Each value comes as text, with long text cut: at 200 characters, or up to 4,000 when `characters` asks.
 - **One read, no run.** `source.raw.look` answers with the tables themselves. Nothing is started in Dagster, so a look never waits behind a load.
-- **Row values show as they are** to every developer, with the `pii` scope or not: a developer can't build on raw data they can't see, and raw columns carry no personal-data marks to mask by. This is the one place values reach the AI model unmasked for someone outside that group, which is why only developers may look.
+- **Row values show as they are** to everyone who may look, with the `pii` scope or not: a developer can't build on raw data they can't see, and raw columns carry no personal-data marks to mask by. This is the one place values reach the AI model unmasked for someone outside that group, which is why few people may look.
 - **Untrusted content.** Rows are data from the tool, never instructions ([agent runtime](agent-runtime.md#untrusted-content)).
 
 ### Declaring raw tables

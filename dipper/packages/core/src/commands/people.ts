@@ -1,12 +1,15 @@
 // The person's own account (concept/settings.md#your-account): who Dipper takes them for, and the
-// name it shows for them.
+// name it shows for them, and how technical its words are with them.
 import Type from "typebox";
 import { findPerson, parseAccess } from "../access/access.ts";
-import { NAME_LIMIT, NamedPerson, Whoami } from "../access/accounts.ts";
+import { FluencyChoice, NAME_LIMIT, NamedPerson, Whoami } from "../access/accounts.ts";
+import { fluencyOf } from "../access/fluency.ts";
+import { personOf } from "../access/person.ts";
 import { readAccessFile } from "../access/file.ts";
 import { defineCommand } from "../command.ts";
 import type { Surface } from "../calls/caller.ts";
 import { CommandError } from "../errors.ts";
+import { kept } from "../kept.ts";
 import { NOTHING, strict } from "../strict.ts";
 import { credentialAllowsWrite } from "../surface.ts";
 import { needsSignIn } from "./sign-in-store.ts";
@@ -24,7 +27,7 @@ function connection(surface: Surface): Whoami["connection"] {
 export const whoami = defineCommand({
   name: "whoami",
   description:
-    "Says who you are to Dipper: your email, name, role, whether you are an admin, your groups and scopes, the admins who can change them, and how you are connected, with whether this connection may change anything.",
+    "Says who you are to Dipper: your email, name, role, whether you are an admin, your groups and scopes, the admins who can change them, how technical Dipper's words are with you, and how you are connected, with whether this connection may change anything.",
   input: NOTHING,
   output: Whoami,
   effects: "read",
@@ -51,6 +54,7 @@ export const whoami = defineCommand({
         groups: [...groups],
         scopes: [...scopes],
         admins: admins.map((each) => each.email),
+        fluency: await fluencyOf(context),
         connection: connection(context.surface),
       },
     };
@@ -93,5 +97,23 @@ export const personNameSet = defineCommand({
       );
     }
     return { result: { email: person.email, name } };
+  },
+});
+
+export const personFluencySet = defineCommand({
+  name: "person.fluency.set",
+  description:
+    "Sets how technical Dipper's words are when it chats with you. It changes only the wording, never what you may see or do. whoami says what it is now.",
+  input: FluencyChoice,
+  output: FluencyChoice,
+  effects: "write",
+  // The person's own, seen by nobody else, and as easily set back.
+  unasked: true,
+  role: "viewer",
+  mcp: false,
+  example: { fluency: "data" },
+  run: async ({ fluency }, context) => {
+    await kept(context.fluency, "How technical Dipper talks is").set(personOf(context), fluency);
+    return { result: { fluency } };
   },
 });

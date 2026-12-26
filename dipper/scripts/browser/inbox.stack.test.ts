@@ -69,7 +69,7 @@ test("Maya answers her routine inside Inbox. Dev receives an exact request, appr
   expect(await question.innerText()).toMatch(/pin\.add\s+input:\s+app: weekly-sales/);
   expect(await stores.inbox.list(dev)).toHaveLength(0);
   await question
-    .getByRole("radio", { name: /^Allow\b/ })
+    .getByRole("button", { name: /^Allow\b/ })
     .first()
     .click();
   await chat

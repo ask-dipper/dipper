@@ -1,5 +1,6 @@
 // Store interfaces shared across commands, context wiring, and database adapters, kept free of
 // database driver imports so command.ts and context.ts never depend on pg.
+import type { FluencyStore } from "./access/fluency.ts";
 import type { InboxStore } from "./inbox/store.ts";
 import type { AlertStore } from "./alerts/store.ts";
 import type { ChangeStore } from "./connections/changes.ts";
@@ -33,6 +34,8 @@ export interface CommandStores {
   readonly passes: PassStore;
   /** Work that waits, repeats or changes something, and its log (concept/work.md). */
   readonly work: WorkStore;
+  /** How technical Dipper's words are with each person (concept/chat.md#how-technical-it-talks). */
+  readonly fluency: FluencyStore;
   /** Each person's own settings for MCP servers' tools (concept/mcp-servers.md). */
   readonly mcpChoices: McpChoiceStore;
   /** What functions changed in other tools (concept/connections.md#the-record). */

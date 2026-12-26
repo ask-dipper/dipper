@@ -92,12 +92,12 @@ describe("cube.access.draft", () => {
     const { repoDir, who } = await omar();
     const narrowed = COSTS.replace(
       '        member_level: { includes: "*" }\n',
-      '        member_level: { includes: "*" }\n      - group: lake\n        member_level: { includes: [count] }\n',
+      '        member_level: { includes: "*" }\n      - group: warehouse\n        member_level: { includes: [count] }\n',
     );
     await writeFile(join(repoDir, "model", "cubes", "costs.yml"), narrowed);
     const drafted = await runCommand(
       "cube.access.draft",
-      { cube: "costs", groups: ["finance", "lake", "pii"] },
+      { cube: "costs", groups: ["finance", "warehouse", "pii"] },
       who,
     );
     expect(drafted).toMatchObject({
@@ -106,7 +106,7 @@ describe("cube.access.draft", () => {
         gains: ["pii"],
         loses: [],
         policy:
-          '- group: finance\n  member_level: { includes: "*" }\n- group: lake\n  member_level: { includes: [count] }\n- group: pii\n  member_level: { includes: "*", excludes: [total] }\n',
+          '- group: finance\n  member_level: { includes: "*" }\n- group: warehouse\n  member_level: { includes: [count] }\n- group: pii\n  member_level: { includes: "*", excludes: [total] }\n',
       },
     });
     expect(text(drafted)).toContain(

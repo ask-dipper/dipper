@@ -154,6 +154,7 @@ describe("what's new", () => {
     const repoDir = await clientRepo(false);
     const as = (email: string) => contextIn(repoDir, email, CUBE);
     expect(await titles(as("sam@acme.com"))).toEqual([
+      "Pick how technical Dipper talks",
       "Bring a chart from any app onto Home",
       "Answer approval requests in your Inbox",
     ]);

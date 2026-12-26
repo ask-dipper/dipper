@@ -13,7 +13,7 @@ import {
 import { CommandError } from "../errors.ts";
 import type { Event } from "./event.ts";
 import { EVENTS_FILE } from "./file.ts";
-import { printYaml } from "../repo/yaml-print.ts";
+import { printYaml, WRITTEN_OUT } from "../repo/yaml-print.ts";
 
 /** The file's text with the event in place of the one with its id, or added at the end. */
 export function putEvent(text: string | undefined, event: Event): string {
@@ -90,7 +90,7 @@ function indexOf(list: YAMLSeq, id: string): number | undefined {
 
 /** An event as a block of keys, with its dates, scope, access, and who added it each on one line. */
 function eventNode(doc: Document, event: Event): Node {
-  const node = doc.createNode(event);
+  const node = doc.createNode(event, WRITTEN_OUT);
   for (const item of isMap(node) ? node.items : []) {
     if (isMap(item.value)) {
       flowMap(item.value);

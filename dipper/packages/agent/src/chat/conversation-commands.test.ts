@@ -252,3 +252,45 @@ it("goes on waiting while what the person allowed runs", async () => {
     result: [{ id: "weekly-sales" }],
   });
 });
+
+it("talks as technically as the person set in chat, from its next words on", async () => {
+  const prompts: string[] = [];
+  const read =
+    (reply: ReturnType<typeof fauxAssistantMessage>) =>
+    (context: unknown): ReturnType<typeof fauxAssistantMessage> => {
+      prompts.push(JSON.stringify(context));
+      return reply;
+    };
+  const { run, stores } = await open({
+    responses: [
+      read(
+        fauxAssistantMessage(
+          fauxToolCall("run_command", {
+            command: "command.describe",
+            input: { name: "person.fluency.set" },
+          }),
+          { stopReason: "toolUse" },
+        ),
+      ),
+      fauxAssistantMessage(
+        fauxToolCall("run_command", {
+          command: "person.fluency.set",
+          input: { fluency: "technical" },
+        }),
+        { stopReason: "toolUse" },
+      ),
+      read(fauxAssistantMessage("Will do.")),
+    ],
+  });
+  const { id: conversation } = await run("conversation.create", {}, Started);
+  await run("conversation.send", { conversation, text: "You can be more technical" }, Sent);
+  // It is only about the words, so Dipper doesn't ask first.
+  expect(await run("conversation.wait", { conversation }, Waited)).toMatchObject({
+    working: false,
+    questions: [],
+  });
+  expect(await stores.fluency.get(MAYA)).toBe("technical");
+  expect(prompts[0]).toContain("Write for someone who isn't technical");
+  expect(prompts[0]).not.toContain("Write for someone technical");
+  expect(prompts[1]).toContain("Write for someone technical");
+});

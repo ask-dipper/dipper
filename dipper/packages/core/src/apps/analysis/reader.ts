@@ -7,7 +7,7 @@ import {
   type CubeDataset,
   type DatasetResult,
 } from "@dipper/contracts";
-import { hasRole } from "../../access/access.ts";
+import { readsWarehouse } from "../../access/access.ts";
 import type { Context } from "../../command.ts";
 import { displayFor } from "../../cube/personal.ts";
 import { maskContacts, seesContacts } from "../../privacy/mask.ts";
@@ -43,8 +43,8 @@ function masked({ columns, ...result }: DatasetResult, show: Show): DatasetResul
  * The person's part of the rows. A step is refused, as Restricted, to anyone who couldn't run every
  * metrics step it is worked out from. A metrics step then hides what the Cube model flags as
  * personal. Any other step hides each column its author didn't share, since nothing else says what
- * a warehouse table's column or Python's holds. Developers who hold the pii scope see it all: they
- * can read those tables themselves.
+ * a warehouse table's column or Python's holds. Someone with the pii scope who reads the warehouse
+ * sees it all: they can read those tables themselves.
  */
 export async function shownTo(
   { person }: Context,
@@ -65,7 +65,7 @@ export async function shownTo(
     return masked(result, (column) => displayFor(column, personal));
   }
   const contacts = seesContacts(person.scopes);
-  if (contacts && hasRole(person, "developer")) {
+  if (contacts && readsWarehouse(person)) {
     return result;
   }
   const shared = new Set(dataset.shared);

@@ -1,5 +1,6 @@
 // Shared store scenarios for pins, Home choices, and MCP servers: unit tests check memory stores against them,
 // and sql.stack.test.ts holds Postgres to the same answers.
+import type { FluencyStore } from "../access/fluency.ts";
 import type { ChangeStore } from "../connections/changes.ts";
 import type { OutsideChange } from "../connections/schema.ts";
 import { STARTER, type HomeDeskStore, type Saved } from "../home/desk-store.ts";
@@ -104,6 +105,13 @@ export async function playMcpChoices(store: McpChoiceStore): Promise<unknown> {
   const before = [...(await store.list(SAM))].toSorted(([a], [b]) => a.localeCompare(b));
   await store.forget("gorgias");
   return { before, sam: [...(await store.list(SAM))], maya: [...(await store.list(MAYA))] };
+}
+
+/** One person picks twice, and another never does. */
+export async function playFluency(store: FluencyStore): Promise<unknown> {
+  await store.set(SAM, "data");
+  await store.set(SAM, "technical");
+  return { sam: await store.get(SAM), maya: await store.get(MAYA) };
 }
 
 /** Three changes in other tools, one of them answered, then the oldest forgotten. */

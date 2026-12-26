@@ -25,3 +25,22 @@ test("Confirming an emptied table names the source, the table and the rows that 
   );
   expect(ask(1)?.question).toContain("the 1 row of items");
 });
+
+test("A schedule goes by its title, and only turning it off warns about what waits.", () => {
+  const input = { load: "squarespace_load", schedule: "squarespace_refresh_schedule" };
+  const shown = { title: "Squarespace · Keep up to date", summary: undefined };
+  const ask = (on: boolean) => LOAD_WORDINGS["load.schedule"]?.({ ...input, on }, shown);
+  expect(ask(true)?.question).toBe("Turn on the schedule Squarespace · Keep up to date?");
+  expect(ask(true)?.details).toBeUndefined();
+  expect(ask(false)?.question).toBe("Turn off the schedule Squarespace · Keep up to date?");
+  expect(ask(false)?.details).toContain("Audits wait");
+});
+
+test("New times name the schedule once, in the question.", () => {
+  const wording = LOAD_WORDINGS["load.schedule.apply"]?.(
+    { changes: [{ load: "squarespace_load", schedule: "squarespace_refresh_schedule" }] },
+    { title: "Squarespace · Keep up to date", summary: "Before: Daily at 6:11 AM" },
+  );
+  expect(wording?.question).toBe("Change when Squarespace · Keep up to date runs?");
+  expect(wording?.effect).toStartWith("Before: Daily at 6:11 AM");
+});

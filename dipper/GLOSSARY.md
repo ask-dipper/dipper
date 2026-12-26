@@ -103,6 +103,10 @@ _Avoid_: user, member, caller
 What a person can do: viewer, editor, or developer.
 _Avoid_: using "role" for what a component needs
 
+**Fluency**:
+How technical Dipper's words are with a person in chat: not technical, good with data, technical, or data engineer. Each person picks their own. It changes words only, never what they can see or do.
+_Avoid_: skill level, expertise
+
 **Admin**:
 A flag on a person, with any role, that lets them manage people, groups, which groups see a cube, and the workspace's settings, such as its keys, AI models, and spending limits. It builds nothing: sources, loads, dbt models, cubes, and metrics take the developer role.
 _Avoid_: admin role
@@ -116,7 +120,7 @@ A named set of people that an app is shared with. Being in one of its groups is 
 _Avoid_: team, segment; "member" except as "member of a group"
 
 **Scope**:
-A kind of sensitive data, such as `pii` or `profitability`, that a person holds directly or through a group. It decides which values they see inside what they can open, and never opens an app.
+A kind of sensitive data, such as `pii` or `profitability`, that a person holds directly or through a group. It decides which values they see inside what they can open, and never opens an app. The built-in `warehouse` scope is **warehouse access**: every table, read with SQL.
 _Avoid_: attribute, permission, entitlement; using "group" for one
 
 **Visibility**:

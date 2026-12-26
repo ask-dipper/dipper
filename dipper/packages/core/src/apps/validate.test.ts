@@ -11,7 +11,7 @@ import { checkApp } from "./check.ts";
 import { validateApps } from "./validate.ts";
 import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 
-const GROUPS = ["everyone", "pii", "lake", "finance", "marketing"];
+const GROUPS = ["everyone", "pii", "warehouse", "finance", "marketing"];
 let fake: FakeCube;
 
 beforeAll(async () => {
@@ -63,7 +63,7 @@ layout:
   return repoDir;
 }
 
-const SCOPES = ["pii", "lake"];
+const SCOPES = ["pii", "warehouse"];
 
 async function problemsOf(repoDir: string, weekStart: Weekday = "monday") {
   const reports = await validateApps({
@@ -175,7 +175,7 @@ datasets:
   });
 
   it("lets an app be shared with a group when only a scope shows a member it uses", async () => {
-    fake.members.set("lake", [{ name: "orders.raw_total", kind: "measure" }]);
+    fake.members.set("warehouse", [{ name: "orders.raw_total", kind: "measure" }]);
     const scoped = await repoWith(`access: { visibility: restricted, groups: [marketing] }
 datasets:
   main: { measures: [orders.count, orders.raw_total] }`);

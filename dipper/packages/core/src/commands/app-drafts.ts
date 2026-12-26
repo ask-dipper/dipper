@@ -4,7 +4,7 @@
 import { strict } from "../strict.ts";
 import Type from "typebox";
 import { stringify } from "yaml";
-import { hasRole } from "../access/access.ts";
+import { mustMakeAnalyses } from "../apps/permissions.ts";
 import { readWorkbookDraft, discardWorkbook } from "../apps/workbook/review.ts";
 import { isWorkbookApp } from "../apps/workbook/state.ts";
 import { discardCustomDraft, isCustomApp, readCustomDraftView } from "../apps/custom/draft.ts";
@@ -180,21 +180,24 @@ function newAppText({ app: id, title, analysis }: NewApp, owner: string): string
 
 /** Starts a new app's draft, owned by the person. An id already taken is a conflict. */
 export async function createApp(context: Context, given: NewApp): Promise<void> {
-  if (given.analysis === true && !hasRole(context.person, "developer")) {
-    throw new CommandError("forbidden", "Only developers can make an analysis.");
+  if (given.analysis === true) {
+    mustMakeAnalyses(context.person);
   }
   await createAppDraft(context, given.app, newAppText(given, context.person.email));
 }
 
 export const appCreate = defineCommand({
   name: "app.create",
-  description: `Creates a dashboard in a draft, owned by the person, with no components yet. Use app.workbook.create for spreadsheets and app.custom.create for custom apps. With analysis: true it is an analysis, for developers only: its datasets are steps, which may also read the warehouse's own tables or hold Python, and which analysis.run runs. Once published, others see the rows its last run left, without its code. Only its owner and admins see it until it is shared. It isn't published until app.publish, so app.get doesn't find it until then: read it with app.draft.get, the command its result names under next. The result also links to the draft, where people review it. An id that an app or a draft already has is a conflict, never overwritten.`,
+  description: `Creates a dashboard in a draft, owned by the person, with no components yet. Use app.workbook.create for spreadsheets and app.custom.create for custom apps. With analysis: true it is an analysis, for developers, and editors with the warehouse scope: its datasets are steps, which may also read the warehouse's own tables or hold Python, and which analysis.run runs. Once published, others see the rows its last run left, without its code. Only its owner and admins see it until it is shared. It isn't published until app.publish, so app.get doesn't find it until then: read it with app.draft.get, the command its result names under next. The result also links to the draft, where people review it. An id that an app or a draft already has is a conflict, never overwritten.`,
   input: Type.Object(
     {
       app: AppId,
       title: AppTitle,
       analysis: Type.Optional(
-        Type.Boolean({ description: "True makes an analysis. Developers only." }),
+        Type.Boolean({
+          description:
+            "True makes an analysis. Developers, and editors with the warehouse scope, only.",
+        }),
       ),
     },
     strict,

@@ -30,17 +30,22 @@ function cadenceOf(fields: Fields): string | undefined {
 }
 
 /** Switching a load's schedule on or off. */
-function switchWording(input: unknown): Wording {
+function switchWording(input: unknown, shown?: WritePreview): Wording {
   const fields = fieldsOf(input);
-  const [load, schedule, on] = [fields.get("load"), fields.get("schedule"), fields.get("on")];
-  return {
-    question: `Switch ${on === true ? "on" : "off"} the schedule ${String(schedule)} of ${String(load)}?`,
-    effect:
-      on === true
-        ? "It loads new data from its next scheduled time. Pauses and exceptions still apply."
-        : "It stops starting on its own until someone switches it back on. Anything queued or running now still finishes. If this schedule corrects older data, that data can stay wrong while it is off.",
-    details: "Audits wait while the refresh is off.",
-  };
+  const named =
+    shown?.title ?? `${String(fields.get("schedule"))} of ${String(fields.get("load"))}`;
+  return fields.get("on") === true
+    ? {
+        question: `Turn on the schedule ${named}?`,
+        effect:
+          "It loads new data from its next scheduled time. Pauses and exceptions still apply.",
+      }
+    : {
+        question: `Turn off the schedule ${named}?`,
+        effect:
+          "It stops starting on its own until someone turns it back on. Anything queued or running now still finishes. If this schedule corrects older data, that data can stay wrong while it is off.",
+        details: "Audits wait while the refresh is off.",
+      };
 }
 
 function calendarWording(input: unknown, shown?: WritePreview): Wording {
@@ -50,8 +55,8 @@ function calendarWording(input: unknown, shown?: WritePreview): Wording {
     ? edits.map((edit: unknown) => String(fieldsOf(edit).get("schedule")))
     : [];
   const question = fields.has("undo")
-    ? "Undo the last reviewed schedule changes?"
-    : `Apply the reviewed changes to ${listed(names)}?`;
+    ? `Undo the last change to when ${shown?.title ?? "loads"} runs?`
+    : `Change when ${shown?.title ?? listed(names)} ${names.length === 1 ? "runs" : "run"}?`;
   return {
     question,
     effect: [shown?.summary, "Anything queued or running now still finishes."]
@@ -73,11 +78,11 @@ function spanInWords(from: unknown, to: unknown): string {
 }
 
 /** Loading a load's past days, which takes run slots for as long as it runs. */
-function historyWording(input: unknown): Wording {
+function historyWording(input: unknown, shown?: WritePreview): Wording {
   const fields = fieldsOf(input);
   const reload = fields.get("reload") === true;
   return {
-    question: `Load the history of ${String(fields.get("load"))} ${spanInWords(fields.get("from"), fields.get("to"))}?`,
+    question: `Load the history of ${shown?.title ?? String(fields.get("load"))} ${spanInWords(fields.get("from"), fields.get("to"))}?`,
     effect: `${reload ? "Days already loaded are loaded again." : "Days already loaded are skipped."} The normal schedule waits until this finishes. You can stop it partway and keep the days loaded so far.`,
     details: "Dagster loads a few days in each run, and the runs wait their turn.",
   };

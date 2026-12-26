@@ -307,7 +307,7 @@ function warn(plan: Planned): string[] {
   const { load, schedule, to } = plan;
   const warnings: string[] = [];
   if (!schedule.on) {
-    warnings.push("This schedule stays off. Turning it on is a separate step.");
+    warnings.push("This schedule is off, and changing its times doesn’t turn it on.");
   }
   if (to.calendar.after) {
     warnings.push(

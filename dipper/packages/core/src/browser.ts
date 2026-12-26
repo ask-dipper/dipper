@@ -209,10 +209,13 @@ export { assignSlots } from "./theme/slots.ts";
 export { ThemeResult } from "./theme/result.ts";
 export {
   ConnectionInfo,
+  Fluency,
+  FluencyChoice,
   NAME_LIMIT,
   NamedPerson,
   RevokedAccess,
   SessionInfo,
+  Whoami,
 } from "./access/accounts.ts";
 export { NewToken, RevokedToken, TokenDays, TokenInfo } from "./access/tokens.ts";
 export {

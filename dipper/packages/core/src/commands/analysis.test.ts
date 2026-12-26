@@ -86,8 +86,10 @@ beforeEach(async () => {
 });
 
 describe("making an analysis", () => {
-  it("is for developers, and nobody else opens its draft", async () => {
-    expect(await create(EDITOR)).toMatchObject(refused(/Only developers/));
+  it("is for people who read the warehouse, and nobody else opens its draft", async () => {
+    expect(await create(EDITOR)).toMatchObject(
+      refused(/takes the developer role, or the warehouse scope/),
+    );
     expect(await create()).toMatchObject({ ok: true, result: { app: { analysis: true } } });
     // Maya is an admin, who sees every other app, but not a developer.
     expect(await call("app.draft.get", { app: APP }, {}, "maya@acme.com")).toMatchObject({

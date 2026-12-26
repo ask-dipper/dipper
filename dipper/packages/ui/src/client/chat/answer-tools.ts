@@ -37,7 +37,7 @@ export interface AnswerTools {
   readonly addToApp?: AddToApp | undefined;
   /** Whether the person may write skills, and so save an answer's steps as one. */
   readonly writesSkills?: boolean | undefined;
-  /** Whether the person can make an analysis, which only developers can. */
+  /** Whether the person can make an analysis, which takes reading the warehouse. */
   readonly makesAnalyses?: boolean | undefined;
 }
 

@@ -13,7 +13,10 @@ import {
   CalendarPreview,
   type CalendarRequest,
   ConnectionInfo,
+  type Fluency,
+  FluencyChoice,
   NamedPerson,
+  Whoami,
   RevokedAccess,
   SessionInfo,
   CheckResult,
@@ -475,6 +478,11 @@ function accountCommands(run: Run) {
     /** Changes the person's own name. */
     updateName: async (name: string): Promise<void> => {
       await run("person.name.set", { name }, NamedPerson);
+    },
+    /** How technical Dipper's words are with the person in chat. */
+    fluency: async (): Promise<Fluency> => (await run("whoami", {}, Whoami)).fluency,
+    setFluency: async (fluency: Fluency): Promise<void> => {
+      await run("person.fluency.set", { fluency }, FluencyChoice);
     },
   };
 }

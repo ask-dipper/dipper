@@ -17,6 +17,31 @@ import { ranCommand, toolResult, type Call } from "../command-runtime/run.ts";
 import { QUERY, RUN_COMMAND, TYPED_COMMANDS, toolName } from "../content/command-names.ts";
 
 /**
+ * Runs the command, and answers for one that broke instead of refusing: the raw error alone names
+ * neither the command nor whose fault it is. The host logs the error. A stopped run still throws.
+ */
+async function ranOrBroke(
+  runtime: Runtime,
+  call: Call,
+  context: PiContext,
+): ReturnType<typeof ranCommand> {
+  try {
+    return await ranCommand(runtime, call);
+  } catch (error) {
+    if (context.abortSignal?.aborted === true) {
+      throw error;
+    }
+    runtime.report(error);
+    const said = error instanceof Error ? error.message : String(error);
+    const envelope = failure(
+      "upstream",
+      `Dipper itself broke while running ${call.name}. It didn't refuse the input, so don't guess at changes to it. If the command changes something, check whether it did before you run it again. The error, for whoever fixes Dipper: ${said}`,
+    );
+    return { envelope, result: toolResult(envelope) };
+  }
+}
+
+/**
  * Runs the command as the call, and names the call's step in the run's trace by the command, with
  * whether it worked. A name that isn't a command's is the AI model's own text, so it isn't kept.
  */
@@ -27,7 +52,7 @@ async function traced(
 ): Promise<ToolExecutionResult> {
   const known = commandDefinition(call.name) !== undefined;
   context.telemetry.setAttributes({ "dipper.command": known ? call.name : "unknown command" });
-  const { envelope, result } = await ranCommand(runtime, call);
+  const { envelope, result } = await ranOrBroke(runtime, call, context);
   context.telemetry.setAttributes({
     "dipper.ok": envelope.ok,
     ...(envelope.ok ? {} : { "dipper.error_code": envelope.error.code }),

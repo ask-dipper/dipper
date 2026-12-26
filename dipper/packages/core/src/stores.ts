@@ -1,5 +1,6 @@
 // Opens the stores a surface hands to commands: in the stack's Postgres, or in memory where there
 // is no database.
+import { memoryFluency, sqlFluency } from "./access/fluency.ts";
 import { sqlInbox } from "./inbox/sql.ts";
 import { memoryInbox } from "./inbox/store.ts";
 import { sqlAlerts } from "./alerts/sql.ts";
@@ -74,6 +75,7 @@ export function memoryStores(report: Report): OpenStores {
       routines: memoryRoutines(),
       passes: memoryPasses(),
       work: memoryWork(),
+      fluency: memoryFluency(),
       mcpChoices: memoryMcpChoices(),
       outsideChanges: memoryChanges(),
       keychain: memoryKeychain(),
@@ -137,6 +139,7 @@ async function sqlStores(
       routines: sqlRoutines(sql),
       passes: sqlPasses(sql),
       work: sqlWork(sql),
+      fluency: sqlFluency(sql),
       mcpChoices: sqlMcpChoices(sql),
       outsideChanges: sqlChanges(sql),
       keychain: sqlKeychain(sql),
