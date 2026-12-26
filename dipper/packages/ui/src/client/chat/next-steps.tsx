@@ -4,7 +4,7 @@
 // is a rule on the conversation and the person's role, never an AI model's choice.
 import { BellIcon, NotebookPenIcon, RepeatIcon, SparklesIcon, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import type { Row } from "./rows.ts";
+import { newestReplyStart, type Row } from "./rows.ts";
 
 export interface NextStep {
   readonly label: string;
@@ -49,7 +49,7 @@ interface For {
 
 /**
  * The next steps under the newest reply: none until it has ended with the agent's words, and none
- * unless it showed a chart, a table, or a number since the person last wrote.
+ * unless that reply showed a chart, a table, or a number.
  */
 export function nextStepsOf(
   rows: readonly Row[],
@@ -59,8 +59,7 @@ export function nextStepsOf(
   if (running || last?.kind !== "answer" || last.streaming) {
     return [];
   }
-  const asked = rows.findLastIndex(({ kind }) => kind === "person");
-  if (!rows.slice(asked + 1).some(({ kind }) => kind === "shown")) {
+  if (!rows.slice(newestReplyStart(rows)).some(({ kind }) => kind === "shown")) {
     return [];
   }
   return [ALERT, REPEAT, ...(makesAnalyses ? [KEEP] : []), ...(writesSkills ? [SAVE] : [])];
