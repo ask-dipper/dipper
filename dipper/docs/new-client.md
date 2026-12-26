@@ -68,21 +68,32 @@ sign in again, and an admin enters the AI and source keys again.
 
 ### Update a client
 
-1. Read both changelogs from the versions it runs to the new ones, and note any upgrade step.
-2. Run `sudo systemctl start <client>-backup`.
-3. As the client's account, set `DIPPER_VERSION` in its repo's `dipper.env` and `TOOLKIT_VERSION` in
-   `toolkit.env`, and commit them.
-4. Pull the latest `main` in your checkout and run `sudo pnpm dipper host setup <client>`. It builds what the new
-   versions need, restarts the client, and ends with the doctor.
+`<client>-update.timer` moves the client to the latest stable releases of Dipper and Dipper Connectors at
+3:30 AM. When there is something new, it backs the client up, builds and checks the new versions, waits up to two hours
+for running loads, restarts, and puts the old versions back if the new ones don't come up.
 
-To restart it with no change, run `sudo systemctl start <client>-restart`.
+A release that needs more than a restart waits for you, and `host doctor` says so. Read the releases
+the log names, do their steps, and name the newest of each:
+
+```sh
+journalctl -u <client>-update
+sudo pnpm dipper host update <client> --reviewed 0.13.0
+```
+
+Leave out `--reviewed` to update now instead of tonight. A client that pins `nightly` moves to stable once a
+release has everything its nightly does. To hold a client where it is, run
+`sudo systemctl disable --now <client>-update.timer`.
+
+After changing the machine's setup itself, pull the latest `main` in your checkout and run
+`sudo pnpm dipper host setup <client>`, which also restarts it. To restart it with no change, run
+`sudo systemctl start <client>-restart`.
 
 ### Remove a client
 
 Copy its backups and repo somewhere else first. Nothing here can be undone, and setup never does it for you.
 
 1. Remove its DNS record and tunnel. On Tailscale, `sudo tailscale serve --https=<port> off`.
-2. Stop and disable `<client>-backup.timer`, `<client>-private.service` and `<client>-credentials.service`. Run
+2. Stop and disable `<client>-update.timer`, `<client>-backup.timer`, `<client>-private.service` and `<client>-credentials.service`. Run
    `sudo loginctl disable-linger <client>` and stop its `user@<uid>.service`, which stops its web app.
 3. Remove the containers, volumes and networks of its two Compose projects, `dipper-<client>` and `analytics-<client>`.
    List them first by their `com.docker.compose.project` label. Then remove the images named after it.

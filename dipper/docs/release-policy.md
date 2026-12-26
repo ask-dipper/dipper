@@ -171,7 +171,11 @@ which answers anyone with the release, or run `pnpm dipper --version` in its rel
 
 Before changing both pins, follow the [client upgrade checklist](new-client.md#upgrade-an-existing-client).
 
-To upgrade Dipper for a client:
+`pnpm dipper host update <client>` does the steps below for both parts, and stops at a release that needs
+steps until someone names it with `--reviewed`. It reads that from the first line of the release's notes,
+which its tag also holds. A client made by `host setup` [runs it each night](new-client.md#update-a-client).
+
+To upgrade Dipper for a client by hand:
 
 1. Read the GitHub releases from the client's version up to the new one, or `CHANGELOG.md`, and
    do each upgrade step, most of all the "Breaking:" ones. A release marked "restart only" has

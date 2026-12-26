@@ -62,6 +62,15 @@ const VERBS: ReadonlyMap<string, Verb> = new Map<string, Verb>([
     },
   ],
   [
+    "update",
+    {
+      usage: "update <client> [--reviewed <version>]...",
+      about:
+        "Move a client to the latest stable releases, or say which ones ask for a step first. Goes back if they fail.",
+      run: ["node", "scripts/host-update/main.ts"],
+    },
+  ],
+  [
     "stack",
     {
       usage: "stack [--client <client>]",

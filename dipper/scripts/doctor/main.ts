@@ -12,7 +12,7 @@ import { thisMachine } from "../host-setup/machine.ts";
 import { runDoctor } from "../host-setup/setup.ts";
 import { dagsterFindings, jobsStart, type Clock } from "./dagster.ts";
 import { problem, type Finding } from "./finding.ts";
-import { backup, containers, dagsterUrl, disk, runHere } from "./machine.ts";
+import { backup, containers, dagsterUrl, disk, runHere, updates } from "./machine.ts";
 import { webFindings } from "./web.ts";
 
 const clock: Clock = {
@@ -78,6 +78,7 @@ const findings: readonly Finding[] = jobsOnly
         : []),
       await looked("the disk", disk(runHere)),
       await looked("the backup", backup(runHere, name)),
+      await looked("updates", updates(runHere, name)),
     ];
 const MARKS = { ok: "ok     ", problem: "PROBLEM", missing: "missing", unsure: "unsure " } as const;
 for (const { level, text } of findings) {

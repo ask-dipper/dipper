@@ -28,8 +28,14 @@ export interface Machine {
   readonly say: (text: string) => void;
 }
 
-const failure = (program: string, code: number | null, said: string): Error =>
-  new Error(`${program} failed (${String(code)})${said === "" ? "." : `: ${said}`}`);
+/** A program that ended with something other than 0. */
+export class Failure extends Error {
+  readonly code: number | null;
+  constructor(program: string, code: number | null, said: string) {
+    super(`${program} failed (${String(code)})${said === "" ? "." : `: ${said}`}`);
+    this.code = code;
+  }
+}
 
 /** What a program has printed so far, or nothing when the terminal shows it. */
 function textOf(stream: Readable | null): () => string {
@@ -73,7 +79,7 @@ async function run(
   child.stdin?.end(input);
   const code = await (apart ? endOfApart(child) : endOf(child));
   if (code !== 0) {
-    throw failure(program, code, err());
+    throw new Failure(program, code, err());
   }
   return out();
 }

@@ -63,15 +63,30 @@ export async function disk(run: Run): Promise<Finding> {
     : problem(`The disk has ${String(free)} GB free. An update needs ${String(LEAST_FREE_GB)} GB.`);
 }
 
-/** Whether the backup `dipper host setup` turns on is there, and worked when it last ran. */
-export async function backup(run: Run, client: string): Promise<Finding> {
+/** What systemd says of a nightly job's timer and its last run. */
+async function nightly(run: Run, job: string) {
   const names = ["LoadState", "ActiveState", "Result", "ExecMainExitTimestamp"];
   const show = async (unit: string): Promise<readonly string[]> =>
     lines(await run("systemctl", "show", `--property=${names.join(",")}`, unit).catch(() => ""));
-  const [timer, service] = await Promise.all([
-    show(`${client}-backup.timer`),
-    show(`${client}-backup.service`),
-  ]);
+  const [timer, service] = await Promise.all([show(`${job}.timer`), show(`${job}.service`)]);
+  return { timer, service };
+}
+
+/** Whether the nightly update is there, and isn't stuck on a release a person has to read. */
+export async function updates(run: Run, client: string): Promise<Finding> {
+  const { timer, service } = await nightly(run, `${client}-update`);
+  if (!timer.includes("ActiveState=active")) {
+    return missing(`No ${client}-update.timer runs here. Update this client by hand.`);
+  }
+  // systemd calls a night with nothing new a result of its own.
+  return service.some((line) => /^Result=(?:success|exec-condition)$/u.test(line))
+    ? ok("The nightly update isn't waiting for anyone.")
+    : problem(`The last update stopped. journalctl -u ${client}-update says what it needs.`);
+}
+
+/** Whether the backup `dipper host setup` turns on is there, and worked when it last ran. */
+export async function backup(run: Run, client: string): Promise<Finding> {
+  const { timer, service } = await nightly(run, `${client}-backup`);
   if (!timer.includes("ActiveState=active")) {
     return missing(`No ${client}-backup.timer runs here. Check that something else backs it up.`);
   }
