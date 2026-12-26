@@ -14,9 +14,9 @@ import pytest
 import requests
 from dlt.pipeline.exceptions import PipelineStepFailed
 
+from analytics_ingestion.kit.http import MINUTE_BACKOFF
 from analytics_ingestion.kit.windowed import load
 from analytics_ingestion.squarespace.source import (
-    BACKOFF_SECONDS,
     PAYMENT_STATES,
     SPECS,
     SQUARESPACE,
@@ -526,7 +526,7 @@ def test_retries_outlast_the_minute_a_rate_limited_key_waits(
 
     def sleep(seconds: float) -> None:
         # dlt's own polling sleeps for less than a retry waits.
-        if seconds < BACKOFF_SECONDS:
+        if seconds < MINUTE_BACKOFF:
             real_sleep(seconds)
         else:
             waits.append(seconds)
