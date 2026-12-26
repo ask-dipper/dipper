@@ -1,7 +1,7 @@
 import type { App, Workbook, OutputInfo } from "@dipper/contracts";
 import type { Context } from "../../command.ts";
 import { stale, storeOf } from "../../drafts/store.ts";
-import { publishedDraft } from "../drafts/draft.ts";
+import { publishedDraft } from "../drafts/publication.ts";
 import type { DraftBody } from "../drafts/schema.ts";
 import { CommandError } from "../../errors.ts";
 import { openApp } from "../files.ts";

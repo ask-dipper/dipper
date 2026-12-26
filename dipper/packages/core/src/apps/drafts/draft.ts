@@ -1,6 +1,4 @@
-// Deep App Draft module (concept/edit-lifecycle.md#app-drafts): creating, opening, viewing,
-// editing, publishing, listing, summarizing, and rewriting shared app drafts. Repo write locking
-// and post-publish self-healing (wasSent/unlessSent) are completely internal to this module.
+// Shared dashboard drafts and app draft summaries (concept/edit-lifecycle.md#app-drafts).
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import Type from "typebox";
@@ -25,7 +23,7 @@ import { withWriteLock } from "../../repo/lock.ts";
 import { customCards, replayCode, sameCode, usedCode, type CodeFiles } from "../components/code.ts";
 import { drawProblems } from "../components/draw.ts";
 import { publishedCode, visibleCode } from "../components/shared.ts";
-import { codeHash, readCode } from "../components/files.ts";
+import { readCode } from "../components/files.ts";
 import { cardsWithoutCode, codeProblems, missingCode } from "../components/review.ts";
 import { rowsToPublish } from "../analysis/kept.ts";
 import { appFile, findApp, folderProblems, openApp } from "../files.ts";
@@ -68,6 +66,13 @@ import {
   type DraftView,
 } from "./schema.ts";
 import { hashOf } from "../../drafts/text-edit.ts";
+import {
+  publishedDraft,
+  publishMarker,
+  releaseDraft,
+  withDraftRecovery,
+  type DraftOpenOptions,
+} from "./publication.ts";
 
 type StoredDraft = Stored<DraftBody>;
 
@@ -133,65 +138,6 @@ function written(version: number | undefined, id: string): number {
   return version;
 }
 
-/**
- * Whether a publish that committed left this draft behind: the published file is the one that
- * publish wrote, and the draft still holds exactly the changes it sent.
- */
-function wasSent(draft: DraftBody | undefined, text: string | undefined, code: CodeFiles): boolean {
-  const sent = draft?.sent;
-  if (draft === undefined || sent === undefined || text === undefined) {
-    return false;
-  }
-  return (
-    sent.hash === hashOf(text) &&
-    (sent.code === undefined || sent.code === codeHash(code)) &&
-    sent.entries.length === draft.entries.length &&
-    draft.entries.every((entry) => sent.entries.includes(entry.id))
-  );
-}
-
-/**
- * Deletes a draft that a prior publish committed but couldn't clear. Caller holds the write lock.
- */
-async function unlessSent(
-  store: AppDraftStore,
-  id: string,
-  stored: StoredDraft,
-  text: string | undefined,
-  code: CodeFiles,
-): Promise<StoredDraft> {
-  if (!wasSent(stored.draft, text, code)) {
-    return stored;
-  }
-  const version = written(await store.update(id, stored.version, null), id);
-  return { version, draft: undefined };
-}
-
-/** As with dashboards, a committed workbook may have been interrupted before cleanup.
- * Only acquire the repo lock on this exceptional path, then read both sides again. */
-export async function publishedDraft(
-  context: Context,
-  id: string,
-): Promise<StoredDraft | undefined> {
-  const store = context.drafts;
-  const stored = await store?.get(id);
-  if (!store || !stored?.draft?.sent) {
-    return stored;
-  }
-  return withWriteLock(
-    context.repoDir,
-    async () =>
-      unlessSent(
-        store,
-        id,
-        await store.get(id),
-        await publishedText(context.repoDir, id),
-        await readCode(context.repoDir, id),
-      ),
-    { signal: context.signal },
-  );
-}
-
 /** The app a never-published draft makes, as its owner set it when they created it. */
 function newApp(draft: DraftBody | undefined, context: Context): App | undefined {
   if (draft?.base.hash !== null) {
@@ -200,11 +146,10 @@ function newApp(draft: DraftBody | undefined, context: Context): App | undefined
   return appIn(formatted(draft.base.text), context.weekStart);
 }
 
-async function openedAs(
+async function readAppDraft(
   context: Context,
   id: string,
   change: boolean,
-  held: boolean,
 ): Promise<OpenedAppDraft> {
   const stored = await draftsOf(context).get(id);
   const text = await publishedText(context.repoDir, id);
@@ -225,7 +170,7 @@ async function openedAs(
     text,
     code,
     shared: await visibleCode(context),
-    stored: held ? await unlessSent(draftsOf(context), id, stored, text, code) : stored,
+    stored,
   };
 }
 
@@ -238,15 +183,9 @@ async function openedAs(
 export async function openAppDraft(
   context: Context,
   id: string,
-  { change }: { readonly change: boolean },
+  { change, held }: DraftOpenOptions,
 ): Promise<OpenedAppDraft> {
-  const opened = await openedAs(context, id, change, false);
-  if (!wasSent(opened.stored.draft, opened.text, opened.code)) {
-    return opened;
-  }
-  return withWriteLock(context.repoDir, async () => openedAs(context, id, change, true), {
-    signal: context.signal,
-  });
+  return withDraftRecovery(context, id, async () => readAppDraft(context, id, change), held);
 }
 
 function draftIn(opened: OpenedAppDraft): DraftBody {
@@ -473,8 +412,8 @@ export async function changeAppDraft(
 ): Promise<number> {
   return withWriteLock(
     context.repoDir,
-    async () => {
-      const opened = await openedAs(context, id, true, true);
+    async (held) => {
+      const opened = await openAppDraft(context, id, { change: true, held });
       mustBeAt(id, opened.stored, expected, { action: "edit", readWith: "app.draft.get" });
       const draft = current(context, opened, id);
       if (draft === undefined) {
@@ -608,22 +547,6 @@ function publishChanges(
   return [...own, ...code];
 }
 
-async function releaseDraft(
-  store: AppDraftStore,
-  id: string,
-  version: number,
-): Promise<string | undefined> {
-  try {
-    written(await store.update(id, version, null), id);
-  } catch (error) {
-    if (!(error instanceof Error)) {
-      throw error;
-    }
-    return `Published, but the draft remains: ${error.message}`;
-  }
-  return undefined;
-}
-
 /** The draft or the published file moved on while a publish was being checked. */
 export function publishConflict(id: string): CommandError {
   return new CommandError(
@@ -694,8 +617,8 @@ export async function publishAppDraft(
   );
   return withWriteLock(
     context.repoDir,
-    async ({ gitRoot }) => {
-      const opened = await openedAs(context, id, true, true);
+    async (held) => {
+      const opened = await openAppDraft(context, id, { change: true, held });
       if (
         !isVersion(opened.stored, checked.stored.version) ||
         opened.text !== checked.text ||
@@ -705,17 +628,13 @@ export async function publishAppDraft(
       }
       const store = draftsOf(context);
       const changes = publishChanges(id, text, files, opened);
-      const sent = {
-        hash: hashOf(text),
-        entries: draft.entries.map((entry) => entry.id),
-        ...(sameCode(files, opened.code) ? {} : { code: codeHash(files) }),
-      };
+      const sent = publishMarker(draft, text, sameCode(files, opened.code) ? undefined : files);
       const marked = written(await store.update(id, opened.stored.version, { ...draft, sent }), id);
       if (changes.length > 0) {
-        await applyRepoChanges(context, changes, message, gitRoot, false);
+        await applyRepoChanges(context, changes, message, held.gitRoot, false);
       }
       await publishRows?.();
-      const warning = await releaseDraft(store, id, marked);
+      const warning = await releaseDraft(context, draft, marked);
       return warning === undefined ? { app, message } : { app, message, warning };
     },
     { signal: context.signal },
@@ -743,8 +662,8 @@ export async function draftInfo(context: Context, app: App): Promise<DraftInfo |
   if (context.drafts === undefined || !canEdit(app, context.person)) {
     return undefined;
   }
-  const { version, draft } = await context.drafts.get(app.id);
-  return draft === undefined ? undefined : infoOf({ ...draft, version });
+  const stored = await publishedDraft(context, app.id);
+  return stored?.draft ? infoOf({ ...stored.draft, version: stored.version }) : undefined;
 }
 
 function editableApp(context: Context, draft: Pick<Draft, "base">): App | undefined {
