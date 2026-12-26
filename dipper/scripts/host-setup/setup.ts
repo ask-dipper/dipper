@@ -450,6 +450,8 @@ export async function setUp(
   await makeCheckout(machine, { client, account, commit });
   step("The client's repo");
   const pins = await makeRepo(machine, choices, account);
+  // The repo may pin an earlier release than this one, as a restored or moved client's does.
+  await fetchTag(account, checkout, `v${pins.dipper}`);
   step(`Dipper Connectors ${pins.connectors}'s images`);
   const tag = `connectors-v${pins.connectors}`;
   await fetchTag(account, checkout, tag);
