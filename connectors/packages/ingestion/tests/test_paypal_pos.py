@@ -4,6 +4,7 @@ happened, signed in with a token it trades the API key for."""
 import json
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from io import BytesIO
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -85,7 +86,7 @@ class FakePayPalPos:
             response.status_code = 200
             response.request = request
             response.url = request.url or ""
-            response._content = json.dumps(self.answer(request)).encode()  # pyright: ignore[reportPrivateUsage]  # requests has no public setter for a response body.
+            response.raw = BytesIO(json.dumps(self.answer(request)).encode())
             return response
 
         monkeypatch.setattr(HTTPAdapter, "send", send)
