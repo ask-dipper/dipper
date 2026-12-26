@@ -4,6 +4,7 @@
 import type { Question } from "../browser.ts";
 import { ALLOW } from "../conversations/permission-choices.ts";
 import { fieldsOf } from "@dipper/core";
+import type { WritePreview } from "../runtime.ts";
 
 /** What Dipper asks before a call. The exact call is added to every question's details. */
 export interface Wording {
@@ -20,10 +21,10 @@ export interface Wording {
 }
 
 /**
- * A command's own wording, given its input once the command's input schema accepted it, or
- * undefined to fall back to the plain write question.
+ * A command's own wording, given its input once the command's input schema accepted it and what
+ * Dipper looked up about it, or undefined to fall back to the plain write question.
  */
-export type Worded = (input: unknown) => Wording | undefined;
+export type Worded = (input: unknown, shown?: WritePreview) => Wording | undefined;
 
 /** A call's input, by field. */
 export type Fields = ReadonlyMap<string, unknown>;

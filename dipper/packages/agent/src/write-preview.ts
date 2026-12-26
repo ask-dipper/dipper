@@ -5,13 +5,14 @@ import {
   draftPublishApproval,
   draftsIn,
   findApp,
+  listed,
   workbookEditState,
   removeSummary,
   runCommand,
   type Context,
   fieldsOf,
 } from "@dipper/core";
-import { CalendarPreview, WorkbookOps } from "@dipper/core/browser";
+import { CalendarPreview, LoadList, WorkbookOps } from "@dipper/core/browser";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { workbookSummary } from "./hooks/workbook-wording.ts";
@@ -45,6 +46,11 @@ async function appNames(
 
 const Named = Type.Object({ name: Type.String({ minLength: 1 }) });
 
+/** What the person calls an alert, a routine or a load that the input names. */
+async function nameOf(as: Context, name: string, input: unknown): Promise<string | undefined> {
+  return name.startsWith("load.") ? loadNamed(as, name, input) : nameById(as, name, input);
+}
+
 /** What the person calls an alert or a routine that the input names by its ID. */
 async function nameById(as: Context, name: string, input: unknown): Promise<string | undefined> {
   const id = fieldsOf(input).get("id");
@@ -56,8 +62,29 @@ async function nameById(as: Context, name: string, input: unknown): Promise<stri
   return reply.ok && Value.Check(Named, reply.result) ? reply.result.name : undefined;
 }
 
+/** What the person calls the load a call names, with its schedule when the call switches one. */
+async function loadNamed(as: Context, name: string, input: unknown): Promise<string | undefined> {
+  const fields = fieldsOf(input);
+  if (!fields.has("load")) {
+    return undefined;
+  }
+  const reply = await runCommand("load.list", {}, as);
+  if (!reply.ok || !Value.Check(LoadList, reply.result)) {
+    return undefined;
+  }
+  const load = reply.result.loads.find((each) => each.name === fields.get("load"));
+  if (load === undefined || name !== "load.schedule") {
+    return load?.title;
+  }
+  const schedule = load.schedules.find((each) => each.name === fields.get("schedule"));
+  return schedule === undefined ? undefined : `${load.title} · ${schedule.title}`;
+}
+
 /** Rebuild the proposal for the person. Never rely on the model to quote the preview. */
-async function scheduleSummary(as: Context, input: unknown): Promise<string | undefined> {
+async function schedulesShown(
+  as: Context,
+  input: unknown,
+): Promise<Pick<WritePreview, "summary"> & Partial<Pick<WritePreview, "title">>> {
   const { version, ...request } = Object.fromEntries(fieldsOf(input));
   const reply = await runCommand("load.schedule.preview", request, as);
   if (
@@ -65,12 +92,14 @@ async function scheduleSummary(as: Context, input: unknown): Promise<string | un
     !Value.Check(CalendarPreview, reply.result) ||
     reply.result.version !== version
   ) {
-    return undefined;
+    return { summary: undefined };
   }
-  return reply.result.changes
+  const { changes } = reply.result;
+  // The question names the schedules. Only several need telling apart below it.
+  const summary = changes
     .map(({ title, before, after, zone, next, warnings }) =>
       [
-        title,
+        ...(changes.length === 1 ? [] : [title]),
         `Before: ${before}`,
         `After: ${after}`,
         ...(next.length ? [`Next in ${zone}: ${next.join("; ")}.`] : []),
@@ -78,6 +107,7 @@ async function scheduleSummary(as: Context, input: unknown): Promise<string | un
       ].join("\n"),
     )
     .join("\n\n");
+  return { title: listed(changes.map(({ title }) => title)), summary };
 }
 
 /**
@@ -89,9 +119,9 @@ async function publishSummary(
   as: Context,
   name: string,
   input: unknown,
-): Promise<Pick<WritePreview, "summary" | "details">> {
+): Promise<Pick<WritePreview, "summary" | "details"> & Partial<Pick<WritePreview, "title">>> {
   if (name === "load.schedule.apply") {
-    return { summary: await scheduleSummary(as, input) };
+    return schedulesShown(as, input);
   }
   if (name === "ai.models.set") {
     // The model the server was started with, which answers whatever is chosen.
@@ -165,7 +195,7 @@ export async function writePreview(
     return mcpPreview(as, name, input);
   }
   const refusal = await connectionRefusal(as, name, Object.fromEntries(fieldsOf(input)));
-  const named = await nameById(as, name, input);
+  const named = await nameOf(as, name, input);
   return {
     ...(named === undefined ? await appNames(as, input) : { title: named }),
     ...(refusal === undefined ? {} : { refusal }),
