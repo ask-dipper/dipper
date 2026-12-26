@@ -1,7 +1,7 @@
 // The Metrics page, drawn from Acme's made-up metrics and terms through a fake API
 // (stories/sample.ts).
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { userEvent, within } from "storybook/test";
+import { expect, userEvent, within } from "storybook/test";
 import { failing, never } from "../../../../test/client/fake-api.ts";
 import { atAddress } from "../../../../stories/address.ts";
 import { sampleApi } from "../../../../stories/sample.ts";
@@ -62,7 +62,10 @@ export const MayEditWording: Story = {
 /** A developer's view with two drafts in Orders: a new metric, and a change to Orders. */
 const withDrafts = sampleApi({
   listMetrics: async () =>
-    Promise.resolve({ ...ACME_METRICS, can: { ...ACME_METRICS.can, addMetric: true } }),
+    Promise.resolve({
+      ...ACME_METRICS,
+      can: { ...ACME_METRICS.can, addMetric: true, draftMetric: true },
+    }),
   listKeptDrafts: async () => Promise.resolve([BIG_ORDERS_DRAFT, ORDERS_COUNT_DRAFT]),
   previewMetricDraft: async (name) =>
     Promise.resolve(name === "orders.count" ? ORDERS_COUNT_PREVIEW : BIG_ORDERS_PREVIEW),
@@ -84,6 +87,24 @@ export const DraftOpened: Story = {
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     await userEvent.click(await page.findByRole("button", { name: /Big orders.*Draft/ }));
+  },
+};
+
+/** The same draft for an editor with the warehouse scope, who leaves publishing to a developer. */
+export const OwnDraftOpened: Story = {
+  args: {
+    api: sampleApi({
+      listMetrics: async () =>
+        Promise.resolve({ ...ACME_METRICS, can: { ...ACME_METRICS.can, draftMetric: true } }),
+      listKeptDrafts: async () => Promise.resolve([BIG_ORDERS_DRAFT]),
+      previewMetricDraft: async () => Promise.resolve(BIG_ORDERS_PREVIEW),
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await userEvent.click(await page.findByRole("button", { name: /Big orders.*Draft/ }));
+    await page.findByText("A developer publishes it from this page.");
+    await expect(page.queryByRole("button", { name: "Publish" })).toBeNull();
   },
 };
 

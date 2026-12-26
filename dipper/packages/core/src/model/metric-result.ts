@@ -115,7 +115,11 @@ export const MetricList = Type.Object({
     }),
     addMetric: Type.Boolean({
       description:
-        "Whether the person may add a metric or a cube, with metric.draft and cube.draft.",
+        "Whether the person may add a metric or a cube: draft one, then publish it with draft.publish.",
+    }),
+    draftMetric: Type.Boolean({
+      description:
+        "Whether the person may draft a metric with metric.draft. A developer publishes it for someone who may only draft.",
     }),
   }),
 });

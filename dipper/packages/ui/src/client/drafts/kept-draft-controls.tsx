@@ -74,8 +74,11 @@ interface KeptDraftActionsProps {
   readonly api: KeptDraftActionsApi;
   readonly notify: (text: string) => void;
   readonly discard: DiscardAction;
-  /** Unset until the draft is ready to publish; Publish stays disabled until then. */
-  readonly publish: PublishAction | undefined;
+  /**
+   * Unset until the draft is ready to publish; Publish stays disabled until then. "developer" for
+   * someone who can't publish the kind, who reads who does in its place.
+   */
+  readonly publish: PublishAction | "developer" | undefined;
   readonly size?: "sm" | "default";
   readonly className?: string;
 }
@@ -87,7 +90,7 @@ export function KeptDraftActions(props: KeptDraftActionsProps): ReactNode {
   const { discard, publish, size = "sm", className } = props;
   const [asking, setAsking] = useState<Asking>();
   return (
-    <div className={cn("flex gap-2", className)}>
+    <div className={cn("flex items-center gap-2", className)}>
       <Button
         type="button"
         variant={discard.variant ?? "outline"}
@@ -98,18 +101,22 @@ export function KeptDraftActions(props: KeptDraftActionsProps): ReactNode {
       >
         Discard
       </Button>
-      <Button
-        type="button"
-        size={size}
-        disabled={publish === undefined}
-        onClick={() => {
-          if (publish !== undefined) {
-            setAsking({ action: "publish", snapshot: publish });
-          }
-        }}
-      >
-        Publish
-      </Button>
+      {publish === "developer" ? (
+        <p className="text-label text-fg-2">A developer publishes it from this page.</p>
+      ) : (
+        <Button
+          type="button"
+          size={size}
+          disabled={publish === undefined}
+          onClick={() => {
+            if (publish !== undefined) {
+              setAsking({ action: "publish", snapshot: publish });
+            }
+          }}
+        >
+          Publish
+        </Button>
+      )}
       {asking === undefined ? null : (
         <Asked
           {...props}

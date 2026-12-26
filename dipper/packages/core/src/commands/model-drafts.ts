@@ -8,7 +8,8 @@ import { DraftRef } from "../metrics/draft-deps.ts";
 import { plannedOf, publishDraft, type Publishing } from "../metrics/publish.ts";
 import { compileDraftAhead } from "../model/cube-draft.ts";
 import { MEMBER_NAME } from "../model/names.ts";
-import { FOR_AUTHORS } from "./roles.ts";
+import { CommandError } from "../errors.ts";
+import { FOR_AUTHORS, FOR_WAREHOUSE_READERS } from "./roles.ts";
 
 /** A drafted metric's or segment's name in queries, which its draft is kept by. */
 const nameOf = (noun: string) =>
@@ -60,7 +61,7 @@ interface Definition {
 /** What a metric's, a segment's, or a dimension's draft brings to the commands they share. */
 interface Kind<D extends Definition, I extends TSchema> extends Pick<
   Kept<D>,
-  "approval" | "Named" | "Kept" | "batchable" | "unpreviewed"
+  "approval" | "Named" | "Kept" | "batchable" | "unpreviewed" | "drafters" | "sees"
 > {
   /** What draft.preview runs, for a kind that has a preview. */
   readonly preview?: DraftStep;
@@ -77,9 +78,12 @@ interface Kind<D extends Definition, I extends TSchema> extends Pick<
 
 /** The kind's draft command, which checks a definition and saves it. */
 function draftCommand<D extends Definition, I extends TSchema>(
-  kind: Pick<Kind<D, I>, "drafting" | "written" | "publishing" | "Drafted" | "drafted">,
+  kind: Pick<
+    Kind<D, I>,
+    "drafting" | "written" | "publishing" | "Drafted" | "drafted" | "drafters"
+  >,
 ): Command {
-  const { publishing } = kind;
+  const { publishing, drafters } = kind;
   const { drafts } = publishing;
   return defineCommand({
     name: `${drafts.noun}.draft`,
@@ -94,8 +98,14 @@ function draftCommand<D extends Definition, I extends TSchema>(
     // Nobody queries a draft, and the person sees it before it is published, so the in-app
     // agent saves one without asking.
     draft: true,
-    ...FOR_AUTHORS,
+    ...(drafters === undefined ? FOR_AUTHORS : FOR_WAREHOUSE_READERS),
     run: async (input, context) => {
+      if (drafters?.(context.person) === false) {
+        throw new CommandError(
+          "forbidden",
+          `Drafting a ${drafts.noun} needs the editor role or higher.`,
+        );
+      }
       const { definition, expected } = kind.drafted(input);
       const plan = await publishing.plan(context, definition);
       const version = await saveDraft(drafts, context, { definition, expected });
