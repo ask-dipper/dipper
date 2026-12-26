@@ -1,25 +1,18 @@
 // The small tinted icon tile beside Build models and each top-level source in the Loads card.
-// Library connectors get recognizable defaults; custom pipes fall back to a neutral wrench tile.
+// Each of the library's connectors has its own logo; custom pipes fall back to a neutral wrench tile.
 import {
   CalendarIcon,
-  ChartLineIcon,
   CreditCardIcon,
   DatabaseIcon,
-  FlameIcon,
   FolderIcon,
-  HeadsetIcon,
   LayersIcon,
   MailIcon,
-  MegaphoneIcon,
   MessagesSquareIcon,
   NotebookTextIcon,
   PackageIcon,
   PlugIcon,
   ReceiptIcon,
-  ShoppingBagIcon,
   SquareKanbanIcon,
-  TableIcon,
-  TargetIcon,
   UsersIcon,
   WrenchIcon,
   type LucideIcon,
@@ -38,20 +31,52 @@ interface IconSpec {
 
 const TONE_CLASS: Readonly<Record<Tone, string>> = { ...TINT, sunken: "bg-sunken text-fg-2" };
 
-const CONNECTOR_ICONS: Readonly<Record<string, IconSpec>> = {
-  shopify: { icon: ShoppingBagIcon, tone: "sage" },
-  google_sheets: { icon: TableIcon, tone: "teal" },
-  sheets: { icon: TableIcon, tone: "teal" },
-  klaviyo: { icon: MailIcon, tone: "lavender" },
+/**
+ * The logos in public/logos, each named as Dipper Connectors names the connector. The library's
+ * every connector has one, which packages/core/src/test/contract.ts checks.
+ */
+export const LOGOS = [
+  "bigquery",
+  "extensiv",
+  "fairing",
+  "ga4",
+  "google_ads",
+  "google_search_console",
+  "google_sheets",
+  "gorgias",
+  "impact_radius",
+  "klaviyo",
+  "loop_returns",
+  "meta_ads",
+  "northbeam",
+  "okendo",
+  "postscript",
+  "rivo",
+  "roster",
+  "shopify",
+  "snowflake",
+  "squarespace",
+  "tiktok_ads",
+  "veracore",
+] as const;
+
+/** Other names for a tool that has a logo, such as an MCP server's. */
+const ALSO: Readonly<Record<string, (typeof LOGOS)[number]>> = {
+  facebook_ads: "meta_ads",
+  google_analytics: "ga4",
+  meta: "meta_ads",
+  sheets: "google_sheets",
+  tiktok: "tiktok_ads",
+};
+
+const LOGO_OF: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(LOGOS.map((name) => [name, name])),
+  ...ALSO,
+};
+
+/** Icons for tools the library has no connector for, which an MCP server or a pipe may reach. */
+const TOOL_ICONS: Readonly<Record<string, IconSpec>> = {
   stripe: { icon: CreditCardIcon, tone: "sky" },
-  meta: { icon: MegaphoneIcon, tone: "sky" },
-  meta_ads: { icon: MegaphoneIcon, tone: "sky" },
-  facebook_ads: { icon: MegaphoneIcon, tone: "sky" },
-  google_ads: { icon: TargetIcon, tone: "honey" },
-  google_analytics: { icon: ChartLineIcon, tone: "honey" },
-  ga4: { icon: ChartLineIcon, tone: "honey" },
-  tiktok: { icon: FlameIcon, tone: "plum" },
-  tiktok_ads: { icon: FlameIcon, tone: "plum" },
   amazon: { icon: PackageIcon, tone: "honey" },
   quickbooks: { icon: ReceiptIcon, tone: "sage" },
   xero: { icon: ReceiptIcon, tone: "sky" },
@@ -60,9 +85,6 @@ const CONNECTOR_ICONS: Readonly<Record<string, IconSpec>> = {
   postgres: { icon: DatabaseIcon, tone: "slate" },
   postgresql: { icon: DatabaseIcon, tone: "slate" },
   mysql: { icon: DatabaseIcon, tone: "slate" },
-  snowflake: { icon: DatabaseIcon, tone: "sky" },
-  bigquery: { icon: DatabaseIcon, tone: "sky" },
-  gorgias: { icon: HeadsetIcon, tone: "plum" },
   gmail: { icon: MailIcon, tone: "honey" },
   google_drive: { icon: FolderIcon, tone: "teal" },
   google_calendar: { icon: CalendarIcon, tone: "sky" },
@@ -76,38 +98,43 @@ const PIPE_FALLBACK: IconSpec = { icon: WrenchIcon, tone: "sunken" };
 const BUILD_SPEC: IconSpec = { icon: LayersIcon, tone: "sunken" };
 
 /**
- * Looks up a connector's icon by exact name or prefix (such as "shopify_orders" -> "shopify"). An
- * MCP server's ID has hyphens in place of underscores.
+ * What a table has for a tool, by its exact name or a prefix (such as "shopify_orders" ->
+ * "shopify"). An MCP server's ID has hyphens in place of underscores.
  */
-function lookupConnector(key: string): IconSpec | undefined {
+function lookup<T>(table: Readonly<Record<string, T>>, key: string): T | undefined {
   const lower = key.toLowerCase().replaceAll("-", "_");
-  if (lower in CONNECTOR_ICONS) {
-    return CONNECTOR_ICONS[lower];
+  if (Object.hasOwn(table, lower)) {
+    return table[lower];
   }
-  const match = Object.keys(CONNECTOR_ICONS).find((name) => lower.startsWith(`${name}_`));
-  return match === undefined ? undefined : CONNECTOR_ICONS[match];
+  const match = Object.keys(table).find((name) => lower.startsWith(`${name}_`));
+  return match === undefined ? undefined : table[match];
 }
 
-function specFor(kind: "build" | "library" | "pipe", key?: string): IconSpec {
-  if (kind === "build") {
-    return BUILD_SPEC;
-  }
-  const found = key === undefined ? undefined : lookupConnector(key);
-  if (found !== undefined) {
-    return found;
-  }
-  return kind === "library" ? LIBRARY_FALLBACK : PIPE_FALLBACK;
-}
+const FALLBACK = { build: BUILD_SPEC, library: LIBRARY_FALLBACK, pipe: PIPE_FALLBACK } as const;
 
 interface SourceIconProps {
   readonly kind: "build" | "library" | "pipe";
-  /** Connector or load name used to choose a default library icon. */
+  /** The connector's or load's name, which its logo or icon is found by. */
   readonly name?: string | undefined;
 }
 
 /** A 28px rounded icon tile for Build models or a top-level source. */
 export function SourceIcon({ kind, name }: SourceIconProps): ReactNode {
-  const { icon: Icon, tone } = specFor(kind, name);
+  const known = kind === "build" ? undefined : name;
+  const logo = known === undefined ? undefined : lookup(LOGO_OF, known);
+  if (logo !== undefined) {
+    return (
+      <img
+        src={`/logos/${logo}.png`}
+        alt=""
+        width={28}
+        height={28}
+        className="size-7 shrink-0 rounded-control border"
+      />
+    );
+  }
+  const found = known === undefined ? undefined : lookup(TOOL_ICONS, known);
+  const { icon: Icon, tone } = found ?? FALLBACK[kind];
   return (
     <span
       aria-hidden="true"

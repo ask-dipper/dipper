@@ -16,9 +16,11 @@ import {
   USAGE,
   USAGE_HOST_USED,
   USAGE_LOCKED,
+  WHOLE_LIBRARY,
 } from "../../../../../stories/sample-ai.ts";
 import { MAYA, sampleApi } from "../../../../../stories/sample.ts";
 import { failing, never } from "../../../../../test/client/fake-api.ts";
+import { PageChatProvider } from "../../../page-chat.ts";
 import { SettingsPage } from "../settings.tsx";
 
 const apiWith = (settings: AiSettings, more: Partial<Api> = {}): Api =>
@@ -33,6 +35,8 @@ const meta = {
 export default meta;
 
 type Story = StoryObj<typeof meta>;
+
+const noop = (): void => undefined;
 
 const press =
   (name: string | RegExp): NonNullable<Story["play"]> =>
@@ -310,6 +314,34 @@ const addKey =
 
 /** The sources a key can be added for. */
 export const AddingConnection: Story = { play: addKey(/^Loading data/u) };
+
+/** Every connector the library has, and a developer's way to have another built in chat. */
+export const AddingAnyConnector: Story = {
+  args: {
+    session: { ...MAYA, role: "developer" },
+    api: apiWith(AI_SETTINGS, sampleAi(AI_SETTINGS, USAGE, WHOLE_LIBRARY)),
+  },
+  decorators: [
+    (Drawn) => (
+      <PageChatProvider value={{ conversations: undefined, ask: noop, open: noop }}>
+        <Drawn />
+      </PageChatProvider>
+    ),
+  ],
+  play: addKey(/^Loading data/u),
+};
+
+/** A search for a tool the library lacks. */
+export const SearchingMissingConnector: Story = {
+  ...AddingAnyConnector,
+  play: async (context) => {
+    await addKey(/^Loading data/u)(context);
+    await userEvent.type(
+      await within(document.body).findByPlaceholderText("Search connectors"),
+      "Recharge",
+    );
+  },
+};
 
 /** A source with named connections asks for a name first. */
 export const NamingConnection: Story = {
