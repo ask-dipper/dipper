@@ -14,6 +14,10 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Fix: a built-in source loads again once its data is right, after a load was
+  refused because a column's type changed. It kept trying the refused rows, so
+  every later load failed too. Load the failed days again. No other upgrade step.
+
 - dbt builds and checks of a DuckLake in a bucket finish sooner: about 27 s
   instead of 37 to 59 s in a test with a bucket's usual delay. They now run on
   DuckDB 2.0, which keeps reading while it works, and no longer keep a local cache.

@@ -104,6 +104,22 @@ def transaction(key: str, **changes: object) -> Record:
     }
 
 
+def test_orders_load_again_once_a_refused_value_is_right(
+    tmp_path: Path, throttled_adapter: ThrottledAdapter
+) -> None:
+    settings = write_settings(tmp_path)
+    wrong = order("o1", lineItems=[{"id": "l1", "quantity": "2.5"}])
+    _ = FakeSquarespace(result=[wrong]).install(throttled_adapter)
+    with pytest.raises(PipelineStepFailed, match="quantity__v_text"):
+        _ = load(SQUARESPACE, settings, (START, END), ["orders"])
+
+    _ = FakeSquarespace(result=[order("o1")]).install(throttled_adapter)
+    _ = load(SQUARESPACE, settings, (START, END), ["orders"])
+
+    sql = "select quantity from raw_squarespace.orders__line_items"
+    assert rows(tmp_path, sql) == [(2,)]
+
+
 def test_a_window_reads_every_page_of_orders_changed_in_it_in_any_payment_state(
     tmp_path: Path, throttled_adapter: ThrottledAdapter
 ) -> None:
