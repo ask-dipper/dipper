@@ -59,7 +59,7 @@ from analytics_ingestion.ga4.model import (
     Report,
     report_columns,
 )
-from analytics_ingestion.ga4.source_declaration import SETTINGS as GA4
+from analytics_ingestion.ga4.settings import SETTINGS as GA4
 from analytics_ingestion.kit.google import GoogleAuth, service_account_credentials
 from analytics_ingestion.kit.http import retrying_session
 from analytics_ingestion.kit.parse import json_object

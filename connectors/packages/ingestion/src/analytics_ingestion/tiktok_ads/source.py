@@ -55,7 +55,7 @@ from analytics_ingestion.kit.settings_file import text_value
 from analytics_ingestion.kit.windowed import Table, WindowedSource, day_source
 from analytics_ingestion.tiktok_ads.listings import LIST, LISTINGS, PAGE_SIZE
 from analytics_ingestion.tiktok_ads.reports import REPORTS, Report
-from analytics_ingestion.tiktok_ads.source_declaration import SETTINGS as TIKTOK_ADS
+from analytics_ingestion.tiktok_ads.settings import SETTINGS as TIKTOK_ADS
 
 SOURCE = "tiktok_ads"
 BASE_URL = "https://business-api.tiktok.com/open_api/v1.3/"

@@ -286,13 +286,12 @@ UPDATE_CONTRACT=1 uv run pytest tests/test_contract.py
 
 ## Settings forms
 
-Each connector's `source_declaration.py` declares each settings file a person may
-fill in from a form, such as Dipper's key form
-([ADR 0047](../../docs/adrs/0047-describe-each-settings-file-a-person-fills-in.md)):
-its fields, which are secret, the pattern a value must match and the hosts
-the loader sends the values to. The loader reads its file through the
-declaration. Which BigQuery and Snowflake tables and which sheet tabs to read
-are in `client.yaml`, not in the files.
+Each connector's `settings.py` defines the form a person fills in, such as
+Dipper's key form ([ADR 0047](../../docs/adrs/0047-describe-each-settings-file-a-person-fills-in.md)).
+It identifies which fields are secret, any patterns their values must match
+and the hosts that receive them. The loader reads its settings through the
+same `SETTINGS` object that `source_declaration.py` publishes. Choose BigQuery
+and Snowflake tables and Google Sheets tabs in `client.yaml`.
 
 ## Raw schema snapshots
 

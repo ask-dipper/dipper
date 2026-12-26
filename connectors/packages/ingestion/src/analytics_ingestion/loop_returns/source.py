@@ -37,7 +37,7 @@ from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.rest import Row, TableSpec, resource
 from analytics_ingestion.kit.settings_file import text_value
 from analytics_ingestion.kit.windowed import WindowedSource, utc_text
-from analytics_ingestion.loop_returns.source_declaration import SETTINGS
+from analytics_ingestion.loop_returns.settings import SETTINGS
 
 SOURCE = "loop_returns"
 BASE_URL = "https://api.loopreturns.com/api/v1/"

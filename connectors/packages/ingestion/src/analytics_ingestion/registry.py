@@ -21,23 +21,11 @@ from dlt.common.schema.typing import TColumnSchema, TTableSchemaColumns
 import analytics_ingestion
 from analytics_ingestion.kit.history_trim import HistoryTrim
 from analytics_ingestion.kit.reads import Reads
-from analytics_ingestion.kit.settings_file import Field, SettingsFile
+from analytics_ingestion.kit.settings_file import SettingsFile
 from analytics_ingestion.kit.source_job import SourceJob
 from analytics_ingestion.kit.windowed import WindowedSource
 
 Declared = Mapping[str, TTableSchemaColumns]
-
-DIGITS_PATTERN = r"[0-9]+"
-GOOGLE_TOKEN_HOST = "oauth2.googleapis.com"
-
-
-def google_service_account(what: str) -> Field:
-    return Field(
-        "service_account",
-        "Service account key",
-        f"The JSON key of a Google service account that may read {what}.",
-        kind="json",
-    )
 
 
 def named_columns(hints: Sequence[TColumnSchema]) -> TTableSchemaColumns:

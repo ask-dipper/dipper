@@ -125,8 +125,8 @@ are enforced in review.
   them, and excess only goes down: after shrinking a file, run
   `sh scripts/check-size.sh --tighten`. Split code by responsibility rather
   than raising an allowance, which needs review.
-- *(checked: `scripts/check-scripts.sh`)* Pylint's duplicate-code check fails on
-  12 or more similar lines between two files in a package's source.
+- *(checked: `scripts/check-scripts.sh`)* Pylint checks each package’s source for
+  circular imports and blocks of 12 or more similar lines between two files.
 
 ## Tests
 

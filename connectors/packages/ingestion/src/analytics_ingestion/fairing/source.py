@@ -35,7 +35,7 @@ from dlt.sources.helpers.rest_client.paginators import JSONLinkPaginator
 from dlt.sources.rest_api import rest_api_source
 from dlt.sources.rest_api.typing import RESTAPIConfig
 
-from analytics_ingestion.fairing.source_declaration import SETTINGS
+from analytics_ingestion.fairing.settings import SETTINGS
 from analytics_ingestion.kit.http import retrying_session
 from analytics_ingestion.kit.parse import json_text
 from analytics_ingestion.kit.rest import Row, TableSpec, resource

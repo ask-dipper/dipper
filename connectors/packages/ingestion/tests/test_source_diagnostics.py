@@ -20,7 +20,7 @@ from analytics_ingestion.meta_ads import graph as meta
 from analytics_ingestion.northbeam import source as northbeam
 from analytics_ingestion.tiktok_ads import source as tiktok
 from analytics_ingestion.veracore import api, reports
-from analytics_ingestion.veracore.source_declaration import SETTINGS as VERACORE
+from analytics_ingestion.veracore.settings import SETTINGS as VERACORE
 from tests.conftest import ThrottledAdapter
 from tests.source_environment import (
     SETTINGS,

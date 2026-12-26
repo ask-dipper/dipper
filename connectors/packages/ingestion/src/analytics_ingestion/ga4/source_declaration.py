@@ -4,31 +4,9 @@ from collections.abc import Mapping
 
 from analytics_client_config import ClientConfig
 
-from analytics_ingestion.kit.settings_file import Field, SettingsFile
+from analytics_ingestion.ga4.settings import SETTINGS
 from analytics_ingestion.kit.windowed import WindowedSource
-from analytics_ingestion.registry import (
-    DIGITS_PATTERN,
-    GOOGLE_TOKEN_HOST,
-    Declared,
-    SourceDeclaration,
-    google_service_account,
-)
-
-SETTINGS = SettingsFile(
-    "ga4",
-    ("analyticsdata.googleapis.com", GOOGLE_TOKEN_HOST),
-    (
-        Field(
-            "property_id",
-            "Property ID",
-            "The GA4 property's numeric ID, from Admin > Property details.",
-            secret=False,
-            pattern=DIGITS_PATTERN,
-            rule="the numeric property ID, not a measurement ID such as G-XXXX",
-        ),
-        google_service_account("the property's reports"),
-    ),
-)
+from analytics_ingestion.registry import Declared, SourceDeclaration
 
 
 def _declared() -> Declared:

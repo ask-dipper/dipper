@@ -13,7 +13,7 @@ from dataclasses import asdict
 from google.auth.exceptions import GoogleAuthError
 
 from analytics_ingestion.google_sheets import source
-from analytics_ingestion.google_sheets.source_declaration import SETTINGS
+from analytics_ingestion.google_sheets.settings import SETTINGS
 from analytics_ingestion.kit.source_job import Reported
 
 CONNECTION = re.compile(r"[a-z][a-z0-9_]{0,79}")

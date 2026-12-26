@@ -1,6 +1,6 @@
 """What a source's settings file holds, declared once (ADR 0047).
 
-Each source that a person sets up from a form declares its settings file here:
+Each connector declares its form in its own ``settings.py``. The form lists
 the fields it reads, which are secret, and the hosts the loader sends them to.
 The loader reads its values through the declaration, so the declaration and
 the code cannot drift, and ``contract.json`` publishes it under
@@ -13,6 +13,9 @@ from dataclasses import dataclass, replace
 from typing import Literal, cast
 
 from analytics_ingestion.kit.runtime import read_settings
+
+DIGITS_PATTERN = r"[0-9]+"
+GOOGLE_TOKEN_HOST = "oauth2.googleapis.com"
 
 type Value = str | dict[str, object]
 
@@ -98,6 +101,15 @@ class SettingsFile:
             "hosts": list(self.hosts),
             "fields": [field.record() for field in self.fields],
         }
+
+
+def google_service_account(what: str) -> Field:
+    return Field(
+        "service_account",
+        "Service account key",
+        f"The JSON key of a Google service account that may read {what}.",
+        kind="json",
+    )
 
 
 def text_value(values: Mapping[str, Value], name: str) -> str:

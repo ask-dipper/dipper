@@ -47,7 +47,7 @@ from dlt.sources.helpers.rest_client.paginators import (
 from dlt.sources.rest_api import rest_api_resources
 from dlt.sources.rest_api.typing import EndpointResource, RESTAPIConfig
 
-from analytics_ingestion.google_search_console.source_declaration import (
+from analytics_ingestion.google_search_console.settings import (
     SETTINGS as GOOGLE_SEARCH_CONSOLE,
 )
 from analytics_ingestion.kit.google import GoogleAuth, service_account_credentials

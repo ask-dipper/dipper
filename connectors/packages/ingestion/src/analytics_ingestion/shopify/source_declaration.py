@@ -10,35 +10,10 @@ from analytics_client_config.sources import shopify as shopify_config
 
 from analytics_ingestion.kit.history_trim import HistoryTrim
 from analytics_ingestion.kit.reads import Reads, prunes
-from analytics_ingestion.kit.settings_file import Field, SettingsFile
 from analytics_ingestion.kit.windowed import WindowedSource
-from analytics_ingestion.registry import (
-    Declared,
-    SourceDeclaration,
-)
+from analytics_ingestion.registry import Declared, SourceDeclaration
 from analytics_ingestion.shopify.reports import ReportKind
-
-SETTINGS = SettingsFile(
-    "shopify",
-    ("{shop_domain}",),
-    (
-        Field(
-            "shop_domain",
-            "Store domain",
-            "The store's myshopify.com domain, such as example.myshopify.com.",
-            secret=False,
-            pattern=r"[a-z0-9][a-z0-9-]*\.myshopify\.com",
-            rule="<shop>.myshopify.com",
-        ),
-        Field(
-            "access_token",
-            "Admin API access token",
-            "The Admin API access token of a custom app with read scopes.",
-            pattern=r".{20,}",
-            rule="an Admin API access token",
-        ),
-    ),
-)
+from analytics_ingestion.shopify.settings import SETTINGS
 
 
 def _shopify(tables: object, only: Sequence[str] | None = None) -> Declared:

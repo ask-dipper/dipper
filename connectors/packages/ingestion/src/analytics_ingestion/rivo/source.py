@@ -46,7 +46,7 @@ from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.rest import Row, TableSpec, resource
 from analytics_ingestion.kit.settings_file import text_value
 from analytics_ingestion.kit.windowed import WindowedSource, WindowRead, utc_text
-from analytics_ingestion.rivo.source_declaration import SETTINGS
+from analytics_ingestion.rivo.settings import SETTINGS
 from analytics_ingestion.rivo.tables import SPECS
 
 SOURCE = "rivo"

@@ -35,7 +35,7 @@ from analytics_ingestion.kit.http import retrying_session
 from analytics_ingestion.kit.rest import TableSpec, resource
 from analytics_ingestion.kit.settings_file import text_value
 from analytics_ingestion.kit.windowed import WindowedSource
-from analytics_ingestion.okendo.source_declaration import SETTINGS
+from analytics_ingestion.okendo.settings import SETTINGS
 
 SOURCE = "okendo"
 REVIEWS = "reviews"

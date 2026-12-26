@@ -63,7 +63,7 @@ from analytics_ingestion.kit.redaction import redact, redact_request, redact_res
 from analytics_ingestion.kit.schema import DECLARED_ONLY, Fields, columns
 from analytics_ingestion.kit.settings_file import text_value
 from analytics_ingestion.kit.windowed import Table, WindowedSource, day_source
-from analytics_ingestion.northbeam.source_declaration import SETTINGS
+from analytics_ingestion.northbeam.settings import SETTINGS
 
 SOURCE = "northbeam"
 BASE_URL = "https://api.northbeam.io/v1/exports/"

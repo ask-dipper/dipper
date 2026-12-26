@@ -60,7 +60,7 @@ from analytics_ingestion.kit.rest import TableSpec, resource
 from analytics_ingestion.kit.schema import Fields
 from analytics_ingestion.kit.settings_file import text_value
 from analytics_ingestion.kit.windowed import CONFIRM_EMPTY, WindowedSource, utc_text
-from analytics_ingestion.postscript.source_declaration import SETTINGS
+from analytics_ingestion.postscript.settings import SETTINGS
 
 SOURCE = "postscript"
 BASE_URL = "https://api.postscript.io/api/v2/"

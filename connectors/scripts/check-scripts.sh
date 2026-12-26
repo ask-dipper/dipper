@@ -1,7 +1,7 @@
 #!/bin/sh
 # Lint, format-check and strictly type-check the shared Python scripts and the
 # control plane's check scripts with the same pinned tools as the packages, and
-# fail on duplicated code blocks in every package's source.
+# fail on duplicated code blocks and import cycles within each package.
 # check-concurrency.py imports Dagster and the lake_*_probe.py scripts import
 # the packages of the containers they run in, which this host environment
 # lacks, so only Ruff checks them here (scripts/pyrightconfig.json lists the
@@ -18,6 +18,6 @@ pinned basedpyright "$(version basedpyright)" -p scripts
 # none. Raise the pin only after reading what the new version reports.
 pylint_version=4.1.3
 for source in packages/*/src; do
-    pinned pylint "$pylint_version" --disable=all --enable=duplicate-code \
+    pinned pylint "$pylint_version" --disable=all --enable=duplicate-code,cyclic-import \
         --min-similarity-lines=12 --recursive=y "$source"
 done

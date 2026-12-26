@@ -5,21 +5,10 @@ from collections.abc import Mapping
 from analytics_client_config import ClientConfig
 from analytics_client_config.sources import google_sheets as google_sheets_config
 
-from analytics_ingestion.kit.settings_file import SettingsFile
+from analytics_ingestion.google_sheets.settings import SETTINGS
 from analytics_ingestion.kit.source_job import Reported, SourceJob
 from analytics_ingestion.kit.windowed import WindowedSource
-from analytics_ingestion.registry import (
-    GOOGLE_TOKEN_HOST,
-    SourceDeclaration,
-    google_service_account,
-)
-
-# One file per connection: google_sheets_<connection>.json.
-SETTINGS = SettingsFile(
-    "google_sheets_<connection>",
-    ("sheets.googleapis.com", GOOGLE_TOKEN_HOST),
-    (google_service_account("the spreadsheets, shared with its email address"),),
-)
+from analytics_ingestion.registry import SourceDeclaration
 
 
 def _loader(

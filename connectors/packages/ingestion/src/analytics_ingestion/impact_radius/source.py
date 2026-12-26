@@ -32,7 +32,7 @@ from dlt.sources.helpers.rest_client.auth import HttpBasicAuth
 from dlt.sources.helpers.rest_client.client import RESTClient
 from dlt.sources.helpers.rest_client.paginators import PageNumberPaginator
 
-from analytics_ingestion.impact_radius.source_declaration import (
+from analytics_ingestion.impact_radius.settings import (
     SETTINGS as IMPACT_RADIUS,
 )
 from analytics_ingestion.kit.http import retrying_session

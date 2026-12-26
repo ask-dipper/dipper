@@ -5,24 +5,9 @@ from collections.abc import Mapping
 from analytics_client_config import ClientConfig
 from analytics_client_config.sources import loop_returns as loop_returns_config
 
-from analytics_ingestion.kit.settings_file import Field, SettingsFile
 from analytics_ingestion.kit.windowed import WindowedSource
-from analytics_ingestion.registry import (
-    Declared,
-    SourceDeclaration,
-)
-
-SETTINGS = SettingsFile(
-    "loop_returns",
-    ("api.loopreturns.com",),
-    (
-        Field(
-            "api_key",
-            "API key",
-            "A Loop API key with the Returns scope, from Developers > API keys.",
-        ),
-    ),
-)
+from analytics_ingestion.loop_returns.settings import SETTINGS
+from analytics_ingestion.registry import Declared, SourceDeclaration
 
 
 def _declared() -> Declared:

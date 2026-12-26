@@ -4,32 +4,10 @@ from collections.abc import Mapping
 
 from analytics_client_config import ClientConfig
 
+from analytics_ingestion.google_search_console.settings import SETTINGS
 from analytics_ingestion.kit.schema import columns
-from analytics_ingestion.kit.settings_file import Field, SettingsFile
 from analytics_ingestion.kit.windowed import WindowedSource
-from analytics_ingestion.registry import (
-    GOOGLE_TOKEN_HOST,
-    Declared,
-    SourceDeclaration,
-    google_service_account,
-)
-
-SETTINGS = SettingsFile(
-    "google_search_console",
-    ("www.googleapis.com", GOOGLE_TOKEN_HOST),
-    (
-        Field(
-            "site_url",
-            "Property",
-            "The Search Console property: sc-domain:example.com for a domain "
-            "property, or a URL prefix ending in /, such as https://www.example.com/.",
-            secret=False,
-            pattern=r"sc-domain:[a-z0-9.-]+|https?://\S+/",
-            rule="sc-domain:<domain> or a URL prefix ending in /",
-        ),
-        google_service_account("the property, added as a user in Search Console"),
-    ),
-)
+from analytics_ingestion.registry import Declared, SourceDeclaration
 
 
 def _declared() -> Declared:

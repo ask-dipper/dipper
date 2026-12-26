@@ -32,7 +32,7 @@ from dlt.sources.rest_api import rest_api_source
 from dlt.sources.rest_api.typing import EndpointResource, RESTAPIConfig
 from requests import Response
 
-from analytics_ingestion.gorgias.source_declaration import SETTINGS
+from analytics_ingestion.gorgias.settings import SETTINGS
 from analytics_ingestion.gorgias.tables import FILTERED, SPECS, SYNCED_AT
 from analytics_ingestion.kit.http import StandardReasonAdapter, mounted
 from analytics_ingestion.kit.parse import json_object
