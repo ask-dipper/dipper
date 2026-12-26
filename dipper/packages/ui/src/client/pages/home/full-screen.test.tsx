@@ -1,6 +1,6 @@
 // Full screen on a Home window opens the app's page with the window's filters and results.
-import { arrange } from "@dipper/core/browser";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { arrange, type HomeLayout } from "@dipper/core/browser";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it } from "bun:test";
 import type { ReactNode } from "react";
 import { DESK_NOW, desktopApi, sampleLayout } from "../../../../stories/sample-desktop.ts";
@@ -12,35 +12,36 @@ import { HomePage } from "./home.tsx";
 
 type Read = Parameters<Api["runDataset"]>;
 
-/** Records each dataset read. While `held`, reads wait for `release`. */
-function recorded(layout = sampleLayout()) {
+function shortcuts(): HomeLayout {
+  const home = sampleLayout();
+  const items = home.items.filter((item) => item.kind === "app" || item.kind === "hub");
+  return { ...home, items };
+}
+
+/** The window reads totals for its revenue card. A chart already on Home reads a different dataset. */
+function recorded(layout: HomeLayout, hold: boolean) {
   const base = desktopApi({ layout });
   const reads: Read[] = [];
-  let waiting: (() => void)[] | undefined;
+  const totals = Promise.withResolvers<undefined>();
+  const waiting = Promise.withResolvers<undefined>();
   const api: Api = {
     ...base,
     runDataset: async (...read) => {
+      const [, dataset] = read;
       reads.push(read);
-      const held = waiting;
-      if (held !== undefined) {
-        await new Promise<void>((resolve) => held.push(resolve));
+      if (dataset === "totals") {
+        totals.resolve(undefined);
+      }
+      if (hold) {
+        await waiting.promise;
       }
       return base.runDataset(...read);
     },
   };
-  return {
-    api,
-    reads,
-    hold: () => {
-      waiting = [];
-    },
-    release: () => {
-      waiting?.forEach((go) => {
-        go();
-      });
-      waiting = undefined;
-    },
-  };
+  function release(): void {
+    waiting.resolve(undefined);
+  }
+  return { api, reads, started: totals.promise, release };
 }
 
 function Site({ api }: { readonly api: Api }): ReactNode {
@@ -55,23 +56,24 @@ function Site({ api }: { readonly api: Api }): ReactNode {
   );
 }
 
-const settled = async (): Promise<void> =>
-  act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
-
-async function openWindow(api: Api, name: RegExp | string): Promise<void> {
+async function openWindow(name: RegExp | string, { layout = shortcuts(), hold = false } = {}) {
+  const { api, reads, started, release } = recorded(layout, hold);
   render(<Site api={api} />);
   const [shortcut] = await screen.findAllByRole("button", { name });
   if (shortcut === undefined) {
     throw new Error("No shortcut on Home.");
   }
   fireEvent.click(shortcut);
-  await waitFor(() => {
-    expect(document.querySelector("[data-app]")).not.toBeNull();
-  });
+  await started;
+  expect(document.querySelector("[data-app]")).not.toBeNull();
+  if (!hold) {
+    await screen.findByText("$328,400");
+  }
+  return { reads, release };
 }
 
 async function fullScreen(): Promise<void> {
-  fireEvent.click(screen.getByRole("button", { name: "Full screen" }));
+  fireEvent.click(screen.getByLabelText("Full screen", { selector: "button" }));
   await waitFor(() => {
     expect(window.location.pathname).not.toBe("/");
     expect(document.querySelector("main [data-app]")).not.toBeNull();
@@ -91,19 +93,16 @@ const matchMedia = window.matchMedia.bind(window);
 window.matchMedia = (query) => matchMedia(query.includes("prefers-reduced-motion") ? "all" : query);
 
 it.each([/^Weekly sales/, /^Sales/])("runs no query again for %s", async (name) => {
-  const { api, reads } = recorded();
-  await openWindow(api, name);
-  await settled();
+  const { reads } = await openWindow(name);
   const before = reads.length;
   expect(before).toBeGreaterThan(0);
   await fullScreen();
-  await settled();
+  expect(await screen.findByText("$328,400")).toBeDefined();
   expect(reads.length).toBe(before);
-  expect(screen.getByText("$328,400")).toBeDefined();
 });
 
 it("keeps a filter that isn’t the default, and its results", async () => {
-  const layout = arrange(sampleLayout(), {
+  const layout = arrange(shortcuts(), {
     op: "add",
     item: {
       id: "trend",
@@ -117,40 +116,31 @@ it("keeps a filter that isn’t the default, and its results", async () => {
     w: 3,
     h: 2,
   });
-  const { api, reads } = recorded(layout);
-  await openWindow(api, "Net revenue over time");
-  await settled();
+  const { reads } = await openWindow("Net revenue over time", { layout });
   const before = reads.length;
   await fullScreen();
-  await settled();
+  await screen.findByText("$328,400");
   expect(new URLSearchParams(window.location.search).get("channel")).toBe("web");
   expect(reads.length).toBe(before);
   expect(reads.every(([, , inputs]) => inputs["channel"] === "web")).toBe(true);
 });
 
 it("lets reads still running finish on the page", async () => {
-  const { api, reads, hold, release } = recorded();
-  hold();
-  await openWindow(api, /^Weekly sales/);
-  await settled();
+  const { reads, release } = await openWindow(/^Weekly sales/, { hold: true });
   const before = reads.length;
   expect(before).toBeGreaterThan(0);
   await fullScreen();
-  await settled();
   expect(reads.length).toBe(before);
   expect(reads.some(([, , , options]) => options?.signal?.aborted === true)).toBe(false);
   expect(screen.queryByText("$328,400")).toBeNull();
   release();
-  await settled();
-  expect(screen.getByText("$328,400")).toBeDefined();
+  expect(await screen.findByText("$328,400")).toBeDefined();
+  expect(reads.length).toBe(before);
 });
 
 it("drops the results when the window just closes", async () => {
-  const { api, reads, hold } = recorded();
-  hold();
-  await openWindow(api, /^Weekly sales/);
-  await settled();
-  fireEvent.click(screen.getByRole("button", { name: "Close window" }));
+  const { reads } = await openWindow(/^Weekly sales/, { hold: true });
+  fireEvent.click(screen.getByLabelText("Close window", { selector: "button" }));
   expect(reads.length).toBeGreaterThan(0);
   await waitFor(() => {
     expect(reads.every(([, , , options]) => options?.signal?.aborted === true)).toBe(true);
