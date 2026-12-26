@@ -51,13 +51,19 @@ If a tab should never be empty, tell Dipper which column to check:
 
 > For the products tab in catalog, keep the last good copy if the Product code column is blank.
 
-Give the exact heading in the sheet, before any renaming. If the heading
-is missing or the column has no value in any data row, the load stops and
-your previous rows stay in place. Fix the sheet and run the load again.
+Choose a column people fill in, such as a product code. Give its exact
+heading in the sheet, before renaming. Dipper must load that column, so
+don’t choose one you’ve asked it to leave out.
 
-One value is enough, even a zero. Dipper still loads rows without a code,
-so this won’t catch a partly cleared tab. To let an empty tab replace a
-table again, ask Dipper to remove the requirement.
+If the heading is missing or the column has only blanks or common formula
+errors like `#REF!`, the load stops. Your previous rows stay in place.
+Fix the sheet and run the load again.
+
+One value is enough. A zero or an unchecked box counts, so avoid checkboxes
+and formulas that fill empty rows. Dipper still loads rows without a code.
+This won’t catch a partly cleared tab. To allow an empty tab again, ask
+Dipper to remove the requirement. If Dipper doesn’t offer this setting,
+update both Dipper and Dipper Connectors.
 
 ## Renaming, scheduling and stopping tabs
 

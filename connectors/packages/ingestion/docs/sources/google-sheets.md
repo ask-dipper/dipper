@@ -185,8 +185,13 @@ empty table with text columns.
 
 `required_column` names one original header in the range, exactly as written
 in the tab, before aliases. Don't list it in `exclude_columns`. If the header
-is missing or all its cells from the first data row on are blank, the load
-fails before replacing the table or a daily copy. Spaces alone don't count.
-Zero does. If one cell has a value, all rows load as usual, even those without
-a value in that column. This doesn't check the values or prove the tab is
-complete. Leave it unset if an empty tab is a valid result.
+is missing or none of the cells from the first data row on have a usable
+value, the load fails before replacing the table or a daily copy. Choose a
+column people fill in. Spaces and common Sheets error text such as `#REF!`
+and `#N/A` don't count. Sheets sends the displayed text, so a literal
+`#REF!` also doesn't count and a localized error might. Zero and `FALSE`
+count, even from a formula or checkbox.
+
+One usable value lets all rows load, even those without a value in that
+column. The check doesn't prove the tab is complete. Leave it unset if an
+empty tab is a valid result. Quote headers such as `"No"` in YAML.

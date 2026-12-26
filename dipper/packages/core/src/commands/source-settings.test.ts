@@ -1,6 +1,7 @@
 import { copyFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
+import { parse } from "yaml";
 import type { Context } from "../command.ts";
 import type { ErrorCode } from "../errors.ts";
 import type { Load } from "../loads/runner.ts";
@@ -300,6 +301,19 @@ test("A developer can protect an already loaded tab and remove the rule.", async
   expect(await change(null)).toMatchObject({ ok: true });
   expect(await clientYaml()).not.toContain("required_column:");
   expect(loads.reload).toHaveBeenCalledTimes(2);
+});
+
+test("A header stays text to the loader when set and replaced.", async () => {
+  const { context, clientYaml, at } = await pricesTab();
+  for (const header of ["No", "Item", "ON"]) {
+    const input = { ...at, settings: { required_column: header } };
+    expect(await runCommand("source.table.set", input, context)).toMatchObject({ ok: true });
+    expect(parse(await clientYaml(), { version: "1.1" })).toMatchObject({
+      sources: {
+        google_sheets: { catalog: { tables: { prices: { required_column: header } } } },
+      },
+    });
+  }
 });
 
 test("A tab stays the tab it was added as.", async () => {

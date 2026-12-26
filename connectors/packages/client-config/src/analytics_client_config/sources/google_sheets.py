@@ -181,9 +181,10 @@ def _tab_schema(rules: Rules) -> Schema:
             },
             "required_column": text_schema(
                 r"\S",
-                "The exact header in the tab, before renaming. Stop the load "
-                "and keep the previous rows if this column has no nonblank "
-                "value in the data rows. Leave it out to allow an empty tab.",
+                "An exact header in the tab before renaming, not in exclude_columns. "
+                "Choose a column people fill in, not a checkbox or a formula. "
+                "If the header is missing or the column holds only blanks or "
+                "common formula errors, stop the load and keep the previous rows.",
             ),
             "daily_snapshots": {
                 "type": "boolean",

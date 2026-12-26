@@ -56,6 +56,8 @@ def test_a_cleared_tab_does_not_replace_the_last_good_read(
         [[], HEADER],
         [[], HEADER, NOTICE],
         [[], HEADER, NOTICE, ["9.00"], ["1", None], ["", "  "]],
+        [[], HEADER, NOTICE, ["10", "#REF!"]],
+        [[], HEADER, NOTICE, ["", "#N/A"], ["9", " #ERROR! "], ["2", "#DIV/0!"]],
         [[], ["Price", "id"], NOTICE, ["10", "wrong column"]],
     ]
     for values in refused:
@@ -65,6 +67,6 @@ def test_a_cleared_tab_does_not_replace_the_last_good_read(
         assert rows(tmp_path, query) == [("001", "12.00")]
 
     # Require just one value. Zero counts; rows without an ID are still data.
-    data.values = [[], HEADER, NOTICE, ["5"], ["8", 0]]
+    data.values = [[], HEADER, NOTICE, ["5"], ["8", 0], ["6", "#123"]]
     _ = load(sheets, env, WINDOW)
-    assert rows(tmp_path, query) == [("0", "8"), (None, "5")]
+    assert rows(tmp_path, query) == [("#123", "6"), ("0", "8"), (None, "5")]

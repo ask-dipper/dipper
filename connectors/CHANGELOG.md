@@ -16,8 +16,10 @@ first whether an upgrade needs any step.
 
 - A Google Sheets tab can now require a value in one column. Set
   [`required_column`](packages/ingestion/docs/sources/google-sheets.md#choose-headers-and-rows)
-  to its header. If the header is missing or the column is blank, the load
-  fails and keeps the last good rows. Upgrade step: none.
+  to its header. If the header is missing or the column holds only blanks
+  or common formula errors, the load fails and keeps the last good rows.
+  To set this on a loaded tab through Dipper, use a Dipper release that
+  knows the setting. Existing tabs keep their behavior. Upgrade step: none.
 
 - Squarespace history loads finish several times sooner: one run now takes 90 days
   instead of 7. An unscheduled load can also catch up after 90 days instead of 7.
