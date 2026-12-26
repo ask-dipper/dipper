@@ -17,12 +17,52 @@ export type ReadById<T> = Readonly<Record<string, T>>;
 
 const going = (run: OneRun): boolean => inFlight(run.status);
 
+interface Readings<T> {
+  readonly watch: ReadonlyMap<string, boolean>;
+  readonly byId: ReadById<T>;
+}
+
 /**
  * Whether a failed read may pass: Dipper's server, or the service it asks such as Dagster, didn't
  * answer. Any other refusal, such as a run Dagster doesn't have or no Dagster set up, stands.
  */
 const passing = (error: Error): boolean =>
   error instanceof ApiError && (error.code === undefined || error.code === "upstream");
+
+function poll<T>(
+  read: () => Promise<T>,
+  goes: (found: T) => boolean,
+  record: (found: T) => void,
+): () => void {
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  function follow(): void {
+    read().then(
+      (found) => {
+        if (stopped) {
+          return;
+        }
+        record(found);
+        if (goes(found)) {
+          timer = setTimeout(follow, EVERY_MS);
+        }
+      },
+      (error: unknown) => {
+        if (!(error instanceof Error)) {
+          throw error;
+        }
+        if (!stopped && passing(error)) {
+          timer = setTimeout(follow, EVERY_MS);
+        }
+      },
+    );
+  }
+  follow();
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+  };
+}
 
 /**
  * What `read` gives for each id, each read on its own now and again every few seconds while `goes`
@@ -34,55 +74,30 @@ export function usePolled<T extends { readonly id: string }>(
   ids: readonly string[],
   read: (id: string) => Promise<T>,
   goes: (found: T) => boolean,
+  queued: readonly string[] = [],
 ): ReadById<T> {
-  const [byId, setById] = useState<ReadById<T>>({});
-  const key = [...new Set(ids)].join(" ");
+  const waiting = new Set(queued);
+  const next = new Map(ids.map((id): [string, boolean] => [id, waiting.has(id)]));
+  const [{ watch, byId }, setReadings] = useState<Readings<T>>({ watch: next, byId: {} });
+  if (watch.size !== next.size || ids.some((id) => watch.get(id) !== next.get(id))) {
+    // A run can leave the queue without changing its step's status. Keep only readings
+    // for runs the new plan still describes the same way.
+    const kept = Object.entries(byId).filter(([id]) => next.get(id) === watch.get(id));
+    setReadings({ watch: next, byId: Object.fromEntries(kept) });
+  }
   useEffect(() => {
-    if (key === "") {
-      return undefined;
-    }
-    let stopped = false;
-    const timers = new Map<string, ReturnType<typeof setTimeout>>();
-    const follow = (id: string): void => {
-      const later = (): void => {
-        timers.set(
-          id,
-          setTimeout(() => {
-            follow(id);
-          }, EVERY_MS),
-        );
-      };
-      read(id).then(
-        (found) => {
-          if (stopped) {
-            return;
-          }
-          setById((before) => ({ ...before, [found.id]: found }));
-          if (goes(found)) {
-            later();
-          }
-        },
-        (error: unknown) => {
-          // What the row says without the reading stands. Anything else is a bug.
-          if (!(error instanceof Error)) {
-            throw error;
-          }
-          if (!stopped && passing(error)) {
-            later();
-          }
-        },
+    const record = (found: T) => {
+      setReadings((before) =>
+        before.watch === watch ? { watch, byId: { ...before.byId, [found.id]: found } } : before,
       );
     };
-    for (const id of key.split(" ")) {
-      follow(id);
-    }
+    const stops = Array.from(watch.keys(), (id) => poll(async () => read(id), goes, record));
     return () => {
-      stopped = true;
-      for (const timer of timers.values()) {
-        clearTimeout(timer);
+      for (const stop of stops) {
+        stop();
       }
     };
-  }, [key, read, goes]);
+  }, [watch, read, goes]);
   return byId;
 }
 
@@ -90,6 +105,10 @@ export function usePolled<T extends { readonly id: string }>(
  * The runs by id, read now and again every few seconds while any still goes. A run that can't be
  * read, as where Dagster isn't set up, is left out, and its step keeps what the plan says.
  */
-export function useRuns(ids: readonly string[], getRun: GetRun): ReadById<OneRun> {
-  return usePolled(ids, getRun, going);
+export function useRuns(
+  ids: readonly string[],
+  getRun: GetRun,
+  queued: readonly string[] = [],
+): ReadById<OneRun> {
+  return usePolled(ids, getRun, going, queued);
 }

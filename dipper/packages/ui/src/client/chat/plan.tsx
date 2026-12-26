@@ -103,6 +103,7 @@ function useLivePlan(plan: Plan, getRun: GetRun): LivePlan {
   const runs = useRuns(
     watched.flatMap(({ id }) => id ?? []),
     getRun,
+    watched.flatMap(({ step, id }) => (step.queued === true && id !== undefined ? [id] : [])),
   );
   const steps = watched.map(({ step, id }) => {
     const run = id === undefined ? undefined : runs[id];

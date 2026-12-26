@@ -1,7 +1,8 @@
 import type { Plan, PlanStatus } from "@dipper/agent/browser";
 import type { OneRun } from "@dipper/core/browser";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, mock } from "bun:test";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, jest, mock } from "bun:test";
+import { ApiError } from "../api.ts";
 import { DockedPlan, PlanCard } from "./plan.tsx";
 import { splitActivePlan, type Row } from "./rows.ts";
 
@@ -41,29 +42,79 @@ const DONE: Plan = {
   ],
 };
 
-function loading(status: PlanStatus): Plan {
+function loading(status: PlanStatus, queued = false): Plan {
   return {
     title: "Check the orders",
     steps: [
       { text: "Connect the store", status: "done" },
-      { text: "Load the orders", run: "run-1", status },
+      { text: "Load the orders", run: "run-1", status, queued },
       { text: "Check the rows", status: "pending" },
     ],
   };
 }
 
+function run(status: OneRun["status"], id = "run-1"): OneRun {
+  return { id, status, job: "orders", queuedAt: "2026-11-18T14:19:30.000Z" };
+}
+
 function readRun(status: OneRun["status"]) {
-  return mock(async (id: string): Promise<OneRun> =>
-    Promise.resolve({ id, status, job: "orders", queuedAt: "2026-11-18T14:19:30.000Z" }),
-  );
+  return mock(async (id: string) => Promise.resolve(run(status, id)));
+}
+
+async function report(poll: PromiseWithResolvers<OneRun>, status: OneRun["status"]) {
+  await act(async () => {
+    poll.resolve(run(status));
+    await poll.promise;
+  });
 }
 
 describe("run status across plan updates", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("retries a temporary error until the plan stops following the run", async () => {
+    jest.useFakeTimers();
+    const read = readRun("running").mockRejectedValueOnce(new ApiError("Offline"));
+    const card = (status: PlanStatus) => <PlanCard plan={loading(status)} getRun={read} />;
+    const { rerender } = render(card("running"));
+    await act(async () => Promise.resolve());
+    expect(read).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      jest.advanceTimersByTime(5000);
+      await Promise.resolve();
+    });
+    expect(read).toHaveBeenCalledTimes(2);
+    rerender(card("done"));
+    jest.advanceTimersByTime(5000);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("2 of 3 done")).toBeDefined();
+  });
+
   it("counts a running step as done when its run succeeds before the next update", async () => {
     const read = readRun("succeeded");
     render(<PlanCard plan={loading("running")} getRun={read} />);
     expect(await screen.findByText("2 of 3 done")).toBeDefined();
     expect(read).toHaveBeenCalledWith("run-1");
+  });
+
+  it("keeps a finished run visible while reading another run added to the plan", async () => {
+    const next = Promise.withResolvers<OneRun>();
+    const first = Promise.withResolvers<OneRun>();
+    const read = mock(async (id: string) =>
+      id === "run-1" ? first.promise : next.promise,
+    ).mockResolvedValueOnce(run("succeeded"));
+    const { rerender } = render(<PlanCard plan={loading("running")} getRun={read} />);
+    expect(await screen.findByText("2 of 3 done")).toBeDefined();
+    const plan = loading("running");
+    plan.steps[2] = { text: "Check the rows", status: "running", run: "run-2" };
+    rerender(<PlanCard plan={plan} getRun={read} />);
+    expect(screen.getByText("2 of 3 done")).toBeDefined();
+    await act(async () => {
+      next.resolve(run("running", "run-2"));
+      await next.promise;
+    });
+    expect(screen.getByText("2 of 3 done")).toBeDefined();
   });
 
   it("polls a shared run once and only updates the steps still in progress", async () => {
@@ -81,6 +132,35 @@ describe("run status across plan updates", () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 
+  it.each(["before", "after"])(
+    "ignores a queue reading returned %s a newer plan says the run started",
+    async (when) => {
+      const earlier = Promise.withResolvers<OneRun>();
+      const latest = Promise.withResolvers<OneRun>();
+      const read = mock(async () => latest.promise).mockReturnValueOnce(earlier.promise);
+      const chip = (plan: Plan) => (
+        <DockedPlan plan={plan} getRun={read} onDismiss={() => undefined} />
+      );
+      const queued = loading("running", true);
+      queued.steps.push({ text: "Load line items", status: "running", run: "run-1", queued: true });
+      const { rerender } = render(chip(queued));
+      expect(screen.getByText(/Waiting its turn/)).toBeDefined();
+      expect(read).toHaveBeenCalledTimes(1);
+      if (when === "before") {
+        await report(earlier, "queued");
+      }
+      rerender(chip(loading("running")));
+      if (when === "after") {
+        await report(earlier, "queued");
+      }
+      expect(screen.queryByText(/Waiting its turn/)).toBeNull();
+      rerender(chip(loading("running")));
+      await report(latest, "succeeded");
+      expect(screen.getByText("2 of 3 done")).toBeDefined();
+      expect(read).toHaveBeenCalledTimes(2);
+    },
+  );
+
   it("shows a completed step and its successor after the last poll saw a queued run", async () => {
     const read = readRun("queued");
     const chip = (status: PlanStatus) => (
@@ -94,6 +174,20 @@ describe("run status across plan updates", () => {
     expect(toggle.textContent).toContain("Check the rows");
     expect(screen.queryByText(/Waiting its turn/)).toBeNull();
     expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not reuse a poll from before the plan learned the run was queued", async () => {
+    const pending = Promise.withResolvers<OneRun>();
+    const read = readRun("queued");
+    const card = (queued: boolean) => <PlanCard plan={loading("running", queued)} getRun={read} />;
+    const { rerender } = render(card(false));
+    expect(await screen.findByText("Waiting its turn")).toBeDefined();
+    read.mockReturnValue(pending.promise);
+    rerender(card(true));
+    rerender(card(false));
+    expect(screen.queryByText("Waiting its turn")).toBeNull();
+    await report(pending, "succeeded");
+    expect(screen.getByText("2 of 3 done")).toBeDefined();
   });
 
   it("keeps a newer result when an earlier poll saw a failure", async () => {
