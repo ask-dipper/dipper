@@ -25,14 +25,12 @@ from analytics_client_config.pipe_repository import PipeRepository
 from analytics_client_config.pipes import NAME as PIPE_NAME
 
 from analytics_ingestion.client_pipes.check import dataset_name as check_dataset
-from analytics_ingestion.client_pipes.load import dataset_name as pipe_dataset
 from analytics_ingestion.declared_columns import declared
 from analytics_ingestion.kit.add_columns import add_columns
 from analytics_ingestion.kit.drop import drop_coverage, drop_dataset, drop_staging
-from analytics_ingestion.kit.raw_assets import pipe_path, source_prefix
+from analytics_ingestion.kit.raw_assets import source_prefix
 from analytics_ingestion.kit.runtime import (
     Target,
-    pipe_resource_tag,
     resource_tag,
     target,
 )
@@ -60,7 +58,6 @@ class Owned:
     resource: str
     # Its assets' keys start with this.
     assets: tuple[str, ...]
-    pipe: bool
 
 
 @dataclass(frozen=True)
@@ -87,7 +84,6 @@ def owned(env: Mapping[str, str], source: str) -> Owned | None:
             source,
             resource,
             assets,
-            pipe=False,
         )
     connection = CONNECTION.fullmatch(source)
     if connection is not None and connection[1] in CONNECTION_SOURCES:
@@ -101,7 +97,6 @@ def owned(env: Mapping[str, str], source: str) -> Owned | None:
             staging,
             resource,
             assets,
-            pipe=False,
         )
     if PIPE_NAME.fullmatch(source) and PipeRepository.from_env(env).was_published_pipe(
         source
@@ -125,11 +120,8 @@ def _connection_staging(env: Mapping[str, str], listed: str, name: str) -> str |
 
 def pipe_owned(pipe: str) -> Owned:
     """What client pipe ``pipe`` owns."""
-    datasets = (pipe_dataset(pipe), check_dataset(pipe))
-    resource = pipe_resource_tag(pipe)
-    # Its one asset; a source's named connections can share raw/<pipe>.
-    asset = pipe_path(pipe)
-    return Owned(pipe, pipe, datasets, None, resource, asset, pipe=True)
+    datasets = (raw_dataset_name(pipe), check_dataset(pipe))
+    return Owned(pipe, pipe, datasets, None, resource_tag(pipe), source_prefix(pipe))
 
 
 def local_warehouse(env: Mapping[str, str]) -> Path:

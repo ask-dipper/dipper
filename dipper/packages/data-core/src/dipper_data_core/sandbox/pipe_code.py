@@ -1,7 +1,7 @@
 """Trying a pipe's Python resource offline, inside a code run (concept/connectors.md#the-draft).
 
 A custom pipe may hold a small Python file where dlt's REST API settings fall short: one function
-per resource, `def <name>(http, since=None)`, that yields rows. Dipper Connectors runs it in
+per resource, `def <name>(http, since, until)`, that yields rows. Dipper Connectors runs it in
 a separate process, where `http` sends requests to the pipe's hosts. Here the same function
 runs against pages saved from the API's docs or an earlier check. Nothing leaves the run:
 `http` answers each request with the next saved page that matches it.
@@ -26,6 +26,8 @@ from typing import cast
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 FILE = "pipe.py"
+# What Dipper Connectors gives each function.
+PARAMETERS = ("http", "since", "until")
 # A trial reads at most as many rows per resource as Dipper Connectors checks.
 MAX_ROWS = 1000
 SAMPLE_ROWS = 5
@@ -102,6 +104,7 @@ class Trial(BaseModel):
     function: str
     pages: list[Page]
     since: JsonValue = None
+    until: JsonValue = None
     settings: list[str] = Field(default_factory=list)
     imports: list[str]
     base_url: str = ""
@@ -271,10 +274,13 @@ def check_code(trial: Trial) -> None:
             msg = f"{FILE} line {getattr(node, 'lineno', 0)} {problem}"
             raise PipeCodeError(msg)
     defined = {
-        node.name for node in tree.body if isinstance(node, ast.FunctionDef) and node.args.args
+        node.name
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef)
+        and tuple(arg.arg for arg in node.args.args) == PARAMETERS
     }
     if trial.function not in defined:
-        msg = f"{FILE} must define {trial.function} as def {trial.function}(http, since=None)"
+        msg = f"{FILE} must define {trial.function} as def {trial.function}(http, since, until)"
         raise PipeCodeError(msg)
 
 
@@ -363,8 +369,8 @@ def try_out(spec: str) -> str:
             init_globals={"__builtins__": _scope(frozenset(trial.imports))},
             run_name="pipe",
         )
-        function = cast("Callable[[Http, JsonValue], object]", scope[trial.function])
-        for row in _rows(function(http, trial.since)):
+        function = cast("Callable[[Http, JsonValue, JsonValue], object]", scope[trial.function])
+        for row in _rows(function(http, trial.since, trial.until)):
             rows.append(row)
             if len(rows) >= MAX_ROWS:
                 break

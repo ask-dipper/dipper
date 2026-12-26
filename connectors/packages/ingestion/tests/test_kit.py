@@ -65,7 +65,6 @@ def test_local_target_uses_the_raw_file_local_dbt_attaches(tmp_path: Path) -> No
     env = secrets(tmp_path, "fixture", {})
     local = target(env, "fixture")
     assert local.duckdb_path == tmp_path / "state/fixture/local/fixture.duckdb"
-    assert local.identity == ("duckdb", str(local.duckdb_path))
     assert local.warehouse is None
 
 
@@ -79,25 +78,6 @@ def test_local_target_has_no_destination_until_something_loads(
     local.root.mkdir(parents=True)
     duckdb.connect(str(local.duckdb_path)).close()
     assert local.existing() is not None
-
-
-def test_pipeline_names_separate_destination_dataset_and_scope(
-    tmp_path: Path,
-) -> None:
-    env = secrets(tmp_path, "fixture", {})
-    local = target(env, "fixture")
-    name = local.pipeline_name("raw_fixture", "account-1")
-    assert name.startswith("fixture_")
-    assert name == target(env, "fixture").pipeline_name("raw_fixture", "account-1")
-    others = {
-        local.pipeline_name("raw_fixture", "account-2"),
-        local.pipeline_name("raw_other", "account-1"),
-        target(
-            {**env, "ANALYTICS_INGESTION_STATE_ROOT": str(tmp_path / "moved")},
-            "fixture",
-        ).pipeline_name("raw_fixture", "account-1"),
-    }
-    assert name not in others and len(others) == 3
 
 
 @pytest.mark.parametrize("environment", ["", "ci", "prod"])
@@ -133,7 +113,6 @@ def test_remote_target_loads_snowflake_when_client_yaml_names_it(
     env = serving(tmp_path, "snowflake") | SNOWFLAKE
     env["SNOWFLAKE_PRIVATE_KEY_PATH"] = str(tmp_path / "key.pem")
     remote = target(env, "fixture")
-    assert remote.identity == ("account", "development")
     assert remote.credential_files() == [
         ("SNOWFLAKE_PRIVATE_KEY_PATH", tmp_path / "key.pem")
     ]
@@ -181,7 +160,6 @@ def test_remote_target_loads_ducklake_when_client_yaml_names_it(
         password_path=tmp_path / "catalog_password",
         data_path=tmp_path / "lake",
     )
-    assert remote.identity == ("ducklake", "postgres:5432/lake_development")
     assert remote.credential_files() == [
         ("DUCKLAKE_CATALOG_PASSWORD_PATH", tmp_path / "catalog_password")
     ]
@@ -224,7 +202,6 @@ def test_bucket_target_preserves_catalog_identity_and_mounts(tmp_path: Path) -> 
         },
         "fixture",
     )
-    assert bucket.identity == disk.identity
     assert bucket.credential_files() == [
         *disk.credential_files(),
         ("DUCKLAKE_S3_SETTINGS_PATH", settings),

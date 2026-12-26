@@ -35,3 +35,13 @@ it.each(["https://api.other.example/token", "http://api.example.com/token", "htt
     ]);
   },
 );
+
+it("asks a Python function for the arguments a load gives it", () => {
+  const resources = [{ name: "tickets", python: "tickets" }];
+  const problems = (signature: string) =>
+    pipeProblems({ ...DRAFT, resources, code: `def tickets(${signature}):\n    yield {}\n` });
+  expect(problems("http, since, until")).toEqual([]);
+  expect(problems("http, since=None")).toEqual([
+    "code must define tickets as def tickets(http, since, until), which tickets names.",
+  ]);
+});

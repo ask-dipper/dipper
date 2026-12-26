@@ -15,7 +15,7 @@ from typing import TypedDict, cast, get_args
 
 import dagster as dg
 import pytest
-from analytics_client_config import HISTORY_TRIM_SOURCES
+from analytics_client_config import HISTORY_TRIM_SOURCES, raw_dataset_name
 from analytics_client_config.lanes import PIPE_LANE, in_lane
 from analytics_client_config.pipe_repository import (
     DEFAULT_FOLDER,
@@ -55,6 +55,7 @@ from analytics_ingestion.defs import (
 )
 from analytics_ingestion.defs.source_jobs import build_job
 from analytics_ingestion.kit import coverage, raw_look
+from analytics_ingestion.kit.dagster import cadence_tags
 from analytics_ingestion.kit.runtime import SECRETS_ROOT, SECRETS_ROOT_VARIABLE
 from analytics_ingestion.kit.source_encryption import encryption_contract
 from analytics_ingestion.registry import default_registry
@@ -198,7 +199,7 @@ def test_a_startable_job_says_what_it_does_and_what_each_setting_means(
 def pipe_load_job() -> dict[str, object]:
     """The load of a pipe client.yaml lists, with ``<pipe>`` for its name."""
     job = pipe_defs.job_name("<pipe>")
-    tags = pipe_defs.cadence_tags("<pipe>")
+    tags = cadence_tags("<pipe>", "pipes.<pipe>")
     return {
         "listing": "pipes.<pipe>",
         "name": job,
@@ -208,8 +209,7 @@ def pipe_load_job() -> dict[str, object]:
         "time_setting": tags[TIME_SETTING],
         "cadences": list(in_lane(PIPE_LANE)),
         "ref": pipe_load.PUBLISHED,
-        "dataset": pipe_load.dataset_name("<pipe>"),
-        "metadata": ["commit", "dataset", "hosts", "tables", "rows"],
+        "dataset": raw_dataset_name("<pipe>"),
         "failure_metadata": list(pipe_failure.METADATA),
     }
 
@@ -229,7 +229,7 @@ def client_pipes() -> dict[str, object]:
         "python": {
             "file": "<folder>/<pipe>.py",
             "resource": {"python": "<function>"},
-            "function": "def <function>(http, since=None)",
+            "function": "def <function>(http, since, until)",
             "settings": "python.settings",
             "imports": sorted(ALLOWED_IMPORTS),
             "max_seconds": Limits().seconds,

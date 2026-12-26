@@ -36,6 +36,7 @@ from analytics_client_config import (
 )
 from dlt.common.schema.utils import normalize_table_identifiers
 from dlt.extract.source import DltSource
+from dlt.pipeline.exceptions import PipelineStepFailed
 from dlt.pipeline.pipeline import Pipeline
 
 from analytics_ingestion.kit.progress import attempt
@@ -58,6 +59,14 @@ class WindowRead:
     coverage_end: datetime | None
 
 
+class Explained(Exception):
+    """A load failed for a reason its source can say; ``facts`` holds it."""
+
+    def __init__(self, message: str, facts: Mapping[str, str | int]) -> None:
+        super().__init__(message)
+        self.facts = facts
+
+
 # Set in a read's environment while a person confirms that a table is empty
 # (ADR 0103): every page must then hold its list, even an empty one.
 CONFIRM_EMPTY = "ANALYTICS_CONFIRM_EMPTY"
@@ -73,6 +82,8 @@ class WindowedSource:
     name: str
     tables: tuple[Table, ...]
     read: Callable[[Mapping[str, str], datetime, datetime], DltSource | WindowRead]
+    # Says why dlt failed, for a source whose errors could show a secret.
+    explain: Callable[[Mapping[str, str], PipelineStepFailed], Explained] | None = None
 
     def __post_init__(self) -> None:
         names: set[str] = set()
@@ -232,13 +243,27 @@ def load(
 ) -> Metadata:
     """Load ``tables`` (all by default) for ``window``, ``[start, end)``;
     the load's metadata: the window, rows per table and dlt load ids."""
+    try:
+        return _load(source, env, window, tables)
+    except PipelineStepFailed as error:
+        if source.explain is None:
+            raise
+        raise source.explain(env, error) from None
+
+
+def _load(
+    source: WindowedSource,
+    env: Mapping[str, str],
+    window: tuple[datetime, datetime],
+    tables: Collection[str] | None,
+) -> Metadata:
     with attempt(source.name) as timing:
         start, end = _utc_window(source.name, window)
         names = [table.name for table in source.tables] if tables is None else tables
         chosen = [source.table(name).name for name in names]
         opened = pipeline(source.name, env)
         timing.opening(pending=opened.has_pending_data)
-        writes = open_writes(opened, keeps_cursor=False)
+        writes = open_writes(opened)
         timing.recovered()
         began = datetime.now(UTC)
         window_read = source.read(env, start, end)

@@ -28,7 +28,6 @@ export const SAMPLE_LINEAGE: LineageGraph = {
       description: "Raw Shopify order payloads synced every hour.",
       href: rawPath("shopify_orders_dlt_load", "ORDERS"),
       load: "shopify_orders_dlt_load",
-      rawTables: ["ORDERS", "ORDERS__LINE_ITEMS"],
       columnCount: 28,
       dagster: {
         key: "raw/shopify_orders/orders",
@@ -48,7 +47,6 @@ export const SAMPLE_LINEAGE: LineageGraph = {
       description: "Daily COGS feed from Shopify.",
       href: rawPath("shopify_costs_load", "SALE_COSTS"),
       load: "shopify_costs_load",
-      rawTables: ["SALE_COSTS"],
       columnCount: 7,
       dagster: {
         key: "raw/shopify_costs/sale_costs",
@@ -72,7 +70,6 @@ export const SAMPLE_LINEAGE: LineageGraph = {
       description: "Storefront visit sessions loaded from Shopify analytics.",
       href: rawPath("shopify_sessions_dlt_load", "SESSIONS"),
       load: "shopify_sessions_dlt_load",
-      rawTables: ["SESSIONS"],
       columnCount: 14,
       dagster: {
         key: "raw/shopify_sessions/sessions",

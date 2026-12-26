@@ -175,7 +175,7 @@ def test_empty_audit_mappings_are_accepted(
             "pipes",
             "helpdesk",
             "pipes.<pipe>",
-            {"schedule": {"refresh": "hourly", "audits": {"daily": {"at": "04:00"}}}},
+            {"schedule": {"refresh": "hourly", "audits": {"weekly": {"at": "04:00"}}}},
         ),
         (
             "sources",
