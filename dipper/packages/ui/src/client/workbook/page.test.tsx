@@ -1,0 +1,271 @@
+import type { OpenedApp, Workbook, WorkbookSaved, WorkbookSheet } from "@dipper/core/browser";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "bun:test";
+import { draftView, fakeApi, liveApp } from "../../../test/client/fake-api.ts";
+import type { Api } from "../api.ts";
+import { OpenAppProvider, openAppStore } from "../data/open-app.ts";
+import type { Editor, mount } from "./editor.ts";
+import { WorkbookPage } from "./page.tsx";
+import type { Move } from "./structure.ts";
+
+// happy-dom has no layout. Give the grid room to mount and replace only the canvas editor.
+class GridSize extends ResizeObserver {
+  readonly #changed: ResizeObserverCallback;
+
+  constructor(changed: ResizeObserverCallback) {
+    super(changed);
+    this.#changed = changed;
+  }
+
+  override observe(target: Element) {
+    if (target.parentElement?.getAttribute("role") === "tabpanel") {
+      Object.defineProperties(target, {
+        clientWidth: { value: 800 },
+        clientHeight: { value: 400 },
+      });
+      this.#changed([], this);
+    }
+  }
+}
+
+const observer = window.ResizeObserver;
+beforeEach(() => {
+  window.ResizeObserver = GridSize;
+});
+afterEach(() => {
+  window.ResizeObserver = observer;
+});
+const mountGrid = vi.fn<typeof mount>();
+await vi.mock("./editor.ts", () => ({ mount: mountGrid }));
+
+const start: Workbook = {
+  revision: 3,
+  version: 1,
+  sheets: [{ id: "data", name: "Data", kind: "sheet", cells: { A1: { value: 10 } } }],
+};
+const cell = { sheetId: "data", name: "Data", range: "A1" };
+const app = (workbook: Workbook) =>
+  liveApp({ id: "sales", title: "Sales", layout: [], workbook }, { edit: true });
+const draft = { version: 1, changes: 1, published: true, updatedAt: "2026-01-04T00:00:00Z" };
+
+function deferred<T>() {
+  const { promise, resolve } = Promise.withResolvers<T>();
+  const answer = async (value: T) =>
+    act(async () => {
+      resolve(value);
+      await promise;
+    });
+  return { promise, answer };
+}
+
+async function open(workbook = start, commands: Partial<Api> = {}) {
+  const preview = vi.fn<Editor["preview"]>(() => () => undefined);
+  const editing = vi.fn(() => false);
+  const focus = vi.fn(() => cell);
+  mountGrid.mockImplementationOnce((_, { highlight }) => {
+    highlight(cell);
+    return {
+      preview,
+      editing,
+      focus,
+      finish: async () => Promise.resolve(true),
+      dark: vi.fn(),
+      add: vi.fn(),
+      dispose: vi.fn(),
+      select: vi.fn(),
+    };
+  });
+  const getApp = vi.fn<Api["getApp"]>();
+  const editWorkbook = vi.fn<Api["editWorkbook"]>();
+  const api = fakeApi({ getApp, editWorkbook, ...commands });
+  const current = openAppStore();
+  const page = (latest: number) => (
+    <OpenAppProvider value={current}>
+      <WorkbookPage
+        app="sales"
+        title="Sales"
+        heading={null}
+        api={api}
+        editable
+        workbook={workbook}
+        latest={latest}
+        version={undefined}
+        outputs={[]}
+        reopen={vi.fn()}
+        timezone="America/New_York"
+      />
+    </OpenAppProvider>
+  );
+  const { rerender } = render(page(workbook.revision));
+  await screen.findByRole("button", { name: "Add sheet" });
+  const grid = mountGrid.mock.calls.at(-1)?.[1];
+  if (!grid) {
+    throw new Error("The spreadsheet didn't open.");
+  }
+  const refresh = () => {
+    const read = deferred<OpenedApp>();
+    getApp.mockReturnValueOnce(read.promise);
+    current.get()?.workbook?.refresh();
+    expect(getApp).toHaveBeenCalledWith("sales");
+    return read.answer;
+  };
+  const selection = () => current.get()?.workbook?.selection;
+  const latest = (revision: number) => {
+    rerender(page(revision));
+  };
+  return { grid, preview, focus, editing, getApp, editWorkbook, selection, refresh, latest };
+}
+
+it("applies only the last requested refresh and keeps the selection at response time", async () => {
+  const { refresh, preview, focus, grid, selection } = await open();
+  const first = refresh();
+  const second = refresh();
+  await first(app({ ...start, revision: 4 }));
+  expect(preview).not.toHaveBeenCalled();
+  const selected = { ...cell, range: "B4" };
+  focus.mockReturnValue(selected);
+  act(() => {
+    grid.highlight(selected);
+  });
+  const latest = { ...start, revision: 5 };
+  await second(app(latest));
+  expect(preview).toHaveBeenCalledWith(start, latest, selected);
+  expect(selection()).toEqual({ ...selected, revision: 5 });
+});
+
+it("uses the working draft when the published workbook has an earlier revision", async () => {
+  const working = { ...start, revision: 4 };
+  const { refresh, preview } = await open(start, {
+    getDraft: async () => Promise.resolve(draftView(app(working))),
+  });
+  await refresh()({ ...app(start), draft });
+  expect(preview).toHaveBeenCalledWith(start, working, cell);
+  expect(screen.getByRole("button", { name: "Review draft" })).toBeDefined();
+});
+
+it("updates changed source data even at the same revision and skips an unchanged read", async () => {
+  const source: WorkbookSheet = {
+    id: "linked",
+    kind: "output",
+    name: "Linked",
+    source: { app: "orders", id: "total" },
+    cells: { A1: { value: 100 } },
+  };
+  const linked = { ...start, sheets: [...start.sheets, source] };
+  const updated = {
+    ...start,
+    sheets: [...start.sheets, { ...source, cells: { A1: { value: 120 } } }],
+  };
+  const { refresh, preview } = await open(linked);
+  await refresh()(app(linked));
+  expect(preview).not.toHaveBeenCalled();
+  await refresh()(app(updated));
+  expect(preview).toHaveBeenCalledWith(linked, updated, cell);
+});
+
+it("does not replace a cell the person began editing during the read", async () => {
+  const { refresh, preview, editing, selection } = await open();
+  const reply = refresh();
+  editing.mockReturnValue(true);
+  await reply(app({ ...start, revision: 4 }));
+  expect(preview).not.toHaveBeenCalled();
+  expect(selection()?.revision).toBe(3);
+});
+
+it.each(["pending", "saved"])("ignores a read started before a local edit (%s)", async (state) => {
+  const { refresh, preview, grid, editWorkbook, selection } = await open();
+  const reply = refresh();
+  const save = deferred<WorkbookSaved>();
+  editWorkbook.mockReturnValueOnce(save.promise);
+  act(() => {
+    grid.changed([{ id: "data", name: "Data", kind: "sheet", cells: { A1: { value: 20 } } }]);
+  });
+  expect(selection()?.pending).toBe(true);
+  if (state === "saved") {
+    await save.answer({ revision: 4, undo: [] });
+  }
+  await reply(app({ ...start, revision: 5 }));
+  expect(preview).not.toHaveBeenCalled();
+  if (state === "pending") {
+    await save.answer({ revision: 4, undo: [] });
+  }
+  expect(selection()).toEqual({ ...cell, revision: 4 });
+});
+
+const move: Move = { op: "moveLines", sheetId: "data", axis: "row", start: 1, count: 1, to: 2 };
+const inverse: Move = { ...move, start: 2, to: 1 };
+const moved: Workbook = {
+  ...start,
+  revision: 4,
+  sheets: [{ id: "data", name: "Data", kind: "sheet", cells: { A2: { value: 10 } } }],
+};
+const undo = () => screen.queryByRole("button", { name: "Undo sheet change" });
+
+async function movedRow() {
+  const page = await open();
+  const read = deferred<OpenedApp>();
+  page.getApp.mockReturnValueOnce(read.promise);
+  page.editWorkbook.mockResolvedValueOnce({ revision: 4, undo: [inverse] });
+  page.grid.move(move);
+  await waitFor(() => {
+    expect(page.getApp).toHaveBeenCalledWith("sales");
+  });
+  expect(undo()).toBeNull();
+  return { ...page, verify: read.answer };
+}
+
+it("offers structural undo after the server confirms the revision without repainting", async () => {
+  const { verify, preview, editWorkbook } = await movedRow();
+  await verify(app(moved));
+  expect(preview).toHaveBeenCalledTimes(1);
+  editWorkbook.mockResolvedValueOnce({ revision: 5, undo: [move] });
+  fireEvent.click(screen.getByRole("button", { name: "Undo sheet change" }));
+  await waitFor(() => {
+    expect(editWorkbook).toHaveBeenLastCalledWith("sales", 4, [inverse]);
+  });
+  expect(preview).toHaveBeenLastCalledWith(moved, start, cell);
+  expect(undo()).toBeNull();
+});
+
+it("withholds undo when the server has moved on since the structural edit", async () => {
+  const { verify, preview } = await movedRow();
+  await verify(app({ ...moved, revision: 5 }));
+  expect(undo()).toBeNull();
+  expect(preview).toHaveBeenCalledTimes(1);
+});
+
+it("hides a confirmed undo once a newer revision is announced", async () => {
+  const { verify, latest } = await movedRow();
+  await verify(app(moved));
+  expect(undo()).not.toBeNull();
+  latest(5);
+  expect(undo()).toBeNull();
+  expect(screen.getByText(/A newer version/)).toBeDefined();
+});
+
+it("keeps the working revision if a draft disappears during reload and accepts a confirmed discard", async () => {
+  const { latest, getApp, preview, selection } = await open();
+  latest(4);
+  const published: Workbook = {
+    ...start,
+    revision: 2,
+    sheets: [{ id: "data", name: "Data", kind: "sheet", cells: { A1: { value: 5 } } }],
+  };
+  const first = deferred<OpenedApp>();
+  getApp.mockReturnValueOnce(first.promise);
+  fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+  // The draft is already gone by the time app.draft.get looks for it.
+  await first.answer({ ...app(published), draft });
+  expect(selection()?.revision).toBe(3);
+  expect(preview).not.toHaveBeenCalled();
+  expect(screen.getByText("Couldn’t load the latest changes.")).toBeDefined();
+
+  const discarded = { ...published, revision: 4 };
+  getApp.mockResolvedValueOnce(app(discarded));
+  fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+  await waitFor(() => {
+    expect(selection()?.revision).toBe(4);
+  });
+  expect(preview).toHaveBeenCalledWith(start, discarded, cell);
+  expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();
+});

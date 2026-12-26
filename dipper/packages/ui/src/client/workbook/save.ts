@@ -13,7 +13,7 @@ import { ApiError } from "../response.ts";
 export type SaveState =
   | { readonly status: "saved" | "saving" }
   | { readonly status: "failed"; readonly retry: boolean; readonly message: string };
-interface Writer {
+export interface Writer {
   readonly change: (sheets: WorkbookSheet[]) => void;
   readonly structure: (next: Workbook, edit: StructureEdit) => void;
   readonly accept: (book: Workbook) => void;
