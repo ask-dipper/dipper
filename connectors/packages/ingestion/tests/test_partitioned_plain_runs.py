@@ -2,6 +2,7 @@
 without a schedule catches up from the last loaded day, or refuses and
 points to a history load (``kit.partitioned``)."""
 
+from collections import Counter
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -10,7 +11,8 @@ import dagster as dg
 import pytest
 
 from analytics_ingestion.kit.incremental import read_on_from
-from analytics_ingestion.kit.plan import Days, NeedsHistory, catch_up
+from analytics_ingestion.kit.plan import Days, NeedsHistory, Plan, catch_up
+from analytics_ingestion.kit.recovery import TickDays
 from tests.duckdb_reads import coverage
 from tests.source_environment import write_settings
 from tests.test_partitioned import (
@@ -182,14 +184,17 @@ def test_a_catch_up_claims_coverage_only_without_a_gap(
 
 
 def _read_all_of(
-    instance: dg.DagsterInstance, daily: dg.DailyPartitionsDefinition, *days: str
+    instance: dg.DagsterInstance,
+    daily: dg.DailyPartitionsDefinition,
+    *days: str,
+    key: dg.AssetKey = EVENTS,
 ) -> None:
-    """Record EVENTS as read through the end of each of ``days``."""
+    """Record the table as read through the end of each of ``days``."""
     for day in days:
         end = daily.time_window_for_partition_key(day).end.astimezone(UTC)
         instance.report_runless_asset_event(
             dg.AssetMaterialization(
-                EVENTS, partition=day, metadata={"window_end": end.isoformat()}
+                key, partition=day, metadata={"window_end": end.isoformat()}
             )
         )
 
@@ -230,3 +235,42 @@ def test_catch_up_reads_at_most_a_week() -> None:
         _read_all_of(instance, daily, "2026-07-20")
         # The run starts at the day cut short, before the skipped ones.
         assert catch_up(instance, days, [EVENTS], now) == ("2026-07-13", "2026-07-20")
+
+
+@pytest.mark.parametrize("refresh", [False, True], ids=["plain", "refresh"])
+def test_each_plan_reads_partitions_once_per_table(
+    monkeypatch: pytest.MonkeyPatch, refresh: bool
+) -> None:
+    now = datetime(2026, 7, 20, 15, tzinfo=UTC)
+    daily = dg.DailyPartitionsDefinition(start_date="2026-07-01", end_offset=1)
+    days = Days(daily, 0, {"events": EVENTS, "others": OTHERS})
+    tick = TickDays(
+        daily,
+        daily.get_partition_keys(current_time=now),
+        Plan(date(2026, 7, 1), JOB, None),
+    )
+    keys = days.windowed.values()
+
+    with dg.instance_for_test() as instance:
+        reads: Counter[dg.AssetKey] = Counter()
+        partitions = instance.get_materialized_partitions
+
+        def counted(key: dg.AssetKey) -> set[str]:
+            reads[key] += 1
+            return partitions(key)
+
+        def planned() -> tuple[str, str]:
+            reads.clear()
+            if refresh:
+                [span] = tick.refresh_ranges(instance, keys, narrow=True)
+            else:
+                span = catch_up(instance, days, keys, now)
+            assert reads == {EVENTS: 1, OTHERS: 1}
+            return span
+
+        monkeypatch.setattr(instance, "get_materialized_partitions", counted)
+        _read_all_of(instance, daily, "2026-07-17", "2026-07-20")
+        _read_all_of(instance, daily, "2026-07-20", key=OTHERS)
+        assert planned() == ("2026-07-18", "2026-07-20")
+        _read_all_of(instance, daily, "2026-07-18", "2026-07-19")
+        assert planned() == ("2026-07-20", "2026-07-20")

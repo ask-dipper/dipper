@@ -98,6 +98,18 @@ def windowed_keys(source: WindowedSource) -> dict[str, dg.AssetKey]:
     return table_keys(source, (t for t in source.tables if t.windowed))
 
 
+type Materialized = Mapping[dg.AssetKey, AbstractSet[str]]
+
+
+def materialized_days(
+    instance: dg.DagsterInstance, keys: Iterable[dg.AssetKey]
+) -> Materialized:
+    """Read each table's partition keys once for this run or tick."""
+    return {
+        key: instance.get_materialized_partitions(key) for key in dict.fromkeys(keys)
+    }
+
+
 def _first_hole(loaded: AbstractSet[str], days: Sequence[str]) -> str | None:
     started = False
     for day in days[:-1]:
@@ -111,19 +123,19 @@ def _first_hole(loaded: AbstractSet[str], days: Sequence[str]) -> str | None:
 def gap_start(
     instance: dg.DagsterInstance,
     daily: dg.DailyPartitionsDefinition,
-    key: dg.AssetKey,
+    loaded: Materialized,
     days: Sequence[str],
 ) -> str | None:
-    """The first of ``days`` before the last (today) that ``key`` still needs
-    although an earlier one has loaded: the first it never read, or the day
-    before that when its read stopped before the day ended, as the last read
-    before a stop does. Coverage stays stopped there until it is read, so
-    schedules and plain runs both start there."""
-    hole = _first_hole(instance.get_materialized_partitions(key), days)
-    if hole is None:
-        return None
-    before = days[days.index(hole) - 1]
-    return hole if complete_days(instance, daily, key, [before]) else before
+    """The earliest gap across tables before today. If the read of the
+    preceding day stopped short, resume there to finish it first."""
+    starts: list[str] = []
+    for key, partitions in loaded.items():
+        hole = _first_hole(partitions, days)
+        if hole is None:
+            continue
+        before = days[days.index(hole) - 1]
+        starts.append(hole if complete_days(instance, daily, key, [before]) else before)
+    return min(starts, default=None)
 
 
 @dataclass(frozen=True)
@@ -158,19 +170,16 @@ def catch_up(
     when no other table is in ``keys``; it is read over the others' span."""
     keys = tuple(keys)
     keys = tuple(key for key in keys if key not in days.weekly) or keys
-    found = [instance.get_materialized_partitions(key) for key in keys]
-    if not found or not all(found):
+    loaded = materialized_days(instance, keys)
+    if not loaded or not all(loaded.values()):
         raise NeedsHistory("has never loaded its days")
-    last = min(max(partitions) for partitions in found)
+    last = min(max(partitions) for partitions in loaded.values())
     every = days.daily.get_partition_keys(current_time=now)
     missing = sum(1 for day in every if day > last)
     if missing > days.days_per_run:
         raise NeedsHistory(f"is {missing} days behind")
     first = every[max(0, bisect_right(every, last) - 1 - days.rerun_days)]
-    hole = min(
-        (h for key in keys if (h := gap_start(instance, days.daily, key, every))),
-        default=None,
-    )
+    hole = gap_start(instance, days.daily, loaded, every)
     if hole is not None and hole < first:
         span = sum(1 for day in every if day >= hole)
         if span > days.days_per_run + days.rerun_days + 1:
