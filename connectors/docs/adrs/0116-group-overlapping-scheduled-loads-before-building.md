@@ -23,10 +23,11 @@ scheduled times or when someone last edited the tags.
 
 Keep the old cursor while waiting. Ask for a build as soon as the other loads
 finish or fail. Allow at most five minutes from the first success, reserving a
-minute for the next check. A later success never restarts that clock. If the
-schedule or times are unknown, build as before.
+minute plus ten seconds for Dagster to wake the sensor. A later success
+never restarts that clock. If the schedule or times are unknown, build as
+before.
 
-Manual builds and loads started by hand do not wait. A history load still asks
+Manual builds and loads started or retried by hand do not wait. A history load still asks
 for one build when it ends ([0064](0064-retry-ducklake-commits-and-build-once-per-history-load.md)).
 
 ## Consequences

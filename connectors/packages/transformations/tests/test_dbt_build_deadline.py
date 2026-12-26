@@ -6,7 +6,12 @@ from datetime import UTC, datetime, timedelta
 import dagster as dg
 import pytest
 from analytics_client_config.run_tags import AFTER_LOADS, LOADS_RAW
-from dagster._core.storage.tags import SCHEDULE_NAME_TAG, SCHEDULED_EXECUTION_TIME_TAG
+from dagster._core.storage.tags import (
+    PARENT_RUN_ID_TAG,
+    RETRY_NUMBER_TAG,
+    SCHEDULE_NAME_TAG,
+    SCHEDULED_EXECUTION_TIME_TAG,
+)
 
 from analytics_transformations import dbt_trigger as trigger
 
@@ -47,11 +52,11 @@ def _activity(seconds: int, *running: trigger.Run) -> trigger.Activity:
 def test_the_first_success_sets_the_deadline_even_after_another_success() -> None:
     # An updated tag after completion should not move the deadline either.
     finished = [SECOND, replace(FIRST, updated=_at(221))]
-    held = trigger.decide(finished, CURSOR, False, _activity(250, LONG))
+    held = trigger.decide(finished, CURSOR, False, _activity(240, LONG))
     assert isinstance(held.request, dg.SkipReason)
     assert held.cursor == CURSOR
-    # The next nominal tick would go beyond five minutes: build now.
-    for now in (251, 310, 600):
+    # Allow ten seconds beyond the one-minute minimum between checks.
+    for now in (241, 250, 251, 310, 600):
         due = trigger.decide(finished, held.cursor, False, _activity(now, LONG))
         assert isinstance(due.request, dg.RunRequest)
         assert due.request.tags[AFTER_LOADS] == "orders, visits"
@@ -76,6 +81,35 @@ def test_only_proven_overlap_delays_a_build(
 ) -> None:
     result = trigger.decide([finished], CURSOR, False, _activity(30, active))
     assert isinstance(result.request, dg.RunRequest)
+
+
+def test_a_run_finishing_between_reads_waits_without_moving_the_cursor() -> None:
+    # Orders ended after the first read and may appear in both snapshots.
+    held = trigger.decide([FIRST], CURSOR, False, _activity(9, FIRST, LONG))
+    assert isinstance(held.request, dg.SkipReason)
+    assert held.cursor == CURSOR
+    due = trigger.decide([FIRST], held.cursor, False, _activity(69))
+    assert isinstance(due.request, dg.RunRequest)
+    assert due.cursor == FIRST.updated.isoformat()
+
+
+@pytest.mark.parametrize("manual_finished", [True, False])
+def test_inherited_schedule_tags_do_not_make_a_manual_rerun_wait(
+    manual_finished: bool,
+) -> None:
+    inherited = {**FIRST.tags, PARENT_RUN_ID_TAG: "parent"}
+    finished = replace(FIRST, tags=inherited) if manual_finished else FIRST
+    active = LONG if manual_finished else replace(LONG, tags=inherited)
+    decision = trigger.decide([finished], CURSOR, False, _activity(60, active))
+    assert isinstance(decision.request, dg.RunRequest)
+
+
+def test_a_scheduled_automatic_retry_can_still_share_a_build() -> None:
+    tags = {**FIRST.tags, PARENT_RUN_ID_TAG: "parent", RETRY_NUMBER_TAG: "1"}
+    retry = replace(FIRST, tags=tags)
+    held = trigger.decide([retry], CURSOR, False, _activity(60, LONG))
+    assert isinstance(held.request, dg.SkipReason)
+    assert held.cursor == CURSOR
 
 
 def test_a_queued_build_covers_the_batch_and_history_can_end_during_the_wait() -> None:

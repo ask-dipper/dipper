@@ -16,11 +16,12 @@ first whether an upgrade needs any step.
 
 - Squarespace history loads finish several times sooner: one run now takes 90 days
   instead of 7. An unscheduled load can also catch up after 90 days instead of 7.
+  Upgrade step: none.
 
 - Overlapping scheduled loads can now share one automatic dbt build. The
   sensor waits up to five minutes from the first success and asks for the
   build sooner if the other loads finish or fail. Manual builds, loads
-  started by hand and history loads keep their timing.
+  started by hand and history loads keep their timing. Upgrade step: none.
 
 ## 10.0.0
 

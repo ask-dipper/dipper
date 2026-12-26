@@ -629,13 +629,14 @@ again a minute later. When refunds finish, one build reads both. If refunds
 fail, orders still get their build. Starting a third load after orders finish
 does not extend the wait.
 
-The sensor allows up to five minutes from the first success, reserving the last
-minute for the next check. It never sleeps or holds a run slot. The actual
+The sensor allows up to five minutes from the first success, reserving 70
+seconds for the next check. It never sleeps or holds a run slot. The actual
 start still depends on Dagster's checks and queue. It waits only for scheduled
 raw loads that were running at that first success and had started less than
 five minutes earlier. This keeps one slow load from delaying later groups.
-A run missing its schedule or timing information, a load started by hand
-and a history load do not cause a wait. A manual build starts as before.
+A run missing its schedule or timing information, a load started or retried
+by hand and a history load do not cause a wait. Automatic retries of a
+schedule can still join the group. A manual build starts as before.
 
 While a build is waiting to start, newer loads ask for no other: that build
 reads them. On its first tick the sensor only notes the time, so loads from

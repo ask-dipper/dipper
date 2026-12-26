@@ -14,12 +14,20 @@ from analytics_client_config.run_tags import AFTER_LOADS, LOADS_RAW
 
 # Dagster's implicit asset job and schedule tags are internal.
 from dagster._core.definitions.assets.job.asset_job import IMPLICIT_ASSET_JOB_NAME
-from dagster._core.storage.tags import SCHEDULE_NAME_TAG, SCHEDULED_EXECUTION_TIME_TAG
+from dagster._core.storage.tags import (
+    PARENT_RUN_ID_TAG,
+    RETRY_NUMBER_TAG,
+    SCHEDULE_NAME_TAG,
+    SCHEDULED_EXECUTION_TIME_TAG,
+)
 
 JOB_NAME = "dbt_build"
 # The ingestion code location's name in deploy/dagster/workspace.yaml.
 INGESTION_LOCATION = "ingestion"
 TICK_SECONDS = 60
+# Dagster checks for due sensors on a five-second loop. Allow two passes
+# beyond the minimum interval so a normal check can still meet the deadline.
+WAKEUP_SECONDS = TICK_SECONDS + 10
 MAX_WAIT_SECONDS = 5 * 60
 
 
@@ -91,6 +99,10 @@ def _run_key(loads: Sequence[Run], ended: Sequence[EndedBackfill]) -> str:
 
 
 def _scheduled(run: Run) -> bool:
+    # A manual re-execution inherits both schedule tags. Only an automatic
+    # retry gets a fresh retry number in addition to its parent run tag.
+    if PARENT_RUN_ID_TAG in run.tags and not run.tags.get(RETRY_NUMBER_TAG):
+        return False
     return (
         run.backfill is None
         and bool(run.tags.get(SCHEDULE_NAME_TAG))
@@ -109,8 +121,10 @@ def _wait_for_overlap(loads: Sequence[Run], activity: Activity) -> bool:
     if not loads or not all(_scheduled(run) for run in loads):
         return False
     first = min(run.end_time or 0.0 for run in loads)
-    age = activity.read.timestamp() - first
-    if not 0 <= age <= MAX_WAIT_SECONDS - TICK_SECONDS:
+    # A success can be newer than the first read. Keep the cursor bound to
+    # that read for history safety, but this wait has only just started.
+    age = max(0.0, activity.read.timestamp() - first)
+    if first <= 0 or age > MAX_WAIT_SECONDS - WAKEUP_SECONDS:
         return False
     done = {run.run_id for run in loads}
     return any(
