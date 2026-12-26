@@ -19,6 +19,9 @@ pnpm install --frozen-lockfile
 if [[ -f packages/core/src/native/download.ts ]]; then
   pnpm setup:native || echo "The optional native library could not be installed. Using TypeScript." >&2
 fi
+# Each release needs its own browser version to draw screenshots and PDFs. It is quick once there.
+pnpm --filter @dipper/core exec playwright install chromium-headless-shell ||
+  echo "The browser for screenshots and PDFs could not be installed. The next restart tries again." >&2
 # Keep the completion marker in this worktree's private git directory. A later restart
 # can then distinguish a damaged build (even a missing dist/) from a first build.
 marker=$(git rev-parse --git-path dipper-web-built)

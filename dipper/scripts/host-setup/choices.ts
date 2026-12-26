@@ -3,12 +3,16 @@ import { parseArgs } from "node:util";
 import { isTimeZone } from "@dipper/core";
 
 export const USAGE = `Usage: sudo pnpm dipper host setup <client> --timezone <IANA zone> --admin <email> --sign-in <file>
-       [--url <https address>] [--offset <1-99>] [--admin-role viewer|editor|developer] [--dry-run]
+       [--url <https address>] [--copy-to <file>] [--offset <1-99>]
+       [--admin-role viewer|editor|developer] [--dry-run]
 
   --sign-in <file>  a private file with DIPPER_GOOGLE_CLIENT_ID and DIPPER_GOOGLE_CLIENT_SECRET,
                     or DIPPER_POSTMARK_TOKEN and DIPPER_EMAIL_FROM, one NAME=value on each line
   --url <address>   where people sign in, when a proxy or tunnel of yours serves it. Left out, this
                     machine's Tailscale serves it to your tailnet.
+  --copy-to <file>  a private file that says where each night's encrypted copy goes: RESTIC_REPOSITORY and
+                    RESTIC_PASSWORD, and AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY for a bucket.
+                    Keep the password elsewhere too: nobody can open the copies without it.
   --dry-run         say what it would do, and change nothing
 
 The first run needs the time zone, admin and sign-in file. A later one needs only the client's name:
@@ -23,6 +27,7 @@ export interface Asked {
   readonly offset: number | undefined;
   readonly url: string | undefined;
   readonly signIn: string | undefined;
+  readonly copyTo: string | undefined;
   readonly dryRun: boolean;
 }
 
@@ -49,6 +54,7 @@ function parse(args: readonly string[]) {
       offset: { type: "string" },
       url: { type: "string" },
       "sign-in": { type: "string" },
+      "copy-to": { type: "string" },
       "dry-run": { type: "boolean", default: false },
     },
   });
@@ -81,6 +87,7 @@ function problemWith(client: string, values: Values): string | undefined {
       "Give --url an https address with no path, such as https://beta.example.com.",
     ],
     [values["sign-in"] !== "", "Give --sign-in the file with the sign-in settings."],
+    [values["copy-to"] !== "", "Give --copy-to the file that says where the copies go."],
   ];
   return checks.find(([good]) => !good)?.[1];
 }
@@ -111,6 +118,7 @@ export function askedFrom(args: readonly string[]): Asked | string {
     offset: offset === undefined ? undefined : Number(offset),
     url: url === undefined ? undefined : httpsOrigin(url),
     signIn: values["sign-in"],
+    copyTo: values["copy-to"],
     dryRun: values["dry-run"],
   };
 }
@@ -122,20 +130,50 @@ const SIGN_IN = [
 export const SIGN_IN_NAMES: readonly string[] = SIGN_IN.flat();
 
 /**
- * The sign-in lines of the file, or why they can't be used. No message holds a value. Settings
- * setup makes itself, and any it doesn't know, are refused, so none is dropped without a word.
+ * The NAME=value lines of a private file, or why they can't be used. No message holds a value.
+ * Settings setup makes itself, and any it doesn't know, are refused, so none is dropped without a word.
  */
-export function signInFrom(text: string): { readonly lines: readonly string[] } | string {
+function linesOf(text: string, what: string, allowed: readonly string[]) {
   const lines = text
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line !== "" && !line.startsWith("#"));
   const names = lines.map((line) => /^([A-Z_]+)=.+$/u.exec(line)?.[1]);
-  if (names.some((name) => name === undefined || !SIGN_IN_NAMES.includes(name))) {
-    return `The sign-in file may hold only ${SIGN_IN_NAMES.join(", ")}, each with a value.`;
+  return names.some((name) => name === undefined || !allowed.includes(name))
+    ? `The ${what} file may hold only ${allowed.join(", ")}, each with a value.`
+    : { lines, names };
+}
+
+export type Lines = { readonly lines: readonly string[] } | string;
+
+export function signInFrom(text: string): Lines {
+  const found = linesOf(text, "sign-in", SIGN_IN_NAMES);
+  if (typeof found === "string") {
+    return found;
   }
+  const { lines, names } = found;
   const halves = SIGN_IN.map((pair) => pair.filter((name) => names.includes(name)).length);
   return halves.includes(1) || !halves.includes(2)
     ? "The sign-in file needs Google's client ID and secret, or Postmark's token and sender."
     : { lines };
+}
+
+const COPY_NAMES = [
+  "RESTIC_REPOSITORY",
+  "RESTIC_PASSWORD",
+  "AWS_ACCESS_KEY_ID",
+  "AWS_SECRET_ACCESS_KEY",
+];
+
+/** Where a client's copies go, and what opens them. */
+export function copyToFrom(text: string): Lines {
+  const found = linesOf(text, "copy", COPY_NAMES);
+  if (typeof found === "string") {
+    return found;
+  }
+  const needed = COPY_NAMES.slice(0, found.lines.some((line) => line.includes("=s3:")) ? 4 : 2);
+  const absent = needed.filter((name) => !found.names.includes(name));
+  return absent.length > 0
+    ? `The copy file needs ${absent.join(" and ")}.`
+    : { lines: found.lines };
 }

@@ -34,15 +34,16 @@ Once for each machine, on Ubuntu 24.04:
 
    ```sh
    sudo pnpm dipper host setup <client> --timezone America/Los_Angeles --admin <email> \
-     --sign-in <file> --url https://<client>.example.com
+     --sign-in <file> --url https://<client>.example.com --copy-to <file>
    ```
 
-   Leave out `--url` to serve the client only to your tailnet. If setup stops, fix what it names and run it
-   again: it keeps what it already made. Delete the sign-in file afterwards.
+   `--copy-to` sends [each night's backup somewhere else](#keep-copies-off-the-machine). Leave out `--url` to
+   serve the client only to your tailnet. If setup stops, fix what it names and run it
+   again: it keeps what it already made. Delete both files afterwards.
 3. Add `<address>/api/auth/callback/google` to the OAuth client's redirect URIs.
 4. For a public address, [route it to the web app](public-hosting.md#route-only-this-workspace), at the port setup printed.
 5. Sign in as the admin. Add an AI key in **Settings → AI and API keys**, and connect the first source in chat.
-6. Set up [copies on another machine](#keep-copies-off-the-machine).
+6. If you left out `--copy-to`, [send the backups somewhere else](#keep-copies-off-the-machine).
 7. Run the doctor until it has nothing left to name, then go through [Parts 2 to 7](#2-empty-state):
 
    ```sh
@@ -57,14 +58,30 @@ account can reach the web app's, which has sign-in.
 ### Keep copies off the machine
 
 `<client>-backup.timer` runs [`host backup`](#back-up-a-stack) at 1:30 AM and keeps the last seven in
-`/srv/<client>/.dipper/backups/daily`, on the same disk. Each night, copy these somewhere else, encrypted:
+`/srv/<client>/.dipper/backups/daily`, on the same disk. Give setup `--copy-to <file>`, at first or later, and each
+backup ends with one encrypted [restic](https://restic.net/) copy somewhere else. It holds all a new machine needs:
+that backup, the client's repo, the lake with its catalog, Dagster's database and the passwords. It keeps
+7 daily, 5 weekly and 12 monthly copies.
 
-- That folder: chats, accounts and Dipper's data.
-- `/srv/<client>/projects/clients/<client>`: the client's repo.
-- [The lake and its catalog](../../connectors/docs/lake-backup.md).
+1. `sudo apt install restic`, and make a bucket for this client alone, with a key that reaches only that bucket.
+2. In a file made with `umask 077`, put `RESTIC_REPOSITORY=s3:https://<endpoint>/<bucket>`,
+   `RESTIC_PASSWORD=<long random password>`, `AWS_ACCESS_KEY_ID=…` and `AWS_SECRET_ACCESS_KEY=…`.
+3. Save that password in your password manager. **Without it nobody can open the copies**, and the
+   machine that knows it may be the one you lost.
+4. Run `sudo pnpm dipper host setup <client> --copy-to <file>`, then `sudo systemctl start <client>-backup`. Delete the file.
 
-The passwords can't be copied, since they open only on this machine. After a move to another one, people
-sign in again, and an admin enters the AI and source keys again.
+To get a client back, install restic on the new machine, set the same four names in a private shell, and
+run `restic restore latest --target <empty folder>`. Then:
+
+1. [Set the client up](#set-up-the-client) as before, stop its web app and
+   both stacks, and put the restored repo in place of the new one.
+2. Follow `RESTORE.md` in the restored `backups/daily/<time>/` folder for Dipper's own data.
+3. Copy the restored `analytics-<client>_lake/_data` into that volume. Restore `ducklake.dump` over the new
+   `ducklake` database with `pg_restore --clean --if-exists`, and `dagster.dump` over `dagster` the same way.
+4. The restored `/run/<client>` holds the old passwords. Encrypt `web.conf` and `key.pem` as this machine's
+   `<client>-web` and `<client>-source-key` credentials with `systemd-creds encrypt --name=…`, so that saved AI and
+   source keys still open. Put the new `PGPASSWORD` in `web.conf` first: the new database has its own.
+5. Run `sudo pnpm dipper host setup <client>` again, and check a known number. Then delete the restored folder.
 
 ### Update a client
 

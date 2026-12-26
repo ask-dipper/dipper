@@ -217,7 +217,12 @@ describe("the machine", () => {
   });
 
   test.each<[Finding["level"], string, string]>([
-    ["ok", "ActiveState=active", "Result=success\nExecMainExitTimestamp=Fri 2026-12-25 01:31:00"],
+    [
+      "ok",
+      "ActiveState=active",
+      "Result=success\nExecMainExitTimestamp=Fri 2026-12-25\nDropInPaths=/etc/x/offsite.conf",
+    ],
+    ["missing", "ActiveState=active", "Result=success\nExecMainExitTimestamp=Fri 2026-12-25"],
     ["problem", "ActiveState=active", "Result=exit-code\nExecMainExitTimestamp=Fri 2026-12-25"],
     ["missing", "ActiveState=active", "Result=success\nExecMainExitTimestamp="],
     ["missing", "ActiveState=inactive", "Result=success\nExecMainExitTimestamp="],
@@ -265,13 +270,17 @@ describe("the web app", () => {
   async function found(
     settings: Readonly<Record<string, string>> | undefined,
     replies: Readonly<Record<string, string | undefined>> = {},
-    image = true,
+    { image = true, browser = true } = {},
   ) {
     const all: Readonly<Record<string, string | undefined>> = { ...REPLIES, ...replies };
     const run: Run = async (program, ...args) => {
       if (program === "docker") {
         expect(args.slice(0, 2)).toEqual(["--host", HOSTED.DOCKER_HOST]);
         return image ? "" : Promise.reject(new Error("No such image"));
+      }
+      if (program === "node") {
+        expect(args.at(-1)).toContain("/.dipper/releases/1.2.3/dipper/packages/core/");
+        return browser ? "" : Promise.reject(new Error("No such browser"));
       }
       return all[args.at(-1) ?? ""] ?? Promise.reject(new Error("refused"));
     };
@@ -292,10 +301,16 @@ describe("the web app", () => {
   });
 
   test("has a problem when the release's sandbox image isn't where code runs", async () => {
-    const [finding, ...others] = await found(HOSTED, {}, false);
+    const [finding, ...others] = await found(HOSTED, {}, { image: false });
     expect(others).toEqual([]);
     expect(finding?.level).toBe("problem");
     expect(finding?.text).toContain("dipper-sandbox:1.2.3");
+  });
+
+  test("has a problem when the browser for screenshots doesn't start", async () => {
+    const findings = await found(HOSTED, {}, { browser: false });
+    expect(findings).toMatchObject([{ level: "problem" }]);
+    expect(findings[0]?.text).toContain("Screenshots and PDFs fail");
   });
 
   test("names each part of setting up that is still to do", async () => {

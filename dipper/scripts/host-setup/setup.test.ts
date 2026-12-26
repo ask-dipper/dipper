@@ -1,10 +1,10 @@
 import { privateDecrypt, publicEncrypt } from "node:crypto";
 import { describe, expect, test } from "bun:test";
 import { accountOf } from "./account.ts";
-import { askedFrom, signInFrom, type Asked } from "./choices.ts";
+import { askedFrom, copyToFrom, signInFrom, type Asked } from "./choices.ts";
 import { clientEnv, filesOf, freeOffset, NOTHING_DUE, portsAt, type Choices } from "./layout.ts";
 import { thisMachine, type Machine } from "./machine.ts";
-import { makePasswords, makeSourceKey } from "./secrets.ts";
+import { keepCopyTo, makePasswords, makeSourceKey } from "./secrets.ts";
 import { setUp } from "./setup.ts";
 
 const ASKED = [
@@ -45,6 +45,7 @@ describe("what the command asks for", () => {
       offset: undefined,
       url: undefined,
       signIn: "/root/sign-in",
+      copyTo: undefined,
       dryRun: false,
     });
     expect(asked("--url", "https://beta.example.com/").url).toBe("https://beta.example.com");
@@ -78,6 +79,26 @@ describe("the sign-in file", () => {
       expect(refused).not.toContain("hush-hush");
     },
   );
+});
+
+describe("the copy file", () => {
+  const disk = ["RESTIC_REPOSITORY=/mnt/copies", "RESTIC_PASSWORD=hush-hush"];
+  const bucket = ["RESTIC_REPOSITORY=s3:https://s3.example.com/beta", "RESTIC_PASSWORD=hush-hush"];
+
+  test("takes a folder, or a bucket with its keys", () => {
+    expect(copyToFrom(disk.join("\n"))).toEqual({ lines: disk });
+    const keys = ["AWS_ACCESS_KEY_ID=id", "AWS_SECRET_ACCESS_KEY=hush-hush"];
+    expect(copyToFrom([...bucket, ...keys].join("\n"))).toEqual({ lines: [...bucket, ...keys] });
+  });
+
+  test("names what is missing, and repeats no value", () => {
+    expect(copyToFrom(bucket.join("\n"))).toBe(
+      "The copy file needs AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY.",
+    );
+    const other = copyToFrom([...disk, "PATH=hush-hush"].join("\n"));
+    expect(other).toContain("may hold only");
+    expect(other).not.toContain("hush-hush");
+  });
 });
 
 describe("the ports", () => {
@@ -171,7 +192,7 @@ const CONTEXT = { commit: "abc", admins: [] };
 
 /** Why setting beta up on this machine is refused. */
 const refusal = async (machine: Machine): Promise<string> =>
-  setUp(machine, asked(), [], CONTEXT).then(
+  setUp(machine, asked(), { signIn: [] }, CONTEXT).then(
     () => "",
     (error: unknown) => String(error),
   );
@@ -184,7 +205,7 @@ describe("setting up", () => {
       "/etc/dipper-host": "",
       "/etc/dipper-host/gamma.json": JSON.stringify(other),
     });
-    await setUp(machine, asked("--dry-run"), [], CONTEXT);
+    await setUp(machine, asked("--dry-run"), { signIn: [] }, CONTEXT);
     // Port 3010 is busy, and gamma has 20.
     expect(said.join("\n")).toContain("https://host-01.example.ts.net:8430");
     expect(written.size).toBe(0);
@@ -239,11 +260,11 @@ describe("setting up", () => {
       throw new Error(bare);
     }
     const first = fake(SANDBOX).machine;
-    const refused = await setUp(first, bare, undefined, CONTEXT).then(() => "", String);
+    const refused = await setUp(first, bare, {}, CONTEXT).then(() => "", String);
     expect(refused).toContain("needs --timezone, --admin and --sign-in");
     const saved = JSON.stringify({ ...CHOICES, client: "beta" });
     const { machine, said } = fake({ ...SANDBOX, "/etc/dipper-host/beta.json": saved });
-    await setUp(machine, bare, undefined, CONTEXT);
+    await setUp(machine, bare, {}, CONTEXT);
     expect(said.join("\n")).toContain("https://beta.example.com");
   });
 
@@ -307,6 +328,16 @@ describe("the credentials", () => {
     const refused = await makePasswords(first.machine, CHOICES, undefined).then(() => "", String);
     expect(refused).toContain("--sign-in");
     expect(first.calls).toEqual([]);
+  });
+
+  test("keep where the copies go, and remember it on a later run", async () => {
+    const first = fake();
+    expect(await keepCopyTo(first.machine, "beta", undefined)).toBe(false);
+    expect(await keepCopyTo(first.machine, "beta", ["RESTIC_PASSWORD=hush-hush"])).toBe(true);
+    expect(first.calls[0]?.input).toBe("RESTIC_PASSWORD=hush-hush\n");
+    expect(first.calls.map(({ line }) => line).join()).not.toContain("hush-hush");
+    const later = fake({ "/etc/credstore.encrypted/beta-offsite": "" });
+    expect(await keepCopyTo(later.machine, "beta", undefined)).toBe(true);
   });
 
   test("give ingestion a private key that opens what Dipper's public key locks", async () => {

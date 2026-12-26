@@ -65,7 +65,7 @@ export async function disk(run: Run): Promise<Finding> {
 
 /** What systemd says of a nightly job's timer and its last run. */
 async function nightly(run: Run, job: string) {
-  const names = ["LoadState", "ActiveState", "Result", "ExecMainExitTimestamp"];
+  const names = ["LoadState", "ActiveState", "Result", "ExecMainExitTimestamp", "DropInPaths"];
   const show = async (unit: string): Promise<readonly string[]> =>
     lines(await run("systemctl", "show", `--property=${names.join(",")}`, unit).catch(() => ""));
   const [timer, service] = await Promise.all([show(`${job}.timer`), show(`${job}.service`)]);
@@ -93,7 +93,12 @@ export async function backup(run: Run, client: string): Promise<Finding> {
   if (!service.includes("Result=success")) {
     return problem(`The last backup failed. journalctl -u ${client}-backup says why.`);
   }
-  return service.includes("ExecMainExitTimestamp=")
-    ? missing("No backup has run since this machine started. The next is tonight.")
-    : ok("The last backup worked. It is on this machine's disk, so keep a copy elsewhere too.");
+  if (service.includes("ExecMainExitTimestamp=")) {
+    return missing("No backup has run since this machine started. The next is tonight.");
+  }
+  return service.some((line) => line.startsWith("DropInPaths=") && line.includes("offsite.conf"))
+    ? ok("The last backup worked, and has a copy off this machine.")
+    : missing(
+        "Backups stay on this machine's disk. Run host setup with --copy-to to send them off it.",
+      );
 }
