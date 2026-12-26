@@ -16,6 +16,7 @@ import { Alert } from "./alerts/schema.ts";
 import { componentFile, publishedComponents } from "./apps/components/shared.ts";
 import { componentDrafts } from "./apps/components/stored.ts";
 import { rewriteAppDrafts } from "./apps/drafts/draft.ts";
+import { draftState } from "./apps/drafts/replay.ts";
 import type { DraftBody } from "./apps/drafts/schema.ts";
 import type { Context } from "./command.ts";
 import { CommandError, ifMissing } from "./errors.ts";
@@ -448,6 +449,17 @@ function readYamlOrText(text: string): unknown {
   }
 }
 
+/** An edit can add one half of a query to the other, or remove a query entirely. */
+function draftQueries(draft: DraftBody, weekStart: Context["weekStart"]): unknown {
+  if (draft.workbook) {
+    return draft.workbook;
+  }
+  if (draft.custom) {
+    return readYamlOrText(draft.custom.appYaml);
+  }
+  return draftState(draft, undefined, weekStart).doc.toJS();
+}
+
 /** The cubes that reach the cube through joins, or that the cube reaches, itself among them. */
 function reach(model: readonly Located[], from: string, way: "to" | "from"): string[] {
   const seen = new Set([from]);
@@ -491,11 +503,12 @@ async function usesOfBoth(
       : [],
   );
   const inStore = (each: unknown): boolean => holdsBoth(each, both);
+  const inDraft = (draft: DraftBody) => inStore(draftQueries(draft, context.weekStart));
   const tasks = (await liveRoutines(context)).filter(({ task }) => inStore(task));
   return useWords([
     ...(await placesOf(context, repoUses)),
     ...built,
-    ...(await storesHolding(context, inStore, inStore)),
+    ...(await storesHolding(context, inDraft, inStore)),
     ...tasks.map((routine) => ownedUse(context, "routine", routine)),
   ]);
 }
