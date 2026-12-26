@@ -201,12 +201,45 @@ def test_distinct_input_counts_survive_splits_and_disclose_no_order_ids(
     assert rows(tmp_path, "select count(*) from raw_veracore_oms.orders") == [(3,)]
 
 
-def test_a_live_full_day_needs_positive_confirmation(
+@pytest.mark.parametrize("status", [429, 502, 503, 504])
+def test_transient_errors_repeat_only_the_covering_request(
+    tmp_path: Path, throttled_adapter: ThrottledAdapter, status: int
+) -> None:
+    api = FakeVeraCore().install(throttled_adapter)
+    api.errors[PATH] = [None, QUIET, (status, "Busy"), None]
+    live = RefreshWindow(WINDOW, EARLIER)
+    result = load(VERACORE, environment(tmp_path), live, ["orders"])
+    assert result["orders_overlap_keys"] == 1
+    waiting, first, refused, repeated = api.asked(PATH)
+    assert LOW not in waiting
+    assert first[LOW] != refused[LOW]
+    assert repeated == refused
+
+
+def test_a_quiet_half_of_a_long_refresh_needs_an_explicit_empty_list(
     tmp_path: Path, throttled_adapter: ThrottledAdapter
 ) -> None:
     api = FakeVeraCore().install(throttled_adapter)
-    refusal: dict[str, object] = {"Orders": [], "Error": REFUSAL + "All"}
-    api.errors[PATH] = [None, (404, json.dumps(refusal))]
+    refused: dict[str, object] = {"Orders": [], "Error": REFUSAL + "All"}
+    api.errors[PATH] = [
+        None,
+        (400, '{"Error":"5000+ orders"}'),
+        None,
+        (404, json.dumps(refused)),
+    ]
+    live = RefreshWindow((START, START + timedelta(days=4)))
+    result = load(VERACORE, environment(tmp_path), live, ["orders"])
+    assert result["orders_window_keys"] == 2
+    assert result["orders_snapshot_keys"] == 1
+    assert "orders_overlap_start" not in result
+    assert len(api.asked(PATH)) == 4
+
+
+def test_a_live_full_day_without_an_explicit_list_fails(
+    tmp_path: Path, throttled_adapter: ThrottledAdapter
+) -> None:
+    api = FakeVeraCore().install(throttled_adapter)
+    api.errors[PATH] = [None, QUIET]
     full = RefreshWindow((START, START + timedelta(days=1)))
     with pytest.raises(PipelineStepFailed, match="HTTP 404"):
         _ = load(VERACORE, environment(tmp_path), full, ["orders"])

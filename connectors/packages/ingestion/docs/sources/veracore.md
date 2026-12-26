@@ -58,11 +58,10 @@ Each successful list must explicitly contain its array. Only a paged package
 response can use `ShippingUnits: null` to mark the end.
 
 For `api/Orders` only, an HTTP 500 on a dated range longer than one hour
-uses the timeout split budget below. Outside a live refresh, a 404 is
-empty only for `All` periods of at least one day with both `Orders: []`
-and the vendor's specific “unable to retrieve any orders” error for
-`All`. A missing route always fails the read. A refresh needs a successful
-list even for a quiet day.
+uses the timeout split budget below. For an original request or a split
+range, a 404 is empty only for `All` periods of at least one day with
+both `Orders: []` and the vendor's specific “unable to retrieve any orders”
+error for `All`. A missing route always fails the read.
 A transient HTTP 503 retries the same request, not two halves.
 Retry from the last confirmed interval. Orders, warehouse orders and canceled orders also
 split dated requests when VeraCore reports `Execution Timeout Expired`.
@@ -99,7 +98,9 @@ use ordinary windows.
   For a period of an hour or less, start an hour earlier. For a longer period
   under a day, ask for the 24 hours ending at that instant. Stop at
   `history_start`. Never widen a split range or a period of a day or more.
-  A second refusal, partial answer or 5,000 or more orders fails the read.
+  The wider request must return HTTP 200, even for 24 hours. A transient
+  429 or 503 retries that same request. A second refusal, query timeout,
+  partial answer or 5,000 or more orders fails the read.
   Merge confirmed orders by ID. Only orders get the extra read; the load
   claims only its original window.
 - **Waiting list.** Check `Unprocessed` once before reading orders or

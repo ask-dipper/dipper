@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from typing import cast
 from urllib.parse import parse_qs, urlsplit
 
-from requests import Response
+from requests import HTTPError, Response
 
 from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.windowed import Hold, InputCounts
@@ -160,7 +160,9 @@ class OrderPeriod:
             body.get("Error") or body.get("error"), "all"
         ):
             return None
-        if self.waiting is None and high - low >= DAY and body.get("Orders") == []:
+        # Preserve full-day empty confirmations, even for a split half.
+        # Covering requests are checked separately and must return HTTP 200.
+        if high - low >= DAY and body.get("Orders") == []:
             return {"Orders": []}
         if self._may_retry(period) and body.get("Orders", []) == []:
             assert self.earlier is not None
@@ -180,9 +182,12 @@ class OrderPeriod:
         """The caller cannot distinguish overlap orders by assignment time.
         A capped, partial or unconfirmed covering list must fail the load."""
         if response.status_code != 200:
-            raise ValueError(
-                f"VeraCore api/Orders covering read failed: HTTP {response.status_code}"
-            )
+            message = f"VeraCore api/Orders covering read: HTTP {response.status_code}"
+            # A 500 can be a dated-query timeout. Never split this request.
+            # Other transient statuses use the same dlt budget as normal pages.
+            if response.status_code == 500:
+                raise ValueError(message)
+            raise HTTPError(message, response=response)
         body = _body(response)
         # A second response hook can see the already normalized refusal.
         if isinstance(body.get("Error"), Retry):
