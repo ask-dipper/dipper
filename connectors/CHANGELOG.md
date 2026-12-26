@@ -14,6 +14,12 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Fix: a data test that fails on one table no longer fails the check of every
+  dbt draft. A draft that reads nothing the test covers can now pass and be
+  published. Builds still report the failure until the data is fixed
+  ([ADR 0111](docs/adrs/0111-check-a-draft-beside-failed-tests-it-does-not-read.md)).
+  No upgrade step.
+
 - Fix: a built-in source loads again once its data is right, after a load was
   refused because a column's type changed. It kept trying the refused rows, so
   every later load failed too. Load the failed days again. No other upgrade step.

@@ -264,11 +264,28 @@ def _after_loads(env: Mapping[str, str], read: Read, by_sensor: bool) -> AfterLo
     kept build is of an earlier day (ADR 0086)."""
     where, manifest = read.where, read.manifest
     kept = last_build(env, where, where.namespace)
-    if kept is None or not narrowable(manifest) or not same_macros(manifest, kept):
+    if (
+        kept is None
+        or kept.failed_tests
+        or not narrowable(manifest)
+        or not same_macros(manifest, kept)
+    ):
         return AfterLoads(EVERYTHING)
     if by_sensor and kept.day == read.skipped.day:
         return unchanged(manifest, kept, read.skipped)
     return unchanged_views(manifest, kept, read.skipped)
+
+
+def _keep_for_checks(env: Mapping[str, str], read: Read, plan: AfterLoads) -> None:
+    """Keep a build that wrote every relation and failed only data tests, so a
+    check of a draft that reads none of what they tested can pass (ADR 0111)."""
+    nodes = results(read.where.target)
+    failed = [node.node for node in nodes if node.status in ("error", "fail")]
+    if not failed or not all(node.startswith("test.") for node in failed):
+        return
+    done = {node.node for node in nodes if node.status == "success"}
+    done |= {*plan.views, *plan.tables}
+    keep(env, read.where, read.skipped, done, failed)
 
 
 def build(
@@ -297,7 +314,11 @@ def build(
                 read = Read(where, skipped, manifest)
                 plan = _after_loads(dbt_env, read, by_sensor)
             forget(dbt_env, where.namespace)
-            dbt_build(dbt_env, where, skipped, plan.narrowing)
+            try:
+                dbt_build(dbt_env, where, skipped, plan.narrowing)
+            except RuntimeError:
+                _keep_for_checks(dbt_env, Read(where, skipped, manifest), plan)
+                raise
         except RuntimeError as error:
             reason = failure_reason(str(error), results(where.target))
             raise dg.Failure(reason) from None

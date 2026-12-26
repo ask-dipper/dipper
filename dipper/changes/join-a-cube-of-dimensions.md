@@ -1,0 +1,1 @@
+- A cube can be joined to a cube that has only dimensions, and that cube can be given its first metric. Before, both were refused because of its empty metric list. Upgrade step: none.

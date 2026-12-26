@@ -71,6 +71,7 @@ from analytics_transformations.dbt_state import (
     draft_changes,
     last_build,
     narrowable,
+    reads_failed,
     same_macros,
     seeds_compared,
     still_kept,
@@ -190,13 +191,14 @@ def _plan(
 ) -> _Plan:
     """Build only what the draft changes when the environment's namespace
     keeps a build to read the rest from; build everything when it keeps
-    none or the draft changes nothing dbt builds (ADR 0079)."""
+    none, the draft changes nothing dbt builds (ADR 0079), or it reads what a
+    data test of that build failed (ADR 0111)."""
     namespace = docs_namespace(env)
     narrow = narrowable(manifest) and seeds_compared(manifest)
     kept = last_build(env, where, namespace) if narrow else None
     kept = kept if kept is not None and same_macros(manifest, kept) else None
     modified = [] if kept is None else changed(env, where, kept, skipped)
-    if kept is None or not modified:
+    if kept is None or not modified or reads_failed(manifest, kept, modified):
         return _Plan()
     return _Plan(draft_changes(manifest, kept, skipped, modified), kept, namespace)
 
