@@ -190,11 +190,11 @@ export function HomeBird({ item }: { readonly item: HomeTile }): ReactNode {
         onPointerDown={(event) => {
           begin(event, item, "move");
         }}
-        className="relative flex size-full items-end justify-center rounded-card pb-1"
+        className="relative flex size-full items-end justify-center rounded-card"
       >
-        <span className="absolute bottom-0 h-6 w-3/4 rounded-[50%] bg-water/35" />
-        <span className="relative">
-          <Bird size={item.h === 1 ? 92 : 112} followsPointer={!busy} working={busy} />
+        <span className="desk-bird relative">
+          <span className="absolute inset-x-0 bottom-[4%] h-1/5 rounded-[50%] bg-water/35" />
+          <Bird size={112} className="relative size-full" followsPointer={!busy} working={busy} />
           <PopoverAnchor asChild>
             <span aria-hidden="true" className="absolute top-[42%] left-[90%] size-px" />
           </PopoverAnchor>
