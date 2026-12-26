@@ -217,8 +217,9 @@ def read_facts(metadata: Metadata) -> Metadata:
         "window_end": metadata["window_end"],
         "load_ids": metadata["load_ids"],
     }
-    if "coverage_end" in metadata:
-        facts["coverage_end"] = metadata["coverage_end"]
+    for key in ("coverage_end", "read_started_at"):
+        if key in metadata:
+            facts[key] = metadata[key]
     return facts
 
 
@@ -251,6 +252,23 @@ def load(
         raise source.explain(env, error) from None
 
 
+def _finish_tables(
+    opened: Pipeline, source: WindowedSource, chosen: list[str], began: datetime
+) -> None:
+    """Ensure declared child tables exist and apply completed key listings."""
+    nested = {
+        name: columns
+        for table in chosen
+        for name, columns in source.table(table).nested.items()
+    }
+    if nested:
+        ensure_nested_tables(opened, nested)
+    for snapshot in chosen:
+        if (pruned := source.table(snapshot).prunes) is not None:
+            listing = Listing(source.name, source.table(pruned), snapshot)
+            prune(opened, listing, began)
+
+
 def _load(
     source: WindowedSource,
     env: Mapping[str, str],
@@ -279,27 +297,18 @@ def _load(
         timing.writing(opened.collector)
         info = writes.run(read)
         timing.stage = "finalize"
-        nested = {
-            name: columns
-            for table in chosen
-            for name, columns in source.table(table).nested.items()
-        }
-        if nested:
-            ensure_nested_tables(writes.pipeline, nested)
-        for snapshot in chosen:
-            if (pruned := source.table(snapshot).prunes) is not None:
-                listing = Listing(source.name, source.table(pruned), snapshot)
-                prune(writes.pipeline, listing, began)
+        _finish_tables(writes.pipeline, source, chosen, began)
         counts = {
             table: rows
             for table, rows in row_counts(writes.pipeline).items()
             if table in chosen
         }
-        for name in chosen:
-            table = source.table(name)
-            if table.snapshot_field and not counts.get(name):
+        captures = [t for t in source.tables if t.snapshot_field and t.name in chosen]
+        for table in captures:
+            if not counts.get(table.name):
                 replace_empty_snapshot(writes.pipeline, table, end, info.loads_ids)
         return {
+            **({"read_started_at": began.isoformat()} if captures else {}),
             "window_start": start.isoformat(),
             "window_end": end.isoformat(),
             **_coverage_metadata(window_read, end),

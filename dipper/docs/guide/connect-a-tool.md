@@ -64,8 +64,10 @@ Dipper saves the filter with the settings, so don’t use a secret as the value.
 
 Ask to keep each reading if you want a history. A reading scheduled for 10:00
 and started at 10:07 is labeled 10:00 but shows the data available at 10:07.
-A retry replaces that reading. **Run now** adds a reading for the current
-time. It can’t recover an earlier balance.
+After an outage, a reading can be hours late. Check when it actually ran
+before treating it as a closing balance. A retry replaces that reading.
+**Run now** adds a reading for the current time. It can’t recover an
+earlier balance.
 
 ## Where settings and keys are kept
 

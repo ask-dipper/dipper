@@ -336,15 +336,27 @@ def _new_observation(tags: Mapping[str, str]) -> bool:
     if BACKFILL_ID_TAG in tags or tags.get(RUN_KEY_TAG, "").endswith(":repair"):
         return True
     parent = tags.get(PARENT_RUN_ID_TAG)
-    # Jobs allow one daemon retry. A manual re-execution can inherit a
-    # schedule's tags, but its own retry is not a retry of the root run.
+    # The daemon numbers retries by run group size, including manual runs.
+    # A manual re-execution's own retry is not a retry of the root tick.
     return parent is not None and (
-        tags.get(RETRY_NUMBER_TAG) != "1" or parent != tags.get(ROOT_RUN_ID_TAG)
+        RETRY_NUMBER_TAG not in tags or parent != tags.get(ROOT_RUN_ID_TAG)
     )
 
 
+def snapshot_time(context: dg.AssetExecutionContext) -> datetime:
+    """One stamp across step retries and recovery of a crashed run's package."""
+    run = context.run
+    parent = run.tags.get(PARENT_RUN_ID_TAG)
+    owner = parent if parent and RETRY_NUMBER_TAG in run.tags else run.run_id
+    record = context.instance.get_run_record_by_id(owner)
+    if record is None or record.start_time is None:
+        raise dg.Failure("Missing snapshot run start", allow_retries=False)
+    started = datetime.fromtimestamp(record.start_time, UTC)
+    return capture_time(run.job_name, run.tags, started)
+
+
 def capture_time(job: str, tags: Mapping[str, str], started: datetime) -> datetime:
-    """Label retained snapshots by the original tick, manual ones by read time."""
+    """Label retained snapshots by the original tick, manual ones by run start."""
     at = tags.get(SCHEDULED_EXECUTION_TIME_TAG)
     if (
         not at

@@ -120,7 +120,8 @@ updates of one table; appends never conflict. Read the view, not the records.
 
 For windowed tables, `kit.partitioned` checks that all earlier days through
 the window end have loaded. For daily snapshots, coverage cannot pass the
-start of the oldest required snapshot read. Weekly tables and snapshots
+oldest required read start or its earlier [capture time](docs/sql-keys.md#keep-each-capture).
+Weekly tables and snapshots
 used only to prune deleted rows do not hold back this claim. Consult their
 own materializations to see when they last loaded.
 

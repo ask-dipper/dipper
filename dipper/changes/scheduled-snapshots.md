@@ -1,0 +1,1 @@
+- BigQuery and Snowflake readings kept for history now show their scheduled time, even after a delay. A retry replaces that reading. Run now records a new one. Upgrade step: update Dipper Connectors for scheduled capture times. Existing readings keep their timestamps.

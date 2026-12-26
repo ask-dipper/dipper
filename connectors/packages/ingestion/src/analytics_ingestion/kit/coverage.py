@@ -4,7 +4,8 @@
 per source. ``complete_until`` means every change the source made before that
 instant is loaded. It is not the newest row's time or the time a run finished:
 
-* A load that reads a source in full claims the instant its read started.
+* A load that reads a source in full claims its read start or, for a
+  retained SQL snapshot, its capture time, which can be earlier.
 * A load that reads a window of change times claims the window's end, less
   any lag the source needs before a change can be read.
 * A load of whole days claims the end of the last day it holds in full, and

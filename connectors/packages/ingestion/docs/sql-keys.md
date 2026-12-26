@@ -68,11 +68,19 @@ Set `keep_history: true` to keep a snapshot for each read. The merge key,
 reference consumer uses its scheduled time. A 10:00 run that starts at 10:07
 reads the data available at 10:07 and labels it 10:00. This is **not** a
 historical query. An automatic retry replaces only that 10:00 capture,
-even if the new result is empty. A skipped run creates no capture.
+even if the new result is empty. A skipped tick creates no capture.
 
-Run now and a manual re-execution use the actual start of the read, with
-subsecond precision. They don't backfill a missed capture. Loading older
-days of a windowed table on the same connection does not read this snapshot.
+After downtime Dagster can recover the most recent missed tick. That is a
+scheduled run too, even if it is hours late. Compare the materialization's
+`read_started_at` (when the successful attempt began reading the source)
+with `window_end` (the capture time). Don't use a late observation as proof
+of the balance at the scheduled time. Coverage never passes the capture
+time on the strength of this read.
+
+Run now and a manual re-execution use their own run start with subsecond
+precision. A step retry or automatic restart keeps the same capture time.
+Manual reads don't backfill a missed capture. Loading older days of a
+windowed table on the same connection does not read this snapshot.
 
 ## Run the key check
 

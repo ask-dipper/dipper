@@ -170,6 +170,32 @@ def on_duckdb(root: Path) -> Pipeline:
     )
 
 
+def test_empty_snapshot_retry_removes_nested_records_at_only_its_stamp(
+    tmp_path: Path,
+) -> None:
+    pipeline = on_duckdb(tmp_path)
+    later = BEGAN.replace(day=2)
+    records = [
+        {"_snapshot_at": at, "rec": {"tags": [tag, tag]}}
+        for at, tag in ((BEGAN, "earlier"), (later, "later"))
+    ]
+    resource = dlt.resource(
+        records,
+        name="items",
+        merge_key="_snapshot_at",
+        write_disposition={"disposition": "merge", "strategy": "delete-insert"},
+    )
+    _ = pipeline.run(resource)
+    table = Table("items", (), None, "Stock", snapshot_field="_snapshot_at")
+    prune.replace_empty_snapshot(pipeline, table, later, [])
+    with pipeline.sql_client() as client:
+        assert client.execute_sql("select count(*) from raw.items") == [(1,)]
+        assert client.execute_sql("select value from raw.items__rec__tags") == [
+            ("earlier",),
+            ("earlier",),
+        ]
+
+
 def held(pipeline: Pipeline) -> list[object]:
     with pipeline.sql_client() as client:
         found: list[object] = []

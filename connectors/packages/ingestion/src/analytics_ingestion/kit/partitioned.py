@@ -78,7 +78,7 @@ a source knows this module exists.
   a gap, in time or in tables, is never claimed as complete. A windowed run
   claims its window's end once every windowed table has every partition
   through it, held back to each daily snapshot table's last read; a
-  snapshot run of a source with no windowed tables claims its read's start,
+  snapshot-only run claims its read's start or its earlier capture time,
   held back the same way. A windowed table left to the daily audit holds
   the claim back to its last read. A weekly table, snapshot or windowed,
   never holds a claim back; its own materialization says how old it is.
@@ -98,11 +98,11 @@ from analytics_client_config.run_tags import API_BUDGET, READ_FROM
 from analytics_ingestion.client import ClientConfig
 from analytics_ingestion.kit import coverage, incremental, windowed
 from analytics_ingestion.kit.dagster import (
-    capture_time,
     dataset_tag,
     job_tags,
     load_job,
     require_files,
+    snapshot_time,
 )
 from analytics_ingestion.kit.partitioned_schedules import (
     RANGE_END,
@@ -310,7 +310,7 @@ def snapshot_assets(
             # A full observation has no lower bound. The first tick can
             # coincide with the first day of a sibling windowed table.
             start = EPOCH
-            end = capture_time(context.run.job_name, context.run.tags, started)
+            end = snapshot_time(context)
         metadata = stoppable_load(source, (start, end), chosen)
         others = [key for key in daily.values() if key not in selected]
         claim = held_back(context.instance, others, end)
@@ -367,7 +367,7 @@ def held_back(
     snapshots: Iterable[dg.AssetKey],
     claim: datetime | None,
 ) -> datetime | None:
-    """``claim``, no later than the start of each snapshot table's last read;
+    """Cap the claim at each snapshot's last capture or read start.
     None while one has never been read."""
     if claim is None:
         return None

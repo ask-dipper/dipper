@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from dlt.common.destination.exceptions import DestinationUndefinedEntity
+from dlt.common.schema.utils import get_nested_tables
 from dlt.destinations.sql_client import SqlClientBase
 from dlt.pipeline.pipeline import Pipeline
 
@@ -149,7 +150,26 @@ def replace_empty_snapshot(
             loaded = client.escape_column_name("_dlt_load_id")
             params = ", ".join("%s" for _ in load_ids)
             where += f" and {loaded} not in ({params})"
-        _ = client.execute_sql(f"delete from {relation} where {where}", end, *load_ids)
+        # SQL records can produce children not known to the manifest. A
+        # delete-insert merge propagates the root row ID to every level.
+        children = get_nested_tables(
+            pipeline.default_schema.tables, named(table.name), include_self=False
+        )
+        row = client.escape_column_name("_dlt_id")
+        root = client.escape_column_name("_dlt_root_id")
+        selected = f"select {row} from {relation} where {where}"
+        with client.begin_transaction():
+            for child in reversed(children):
+                name = child.get("name")
+                if not name:
+                    raise ValueError("Cannot identify a nested snapshot table")
+                target = client.make_qualified_table_name(name)
+                _ = client.execute_sql(
+                    f"delete from {target} where {root} in ({selected})", end, *load_ids
+                )
+            _ = client.execute_sql(
+                f"delete from {relation} where {where}", end, *load_ids
+            )
 
 
 def prune(pipeline: Pipeline, listing: Listing, began: datetime) -> None:

@@ -120,7 +120,8 @@ checks make no network calls.
 - Column types come from dlt's reflection. Source `NUMERIC` stays decimal with
   its precision and scale. `TIMESTAMP` loads as a time-zone-aware instant;
   `DATETIME` stays naive. `FLOAT` stays approximate. Type changes fail; new
-  columns are added. Nested fields stay JSON.
+  columns are added. Arrays can stay JSON. A repeated field inside a record
+  can land in a child table. Replacing a capture also replaces its child rows.
 - dlt normalizes column names to snake_case and adds `_dlt_id` and
   `_dlt_load_id` to every row.
 - Raw columns carry no meaning of their own; the staging models describe what

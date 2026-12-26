@@ -39,7 +39,8 @@ first whether an upgrade needs any step.
 
 - BigQuery and Snowflake snapshots with `keep_history` now use the scheduled
   time for `_snapshot_at`, even if the run waits in the queue. A retry
-  replaces that capture only. A manual read records its actual start.
+  replaces that capture only. Manual captures use the run start. Check
+  `read_started_at` for the actual read time, especially after downtime.
   Snapshots no longer wait for unrelated tables to load their history.
   Upgrade step: none. Earlier timestamps stay as recorded.
 
