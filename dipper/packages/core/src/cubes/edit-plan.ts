@@ -1,8 +1,8 @@
 // Reads a cube's draft, the file as it would be, against the file as published
 // (concept/metrics.md#changing-the-model): what it changes, what uses that, and what to warn the
 // person about, for every cube in the file. It refuses only a member that would disappear while
-// something names it, and a view Dipper manages that would break. Whether the file is valid is Cube's to say (edit-check.ts). Nothing is
-// written here.
+// something names it, a view Dipper manages that would break, and a pre-aggregation. Whether the
+// file is valid is Cube's to say (edit-check.ts). Nothing is written here.
 import { isDeepStrictEqual } from "node:util";
 import Type from "typebox";
 import { Value } from "typebox/value";
@@ -22,6 +22,7 @@ import { EVERYONE, isPersonal, sees } from "../model/policy.ts";
 import { refuseBrokenViews } from "../model/view-check.ts";
 import { mustStillBe, staleFile } from "../drafts/text-edit.ts";
 import { martsOrNone } from "./calendar-join.ts";
+import { refusePreAggregations } from "./pre-aggregations.ts";
 import {
   changesOf,
   diffOf,
@@ -560,6 +561,7 @@ export async function planCubeEdit(context: Context, draft: CubeEditDraft): Prom
   const published = sideOf(file, live.text, name);
   const before = published.drafted();
   const drafted = sideOf(file, text, name);
+  refusePreAggregations(drafted.cubes);
   const next = [
     ...model.filter((each) => each.file !== file),
     ...drafted.cubes.map((cube) => ({ file, text, cube })),
