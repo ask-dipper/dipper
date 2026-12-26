@@ -225,6 +225,7 @@ export { proxyWebReader } from "./web/proxy-reader.ts";
 export { connectionRefusal } from "./loads/connection-refusal.ts";
 export { cadenceInWords } from "./loads/cadence.ts";
 export { KeyForm } from "./sources/schemas.ts";
+export { ConnectionKeyForm } from "./connections/schema.ts";
 export { CubePreviewResult } from "./model/cube-preview-result.ts";
 export { DraftPreview } from "./model/segment-preview-result.ts";
 export { reviewSince, reviewText } from "./feedback/review.ts";

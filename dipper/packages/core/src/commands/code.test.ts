@@ -12,6 +12,7 @@ import { CreatedApp, EditedApp } from "../apps/drafts/schema.ts";
 import { CHAT_STEPS } from "../chat-steps.ts";
 import { Screenshot } from "@dipper/contracts";
 import { FunctionResult } from "../functions/schema.ts";
+import { ConnectionKeyForm } from "../connections/schema.ts";
 import { KeyForm } from "../sources/schemas.ts";
 import { ViewOpened } from "../web/view.ts";
 import { callLine, doneLine, fakeSandbox } from "../sandbox/fake.ts";
@@ -177,6 +178,7 @@ describe("commands the chat follows with a step of its own", () => {
   it("lists each one, and how a script keeps it", () => {
     expect(CHAT_STEPS).toEqual({
       "answer.show": "alone",
+      "connection.key.form": "alone",
       "draft.preview": "alone",
       "source.key.form": "alone",
       "view.open": "alone",
@@ -197,7 +199,16 @@ describe("commands the chat follows with a step of its own", () => {
   // that type here, and the command to CHAT_STEPS.
   it("covers every command that returns something the chat shows, opens, or takes a picture of", () => {
     const shows: ReadonlySet<unknown> = new Set([
-      ...[FunctionResult, Answer, CreatedApp, EditedApp, KeyForm, Screenshot, ViewOpened],
+      ...[
+        FunctionResult,
+        Answer,
+        CreatedApp,
+        EditedApp,
+        ConnectionKeyForm,
+        KeyForm,
+        Screenshot,
+        ViewOpened,
+      ],
     ]);
     const chat = commandsOn({ name: "sandbox", within: CHAT });
     const shown = chat.filter(({ output }) => shows.has(output)).map(({ name }) => name);

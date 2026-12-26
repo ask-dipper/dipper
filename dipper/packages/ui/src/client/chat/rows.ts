@@ -1,6 +1,7 @@
 // A conversation as the rows the chat draws: the person's messages, the agent's answers, the
 // commands it ran folded into one line per reply, and one progress line while it works.
 import type {
+  ConnectionKeyForm,
   FunctionResult,
   CubePreviewResult,
   DraftPreview,
@@ -51,6 +52,11 @@ export type Row =
   | { readonly kind: "customPreview"; readonly callId: string; readonly preview: CustomAppPreview }
   /** A form for a source's key (concept/connectors.md#the-key), by the call that asked for it. */
   | { readonly kind: "keyForm"; readonly callId: string; readonly form: KeyForm }
+  | {
+      readonly kind: "connectionForm";
+      readonly callId: string;
+      readonly form: ConnectionKeyForm;
+    }
   /** A screenshot the agent took (concept/chat.md#screenshots), by the address it is drawn from. */
   | { readonly kind: "screenshot"; readonly callId: string; readonly src: string }
   /**
@@ -173,12 +179,26 @@ const customPreviewsOf = ({
 }: Readonly<ToolDisplay>): readonly CustomAppPreview[] =>
   customPreview === undefined ? customPreviews : [customPreview];
 
+/** The form for a source's key, or for an outside API's. */
+function keyFormRows({
+  callId,
+  keyForm,
+  connectionForm,
+}: Readonly<ToolDisplay> & { readonly callId: string }): Row[] {
+  return [
+    ...(keyForm === undefined ? [] : [{ kind: "keyForm", callId, form: keyForm } as const]),
+    ...(connectionForm === undefined
+      ? []
+      : [{ kind: "connectionForm", callId, form: connectionForm } as const]),
+  ];
+}
+
 function addShown(
   rows: Row[],
   result: Readonly<ToolDisplay> & { readonly callId: string },
   conversation: string,
 ): void {
-  const { callId, plan, answer, image, images, preview, cubePreview, keyForm } = result;
+  const { callId, plan, answer, image, images, preview, cubePreview } = result;
   if (plan !== undefined) {
     rows.push({ kind: "plan", callId, plan });
   }
@@ -194,9 +214,7 @@ function addShown(
   for (const custom of customPreviewsOf(result)) {
     rows.push({ kind: "customPreview", callId, preview: custom });
   }
-  if (keyForm !== undefined) {
-    rows.push({ kind: "keyForm", callId, form: keyForm });
-  }
+  rows.push(...keyFormRows(result));
   for (const { ref } of images ?? (image === undefined ? [] : [image])) {
     rows.push({ kind: "screenshot", callId, src: imagePath(conversation, ref) });
   }
@@ -476,6 +494,14 @@ function withActivityOnce(rows: readonly Row[]): Row[] {
   return out;
 }
 
+/** Keep only the newest key form for each connection, so nobody enters a key for an old address. */
+function withConnectionFormsOnce(rows: readonly Row[]): Row[] {
+  const newest = new Map(
+    rows.flatMap((row) => (row.kind === "connectionForm" ? [[row.form.id, row] as const] : [])),
+  );
+  return rows.filter((row) => row.kind !== "connectionForm" || newest.get(row.form.id) === row);
+}
+
 /** A waiting step is still in progress while the agent prepares its request. */
 function beforeRequest(plan: Plan, running: boolean): Plan {
   const firstWaiting = plan.steps.findIndex((step) => step.status === "waiting");
@@ -499,7 +525,9 @@ function withActionableWait(rows: Row[], view: ChatView): Row[] {
   const reply = rows.slice(start);
   const hasRequest =
     view.questions.length > 0 ||
-    reply.some((row) => row.kind === "keyForm" && !row.form.key.set) ||
+    reply.some(
+      (row) => (row.kind === "keyForm" || row.kind === "connectionForm") && !row.form.key.set,
+    ) ||
     (!view.running && reply.some((row) => row.kind === "answer" && row.text.trim() !== ""));
   if (!hasRequest) {
     reply.forEach((row, index) => {
@@ -535,7 +563,10 @@ export function rowsOf(
       : row,
   );
   rows.push(...shown.filter((row) => row.kind !== "steps" || row.steps.length > 0));
-  const settled = withActionableWait(withActivityOnce(withPlansOnce(rows)), view);
+  const settled = withActionableWait(
+    withConnectionFormsOnce(withActivityOnce(withPlansOnce(rows))),
+    view,
+  );
   const waiting = view.waiting.map(({ message, requestId }): PersonRow => ({
     ...sentRow(message, requestId),
     waiting: requestId,
