@@ -356,3 +356,15 @@ Set `alerts.linear.team_id` to that team's lowercase UUID to enable
   a warning and skips delivery. Retries check
   the same issue and comment IDs before creating anything. This relies on
   Linear enforcing those IDs, not an atomic transaction with Dagster.
+
+### Troubleshooting an unconfirmed opening
+
+If Linear creates an issue but the reply is lost, the next tick looks for
+the same issue ID. If someone moved it beyond the key's visibility, the
+lookup may find nothing and Linear may reject another create with that ID.
+A rejected mutation never advances the cursor. Other incidents wait too.
+
+Return the original issue to the configured team or restore the key's
+intended visibility there. Do not broaden permissions or reset the cursor.
+On its next successful lookup the sensor recognizes the original issue
+without creating another and resumes from the saved position.

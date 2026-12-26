@@ -142,21 +142,33 @@ def retry_state(
 
 
 def eligible(instance: dg.DagsterInstance, run: dg.DagsterRun, baseline: int) -> bool:
-    root = run.root_run_id if RETRY_NUMBER_TAG in run.tags else None
-    first = instance.get_run_record_by_id(root or run.run_id)
-    if first is None or first.storage_id <= baseline:
-        return False
-    if root and run.parent_run_id:
-        parent = instance.get_records_for_run(
-            run.parent_run_id, of_type=set(STATUSES), limit=1
-        )
-        if (
-            not parent.records
-            or parent.records[0].event_type != dg.DagsterEventType.RUN_FAILURE
-        ):
+    # A manual re-execution retains Dagster's root but starts a new logical
+    # run. Walk only the daemon-created links, never past that manual start.
+    record = instance.get_run_record_by_id(run.run_id)
+    while record and record.storage_id > baseline:
+        child = record.dagster_run
+        if RETRY_NUMBER_TAG not in child.tags:
+            return True
+        if not child.parent_run_id:
             return False
-        return timely(instance, run.run_id, parent.records[0].timestamp)
-    return True
+        parent = instance.get_run_record_by_id(child.parent_run_id)
+        if not parent or parent.storage_id >= record.storage_id:
+            return False
+        if kind_of(parent.dagster_run) != kind_of(child):
+            return False
+        if not valid_retry(instance, child.parent_run_id, child.run_id):
+            return False
+        record = parent
+    return False
+
+
+def valid_retry(instance: dg.DagsterInstance, parent_id: str, child_id: str) -> bool:
+    parent = instance.get_records_for_run(parent_id, of_type=set(STATUSES), limit=1)
+    return bool(
+        parent.records
+        and parent.records[0].event_type == dg.DagsterEventType.RUN_FAILURE
+        and timely(instance, child_id, parent.records[0].timestamp)
+    )
 
 
 def first_terminal(instance: dg.DagsterInstance, event: dg.EventLogRecord) -> bool:

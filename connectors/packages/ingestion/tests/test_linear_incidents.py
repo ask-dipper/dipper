@@ -16,6 +16,7 @@ from dagster._core.storage.tags import (
     ASSET_PARTITION_RANGE_START_TAG,
     AUTO_RETRY_RUN_ID_TAG,
     BACKFILL_ID_TAG,
+    MAX_RETRIES_TAG,
     PARENT_RUN_ID_TAG,
     PARTITION_NAME_TAG,
     RETRY_NUMBER_TAG,
@@ -66,10 +67,11 @@ class History:
             host=name, port=4000, location_name=name
         )
         origin = RemoteRepositoryOrigin(location, "__repository__")
+        root = (parent.root_run_id or parent.run_id) if parent else None
         if parent:
             tags = {
                 **(tags or {}),
-                ROOT_RUN_ID_TAG: parent.run_id,
+                ROOT_RUN_ID_TAG: root or parent.run_id,
                 PARENT_RUN_ID_TAG: parent.run_id,
             }
         return self.instance.add_run(
@@ -78,7 +80,7 @@ class History:
                 tags={**({} if build else LOADS_RAW), **(tags or {})},
                 remote_job_origin=RemoteJobOrigin(origin, job),
                 parent_run_id=parent.run_id if parent else None,
-                root_run_id=parent.run_id if parent else None,
+                root_run_id=root,
             )
         )
 
@@ -319,6 +321,39 @@ def test_first_terminal_decides_before_tick(success: bool) -> None:
         h.finish(h.start())
         h.tick()
         assert len(h.sent) == (0 if success else 1)
+
+
+@pytest.mark.parametrize("budget", ["1", "3"])
+def test_manual_rerun_after_activation_is_a_new_logical_run(budget: str) -> None:
+    with dg.instance_for_test(overrides={"run_retries": {"enabled": True}}) as instance:
+        h = History(instance)
+        original = h.start(tags={MAX_RETRIES_TAG: "1"})
+        h.finish(original)
+        retry = h.start(
+            tags={RETRY_NUMBER_TAG: "1", MAX_RETRIES_TAG: "1"}, parent=original
+        )
+        h.finish(retry)
+        h.tick()
+        h.finish(h.start())
+        # A manual rerun keeps the root but not the daemon's retry number.
+        manual = h.start(tags={MAX_RETRIES_TAG: budget}, parent=retry)
+        h.finish(manual)
+        saved = instance.get_run_by_id(manual.run_id)
+        assert saved and saved.root_run_id == original.run_id
+        assert RETRY_NUMBER_TAG not in saved.tags
+        # Dagster counts the whole group against the budget. Only a larger
+        # explicit budget than the toolkit default permits a further retry.
+        assert saved.tags[WILL_RETRY_TAG] == ("true" if budget == "3" else "false")
+        h.tick()
+        if budget == "3":
+            assert not h.sent
+            child = h.start(
+                tags={RETRY_NUMBER_TAG: "3", MAX_RETRIES_TAG: budget}, parent=manual
+            )
+            h.finish(child)
+            instance.add_run_tags(manual.run_id, {AUTO_RETRY_RUN_ID_TAG: child.run_id})
+            h.tick()
+        assert len(h.sent) == 1
 
 
 def test_pending_retry_then_final_child_and_aborted_retry() -> None:

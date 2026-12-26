@@ -50,6 +50,23 @@ def test_open_then_replay_only_looks_up_the_issue(post: Mock) -> None:
     }
 
 
+def test_hidden_open_fails_closed_until_visibility_returns(post: Mock) -> None:
+    post.side_effect = [
+        found(),
+        requests.Timeout("lost reply"),
+        found(),
+        response({"errors": [{"message": "mutation refused"}]}),
+        found(ISSUE),
+    ]
+    for _ in range(2):
+        with pytest.raises(RuntimeError, match="not confirmed"):
+            DESTINATION.send(OPEN)
+    DESTINATION.send(OPEN)
+    assert post.call_count == 5
+    assert post.call_args_list[1] == post.call_args_list[3]
+    assert "mutation" not in post.call_args_list[-1].kwargs["json"]["query"]
+
+
 def test_open_replay_after_move_checks_access_without_mutating(post: Mock) -> None:
     post.side_effect = [
         found({**ISSUE, "team": {"id": "other"}}),
