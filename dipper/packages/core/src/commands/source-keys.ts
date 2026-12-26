@@ -115,9 +115,9 @@ async function reloadFor(context: Context, placements: readonly Placement[]): Pr
   if (runner === undefined || jobs.length === 0) {
     return false;
   }
-  const locations = await runner.locations(context.signal);
+  const locations = await runner.locations();
   const settled = (loads: readonly Load[]) => loads.some((each) => jobs.includes(each.name));
-  return (await reloadEach(runner, { locations, settled }, context.signal)).ok;
+  return (await reloadEach(runner, { locations, settled })).ok;
 }
 
 export const sourceKeyList = defineCommand({

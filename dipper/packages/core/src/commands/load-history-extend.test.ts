@@ -26,12 +26,14 @@ async function setup() {
   await git(repoDir, ["-c", "user.name=S", "-c", "user.email=s@a.com", "commit", "-qm", "S"]);
   let first = "2026-01-01";
   const histories: LoadHistories = {
-    read: async (load) =>
-      Promise.resolve({
+    read: async (load, signal) => {
+      signal?.throwIfAborted();
+      return Promise.resolve({
         load,
         days: { first, last: "2026-11-18", perRun: 7, loaded: 0, missingDays: 0, missing: [] },
         historyLoads: [],
-      }),
+      });
+    },
     get: never,
     start: never,
     cancel: never,
@@ -54,12 +56,10 @@ async function setup() {
 
 it("goes on checking the new day after the person leaves the page", async () => {
   const { loads, leave, reloaded, extend, clientYaml } = await setup();
-  loads.reload.mockImplementationOnce(async (_, signal) => {
+  loads.reload.mockImplementationOnce(async () => {
     leave();
     reloaded();
-    return Promise.resolve(
-      signal?.aborted === true ? { ok: false, reason: "The caller left." } : { ok: true },
-    );
+    return Promise.resolve({ ok: true });
   });
   expect(await extend()).toMatchObject({ ok: true, result: { days: { first: "2025-01-01" } } });
   expect(await clientYaml()).toBe(YAML.replace("2026-01-01", "2025-01-01"));

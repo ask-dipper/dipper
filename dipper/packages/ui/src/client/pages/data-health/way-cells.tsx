@@ -8,8 +8,9 @@ import type { ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { inFlight } from "../../data/run-status.ts";
 import type { Clock } from "../../data/clock.ts";
-import { FirstSchedule, type AddSchedule } from "./first-schedule.tsx";
-import { HowOften, HowOftenWord, type ScheduleEdit } from "./how-often.tsx";
+import { isChecking, type Checks } from "./dagster-checks.ts";
+import { FirstSchedule, type FirstCadence } from "./first-schedule.tsx";
+import { HowOften, HowOftenWord, type PendingEdit, type ScheduleEdit } from "./how-often.tsx";
 import { LastRun, type Run } from "./last-run.tsx";
 import { CELL, NESTED_CELL, NESTED_NUMBER, NUMBER } from "./load-columns.ts";
 import { When } from "../../components/as-of-time.tsx";
@@ -18,9 +19,11 @@ import { Problem } from "../../states/problem.tsx";
 
 /** What a developer does from a row, once they have asked to. */
 export interface LoadEdits {
-  readonly addSchedule: AddSchedule;
+  /** Gives a load its first schedule. Its row shows how that goes. */
+  readonly addSchedule: (load: string, first: FirstCadence) => void;
   readonly manage?: ((key: string) => void) | undefined;
-  readonly schedules: ReadonlyMap<string, { readonly edit: ScheduleEdit; readonly error?: string }>;
+  /** The edits Dagster is checking, or refused, by rowKey. */
+  readonly schedules: Checks<PendingEdit>;
   readonly changeSchedule: (
     load: string,
     schedule: LoadSchedule,
@@ -208,8 +211,17 @@ interface OftenProps {
 }
 
 function Unscheduled({ load, way, edits }: OftenProps): ReactNode {
+  const check = edits?.schedules.get(rowKey(load.name, undefined));
   return load.firstSchedule && edits ? (
-    <FirstSchedule title={load.title} target={load.firstSchedule} add={edits.addSchedule} />
+    <FirstSchedule
+      title={load.title}
+      target={load.firstSchedule}
+      adding={isChecking(check)}
+      refused={check?.refused}
+      add={(first) => {
+        edits.addSchedule(load.name, first);
+      }}
+    />
   ) : (
     <span className="text-fg-2">{way.title}</span>
   );
@@ -238,13 +250,18 @@ function ChangeOften({ load, schedule, edits }: ChangeOftenProps): ReactNode {
   const key = rowKey(load.name, schedule.name);
   const { manage } = edits;
   const state = edits.schedules.get(key);
+  // The card says why new timing from Manage schedules was refused, once for all its rows.
+  const failed =
+    state?.refused === undefined || "after" in state.edit
+      ? undefined
+      : { edit: state.edit, why: state.refused };
   return (
     <>
       <HowOften
         label={`How often ${load.title} ${schedule.title} runs`}
         schedule={schedule}
         advise={load.origin === "library"}
-        pending={state?.error === undefined ? state?.edit : undefined}
+        pending={isChecking(state) ? state?.edit : undefined}
         advanced={
           schedule.calendar && manage
             ? () => {
@@ -254,13 +271,13 @@ function ChangeOften({ load, schedule, edits }: ChangeOftenProps): ReactNode {
         }
         change={async (edit) => edits.changeSchedule(load.name, schedule, edit)}
       />
-      {state?.error === undefined ? null : (
+      {failed === undefined ? null : (
         <div className="whitespace-normal wrap-anywhere text-label leading-5">
-          <Problem inline text={state.error} />{" "}
+          <Problem inline text={failed.why} />{" "}
           <button
             type="button"
             className="font-medium underline underline-offset-2"
-            onClick={() => void edits.changeSchedule(load.name, schedule, state.edit)}
+            onClick={() => void edits.changeSchedule(load.name, schedule, failed.edit)}
           >
             Retry
           </button>

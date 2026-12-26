@@ -1,13 +1,14 @@
 // What the Loads card reads of a load's history (concept/data-stack.md#history). The History
 // dialog reads load.history when it opens, and again on the page's tick while a history load runs.
 // The card reads it here, so the load's History button shows the same reading while its dialog is
-// open (history-button.tsx). An earlier start date shows at once, while Dagster reads every source
-// again to check it, which takes up to half a minute on a client's stack.
+// open (history-button.tsx). An earlier start date shows at once, while Dagster checks it
+// (dagster-checks.ts).
 import { historyGoing, type LoadHistory, type OneLoad } from "@dipper/core/browser";
 import { useCallback, useMemo, useState } from "react";
-import { useLoadSaves, type Send } from "../../data/ahead.ts";
-import { errorMessage, useLoad, type Load } from "../../data/load.ts";
+import { useLoadSaves } from "../../data/ahead.ts";
+import { useLoad, type Load } from "../../data/load.ts";
 import type { HealthCommands } from "../../stack-api.ts";
+import { isChecking, useChecks } from "./dagster-checks.ts";
 import { extendedDays } from "./history-days.ts";
 import { inFlight } from "../../data/run-status.ts";
 
@@ -34,12 +35,6 @@ export interface OpenHistory {
   readonly refused: string | undefined;
   /** Moves the start date earlier. Unset for someone who may not. */
   readonly extend: ((from: string) => void) | undefined;
-}
-
-/** An earlier start date being saved, or why it wasn't. */
-interface Extension {
-  readonly title: string;
-  readonly refused?: string;
 }
 
 const earlier =
@@ -77,59 +72,29 @@ export function useOpenHistory(
   const refresh = useCallback(() => {
     setChanged((count) => count + 1);
   }, []);
-  const { extensions, extend } = useExtensions(send, save, refresh);
+  const { checks, check } = useChecks<OneLoad>();
   const opened = useMemo(() => {
     if (open === undefined) {
       return undefined;
     }
-    const extension = extensions.get(open.name);
+    const { name } = open;
+    const extension = checks.get(name);
+    const extend = (from: string) => {
+      void check(new Map([[name, open]]), async () =>
+        send(earlier(name, from), async () => save?.(name, from)),
+      ).then(refresh);
+    };
     return {
-      load: open.name,
+      load: name,
       history,
       refresh,
-      extending: extension !== undefined && extension.refused === undefined,
+      extending: isChecking(extension),
       refused: extension?.refused,
-      extend:
-        extend === undefined
-          ? undefined
-          : (from: string) => {
-              extend(open, from);
-            },
+      extend: save === undefined ? undefined : extend,
     };
-  }, [open, history, refresh, extensions, extend]);
-  const refused = [...extensions].flatMap(([name, { title, refused: why }]) =>
-    name === load || why === undefined ? [] : [`${title}: ${why}`],
+  }, [open, history, refresh, checks, check, send, save]);
+  const refused = [...checks].flatMap(([name, { edit, refused: why }]) =>
+    name === load || why === undefined ? [] : [`${edit.title}: ${why}`],
   );
   return { opened, refused };
-}
-
-/** The start dates being saved, or refused, by load. */
-function useExtensions(
-  send: Send<LoadHistory>,
-  save: HealthCommands["extendHistory"] | undefined,
-  refresh: () => void,
-) {
-  const [extensions, setExtensions] = useState<ReadonlyMap<string, Extension>>(new Map());
-  const extend = useMemo(() => {
-    if (save === undefined) {
-      return undefined;
-    }
-    const note = (name: string, extension: Extension) => {
-      setExtensions((now) => new Map([...now, [name, extension]]));
-    };
-    const finish = async ({ name, title }: OneLoad, from: string) => {
-      note(name, { title });
-      try {
-        await send(earlier(name, from), async () => save(name, from));
-        setExtensions((now) => new Map([...now].filter(([each]) => each !== name)));
-      } catch (error) {
-        note(name, { title, refused: errorMessage(error) });
-      }
-      refresh();
-    };
-    return (load: OneLoad, from: string) => {
-      void finish(load, from);
-    };
-  }, [send, save, refresh]);
-  return { extensions, extend };
 }

@@ -69,7 +69,5 @@ export async function extendHistory(
       "Wait for this load’s backfill to finish before extending history.",
     );
   }
-  // Leaving before Dagster answers must not leave a new date nobody checked, so the save finishes.
-  const { signal: _signal, ...finish } = context;
-  return extend(finish, { ...setting, load: found, from });
+  return extend(context, { ...setting, load: found, from });
 }

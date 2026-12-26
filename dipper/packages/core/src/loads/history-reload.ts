@@ -20,10 +20,11 @@ export function historyReload(
   { name, location }: Pick<Load, "name" | "location">,
 ): HistoryReload {
   const reload = async (runner: LoadRunner): Promise<Reloaded> =>
-    runner.reload(
-      { location, only: name, settled: (loads) => loads.some((load) => load.name === name) },
-      context.signal,
-    );
+    runner.reload({
+      location,
+      only: name,
+      settled: (loads) => loads.some((load) => load.name === name),
+    });
 
   async function verify(runner: LoadRunner, first: string, mismatch?: string): Promise<Verified> {
     try {
@@ -31,7 +32,7 @@ export function historyReload(
       if (!outcome.ok) {
         return outcome;
       }
-      const history = await historiesOf(context).read(name, context.signal);
+      const history = await historiesOf(context).read(name);
       const actual = history.days?.first;
       if (actual !== first) {
         const reason =
