@@ -24,8 +24,11 @@ def test_repeated_touches(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     )
     staging = Staging((source,), "journeys", raw_tables(source) + insert * 2)
     _ = staging.build(monkeypatch, database)
-    assert rows(
-        database,
-        "select order_number, customer_id, transaction_credit, source_file "
-        "from journeys_staging.stg_northbeam_touchpoints__touchpoints",
-    ) == [("", "001", "0.500", "report")] * 2
+    assert (
+        rows(
+            database,
+            "select order_number, customer_id, transaction_credit, source_file "
+            "from journeys_staging.stg_northbeam_touchpoints__touchpoints",
+        )
+        == [("", "001", "0.500", "report")] * 2
+    )
