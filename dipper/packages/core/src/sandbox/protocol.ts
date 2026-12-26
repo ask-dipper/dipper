@@ -2,7 +2,7 @@
 // line, each way, over the container's standard input and output. Dipper sends the script, then
 // one reply per call; the run sends calls, then one last line saying how it went. The Python side
 // is dipper_data_core.sandbox.pipe.
-import { NotGoverned } from "@dipper/contracts";
+import { CustomCalculation } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import { Cell, QueryResult } from "../cube/schema.ts";
 import { strict } from "../strict.ts";
@@ -73,7 +73,7 @@ export type ShownQuery = Static<typeof ShownQuery>;
  */
 export const CodeResult = Type.Object(
   {
-    label: NotGoverned,
+    label: CustomCalculation,
     /** What the script printed. */
     printed: Type.String(),
     /** The script's answer, from dipper.answer. */

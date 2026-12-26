@@ -86,7 +86,12 @@ export const WorkedOut: Story = {
       state: "loaded",
       value: {
         ...TOTALS,
-        ungoverned: { warnings: ["Unfinished periods were left out."] },
+        ungoverned: {
+          how: [
+            "Divides prints sold by prints made. Slow means over 5 years old and under 10% sold.",
+          ],
+          warnings: ["Unfinished periods were left out."],
+        },
       },
     },
   },

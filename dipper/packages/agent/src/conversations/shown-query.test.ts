@@ -51,7 +51,7 @@ test("a script's shown queries are named after the run, and a chart can draw one
     asOf,
   });
   const result = {
-    label: "Not governed",
+    label: "Custom calculation",
     printed: "",
     shown: [query(1), query(2)],
     calls: [{ command: "query.run", ok: true }],
@@ -68,7 +68,7 @@ test("a script's shown queries are named after the run, and a chart can draw one
 
 test("a chart of a script's table says when AI wrote part of it", () => {
   const table = { columns, rows: [{ amount: 1, product: "Quilt" }] };
-  const run = { label: "Not governed", printed: "", table, calls: [], ms: 5 };
+  const run = { label: "Custom calculation", printed: "", table, calls: [], ms: 5 };
   const noteOf = (result: object) =>
     chartTableOf("code", [label, JSON.stringify({ result })])?.note;
   expect(noteOf({ ...run, ai: true })).toBe(AI_NOTE);

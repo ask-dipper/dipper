@@ -35,7 +35,7 @@ function masked({ columns, ...result }: DatasetResult, show: Show): DatasetResul
     comparison: comparison && { ...comparison, rows: comparison.rows.map(row) },
     ...(totals === undefined ? {} : { totals: row(totals) }),
     // What Python said about the rows may quote them.
-    ...(ungoverned === undefined ? {} : { ungoverned: { warnings: [] } }),
+    ...(ungoverned === undefined ? {} : { ungoverned: { ...ungoverned, warnings: [] } }),
   };
 }
 

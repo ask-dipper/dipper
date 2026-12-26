@@ -12,7 +12,7 @@ import {
 } from "@dipper/contracts";
 import Value from "typebox/value";
 import { draft2020 } from "./json-schema.ts";
-import { firstSentence } from "./describe-input.ts";
+import { firstSentence } from "../listed.ts";
 import {
   COMPONENT_EXAMPLES,
   DATASET_EXAMPLES,
@@ -67,7 +67,7 @@ const DATASET_SUMMARIES: Readonly<Record<string, string>> = {
   cube: "Query Cube measures, dimensions, segments, timeDimension, filters, and compare.",
   derived: "DuckDB SQL SELECT over earlier datasets in the same app.",
   function:
-    "A saved Python function's rows, such as a forecast, given earlier datasets in the same app. They aren't governed, and the page says so. It needs the code sandbox, and the app publishes once the function is published. An app has at most 8.",
+    "A saved Python function's rows, such as a forecast, given earlier datasets in the same app. They aren't governed, so set how, the sentence the card gives on how they are worked out. It needs the code sandbox, and the app publishes once the function is published. An app has at most 8.",
 };
 
 const INPUT_SUMMARIES: Readonly<Record<string, string>> = {
