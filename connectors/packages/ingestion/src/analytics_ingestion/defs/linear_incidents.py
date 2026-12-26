@@ -12,6 +12,7 @@ import dagster as dg
 from analytics_client_config.run_tags import LOADS_RAW
 from dagster._core.storage.tags import (
     AUTO_RETRY_RUN_ID_TAG,
+    PARENT_RUN_ID_TAG,
     PARTITION_NAME_TAG,
     RETRY_NUMBER_TAG,
     WILL_RETRY_TAG,
@@ -106,8 +107,9 @@ def retry_child(instance: dg.DagsterInstance, run: dg.DagsterRun) -> str | None:
         return run.tags[AUTO_RETRY_RUN_ID_TAG]
     # A crash between creating a retry and tagging its parent leaves only the
     # child link. Manual re-executions do not carry a retry number.
-    group = instance.get_run_group(run.run_id)
-    for child in group[1] if group else ():
+    # Direct children remain queryable after the group's root is deleted.
+    children = dg.RunsFilter(tags={PARENT_RUN_ID_TAG: run.run_id})
+    for child in instance.get_runs(filters=children):
         if child.parent_run_id == run.run_id and RETRY_NUMBER_TAG in child.tags:
             return child.run_id
     return None

@@ -324,7 +324,10 @@ def test_first_terminal_decides_before_tick(success: bool) -> None:
 
 
 @pytest.mark.parametrize("budget", ["1", "3"])
-def test_manual_rerun_after_activation_is_a_new_logical_run(budget: str) -> None:
+@pytest.mark.parametrize("delete_root", [False, True])
+def test_manual_rerun_after_activation_is_a_new_logical_run(
+    budget: str, delete_root: bool
+) -> None:
     with dg.instance_for_test(overrides={"run_retries": {"enabled": True}}) as instance:
         h = History(instance)
         original = h.start(tags={MAX_RETRIES_TAG: "1"})
@@ -337,6 +340,8 @@ def test_manual_rerun_after_activation_is_a_new_logical_run(budget: str) -> None
         h.finish(h.start())
         # A manual rerun keeps the root but not the daemon's retry number.
         manual = h.start(tags={MAX_RETRIES_TAG: budget}, parent=retry)
+        if delete_root and budget == "1":
+            instance.delete_run(original.run_id)
         h.finish(manual)
         saved = instance.get_run_by_id(manual.run_id)
         assert saved and saved.root_run_id == original.run_id
@@ -350,8 +355,13 @@ def test_manual_rerun_after_activation_is_a_new_logical_run(budget: str) -> None
             child = h.start(
                 tags={RETRY_NUMBER_TAG: "3", MAX_RETRIES_TAG: budget}, parent=manual
             )
+            if delete_root:
+                instance.delete_run(original.run_id)
+            else:
+                instance.add_run_tags(
+                    manual.run_id, {AUTO_RETRY_RUN_ID_TAG: child.run_id}
+                )
             h.finish(child)
-            instance.add_run_tags(manual.run_id, {AUTO_RETRY_RUN_ID_TAG: child.run_id})
             h.tick()
         assert len(h.sent) == 1
 
