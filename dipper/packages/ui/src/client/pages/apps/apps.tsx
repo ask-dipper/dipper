@@ -16,7 +16,7 @@ import { usePageTitle } from "../../states/title.ts";
 
 /** The commands the page reads and restores apps with. Tests and stories pass their own. */
 type AppsApi = LibraryApi &
-  Pick<Api, "session" | "listApps" | "listHubs" | "calendar" | "createWorkbook">;
+  Pick<Api, "session" | "listApps" | "listHubs" | "calendar" | "createWorkbook" | "createAnalysis">;
 
 interface AppsPageProps {
   readonly api?: AppsApi;
@@ -37,19 +37,21 @@ interface AppsPageProps {
 const viewerOf = (session: Session): Viewer => ({
   email: session.current,
   editor: session.role === "editor" || session.role === "developer",
+  developer: session.role === "developer",
 });
 
 function useApps(api: AppsApi, person: Viewer | undefined) {
   const email = person?.email;
   const editor = person?.editor;
+  const developer = person?.developer;
   return useLoad(
     useCallback(async () => {
       const viewer =
         email === undefined || editor === undefined
           ? api.session().then(viewerOf)
-          : Promise.resolve({ email, editor });
+          : Promise.resolve({ email, editor, developer });
       return Promise.all([viewer, api.listApps(), api.calendar(), api.listHubs()]);
-    }, [api, email, editor]),
+    }, [api, email, editor, developer]),
   );
 }
 
@@ -78,7 +80,9 @@ export function AppsPage(props: AppsPageProps): ReactNode {
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-8 pt-8 pb-16">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-display font-bold tracking-tight text-foreground">Apps</h1>
-        {load.state === "loaded" && load.value[0].editor ? <NewAppMenu api={api} /> : null}
+        {load.state === "loaded" && load.value[0].editor ? (
+          <NewAppMenu api={api} developer={load.value[0].developer === true} />
+        ) : null}
       </div>
       {load.state === "failed" ? (
         <CardError message={load.message} onRetry={load.retry} heading="Couldn’t load the apps." />
