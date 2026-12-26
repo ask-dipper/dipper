@@ -177,7 +177,7 @@ export const CubeDraft = Type.Object(
       Type.Array(Type.String({ pattern: SOURCE_NAME }), {
         minItems: 1,
         description:
-          "The sources the mart is built from, by their names in source.list, such as shopify_orders, or veracore.<connection> for one with named connections. Without them, or with a client's own pipe among them, the cube shows no freshness.",
+          "The sources the mart is built from, by their names in source.list, such as shopify_orders, veracore.<connection> for one with named connections, or a client's own pipe's name. Without them, the cube shows no freshness.",
       }),
     ),
     dimensions: Type.Array(Dimension, {
