@@ -56,7 +56,7 @@ rules for implementing those choices.
 | 0043 | [Let an orders lookback compare before it reads](0043-let-an-orders-lookback-compare-before-it-reads.md) | Superseded by 0058 |
 | 0044 | [Build a client's dbt project after its loads](0044-build-a-clients-dbt-project-after-its-loads.md) | Accepted; amended by 0064, 0079, 0080, 0086 and 0093 |
 | 0045 | [Let dbt jobs read the client project from its repository](0045-let-dbt-jobs-read-the-client-project-from-its-repository.md) | Accepted; default folder changed by 0052 |
-| 0046 | [Tag the schedules client.yaml times](0046-tag-the-schedules-client-yaml-times.md) | Accepted; extended by 0063 and 0077 |
+| 0046 | [Tag the schedules client.yaml times](0046-tag-the-schedules-client-yaml-times.md) | Extended by 0063 and 0077. Code server choice superseded by 0114 |
 | 0047 | [Describe each settings file a person fills in](0047-describe-each-settings-file-a-person-fills-in.md) | Accepted; amended by 0048 |
 | 0048 | [Publish the shape of each source's block in client.yaml](0048-publish-the-shape-of-each-source-block.md) | Accepted; extended by 0067 |
 | 0049 | [Run a client's own pipes from its repository](0049-run-a-clients-own-pipes-from-its-repository.md) | Accepted; extended by 0050, 0051 and 0108; amended by 0061 |
@@ -124,6 +124,7 @@ rules for implementing those choices.
 | 0111 | [Check a draft beside failed tests it does not read](0111-check-a-draft-beside-failed-tests-it-does-not-read.md) | Accepted |
 | 0112 | [Keep small load changes in the catalog until the nightly compaction](0112-keep-small-load-changes-in-the-catalog.md) | Accepted by the owner on 2026-12-26 |
 | 0113 | [Load a client's pipes by day](0113-load-a-clients-pipes-by-day.md) | Accepted on 2026-12-26 by the owner |
+| 0114 | [Restart code locations to read new definitions](0114-restart-code-locations-to-read-new-definitions.md) | Accepted |
 
 ## Convention
 

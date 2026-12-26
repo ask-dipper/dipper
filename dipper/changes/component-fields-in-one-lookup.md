@@ -1,0 +1,1 @@
+- Breaking: `command.describe` now lists a component's fields with their types, choices and required settings in one lookup. Component and field lookups no longer repeat the full `app.edit` description. Upgrade step: scripts that read `component.fields` as a list of strings should read each entry's `name` instead.

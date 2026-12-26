@@ -6,8 +6,8 @@
 import type { Load, LoadRunner, Reloaded, ReloadUntil } from "./runner.ts";
 
 /**
- * Reloads each code location in turn until the loads show the change `settled` looks for. Fails
- * with each location's reason when none does, or with no location to reload.
+ * Try the next location if the first loaded without showing the edit. Stop on a failed
+ * location. Its missing jobs could otherwise look like a successful removal.
  */
 export async function reloadEach(
   runner: LoadRunner,
@@ -20,6 +20,9 @@ export async function reloadEach(
       return result;
     }
     reasons.push(locations.length > 1 ? `${location}: ${result.reason}` : result.reason);
+    if (!result.unchanged) {
+      break;
+    }
   }
   return { ok: false, reason: reasons.join(" ") || "Dagster lists no code locations." };
 }

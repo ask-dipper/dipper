@@ -55,3 +55,35 @@ it("leaves a history load that can be stopped unmarked", async () => {
   expect(found).toMatchObject({ id: "abcdefgh" });
   expect(found).not.toHaveProperty("cancelable");
 });
+
+it("counts only requested days in each range and gives the newest retry precedence", async () => {
+  const reply = backfill(true, true);
+  const load = reply.data.partitionBackfillOrError;
+  load.partitionNames = ["2026-11-19", "2026-11-16", "2026-11-17", "2026-11-20"];
+  load.numPartitions = 4;
+  load.runs.push(
+    {
+      status: "SUCCESS",
+      hasTerminatePermission: true,
+      tags: [
+        { key: "dagster/asset_partition_range_start", value: "2026-11-18" },
+        { key: "dagster/asset_partition_range_end", value: "2026-11-20" },
+      ],
+    },
+    {
+      status: "FAILURE",
+      hasTerminatePermission: true,
+      tags: [
+        { key: "dagster/asset_partition_range_start", value: "2026-11-15" },
+        { key: "dagster/asset_partition_range_end", value: "2026-11-19" },
+      ],
+    },
+  );
+  fake.replies.push({ body: reply });
+  expect(await dagsterPorts(fake.url).histories.get("abcdefgh")).toMatchObject({
+    loaded: 2,
+    failed: 1,
+    canceled: 0,
+    days: 4,
+  });
+});

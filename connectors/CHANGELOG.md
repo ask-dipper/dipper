@@ -14,6 +14,21 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Breaking: ingestion and transformations each run one Python server.
+  A settings change briefly restarts the affected server. A plain Dagster
+  reload can keep old definitions. Upgrade step: update Dipper or any tool
+  that changes these settings to support the
+  [restart procedure](deploy/dagster/README.md#reloading-a-code-location)
+  before upgrading Connectors. Deploy the matching Compose files and images
+  together. The running location advertises `analytics/reload` = `restart`.
+
+- Ingestion buffers fewer rows per table and spills large DuckDB operations
+  to disk sooner. Postgres uses 64 MiB of shared buffers. Idle services run
+  lighter health checks. Dagster checks the queue every two seconds and checks
+  for automatic run retries every 15 seconds. This adds about half a second
+  to the average queue wait and five seconds to the average retry wait.
+  No upgrade step.
+
 - A Google Sheets tab can now require a value in one column. Set
   [`required_column`](packages/ingestion/docs/sources/google-sheets.md#choose-headers-and-rows)
   to its header. If the header is missing or the column holds only blanks

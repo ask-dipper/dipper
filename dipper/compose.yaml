@@ -25,6 +25,8 @@ services:
   postgres:
     # The newest release at least 7 days old (AGENTS.md).
     image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    # Each client's app has its own database and shared page cache.
+    command: [postgres, -c, shared_buffers=32MB]
     ports: ["127.0.0.1:${DIPPER_POSTGRES_PORT:-5432}:5432"]
     restart: ${DIPPER_RESTART:-no}
     environment:
@@ -33,7 +35,8 @@ services:
     volumes:
       - postgres:/var/lib/postgresql
     healthcheck:
-      test: [CMD, pg_isready, --username=dipper, --dbname=dipper]
+      # The temporary server used during database initialization only accepts local sockets.
+      test: [CMD, pg_isready, --host=127.0.0.1, --username=dipper, --dbname=dipper]
       # Often only until it first passes: each check starts a process, and one machine may run
       # several stacks.
       interval: 30s
@@ -50,6 +53,14 @@ services:
     # Never give Cube the web app's sign-in, email or provider credentials.
     environment:
       CUBEJS_CACHE_AND_QUEUE_DRIVER: memory
+      # Each draft has a separate compiler. Keep the live model and recent drafts,
+      # without holding hundreds of copies of the model after people finish editing.
+      CUBEJS_COMPILER_CACHE_SIZE: "8"
+      # Each transpilation worker loads its own copy of the compiler.
+      CUBEJS_TRANSPILATION_WORKER_THREADS_COUNT: "1"
+      # Let glibc return free pages after a burst of compilation.
+      MALLOC_ARENA_MAX: "2"
+      MALLOC_TRIM_THRESHOLD_: "131072"
       # Cube reads its own clock to tell when a kept result is due again, where it would otherwise
       # ask the warehouse the time.
       CUBEJS_REFRESH_KEY_LOCAL_TIME: "true"

@@ -64,7 +64,8 @@ services:
   # Raising max_locks_per_transaction prevents DuckLake snapshot expiry from
   # running out of lock table space when dropping many inlined-data tables.
   postgres:
-    command: ["postgres", "-c", "max_locks_per_transaction=512"]
+    # This overlay replaces the whole command, including the shared buffer budget.
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_locks_per_transaction=512"]
     volumes:
       - *catalog-password
       - *reader-password

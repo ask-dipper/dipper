@@ -9,6 +9,10 @@
 # the client's Postgres, such as while Docker starts the stack again after the machine restarts.
 set -euo pipefail
 
+# Rolldown uses mimalloc. A compiler thread can sit idle after a build with
+# hundreds of MiB of free pages until its next allocation. Return them now.
+export MIMALLOC_PURGE_DELAY=${MIMALLOC_PURGE_DELAY:-0}
+
 # Only the developer's own loopback server may use their subscription or default model.
 # A tunnel, a release, or a public address uses provider credentials and the client's model.
 local_web='^https?://(localhost|127[.]0[.]0[.]1|\[::1\])(:[0-9]+)?/?$'

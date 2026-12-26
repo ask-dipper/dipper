@@ -36,9 +36,10 @@ def test_duckdb_loads_spill_and_use_only_the_container_cpus(tmp_path: Path) -> N
         rows = client.execute_sql(
             "select current_setting('threads'),"
             " current_setting('preserve_insertion_order'),"
-            " current_setting('temp_directory')"
+            " current_setting('temp_directory'),"
+            " current_setting('memory_limit')"
         )
-    assert rows == [(cpus(), False, str(local.root / "duckdb.tmp"))]
+    assert rows == [(cpus(), False, str(local.root / "duckdb.tmp"), "768.0 MiB")]
 
 
 # What the dbt profile's DuckLake target sets too, in
@@ -66,6 +67,7 @@ def test_ducklake_loads_get_the_same_settings(tmp_path: Path) -> None:
     root, settings = _ducklake_settings(tmp_path)
     assert settings == {
         "threads": cpus(),
+        "memory_limit": "768MiB",
         "preserve_insertion_order": False,
         "temp_directory": str(root / "duckdb.tmp"),
         **RETRIES,

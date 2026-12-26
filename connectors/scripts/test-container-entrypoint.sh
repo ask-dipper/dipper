@@ -33,4 +33,40 @@ for entrypoint_command in dagster dagster-webserver dagster-daemon; do
 done
 # Database initialization and ordinary diagnostics need no environment.
 env -u ANALYTICS_ENVIRONMENT sh "$entrypoint_source" true
+env -u ANALYTICS_ENVIRONMENT sh "$entrypoint_source" serve-location example 2>/dev/null && result=0 || result=$?
+test "$result" = 2
 echo 'Container entrypoint requires an explicit environment for Dagster processes'
+
+# A clean shutdown through Dagster replaces only the code server. A crash
+# returns the failing status to Compose. A run must execute exactly once.
+export ANALYTICS_ENVIRONMENT=ci
+export INVOCATIONS="$entrypoint_fixture/calls"
+cat > "$entrypoint_fixture/bin/dagster" <<'SH'
+#!/usr/bin/env python3
+import os
+import signal
+import sys
+from pathlib import Path
+
+# Dagster maps TERM to its INT handler. An ignored INT would also ignore
+# the signal Docker sends to stop the service.
+if signal.getsignal(signal.SIGINT) == signal.SIG_IGN:
+    sys.exit(18)
+calls = Path(os.environ["INVOCATIONS"])
+with calls.open("a") as out:
+    print(*sys.argv[1:], file=out)
+if len(calls.read_text().splitlines()) > 1:
+    sys.exit(17)
+SH
+sh "$entrypoint_source" serve-location example && result=0 || result=$?
+test "$result" = 17
+test "$(grep -Fxc 'api grpc --lazy-load-user-code -h 0.0.0.0 -p 4000 -m example' "$INVOCATIONS")" = 2
+: > "$INVOCATIONS"
+cat > "$entrypoint_fixture/bin/mktemp" <<'SH'
+#!/bin/sh
+dirname "$INVOCATIONS"
+SH
+chmod +x "$entrypoint_fixture/bin/mktemp"
+sh "$entrypoint_source" dagster api execute_run
+test "$(cat "$INVOCATIONS")" = 'api execute_run'
+echo 'Only a clean code server exit starts another server'

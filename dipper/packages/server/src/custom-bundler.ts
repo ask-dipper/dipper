@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
+import { setTimeout } from "node:timers";
 import { fileURLToPath } from "node:url";
 import {
   CommandError,
@@ -22,6 +23,10 @@ import { baseStyles, utilityStyles } from "./custom-styles.ts";
 const SDK_VIRTUAL_ID = "\0dipper-app-sdk";
 const TEST_KIT = fileURLToPath(new URL("custom-test-kit.ts", import.meta.url));
 const MAX_CACHE = 48;
+// An app with a chart library can have five million characters of JavaScript alone.
+// Budget up to two bytes per character, around 32 MiB across all finished bundles.
+const MAX_CHARACTERS = 16 * 1024 * 1024;
+const IDLE_MS = 10 * 60_000;
 
 const SDK_SOURCE = `
 let nextId = 1;
@@ -436,29 +441,68 @@ async function compilePackage(input: CustomBundleInput): Promise<CustomBundleOut
   }
 }
 
-/** Creates the compiler for custom apps and components, with a cache, on Dipper's web server. */
-export function createCustomBundler(): CustomBundler {
-  // Holds compiles still running too, so cards that share code wait for one.
-  const cache = new Map<string, Promise<CustomBundleOutput>>();
+const characters = ({ code, css }: CustomBundleOutput) => code.length + (css?.length ?? 0);
+
+/** Keep the most recently used bundles until the server goes ten minutes without using one. */
+function finishedBundles() {
+  const kept = new Map<string, CustomBundleOutput>();
+  let used = 0;
+  let idle: ReturnType<typeof setTimeout> | undefined;
+  function touch() {
+    idle ??= setTimeout(() => {
+      kept.clear();
+      used = 0;
+      idle = undefined;
+    }, IDLE_MS).unref();
+    idle.refresh();
+  }
+  return {
+    get(key: string) {
+      const bundle = kept.get(key);
+      if (bundle !== undefined) {
+        kept.delete(key);
+        kept.set(key, bundle);
+        touch();
+      }
+      return bundle;
+    },
+    add(key: string, bundle: CustomBundleOutput) {
+      const size = characters(bundle);
+      if (size > MAX_CHARACTERS) {
+        return;
+      }
+      kept.set(key, bundle);
+      used += size;
+      touch();
+      for (const [oldest, value] of kept) {
+        if (kept.size <= MAX_CACHE && used <= MAX_CHARACTERS) {
+          break;
+        }
+        kept.delete(oldest);
+        used -= characters(value);
+      }
+    },
+  };
+}
+
+/** Cards that ask for the same code share one compile, even as finished bundles expire. */
+export function createCustomBundler(compile: CustomBundler = compilePackage): CustomBundler {
+  const cache = finishedBundles();
+  const running = new Map<string, Promise<CustomBundleOutput>>();
   return async (input) => {
     const key = keyOf(input);
-    const hit = cache.get(key);
+    const hit = cache.get(key) ?? running.get(key);
     if (hit !== undefined) {
       return hit;
     }
-    if (cache.size >= MAX_CACHE) {
-      const oldest = cache.keys().next().value;
-      if (oldest !== undefined) {
-        cache.delete(oldest);
-      }
-    }
-    const compiling = compilePackage(input);
-    cache.set(key, compiling);
+    const compiling = compile(input);
+    running.set(key, compiling);
     try {
-      return await compiling;
-    } catch (error) {
-      cache.delete(key);
-      throw error;
+      const bundle = await compiling;
+      cache.add(key, bundle);
+      return bundle;
+    } finally {
+      running.delete(key);
     }
   };
 }

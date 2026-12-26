@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -12,6 +14,21 @@ from tests.test_kit import ducklake
 from tests.test_source_contract import SOURCE_JOBS
 
 CHECKS = Path(__file__).parent / "client.yaml"
+
+
+def test_code_location_leaves_warehouse_and_backup_clients_to_runs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Other tests have imported both, so load the location in a fresh interpreter.
+    monkeypatch.setenv("ANALYTICS_CLIENT_CONFIG", str(CHECKS))
+    probe = """
+import sys
+from analytics_ingestion.definitions import defs
+
+defs().get_repository_def().get_all_jobs()
+assert not {"duckdb", "boto3"}.intersection(sys.modules)
+"""
+    _ = subprocess.run([sys.executable, "-c", probe], check=True)
 
 
 def test_installed_definitions_load(monkeypatch: pytest.MonkeyPatch) -> None:

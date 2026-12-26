@@ -213,6 +213,12 @@ else
 fi
 
 "${client_compose[@]}" build transformations-check
+# The sandbox image takes minutes to build and copy, so both are done while Dipper still runs.
+(cd "$dipper_dir" && "$root/stack/up.sh" --sandbox-only)
+if [[ -n $web_service ]]; then
+  pid=$(systemctl --user show --property MainPID --value "$web_service")
+  if [[ $pid =~ ^[1-9][0-9]*$ ]]; then share_sandbox_image "$pid" "$DIPPER_SANDBOX_IMAGE"; fi
+fi
 
 # Only stop a listener that this command started for this client. Include the start
 # time so that an old record cannot identify a process that reused the same PID.
@@ -314,7 +320,7 @@ check_jobs() {
 }
 
 echo "Restarting Dipper $dipper_version's stack from $dipper_release."
-(cd "$dipper_dir" && pnpm stack)
+(cd "$dipper_dir" && pnpm stack --no-sandbox)
 
 if [[ -n $web_service ]]; then
   restart_web_service "$web_service" "$dir" "$dipper_dir" "$DIPPER_ENV_FILE" \

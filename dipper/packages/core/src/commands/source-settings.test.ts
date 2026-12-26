@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, test } from "bun:test";
 import { parse } from "yaml";
 import type { Context } from "../command.ts";
-import type { ErrorCode } from "../errors.ts";
+import { CommandError, type ErrorCode } from "../errors.ts";
 import type { Load } from "../loads/runner.ts";
 import { runCommand } from "../registry.ts";
 import { git } from "../repo/git.ts";
@@ -207,6 +207,21 @@ test("A change waits for a run, and is put back when Dagster refuses it.", async
     refusal("no such location", "upstream"),
   );
   expect(await clientYaml()).toBe(YAML);
+});
+
+test("A failed restart restores the file and verifies recovery even if the caller left.", async () => {
+  const { context, clientYaml, loads } = await setup();
+  const controller = new AbortController();
+  loads.reload.mockImplementationOnce(() => {
+    controller.abort();
+    throw new CommandError("upstream", "Lost contact with Dagster");
+  });
+  const input = { ...VENDOR, settings: { location: "EU" } };
+  const result = await runCommand("source.set", input, { ...context, signal: controller.signal });
+  expect(await clientYaml()).toBe(YAML);
+  expect(loads.reload).toHaveBeenCalledTimes(2);
+  expect(loads.reload.mock.calls[1]).toHaveLength(1);
+  expect(result).toMatchObject(refusal("Dagster reloaded the restored configuration", "upstream"));
 });
 
 test("A first schedule is added during a run, and changed by load.schedule.apply after that.", async () => {

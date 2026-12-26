@@ -253,6 +253,33 @@ it("goes on waiting while what the person allowed runs", async () => {
   });
 });
 
+it("shows the AI model a component's fields in one short lookup", async () => {
+  const input = { name: "app.edit", op: "component.add", type: "scatter" };
+  let read = "";
+  const { run } = await open({
+    responses: [
+      fauxAssistantMessage(fauxToolCall("run_command", { command: "command.describe", input }), {
+        stopReason: "toolUse",
+      }),
+      ({ messages }) => {
+        const texts = messages.flatMap((message) =>
+          message.role === "toolResult"
+            ? message.content.flatMap((item) => (item.type === "text" ? [item.text] : []))
+            : [],
+        );
+        read = texts.find((text) => text.startsWith('{"result"')) ?? "";
+        return fauxAssistantMessage("Read it.");
+      },
+    ],
+  });
+  const { id: conversation } = await run("conversation.create", {}, Started);
+  await run("conversation.send", { conversation, text: "What can a scatter plot do?" }, Sent);
+  await run("conversation.wait", { conversation }, Waited);
+  expect(read).toContain(`{"name":"x_scale","type":"'linear' | 'log'","about":"How x is spaced."}`);
+  expect(read).toContain('{"name":"title","type":"string"}');
+  expect(read.length).toBeLessThan(4000);
+});
+
 it("talks as technically as the person set in chat, from its next words on", async () => {
   const prompts: string[] = [];
   const read =

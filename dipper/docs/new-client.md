@@ -137,7 +137,10 @@ editing the client's files. If a step works only outside Dipper, flag it as a pr
 ### Install what the machine needs
 
 The [tools Dipper itself needs](../DEVELOPMENT.md#run-it) are Node 24.11 or later, pnpm, uv, Git and Docker with
-Compose v2. A client also needs `jq`, `lsof`, `curl`, `python3`, and `flock`
+Compose v2. Use Docker Engine 25 or later for the shorter health check interval during startup.
+Cube and Postgres check readiness every two seconds during startup and every 30 seconds
+once healthy. The sign-in database keeps 32 MiB of shared buffers per stack.
+A client also needs `jq`, `lsof`, `curl`, `python3`, and `flock`
 or `lockf`. macOS comes with `lockf`, and most Linux systems with `flock`, in `util-linux`.
 `pnpm client:restart` lists everything missing before it stops or changes anything.
 
@@ -570,7 +573,10 @@ port 5173, stop it yourself first. The web app's log is `~/.dipper/clients/<clie
    (`load.list`). A passing model check does not prove those controls work.
 3. Pause source key changes and scheduled launches. Wait for Dagster to drain queued and running
    work. If the new contract requires a newer Dipper, verify that Dipper with the old toolkit
-   first, keeping saves closed. From a toolkit before 7.3.0, change both pins and restart once
+   first, keeping saves closed. When the new contract first includes `code_location_reload`,
+   upgrade Dipper to a version that [restarts marked code locations](dagster-conventions.md#reloading-code-locations)
+   before upgrading Connectors. Verify a schedule edit on the isolated stack.
+   From a toolkit before 7.3.0, change both pins and restart once
    instead, since Dipper's source and load commands refuse the old one. If the lake still has raw
    schemas named before toolkit 2.1, first run `raw_upgrade` on toolkit 6.0.0 with the Dipper it has
    now: later toolkits no longer rename them. For encrypted settings, check that the pinned contract declares

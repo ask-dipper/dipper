@@ -11,6 +11,7 @@ import json
 import os
 import time
 from collections.abc import Mapping
+from pathlib import Path
 from typing import cast
 
 TIMEOUT = 15
@@ -18,9 +19,12 @@ LOAD_TIMEOUT = 60
 RUN_TIMEOUT = 150
 FINISHED = ("SUCCESS", "FAILURE", "CANCELED")
 WORKSPACE = """{ workspaceOrError { __typename
-    ... on Workspace { locationEntries { name loadStatus
-      locationOrLoadError { __typename ... on PythonError { message } } } }
+    ... on Workspace { locationEntries { name loadStatus versionKey
+      displayMetadata { key value }
+      locationOrLoadError { __typename ... on PythonError { className message } } } }
     ... on PythonError { message } } }"""
+SHUTDOWN = """mutation Shutdown($name: String!) {
+    shutdownRepositoryLocation(repositoryLocationName: $name) { __typename } }"""
 REPOSITORIES = """{ repositoriesOrError { __typename
     ... on RepositoryConnection { nodes { name location { name } } }
     ... on PythonError { message } } }"""
@@ -75,38 +79,66 @@ def graphql(
     return as_object(result.get("data"), "Dagster GraphQL data")
 
 
-def wait_for_code_locations() -> None:
-    """The webserver reports healthy before its workspace finishes loading."""
+def workspace() -> list[dict[str, object]]:
+    data = graphql(WORKSPACE)
+    result = as_object(data.get("workspaceOrError"), "workspace")
+    if result.get("__typename") != "Workspace":
+        raise SmokeError(f"Dagster workspace: {json.dumps(result)}")
+    entries = [
+        as_object(entry, "location entry")
+        for entry in as_list(result.get("locationEntries"), "location entries")
+    ]
+    if {entry.get("name") for entry in entries} != {"ingestion", "transformations"}:
+        raise SmokeError("Expected ingestion and transformations in the workspace")
+    return entries
+
+
+def wait_for_code_locations(
+    previous: Mapping[str, str] | None = None,
+) -> list[dict[str, object]]:
+    """Wait for each server, including a new version after a restart."""
     deadline = time.monotonic() + LOAD_TIMEOUT
     while True:
-        data = graphql(WORKSPACE)
-        workspace = as_object(data.get("workspaceOrError"), "workspace")
-        if workspace.get("__typename") != "Workspace":
-            raise SmokeError(f"Dagster workspace: {json.dumps(workspace)}")
-        entries = [
-            as_object(entry, "location entry")
-            for entry in as_list(workspace.get("locationEntries"), "location entries")
-        ]
-        if not entries:
-            raise SmokeError("Dagster has no code locations")
-        loading = [
-            str(e.get("name")) for e in entries if e.get("loadStatus") != "LOADED"
-        ]
+        entries = workspace()
+        loading: list[str] = []
+        for entry in entries:
+            name = as_string(entry.get("name"), "location name")
+            version = as_string(entry.get("versionKey"), "version key")
+            if entry.get("loadStatus") != "LOADED" or (
+                previous and version == previous[name]
+            ):
+                loading.append(name)
+                continue
+            location = as_object(entry.get("locationOrLoadError"), "location")
+            if location.get("className") == "DagsterUserCodeUnreachableError":
+                loading.append(name)
+            elif location.get("__typename") != "RepositoryLocation":
+                raise SmokeError(f"Code location {name} did not load: {location}")
         if not loading:
-            for entry in entries:
-                location = entry.get("locationOrLoadError")
-                loaded = location is not None and (
-                    as_object(location, "location").get("__typename")
-                    == "RepositoryLocation"
-                )
-                if not loaded:
-                    name = entry.get("name")
-                    error = json.dumps(location)
-                    raise SmokeError(f"Code location {name} did not load: {error}")
-            return
+            return entries
         if time.monotonic() >= deadline:
             raise SmokeError(f"Code locations still loading: {', '.join(loading)}")
         time.sleep(2)
+
+
+def check_restarts(entries: list[dict[str, object]]) -> None:
+    """Exercise the published shutdown protocol only in the disposable CI stack."""
+    published = Path("/opt/analytics/contract.json").read_text()
+    contract = as_object(cast(object, json.loads(published)), "contract")
+    marker = as_object(contract.get("code_location_reload"), "reload marker")
+    previous: dict[str, str] = {}
+    for entry in entries:
+        name = as_string(entry.get("name"), "location name")
+        if marker not in as_list(entry.get("displayMetadata"), "location metadata"):
+            raise SmokeError(f"{name} does not advertise restart support")
+        previous[name] = as_string(entry.get("versionKey"), "version key")
+    for name in previous:
+        result = graphql(SHUTDOWN, {"name": name})
+        reply = as_object(result.get("shutdownRepositoryLocation"), "shutdown")
+        if reply.get("__typename") != "ShutdownRepositoryLocationSuccess":
+            raise SmokeError(f"{name} refused shutdown")
+    wait_for_code_locations(previous)
+    print("Both code locations restarted and loaded their definitions")
 
 
 def repositories() -> dict[str, str]:
@@ -211,7 +243,9 @@ def main() -> None:
     password = os.environ.get("DOCS_SMOKE_PASSWORD")
     if not password:
         raise SmokeError("Set DOCS_SMOKE_PASSWORD to the fixture password")
-    wait_for_code_locations()
+    entries = wait_for_code_locations()
+    if os.environ.get("ANALYTICS_ENVIRONMENT") == "ci":
+        check_restarts(entries)
     found = repositories()
     for location, repository in found.items():
         run_id = run_job(location, repository, "scaffold_check")

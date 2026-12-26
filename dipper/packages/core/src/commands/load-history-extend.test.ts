@@ -26,6 +26,7 @@ async function setup() {
   await git(repoDir, ["-c", "user.name=S", "-c", "user.email=s@a.com", "commit", "-qm", "S"]);
   let first = "2026-01-01";
   const histories: LoadHistories = {
+    plan: never,
     read: async (load, signal) => {
       signal?.throwIfAborted();
       return Promise.resolve({

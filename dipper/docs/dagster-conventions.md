@@ -110,7 +110,17 @@ Dipper reads `analytics/schedule-role` to order schedules. Each switch stands al
 
 - **Custom timing.** Only a schedule with the calendar tag and a supported settings path can take a calendar. Replace the final `refresh` or `at` with `calendar`, including under `audits.daily` and `audits.weekly`. The schema is `client_yaml.calendar` in Dipper Connectors’ contract. Dipper Connectors keeps the schedule name and switch, compiles the windows into cron times, and checks exclusions, pauses and dependencies at execution. A dependency schedule checks every minute and tags dispatched runs with `analytics/dependency-day` (schedule name and local date). Never present that interval as the load's frequency. Only regular runs satisfy dependencies, so an audit can wait for its own refresh.
 - **Skip the next start.** Dipper requires more than a minute to activate a skip. If verification finishes at or after the reviewed start, Dipper tries to restore the batch and warns that the run may have started.
-- **Reload reads the file.** Dipper commits `client.yaml` and reloads the schedule's code location. Run the location with `dagster code-server start`: `dagster api grpc` reloads without reading its definitions again, and Dipper then puts the old cadence back.
+- **Reload reads the file.** Dipper commits `client.yaml`, asks the schedule's code location to read it again and checks the resulting schedule. Dipper Connectors [restarts its code server](#reloading-code-locations). For a location that reloads in place, use `dagster code-server start`.
+
+## Reloading code locations
+
+Dipper checks the running workspace before each change. Older Dipper Connectors releases and external Dagsters without a restart marker keep using `reloadRepositoryLocation`. A bare `dagster api grpc` server keeps its definitions on that call.
+
+A location opts into restarts by publishing `analytics/reload` with value `restart` in its `displayMetadata`. Only advertise this when the service automatically starts a fresh server after a clean shutdown and can restart again after invalid definitions. Dipper Connectors publishes this pair as `code_location_reload` in `contract.json`.
+
+For a marked location Dipper calls `shutdownRepositoryLocation` once. It waits up to a minute for a new `versionKey` and healthy definitions in the same location, then verifies the requested change. The webserver and daemon stay up. Running jobs continue in their own containers. A new start may have to wait until that location is available again. Dipper needs no Docker access.
+
+If a schedule falls in that gap, Dagster may briefly report a failed tick and retry it about a minute later. Check the original tick and run history before starting a manual replacement.
 
 ## What Dipper adds to a run
 
