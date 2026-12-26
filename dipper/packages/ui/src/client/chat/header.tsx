@@ -8,6 +8,8 @@ import {
   HistoryIcon,
   Maximize2Icon,
   Minimize2Icon,
+  PanelLeftCloseIcon,
+  PanelLeftIcon,
   RepeatIcon,
   ShieldCheckIcon,
   ShieldQuestionIcon,
@@ -15,7 +17,7 @@ import {
   Trash2Icon,
   XIcon,
 } from "lucide-react";
-import { memo, useCallback, useState, type ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import {
@@ -29,7 +31,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../vendor/shadcn/dropdown-menu.tsx";
-import { useToast, type ShowToast } from "../components/toast.tsx";
+import type { ShowToast } from "../components/toast.tsx";
 import { ActionDialog } from "../components/action-dialog.tsx";
 import { MENU, MENU_ITEM } from "../components/more-menu.tsx";
 import { StatusChip } from "../components/status-chip.tsx";
@@ -42,7 +44,7 @@ import type { ApprovalControl, ChatController } from "./chat-controller.ts";
 const nameOf = (title: string): string => (title === "" ? "New chat" : title);
 
 /** Copies a conversation's ID, to give to whoever looks into a problem with it, and says so. */
-function copyConversationId(id: string, notify: ShowToast): void {
+export function copyConversationId(id: string, notify: ShowToast): void {
   copy(id).then(
     () => {
       notify("Conversation ID copied", { success: true });
@@ -303,7 +305,7 @@ export function ApprovalMenu({ mode, modes, disabled, select }: ApprovalControl)
   );
 }
 
-function RemoveDialog({
+export function RemoveDialog({
   id,
   chat,
   onClose,
@@ -328,71 +330,112 @@ function RemoveDialog({
   );
 }
 
+function SidebarToggle({
+  open,
+  hasUnread,
+  onToggle,
+}: {
+  readonly open: boolean;
+  readonly hasUnread: boolean;
+  readonly onToggle: () => void;
+}): ReactNode {
+  return (
+    <Button
+      variant="ghost"
+      size="icon-sm"
+      aria-label={open ? "Hide conversations sidebar" : "Show conversations sidebar"}
+      title={open ? "Hide sidebar" : "Show sidebar"}
+      onClick={onToggle}
+      className="relative"
+    >
+      {open ? <PanelLeftCloseIcon /> : <PanelLeftIcon />}
+      {!open && hasUnread ? (
+        <span aria-hidden="true" className="absolute top-1 right-1">
+          <UnreadDot />
+        </span>
+      ) : null}
+    </Button>
+  );
+}
+
 interface ChatHeaderProps {
-  readonly copyId: boolean;
   readonly chat: ChatController;
   readonly expanded: boolean;
   /** Expands or docks the panel. Left out in a window too narrow to dock in. */
   readonly onExpand: (() => void) | undefined;
   readonly onClose: () => void;
+  readonly onRemove: (id: string) => void;
+  readonly onCopyId: ((id: string) => void) | undefined;
+  /** Whether the panel currently has room for the conversation sidebar. */
+  readonly sidebarAvailable?: boolean;
+  readonly sidebarOpen?: boolean;
+  readonly onToggleSidebar?: () => void;
 }
 
-export function ChatHeader({
-  copyId,
+function HeaderActions({
   chat,
   expanded,
+  sidebarOpen,
   onExpand,
   onClose,
-}: ChatHeaderProps): ReactNode {
-  const [removing, setRemoving] = useState<string>();
-  const [toast, notify] = useToast();
-  const copyIdToClipboard = useCallback(
-    (id: string) => {
-      copyConversationId(id, notify);
-    },
-    [notify],
-  );
+  onRemove,
+  onCopyId,
+}: Pick<ChatHeaderProps, "chat" | "expanded" | "onExpand" | "onClose" | "onRemove" | "onCopyId"> & {
+  readonly sidebarOpen: boolean;
+}): ReactNode {
   return (
-    <header className="@container/chat-header flex h-14 shrink-0 items-center gap-1 px-4">
-      <h2 className="min-w-0 flex-1 truncate text-title font-bold tracking-tight">Ask Dipper</h2>
-      {copyId ? toast : null}
-      {removing === undefined ? null : (
-        <RemoveDialog
-          id={removing}
-          chat={chat}
-          onClose={() => {
-            setRemoving(undefined);
-          }}
-        />
-      )}
-      <div className="ml-auto flex items-center gap-0.5">
-        {chat.approval === undefined ? null : <ApprovalMenu {...chat.approval} />}
+    <div className="ml-auto flex items-center gap-0.5">
+      {chat.approval === undefined ? null : <ApprovalMenu {...chat.approval} />}
+      {sidebarOpen ? null : (
         <Recent
           conversations={chat.conversations}
           current={chat.current}
           routines={chat.routines?.byConversation}
           select={chat.select}
           readAhead={chat.readAhead}
-          onRemove={setRemoving}
-          onCopyId={copyId ? copyIdToClipboard : undefined}
+          onRemove={onRemove}
+          onCopyId={onCopyId}
         />
-        <Button variant="ghost" size="icon-sm" aria-label="New chat" onClick={chat.startNew}>
-          <SquarePenIcon />
+      )}
+      <Button variant="ghost" size="icon-sm" aria-label="New chat" onClick={chat.startNew}>
+        <SquarePenIcon />
+      </Button>
+      {onExpand === undefined ? null : (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={expanded ? "Restore chat popup" : "Expand chat"}
+          onClick={onExpand}
+        >
+          {expanded ? <Minimize2Icon /> : <Maximize2Icon />}
         </Button>
-        {onExpand === undefined ? null : (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={expanded ? "Restore chat popup" : "Expand chat"}
-            onClick={onExpand}
-          >
-            {expanded ? <Minimize2Icon /> : <Maximize2Icon />}
-          </Button>
-        )}
-        <Button variant="ghost" size="icon-sm" aria-label="Close chat" onClick={onClose}>
-          <XIcon />
-        </Button>
-      </div>
+      )}
+      <Button variant="ghost" size="icon-sm" aria-label="Close chat" onClick={onClose}>
+        <XIcon />
+      </Button>
+    </div>
+  );
+}
+
+export function ChatHeader({
+  chat,
+  expanded,
+  onExpand,
+  onClose,
+  onRemove,
+  onCopyId,
+  sidebarAvailable = false,
+  sidebarOpen = false,
+  onToggleSidebar,
+}: ChatHeaderProps): ReactNode {
+  const hasUnread = chat.conversations.some(({ id, unread }) => unread && id !== chat.current);
+  return (
+    <header className="@container/chat-header flex h-14 shrink-0 items-center gap-1 border-b border-border bg-card px-4">
+      {sidebarAvailable && onToggleSidebar !== undefined ? (
+        <SidebarToggle open={sidebarOpen} hasUnread={hasUnread} onToggle={onToggleSidebar} />
+      ) : null}
+      <h2 className="min-w-0 flex-1 truncate text-title font-bold tracking-tight">Ask Dipper</h2>
+      <HeaderActions {...{ chat, expanded, sidebarOpen, onExpand, onClose, onRemove, onCopyId }} />
     </header>
   );
 }

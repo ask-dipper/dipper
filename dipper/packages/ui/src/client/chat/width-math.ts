@@ -1,6 +1,7 @@
-// The chat panel's width as numbers (concept/chat.md): 460 pixels by default or 520 above a sheet, between 320 and 720,
-// and never more than 60% of the window. Each browser remembers the width a person set. A window
-// too narrow to leave the page 320 pixels beside the panel has no popup: the chat is a full
+// The chat panel's width as numbers (concept/chat.md): 460 pixels by default or 520 above a sheet,
+// between 320 and 960, and never more than 60% of the window. At 680 pixels or wider the panel
+// shows a conversation sidebar beside the thread. Each browser remembers the width a person set. A
+// window too narrow to leave the page 320 pixels beside the panel has no popup: the chat is a full
 // page there.
 import type { KeptKey } from "../browser/stored.ts";
 
@@ -8,7 +9,9 @@ import type { KeptKey } from "../browser/stored.ts";
 export const START_WIDTH = 460;
 /** The narrowest the panel gets, even in a window where that is over 60%. */
 export const MIN_WIDTH = 320;
-const MAX_WIDTH = 720;
+const MAX_WIDTH = 960;
+/** The narrowest panel (or expanded viewport) that has room for the conversation sidebar. */
+export const SIDEBAR_MIN_WIDTH = 680;
 /** The most of the window the panel takes. */
 const SHARE = 0.6;
 
@@ -22,6 +25,8 @@ export function docks(viewport: number): boolean {
 
 /** Where the browser keeps the width. */
 export const WIDTH_KEY = "dipper.chat-width" satisfies KeptKey;
+/** Where the browser remembers whether the person collapsed the conversation sidebar. */
+export const SIDEBAR_KEY = "dipper.chat-sidebar" satisfies KeptKey;
 
 /** The widest the panel gets in a window `viewport` pixels wide. */
 export function maxWidth(viewport: number): number {
@@ -35,7 +40,7 @@ export function clampWidth(px: number, viewport: number): number {
 
 /**
  * A stored width, as the number or the text a browser keeps. Anything but a width between 320 and
- * 720 leaves the surface to pick its own default.
+ * 960 leaves the surface to pick its own default.
  */
 export function parseWidth(value: unknown): number | undefined {
   const width = typeof value === "string" ? Number.parseFloat(value) : value;
