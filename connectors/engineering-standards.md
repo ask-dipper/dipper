@@ -92,7 +92,9 @@ are enforced in review.
   unnecessary ignore comments and unreachable code.
 - Untyped third-party code is confined to small adapters with typed outputs.
 - *(checked: `scripts/check_suppressions.py`)* A suppression names its
-  diagnostic and gives a reason. No blanket ignores or error baselines.
+  diagnostic and gives a reason. This also applies to Ruff's file-wide
+  `# ruff: noqa` and `# flake8: noqa`, block `# ruff: disable[...]` and
+  statement `# ruff: ignore[...]` directives. No blanket ignores or error baselines.
 - *(checked: `scripts/check_suppressions.py`)* `suppressions.json` caps each
   file's lint, type, format and pytest skip/xfail suppressions, and SQLFluff
   `-- noqa`. Counts only go down: after removing one, run

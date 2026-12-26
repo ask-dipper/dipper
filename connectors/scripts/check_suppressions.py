@@ -1,12 +1,10 @@
 """Check lint, type and test suppressions: each has a reason, and they only go down.
 
-Reasons: every `# pyright: ignore[...]`, `# type: ignore[...]` and `# noqa: CODE`
-comment in a tracked Python file needs explanatory text after the bracket or the
-codes, for example `# pyright: ignore[reportAny]  # dlt returns Any here`. A
-blanket suppression with no rule fails too.
+Ruff and type-checker suppressions in Python comments must name the rule and
+explain why it does not apply. This includes line, block and file directives.
 
 Ratchet: `suppressions.json` lists how many suppressions each tracked file may
-have. The Python count covers `noqa`, `type: ignore`, `pyright: ignore`,
+have. The Python count covers those lint and type suppressions,
 `fmt: off|skip` comments and `pytest.mark.skip|skipif|xfail`, `pytest.skip(`
 and `pytest.xfail(` in code; the SQL count covers SQLFluff `-- noqa`. A file may
 not exceed its allowance, and an allowance it no longer needs must be lowered
@@ -26,18 +24,19 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import cast
 
-# Each pattern captures the text after the pragma, which is the reason.
-BRACKETED = (
-    ("pyright: ignore", re.compile(r"#\s*pyright:\s*ignore\b(\[[^\]]*\])?(.*)$")),
-    ("type: ignore", re.compile(r"#\s*type:\s*ignore\b(\[[^\]]*\])?(.*)$")),
+DIRECTIVE = re.compile(
+    r"#\s*(?:"
+    r"(?:(?:ruff|flake8)\s*:\s*)?(?P<noqa>(?i:noqa))\b"
+    r"|(?:type|pyright):\s*ignore\b"
+    r"|ruff\s*:\s*(?:ignore|disable)\b\s*"
+    r")"
 )
-NOQA = re.compile(r"#\s*noqa\b(?::\s*([A-Z]+\d+(?:\s*,\s*[A-Z]+\d+)*))?(.*)$")
+NOQA_CODES = re.compile(r"\s*:\s*[A-Z]+\d+(?:[,\s]+[A-Z]+\d+)*")
+BRACKETED_CODES = re.compile(r"\[\s*\w+[^\]]*\]")
 MINIMUM_WORDS = 2
 
 ALLOWANCES = Path("suppressions.json")
-COUNTED_COMMENT = re.compile(
-    r"#\s*(?:noqa\b|(?:type|pyright):\s*ignore\b|fmt:\s*(?:off|skip)\b)"
-)
+COUNTED_FORMAT = re.compile(r"#\s*fmt:\s*(?:off|skip)\b")
 # Matched on code tokens joined by spaces, so strings and comments never match.
 COUNTED_CODE = re.compile(
     r"(?<!\. )\bpytest \. (?:mark \. (?:skipif|skip|xfail)\b|(?:skip|xfail) \()"
@@ -55,20 +54,15 @@ def has_reason(text: str) -> bool:
 def comment_problems(comment: str) -> list[str]:
     """What is wrong with the suppressions in one comment, if anything."""
     found: list[str] = []
-    for name, pattern in BRACKETED:
-        match = pattern.search(comment)
-        if match is None:
-            continue
-        if match.group(1) is None:
-            found.append(f"`# {name}` must name the rule in brackets")
-        elif not has_reason(match.group(2)):
-            found.append(f"`# {name}{match.group(1)}` needs a reason after it")
-    match = NOQA.search(comment)
-    if match is not None:
-        if match.group(1) is None:
-            found.append("`# noqa` must name the rule codes")
-        elif not has_reason(match.group(2)):
-            found.append(f"`# noqa: {match.group(1)}` needs a reason after it")
+    for directive in DIRECTIVE.finditer(comment):
+        noqa = directive.group("noqa") is not None
+        pattern = NOQA_CODES if noqa else BRACKETED_CODES
+        codes = pattern.match(comment, directive.end())
+        if codes is None:
+            expected = "rule codes" if noqa else "rule in brackets"
+            found.append(f"`{directive[0]}` must name the {expected}")
+        elif not has_reason(comment[codes.end() :]):
+            found.append(f"`{directive[0]}{codes[0]}` needs a reason after it")
     return found
 
 
@@ -97,7 +91,8 @@ def count_python(source: str) -> int:
     code: list[str] = []
     for token in _tokens(source):
         if token.type == tokenize.COMMENT:
-            comments += len(COUNTED_COMMENT.findall(token.string))
+            comments += len(DIRECTIVE.findall(token.string))
+            comments += len(COUNTED_FORMAT.findall(token.string))
         elif token.type in CODE_TOKENS:
             code.append(token.string)
     return comments + len(COUNTED_CODE.findall(" ".join(code)))
