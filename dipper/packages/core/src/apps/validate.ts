@@ -290,7 +290,7 @@ function sharedTooWidely(group: string, hidden: readonly string[], workspace: bo
  * own: it reads datasets declared above it in the app, whose members are counted here, so an app
  * can't be shared with a group that can't see what a derived dataset is worked out from.
  */
-function membersOf(app: App): string[] {
+export function membersOf(app: App): string[] {
   const fromDatasets = Object.values(app.datasets ?? {}).flatMap(datasetMembers);
   for (const sheet of app.workbook?.sheets ?? []) {
     if (sheet.kind === "warehouse") {

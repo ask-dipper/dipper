@@ -13,7 +13,7 @@ export function requestFor(context: Context, query: CubeQuery): LoadRequest {
     groups: policyNamesOf(context.person),
     timezone: context.timezone,
     signal: context.signal,
-    readJoinReach: async () => readModelReach(context.repoDir),
+    readJoinReach: async () => readModelReach(context.repoDir, context.modelEdits),
     modelGroups: async () => modelGroups(context.repoDir),
   };
 }

@@ -19,8 +19,9 @@ import { checkedCall, type Failure } from "../calls/command.ts";
 import { afterCoverage, coverageOf } from "../query/coverage.ts";
 import { Member } from "../cube/schema.ts";
 import { InHub, inputsIn } from "../hubs/app-inputs.ts";
-import { appToRead, FromDraft } from "../apps/drafts/draft.ts";
+import { appToRead, FromDraft, PublishedCubes } from "../apps/drafts/draft.ts";
 import { CommandError } from "../errors.ts";
+import { contextToRead } from "./app-cube-drafts.ts";
 
 const DatasetRequest = Type.Object(
   {
@@ -55,7 +56,13 @@ const Slice = Type.Optional(
 );
 
 const RunInput = Type.Object(
-  { ...DatasetRequest.properties, sparkline: Sparkline, splitBy: SplitBy, slice: Slice },
+  {
+    ...DatasetRequest.properties,
+    publishedCubes: PublishedCubes,
+    sparkline: Sparkline,
+    splitBy: SplitBy,
+    slice: Slice,
+  },
   { additionalProperties: false },
 );
 
@@ -71,18 +78,24 @@ export const datasetRun = defineCommand({
   mcp: "analyst",
   thread: true,
   role: "viewer",
-  run: async (input, context) => {
+  run: async (input, live) => {
     if (input.sparkline === true && input.splitBy !== undefined) {
       throw new CommandError("invalid_input", "Choose either sparkline or splitBy, not both.");
     }
-    const app = await appToRead(context, input.app, input.draft);
+    const app = await appToRead(live, input.app, input.draft);
     if (app.analysis === true) {
-      return { result: await stepResult(context, app, input), asOf: null };
+      return { result: await stepResult(live, app, input), asOf: null };
     }
     const extraMembers = [
       ...(input.splitBy === undefined ? [] : [input.splitBy]),
       ...(input.slice ?? []).map(({ member }) => member),
     ];
+    const { draft, publishedCubes } = input;
+    const context = await contextToRead(live, app, {
+      draft,
+      publishedCubes,
+      members: extraMembers,
+    });
     const asOf = await datasetCoverage(context, app, input.dataset, extraMembers);
     const read = afterCoverage(context, asOf);
     const request = {
@@ -122,7 +135,7 @@ export const datasetDimensions = defineCommand({
   name: "dataset.dimensions",
   description: "Lists the Cube dimensions that can split a dataset.",
   input: Type.Object(
-    { app: AppId, dataset: Name, draft: FromDraft },
+    { app: AppId, dataset: Name, draft: FromDraft, publishedCubes: PublishedCubes },
     { additionalProperties: false },
   ),
   output: SplitDimensionsResult,
@@ -131,8 +144,9 @@ export const datasetDimensions = defineCommand({
   role: "viewer",
   mcp: false,
   agent: false,
-  run: async (input, context) => {
-    const app = await appToRead(context, input.app, input.draft);
+  run: async (input, live) => {
+    const app = await appToRead(live, input.app, input.draft);
+    const context = await contextToRead(live, app, input);
     return { result: await listSplitDimensions(context, { app, dataset: input.dataset }) };
   },
 });
@@ -186,9 +200,10 @@ export async function openDatasetDownload(
 
 async function openExport(
   input: Static<typeof DatasetRequest>,
-  context: Context,
+  live: Context,
 ): Promise<DatasetDownload> {
-  const app = await appToRead(context, input.app, input.draft);
+  const app = await appToRead(live, input.app, input.draft);
+  const context = await contextToRead(live, app, input);
   const asOf = app.analysis === true ? null : await datasetCoverage(context, app, input.dataset);
   const inputs = await inputsIn(context, app, input);
   const { dataset, draft } = input;

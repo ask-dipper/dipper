@@ -1,7 +1,14 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { ifRefused } from "../errors.ts";
-import { modelFiles, modelYaml, readModel, VIEWS_DIR, type Located } from "../model/model.ts";
+import {
+  modelFiles,
+  modelYaml,
+  readModel,
+  VIEWS_DIR,
+  type Located,
+  type ModelEdits,
+} from "../model/model.ts";
 import { checkRead } from "../parse.ts";
 import { perFile } from "../repo/live-files.ts";
 
@@ -51,9 +58,10 @@ const managedViewsIn = perFile((entry): { name: string; sources: string[] }[] =>
 export async function viewCoverageMeta(
   repoDir: string,
   names: readonly string[],
+  edits?: ModelEdits,
 ): Promise<Map<string, CubeCoverageMeta[]>> {
   const paths = new Map(
-    (await modelFiles(repoDir, VIEWS_DIR))
+    (await modelFiles(repoDir, VIEWS_DIR, edits))
       .flatMap(managedViewsIn)
       .filter(({ name }) => names.includes(name))
       .map(({ name, sources }) => [name, sources]),
@@ -61,7 +69,7 @@ export async function viewCoverageMeta(
   if (paths.size === 0) {
     return new Map();
   }
-  const cubes = await readModel(repoDir).catch(ifRefused<Located[]>([], "invalid_file"));
+  const cubes = await readModel(repoDir, edits).catch(ifRefused<Located[]>([], "invalid_file"));
   const meta = new Map(cubes.map(({ cube }) => [cube.name, cube.meta]));
   return new Map(
     [...paths].map(([name, sources]) => [

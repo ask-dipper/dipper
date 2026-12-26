@@ -14,7 +14,7 @@ import {
   changeAppDraft,
   createAppDraft,
   entriesOf,
-  readDraftView,
+  PublishedCubes,
   withEntries,
   withoutEntry,
 } from "../apps/drafts/draft.ts";
@@ -42,6 +42,7 @@ import {
 } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { overCubeDrafts, readPreviewedDraft } from "./app-cube-drafts.ts";
 import { pathOf } from "../web/view.ts";
 
 /** The version of the draft a change was made against. */
@@ -60,7 +61,14 @@ const WHO =
  * A change needs Cube's catalog to be checked, and the repo's write lock is held. Cube can take
  * seconds, so the change lets go of the lock, reads the catalog, and starts over.
  */
-class CatalogNeeded extends Error {}
+class CatalogNeeded extends Error {
+  /** The app as the whole change would leave it, whose cubes the catalog covers. */
+  readonly app: App;
+  constructor(app: App) {
+    super("The change needs Cube's catalog.");
+    this.app = app;
+  }
+}
 
 /** Applies the ops to the app's draft, all or none, and returns the draft. */
 async function editDraft(
@@ -89,9 +97,10 @@ async function editDraft(
     if (!(error instanceof CatalogNeeded)) {
       throw error;
     }
-    await change(await filterCatalog(context));
+    const { context: over } = await overCubeDrafts(context, error.app);
+    await change(await filterCatalog(over));
   }
-  return readDraftView(context, id);
+  return readPreviewedDraft(context, id);
 }
 
 /** The app a draft would publish. Throws when it has problems. */
@@ -146,7 +155,7 @@ function checkedEntries(
       // An options edit may be a plain static list, which doesn't need Cube at all.
       if (entry.op.op !== "input.update" || segmentOptions(app.inputs?.[entry.op.name])) {
         if (catalog === undefined) {
-          throw new CatalogNeeded();
+          throw new CatalogNeeded(appOf(context, withEntries(context, draft, entries, code)));
         }
         checkPicker(app, catalog, entry.op);
       }
@@ -209,7 +218,7 @@ export const appCreate = defineCommand({
   role: "editor",
   run: async (given, context) => {
     await createApp(context, given);
-    return { result: asCreated(context, await readDraftView(context, given.app)) };
+    return { result: asCreated(context, await readPreviewedDraft(context, given.app)) };
   },
 });
 
@@ -227,7 +236,7 @@ export const appCopy = defineCommand({
   role: "editor",
   run: async (given, context) => {
     await copyAppDraft(context, given);
-    return { result: asCreated(context, await readDraftView(context, given.app)) };
+    return { result: asCreated(context, await readPreviewedDraft(context, given.app)) };
   },
 });
 
@@ -270,18 +279,18 @@ export const appDraftGet = defineCommand({
   summary: "Returns an app's draft and what would stop it from publishing.",
   example: { app: "weekly-sales" },
   description:
-    "Returns an app's draft for Review: the app as it would publish, each change with who made it and when, the components that differ from the published app, whether the published file changed since (publishing replaces those changes), and the problems that stop a publish. Editors only; an app with no draft answers not_found.",
-  input: Type.Object({ app: AppId }, strict),
+    "Returns an app's draft for Review: the app as it would publish, each change with who made it and when, the components that differ from the published app, whether the published file changed since (publishing replaces those changes), and the problems that stop a publish. For dashboards, cubeDrafts lists the open Cube drafts used in the preview and any skipped. Editors only; an app with no draft answers not_found.",
+  input: Type.Object({ app: AppId, publishedCubes: PublishedCubes }, strict),
   output: DraftView,
   effects: "read",
   mcp: "analyst",
   role: "editor",
-  run: async ({ app }, context) => ({
+  run: async ({ app, publishedCubes }, context) => ({
     result: (await isCustomApp(context, app))
       ? await readCustomDraftView(context, app)
       : (await isWorkbookApp(context, app))
         ? await readWorkbookDraft(context, app)
-        : await readDraftView(context, app),
+        : await readPreviewedDraft(context, app, publishedCubes),
   }),
 });
 
@@ -312,7 +321,7 @@ export const appDraftUndo = defineCommand({
         code,
       ),
     );
-    return { result: await readDraftView(context, app) };
+    return { result: await readPreviewedDraft(context, app) };
   },
 });
 

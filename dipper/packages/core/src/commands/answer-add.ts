@@ -7,10 +7,11 @@ import { answerOps } from "../apps/add-answer.ts";
 import { AnswerParts } from "../apps/answer.ts";
 import { AppId } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
-import { changeAppDraft, entriesOf, readDraftView, withEntries } from "../apps/drafts/draft.ts";
+import { changeAppDraft, entriesOf, withEntries } from "../apps/drafts/draft.ts";
 import { draftState } from "../apps/drafts/replay.ts";
 import { AddedAnswer, AppTitle } from "../apps/drafts/schema.ts";
 import { CommandError } from "../errors.ts";
+import { readPreviewedDraft } from "./app-cube-drafts.ts";
 import { createApp } from "./app-drafts.ts";
 
 /** How many ids a new app tries before it gives up: sales, sales-2, and so on. */
@@ -91,6 +92,6 @@ export const appAddAnswer = defineCommand({
       component = added.component;
       return withEntries(context, draft, entriesOf(context, added.ops), opened.code);
     });
-    return { result: { draft: await readDraftView(context, id), component } };
+    return { result: { draft: await readPreviewedDraft(context, id), component } };
   },
 });

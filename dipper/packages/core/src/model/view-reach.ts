@@ -42,7 +42,7 @@ export interface ModelReach extends JoinReach {
 }
 
 /** The views one model file defines. None for a file that can't be read as views. */
-const viewsIn = perFile((entry): LooseView[] => {
+export const viewsIn = perFile((entry): LooseView[] => {
   const checked = checkRead(LooseViewFile, modelYaml(entry), {});
   return "problems" in checked ? [] : (checked.value.views ?? []);
 });

@@ -31,7 +31,14 @@ export function AppPage({ id, api = dipperApi }: AppPageProps): ReactNode {
     [showToast],
   );
   if (search.get("summaryCapture") === "1" || search.get("summaryCached") === "1") {
-    return <SummaryCapture id={id} api={api} draft={search.get("summaryDraft") === "1"} />;
+    return (
+      <SummaryCapture
+        id={id}
+        api={api}
+        draft={search.get("summaryDraft") === "1"}
+        publishedCubes={search.get("publishedCubes") === "1"}
+      />
+    );
   }
   const capture = search.get("customCapture");
   if (capture === "draft" || capture === "published") {
@@ -54,15 +61,16 @@ function SummaryCapture({
   id,
   api,
   draft,
-}: Required<AppPageProps> & { draft: boolean }): ReactNode {
+  publishedCubes,
+}: Required<AppPageProps> & { draft: boolean; publishedCubes: boolean }): ReactNode {
   const open = useCallback(async () => {
     const [app, { AppView }, { AppHeading }] = await Promise.all([
-      draft ? api.getDraft(id).then((view) => view.app) : api.getApp(id),
+      draft ? api.getDraft(id, publishedCubes).then((view) => view.app) : api.getApp(id),
       import("../../app-view/app-view.tsx"),
       import("./app-heading.tsx"),
     ]);
-    return { app, AppView, AppHeading, reads: draft ? draftReads(api) : api };
-  }, [id, api, draft]);
+    return { app, AppView, AppHeading, reads: draft ? draftReads(api, { publishedCubes }) : api };
+  }, [id, api, draft, publishedCubes]);
   return (
     <Opening api={api} open={open}>
       {({ app, AppView, AppHeading, reads }, setting) =>

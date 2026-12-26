@@ -8,6 +8,7 @@ import { AppId, Name } from "@dipper/contracts";
 import { defineCommand } from "../command.ts";
 import { InHub, inputsIn } from "../hubs/app-inputs.ts";
 import { appWithCode, FromDraft } from "../apps/drafts/draft.ts";
+import { contextToRead } from "./app-cube-drafts.ts";
 
 export const appCheck = defineCommand({
   name: "app.check",
@@ -59,8 +60,12 @@ export const appCheck = defineCommand({
   effects: "read",
   mcp: "analyst",
   role: "viewer",
-  run: async (input, context) => {
-    const { app, files } = await appWithCode(context, input.app, input.draft);
+  run: async (input, live) => {
+    const { app, files } = await appWithCode(live, input.app, input.draft);
+    const context = await contextToRead(live, app, {
+      draft: input.draft,
+      members: (input.splits ?? []).map(({ dimension }) => dimension),
+    });
     const inputs = await inputsIn(context, app, input);
     const { components, expected, detail, expand, splits } = input;
     const { draft } = input;

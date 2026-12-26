@@ -3,7 +3,8 @@ import { OptionsResult, AppId, Name } from "@dipper/contracts";
 import { defineCommand } from "../command.ts";
 import { loadQuery } from "../cube/client.ts";
 import { requestFor } from "../query/request.ts";
-import { appToRead, FromDraft } from "../apps/drafts/draft.ts";
+import { appToRead, FromDraft, PublishedCubes } from "../apps/drafts/draft.ts";
+import { contextToRead } from "./app-cube-drafts.ts";
 import { CommandError } from "../errors.ts";
 
 /** A select over a dimension offers at most this many values. */
@@ -14,7 +15,7 @@ export const inputOptions = defineCommand({
   description:
     "Lists the options of an app's select input: its own list, or the values of its dimension that the person's groups can see, sorted.",
   input: Type.Object(
-    { app: AppId, input: Name, draft: FromDraft },
+    { app: AppId, input: Name, draft: FromDraft, publishedCubes: PublishedCubes },
     { additionalProperties: false },
   ),
   output: OptionsResult,
@@ -22,8 +23,8 @@ export const inputOptions = defineCommand({
   mcp: "analyst",
   thread: true,
   role: "viewer",
-  run: async (request, context) => {
-    const app = await appToRead(context, request.app, request.draft);
+  run: async (request, live) => {
+    const app = await appToRead(live, request.app, request.draft);
     const input = app.inputs?.[request.input];
     if (input?.type !== "select") {
       throw new CommandError(
@@ -34,6 +35,7 @@ export const inputOptions = defineCommand({
     if (Array.isArray(input.options)) {
       return { result: { options: input.options } };
     }
+    const context = await contextToRead(live, app, request);
     const { dimension } = input.options;
     const { rows } = await loadQuery(
       context.cube,

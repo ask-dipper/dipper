@@ -105,6 +105,8 @@ export async function summaryView(ctx: Context, target: SummaryTarget): Promise<
       ctx.timezone,
       ctx.weekStart,
       inputs,
+      // A preview over open cube drafts never shares an answer with one that reads the live model.
+      ...(ctx.cube.draft === undefined ? [] : [ctx.cube.draft]),
     ]),
   );
   return { app, summary, sources, inputs, members, draft, slot, key };

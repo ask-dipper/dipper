@@ -251,8 +251,19 @@ async function post(
 /** `draft: true` for a read of the app's draft, and nothing for the published app. */
 const from = (draft: boolean | undefined): { draft?: true } => (draft === true ? { draft } : {});
 
-interface DatasetReadOptions extends DatasetSelection {
+/** The app and Cube model a read is of: published for both, unless it asks for the app's draft. */
+export interface DraftRead {
   readonly draft?: boolean;
+  /** Reads the draft over the published Cube model alone, as a publish checks it. */
+  readonly publishedCubes?: boolean;
+}
+
+const readOf = ({ draft, publishedCubes }: DraftRead): DraftRead => ({
+  ...from(draft),
+  ...(publishedCubes === true ? { publishedCubes } : {}),
+});
+
+interface DatasetReadOptions extends DatasetSelection, DraftRead {
   readonly signal?: AbortSignal;
 }
 
@@ -262,7 +273,7 @@ async function runDataset(
   inputs: Inputs,
   options: DatasetReadOptions = {},
 ): Promise<DatasetAnswer> {
-  const input = { ...datasetInput(app, dataset, inputs, options), ...from(options.draft) };
+  const input = { ...datasetInput(app, dataset, inputs, options), ...readOf(options) };
   return datasetAnswer(successful(await post("dataset.run", input, options.signal)));
 }
 
@@ -356,11 +367,10 @@ async function auth(path: string, body: object): Promise<unknown> {
   return getJson(`/api/auth/${path}`, { method: "POST", ...jsonBody(body) });
 }
 
-interface SummaryRequest {
+interface SummaryRequest extends DraftRead {
   readonly app: string;
   readonly component: string;
   readonly inputs: Inputs;
-  readonly draft?: boolean;
   readonly refresh?: boolean;
   readonly cachedOnly?: boolean;
 }
@@ -652,7 +662,8 @@ export const api = {
   addAnswer: async (to: AddTo, answer: AnswerParts): Promise<AddedAnswer> =>
     run("app.add_answer", { ...to, answer }, AddedAnswer),
   /** The app's draft as Review shows it. Fails with not_found when the app has none. */
-  getDraft: async (app: string): Promise<DraftView> => run("app.draft.get", { app }, DraftView),
+  getDraft: async (app: string, publishedCubes = false): Promise<DraftView> =>
+    run("app.draft.get", { app, ...(publishedCubes ? { publishedCubes } : {}) }, DraftView),
   /** Undoes the change with this id, or the person's own most recent change without one. */
   undoChange: async (app: string, change?: string): Promise<DraftView> =>
     run("app.draft.undo", { app, change }, DraftView),
@@ -757,13 +768,13 @@ export const api = {
   listSplitDimensions: async (
     app: string,
     dataset: string,
-    draft?: boolean,
+    read: DraftRead = {},
   ): Promise<SplitDimensionsResult> =>
-    run("dataset.dimensions", { app, dataset, ...from(draft) }, SplitDimensionsResult),
-  filters: async (app: string, draft?: boolean): Promise<FilterPicker> =>
-    run("app.filters", { app, ...from(draft) }, FilterPicker),
-  options: async (app: string, input: string, draft?: boolean): Promise<OptionsResult> =>
-    run("input.options", { app, input, ...from(draft) }, OptionsResult),
+    run("dataset.dimensions", { app, dataset, ...readOf(read) }, SplitDimensionsResult),
+  filters: async (app: string, read: DraftRead = {}): Promise<FilterPicker> =>
+    run("app.filters", { app, ...readOf(read) }, FilterPicker),
+  options: async (app: string, input: string, read: DraftRead = {}): Promise<OptionsResult> =>
+    run("input.options", { app, input, ...readOf(read) }, OptionsResult),
   exportDataset: downloadCsv,
   exportApp: async (request: AppExport): Promise<ExportedFile> =>
     renderedFile("/api/commands/export.app", { method: "POST", ...jsonBody(request) }),

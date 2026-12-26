@@ -48,7 +48,7 @@ export async function reportCoverage(
   if (reads === null) {
     return null;
   }
-  const raw = await rawCoverageCubes(context.repoDir);
+  const raw = await rawCoverageCubes(context);
   if (raw === undefined || raw.some((name) => reads.has(name))) {
     return null;
   }
@@ -94,9 +94,12 @@ function readsRawCoverage(cube: ModelCube): boolean {
   return reads;
 }
 
-async function rawCoverageCubes(repoDir: string): Promise<string[] | undefined> {
+async function rawCoverageCubes({
+  repoDir,
+  modelEdits,
+}: Pick<Context, "repoDir" | "modelEdits">): Promise<string[] | undefined> {
   try {
-    const model = await readModel(repoDir);
+    const model = await readModel(repoDir, modelEdits);
     return model.filter(({ cube }) => readsRawCoverage(cube)).map(({ cube }) => cube.name);
   } catch (error) {
     if (error instanceof CommandError && error.code === "invalid_file") {
@@ -255,7 +258,10 @@ async function sourcesOf(
   const names = new Set(members.map((member) => member.split(".", 1)[0] ?? member));
   const cubes = [...names].map((name) => named.get(name));
   const views = cubes.flatMap((cube) => (Value.Check(ManagedView, cube) ? [cube.name] : []));
-  const managed = views.length === 0 ? undefined : await viewCoverageMeta(context.repoDir, views);
+  const managed =
+    views.length === 0
+      ? undefined
+      : await viewCoverageMeta(context.repoDir, views, context.modelEdits);
   const entries: CubeCoverageMeta[] = cubes.flatMap((cube) =>
     Value.Check(ManagedView, cube)
       ? (managed?.get(cube.name) ?? [{ name: cube.name, meta: undefined }])
@@ -286,7 +292,7 @@ export async function freshnessOf(context: Context): Promise<SourceCoverage[]> {
   const meta = await visibleMeta(context);
   // Keep using the generated source cube even when every visible report
   // has opted into a separate, potentially older publication.
-  const live = (await rawCoverageCubes(context.repoDir))?.includes(COVERAGE) === true;
+  const live = (await rawCoverageCubes(context))?.includes(COVERAGE) === true;
   const readers = new Map<string, { coverage: string; cubes: string[] }>();
   for (const { name, meta: { sources = [], coverage = COVERAGE } = {} } of meta.cubes) {
     for (const source of sources) {

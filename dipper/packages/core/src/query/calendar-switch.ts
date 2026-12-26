@@ -176,7 +176,7 @@ function shouldSkipSwitch(input: QueryInput, fields: readonly string[]): boolean
 export async function withCalendarSwitch(
   input: QueryInput,
   context: Context,
-  edits?: ModelEdits,
+  edits: ModelEdits | undefined = context.modelEdits,
 ): Promise<QueryInput> {
   const fields = candidateFields(input);
   if (shouldSkipSwitch(input, fields)) {
