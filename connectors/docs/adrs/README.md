@@ -94,7 +94,7 @@ rules for implementing those choices.
 | 0081 | [Give each Google Sheets tab its own job](0081-give-each-google-sheets-tab-its-own-job.md) | Accepted |
 | 0082 | [Release every passing push to main](0082-release-every-passing-push-to-main.md) | Accepted by the owner on 2026-12-06; push releases amended by 0083; names amended by 0097 |
 | 0083 | [Ship nightly on each push, and stable each night](0083-ship-nightly-on-each-push-and-stable-each-night.md) | Accepted by the owner on 2026-12-06; names amended by 0097 |
-| 0084 | [Store DuckLake data in a bucket](0084-store-ducklake-data-in-a-bucket.md) | Accepted for ask-dipper/pipelines#293; extended by 0094 |
+| 0084 | [Store DuckLake data in a bucket](0084-store-ducklake-data-in-a-bucket.md) | Accepted for ask-dipper/pipelines#293; amended by 0110 |
 | 0085 | [Fence DuckLake writes while backing up the warehouse](0085-fence-ducklake-writes-during-backup.md) | Accepted for ask-dipper/pipelines#294 |
 | 0086 | [Build only the tables a load affects](0086-build-only-the-tables-a-load-affects.md) | Accepted by the owner on 2026-12-06; amended by 0093 |
 | 0087 | [Relocate DuckLake files under a writer hold](0087-relocate-ducklake-files-under-a-writer-hold.md) | Accepted for ask-dipper/pipelines#295 |
@@ -104,8 +104,8 @@ rules for implementing those choices.
 | 0091 | [Encrypt source settings for ingestion](0091-encrypt-source-settings-for-ingestion.md) | Accepted |
 | 0092 | [Restrict system calls in Python pipe processes](0092-restrict-system-calls-in-python-pipe-processes.md) | Accepted |
 | 0093 | [Check only affected data after loads](0093-check-only-affected-data-after-loads.md) | Accepted |
-| 0094 | [Reuse DuckLake Parquet blocks between dbt runs](0094-reuse-ducklake-parquet-blocks-between-dbt-runs.md) | Accepted; extended by 0095 |
-| 0095 | [Share DuckLake blocks between loads and builds](0095-share-ducklake-blocks-between-loads-and-builds.md) | Accepted |
+| 0094 | [Reuse DuckLake Parquet blocks between dbt runs](0094-reuse-ducklake-parquet-blocks-between-dbt-runs.md) | Superseded by 0110 |
+| 0095 | [Share DuckLake blocks between loads and builds](0095-share-ducklake-blocks-between-loads-and-builds.md) | Accepted; amended by 0110 |
 | 0096 | [Add MotherDuck as a serving warehouse](0096-add-motherduck-as-a-serving-warehouse.md) | Accepted |
 | 0097 | [Keep the toolkit in a folder of the Dipper repository](0097-keep-the-toolkit-in-a-folder-of-the-dipper-repository.md) | Accepted; amended by 0098 |
 | 0098 | [Name the standard library Dipper Connectors](0098-name-the-standard-library-dipper-connectors.md) | Accepted |
@@ -120,6 +120,7 @@ rules for implementing those choices.
 | 0107 | [Declare each raw column once](0107-declare-each-raw-column-once.md) | Accepted under the owner's request of 2026-12-25 to cut code that costs upkeep and adds little |
 | 0108 | [Let a client's pipes only read](0108-let-a-clients-pipes-only-read.md) | Accepted |
 | 0109 | [Leave sending data out to Dipper](0109-leave-sending-data-out-to-dipper.md) | Accepted |
+| 0110 | [Build on DuckDB 2 and read the bucket directly](0110-build-on-duckdb-2-and-read-the-bucket-directly.md) | Accepted under the owner's request of 2026-12-26 to make builds on a bucket faster |
 
 ## Convention
 

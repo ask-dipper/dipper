@@ -14,6 +14,14 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- dbt builds and checks of a DuckLake in a bucket finish sooner: about 27 s
+  instead of 37 to 59 s in a test with a bucket's usual delay. They now run on
+  DuckDB 2.0, which keeps reading while it works, and no longer keep a local cache.
+  Loads don't change
+  ([ADR 0110](docs/adrs/0110-build-on-duckdb-2-and-read-the-bucket-directly.md)).
+  Models keep their meaning, but for two rare expressions: `2 * 3!` is now 12, and
+  `x'41'` is now a blob. No upgrade step, unless a model uses one of those.
+
 - Fix: Shopify loads now fail if a page omits the requested record or returns
   a different one. This prevents a partial read from replacing a snapshot or
   attaching discount codes to the wrong discount. Discount loads also reject
