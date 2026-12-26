@@ -6,7 +6,6 @@ import {
   CustomFilePath,
   CustomReview,
   CustomTableSchema,
-  CUSTOM_CALCULATION,
 } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import { strict } from "../../strict.ts";
@@ -62,20 +61,6 @@ export const CustomBundleResult = Type.Object(
   strict,
 );
 export type CustomBundleResult = Static<typeof CustomBundleResult>;
-
-/** The result returned by app.python.run (concept/custom-apps.md). */
-export const CustomPythonResult = Type.Object(
-  {
-    label: Type.Literal(CUSTOM_CALCULATION),
-    function: Type.String(),
-    draft: Type.Boolean(),
-    output: Type.Unknown(),
-    printed: Type.String(),
-    ms: Type.Integer({ minimum: 0 }),
-  },
-  strict,
-);
-export type CustomPythonResult = Static<typeof CustomPythonResult>;
 
 /** Host-trusted confirmation summary returned by app.custom.action.preview. */
 export const CustomActionPreview = Type.Object(

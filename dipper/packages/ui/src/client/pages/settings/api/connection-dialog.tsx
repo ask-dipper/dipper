@@ -1,4 +1,4 @@
-// The form that saves an outside API and its key, or puts a new key in place of a saved one
+// The form that saves a connection, an outside API and its key, or puts a new key in place of a saved one
 // (concept/connections.md#saving-one). The address and the key are saved as one, so a changed
 // address always needs its key again.
 import { BEARER, type ConnectionView } from "@dipper/core/browser";
@@ -11,16 +11,16 @@ import { idFrom } from "../mcp-server-form.tsx";
 import { hostOf } from "./names.ts";
 import { Field } from "./provider-dialog.tsx";
 
-export type SavedApi = Omit<NewConnection, "replace">;
+export type SavedConnection = Omit<NewConnection, "replace">;
 
-interface ApiDialogProps {
+interface ConnectionDialogProps {
   /** The one whose key to replace, with what Dipper still knows of it. Unset to add one. */
   readonly saved: (Pick<ConnectionView, "id"> & Partial<ConnectionView>) | undefined;
   /** What a new key is for. A saved one keeps what it was saved for. */
   readonly does?: Does;
   /** The IDs that are in use. */
   readonly taken: readonly string[];
-  readonly onSave: (saved: SavedApi) => Promise<void>;
+  readonly onSave: (saved: SavedConnection) => Promise<void>;
   readonly onClose: () => void;
   readonly returnFocusTo: RefObject<HTMLElement | null>;
 }
@@ -83,7 +83,7 @@ const pathsIn = (text: string): string[] =>
     .map((path) => (path.startsWith("/") ? path : `/${path}`));
 
 /** The headers named, one on each line. A line with no colon is a name with no value, which is refused. */
-function headersIn(text: string): Pick<SavedApi, "headers"> {
+function headersIn(text: string): Pick<SavedConnection, "headers"> {
   const lines = text.split("\n").filter((line) => line.trim() !== "");
   const headers = lines.map((line) => {
     const [name = "", ...value] = line.split(":");
@@ -97,7 +97,7 @@ function savedFrom(
   id: string,
   { title, url, header, headers, reads, does }: Draft,
   key: string,
-): SavedApi {
+): SavedConnection {
   return {
     connection: id,
     title: title.trim(),
@@ -110,7 +110,7 @@ function savedFrom(
   };
 }
 
-function words(saved: ApiDialogProps["saved"], does: Does) {
+function words(saved: ConnectionDialogProps["saved"], does: Does) {
   return saved === undefined
     ? {
         ...ADDING[does],
@@ -124,7 +124,7 @@ function words(saved: ApiDialogProps["saved"], does: Does) {
       };
 }
 
-export function ApiDialog(props: ApiDialogProps): ReactNode {
+export function ConnectionDialog(props: ConnectionDialogProps): ReactNode {
   const { saved, does, taken, onSave, ...dialog } = props;
   const [draft, setDraft] = useState(() => draftOf(saved ?? {}, does));
   const key = useRef<HTMLInputElement>(null);
@@ -141,7 +141,7 @@ export function ApiDialog(props: ApiDialogProps): ReactNode {
       }}
       {...dialog}
     >
-      <ApiFields
+      <ConnectionFields
         id={id}
         draft={draft}
         keyInput={key}
@@ -153,14 +153,14 @@ export function ApiDialog(props: ApiDialogProps): ReactNode {
   );
 }
 
-interface ApiFieldsProps {
+interface ConnectionFieldsProps {
   readonly id: string;
   readonly draft: Draft;
   readonly keyInput: RefObject<HTMLInputElement | null>;
   readonly set: (change: Partial<Draft>) => void;
 }
 
-function ApiFields({ id, draft, keyInput, set }: ApiFieldsProps): ReactNode {
+function ConnectionFields({ id, draft, keyInput, set }: ConnectionFieldsProps): ReactNode {
   return (
     <>
       <Field

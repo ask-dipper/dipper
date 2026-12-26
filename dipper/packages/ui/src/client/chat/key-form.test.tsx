@@ -25,15 +25,19 @@ const FORM: ConnectionKeyForm = {
 
 type Api = Parameters<typeof ConnectionFormCard>[0]["api"];
 
-function open(form: ConnectionKeyForm, tryApi: Api["tryApi"]) {
+function open(form: ConnectionKeyForm, tryConnection: Api["tryConnection"]) {
   const saved: NewConnection[] = [];
   const said: string[] = [];
-  const saveApi = async (connection: NewConnection): Promise<void> => {
+  const saveConnection = async (connection: NewConnection): Promise<void> => {
     saved.push(connection);
     return Promise.resolve();
   };
   const card = render(
-    <ConnectionFormCard form={form} api={{ saveApi, tryApi }} onSay={(text) => said.push(text)} />,
+    <ConnectionFormCard
+      form={form}
+      api={{ saveConnection, tryConnection }}
+      onSay={(text) => said.push(text)}
+    />,
   );
   return { saved, said, card };
 }

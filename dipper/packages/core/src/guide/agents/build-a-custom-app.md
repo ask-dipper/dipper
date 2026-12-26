@@ -152,7 +152,7 @@ Declare in `capabilities` only what the app needs, and nothing else:
   combine pii-scoped reads with shared tables on an app shared with people who
   lack pii.
 - **On-demand Python functions**, one `functions/<name>.py` each, defining
-  `def run(input):`.
+  `run` with a typed argument for each value the app passes, as any saved function.
 - **Actions** from the allowlist: `app.create`, `alert.create`, `routine.create`,
   `dbt.draft`, `metric.draft`. Dipper asks the person to confirm each one outside
   the app.
@@ -178,7 +178,7 @@ schemas, Python contracts, and edge cases, call `docs.get` with
 - `dipper.tables.insert(table, record)` → `Promise<CustomRecord>` (blocked in screenshots)
 - `dipper.tables.update(table, id, patch, { version? })` → `Promise<CustomRecord>` (blocked in screenshots)
 - `dipper.tables.delete(table, id)` → `Promise<{ deleted: true, id }>` (blocked in screenshots)
-- `dipper.python.run(fn, input?)` → `Promise<{ label: "Custom calculation", function, draft, output, printed, ms }>` (needs `capabilities.functions` + `functions/<fn>.py` with `def run(input):` + sandbox runtime; blocked in screenshots)
+- `dipper.function(name, params?)` → `Promise<{ label: "Custom calculation", function, summary?, warnings, values, tables, ms }>` (needs `capabilities.functions` + `functions/<name>.py`; each param is an argument of its `run`; blocked in screenshots)
 - `dipper.actions.request(command, payload?)` → `Promise<unknown>` (needs `capabilities.actions` from allowlist; published apps only — blocked in drafts and screenshots)
 
 ## Default design tokens
@@ -292,7 +292,7 @@ Every data-driven panel must handle all four states without blanking or jumping:
 For interactive tools (sliders, filters, shared tables, Python functions):
 
 - Give every clickable control clear hover, focus, and disabled states.
-- Show pending/saving states on `dipper.tables.*`, `dipper.python.run`, and
+- Show pending/saving states on `dipper.tables.*`, `dipper.function`, and
   `dipper.actions.request` calls, and surface failures inline.
 - Label on-demand Python results as **Custom calculation**.
 

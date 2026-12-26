@@ -119,10 +119,10 @@ All table methods require `capabilities.tables: [<table>]` and a matching
 
 ### On-demand Python functions
 
-- **`dipper.python.run(fn, input?)`**
-  - Runs `functions/<fn>.py` inside Dipper's isolated, no-network Python sandbox.
-  - Requires `capabilities.functions: [<fn>]` and a configured sandbox runtime.
-  - Returns `Promise<{ label: "Custom calculation"; function: string; draft: boolean; output: unknown; printed: string; ms: number }>`.
+- **`dipper.function(name, params?)`**
+  - Runs `functions/<name>.py` inside Dipper's isolated, no-network Python sandbox. Each entry of `params` is an argument of its `run`.
+  - Requires `capabilities.functions: [<name>]` and a configured sandbox runtime.
+  - Returns `Promise<{ label: "Custom calculation"; function: string; summary?: string; warnings: string[]; values: Record<string, unknown>; tables: Record<string, { columns; rows; truncated }>; ms: number }>`, the same as every saved function.
   - Always label Python results as **Custom calculation**.
   - Blocked in read-only screenshots.
 
@@ -167,17 +167,24 @@ enums, or add required columns without a default.
 
 ## Python function contract
 
-Place on-demand functions at `functions/<name>.py` and define `def run(input):`
-returning a JSON-serializable value (NaN/Infinity are rejected):
+An app's function is written like any saved function. Place it at
+`functions/<name>.py`, open it with a docstring, and define `run(...)` with a
+type on every argument. A DataFrame it returns comes back under `tables`, and
+anything else under `values`. A number that isn't finite comes back as null.
 
 ```python
-def run(input):
-    discount = float(input.get("discount", 0.1))
+"""Projects the margin after a discount."""
+
+
+def run(discount: float = 0.1):
     return {"projected_margin": round(0.62 - discount, 4)}
 ```
 
-Each execution runs with a 30-second timeout, a 256 KB JSON input limit, no
-network access, and no direct Dipper command calls.
+The app calls it with `await dipper.function("margin", { discount: 0.15 })` and
+reads `values.projected_margin`. To pass rows, use a `list[dict]` argument.
+
+A run may take 60 seconds. It has no network access and can't read through
+Dipper. A run equal to an earlier one that day may return the earlier result.
 
 ## Test files
 

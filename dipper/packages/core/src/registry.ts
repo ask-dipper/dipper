@@ -73,7 +73,7 @@ import {
   appCustomEdit,
   appCustomGet,
   appCustomQuery,
-  appPythonRun,
+  appCustomFunction,
 } from "./commands/app-custom.ts";
 import { customActionCommands } from "./commands/app-custom-actions.ts";
 import { appCustomInteract, appCustomTest } from "./commands/app-custom-interact.ts";
@@ -350,7 +350,7 @@ export const commands: readonly Command[] = [
   appComponentBundle,
   appCustomDataset,
   appCustomQuery,
-  appPythonRun,
+  appCustomFunction,
   appCustomPrefGet,
   appCustomPrefSet,
   appTableFind,

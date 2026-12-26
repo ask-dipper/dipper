@@ -155,10 +155,10 @@ interface Tried {
 }
 
 /** Tries the key just saved with the form's one read. A refusal is the agent's to look into. */
-async function tried(form: ConnectionKeyForm, api: Pick<ChatApi, "tryApi">): Promise<Tried> {
+async function tried(form: ConnectionKeyForm, api: Pick<ChatApi, "tryConnection">): Promise<Tried> {
   const { title } = form;
   try {
-    const { status } = await api.tryApi(form);
+    const { status } = await api.tryConnection(form);
     return status >= 200 && status < 300
       ? { shown: `It works. ${title} answered.`, said: "The first read worked." }
       : {
@@ -173,7 +173,7 @@ async function tried(form: ConnectionKeyForm, api: Pick<ChatApi, "tryApi">): Pro
 
 interface ConnectionFormCardProps {
   readonly form: ConnectionKeyForm;
-  readonly api: Pick<ChatApi, "saveApi" | "tryApi">;
+  readonly api: Pick<ChatApi, "saveConnection" | "tryConnection">;
   readonly onSay: (text: string) => void;
 }
 
@@ -200,7 +200,7 @@ export function ConnectionFormCard({ form, api, onSay }: ConnectionFormCardProps
             }
             save={async ({ key = "" }) => {
               const details = { connection, title, url, header, headers, reads, changes };
-              await api.saveApi({ ...details, key: key.trim(), replace: kept });
+              await api.saveConnection({ ...details, key: key.trim(), replace: kept });
               setKept(true);
               const { shown, said } = await tried(form, api);
               setResult(shown);

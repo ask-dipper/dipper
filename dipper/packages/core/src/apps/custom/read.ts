@@ -5,7 +5,10 @@ import type { Context } from "../../command.ts";
 import type { QueryInput, QueryResult } from "../../cube/schema.ts";
 import { CommandError } from "../../errors.ts";
 import { afterCoverage, coverageOf } from "../../query/coverage.ts";
+import { runFunction } from "../../functions/run.ts";
+import type { FunctionResult, FunctionRunInput } from "../../functions/schema.ts";
 import { runQuery } from "../../query/run.ts";
+import { finder } from "../functions.ts";
 import { runDataset } from "../run.ts";
 import { findDataset } from "../run-find.ts";
 import { readCustomPackage } from "./draft.ts";
@@ -76,4 +79,30 @@ export async function runCustomAppQuery(
     );
   }
   return runQuery(input.query, context);
+}
+
+/**
+ * Runs one of the app's own functions, as function.run runs any other (concept/functions.md#a-run).
+ * The app passes everything it works on, so what it shows can't rest on rows Dipper never saw.
+ */
+export async function runCustomAppFunction(
+  context: Context,
+  input: Pick<FunctionRunInput, "name" | "params" | "draft"> & { readonly app: string },
+): Promise<{ readonly result: FunctionResult }> {
+  const { app, name, params = {}, draft = false } = input;
+  const { result } = await runFunction(
+    context,
+    { name: `apps.${app}.${name}`, params },
+    {
+      find: finder(context, draft),
+      readsFor: async () =>
+        Promise.reject(
+          new CommandError(
+            "invalid_input",
+            `${name} reads through Dipper, which an app's own function can't. Run a dataset and pass its rows in.`,
+          ),
+        ),
+    },
+  );
+  return { result };
 }

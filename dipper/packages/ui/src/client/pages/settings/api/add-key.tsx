@@ -12,8 +12,8 @@ import {
 } from "../../../../vendor/shadcn/command.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../../vendor/shadcn/popover.tsx";
 import { SourceIcon } from "../../../components/source-icon.tsx";
-import { ApiDialog, type Does, type SavedApi } from "./api-dialog.tsx";
-import type { NewSource } from "./new-connection.tsx";
+import { ConnectionDialog, type Does, type SavedConnection } from "./connection-dialog.tsx";
+import type { NewSource } from "./new-source-key.tsx";
 
 interface Use {
   readonly value: "loads" | Does;
@@ -51,7 +51,7 @@ export interface AddKeyProps {
   /** The IDs that functions' keys have already. */
   readonly taken: readonly string[];
   /** Saves a key for functions. */
-  readonly onSave: (saved: SavedApi) => Promise<void>;
+  readonly onSave: (saved: SavedConnection) => Promise<void>;
 }
 
 export function AddKey(props: AddKeyProps): ReactNode {
@@ -64,7 +64,7 @@ export function AddKey(props: AddKeyProps): ReactNode {
     <>
       <AddKeyButton {...{ sources, onBuild, functions, buttonRef, onSource }} onApi={setDoes} />
       {does === undefined ? null : (
-        <ApiDialog
+        <ConnectionDialog
           saved={undefined}
           does={does}
           taken={taken}

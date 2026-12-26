@@ -1,37 +1,43 @@
-// Tests for Phase 4 custom app runtime commands: on-demand Python execution (app.python.run)
+// Tests for custom app runtime commands: the app's own Python functions (app.custom.function)
 // and host-gated action preview/execution (app.custom.action.preview / app.custom.action.run).
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "bun:test";
 import { Value } from "typebox/value";
-import { CustomActionPreview, CustomPythonResult } from "../apps/custom/schema.ts";
+import { CustomActionPreview } from "../apps/custom/schema.ts";
 import type { Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
+import { returnedFixture, functionSandbox, type Start } from "../functions/fixtures.ts";
 import { doneLine, fakeSandbox } from "../sandbox/fake.ts";
+import { matching } from "../test/matching.ts";
 import { draftsRepo, salesCube, shareCustomApp, type DraftsRepo } from "../test/drafts-repo.ts";
 
 const fake = salesCube();
 let repo: DraftsRepo;
 
 const APP_TSX = `export default function App() { return <main>Winback Lab</main>; }\n`;
-const FORECAST_PY = `def run(params):
-    return {"p50": params.get("discount", 15) * 100}
+const FORECAST_PY = `"""What a discount may bring in."""
+
+
+def run(discount: int = 15):
+    return {"p50": discount * 100}
 `;
 
 const GROWTH_PY = `import dipper
+import pandas as pd
 
 trend = dipper.function("builtins.stats.trend")
 
 
-def run(params):
-    return trend(params["rows"], "sales", "day")["summary"]
+def run(rows: list[dict]):
+    return trend(pd.DataFrame(rows), "sales", "day")
 `;
 const READS_PY = `import dipper
 
 latest = dipper.function("workspace.latest")
 
 
-def run(params):
+def run():
     return latest()
 `;
 
@@ -53,8 +59,12 @@ beforeEach(async () => {
   });
 });
 
-const runPython = async (email: string, input: object, extras: Partial<Context> = {}) =>
-  runCommand("app.python.run", { app: "winback-lab", ...input }, { ...repo.as(email), ...extras });
+const runFunction = async (email: string, input: object, extras: Partial<Context> = {}) =>
+  runCommand(
+    "app.custom.function",
+    { app: "winback-lab", ...input },
+    { ...repo.as(email), ...extras },
+  );
 
 const CREATE_BRIEF = {
   command: "app.create",
@@ -67,109 +77,93 @@ const preview = async (email: string, action: object) =>
 const runAction = async (email: string, action: object) =>
   repo.run(email, "app.custom.action.run", { app: "winback-lab", ...action });
 
-describe("app.python.run", () => {
-  it("sends the shared functions its code uses, and refuses one that reads through Dipper", async () => {
-    let sent = "";
-    const sandbox = fakeSandbox(async (run) => {
-      sent = (await run.read()) ?? "";
-      run.write(doneLine({ answer: JSON.stringify({ output: "Growing." }) }));
-    });
-    expect(await runPython("sam@acme.com", { fn: "growth" }, { sandbox })).toMatchObject({
+/** A sandbox whose Python returned these values, keeping what each run was sent. */
+const returning = (values: Record<string, unknown>, received: Start[] = []) =>
+  functionSandbox(() => ({ ...returnedFixture(), summary: null, tables: {}, values }), received);
+
+describe("app.custom.function", () => {
+  it("runs the app's own function as any other, for a viewer, with the app's arguments", async () => {
+    const received: Start[] = [];
+    const sandbox = returning({ p50: 2000 }, received);
+    const asked = { name: "forecast", params: { discount: 20 } };
+    expect(await runFunction("sam@acme.com", asked, { sandbox })).toMatchObject({
       ok: true,
-      result: { output: "Growing." },
+      result: {
+        label: "Custom calculation",
+        function: "apps.winback-lab.forecast",
+        values: { p50: 2000 },
+      },
     });
-    expect(sent).toContain("builtins.stats.trend");
+    expect(received).toMatchObject([
+      {
+        functions: { "apps.winback-lab.forecast": FORECAST_PY },
+        given: { name: "apps.winback-lab.forecast", params: { discount: 20 } },
+      },
+    ]);
+    const wrong = { name: "forecast", params: { price: 20 } };
+    expect(await runFunction("sam@acme.com", wrong, { sandbox })).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input", message: matching(/It takes no price/u) },
+    });
+    expect(received).toHaveLength(1);
+  });
+
+  it("lets it use shared functions, and refuses one that reads through Dipper", async () => {
+    const sandbox = returning({});
+    const grown = { name: "growth", params: { rows: [] } };
+    expect(await runFunction("sam@acme.com", grown, { sandbox })).toMatchObject({ ok: true });
 
     await mkdir(join(repo.repoDir, "functions"), { recursive: true });
     const reader = `"""The latest orders."""\nimport dipper\n\n\ndef run():\n    return dipper.query({})\n`;
     await writeFile(join(repo.repoDir, "functions/latest.py"), reader);
-    const refusal: unknown = expect.stringContaining("reads through Dipper");
-    expect(await runPython("sam@acme.com", { fn: "reads" }, { sandbox })).toMatchObject({
+    expect(await runFunction("sam@acme.com", { name: "reads" }, { sandbox })).toMatchObject({
       ok: false,
-      error: { code: "invalid_input", message: refusal },
+      error: { code: "invalid_input", message: matching(/reads through Dipper/u) },
     });
-  });
-
-  it("runs a declared Python function as a viewer and labels its output as not governed", async () => {
-    let sentCode = "";
-    const sandbox = fakeSandbox(async (run) => {
-      sentCode = (await run.read()) ?? "";
-      run.write(
-        doneLine({ printed: "trials=10000\n", answer: JSON.stringify({ output: { p50: 4200 } }) }),
-      );
-    });
-    const res = await runPython(
-      "sam@acme.com",
-      { fn: "functions/forecast.py", input: { discount: 20 } },
-      { sandbox },
-    );
-    expect(res.ok).toBe(true);
-    if (!res.ok || !Value.Check(CustomPythonResult, res.result)) {
-      throw new Error("Expected valid CustomPythonResult");
-    }
-    expect(res.result).toMatchObject({
-      label: "Custom calculation",
-      function: "forecast",
-      draft: false,
-      output: { p50: 4200 },
-      printed: "trials=10000\n",
-    });
-    expect(sentCode).toContain("functions/forecast.py");
-    expect(sentCode).toContain("discount");
   });
 
   it("refuses undeclared functions, viewer draft runs, missing sandbox, and Python errors", async () => {
-    const okSandbox = fakeSandbox(async (run) => {
-      await run.read();
-      run.write(doneLine({ printed: "", answer: JSON.stringify({ output: { ok: true } }) }));
+    const sandbox = returning({ ok: true });
+    expect(await runFunction("omar@acme.com", { name: "secret_fn" }, { sandbox })).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
     });
-    const undeclared = await runPython(
-      "omar@acme.com",
-      { fn: "secret_fn" },
-      { sandbox: okSandbox },
-    );
-    expect(undeclared).toMatchObject({ ok: false, error: { code: "forbidden" } });
-
-    const noSandbox = await runPython("sam@acme.com", { fn: "forecast" });
-    expect(noSandbox).toMatchObject({ ok: false, error: { code: "not_set_up" } });
+    expect(await runFunction("sam@acme.com", { name: "forecast" })).toMatchObject({
+      ok: false,
+      error: { code: "not_set_up" },
+    });
 
     await repo.run("omar@acme.com", "app.custom.edit", {
       app: "winback-lab",
-      files: { "functions/forecast.py": "def run(p): return {'v': 2}\n" },
+      files: { "functions/forecast.py": "def run(): return {'v': 2}\n" },
     });
-    const viewerDraft = await runPython(
-      "sam@acme.com",
-      { fn: "forecast", draft: true },
-      { sandbox: okSandbox },
-    );
-    expect(viewerDraft).toMatchObject({ ok: false, error: { code: "forbidden" } });
-
-    const failingSandbox = fakeSandbox(async (run) => {
+    const draft = { name: "forecast", draft: true };
+    expect(await runFunction("sam@acme.com", draft, { sandbox })).toMatchObject({
+      ok: false,
+      error: { code: "forbidden" },
+    });
+    const failing = fakeSandbox(async (run) => {
       await run.read();
-      run.write(doneLine({ printed: "", error: "ZeroDivisionError: division by zero" }));
+      run.write(doneLine({ error: "ZeroDivisionError: division by zero" }));
     });
-    const failed = await runPython(
-      "omar@acme.com",
-      { fn: "forecast", draft: true },
-      { sandbox: failingSandbox },
-    );
-    expect(failed).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(await runFunction("omar@acme.com", draft, { sandbox: failing })).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input", message: matching(/ZeroDivisionError/u) },
+    });
   });
 
   it("stops the sandbox container when the caller AbortSignal aborts", async () => {
     const controller = new AbortController();
-    const slowSandbox = fakeSandbox(async (run) => {
+    const slow = fakeSandbox(async (run) => {
       await run.read();
       controller.abort();
       await run.read();
     });
-    const res = await runPython(
-      "sam@acme.com",
-      { fn: "forecast" },
-      { sandbox: slowSandbox, signal: controller.signal },
-    );
-    expect(res).toMatchObject({ ok: false, error: { code: "upstream" } });
-    expect(slowSandbox.stops).toBe(1);
+    const extras = { sandbox: slow, signal: controller.signal };
+    expect(await runFunction("sam@acme.com", { name: "forecast" }, extras)).toMatchObject({
+      ok: false,
+    });
+    expect(slow.stops).toBe(1);
   });
 });
 

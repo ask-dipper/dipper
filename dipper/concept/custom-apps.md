@@ -53,7 +53,7 @@ Dipper host shell (identity, access, draft/publish, capability review, approvals
         └── Narrow postMessage SDK (@dipper/app-sdk)
               ├── Governed reads through Cube (dipper.query, dipper.dataset)
               ├── Personal preferences & shared tables (dipper.preferences.*, dipper.tables.*)
-              ├── On-demand Python functions in Docker sandbox (dipper.python.run)
+              ├── The app's own Python functions, in the sandbox (dipper.function)
               └── Permitted Dipper commands via host confirmation (dipper.actions.request)
 ```
 
@@ -84,10 +84,9 @@ For a bug, reproduce it before editing where possible. Save a check alongside th
 
 Expensive or statistical calculations live in `functions/*.py` rather than running a persistent server per app:
 
-- Invoked on demand via `dipper.python.run(name, input)` using the same isolated, no-network container runtime and curated Python stack as [sandbox](sandbox.md) (pandas, NumPy, SciPy, statsmodels, scikit-learn, DuckDB).
-- Bounded by time, memory, input/output payload limits, and cancellation when the person changes inputs or leaves the page.
-- They may call the [functions](functions.md) Dipper ships and the workspace's own, by `dipper.function(name)`, unless one reads through commands. They are `apps.<app>.<name>` in `function.run`, for whoever can open the app.
-- Results are always labeled **Custom calculation**, and carry the inputs and version needed to explain them.
+- They are ordinary [functions](functions.md#the-file), named `apps.<app>.<name>`: the same file, the same run in the [sandbox](sandbox.md), the same result, labeled **Custom calculation**. The app runs one with `dipper.function(name, params)`, and anyone who can open the app can run one with `function.run`.
+- The app passes everything one works on, as its arguments. A function that reads through Dipper is refused here, one it uses included, since the app couldn't tell what it shows.
+- A run stops when the person changes inputs or leaves the page.
 
 ## Persistence, privacy, and safe upgrades
 
@@ -111,7 +110,7 @@ Expensive or statistical calculations live in `functions/*.py` rather than runni
 - Full-page custom app shell, immersive full screen, and Chat → Split-pane preview → Publish flow.
 - Server-bundled React/TS/CSS runtime with a [broad list of packages](custom-code.md) (Dipper tokens optional) inside a strict no-network sandboxed iframe.
 - Governed Cube reads (`dipper.query`, `dipper.dataset`), personal preferences, shared typed operational tables in Postgres, and chat queries over those tables.
-- On-demand Python functions (`dipper.python.run`) with bounded payloads and cancellation.
+- The app's own Python functions (`dipper.function`), with cancellation.
 - Automated pre-publish checks, which compile the code where Dipper can and say so where it can't, capability diffs, additive migrations, data-preserving code rollback, and host-owned confirmation dialogs for allowlisted commands.
 - Acceptance bar: a person on Acme builds a stateful tool (such as a retention CRM or scenario lab) themselves through chat; two people save shared records; a colleague edits and publishes v2, then reverts code to v1 without losing records; a restricted viewer sees only permitted rows and masked PII; outbound network requests are blocked.
 

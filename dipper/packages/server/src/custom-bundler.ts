@@ -53,6 +53,7 @@ function invoke(method, payload) {
 export const dipper = {
   dataset: (dataset, inputs) => invoke("dataset", { dataset, inputs }),
   query: (query) => invoke("query", { query }),
+  function: (name, params) => invoke("function", { name, params }),
   user: {
     current: () => invoke("user.current", {}),
   },
@@ -77,9 +78,6 @@ export const dipper = {
         ...(options?.version === undefined ? {} : { version: options.version }),
       }),
     delete: (table, id) => invoke("tables.delete", { table, id }),
-  },
-  python: {
-    run: (fn, input) => invoke("python.run", { fn, input }),
   },
   actions: {
     request: (command, payload) => invoke("actions.request", { command, payload }),

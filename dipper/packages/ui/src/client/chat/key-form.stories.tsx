@@ -31,8 +31,8 @@ const meta = {
   args: {
     form: FORM,
     api: {
-      saveApi: async () => Promise.resolve(),
-      tryApi: async () => Promise.resolve({ status: 200, headers: {}, text: "" }),
+      saveConnection: async () => Promise.resolve(),
+      tryConnection: async () => Promise.resolve({ status: 200, headers: {}, text: "" }),
     },
     onSay: () => undefined,
   },

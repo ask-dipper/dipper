@@ -112,11 +112,11 @@ function apiFor(session: Session, tokens: TokenInfo[] = TOKENS, more: Partial<Ap
       ),
     createToken: async () => Promise.resolve(MADE),
     revokeToken: async () => Promise.resolve(),
-    listConnections: async (everyone) =>
+    listConnectedApps: async (everyone) =>
       Promise.resolve(
         everyone ? [...CONNECTIONS, { ...CLAUDE, id: "c9", owner: "maya@acme.com" }] : CONNECTIONS,
       ),
-    revokeConnection: async () => Promise.resolve(),
+    revokeConnectedApp: async () => Promise.resolve(),
     listSessions: async (everyone) =>
       Promise.resolve(
         everyone
@@ -248,7 +248,7 @@ export const Devices: Story = { args: { section: "devices" } };
 export const DevicesNoApps: Story = {
   args: {
     section: "devices",
-    api: apiFor(EDITOR, TOKENS, { listConnections: async () => Promise.resolve([]) }),
+    api: apiFor(EDITOR, TOKENS, { listConnectedApps: async () => Promise.resolve([]) }),
   },
 };
 
