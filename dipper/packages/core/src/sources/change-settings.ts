@@ -164,9 +164,9 @@ function onlyWhileEmpty(target: Target, changed: readonly Changed[]): string[] {
 }
 
 /** Refuses settings that say which data loads, once the warehouse holds rows loaded without them. */
-async function mustHoldNothing(
+export async function mustHoldNothing(
   context: Context,
-  target: Target,
+  target: Pick<Target, "placement" | "label" | "table" | "blocks" | "load">,
   keys: readonly string[],
 ): Promise<void> {
   if (keys.length === 0) {

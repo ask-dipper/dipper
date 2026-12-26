@@ -1,13 +1,13 @@
 import { existsSync } from "node:fs";
 import { access, copyFile, readFile, writeFile } from "node:fs/promises";
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
 import { SourceList } from "../sources/schemas.ts";
 import { answer } from "../test/result.ts";
-import { contractWithSheets, KEY, setUp } from "../test/sources.ts";
+import { contractWithProfileUpdates, contractWithSheets, KEY, setUp } from "../test/sources.ts";
 
 /** The source's entry in source.list. */
 async function entry(context: Context, source: string) {
@@ -23,6 +23,94 @@ function contractOf({ sources }: Context): string {
 }
 
 const invalid = { ok: false, error: { code: "invalid_input" } };
+
+function mockProfileTables(held: () => boolean) {
+  const names = [
+    "table_catalog",
+    "table_schema",
+    "table_name",
+    "column_name",
+    "data_type",
+    "ordinal_position",
+  ];
+  const dimensions = names.map((name) => ({ name: `dipper_raw_look.${name}`, type: "string" }));
+  const annotation = {
+    measures: {},
+    timeDimensions: {},
+    dimensions: Object.fromEntries(
+      dimensions.map(({ name }) => [name, { title: name, type: "string" }]),
+    ),
+  };
+  const row = Object.fromEntries(
+    dimensions.map(({ name }, i) => [
+      name,
+      ["lake", "raw_klaviyo", "profiles", "id", "varchar", 1][i],
+    ]),
+  );
+  return spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+    const path = url instanceof Request ? url.url : url.toString();
+    const reply = path.endsWith("/meta")
+      ? { cubes: [{ name: "dipper_raw_look", measures: [], dimensions, segments: [] }] }
+      : { annotation, data: held() ? [row] : [] };
+    return Promise.resolve(Response.json(reply));
+  });
+}
+
+test("Only a connector offering profile updates accepts the opt-in, and never over retained data.", async () => {
+  const base = await setUp();
+  const { settingsDir, clientYaml, loads } = base;
+  const context = { ...base.context, cubeDrafts: settingsDir };
+  await writeFile(`${settingsDir}/klaviyo.json`, "sealed", { mode: 0o600 });
+  const input = { source: "klaviyo", settings: { load_updated_profiles: true } };
+  const before = await clientYaml();
+  const remove: unknown = expect.stringContaining("source.data.remove");
+  expect(await runCommand("source.add", input, context)).toMatchObject(invalid);
+  await copyFile(await contractWithProfileUpdates(), contractOf(context));
+  expect((await entry(context, "klaviyo"))?.takes).toMatchObject({
+    load_updated_profiles: "Load by last update.",
+  });
+  const job = {
+    name: "klaviyo_load",
+    title: "Klaviyo",
+    location: "ingestion",
+    settings: [],
+    schedules: [],
+    dataset: "raw_klaviyo",
+  };
+  loads.list.mockReset().mockResolvedValue([job]);
+  expect(await runCommand("source.add", input, base.context)).toMatchObject({ ok: false });
+  let held = true;
+  const cube = mockProfileTables(() => held);
+  try {
+    for (const add of [input, { source: "klaviyo" }]) {
+      loads.list
+        .mockResolvedValueOnce([job])
+        .mockResolvedValueOnce([job])
+        .mockResolvedValueOnce([]);
+      expect(await runCommand("source.add", add, context)).toMatchObject({
+        ok: false,
+        error: { message: remove },
+      });
+      expect(await clientYaml()).toBe(before);
+    }
+    held = false;
+    expect(await runCommand("source.add", input, context)).toMatchObject({ ok: true });
+    expect(await clientYaml()).toContain("load_updated_profiles: true");
+    held = true;
+    expect(
+      await runCommand(
+        "source.set",
+        { source: "klaviyo", settings: { load_updated_profiles: null } },
+        context,
+      ),
+    ).toMatchObject({
+      ok: false,
+      error: { code: "conflict" },
+    });
+  } finally {
+    cube.mockRestore();
+  }
+});
 
 const VENDOR = {
   source: "bigquery",

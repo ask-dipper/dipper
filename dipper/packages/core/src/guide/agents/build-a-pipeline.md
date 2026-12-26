@@ -57,6 +57,12 @@ How to work:
 4. For step 1, look in `source.list` first. Build a connector only for a tool it doesn't have.
    The person enters the key in the form `source.key.form` shows. Never ask for a key, a token,
    or a password in the chat.
+   Klaviyo normally selects profiles from conversion events. If asked for consent changes
+   or profiles without orders, check that `source.list` offers `load_updated_profiles`.
+   Explain that it brings in more people's personal data and shows current consent, not
+   its history. With approval, pass `settings: { load_updated_profiles: true }` to
+   `source.add` or, before any data loads, `source.set`. If unavailable, explain that the
+   connector needs an upgrade. Never remove existing data to switch modes without approval.
 5. After starting a run, say what it is for and end your turn, with the run on the plan.
    Resume when Dipper reports the result. Never poll.
    If the draft is still pending, use `draft.list`, `draft.get`, and `draft.check.get` to

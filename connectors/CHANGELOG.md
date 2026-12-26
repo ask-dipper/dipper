@@ -14,6 +14,11 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- New Klaviyo connections can load all profiles changed in a window,
+  including consent changes without conversions. Upgrade step: none for
+  existing loads. To opt in, set `sources.klaviyo.load_updated_profiles`
+  to `true` before the first load, with no retained data. See the
+  [Klaviyo guide](packages/ingestion/docs/sources/klaviyo.md#settings).
 - Breaking: ingestion and transformations each run one Python server.
   A settings change briefly restarts the affected server. A plain Dagster
   reload can keep old definitions. Upgrade step: update Dipper or any tool

@@ -4239,7 +4239,8 @@
       ],
       "sources.klaviyo": [
         "history_start",
-        "schedule"
+        "schedule",
+        "load_updated_profiles"
       ],
       "sources.klaviyo.schedule": [
         "refresh",
@@ -6126,6 +6127,10 @@
                 }
               }
             ]
+          },
+          "load_updated_profiles": {
+            "type": "boolean",
+            "description": "Load profiles by last update, including consent changes without a conversion. By default only conversion events select profiles. Choose before loading any data."
           }
         },
         "required": [
@@ -9194,7 +9199,7 @@
           {
             "name": "conversion_metric_id",
             "label": "Conversion metric ID",
-            "description": "The metric campaign and flow reports count as a conversion, and whose events' profiles load. Leave it out to use the account's one metric named Placed Order.",
+            "description": "The metric campaign and flow reports count as a conversion, and whose events select profiles by default. Omit to use the one metric named Placed Order.",
             "secret": false,
             "kind": "text",
             "required": false,

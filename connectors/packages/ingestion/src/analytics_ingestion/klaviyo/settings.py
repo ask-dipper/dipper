@@ -15,7 +15,7 @@ SETTINGS = SettingsFile(
             "conversion_metric_id",
             "Conversion metric ID",
             "The metric campaign and flow reports count as a conversion, and "
-            "whose events' profiles load. Leave it out to use the account's one "
+            "whose events select profiles by default. Omit to use the one "
             "metric named Placed Order.",
             secret=False,
             required=False,

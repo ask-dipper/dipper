@@ -41,6 +41,22 @@ access keys too, whatever their role.
    once and check the result. Then [switch on a schedule](schedules.md) so it
    stays current.
 
+## Choose which Klaviyo profiles to load
+
+By default, Dipper loads profiles linked to conversions, usually orders. To
+include people who change their consent without ordering, ask before the first load:
+
+> Connect Klaviyo and load every profile updated since January 1, including people who never ordered.
+
+This brings in more people’s personal data. You get each profile’s latest
+details and consent, not a record of every change. Events and attribution
+stay the same. The option is `load_updated_profiles` in `source.list`. If it
+isn’t listed, upgrade Dipper Connectors first.
+
+Dipper checks for existing tables through Dagster and Cube before accepting
+the connection, even if you choose the default. Turning a source off leaves
+its tables behind. Don’t delete them unless you intend to start over.
+
 ## Connect your own warehouse
 
 BigQuery and Snowflake work a little differently, because you choose which

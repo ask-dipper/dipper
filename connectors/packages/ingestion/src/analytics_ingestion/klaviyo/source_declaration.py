@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from datetime import timedelta
 
 from analytics_client_config import ClientConfig
+from analytics_client_config.sources import klaviyo as klaviyo_config
 
 from analytics_ingestion.kit.reads import Reads, prunes
 from analytics_ingestion.kit.windowed import WindowedSource
@@ -18,11 +19,13 @@ def _declared() -> Declared:
 
 
 def _loader(
-    _config: ClientConfig, _env: Mapping[str, str], _connection: str | None
+    config: ClientConfig, _env: Mapping[str, str], _connection: str | None
 ) -> WindowedSource:
-    from analytics_ingestion.klaviyo.source import KLAVIYO
+    from analytics_ingestion.klaviyo.source import configured
 
-    return KLAVIYO
+    options = config.sources.get(klaviyo_config.SOURCE)
+    assert options is not None
+    return configured(load_updated_profiles=options.load_updated_profiles)
 
 
 SOURCE = SourceDeclaration(

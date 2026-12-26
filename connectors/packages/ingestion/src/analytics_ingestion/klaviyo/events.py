@@ -7,7 +7,7 @@
   keeps a run small with a shorter window.
 * ``event_attributions``: the campaign or flow message Klaviyo credits with
   an event, such as a Placed Order, included in the events' pages.
-* ``profiles``: the profiles the window's conversion events are for, with
+* ``profiles``: by default, the profiles the window's conversion events are for, with
   their custom properties and consent (``subscriptions``) as JSON, read 100
   ids a request. Not every profile updated in the window, nor every profile
   with an event: imports and consent syncs update over a hundred thousand a
@@ -18,14 +18,15 @@
   ``profiles`` (``kit.prune``). A deleted profile's events stay: Klaviyo
   keeps them, redacted, as it keeps a merged profile's under its old id.
 
-The first three come from the same pages of events, read once a load. Events of
-the metrics ``klaviyo.json`` excludes, such as a bulk sync, are not read,
+In update mode profiles come from a separate filtered read of /profiles.
+Otherwise the first three share event pages. Excluded metrics are not read,
 nor are aggregate metrics, which have no events.
 """
 
+import re
 from collections.abc import Iterator, Mapping
 from dataclasses import replace
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
 from dlt.common.schema.typing import TColumnSchema
 from dlt.sources.helpers.rest_client.client import RESTClient
@@ -71,7 +72,7 @@ PROFILES = Entity(
     table="profiles",
     path="profiles",
     type="profile",
-    description=("Profiles the conversion events of a window are for. Personal data."),
+    description=("Profiles by conversion event or last update. Personal data."),
     fields=(
         Field("email", "text", "Email address."),
         Field("phone_number", "text", "Phone number in E.164 format."),
@@ -126,7 +127,7 @@ ATTRIBUTIONS = Table(
 )
 # Klaviyo pages events in datetime order without repeats.
 EVENTS_TABLE = replace(entity_table(EVENTS, "datetime"), distinct=True)
-# Read through the window's conversion events. Pruning compares ``updated``:
+# Pruning compares ``updated``:
 # a profile changed after a listing began may be missing from it.
 PROFILES_TABLE = entity_table(PROFILES, "updated")
 PROFILE_IDS = Table(
@@ -255,6 +256,42 @@ def attribution_rows(page: Mapping[str, object]) -> Iterator[dict[str, object]]:
                 c: related_id(relationships, n) for c, n, _ in ATTRIBUTION_RELATIONSHIPS
             },
         }
+
+
+def changed_profiles(
+    client: RESTClient, window: tuple[datetime, datetime]
+) -> Iterator[dict[str, object]]:
+    """Klaviyo takes strict whole-second bounds. Trim only the padding."""
+    start, end = (bound.astimezone(UTC) for bound in window)
+    second = timedelta(seconds=1)
+    lower = start.replace(microsecond=0) if start.microsecond else start - second
+    upper = end.replace(microsecond=0) + second if end.microsecond else end
+    bounds = f"greater-than(updated,{iso(lower)}),less-than(updated,{iso(upper)})"
+    params = {**PROFILES.params(), "filter": bounds}
+    for document in documents(client, PROFILES.path, params):
+        for item in records(document):
+            if resource_object(item).get("type") != PROFILES.type:
+                raise ValueError("Klaviyo returned a non-profile record")
+            row = PROFILES.row(item)
+            updated = _updated(row["updated"])
+            if not lower < updated < upper:
+                raise ValueError("Klaviyo profile updated outside the requested range")
+            if start <= updated < end:
+                yield row
+
+
+def _updated(value: object) -> datetime:
+    # fromisoformat alone accepts arbitrary separators and normalizes bad offsets.
+    if isinstance(value, str) and re.fullmatch(
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
+        r"(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])",
+        value,
+    ):
+        try:
+            return datetime.fromisoformat(value)
+        except ValueError:
+            pass
+    raise ValueError("Klaviyo profile updated missing or malformed")
 
 
 PROFILE_BATCH = 100

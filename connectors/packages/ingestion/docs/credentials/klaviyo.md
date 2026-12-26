@@ -25,3 +25,8 @@ Who: a Klaviyo user with the Owner, Admin or Manager role.
    `campaigns:read`, `flows:read`, `lists:read`, `segments:read`,
    `profiles:read` and `events:read`.
 3. Copy the key; Klaviyo shows it once.
+
+Both profile modes use `profiles:read`, including the existing
+`subscriptions` field. No write grant is needed. If Klaviyo refuses the
+read, check the key’s scope before retrying. Choose the profile mode in
+[the source block](../sources/klaviyo.md#settings), not in the key file.
