@@ -56,6 +56,13 @@ export async function sendBytes(
   }
 }
 
+const GZIP_MIN_BYTES = 16_384;
+
+function belowGzipThreshold(data: string | Buffer): boolean {
+  // UTF-8 uses at least one byte per code unit. Avoid scanning a large string on the main thread.
+  return data.length < GZIP_MIN_BYTES && Buffer.byteLength(data) < GZIP_MIN_BYTES;
+}
+
 /** Stream at the browser's pace. CSV has no known length, so never collect it to check the size. */
 export async function sendData(
   request: Request,
@@ -66,7 +73,7 @@ export async function sendData(
   response.setHeader("cache-control", "no-store");
   const gzip = request.acceptsEncodings("gzip", "identity") === "gzip";
   const whole = typeof data === "string" || Buffer.isBuffer(data);
-  if (whole && (data.length < 16_384 || !gzip)) {
+  if (whole && (!gzip || belowGzipThreshold(data))) {
     response.send(data);
     return;
   }
