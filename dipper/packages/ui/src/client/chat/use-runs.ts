@@ -15,8 +15,6 @@ const EVERY_MS = 5000;
 /** What was read, by id. */
 export type ReadById<T> = Readonly<Record<string, T>>;
 
-export type Runs = ReadById<OneRun>;
-
 const going = (run: OneRun): boolean => inFlight(run.status);
 
 /**
@@ -38,7 +36,7 @@ export function usePolled<T extends { readonly id: string }>(
   goes: (found: T) => boolean,
 ): ReadById<T> {
   const [byId, setById] = useState<ReadById<T>>({});
-  const key = ids.join(" ");
+  const key = [...new Set(ids)].join(" ");
   useEffect(() => {
     if (key === "") {
       return undefined;
@@ -92,6 +90,6 @@ export function usePolled<T extends { readonly id: string }>(
  * The runs by id, read now and again every few seconds while any still goes. A run that can't be
  * read, as where Dagster isn't set up, is left out, and its step keeps what the plan says.
  */
-export function useRuns(ids: readonly string[], getRun: GetRun): Runs {
+export function useRuns(ids: readonly string[], getRun: GetRun): ReadById<OneRun> {
   return usePolled(ids, getRun, going);
 }

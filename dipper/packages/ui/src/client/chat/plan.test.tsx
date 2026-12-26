@@ -1,7 +1,8 @@
-import type { Plan } from "@dipper/agent/browser";
+import type { Plan, PlanStatus } from "@dipper/agent/browser";
+import type { OneRun } from "@dipper/core/browser";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, mock } from "bun:test";
-import { DockedPlan } from "./plan.tsx";
+import { DockedPlan, PlanCard } from "./plan.tsx";
 import { splitActivePlan, type Row } from "./rows.ts";
 
 const getRun = async () => Promise.reject(new Error("no runs expected"));
@@ -39,6 +40,81 @@ const DONE: Plan = {
     { text: "Step three", status: "done" },
   ],
 };
+
+function loading(status: PlanStatus): Plan {
+  return {
+    title: "Check the orders",
+    steps: [
+      { text: "Connect the store", status: "done" },
+      { text: "Load the orders", run: "run-1", status },
+      { text: "Check the rows", status: "pending" },
+    ],
+  };
+}
+
+function readRun(status: OneRun["status"]) {
+  return mock(async (id: string): Promise<OneRun> =>
+    Promise.resolve({ id, status, job: "orders", queuedAt: "2026-11-18T14:19:30.000Z" }),
+  );
+}
+
+describe("run status across plan updates", () => {
+  it("counts a running step as done when its run succeeds before the next update", async () => {
+    const read = readRun("succeeded");
+    render(<PlanCard plan={loading("running")} getRun={read} />);
+    expect(await screen.findByText("2 of 3 done")).toBeDefined();
+    expect(read).toHaveBeenCalledWith("run-1");
+  });
+
+  it("polls a shared run once and only updates the steps still in progress", async () => {
+    const read = readRun("queued");
+    const card = (status: PlanStatus) => {
+      const plan = loading(status);
+      plan.steps.push({ text: "Load the line items", run: "run-1", status: "running" });
+      return <PlanCard plan={plan} getRun={read} />;
+    };
+    const { rerender } = render(card("running"));
+    expect(await screen.findAllByText("Waiting its turn")).toHaveLength(2);
+    rerender(card("done"));
+    expect(screen.getByText("2 of 4 done")).toBeDefined();
+    expect(screen.getAllByText("Waiting its turn")).toHaveLength(1);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a completed step and its successor after the last poll saw a queued run", async () => {
+    const read = readRun("queued");
+    const chip = (status: PlanStatus) => (
+      <DockedPlan plan={loading(status)} getRun={read} onDismiss={() => undefined} />
+    );
+    const { rerender } = render(chip("running"));
+    expect(await screen.findByText(/Waiting its turn/)).toBeDefined();
+    rerender(chip("done"));
+    const toggle = screen.getByRole("button", { expanded: false });
+    expect(toggle.textContent).toContain("2 of 3 done");
+    expect(toggle.textContent).toContain("Check the rows");
+    expect(screen.queryByText(/Waiting its turn/)).toBeNull();
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a newer result when an earlier poll saw a failure", async () => {
+    const read = readRun("failed");
+    const { rerender } = render(<PlanCard plan={loading("running")} getRun={read} />);
+    expect(await screen.findByText("Didn't work")).toBeDefined();
+    rerender(<PlanCard plan={loading("done")} getRun={read} />);
+    expect(screen.getByText("2 of 3 done")).toBeDefined();
+    expect(screen.queryByText("Didn't work")).toBeNull();
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops an old cancellation note when the plan reports a failure", async () => {
+    const read = readRun("canceled");
+    const { rerender } = render(<PlanCard plan={loading("running")} getRun={read} />);
+    expect(await screen.findByText("Canceled")).toBeDefined();
+    rerender(<PlanCard plan={loading("failed")} getRun={read} />);
+    expect(screen.queryByText("Canceled")).toBeNull();
+    expect(screen.getByText("Didn't work")).toBeDefined();
+  });
+});
 
 describe("splitActivePlan", () => {
   it("pulls the newest unfinished plan out of the current reply", () => {
