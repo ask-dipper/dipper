@@ -37,6 +37,13 @@ function openParents(doc: Document, path: readonly string[]): void {
 export function quoted(doc: Document, block: unknown): Node {
   const node = doc.createNode(block, WRITTEN_OUT);
   visit(node, {
+    Map(_key, map) {
+      // YAML 1.1 also treats plain text such as 12:30 as a number.
+      const literal = map.get("equals", true);
+      if (map.has("column") && isScalar(literal) && typeof literal.value === "string") {
+        literal.type = Scalar.QUOTE_DOUBLE;
+      }
+    },
     Scalar(_key, scalar) {
       if (
         typeof scalar.value === "string" &&

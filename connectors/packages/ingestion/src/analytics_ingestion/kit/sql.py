@@ -86,9 +86,11 @@ def _manifest_tables(
             if spec.keep_history
             else f"Every row of {relation}.{name}, replaced in full by each read."
         )
-        if spec.columns is not None or spec.row_filter is not None:
+        selected = spec.columns is not None or spec.row_filter is not None
+        if selected:
             about = about.replace("Every row", "Selected data")
-        return (windowed.Table(name, (), None, about),)
+        stamp = SNAPSHOT_AT if selected and spec.keep_history else None
+        return (windowed.Table(name, (), None, about, snapshot_field=stamp),)
 
     keys = ", ".join(spec.primary_key)
     deletes = (

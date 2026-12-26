@@ -40,7 +40,7 @@ from dlt.pipeline.exceptions import PipelineStepFailed
 from dlt.pipeline.pipeline import Pipeline
 
 from analytics_ingestion.kit.progress import attempt
-from analytics_ingestion.kit.prune import Listing, prune
+from analytics_ingestion.kit.prune import Listing, prune, replace_empty_snapshot
 from analytics_ingestion.kit.runtime import target
 from analytics_ingestion.kit.tables import Nested as Nested
 from analytics_ingestion.kit.tables import Table as Table
@@ -295,6 +295,10 @@ def _load(
             for table, rows in row_counts(writes.pipeline).items()
             if table in chosen
         }
+        for name in chosen:
+            table = source.table(name)
+            if table.snapshot_field and not counts.get(name):
+                replace_empty_snapshot(writes.pipeline, table, end, info.loads_ids)
         return {
             "window_start": start.isoformat(),
             "window_end": end.isoformat(),

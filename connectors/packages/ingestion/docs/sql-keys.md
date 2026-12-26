@@ -55,7 +55,8 @@ and case: a missing column or names that collide in raw fail the load.
 Projection can reduce bytes scanned; a filter alone need not reduce cost.
 
 A replacement snapshot drops rows that no longer match. With
-`keep_history: true`, earlier reads stay. Choose the selection before
+`keep_history: true`, earlier reads stay. A retry of the same selection
+and window replaces only that window's copy, even if no rows now match. Choose the selection before
 loading; changing it isn't a way to erase already loaded data. Neither
 setting goes with `window_column`, `primary_key` or `prune_deletes`:
 a row leaving a filter might otherwise survive a windowed merge.

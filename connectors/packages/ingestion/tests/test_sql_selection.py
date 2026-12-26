@@ -52,14 +52,18 @@ def test_selection_before_fetch(
     _ = load(source, env, FIRST)
     fake.run("update items set kind = case id when 2 then 'A'' OR 1=1 --' else 'B' end")
     _ = load(source, env, (NEXT, END))
-    assert len(reads) == 2
+    if history:
+        # Re-read just the second snapshot after its last match disappears.
+        fake.run("update items set kind = 'B'")
+        _ = load(source, env, (NEXT, END))
+    assert len(reads) == (3 if history else 2)
     for query in reads:
         projection, _, condition = query.partition("WHERE")
         assert "kind" in condition
         assert not any(name in projection for name in ("kind", "notes", "*"))
     raw = "raw_" + source.name.replace(".", "_")
     rows = source_rows(tmp_path, source.name, f"select id from {raw}.items order by id")
-    assert rows == ([(1,), (2,)] if history else [(2,)])
+    assert rows == ([(1,)] if history else [(2,)])
     assert not source_rows(
         tmp_path,
         source.name,
@@ -67,6 +71,22 @@ def test_selection_before_fetch(
         f"where table_schema = '{raw}' and table_name = 'items' "
         "and column_name in ('kind','notes')",
     )
+
+
+def test_first_empty_history_read_has_no_copy_to_replace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake = bq.FakeBigQuery(tmp_path).install(monkeypatch)
+    fake.run(
+        "create table items (id integer, kind text)",
+        "insert into items values (1, 'B')",
+    )
+    spec = SqlSnapshot(True, columns=("id",), row_filter=SqlFilter("kind", "A"))
+    source = bq.goodday(replace(bq.CONNECTION, tables={"items": spec}))
+    env = bq.environment(tmp_path)
+    assert load(source, env, FIRST)["items_rows"] == 0
+    fake.run("update items set kind = 'A'")
+    assert load(source, env, FIRST)["items_rows"] == 1
 
 
 @pytest.mark.parametrize(
