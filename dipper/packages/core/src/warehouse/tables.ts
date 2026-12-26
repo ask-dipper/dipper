@@ -163,119 +163,51 @@ export async function existingDbtModels(
   return candidates.filter((name) => names.has(name));
 }
 
-/** Cube treats braces in column names as references in a cube's SQL. */
-export const readableColumn = (name: string): boolean => !/[{}]/u.test(name);
-
-interface Column {
-  readonly name: string;
-  readonly type: string;
-}
-
-export function readableColumns(table: FoundTable): Column[] {
-  return Object.entries(table.columns)
-    .filter(([name]) => readableColumn(name))
-    .map(([name, type]) => ({ name, type }));
-}
-
-export const quotedTable = (table: FoundTable): string =>
-  [table.catalog, table.schema, table.name].map(quoted).join(".");
-
-export interface RowsAsked {
+/** How many of a table's rows to read, and the most characters of each value. */
+interface RowsAsked {
   readonly rows: number;
   readonly longest?: number | undefined;
-}
-
-/** SQL for a table sample, with the selected columns in order and any group count. */
-export interface SampleQuery extends RowsAsked {
-  readonly sql: string;
-  readonly selected: readonly Column[];
-  readonly countAlias?: string | undefined;
-}
-
-/** Apply the same limit to the warehouse SELECT and the Cube request. */
-export function sampleQuery(
-  select: string,
-  selected: readonly Column[],
-  { rows, longest }: RowsAsked,
-  countAlias?: string,
-): SampleQuery {
-  return { sql: `${select} limit ${String(rows)}`, selected, countAlias, rows, longest };
-}
-
-/** A raw table preview includes every column Cube can read. */
-function rawSample(table: FoundTable, asked: RowsAsked): SampleQuery {
-  return sampleQuery(`select * from ${quotedTable(table)}`, readableColumns(table), asked);
 }
 
 const cut = (value: unknown, longest: number): unknown =>
   typeof value === "string" && value.length > longest ? `${value.slice(0, longest)}…` : value;
 
 /**
- * Build the draft and its row reader together. Read one extra character to distinguish
- * a cut value from an exact fit. Text keeps dates and large identifiers unchanged.
+ * A table's first rows, with the columns they have. Cube treats braces in a column's name as
+ * references in a cube's SQL, so it can't read such a column. Text keeps dates and large identifiers
+ * unchanged, and one extra character tells a cut value from an exact fit.
  */
-function rowsCube({ sql, selected, countAlias, longest = MOST_TEXT }: SampleQuery): {
-  draft: DraftFile;
-  dimensions: string[];
-  columns: Record<string, string>;
-  mapRow: (row: Readonly<Record<string, unknown>>) => Record<string, unknown>;
-} {
-  const mapped = selected.map(({ name }, index) => ({ column: name, member: `c${String(index)}` }));
-  const dimensions = mapped.map(({ column, member }) => ({
-    name: member,
-    sql: `left(cast(${quoted(column)} as varchar), ${String(longest + 1)})`,
-    type: "string",
-  }));
-  const columns: Record<string, string> = Object.fromEntries(
-    selected.map(({ name, type }) => [name, type]),
-  );
-  if (countAlias !== undefined) {
-    dimensions.push({ name: "row_count", sql: quoted(countAlias), type: "number" });
-    columns["count"] = "BIGINT";
-  }
-
-  function mapRow(row: Readonly<Record<string, unknown>>): Record<string, unknown> {
-    const values: Record<string, unknown> = Object.fromEntries(
-      mapped.map(({ column, member }) => [column, cut(row[`${CUBE}.${member}`] ?? null, longest)]),
-    );
-    if (countAlias !== undefined) {
-      const count = row[`${CUBE}.row_count`];
-      values["count"] = count === undefined || count === null ? null : Number(count);
-    }
-    return values;
-  }
-
-  return {
-    draft: probeCube(CUBE, sql, dimensions),
-    dimensions: dimensions.map(({ name }) => `${CUBE}.${name}`),
-    columns,
-    mapRow,
-  };
-}
-
-/** Run a sample only when it has readable columns. */
-export async function readSample(
-  context: Context,
-  query: SampleQuery,
-): Promise<{
-  columns: Record<string, string>;
-  rows: Record<string, unknown>[];
-}> {
-  const { draft, dimensions, columns, mapRow } = rowsCube(query);
-  if (dimensions.length === 0) {
-    return { columns, rows: [] };
-  }
-  const found = await withStandaloneCube(context, draft, async (cube) =>
-    read(context, cube, { dimensions, limit: query.rows }),
-  );
-  return { columns, rows: found.rows.map(mapRow) };
-}
-
-/** The raw table keeps its full column list, even when Cube can sample only some columns. */
-export async function readRawRows(
+export async function readRows(
   context: Context,
   table: FoundTable,
-  asked: RowsAsked,
-): Promise<Record<string, unknown>[]> {
-  return (await readSample(context, rawSample(table, asked))).rows;
+  { rows, longest = MOST_TEXT }: RowsAsked,
+): Promise<{ columns: Record<string, string>; rows: Record<string, unknown>[] }> {
+  const readable = Object.entries(table.columns).filter(([name]) => !/[{}]/u.test(name));
+  const columns = Object.fromEntries(readable);
+  if (readable.length === 0) {
+    return { columns, rows: [] };
+  }
+  const members = readable.map(([column], index) => ({ column, name: `c${String(index)}` }));
+  const from = [table.catalog, table.schema, table.name].map(quoted).join(".");
+  const draft = probeCube(
+    CUBE,
+    // The same limit as the request's, so the warehouse stops early too.
+    `select * from ${from} limit ${String(rows)}`,
+    members.map(({ column, name }) => ({
+      name,
+      sql: `left(cast(${quoted(column)} as varchar), ${String(longest + 1)})`,
+      type: "string",
+    })),
+  );
+  const found = await withStandaloneCube(context, draft, async (cube) =>
+    read(context, cube, { dimensions: members.map(({ name }) => `${CUBE}.${name}`), limit: rows }),
+  );
+  return {
+    columns,
+    rows: found.rows.map((row) =>
+      Object.fromEntries(
+        members.map(({ column, name }) => [column, cut(row[`${CUBE}.${name}`] ?? null, longest)]),
+      ),
+    ),
+  };
 }

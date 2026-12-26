@@ -391,8 +391,4 @@ export {
   type LineageTarget,
 } from "./lineage/graph.ts";
 export { CustomRecord } from "./apps/custom/state-store.ts";
-export {
-  CustomActionPreview,
-  CustomActionRunResult,
-  CustomPythonResult,
-} from "./apps/custom/schema.ts";
+export { CustomActionPreview, CustomActionRunResult } from "./apps/custom/schema.ts";

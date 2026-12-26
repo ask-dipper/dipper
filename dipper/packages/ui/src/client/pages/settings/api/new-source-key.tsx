@@ -7,12 +7,12 @@ import { Input } from "../../../../vendor/shadcn/input.tsx";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
 import { onEscape } from "../../../components/key-entry.tsx";
 import { SourceIcon } from "../../../components/source-icon.tsx";
-import { ConnectionKeyForm } from "./connection-form.tsx";
+import { SourceKeyForm } from "./source-key-form.tsx";
 import type { PartProps } from "./page-state.ts";
 
 export type NewSource = SourceKeyList["others"][number];
 
-interface NewConnectionProps extends PartProps {
+interface NewSourceKeyProps extends PartProps {
   readonly adding: NewSource;
   /** The names its connections have already. */
   readonly taken: readonly string[];
@@ -21,7 +21,7 @@ interface NewConnectionProps extends PartProps {
 }
 
 /** The new connection, over the list, until its key is saved. */
-export function NewConnection(props: NewConnectionProps): ReactNode {
+export function NewSourceKey(props: NewSourceKeyProps): ReactNode {
   const { api, adding, taken, refresh, toast, onClose } = props;
   const [connection, setConnection] = useState<string>();
   const ready = !adding.connections || connection !== undefined;
@@ -52,7 +52,7 @@ export function NewConnection(props: NewConnectionProps): ReactNode {
       </div>
       <div className="@lg:pl-11">
         {ready ? (
-          <ConnectionKeyForm
+          <SourceKeyForm
             api={api}
             name={adding.label}
             source={adding.source}

@@ -1,166 +1,158 @@
-// The keys that load data (concept/connectors.md#the-key): where each stands, with its form in place.
-import { listed, type SourceKey } from "@dipper/core/browser";
-import { PlusIcon } from "lucide-react";
-import { useRef, type ReactNode, type RefObject } from "react";
+// The keys functions reach other tools with (concept/connections.md): each one's address, who saved
+// it, and the form that changes it. A key goes from the field to the command, and never comes back.
+import type { ConnectionList, ConnectionView } from "@dipper/core/browser";
+import { PencilIcon } from "lucide-react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { DropdownMenuItem } from "../../../../vendor/shadcn/dropdown-menu.tsx";
 import { MENU_ITEM } from "../../../components/more-menu.tsx";
 import { SourceIcon } from "../../../components/source-icon.tsx";
 import { Tag } from "../../../components/tag.tsx";
-import { ConnectionKeyForm } from "./connection-form.tsx";
-import type { NewSource } from "./new-connection.tsx";
-import { EntryRow, KeyStanding, OpenFormButton } from "./entry-row.tsx";
-import { sourceKeyText, type Reader } from "./names.ts";
-import { connectionForm } from "./opened.ts";
+import { ConnectionDialog, type SavedConnection } from "./connection-dialog.tsx";
+import { EntryRow, KeyStanding } from "./entry-row.tsx";
+import { hostOf, savedText } from "./names.ts";
 import type { PartProps } from "./page-state.ts";
-import { useFirstOf, useRowForm } from "./row-form.ts";
 import { RowMenu } from "./row-menu.tsx";
 
-interface ListProps extends PartProps {
-  readonly connections: readonly SourceKey[];
-  /** Whether this person can enter keys here: they signed in as themselves. */
-  readonly canEnter: boolean;
+interface ListProps extends Pick<PartProps, "api" | "reader" | "toast"> {
+  readonly list: ConnectionList;
   readonly refresh: () => Promise<unknown>;
-  readonly onAnother: (source: NewSource) => void;
+  readonly save: (saved: SavedConnection, replace: boolean) => Promise<void>;
   /** Has the focus once a row goes. */
   readonly staying: RefObject<HTMLElement | null>;
 }
 
-export function ConnectionRows({ connections, ...props }: ListProps): ReactNode {
-  return connections.length === 0 ? null : (
+export function ConnectionRows({ list, ...props }: ListProps): ReactNode {
+  if (list.connections.length === 0 && list.unreadable.length === 0) {
+    return null;
+  }
+  return (
     <ul className="divide-y">
-      {connections.map((connection) => (
-        <ConnectionRow key={connection.file} {...props} connection={connection} />
+      {list.connections.map((each) => (
+        <ConnectionRow key={each.id} {...props} id={each.id} saved={each} canSave={list.canSave} />
+      ))}
+      {list.unreadable.map((id) => (
+        <ConnectionRow key={id} {...props} id={id} saved={undefined} canSave={list.canSave} />
       ))}
     </ul>
   );
 }
 
-/** Whether what reads the key is on, and what that is when the row's name doesn't say. */
-function aboutText({ sources, on, pipe }: SourceKey): string {
-  const state = on ? "Turned on" : "Not turned on yet";
-  const whose = pipe ? "Your own pipe" : sources.length > 1 ? `For ${listed(sources)}` : undefined;
-  return whose === undefined ? state : `${state} · ${whose}`;
+/** Who may use one that makes changes. Anyone may use one that reads. */
+function whoText({ changes, users }: ConnectionView): string[] {
+  if (changes !== true) {
+    return [];
+  }
+  const named = (users?.people.length ?? 0) + (users?.groups.length ?? 0);
+  return [
+    named === 0
+      ? "For developers and admins"
+      : `For developers, admins and ${String(named)} named by an admin`,
+  ];
 }
 
-function Standing({
-  row: { key, form },
-  reader,
-}: {
-  readonly row: SourceKey;
-  readonly reader: Reader;
-}): ReactNode {
-  const standing = key.set ? (key.setBy === undefined ? "server" : "saved") : "none";
-  return <KeyStanding standing={standing}>{sourceKeyText(key, form, reader)}</KeyStanding>;
+function aboutText(connection: ConnectionView): string {
+  const { url, usedBy } = connection;
+  const [first] = usedBy;
+  const users =
+    first === undefined
+      ? "No function uses it yet"
+      : usedBy.length === 1
+        ? `Used by ${first}`
+        : `Used by ${String(usedBy.length)} functions`;
+  return [hostOf(url), ...whoText(connection), users].join(" · ");
 }
 
-type ConnectionRowProps = Omit<ListProps, "connections"> & { readonly connection: SourceKey };
+const doesText = ({ changes }: ConnectionView): string =>
+  changes === true ? "Makes changes" : "Reads";
 
-function ConnectionRow(props: ConnectionRowProps): ReactNode {
-  const { api, opened, reader, toast, canEnter, connection: row, refresh, onAnother } = props;
-  const { source, connection, label, on, key } = row;
-  const form = useRowForm(opened, connectionForm(row.file));
-  const after = useFirstOf(form.button, props.staying);
-  const editable = row.form && canEnter;
-  const saved = async (here: () => boolean): Promise<void> => {
-    await refresh();
-    form.setNote(on ? undefined : `Next, ask Dipper in chat to turn ${label} on.`);
-    if (here()) {
-      form.close();
-    }
-    toast(`${label} key saved.`, { success: true });
-  };
-  const remove = async (): Promise<void> => {
-    await api.removeSourceKey(source, connection);
-    await refresh();
-    toast("Key removed.", { success: true });
-  };
-  return (
-    <EntryRow
-      icon={<SourceIcon kind={row.pipe ? "pipe" : "library"} name={row.connector ?? source} />}
-      name={label}
-      tags={<Tag>Loads data</Tag>}
-      about={aboutText(row)}
-      note={form.note}
-      standing={<Standing row={row} reader={reader} />}
-      actions={
-        <>
-          {editable ? (
-            <OpenFormButton
-              form={form}
-              label={key.set ? "Replace key" : "Add key"}
-              name={label}
-              quiet={key.set}
-            />
-          ) : null}
-          <ConnectionMenu
-            row={row}
-            editable={editable}
-            after={after}
-            onAnother={onAnother}
-            onRemove={remove}
-          />
-        </>
-      }
-    >
-      {form.open && editable ? (
-        <ConnectionKeyForm
-          {...{ api, source, connection, toast }}
-          name={label}
-          onSaved={saved}
-          onCancel={form.cancel}
-        />
-      ) : null}
-    </EntryRow>
+/** The key's name where its row's tag isn't beside it: a tool can have a key for each use. */
+const keyName = (id: string, saved: ConnectionView | undefined): string =>
+  saved === undefined ? id : `${saved.title} (${saved.changes === true ? "changes" : "reading"})`;
+
+interface ConnectionRowProps extends Omit<ListProps, "list"> {
+  readonly id: string;
+  /** Unset when its key can't be opened any more, and then its address can't be either. */
+  readonly saved: ConnectionView | undefined;
+  readonly canSave: boolean;
+}
+
+function Standing({ saved, reader }: Pick<ConnectionRowProps, "saved" | "reader">): ReactNode {
+  return saved === undefined ? (
+    <KeyStanding standing="unreadable">No longer works. The server’s secret changed.</KeyStanding>
+  ) : (
+    <KeyStanding standing="saved">
+      {savedText({ setBy: saved.savedBy, setAt: saved.savedAt }, reader)}
+    </KeyStanding>
   );
 }
 
-interface ConnectionMenuProps {
-  readonly row: SourceKey;
-  readonly editable: boolean;
-  /** Has the focus once the menu goes with the key, or the row does. */
-  readonly after: RefObject<HTMLElement | null>;
-  readonly onAnother: (source: NewSource) => void;
-  readonly onRemove: () => Promise<void>;
+function ConnectionRow(props: ConnectionRowProps): ReactNode {
+  const { id, saved, canSave, reader, save } = props;
+  const [editing, setEditing] = useState(false);
+  const menu = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <EntryRow
+        icon={<SourceIcon kind="library" name={id} />}
+        name={saved?.title ?? id}
+        tags={saved === undefined ? undefined : <Tag>{doesText(saved)}</Tag>}
+        about={saved === undefined ? "Save it again to use it" : aboutText(saved)}
+        standing={<Standing saved={saved} reader={reader} />}
+        actions={
+          canSave ? (
+            <ConnectionMenu
+              {...props}
+              menuRef={menu}
+              onEdit={() => {
+                setEditing(true);
+              }}
+            />
+          ) : null
+        }
+      />
+      {editing ? (
+        <ConnectionDialog
+          saved={saved ?? { id }}
+          taken={[]}
+          returnFocusTo={menu}
+          onSave={async (changed) => save(changed, true)}
+          onClose={() => {
+            setEditing(false);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+interface ConnectionMenuProps extends ConnectionRowProps {
+  readonly menuRef: RefObject<HTMLButtonElement | null>;
+  readonly onEdit: () => void;
 }
 
 function ConnectionMenu(props: ConnectionMenuProps): ReactNode {
-  const { row, editable, after, onAnother, onRemove } = props;
-  const { source, source_label: sourceLabel, connection, label, on, key } = row;
-  // The form opens over the list once the menu has closed, so it can take the focus and be seen.
-  const another = useRef(false);
+  const { api, id, saved, toast, refresh, staying, menuRef, onEdit } = props;
+  const used = saved !== undefined && saved.usedBy.length > 0;
   return (
     <RowMenu
-      name={label}
-      after={after}
-      onCloseAutoFocus={(event) => {
-        if (another.current) {
-          event.preventDefault();
-          another.current = false;
-          onAnother({ source, label: sourceLabel, connections: true });
-        }
+      name={keyName(id, saved)}
+      menuRef={menuRef}
+      after={staying}
+      remove={{
+        effect: used
+          ? "The functions that use it stop working."
+          : "Dipper forgets its address too.",
+        onRemove: async () => {
+          await api.removeConnection(id);
+          await refresh();
+          toast("Key removed.", { success: true });
+        },
       }}
-      remove={
-        key.set
-          ? {
-              effect: "Data that is already loaded stays.",
-              // A source that is on needs its key to load.
-              first: on ? "Turn the source off first" : undefined,
-              onRemove,
-            }
-          : undefined
-      }
     >
-      {editable && connection !== undefined ? (
-        <DropdownMenuItem
-          className={MENU_ITEM}
-          onSelect={() => {
-            another.current = true;
-          }}
-        >
-          <PlusIcon className="size-4" />
-          Add another connection…
-        </DropdownMenuItem>
-      ) : null}
+      <DropdownMenuItem className={MENU_ITEM} onSelect={onEdit}>
+        <PencilIcon className="size-4" />
+        Edit or replace key…
+      </DropdownMenuItem>
     </RowMenu>
   );
 }

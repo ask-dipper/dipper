@@ -3,7 +3,7 @@
 import type { ConnectionList } from "@dipper/core/browser";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "bun:test";
-import { APIS, sampleAi, SOURCE_KEYS } from "../../../../../stories/sample-ai.ts";
+import { CONNECTIONS, sampleAi, SOURCE_KEYS } from "../../../../../stories/sample-ai.ts";
 import { MAYA, sampleApi } from "../../../../../stories/sample.ts";
 import { failing } from "../../../../../test/client/fake-api.ts";
 import type { NewConnection } from "../../../ai-api.ts";
@@ -17,9 +17,9 @@ function open(more: Partial<Api> = {}): NewConnection[] {
   const sample = sampleApi(sampleAi());
   const api = {
     ...sample,
-    saveApi: async (connection: NewConnection) => {
+    saveConnection: async (connection: NewConnection) => {
       saved.push(connection);
-      return sample.saveApi(connection);
+      return sample.saveConnection(connection);
     },
     ...more,
   };
@@ -43,7 +43,7 @@ const choose = async (menu: string, item: string | RegExp): Promise<void> => {
   fireEvent.click(await screen.findByRole("menuitem", { name: item }));
 };
 const list = (change: Partial<ConnectionList>): Partial<Api> => ({
-  listApis: async () => Promise.resolve({ ...APIS, ...change }),
+  listConnections: async () => Promise.resolve({ ...CONNECTIONS, ...change }),
 });
 
 it("adds an API with a name of its own and the usual header", async () => {

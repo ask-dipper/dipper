@@ -8,13 +8,13 @@ import { SearchBox } from "../../../components/search-box.tsx";
 import { Loaded } from "../../../states/loaded.tsx";
 import { Section } from "../parts.tsx";
 import { AddKey, type AddKeyProps } from "./add-key.tsx";
-import type { SavedApi } from "./api-dialog.tsx";
-import { ApiRows } from "./apis.tsx";
+import type { SavedConnection } from "./connection-dialog.tsx";
 import { ConnectionRows } from "./connections.tsx";
+import { SourceKeyRows } from "./source-keys.tsx";
 import { useFresh, type Fresh } from "./fresh.ts";
 import { LoadingRows } from "./loading.tsx";
-import { NewConnection, type NewSource } from "./new-connection.tsx";
-import { NEW_CONNECTION } from "./opened.ts";
+import { NewSourceKey, type NewSource } from "./new-source-key.tsx";
+import { NEW_SOURCE_KEY } from "./opened.ts";
 import type { PartProps } from "./page-state.ts";
 import { useFirstOf } from "./row-form.ts";
 
@@ -58,22 +58,22 @@ function useForLoading(
 export function KeysSection(props: KeysProps): ReactNode {
   const { api, opened, toast } = props;
   const sources = useFresh(useCallback(async () => api.listSourceKeys(), [api]));
-  const apis = useFresh(useCallback(async () => api.listApis(), [api]));
+  const connections = useFresh(useCallback(async () => api.listConnections(), [api]));
   const [adding, setAdding] = useState<Adding>();
   const add = useRef<HTMLButtonElement>(null);
   const section = useRef<HTMLElement>(null);
   const staying = useFirstOf(add, section);
   const loading = loaded(sources);
-  const functions = loaded(apis);
+  const functions = loaded(connections);
   const forLoading = useForLoading(loading, props);
   const start = (source: NewSource): void => {
     // A new turn starts over, even for the source whose form is open.
     setAdding((before) => ({ source, turn: (before?.turn ?? 0) + 1 }));
-    opened.open(NEW_CONNECTION);
+    opened.open(NEW_SOURCE_KEY);
   };
-  const save = async (saved: SavedApi, replace: boolean): Promise<void> => {
-    await api.saveApi({ ...saved, replace });
-    await apis.refresh();
+  const save = async (saved: SavedConnection, replace: boolean): Promise<void> => {
+    await api.saveConnection({ ...saved, replace });
+    await connections.refresh();
     toast(`${saved.title} saved.`, { success: true });
   };
   return (
@@ -95,8 +95,8 @@ export function KeysSection(props: KeysProps): ReactNode {
         A key only does what it was added for. One for loading or reading can’t change anything in
         the tool.
       </p>
-      {adding !== undefined && opened.id === NEW_CONNECTION ? (
-        <NewConnection
+      {adding !== undefined && opened.id === NEW_SOURCE_KEY ? (
+        <NewSourceKey
           {...props}
           key={adding.turn}
           adding={adding.source}
@@ -108,7 +108,7 @@ export function KeysSection(props: KeysProps): ReactNode {
           }}
         />
       ) : null}
-      <KeyList {...props} {...{ sources, apis, staying, save }} onAnother={start} />
+      <KeyList {...props} {...{ sources, connections, staying, save }} onAnother={start} />
     </Section>
   );
 }
@@ -125,28 +125,30 @@ const namesOf = (connections: readonly SourceKey[], { source }: NewSource): stri
 const idsOf = (list: ConnectionList | undefined): string[] =>
   list === undefined ? [] : [...list.connections.map(({ id }) => id), ...list.unreadable];
 
-const countOf = (sources: SourceKeyList | undefined, apis: ConnectionList | undefined): number =>
-  (sources?.connections.length ?? 0) + idsOf(apis).length;
+const countOf = (
+  sources: SourceKeyList | undefined,
+  connections: ConnectionList | undefined,
+): number => (sources?.connections.length ?? 0) + idsOf(connections).length;
 
 interface KeyListProps extends KeysProps {
   readonly sources: Fresh<SourceKeyList>;
-  readonly apis: Fresh<ConnectionList>;
+  readonly connections: Fresh<ConnectionList>;
   /** Has the focus once a row goes. */
   readonly staying: RefObject<HTMLElement | null>;
-  readonly save: (saved: SavedApi, replace: boolean) => Promise<void>;
+  readonly save: (saved: SavedConnection, replace: boolean) => Promise<void>;
   readonly onAnother: (source: NewSource) => void;
 }
 
 /** Each part shows as soon as it is read, so one that fails or is slow doesn't hide the other. */
-function KeyList({ sources, apis, save, onAnother, ...props }: KeyListProps): ReactNode {
-  const count = countOf(loaded(sources), loaded(apis));
+function KeyList({ sources, connections, save, onAnother, ...props }: KeyListProps): ReactNode {
+  const count = countOf(loaded(sources), loaded(connections));
   const [typed, setTyped] = useState("");
   const wanted = count > MANY ? typed.trim().toLowerCase() : "";
   const has = (...words: readonly string[]): boolean =>
     words.join(" ").toLowerCase().includes(wanted);
   const loading = matchingSources(loaded(sources), has);
-  const functions = matchingApis(loaded(apis), has);
-  const read = sources.load.state === "loaded" && apis.load.state === "loaded";
+  const functions = matchingConnections(loaded(connections), has);
+  const read = sources.load.state === "loaded" && connections.load.state === "loaded";
   return (
     <>
       {count > MANY ? (
@@ -158,9 +160,9 @@ function KeyList({ sources, apis, save, onAnother, ...props }: KeyListProps): Re
         <Loaded load={sources.load} skeleton={<LoadingRows count={4} />}>
           {({ set_up: setUp }) =>
             setUp ? (
-              <ConnectionRows
+              <SourceKeyRows
                 {...props}
-                connections={loading?.connections ?? []}
+                keys={loading?.connections ?? []}
                 refresh={sources.refresh}
                 onAnother={onAnother}
               />
@@ -172,10 +174,15 @@ function KeyList({ sources, apis, save, onAnother, ...props }: KeyListProps): Re
             )
           }
         </Loaded>
-        <Loaded load={apis.load} skeleton={<LoadingRows count={2} />}>
+        <Loaded load={connections.load} skeleton={<LoadingRows count={2} />}>
           {() =>
             functions === undefined ? null : (
-              <ApiRows {...props} list={functions} refresh={apis.refresh} save={save} />
+              <ConnectionRows
+                {...props}
+                list={functions}
+                refresh={connections.refresh}
+                save={save}
+              />
             )
           }
         </Loaded>
@@ -195,7 +202,10 @@ const matchingSources = (list: SourceKeyList | undefined, has: Has): SourceKeyLi
     connections: list.connections.filter(({ label, sources }) => has(label, ...sources)),
   };
 
-const matchingApis = (list: ConnectionList | undefined, has: Has): ConnectionList | undefined =>
+const matchingConnections = (
+  list: ConnectionList | undefined,
+  has: Has,
+): ConnectionList | undefined =>
   list && {
     ...list,
     connections: list.connections.filter(({ id, title, url }) => has(id, title, url)),

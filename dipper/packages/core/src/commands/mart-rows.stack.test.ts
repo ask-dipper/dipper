@@ -3,22 +3,19 @@ import { expect, it } from "bun:test";
 import { ModelRows } from "../warehouse/mart-rows-result.ts";
 import { runAs } from "../test/stack.ts";
 
-it("samples a group through Cube with its text cut and its count still numeric", async () => {
+it("reads a model's first rows through Cube, with long text cut and each column's type", async () => {
   const result = await runAs("dev@acme.com", "mart.rows", {
     mart: "dim_products",
-    where: [{ column: "product_type", operator: "equals", values: ["Apparel"] }],
-    group_by: ["product_type"],
+    rows: 2,
     characters: 3,
   });
-  expect(result).toMatchObject({
-    ok: true,
-    result: {
-      mart: "dim_products",
-      table: "marts.dim_products",
-      columns: { product_type: "VARCHAR", count: "BIGINT" },
-      rows: [{ product_type: "App…" }],
-    },
-  });
   const sample = Value.Parse(ModelRows, result.ok && result.result);
-  expect(sample.rows[0]?.["count"]).toBeGreaterThan(0);
+  expect(sample).toMatchObject({
+    mart: "dim_products",
+    table: "marts.dim_products",
+    columns: { product_type: "VARCHAR" },
+  });
+  expect(sample.rows).toHaveLength(2);
+  expect(Object.keys(sample.rows[0] ?? {})).toEqual(Object.keys(sample.columns));
+  expect(sample.rows[0]?.["product_type"]).toMatch(/^.{3}…$/u);
 });

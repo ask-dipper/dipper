@@ -1,4 +1,4 @@
-// A connection's own key fields, read when the form opens (source.key.form).
+// A source’s own key fields, read when the form opens (source.key.form).
 import { useCallback, type ReactNode } from "react";
 import { Button } from "../../../../vendor/shadcn/button.tsx";
 import { KeyEntry } from "../../../components/key-entry.tsx";
@@ -10,7 +10,7 @@ import { TileError } from "../../../states/tile-states.tsx";
 import type { ApiSettingsApi } from "./page-state.ts";
 import { useSaving } from "./row-form.ts";
 
-interface ConnectionKeyFormProps {
+interface SourceKeyFormProps {
   readonly api: Pick<ApiSettingsApi, "getSourceKeyForm" | "setSourceKey">;
   /** Whose key it is, for a toast. */
   readonly name: string;
@@ -22,7 +22,7 @@ interface ConnectionKeyFormProps {
   readonly onCancel: () => void;
 }
 
-export function ConnectionKeyForm(props: ConnectionKeyFormProps): ReactNode {
+export function SourceKeyForm(props: SourceKeyFormProps): ReactNode {
   const { api, name, source, connection, onSaved, onCancel, toast } = props;
   // A write elsewhere mustn't replace a form someone is typing in.
   const load = useLoad(

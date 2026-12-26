@@ -78,13 +78,14 @@ function buildAiCommands(run: Run) {
     removeSourceKey: async (source: string, connection?: string): Promise<unknown> =>
       run("source.key.remove", keyOf(source, connection), Type.Unknown()),
     /** The outside APIs functions reach. Never a key. */
-    listApis: async (): Promise<ConnectionList> => run("connection.list", {}, ConnectionList),
-    saveApi: async (connection: NewConnection): Promise<unknown> =>
+    listConnections: async (): Promise<ConnectionList> =>
+      run("connection.list", {}, ConnectionList),
+    saveConnection: async (connection: NewConnection): Promise<unknown> =>
       run("connection.save", connection, ConnectionChanged),
     /** Sends the one read a key's form names, with the key just saved. */
-    tryApi: async ({ id, try: { path, params } }: ConnectionKeyForm): Promise<ApiAnswer> =>
+    tryConnection: async ({ id, try: { path, params } }: ConnectionKeyForm): Promise<ApiAnswer> =>
       run("connection.request", { connection: id, path, params }, ApiAnswer),
-    removeApi: async (connection: string): Promise<unknown> =>
+    removeConnection: async (connection: string): Promise<unknown> =>
       run("connection.remove", { connection }, ConnectionChanged),
   };
 }

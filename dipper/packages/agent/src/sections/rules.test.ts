@@ -23,7 +23,7 @@ it("points to the guide for each kind of app instead of carrying its build steps
   ]) {
     expect(apps).toContain(`read ${guide} with guide.get`);
   }
-  for (const step of ["dipper.python.run", "def run(input)"]) {
+  for (const step of ["dipper.function(", "def run("]) {
     expect(apps).not.toContain(step);
   }
 });

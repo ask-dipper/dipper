@@ -1,4 +1,4 @@
-// Which one thing on the page is open: a key's form, a model picker, or a new connection. Opening
+// Which one thing on the page is open: a key’s form, a model picker, or a new source’s key. Opening
 // one closes the other, so there is one main button at a time.
 import { useCallback, useMemo, useState } from "react";
 
@@ -27,5 +27,5 @@ export function useOpened(): Opened {
 /** The names of the things that open. */
 export const keyForm = (provider: string): string => `key:${provider}`;
 export const picker = (role: string): string => `picker:${role}`;
-export const connectionForm = (file: string): string => `connection:${file}`;
-export const NEW_CONNECTION = "new-connection";
+export const sourceKeyForm = (file: string): string => `source-key:${file}`;
+export const NEW_SOURCE_KEY = "new-source-key";

@@ -7,7 +7,6 @@ export {
   CubeQuery,
   DOWNLOAD_TIME_LIMIT_MS,
   Filter,
-  FilterOperator,
   GRANULARITIES,
   Member,
   QueryInput,
