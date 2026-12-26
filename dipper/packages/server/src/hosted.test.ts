@@ -18,6 +18,7 @@ import {
   signInAs,
   type Started,
 } from "../test/sign-in-harness.ts";
+import { proxyHeaderOf } from "./limits.ts";
 import { listedIn } from "./sign-in.ts";
 
 afterEach(async () => {
@@ -39,12 +40,17 @@ interface Workspace {
  * Starts a workspace's web server behind its public address, with real sign-in at the address the
  * hosted config names. Every call reaches the loopback listener as the proxy sends it.
  */
-async function host(origin: string, dir = repoDir): Promise<Workspace> {
-  const config = testConfig({ publicUrl: origin, repoDir: dir });
+async function host(
+  origin: string,
+  dir = repoDir,
+  more: Parameters<typeof testConfig>[0] = {},
+): Promise<Workspace> {
+  const config = testConfig({ publicUrl: origin, repoDir: dir, ...more });
   const signIn = await startWithApp({
     baseUrl: pagesUrlOf(config) ?? "",
     google: true,
     isListed: listedIn(dir),
+    proxyHeader: proxyHeaderOf(config),
   });
   const { port } = await startTestServer({ signIn: signIn.signIn }, config);
   behindProxy(port, origin);
@@ -289,6 +295,24 @@ it("limits login attempts per proxy-verified address, not per claimed sender", a
   expect((await attempt(4, "198.51.100.1")).status).toBe(429);
   expect((await attempt(5, "198.51.100.2")).status).toBe(200);
   expect(site.sentTo).toEqual([]);
+});
+
+it("limits a tunnel's visitors by its own header, whatever X-Forwarded-For they send", async () => {
+  const { started: site } = await host(SELF_HOSTED, repoDir, {
+    clientIpHeader: "cf-connecting-ip",
+  });
+  const attempt = async (index: number, address: string) =>
+    call(
+      site.port,
+      "/api/auth/sign-in/magic-link",
+      { email: `person${String(index)}@example.org` },
+      { "cf-connecting-ip": address, "x-forwarded-for": `192.0.2.${String(index)}` },
+    );
+  for (const index of [1, 2, 3]) {
+    expect((await attempt(index, "203.0.113.1")).status).toBe(200);
+  }
+  expect((await attempt(4, "203.0.113.1")).status).toBe(429);
+  expect((await attempt(5, "203.0.113.2")).status).toBe(200);
 });
 
 it("never echoes a rejected request's private parameters to the HTTP client or log", async () => {

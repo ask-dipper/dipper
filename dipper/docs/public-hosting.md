@@ -99,46 +99,20 @@ developer subscription.
 
 ## Route only this workspace
 
-The HTTPS proxy must preserve the public Host, send the original browser Origin unchanged, and
-**replace**, not extend, `X-Forwarded-For` with one verified client IP. Dipper accepts this only
-from a configured loopback proxy. A missing or multi-address value falls back to the socket IP,
-which can throttle every user together. Don't trust a client-supplied `CF-Connecting-IP` on a
-normal internet-facing listener.
+The HTTPS proxy must run on this machine, preserve the public Host and send the original browser
+Origin unchanged. Dipper refuses any other address itself, and limits sign-in attempts by visitor.
+It takes the visitor's address from one header, which the proxy must **replace**, not extend:
+`X-Forwarded-For`, or the one `DIPPER_CLIENT_IP_HEADER` names. A missing or multi-address value falls
+back to the socket IP, which can throttle every visitor together.
 
-For Cloudflare Tunnel, use one remotely managed tunnel per workspace. This example uses Caddy
-on a dedicated loopback port reached only by the local tunnel. Run it without an access log;
-keep proxy error logs free of request URLs, headers and bodies too. Validate its configuration
-before enabling the service. The edge supplies [the visitor IP](https://developers.cloudflare.com/fundamentals/reference/http-headers/).
+For Cloudflare Tunnel, use one remotely managed tunnel per workspace, straight to the web app. Set
+`DIPPER_CLIENT_IP_HEADER=cf-connecting-ip` on the web service, since Cloudflare's edge sets
+[that header](https://developers.cloudflare.com/fundamentals/reference/http-headers/) itself but adds to an
+`X-Forwarded-For` the visitor sent. Never set it where visitors can reach the app some other way. No proxy is
+needed in between. `pnpm dipper host setup` with `--tunnel` does this and step 2.
 
-```caddyfile
-{
-    admin off
-    auto_https off
-}
-:5209 {
-    bind 127.0.0.1
-    @workspace {
-        host acme.askdipper.com
-        header X-Forwarded-Proto https
-        header CF-Connecting-IP *
-    }
-    handle @workspace {
-        reverse_proxy 127.0.0.1:5208 {
-            header_up -Forwarded
-            header_up Host acme.askdipper.com
-            header_up X-Forwarded-Host acme.askdipper.com
-            header_up X-Forwarded-Proto https
-            header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
-        }
-    }
-    handle {
-        respond 404
-    }
-}
-```
-
-Before connecting anything, test the proxy privately with those headers and a synthetic IP.
-Check that another Host gets 404, the signed-out session has no people even with `?as=`, a
+Before connecting anything, test the web app privately with that header and a synthetic IP.
+Check that another Host is refused, the signed-out session has no people even with `?as=`, a
 command is refused, and the issuer and challenge below use the HTTPS origin. One sign-in flow
 must not exhaust a different visitor's limits. Stop on any unexpected access or identity.
 
@@ -167,7 +141,7 @@ must not exhaust a different visitor's limits. Stop on any unexpected access or 
    ```yaml
    ingress:
      - hostname: acme.askdipper.com
-       service: http://127.0.0.1:5209
+       service: http://127.0.0.1:5208
      - service: http_status:404
    ```
 
@@ -185,7 +159,7 @@ must not exhaust a different visitor's limits. Stop on any unexpected access or 
 
 | Request | Expected response |
 | --- | --- |
-| `/healthz`, `/mcp/healthz`, `/version` | `ok`, `ok`, or the release string. These run before the app's host checks; the proxy still rejects an unknown host. |
+| `/healthz`, `/mcp/healthz`, `/version` | `ok`, `ok`, or the release string. These run before the app's host checks. |
 | `/`, app deep links, `/connect`, `/connect/allow`, `/connect/device`, static assets, `/docs/` | Public shell, sign-in or documentation, not the person's dashboards or results. |
 | `/cli/dipper.mjs`, `/cli/install.sh` | The `dipper` command for people’s own computers and its installer. Dipper’s published code with this address in it, and nothing of the client’s. |
 | `/favicon.ico` | Dipper’s bird, served as an image without signing in. Check the content type, not just 200: a missing file can return the app HTML instead. |

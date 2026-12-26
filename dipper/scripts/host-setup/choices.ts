@@ -3,13 +3,14 @@ import { parseArgs } from "node:util";
 import { isTimeZone } from "@dipper/core";
 
 export const USAGE = `Usage: sudo pnpm dipper host setup <client> --timezone <IANA zone> --admin <email> --sign-in <file>
-       [--url <https address>] [--copy-to <file>] [--offset <1-99>]
+       [--url <https address> [--tunnel <file>]] [--copy-to <file>] [--offset <1-99>]
        [--admin-role viewer|editor|developer] [--dry-run]
 
   --sign-in <file>  a private file with DIPPER_GOOGLE_CLIENT_ID and DIPPER_GOOGLE_CLIENT_SECRET,
                     or DIPPER_POSTMARK_TOKEN and DIPPER_EMAIL_FROM, one NAME=value on each line
   --url <address>   where people sign in, when a proxy or tunnel of yours serves it. Left out, this
                     machine's Tailscale serves it to your tailnet.
+  --tunnel <file>   a private file with only a Cloudflare Tunnel's token, to serve --url through it
   --copy-to <file>  a private file that says where each night's encrypted copy goes: RESTIC_REPOSITORY and
                     RESTIC_PASSWORD, and AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY for a bucket.
                     Keep the password elsewhere too: nobody can open the copies without it.
@@ -28,6 +29,7 @@ export interface Asked {
   readonly url: string | undefined;
   readonly signIn: string | undefined;
   readonly copyTo: string | undefined;
+  readonly tunnel: string | undefined;
   readonly dryRun: boolean;
 }
 
@@ -55,6 +57,7 @@ function parse(args: readonly string[]) {
       url: { type: "string" },
       "sign-in": { type: "string" },
       "copy-to": { type: "string" },
+      tunnel: { type: "string" },
       "dry-run": { type: "boolean", default: false },
     },
   });
@@ -87,6 +90,7 @@ function problemWith(client: string, values: Values): string | undefined {
       "Give --url an https address with no path, such as https://beta.example.com.",
     ],
     [values["sign-in"] !== "", "Give --sign-in the file with the sign-in settings."],
+    [values.tunnel !== "", "Give --tunnel the file with the tunnel's token."],
     [values["copy-to"] !== "", "Give --copy-to the file that says where the copies go."],
   ];
   return checks.find(([good]) => !good)?.[1];
@@ -119,6 +123,7 @@ export function askedFrom(args: readonly string[]): Asked | string {
     url: url === undefined ? undefined : httpsOrigin(url),
     signIn: values["sign-in"],
     copyTo: values["copy-to"],
+    tunnel: values.tunnel,
     dryRun: values["dry-run"],
   };
 }
@@ -176,4 +181,12 @@ export function copyToFrom(text: string): Lines {
   return absent.length > 0
     ? `The copy file needs ${absent.join(" and ")}.`
     : { lines: found.lines };
+}
+
+/** A Cloudflare Tunnel's token, alone in its file. */
+export function tunnelFrom(text: string): Lines {
+  const token = text.trim();
+  return /^[\w+/=-]{40,}$/u.test(token)
+    ? { lines: [token] }
+    : "The tunnel file must hold only the tunnel's token.";
 }

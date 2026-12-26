@@ -1,10 +1,18 @@
 import { privateDecrypt, publicEncrypt } from "node:crypto";
 import { describe, expect, test } from "bun:test";
 import { accountOf } from "./account.ts";
-import { askedFrom, copyToFrom, signInFrom, type Asked } from "./choices.ts";
-import { clientEnv, filesOf, freeOffset, NOTHING_DUE, portsAt, type Choices } from "./layout.ts";
+import { askedFrom, copyToFrom, signInFrom, tunnelFrom, type Asked } from "./choices.ts";
+import {
+  clientEnv,
+  filesOf,
+  freeOffset,
+  NOTHING_DUE,
+  portsAt,
+  tunnelFiles,
+  type Choices,
+} from "./layout.ts";
 import { thisMachine, type Machine } from "./machine.ts";
-import { keepCopyTo, makePasswords, makeSourceKey } from "./secrets.ts";
+import { keepGiven, makePasswords, makeSourceKey } from "./secrets.ts";
 import { setUp } from "./setup.ts";
 
 const ASKED = [
@@ -46,6 +54,7 @@ describe("what the command asks for", () => {
       url: undefined,
       signIn: "/root/sign-in",
       copyTo: undefined,
+      tunnel: undefined,
       dryRun: false,
     });
     expect(asked("--url", "https://beta.example.com/").url).toBe("https://beta.example.com");
@@ -101,6 +110,16 @@ describe("the copy file", () => {
   });
 });
 
+describe("the tunnel file", () => {
+  test("holds a token and nothing else, and repeats none", () => {
+    const token = "eyJhIjoi".repeat(12);
+    expect(tunnelFrom(`${token}\n`)).toEqual({ lines: [token] });
+    const refused = tunnelFrom(`TUNNEL_TOKEN=${token}\nmore`);
+    expect(refused).toBeTypeOf("string");
+    expect(refused).not.toContain(token);
+  });
+});
+
 describe("the ports", () => {
   test("skips an offset another client has, or one with a busy port", () => {
     expect(freeOffset(new Set(), new Set())).toBe(10);
@@ -124,6 +143,13 @@ describe("the files", () => {
 
   test("serve the web app where the firewall and the proxy expect it", () => {
     expect(text("beta-blankets-web.service")).toContain("DIPPER_WEB_URL=http://127.0.0.1:5210");
+  });
+
+  test("read a tunnel's visitors from the header Cloudflare sets, where the web service looks", () => {
+    const [service, header] = tunnelFiles("beta-blankets");
+    expect(service?.text).toContain("--token-file %d/beta-blankets-tunnel");
+    expect(header?.path).toEndWith("/beta-blankets-web.service.d/tunnel.conf");
+    expect(header?.text).toContain("DIPPER_CLIENT_IP_HEADER=cf-connecting-ip");
   });
 
   test("end a night with no new release quietly, and any other stop as a failure", () => {
@@ -268,6 +294,17 @@ describe("setting up", () => {
     expect(said.join("\n")).toContain("https://beta.example.com");
   });
 
+  test("a tunnel needs a public address", async () => {
+    const { machine, written } = fake(SANDBOX);
+    const tunneled = asked("--tunnel", "/root/tunnel");
+    const refused = await setUp(machine, tunneled, { tunnel: ["token"] }, CONTEXT).then(
+      () => "",
+      String,
+    );
+    expect(refused).toContain("--url");
+    expect(written.size).toBe(0);
+  });
+
   test("a client that has moved to nightly is left alone", async () => {
     const { machine, written } = fake(
       {
@@ -332,12 +369,20 @@ describe("the credentials", () => {
 
   test("keep where the copies go, and remember it on a later run", async () => {
     const first = fake();
-    expect(await keepCopyTo(first.machine, "beta", undefined)).toBe(false);
-    expect(await keepCopyTo(first.machine, "beta", ["RESTIC_PASSWORD=hush-hush"])).toBe(true);
+    expect(await keepGiven(first.machine, { client: "beta", secret: "offsite" }, undefined)).toBe(
+      false,
+    );
+    expect(
+      await keepGiven(first.machine, { client: "beta", secret: "offsite" }, [
+        "RESTIC_PASSWORD=hush-hush",
+      ]),
+    ).toBe(true);
     expect(first.calls[0]?.input).toBe("RESTIC_PASSWORD=hush-hush\n");
     expect(first.calls.map(({ line }) => line).join()).not.toContain("hush-hush");
     const later = fake({ "/etc/credstore.encrypted/beta-offsite": "" });
-    expect(await keepCopyTo(later.machine, "beta", undefined)).toBe(true);
+    expect(await keepGiven(later.machine, { client: "beta", secret: "offsite" }, undefined)).toBe(
+      true,
+    );
   });
 
   test("give ingestion a private key that opens what Dipper's public key locks", async () => {

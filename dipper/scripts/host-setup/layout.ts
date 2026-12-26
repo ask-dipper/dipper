@@ -68,7 +68,7 @@ export const CREDENTIALS = "/etc/credstore.encrypted";
 const UNITS = "/etc/systemd/system";
 const PATH = "/usr/local/bin:/usr/bin:/bin";
 
-export type Secret = "catalog" | "reader" | "dagster" | "source-key" | "web" | "offsite";
+export type Secret = "catalog" | "reader" | "dagster" | "source-key" | "web" | "offsite" | "tunnel";
 
 /** The client's paths and names, which every step and file below shares. */
 export interface Places {
@@ -301,6 +301,39 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 `;
+
+/**
+ * Cloudflare's own program, with an account of its own that holds only this tunnel's token. It
+ * reaches the web app itself, which has sign-in and refuses any other address.
+ */
+export const tunnelFiles = (client: string): readonly HostFile[] => [
+  {
+    path: `${UNITS}/${client}-tunnel.service`,
+    text: `[Unit]
+Description=Serve ${client}'s public address through Cloudflare Tunnel
+After=network-online.target
+Wants=network-online.target
+[Service]
+DynamicUser=yes
+Environment=PATH=${PATH}
+LoadCredentialEncrypted=${client}-tunnel
+ExecStart=/usr/bin/env cloudflared tunnel --no-autoupdate run --token-file %d/${client}-tunnel
+Restart=always
+RestartSec=5
+[Install]
+WantedBy=multi-user.target
+`,
+    mode: 0o644,
+  },
+  {
+    path: `${placesOf(client).userUnits}/${placesOf(client).webService}.d/tunnel.conf`,
+    text: `[Service]
+Environment=DIPPER_CLIENT_IP_HEADER=cf-connecting-ip
+`,
+    mode: 0o644,
+    own: true,
+  },
+];
 
 /** client:restart points this at the pinned release, so until then it starts nothing. */
 const web = ({ client, offset }: Choices): string => `[Unit]

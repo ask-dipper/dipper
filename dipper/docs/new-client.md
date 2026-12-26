@@ -30,21 +30,25 @@ Once for each machine, on Ubuntu 24.04:
 1. In Google Cloud, make an OAuth client of type **Web application**. Put its ID and secret in a file, made
    with `umask 077`, as `DIPPER_GOOGLE_CLIENT_ID=…` and `DIPPER_GOOGLE_CLIENT_SECRET=…` lines. For email links
    instead, or as well, give `DIPPER_POSTMARK_TOKEN` and `DIPPER_EMAIL_FROM`.
-2. Pull the latest `main`, and run this from `dipper/`. `--dry-run` first shows the account, ports and address.
+2. For a public address, make a tunnel for this client alone in Cloudflare, managed there, and put
+   its token in a second private file. Install `cloudflared` 2025.4.0 or later in `/usr/local/bin` or `/usr/bin`.
+3. Pull the latest `main`, and run this from `dipper/`. `--dry-run` first shows the account, ports and address.
 
    ```sh
    sudo pnpm dipper host setup <client> --timezone America/Los_Angeles --admin <email> \
-     --sign-in <file> --url https://<client>.example.com --copy-to <file>
+     --sign-in <file> --url https://<client>.example.com --tunnel <file> --copy-to <file>
    ```
 
-   `--copy-to` sends [each night's backup somewhere else](#keep-copies-off-the-machine). Leave out `--url` to
+   `--copy-to` sends [each night's backup somewhere else](#keep-copies-off-the-machine). Leave out `--url` and `--tunnel` to
    serve the client only to your tailnet. If setup stops, fix what it names and run it
-   again: it keeps what it already made. Delete both files afterwards.
-3. Add `<address>/api/auth/callback/google` to the OAuth client's redirect URIs.
-4. For a public address, [route it to the web app](public-hosting.md#route-only-this-workspace), at the port setup printed.
-5. Sign in as the admin. Add an AI key in **Settings → AI and API keys**, and connect the first source in chat.
-6. If you left out `--copy-to`, [send the backups somewhere else](#keep-copies-off-the-machine).
-7. Run the doctor until it has nothing left to name, then go through [Parts 2 to 7](#2-empty-state):
+   again: it keeps what it already made. Delete the private files afterwards.
+4. Add `<address>/api/auth/callback/google` to the OAuth client's redirect URIs.
+5. For a public address, add it in Cloudflare as the tunnel's public hostname, with the service
+   `http://127.0.0.1:<port>`, the web port setup printed. That makes its DNS record too. Then do the
+   [checks from outside](public-hosting.md#accept-or-withdraw-the-deployment).
+6. Sign in as the admin. Add an AI key in **Settings → AI and API keys**, and connect the first source in chat.
+7. If you left out `--copy-to`, [send the backups somewhere else](#keep-copies-off-the-machine).
+8. Run the doctor until it has nothing left to name, then go through [Parts 2 to 7](#2-empty-state):
 
    ```sh
    sudo pnpm dipper host doctor /srv/<client>/projects/clients/<client>
@@ -110,7 +114,7 @@ After changing the machine's setup itself, pull the latest `main` in your checko
 Copy its backups and repo somewhere else first. Nothing here can be undone, and setup never does it for you.
 
 1. Remove its DNS record and tunnel. On Tailscale, `sudo tailscale serve --https=<port> off`.
-2. Stop and disable `<client>-update.timer`, `<client>-backup.timer`, `<client>-private.service` and `<client>-credentials.service`. Run
+2. Stop and disable `<client>-tunnel.service`, `<client>-update.timer`, `<client>-backup.timer`, `<client>-private.service` and `<client>-credentials.service`. Run
    `sudo loginctl disable-linger <client>` and stop its `user@<uid>.service`, which stops its web app.
 3. Remove the containers, volumes and networks of its two Compose projects, `dipper-<client>` and `analytics-<client>`.
    List them first by their `com.docker.compose.project` label. Then remove the images named after it.

@@ -27,17 +27,17 @@ async function keep(machine: Machine, client: string, secret: Secret, text: stri
   await machine.run("chmod", ["0600", path]);
 }
 
-/** Keeps where the client's copies go, when this run says, and whether any run has. */
-export async function keepCopyTo(
+/** Keeps a part of setup's settings that not every client has, when given, and says if any run was. */
+export async function keepGiven(
   machine: Machine,
-  client: string,
-  copyTo: readonly string[] | undefined,
+  { client, secret }: { readonly client: string; readonly secret: "offsite" | "tunnel" },
+  lines: readonly string[] | undefined,
 ): Promise<boolean> {
-  if (copyTo !== undefined) {
-    await keep(machine, client, "offsite", `${copyTo.join("\n")}\n`);
+  if (lines !== undefined) {
+    await keep(machine, client, secret, `${lines.join("\n")}\n`);
     return true;
   }
-  return machine.exists(credentialPath(client, "offsite"));
+  return machine.exists(credentialPath(client, secret));
 }
 
 /** A later run's sign-in settings replace the first's. The passwords stay: databases hold them. */
