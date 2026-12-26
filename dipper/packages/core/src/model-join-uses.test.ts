@@ -57,6 +57,45 @@ it("combines the original measures with dimensions added later", async () => {
   expect(await joinConflict({ entries })).toContain("the draft of the app sales");
 });
 
+it("finds a dataset grouped only by time and filtered on the other cube", async () => {
+  const entries = entriesOf(omar, [
+    {
+      op: "dataset.add",
+      name: "days",
+      dataset: {
+        timeDimension: { dimension: "orders.ordered_at", granularity: "day" },
+        filters: [{ member: "customers.country", operator: "equals", values: ["CA"] }],
+      },
+    },
+  ]);
+  expect(await joinConflict({ entries })).toContain("the draft of the app sales");
+});
+
+it("protects a join used by hand-written Cube members", async () => {
+  const entries = entriesOf(omar, [
+    {
+      op: "dataset.add",
+      name: "sales_by_region",
+      dataset: { measures: ["orders.NetSales"], dimensions: ["customers._region"] },
+    },
+  ]);
+  expect(await joinConflict({ entries })).toContain("the draft of the app sales");
+});
+
+it("ignores a filter value that happens to spell a member on the other side", async () => {
+  const entries = entriesOf(omar, [
+    {
+      op: "dataset.add",
+      name: "orders_by_tag",
+      dataset: {
+        measures: ["orders.count"],
+        filters: [{ member: "orders.tag", operator: "equals", values: ["customers.country"] }],
+      },
+    },
+  ]);
+  expect(await joinConflict({ entries })).toBeUndefined();
+});
+
 it("checks the restored version", async () => {
   const restore = {
     kind: "restore",
@@ -108,12 +147,15 @@ it("still checks the current query in a spreadsheet's warehouse tab", async () =
   expect(await joinConflict({ workbook })).toContain("the draft of the app sales");
 });
 
-it("allows separate queries on opposite sides of the join", async () => {
-  const entries = entriesOf(omar, [
-    { op: "dataset.add", name: "more", dataset: { measures: ["customers.count"] } },
-  ]);
-  expect(await joinConflict({ entries })).toBeUndefined();
-});
+it.each(["more", "measures", "dimensions", "segments"])(
+  "allows a separate query named %s on the other side of the join",
+  async (name) => {
+    const entries = entriesOf(omar, [
+      { op: "dataset.add", name, dataset: { measures: ["customers.count"] } },
+    ]);
+    expect(await joinConflict({ entries })).toBeUndefined();
+  },
+);
 
 it("ignores a joined dataset the draft has since removed", async () => {
   const entries = entriesOf(omar, [

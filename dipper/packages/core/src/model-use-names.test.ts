@@ -12,7 +12,7 @@ import type { Context } from "./command.ts";
 import type { Envelope } from "./calls/command.ts";
 import { changeLibrary } from "./library/db.ts";
 import { onlyMe } from "./library/share-schema.ts";
-import { renameInStores, usesOf } from "./model-uses.ts";
+import { refuseUsedJoin, renameInStores, usesOf } from "./model-uses.ts";
 import { readModel } from "./model/model.ts";
 import { runCommand } from "./registry.ts";
 import { withRuns } from "./routines/history.ts";
@@ -199,6 +199,22 @@ describe("what uses a metric", () => {
     expect(JSON.stringify(removed)).toContain("2 alerts you can't open");
     expect(JSON.stringify(removed)).not.toMatch(/hidden-|secret|maya/i);
   });
+});
+
+it("counts a hidden alert that groups by time and filters on the other side of a join", async () => {
+  await omar.alerts?.create({
+    ...ALERT,
+    id: "days",
+    query: {
+      timeDimensions: [{ dimension: "orders.ordered_at", granularity: "day" }],
+      filters: [{ member: "customers.country", operator: "equals", values: ["CA"] }],
+    },
+  });
+  const refusal = await refuseUsedJoin(omar, [], "orders", "customers").catch(
+    (error: unknown) => error,
+  );
+  expect(refusal).toHaveProperty("code", "conflict");
+  expect(refusal).toHaveProperty("message", expect.stringContaining("one alert you can't open"));
 });
 
 describe("a rename", () => {

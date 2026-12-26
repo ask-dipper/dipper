@@ -1,1 +1,1 @@
-- Removing a join now checks the queries in an app draft after all its edits, including restored versions. A dataset removed from the draft no longer blocks the change. Upgrade step: none.
+- Removing a join now checks the queries in an app draft after all its edits, including restored versions and queries grouped only by time. A removed dataset or a filter value that looks like a column name no longer blocks the change. Upgrade step: none.
