@@ -1,0 +1,1 @@
+- Developers can ask Dipper to send repeated load and build failures to a Linear team. Two successful runs add a recovery comment. Upgrade step: none. To opt in, have the host mount a key and confirm the team UUID in chat.

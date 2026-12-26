@@ -4198,7 +4198,11 @@
         "pipes"
       ],
       "alerts": [
-        "slack"
+        "slack",
+        "linear"
+      ],
+      "alerts.linear": [
+        "team_id"
       ],
       "alerts.slack": [
         "dagster_url"

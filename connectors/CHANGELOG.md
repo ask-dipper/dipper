@@ -22,6 +22,11 @@ first whether an upgrade needs any step.
   that uses either name must be removed first.
   Upgrade step: none.
 
+- Send repeated load or build failures to Linear, independently of Slack.
+  Two successes add a recovery comment. Off by default.
+  Upgrade step: none. To opt in, mount a key and set
+  [the destination team](packages/ingestion/docs/client-configuration.md#linear-incidents).
+
 - Squarespace orders that are partly paid, or whose refund is pending or failed,
   now load. Until now they were missing until they left that state.
   Upgrade step: none. To add past ones, load the days they last changed again.

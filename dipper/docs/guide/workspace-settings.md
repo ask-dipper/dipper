@@ -221,6 +221,24 @@ is now, asks you to confirm and saves the change under your name:
 
 Ask “show me the workspace settings” to see them all, with who can change each.
 
+## Send repeated failures to Linear
+
+A developer can ask Dipper in chat to “send repeated load and build failures
+to Linear”. This is off by default. Ask your host to mount a Linear key first.
+Give Dipper only the team UUID, never the key. Confirm the destination when
+Dipper asks. If `alerts.linear.team_id` isn’t listed in workspace settings,
+ask your host about updating Dipper Connectors.
+
+Two failures in a row for one job open an issue. Automatic retries count once.
+Two successes in a row add a recovery comment. History loads don’t count.
+The issue says whether a load or build failed, without names, logs or data.
+Ask Dipper to show the failed runs for details. Sending an incident doesn’t
+remove failed runs or change your personal alerts or Slack messages.
+
+Ask Dipper to remove the Linear team setting to stop sending incidents.
+Switching teams starts fresh. Returning to the same team after a pause can
+catch up on failures during the pause.
+
 ## Troubleshooting
 
 - **You can’t remove a group or scope.** Dipper names the file that still relies

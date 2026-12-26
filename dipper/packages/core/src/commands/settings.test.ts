@@ -8,7 +8,7 @@ import type { ErrorCode } from "../errors.ts";
 import { commands, runCommand } from "../registry.ts";
 import { clientYamlSettings, CONFIG_SETTINGS, SAID } from "../settings/keys.ts";
 import { aiAdmin } from "../test/ai.ts";
-import { setUp } from "../test/sources.ts";
+import { NO_SOURCES, setUp } from "../test/sources.ts";
 import { clientRepoWith, contextIn, logOf } from "../test/client-repo.ts";
 
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
@@ -290,6 +290,50 @@ test("A MotherDuck workspace sets how many days of snapshots it keeps, as a Duck
   const answer = await set({ ...context, sources: undefined }, { "ducklake.time_travel_days": 14 });
   expect(answer).toMatchObject({ ok: true });
   expect(await clientYaml()).toContain("time_travel_days: 14");
+});
+
+test("Routing incidents needs a developer and accepts a team UUID, never a key.", async () => {
+  const { context, repoDir, clientYaml, loads } = await setUp();
+  const key = "alerts.linear.team_id";
+  const team = "11111111-2222-4333-8444-555555555555";
+  await writeFile(join(repoDir, "dipper.config.yaml"), "week_start: monday\n");
+  await writeFile(
+    join(repoDir, "client.yaml"),
+    `reporting_time_zone: UTC\nwarehouse: ducklake\n${await clientYaml()}`,
+  );
+  const { sources } = context;
+  if (!sources) {
+    throw new Error("Missing fixture contract");
+  }
+  await writeFile(
+    sources.contract,
+    JSON.stringify({
+      ...NO_SOURCES,
+      client_yaml: {
+        ...NO_SOURCES.client_yaml,
+        settings: { sources: [], "": ["alerts"], alerts: ["linear"], "alerts.linear": ["team_id"] },
+      },
+    }),
+  );
+  expect(await set(as(repoDir, "nia@acme.com", { sources, loads }), { [key]: team })).toMatchObject(
+    refusal("is for a developer", "forbidden"),
+  );
+  expect(await set(context, { [key]: "not-a-team" })).toMatchObject({ ok: false });
+  expect(await set(context, { [key]: team })).toMatchObject({ ok: true });
+  expect(await clientYaml()).toContain(team);
+  expect(await set(context, { [key]: null })).toMatchObject({ ok: true });
+  expect(await clientYaml()).not.toContain("linear:");
+});
+
+test("Only a contract that offers Linear lets developers route incidents.", () => {
+  const key = "alerts.linear.team_id";
+  const published = { "": ["alerts"], alerts: ["linear"], "alerts.linear": ["team_id"] };
+  expect(clientYamlSettings(published)).toMatchObject([
+    { key, by: "developer", schema: { type: "string" } },
+  ]);
+  for (const older of [undefined, { "": ["alerts"], alerts: ["slack"] }]) {
+    expect(clientYamlSettings(older).some((setting) => setting.key === key)).toBe(false);
+  }
 });
 
 test("A setting only Dipper Connectors knows is listed at once, and set once Dagster can check it.", () => {

@@ -8,7 +8,8 @@ from dataclasses import dataclass
 from analytics_client_config.reader import Reader
 
 PLATFORM_SETTINGS = {
-    "alerts": ("slack",),
+    "alerts": ("slack", "linear"),
+    "alerts.linear": ("team_id",),
     "alerts.slack": ("dagster_url",),
     "dbt": ("build_after_loads",),
     "ducklake": ("time_travel_days",),
@@ -29,6 +30,7 @@ class SlackAlerts:
 @dataclass(frozen=True)
 class Alerts:
     slack: SlackAlerts | None
+    linear_team_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -54,11 +56,17 @@ DEFAULT_TIME_TRAVEL_DAYS = 7
 
 def alerts(reader: Reader) -> Alerts:
     reader.only(*PLATFORM_SETTINGS["alerts"])
+    linear = reader.child("linear")
+    linear.only(*PLATFORM_SETTINGS["alerts.linear"])
+    team = linear.optional_text(
+        "team_id",
+        re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"),
+    )
     if not reader.has("slack"):
-        return Alerts(None)
+        return Alerts(None, team)
     slack = reader.child("slack")
     slack.only(*PLATFORM_SETTINGS["alerts.slack"])
-    return Alerts(SlackAlerts(slack.optional_text("dagster_url", _URL)))
+    return Alerts(SlackAlerts(slack.optional_text("dagster_url", _URL)), team)
 
 
 def dbt(reader: Reader) -> Dbt:

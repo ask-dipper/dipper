@@ -228,6 +228,15 @@ const CLIENT_YAML_VALUES: Readonly<Record<string, TSchema>> = {
   "alerts.slack.dagster_url": Type.String({ pattern: "^https?://\\S+$" }),
 };
 
+/** External destinations require a contract that explicitly offers them. */
+const PUBLISHED_ONLY: Readonly<Record<string, TSchema>> = {
+  "alerts.linear.team_id": Type.String({
+    description:
+      "Linear team UUID for incidents after two consecutive failures of one load or build job. Two successes add a recovery comment. The host mounts the key. Remove this setting to turn incidents off.",
+    pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+  }),
+};
+
 /** The parts of client.yaml with commands of their own: source.*, load.*, and source.pipe.*. */
 const OWN_COMMANDS = new Set(["sources", "pipes"]);
 
@@ -272,5 +281,7 @@ export function clientYamlSettings(
   published: Readonly<Record<string, readonly string[]>> | undefined,
 ): Setting[] {
   const keys = published === undefined ? Object.keys(CLIENT_YAML_VALUES) : publishedKeys(published);
-  return keys.map((key) => settingOf(key, CLIENT_YAML, CLIENT_YAML_VALUES[key]));
+  return keys.map((key) =>
+    settingOf(key, CLIENT_YAML, CLIENT_YAML_VALUES[key] ?? PUBLISHED_ONLY[key]),
+  );
 }

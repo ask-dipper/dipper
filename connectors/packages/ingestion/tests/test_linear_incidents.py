@@ -1,0 +1,239 @@
+"""Offline Dagster ticks, including a restart between delivery and cursor save."""
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import dagster as dg
+import pytest
+from analytics_client_config.run_tags import LOADS_RAW
+from dagster._core.remote_origin import (
+    GrpcServerCodeLocationOrigin,
+    RemoteJobOrigin,
+    RemoteRepositoryOrigin,
+)
+from dagster._core.storage.tags import (
+    AUTO_RETRY_RUN_ID_TAG,
+    BACKFILL_ID_TAG,
+    PARENT_RUN_ID_TAG,
+    PARTITION_NAME_TAG,
+    RETRY_NUMBER_TAG,
+    ROOT_RUN_ID_TAG,
+    WILL_RETRY_TAG,
+)
+
+from analytics_ingestion.defs import linear_incidents
+from analytics_ingestion.defs.linear_incidents import build_definitions, evaluate
+from analytics_ingestion.linear import Incident
+from tests.client_files import client
+
+TEAM = "11111111-2222-4333-8444-555555555555"
+OTHER = "22222222-2222-4333-8444-555555555555"
+
+
+@dataclass
+class History:
+    instance: dg.DagsterInstance
+    cursor: str | None = None
+    sent: list[Incident] = field(default_factory=list)
+
+    def tick(self, team: str = TEAM) -> None:
+        context = dg.build_sensor_context(instance=self.instance, cursor=self.cursor)
+        evaluate(context, team, self.sent.append)
+        self.cursor = context.cursor
+
+    def finish(self, run: dg.DagsterRun, ok: bool = False) -> None:
+        if ok:
+            self.instance.report_dagster_event(
+                dg.DagsterEvent(dg.DagsterEventType.RUN_SUCCESS.value, run.job_name),
+                run.run_id,
+            )
+        else:
+            self.instance.report_run_failed(run, message="private error")
+
+    def start(
+        self,
+        job: str = "private_load",
+        tags: dict[str, str] | None = None,
+        parent: dg.DagsterRun | None = None,
+    ) -> dg.DagsterRun:
+        build = job == "dbt_build"
+        name = "transformations" if build else "ingestion"
+        location = GrpcServerCodeLocationOrigin(
+            host=name, port=4000, location_name=name
+        )
+        origin = RemoteRepositoryOrigin(location, "__repository__")
+        if parent:
+            tags = {
+                **(tags or {}),
+                ROOT_RUN_ID_TAG: parent.run_id,
+                PARENT_RUN_ID_TAG: parent.run_id,
+            }
+        return self.instance.add_run(
+            dg.DagsterRun(
+                job_name=job,
+                tags={**({} if build else LOADS_RAW), **(tags or {})},
+                remote_job_origin=RemoteJobOrigin(origin, job),
+                parent_run_id=parent.run_id if parent else None,
+                root_run_id=parent.run_id if parent else None,
+            )
+        )
+
+
+def test_registration(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    assert not build_definitions(client(monkeypatch, tmp_path), {}).sensors
+    config = client(monkeypatch, tmp_path, f"alerts:\n  linear: {{team_id: {TEAM}}}")
+    with pytest.raises(ValueError, match="LINEAR_API_KEY_PATH"):
+        build_definitions(config, {})
+    path = tmp_path / "key"
+    env = {"LINEAR_API_KEY_PATH": str(path)}
+    _ = path.write_text("fake key")
+    with pytest.raises(ValueError, match="LINEAR_API_KEY_PATH"):
+        build_definitions(config, env)
+    _ = path.write_text("fixture\n")
+    [sensor] = list(build_definitions(config, env).sensors or [])
+    assert sensor.default_status == dg.DefaultSensorStatus.RUNNING
+    with dg.instance_for_test() as instance:
+        context = dg.build_sensor_context(instance=instance)
+        _ = sensor.evaluate_tick(context)
+        assert context.cursor
+
+
+def test_failed_delivery_does_not_advance() -> None:
+    with dg.instance_for_test() as instance:
+        h = History(instance)
+        h.tick()
+        h.finish(h.start())
+        h.finish(h.start())
+        context = dg.build_sensor_context(instance=instance, cursor=h.cursor)
+
+        def fail(incident: Incident) -> None:
+            h.sent.append(incident)
+            raise RuntimeError("unconfirmed")
+
+        with pytest.raises(RuntimeError, match="unconfirmed"):
+            evaluate(context, TEAM, fail)
+        assert context.cursor == h.cursor
+        h.tick()
+        assert len(h.sent) == 2 and h.sent[0] == h.sent[1]
+        assert "private" not in repr(h.sent)
+
+
+def test_page_boundary_preserves_both_status_streams(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(linear_incidents, "PAGE", 2)
+    with dg.instance_for_test() as instance:
+        h = History(instance)
+        h.tick()
+        for ok in (False, True, False, False, True, True):
+            h.finish(h.start(), ok=ok)
+        h.tick()
+        assert not h.sent
+        h.tick()
+        assert len(h.sent) == 1
+        h.tick()
+        assert len(h.sent) == 2
+
+
+def test_completion_order_replay_and_downtime() -> None:
+    with dg.instance_for_test() as instance:
+        h = History(instance)
+        h.finish(h.start())
+        h.finish(h.start())
+        h.tick()
+        baseline = h.cursor
+        slow = h.start()
+        h.finish(h.start())
+        h.finish(h.start(), ok=True)
+        h.finish(slow)
+        h.tick()
+        assert not h.sent
+        h.finish(h.start())
+        h.finish(h.start())
+        h.finish(h.start(), ok=True)
+        h.finish(h.start())
+        h.finish(h.start(), ok=True)
+        h.finish(h.start(), ok=True)
+        h.tick()
+        h.tick()
+        issue, recovery = h.sent
+        assert issue.issue_id == recovery.issue_id
+        assert issue.comment_id is None and recovery.comment_id
+        h.cursor = baseline
+        h.tick()
+        h.tick()
+        assert h.sent == [issue, recovery] * 2
+        h.finish(h.start())
+        h.finish(h.start())
+        h.tick()
+        assert h.sent[-1].issue_id != issue.issue_id
+
+
+def test_isolation_and_new_team() -> None:
+    with dg.instance_for_test() as instance:
+        h = History(instance)
+        h.tick()
+        h.finish(h.start())
+        h.finish(h.start(tags={BACKFILL_ID_TAG: "history"}))
+        h.finish(h.start(tags={PARTITION_NAME_TAG: "day"}))
+        h.finish(h.start("other_load"))
+        h.finish(h.start("dbt_build"))
+        h.tick()
+        assert not h.sent
+        h.finish(h.start("dbt_build"))
+        h.tick()
+        assert [item.kind for item in h.sent] == ["build"]
+        old = h.start()
+        h.finish(h.start())
+        h.tick(OTHER)
+        h.finish(old)
+        h.finish(h.start())
+        h.tick(OTHER)
+        assert len(h.sent) == 1
+        h.finish(h.start())
+        h.tick(OTHER)
+        assert h.sent[-1].kind == "load"
+
+
+def test_missing_parent_link_and_late_retry_decision(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with dg.instance_for_test() as instance:
+        h = History(instance)
+        h.tick()
+        parent = h.start()
+        h.finish(parent)
+        monkeypatch.setattr(dg.DagsterInstance, "run_retries_enabled", True)
+        h.tick()
+        before = h.cursor
+        instance.add_run_tags(parent.run_id, {WILL_RETRY_TAG: "true"})
+        child = h.start(tags={RETRY_NUMBER_TAG: "1"}, parent=parent)
+        h.finish(child)
+        instance.add_run_tags(child.run_id, {WILL_RETRY_TAG: "false"})
+        h.tick()
+        assert h.cursor != before
+        assert not h.sent
+        h.finish(h.start())
+        h.tick()
+        assert len(h.sent) == 1
+
+
+def test_pending_retry_then_final_child_and_aborted_retry() -> None:
+    with dg.instance_for_test() as instance:
+        h = History(instance)
+        h.tick()
+        parent = h.start(tags={WILL_RETRY_TAG: "true"})
+        h.finish(parent)
+        h.tick()
+        child = h.start(tags={RETRY_NUMBER_TAG: "1"}, parent=parent)
+        instance.add_run_tags(parent.run_id, {AUTO_RETRY_RUN_ID_TAG: child.run_id})
+        h.finish(child)
+        h.tick()
+        assert not h.sent
+        aborted = h.start(tags={WILL_RETRY_TAG: "true"})
+        h.finish(aborted)
+        h.tick()
+        assert not h.sent
+        instance.add_run_tags(aborted.run_id, {WILL_RETRY_TAG: "false"})
+        h.tick()
+        assert len(h.sent) == 1

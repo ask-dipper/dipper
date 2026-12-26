@@ -13,6 +13,7 @@ services:
     environment:
       # Read only when client.yaml turns on Slack alerts (alerts.slack).
       SLACK_WEBHOOK_PATH: /run/secrets/slack_webhook
+      LINEAR_API_KEY_PATH: /run/secrets/linear_api_key
       # Only ingestion and the runs launched from this location can decrypt
       # an encrypted source directory (ADR 0091). No key material in the env.
       ANALYTICS_SOURCE_KEY_PATH: ${SOURCE_SETTINGS_KEY_HOST_PATH:+/run/secrets/source-settings-key}
@@ -24,6 +25,7 @@ services:
     volumes:
       # Unset mounts an empty file; Slack alerts then stop definitions loading.
       - ${SLACK_WEBHOOK_HOST_PATH:-/dev/null}:/run/secrets/slack_webhook:ro
+      - ${LINEAR_API_KEY_HOST_PATH:-/dev/null}:/run/secrets/linear_api_key:ro
       # Each source that client.yaml lists reads its settings file from this
       # folder, such as shopify.json. Unset mounts an empty folder; those
       # sources then fail before they read anything.

@@ -85,6 +85,8 @@ pipes:
   ID and the first line of the error, and links `<dagster_url>/runs/<run ID>`
   when `dagster_url` is set. A post that fails or gets a non-2xx response fails
   the sensor tick, so Dagster shows it.
+- **Linear incidents.** Separate from Slack and off by default. Set
+  [the destination team](#linear-incidents) to report repeated failures.
 - **Pipes.** Each of the client's own pipes that `pipes` lists gets a load
   job, and a schedule when it names a cadence. See
   [a client's own pipes](pipes.md#a-clients-own-pipes).
@@ -305,6 +307,7 @@ differ by environment or hold secrets:
 | `ANALYTICS_ENVIRONMENT` | `local` loads DuckDB under the state root; `development`/`production` load the warehouse `client.yaml` names; `ci` is refused |
 | `ANALYTICS_INGESTION_STATE_ROOT` | Durable state root shared by every source (default `/var/lib/analytics/ingestion`) |
 | `ANALYTICS_SOURCE_SECRETS_ROOT` | Folder of settings files such as `shopify.json` or `bigquery_<connection>.json` (default `/run/secrets/sources`) |
+| `LINEAR_API_KEY_PATH` | File holding a Linear API key. Read only with `alerts.linear.team_id` set |
 | `SLACK_WEBHOOK_PATH` | File holding the Slack incoming-webhook URL. Required when `alerts.slack` is set; not read otherwise |
 | `DUCKLAKE_CATALOG_HOST`, `DUCKLAKE_CATALOG_PORT`, `DUCKLAKE_CATALOG_DATABASE`, `DUCKLAKE_CATALOG_USER`, `DUCKLAKE_CATALOG_PASSWORD_PATH`, `DUCKLAKE_DATA_PATH` | The DuckLake's Postgres catalog, the file holding the catalog password, and the absolute directory or canonical `s3://bucket/prefix/` for its Parquet files (a bucket also needs the mounted writer JSON at `DUCKLAKE_S3_SETTINGS_PATH`), when `warehouse: ducklake` |
 | `MOTHERDUCK_DATABASE`, `MOTHERDUCK_TOKEN_PATH` | The DuckLake database on MotherDuck and the file holding its access token, when `warehouse: motherduck` ([ADR 0096](../../../docs/adrs/0096-add-motherduck-as-a-serving-warehouse.md)). The token reaches DuckDB as `MOTHERDUCK_TOKEN`, never in the connection string |
@@ -317,3 +320,34 @@ The code location reads the file once, when definitions load. A missing,
 unreadable or empty file, or one without an `https://hooks.slack.com/` URL,
 stops the code location from loading. Errors name `SLACK_WEBHOOK_PATH` and
 the file, never the URL.
+
+## Linear incidents
+
+Mount a dedicated Linear personal API key for ingestion. Give it access only
+to the intended team, to read issues and comments and create both. With host
+Compose, set `LINEAR_API_KEY_HOST_PATH` to the file before starting ingestion.
+Do not put the key itself in configuration or chat. The code location reads
+the file on load and refuses an empty, missing or malformed file when enabled.
+Set `alerts.linear.team_id` to that team's lowercase UUID to enable
+`linear_run_incidents`. Remove the setting to disable it.
+
+- Two consecutive final failures of one job open one issue. Two consecutive
+  successes of that job add one recovery comment, not a status change.
+  Only fixed text identifying a load or build and opaque IDs go to Linear.
+  Investigate the failed runs locally. Slack, if enabled, still reports each
+  failure independently.
+- Counts tagged raw loads in ingestion and `dbt_build` in transformations,
+  by job name in completion event order. Excludes partition and backfill
+  runs, cancellations and checks. A daemon retry replaces its parent.
+  Manual reruns count separately. An unresolved retry decision holds the
+  cursor until Dagster records the child or decides not to retry.
+- The first tick and a change of team start fresh, ignoring runs already
+  created. Existing issues stay with the previous team. With the same team
+  and saved cursor, even after disabling and re-enabling, the sensor catches
+  up on retained events, up to 50 events and one delivery per tick. It needs
+  retained run records and a shared ordered event index. A reset cursor
+  loses open issue tracking.
+- A failed lookup or delivery fails the tick without advancing. Check the
+  key and team access, including whether an issue was moved. Retries check
+  the same issue and comment IDs before creating anything. This relies on
+  Linear enforcing those IDs, not an atomic transaction with Dagster.
