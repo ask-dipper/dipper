@@ -70,6 +70,19 @@ class Plan:
         return self.rerun_days
 
 
+def spec(
+    table: Table, key: dg.AssetKey, daily: dg.DailyPartitionsDefinition | None = None
+) -> dg.AssetSpec:
+    return dg.AssetSpec(
+        key,
+        description=table.description,
+        group_name=key.path[1],
+        kinds={"dlt"},
+        partitions_def=daily,
+        skippable=True,
+    )
+
+
 def table_keys(
     source: WindowedSource, tables: Iterable[Table] | None = None
 ) -> dict[str, dg.AssetKey]:

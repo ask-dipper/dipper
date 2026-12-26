@@ -18,6 +18,11 @@ first whether an upgrade needs any step.
   now load. Until now they were missing until they left that state.
   Upgrade step: none. To add past ones, load the days they last changed again.
 
+- Fix: a Klaviyo rate limit over five minutes now ends the read and reports
+  when to try again. A later read of that endpoint respects the wait without
+  tying up a worker. After that time, reload any missing history days.
+  Upgrade step: none.
+
 - Breaking: ingestion and transformations each run one Python server.
   A settings change briefly restarts the affected server. A plain Dagster
   reload can keep old definitions. Upgrade step: update Dipper or any tool

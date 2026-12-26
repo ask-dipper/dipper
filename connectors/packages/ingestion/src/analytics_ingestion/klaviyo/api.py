@@ -4,14 +4,16 @@ object becomes a row.
 Requests go to Klaviyo's JSON:API at revision ``2026-10-15`` with a private
 API key, follow ``links.next``, and name the declared fields
 (``fields[<type>]``), so rows keep only those and a new Klaviyo field is
-ignored until it is declared. dlt's HTTP session retries rate limits and
-server errors and honours ``Retry-After``.
+ignored until it is declared. dlt retries short limits and server errors;
+the transport reports longer quota waits without sleeping through them.
 """
 
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
+from pathlib import Path
 from typing import cast
+from urllib.parse import urlsplit
 
 from dlt.common.data_types.typing import TDataType
 from dlt.common.schema.typing import (
@@ -27,8 +29,9 @@ from requests import HTTPError
 from analytics_ingestion.kit import windowed
 from analytics_ingestion.kit.http import retrying_session
 from analytics_ingestion.kit.parse import json_object
+from analytics_ingestion.kit.quota import Quota
 from analytics_ingestion.kit.redaction import redacted_http_error
-from analytics_ingestion.kit.runtime import read_settings
+from analytics_ingestion.kit.runtime import read_settings, state_root
 from analytics_ingestion.kit.schema import DECLARED_ONLY
 from analytics_ingestion.kit.settings_file import text_value
 from analytics_ingestion.klaviyo.settings import SETTINGS as KLAVIYO
@@ -52,6 +55,11 @@ class Settings:
     included_metric_ids: frozenset[str] = frozenset()
     profile_readers: int = 1
     event_readers: int = 1
+    waits: Path | None = None
+
+    def client(self) -> RESTClient:
+        """A private session per reader, sharing the account's long waits."""
+        return rest_client(self.api_key, self.waits)
 
     @classmethod
     def read(cls, env: Mapping[str, str]) -> "Settings":
@@ -73,6 +81,7 @@ class Settings:
             included,
             profile_readers=int(str(values.get("profile_readers", "1"))),
             event_readers=int(str(values.get("event_readers", "1"))),
+            waits=state_root(env) / "klaviyo-waits.sqlite",
         )
 
 
@@ -90,15 +99,41 @@ def auth(key: str) -> APIKeyAuth:
     )
 
 
-def rest_client(key: str) -> RESTClient:
-    """dlt's REST client for every Klaviyo request: it follows ``links.next``
-    and its session retries rate limits, honouring ``Retry-After``."""
+def _quota_group(url: str) -> str:
+    """Klaviyo limits endpoints separately. Never store IDs or a page cursor."""
+    path = urlsplit(url).path.removeprefix("/api/").strip("/")
+    first, _, child = path.partition("/")
+    if first in {"segments", "lists"} and child:
+        return first + ("-members" if child.endswith("/profiles") else "-detail")
+    if first in {
+        "metrics",
+        "custom-metrics",
+        "mapped-metrics",
+        "accounts",
+        "campaigns",
+        "events",
+        "profiles",
+        "flows",
+        "lists",
+        "segments",
+        "forms",
+        "campaign-values-reports",
+        "flow-series-reports",
+        "form-series-reports",
+        "segment-series-reports",
+    }:
+        return first
+    return "other"
+
+
+def rest_client(key: str, waits: Path | None = None) -> RESTClient:
+    """dlt follows links and retries short limits. Longer waits end this read."""
     return RESTClient(
         base_url=BASE_URL,
         headers=dict(HEADERS),
         auth=auth(key),
         paginator=JSONLinkPaginator(next_url_path="links.next"),
-        session=retrying_session(),
+        session=retrying_session(quota=Quota(waits, _quota_group, max_wait=300)),
     )
 
 
