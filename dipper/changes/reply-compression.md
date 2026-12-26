@@ -1,1 +1,0 @@
-- Dipper now compresses query results that reach 16 KiB because of multibyte text, such as Japanese place names. Upgrade step: none.

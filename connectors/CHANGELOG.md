@@ -14,6 +14,28 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- New: history copied from another pipeline can count as loaded, so a source goes
+  on from it instead of reading it all again. Copy its raw tables into the source's
+  own raw dataset, then start the `source_history_adopt` job with the days they
+  hold in full: a preview checks the tables, and an apply records the days
+  ([guide](packages/ingestion/docs/adopt-copied-history.md),
+  [ADR 0115](docs/adrs/0115-adopt-copied-history-through-a-reviewed-job.md)). Upgrade step: none.
+
+- Fix: on Snowflake, adding the columns a new version declares no longer tries to
+  add columns the raw table already has. Snowflake names them in upper case, so
+  none matched. Upgrade step: none.
+
+- On Snowflake, an automatic dbt build now checks which raw tables changed,
+  rather than rebuilding everything that reads the same source. It can leave
+  unchanged views, tables, seeds and reviewed snapshots in place. The first
+  build of the day and a build started by hand still run the whole project.
+  A build now uses eight threads by default. You can set its thread count,
+  warehouse and time zone separately from loads. See the
+  [build guide](packages/transformations/README.md#building-after-loads).
+  Upgrade step: none.
+
+## 10.0.0
+
 - Breaking: a client's own pipes load by day, as the built-in sources do. A person
   can load a pipe's past days, extend its history or reload one day, and its
   freshness is published. Each table has its own asset. A column whose type
@@ -24,27 +46,6 @@ first whether an upgrade needs any step.
   no `write_disposition` but `merge`. A Python function takes
   `(http, since, until)`. Check each pipe with `source_check`, then load its
   history once.
-
-- New: history copied from another pipeline can count as loaded, so a source goes
-  on from it instead of reading it all again. Copy its raw tables into the source's
-  own raw dataset, then start the `source_history_adopt` job with the days they
-  hold in full: a preview checks the tables, and an apply records the days
-  ([guide](packages/ingestion/docs/adopt-copied-history.md),
-  [ADR 0115](docs/adrs/0115-adopt-copied-history-through-a-reviewed-job.md)). No
-  upgrade step.
-
-- Fix: on Snowflake, adding the columns a new version declares no longer tries to
-  add columns the raw table already has. Snowflake names them in upper case, so
-  none matched. No upgrade step.
-
-- On Snowflake, an automatic dbt build now checks which raw tables changed,
-  rather than rebuilding everything that reads the same source. It can leave
-  unchanged views, tables, seeds and reviewed snapshots in place. The first
-  build of the day and a build started by hand still run the whole project.
-  A build now uses eight threads by default. You can set its thread count,
-  warehouse and time zone separately from loads. See the
-  [build guide](packages/transformations/README.md#building-after-loads).
-  No upgrade step.
 
 - Loads into a DuckLake in a bucket finish sooner when they change few rows: about
   4 s instead of 12 s in a test with a bucket's usual delay. Up to 1,000 changed
@@ -95,7 +96,6 @@ first whether an upgrade needs any step.
 
 - Dagster's Postgres and webserver are checked every 30 seconds once they run,
   not every 5 and 10, so a quiet stack uses less CPU. No upgrade step.
-
 
 - Fix: Shopify loads now fail if a page omits the requested record or returns
   a different one. This prevents a partial read from replacing a snapshot or

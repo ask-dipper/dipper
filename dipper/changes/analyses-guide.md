@@ -1,1 +1,0 @@
-- The guide has a page on analyses: how to start one, run it, share it and make a step a metric or a function. It also says how a saved function changes something in another tool. Chat answers from both. Upgrade step: none.

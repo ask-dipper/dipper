@@ -1,1 +1,0 @@
-- AI providers' keys are now kept in the same encrypted keychain as the keys for outside APIs and MCP servers. Dipper copies the saved ones as it starts, so nobody enters a key again. Upgrade step: none.

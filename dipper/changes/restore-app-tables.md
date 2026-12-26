@@ -1,1 +1,0 @@
-- Restoring a custom app keeps the latest table columns, sharing and lock settings even if they changed while Dipper read the old version. An unreadable table definition stops the restore and leaves the draft unchanged. Upgrade step: none.

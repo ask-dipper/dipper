@@ -41,7 +41,7 @@ const NAMED = [DBT_BUILD_JOB, ...Object.keys(NON_LOAD_JOBS)];
  */
 export const JOBS_SINCE: Readonly<Record<string, string>> = {
   source_table_empty: "9.0.0",
-  source_history_adopt: "10.0.0",
+  source_history_adopt: "10.1.0",
   bigquery_key_check: "10.0.0",
   snowflake_key_check: "10.0.0",
 };

@@ -1,1 +1,0 @@
-- Approval cards show only the question, a short summary and the buttons. Everything technical is under Details, which starts closed, and loads and schedules go by their titles instead of their technical names. Upgrade step: none.

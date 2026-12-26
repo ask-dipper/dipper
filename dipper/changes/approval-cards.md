@@ -1,1 +1,0 @@
-- Approvals are easier to read, in chat, Inbox, custom apps and when you publish a draft. Each says in plain words what it changes, and keeps the exact command under Details. A long one in chat or Inbox also gets a short summary by AI, which the buttons never wait for. Upgrade step: none.

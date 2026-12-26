@@ -1,1 +1,0 @@
-- Settings → AI and API keys now has one list of the keys to your tools, and one **Add key** button that asks what the key is for: loading data, reading, or making changes. Each key says what it does, and never does more than that. Upgrade step: none.

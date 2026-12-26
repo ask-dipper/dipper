@@ -1,1 +1,0 @@
-- Choose Edit details… in an app’s ⋯ menu to change its name, description, icon, and color in one save. Upgrade step: none.

@@ -1,1 +1,0 @@
-- If publishing a custom app finishes but leaves its draft behind, Dipper clears the draft when an editor reopens it. Later edits are kept. Upgrade step: none.
