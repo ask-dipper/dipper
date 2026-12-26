@@ -159,6 +159,12 @@ tables, such as segment membership once a week and events every hour.
 
 ## Known limits
 
+- Update mode follows one cursor, 100 profiles per page. A bulk change to
+  an entire account can exceed the four-hour run limit. A retry starts
+  the read again. To load events independently, select just `events` and
+  `event_attributions` in `klaviyo_load` for those days. Coverage still
+  waits for profiles. A standalone caller can load `profiles` over shorter
+  windows; that does not mark the day complete in the reference consumer.
 - An event Klaviyo records long after its `datetime`, such as an import, is
   missed until its window is read again.
 - `campaign_values` covers Klaviyo's last 365 days, so a campaign older than
@@ -180,8 +186,11 @@ In `client.yaml`, under `sources.klaviyo`:
   `sources.klaviyo.load_updated_profiles: true` for a new connection to read
   every profile last updated in each window, even without a conversion.
   Event filters don't narrow this population. Choose before loading:
-  don't switch over existing data or reuse retained tables. Start with
-  empty tables and fresh load history.
+  reconnect with the same choice to resume. Before replaying pending rows
+  or reading new ones, the loader checks the choice against dlt state.
+  Loads from before this option used conversion profiles. An existing
+  dataset without recoverable state is refused. Restore the previous
+  choice or start over with no retained data.
 - `history_start`: the first day of events, profiles and flow figures, `YYYY-MM-DD`,
   in the reporting time zone.
 - `schedule.refresh`: optional; `hourly`, `daily` or `weekly`.

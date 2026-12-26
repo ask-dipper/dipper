@@ -311,7 +311,10 @@ export async function removeSource(
     removed: blockText(path, block),
     ...(declared.length === 0 ? {} : { deleted: declared.map(({ file }) => file) }),
   };
-  const stays = `${deletedText(declared)} ${STAYS}`.trim();
+  const selection = placement.preset.settings.includes("load_updated_profiles")
+    ? " Use the same load_updated_profiles choice when reconnecting to resume this history."
+    : "";
+  const stays = `${deletedText(declared)} ${STAYS}${selection}`.trim();
   if (reloaded === undefined) {
     return {
       ...base,

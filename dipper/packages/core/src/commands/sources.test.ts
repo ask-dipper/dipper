@@ -24,7 +24,7 @@ function contractOf({ sources }: Context): string {
 
 const invalid = { ok: false, error: { code: "invalid_input" } };
 
-function mockProfileTables(held: () => boolean) {
+function mockProfileTables() {
   const names = [
     "table_catalog",
     "table_schema",
@@ -51,19 +51,18 @@ function mockProfileTables(held: () => boolean) {
     const path = url instanceof Request ? url.url : url.toString();
     const reply = path.endsWith("/meta")
       ? { cubes: [{ name: "dipper_raw_look", measures: [], dimensions, segments: [] }] }
-      : { annotation, data: held() ? [row] : [] };
+      : { annotation, data: [row] };
     return Promise.resolve(Response.json(reply));
   });
 }
 
-test("Only a connector offering profile updates accepts the opt-in, and never over retained data.", async () => {
+test("Only a connector offering profile updates accepts the opt-in and source.set guards it.", async () => {
   const base = await setUp();
   const { settingsDir, clientYaml, loads } = base;
   const context = { ...base.context, cubeDrafts: settingsDir };
   await writeFile(`${settingsDir}/klaviyo.json`, "sealed", { mode: 0o600 });
   const input = { source: "klaviyo", settings: { load_updated_profiles: true } };
   const before = await clientYaml();
-  const remove: unknown = expect.stringContaining("source.data.remove");
   expect(await runCommand("source.add", input, context)).toMatchObject(invalid);
   await copyFile(await contractWithProfileUpdates(), contractOf(context));
   expect((await entry(context, "klaviyo"))?.takes).toMatchObject({
@@ -78,25 +77,17 @@ test("Only a connector offering profile updates accepts the opt-in, and never ov
     dataset: "raw_klaviyo",
   };
   loads.list.mockReset().mockResolvedValue([job]);
-  expect(await runCommand("source.add", input, base.context)).toMatchObject({ ok: false });
-  let held = true;
-  const cube = mockProfileTables(() => held);
+  const invalidMode = { source: "klaviyo", settings: { load_updated_profiles: "yes" } };
+  expect(await runCommand("source.add", invalidMode, context)).toMatchObject(invalid);
+  expect(await clientYaml()).toBe(before);
+  const advice: unknown = expect.stringContaining("same load_updated_profiles");
+  expect(await runCommand("source.add", input, context)).toMatchObject({
+    ok: true,
+    result: { next: advice },
+  });
+  expect(await clientYaml()).toContain("load_updated_profiles: true");
+  const cube = mockProfileTables();
   try {
-    for (const add of [input, { source: "klaviyo" }]) {
-      loads.list
-        .mockResolvedValueOnce([job])
-        .mockResolvedValueOnce([job])
-        .mockResolvedValueOnce([]);
-      expect(await runCommand("source.add", add, context)).toMatchObject({
-        ok: false,
-        error: { message: remove },
-      });
-      expect(await clientYaml()).toBe(before);
-    }
-    held = false;
-    expect(await runCommand("source.add", input, context)).toMatchObject({ ok: true });
-    expect(await clientYaml()).toContain("load_updated_profiles: true");
-    held = true;
     expect(
       await runCommand(
         "source.set",

@@ -17,7 +17,8 @@ first whether an upgrade needs any step.
 - New Klaviyo connections can load all profiles changed in a window,
   including consent changes without conversions. Upgrade step: none for
   existing loads. To opt in, set `sources.klaviyo.load_updated_profiles`
-  to `true` before the first load, with no retained data. See the
+  to `true` before the first load. Reconnect with the same choice to resume
+  retained data. See the
   [Klaviyo guide](packages/ingestion/docs/sources/klaviyo.md#settings).
 - Breaking: ingestion and transformations each run one Python server.
   A settings change briefly restarts the affected server. A plain Dagster

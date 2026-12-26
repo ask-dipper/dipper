@@ -53,9 +53,10 @@ details and consent, not a record of every change. Events and attribution
 stay the same. The option is `load_updated_profiles` in `source.list`. If it
 isn’t listed, upgrade Dipper Connectors first.
 
-Dipper checks for existing tables through Dagster and Cube before accepting
-the connection, even if you choose the default. Turning a source off leaves
-its tables behind. Don’t delete them unless you intend to start over.
+Turning a source off leaves its data behind. Reconnect with the same choice.
+If the choice differs, the load stops before it writes anything, even rows
+waiting from a failed run. Restore the previous choice to resume. Don’t
+delete data unless you intend to start over.
 
 ## Connect your own warehouse
 

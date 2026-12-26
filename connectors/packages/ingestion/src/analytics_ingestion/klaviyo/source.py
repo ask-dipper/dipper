@@ -234,6 +234,7 @@ def configured(*, load_updated_profiles: bool) -> windowed.WindowedSource:
         SOURCE,
         tuple(table.manifest for table in TABLES),
         partial(read, load_updated_profiles=load_updated_profiles),
+        selection=("load_updated_profiles", load_updated_profiles),
     )
 
 

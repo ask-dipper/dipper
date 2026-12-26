@@ -85,6 +85,9 @@ class WindowedSource:
     # Says why dlt failed, for a source whose errors could show a secret.
     explain: Callable[[Mapping[str, str], PipelineStepFailed], Explained] | None = None
 
+    # Optional population choice. Unmarked packages used the default (false).
+    selection: tuple[str, bool] | None = None
+
     def __post_init__(self) -> None:
         names: set[str] = set()
         for table in self.tables:
@@ -251,6 +254,35 @@ def load(
         raise source.explain(env, error) from None
 
 
+def _check_selection(opened: Pipeline, selection: tuple[str, bool]) -> None:
+    """Bind the population to dlt state, including an uncommitted package.
+
+    Never sync over pending work. With a fresh local folder restore the
+    warehouse copy before deciding whether this is the first load.
+    """
+    key, requested = selection
+    pending = opened.has_pending_data
+    if not pending:
+        opened.sync_destination()
+        if opened.first_run:
+            with opened.sql_client() as client:
+                if client.has_dataset():
+                    raise ValueError(
+                        f"{opened.pipeline_name}: cannot verify {key} for an "
+                        "existing dataset without its load state"
+                    )
+    with opened.managed_state() as state:
+        options = state.setdefault("sources", {}).setdefault("read_selection", {})
+        retained = pending or not opened.first_run
+        if retained and options.get(key, False) is not requested:
+            raise ValueError(
+                f"{opened.pipeline_name}: {key} differs from retained data. "
+                "Restore the previous setting or remove the source's data "
+                "before starting over."
+            )
+        options[key] = requested
+
+
 def _load(
     source: WindowedSource,
     env: Mapping[str, str],
@@ -263,6 +295,8 @@ def _load(
         chosen = [source.table(name).name for name in names]
         opened = pipeline(source.name, env)
         timing.opening(pending=opened.has_pending_data)
+        if source.selection is not None:
+            _check_selection(opened, source.selection)
         writes = open_writes(opened)
         timing.recovered()
         began = datetime.now(UTC)
