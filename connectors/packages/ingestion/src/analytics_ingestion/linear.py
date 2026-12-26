@@ -17,7 +17,7 @@ LOOKUP = """query($id: ID!) {
 RECOVERY = """query($id: ID!, $comment: ID!) {
   issues(filter: {id: {eq: $id}}, includeArchived: true) {
     nodes {
-      id team { id }
+      id trashed team { id }
       comments(filter: {id: {eq: $comment}}, includeArchived: true) { nodes { id } }
     }
   }
@@ -50,6 +50,7 @@ class Comments(BaseModel):
 
 class Issue(Identity):
     team: Identity
+    trashed: bool | None = None
     comments: Comments | None = None
 
 
@@ -122,7 +123,7 @@ class Linear:
     def unavailable(self, nodes: list[Issue], expected: str) -> bool:
         if nodes and (len(nodes) != 1 or nodes[0].id != expected):
             raise RuntimeError(ERROR)
-        if nodes and nodes[0].team.id == self.team:
+        if nodes and nodes[0].team.id == self.team and not nodes[0].trashed:
             return False
         # A moved or deleted issue must not send a recovery to a different
         # team or strand unrelated jobs. Never treat lost team access as removal.
@@ -130,7 +131,7 @@ class Linear:
         if not team or team.id != self.team:
             raise RuntimeError(ERROR)
         logging.getLogger(__name__).warning(
-            "Skipping recovery: issue no longer visible in the configured Linear team"
+            "Skipping delivery: issue moved, missing or in the trash"
         )
         return True
 
@@ -142,12 +143,10 @@ class Linear:
         if result.issues is None:
             raise RuntimeError(ERROR)
         nodes = result.issues.nodes
-        if incident.comment_id and self.unavailable(nodes, incident.issue_id):
-            return True
         if not nodes and not incident.comment_id:
             return False
-        if len(nodes) != 1:
-            raise RuntimeError(ERROR)
+        if self.unavailable(nodes, incident.issue_id):
+            return True
         issue = self.verify(nodes[0], incident.issue_id)
         if not incident.comment_id:
             return True

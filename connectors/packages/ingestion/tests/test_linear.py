@@ -50,7 +50,26 @@ def test_open_then_replay_only_looks_up_the_issue(post: Mock) -> None:
     }
 
 
-@pytest.mark.parametrize("lookup", [found(), found({**ISSUE, "team": {"id": "other"}})])
+def test_open_replay_after_move_checks_access_without_mutating(post: Mock) -> None:
+    post.side_effect = [
+        found({**ISSUE, "team": {"id": "other"}}),
+        response({"data": {"team": {"id": TEAM}}}),
+    ]
+    DESTINATION.send(OPEN)
+    assert post.call_count == 2
+    assert all(
+        "mutation" not in call.kwargs["json"]["query"] for call in post.call_args_list
+    )
+
+
+@pytest.mark.parametrize(
+    "lookup",
+    [
+        found(),
+        found({**ISSUE, "team": {"id": "other"}}),
+        found({**ISSUE, "trashed": True, "comments": {"nodes": []}}),
+    ],
+)
 def test_unavailable_issue_requires_team_access(post: Mock, lookup: Mock) -> None:
     post.side_effect = [lookup, response({"data": {"team": {"id": TEAM}}})]
     DESTINATION.send(RECOVER)

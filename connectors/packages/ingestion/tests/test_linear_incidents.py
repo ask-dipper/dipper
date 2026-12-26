@@ -282,6 +282,45 @@ def test_missing_parent_link_and_late_retry_decision(
         assert len(h.sent) == 1
 
 
+@pytest.mark.parametrize("tags", [{WILL_RETRY_TAG: "true"}, {}])
+def test_abandoned_retry_and_late_child(
+    monkeypatch: pytest.MonkeyPatch, tags: dict[str, str]
+) -> None:
+    with dg.instance_for_test() as instance:
+        h = History(instance)
+        h.tick()
+        parent = h.start(tags=tags)
+        h.finish(parent)
+        monkeypatch.setattr(dg.DagsterInstance, "run_retries_enabled", True)
+        monkeypatch.setattr(linear_incidents, "RETRY_GRACE", -10)
+        h.tick()
+        assert (
+            h.cursor and not linear_incidents.Cursor.model_validate_json(h.cursor).held
+        )
+        child = h.start(tags={RETRY_NUMBER_TAG: "1"}, parent=parent)
+        h.finish(child)
+        instance.add_run_tags(parent.run_id, {AUTO_RETRY_RUN_ID_TAG: child.run_id})
+        h.tick()
+        assert not h.sent
+        h.finish(h.start())
+        h.tick()
+        assert len(h.sent) == 1
+
+
+@pytest.mark.parametrize("success", [False, True])
+def test_first_terminal_decides_before_tick(success: bool) -> None:
+    with dg.instance_for_test() as instance:
+        h = History(instance)
+        h.tick()
+        h.finish(h.start())
+        run = h.start()
+        h.finish(run, ok=success)
+        h.finish(run, ok=not success)
+        h.finish(h.start())
+        h.tick()
+        assert len(h.sent) == (0 if success else 1)
+
+
 def test_pending_retry_then_final_child_and_aborted_retry() -> None:
     with dg.instance_for_test() as instance:
         h = History(instance)

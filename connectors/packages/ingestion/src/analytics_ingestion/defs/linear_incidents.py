@@ -1,6 +1,8 @@
 """One cursor for both status streams, checkpointed after at most one delivery."""
 
+import logging
 import os
+import time
 from collections.abc import Callable, Mapping
 from hashlib import sha256
 from typing import Literal
@@ -22,6 +24,7 @@ from analytics_ingestion.linear import Incident, Linear, read_key
 
 STATUSES = (dg.DagsterEventType.RUN_SUCCESS, dg.DagsterEventType.RUN_FAILURE)
 PAGE = 50
+RETRY_GRACE = 24 * 60 * 60
 Kind = Literal["load", "build"]
 
 
@@ -38,14 +41,14 @@ class Cursor(BaseModel):
     jobs: dict[str, Streak] = Field(default_factory=dict)
     held: dict[str, int] = Field(default_factory=dict)
 
-    def observe(self, run: dg.DagsterRun, kind: Kind) -> Incident | None:
+    def observe(self, run: dg.DagsterRun, kind: Kind, success: bool) -> Incident | None:
         job = f"{kind}:{run.job_name}"
         state = self.jobs.setdefault(job, Streak())
         if state.last_run == run.run_id:
             return None
         state.last_run = run.run_id
         # Only failures matter while healthy, only successes while open.
-        if run.is_success != bool(state.issue):
+        if success != bool(state.issue):
             state.once = False
             return None
         if not state.once:
@@ -98,34 +101,62 @@ def page(instance: dg.DagsterInstance, after: int, end: int) -> list[dg.EventLog
     return sorted(records, key=lambda item: item.storage_id)[:PAGE]
 
 
-def retry_state(
-    instance: dg.DagsterInstance, run: dg.DagsterRun
-) -> Literal["wait", "skip", "count"]:
-    if not run.is_finished:
-        return "wait"
-    if run.is_success:
-        return "count"
+def retry_child(instance: dg.DagsterInstance, run: dg.DagsterRun) -> str | None:
     if AUTO_RETRY_RUN_ID_TAG in run.tags:
-        return "skip"
+        return run.tags[AUTO_RETRY_RUN_ID_TAG]
     # A crash between creating a retry and tagging its parent leaves only the
     # child link. Manual re-executions do not carry a retry number.
     group = instance.get_run_group(run.run_id)
-    if group and any(
-        child.parent_run_id == run.run_id and RETRY_NUMBER_TAG in child.tags
-        for child in group[1]
-    ):
-        return "skip"
+    for child in group[1] if group else ():
+        if child.parent_run_id == run.run_id and RETRY_NUMBER_TAG in child.tags:
+            return child.run_id
+    return None
+
+
+def timely(instance: dg.DagsterInstance, child: str, failed_at: float) -> bool:
+    # Base the cutoff on stored times so even a catch-up or replay after a
+    # late retry sees the same logical outcome.
+    record = instance.get_run_record_by_id(child)
+    return (
+        record is not None
+        and record.create_timestamp.timestamp() <= failed_at + RETRY_GRACE
+    )
+
+
+def retry_state(
+    instance: dg.DagsterInstance, run: dg.DagsterRun, event: dg.EventLogRecord
+) -> Literal["wait", "skip", "count"]:
+    if event.event_type == dg.DagsterEventType.RUN_SUCCESS:
+        return "count"
+    if child := retry_child(instance, run):
+        return "skip" if timely(instance, child, event.timestamp) else "count"
     decision = run.tags.get(WILL_RETRY_TAG)
-    if decision is None:
-        return "wait" if instance.run_retries_enabled else "count"
-    # The daemon can still give up and change true to false before launch.
-    return "count" if decision == "false" else "wait"
+    if decision == "false" or (decision is None and not instance.run_retries_enabled):
+        return "count"
+    if time.time() < event.timestamp + RETRY_GRACE:
+        return "wait"
+    logging.getLogger(__name__).warning(
+        "Counting a failed run after the automatic retry deadline"
+    )
+    return "count"
 
 
 def eligible(instance: dg.DagsterInstance, run: dg.DagsterRun, baseline: int) -> bool:
     root = run.root_run_id if RETRY_NUMBER_TAG in run.tags else None
     first = instance.get_run_record_by_id(root or run.run_id)
-    return first is not None and first.storage_id > baseline
+    if first is None or first.storage_id <= baseline:
+        return False
+    if root and run.parent_run_id:
+        parent = instance.get_records_for_run(
+            run.parent_run_id, of_type=set(STATUSES), limit=1
+        )
+        if (
+            not parent.records
+            or parent.records[0].event_type != dg.DagsterEventType.RUN_FAILURE
+        ):
+            return False
+        return timely(instance, run.run_id, parent.records[0].timestamp)
+    return True
 
 
 def first_terminal(instance: dg.DagsterInstance, event: dg.EventLogRecord) -> bool:
@@ -153,14 +184,14 @@ def process(
         instance, event
     ):
         return None
-    state = retry_state(instance, run)
+    state = retry_state(instance, run, event)
     if state == "wait":
         cursor.held[job] = event.storage_id - 1
         return "wait"
-    if state == "count" and run.is_success == (
-        event.event_type == dg.DagsterEventType.RUN_SUCCESS
-    ):
-        return cursor.observe(run, kind)
+    if state == "count":
+        return cursor.observe(
+            run, kind, event.event_type == dg.DagsterEventType.RUN_SUCCESS
+        )
     return None
 
 

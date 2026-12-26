@@ -340,8 +340,9 @@ Set `alerts.linear.team_id` to that team's lowercase UUID to enable
   by job name in completion event order. Includes windowed refreshes.
   Excludes single partitions, backfills, audits, repairs, cancellations and
   checks. A daemon retry replaces its parent. Manual reruns count separately.
-  An unresolved retry decision holds only that job until Dagster records
-  the child or decides not to retry.
+  The first terminal event decides a run's result. An unresolved retry
+  holds only that job for up to 24 hours from the failure. After that, the
+  original failure counts and a retry created after the deadline is ignored.
 - The first tick and a change of team start fresh, ignoring runs already
   created. Existing issues stay with the previous team. With the same team
   and saved cursor, even after disabling and re-enabling, the sensor catches
@@ -350,7 +351,8 @@ Set `alerts.linear.team_id` to that team's lowercase UUID to enable
   retained run records and a shared ordered event index. A reset cursor
   loses open issue tracking.
 - A failed lookup or delivery fails the tick without advancing. Check the
-  key and team access. If an issue disappears from a team that is still
-  readable, the sensor logs a warning and skips the recovery. Retries check
+  key and team access. If the team is still readable but an issue has
+  moved, gone to the trash or disappeared before recovery, the sensor logs
+  a warning and skips delivery. Retries check
   the same issue and comment IDs before creating anything. This relies on
   Linear enforcing those IDs, not an atomic transaction with Dagster.
