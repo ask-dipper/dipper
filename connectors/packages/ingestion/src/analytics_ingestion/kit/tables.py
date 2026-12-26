@@ -31,6 +31,8 @@ class Table:
     prunes: str | None = None
     # Refuse complete deletion independently for each value of this key.
     prune_scope: str | None = None
+    # A retained snapshot replaces this window-end stamp even on an empty retry.
+    snapshot_field: str | None = None
 
     def __post_init__(self) -> None:
         if self.prunes is not None and self.windowed:

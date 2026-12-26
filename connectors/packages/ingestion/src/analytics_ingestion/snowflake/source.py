@@ -47,7 +47,7 @@ def source(
 
     def read(env: Mapping[str, str], start: datetime, end: datetime) -> DltSource:
         opened = database(env, name, connection)
-        return sql.read_tables(opened, tables, (start, end), time_zone)
+        return sql.read_tables(opened, (start, end), time_zone)
 
     label = f"{SOURCE}.{name}"
     manifest = sql.manifest(label, tables, relation)
@@ -58,7 +58,7 @@ def database(
     env: Mapping[str, str], name: str, connection: SnowflakeConnection
 ) -> sql.Database:
     engine = connect(env, name, connection)
-    return sql.Database(engine, connection.schema, generic_type)
+    return sql.Database(engine, connection.schema, generic_type, connection.tables)
 
 
 def connect(

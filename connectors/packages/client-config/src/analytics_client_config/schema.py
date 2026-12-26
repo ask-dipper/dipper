@@ -209,6 +209,7 @@ TABLE_SCHEMA: Schema = {
         ),
         "primary_key": {
             "type": "array",
+            "uniqueItems": True,
             "minItems": 1,
             "items": {"type": "string", "pattern": COLUMN_PATTERN},
             "description": "The columns that name a row; windowed rows merge on them.",
@@ -218,6 +219,27 @@ TABLE_SCHEMA: Schema = {
             "description": "Read every key of a windowed table to remove rows "
             "deleted at the source (default true). Turn it off for a table too "
             "large to list in full; deleted rows then stay in raw.",
+        },
+        "columns": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": True,
+            "items": {"type": "string", "pattern": COLUMN_PATTERN},
+            "description": "Snapshot only: load just these top-level column names. "
+            "Omit for all.",
+        },
+        "row_filter": {
+            **object_schema(
+                {
+                    "column": text_schema(COLUMN_PATTERN, "A top-level text column."),
+                    "equals": text_schema(r"\S", "The exact text to match, not SQL."),
+                },
+                ("column", "equals"),
+                empty=False,
+            ),
+            "description": "Snapshot only: {column, equals} keeps rows matching "
+            "one text value. The column need not be in columns. "
+            "Use non-secret text: settings are committed.",
         },
         "keep_history": {
             "type": "boolean",
@@ -230,7 +252,13 @@ TABLE_SCHEMA: Schema = {
         "primary_key": ["window_column"],
         "prune_deletes": ["window_column"],
     },
-    "not": {"type": "object", "required": ["window_column", "keep_history"]},
+    "not": {
+        "type": "object",
+        "required": ["window_column"],
+        "anyOf": [
+            {"required": [key]} for key in ("keep_history", "columns", "row_filter")
+        ],
+    },
 }
 
 TABLES_SCHEMA: Schema = {

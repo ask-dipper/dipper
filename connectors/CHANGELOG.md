@@ -33,6 +33,9 @@ first whether an upgrade needs any step.
   to the average queue wait and five seconds to the average retry wait.
   No upgrade step.
 
+- BigQuery and Snowflake snapshots can [select columns and match a text
+  value](packages/ingestion/docs/sql-keys.md#select-a-snapshot) at the source.
+  Key checks follow the listed filter. Upgrade step: none.
 - Squarespace history loads finish several times sooner: one run now takes 90 days
   instead of 7. An unscheduled load can also catch up after 90 days instead of 7.
 

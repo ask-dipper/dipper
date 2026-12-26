@@ -8,7 +8,7 @@ import { runCommand } from "../registry.ts";
 import { git } from "../repo/git.ts";
 import { runsWith } from "../test/active-runs.ts";
 import { fakeCube } from "../test/fake-cube.ts";
-import { contractWithSheets, setUp } from "../test/sources.ts";
+import { contractWithSelection, contractWithSheets, setUp } from "../test/sources.ts";
 import { contextIn, logOf } from "../test/client-repo.ts";
 
 const COLUMNS = [
@@ -284,6 +284,50 @@ test("source.table.set changes one table, and guards how its rows are kept.", as
   expect(await runCommand("source.table.set", { ...input, table: "none" }, context)).toMatchObject(
     refusal("It lists orders, refunds", "not_found"),
   );
+});
+
+test("Snapshot selection needs contract support and an empty table, including to clear it.", async () => {
+  const { context, clientYaml } = await setup();
+  if (context.sources === undefined) {
+    throw new Error("Missing fixture contract");
+  }
+  const at = { ...VENDOR, table: "orders" };
+  const settings = { columns: ["id"], row_filter: { column: "kind", equals: "yes" } };
+  const set = async (changes: object) =>
+    runCommand("source.table.set", { ...at, settings: changes }, context);
+  expect(await set(settings)).toMatchObject(refusal("columns"));
+  await copyFile(await contractWithSelection(), context.sources.contract);
+  holds();
+  expect(await set(settings)).toMatchObject({ ok: true });
+  const saved = await clientYaml();
+  expect(saved).toContain('equals: "yes"');
+  holds();
+  expect(await set({ row_filter: { column: "kind", equals: "12:30" } })).toMatchObject({
+    ok: true,
+  });
+  const changed = await clientYaml();
+  expect(changed).toContain('equals: "12:30"');
+  for (const name of ["columns", "row_filter"]) {
+    holds("orders");
+    expect(await set({ [name]: null })).toMatchObject(refusal("which data", "conflict"));
+  }
+  expect(await clientYaml()).toBe(changed);
+});
+
+test("A developer can add a selected snapshot without loading the filter column.", async () => {
+  const { context, clientYaml } = await setup();
+  if (context.sources === undefined) {
+    throw new Error("Missing fixture contract");
+  }
+  await copyFile(await contractWithSelection(), context.sources.contract);
+  holds("orders");
+  const settings = { columns: ["id"], row_filter: { column: "kind", equals: "12:30" } };
+  expect(
+    await runCommand("source.table.add", { ...VENDOR, table: "items", settings }, context),
+  ).toMatchObject({ ok: true });
+  const yaml = await clientYaml();
+  expect(yaml).toContain("column: kind");
+  expect(yaml).toContain('equals: "12:30"');
 });
 
 test("A tab stays the tab it was added as.", async () => {

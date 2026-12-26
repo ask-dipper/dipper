@@ -48,6 +48,7 @@ from analytics_client_config.sources import (
     SourceRegistry,
 )
 from analytics_client_config.tables import (
+    SqlFilter,
     SqlSnapshot,
     SqlTable,
     SqlWindowedTable,
@@ -266,6 +267,7 @@ __all__ = [
     "SourceDeclaration",
     "SourceRegistry",
     "Sources",
+    "SqlFilter",
     "SqlSnapshot",
     "SqlTable",
     "SqlWindowedTable",

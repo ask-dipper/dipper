@@ -12,11 +12,21 @@ _COLUMN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
 @dataclass(frozen=True)
+class SqlFilter:
+    """A single equality, never a SQL expression."""
+
+    column: str
+    equals: str
+
+
+@dataclass(frozen=True)
 class SqlSnapshot:
     """Read every row, replacing the last read or keeping each read."""
 
     keep_history: bool = False
     schedule: Refresh | None = None
+    columns: tuple[str, ...] | None = None
+    row_filter: SqlFilter | None = None
 
 
 @dataclass(frozen=True)
@@ -49,11 +59,18 @@ def sql_table(reader: Reader, rules: Rules | None = None) -> SqlTable:
     """Parse the load settings before deciding which audits can be timed."""
     schedule = ("schedule",) if rules is not None else ()
     window = ("window_column", "primary_key", "prune_deletes")
-    reader.only(*window, "keep_history", *schedule)
-    if reader.has("keep_history") or not any(reader.has(key) for key in window):
-        reader.only("keep_history", *schedule)
+    snapshot = ("keep_history", "columns", "row_filter")
+    reader.only(*window, *snapshot, *schedule)
+    if any(reader.has(key) for key in snapshot) or not any(
+        reader.has(key) for key in window
+    ):
+        reader.only(*snapshot, *schedule)
         table: SqlTable = SqlSnapshot(
-            keep_history=reader.boolean("keep_history", False)
+            keep_history=reader.boolean("keep_history", False),
+            columns=_columns(reader, "columns") if reader.has("columns") else None,
+            row_filter=_filter(reader.child("row_filter"))
+            if reader.has("row_filter")
+            else None,
         )
     else:
         table = _windowed_table(reader)
@@ -62,16 +79,27 @@ def sql_table(reader: Reader, rules: Rules | None = None) -> SqlTable:
     return replace(table, schedule=_table_rules(table, rules).schedule(reader))
 
 
-def _windowed_table(reader: Reader) -> SqlWindowedTable:
-    window_column = reader.text("window_column", _COLUMN)
-    value = reader.raw("primary_key")
+def _filter(reader: Reader) -> SqlFilter:
+    reader.only("column", "equals")
+    return SqlFilter(reader.text("column", _COLUMN), reader.text("equals"))
+
+
+def _columns(reader: Reader, key: str) -> tuple[str, ...]:
+    value = reader.raw(key)
     if not isinstance(value, list) or not value:
-        raise reader.error("must be a nonempty list of column names", "primary_key")
+        raise reader.error("must be a nonempty list of column names", key)
     columns = cast(list[object], value)
     if not all(isinstance(c, str) and _COLUMN.fullmatch(c) for c in columns):
-        raise reader.error(f"columns must match {_COLUMN.pattern}", "primary_key")
+        raise reader.error(f"columns must match {_COLUMN.pattern}", key)
+    names = tuple(cast(list[str], columns))
+    if len(set(names)) != len(names):
+        raise reader.error("names a column twice", key)
+    return names
+
+
+def _windowed_table(reader: Reader) -> SqlWindowedTable:
     return SqlWindowedTable(
-        window_column,
-        tuple(cast(list[str], columns)),
+        reader.text("window_column", _COLUMN),
+        _columns(reader, "primary_key"),
         prune_deletes=reader.boolean("prune_deletes", True),
     )

@@ -32,11 +32,11 @@ from dlt.sources.sql_database import sql_database, sql_table
 from dlt.sources.sql_database.schema_types import SelectAny, TypeEngineAny
 
 from analytics_ingestion.kit import windowed
+from analytics_ingestion.kit.sql_selection import SNAPSHOT_AT, project, selection
 
 type TypeAdapter = Callable[[TypeEngineAny], TypeEngineAny]
 
 CHUNK_SIZE = 1000
-SNAPSHOT_AT = "_snapshot_at"
 # The snapshot that lists every key of a windowed table.
 KEYS_SUFFIX = "_keys"
 # The hint on a key listing that names the table whose keys it lists, so a
@@ -57,6 +57,7 @@ class Database:
     engine: sa.Engine
     schema: str
     type_adapter: TypeAdapter
+    tables: Mapping[str, SqlTable]
 
 
 def manifest(
@@ -85,7 +86,11 @@ def _manifest_tables(
             if spec.keep_history
             else f"Every row of {relation}.{name}, replaced in full by each read."
         )
-        return (windowed.Table(name, (), None, about),)
+        selected = spec.columns is not None or spec.row_filter is not None
+        if selected:
+            about = about.replace("Every row", "Selected data")
+        stamp = SNAPSHOT_AT if selected and spec.keep_history else None
+        return (windowed.Table(name, (), None, about, snapshot_field=stamp),)
 
     keys = ", ".join(spec.primary_key)
     deletes = (
@@ -111,19 +116,28 @@ def _manifest_tables(
     return (table, listed)
 
 
-def _required_keys(table: sa.Table, spec: SqlTable) -> sa.Table:
+def _required_keys(table: sa.Table, spec: SqlWindowedTable) -> sa.Table:
     """Match dlt's primary key hint before it compares the frozen schema."""
-    if isinstance(spec, SqlSnapshot):
-        return table
     for key in spec.primary_key:
         if key in table.c:
             table.c[key].nullable = False
     return table
 
 
+def _prepare(
+    table: sa.Table, spec: SqlTable, predicates: dict[str, sa.ColumnElement[bool]]
+) -> sa.Table:
+    if isinstance(spec, SqlSnapshot):
+        predicate = selection(table, spec)
+        if predicate is not None:
+            predicates[table.name] = predicate
+        project(table, spec)
+        return table
+    return _required_keys(table, spec)
+
+
 def read_tables(
     database: Database,
-    tables: Mapping[str, SqlTable],
     window: tuple[datetime, datetime],
     time_zone: str,
 ) -> DltSource:
@@ -137,10 +151,17 @@ def read_tables(
         database.type_adapter,
     )
 
+    tables = database.tables
+    predicates: dict[str, sa.ColumnElement[bool]] = {}
+
     def adapt(query: SelectAny, table: sa.Table) -> SelectAny:
         spec = tables[table.name]
         if isinstance(spec, SqlSnapshot):
-            return query
+            return (
+                query
+                if spec.row_filter is None
+                else query.where(predicates[table.name])
+            )
         column = spec.window_column
         if column not in table.c:
             raise ValueError(f"{schema}.{table.name} has no column {column}")
@@ -156,7 +177,9 @@ def read_tables(
         # dlt's own default warns that this setting is deprecated.
         detect_precision_hints=None,
         defer_table_reflect=True,
-        table_adapter_callback=lambda table: _required_keys(table, tables[table.name]),
+        table_adapter_callback=lambda table: _prepare(
+            table, tables[table.name], predicates
+        ),
         query_adapter_callback=adapt,
         type_adapter_callback=type_adapter,
     )

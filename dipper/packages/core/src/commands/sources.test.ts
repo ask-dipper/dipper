@@ -7,7 +7,7 @@ import type { Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
 import { SourceList } from "../sources/schemas.ts";
 import { answer } from "../test/result.ts";
-import { contractWithSheets, KEY, setUp } from "../test/sources.ts";
+import { contractWithSelection, contractWithSheets, KEY, setUp } from "../test/sources.ts";
 
 /** The source's entry in source.list. */
 async function entry(context: Context, source: string) {
@@ -109,6 +109,17 @@ test("Neither source.add nor a first schedule takes a start, which no schedule h
   const input = { source: "klaviyo", cadence: "daily", start: "2026-01-01T00:00:00Z" };
   expect(await runCommand("source.add", input, context)).toMatchObject(invalid);
   expect(await clientYaml()).toBe(before);
+});
+
+test("source.add keeps a snapshot filter as text for the Connectors YAML reader.", async () => {
+  const { context, settingsDir, clientYaml } = await setUp();
+  await copyFile(await contractWithSelection(), contractOf(context));
+  await writeFile(`${settingsDir}/bigquery_vendor.json`, "sealed", { mode: 0o600 });
+  const { loads: _loads, ...offline } = context;
+  const tables = { slots: { columns: ["id"], row_filter: { column: "slot", equals: "12:30" } } };
+  const input = { ...VENDOR, settings: { ...VENDOR.settings, tables } };
+  expect(await runCommand("source.add", input, offline)).toMatchObject({ ok: true });
+  expect(await clientYaml()).toContain('equals: "12:30"');
 });
 
 test("source.add takes the table settings its description gives as an example.", async () => {

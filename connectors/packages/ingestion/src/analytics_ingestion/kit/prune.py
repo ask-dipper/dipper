@@ -128,6 +128,30 @@ def _delete(
     _ = client.execute_sql(f"delete from {at.root} where {predicate}", began)
 
 
+def replace_empty_snapshot(
+    pipeline: Pipeline, table: Table, end: datetime, load_ids: Sequence[str]
+) -> None:
+    """An empty read supplies no merge key to dlt's delete-insert. Remove
+    only the prior copy at this exact stamp after the new read succeeded."""
+    field = table.snapshot_field
+    if field is None or not _loaded(pipeline, table.name):
+        return
+    named = pipeline.default_schema.naming.normalize_identifier
+    with pipeline.sql_client() as client:
+        relation = client.make_qualified_table_name(named(table.name))
+        stamp = client.escape_column_name(named(field))
+        if not _exists(client, relation):
+            return
+        # dlt omits empty tables from counts. A missing trace also omits
+        # counts, so never delete rows written by this run.
+        where = f"{stamp} = %s"
+        if load_ids:
+            loaded = client.escape_column_name("_dlt_load_id")
+            params = ", ".join("%s" for _ in load_ids)
+            where += f" and {loaded} not in ({params})"
+        _ = client.execute_sql(f"delete from {relation} where {where}", end, *load_ids)
+
+
 def prune(pipeline: Pipeline, listing: Listing, began: datetime) -> None:
     """Remove children and parents absent from a full ID list, keeping new edits.
 

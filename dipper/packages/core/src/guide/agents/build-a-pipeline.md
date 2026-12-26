@@ -76,7 +76,17 @@ How to work:
    For a table a person names, such as a Google Sheets tab or a BigQuery table, ask which
    connection. `source.table.options` lists what the connection could load, with each option's
    settings, such as a spreadsheet's tabs with their IDs: never guess an ID. `source.table.add`
-   adds a table to a connection that is on, with those settings. A BigQuery or Snowflake table
+   adds a table to a connection that is on, with those settings.
+   For a BigQuery or Snowflake snapshot, ask which fields and rows the person needs before
+   loading anything. When `source.list` shows both in `tableTakes`, an example for
+   `source.add` under the table name, or for `source.table.add` or `source.table.set`
+   in settings, is `{columns: ["id", "price"], row_filter: {column: "kind", equals: "stock"}}`.
+   Either is optional. Without columns all fields load, including the filter field. Use
+   top-level names, no SQL, and only non-secret text: settings go into Git. These choices
+   work with `keep_history`, never with a window, and change only before loading. If the
+   contract lacks them, ask for a Connectors upgrade rather than loading more data.
+   Key checks use the listed filter and cannot establish uniqueness outside it.
+   A BigQuery or Snowflake table
    with a `window_column` merges rows on its `primary_key`, so before its first load ask what
    one row represents and offer `source.table.key.check`, which counts rows that share a key
    over a few days. The source bills the read. `source.table.data.remove`
