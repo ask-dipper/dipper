@@ -21,7 +21,8 @@ import {
   type Choices,
 } from "./layout.ts";
 import type { Machine } from "./machine.ts";
-import { makePasswords, makeSourceKey } from "./secrets.ts";
+import { offsiteScript, offsiteUnit } from "./offsite.ts";
+import { keepCopyTo, makePasswords, makeSourceKey } from "./secrets.ts";
 
 const ORIGIN = "https://github.com/ask-dipper/dipper.git";
 const CLIENT_TOOLS = "docker git node pnpm uv jq lsof curl python3 flock";
@@ -41,7 +42,11 @@ async function missing(machine: Machine, asked: Asked): Promise<readonly string[
       () => undefined,
       () => `${tool} isn't installed${where.length === 0 ? "" : ` in ${PATH}`}.`,
     );
-  const own = asked.url === undefined ? `${ROOT_TOOLS} tailscale` : ROOT_TOOLS;
+  const own = [
+    ROOT_TOOLS,
+    ...(asked.url === undefined ? ["tailscale"] : []),
+    ...(asked.copyTo === undefined ? [] : ["restic"]),
+  ].join(" ");
   const found = await Promise.all([
     ...CLIENT_TOOLS.split(" ").map(async (tool) => look(tool, [`PATH=${PATH}`])),
     ...own.split(" ").map(async (tool) => look(tool, [])),
@@ -297,6 +302,13 @@ async function writeFiles(
   }
 }
 
+/** Makes each backup end with a copy off this machine. */
+async function copyOffsite(machine: Machine, client: string): Promise<void> {
+  await machine.write(placesOf(client).offsite, offsiteScript(client), 0o700);
+  const dropIn = `/etc/systemd/system/${client}-backup.service.d/offsite.conf`;
+  await machine.write(dropIn, offsiteUnit(client), 0o644);
+}
+
 /** Turns on the services that start with the machine, and lets the web app reach the sandbox. */
 async function turnOn(machine: Machine, client: string, account: Account): Promise<void> {
   const { home, webService } = placesOf(client);
@@ -349,13 +361,19 @@ ${client} is running at ${url}. What is left:
          : `\n  2. Point your proxy or tunnel for ${url} at http://127.0.0.1:${String(portsAt(offset).web)}.`
      }
   ${tailscale ? "2" : "3"}. Sign in, and add an AI key in Settings and the sources in chat.
-  ${tailscale ? "3" : "4"}. Copy backups off this machine. Setup backs up chats, accounts and Dipper's data each night to\n     ${placesOf(client).home}/.dipper/backups/daily, and leaves out the lake,\n     the client's repo and its passwords.`;
+  ${tailscale ? "3" : "4"}. Without --copy-to, the nightly backup stays on this machine and leaves out the lake,\n     the client's repo and its passwords. Run setup again with it to send a copy elsewhere.`;
+
+/** The lines of the private files this run was given. */
+export interface Secrets {
+  readonly signIn?: readonly string[] | undefined;
+  readonly copyTo?: readonly string[] | undefined;
+}
 
 /** Sets the client up, or with --dry-run says what it would do. */
 export async function setUp(
   machine: Machine,
   asked: Asked,
-  signIn: readonly string[] | undefined,
+  { signIn, copyTo }: Secrets,
   { commit, admins }: Context,
 ): Promise<void> {
   const gaps = await missing(machine, asked);
@@ -394,14 +412,15 @@ export async function setUp(
   step("Credentials");
   await makePasswords(machine, choices, signIn);
   await makeSourceKey(machine, client, account);
+  const copied = await keepCopyTo(machine, client, copyTo);
   step("Services");
   await writeFiles(machine, choices, { account, admins });
+  if (copied) {
+    await copyOffsite(machine, client);
+  }
   await turnOn(machine, client, account);
   step(`First start, which takes several minutes (journalctl -fu ${client}-restart)`);
   await start(machine, choices);
-  step("The browser that takes screenshots");
-  const core = `${placesOf(client).home}/.dipper/releases/${pins.dipper}/dipper/packages/core`;
-  await account.run(core, "node_modules/.bin/playwright install chromium-headless-shell");
   step("Checking that everything works");
   await runDoctor(account, client);
   machine.say(next(choices));

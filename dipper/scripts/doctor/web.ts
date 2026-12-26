@@ -2,6 +2,7 @@
 // a client are still to do. It reads the settings the running app was started with, since the files
 // they came from can have changed since, and prints none of a secret's.
 import { readFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import Type, { type TSchema } from "typebox";
 import { Value } from "typebox/value";
@@ -100,6 +101,21 @@ async function codeRuns(run: Run, settings: Settings): Promise<Finding> {
   );
 }
 
+/** Starts and closes the browser this release draws screenshots and PDFs with. */
+async function browser(run: Run, settings: Settings): Promise<Finding> {
+  // client:restart gives the release's folder and its sandbox image the same version.
+  const version = settings.get("DIPPER_SANDBOX_IMAGE")?.split(":").at(-1) ?? "";
+  const release = join(homedir(), ".dipper/releases", version, "dipper");
+  const start = "require(process.argv[1]).chromium.launch().then((browser) => browser.close())";
+  return run("node", "-e", start, join(release, "packages/core/node_modules/playwright")).then(
+    () => ok("Screenshots and PDFs work."),
+    () =>
+      problem(
+        `Screenshots and PDFs fail: their browser doesn't start. In ${release}, run pnpm --filter @dipper/core exec playwright install chromium-headless-shell. If it still fails, run sudo pnpm --filter @dipper/core exec playwright install-deps chromium-headless-shell.`,
+      ),
+  );
+}
+
 /** What is well with the web app, and what is still to do for the people who use it. */
 export async function webFindings(
   run: Run,
@@ -121,7 +137,8 @@ export async function webFindings(
   const checks = [chat(run, url)];
   // A web app that is no service is one person's own, on this machine alone.
   if (settings.size > 0) {
-    checks.push(signIn(run, url), address(run, url, settings), codeRuns(run, settings));
+    checks.push(signIn(run, url), address(run, url, settings));
+    checks.push(codeRuns(run, settings), browser(run, settings));
   }
   const unread = () => problem(`The web app at ${url} gave an answer the doctor can't read.`);
   return [

@@ -56,25 +56,27 @@ function prepare(): { status: number | null; ran: string[] } {
 beforeEach(() => {
   work = mkdtempSync(join(tmpdir(), "dipper-prepare-"));
   release = join(work, "release");
-  // Getting the library fails, as it does without a network.
-  script(join(work, "bin/pnpm"), `echo "$*" >> "${work}/ran"; [ "$1" != setup:native ]`);
+  // Getting the library or the browser fails, as it does without a network.
+  const line = `echo "$*" >> "${work}/ran"; [ "$*" != setup:native ] && [ "$*" != "${BROWSER}" ]`;
+  script(join(work, "bin/pnpm"), line);
 });
 afterEach(() => {
   rmSync(work, { recursive: true, force: true });
 });
 
 const INSTALL = "install --frozen-lockfile";
+const BROWSER = "--filter @dipper/core exec playwright install chromium-headless-shell";
 const BUILD = "--filter @dipper/ui build";
 
 test("a restart tries again for the native library without building the web app again", () => {
   checkout(CARGO, DOWNLOAD);
-  expect(prepare()).toEqual({ status: 0, ran: [INSTALL, "setup:native", BUILD] });
-  expect(prepare()).toEqual({ status: 0, ran: [INSTALL, "setup:native"] });
+  expect(prepare()).toEqual({ status: 0, ran: [INSTALL, "setup:native", BROWSER, BUILD] });
+  expect(prepare()).toEqual({ status: 0, ran: [INSTALL, "setup:native", BROWSER] });
 });
 
 test("an older release builds the library once, and only where Rust is installed", () => {
   checkout(CARGO);
   script(join(work, "bin/cargo"), "exit 0");
-  expect(prepare()).toEqual({ status: 0, ran: [INSTALL, "setup:native", BUILD] });
-  expect(prepare()).toEqual({ status: 0, ran: [INSTALL] });
+  expect(prepare()).toEqual({ status: 0, ran: [INSTALL, BROWSER, "setup:native", BUILD] });
+  expect(prepare()).toEqual({ status: 0, ran: [INSTALL, BROWSER] });
 });

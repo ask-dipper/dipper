@@ -68,7 +68,7 @@ export const CREDENTIALS = "/etc/credstore.encrypted";
 const UNITS = "/etc/systemd/system";
 const PATH = "/usr/local/bin:/usr/bin:/bin";
 
-export type Secret = "catalog" | "reader" | "dagster" | "source-key" | "web";
+export type Secret = "catalog" | "reader" | "dagster" | "source-key" | "web" | "offsite";
 
 /** The client's paths and names, which every step and file below shares. */
 export interface Places {
@@ -89,6 +89,8 @@ export interface Places {
   readonly updateService: string;
   /** Names the versions whose upgrade steps a person says they did. */
   readonly reviewed: string;
+  /** The script that copies the client off this machine. */
+  readonly offsite: string;
 }
 
 export function placesOf(client: string): Places {
@@ -110,6 +112,7 @@ export function placesOf(client: string): Places {
     restartService: `${client}-restart.service`,
     updateService: `${client}-update.service`,
     reviewed: `${REGISTRY}/${client}.reviewed`,
+    offsite: `${REGISTRY}/${client}.offsite`,
   };
 }
 

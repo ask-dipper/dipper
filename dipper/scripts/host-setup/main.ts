@@ -3,7 +3,7 @@
 // (docs/new-client.md#set-up-a-client-on-a-linux-machine). DuckLake on the machine's disk only.
 import { lstatSync, readFileSync, statSync } from "node:fs";
 import { git, REPO, ROOT } from "../checks/files.ts";
-import { askedFrom, signInFrom, USAGE } from "./choices.ts";
+import { askedFrom, copyToFrom, signInFrom, USAGE, type Lines } from "./choices.ts";
 import { thisMachine } from "./machine.ts";
 import { setUp } from "./setup.ts";
 
@@ -12,14 +12,17 @@ function refuse(message: string): never {
   process.exit(2);
 }
 
-/** The sign-in settings, from a file that nobody else can read. */
-function readSignIn(path: string): readonly string[] {
+/** The settings in a file that nobody else can read. */
+function readPrivate(path: string | undefined, from: (text: string) => Lines) {
+  if (path === undefined) {
+    return undefined;
+  }
   const found = lstatSync(path, { throwIfNoEntry: false });
   if (found?.isFile() !== true || (found.mode & 0o077) !== 0) {
     return refuse(`${path} must be a file that only you can read. Run chmod 600 on it.`);
   }
-  const signIn = signInFrom(readFileSync(path, "utf8"));
-  return typeof signIn === "string" ? refuse(signIn) : signIn.lines;
+  const settings = from(readFileSync(path, "utf8"));
+  return typeof settings === "string" ? refuse(settings) : settings.lines;
 }
 
 const asked = askedFrom(process.argv.slice(2));
@@ -31,11 +34,14 @@ if (process.platform !== "linux" || process.getuid?.() !== 0) {
 }
 // The client's containers read its repo as other accounts. Each private file sets its own mode.
 process.umask(0o022);
-const signIn = asked.signIn === undefined ? undefined : readSignIn(asked.signIn);
+const secrets = {
+  signIn: readPrivate(asked.signIn, signInFrom),
+  copyTo: readPrivate(asked.copyTo, copyToFrom),
+};
 // Whoever keeps this checkout looks after the machine, so they reach the client's ports too.
 const keeper = statSync(ROOT).uid;
 try {
-  await setUp(thisMachine, asked, signIn, {
+  await setUp(thisMachine, asked, secrets, {
     commit: git(["-c", `safe.directory=${REPO}`, "rev-parse", "HEAD"]).trim(),
     admins: keeper === 0 ? [] : [keeper],
   });
