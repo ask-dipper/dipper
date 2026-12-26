@@ -156,7 +156,17 @@ def tick(
 
 
 @pytest.mark.parametrize(
-    "change", ["_snapshot_at = '2026-01-01'", "_dlt_load_id = 'earlier'"]
+    "change",
+    [
+        (
+            "update raw_bigquery_goodday.events "
+            "set _snapshot_at = '2026-01-01' where id = 1"
+        ),
+        "update raw_bigquery_goodday.events set _dlt_load_id = 'earlier' where id = 1",
+        "drop table raw_bigquery_goodday.events",
+        "alter table raw_bigquery_goodday.events drop column _snapshot_at",
+        "alter table raw_bigquery_goodday.events drop column _dlt_load_id",
+    ],
 )
 def test_damaged_capture_stops_without_retry(
     result: Result,
@@ -171,9 +181,7 @@ def test_damaged_capture_stops_without_retry(
         info = write(writes, data)
         if result.queries == 1:
             with writes.pipeline.sql_client() as client:
-                _ = client.execute_sql(
-                    f"update raw_bigquery_goodday.events set {change} where id = 1"
-                )
+                _ = client.execute_sql(change)
         return info
 
     monkeypatch.setattr(Writes, "run", damage_once)

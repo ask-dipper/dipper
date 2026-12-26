@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from datetime import datetime
 
+from dlt.common.destination.exceptions import DestinationTerminalException
 from dlt.pipeline.pipeline import Pipeline
 
 from analytics_ingestion.kit.tables import Table
@@ -38,13 +39,19 @@ def verify_capture(
         loaded = client.escape_column_name("_dlt_load_id")
         params = ", ".join("%s" for _ in load_ids)
         package = f"{loaded} in ({params})"
-        rows = client.execute_sql(
-            f"select count(*), count(case when {stamp} = %s and {package} then 1 end) "
-            f"from {relation} where {stamp} = %s or {package}",
-            end,
-            *load_ids,
-            end,
-            *load_ids,
-        )
+        try:
+            rows = client.execute_sql(
+                "select count(*), "
+                f"count(case when {stamp} = %s and {package} then 1 end) "
+                f"from {relation} where {stamp} = %s or {package}",
+                end,
+                *load_ids,
+                end,
+                *load_ids,
+            )
+        except DestinationTerminalException as error:
+            # Missing relations and invalid column references are terminal.
+            # Leave transient database and transport errors retryable.
+            raise CaptureMismatch(table, end, load_ids) from error
         if not rows or tuple(rows[0]) != (expected, expected):
             raise CaptureMismatch(table, end, load_ids)
