@@ -49,13 +49,23 @@ function baseOrThrow(): string {
 
 /**
  * Every path of Dipper's that differs from the base, relative to dipper/: committed since it, changed,
- * or untracked. Git prints them from the repository root, whichever folder it runs in.
+ * or untracked. Ask for repo paths explicitly, even when Git defaults to relative ones.
  */
 export function changedSinceBase(): string[] | undefined {
   try {
     const base = baseOrThrow();
     const committed = git(
-      ["diff", "--name-only", "-z", "--no-renames", base, "HEAD", "--", ...OWN_PATHS],
+      [
+        "diff",
+        "--name-only",
+        "-z",
+        "--no-renames",
+        "--no-relative",
+        base,
+        "HEAD",
+        "--",
+        ...OWN_PATHS,
+      ],
       { quiet: true },
     );
     const uncommitted = workingChanges(OWN_PATHS).map(({ path }) => path);

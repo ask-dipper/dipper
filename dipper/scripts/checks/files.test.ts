@@ -41,6 +41,7 @@ test("keeps Dipper's paths intact, including both names of a staged or committed
     git("config", "user.name", "Dipper Test");
     git("config", "user.email", "test@example.com");
     git("config", "commit.gpgsign", "false");
+    git("config", "diff.relative", "true");
     write("dipper/original.py");
     write("dipper/query.sql");
     git("add", "..");
