@@ -10,7 +10,7 @@ import {
   type CustomReview,
   type Dataset,
 } from "@dipper/contracts";
-import { parseDocument, stringify, type Document } from "yaml";
+import { parseDocument, stringify } from "yaml";
 import { hasRole } from "../../access/access.ts";
 import type { Context } from "../../command.ts";
 import { isVersion, mustBeAt, stale, storeOf, type Stored } from "../../drafts/store.ts";
@@ -19,6 +19,7 @@ import { CommandError } from "../../errors.ts";
 import { applyRepoChanges, type FileChange } from "../../repo/change.ts";
 import { repoText } from "../../repo/files.ts";
 import { withWriteLock } from "../../repo/lock.ts";
+import { setValues } from "../../repo/yaml-edit.ts";
 import { checkApp } from "../check.ts";
 import { publishConflict, type PublishedApp } from "../drafts/draft.ts";
 import { appIn, changedSince, formatted, SETTINGS, withSettings } from "../drafts/replay.ts";
@@ -379,26 +380,6 @@ export async function createCustomAppDraft(
   return readCustomDraftView(context, input.app);
 }
 
-function applyDatasetPatch(doc: Document, patch: Readonly<Record<string, Dataset | null>>): void {
-  const existing = doc.get("datasets", false);
-  const next: Record<string, unknown> =
-    typeof existing === "object" && existing !== null
-      ? Object.fromEntries(Object.entries(existing))
-      : {};
-  for (const [name, dataset] of Object.entries(patch)) {
-    if (dataset === null) {
-      Reflect.deleteProperty(next, name);
-    } else {
-      next[name] = dataset;
-    }
-  }
-  if (Object.keys(next).length === 0) {
-    doc.delete("datasets");
-  } else {
-    doc.set("datasets", next);
-  }
-}
-
 function applyManifestPatch(
   yamlText: string,
   patch: Pick<EditCustomInput, "entry" | "capabilities" | "datasets">,
@@ -411,7 +392,11 @@ function applyManifestPatch(
     doc.setIn(["custom", "capabilities"], patch.capabilities);
   }
   if (patch.datasets !== undefined) {
-    applyDatasetPatch(doc, patch.datasets);
+    const changes = new Map<string, Dataset | undefined>();
+    for (const [name, dataset] of Object.entries(patch.datasets)) {
+      changes.set(`datasets.${name}`, dataset ?? undefined);
+    }
+    setValues(doc, changes);
   }
   return doc.toString();
 }
