@@ -194,7 +194,7 @@ async function ask(page: Page, message: string) {
   await input.click();
   await page.keyboard.insertText(message);
   await panel.getByRole("button", { name: "Send", exact: true }).click();
-  const approve = panel.getByRole("radio", { name: /^Allow\b/ });
+  const approve = panel.getByRole("button", { name: /^Allow\b/ });
   await approve.waitFor();
   return approve;
 }
