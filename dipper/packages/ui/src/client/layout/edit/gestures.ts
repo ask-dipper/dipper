@@ -11,6 +11,7 @@ import {
   place,
   ROW_PX,
   snapHeight,
+  type AppOp,
   type Block,
   type Size,
 } from "@dipper/core/browser";
@@ -61,6 +62,9 @@ export interface ResizeGesture extends Held {
 
 export type Gesture = MoveGesture | ResizeGesture;
 
+/** What a pointer or keyboard gesture asks for and where it lands. */
+export type Placement = Pick<Gesture, "kind" | "start" | "aim" | "target">;
+
 /** A press on a component's title bar or grip, which becomes a move once the pointer travels. */
 export function pressed(start: Block, pointer: Point, corner: Point): MoveGesture {
   const grab = { x: pointer.x - corner.x, y: pointer.y - corner.y };
@@ -92,6 +96,23 @@ export function gripped(
 /** Whether two blocks sit at the same place with the same size. */
 export const samePlace = (a: Block, b: Block): boolean =>
   a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+
+/**
+ * Send the requested move only when its landing changes. A resize sends just the dimensions
+ * that changed, so it preserves another editor's work on the other edge of the card.
+ */
+export function gestureOp({ kind, start, aim, target }: Placement): AppOp | undefined {
+  if (samePlace(start, target)) {
+    return undefined;
+  }
+  const { id } = start;
+  if (kind === "move") {
+    return { op: "layout.move", id, x: aim.x, y: aim.y };
+  }
+  const w = target.w === start.w ? {} : { w: target.w };
+  const h = target.h === start.h ? {} : { h: target.h };
+  return { op: "layout.resize", id, ...w, ...h };
+}
 
 function moved(
   gesture: MoveGesture,

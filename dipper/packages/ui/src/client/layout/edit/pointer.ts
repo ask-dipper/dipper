@@ -5,7 +5,15 @@
 import { blocksOf, smallestSize, type Component } from "@dipper/core/browser";
 import type { SendOp } from "../../data/app-edit.ts";
 import { follow } from "./follow.ts";
-import { gripped, pressed, samePlace, stepped, type Edges, type Gesture } from "./gestures.ts";
+import {
+  gestureOp,
+  gripped,
+  pressed,
+  samePlace,
+  stepped,
+  type Edges,
+  type Gesture,
+} from "./gestures.ts";
 import { startsDrag } from "./handle.ts";
 import { measure, type Point } from "./metrics.ts";
 import { edgesOf, placedIn, tileOf, type Placed } from "./tiles.ts";
@@ -34,22 +42,6 @@ function begin({ tile, component, block, edges }: Press, pointer: Point): Gestur
   }
   const corner = { x: box.right, y: box.bottom };
   return gripped(block, edges, smallestSize(component.type), { pointer, corner });
-}
-
-/** The op a finished gesture ends in, or none when it left the component where it was. */
-function send(edit: SendOp, { kind, start, aim, target }: Gesture): void {
-  if (samePlace(start, target)) {
-    return;
-  }
-  const { id } = start;
-  if (kind === "move") {
-    // What the drag asked for, which the op places as the page showed it.
-    void edit({ op: "layout.move", id, x: aim.x, y: aim.y });
-    return;
-  }
-  const w = target.w === start.w ? {} : { w: target.w };
-  const h = target.h === start.h ? {} : { h: target.h };
-  void edit({ op: "layout.resize", id, ...w, ...h });
 }
 
 /** Swallows the click that follows a drag's release, so dropping a component by its title opens nothing. */
@@ -226,9 +218,9 @@ export class Pointer {
     this.#show(undefined);
     if (apply) {
       swallowClick();
-      const edit = this.#page.edit;
-      if (edit !== undefined) {
-        send(edit, gesture);
+      const op = gestureOp(gesture);
+      if (op !== undefined) {
+        void this.#page.edit?.(op);
       }
     }
   }
