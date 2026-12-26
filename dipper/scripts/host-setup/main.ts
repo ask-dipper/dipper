@@ -3,7 +3,7 @@
 // (docs/new-client.md#set-up-a-client-on-a-linux-machine). DuckLake on the machine's disk only.
 import { lstatSync, readFileSync, statSync } from "node:fs";
 import { git, REPO, ROOT } from "../checks/files.ts";
-import { askedFrom, copyToFrom, signInFrom, USAGE, type Lines } from "./choices.ts";
+import { askedFrom, copyToFrom, signInFrom, tunnelFrom, USAGE, type Lines } from "./choices.ts";
 import { thisMachine } from "./machine.ts";
 import { setUp } from "./setup.ts";
 
@@ -37,6 +37,7 @@ process.umask(0o022);
 const secrets = {
   signIn: readPrivate(asked.signIn, signInFrom),
   copyTo: readPrivate(asked.copyTo, copyToFrom),
+  tunnel: readPrivate(asked.tunnel, tunnelFrom),
 };
 // Whoever keeps this checkout looks after the machine, so they reach the client's ports too.
 const keeper = statSync(ROOT).uid;

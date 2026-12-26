@@ -105,7 +105,7 @@ export async function start(ways: Ways = {}): Promise<Started> {
     secret: ways.secret ?? randomUUID(),
     baseUrl,
     database,
-    trustLoopbackProxy: true,
+    proxyHeader: "x-forwarded-for",
     ...(ways.google === true ? { google: GOOGLE } : {}),
     sendLink,
     isListed: ways.isListed ?? (async (email) => Promise.resolve(listed.has(email))),

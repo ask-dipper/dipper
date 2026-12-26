@@ -16,13 +16,15 @@ import {
   SANDBOX_FILES,
   SANDBOX_SERVICE,
   SANDBOX_SOCKET,
+  tunnelFiles,
+  type HostFile,
   servicesOf,
   tailscalePort,
   type Choices,
 } from "./layout.ts";
 import type { Machine } from "./machine.ts";
 import { offsiteScript, offsiteUnit } from "./offsite.ts";
-import { keepCopyTo, makePasswords, makeSourceKey } from "./secrets.ts";
+import { keepGiven, makePasswords, makeSourceKey } from "./secrets.ts";
 
 const ORIGIN = "https://github.com/ask-dipper/dipper.git";
 const CLIENT_TOOLS = "docker git node pnpm uv jq lsof curl python3 flock";
@@ -46,6 +48,7 @@ async function missing(machine: Machine, asked: Asked): Promise<readonly string[
     ROOT_TOOLS,
     ...(asked.url === undefined ? ["tailscale"] : []),
     ...(asked.copyTo === undefined ? [] : ["restic"]),
+    ...(asked.tunnel === undefined ? [] : ["cloudflared"]),
   ].join(" ");
   const found = await Promise.all([
     ...CLIENT_TOOLS.split(" ").map(async (tool) => look(tool, [`PATH=${PATH}`])),
@@ -192,7 +195,11 @@ async function refuseNightly(machine: Machine, client: string): Promise<void> {
   }
 }
 
-async function makeSandbox(machine: Machine): Promise<void> {
+async function makeSandbox(machine: Machine, step: (text: string) => void): Promise<void> {
+  if (machine.exists(SANDBOX_SOCKET)) {
+    return;
+  }
+  step("Docker for code runs");
   for (const { path, text, mode } of SANDBOX_FILES) {
     await machine.write(path, text, mode);
   }
@@ -297,8 +304,21 @@ async function writeFiles(
   { account, admins }: { readonly account: Account; readonly admins: readonly number[] },
 ): Promise<void> {
   const { uid } = account;
-  for (const { path, text, mode, own } of filesOf(choices, uid, [0, ...admins, uid])) {
-    await (own === true ? account : machine).write(path, text, mode);
+  await writeAll(filesOf(choices, uid, [0, ...admins, uid]), machine, account);
+}
+
+async function writeAll(
+  files: readonly HostFile[],
+  machine: Machine,
+  account: Account,
+): Promise<void> {
+  for (const { path, text, mode, own } of files) {
+    if (own === true) {
+      await account.run("/", 'mkdir -p -- "$1"', [dirname(path)]);
+      await account.write(path, text, mode);
+    } else {
+      await machine.write(path, text, mode);
+    }
   }
 }
 
@@ -307,6 +327,12 @@ async function copyOffsite(machine: Machine, client: string): Promise<void> {
   await machine.write(placesOf(client).offsite, offsiteScript(client), 0o700);
   const dropIn = `/etc/systemd/system/${client}-backup.service.d/offsite.conf`;
   await machine.write(dropIn, offsiteUnit(client), 0o644);
+}
+
+async function startTunnel(machine: Machine, client: string): Promise<void> {
+  await machine.run("systemctl", ["enable", `${client}-tunnel.service`]);
+  // A restart, so a later run's new token takes effect.
+  await machine.run("systemctl", ["restart", `${client}-tunnel.service`]);
 }
 
 /** Turns on the services that start with the machine, and lets the web app reach the sandbox. */
@@ -358,7 +384,7 @@ ${client} is running at ${url}. What is left:
      ${url}/api/auth/callback/google${
        tailscale
          ? ""
-         : `\n  2. Point your proxy or tunnel for ${url} at http://127.0.0.1:${String(portsAt(offset).web)}.`
+         : `\n  2. Point your proxy, or the tunnel's public hostname in Cloudflare, for ${url} at http://127.0.0.1:${String(portsAt(offset).web)}.`
      }
   ${tailscale ? "2" : "3"}. Sign in, and add an AI key in Settings and the sources in chat.
   ${tailscale ? "3" : "4"}. Without --copy-to, the nightly backup stays on this machine and leaves out the lake,\n     the client's repo and its passwords. Run setup again with it to send a copy elsewhere.`;
@@ -367,13 +393,14 @@ ${client} is running at ${url}. What is left:
 export interface Secrets {
   readonly signIn?: readonly string[] | undefined;
   readonly copyTo?: readonly string[] | undefined;
+  readonly tunnel?: readonly string[] | undefined;
 }
 
 /** Sets the client up, or with --dry-run says what it would do. */
 export async function setUp(
   machine: Machine,
   asked: Asked,
-  { signIn, copyTo }: Secrets,
+  { signIn, copyTo, tunnel }: Secrets,
   { commit, admins }: Context,
 ): Promise<void> {
   const gaps = await missing(machine, asked);
@@ -394,10 +421,7 @@ export async function setUp(
   };
   // First, so a run that stops half way is known to be setup's own.
   await machine.write(registry, `${JSON.stringify(choices, null, 2)}\n`, 0o600);
-  if (!machine.exists(SANDBOX_SOCKET)) {
-    step("Docker for code runs");
-    await makeSandbox(machine);
-  }
+  await makeSandbox(machine, step);
   step("Account and folders");
   const account = await makeAccount(machine, client);
   step("Dipper's checkout");
@@ -412,15 +436,23 @@ export async function setUp(
   step("Credentials");
   await makePasswords(machine, choices, signIn);
   await makeSourceKey(machine, client, account);
-  const copied = await keepCopyTo(machine, client, copyTo);
+  const copied = await keepGiven(machine, { client, secret: "offsite" }, copyTo);
+  const tunneled = await keepGiven(machine, { client, secret: "tunnel" }, tunnel);
   step("Services");
   await writeFiles(machine, choices, { account, admins });
   if (copied) {
     await copyOffsite(machine, client);
   }
+  if (tunneled) {
+    await writeAll(tunnelFiles(client), machine, account);
+  }
   await turnOn(machine, client, account);
   step(`First start, which takes several minutes (journalctl -fu ${client}-restart)`);
   await start(machine, choices);
+  // Last, so nobody arrives at an app that isn't there yet.
+  if (tunneled) {
+    await startTunnel(machine, client);
+  }
   step("Checking that everything works");
   await runDoctor(account, client);
   machine.say(next(choices));

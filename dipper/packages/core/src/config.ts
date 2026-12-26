@@ -2,6 +2,7 @@
 // needs is required: a missing one fails at startup instead of falling back to a default meant for
 // another place. DIPPER_WEB_URL is optional, since only export.app and the web server use it.
 // DIPPER_PUBLIC_URL is the optional HTTPS origin a hosting proxy or tunnel serves.
+// DIPPER_CLIENT_IP_HEADER is optional: where that proxy names a visitor's address, X-Forwarded-For unless set.
 // Sign-in is optional too: with no DIPPER_AUTH_SECRET, the web server on this machine uses the
 // picker alone. With it, usage events and pins live in the sign-in database too. DIPPER_CLIENT
 // and DIPPER_RELEASE, which name the client and the deployed version, are optional too. The in-app agent's settings are optional: without DIPPER_DATA_DIR its
@@ -106,6 +107,8 @@ export interface Config {
    * and /mcp use it, and the picker is off.
    */
   readonly publicUrl?: string;
+  /** The request header a proxy on this machine names each visitor's address in, in lowercase. */
+  readonly clientIpHeader?: string;
   /** Sign-in for the web app. Unset, the web server works only on this machine. */
   readonly auth?: AuthConfig;
   /** The client this stack serves, such as acme. Feedback issues and alerts' log lines name it. */
@@ -283,6 +286,13 @@ export function readWorkerCount(config: Pick<Config, "auth">, env: Env = process
   return config.auth === undefined ? 0 : Number(asked);
 }
 
+function headerName(name: string, value: string): string {
+  if (!/^[a-z][a-z0-9-]*$/iu.test(value)) {
+    throw new Error(`${name} must be the name of one request header, such as cf-connecting-ip.`);
+  }
+  return value.toLowerCase();
+}
+
 function requiredConnection(env: Env) {
   const missing = NAMES.filter((name) => (env[name] ?? "") === "");
   if (missing.length > 0) {
@@ -305,6 +315,7 @@ export function readConfig(env: Env = process.env, { development = true } = {}):
   const origins = {
     ...optional(env, "DIPPER_WEB_URL", "webUrl", listenerOrigin),
     ...optional(env, "DIPPER_PUBLIC_URL", "publicUrl", publicOrigin),
+    ...optional(env, "DIPPER_CLIENT_IP_HEADER", "clientIpHeader", headerName),
   };
   const local = development && localOrigins(origins);
   const warehouse = warehouseSettings(env);
