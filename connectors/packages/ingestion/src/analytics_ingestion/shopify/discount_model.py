@@ -8,7 +8,7 @@ Table                               Content
 ``discounts``                       One row per discount
 ``discounts__tags``                 Tags, original values
 ``discounts__classes``              What the discount reduces
-``discounts__buyers``               Customers or segments who may use it
+``discounts__buyers``               Eligible customers, segments or markets
 ``discounts__items``                Products, variants or collections
 ``discounts__countries``            Countries free shipping reaches
 ``discounts__metafields``           Metafield values
@@ -103,8 +103,8 @@ DISCOUNT_COLUMNS = [
     ),
     text(
         "buyer_selection",
-        "Who may use it: DiscountBuyerSelectionAll, DiscountCustomers or "
-        "DiscountCustomerSegments (see discounts__buyers).",
+        "Who may use it: DiscountBuyerSelectionAll, DiscountCustomers, "
+        "DiscountCustomerSegments or DiscountMarkets (see discounts__buyers).",
     ),
     boolean(
         "applies_once_per_customer",
@@ -215,7 +215,7 @@ DISCOUNT_NESTED_TABLES: dict[tuple[str, ...], list[Column]] = {
         POSITION,
         text(
             "buyer_id",
-            "Shopify global ID of a Customer or Segment that may use the discount.",
+            "Shopify global ID of an eligible Customer, Segment or Market.",
             False,
         ),
     ],
@@ -272,7 +272,9 @@ TABLE_DESCRIPTIONS = {
     ),
     "discounts__tags": "One row per tag of a discount, by position.",
     "discounts__classes": "One row per discount class of a discount.",
-    "discounts__buyers": "One row per customer or segment a discount is limited to.",
+    "discounts__buyers": (
+        "One row per customer, segment or market a discount is limited to."
+    ),
     "discounts__items": (
         "One row per product, variant or collection a discount names, "
         "for what the customer gets or must buy."

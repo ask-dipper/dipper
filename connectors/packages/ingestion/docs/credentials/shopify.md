@@ -36,7 +36,9 @@ Grant only what the sources you run need. All are read scopes.
 | Customers | `read_customers`, plus protected customer data access (name, email, phone, address) under the app's API access settings |
 | Products | `read_products`, `read_publications` |
 | Inventory and inventory history | `read_inventory`, `read_inventory_shipments`, `read_inventory_transfers`, `read_locations`, `read_products` |
-| Discounts | `read_discounts` |
+| Discounts | `read_discounts`, plus `read_markets` when a discount is limited to markets |
 | Sessions, landing pages, sale costs, gift cards, store credit, subscriptions | `read_reports`, plus protected customer data access |
 
-A run checks its scopes first and names any that are missing.
+A run checks the scopes every shop needs first and names any that are missing.
+The discounts source requests Market IDs only when it encounters a market
+restriction. If Shopify denies that read, grant `read_markets` and repeat the load.

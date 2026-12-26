@@ -97,7 +97,7 @@ models:
       meta: {pii: false}
   - name: buyer_selection
     data_type: varchar
-    description: 'Who may use it: DiscountBuyerSelectionAll, DiscountCustomers or DiscountCustomerSegments (see discounts__buyers).'
+    description: 'Who may use it: DiscountBuyerSelectionAll, DiscountCustomers, DiscountCustomerSegments or DiscountMarkets (see discounts__buyers).'
     config:
       meta: {pii: false}
   - name: applies_once_per_customer
@@ -373,7 +373,7 @@ models:
     config:
       meta: {pii: false}
 - name: stg_shopify_discounts__discount_buyers
-  description: 'The customers or customer segments a discount is limited to.'
+  description: 'The customers, customer segments or markets a discount is limited to.'
   config:
     meta:
       grain: One row per shop, discount and buyer position
@@ -413,7 +413,7 @@ models:
     - not_null
   - name: buyer_id
     data_type: varchar
-    description: 'Shopify global ID of a Customer or Segment that may use the discount.'
+    description: 'Shopify global ID of an eligible Customer, Segment or Market.'
     config:
       meta: {pii: false}
 - name: stg_shopify_discounts__discount_items

@@ -60,18 +60,20 @@ from analytics_ingestion.shopify.discount_queries import (
     DISCOUNTS,
     ITEM_LISTS,
     ITEMS_FOLLOW,
+    MARKET_PAGE,
     METAFIELDS_FOLLOW,
     SIDES,
 )
-from analytics_ingestion.shopify.errors import SourceError
+from analytics_ingestion.shopify.errors import AccessDenied, SourceError
 from analytics_ingestion.shopify.extract import Shop, after_id, listing, next_cursor
-from analytics_ingestion.shopify.graphql import follow, page_node
+from analytics_ingestion.shopify.graphql import follow, page_node, rest
 from analytics_ingestion.shopify.jsonvalue import (
     JsonObject,
     as_object,
     gid,
     objects,
     optional_instant,
+    required_int,
     required_str,
 )
 from analytics_ingestion.shopify.pipeline import (
@@ -166,9 +168,53 @@ def _ids(shop: Shop) -> Iterator[Row]:
         yield {"shop_id": shop_id, "discount_id": discount_id}
 
 
+def _context(
+    client: ShopifyClient, node_id: str, discount: JsonObject
+) -> JsonObject | None:
+    """Only market eligibility is paged. Read one consistent list or fail
+    before replacing any stored buyers. A deleted discount has no context."""
+    context = as_object(discount.get("context"), "context")
+    if required_str(context, "__typename") != "DiscountMarkets":
+        return context
+    updated = required_str(discount, "updatedAt")
+    expected = required_int(context, "marketsCount")
+
+    def read(cursor: str | None) -> JsonObject | None:
+        try:
+            data = client.query(
+                MARKET_PAGE, {"id": node_id, "after": cursor}, path="discount:markets"
+            )
+        except AccessDenied as error:
+            raise AccessDenied(
+                "Shopify denied the discount market read. Check the read_markets scope."
+            ) from error
+        found = page_node(data, node_id)
+        if found is None:
+            return None
+        current = as_object(found.get("discount"), "discount")
+        page = as_object(current.get("context"), "context")
+        if (
+            required_str(current, "updatedAt") != updated
+            or required_str(page, "__typename") != "DiscountMarkets"
+            or required_int(page, "marketsCount") != expected
+        ):
+            raise SourceError("Discount changed during the market read")
+        return page
+
+    first = read(None)
+    if first is None:
+        return None
+    markets = rest(first, "markets", read)
+    if markets is None:
+        return None
+    distinct = {required_str(market, "id") for market in markets}
+    if len(markets) != expected or len(distinct) != expected:
+        raise SourceError("Discount market list is incomplete or has duplicates")
+    return {**context, "markets": markets}
+
+
 def _complete(client: ShopifyClient, node: JsonObject) -> JsonObject | None:
-    """``node`` with its metafields and item lists replaced by all of their
-    nodes, or None if the discount was deleted during the read."""
+    """Every metafield, market and item of a discount, or None if deleted."""
     node_id = required_str(node, "id")
     metafields = follow(
         client, node_id, "metafields", node, METAFIELDS_FOLLOW, "discount:metafields"
@@ -176,6 +222,10 @@ def _complete(client: ShopifyClient, node: JsonObject) -> JsonObject | None:
     if metafields is None:
         return None
     discount = dict(as_object(node.get("discount"), "discount"))
+    context = _context(client, node_id, discount)
+    if context is None:
+        return None
+    discount["context"] = context
     for side in SIDES:
         if discount.get(side) is None:
             continue

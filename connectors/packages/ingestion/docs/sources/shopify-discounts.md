@@ -3,7 +3,9 @@
 ([ADR 0058](../../../../docs/adrs/0058-sources-are-orchestrator-agnostic.md))
 that lets an order's discount code be joined to the deal it stood for. The
 code location registers it when `client.yaml` lists `shopify_discounts`. The
-credential needs the `read_discounts` scope.
+credential needs the `read_discounts` scope. If the shop limits discounts to
+[markets](https://shopify.dev/docs/api/admin-graphql/2026-10/objects/Market),
+also grant `read_markets` so the load can read the market IDs.
 
 ## What it loads
 
@@ -22,6 +24,12 @@ child row carries its discount's keys, so no reader needs dlt's `_dlt_*`
 keys. A nested table no row has needed yet is created empty, so a reader
 finds it. Metafield values are collected unless the namespace can hold
 credentials (`secret`, `$app:`, `multipass`, `password`, `token`).
+
+For a code or automatic discount limited to markets, `buyer_selection` is
+`DiscountMarkets`. Each `discounts__buyers.buyer_id` is then a Shopify Market
+ID, not a customer ID or a shipping country. Only these discounts need extra
+requests. The load follows every page and checks the number of distinct
+market IDs against Shopify's count before replacing the old list.
 
 `discount_ids` lists every discount Shopify has now, which is how deletions
 are found: Shopify does not list deleted discounts. When a load replaces

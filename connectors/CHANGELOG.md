@@ -14,6 +14,10 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Shopify discounts now loads code and automatic discounts limited to markets.
+  The discount's buyer rows hold the eligible market IDs. Shops using these
+  discounts should grant `read_markets` alongside `read_discounts`.
+
 ## 10.0.0
 
 - Breaking: a client's own pipes load by day, as the built-in sources do. A person
