@@ -1,9 +1,11 @@
 // Full screen on a Home window opens the app's page with the window's filters and results.
-import { arrange, type HomeLayout } from "@dipper/core/browser";
+import { arrange, placedComponents, type HomeLayout } from "@dipper/core/browser";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it } from "bun:test";
 import type { ReactNode } from "react";
+import { WEEKLY_SALES } from "../../../../stories/sample.ts";
 import { DESK_NOW, desktopApi, sampleLayout } from "../../../../stories/sample-desktop.ts";
+import { liveApp } from "../../../../test/client/fake-api.ts";
 import type { Api } from "../../api.ts";
 import { usePathname } from "../../navigation/router.tsx";
 import { AppPage } from "../app/app-page.tsx";
@@ -11,6 +13,13 @@ import { HubPage } from "../hub/hub-page.tsx";
 import { HomePage } from "./home.tsx";
 
 type Read = Parameters<Api["runDataset"]>;
+
+const app = liveApp({
+  ...WEEKLY_SALES,
+  layout: placedComponents(WEEKLY_SALES)
+    .map(({ component }) => component)
+    .filter(({ type }) => type === "kpi" || type === "line"),
+});
 
 function shortcuts(): HomeLayout {
   const home = sampleLayout();
@@ -20,7 +29,7 @@ function shortcuts(): HomeLayout {
 
 /** The window reads totals for its revenue card. A chart already on Home reads a different dataset. */
 function recorded(layout: HomeLayout, hold: boolean) {
-  const base = desktopApi({ layout });
+  const base = desktopApi({ layout }, { getApp: async () => Promise.resolve(app) });
   const reads: Read[] = [];
   const totals = Promise.withResolvers<undefined>();
   const waiting = Promise.withResolvers<undefined>();
@@ -56,15 +65,15 @@ function Site({ api }: { readonly api: Api }): ReactNode {
   );
 }
 
-async function openWindow(name: RegExp | string, { layout = shortcuts(), hold = false } = {}) {
+async function openWindow(title: string, { layout = shortcuts(), hold = false } = {}) {
   const { api, reads, started, release } = recorded(layout, hold);
   render(<Site api={api} />);
-  const [shortcut] = await screen.findAllByRole("button", { name });
-  if (shortcut === undefined) {
-    throw new Error("No shortcut on Home.");
-  }
+  const shortcut = await screen.findByTitle(title);
   fireEvent.click(shortcut);
   await started;
+  expect(new Set(reads.map(([, dataset]) => dataset))).toEqual(
+    new Set(["totals", "orders", "revenue_weekly"]),
+  );
   expect(document.querySelector("[data-app]")).not.toBeNull();
   if (!hold) {
     await screen.findByText("$328,400");
@@ -72,10 +81,10 @@ async function openWindow(name: RegExp | string, { layout = shortcuts(), hold = 
   return { reads, release };
 }
 
-async function fullScreen(): Promise<void> {
+async function fullScreen(path = "/apps/weekly-sales"): Promise<void> {
   fireEvent.click(screen.getByLabelText("Full screen", { selector: "button" }));
   await waitFor(() => {
-    expect(window.location.pathname).not.toBe("/");
+    expect(window.location.pathname).toBe(path);
     expect(document.querySelector("main [data-app]")).not.toBeNull();
   });
 }
@@ -92,12 +101,15 @@ beforeEach(() => {
 const matchMedia = window.matchMedia.bind(window);
 window.matchMedia = (query) => matchMedia(query.includes("prefers-reduced-motion") ? "all" : query);
 
-it.each([/^Weekly sales/, /^Sales/])("runs no query again for %s", async (name) => {
+it.each([
+  ["Weekly sales", "/apps/weekly-sales"],
+  ["Sales", "/hubs/sales/weekly-sales"],
+])("runs no query again for %s", async (name, path) => {
   const { reads } = await openWindow(name);
   const before = reads.length;
-  expect(before).toBeGreaterThan(0);
-  await fullScreen();
+  await fullScreen(path);
   expect(await screen.findByText("$328,400")).toBeDefined();
+  expect(await screen.findByText("4,212")).toBeDefined();
   expect(reads.length).toBe(before);
 });
 
@@ -116,7 +128,7 @@ it("keeps a filter that isn’t the default, and its results", async () => {
     w: 3,
     h: 2,
   });
-  const { reads } = await openWindow("Net revenue over time", { layout });
+  const { reads } = await openWindow("Open Weekly sales with these filters", { layout });
   const before = reads.length;
   await fullScreen();
   await screen.findByText("$328,400");
@@ -126,22 +138,21 @@ it("keeps a filter that isn’t the default, and its results", async () => {
 });
 
 it("lets reads still running finish on the page", async () => {
-  const { reads, release } = await openWindow(/^Weekly sales/, { hold: true });
+  const { reads, release } = await openWindow("Weekly sales", { hold: true });
   const before = reads.length;
-  expect(before).toBeGreaterThan(0);
   await fullScreen();
   expect(reads.length).toBe(before);
   expect(reads.some(([, , , options]) => options?.signal?.aborted === true)).toBe(false);
   expect(screen.queryByText("$328,400")).toBeNull();
   release();
   expect(await screen.findByText("$328,400")).toBeDefined();
+  expect(await screen.findByText("4,212")).toBeDefined();
   expect(reads.length).toBe(before);
 });
 
 it("drops the results when the window just closes", async () => {
-  const { reads } = await openWindow(/^Weekly sales/, { hold: true });
+  const { reads } = await openWindow("Weekly sales", { hold: true });
   fireEvent.click(screen.getByLabelText("Close window", { selector: "button" }));
-  expect(reads.length).toBeGreaterThan(0);
   await waitFor(() => {
     expect(reads.every(([, , , options]) => options?.signal?.aborted === true)).toBe(true);
   });
