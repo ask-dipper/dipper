@@ -1,4 +1,4 @@
-// Shared dashboard drafts and app draft summaries (concept/edit-lifecycle.md#app-drafts).
+// Shared dashboard drafts (concept/edit-lifecycle.md#app-drafts).
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import Type from "typebox";
@@ -30,24 +30,20 @@ import { appFile, findApp, folderProblems, openApp } from "../files.ts";
 import { requireDashboard } from "../workbook.ts";
 import {
   driverTree,
-  folderOf,
   driverTreeDepth,
   AppOp,
   type App,
-  type AppSummary,
   type CustomComponent,
-  type DraftInfo,
   listed,
   shrunkTooFar,
 } from "@dipper/contracts";
-import { appCan, canEdit, canSee, mustEdit } from "../permissions.ts";
+import { appCan, canSee, mustEdit } from "../permissions.ts";
 import { placedComponents } from "../tree.ts";
 import { appCubeProblems } from "../validate.ts";
 import {
   appIn,
   changedComponents,
   changedFolders,
-  changesSentence,
   checkAdded,
   describeEntry,
   draftState,
@@ -60,14 +56,12 @@ import {
 import {
   DraftBody,
   type AppDraftStore,
-  type Draft,
   type DraftChange,
   type DraftEntry,
   type DraftView,
 } from "./schema.ts";
 import { hashOf } from "../../drafts/text-edit.ts";
 import {
-  publishedDraft,
   publishMarker,
   releaseDraft,
   withDraftRecovery,
@@ -127,7 +121,7 @@ function draftsOf(context: Context): AppDraftStore {
   return storeOf(context.drafts);
 }
 
-async function publishedText(repoDir: string, id: string): Promise<string | undefined> {
+export async function publishedText(repoDir: string, id: string): Promise<string | undefined> {
   return repoText(repoDir, appFile(id));
 }
 
@@ -139,7 +133,7 @@ function written(version: number | undefined, id: string): number {
 }
 
 /** The app a never-published draft makes, as its owner set it when they created it. */
-function newApp(draft: DraftBody | undefined, context: Context): App | undefined {
+export function unpublishedApp(draft: DraftBody | undefined, context: Context): App | undefined {
   if (draft?.base.hash !== null) {
     return undefined;
   }
@@ -156,7 +150,7 @@ async function readAppDraft(
   const code = await readCode(context.repoDir, id);
   let app: App | undefined;
   if (text === undefined) {
-    app = newApp(stored.draft, context);
+    app = unpublishedApp(stored.draft, context);
     if (app === undefined || !canSee(app, context.person)) {
       throw new CommandError("not_found", `There is no app ${id}.`);
     }
@@ -639,162 +633,6 @@ export async function publishAppDraft(
     },
     { signal: context.signal },
   );
-}
-
-/** The changes of a workbook's or a custom app's draft, which it keeps in place of entries. */
-function receiptsOf(
-  draft: DraftBody | undefined,
-): readonly { readonly summary: string }[] | undefined {
-  return draft?.workbook?.changes ?? draft?.custom?.changes;
-}
-
-function infoOf(draft: Draft): DraftInfo {
-  return {
-    version: draft.version,
-    changes: (receiptsOf(draft) ?? draft.entries).length,
-    updatedAt: draft.updatedAt,
-    published: draft.base.hash !== null,
-  };
-}
-
-/** The app's draft info, for someone who may edit the app. */
-export async function draftInfo(context: Context, app: App): Promise<DraftInfo | undefined> {
-  if (context.drafts === undefined || !canEdit(app, context.person)) {
-    return undefined;
-  }
-  const stored = await publishedDraft(context, app.id);
-  return stored?.draft ? infoOf({ ...stored.draft, version: stored.version }) : undefined;
-}
-
-function editableApp(context: Context, draft: Pick<Draft, "base">): App | undefined {
-  const app = appIn(formatted(draft.base.text), context.weekStart);
-  return app !== undefined && canEdit(app, context.person) ? app : undefined;
-}
-
-/**
- * Why app.get finds no app with the id, for someone who may read the app's draft: it was never
- * published and exists only as a draft. Undefined for everyone else, who learn nothing of drafts.
- */
-export async function onlyADraft(context: Context, id: string): Promise<CommandError | undefined> {
-  if (context.drafts === undefined || (await publishedText(context.repoDir, id)) !== undefined) {
-    return undefined;
-  }
-  const { draft } = await context.drafts.get(id);
-  if (draft?.base.hash !== null || editableApp(context, draft) === undefined) {
-    return undefined;
-  }
-  if (draft.custom !== undefined) {
-    return new CommandError(
-      "not_found",
-      `App ${id} is an unpublished custom app draft. Read its review status with app.draft.get ${JSON.stringify({ app: id })} or its files with app.custom.get ${JSON.stringify({ app: id, draft: true })}, and publish it with app.publish.`,
-    );
-  }
-  return new CommandError(
-    "not_found",
-    `App ${id} isn't published yet, and app.get reads only published apps. It exists as a draft: read it with app.draft.get ${JSON.stringify({ app: id })}, and publish it with app.publish.`,
-  );
-}
-
-function newSummary(context: Context, draft: Draft): AppSummary[] {
-  const app = editableApp(context, draft);
-  if (app === undefined) {
-    return [];
-  }
-  return [
-    {
-      id: app.id,
-      title: app.title,
-      ...folderOf(app),
-      ...(app.custom === undefined ? {} : { customRuntime: app.custom.runtime }),
-      visibility: app.access?.visibility ?? "restricted",
-      groups: app.access?.groups ?? [],
-      ...(app.owner === undefined ? {} : { owner: app.owner }),
-      locked: app.locked ?? false,
-      components: placedComponents(app).flatMap(({ component }) => component.title ?? []),
-      datasets: Object.keys(app.datasets ?? {}).toSorted(),
-      createdAt: draft.createdAt,
-      updatedAt: draft.updatedAt,
-      can: appCan(app, context.person),
-      draft: infoOf(draft),
-    },
-  ];
-}
-
-/**
- * The summaries, each with its draft where the person may edit the app, then the apps that exist
- * only as drafts. Viewers learn nothing of drafts, and the archived list has no new ones.
- */
-export async function withDrafts(
-  context: Context,
-  summaries: readonly AppSummary[],
-  archived: boolean,
-): Promise<AppSummary[]> {
-  if (context.drafts === undefined || !hasRole(context.person, "editor")) {
-    return [...summaries];
-  }
-  const drafts = new Map((await context.drafts.list()).map((draft) => [draft.app, draft]));
-  const withInfo = summaries.map((summary) => {
-    const draft = drafts.get(summary.id);
-    const editor = summary.can.edit || summary.can.restore;
-    return draft === undefined || !editor ? summary : { ...summary, draft: infoOf(draft) };
-  });
-  if (archived) {
-    return withInfo;
-  }
-  const ids = new Set(summaries.map(({ id }) => id));
-  const unlisted = [...drafts.values()].filter((draft) => !ids.has(draft.app));
-  return [
-    ...withInfo,
-    ...unlisted.flatMap((draft) => (draft.base.hash === null ? newSummary(context, draft) : [])),
-  ];
-}
-
-/** What the changes to a workbook's or a custom app's draft did, for someone who may edit the app. */
-async function receiptSummary(
-  context: Context,
-  id: string,
-  draft: DraftBody,
-  receipts: readonly { readonly summary: string }[],
-): Promise<string | undefined> {
-  const app = draft.base.hash === null ? editableApp(context, draft) : await openApp(context, id);
-  if (app === undefined) {
-    return undefined;
-  }
-  mustEdit(app, context.person);
-  return receipts.map(({ summary }) => summary).join(", ");
-}
-
-/**
- * The changes in the app's draft at this version, in the words of the commit message publish
- * writes, for whoever is asked to allow its publish.
- */
-export async function draftSummary(
-  context: Context,
-  id: string,
-  version: number,
-): Promise<string | undefined> {
-  try {
-    const stored = await draftsOf(context).get(id);
-    const receipts = receiptsOf(stored.draft);
-    if (stored.draft !== undefined && receipts !== undefined) {
-      return isVersion(stored, version)
-        ? await receiptSummary(context, id, stored.draft, receipts)
-        : undefined;
-    }
-    const opened = await openAppDraft(context, id, { change: false });
-    const { draft } = opened.stored;
-    if (draft === undefined || !isVersion(opened.stored, version)) {
-      return undefined;
-    }
-    const state = draftState(draft, opened.text, context.weekStart);
-    const titleOf = titlesIn(state.published, state.app);
-    return changesSentence(draft.entries, titleOf, opened.text === undefined);
-  } catch (error) {
-    if (error instanceof CommandError) {
-      return undefined;
-    }
-    throw error;
-  }
 }
 
 /**
