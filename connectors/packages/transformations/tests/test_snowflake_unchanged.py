@@ -218,12 +218,22 @@ def test_only_private_matching_state_can_supply_the_build_graph(
     assert reuse({**graph, "unit_tests": {"unit_test.p.case": unit}}, env)
     unit["expect"] = {"fixture": "answers", "format": "csv"}
     assert not reuse({**graph, "unit_tests": {"unit_test.p.case": unit}}, env)
+    graph["metadata"] = {"adapter_type": "snowflake", "project_name": "p"}
+    nodes = mapping(graph["nodes"])
     extra = {
         "resource_type": "seed",
         "config": {"materialized": "seed"},
+        "package_name": "p",
         "fqn": ["p", "rates"],
     }
-    graph["nodes"] = {**mapping(graph["nodes"]), "seed.p.rates": extra}
+    graph["nodes"] = {**nodes, "seed.p.rates": extra}
+    assert not reuse(graph, env)
+    # An unchanged seed in the warehouse is safe to relocate only for the root.
+    changed = replace(changed, present_tables=(FACT, "model.p.held", "seed.p.rates"))
+    assert reuse(graph, env)
+    package = {**extra, "package_name": "pkg", "fqn": ["pkg", "rates"]}
+    graph["nodes"] = {**nodes, "seed.pkg.rates": package}
+    changed = replace(changed, present_tables=(FACT, "model.p.held", "seed.pkg.rates"))
     assert not reuse(graph, env)
 
 
@@ -243,10 +253,10 @@ def test_adapter_upgrade_invalidates_the_shortcut(
     assert project_files(env, where) != before
 
 
-def test_changed_inputs_need_one_build_then_an_identical_run_needs_none(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A changed mark needs dbt, but not a second parse or inventory command."""
+def _fresh_build(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lossless: bool
+) -> tuple[dict[str, str], Where, Unloaded, KeptBuild]:
+    """Go through the normal build path to store the digest and verification."""
     project = tmp_path / "project"
     project.mkdir()
     _ = (project / "dbt_project.yml").write_text("name: p\n")
@@ -273,17 +283,42 @@ def test_changed_inputs_need_one_build_then_an_identical_run_needs_none(
         metadata={"adapter_type": "snowflake", "invocation_id": "first"}, functions={}
     )
     where = Where(project, "local", tmp_path)
-    _ = (tmp_path / dbt_runs.PARSED_MANIFEST).write_text(json.dumps(manifest))
-    now = replace(
-        _now(),
-        day=DAY,
-        present_tables=(FACT, other),
-        files=project_files(env, where),
-        json_graph=True,
-    )
-    dbt_state.keep(env, where, now, dbt_state.Finished((VIEW, FACT, other)))
+    now = replace(_now(), present_tables=(FACT, other))
+
+    def parse(_env: object, target: Where, *, verify: bool = False) -> bool:
+        assert verify
+        for name in (dbt_runs.PARSED_MANIFEST, "manifest.json"):
+            _ = (target.target / name).write_text(json.dumps(manifest))
+        return lossless
+
+    def inventory(_env: object, _target: Where, *, views: bool) -> Unloaded:
+        assert views
+        return now
+
+    def baseline(_env: object, target: Where, _raw: Unloaded, plan: Narrowing) -> None:
+        assert plan == dbt_runs.EVERYTHING
+        result = [{"unique_id": k, "status": "success"} for k in (VIEW, FACT, other)]
+        _ = (target.target / "run_results.json").write_text(
+            json.dumps({"results": result})
+        )
+
+    monkeypatch.setattr(quick, "PRIVATE_STATE", tmp_path / "state")
+    monkeypatch.setattr(dbt_build, "parse_build", parse)
+    monkeypatch.setattr(dbt_build, "unloaded", inventory)
+    monkeypatch.setattr(dbt_build, "dbt_build", baseline)
+    _ = dbt_build.build(env, by_sensor=True)
     first = dbt_state.last_build(env, where, "local")
-    assert first is not None
+    assert first is not None and first.files == project_files(env, where)
+    assert first.json_graph is lossless
+    return env, where, now, first
+
+
+@pytest.mark.parametrize("lossless", [True, False])
+def test_changed_inputs_need_one_build_then_an_identical_run_needs_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, lossless: bool
+) -> None:
+    """Only the lossless graph can run SQL. Both can finish a quiet run."""
+    env, where, now, first = _fresh_build(tmp_path, monkeypatch, lossless)
     new = {SOURCE: "DB.RAW.ORDERS=1:2:4"}
     commands: list[tuple[str, ...]] = []
 
@@ -296,6 +331,7 @@ def test_changed_inputs_need_one_build_then_an_identical_run_needs_none(
     def build(_env: object, target: Where, raw: Unloaded, plan: Narrowing) -> None:
         assert not dbt_state.still_kept(env, "local", first)
         assert raw.loads == new
+        assert plan.reuse_parse is lossless
         commands.append(plan.select)
         result = {
             "metadata": {"invocation_id": "second"},
@@ -326,7 +362,7 @@ def test_changed_inputs_need_one_build_then_an_identical_run_needs_none(
     second = dbt_state.last_build(env, where, "local")
     assert second is not None and second.invocation == "second"
     assert second.loads == new and second.files == first.files
-    assert second.json_graph
+    assert second.json_graph is lossless
     assert "private value" not in (second.folder / dbt_state.MANIFEST).read_text()
 
     repeated = dbt_build.build(env, by_sensor=True)
