@@ -1,19 +1,23 @@
 """Read current GCS objects via the JSON API. Never expose a URL or response."""
 
 import re
+from base64 import b64encode
 from collections.abc import Callable, Generator, Iterator, Mapping
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from functools import cached_property
 from tempfile import TemporaryFile
 from time import sleep
-from typing import BinaryIO
+from typing import BinaryIO, Protocol
 from urllib.parse import quote
 
+import google_crc32c
 import requests
 from google.auth.exceptions import RefreshError, TransportError
 from google.auth.transport.requests import Request
 from pydantic import BaseModel, Field
+from urllib3.exceptions import ProtocolError, ReadTimeoutError, SSLError
+from urllib3.response import HTTPResponse
 
 from analytics_ingestion.kit.google import GoogleAuth, service_account_credentials
 from analytics_ingestion.kit.http import StandardReasonAdapter
@@ -90,10 +94,15 @@ def _retry[T](operation: str, read: Callable[[], T]) -> T:
                 # Google Auth already retried temporary token endpoint responses.
                 if getattr(error, "retryable", False) is True:
                     detail = "token endpoint unavailable"
-            except requests.Timeout:
+            except (requests.Timeout, ReadTimeoutError):
                 detail = "timeout"
                 transient = True
-            except (requests.ConnectionError, requests.exceptions.ChunkedEncodingError):
+            except (
+                requests.ConnectionError,
+                requests.exceptions.ChunkedEncodingError,
+                ProtocolError,
+                SSLError,
+            ):
                 detail = "connection interrupted"
                 transient = True
         if not transient:
@@ -101,17 +110,51 @@ def _retry[T](operation: str, read: Callable[[], T]) -> T:
     raise RuntimeError(f"GCS {operation} failed: {detail}")
 
 
+class _Checksum(Protocol):
+    def update(self, chunk: bytes, /) -> None: ...
+    def digest(self) -> bytes: ...
+
+
+def _checksum() -> _Checksum:
+    # Both google-crc32c implementations leave update's input unannotated.
+    return google_crc32c.Checksum()
+
+
+def _crc32c(header: str) -> str:
+    # Requests joins repeated x-goog-hash fields with commas. Require exactly
+    # one CRC32C, never substitute MD5 (absent for composite objects).
+    checksums: list[str] = []
+    for field in header.split(","):
+        name, _, value = field.strip(" \t").partition("=")
+        if name == "crc32c":
+            checksums.append(value)
+        elif name != "md5":
+            raise ValueError("Invalid hash header")
+    if len(checksums) != 1:
+        raise ValueError("Missing or ambiguous CRC32C")
+    return checksums[0]
+
+
 def _copy(response: requests.Response, target: BinaryIO, obj: Object) -> None:
     if response.status_code != 200:
         raise _Refused(response.status_code)
     if response.headers.get("x-goog-generation") != obj.generation:
         raise ValueError("Unexpected object version or status")
-    if response.headers.get("Content-Encoding", "identity") != "identity":
-        raise ValueError("Encoded object")
-    for chunk in response.iter_content(CHUNK):
+    # Trust only the pinned generation's HTTPS media response from HOST.
+    # CRC32C detects corruption, not forgery. No hash means no download.
+    expected = _crc32c(response.headers["x-goog-hash"])
+    raw: object = vars(response).get("raw")
+    if not isinstance(raw, HTTPResponse):
+        raise ValueError("Missing raw stream")
+    checksum = _checksum()
+    # iter_content would decompress gzip before we could verify stored bytes.
+    for chunk in raw.stream(CHUNK, decode_content=False):
         if target.tell() + len(chunk) > obj.size:
             raise ValueError("Long object")
+        checksum.update(chunk)
         _ = target.write(chunk)
+    if b64encode(checksum.digest()).decode("ascii") != expected:
+        raise ValueError("Invalid CRC32C")
     if target.tell() != obj.size:
         raise ValueError("Short object")
     _ = target.seek(0)
@@ -186,7 +229,8 @@ class Bucket:
                 auth=self._credentials,
                 allow_redirects=False,
                 stream=True,
-                headers={"Accept-Encoding": "identity"},
+                # Ask GCS not to decompress: cloud.google.com/storage/docs/transcoding
+                headers={"Accept-Encoding": "gzip"},
                 timeout=60,
             ) as response,
         ):
