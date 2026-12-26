@@ -1,5 +1,6 @@
 """GCS pagination, generation preconditions and complete binary downloads."""
 
+from collections.abc import Iterator
 from io import BytesIO
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
@@ -36,6 +37,43 @@ def serve(monkeypatch: pytest.MonkeyPatch, pages: list[requests.Response]) -> li
 
     monkeypatch.setattr(HTTPAdapter, "send", send)
     return urls
+
+
+def test_retry_page_and_interrupted_download(monkeypatch: pytest.MonkeyPatch) -> None:
+    broken = reply(b"")
+    with (
+        patch.object(gcs, "sleep"),
+        patch.object(broken, "iter_content", return_value=interrupted()),
+    ):
+        urls = serve(
+            monkeypatch, [reply(b"busy", 503), reply(b"{}"), broken, reply(b"data")]
+        )
+        with patch.object(gcs, "service_account_credentials", return_value=Held()):
+            bucket = gcs.Bucket("test-bucket", {})
+            assert list(bucket.list("test/")) == []
+            with bucket.download(OBJ) as file:
+                assert file.read() == b"data"
+    assert len(urls) == 4
+    assert urls[0] == urls[1]
+    assert urls[2] == urls[3]
+
+
+def interrupted() -> Iterator[bytes]:
+    yield b"xx"
+    raise requests.exceptions.ChunkedEncodingError("private details")
+
+
+def test_retry_limit_hides_body(monkeypatch: pytest.MonkeyPatch) -> None:
+    urls = serve(monkeypatch, [reply(b"private", 429) for _ in range(4)])
+    with (
+        patch.object(gcs, "sleep"),
+        patch.object(gcs, "service_account_credentials", return_value=Held()),
+        pytest.raises(RuntimeError, match="HTTP 429") as caught,
+    ):
+        _ = list(gcs.Bucket("test-bucket", {}).list("test/"))
+    assert len(urls) == 3
+    assert caught.value.__context__ is None
+    assert "private" not in str(caught.value)
 
 
 def test_read_pages_and_pin_live_generation(monkeypatch: pytest.MonkeyPatch) -> None:

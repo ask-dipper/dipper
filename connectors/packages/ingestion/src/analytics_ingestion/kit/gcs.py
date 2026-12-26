@@ -1,11 +1,12 @@
 """Read current GCS objects via the JSON API. Never expose a URL or response."""
 
 import re
-from collections.abc import Generator, Iterator, Mapping
+from collections.abc import Callable, Generator, Iterator, Mapping
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from functools import cached_property
 from tempfile import TemporaryFile
+from time import sleep
 from typing import BinaryIO
 from urllib.parse import quote
 
@@ -61,11 +62,41 @@ def _auth(info: Mapping[str, object]) -> GoogleAuth:
     return GoogleAuth(credentials, Request(session=_session("oauth2.googleapis.com")))
 
 
+class _Refused(Exception):
+    def __init__(self, status: int) -> None:
+        super().__init__()
+        self.status = status
+
+
+def _retry[T](operation: str, read: Callable[[], T]) -> T:
+    # SDK, transport and validation exceptions can all quote private data.
+    # Raise only a fixed diagnostic outside the original exception context.
+    for delay in (0, 1, 2):
+        if delay:
+            sleep(delay)
+        detail = "invalid credentials or response"
+        transient = False
+        with suppress(Exception):
+            try:
+                return read()
+            except _Refused as error:
+                detail = f"HTTP {error.status}"
+                transient = error.status == 429 or 500 <= error.status < 600
+            except requests.Timeout:
+                detail = "timeout"
+                transient = True
+            except (requests.ConnectionError, requests.exceptions.ChunkedEncodingError):
+                detail = "connection interrupted"
+                transient = True
+        if not transient:
+            break
+    raise RuntimeError(f"GCS {operation} failed: {detail}")
+
+
 def _copy(response: requests.Response, target: BinaryIO, obj: Object) -> None:
-    if (
-        response.status_code != 200
-        or response.headers.get("x-goog-generation") != obj.generation
-    ):
+    if response.status_code != 200:
+        raise _Refused(response.status_code)
+    if response.headers.get("x-goog-generation") != obj.generation:
         raise ValueError("Unexpected object version or status")
     if response.headers.get("Content-Encoding", "identity") != "identity":
         raise ValueError("Encoded object")
@@ -90,10 +121,7 @@ class Bucket:
         return _auth(self._info)
 
     def _page(self, params: Mapping[str, str]) -> _Page:
-        # SDK, transport and validation exceptions can all quote private data.
-        # Raise outside their context, including for a malformed credential.
         with (
-            suppress(Exception),
             _session(HOST) as session,
             session.get(
                 self._url,
@@ -104,20 +132,17 @@ class Bucket:
                 stream=True,
             ) as response,
         ):
-            if response.status_code == 200:
-                body = bytearray()
-                for chunk in response.iter_content(CHUNK):
-                    body.extend(chunk)
-                    if len(body) > 8 * 1024 * 1024:
-                        raise ValueError("Oversize listing")
-                page = _Page.model_validate_json(body, strict=True)
-                if (
-                    "nextPageToken" in page.model_fields_set
-                    and page.nextPageToken is None
-                ):
-                    raise ValueError("Missing continuation")
-                return page
-        raise RuntimeError("GCS object listing failed; check the key and list access")
+            if response.status_code != 200:
+                raise _Refused(response.status_code)
+            body = bytearray()
+            for chunk in response.iter_content(CHUNK):
+                body.extend(chunk)
+                if len(body) > 8 * 1024 * 1024:
+                    raise ValueError("Oversize listing")
+            page = _Page.model_validate_json(body, strict=True)
+            if "nextPageToken" in page.model_fields_set and page.nextPageToken is None:
+                raise ValueError("Missing continuation")
+            return page
 
     def list(self, prefix: str) -> Iterator[Object]:
         params = {
@@ -127,7 +152,7 @@ class Bucket:
         seen: set[str] = set()
         previous = ""
         while True:
-            page = self._page(params)
+            page = _retry("object listing", lambda: self._page(params))
             for item in page.items:
                 if not item.name.startswith(prefix) or item.name <= previous:
                     raise RuntimeError("Invalid GCS listing order or prefix")
@@ -142,9 +167,10 @@ class Bucket:
             params["pageToken"] = token
 
     def _fetch(self, obj: Object, target: BinaryIO) -> None:
+        _ = target.seek(0)
+        _ = target.truncate()
         params = {"alt": "media", "ifGenerationMatch": obj.generation}
         with (
-            suppress(Exception),
             _session(HOST) as session,
             session.get(
                 f"{self._url}/{quote(obj.name, safe='')}",
@@ -157,8 +183,6 @@ class Bucket:
             ) as response,
         ):
             _copy(response, target, obj)
-            return
-        raise RuntimeError("GCS download failed; object missing, changed or incomplete")
 
     @contextmanager
     def download(self, obj: Object) -> Generator[BinaryIO]:
@@ -166,5 +190,5 @@ class Bucket:
         if obj.name in {"", ".", ".."}:
             raise ValueError("Invalid GCS object name")
         with TemporaryFile() as target:
-            self._fetch(obj, target)
+            _retry("download", lambda: self._fetch(obj, target))
             yield target
