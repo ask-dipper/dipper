@@ -3,17 +3,15 @@ import { createHmac } from "node:crypto";
 import Type, { type Static } from "typebox";
 import { Compile } from "typebox/compile";
 import { Value } from "typebox/value";
+import { Better, ROW_LIMIT, type CubeQuery, type LoadQuery, type QueryResult } from "./schema.ts";
+import { maskedMembers, memberOf, refuseProbes } from "./personal.ts";
 import {
-  Better,
-  Cell,
-  ColumnType,
-  ROW_LIMIT,
-  type Column,
-  type CubeQuery,
-  type LoadQuery,
-  type QueryResult,
-} from "./schema.ts";
-import { displayFor, maskedMembers, memberOf, refuseProbes } from "./personal.ts";
+  loadHeader,
+  loadResult,
+  type Loaded,
+  type MeasureFact,
+  type ResultFacts,
+} from "./load-result.ts";
 import { queryReader } from "./column-page.ts";
 import type { DecodedPage, DirectPage, FirstPageReader } from "./native-reader.ts";
 import { withFixedOrder } from "./fixed-order.ts";
@@ -26,6 +24,8 @@ import { isTimeout, noReply, within, type Upstream } from "../upstream.ts";
 import type { Warehouse } from "../warehouse-settings.ts";
 import { sharedReads } from "./shared-reads.ts";
 import { inCubeTurn } from "./turns.ts";
+
+export type { Loaded } from "./load-result.ts";
 
 export interface CubeConnection {
   /** Cube's REST API, such as http://localhost:4000/cubejs-api/v1. */
@@ -55,33 +55,6 @@ export interface CubeConnection {
   readonly owner?: string;
 }
 
-// What Dipper reads from Cube's /load response. Other fields are ignored.
-const Annotation = Type.Record(
-  Type.String(),
-  Type.Object({
-    title: Type.String(),
-    shortTitle: Type.Optional(Type.String()),
-    type: ColumnType,
-    /** A named format such as currency. Cube also allows custom formats, which Dipper ignores. */
-    format: Type.Optional(Type.Unknown()),
-    granularity: Type.Optional(Type.Unknown()),
-  }),
-);
-const LoadResponse = Type.Object({
-  annotation: Type.Object({
-    measures: Annotation,
-    dimensions: Annotation,
-    timeDimensions: Annotation,
-  }),
-  data: Type.Array(Type.Record(Type.String(), Cell)),
-  /** Every row the query has, whatever its limit and offset, when the query asks with total. */
-  total: Type.Optional(Type.Number()),
-});
-/**
- * Checks a /load reply, compiled once: a reply is checked a cell at a time, and SQL reads up to a
- * million rows (concept/datasets.md#row-limits).
- */
-const loadResponse = Compile(LoadResponse);
 const ErrorResponse = Type.Object({ error: Type.String() });
 
 /** Cube answers a slow query with this and expects the same request again. */
@@ -166,12 +139,6 @@ export type Meta = Static<typeof MetaResponse>;
 
 /** The members a set of groups can see, each with its custom granularities, such as week_sunday. */
 export type Members = ReadonlyMap<string, readonly string[]>;
-
-/**
- * Columns and rows as Cube sent them, before Dipper knows whether rows were left out, with the
- * query's total when it asked for one.
- */
-export type Loaded = Omit<QueryResult, "truncated"> & { readonly total?: number };
 
 interface LoadOptions {
   readonly total?: boolean;
@@ -286,7 +253,7 @@ export async function load<T = never>(
     }
     const reply = response.json();
     noteRollup(cube, usedPreAggregation(reply));
-    return toResult(reply, request.query, facts);
+    return loadResult(reply, request.query, facts);
   } catch (error) {
     throw await translatedJoinError(error, request, facts.meta);
   }
@@ -326,7 +293,7 @@ async function readDirect<T>(
   if (decoded === undefined) {
     return undefined;
   }
-  const checked = toResult({ annotation: decoded.annotation, data: [] }, query, facts);
+  const checked = loadHeader(decoded, query, facts.measures);
   return Value.Equal(checked.columns, direct.columns) ? decoded : undefined;
 }
 
@@ -346,8 +313,8 @@ async function prepareFirst<T>(
   if (header === undefined) {
     return undefined;
   }
-  const { columns } = toResult({ ...header, data: [] }, query, facts);
-  const read = reader.prepare(columns, header.total);
+  const { columns, total } = loadHeader(header, query, facts.measures);
+  const read = reader.prepare(columns, total);
   return read === undefined ? undefined : { columns, read };
 }
 
@@ -490,15 +457,8 @@ function visibleMembers(meta: Meta): Members {
   return visible;
 }
 
-/** What the model says about each measure that its columns carry: its aggregation, direction, and sign. */
-type Fact = Pick<Column, "aggType" | "better" | "negative">;
-type MeasureFacts = ReadonlyMap<string, Fact>;
-
 /** What the model says about the members a query may read. */
-export interface Facts {
-  readonly measures: MeasureFacts;
-  /** The members whose values the caller may not see (cube/personal.ts). */
-  readonly personal: ReadonlySet<string>;
+export interface Facts extends ResultFacts {
   readonly meta: Meta;
 }
 
@@ -508,8 +468,8 @@ const direction = Compile(Type.Object({ better: Better }));
 /** A measure's meta that says the model stores it as a negative amount, such as discounts. */
 const negative = Compile(Type.Object({ negative: Type.Literal(true) }));
 
-function measureFactsOf(meta: Meta): MeasureFacts {
-  const facts = new Map<string, Fact>();
+function measureFactsOf(meta: Meta): ResultFacts["measures"] {
+  const facts = new Map<string, MeasureFact>();
   for (const cube of meta.cubes) {
     for (const { name, aggType, meta: own } of cube.measures) {
       facts.set(name, {
@@ -756,90 +716,6 @@ const FAILED_QUERIES = new WeakSet<object>();
  */
 export function cubeCouldNotRun(error: unknown): boolean {
   return typeof error === "object" && error !== null && FAILED_QUERIES.has(error);
-}
-
-function toResult(body: unknown, query: CubeQuery, facts: Facts): Loaded {
-  if (!loadResponse.Check(body)) {
-    throw new CommandError("upstream", "Cube sent a reply Dipper can't read.");
-  }
-  const { measures, dimensions, timeDimensions } = body.annotation;
-  // Cube also returns each time dimension without its granularity, as a copy. Skip the copy.
-  const timeColumns = Object.entries(timeDimensions).filter(([, a]) => a.granularity !== undefined);
-  const columns = [
-    ...inQueryOrder(dimensions, query.dimensions),
-    ...timeColumns,
-    ...inQueryOrder(measures, query.measures),
-  ].map(([name, annotation]) => toColumn(name, annotation, facts.measures.get(name)));
-  // Prepare the shape and masking once per response. Copying the shape gives each name an
-  // own property without allocating a key-value pair for every cell.
-  const empty = Object.fromEntries<Static<typeof Cell>>(columns.map(({ name }) => [name, null]));
-  const fields = columns.map(({ name, type }) => ({
-    name,
-    type,
-    display: displayFor(name, facts.personal),
-  }));
-  const rows = body.data.map((row) => {
-    const result = { ...empty };
-    for (const { name, type, display } of fields) {
-      const value = Object.hasOwn(row, name) ? row[name] : null;
-      result[name] = display(typed(value ?? null, type));
-    }
-    return result;
-  });
-  return body.total === undefined ? { columns, rows } : { columns, rows, total: body.total };
-}
-
-function toColumn(
-  name: string,
-  annotation: Static<typeof Annotation>[string],
-  facts: Fact = {},
-): Column {
-  const { title, shortTitle, type, format } = annotation;
-  return {
-    name,
-    title,
-    ...(shortTitle === undefined ? {} : { shortTitle }),
-    type,
-    ...(typeof format === "string" ? { format } : {}),
-    ...facts,
-  };
-}
-
-/** Cube's annotation order varies between runs, so columns follow the query's order instead. */
-function inQueryOrder<T>(
-  annotation: Readonly<Record<string, T>>,
-  names: readonly string[] = [],
-): [string, T][] {
-  const entries = Object.entries(annotation);
-  if (entries.length < 2 || names.length === 0) {
-    return entries;
-  }
-  const remaining = new Map(entries);
-  const ordered: [string, T][] = [];
-  for (const name of names) {
-    const value = remaining.get(name);
-    if (value !== undefined) {
-      ordered.push([name, value]);
-      remaining.delete(name);
-    }
-  }
-  return [...ordered, ...remaining];
-}
-
-/**
- * Cube sends numbers as strings, and a missing one as null. Dipper's results hold JavaScript
- * numbers, so a value with more than about 15 significant digits loses its last ones here.
- * A blank or infinite string is refused: Number() would read a blank as 0.
- */
-function typed(value: Static<typeof Cell>, type: Static<typeof ColumnType>): Static<typeof Cell> {
-  if (type !== "number" || typeof value !== "string") {
-    return value;
-  }
-  const number = Number(value);
-  if (value.trim() === "" || !Number.isFinite(number)) {
-    throw new CommandError("upstream", `Cube sent "${value}" for a number column.`);
-  }
-  return number;
 }
 
 /** A short-lived HS256 JWT. Cube verifies it with its API secret and reads the groups. */
