@@ -407,6 +407,23 @@ ${joins}    measures: [{ name: count, type: count }]
     expect(reports).toEqual([]);
   });
 
+  it("reports a cube that holds a pre-aggregation, which no query it covers could run", async () => {
+    const reports = await validateRepo({
+      repoDir: await datedRepo(`    joins:
+      - name: calendar
+        sql: "CAST(timezone('America/Los_Angeles', {CUBE}.ordered_at::TIMESTAMPTZ) AS DATE) = {calendar}.date_key"
+        relationship: many_to_one
+    pre_aggregations:
+      - { name: daily, measures: [count] }
+`),
+      cube,
+    });
+    expect(reports.map(({ file }) => file)).toEqual(["model/cubes/orders.yml"]);
+    expect(reports[0]?.problems).toEqual([
+      expect.stringContaining("orders has pre-aggregations, which Dipper doesn't support"),
+    ]);
+  });
+
   it("passes context.md with a number in it, with a warning", async () => {
     const repoDir = await repoWith({
       "context.md": "Acme sells outdoor apparel. Wholesale is 40% of revenue.\n",
