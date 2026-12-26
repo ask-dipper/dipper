@@ -18,6 +18,7 @@ const { connect, urlOf } = testDatabases(
   "home_arranged",
   "home_shortcuts",
   "home_dates",
+  "home_bird",
 );
 const beforeHome = CHANGES.findIndex((change) =>
   change.join(" ").includes("CREATE TABLE IF NOT EXISTS home_desk"),
@@ -204,4 +205,28 @@ it("turns saved weeks and months into date filters, and leaves other Homes alone
   });
   expect(await desks.get("li")).toMatchObject({ version: 3 });
   expect(await desks.metrics.getRange("li")).toEqual(DEFAULT_HOME_RANGE);
+});
+
+it("shrinks the bird's box to the cell it stood in, and leaves other Homes alone", async () => {
+  const sql = connect("home_bird");
+  const shrink = CHANGES.findIndex((change) => change.join(" ").includes(`@.kind == "bird"`));
+  await updateSchema(sql, CHANGES.slice(0, shrink));
+  const note = { id: "text", kind: "note", text: "bird", x: 0, y: 0, w: 2, h: 2 };
+  const bird = { id: "bird", kind: "bird" };
+  const save = async (person: string, items: unknown[]) =>
+    sql.query("INSERT INTO home_desk (person,version,data) VALUES ($1,3,$2)", [
+      person,
+      { layout: { ...initialLayout([], []), items }, pins: [], chosen: false },
+    ]);
+  await save(STARTER, [{ ...bird, x: 2, y: 4, w: 2, h: 2 }, note]);
+  await save("sam", [note, { ...bird, x: 8, y: 0, w: 4, h: 3 }]);
+  await save("maya", [note]);
+  await updateSchema(sql);
+  const desks = sqlHomeDesks(sql);
+  const itemsOf = async (person: string): Promise<unknown> =>
+    (await desks.get(person))?.data.layout.items;
+  expect(await itemsOf(STARTER)).toEqual([{ ...bird, x: 2, y: 5, w: 1, h: 1 }, note]);
+  expect(await itemsOf("sam")).toEqual([note, { ...bird, x: 9, y: 2, w: 1, h: 1 }]);
+  expect(await desks.get("sam")).toMatchObject({ version: 4 });
+  expect(await desks.get("maya")).toMatchObject({ version: 3 });
 });

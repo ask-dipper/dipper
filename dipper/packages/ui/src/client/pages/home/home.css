@@ -55,6 +55,12 @@
     display: none;
   }
 }
+/* The bird fills its cell, up to 7rem. */
+.desk-bird {
+  --bird-size: min(7rem, 100cqw, 100cqh);
+  width: var(--bird-size);
+  height: var(--bird-size);
+}
 @container desk-cell (width < 185px) {
   .desk-trend,
   .desk-own {
