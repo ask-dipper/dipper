@@ -313,7 +313,7 @@ const column = (expanded: boolean): string =>
   );
 
 const FLOATING =
-  "fixed z-25 flex h-(--chat-height) max-h-[calc(100dvh-var(--chrome,0px)-4.5rem)] max-w-[calc(100vw-1.5rem)] flex-col rounded-card border bg-background shadow-panel outline-none right-[clamp(10px,var(--chat-right,16px),calc(100vw_-_var(--panel-width)_-_10px))] bottom-[clamp(var(--chat-inset),var(--chat-bottom,var(--chat-inset)),calc(100dvh_-_var(--chat-height,32rem)_-_10px))]";
+  "fixed z-25 flex h-(--chat-height) max-h-[calc(100dvh-var(--chrome,0px)-4.5rem)] max-w-[calc(100vw-1.5rem)] flex-col rounded-card border border-line-strong bg-background shadow-panel outline-none right-[clamp(10px,var(--chat-right,16px),calc(100vw_-_var(--panel-width)_-_10px))] bottom-[clamp(var(--chat-inset),var(--chat-bottom,var(--chat-inset)),calc(100dvh_-_var(--chat-height,32rem)_-_10px))]";
 
 function useTranscript(view: ChatController["view"]) {
   const { history, live, conversation } = view;

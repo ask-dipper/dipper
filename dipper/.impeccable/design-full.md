@@ -2,18 +2,18 @@
 name: Dipper
 description: A calm, well-lit workspace where a brand's numbers are the loudest thing on the page.
 colors:
-  page: "#f6f9fc"
+  page: "#eff3f8"
   card: "#ffffff"
   popover: "#ffffff"
-  hover: "#eff3f8"
+  hover: "#e6ecf3"
   selected: "#e3eefb"
-  sunken: "#edf1f6"
+  sunken: "#e9eef4"
   text: "#1f2430"
   text-2: "#545b69"
-  text-3: "#636c7c"
-  border-faint: "#edf1f6"
-  border: "#e2e7ee"
-  border-strong: "#cbd3de"
+  text-3: "#606978"
+  border-faint: "#e4e9f0"
+  border: "#d5dce6"
+  border-strong: "#b4bfcd"
   accent: "#d9574f"
   accent-strong: "#b8423b"
   accent-tint: "#fcebe9"
@@ -265,14 +265,14 @@ semibold and the label `text-3` at normal weight. Don't make it bigger.
 
 ## Elevation & Depth
 
-Depth is soft and comes in three steps. Cards are barely lifted, so the page reads as paper on a
-desk. Only things that float above the page cast a real shadow.
+Depth comes in three steps. Cards are outlined on a slightly darker page, so each one has a clear edge. Only things that float above the page cast a real shadow.
 
 ### Shadow Vocabulary
 
-- **Card** (`shadow-card`): every card and tile at rest.
+- **Card** (`shadow-card`): every card and tile at rest. It draws the 1px outline, so
+  what wears it takes no border.
 - **Pop** (`shadow-pop`): popovers, menus, the search list, dialogs, and chart tooltips.
-- **Panel** (`shadow-panel`): the chat panel's left edge.
+- **Panel** (`shadow-panel`): the chat panel, which also has a `border-strong` outline.
 
 The values are `--theme-shadow-*` in `tokens.css`, with darker versions in dark mode.
 
@@ -287,8 +287,7 @@ Round and soft, in a fixed scale. Cards and bars use the largest corner (16px). 
 inputs, and popovers use 12px. Chips, badges, and chart tickers use 8px. Buttons use 10px. Marks too
 small for those, such as a checkbox or a bar on a timeline, use 4px.
 Avatars, the search box, and status badges are fully round. Borders are 1px hairlines in
-`border`; a control has a border, a card has a shadow, and neither has both a heavy border and a
-shadow.
+`border`; a control has a border, and a card has the outline in `shadow-card`, never both.
 
 ## Motion
 
@@ -358,7 +357,7 @@ only when it is the main action or when someone is using it.
 
 - **Corner:** 16px. **Background:** `card`. **Depth:** `shadow-card`, no border.
 - **Padding:** 16px for tiles and charts; 10 to 12px for a slim bar.
-- **Title:** 14px medium in `text-2` at the top left. A component's own actions appear on hover at the
+- **Title:** 14px semibold in `text` at the top left. A component's own actions appear on hover at the
   top right as a ghost icon.
 
 ### Popovers and menus

@@ -16,25 +16,25 @@
   color-scheme: light;
 
   /* Surfaces */
-  --theme-page: #f6f9fc;
+  --theme-page: #eff3f8;
   --theme-workbook-source: var(--theme-page);
   --theme-card: #ffffff;
   --theme-popover: #ffffff;
-  --theme-hover: #eff3f8;
+  --theme-hover: #e6ecf3;
   --theme-selected: #e3eefb;
-  --theme-sunken: #edf1f6;
+  --theme-sunken: #e9eef4;
   /* The veil over the page behind an open dialog or the search. */
   --theme-scrim: rgb(16 24 40 / 0.18);
 
   /* Text, three strengths */
   --theme-text: #1f2430;
   --theme-text-2: #545b69;
-  --theme-text-3: #636c7c;
+  --theme-text-3: #606978;
 
   /* Borders, faintest to strongest */
-  --theme-border-faint: #edf1f6;
-  --theme-border: #e2e7ee;
-  --theme-border-strong: #cbd3de;
+  --theme-border-faint: #e4e9f0;
+  --theme-border: #d5dce6;
+  --theme-border-strong: #b4bfcd;
 
   /* The accent presets: the color, what's drawn on it, the shade that passes 4.5:1 as text, and
      the tint behind a highlighted row. accents.test.ts checks each one's contrast in both modes. */
@@ -70,7 +70,7 @@
   --theme-accent-strong: var(--theme-accent-coral-strong);
   --theme-accent-tint: var(--theme-accent-coral-tint);
   /* The person's chat bubble: the page with a wash of the accent. accents.test.ts checks its text. */
-  --theme-bubble-wash: 19%;
+  --theme-bubble-wash: 17%;
   --theme-bubble: color-mix(
     in srgb,
     var(--theme-accent) var(--theme-bubble-wash),
@@ -127,9 +127,10 @@
   --theme-radius-md: 10px;
   --theme-radius-chip: 8px;
   --theme-radius-mark: 4px;
-  --theme-shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 6px 20px rgb(16 24 40 / 0.06);
+  /* A card is outlined, not lifted, so what wears this shadow draws no border of its own. */
+  --theme-shadow-card: 0 0 0 1px var(--theme-border), 0 1px 2px rgb(16 24 40 / 0.05);
   --theme-shadow-pop: 0 4px 12px rgb(16 24 40 / 0.08), 0 16px 40px rgb(16 24 40 / 0.12);
-  --theme-shadow-panel: -8px 0 24px rgb(16 24 40 / 0.06);
+  --theme-shadow-panel: 0 12px 40px rgb(16 24 40 / 0.18);
 
   /* Type sizes, each step named for its use (DESIGN.md, "Hierarchy"). There are no others. */
   --theme-size-display: 1.75rem; /* 28px */
@@ -161,12 +162,12 @@
   /* Stronger than in light mode, where a thin wash on a dark page goes muddy. */
   --theme-bubble-wash: 28%;
 
-  --theme-page: #0e1117;
-  --theme-card: #171a20;
+  --theme-page: #0b0d12;
+  --theme-card: #181c23;
   --theme-popover: #1d2027;
   --theme-hover: #22262d;
   --theme-selected: #1b2a3d;
-  --theme-sunken: #1d2027;
+  --theme-sunken: #21252d;
   --theme-scrim: rgb(0 0 0 / 0.5);
 
   --theme-text: #eceef2;
@@ -176,8 +177,8 @@
   --theme-text-3: #959caa;
 
   --theme-border-faint: #20242b;
-  --theme-border: #2a2e36;
-  --theme-border-strong: #3a3f49;
+  --theme-border: #333944;
+  --theme-border-strong: #4c5462;
 
   --theme-accent-coral: #e2665e;
   --theme-accent-coral-foreground: #ffffff;
@@ -236,9 +237,9 @@
   --theme-prior: #6b7280;
   --theme-chart-grid: #252930;
 
-  --theme-shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px rgb(0 0 0 / 0.25);
+  --theme-shadow-card: 0 0 0 1px var(--theme-border), 0 1px 2px rgb(0 0 0 / 0.3);
   --theme-shadow-pop: 0 4px 12px rgb(0 0 0 / 0.35), 0 16px 40px rgb(0 0 0 / 0.4);
-  --theme-shadow-panel: -8px 0 24px rgb(0 0 0 / 0.3);
+  --theme-shadow-panel: 0 16px 48px rgb(0 0 0 / 0.6);
 }
 
 /* The accent a person picked (theme/accent.ts). The preset tokens already differ by mode, so one

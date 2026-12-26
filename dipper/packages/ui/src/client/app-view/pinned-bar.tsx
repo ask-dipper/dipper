@@ -64,7 +64,7 @@ export function PinnedBar({ on, children }: PinnedBarProps): ReactNode {
         className={cn(
           fits && "sticky",
           "top-(--chrome) z-20 -mx-6 -my-3 bg-background px-6 py-3 empty:hidden",
-          "border-b border-transparent transition-colors data-pinned:border-border",
+          "border-b border-transparent transition-colors data-pinned:border-line-strong data-pinned:bg-card",
         )}
       >
         {children}

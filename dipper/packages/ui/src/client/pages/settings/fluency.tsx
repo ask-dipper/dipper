@@ -140,7 +140,7 @@ function LevelSlider({ value, onChange }: LevelSliderProps): ReactNode {
       <Slider.Thumb
         aria-label="How technical Dipper talks"
         aria-valuetext={LEVELS[value].name}
-        className="mt-0.5 block size-4 rounded-full border-2 border-primary bg-card shadow-card"
+        className="mt-0.5 block size-4 rounded-full border-2 border-primary bg-card"
       />
     </Slider.Root>
   );

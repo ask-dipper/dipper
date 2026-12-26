@@ -25,7 +25,7 @@ import { HomeDatePicker } from "./home-date-picker.tsx";
 import { HomeRefresh } from "./home-refresh.tsx";
 
 export const TILE_TITLE =
-  "min-w-0 truncate text-left text-label font-medium text-fg-2 hover:underline";
+  "min-w-0 truncate text-left text-label font-semibold text-foreground hover:underline";
 export function Why({ question }: { readonly question: string }): ReactNode {
   const { chat } = useDesk();
   if (!chat) {

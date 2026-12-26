@@ -132,8 +132,8 @@ function BranchToggle({
       className={cn(
         "absolute top-1/2 -right-3 z-10 flex -translate-y-1/2 items-center justify-center rounded-full border bg-card tabular-nums transition-opacity focus-visible:opacity-100 motion-reduce:transition-none",
         isExpanded
-          ? "size-6 border-border text-fg-3 opacity-0 shadow-card group-hover/node:opacity-100 hover:bg-hover hover:text-foreground"
-          : "h-5 min-w-6 border-line-strong px-1.5 text-caption font-semibold text-fg-2 opacity-100 shadow-card hover:bg-hover hover:text-foreground",
+          ? "size-6 border-border text-fg-3 opacity-0 group-hover/node:opacity-100 hover:bg-hover hover:text-foreground"
+          : "h-5 min-w-6 border-line-strong px-1.5 text-caption font-semibold text-fg-2 opacity-100 hover:bg-hover hover:text-foreground",
       )}
     >
       {isExpanded ? (
@@ -372,7 +372,7 @@ function ActiveSplitBadge({
     <div
       data-export-hidden="true"
       data-node-interactive="true"
-      className="absolute -bottom-2.5 left-3 z-10 inline-flex h-5 max-w-[calc(100%-24px)] items-center gap-1 rounded-full border border-line-strong bg-card px-2 text-caption font-medium text-fg-2 shadow-card"
+      className="absolute -bottom-2.5 left-3 z-10 inline-flex h-5 max-w-[calc(100%-24px)] items-center gap-1 rounded-full border border-line-strong bg-card px-2 text-caption font-medium text-fg-2"
     >
       <span className="truncate">{`Split: ${dimensionTitle}`}</span>
       <button
