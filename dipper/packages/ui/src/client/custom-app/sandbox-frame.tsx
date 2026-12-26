@@ -10,6 +10,7 @@ import { Value } from "typebox/value";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import type { Api } from "../api.ts";
+import { useFrameTheme } from "../browser/frame-theme.ts";
 import { pressOnPage, SandboxErrorEvent, SandboxKeyEvent } from "../browser/sandbox-events.ts";
 import { useLoad } from "../data/load.ts";
 import { navigate } from "../navigation/router.tsx";
@@ -175,42 +176,15 @@ function useBridgeListener(options: ListenerOptions): void {
   ]);
 }
 
-function postTheme(frame: HTMLIFrameElement | null): void {
-  const target = frame?.contentWindow;
-  if (target === undefined || target === null) {
-    return;
-  }
-  const html = document.documentElement;
-  target.postMessage(
-    {
-      type: "dipper:theme",
-      dark: html.classList.contains("dark"),
-      accent: html.getAttribute("data-accent"),
-    },
-    "*",
-  );
-}
-
-function useThemeSync(
-  frameRef: React.RefObject<HTMLIFrameElement | null>,
+function useFrameLoad(
+  frame: React.RefObject<HTMLIFrameElement | null>,
   onCaptureLoad: (() => void) | undefined,
 ): () => void {
-  useEffect(() => {
-    const observer = new MutationObserver(() => {
-      postTheme(frameRef.current);
-    });
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["class", "data-accent"],
-    });
-    return () => {
-      observer.disconnect();
-    };
-  }, [frameRef]);
-  return useCallback(() => {
-    postTheme(frameRef.current);
+  const postTheme = useFrameTheme(() => frame.current);
+  return () => {
+    postTheme();
     onCaptureLoad?.();
-  }, [frameRef, onCaptureLoad]);
+  };
 }
 
 function useActionConfirmation(): {
@@ -273,7 +247,7 @@ function SandboxFrameInner({
     useCallback(async () => api.bundleCustomApp(appId, isDraft), [api, appId, isDraft]),
   );
   const picture = useCapture(capture);
-  const onFrameLoad = useThemeSync(frameRef, picture.onLoad);
+  const onFrameLoad = useFrameLoad(frameRef, picture.onLoad);
   useBridgeListener({
     dispatch: picture.dispatch,
     capture,

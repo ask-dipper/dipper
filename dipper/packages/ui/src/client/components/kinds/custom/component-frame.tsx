@@ -3,6 +3,7 @@
 // these messages, each of which is checked.
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject } from "react";
 import { cn } from "../../../../vendor/shadcn/utils.ts";
+import { useFrameTheme } from "../../../browser/frame-theme.ts";
 import { pressOnPage } from "../../../browser/sandbox-events.ts";
 import { readMessage, type FrameMessage, type Offer } from "./messages.ts";
 import { changedParts, type Sent } from "./sent.ts";
@@ -34,16 +35,6 @@ type FrameRef = RefObject<HTMLIFrameElement | null>;
 
 const NOT_PRESSED = "A component can change a filter only after the person clicks or types in it.";
 
-function themeOf(chart: ComponentFrameProps["chart"]): Readonly<Record<string, unknown>> {
-  const html = document.documentElement;
-  return {
-    type: "dipper:theme",
-    dark: html.classList.contains("dark"),
-    accent: html.getAttribute("data-accent"),
-    vars: chart,
-  };
-}
-
 /** Hands on each message that comes from this frame and reads as one of its own. */
 function useFrameMessages(frame: FrameRef, handle: (message: FrameMessage) => void): void {
   const onMessage = useEffectEvent(handle);
@@ -64,24 +55,6 @@ function useFrameMessages(frame: FrameRef, handle: (message: FrameMessage) => vo
       window.removeEventListener("message", listen);
     };
   }, [frame]);
-}
-
-/** Runs `post` when the page changes between light and dark, its accent, or its chart colors. */
-function useThemeChange(chart: ComponentFrameProps["chart"], post: () => void): void {
-  const onChange = useEffectEvent(post);
-  useEffect(() => {
-    onChange();
-    const observer = new MutationObserver(() => {
-      onChange();
-    });
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["class", "data-accent"],
-    });
-    return () => {
-      observer.disconnect();
-    };
-  }, [chart]);
 }
 
 /**
@@ -113,11 +86,7 @@ function useSending(
     // The frame's origin is opaque, so there is no name to post to.
     frame.current?.contentWindow?.postMessage(message, "*");
   };
-  const postTheme = (): void => {
-    if (ready.current) {
-      post(themeOf(chart));
-    }
-  };
+  const postTheme = useFrameTheme(() => (ready.current ? frame.current : null), chart);
   const postProps = (): void => {
     if (ready.current && sent !== undefined) {
       seq.current += 1;
@@ -126,7 +95,6 @@ function useSending(
       posted.current = sent;
     }
   };
-  useThemeChange(chart, postTheme);
   const onSent = useEffectEvent(postProps);
   useEffect(() => {
     onSent();

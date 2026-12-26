@@ -13,6 +13,7 @@ import { draftView, fakeApi, liveApp } from "../../../test/client/fake-api.ts";
 import { PageChatProvider, type PageChat } from "../page-chat.ts";
 import { OpenedApp, type PageApi } from "../pages/app/opened-app.tsx";
 import type { Api } from "../api.ts";
+import { SandboxFrame } from "./sandbox-frame.tsx";
 
 function pageApi(overrides: Partial<Api> = {}): PageApi {
   return fakeApi({
@@ -24,6 +25,19 @@ function pageApi(overrides: Partial<Api> = {}): PageApi {
 }
 
 describe("CustomAppPage", () => {
+  it("sends the app its theme on load without waiting for a hello", async () => {
+    render(
+      <SandboxFrame appId={CRM_APP.id} title={CRM_APP.title} isDraft={false} api={pageApi()} />,
+    );
+    const frame = await screen.findByTitle(CRM_APP.title);
+    const postMessage = vi.fn();
+    Object.defineProperty(frame, "contentWindow", { value: { postMessage } });
+    fireEvent.load(frame);
+    expect(postMessage.mock.calls).toEqual([
+      [{ type: "dipper:theme", dark: false, accent: null }, "*"],
+    ]);
+  });
+
   it("renders the custom app shell, Data & safety dialog, and immersive full screen", async () => {
     const chat: PageChat = { conversations: [], ask: vi.fn(), open: vi.fn() };
     render(
