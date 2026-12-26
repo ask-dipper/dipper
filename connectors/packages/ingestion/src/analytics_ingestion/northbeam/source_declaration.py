@@ -6,25 +6,9 @@ from analytics_client_config import ClientConfig
 
 from analytics_ingestion.kit.reads import Reads
 from analytics_ingestion.kit.schema import columns
-from analytics_ingestion.kit.settings_file import Field, SettingsFile
 from analytics_ingestion.kit.windowed import WindowedSource
-from analytics_ingestion.registry import (
-    Declared,
-    SourceDeclaration,
-)
-
-SETTINGS = SettingsFile(
-    "northbeam",
-    ("api.northbeam.io", "storage.googleapis.com"),
-    (
-        Field("api_key", "API key", "A Northbeam API key, from Settings > API Keys."),
-        Field(
-            "client_id",
-            "Client ID",
-            "The account's Data-Client-ID, shown beside the API key.",
-        ),
-    ),
-)
+from analytics_ingestion.northbeam.settings import SETTINGS
+from analytics_ingestion.registry import Declared, SourceDeclaration
 
 
 def _declared() -> Declared:

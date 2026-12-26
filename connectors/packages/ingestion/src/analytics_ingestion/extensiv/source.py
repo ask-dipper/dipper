@@ -57,7 +57,7 @@ from dlt.sources.rest_api.typing import EndpointResource, RESTAPIConfig
 from requests import PreparedRequest, Request, Response
 
 from analytics_ingestion.extensiv.details import with_allocations, with_charges
-from analytics_ingestion.extensiv.source_declaration import SETTINGS
+from analytics_ingestion.extensiv.settings import SETTINGS
 from analytics_ingestion.extensiv.stock import StockReader, require_sole_customer
 from analytics_ingestion.extensiv.tables import (
     BASE_URL,

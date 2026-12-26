@@ -44,7 +44,7 @@ from dlt.sources.helpers.rest_client.auth import BearerTokenAuth
 from dlt.sources.helpers.rest_client.client import RESTClient
 from google.auth.transport.requests import Request
 
-from analytics_ingestion.google_sheets.source_declaration import (
+from analytics_ingestion.google_sheets.settings import (
     SETTINGS as GOOGLE_SHEETS,
 )
 from analytics_ingestion.kit import windowed

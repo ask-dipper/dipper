@@ -95,7 +95,7 @@ from analytics_ingestion.meta_ads.insights import (
     insight_params,
     insight_row,
 )
-from analytics_ingestion.meta_ads.source_declaration import SETTINGS
+from analytics_ingestion.meta_ads.settings import SETTINGS
 
 API = "https://graph.facebook.com/v27.0/"
 # Objects come 100 to a page; insights ask for ``insights.INSIGHTS_PAGE``.

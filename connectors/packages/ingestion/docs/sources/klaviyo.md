@@ -35,7 +35,8 @@ type fails the load. A field Klaviyo adds is ignored until it is declared.
 
 | Module | Responsibility |
 | --- | --- |
-| `klaviyo/api.py` | Client, settings, tables, and how a JSON:API record becomes a row |
+| `klaviyo/settings.py` | Fields and hosts for the settings form |
+| `klaviyo/api.py` | Client, settings parsing, tables, and how a JSON:API record becomes a row |
 | `klaviyo/entities.py` | The snapshot entities and their declared columns |
 | `klaviyo/events.py` | Events, attributions and conversion profiles for a window |
 | `klaviyo/readers.py` | Parallel event readers and the profile ID listing |

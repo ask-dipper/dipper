@@ -31,7 +31,7 @@ from analytics_ingestion.kit.redaction import redacted_http_error
 from analytics_ingestion.kit.runtime import read_settings
 from analytics_ingestion.kit.schema import DECLARED_ONLY
 from analytics_ingestion.kit.settings_file import text_value
-from analytics_ingestion.klaviyo.source_declaration import SETTINGS as KLAVIYO
+from analytics_ingestion.klaviyo.settings import SETTINGS as KLAVIYO
 from analytics_ingestion.registry import named_columns
 
 SOURCE = "klaviyo"

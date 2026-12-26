@@ -5,15 +5,9 @@ from datetime import timedelta
 
 from analytics_client_config import ClientConfig
 
-from analytics_ingestion.kit.settings_file import Field, SettingsFile
 from analytics_ingestion.kit.windowed import WindowedSource
 from analytics_ingestion.registry import Declared, SourceDeclaration
-
-SETTINGS = SettingsFile(
-    "roster",
-    ("api.getroster.com",),
-    (Field("api_token", "API token", "A Roster API token."),),
-)
+from analytics_ingestion.roster.settings import SETTINGS
 
 
 def _declared() -> Declared:

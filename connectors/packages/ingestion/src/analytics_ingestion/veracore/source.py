@@ -64,7 +64,7 @@ from analytics_ingestion.veracore.api import (
     sign_in,
 )
 from analytics_ingestion.veracore.report_tables import REPORTS
-from analytics_ingestion.veracore.source_declaration import SETTINGS
+from analytics_ingestion.veracore.settings import SETTINGS
 from analytics_ingestion.veracore.table import Table
 from analytics_ingestion.veracore.tables import TABLES
 

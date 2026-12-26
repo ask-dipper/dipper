@@ -4,38 +4,9 @@ from collections.abc import Mapping
 
 from analytics_client_config import ClientConfig
 
-from analytics_ingestion.kit.settings_file import Field, SettingsFile
+from analytics_ingestion.gorgias.settings import SETTINGS
 from analytics_ingestion.kit.windowed import WindowedSource
-from analytics_ingestion.registry import (
-    Declared,
-    SourceDeclaration,
-)
-
-SETTINGS = SettingsFile(
-    "gorgias",
-    ("{domain}",),
-    (
-        Field(
-            "domain",
-            "Helpdesk domain",
-            "The helpdesk's gorgias.com domain, such as example.gorgias.com.",
-            secret=False,
-            pattern=r"[a-z0-9][a-z0-9-]*\.gorgias\.com",
-            rule="<account>.gorgias.com",
-        ),
-        Field(
-            "email",
-            "Account email",
-            "The email address of the Gorgias user the API key belongs to.",
-            secret=False,
-        ),
-        Field(
-            "api_key",
-            "API key",
-            "A REST API key, from Settings > REST API in Gorgias.",
-        ),
-    ),
-)
+from analytics_ingestion.registry import Declared, SourceDeclaration
 
 
 def _declared() -> Declared:

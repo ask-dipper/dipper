@@ -38,7 +38,7 @@ from analytics_ingestion.kit.rest import Row, resource
 from analytics_ingestion.kit.schema import DECLARED_ONLY
 from analytics_ingestion.kit.settings_file import text_value
 from analytics_ingestion.roster.rewards import iso, reward_records
-from analytics_ingestion.roster.source_declaration import SETTINGS
+from analytics_ingestion.roster.settings import SETTINGS
 from analytics_ingestion.roster.tables import LISTINGS, REFERRAL_REWARDS, Listing, row
 
 SOURCE = "roster"

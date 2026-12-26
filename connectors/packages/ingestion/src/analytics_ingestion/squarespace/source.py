@@ -49,8 +49,8 @@ from analytics_ingestion.kit.rest import Row, TableSpec, resource
 from analytics_ingestion.kit.settings_file import text_value
 from analytics_ingestion.kit.windowed import WindowedSource, utc_text
 from analytics_ingestion.squarespace.sales import ORDERS, TRANSACTIONS
+from analytics_ingestion.squarespace.settings import SETTINGS
 from analytics_ingestion.squarespace.snapshots import CONTACTS, DISCOUNTS, SNAPSHOTS
-from analytics_ingestion.squarespace.source_declaration import SETTINGS
 
 SOURCE = "squarespace"
 BASE_URL = "https://api.squarespace.com/"

@@ -47,7 +47,7 @@ from dlt.sources.helpers.rest_client.client import RESTClient
 from dlt.sources.helpers.rest_client.paginators import JSONResponseCursorPaginator
 from dlt.sources.helpers.rest_client.typing import Hooks
 
-from analytics_ingestion.google_ads.source_declaration import SETTINGS as GOOGLE_ADS
+from analytics_ingestion.google_ads.settings import SETTINGS as GOOGLE_ADS
 from analytics_ingestion.google_ads.tables import (
     CUSTOMER_COLUMN,
     ENTITIES,

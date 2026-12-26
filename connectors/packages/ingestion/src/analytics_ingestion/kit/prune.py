@@ -5,14 +5,12 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING
 
 from dlt.common.destination.exceptions import DestinationUndefinedEntity
 from dlt.destinations.sql_client import SqlClientBase
 from dlt.pipeline.pipeline import Pipeline
 
-if TYPE_CHECKING:
-    from analytics_ingestion.kit.windowed import Table
+from analytics_ingestion.kit.tables import Table
 
 # The reviewed job that confirms a source table is empty (ADR 0103).
 CONFIRM_JOB = "source_table_empty"

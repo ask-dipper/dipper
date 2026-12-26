@@ -1,15 +1,45 @@
-"""Create nested raw tables that no row has needed yet.
+"""Source table declarations and their nested raw tables.
 
 dlt creates a nested table only when a loaded row first needs it. A reader,
 such as a staging model, needs the table to exist even when it is empty.
 """
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 
 import dlt
 from dlt.pipeline.pipeline import Pipeline
 
 from analytics_ingestion.kit.schema import DECIMAL_PRECISION, DECIMAL_SCALE
+
+# A nested table's name to its ``(column, dlt type)`` pairs.
+Nested = Mapping[str, Sequence[tuple[str, str]]]
+
+
+@dataclass(frozen=True)
+class Table:
+    """One table a source can load. ``window_field`` None makes it a snapshot."""
+
+    name: str
+    primary_key: tuple[str, ...]
+    window_field: str | None
+    description: str
+    parent: str | None = None
+    # Tables dlt nests under this one, such as ``products__variants``.
+    nested: Nested = field(default_factory=dict[str, Sequence[tuple[str, str]]])
+    # The windowed table whose every key this snapshot lists.
+    prunes: str | None = None
+    # Refuse complete deletion independently for each value of this key.
+    prune_scope: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.prunes is not None and self.windowed:
+            raise ValueError(f"{self.name}: only a snapshot can prune {self.prunes}")
+
+    @property
+    def windowed(self) -> bool:
+        return self.window_field is not None
+
 
 _DUCKDB_TYPES = {
     "text": "varchar",
@@ -32,9 +62,7 @@ _SNOWFLAKE_TYPES = {
 _DLT_CHILD_COLUMNS = ("_dlt_root_id", "_dlt_parent_id", "_dlt_list_idx", "_dlt_id")
 
 
-def ensure_nested_tables(
-    pipeline: Pipeline, tables: Mapping[str, Sequence[tuple[str, str]]]
-) -> None:
+def ensure_nested_tables(pipeline: Pipeline, tables: Nested) -> None:
     """Create each of ``tables`` (name to its ``(column, dlt type)`` pairs)
     that does not exist, with the columns dlt would have created: the declared
     ones, then dlt's own for a nested table. A later load finds the table and

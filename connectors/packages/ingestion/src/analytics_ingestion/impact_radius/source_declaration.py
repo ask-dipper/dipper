@@ -4,35 +4,10 @@ from collections.abc import Mapping
 
 from analytics_client_config import ClientConfig
 
+from analytics_ingestion.impact_radius.settings import SETTINGS
 from analytics_ingestion.kit.reads import Reads
-from analytics_ingestion.kit.settings_file import Field, SettingsFile
 from analytics_ingestion.kit.windowed import WindowedSource
-from analytics_ingestion.registry import (
-    DIGITS_PATTERN,
-    SourceDeclaration,
-)
-
-SETTINGS = SettingsFile(
-    "impact_radius",
-    ("api.impact.com",),
-    (
-        Field(
-            "account_sid",
-            "Account SID",
-            "The advertiser account SID, from Settings > API.",
-            secret=False,
-        ),
-        Field("auth_token", "Auth token", "The account's API auth token."),
-        Field(
-            "campaign_id",
-            "Campaign ID",
-            "The numeric ID of the campaign (program) to load actions for.",
-            secret=False,
-            pattern=DIGITS_PATTERN,
-            rule="a numeric string",
-        ),
-    ),
-)
+from analytics_ingestion.registry import SourceDeclaration
 
 
 def _loader(

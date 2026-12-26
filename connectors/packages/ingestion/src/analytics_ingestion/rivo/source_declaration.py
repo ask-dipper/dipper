@@ -6,24 +6,9 @@ from datetime import timedelta
 from analytics_client_config import ClientConfig
 
 from analytics_ingestion.kit.reads import Reads
-from analytics_ingestion.kit.settings_file import Field, SettingsFile
 from analytics_ingestion.kit.windowed import WindowedSource
-from analytics_ingestion.registry import (
-    Declared,
-    SourceDeclaration,
-)
-
-SETTINGS = SettingsFile(
-    "rivo",
-    ("developer-api.rivo.io",),
-    (
-        Field(
-            "api_key",
-            "REST API key",
-            "The shop's Rivo REST API key, from Rivo's Integrations page.",
-        ),
-    ),
-)
+from analytics_ingestion.registry import Declared, SourceDeclaration
+from analytics_ingestion.rivo.settings import SETTINGS
 
 
 def _declared() -> Declared:

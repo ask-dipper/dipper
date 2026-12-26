@@ -11,12 +11,31 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from analytics_ingestion.kit.runtime import (
-    target,
-)
-from analytics_ingestion.kit.settings_file import text_value
+from analytics_ingestion.kit.runtime import target
+from analytics_ingestion.kit.settings_file import Field, SettingsFile, text_value
 from analytics_ingestion.shopify.errors import ConfigurationError
-from analytics_ingestion.shopify.source_declaration import SETTINGS as SHOPIFY
+
+SETTINGS = SettingsFile(
+    "shopify",
+    ("{shop_domain}",),
+    (
+        Field(
+            "shop_domain",
+            "Store domain",
+            "The store's myshopify.com domain, such as example.myshopify.com.",
+            secret=False,
+            pattern=r"[a-z0-9][a-z0-9-]*\.myshopify\.com",
+            rule="<shop>.myshopify.com",
+        ),
+        Field(
+            "access_token",
+            "Admin API access token",
+            "The Admin API access token of a custom app with read scopes.",
+            pattern=r".{20,}",
+            rule="an Admin API access token",
+        ),
+    ),
+)
 
 
 @dataclass(frozen=True)
@@ -31,7 +50,7 @@ def credentials_from_env(env: Mapping[str, str], source: str) -> ShopifyCredenti
     on missing or inconsistent configuration; never fall back to production."""
     try:
         _ = target(env, source)
-        values = SHOPIFY.read(env)
+        values = SETTINGS.read(env)
     except ValueError as error:
         raise ConfigurationError(str(error)) from None
     return ShopifyCredentials(

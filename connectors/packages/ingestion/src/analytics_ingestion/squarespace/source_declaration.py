@@ -4,25 +4,9 @@ from collections.abc import Mapping
 
 from analytics_client_config import ClientConfig
 
-from analytics_ingestion.kit.settings_file import Field, SettingsFile
 from analytics_ingestion.kit.windowed import WindowedSource
 from analytics_ingestion.registry import Declared, SourceDeclaration
-
-SETTINGS = SettingsFile(
-    "squarespace",
-    ("api.squarespace.com",),
-    (
-        Field(
-            "api_key",
-            "API key",
-            (
-                "A Squarespace API key that may read orders, transactions, "
-                "products, inventory, contacts and discounts, from Settings > "
-                "Advanced > Developer API Keys."
-            ),
-        ),
-    ),
-)
+from analytics_ingestion.squarespace.settings import SETTINGS
 
 
 def _declared() -> Declared:

@@ -91,6 +91,13 @@ history load. [Loop Returns](sources/loop-returns.md) is the reference.
 
 Every source also needs:
 
+- A `<connector>/settings.py` that defines `SETTINGS`, a
+  [`SettingsFile`](../src/analytics_ingestion/kit/settings_file.py) describing
+  the fields and hosts for the connector. Both the reader and the source
+  declaration import it. The reader uses `SETTINGS.read(env)` or
+  `SETTINGS.connection(name).read(env)` for a named connection. Importing the
+  declaration from the reader would create a cycle when the declaration
+  imports the reader to build its loader.
 - A `<connector>/source_declaration.py` module under `analytics_ingestion` that
   exports `SOURCES` (or `SOURCE`) as `registry.SourceDeclaration` entries with
   the connector's `SettingsFile`, loader, and optional declared columns,
@@ -101,9 +108,8 @@ Every source also needs:
   never add a field for one table's case. A lookup the source offers beside
   its loads, such as the tabs of a spreadsheet, is a
   `kit.source_job.SourceJob` in `jobs`, which `defs/source_jobs.py` runs and
-  `contract.json` lists under `source_jobs`. The source reads its settings with
-  `kit.runtime.read_settings` and opens no pipeline: `kit.windowed.load`
-  opens `kit.windowed.pipeline(source.name, env)` and writes through
+  `contract.json` lists under `source_jobs`. Leave opening the pipeline
+  and writing the rows to `kit.windowed.load`, which calls
   `kit.writes.open_writes` (see [Write policy](#write-policy)).
 - A declaration module under `packages/client-config/src/analytics_client_config/sources/`
   with its lane, schema, and whether its connector takes named connections

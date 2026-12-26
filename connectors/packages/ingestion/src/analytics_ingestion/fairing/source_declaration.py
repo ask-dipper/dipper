@@ -4,15 +4,9 @@ from collections.abc import Mapping
 
 from analytics_client_config import ClientConfig
 
-from analytics_ingestion.kit.settings_file import Field, SettingsFile
+from analytics_ingestion.fairing.settings import SETTINGS
 from analytics_ingestion.kit.windowed import WindowedSource
 from analytics_ingestion.registry import Declared, SourceDeclaration
-
-SETTINGS = SettingsFile(
-    "fairing",
-    ("app.fairing.co",),
-    (Field("api_key", "API key", "A Fairing API key, from Settings > API."),),
-)
 
 
 def _declared() -> Declared:

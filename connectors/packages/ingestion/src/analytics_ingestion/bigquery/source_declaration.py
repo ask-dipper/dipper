@@ -6,25 +6,14 @@ from typing import TYPE_CHECKING
 from analytics_client_config import ClientConfig
 from analytics_client_config.sources import bigquery as bigquery_config
 
+from analytics_ingestion.bigquery.settings import SETTINGS
 from analytics_ingestion.kit.reads import Reads, prunes
-from analytics_ingestion.kit.settings_file import SettingsFile
 from analytics_ingestion.kit.sql_keys import key_check
 from analytics_ingestion.kit.windowed import WindowedSource
-from analytics_ingestion.registry import (
-    GOOGLE_TOKEN_HOST,
-    SourceDeclaration,
-    google_service_account,
-)
+from analytics_ingestion.registry import SourceDeclaration
 
 if TYPE_CHECKING:
     from analytics_ingestion.kit.sql import Database
-
-# One file per connection: bigquery_<connection>.json.
-SETTINGS = SettingsFile(
-    "bigquery_<connection>",
-    ("bigquery.googleapis.com", GOOGLE_TOKEN_HOST),
-    (google_service_account("the connection's dataset and run query jobs"),),
-)
 
 
 def _loader(
