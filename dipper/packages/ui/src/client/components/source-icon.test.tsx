@@ -15,7 +15,7 @@ it("has a file for each logo, and no other", () => {
   expect(files.toSorted()).toEqual(LOGOS.map((name) => `${name}.png`));
 });
 
-it("finds a tool's logo from a source's or an MCP server's name", () => {
+it("finds a tool's logo from a source's or a key's name", () => {
   expect(logoFor("library", "shopify_orders")).toBe("/logos/shopify.png");
   expect(logoFor("library", "google-sheets")).toBe("/logos/google_sheets.png");
   expect(logoFor("library", "google_analytics")).toBe("/logos/ga4.png");
