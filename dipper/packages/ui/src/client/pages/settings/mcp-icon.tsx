@@ -11,7 +11,8 @@ export function McpIcon({ id, url }: { readonly id: string; readonly url: string
   const state = seen?.src === src ? seen : undefined;
   return (
     <span className="relative flex size-7 shrink-0">
-      {state?.loaded === true ? null : <SourceIcon kind="library" name={id} />}
+      {/* Never a tool's logo by the server's name, which anyone adding a server picks. */}
+      {state?.loaded === true ? null : <SourceIcon kind="library" />}
       {state?.loaded === false ? null : (
         <img
           src={src}
