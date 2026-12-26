@@ -208,7 +208,7 @@ def test_full_file_parses_every_setting() -> None:
     )
     assert config.sources.get(okendo.SOURCE) == Refreshed(Refresh("daily"))
     assert config.sources.connections_of(veracore.SOURCE) == {
-        "east": Windowed(date(2025, 1, 1), Refresh("daily"))
+        "east": veracore.VeraCore(date(2025, 1, 1), Refresh("daily"), False)
     }
     assert config.sources.connections_of(extensiv.SOURCE) == {
         "east": extensiv.ExtensivConnection(
