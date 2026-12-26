@@ -27,8 +27,9 @@ import { appFile, findApp, folderProblems, openApp } from "../files.ts";
 import { appCan, canSee, mustEdit, mustRestore } from "../permissions.ts";
 import { appCubeProblems } from "../validate.ts";
 import { parseTablesIn, reviewCustomApp } from "./check.ts";
+import { editedFiles } from "./edit-files.ts";
 import { customFilesHash, customTreeAt, readCustomFiles } from "./files.ts";
-import type { CreateCustomInput, CustomFilePatch, EditCustomInput } from "./input.ts";
+import type { CreateCustomInput, EditCustomInput } from "./input.ts";
 import { mustAcknowledge, savedChecks, withSavedProblems } from "./saved-checks.ts";
 import type { CustomCheckResult, CustomPackageView } from "./schema.ts";
 
@@ -416,57 +417,6 @@ function applyManifestPatch(
   return doc.toString();
 }
 
-function applyFilePatch(
-  files: Readonly<Record<string, string>>,
-  patch: Readonly<Record<string, string | null>> | undefined,
-): Record<string, string> {
-  const next: Record<string, string> = { ...files };
-  for (const [path, content] of Object.entries(patch ?? {})) {
-    if (content === null) {
-      Reflect.deleteProperty(next, path);
-    } else {
-      next[path] = content;
-    }
-  }
-  return next;
-}
-
-function replaceInFile(current: string, patch: CustomFilePatch): string {
-  const parts = current.split(patch.find);
-  const count = parts.length - 1;
-  if (count === 0) {
-    throw new CommandError(
-      "invalid_input",
-      `Cannot patch ${patch.path}: target text was not found. Read the latest file with app.custom.get.`,
-    );
-  }
-  if (count > 1 && patch.all !== true) {
-    throw new CommandError(
-      "invalid_input",
-      `Cannot patch ${patch.path}: target text matched ${String(count)} times. Include more surrounding context or pass all: true.`,
-    );
-  }
-  return parts.join(patch.replace);
-}
-
-function applyFilePatches(
-  files: Readonly<Record<string, string>>,
-  patches: readonly CustomFilePatch[] | undefined,
-): Record<string, string> {
-  const next: Record<string, string> = { ...files };
-  for (const patch of patches ?? []) {
-    const current = Object.hasOwn(next, patch.path) ? next[patch.path] : undefined;
-    if (current === undefined) {
-      throw new CommandError(
-        "invalid_input",
-        `Cannot patch ${patch.path}: file does not exist in this app.`,
-      );
-    }
-    next[patch.path] = replaceInFile(current, patch);
-  }
-  return next;
-}
-
 function defaultEditSummary(input: EditCustomInput, touched: readonly string[]): string {
   if (input.summary !== undefined) {
     return input.summary;
@@ -526,7 +476,7 @@ function buildEditedBody(
   const nextCustom: CustomDraft = {
     ...baseCustom,
     appYaml: nextYaml,
-    files: applyFilePatches(applyFilePatch(baseCustom.files, input.files), input.patches),
+    files: editedFiles(baseCustom.files, input, "app"),
     changes: [
       ...baseCustom.changes,
       receipt(context, now, defaultEditSummary(input, touched), touched),

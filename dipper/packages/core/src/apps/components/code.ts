@@ -14,6 +14,7 @@ import {
 } from "@dipper/contracts";
 import { Value } from "typebox/value";
 import { CommandError } from "../../errors.ts";
+import { editedFiles, type FileEdit } from "../custom/edit-files.ts";
 import type { DraftEntry } from "../drafts/schema.ts";
 import { placedComponents } from "../tree.ts";
 
@@ -27,10 +28,6 @@ export type CodeFiles = Readonly<Record<string, string>>;
 export const isCode = (path: string): boolean => Value.Check(ComponentFilePath, path);
 
 type CodeOp = Extract<AppOp, { op: "component.code" }>;
-type Patch = NonNullable<CodeOp["patches"]>[number];
-
-/** What an edit of one component's code writes, removes, and replaces. */
-export type CodeEdit = Pick<CodeOp, "files" | "patches">;
 
 /** The files under a folder, by their paths within it. */
 function within(files: CodeFiles, folder: string): Record<string, string> {
@@ -49,7 +46,7 @@ export const filesIn = (files: CodeFiles, folder: string): Record<string, string
 const isPath = (path: string): boolean => Value.Check(CodePath, path);
 
 /** File names become paths on disk, so only the ones a component can have get through. */
-function requirePaths(name: string, { files = {} }: CodeEdit): void {
+function requirePaths(name: string, { files = {} }: FileEdit): void {
   const bad = Object.keys(files).find((path) => !isPath(path));
   if (bad !== undefined) {
     throw new CommandError(
@@ -57,20 +54,6 @@ function requirePaths(name: string, { files = {} }: CodeEdit): void {
       `The component ${name} can't have a file named ${JSON.stringify(bad)}. Use letters, digits, - and _, and end the name in .tsx, .ts, .jsx, .js, .css, or .json, such as parts/row.tsx.`,
     );
   }
-}
-
-function patched(text: string, { path, find, replace, all = false }: Patch): string {
-  const parts = text.split(find);
-  if (parts.length === 1) {
-    throw new CommandError("invalid_input", `${path} doesn't hold the text to replace.`);
-  }
-  if (parts.length > 2 && !all) {
-    throw new CommandError(
-      "invalid_input",
-      `${path} holds the text to replace ${String(parts.length - 1)} times. Give more of the text around it, or set all: true.`,
-    );
-  }
-  return parts.join(replace);
 }
 
 function limitProblem(name: string, files: CodeFiles): string | undefined {
@@ -92,24 +75,9 @@ function limitProblem(name: string, files: CodeFiles): string | undefined {
  * One component's files, by their paths in its folder, with an edit made. Throws when it doesn't
  * apply.
  */
-export function editedCode(name: string, files: CodeFiles, edit: CodeEdit): CodeFiles {
+export function editedCode(name: string, files: CodeFiles, edit: FileEdit): CodeFiles {
   requirePaths(name, edit);
-  const next = new Map(Object.entries(files));
-  for (const [path, text] of Object.entries(edit.files ?? {})) {
-    if (text === null) {
-      next.delete(path);
-    } else {
-      next.set(path, text);
-    }
-  }
-  for (const patch of edit.patches ?? []) {
-    const text = next.get(patch.path);
-    if (text === undefined) {
-      throw new CommandError("invalid_input", `The component ${name} has no file ${patch.path}.`);
-    }
-    next.set(patch.path, patched(text, patch));
-  }
-  const result = Object.fromEntries(next);
+  const result = editedFiles(files, edit, { component: name });
   const problem = limitProblem(name, result);
   if (problem !== undefined) {
     throw new CommandError("invalid_input", problem);

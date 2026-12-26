@@ -212,43 +212,35 @@ describe("app.custom.create, edit, get, and check", () => {
     expect(checked).toMatchObject({ ok: true, result: { ok: true, problems: [] } });
   });
 
-  it("applies targeted patches atomically and refuses missing, unmatched, or ambiguous edits", async () => {
-    await repo.run("omar@acme.com", "app.custom.create", {
-      app: "patch-lab",
-      title: "Patch Lab",
-      files: { "src/App.tsx": "export default function App() { return <div>foo foo bar</div>; }" },
-    });
-    expect(
-      await repo.run("omar@acme.com", "app.custom.edit", {
-        app: "patch-lab",
-        patches: [{ path: "src/missing.tsx", find: "bar", replace: "baz" }],
-      }),
-    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
-    expect(
-      await repo.run("omar@acme.com", "app.custom.edit", {
-        app: "patch-lab",
-        patches: [{ path: "src/App.tsx", find: "absent", replace: "baz" }],
-      }),
-    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
-    expect(
-      await repo.run("omar@acme.com", "app.custom.edit", {
-        app: "patch-lab",
-        patches: [{ path: "src/App.tsx", find: "foo", replace: "qux" }],
-      }),
-    ).toMatchObject({ ok: false, error: { code: "invalid_input" } });
-    const patched = await repo.run("omar@acme.com", "app.custom.edit", {
-      app: "patch-lab",
-      patches: [
-        { path: "src/App.tsx", find: "foo", replace: "qux", all: true },
-        { path: "src/App.tsx", find: "bar", replace: "baz" },
-      ],
-    });
+  it("keeps the original draft when any patch fails, including after an earlier edit", async () => {
+    const app = "patch-lab";
+    const path = "src/App.tsx";
+    const files = { [path]: "export default function App() { return <div>foo foo bar</div>; }" };
+    await repo.run("omar@acme.com", "app.custom.create", { app, title: "Patch Lab", files });
+    const patch = { path, find: "bar", replace: "baz" };
+    const edit = async (input: Record<string, unknown>) =>
+      repo.run("omar@acme.com", "app.custom.edit", { app, ...input });
+    const invalid = (reason: string) => {
+      const message: unknown = expect.stringContaining(reason);
+      return { ok: false, error: { code: "invalid_input", message } };
+    };
+    expect(await edit({ files: { [path]: null }, patches: [patch] })).toMatchObject(
+      invalid("file does not exist"),
+    );
+    expect(await edit({ patches: [patch, patch] })).toMatchObject(invalid("app.custom.get"));
+    const repeated = { path, find: "foo", replace: "qux" };
+    expect(await edit({ patches: [repeated] })).toMatchObject(invalid("matched 2 times"));
+    const read = async () => repo.run("omar@acme.com", "app.custom.get", { app, draft: true });
+    expect(await read()).toMatchObject({ ok: true, result: { files } });
+
+    const patched = await edit({ version: 1, patches: [{ ...repeated, all: true }, patch] });
     expect(patched).toMatchObject({ ok: true, result: { version: 2 } });
-    const pkg = await repo.run("omar@acme.com", "app.custom.get", {
-      app: "patch-lab",
-      draft: true,
+    expect(await read()).toMatchObject({
+      ok: true,
+      result: {
+        files: { [path]: "export default function App() { return <div>qux qux baz</div>; }" },
+      },
     });
-    expect(JSON.stringify(pkg)).toContain("<div>qux qux baz</div>");
   });
 
   it("reports not_found from app.draft.get after publish and distinguishes closed, open, and stale draft versions", async () => {
