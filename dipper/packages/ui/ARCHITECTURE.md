@@ -14,8 +14,11 @@ parts lean on each other.
 - **Web app.** [index.html](index.html) loads [main.tsx](src/client/main.tsx). While that code
   downloads, a script in its head, written by [page-start.ts](src/client/browser/page-start.ts) and
   added by [vite.config.ts](vite.config.ts), asks for the address's page code and first reads.
-  [api.ts](src/client/api.ts) hands each answer to the page's own request once. On phones, `Root`
-  shows the [pond notice](src/client/states/bigger-screen.tsx) without requesting a session,
+  [api.ts](src/client/api.ts) lets the page take each answer once. From then until the body
+  arrives, the page can cancel the original request and its usual timeout applies.
+  [early-reads.ts](src/client/browser/early-reads.ts) stops any requests still unclaimed five
+  seconds after the client starts.
+  On phones, `Root` shows the [pond notice](src/client/states/bigger-screen.tsx) without requesting a session,
   except at `/connect` and `/connect/allow`. This uses the browser's device identification, not
   window width or touch input, so tablets and narrow desktop windows keep the app.
   Once `Root` has the session, `Page` checks [authPage](src/client/routes.tsx) for a sign-in or consent page.
@@ -23,7 +26,10 @@ parts lean on each other.
   renders the page.
 - **MCP view.** [view.html](view.html) loads [view/main.ts](src/client/view/main.ts).
   [startView](src/client/view/view.tsx) connects to the host that displays the result.
-  [host-api.ts](src/client/host-api.ts) asks that host to call Dipper's MCP tools.
+  [host-api.ts](src/client/host-api.ts) asks that host to call Dipper's MCP tools and passes
+  the cancellation signal when a view stops using a dataset. Both transports build dataset
+  inputs and check the returned rows with [data-reads.ts](src/client/data-reads.ts).
+  Only the web app asks for drafts.
 
 Both browser entry points import core only from `@dipper/core/browser`. The server uses
 `@dipper/core`, `@dipper/agent`, and `@dipper/mcp-server`.
