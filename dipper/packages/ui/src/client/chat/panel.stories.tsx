@@ -412,6 +412,65 @@ export const AskingWithASummary: Story = {
   },
 };
 
+/** Two changes asked about at once, as ask_together puts them. */
+const rescheduling = (summary?: string | null) =>
+  sampleChat({
+    history: [{ type: "person", text: "Refresh Squarespace at 11 every night, and turn it on." }],
+    questions: [
+      {
+        id: "write-call-9",
+        kind: "write",
+        questions: [
+          {
+            header: "Permission",
+            question: "Make these 2 changes?",
+            effect: [
+              "- Change when Squarespace · Keep up to date runs",
+              "Before: Daily at 6:11 AM",
+              "After: Daily at 11:00 PM",
+              "This schedule is off, and changing its times doesn’t turn it on. Anything queued or running now still finishes.",
+              "- Turn on the schedule Squarespace · Keep up to date",
+              "It loads new data from its next scheduled time. Pauses and exceptions still apply.",
+              "",
+              "Each takes effect straight away, one by one.",
+            ].join("\n"),
+            details: [
+              "Dipper saves these schedules together in one commit and checks them in Dagster.",
+              "",
+              "load.schedule.apply",
+              "  changes:",
+              "    - load: squarespace_load",
+              "      schedule: squarespace_refresh_schedule",
+              "      cadence: 0 23 * * *",
+              "  version: 5b1c9a",
+              "",
+              "load.schedule",
+              "  load: squarespace_load",
+              "  schedule: squarespace_refresh_schedule",
+              "  on: true",
+            ].join("\n"),
+            ...(summary === undefined ? {} : { summary }),
+            options: [
+              { label: "Allow", description: "" },
+              { label: "Don't allow", description: "" },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+
+export const AskingAboutSeveralChanges: Story = {
+  args: {
+    chat: rescheduling(
+      "Squarespace will refresh every day at 11 PM instead of 6:11 AM, and its schedule will be turned on.",
+    ),
+  },
+};
+
+/** Dipper's own words, each change a point of a list. */
+export const AskingAboutSeveralChangesWithoutASummary: Story = { args: { chat: rescheduling() } };
+
 /** The buttons work while the summary is written. */
 export const AskingWhileTheSummaryIsWritten: Story = { args: { chat: publishing(null) } };
 

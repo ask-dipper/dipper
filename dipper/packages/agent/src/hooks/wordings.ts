@@ -176,7 +176,7 @@ const requestWording: Worded = (input) =>
       }
     : undefined;
 /** Every command with words of its own. Any other write gets the plain question. */
-const WORDINGS = new Map<string, (input: unknown, shown?: WritePreview) => Wording | undefined>([
+const WORDINGS = new Map<string, Worded>([
   ...Object.entries(PLAIN_WORDINGS),
   ...Object.entries(LOAD_WORDINGS),
   ...Object.entries(ACCESS_WORDINGS),
@@ -533,8 +533,8 @@ async function previews(
 }
 
 /**
- * One question for changes the agent asked about together (tools/ask-together.ts). Each line holds
- * what the change's own question would say, so the person sees all they allow, such as whether a
+ * One question for changes the agent asked about together (tools/ask-together.ts). Each point holds
+ * what the change's own question would say, what it does on a line below it, so the person sees all they allow, such as whether a
  * history load reloads days it has. What every line would repeat is said once, after the list.
  */
 export async function togetherQuestion(
@@ -551,8 +551,8 @@ export async function togetherQuestion(
   const said = own.map(sentencesOf);
   const shared = (said[0] ?? []).filter((each) => said.every((other) => other.includes(each)));
   const lines = own.map(({ question }, index) => {
-    const rest = (said[index] ?? []).filter((each) => !shared.includes(each));
-    return [question.replace(/\?$/, rest.length === 0 ? "" : "."), ...rest].join(" ");
+    const rest = (said[index] ?? []).filter((each) => !shared.includes(each)).join(" ");
+    return [question.replace(/\?$/, ""), rest].filter(Boolean).join("\n");
   });
   return batchQuestion({
     question: batchWording(asks),
