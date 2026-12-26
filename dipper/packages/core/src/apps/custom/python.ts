@@ -1,7 +1,7 @@
 // On-demand Python function execution for custom apps (concept/custom-apps.md):
 // runs functions/<name>.py in Dipper's isolated, no-network Docker sandbox with bounded JSON I/O,
 // AbortSignal cancellation, and an explicit label that its result isn't governed.
-import { NOT_GOVERNED } from "@dipper/contracts";
+import { CUSTOM_CALCULATION } from "@dipper/contracts";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../../command.ts";
@@ -146,7 +146,7 @@ export async function runCustomPython(
     );
   }
   return {
-    label: NOT_GOVERNED,
+    label: CUSTOM_CALCULATION,
     function: fnName,
     draft: input.draft === true,
     output: parseOutput(finished.done.answer, fnName),

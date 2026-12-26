@@ -38,7 +38,7 @@ export const answerChart = defineCommand({
   role: "viewer",
   chatOnly: true,
   run: async (input, context) => {
-    const { chart, line, source } = input;
+    const { chart, how, line, source } = input;
     const { table: saved, asOf, dates, note } = await getResult(source, context);
     const table = chart.type === "table" ? await skillTable(chart, saved, context) : saved;
     const { component, grouping } = await drawingOf(input, table, context);
@@ -52,6 +52,7 @@ export const answerChart = defineCommand({
           current: { rows: table.rows, dates: dates ?? null, truncated: table.truncated },
           comparison: null,
           note: note ?? null,
+          ungoverned: { how: [how], warnings: note === undefined || note === null ? [] : [note] },
         },
       },
       ...(asOf === undefined ? {} : { asOf }),

@@ -219,9 +219,9 @@ _Avoid_: last run time, newest row time
 Defined in the Cube model or the governed component library, and so trusted on every surface.
 _Avoid_: official, certified, modeled (for components)
 
-**Not governed**:
+**Custom calculation**:
 The label on a number that code worked out beyond a query: a function's or a script's, or a warehouse table's own.
-_Avoid_: calling a function's results governed, or an analysis
+_Avoid_: Not governed (in what people read), calling a function's results governed, or an analysis
 
 **Analysis**:
 An app for deeper work than cubes allow: text, and steps that each run a query or some Python over the steps above.

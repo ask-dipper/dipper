@@ -237,7 +237,7 @@ function ShowAs({ step, steps, runs }: StepProps & { readonly steps: readonly St
   );
 }
 
-/** Under a table's rows: the Not governed label, and room for a bar to scroll a wide one. */
+/** Under a table's rows: the Custom calculation label, and room for a bar to scroll a wide one. */
 const UNDER_ROWS = 48;
 
 /** The component's height on the page, or less for a table whose few rows wouldn't fill it. */

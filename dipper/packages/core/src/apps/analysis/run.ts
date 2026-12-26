@@ -40,7 +40,10 @@ async function toRun(
   return [...datasetsRead(datasets, step).filter(stale), step];
 }
 
-async function runWarehouse(context: Context, { sql }: WarehouseDataset): Promise<DatasetResult> {
+async function runWarehouse(
+  context: Context,
+  { sql, how }: WarehouseDataset,
+): Promise<DatasetResult> {
   requireCubeDrafts(context, "Querying the warehouse");
   const { rows, truncated } = await queryWarehouse(context, sql, ROW_LIMIT);
   const table = warehouseTable(rows);
@@ -49,7 +52,7 @@ async function runWarehouse(context: Context, { sql }: WarehouseDataset): Promis
     current: { dates: null, rows: table.rows, truncated },
     comparison: null,
     note: null,
-    ungoverned: { warnings: [] },
+    ungoverned: { ...(how === undefined ? {} : { how: [how] }), warnings: [] },
   };
 }
 
