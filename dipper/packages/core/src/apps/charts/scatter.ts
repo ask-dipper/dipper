@@ -36,6 +36,8 @@ export interface ScatterSpec extends Formats {
   readonly series_label?: string | undefined;
   /** More of the dataset's fields to write in a point's tooltip, under its x and y. */
   readonly tooltip?: readonly string[] | undefined;
+  /** The fields that name a point, atop its tooltip, in place of every dimension left over. */
+  readonly tooltip_title?: readonly string[] | undefined;
 }
 
 export interface ScatterAxis {
@@ -116,25 +118,16 @@ export function scatterData(
     color: colorOf(slot),
   }));
   const keys = new Map(groups.map((g) => [g.label, g.key]));
-  const added = addedColumns(spec, columns);
-  // A field the tooltip writes in a row of its own stays out of the point's name.
-  const named = result.columns.filter(
-    (c) => c.type !== "number" && !added.some(({ column }) => column.name === c.name),
-  );
+  const { named, added } = tooltipColumns(spec, columns);
   const rows = points
     .toSorted((a, b) => a.x - b.x)
     .map((point) => ({
-      label: named.map((c) => formatCell(point.row[c.name], c)).join(" · "),
+      label: named.map((shown) => written(point.row, shown)).join(" · "),
       x: point.x,
       [keys.get(groupOf(point)) ?? "g0"]: point.y,
-      ...Object.fromEntries(
-        added.map(({ key, column, format }) => [
-          key,
-          formatCell(point.row[column.name], column, format),
-        ]),
-      ),
+      ...Object.fromEntries(added.map((shown, i) => [extraKey(i), written(point.row, shown)])),
     }));
-  const extras = added.map(({ key, column }) => ({ key, label: columnLabel(column) }));
+  const extras = added.map(({ column }, i) => ({ key: extraKey(i), label: columnLabel(column) }));
   return {
     rows,
     groups,
@@ -145,18 +138,33 @@ export function scatterData(
   };
 }
 
-/** The columns the plot's tooltip adds, of those its dataset returned, under the plot's labels. */
-function addedColumns(
+const extraKey = (index: number): string => `t${String(index)}`;
+
+const written = (row: Row, { column, format }: ScatterAxis): string =>
+  formatCell(row[column.name], column, format);
+
+/**
+ * The columns that name a point and those the tooltip writes in rows of their own, under the
+ * plot's labels. A column is in one or the other: a title the plot sets takes its fields first,
+ * and with none set every dimension without a row names the point.
+ */
+function tooltipColumns(
   spec: ScatterSpec,
   columns: readonly Column[],
-): { key: string; column: Column; format: NumberFormat | undefined }[] {
-  return (spec.tooltip ?? [])
-    .flatMap((name) => columns.find((c) => matchesColumn(c, name)) ?? [])
-    .map((column, i) => ({
-      key: `t${String(i)}`,
-      column,
-      format: numberFormatOf(spec, column.name),
-    }));
+): { named: ScatterAxis[]; added: ScatterAxis[] } {
+  const shown = (names: readonly string[] = []): ScatterAxis[] =>
+    names
+      .flatMap((name) => columns.find((c) => matchesColumn(c, name)) ?? [])
+      .map((column) => ({ column, format: numberFormatOf(spec, column.name) }));
+  const without = (fields: readonly ScatterAxis[]) => (c: Column) =>
+    !fields.some(({ column }) => column.name === c.name);
+  const added = shown(spec.tooltip);
+  if (spec.tooltip_title === undefined) {
+    const rest = columns.filter((c) => c.type !== "number").filter(without(added));
+    return { named: rest.map((column) => ({ column })), added };
+  }
+  const named = shown(spec.tooltip_title);
+  return { named, added: added.filter(({ column }) => without(named)(column)) };
 }
 
 /** A logarithmic axis has no place for zero or less, so an axis with such a point stays linear. */
