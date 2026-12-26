@@ -104,6 +104,35 @@ def test_raw_rows_become_keyed_and_named(
     ) == [(3, 41, "SKU-41", "", Decimal(20)), (3, 42, "SKU-42", "", Decimal(20))]
 
 
+def test_upgrade_keeps_amounts_for_an_order_no_longer_returned(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    raw = tmp_path / "upgrade.duckdb"
+    # Order 101 remains as it was after raw_upgrade added the nullable columns.
+    with duckdb.connect(str(raw)) as db:
+        _ = db.execute(raw_tables("raw_extensiv_east"))
+        _ = db.execute("""
+            update raw_extensiv_east.order_billing__charges
+            set charge_amount = null, warehouse_transaction_price_calc_id = null,
+                charge_label = null;
+            update raw_extensiv_east.order_billing__charges
+            set charge_per_unit = -2.25, num_units = 3.5
+            where charge_index = 0 and detail_index = 0;
+            update raw_extensiv_east.order_billing__charges
+            set charge_per_unit = null where charge_index = 1;
+            update raw_extensiv_east.order_billing__charges
+            set charge_per_unit = 0.000000001, num_units = 0.1
+            where charge_index = 2 and detail_index = 1;
+        """)
+    _connections(tmp_path, monkeypatch, "east")
+    _ = build_models(raw, namespace="extensiv")
+    view = "extensiv_staging.stg_extensiv__order_billing_charges"
+    assert rows(
+        raw, f"select charge_amount from {view} order by charge_index, detail_index"
+    ) == [(Decimal("-7.875"),), (3,), (20,), (None,), (None,)]
+    assert rows(raw, f"select sum(charge_amount) from {view}") == [(Decimal("15.125"),)]
+
+
 def _connections(folder: Path, monkeypatch: pytest.MonkeyPatch, *names: str) -> None:
     """A client.yaml whose Extensiv block lists connections ``names``."""
     client = folder / "client.yaml"

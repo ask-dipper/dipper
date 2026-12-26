@@ -53,9 +53,11 @@ that cannot fit exactly fails the read. Join orders by connection and order
 ID for other order fields.
 
 On upgrade, let `raw_upgrade` add the nullable columns before rebuilding
-staging. It does not populate history. Staging now reads the exact amount
-from raw instead of calculating it, so reload earlier billing windows before
-using historical amounts; until then those staged amounts are null.
+staging. It does not populate history. For older rows with no stored amount,
+staging applies the same pricing rules to the existing raw detail fields,
+even if the order is no longer returned. Products with fractional billionths
+stay null rather than being rounded. Reload earlier windows if you need the
+new raw fields populated for orders still returned.
 
 The raw `orders__packages` table keeps `tracking_number`, `carrier` and `ship_date` (UTC) separately for each parcel. Missing values stay null, even when the order has a tracking number.
 
