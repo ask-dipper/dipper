@@ -82,14 +82,14 @@ def _manifest_tables(
     if isinstance(spec, SqlSnapshot):
         about = (
             f"Every row of {relation}.{name} at each read, which {SNAPSHOT_AT} "
-            "names; a read never replaces an earlier one."
+            "names; a retry replaces only the same capture."
             if spec.keep_history
             else f"Every row of {relation}.{name}, replaced in full by each read."
         )
         selected = spec.columns is not None or spec.row_filter is not None
         if selected:
             about = about.replace("Every row", "Selected data")
-        stamp = SNAPSHOT_AT if selected and spec.keep_history else None
+        stamp = SNAPSHOT_AT if spec.keep_history else None
         return (windowed.Table(name, (), None, about, snapshot_field=stamp),)
 
     keys = ", ".join(spec.primary_key)

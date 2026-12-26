@@ -36,6 +36,13 @@ first whether an upgrade needs any step.
 - BigQuery and Snowflake snapshots can [select columns and match a text
   value](packages/ingestion/docs/sql-keys.md#select-a-snapshot) at the source.
   Key checks follow the listed filter. Upgrade step: none.
+
+- BigQuery and Snowflake snapshots with `keep_history` now use the scheduled
+  time for `_snapshot_at`, even if the run waits in the queue. A retry
+  replaces that capture only. A manual read records its actual start.
+  Snapshots no longer wait for unrelated tables to load their history.
+  Upgrade step: none. Earlier timestamps stay as recorded.
+
 - Squarespace history loads finish several times sooner: one run now takes 90 days
   instead of 7. An unscheduled load can also catch up after 90 days instead of 7.
 

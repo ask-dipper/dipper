@@ -57,6 +57,16 @@ shipments? Check the first week of November.” Dipper counts the rows that shar
 a key and shows no row’s values. It asks first, because BigQuery or Snowflake
 bills for the read. A clean result covers only the days you checked.
 
+For a table you read in full each time, you can choose which columns and rows
+to bring in. For example, ask “On the east connection, load just item and
+price from the catalog where status is active.” Choose before the first load.
+Dipper saves the filter with the settings, so don’t use a secret as the value.
+
+Ask to keep each reading if you want a history. A reading scheduled for 10:00
+and started at 10:07 is labeled 10:00 but shows the data available at 10:07.
+A retry replaces that reading. **Run now** adds a reading for the current
+time. It can’t recover an earlier balance.
+
 ## Where settings and keys are kept
 
 Dipper records the source’s settings, under your name, in `client.yaml`, the

@@ -37,11 +37,9 @@ read with one service account. Each table is one of two kinds:
   policy can also return no rows without an error, so check the key's access first.
 - **Snapshot**: no window or merge key. Every load reads the full selection
   (`columns` and `row_filter`, both optional; by default the whole table) and
-  replaces it. With `keep_history: true`, every load instead adds its rows
-  as one more read, stamped with `_snapshot_at`, the end of the load's
-  window (the run's start in the reference consumer). The table merges on
-  `_snapshot_at`, so a retried read replaces only itself, and earlier reads
-  stay. A read with no rows adds nothing.
+  replaces it. With `keep_history: true`, the table keeps a [separate
+  capture](../sql-keys.md#keep-each-capture) for each `_snapshot_at`. A
+  scheduled read uses its scheduled instant, even if it starts late.
 
 Before choosing `primary_key`, [check the source rows](../sql-keys.md) across
 windows. The job `bigquery_key_check` counts how often a candidate key repeats in a

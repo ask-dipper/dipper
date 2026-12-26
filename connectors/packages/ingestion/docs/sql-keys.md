@@ -56,10 +56,23 @@ Projection can reduce bytes scanned; a filter alone need not reduce cost.
 
 A replacement snapshot drops rows that no longer match. With
 `keep_history: true`, earlier reads stay. A retry of the same selection
-and window replaces only that window's copy, even if no rows now match. Choose the selection before
-loading; changing it isn't a way to erase already loaded data. Neither
+and window replaces only that window's copy, even if no rows now match.
+Choose the selection before loading. Changing it cannot erase old data. Neither
 setting goes with `window_column`, `primary_key` or `prune_deletes`:
 a row leaving a filter might otherwise survive a windowed merge.
+
+## Keep each capture
+
+Set `keep_history: true` to keep a snapshot for each read. The merge key,
+`_snapshot_at`, is the requested window end in UTC. For a scheduled run the
+reference consumer uses its scheduled time. A 10:00 run that starts at 10:07
+reads the data available at 10:07 and labels it 10:00. This is **not** a
+historical query. An automatic retry replaces only that 10:00 capture,
+even if the new result is empty. A skipped run creates no capture.
+
+Run now and a manual re-execution use the actual start of the read, with
+subsecond precision. They don't backfill a missed capture. Loading older
+days of a windowed table on the same connection does not read this snapshot.
 
 ## Run the key check
 

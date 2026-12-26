@@ -45,8 +45,9 @@ snapshots, exactly as a [BigQuery connection's](bigquery.md#connections):
   policy can also return no rows without an error, so check the key's access first.
 - **Snapshot**: no window or merge key. Every load reads the full selection
   (`columns` and `row_filter`, both optional; by default the whole table) and
-  replaces it, or with `keep_history: true` adds it as one more read, stamped
-  with `_snapshot_at`.
+  replaces it. With `keep_history: true`, the table keeps a [separate
+  capture](../sql-keys.md#keep-each-capture) for each `_snapshot_at`. A
+  scheduled read uses its scheduled instant, even if it starts late.
 
 A Heap share might be the connection `heap`; list the tables and columns
 the share actually holds:

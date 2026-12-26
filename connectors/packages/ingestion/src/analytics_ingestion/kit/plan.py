@@ -150,6 +150,13 @@ class Days:
     days_per_run: int = DAYS_PER_RUN
     weekly: frozenset[dg.AssetKey] = frozenset()
 
+    def selected_windowed(self, context: dg.AssetExecutionContext) -> list[dg.AssetKey]:
+        """With no asset selection a run loads its job, not its whole connection."""
+        selected = context.run.asset_selection
+        if not selected:
+            selected = context.job_def.asset_layer.selected_asset_keys
+        return [key for key in self.windowed.values() if key in selected]
+
 
 class NeedsHistory(Exception):
     """A plain run of days the load should read as a history load."""

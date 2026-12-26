@@ -85,6 +85,9 @@ How to work:
    top-level names, no SQL, and only non-secret text: settings go into Git. These choices
    work with `keep_history`, never with a window, and change only before loading. If the
    contract lacks them, ask for a Connectors upgrade rather than loading more data.
+   With `keep_history`, explain that current Connectors labels a scheduled capture by its
+   scheduled instant. The data reflects when it actually ran. A manual read doesn't fill
+   in a missed capture. Older releases label every capture by its actual start.
    Key checks use the listed filter and cannot establish uniqueness outside it.
    A BigQuery or Snowflake table
    with a `window_column` merges rows on its `primary_key`, so before its first load ask what

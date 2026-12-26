@@ -50,7 +50,15 @@ from dagster._core.definitions.unresolved_asset_job_definition import (
     UnresolvedAssetJobDefinition,
 )
 from dagster._core.scheduler.instigation import InstigatorStatus
-from dagster._core.storage.tags import SCHEDULE_NAME_TAG, SCHEDULED_EXECUTION_TIME_TAG
+from dagster._core.storage.tags import (
+    BACKFILL_ID_TAG,
+    PARENT_RUN_ID_TAG,
+    RETRY_NUMBER_TAG,
+    ROOT_RUN_ID_TAG,
+    RUN_KEY_TAG,
+    SCHEDULE_NAME_TAG,
+    SCHEDULED_EXECUTION_TIME_TAG,
+)
 
 from analytics_ingestion.kit.calendar_ticks import Timer, dry_run
 from analytics_ingestion.kit.parse import json_object
@@ -322,6 +330,35 @@ def tick(context: dg.ScheduleEvaluationContext) -> datetime:
     now = datetime.now(UTC)
     tick = min(context.scheduled_execution_time or now, now)
     return tick.astimezone(UTC).replace(microsecond=0)
+
+
+def _new_observation(tags: Mapping[str, str]) -> bool:
+    if BACKFILL_ID_TAG in tags or tags.get(RUN_KEY_TAG, "").endswith(":repair"):
+        return True
+    parent = tags.get(PARENT_RUN_ID_TAG)
+    # Jobs allow one daemon retry. A manual re-execution can inherit a
+    # schedule's tags, but its own retry is not a retry of the root run.
+    return parent is not None and (
+        tags.get(RETRY_NUMBER_TAG) != "1" or parent != tags.get(ROOT_RUN_ID_TAG)
+    )
+
+
+def capture_time(job: str, tags: Mapping[str, str], started: datetime) -> datetime:
+    """Label retained snapshots by the original tick, manual ones by read time."""
+    at = tags.get(SCHEDULED_EXECUTION_TIME_TAG)
+    if (
+        not at
+        or tags.get(SCHEDULE_NAME_TAG) != _refresh_name(job)
+        or _new_observation(tags)
+    ):
+        return started
+    try:
+        stamp = datetime.fromisoformat(at)
+        if stamp.utcoffset() is not None and stamp <= started:
+            return stamp.astimezone(UTC)
+    except ValueError:
+        pass
+    raise dg.Failure("Invalid or future scheduled capture time", allow_retries=False)
 
 
 def run_setting(run: dg.DagsterRun, op: str, name: str) -> object:
