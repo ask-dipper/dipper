@@ -15,7 +15,7 @@ export function accessLost(error: unknown): boolean {
   return hasCode(error, "restricted") || hasCode(error, "not_found");
 }
 
-interface SourceAccess {
+export interface SourceAccess {
   readonly app: string;
   readonly api: Pick<Api, "getApp" | "getDraft">;
 

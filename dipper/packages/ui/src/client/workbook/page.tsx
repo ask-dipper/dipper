@@ -1,11 +1,9 @@
 import { previewStructure } from "@dipper/core/browser";
 import type {
-  DraftView,
   Workbook,
   WorkbookOp,
   WorkbookSaved,
   WarehouseRefresh,
-  OutputInfo,
   WorkbookSheet,
 } from "@dipper/core/browser";
 import { CheckIcon, ChevronDownIcon, EyeIcon, LockKeyholeIcon, Undo2Icon } from "lucide-react";
@@ -17,9 +15,14 @@ import { beforePageChange } from "../navigation/router.tsx";
 import { useDark } from "../theme/mode.ts";
 import type { Editor } from "./editor.ts";
 import { useReportOpenApp, type OpenApp } from "../data/open-app.ts";
-import { availableCells, workbookWriter, type SaveState } from "./save.ts";
-import { openWithDraft } from "../drafts/open.ts";
-import { accessLost, hasWorkbookUpdate, NO_ACCESS, useSourceAccess } from "./access.ts";
+import { availableCells, workbookWriter, type SaveState, type Writer } from "./save.ts";
+import {
+  useWorkbookRefresh,
+  type RefreshOptions,
+  type UndoEdit,
+  type WorkbookDisplay,
+} from "./refresh.ts";
+import { accessLost, NO_ACCESS, useSourceAccess } from "./access.ts";
 import { useToast } from "../components/toast.tsx";
 import { errorMessage } from "../data/load.ts";
 import { AffectedReferences, WarehouseBar } from "./warehouse.tsx";
@@ -38,17 +41,16 @@ import {
   type Move,
 } from "./structure.ts";
 
-interface PageProps {
+export { workbookDisplay } from "./refresh.ts";
+
+interface PageProps extends WorkbookDisplay {
   readonly timezone: string;
   readonly title: string;
   readonly api: Pick<
     Api,
     "getApp" | "getDraft" | "publishDraft" | "discardDraft" | "editWorkbook" | "refreshWorkbook"
   >;
-  readonly outputs: OutputInfo[];
-  readonly version: number | undefined;
   readonly app: string;
-  readonly workbook: Workbook;
   readonly latest: number;
   readonly editable: boolean;
   readonly heading: ReactNode;
@@ -84,27 +86,11 @@ function SaveStatus({
   );
 }
 
-interface UndoEdit {
-  readonly before?: Workbook;
-  readonly focus: Focus | undefined;
-  readonly ops: WorkbookOp[];
-  readonly revision: number;
-}
-interface Display {
-  readonly undo?: UndoEdit | undefined;
-  readonly version: number | undefined;
-  readonly outputs: OutputInfo[];
-  readonly workbook: Workbook;
-  readonly focus: Focus | undefined;
-}
-
 type GridProps = PageProps & {
   readonly unavailable: (problem: Pick<WarehouseRefresh, "message" | "affected">) => void;
   readonly refreshing: boolean;
   readonly setRefreshing: (active: boolean) => void;
 };
-
-type Writer = ReturnType<typeof workbookWriter>;
 
 function useSaveBeforeLeaving(
   editable: boolean,
@@ -142,58 +128,9 @@ function useSaveBeforeLeaving(
   }, [editable, editor, writer, setState]);
 }
 
-// Confirm a structural undo against the server in the background. A late
-// response must never replace a selection, an active editor or another edit.
-function useConfirmedUndo(
-  { app, api, latest }: GridProps,
-  last: UndoEdit | undefined,
-  writer: Writer,
-) {
-  const [verified, confirm] = useState<UndoEdit>();
-  const { revision } = writer.snapshot();
-  const idle = !writer.pending();
-  useEffect(() => {
-    if (!idle || !last?.before || last.revision !== revision) {
-      return;
-    }
-    let live = true;
-    void latestView(api, app).then(
-      (next) => {
-        if (
-          live &&
-          next &&
-          next.workbook.revision === revision &&
-          !hasWorkbookUpdate(writer.snapshot(), next.workbook)
-        ) {
-          confirm(last);
-        }
-      },
-      () => {
-        // Keep the working copy. The edit was saved, but undo is unverified.
-        if (live) {
-          confirm(undefined);
-        }
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, [api, app, last, writer, revision, idle]);
-  return latest > revision || (last?.before && verified !== last) ? undefined : last;
-}
-
-function positionedOutputs(outputs: OutputInfo[], book: Workbook) {
-  return outputs.map((output) => {
-    const range = book.ranges?.find((item) => item.id === output.id);
-    return range ? { ...output, range: range.range } : output;
-  });
-}
-
 function useWorkbook(props: GridProps) {
   const { app, workbook, editable, api } = props;
   const [version, showDraft] = useState(props.version);
-  const [last, remember] = useState<UndoEdit>();
-  const [outputs, setOutputs] = useState(props.outputs);
   const [editToast, showEditError] = useToast();
   const [state, setState] = useState<SaveState>({ status: "saved" });
   const [writer] = useState(() =>
@@ -208,135 +145,20 @@ function useWorkbook(props: GridProps) {
     ),
   );
   const grid = useGrid(props, writer);
-  const { editor } = grid;
-  const show = useCallback(
-    (next: Display) => {
-      if (!editor || writer.pending() || editor.editing()) {
-        return;
-      }
-      editor.preview(writer.snapshot(), next.workbook, next.focus);
-      writer.accept(next.workbook);
-      setOutputs(next.outputs);
-      showDraft(next.version);
-      remember(next.undo);
-    },
-    [editor, writer],
-  );
-  const { refresh, unconfirmed } = useWorkbookRefresh(props, editor, writer, show);
-  useSelectedCells(props, grid, writer, refresh);
+  const updates = useWorkbookRefresh(props, grid.editor, writer, showDraft);
+  useSelectedCells(props, grid, writer, updates.refresh);
   useSaveBeforeLeaving(editable, grid.editor, writer, setState);
   return {
     ...grid,
+    ...updates,
     editToast,
     showEditError,
-    remember,
-    refresh,
-    unconfirmed,
-    undo: useConfirmedUndo(props, last, writer),
-    outputs: positionedOutputs(outputs, writer.snapshot()),
     version,
     state,
     retry: writer.retry,
     revision: writer.snapshot().revision,
     writer,
   };
-}
-
-export function workbookDisplay(
-  workbook: Workbook,
-  outputs: OutputInfo[] | undefined,
-  draft: DraftView | undefined,
-): Omit<Display, "focus"> {
-  return {
-    workbook: draft?.app?.workbook ?? workbook,
-    version: draft?.version,
-    outputs: draft?.outputs ?? outputs ?? [],
-  };
-}
-async function latestView(api: PageProps["api"], appId: string): Promise<Display | undefined> {
-  const { app, draft } = await openWithDraft(api, appId);
-  if (!app || !("layout" in app) || !app.workbook) {
-    return undefined;
-  }
-  return { ...workbookDisplay(app.workbook, app.outputs, draft), focus: undefined };
-}
-
-interface RefreshOptions {
-  focus: Focus | undefined;
-  undo?: UndoEdit;
-}
-
-function canApplyRead(writer: Writer, editor: Editor | undefined, base: Workbook) {
-  return (
-    !writer.pending() && editor?.editing() !== true && writer.snapshot().revision === base.revision
-  );
-}
-
-function refreshedDisplay(
-  base: Workbook,
-  next: Display,
-  editor: Editor | undefined,
-  options: RefreshOptions | undefined,
-) {
-  if (!options && !hasWorkbookUpdate(base, next.workbook)) {
-    return undefined;
-  }
-  const undo = options?.undo;
-  return {
-    ...next,
-    focus: options?.focus ?? editor?.focus(),
-    undo: undo?.revision === next.workbook.revision ? undo : undefined,
-  };
-}
-
-// A late read must not take over a newer selection, a pending save or an open
-// editor. Background chat updates use the selection at the time they arrive.
-function useWorkbookRefresh(
-  { app, api, unavailable }: GridProps,
-  editor: Editor | undefined,
-  writer: Writer,
-  show: (next: Display) => void,
-) {
-  const [unconfirmed, setUnconfirmed] = useState(false);
-  const request = useRef(0);
-  useEffect(
-    () => () => {
-      request.current += 1;
-    },
-    [editor],
-  );
-  const refresh = useCallback(
-    async (options?: RefreshOptions) => {
-      const ticket = ++request.current;
-      const base = writer.snapshot();
-      try {
-        const next = await latestView(api, app);
-        if (ticket !== request.current || !canApplyRead(writer, editor, base)) {
-          return;
-        }
-        if (!next) {
-          unavailable({ message: "This spreadsheet is no longer available.", affected: [] });
-          return;
-        }
-        const display = refreshedDisplay(base, next, editor, options);
-        if (display) {
-          show(display);
-        }
-        setUnconfirmed(false);
-      } catch (error) {
-        if (ticket !== request.current) {
-          return;
-        }
-        if (accessLost(error)) {
-          unavailable(NO_ACCESS);
-        } else {
-          setUnconfirmed(true);
-        }
-      }
-    },
-    [api, app, editor, writer, show, unavailable],
-  );
-  return { refresh, unconfirmed };
 }
 
 function useSelectedCells(
@@ -386,7 +208,7 @@ function initialTab({ sheets }: Workbook): { tabs: SheetTab[]; active: string } 
   return { tabs: sheets, active: sheets[0]?.id ?? "" };
 }
 
-function useGrid(props: GridProps, writer: ReturnType<typeof workbookWriter>) {
+function useGrid(props: GridProps, writer: Writer) {
   const { app, editable } = props;
   const recheck = useSourceAccess(props, writer.snapshot);
   const [highlighted, highlight] = useState<Focus>();
@@ -617,16 +439,6 @@ async function previewEdit(grid: Grid, change: StructureChange | StructureUndo) 
   });
 }
 
-function updateFromServer(page: GridProps, grid: Grid) {
-  if (grid.writer.pending() || grid.editor?.editing() === true) {
-    return;
-  }
-  page.setRefreshing(true);
-  void grid.refresh({ focus: grid.editor?.focus() }).finally(() => {
-    page.setRefreshing(false);
-  });
-}
-
 function previewable(change: WorkbookOp | UndoEdit): change is StructureChange {
   return (
     "axis" in change ||
@@ -807,9 +619,7 @@ function Controls({ page, grid }: { readonly page: GridProps; readonly grid: Gri
           timezone={page.timezone}
           disabled={state.status !== "saved"}
           version={version}
-          reopen={() => {
-            updateFromServer(page, grid);
-          }}
+          reopen={grid.reload}
         />
       ) : null}
     </div>
@@ -963,13 +773,7 @@ function SheetSurface(props: GridProps): ReactNode {
               ? "Couldn’t load the latest changes."
               : "A newer version of this spreadsheet is available."}
           </span>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              updateFromServer(props, grid);
-            }}
-          >
+          <Button variant="outline" size="sm" onClick={grid.reload}>
             Reload
           </Button>
         </div>
