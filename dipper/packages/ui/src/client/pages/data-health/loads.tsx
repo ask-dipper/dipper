@@ -74,7 +74,7 @@ export function LoadsCard(props: LoadsCardProps): ReactNode {
   const beganAt = load.state === "loaded" ? load.value.beganAt : 0;
   const [said, say] = useState<string>();
   const { edits, problem, shown } = useChanged(changes, beganAt, say);
-  const { open, setOpen, opened, reads } = useHistoryOpen(history);
+  const { open, setOpen, opened, refused, reads } = useHistoryOpen(history, changes);
   const drafts = usePipeDrafts(changes?.api);
   const listed = listOf(drafts);
   const groups = useGroupToggles();
@@ -90,7 +90,7 @@ export function LoadsCard(props: LoadsCardProps): ReactNode {
       aside={manager.button}
       about="What brings data in, and each way it runs. Averages are over the last 20 runs."
     >
-      <FailedLocations load={load} />
+      <Failures load={load} refused={refused} />
       <Notes
         problem={problem ?? (drafts.state === "failed" ? draftsFailed(drafts.message) : undefined)}
         said={said}
@@ -129,21 +129,26 @@ export function LoadsCard(props: LoadsCardProps): ReactNode {
 }
 
 /** The load whose History dialog is open, read here for the dialog and its load's button both. */
-function useHistoryOpen(history: HistoryReads) {
+function useHistoryOpen(history: HistoryReads, changes: LoadChanges | undefined) {
   const [open, setOpen] = useState<OneLoad>();
-  const opened = useOpenHistory(open?.name, history);
+  const { opened, refused } = useOpenHistory(open, history, changes?.api.extendHistory);
   const reads: HistoryReads = { ...history, open: opened };
-  return { open, setOpen, opened, reads };
+  return { open, setOpen, opened, refused, reads };
 }
 
 const draftsFailed = (message: string): string => `Couldn’t read the pipes’ drafts: ${message}`;
 
-function FailedLocations({ load }: Pick<LoadsCardProps, "load">) {
-  return load.state === "loaded"
-    ? load.value.failedLocations?.map(({ location, message }) => (
-        <Problem key={location} text={message} />
-      ))
-    : null;
+/** The locations Dagster couldn't load, and the start dates it refused after their dialog closed. */
+function Failures({
+  load,
+  refused,
+}: Pick<LoadsCardProps, "load"> & { refused: readonly string[] }) {
+  const locations = load.state === "loaded" ? (load.value.failedLocations ?? []) : [];
+  const failures = [
+    ...locations.map(({ location, message }) => ({ key: location, text: message })),
+    ...refused.map((text) => ({ key: text, text })),
+  ];
+  return failures.map(({ key, text }) => <Problem key={key} text={text} />);
 }
 
 /** A change that failed, and a short line on one that worked. */
