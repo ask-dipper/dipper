@@ -30,7 +30,10 @@ def refresh_description(source: WindowedSource, plan: Plan, *, narrow: bool) -> 
     """Operator description for ``<prefix>_refresh_schedule``."""
     if narrow:
         verb = "Incrementally read" if plan.incremental else "Read"
-        return f"{verb} today's {_rows(plan)}, recovering missed days."
+        how = f"{verb} today's {_rows(plan)}, recovering missed days."
+        if plan.slots.refresh_snapshots:
+            return f"{how} Reload {', '.join(sorted(plan.slots.refresh_snapshots))}."
+        return how
     if not windowed_keys(source):
         return f"{SNAPSHOTS}."
     rerun = plan.refresh_rerun_days

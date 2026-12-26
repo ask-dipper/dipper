@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 
 from analytics_client_config import ClientConfig
+from analytics_client_config.sources.veracore import VeraCore
 
 from analytics_ingestion.kit.reads import Reads
 from analytics_ingestion.kit.schema import columns
@@ -35,6 +36,16 @@ def _loader(
     return source(connection, config.reporting_time_zone)
 
 
+def _reads(options: object) -> tuple[Reads, ...]:
+    assert isinstance(options, VeraCore)
+    receipts = Reads(frozenset({"receipts"}), "daily")
+    if not options.refresh_stock_reports:
+        return (receipts,)
+    # Only the two reports, never the full inventory endpoint or offers.
+    stock = Reads(frozenset({"inventory_balances", "backorders_detail"}), "refresh")
+    return receipts, stock
+
+
 SOURCE = SourceDeclaration(
     name="veracore",
     connector="veracore",
@@ -44,7 +55,5 @@ SOURCE = SourceDeclaration(
     shared_staging=True,
     rerun_days=3,
     incremental=True,
-    # Reports are slow, so a refresh faster than daily leaves receipts, like
-    # the snapshots, to the daily audit.
-    reads=(Reads(frozenset({"receipts"}), "daily"),),
+    reads=_reads,
 )

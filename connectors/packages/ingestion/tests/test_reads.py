@@ -10,7 +10,7 @@ import dagster as dg
 import pytest
 from analytics_client_config import Refresh
 
-from analytics_ingestion.kit.partitioned import Plan
+from analytics_ingestion.kit.partitioned import Plan, capture_by_day
 from analytics_ingestion.kit.partitioned_schedules import RANGE_END, RANGE_START
 from analytics_ingestion.kit.reads import (
     Reads,
@@ -26,6 +26,7 @@ from tests.duckdb_reads import coverage
 from tests.source_environment import write_settings
 from tests.test_partitioned import (
     EVENTS,
+    LISTS,
     NAME,
     OTHERS,
     SNAPSHOT,
@@ -67,6 +68,45 @@ def test_rules_name_tables_or_test_each_one_of_the_manifest() -> None:
     )
     check_slots(SOURCE, slots)
     assert table_slots(SOURCE, ()) == Slots()
+
+
+def test_a_refresh_can_name_a_snapshot_but_cannot_prune() -> None:
+    slots = table_slots(SOURCE, (Reads(frozenset({"lists"})),))
+    assert slots.refresh_snapshots == {"lists"}
+    assert slots.only(frozenset({"events"})).refresh_snapshots == set()
+    assert slots.only(frozenset({"lists"})).refresh_snapshots == {"lists"}
+    check_slots(SOURCE, slots)
+    with pytest.raises(ValueError, match="non-pruning snapshot"):
+        check_slots(SOURCE, table_slots(SOURCE, (Reads(prunes),)))
+
+
+@pytest.mark.usefixtures("env")
+def test_a_repair_never_takes_a_current_snapshot() -> None:
+    recorder = Recorder((*TABLES, SNAPSHOT))
+    source = WindowedSource(NAME, recorder.tables, recorder.read)
+    plan = Plan(
+        recorder.first,
+        "fake_load",
+        Refresh("hourly"),
+        days_per_run=2,
+        slots=table_slots(source, (Reads(frozenset({"lists"})),)),
+        incremental=True,
+    )
+    defs = capture_by_day("America/New_York", source, plan)
+    schedule = schedules(defs)["fake_refresh_schedule"]
+    with dg.instance_for_test() as instance:
+        assert run(
+            defs, instance, ("2026-07-01", "2026-07-01"), [EVENTS, OTHERS]
+        ).success
+        at = datetime(2026, 7, 15, 16, tzinfo=UTC)
+        with dg.build_schedule_context(
+            instance=instance, scheduled_execution_time=at
+        ) as context:
+            repair, current = schedule.evaluate_tick(context).run_requests or []
+    assert repair.asset_selection == [EVENTS, OTHERS]
+    assert repair.tags[RANGE_END] < "2026-07-15"
+    assert current.asset_selection == [EVENTS, OTHERS, LISTS]
+    assert current.tags[RANGE_END] == "2026-07-15"
 
 
 def test_a_windowed_table_left_to_the_weekly_audit_is_read_over_a_week() -> None:

@@ -147,7 +147,10 @@ documentation does not list; that, `Pending`, `Processing` and `Running`
 are waited through for up to 15 minutes. `Request too Large` (a result over
 VeraCore's 100 MB limit), any other status and a report still running after
 the wait fail the read. Reporting is slow on large results, which is why
-orders and packages stay on the list endpoints.
+orders and packages stay on the list endpoints. The download must return
+HTTP 200 and a list of rows. If VeraCore gives a `RowCount`, it must match
+the number of rows, even for an empty report. A partial response or a count
+that disagrees fails before replacing data.
 
 A report is defined in the VeraCore system, so a connection's settings file
 can name another report for a table. A column loads from the report column
@@ -163,7 +166,8 @@ dropped, including names, emails and street addresses.
   rows adds no copy, and an earlier copy of the same day stays. Copies are
   never trimmed: the table grows by one copy of the report a day.
 - `backorders_detail` asks for orders of every date, since the report's own
-  filter keeps 30 days, and is replaced in full.
+  filter keeps 30 days, and is replaced in full. A completed report with
+  an empty list clears the old backorders.
 - `receipts` asks for the window's days through the report's
   `Transaction Date & Time` filter. VeraCore filters whole days in the
   server's time zone, so the days asked for are one wider on each side.
@@ -226,16 +230,19 @@ In this repository, the reference Dagster consumer (`kit.partitioned`) runs it:
   above applies. A rejected sign-in never fails another connection's job.
 - A connection's `schedule` block adds
   `veracore_<connection>_refresh_schedule`, stopped at first. A daily or
-  weekly tick reads the last 3 days and today as one window, with offers,
-  stock and the reports.
+  weekly tick reads today and the previous 3 or 7 days, respectively,
+  as one window, with offers, stock and the reports.
 - A refresh faster than daily incrementally reads today's orders, warehouse
   orders, packages and cancellations: a sign-in and about five requests,
-  more on a day of 5,000 or more orders. It leaves offers, stock and the
-  three report tables to `veracore_<connection>_daily_audit_schedule`, which
-  reads the last 3 days and today with them once a day, at
-  `schedule.audits.daily.at` or between 06:00 and 06:59. VeraCore asks that
-  inventory be read once a day, after the day's orders, not through the day,
-  and a report is too slow to run every few minutes.
+  more on a day of 5,000 or more orders. By default it leaves offers,
+  inventory and the three reports to `veracore_<connection>_daily_audit_schedule`.
+  The audit reads them and rereads the last 3 days and today, at
+  `schedule.audits.daily.at` or between 06:00 and 06:59.
+- With `refresh_stock_reports: true`, the refresh also reads
+  `inventory_balances` and `backorders_detail` in full. The audit still reads
+  both. A separate run to repair older days never takes these snapshots.
+  They show current stock, not stock on the days repaired. The full
+  inventory endpoint stays on the daily audit as VeraCore requests.
 - The lane is sub-hourly. VeraCore publishes no request limit, and the
   toolkit has not measured one: start at `hourly` and go faster once the 3PL
   that runs the system agrees.
@@ -272,6 +279,9 @@ sources:
   cancellations and receipts, `YYYY-MM-DD`, in the reporting time zone.
 - `schedule.refresh`: optional; `every_5_minutes`, `every_15_minutes`,
   `every_30_minutes`, `hourly`, `daily` or `weekly`.
+- `refresh_stock_reports`: optional, off by default. Set it to `true` only if
+  the warehouse agrees to both reports on every refresh. Each can take
+  several minutes. This does not change when the connection runs.
 - `schedule.audits.daily.at`: optional, with a refresh faster than daily;
   when the daily read of offers, stock and the reports starts, such as
   `"04:30"`.

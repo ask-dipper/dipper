@@ -126,6 +126,7 @@ rules for implementing those choices.
 | 0113 | [Load a client's pipes by day](0113-load-a-clients-pipes-by-day.md) | Accepted on 2026-12-26 by the owner |
 | 0114 | [Restart code locations to read new definitions](0114-restart-code-locations-to-read-new-definitions.md) | Accepted |
 | 0118 | [Keep confirmed reads when a related list is refused](0118-keep-confirmed-reads-when-a-related-list-is-refused.md) | Proposed |
+| 0119 | [Include selected snapshots in a refresh](0119-include-selected-snapshots-in-a-refresh.md) | Proposed |
 
 ## Convention
 

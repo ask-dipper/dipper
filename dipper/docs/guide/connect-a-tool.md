@@ -73,6 +73,13 @@ to our new project.” It asks you to confirm, and the next load uses the change
 A setting that says which data loads, such as the store or the dataset, can only
 change while nothing is loaded: Dipper says how to start the source over.
 
+For VeraCore, ask “include warehouse balances and open backorders whenever
+you refresh orders for east.” Name the connection and confirm the warehouse
+allows frequent reports. Dipper sets `refresh_stock_reports` for that
+connection. This adds two full reports to each refresh faster than daily.
+It keeps the last balance reading for each day and the current backorders.
+Ask to take the reports off those refreshes to return to the daily audit.
+
 ## Troubleshooting
 
 - **Dipper says a key is missing.** Fill in the form before you turn the source

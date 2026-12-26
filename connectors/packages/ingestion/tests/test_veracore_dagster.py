@@ -139,6 +139,49 @@ def test_a_refresh_faster_than_daily_leaves_stock_and_reports_to_the_daily_audit
     assert audit.asset_selection is None
 
 
+def test_stock_reports_can_join_a_refresh_on_just_one_connection(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, throttled_adapter: ThrottledAdapter
+) -> None:
+    api = FakeVeraCore().install(throttled_adapter)
+    api.reports.waits = []
+    body = LISTED.replace(
+        "history_start:", "schedule: {refresh: every_15_minutes}\n      history_start:"
+    ).replace("a:\n", "a:\n      refresh_stock_reports: true\n")
+    loaded = definitions(monkeypatch, tmp_path, body)
+    at = datetime(2026, 1, 5, 15, tzinfo=UTC)
+    stock = ("inventory_balances", "backorders_detail")
+    timers = {
+        timer.name: timer
+        for timer in loaded.schedules or []
+        if isinstance(timer, dg.ScheduleDefinition)
+    }
+    refresh = timers["veracore_a_refresh_schedule"]
+    [live] = tick(refresh, at).requests
+    [other] = tick(timers["veracore_b_refresh_schedule"], at).requests
+    [audit] = tick(timers["veracore_a_daily_audit_schedule"], at).requests
+    assert set(live.asset_selection or ()) == {
+        key("a", name) for name in (*DATED, *stock)
+    }
+    assert other.asset_selection == [key("b", name) for name in DATED]
+    assert audit.asset_selection is None
+    assert all(name in (refresh.description or "") for name in stock)
+    with dg.instance_for_test() as instance:
+        result = loaded.resolve_job_def("veracore_a_load").execute_in_process(
+            instance=instance, asset_selection=live.asset_selection, tags=live.tags
+        )
+        assert result.success
+        for name in stock:
+            event = instance.get_latest_materialization_event(key("a", name))
+            assert event and event.asset_materialization
+            assert event.asset_materialization.partition is None
+            assert event.asset_materialization.metadata["dagster/row_count"].value == 1
+    assert sorted(str(report["reportName"]) for report in api.reports.asked) == [
+        "Backorders Detail",
+        "Inventory (By Warehouse)",
+    ]
+    assert not coverage(raw_file(tmp_path, "veracore.a"))
+
+
 def test_a_refresh_confirms_a_quiet_period_without_widening_other_tables(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, throttled_adapter: ThrottledAdapter
 ) -> None:

@@ -139,6 +139,55 @@ def test_backorders_are_replaced_by_each_read(
     ) == [(0,)]
 
 
+@pytest.mark.parametrize(
+    "answer",
+    [
+        (206, '{"RowCount":0,"Data":[]}'),
+        (200, '{"RowCount":1,"Data":[]}'),
+        (200, '{"RowCount":false,"Data":[]}'),
+        (200, '{"RowCount":0,"Data":[],"Error":"Incomplete"}'),
+        (200, '{"RowCount":0}'),
+    ],
+)
+def test_an_incomplete_report_never_clears_open_backorders(
+    tmp_path: Path,
+    throttled_adapter: ThrottledAdapter,
+    monkeypatch: pytest.MonkeyPatch,
+    answer: tuple[int, str],
+) -> None:
+    api = FakeVeraCore().install(throttled_adapter)
+    env = environment(tmp_path)
+    _ = load(VERACORE, env, (START, END), ["backorders_detail"])
+    original = api.reports.answer
+
+    def incomplete(path: str, body: object) -> tuple[int, str]:
+        if path.endswith("/status") or path == "api/reports":
+            return original(path, body)
+        return answer
+
+    monkeypatch.setattr(api.reports, "answer", incomplete)
+    with pytest.raises(PipelineStepFailed, match="VeraCore"):
+        _ = load(VERACORE, env, (START, END), ["backorders_detail"])
+
+    assert rows(
+        tmp_path, "select count(*) from raw_veracore_oms.backorders_detail"
+    ) == [(1,)]
+
+
+def test_zero_balances_leave_the_last_capture_intact(
+    tmp_path: Path, throttled_adapter: ThrottledAdapter
+) -> None:
+    api = FakeVeraCore().install(throttled_adapter)
+    env = environment(tmp_path)
+    _ = load(VERACORE, env, (START, END), ["inventory_balances"])
+    api.reports.held["Inventory (By Warehouse)"] = []
+    result = load(VERACORE, env, (START, END), ["inventory_balances"])
+    assert result["inventory_balances_rows"] == 0
+    assert rows(
+        tmp_path, "select count(*) from raw_veracore_oms.inventory_balances"
+    ) == [(1,)]
+
+
 def test_a_connection_can_name_another_report(
     tmp_path: Path, throttled_adapter: ThrottledAdapter
 ) -> None:

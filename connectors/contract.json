@@ -4677,7 +4677,8 @@
       ],
       "sources.veracore.<connection>": [
         "history_start",
-        "schedule"
+        "schedule",
+        "refresh_stock_reports"
       ],
       "sources.veracore.<connection>.schedule": [
         "refresh",
@@ -8871,6 +8872,10 @@
                 }
               }
             ]
+          },
+          "refresh_stock_reports": {
+            "type": "boolean",
+            "description": "Also run the warehouse balances and open backorders reports on each refresh faster than daily. Off by default. Confirm that the warehouse permits frequent reports before turning this on."
           }
         },
         "required": [

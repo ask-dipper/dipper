@@ -48,6 +48,7 @@ const NEXT_LOAD = new Set([
   "collect_tax_id",
   "approved_metafields",
   "prune_deletes",
+  "refresh_stock_reports",
   "header_row",
   "data_start_row",
   "header_aliases",

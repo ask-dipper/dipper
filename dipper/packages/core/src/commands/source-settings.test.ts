@@ -8,7 +8,7 @@ import { runCommand } from "../registry.ts";
 import { git } from "../repo/git.ts";
 import { runsWith } from "../test/active-runs.ts";
 import { fakeCube } from "../test/fake-cube.ts";
-import { contractWithSheets, setUp } from "../test/sources.ts";
+import { contractWithSheets, contractWithStock, setUp } from "../test/sources.ts";
 import { contextIn, logOf } from "../test/client-repo.ts";
 
 const COLUMNS = [
@@ -122,6 +122,38 @@ test("source.set changes a setting of a source that is on, and nothing else in t
     ok: true,
     result: { changed: [] },
   });
+});
+
+test("A developer can add stock reports to an existing refresh without clearing history.", async () => {
+  const yaml = `sources:
+  veracore:
+    east:
+      history_start: "2026-06-01"
+    west:
+      history_start: "2026-05-01"
+`;
+  const { context, clientYaml, loads } = await setup({ yaml });
+  if (context.sources === undefined) {
+    throw new Error("No source fixture");
+  }
+  await copyFile(await contractWithStock(), context.sources.contract);
+  loads.list.mockResolvedValue([loadOf("veracore_east_load", "raw_east")]);
+  const place = { source: "veracore", connection: "east" };
+  const change = async (value: boolean) =>
+    runCommand("source.set", { ...place, settings: { refresh_stock_reports: value } }, context);
+  const { cubeDrafts: _drafts, ...without } = context;
+  expect(
+    await runCommand(
+      "source.set",
+      { ...place, settings: { refresh_stock_reports: true } },
+      without,
+    ),
+  ).toMatchObject({ ok: true, result: { ...place, load: { name: "veracore_east_load" } } });
+  expect(await clientYaml()).toBe(
+    yaml.replace("    west:", "      refresh_stock_reports: true\n    west:"),
+  );
+  expect(await change(false)).toMatchObject({ ok: true });
+  expect(await clientYaml()).toContain("refresh_stock_reports: false");
 });
 
 test("A setting that says which data loads changes only while nothing is loaded.", async () => {

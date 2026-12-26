@@ -28,10 +28,10 @@ a source knows this module exists.
   runs on its own without days.
 * **Late data.** A daily or weekly refresh reads today and ``rerun_days``
   before it (at least 7 days when weekly, so runs overlap); merge makes
-  rereads harmless. A sub-daily refresh on windowed tables reads only those
-  windowed tables for today (plus any incomplete or missed prior day) and
-  pairs with ``<job without _load>_daily_audit_schedule`` to reload daily
-  snapshots and reread ``rerun_days`` once a day (ADR 0077).
+  rereads harmless. A sub-daily refresh reads today's windowed tables
+  (plus incomplete or missed days) and any explicit refresh snapshots.
+  Its ``<job without _load>_daily_audit_schedule`` reloads daily snapshots
+  and rereads ``rerun_days`` once a day (ADRs 0077 and 0119).
 * **Recovery.** A refresh tick reads from the earliest day it still needs:
   an incomplete day in its look-back (``days_per_run``, ``rerun_days`` and a
   day, or a week, whichever is longest), or a day never read after a table's

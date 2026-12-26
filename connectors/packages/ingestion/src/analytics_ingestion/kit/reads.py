@@ -25,8 +25,9 @@ class Reads:
     """One rule of a declaration's ``reads`` (ADR 0089): the fastest
     scheduled run that reads ``tables``, which are named or, for a manifest
     known only once the loader returns it, chosen by a test of each
-    ``Table``, such as ``prunes``. A table no rule names is read by the
-    refresh. ``weekly_days`` has the weekly audit read a windowed table over
+    ``Table``, such as ``prunes``. A narrow refresh reads windowed tables
+    by default, but only snapshots explicitly assigned to the refresh.
+    ``weekly_days`` has the weekly audit read a windowed table over
     that many days before the current one: again, for one a faster run reads
     too, or for the only time, for one whose ``fastest`` is ``weekly``."""
 
@@ -61,6 +62,8 @@ class Slots:
     daily: frozenset[str] = frozenset()
     weekly: frozenset[str] = frozenset()
     weekly_days: Mapping[str, int] = field(default_factory=dict[str, int])
+    # Current snapshots to include alongside an intraday window.
+    refresh_snapshots: frozenset[str] = frozenset()
 
     def only(self, tables: frozenset[str]) -> "Slots":
         """These slots for a job of some of the source's tables."""
@@ -68,40 +71,61 @@ class Slots:
             self.daily & tables,
             self.weekly & tables,
             {name: n for name, n in self.weekly_days.items() if name in tables},
+            self.refresh_snapshots & tables,
         )
 
 
-def table_slots(source: WindowedSource, reads: Sequence[Reads]) -> Slots:
-    """``reads`` resolved against ``source``'s manifest. A windowed table
-    left to the weekly audit without ``weekly_days`` is read over a week."""
+def _assign(source: WindowedSource, reads: Sequence[Reads]) -> dict[str, Reads]:
+    """Match at most one explicit rule to each table."""
     named = frozenset[str]().union(*(rule.names for rule in reads))
     if missing := named - {table.name for table in source.tables}:
         raise ValueError(f"{source.name}: reads names no table {sorted(missing)}")
-    daily: set[str] = set()
-    weekly: set[str] = set()
-    weekly_days: dict[str, int] = {}
+    assigned: dict[str, Reads] = {}
     for table in source.tables:
         rules = [rule for rule in reads if rule.covers(table)]
         if len(rules) > 1:
             raise ValueError(f"{source.name}: two rules of reads cover {table.name}")
-        if not rules:
-            continue
-        rule = rules[0]
-        if rule.fastest == "daily":
-            daily.add(table.name)
-        if rule.fastest == "weekly":
-            weekly.add(table.name)
+        if rules:
+            assigned[table.name] = rules[0]
+    return assigned
+
+
+def table_slots(source: WindowedSource, reads: Sequence[Reads]) -> Slots:
+    """A windowed table left to the weekly audit without ``weekly_days``
+    is read over a week. Unassigned snapshots wait for the daily audit."""
+    assigned = _assign(source, reads)
+
+    def names(slot: Slot) -> frozenset[str]:
+        return frozenset(
+            name for name, rule in assigned.items() if rule.fastest == slot
+        )
+
+    weekly_days: dict[str, int] = {}
+    for name, rule in assigned.items():
         if rule.weekly_days is not None:
-            weekly_days[table.name] = rule.weekly_days
-        elif rule.fastest == "weekly" and table.windowed:
-            weekly_days[table.name] = WEEKLY_RERUN_DAYS
-    return Slots(frozenset(daily), frozenset(weekly), weekly_days)
+            weekly_days[name] = rule.weekly_days
+        elif rule.fastest == "weekly" and source.table(name).windowed:
+            weekly_days[name] = WEEKLY_RERUN_DAYS
+    return Slots(
+        daily=names("daily"),
+        weekly=names("weekly"),
+        weekly_days=weekly_days,
+        refresh_snapshots=frozenset(
+            name for name in names("refresh") if not source.table(name).windowed
+        ),
+    )
 
 
 def check_slots(source: WindowedSource, slots: Slots) -> None:
     """Refuses slots ``source``'s manifest cannot take."""
     tables = {table.name for table in source.tables}
     windowed = {table.name for table in source.tables if table.windowed}
+    snapshots = {t.name for t in source.tables if not t.windowed and not prunes(t)}
+    if slots.refresh_snapshots - (snapshots - slots.weekly):
+        raise ValueError(
+            f"{source.name}: only a non-pruning snapshot outside the weekly audit "
+            "can join a refresh faster than daily"
+        )
     if slots.weekly - tables:
         raise ValueError(f"{source.name}: the weekly audit reads a table not in it")
     if slots.daily - windowed:
