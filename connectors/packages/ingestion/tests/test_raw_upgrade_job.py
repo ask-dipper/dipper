@@ -323,6 +323,18 @@ def test_the_sensor_ships_running_every_thirty_seconds(
     assert sensor.minimum_interval_seconds == 30
 
 
+def test_fixture_stack_launches_no_warehouse_upgrades(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _ = _environment(tmp_path, monkeypatch, TWO)
+    monkeypatch.setenv("ANALYTICS_ENVIRONMENT", "ci")
+    sensor = module.defs().resolve_sensor_def(module.SENSOR_NAME)
+    with dg.instance_for_test() as instance:
+        result = sensor.evaluate_tick(dg.build_sensor_context(instance=instance))
+    assert not result.run_requests
+    assert "fixture" in (result.skip_message or "")
+
+
 def test_a_first_tick_asks_with_the_source_s_resource_tag(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

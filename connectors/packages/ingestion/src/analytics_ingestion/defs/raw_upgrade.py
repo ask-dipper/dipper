@@ -182,6 +182,12 @@ def fingerprints(config: ClientConfig) -> dict[str, str]:
 
 
 def _tick(context: dg.SensorEvaluationContext) -> dg.SensorResult:
+    # CI registers the real jobs but has no writable target (ADR 0029).
+    # Launching one container per source would exhaust every retry on startup.
+    if os.environ.get("ANALYTICS_ENVIRONMENT") == "ci":
+        return dg.SensorResult(
+            skip_reason="CI uses fixtures and has no raw data to upgrade."
+        )
     config = client_config()
     current = fingerprints(config)
     recorded: dict[str, str] = json.loads(context.cursor) if context.cursor else {}

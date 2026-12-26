@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, expect, it } from "bun:test";
 import { dagsterPorts } from "./client.ts";
 import { startFakeDagster, type FakeDagster } from "./fake.ts";
+import { RECENT, runMemoryOf } from "./recent-runs.ts";
 
 let fake: FakeDagster;
 beforeEach(async () => {
@@ -114,6 +115,53 @@ it("asks nothing more when the newest runs cover every load", async () => {
   const loads = await dagsterPorts(fake.url).loads.list();
   expect(new Set(loads.map(({ lastRun }) => lastRun?.id))).toEqual(new Set(JOBS));
   expect(fake.received).toHaveLength(2);
+});
+
+it("checks one run on a quiet stack and still notices an earlier run finishing", async () => {
+  const head = run("new", "orders_load", "orders_load_daily", 30);
+  const previous = run("old", "orders_load", "orders_load_daily", 90);
+  const finished = run("earlier", "customers_load");
+  const running = { ...finished, status: "STARTED", endTime: null };
+  const answers = { Loads: listed, Window: { runsOrError: runs(head, previous, running) } };
+  const filters = answer(answers, (filter) =>
+    JSON.stringify(filter) === JSON.stringify({ pipelineName: "customers_load" })
+      ? runs(finished)
+      : runs(),
+  );
+  const { loads } = dagsterPorts(fake.url);
+  await loads.list();
+  filters.length = 0;
+  answers.Window = { runsOrError: runs(head) };
+  const refreshed = await loads.list();
+  expect(fake.received.filter(({ query }) => query.startsWith("query Window"))).toMatchObject([
+    { variables: { limit: 500 } },
+    { variables: { limit: 1 } },
+  ]);
+  expect(filters).toEqual([{ pipelineName: "customers_load" }]);
+  expect(refreshed.find(({ name }) => name === "customers_load")?.lastRun).toMatchObject({
+    id: "earlier",
+    status: "succeeded",
+  });
+  expect(refreshed.find(({ name }) => name === "orders_load")).toMatchObject({
+    lastRun: { id: "new" },
+    usualSeconds: 60,
+    schedules: [{ usualSeconds: 60 }],
+  });
+});
+
+it("keeps only timing and status for the listed jobs and schedules after a long backfill", async () => {
+  const window = Array.from({ length: 499 }, (_, i) => run(String(i), "orders_load"));
+  window.push(run("other", "not_startable"));
+  answer({ Loads: listed, Window: { runsOrError: runs(...window) } }, () => runs());
+  const memory = runMemoryOf(fake.url);
+  memory.newest = "1";
+  memory.ended = new Map([["gone", []]]);
+  await dagsterPorts(fake.url).loads.list();
+  expect(memory.ended.size).toBe(JOBS.length * 2);
+  const kept = [...memory.ended.values()].flat();
+  expect(kept).toHaveLength(RECENT);
+  expect(kept[0]).toEqual({ runId: "0", status: "SUCCESS", startTime: AT, endTime: AT + 60 });
+  expect(kept.at(-1)?.runId).toBe(String(RECENT - 1));
 });
 
 it("looks a load up once, until a run it hasn't seen could be left out", async () => {

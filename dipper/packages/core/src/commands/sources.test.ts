@@ -1,4 +1,5 @@
-import { copyFile, readFile, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { access, copyFile, readFile, writeFile } from "node:fs/promises";
 import { expect, test } from "bun:test";
 import Type from "typebox";
 import { Value } from "typebox/value";
@@ -68,6 +69,37 @@ test("A source's cadences are the ones its block publishes, whatever its lane is
   await writeFile(path, JSON.stringify({ ...contract, client_yaml: clientYaml }));
   expect((await entry(context, "klaviyo"))?.cadences).toEqual(["daily", "weekly"]);
   expect((await entry(context, "loop_returns"))?.cadences).toEqual([]);
+});
+
+test("A key change keeps another edit from restarting the server until its own reload finishes.", async () => {
+  const { context, repoDir, loads, clientYaml } = await setUp();
+  await writeFile(`${repoDir}/client.yaml`, `${await clientYaml()}  klaviyo: {}\n`);
+  const lock = `${repoDir}/.git/dipper-write.lock`;
+  loads.reload.mockImplementationOnce(async () => {
+    await access(lock);
+    return { ok: true };
+  });
+  const saved = await runCommand("source.key.set", KEY, context);
+  expect(saved).toMatchObject({ ok: true, result: { reloaded: true } });
+  expect(existsSync(lock)).toBe(false);
+});
+
+test("An existing load's key restarts only its own server, even when another is listed first.", async () => {
+  const { context, repoDir, loads, clientYaml } = await setUp();
+  await writeFile(`${repoDir}/client.yaml`, `${await clientYaml()}  klaviyo: {}\n`);
+  loads.locations.mockResolvedValue(["transformations", "ingestion"]);
+  loads.list.mockReset().mockResolvedValue([
+    {
+      name: "klaviyo_load",
+      location: "ingestion",
+      title: "Klaviyo",
+      settings: [],
+      schedules: [],
+    },
+  ]);
+  const saved = await runCommand("source.key.set", KEY, context);
+  expect(saved).toMatchObject({ ok: true, result: { reloaded: true } });
+  expect(loads.reload.mock.calls.map(([change]) => change.location)).toEqual(["ingestion"]);
 });
 
 test("Neither source.add nor a first schedule takes a start, which no schedule has.", async () => {

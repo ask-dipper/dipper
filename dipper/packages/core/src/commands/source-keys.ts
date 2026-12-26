@@ -14,6 +14,7 @@ import { signedIn } from "../surface.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import type { Load } from "../loads/runner.ts";
 import { readClientYaml } from "../loads/current.ts";
+import { sourceLoads } from "../loads/load-owner.ts";
 import { reloadEach } from "../loads/reload.ts";
 import { clientBlocks } from "../toolkit/client-yaml.ts";
 import { listKeys } from "../pipes/key-list.ts";
@@ -21,7 +22,7 @@ import { removeKey, writeKey, type Writer } from "../sources/keys.ts";
 import { KeySet, KeyStatus, SourceKeyList } from "../sources/schemas.ts";
 import { findKeyed, leftPipeKey, pipeReading, protectPublishedKey } from "../pipes/keys.ts";
 import { readLibrary, unknownSource } from "../toolkit/library.ts";
-import { placementOf, type Placement } from "../toolkit/placement.ts";
+import { hasPerTableLoads, placementOf, type Placement } from "../toolkit/placement.ts";
 import { credentialDirectory, sourcesOf } from "../sources/setup.ts";
 import { NamedSource } from "./sources.ts";
 
@@ -111,12 +112,27 @@ async function checkPublishedPipe(context: Context, { placement, library }: Keye
 async function reloadFor(context: Context, placements: readonly Placement[]): Promise<boolean> {
   const runner = context.loads;
   const blocks = clientBlocks(await readClientYaml(context));
-  const jobs = placements.filter((each) => blocks.has(each.path)).flatMap((each) => each.loads);
-  if (runner === undefined || jobs.length === 0) {
+  const readers = placements.filter((each) => blocks.has(each.path) && each.loads.length > 0);
+  if (runner === undefined || readers.length === 0) {
     return false;
   }
+  const owners = readers.map((each) => sourceLoads(each, blocks));
+  const readsKey = (load: Load) => owners.some(({ owns }) => owns(load.name));
+  // A global listing can still show the old job after a different server restarts.
+  const [first] = readers;
+  const only =
+    readers.length === 1 && first?.loads.length === 1 && !hasPerTableLoads(first)
+      ? first.loads[0]
+      : undefined;
+  const current = (await runner.list(undefined, only)).find(readsKey);
+  if (current !== undefined) {
+    const { location, name } = current;
+    const settled = (loads: readonly Load[]) =>
+      loads.some((load) => load.location === location && load.name === name);
+    return (await runner.reload({ location, only: name, settled })).ok;
+  }
   const locations = await runner.locations();
-  const settled = (loads: readonly Load[]) => loads.some((each) => jobs.includes(each.name));
+  const settled = (loads: readonly Load[]) => loads.some(readsKey);
   return (await reloadEach(runner, { locations, settled })).ok;
 }
 
@@ -169,9 +185,9 @@ export const sourceKeySet = defineCommand({
         "Sign in to Dipper’s web app and enter the key in its form, or set it from the CLI.",
       );
     }
-    // Keep a save and its host confirmation together with the draft and client.yaml
-    // they were checked against. Release the lock before waiting for Dagster.
-    const { key, sharing } = await withWriteLock(
+    // Keep the host confirmation and save together with the draft and client.yaml
+    // they were checked against. Two changes must not restart one server at once.
+    const { key, reloaded } = await withWriteLock(
       context.repoDir,
       async () => {
         const target = await keyed(context, source, connection, "set");
@@ -184,11 +200,10 @@ export const sourceKeySet = defineCommand({
         };
         const folder = await credentialDirectory(context);
         const saved = await writeKey(folder, target.placement, values, writer);
-        return { key: saved, sharing: target.sharing };
+        return { key: saved, reloaded: await reloadFor(context, target.sharing) };
       },
       { signal: context.signal },
     );
-    const reloaded = await reloadFor(context, sharing);
     return {
       result: { source, ...(connection === undefined ? {} : { connection }), key, reloaded },
     };

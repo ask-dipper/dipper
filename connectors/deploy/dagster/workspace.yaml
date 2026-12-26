@@ -3,7 +3,11 @@ load_from:
       host: ingestion
       port: 4000
       location_name: ingestion
+      additional_metadata:
+        analytics/reload: restart
   - grpc_server:
       host: transformations
       port: 4000
       location_name: transformations
+      additional_metadata:
+        analytics/reload: restart

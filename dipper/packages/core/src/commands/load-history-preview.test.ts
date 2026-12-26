@@ -1,7 +1,7 @@
 // load.history.preview sizes a history load before anything starts.
 import { expect, it } from "bun:test";
 import type { Context } from "../command.ts";
-import type { LoadHistories, LoadHistory } from "../loads/history.ts";
+import type { LoadHistories } from "../loads/history.ts";
 import { draftsRepo, salesCube } from "../test/drafts-repo.ts";
 import { runCommand } from "../registry.ts";
 import type { Load, LoadRunner } from "../loads/runner.ts";
@@ -27,10 +27,11 @@ const DAYS = {
   missing: [{ from: "2026-11-01", to: "2026-11-10" }],
 };
 
-async function preview(input: object, history: Partial<LoadHistory> = {}) {
+async function preview(input: object, history: Awaited<ReturnType<LoadHistories["plan"]>> = {}) {
   const { as } = await draftsRepo(fake.cube);
   const histories: LoadHistories = {
-    read: async (load) => Promise.resolve({ load, days: DAYS, historyLoads: [], ...history }),
+    read: never,
+    plan: async () => Promise.resolve({ days: DAYS, ...history }),
     get: never,
     start: never,
     cancel: never,
@@ -62,6 +63,13 @@ it("also gives the form's suggested range without changing the requested plan", 
   expect(await preview({}, { days })).toMatchObject({
     ok: true,
     result: { from: DAYS.first, suggested: { from: "2026-11-03", to: DAYS.last } },
+  });
+});
+
+it("names the history load already in progress without asking for run details", async () => {
+  expect(await preview({}, { blockedBy: "still-running" })).toMatchObject({
+    ok: true,
+    result: { days: 10, runs: 2, blockedBy: "still-running" },
   });
 });
 

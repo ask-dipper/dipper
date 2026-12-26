@@ -71,7 +71,7 @@ const schema = Type.Object(
       pattern: `^(?:components/${FOLDER}/${FOLDERS}${PART}\\.(?:tsx|ts|jsx|js)|${SHARED})$`,
       maxLength: 180,
       description:
-        "A component everyone here shares, such as workspace.channel_bubbles, from app.component.list. Or this app's own code by its entry file, such as components/channel-bubbles/index.tsx: write it with component.code first, in the same edit.",
+        "A shared component from app.component.list, such as workspace.channel_bubbles, or this app's own entry file, such as components/channel-bubbles/index.tsx. For the app's own code, write it with component.code first in the same edit.",
     }),
     dataset: Type.Optional({
       ...Name,
