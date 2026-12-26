@@ -51,6 +51,20 @@ export const OWN_PATHS = [
   ":/.github/workflows/stack.yml",
 ] as const;
 
+/**
+ * NUL records keep each path intact. Counting a rename as a deletion and an addition
+ * lets either path select tests.
+ */
+export function workingChanges(paths: readonly string[] = []): { status: string; path: string }[] {
+  const status = git(["status", "--porcelain", "-z", "--no-renames", "-uall", "--", ...paths], {
+    quiet: true,
+  });
+  return status
+    .split("\0")
+    .filter(Boolean)
+    .map((entry) => ({ status: entry.slice(0, 2), path: entry.slice(3) }));
+}
+
 /** The files git tracks or would add, relative to dipper/, without deleted ones and prototypes/. */
 function listedFiles(paths: readonly string[]): string[] {
   const output = git([

@@ -4,27 +4,18 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { git, REPO, ROOT } from "./files.ts";
+import { git, REPO, ROOT, workingChanges } from "./files.ts";
 
 /** Where the last pass is recorded. node_modules/ is ignored, so writing it changes no state. */
 const PASS_FILE = resolve(ROOT, "node_modules/.cache/dipper/check-passed");
 
-/** The paths in `git status --porcelain` output, from the repository root, with a renamed file under its new name. */
-export function changedPaths(status: string): string[] {
-  return status
-    .split("\n")
-    .filter((line) => line !== "")
-    .map((line) => line.slice(3).split(" -> ").at(-1) ?? "");
-}
-
 /** Changes with the commit or any changed or untracked file, so a passing state is not re-checked. */
 function fingerprint(): string {
-  const status = git(["status", "--porcelain", "-uall"]);
-  const times = changedPaths(status).map((path) => {
+  const changes = workingChanges().map(({ status, path }) => {
     const stats = statSync(resolve(REPO, path), { throwIfNoEntry: false });
-    return `${String(stats?.mtimeMs ?? 0)}:${String(stats?.size ?? 0)}`;
+    return [status, path, stats?.mtimeMs, stats?.size];
   });
-  return `${git(["rev-parse", "HEAD"])}${status}\n${times.join(",")}`;
+  return git(["rev-parse", "HEAD"]) + JSON.stringify(changes);
 }
 
 /** The fingerprint of the last passing run, or undefined if the last run failed or none ran. */

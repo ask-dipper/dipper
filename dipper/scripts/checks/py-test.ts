@@ -5,8 +5,7 @@
 // runs every test. `--all` runs every test whatever changed, as CI does before a release.
 import { spawnSync } from "node:child_process";
 import { relative, resolve } from "node:path";
-import { git, OWN_PATHS, REPO, ROOT } from "./files.ts";
-import { changedPaths } from "./last-pass.ts";
+import { git, OWN_PATHS, REPO, ROOT, workingChanges } from "./files.ts";
 
 /** Folders the Python tests read: the Python package, Acme's generator, and its dbt project. */
 const FOLDERS = ["packages/data-core/", "fixtures/client/transform/", "fixtures/client/generator/"];
@@ -55,12 +54,14 @@ function baseOrThrow(): string {
 export function changedSinceBase(): string[] | undefined {
   try {
     const base = baseOrThrow();
-    const own = ["--", ...OWN_PATHS];
-    const committed = git(["diff", "--name-only", base, "HEAD", ...own], { quiet: true });
-    const uncommitted = git(["status", "--porcelain", "-uall", ...own], { quiet: true });
-    return [...committed.split("\n"), ...changedPaths(uncommitted)]
-      .filter((path) => path !== "")
-      .map((path) => relative(ROOT, resolve(REPO, path)));
+    const committed = git(
+      ["diff", "--name-only", "-z", "--no-renames", base, "HEAD", "--", ...OWN_PATHS],
+      { quiet: true },
+    );
+    const uncommitted = workingChanges(OWN_PATHS).map(({ path }) => path);
+    return [...committed.split("\0").filter(Boolean), ...uncommitted].map((path) =>
+      relative(ROOT, resolve(REPO, path)),
+    );
   } catch {
     // No origin/main in this checkout, so there is nothing to compare with.
     return undefined;

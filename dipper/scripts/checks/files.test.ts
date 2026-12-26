@@ -17,7 +17,7 @@ import { parse } from "yaml";
 import { NODE } from "../test/node.ts";
 import { OWN_PATHS, REPO, ROOT } from "./files.ts";
 
-test("what changed is Dipper's folder and its files at the root, named from dipper/", () => {
+test("keeps Dipper's paths intact, including both names of a staged or committed rename", () => {
   const repo = mkdtempSync(join(tmpdir(), "dipper-paths-"));
   try {
     const run = (command: string, ...args: string[]): string => {
@@ -33,7 +33,7 @@ test("what changed is Dipper's folder and its files at the root, named from dipp
       mkdirSync(dirname(join(repo, path)), { recursive: true });
       writeFileSync(join(repo, path), "text\n");
     };
-    for (const name of ["files.ts", "last-pass.ts", "py-test.ts"]) {
+    for (const name of ["files.ts", "py-test.ts"]) {
       const path = join("scripts/checks", name);
       cpSync(resolve(ROOT, path), join(repo, "dipper", path));
     }
@@ -41,6 +41,8 @@ test("what changed is Dipper's folder and its files at the root, named from dipp
     git("config", "user.name", "Dipper Test");
     git("config", "user.email", "test@example.com");
     git("config", "commit.gpgsign", "false");
+    write("dipper/original.py");
+    write("dipper/query.sql");
     git("add", "..");
     git("commit", "--quiet", "--message", "Base");
     git("update-ref", "refs/remotes/origin/main", "HEAD");
@@ -48,8 +50,11 @@ test("what changed is Dipper's folder and its files at the root, named from dipp
       (name) => `.github/workflows/${name}.yml`,
     );
     ["dipper/committed.sql", "connectors/committed.sql", "README.md", ...workflows].forEach(write);
+    git("mv", "original.py", "café.md");
     git("add", "..");
     git("commit", "--quiet", "--message", "Both sides");
+    git("mv", "query.sql", "from -> to.md");
+    write("dipper/multi\nline.ts");
     ["dipper/new.py", "connectors/new.py"].forEach(write);
 
     const code = `
@@ -58,12 +63,23 @@ test("what changed is Dipper's folder and its files at the root, named from dipp
       console.log(JSON.stringify({ files: repoFiles(), changed: changedSinceBase() }));`;
     const found: unknown = JSON.parse(run(NODE, "--input-type=module", "--eval", code));
     expect(found).toEqual({
-      changed: ["../.github/workflows/dipper.yml", "committed.sql", "new.py"],
-      files: [
-        "new.py",
+      changed: [
+        "../.github/workflows/dipper.yml",
+        "café.md",
         "committed.sql",
+        "original.py",
+        "from -> to.md",
+        "query.sql",
+        "multi\nline.ts",
+        "new.py",
+      ],
+      files: [
+        "multi\nline.ts",
+        "new.py",
+        "café.md",
+        "committed.sql",
+        "from -> to.md",
         "scripts/checks/files.ts",
-        "scripts/checks/last-pass.ts",
         "scripts/checks/py-test.ts",
       ],
     });
