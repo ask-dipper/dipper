@@ -63,9 +63,18 @@ export async function playRanges(store: HomeDeskStore): Promise<unknown> {
   const choices = store.metrics;
   const never = await choices.getRange(SAM);
   const data = desktop(["orders.count"]);
-  const range = { unit: "month", count: 1, current: true } as const;
-  await store.save(SAM, 0, { ...data, range: { unit: "week", count: 4, current: false } });
-  await store.save(MAYA, 0, { ...desktop([]), range: { unit: "month", count: 12, current: true } });
+  const range = { operator: "in_current", unit: "month" } as const;
+  await store.save(SAM, 0, {
+    ...data,
+    range: {
+      operator: "in_last",
+      unit: "week",
+      count: 4,
+      completed: true,
+      compare: "previous_period",
+    },
+  });
+  await store.save(MAYA, 0, { ...desktop([]), range: null });
   const first = await choices.getRange(SAM);
   await store.save(SAM, 1, { ...data, range });
   const second = await choices.getRange(SAM);

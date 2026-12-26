@@ -6,6 +6,7 @@ import {
   type HomeMetrics,
   type NewToken,
   type TokenInfo,
+  DEFAULT_HOME_RANGE,
 } from "@dipper/core/browser";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "bun:test";
@@ -91,7 +92,7 @@ const CUSTOM_DATES: HomeMetrics = {
   ...SAMPLE_HOME_METRICS,
   chosen: true,
   metrics: [],
-  range: { unit: "week", count: 4, current: false },
+  range: { operator: "in_last", unit: "week", count: 4, completed: true },
 };
 const { token: _secret, ...LAPTOP } = MADE;
 const [CUBE] = ACME_CUBES.cubes;
@@ -180,7 +181,7 @@ function homeCase(): Case {
     homeAttention: async () => Promise.resolve({ items: [], total: 0, unavailable: [] }),
     markHomeGreeting: async () => Promise.resolve({ first: false }),
     setHome: async (change) => {
-      expect(change).toEqual({ range: null });
+      expect(change).toEqual({ range: DEFAULT_HOME_RANGE });
       list.now = { ...SAMPLE_HOME_METRICS, chosen: true, metrics: [] };
       return Promise.resolve(list.now);
     },

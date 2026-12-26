@@ -5,7 +5,7 @@
 // Never edit a change once it has shipped: a database that already has it won't run it again. To
 // add, rename, or retype a table, column, or index, add a change at the end.
 
-import { importHome, type HomeDefaults } from "./home-upgrade.ts";
+import { filterHomeDates, importHome, type HomeDefaults } from "./home-upgrade.ts";
 import type { SealedRow } from "../ai/saved-files.ts";
 import type { Queries } from "../db/sql.ts";
 
@@ -466,4 +466,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
       }
     },
   ],
+  // Home's dates are any date filter an app takes (home/range.ts).
+  [filterHomeDates],
 ];

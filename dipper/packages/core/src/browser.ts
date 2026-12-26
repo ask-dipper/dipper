@@ -165,15 +165,16 @@ export { missingSelection, startValue } from "./apps/filter-rule.ts";
 export { operatorProtected, savedOperators } from "./apps/filter-sources.ts";
 export { parseInput } from "./apps/inputs.ts";
 export { inputsFromSearch, inputsToSearch } from "./apps/url.ts";
-export { inputDates } from "./dates/compare.ts";
+export { describeDates, inputDates } from "./dates/compare.ts";
+export { homePeriod } from "./home/range.ts";
 export { indexNames, phraseOf, spansIn, type Named, type NameIndex } from "./model/match-names.ts";
 export {
   canBeOnHome,
+  DEFAULT_HOME_RANGE,
   DEFAULT_METRIC_ICON,
   HomeMetric,
   HomeMetricResult,
   HomeMetrics,
-  HOME_RANGE_MAX,
   HomeRange,
   Metric,
   MetricList,

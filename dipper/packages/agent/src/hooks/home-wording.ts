@@ -1,6 +1,6 @@
 // Explain Home changes before they run. Keep private note text and link details out of the prompt.
-import { DEFAULT_HOME_DAYS, fieldsOf, listed } from "@dipper/core";
-import { HomeEdit, type HomeAddition } from "@dipper/core/browser";
+import { fieldsOf, listed } from "@dipper/core";
+import { COMPARES, HomeEdit, HomeRange, ruleText, type HomeAddition } from "@dipper/core/browser";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Worded } from "./approval.ts";
@@ -15,18 +15,15 @@ function metricsWords(metrics: unknown): string | undefined {
     : undefined;
 }
 
-/** What the days become, or nothing when the input leaves them as they are. */
+/** What the dates become, or nothing when the input leaves them as they are. */
 function rangeWords(range: unknown): string | undefined {
-  if (range === null) {
-    return `Covers the last ${String(DEFAULT_HOME_DAYS)} completed days again.`;
-  }
-  const fields = fieldsOf(range);
-  if (fields.size === 0) {
+  if (!Value.Check(HomeRange, range)) {
     return undefined;
   }
-  const [unit, count] = [String(fields.get("unit")), String(fields.get("count"))];
-  const current = fields.get("current") === true ? ` and this ${unit} so far` : "";
-  return `Covers the last ${count} completed ${unit}s${current}.`;
+  const compared = COMPARES.find(({ value }) => value === range?.compare)?.label.toLowerCase();
+  return `Sets its dates to ${ruleText(range)}, ${
+    compared === undefined ? "with no comparison" : `compared with the ${compared}`
+  }.`;
 }
 
 /** The wording for home.set. */

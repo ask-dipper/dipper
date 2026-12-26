@@ -1,4 +1,9 @@
-import { SheetName, type WarehouseRefresh, type WorkbookSheet } from "@dipper/core/browser";
+import {
+  SheetName,
+  type WarehouseRefresh,
+  type WorkbookSheet,
+  ruleText,
+} from "@dipper/core/browser";
 import {
   ChevronDownIcon,
   CopyIcon,
@@ -14,7 +19,6 @@ import { formatAsOf } from "../data/as-of.ts";
 import { useAction } from "../data/action.ts";
 import { Problem } from "../states/problem.tsx";
 import { ActionDialog } from "../components/action-dialog.tsx";
-import { ruleText } from "../inputs/date-range-text.ts";
 import { NameField } from "./tabs.tsx";
 
 type WarehouseSheet = Extract<WorkbookSheet, { kind: "warehouse" }>;

@@ -49,17 +49,17 @@ Each person's own desktop, and the page they land on: the numbers, charts, apps,
 
 ### Numbers
 
-- **A number tile** shows its metric's title, its value over the days the person has chosen, and the change from the same days before, colored good or bad as on an app ([apps](apps.md#components)). Its title opens the metric on the Metrics page. The numbers come from the [Home mirror](#home-mirror), and Home shows their "As of" time.
+- **A number tile** shows its metric's title, its value over the dates the person has chosen, and the change from the period they compare with, colored good or bad as on an app ([apps](apps.md#components)). Its title opens the metric on the Metrics page. The numbers come from the [Home mirror](#home-mirror), and Home shows their "As of" time.
 - **Which metrics.** Home shows up to eight different metrics. The starting ones come from the team's layout, or without one from `home.metrics` in `dipper.config.yaml` ([hosting](hosting.md)), which `dipper validate` checks. **Add** → **Metrics** lists metrics the person's groups can query and add to Home. Only a metric whose cube names its date can be on Home ([metrics](metrics.md#metrics)), and a target can't.
-- **Days covered.** **Dates** sets the days for every number. **Save** applies the selected period and **Use default** resets only the dates. The options are the last 7 completed days (the default), or 1 to 12 completed weeks or months, with "Include this week so far" (or month) to add the current one. The current week or month runs through yesterday and is compared with the same days of the earlier one, never a whole one, and each tile marks it "In progress". On the first day of a week or month, only completed ones remain.
-- **In the chat.** A person can ask Dipper to add, remove, or reorder their metrics, or change the days covered. `home.set` does both in one call, and Home shows the change without a reload ([commands](commands.md)).
-- **The small line** beside or under the number shows the metric on each day the tile covers, over a dashed line of the days before. It has no axes, labels, or tooltip, and its scale fits the values instead of starting at zero, so a change of a few percent shows. A day with no value breaks the line. A very small tile leaves it out.
-- **"Why?"** With the chat, a tile asks Dipper why its metric changed, naming the metric and both periods.
+- **Dates** sets the dates for every number. It is the [date filter](datasets.md#dates) apps use, with every rule and comparison that filter has, and starts at the last 7 completed days against the 7 before. **Save** applies the filter and **Use default** resets only the dates. A tile over dates with no comparison, such as all dates, shows its value alone.
+- **In the chat.** A person can ask Dipper to add, remove, or reorder their metrics, or change the dates. `home.set` does both in one call, and Home shows the change without a reload ([commands](commands.md)).
+- **The small line** beside or under the number shows the metric on each day, week, or month the tile covers, by how long its dates are, as a KPI's sparkline does, over a dashed line of the period it is compared with. It has no axes, labels, or tooltip, and its scale fits the values instead of starting at zero, so a change of a few percent shows. A gap in the values breaks the line. A very small tile leaves it out.
+- **"Why?"** With the chat, a tile asks Dipper why its metric changed, naming the metric and its dates.
 - Each tile loads on its own, like a tile on an app ([shared states](#shared-states)). An amount of $100 or more is written without cents.
 
 ### App components on Home
 
-A widget can show one component of a published app. It runs the app's own queries as the person looking, so it never reads the Home mirror. A component with one unlocked date input follows Home's days. **App filters** set the other inputs that widgets share, and a widget can have values of its own, which win. None of this changes the app.
+A widget can show one component of a published app. It runs the app's own queries as the person looking, so it never reads the Home mirror. A component with one unlocked date input follows Home's dates, unless Home covers all dates and the input requires some. **App filters** set the other inputs that widgets share, and a widget can have values of its own, which win. None of this changes the app.
 
 ### The bird and the bell
 

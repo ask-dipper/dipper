@@ -377,12 +377,12 @@ export type QueryAnswer = QueryResult & AsOf;
 export type HomeMetricAnswer = HomeMetricResult & AsOf;
 
 /**
- * The choices to change on the person's Home, as home.set takes them. Null puts one back to the
- * default, and one left out stays as it is.
+ * The choices to change on the person's Home, as home.set takes them. Null metrics are the
+ * team's, a null range is all dates, and one left out stays as it is.
  */
 export interface HomeChange {
   readonly metrics?: readonly string[] | null;
-  readonly range?: HomeRange | null;
+  readonly range?: HomeRange;
 }
 
 /** A dataset's CSV, ready to save. */
@@ -778,7 +778,7 @@ export const api = {
   runHomeMetric,
   /** Reads every tile some person's Home shows into the Home mirror now. */
   refreshHome: async (): Promise<unknown> => run("home.mirror.refresh", {}, Type.Unknown()),
-  /** Changes the metrics or the days on the person's own Home, or puts them back to the default. */
+  /** Changes the metrics or the dates on the person's own Home. */
   setHome: async (
     change: HomeChange,
     expected?: Pick<HomeDesktop, "version" | "starterVersion">,

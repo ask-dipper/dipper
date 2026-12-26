@@ -4,6 +4,7 @@
 // day. It holds totals only, the same for everyone who can query the metric, and whoever reads
 // one is checked against the model first (home.metric.run).
 import Type, { type Static } from "typebox";
+import { canonical } from "../../json.ts";
 import { HomeMetricResult, type HomeRange } from "../../model/metric-result.ts";
 
 /** A tile as home.metric.run answers with it, and the date it was counted by. */
@@ -17,8 +18,7 @@ export type MirroredTile = Static<typeof MirroredTile>;
 /** Which tile: the metric, the days it covers, and the client's day they are counted back from. */
 export interface TileKey {
   readonly metric: string;
-  /** The person's weeks or months, or undefined for the last 7 completed days. */
-  readonly range: HomeRange | undefined;
+  readonly range: HomeRange;
   /** Today in the client's time zone, such as 2026-11-18. */
   readonly today: string;
 }
@@ -37,10 +37,5 @@ export interface HomeMirror {
   readonly close: () => void;
 }
 
-/** The days a tile covers as one word: `7d`, or such as `4w` and `3m+` with the current one. */
-export function daysKey(range: HomeRange | undefined): string {
-  if (range === undefined) {
-    return "7d";
-  }
-  return `${String(range.count)}${range.unit === "week" ? "w" : "m"}${range.current ? "+" : ""}`;
-}
+/** The dates a tile covers as text, the same whatever order its fields were saved in. */
+export const daysKey = (range: HomeRange): string => canonical(range);

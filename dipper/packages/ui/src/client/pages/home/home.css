@@ -61,14 +61,6 @@
     display: none;
   }
 }
-@container desk-cell (width < 250px) {
-  .desk-progress > svg {
-    display: block;
-  }
-  .desk-progress > span {
-    display: none;
-  }
-}
 
 /* Icons shrink to leave room for two lines of name, then stand alone on a short screen. */
 .desk-recent {

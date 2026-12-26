@@ -51,24 +51,6 @@ export const KINDS: Readonly<Record<Operator, Kind>> = {
   is_not_null: "missing",
 };
 
-export const RULE_LABELS: Readonly<Record<Operator, string>> = {
-  in_last: "In the last",
-  not_in_last: "Not in the last",
-  in_next: "In the next",
-  in_current: "In the current (so far)",
-  not_in_current: "Not in the current",
-  is: "Is",
-  is_not: "Is not",
-  on: "On",
-  before: "Before",
-  on_or_before: "On or before",
-  after: "After",
-  on_or_after: "On or after",
-  between: "Between",
-  is_null: "Is empty",
-  is_not_null: "Is not empty",
-};
-
 /** Before "All dates", which clears the filter. */
 export const ALL_DATES_ICON: LucideIcon = CalendarIcon;
 
@@ -100,12 +82,6 @@ export const RULE_GROUPS: readonly { readonly title: string; readonly rules: Ope
   { title: "Specific date", rules: ["on", "before", "on_or_before", "after", "on_or_after"] },
   { title: "Date range", rules: ["between"] },
   { title: "Missing dates", rules: ["is_null", "is_not_null"] },
-];
-
-export const COMPARES: readonly { readonly value: Compare; readonly label: string }[] = [
-  { value: "previous_period", label: "Previous period" },
-  { value: "same_period_last_year", label: "Same period last year" },
-  { value: "same_weekdays_last_year", label: "Same weekdays last year" },
 ];
 
 export interface DateRangeForm {

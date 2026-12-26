@@ -1,8 +1,7 @@
 // The period and filters come from the query that ran, not from the rows left after filtering.
-import type { Column, Filter, QueryResult } from "@dipper/core/browser";
+import { periodLabel, type Column, type Filter, type QueryResult } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { columnLabel, counted } from "../data/format.ts";
-import { periodLabel } from "../data/periods.ts";
 import type { QueryContext } from "../host-api.ts";
 
 interface QueryDetailsProps {

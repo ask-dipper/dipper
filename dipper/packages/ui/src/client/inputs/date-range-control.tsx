@@ -1,22 +1,27 @@
 // A date_range input's pill shows its name and rule. It opens a form, laid
 // out like Quilt's DateRangeFilter, that gives the rule's exact dates and comparison and reaches
 // the page only on Apply.
-import { todayIn, type DateRangeValue, type Weekday } from "@dipper/core/browser";
+import {
+  todayIn,
+  type DateRangeValue,
+  type Weekday,
+  ruleText,
+  COMPARES,
+  RULE_LABELS,
+} from "@dipper/core/browser";
 import { CalendarDaysIcon, ChevronDownIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { Popover, PopoverTrigger } from "../../vendor/shadcn/popover.tsx";
 import { Between, Counted, OneDate, UnitChoice, type FieldsProps } from "./date-range-fields.tsx";
 import { Periods } from "./date-range-periods.tsx";
-import { datesText, ruleText } from "./date-range-text.ts";
+import { datesText } from "./date-range-text.ts";
 import {
   ALL_DATES_ICON,
-  COMPARES,
   formOf,
   KINDS,
   RULE_GROUPS,
   RULE_ICONS,
-  RULE_LABELS,
   ruleOf,
   withCompare,
   type DateRangeForm,

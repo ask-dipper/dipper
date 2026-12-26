@@ -119,6 +119,22 @@ it("shows what's new after the steps, and only the next step where a tile is one
   expect(screen.queryByRole("region", { name: "New in Dipper" })).toBeNull();
 });
 
+it("takes an app's date filter for Dates and puts back the default", async () => {
+  const api = desktopApi();
+  show(api);
+  fireEvent.click(await screen.findByRole("button", { name: "Dates Last 7 completed days" }));
+  expect(button("Use default").hasAttribute("disabled")).toBe(true);
+  expect(button("Save").hasAttribute("disabled")).toBe(true);
+  fireEvent.click(screen.getByRole("checkbox", { name: "Include today" }));
+  screen.getByText("Oct 31 – Nov 6, 2026");
+  fireEvent.click(button("Save"));
+  await screen.findByRole("button", { name: "Dates Last 7 days" });
+  expect((await api.listHomeMetrics()).range).toMatchObject({ count: 7, includeToday: true });
+  fireEvent.click(button("Dates Last 7 days"));
+  fireEvent.click(button("Use default"));
+  await screen.findByRole("button", { name: "Dates Last 7 completed days" });
+});
+
 it("lets people without a database open apps without offering to save changes", async () => {
   const api = desktopApi({ canSave: false, layout: initialLayout([], []) });
   show(api);

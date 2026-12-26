@@ -5,7 +5,7 @@ import { Cell, Member, QueryResult } from "../cube/schema.ts";
 import { Day } from "../dates/calendar.ts";
 import { Compare } from "../dates/expression.ts";
 
-export const Period = Type.Object({
+const Period = Type.Object({
   first: Type.Union([Day, Type.Null()], {
     description: "The first day, or null for an open start.",
   }),
