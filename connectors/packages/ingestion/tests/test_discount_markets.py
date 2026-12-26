@@ -1,5 +1,6 @@
 """A market restriction belongs to the discount, not to a shipping address."""
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import override
 
@@ -7,14 +8,14 @@ import pytest
 from dlt.pipeline.exceptions import PipelineStepFailed
 
 from analytics_ingestion.kit.windowed import load
+from analytics_ingestion.shopify.client import HttpResponse
 from analytics_ingestion.shopify.discount_source import windowed
-from analytics_ingestion.shopify.errors import AccessDenied
 from analytics_ingestion.shopify.jsonvalue import JsonObject, as_object
 from tests.discount_fakes import FakeDiscountShop, app_automatic, basic_code
 from tests.duckdb_reads import source_rows
 from tests.extras_fakes import nodes_page
 from tests.no_sleep import no_sleep
-from tests.shopify_fakes import at
+from tests.shopify_fakes import at, graphql_post
 from tests.source_environment import write_settings
 
 MARKET = "gid://shopify/Market/"
@@ -39,19 +40,32 @@ class Markets(FakeDiscountShop):
         self.add(node)
 
     @override
-    def _route(self, query: str, variables: JsonObject) -> JsonObject:
+    def post(
+        self, url: str, body: bytes, headers: Mapping[str, str], timeout: float
+    ) -> HttpResponse:
+        del url, headers, timeout
+        return graphql_post(body, self._response, enveloped=True)
+
+    def _response(self, query: str, variables: JsonObject) -> JsonObject:
+        if "currentAppInstallation" in query:
+            self.calls.append("identity")
         if "discountNodes(first:" in query and "updatedAt" in query:
             assert "... on DiscountMarkets { marketsCount }" in query
             assert "markets(first:" not in query
-        return super()._route(query, variables)
+        if "markets(first:" in query and self.fault == "denied":
+            context = {"__typename": "DiscountMarkets", "markets": None}
+            partial = {"id": variables["id"], "discount": {"context": context}}
+            return {
+                "data": {"node": partial},
+                "errors": [{"extensions": {"code": "ACCESS_DENIED"}}],
+            }
+        return {"data": self._route(query, variables)}
 
     @override
     def _follow(self, query: str, variables: JsonObject) -> JsonObject:
         if "markets(first:" not in query:
             return super()._follow(query, variables)
         self.calls.append("markets")
-        if "read_markets" not in self.scopes:
-            raise AccessDenied("Shopify denied access to a selected field")
         identity = str(variables["id"])
         start = int(str(variables.get("after") or 0))
         if start and self.fault == "deleted":
@@ -102,6 +116,7 @@ def test_markets_load_in_order_and_a_changed_list_replaces_every_page(
     shop.restrict(basic_code(1), [8, 2, 3, 5, 4])
     shop.restrict(app_automatic(2), [9])
     _load(tmp_path, shop)
+    assert shop.calls.count("identity") == 1
     assert shop.calls.count("markets") == 4
     assert _buyers(tmp_path) == [
         ("automatic", "DiscountMarkets", 0, MARKET + "9"),
@@ -147,7 +162,22 @@ def test_only_the_market_read_needs_market_access(tmp_path: Path) -> None:
     shop.add(basic_code(1))
     _load(tmp_path, shop)
     assert "markets" not in shop.calls
+    # A shop may filter both the count and the list instead of sending an error.
+    shop.restrict(basic_code(1), [])
+    with pytest.raises(PipelineStepFailed, match="read_markets"):
+        _load(tmp_path, shop)
+    assert "markets" not in shop.calls
+    assert _buyers(tmp_path) == [
+        ("code", "DiscountCustomers", 0, "gid://shopify/Customer/5")
+    ]
+
+
+def test_denied_market_field_rejects_partial_graphql_data(tmp_path: Path) -> None:
+    shop = Markets()
+    shop.add(basic_code(1))
+    _load(tmp_path, shop)
     shop.restrict(basic_code(1), [4])
+    shop.fault = "denied"
     with pytest.raises(PipelineStepFailed, match="read_markets"):
         _load(tmp_path, shop)
     assert _buyers(tmp_path) == [

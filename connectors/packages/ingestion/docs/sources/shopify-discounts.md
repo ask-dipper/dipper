@@ -28,8 +28,9 @@ credentials (`secret`, `$app:`, `multipass`, `password`, `token`).
 For a code or automatic discount limited to markets, `buyer_selection` is
 `DiscountMarkets`. Each `discounts__buyers.buyer_id` is then a Shopify Market
 ID, not a customer ID or a shipping country. Only these discounts need extra
-requests. The load follows every page and checks the number of distinct
-market IDs against Shopify's count before replacing the old list.
+requests. The load checks the app's `read_markets` grant, follows every page
+and checks the number of distinct market IDs against Shopify's count before
+replacing the old list.
 
 `discount_ids` lists every discount Shopify has now, which is how deletions
 are found: Shopify does not list deleted discounts. When a load replaces
@@ -125,6 +126,9 @@ often use codes of discounts last changed long ago.
 
 ## Known limits
 
+- If a discount's update time, restriction type or market count changes
+  while reading its markets, the load fails and keeps the stored rows.
+  Rerun the load for the new update time to read the edited discount.
 - A deleted discount's codes stay in raw `discount_codes`; staging leaves
   them out once the discount is pruned.
 - The codes model reads `discount_ids`, so staging has no codes until the

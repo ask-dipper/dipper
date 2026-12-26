@@ -155,7 +155,7 @@ def _discounts(shop: Shop, window: str) -> Iterator[Row]:
     children, parsed."""
     shop_id = shop.shop_id
     for node in listing(shop.client, DISCOUNTS, "discountNodes", window):
-        whole = _complete(shop.client, node)
+        whole = _complete(shop, node)
         if whole is not None:
             yield parse_discount(shop_id, whole)
 
@@ -168,20 +168,21 @@ def _ids(shop: Shop) -> Iterator[Row]:
         yield {"shop_id": shop_id, "discount_id": discount_id}
 
 
-def _context(
-    client: ShopifyClient, node_id: str, discount: JsonObject
-) -> JsonObject | None:
+def _context(shop: Shop, node_id: str, discount: JsonObject) -> JsonObject | None:
     """Only market eligibility is paged. Read one consistent list or fail
     before replacing any stored buyers. A deleted discount has no context."""
     context = as_object(discount.get("context"), "context")
     if required_str(context, "__typename") != "DiscountMarkets":
         return context
+    # A filtered list and count could agree even with IDs missing.
+    if "read_markets" not in shop.identity.granted:
+        raise AccessDenied("Market-restricted discounts require the read_markets scope")
     updated = required_str(discount, "updatedAt")
     expected = required_int(context, "marketsCount")
 
     def read(cursor: str | None) -> JsonObject | None:
         try:
-            data = client.query(
+            data = shop.client.query(
                 MARKET_PAGE, {"id": node_id, "after": cursor}, path="discount:markets"
             )
         except AccessDenied as error:
@@ -213,8 +214,9 @@ def _context(
     return {**context, "markets": markets}
 
 
-def _complete(client: ShopifyClient, node: JsonObject) -> JsonObject | None:
+def _complete(shop: Shop, node: JsonObject) -> JsonObject | None:
     """Every metafield, market and item of a discount, or None if deleted."""
+    client = shop.client
     node_id = required_str(node, "id")
     metafields = follow(
         client, node_id, "metafields", node, METAFIELDS_FOLLOW, "discount:metafields"
@@ -222,7 +224,7 @@ def _complete(client: ShopifyClient, node: JsonObject) -> JsonObject | None:
     if metafields is None:
         return None
     discount = dict(as_object(node.get("discount"), "discount"))
-    context = _context(client, node_id, discount)
+    context = _context(shop, node_id, discount)
     if context is None:
         return None
     discount["context"] = context
