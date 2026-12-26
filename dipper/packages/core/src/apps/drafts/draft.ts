@@ -19,7 +19,7 @@ import { fits } from "../../drafts/stores.ts";
 import { CommandError } from "../../errors.ts";
 import { applyRepoChanges, type FileChange } from "../../repo/change.ts";
 import { repoText } from "../../repo/files.ts";
-import { withWriteLock, type Held } from "../../repo/lock.ts";
+import { withWriteLock } from "../../repo/lock.ts";
 import { customCards, replayCode, sameCode, usedCode, type CodeFiles } from "../components/code.ts";
 import { drawProblems } from "../components/draw.ts";
 import { publishedCode, visibleCode } from "../components/shared.ts";
@@ -66,7 +66,13 @@ import {
   type DraftView,
 } from "./schema.ts";
 import { hashOf } from "../../drafts/text-edit.ts";
-import { publishedDraft, publishMarker, releaseDraft, withDraftRecovery } from "./publication.ts";
+import {
+  publishedDraft,
+  publishMarker,
+  releaseDraft,
+  withDraftRecovery,
+  type DraftOpenOptions,
+} from "./publication.ts";
 
 type StoredDraft = Stored<DraftBody>;
 
@@ -177,7 +183,7 @@ async function readAppDraft(
 export async function openAppDraft(
   context: Context,
   id: string,
-  { change, held }: { readonly change: boolean; readonly held?: Held },
+  { change, held }: DraftOpenOptions,
 ): Promise<OpenedAppDraft> {
   return withDraftRecovery(context, id, async () => readAppDraft(context, id, change), held);
 }

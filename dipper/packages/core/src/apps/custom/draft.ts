@@ -18,11 +18,16 @@ import { hashOf } from "../../drafts/text-edit.ts";
 import { CommandError } from "../../errors.ts";
 import { applyRepoChanges, type FileChange } from "../../repo/change.ts";
 import { repoText } from "../../repo/files.ts";
-import { withWriteLock, type Held } from "../../repo/lock.ts";
+import { withWriteLock } from "../../repo/lock.ts";
 import { checkApp } from "../check.ts";
 import { publishConflict, type PublishedApp } from "../drafts/draft.ts";
 import { appIn, changedSince, formatted, SETTINGS, withSettings } from "../drafts/replay.ts";
-import { publishMarker, releaseDraft, withDraftRecovery } from "../drafts/publication.ts";
+import {
+  publishMarker,
+  releaseDraft,
+  withDraftRecovery,
+  type DraftOpenOptions,
+} from "../drafts/publication.ts";
 import type { CustomDraft, DraftBody, DraftView } from "../drafts/schema.ts";
 import { appFile, findApp, folderProblems, openApp } from "../files.ts";
 import { appCan, canSee, mustEdit, mustRestore } from "../permissions.ts";
@@ -158,7 +163,7 @@ interface OpenedCustom {
 async function openCustom(
   context: Context,
   id: string,
-  { change, held }: { readonly change: boolean; readonly held?: Held },
+  { change, held }: DraftOpenOptions,
 ): Promise<OpenedCustom> {
   return withDraftRecovery(context, id, async () => readCustomDraft(context, id, change), held);
 }

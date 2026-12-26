@@ -11,6 +11,13 @@ import { readCustomFiles } from "../custom/files.ts";
 import { appFile } from "../files.ts";
 import type { DraftBody } from "./schema.ts";
 
+export interface DraftOpenOptions {
+  /** A change needs an unarchived app. */
+  readonly change: boolean;
+  /** Already inside this repo's write lock. */
+  readonly held?: Held;
+}
+
 interface Opened {
   readonly stored: Stored<DraftBody>;
 }
