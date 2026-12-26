@@ -41,6 +41,18 @@ const tooltip = Type.Optional(
   }),
 );
 
+/** The most fields a point's name joins, so it stays a line. */
+const MOST_TITLE_FIELDS = 4;
+
+const tooltipTitle = Type.Optional(
+  Type.Array(Field, {
+    minItems: 1,
+    maxItems: MOST_TITLE_FIELDS,
+    description:
+      "The dataset's fields that name a point, in bold at the top of its tooltip, joined in this order: dimensions or measures, such as [products.name]. It is separate from group, which only colors: color by products.category and title by products.name. A field here isn't written again by tooltip. Any other dimension, the group too, shows only when tooltip lists it. Left out, a point is named by every dimension tooltip doesn't list.",
+  }),
+);
+
 /** What a scatter plot draws, of an app's fields or of an answer's members. */
 const drawn = <F extends TSchema>(field: F) => ({
   x: field,
@@ -78,6 +90,7 @@ const schema = Type.Object(
       }),
     ),
     tooltip,
+    tooltip_title: tooltipTitle,
     reference_lines: Type.Optional(ScatterReferenceLines),
     trendline: Type.Optional(Trendline),
   },
@@ -117,20 +130,24 @@ function unreadable(component: ScatterComponent, columns: readonly Column[]): st
   });
 }
 
-/** A tooltip adds fields to x and y, each once. */
+/** A tooltip adds fields to x and y, each once, and its title joins each field once. */
 function tooltipProblems(component: ScatterComponent): string[] {
-  const { id, tooltip: added = [] } = component;
+  const { id, tooltip: added = [], tooltip_title: title = [] } = component;
   const axes = (["x", "y"] as const).flatMap((axis) =>
     added.includes(component[axis])
       ? [`${id}'s tooltip already shows ${component[axis]}, its ${axis}. Remove it from tooltip.`]
       : [],
   );
-  const repeated = new Set(added.filter((field, index) => added.indexOf(field) !== index));
   return [
     ...axes,
-    ...[...repeated].map((field) => `${id}'s tooltip names ${field} more than once.`),
+    ...repeated(added).map((field) => `${id}'s tooltip names ${field} more than once.`),
+    ...repeated(title).map((field) => `${id}'s tooltip_title names ${field} more than once.`),
   ];
 }
+
+const repeated = (fields: readonly string[]): string[] => [
+  ...new Set(fields.filter((field, index) => fields.indexOf(field) !== index)),
+];
 
 const AXES = ["x", "y"] as const;
 
@@ -158,7 +175,8 @@ function seriesLabelProblems({ id, group, series_label }: ScatterComponent): str
 }
 
 function bind(component: ScatterComponent): Bound<Static<typeof answer>> {
-  const { x, y, group, tooltip: added = [] } = component;
+  const { x, y, group } = component;
+  const added = [...(component.tooltip_title ?? []), ...(component.tooltip ?? [])];
   const drawnFields = { x, y, ...(group === undefined ? {} : { group }) };
   const fields = [...new Set([...Object.values(drawnFields), ...added])];
   const written = [...new Set([x, y, ...added])];

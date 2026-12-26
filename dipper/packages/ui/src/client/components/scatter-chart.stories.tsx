@@ -72,6 +72,13 @@ export const TooltipFields: Story = plotOf({
   tooltip: [RATE.name, CHANNEL.name],
 });
 
+/** Points colored by channel and named by product, with the channel in a row of its own. */
+export const TooltipTitle: Story = plotOf({
+  group: CHANNEL.name,
+  tooltip_title: [PRODUCT.name],
+  tooltip: [CHANNEL.name, RATE.name],
+});
+
 /** Rates between 1% and 5% on x keep their own places and labels. */
 export const SmallFractions: Story = plotOf({ x: RATE.name, group: CHANNEL.name });
 
