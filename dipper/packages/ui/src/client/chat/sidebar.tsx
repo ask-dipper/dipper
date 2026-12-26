@@ -146,7 +146,7 @@ const SidebarRow = memo(function SidebarRow({
   return (
     <div
       className={cn(
-        "group/row relative flex items-center rounded-lg transition-colors",
+        "group/row relative flex items-center rounded-md transition-colors",
         active
           ? "bg-selected text-foreground ring-1 ring-water/25"
           : "text-foreground hover:bg-hover",
@@ -160,7 +160,7 @@ const SidebarRow = memo(function SidebarRow({
         onClick={() => {
           onSelect(id);
         }}
-        className="flex min-w-0 flex-1 items-start gap-2 rounded-lg px-2.5 py-2 pr-7 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-w-0 flex-1 items-start gap-2 rounded-md px-2.5 py-2 pr-7 text-left"
       >
         <div className="min-w-0 flex-1">
           <RowTitle title={title} routine={routine} bold={active || showUnread} />
@@ -192,7 +192,7 @@ function FilterTabs({
     <div
       role="group"
       aria-label="Conversation filter"
-      className="flex rounded-lg border border-border bg-sunken p-0.5 text-caption"
+      className="flex rounded-md border border-border bg-sunken p-0.5 text-caption"
     >
       {(
         [
