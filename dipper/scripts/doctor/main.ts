@@ -1,12 +1,19 @@
-// `pnpm dipper host doctor <client>`: whether everything one client runs on this machine works. A
-// container can be healthy while no job can start, so it starts a harmless one. It changes nothing
-// else. With --jobs, as client:restart runs it, it tests only that jobs start.
+// `pnpm dipper host doctor <client>`: whether everything one client runs on this machine works, and
+// which parts of setting it up are still to do. A container can be healthy while no job can start,
+// so it starts a harmless one. It changes nothing else. With --jobs, as client:restart runs it, it
+// tests only that jobs start.
+import { existsSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { basename } from "node:path";
 import { dagsterAsk } from "@dipper/core";
+import { accountOf } from "../host-setup/account.ts";
+import { placesOf } from "../host-setup/layout.ts";
+import { thisMachine } from "../host-setup/machine.ts";
+import { runDoctor } from "../host-setup/setup.ts";
 import { dagsterFindings, jobsStart, type Clock } from "./dagster.ts";
 import { problem, type Finding } from "./finding.ts";
-import { containers, dagsterUrl, disk, runHere, webApp } from "./machine.ts";
+import { backup, containers, dagsterUrl, disk, runHere } from "./machine.ts";
+import { webFindings } from "./web.ts";
 
 const clock: Clock = {
   now: Date.now,
@@ -41,21 +48,38 @@ if (dir === undefined || extra.length > 0) {
   console.error("Usage: pnpm dipper host doctor <client>");
   process.exit(2);
 }
+// Setup gives a client an account of its own, which alone can see its web app's service.
+const { registry, repo } = placesOf(basename(dir));
+if (process.getuid?.() === 0 && resolve(dir) === repo && existsSync(registry)) {
+  const uid = Number(await thisMachine.run("id", ["-u", basename(dir)]));
+  const worked = await runDoctor(accountOf(thisMachine, basename(dir), uid), basename(dir)).then(
+    () => true,
+    () => false,
+  );
+  process.exit(worked ? 0 : 1);
+}
 // The Compose projects client:restart names after the client's folder.
 const name = basename(dir)
   .toLowerCase()
   .replaceAll(/[^a-z0-9_-]/gu, "-");
 const connectors = `analytics-${name}`;
+// A client whose warehouse something else loads pins no connectors, and runs none.
+const loads = existsSync(join(dir, "toolkit.env"));
 const findings: readonly Finding[] = jobsOnly
   ? await dagster(connectors, true)
   : [
       await looked("Dipper", containers(runHere, `dipper-${name}`, "Dipper")),
-      await looked("Dipper Connectors", containers(runHere, connectors, "Dipper Connectors")),
-      await looked("the web app", webApp(runHere, dir)),
-      ...(await dagster(connectors, false)),
+      ...(await webFindings(runHere, dir)),
+      ...(loads
+        ? [
+            await looked("Dipper Connectors", containers(runHere, connectors, "Dipper Connectors")),
+            ...(await dagster(connectors, false)),
+          ]
+        : []),
       await looked("the disk", disk(runHere)),
+      await looked("the backup", backup(runHere, name)),
     ];
-const MARKS = { ok: "ok     ", problem: "PROBLEM", unsure: "unsure " } as const;
+const MARKS = { ok: "ok     ", problem: "PROBLEM", missing: "missing", unsure: "unsure " } as const;
 for (const { level, text } of findings) {
   console.log(`${MARKS[level]}  ${text}`);
 }
