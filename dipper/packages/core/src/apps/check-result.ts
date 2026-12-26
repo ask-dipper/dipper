@@ -10,6 +10,7 @@ import {
 } from "@dipper/contracts";
 import { Member } from "../cube/schema.ts";
 import { InputValues } from "./inputs.ts";
+import { CubeDraftsRead } from "./drafts/schema.ts";
 
 export const Expected = Type.Object(
   {
@@ -295,6 +296,7 @@ export type Drawn = Static<typeof Drawn>;
 export const AppCheck = Type.Object(
   {
     components: Type.Array(Drawn),
+    cubeDrafts: Type.Optional(CubeDraftsRead),
     inputs: Type.Optional({
       ...InputValues,
       description: "With hub, the values the hub gives the app's inputs.",

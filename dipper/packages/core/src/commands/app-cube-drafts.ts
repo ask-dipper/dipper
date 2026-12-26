@@ -1,116 +1,80 @@
 // Dashboard previews share draft.query's model and permissions. Neither the published app nor its
 // publish checks read this model. See concept/edit-lifecycle.md#app-drafts.
 import type { App } from "@dipper/contracts";
+import { policyNamesOf } from "../access/access.ts";
 import { readDraftView } from "../apps/drafts/draft.ts";
 import type { CubeDraftsRead, DraftView } from "../apps/drafts/schema.ts";
-import { membersOf } from "../apps/validate.ts";
 import { mayRun } from "../calls/command.ts";
 import type { Context } from "../command.ts";
 import { cubeCouldNotRun } from "../cube/client.ts";
 import { visibleMeta } from "../cube/request.ts";
+import { hashOf } from "../drafts/text-edit.ts";
 import { CommandError } from "../errors.ts";
 import { withSavedDraft } from "../model/cube-draft.ts";
-import { cubesInFiles, modelFiles } from "../model/model.ts";
-import { viewsIn } from "../model/view-reach.ts";
-import type { LiveFile } from "../repo/live-files.ts";
+import { modelFiles } from "../model/model.ts";
+import { perFiles } from "../repo/live-files.ts";
 import { offers } from "../surface.ts";
-import { allOpenCubeDrafts, cubeOf, layFitting, type OpenCubeDraft } from "./draft-overlay.ts";
+import { draftsBehind } from "./app-cube-sources.ts";
+import { allOpenCubeDrafts, layFitting, type OpenCubeDraft } from "./draft-overlay.ts";
 import { draftQuery } from "./draft-query.ts";
 
 interface OverCubeDrafts {
   readonly context: Context;
-  readonly read: CubeDraftsRead;
+  readonly cubeDrafts?: CubeDraftsRead;
 }
 
-function addPath(cubes: Set<string>, path: string): void {
-  for (const cube of path.split(".")) {
-    cubes.add(cube);
-  }
-}
+// Cube retries a failed compile on every read. Spare it the editor's five-second refreshes and
+// each card's query until a file changes. Keep only the refusal, never data, for this audience.
+const liveVersion = perFiles((files) => hashOf(JSON.stringify(files)));
+const failures = new Map<string, { until: number; error: CommandError }>();
+const RETRY_MS = 30_000;
+const MAX_FAILURES = 64;
 
-/** A file edit replaces every cube or view in the file, not just the one it was saved under. */
-function readFrom(files: readonly LiveFile[], names: ReadonlySet<string>) {
-  const cubes = new Set(names);
-  const used = new Set<string>();
-  for (const file of files) {
-    for (const view of viewsIn(file)) {
-      if (names.has(view.name)) {
-        used.add(file.file);
-        for (const path of view.cubes ?? []) {
-          addPath(cubes, path.join_path);
-        }
-      }
-    }
+async function checkModel(over: Context, version: string): Promise<void> {
+  const { cube, person } = over;
+  const key = JSON.stringify([
+    over.repoDir,
+    cube.apiUrl,
+    version,
+    cube.draft,
+    person.email,
+    policyNamesOf(person),
+  ]);
+  const previous = failures.get(key);
+  if (previous !== undefined && previous.until > over.now().getTime()) {
+    throw previous.error;
   }
-  return { cubes, used };
-}
-
-/** Include drafts on the source cubes of both published and drafted views. */
-async function draftsBehind(
-  context: Context,
-  members: readonly string[],
-  open: readonly OpenCubeDraft[],
-): Promise<OpenCubeDraft[]> {
-  if (open.length === 0 || members.length === 0) {
-    return [];
-  }
-  const names = new Set(members.map((member) => member.split(".", 1)[0] ?? member));
-  const live = await modelFiles(context.repoDir, "model");
-  const edited = open.flatMap((draft) =>
-    draft.kind === "cube.view.edit" || draft.kind === "cube.edit" ? [draft.definition] : [],
-  );
-  const files = [...live, ...edited];
-  const { cubes, used } = readFrom(files, names);
-  for (const draft of open) {
-    if (draft.kind === "cube.view" && names.has(draft.name)) {
-      for (const { path } of draft.definition.paths) {
-        addPath(cubes, path);
-      }
-    }
-  }
-  for (const file of files) {
-    if (definesCube(file, cubes)) {
-      used.add(file.file);
-    }
-  }
-  return open.filter((draft) => {
-    if (draft.kind === "cube.view.edit" || draft.kind === "cube.edit") {
-      return cubes.has(draft.name) || used.has(draft.definition.file);
-    }
-    return cubes.has(cubeOf(draft) ?? draft.name);
-  });
-}
-
-/** A hand-written model file may use syntax only Cube reads. */
-function definesCube(file: LiveFile, cubes: ReadonlySet<string>): boolean {
+  failures.delete(key);
   try {
-    return cubesInFiles([file]).some(({ cube }) => cubes.has(cube.name));
+    await visibleMeta(over);
   } catch (error) {
-    if (error instanceof CommandError && error.code === "invalid_file") {
-      return false;
+    if (!(error instanceof CommandError)) {
+      throw error;
     }
+    // A timeout, failed connection or unavailable server doesn't tell us this model is bad.
+    // Leave it selected and let the data read report the outage rather than show published rows.
+    if (!cubeCouldNotRun(error, 500) && error.code !== "invalid_input") {
+      return;
+    }
+    const oldest = failures.keys().next().value;
+    if (oldest !== undefined && failures.size >= MAX_FAILURES) {
+      failures.delete(oldest);
+    }
+    failures.set(key, { until: over.now().getTime() + RETRY_MS, error });
     throw error;
   }
 }
 
 /** Ask Cube once for the combined model, sharing the catalog with the rest of this read. */
-async function compiled(context: Context, edits: ReadonlyMap<string, string>): Promise<Context> {
+async function compiled(
+  context: Context,
+  edits: ReadonlyMap<string, string>,
+  version: string,
+): Promise<Context> {
   const files = [...edits].map(([file, text]) => ({ file, text }));
   return withSavedDraft(context, files, async (cube) => {
     const over = { ...context, cube, modelEdits: edits };
-    try {
-      await visibleMeta(over);
-    } catch (error) {
-      // An outage doesn't tell us a draft is bad. Keep it selected and let the data read report
-      // the outage, rather than silently substituting published data.
-      if (
-        !(error instanceof CommandError) ||
-        cubeCouldNotRun(error) ||
-        error.code === "invalid_input"
-      ) {
-        throw error;
-      }
-    }
+    await checkModel(over, version);
     return over;
   });
 }
@@ -121,13 +85,14 @@ async function preview(
   context: Context,
   behind: readonly OpenCubeDraft[],
   seen: readonly OpenCubeDraft[],
+  version: string,
 ): Promise<OverCubeDrafts> {
   const { edits, drafts, warnings } = await layFitting(context, behind, seen);
   if (edits.size === 0) {
-    return { context, read: { drafts, warnings } };
+    return { context, cubeDrafts: { drafts, warnings } };
   }
   try {
-    return { context: await compiled(context, edits), read: { drafts, warnings } };
+    return { context: await compiled(context, edits, version), cubeDrafts: { drafts, warnings } };
   } catch (error) {
     if (!(error instanceof CommandError)) {
       throw error;
@@ -136,7 +101,7 @@ async function preview(
       const names = drafts.map(({ name }) => name).join(", ");
       return {
         context,
-        read: {
+        cubeDrafts: {
           drafts: [],
           warnings: [
             `Cube couldn't compile ${names}, so this preview left it out: ${error.message}`,
@@ -147,17 +112,13 @@ async function preview(
   }
   let working = context;
   const fitted = await layFitting(context, behind, seen, async (candidate) => {
-    working = await compiled(context, candidate);
+    working = await compiled(context, candidate, version);
   });
-  return { context: working, read: { drafts: fitted.drafts, warnings: fitted.warnings } };
+  return { context: working, cubeDrafts: { drafts: fitted.drafts, warnings: fitted.warnings } };
 }
 
 /** Analyses keep their rows, and custom apps their checks, for publishing. Neither reads drafts. */
-export async function overCubeDrafts(
-  context: Context,
-  app: App,
-  extra: readonly string[] = [],
-): Promise<OverCubeDrafts> {
+export async function overCubeDrafts(context: Context, app: App): Promise<OverCubeDrafts> {
   if (
     context.cubeDrafts === undefined ||
     app.analysis === true ||
@@ -166,11 +127,15 @@ export async function overCubeDrafts(
     !mayRun(context.person, draftQuery) ||
     !offers(context.surface, draftQuery)
   ) {
-    return { context, read: { drafts: [], warnings: [] } };
+    return { context };
   }
   const seen = await allOpenCubeDrafts(context);
-  const behind = await draftsBehind(context, [...membersOf(app), ...extra], seen);
-  return preview(context, behind, seen);
+  if (seen.length === 0) {
+    return { context };
+  }
+  const live = await modelFiles(context.repoDir, "model");
+  const behind = draftsBehind(app, live, seen);
+  return behind.length === 0 ? { context } : preview(context, behind, seen, liveVersion(live));
 }
 
 /** The context to read an app with, as published or as its draft, as the command's input asks. */
@@ -180,16 +145,13 @@ export async function contextToRead(
   {
     draft,
     publishedCubes,
-    members,
   }: {
     readonly draft?: boolean | undefined;
     readonly publishedCubes?: boolean | undefined;
-    /** Members the request reads besides the app's own. */
-    readonly members?: readonly string[];
   },
 ): Promise<Context> {
   return draft === true && publishedCubes !== true
-    ? (await overCubeDrafts(context, app, members)).context
+    ? (await overCubeDrafts(context, app)).context
     : context;
 }
 
@@ -203,6 +165,6 @@ export async function readPreviewedDraft(
   if (publishedCubes || view.app === null) {
     return view;
   }
-  const { read } = await overCubeDrafts(context, view.app);
-  return read.drafts.length + read.warnings.length === 0 ? view : { ...view, cubeDrafts: read };
+  const { cubeDrafts } = await overCubeDrafts(context, view.app);
+  return cubeDrafts === undefined ? view : { ...view, cubeDrafts };
 }

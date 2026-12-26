@@ -9,7 +9,8 @@ import { Value } from "typebox/value";
 import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 import { memoryAppDrafts } from "../apps/drafts/draft.ts";
 import { contextFor } from "../context.ts";
-import type { AppDraftStore } from "../apps/drafts/schema.ts";
+import { DraftView, type AppDraftStore } from "../apps/drafts/schema.ts";
+import { answer } from "../test/result.ts";
 import type { Context } from "../command.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
@@ -64,14 +65,21 @@ let fake: FakeCube;
 let repoDir: string;
 let drafts: AppDraftStore;
 let loads: { readonly draft: string | undefined }[] = [];
+let failedCompiles = 0;
+let unavailable = false;
 
 beforeAll(async () => {
   fake = await startFakeCube({
     draftError: (draft) => {
+      if (unavailable) {
+        return { status: 503, message: "Unavailable." };
+      }
       const path = join(repoDir, ".cube-drafts", draft, "cubes/products.yml");
-      return existsSync(path) && readFileSync(path, "utf8").includes("Bad products")
-        ? "Products failed to compile."
-        : undefined;
+      if (existsSync(path) && readFileSync(path, "utf8").includes("Bad products")) {
+        failedCompiles += 1;
+        return { status: 500, message: "Products failed to compile." };
+      }
+      return undefined;
     },
     load: (query, response, _cache, draft) => {
       loads.push({ draft });
@@ -87,6 +95,7 @@ beforeAll(async () => {
             dimensions: {
               "orders.channel": { type: "string", title: "Channel" },
               "orders.city": { type: "string", title: "City" },
+              "products.brand": { type: "string", title: "Brand" },
             },
             timeDimensions: {},
           },
@@ -94,6 +103,7 @@ beforeAll(async () => {
             {
               "orders.channel": "web",
               "orders.city": "Leeds",
+              "products.brand": "Acme",
               ...Object.fromEntries(
                 measures.map((name) => [name, name === "orders.count" ? count : "7"]),
               ),
@@ -121,6 +131,8 @@ beforeEach(async () => {
     { name: "orders.value", kind: "measure", type: "number" },
   ]);
   loads = [];
+  failedCompiles = 0;
+  unavailable = false;
   drafts = memoryAppDrafts();
   repoDir = await repoWithModel();
   await mkdir(join(repoDir, "apps/check"), { recursive: true });
@@ -157,7 +169,13 @@ describe("an app's draft over open Cube drafts", () => {
     });
     expect(
       await run(OMAR, "app.check", { app: "check", components: ["cloud"], draft: true }),
-    ).toMatchObject({ ok: true, result: { components: [{ id: "cloud", state: "drawn" }] } });
+    ).toMatchObject({
+      ok: true,
+      result: {
+        components: [{ id: "cloud", state: "drawn" }],
+        cubeDrafts: { drafts: [{ kind: "cube.edit", name: "orders", version: 1 }], warnings: [] },
+      },
+    });
     const [draft = ""] = loads.map((load) => load.draft);
     const folder = join(repoDir, ".cube-drafts", draft, "cubes/orders.yml");
     expect(readFileSync(folder, "utf8")).toContain("name: value");
@@ -323,10 +341,15 @@ describe("an app's draft over open Cube drafts", () => {
     await writeFile(orders, (await ordersIn(repoDir)).replace("[cogs]", "[cogs, email]"));
     await commitAll(repoDir, "Hide email");
     expect(await run(OMAR, "dataset.run", points(true))).toMatchObject(rowsAre(10));
+    const cubeDrafts = {
+      drafts: [],
+      warnings: [matching(/cube\.edit draft of orders was left out/)],
+    };
     expect(await run(OMAR, "app.draft.get", { app: "check" })).toMatchObject({
-      result: {
-        cubeDrafts: { drafts: [], warnings: [matching(/cube\.edit draft of orders was left out/)] },
-      },
+      result: { cubeDrafts },
+    });
+    expect(await run(OMAR, "app.check", { app: "check", draft: true })).toMatchObject({
+      result: { cubeDrafts, components: [{ id: "plot", state: "drawn" }] },
     });
   });
 
@@ -340,6 +363,124 @@ describe("an app's draft over open Cube drafts", () => {
     expect(await ok(OMAR, "app.draft.get", { app: "check" })).not.toHaveProperty(
       "result.cubeDrafts",
     );
+  });
+
+  it("follows a calculation through local and inherited members to a joined cube, including an edit", async () => {
+    const orders = join(repoDir, "model/cubes/orders.yml");
+    const calculated = (await ordersIn(repoDir)).replace(
+      "    measures:",
+      "    measures:\n      - { name: subtotal, type: number, sql: '{products.count} * 2' }\n      - { name: margin, type: number, sql: '{subtotal} - {count}' }",
+    );
+    await writeFile(orders, `${calculated}  - { name: sales, extends: orders }\n`);
+    await writeFile(
+      join(repoDir, "apps/check/app.yaml"),
+      APP.replaceAll("orders.count", "sales.margin"),
+    );
+    await commitAll(repoDir, "Read the margin");
+    await ok(OMAR, "cube.edit", {
+      cube: "products",
+      edits: [{ old: "title: Products", new: "title: Changed products" }],
+    });
+    expect(await startAppDraft()).toMatchObject({
+      result: { cubeDrafts: { drafts: [{ name: "products" }] } },
+    });
+    await ok(OMAR, "cube.edit", {
+      cube: "orders",
+      edits: [
+        {
+          old: "    joins:",
+          new: "    joins:\n      - { name: visits, relationship: many_to_one, sql: '{CUBE}.visit_id = {visits}.id' }",
+        },
+        { old: "{products.count} * 2", new: "{products.count} + {visits.sessions}" },
+      ],
+    });
+    await ok(OMAR, "cube.edit", {
+      cube: "visits",
+      edits: [{ old: "title: Sessions", new: "title: Web sessions" }],
+    });
+    const view = answer(DraftView, await ok(OMAR, "app.draft.get", { app: "check" }));
+    expect(view.cubeDrafts?.drafts.map(({ name }) => name).toSorted()).toEqual([
+      "orders",
+      "products",
+      "visits",
+    ]);
+  });
+
+  it("uses the same model for the heading, split picker, total, split and slice", async () => {
+    await ok(OMAR, "cube.edit", {
+      cube: "products",
+      edits: [
+        {
+          old: "    measures:",
+          new: "    dimensions:\n      - { name: brand, type: string, sql: brand }\n    measures:",
+        },
+      ],
+    });
+    fake.draftMembers
+      .get("everyone")
+      ?.push({ name: "products.brand", kind: "dimension", type: "string" });
+    const input = { app: "check", dataset: "total", draft: true };
+    const ops = [{ op: "dataset.add", name: "total", dataset: { measures: ["orders.count"] } }];
+    expect(await run(OMAR, "app.edit", { app: "check", ops })).toMatchObject({
+      result: { cubeDrafts: { drafts: [{ name: "products" }] } },
+    });
+    const list = await ok(OMAR, "dataset.dimensions", input);
+    expect(JSON.stringify(list)).toContain('"name":"products.brand"');
+    expect(await run(OMAR, "dataset.run", input)).toMatchObject(rowsAre(99));
+    await ok(OMAR, "dataset.run", { ...input, splitBy: "products.brand" });
+    await ok(OMAR, "dataset.run", {
+      ...input,
+      slice: [{ member: "products.brand", value: "Acme" }],
+    });
+    expect(loads.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(loads.map(({ draft }) => draft)).size).toBe(1);
+  });
+
+  it("retries a failed model after a live file change, a draft edit or the retry interval", async () => {
+    await ok(OMAR, "cube.edit", {
+      cube: "products",
+      edits: [{ old: "title: Products", new: "title: Bad products" }],
+    });
+    const ops = [{ op: "dataset.add", name: "items", dataset: { measures: ["products.count"] } }];
+    // cube.edit may already have asked Cube for the names it exposes. Count dashboard reads only.
+    failedCompiles = 0;
+    await ok(OMAR, "app.edit", { app: "check", ops });
+    const read = async () => ok(OMAR, "app.draft.get", { app: "check" });
+    await read();
+    await ok(OMAR, "dataset.run", points(true));
+    expect(failedCompiles).toBe(1);
+    await writeFile(
+      join(repoDir, "model/cubes/orders.yml"),
+      `${await ordersIn(repoDir)}# changed\n`,
+    );
+    await read();
+    expect(failedCompiles).toBe(2);
+    const context = as(OMAR);
+    await runCommand(
+      "app.draft.get",
+      { app: "check" },
+      { ...context, now: () => new Date(context.now().getTime() + 60_000) },
+    );
+    expect(failedCompiles).toBe(3);
+    await ok(OMAR, "cube.edit", {
+      cube: "products",
+      version: 1,
+      edits: [{ old: "Bad products", new: "Good products" }],
+    });
+    expect(await read()).toMatchObject({
+      result: { cubeDrafts: { drafts: [{ name: "products", version: 2 }], warnings: [] } },
+    });
+  });
+
+  it("does not substitute published figures for a temporary Cube outage", async () => {
+    await ok(OMAR, "cube.edit", ADD_VALUE);
+    await startAppDraft();
+    unavailable = true;
+    const preview = answer(DraftView, await ok(OMAR, "app.draft.get", { app: "check" }));
+    expect(preview.cubeDrafts).toMatchObject({ drafts: [{ name: "orders" }], warnings: [] });
+    expect(await run(OMAR, "dataset.run", points(true))).toMatchObject({ ok: false });
+    unavailable = false;
+    expect(await run(OMAR, "dataset.run", points(true))).toMatchObject(rowsAre(99));
   });
 
   it("keeps a working draft when Cube cannot compile another one the dashboard reads", async () => {
@@ -362,6 +503,14 @@ describe("an app's draft over open Cube drafts", () => {
     const folder = join(repoDir, ".cube-drafts", loads[0]?.draft ?? "", "cubes");
     expect(existsSync(join(folder, "orders.yml"))).toBe(true);
     expect(existsSync(join(folder, "products.yml"))).toBe(false);
+    expect(await run(OMAR, "app.check", { app: "check", draft: true })).toMatchObject({
+      result: {
+        cubeDrafts: {
+          drafts: [{ name: "orders" }],
+          warnings: [matching(/products.*failed to compile/i)],
+        },
+      },
+    });
   });
 
   it("reads through a view but skips its stale file edit after a change to the published view", async () => {

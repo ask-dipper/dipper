@@ -90,12 +90,7 @@ export const datasetRun = defineCommand({
       ...(input.splitBy === undefined ? [] : [input.splitBy]),
       ...(input.slice ?? []).map(({ member }) => member),
     ];
-    const { draft, publishedCubes } = input;
-    const context = await contextToRead(live, app, {
-      draft,
-      publishedCubes,
-      members: extraMembers,
-    });
+    const context = await contextToRead(live, app, input);
     const asOf = await datasetCoverage(context, app, input.dataset, extraMembers);
     const read = afterCoverage(context, asOf);
     const request = {

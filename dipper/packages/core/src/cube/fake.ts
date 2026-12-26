@@ -59,7 +59,7 @@ export interface FakeCubeOptions {
     draft: string | undefined,
   ) => void;
   /** Why a draft model can't compile, when a test needs Cube to refuse its /meta. */
-  readonly draftError?: (draft: string) => string | undefined;
+  readonly draftError?: (draft: string) => { status: number; message: string } | undefined;
   /** What each /meta waits for before it is answered, as a slow Cube makes a caller wait. */
   readonly beforeMeta?: () => Promise<void>;
 }
@@ -139,8 +139,8 @@ async function sendMeta(
 ): Promise<void> {
   const error = draft === undefined ? undefined : options.draftError?.(draft);
   if (error !== undefined) {
-    response.writeHead(500, { "content-type": "application/json" });
-    response.end(JSON.stringify({ error }));
+    response.writeHead(error.status, { "content-type": "application/json" });
+    response.end(JSON.stringify({ error: error.message }));
     return;
   }
   const members =

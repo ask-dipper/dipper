@@ -4,9 +4,41 @@ import { act, render, renderHook } from "@testing-library/react";
 import { expect, it, vi } from "bun:test";
 import { useLayoutEffect, type ReactNode } from "react";
 import { ApiError } from "../api.ts";
+import { draftView } from "../../../test/client/fake-api.ts";
 import { useDraft, type DraftCalls } from "./use-draft.ts";
 
 const OP: AppOp = { op: "component.remove", id: "b1" };
+
+it("lets a slow draft read finish before refreshing again", async () => {
+  const next = draftView({ id: "notes", title: "Notes", layout: [] });
+  const pending = Promise.withResolvers<typeof next>();
+  const never = async (): Promise<never> => new Promise(() => undefined);
+  const api: DraftCalls = {
+    getDraft: vi.fn(async () => pending.promise),
+    undoChange: never,
+    editApp: never,
+    publishDraft: never,
+    discardDraft: never,
+  };
+  const { result, unmount } = renderHook(() =>
+    useDraft({ api, app: "notes", start: undefined, editor: true, onEnd: () => undefined }),
+  );
+  const focus = () => window.dispatchEvent(new Event("focus"));
+  focus();
+  focus();
+  expect(api.getDraft).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    pending.resolve(next);
+    await pending.promise;
+  });
+  expect(result.current.view).toEqual(next);
+  await act(async () => {
+    focus();
+    await pending.promise;
+  });
+  expect(api.getDraft).toHaveBeenCalledTimes(2);
+  unmount();
+});
 
 it("says when an edit is refused", async () => {
   const refuse = async (): Promise<never> => Promise.reject(new ApiError("Not allowed."));
