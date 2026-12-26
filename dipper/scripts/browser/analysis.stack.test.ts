@@ -4,6 +4,8 @@
 import { expect, test } from "bun:test";
 import type { ScriptedReply } from "@dipper/agent/testing";
 import { memoryStores } from "@dipper/core";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { copyAcmeRepo, openBrowser, openChat, sendChat } from "../test/browser.ts";
 
 const app = "slow-returns";
@@ -176,3 +178,69 @@ test("a developer keeps an answer as an analysis and runs it again from its page
   expect(await page.getByRole("button", { name: /^(Run|Edit|Publish)/ }).count()).toBe(0);
   expect(browser.errors).toEqual([]);
 }, 180_000);
+
+test("a developer starts a blank analysis from New app and runs its first step", async () => {
+  const stores = memoryStores((error) => {
+    throw error;
+  });
+  const browser = await openBrowser({
+    email: "dev@acme.com",
+    repoDir: await copyAcmeRepo(),
+    stores,
+    cubeDrafts: true,
+    replies: [],
+  });
+  const { page } = browser;
+  await browser.goto("/apps");
+  await page.getByRole("button", { name: "New app" }).click();
+  await page.getByRole("menuitem", { name: /^Analysis/ }).click();
+  const dialog = page.getByRole("dialog", { name: "New analysis" });
+  await dialog.getByLabel("Name").fill("How many returns?");
+  await dialog.getByRole("button", { name: "Create analysis" }).click();
+  await page.getByRole("heading", { name: "How many returns?" }).waitFor();
+  await page.getByRole("button", { name: /^Add a step/ }).click();
+  const adding = page.getByRole("dialog", { name: "Add a step" });
+  await adding.getByRole("textbox").fill("tables");
+  await adding.getByRole("button", { name: "SQL on warehouse tables" }).click();
+  await page.getByRole("button", { name: "Run tables" }).click();
+  await page
+    .getByRole("region", { name: "tables", exact: true })
+    .getByText(/^\d+ rows?, ran /)
+    .waitFor({ timeout: 30_000 });
+  expect(browser.errors).toEqual([]);
+}, 90_000);
+
+test("an editor with the warehouse scope looks through its tables, and can make an analysis", async () => {
+  const stores = memoryStores((error) => {
+    throw error;
+  });
+  const repoDir = await copyAcmeRepo();
+  const access = join(repoDir, "access.yaml");
+  const priya = "email: priya@acme.com, role: editor, groups: [marketing]";
+  const people = await readFile(access, "utf8");
+  expect(people).toContain(priya);
+  await writeFile(access, people.replace(priya, `${priya}, scopes: [warehouse]`));
+  const browser = await openBrowser({
+    email: "priya@acme.com",
+    repoDir,
+    stores,
+    cubeDrafts: true,
+    replies: [],
+  });
+  const { page } = browser;
+  await browser.goto("/data");
+  const layers = page.getByRole("navigation", { name: "Layers of data" });
+  await layers.getByRole("link", { name: "Models" }).click();
+  await page.getByRole("button", { name: "rows", exact: true }).click();
+  await page.getByRole("cell").first().waitFor({ timeout: 30_000 });
+  await layers.getByRole("link", { name: "Staging" }).click();
+  await page.waitForURL(/\/data\/staging/);
+  await page.getByRole("button", { name: "lineage", exact: true }).click();
+  await page.waitForURL(/view=lineage/);
+  expect(await page.getByRole("button", { name: /Clean up|Publish/ }).count()).toBe(0);
+
+  await browser.goto("/apps");
+  await page.getByRole("button", { name: "New app" }).click();
+  await page.getByRole("menuitem", { name: /^Analysis/ }).waitFor();
+  expect(browser.errors).toEqual([]);
+}, 90_000);

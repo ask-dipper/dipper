@@ -660,6 +660,9 @@ export const api = {
     ),
   createWorkbook: async (app: string, title: string): Promise<Static<typeof WorkbookCreated>> =>
     run("app.workbook.create", { app, title }, WorkbookCreated),
+  /** Starts the draft of an analysis with no steps. */
+  createAnalysis: async (app: string, title: string): Promise<{ readonly path: string }> =>
+    run("app.create", { app, title, analysis: true }, Type.Object({ path: Type.String() })),
   previewWorkbook: async (
     app: string,
     revision: number,
