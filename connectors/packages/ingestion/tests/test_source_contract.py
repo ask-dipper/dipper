@@ -27,12 +27,13 @@ SOURCE_JOBS = {
 }
 # Jobs that write nothing: the diagnostic, the look at a raw dataset, and what
 # sources offer beside their loads.
-# A history trim or a confirmed emptying names its source's resource when
-# launched, not in its definition.
+# A history trim, a history adoption or a confirmed emptying names its source's
+# resource when launched, not in its definition.
 NOT_LOADS = {
     DIAGNOSTIC,
     *SOURCE_JOBS,
     "raw_look",
+    "source_history_adopt",
     "source_history_trim",
     "source_table_empty",
 }

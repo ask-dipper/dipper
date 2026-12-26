@@ -9939,5 +9939,54 @@
         }
       }
     }
+  },
+  "history_adoption": {
+    "name": "source_history_adopt",
+    "tag": {
+      "analytics/startable": "true"
+    },
+    "settings": {
+      "adopt_history": {
+        "source": {
+          "type": "String",
+          "required": true
+        },
+        "tables": {
+          "type": "String",
+          "required": false
+        },
+        "first_day": {
+          "type": "String",
+          "required": true
+        },
+        "last_day": {
+          "type": "String",
+          "required": true
+        },
+        "leave_out": {
+          "type": "String",
+          "required": false
+        },
+        "mode": {
+          "type": "Literal['preview', 'apply']",
+          "required": true
+        },
+        "preview_run_id": {
+          "type": "String",
+          "required": false
+        }
+      }
+    },
+    "lane": "work",
+    "metadata": [
+      "source",
+      "tables",
+      "days",
+      "mode",
+      "rows",
+      "absent_tables",
+      "empty_days",
+      "recorded"
+    ]
   }
 }

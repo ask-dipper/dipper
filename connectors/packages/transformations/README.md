@@ -155,7 +155,7 @@ Each value is read from the environment. Verify a value in `dbt/profiles.yml`,
 | `DBT_STATEMENT_TIMEOUT_SECONDS` | Profile | Snowflake statement timeout (default `0`, no limit) |
 | `ANALYTICS_ENVIRONMENT` | `analytics-dbt`, `dbt_docs` job, required | `local`, `ci`, `development` or `production`. Selects the dbt target with `client.yaml`, and the namespace the docs site documents |
 
-Snowflake sessions use UTC. Every target runs one thread.
+Snowflake sessions use UTC. Snowflake builds eight models at a time, and every other target one.
 
 Mounted files: `client.yaml` at `ANALYTICS_CLIENT_CONFIG`, the client's dbt
 project at `DBT_PROJECT_DIR`, and on the local stack the raw files under

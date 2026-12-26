@@ -67,6 +67,20 @@ def job_client(
     return client
 
 
+def stored_tables(
+    client: SqlJobClientBase, tables: Iterable[str]
+) -> dict[str, TTableSchemaColumns]:
+    """Each table's columns in the destination, by the names a schema gives them:
+    dlt returns them as the destination spells them, in upper case on Snowflake.
+    A table that does not exist has none."""
+    with client:
+        found = dict(client.get_storage_tables(tables))
+    return {
+        table: {name.lower(): hint for name, hint in columns.items()}
+        for table, columns in found.items()
+    }
+
+
 def update_sql(
     client: SqlJobClientBase,
     sql: SqlClientBase[object],
@@ -100,8 +114,7 @@ def add_columns(
     client = job_client(destination, dataset, declared)
     # Given the schema, the dataset reads none from the destination.
     sql = dlt.dataset(destination, dataset, client.schema).sql_client
-    with client:
-        stored = dict(client.get_storage_tables(declared))
+    stored = stored_tables(client, declared)
     statements = update_sql(client, sql, stored.items())
     if statements:
         with sql:

@@ -5,7 +5,8 @@ of its sections is described by one package's code:
 
 * client-config: ``client_yaml``, every setting ``client.yaml`` accepts;
 * ingestion: ``coverage``, ``startable_jobs``, ``schedule_tags``,
-  ``secrets_folder``, ``client_pipes``, ``raw_look`` and ``source_jobs``;
+  ``secrets_folder``, ``client_pipes``, ``raw_look``, ``source_jobs`` and
+  ``history_adoption``;
 * transformations: ``staging``, every staging model with its columns, their
   types and their reviewed ``pii`` marks, and ``dbt_jobs``;
 * ingestion and transformations: ``drop_jobs``, each its own jobs.

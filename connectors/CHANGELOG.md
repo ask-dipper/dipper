@@ -14,6 +14,22 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- New: history copied from another pipeline can count as loaded, so a source goes
+  on from it instead of reading it all again. Copy its raw tables into the source's
+  own raw dataset, then start the `source_history_adopt` job with the days they
+  hold in full: a preview checks the tables, and an apply records the days
+  ([guide](packages/ingestion/docs/adopt-copied-history.md),
+  [ADR 0110](docs/adrs/0110-adopt-copied-history-through-a-reviewed-job.md)). No
+  upgrade step.
+
+- Fix: on Snowflake, adding the columns a new version declares no longer tries to
+  add columns the raw table already has. Snowflake names them in upper case, so
+  none matched. No upgrade step.
+
+- On Snowflake, a dbt build now runs up to eight models at a time, not one, so a
+  large project finishes sooner. Other warehouses still build one at a time. No
+  upgrade step.
+
 - Fix: Shopify loads now fail if a page omits the requested record or returns
   a different one. This prevents a partial read from replacing a snapshot or
   attaching discount codes to the wrong discount. Discount loads also reject

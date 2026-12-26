@@ -63,7 +63,7 @@ analytics:
       database: "{{ env_var('SNOWFLAKE_DATABASE', '') }}"
       warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE', '') }}"
       schema: "{{ env_var('SNOWFLAKE_SCHEMA', '') }}"
-      threads: 1
+      threads: 8
       session_parameters:
         TIMEZONE: UTC
         STATEMENT_TIMEOUT_IN_SECONDS: "{{ env_var('DBT_STATEMENT_TIMEOUT_SECONDS', '0') | int }}"

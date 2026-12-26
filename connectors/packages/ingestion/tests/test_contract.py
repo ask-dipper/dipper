@@ -11,7 +11,7 @@ a deliberate change, review the diff and regenerate with::
 
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import TypedDict, cast, get_args
+from typing import cast, get_args
 
 import dagster as dg
 import pytest
@@ -35,8 +35,6 @@ from analytics_client_config.run_tags import (
     JobRole,
     ScheduleRole,
 )
-from dagster._config import ConfigType, ConfigTypeKind
-from dagster._config import Field as DagsterField
 
 from analytics_ingestion.client_pipes import check as pipe_check
 from analytics_ingestion.client_pipes import failure as pipe_failure
@@ -49,6 +47,7 @@ from analytics_ingestion.defs import (
     source_check,
     source_check_drop,
     source_drop,
+    source_history_adopt,
     source_history_trim,
     source_table_drop,
     source_table_empty,
@@ -59,6 +58,7 @@ from analytics_ingestion.kit.runtime import SECRETS_ROOT, SECRETS_ROOT_VARIABLE
 from analytics_ingestion.kit.source_encryption import encryption_contract
 from analytics_ingestion.registry import default_registry
 from tests.contract import hold, section
+from tests.job_settings import describe, typed
 from tests.source_environment import (
     EXTENSIV_CONNECTION,
     SHEETS_CONNECTION,
@@ -82,6 +82,7 @@ SHARED_STARTABLE_JOBS = {
     **dict.fromkeys(SOURCE_JOBS, "lookup"),
     raw_look_defs.JOB_NAME: "lookup",
     source_drop.JOB_NAME: "maintenance",
+    source_history_adopt.JOB_NAME: "maintenance",
     source_history_trim.JOB_NAME: "maintenance",
     source_table_empty.JOB_NAME: "maintenance",
     source_table_drop.JOB_NAME: "maintenance",
@@ -109,53 +110,6 @@ def startable(loaded: dg.Definitions) -> set[str]:
         job.name
         for job in loaded.jobs or []
         if STARTABLE.items() <= (job.tags or {}).items()
-    }
-
-
-class Setting(TypedDict):
-    type: str
-    required: bool
-    description: str | None
-
-
-class Described(TypedDict):
-    description: str | None
-    settings: dict[str, dict[str, Setting]]
-
-
-def type_name(kind: ConfigType) -> str:
-    """A setting's type as an API client sends it: String, Int or Bool."""
-    inner = kind.type_params
-    if kind.kind in (ConfigTypeKind.NONEABLE, ConfigTypeKind.SCALAR_UNION) and inner:
-        return type_name(inner[0])
-    assert kind.given_name is not None
-    return kind.given_name
-
-
-def settings_of(node: object) -> dict[str, Setting]:
-    """The run settings of one op, read from Dagster's untyped config schema."""
-    schema = getattr(node, "config_schema", None)
-    fields = cast(
-        dict[str, DagsterField],
-        getattr(getattr(schema, "config_type", None), "fields", None) or {},
-    )
-    return {
-        name: {
-            "type": type_name(declared.config_type),
-            "required": bool(declared.is_required),
-            "description": declared.description,
-        }
-        for name, declared in fields.items()
-    }
-
-
-def describe(loaded: dg.Definitions, name: str) -> Described:
-    """A job's description and run settings, as Dagster's API reports them."""
-    job = loaded.resolve_job_def(name)
-    settings = {node.name: settings_of(node) for node in job.all_node_defs}
-    return {
-        "description": job.description,
-        "settings": {op: found for op, found in settings.items() if found},
     }
 
 
@@ -283,15 +237,16 @@ def source_jobs() -> dict[str, object]:
     }
 
 
-def typed(settings: dict[str, dict[str, Setting]]) -> dict[str, object]:
-    """Each op's settings as the contract records them: type and whether
-    required. Descriptions are read from Dagster."""
+def history_adoption() -> dict[str, object]:
+    """The job that records copied days as loaded (ADR 0110)."""
+    loaded = dg.Definitions(jobs=[source_history_adopt.job])
+    settings = describe(loaded, source_history_adopt.JOB_NAME)["settings"]
     return {
-        op: {
-            field: {"type": found["type"], "required": found["required"]}
-            for field, found in fields.items()
-        }
-        for op, fields in settings.items()
+        "name": source_history_adopt.JOB_NAME,
+        "tag": STARTABLE,
+        "settings": typed(settings),
+        "lane": source_history_adopt.job.tags[RUN_LANE],
+        "metadata": list(source_history_adopt.METADATA),
     }
 
 
@@ -427,6 +382,7 @@ def fragment(monkeypatch: pytest.MonkeyPatch, root: Path) -> dict[str, object]:
         "client_pipes": client_pipes(),
         "raw_look": raw_look_job(),
         "source_jobs": source_jobs(),
+        "history_adoption": history_adoption(),
         "drop_jobs": drop_jobs(),
         "secrets_folder": {
             "variable": SECRETS_ROOT_VARIABLE,
