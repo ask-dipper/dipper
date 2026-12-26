@@ -1,0 +1,1 @@
+- Dipper catches repeated columns in a cube key or join even when their capitalization differs. Join previews now say when Cube needs to count a composite key. Upgrade step: none.

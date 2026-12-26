@@ -19,7 +19,7 @@ import {
 } from "../model/model.ts";
 import { runInCube, writeChecked } from "../model/publish.ts";
 import { refuseUsedJoin } from "../model-uses.ts";
-import { sameColumn } from "../model/column-facts.ts";
+import { repeatedColumn, sameColumn } from "../model/column-facts.ts";
 import { listMember } from "../model/member-edit.ts";
 import { addJoin, dropJoin, addMember } from "../model/write.ts";
 import { readTablesNamed } from "../warehouse/tables.ts";
@@ -59,7 +59,7 @@ export interface JoinPlan {
   /** The join as Cube reads it, such as {CUBE}.customer_id = {customers}.customer_id. */
   readonly sql: string;
   readonly toColumns: readonly string[];
-  /** Whether dbt tests the single joined column as unique. */
+  /** Whether dbt tests the joined key as unique. */
   readonly tested: boolean;
   readonly warnings: string[];
   /** A query that crosses the join, for Cube to run. */
@@ -180,7 +180,7 @@ function mustHave(mart: Mart, column: string, fix: string): void {
 }
 
 function checkDistinct(owner: string, columns: readonly string[]): void {
-  const repeated = columns.find((column, index) => columns.indexOf(column) !== index);
+  const repeated = repeatedColumn(columns);
   if (repeated !== undefined) {
     throw invalidInput(`${owner}.${repeated} is named more than once in the join key.`);
   }
@@ -356,8 +356,11 @@ function untestedWarning(to: Side, toColumn: string): string {
 function warningsOf(from: Side, to: Side, pairs: readonly Columns[], tested: boolean): string[] {
   const [first, ...rest] = pairs;
   if (first === undefined || rest.length > 0) {
+    const unmatched = "Rows with no match on every pair show under an empty value.";
     return [
-      "Cube counts the joined columns together before adding the join. Rows with no match on every pair show under an empty value.",
+      tested
+        ? unmatched
+        : `Cube counts the joined columns together before adding the join. ${unmatched}`,
     ];
   }
   const { column, toColumn, related } = first;
