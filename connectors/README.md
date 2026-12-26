@@ -33,7 +33,7 @@ marts live outside the library ([ADR 0039](docs/adrs/0039-focus-the-toolkit-on-s
 | --- | --- |
 | Store | Shopify orders, customers, products, inventory, discounts, sessions, costs, gift cards, store credit, subscriptions and landing pages; Squarespace orders, transactions, products, inventory, contacts and discounts |
 | Marketing | Google Ads, Meta Ads, TikTok Ads, Klaviyo, Postscript, Impact Radius, Northbeam |
-| Analytics | Google Analytics 4, Google Search Console |
+| Analytics | Google Analytics 4, Google Search Console, [RetailNext](packages/ingestion/docs/sources/retailnext.md) |
 | Customer experience | Gorgias, Okendo, Fairing, Loop Returns, Rivo, Roster |
 | Fulfillment | Extensiv, VeraCore |
 | Warehouses and files | BigQuery, Snowflake, Google Sheets |

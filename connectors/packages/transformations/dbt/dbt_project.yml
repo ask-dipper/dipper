@@ -57,6 +57,8 @@ models:
         +enabled: "{{ 'okendo' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       postscript:
         +enabled: "{{ 'postscript' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      retailnext:
+        +enabled: "{{ 'retailnext' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       rivo:
         +enabled: "{{ 'rivo' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       roster:
@@ -149,6 +151,8 @@ sources:
         +enabled: "{{ 'okendo' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       postscript:
         +enabled: "{{ 'postscript' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      retailnext:
+        +enabled: "{{ 'retailnext' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       rivo:
         +enabled: "{{ 'rivo' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       roster:

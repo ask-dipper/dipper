@@ -1,0 +1,81 @@
+models:
+- name: stg_retailnext__traffic
+  description: 'RetailNext half-hour store traffic. Check validity separately for each direction.'
+  config:
+    meta:
+      grain: One row per store UUID and half-hour start in UTC
+      key:
+      - store_uuid
+      - interval_start
+  data_tests:
+  - unique_combination:
+      name: retailnext_traffic_unique_key
+      arguments:
+        columns:
+        - store_uuid
+        - interval_start
+  columns:
+  - name: store_uuid
+    data_type: varchar
+    description: 'RetailNext location UUID for the store.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+  - name: interval_start
+    data_type: timestamp
+    description: 'Start of the half hour in UTC.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+  - name: interval_end
+    data_type: timestamp
+    description: 'Exclusive end of the half hour in UTC.'
+    config:
+      meta: {pii: false}
+  - name: business_date
+    data_type: date
+    description: 'Calendar date at the store.'
+    config:
+      meta: {pii: false}
+  - name: time_zone
+    data_type: varchar
+    description: 'Store and business IANA time zone.'
+    config:
+      meta: {pii: false}
+  - name: store_id
+    data_type: varchar
+    description: 'Store identifier as configured in RetailNext, when set.'
+    config:
+      meta: {pii: false}
+  - name: store_name
+    data_type: varchar
+    description: 'Store name at read time.'
+    config:
+      meta: {pii: false}
+  - name: first_traffic_date
+    data_type: date
+    description: 'First traffic date at the store, when available.'
+    config:
+      meta: {pii: false}
+  - name: traffic_in
+    data_type: bigint
+    description: 'Inbound traffic count, null when unavailable.'
+    config:
+      meta: {pii: false}
+  - name: traffic_in_validity
+    data_type: varchar
+    description: 'Inbound data quality: complete, incomplete or imputed.'
+    config:
+      meta: {pii: false}
+  - name: traffic_out
+    data_type: bigint
+    description: 'Outbound traffic count, null when unavailable.'
+    config:
+      meta: {pii: false}
+  - name: traffic_out_validity
+    data_type: varchar
+    description: 'Outbound data quality: complete, incomplete or imputed.'
+    config:
+      meta: {pii: false}

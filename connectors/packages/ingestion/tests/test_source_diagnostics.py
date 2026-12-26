@@ -18,6 +18,7 @@ from analytics_ingestion.kit.redaction import redact_response
 from analytics_ingestion.klaviyo import api as klaviyo
 from analytics_ingestion.meta_ads import graph as meta
 from analytics_ingestion.northbeam import source as northbeam
+from analytics_ingestion.retailnext import api as retailnext
 from analytics_ingestion.tiktok_ads import source as tiktok
 from analytics_ingestion.veracore import api, reports
 from analytics_ingestion.veracore.settings import SETTINGS as VERACORE
@@ -308,6 +309,22 @@ def test_northbeam_hides_the_signed_query_on_transport_failure(
     _safe_chain(_northbeam_failure(tmp_path, "sales-0.csv"))
 
 
+@pytest.mark.parametrize("status", [200, 403, 307])
+def test_retailnext_hides_subscription_and_token(
+    throttled_adapter: ThrottledAdapter, status: int
+) -> None:
+    _ = throttled_adapter(
+        "example.api.retailnext.net", json.dumps({"error": ECHO}), [status]
+    )
+    with (
+        retailnext.connection({"access_key": VALUE, "secret_key": VALUE}) as session,
+        pytest.raises((ValueError, RuntimeError), match="RetailNext") as caught,
+    ):
+        _ = retailnext.stores(session, "example", "UTC")
+    _safe_chain(caught.value)
+    assert "example" not in str(caught.value)
+
+
 def test_every_connector_accounts_for_provider_diagnostics() -> None:
     echo_cases = {
         "ga4": test_ga4_masks_a_bearer_token,
@@ -315,6 +332,7 @@ def test_every_connector_accounts_for_provider_diagnostics() -> None:
         "klaviyo": test_klaviyo_masks_its_private_key_in_error_details,
         "meta_ads": test_meta_error_keeps_its_code_and_masks_a_bearer_token,
         "northbeam": test_northbeam_masks_its_api_key,
+        "retailnext": test_retailnext_hides_subscription_and_token,
         "tiktok_ads": test_tiktok_masks_its_access_token_header_on_a_200_error,
         "veracore": test_veracore_masks_an_issued_token_in_api_and_report_errors,
     }
