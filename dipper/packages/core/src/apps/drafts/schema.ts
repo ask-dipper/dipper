@@ -93,7 +93,7 @@ const Sent = Type.Object(
   {
     ...strict,
     description:
-      "The last publish: the hash of the file it wrote and the ids of the changes it sent. A draft still here when the published file has that hash was published but not cleared.",
+      "The manifest hash and change ids of the last publish. If the files and changes still match, an editor can finish clearing the draft.",
   },
 );
 

@@ -22,6 +22,7 @@ import { withWriteLock } from "../../repo/lock.ts";
 import { checkApp } from "../check.ts";
 import { publishConflict, type PublishedApp } from "../drafts/draft.ts";
 import { appIn, changedSince, formatted, SETTINGS, withSettings } from "../drafts/replay.ts";
+import { publishMarker, releaseDraft, withDraftRecovery } from "../drafts/publication.ts";
 import type { CustomDraft, DraftBody, DraftView } from "../drafts/schema.ts";
 import { appFile, findApp, folderProblems, openApp } from "../files.ts";
 import { appCan, canSee, mustEdit, mustRestore } from "../permissions.ts";
@@ -157,7 +158,15 @@ interface OpenedCustom {
 async function openCustom(
   context: Context,
   id: string,
-  { change }: { readonly change: boolean },
+  { change, held }: { readonly change: boolean; readonly held?: boolean },
+): Promise<OpenedCustom> {
+  return withDraftRecovery(context, id, async () => readCustomDraft(context, id, change), held);
+}
+
+async function readCustomDraft(
+  context: Context,
+  id: string,
+  change: boolean,
 ): Promise<OpenedCustom> {
   const stored = await storeOf(context.drafts).get(id);
   const publishedText = await repoText(context.repoDir, appFile(id));
@@ -319,7 +328,7 @@ async function changeCustomDraft(
   await withWriteLock(
     context.repoDir,
     async () => {
-      const opened = await openCustom(context, id, { change: true });
+      const opened = await openCustom(context, id, { change: true, held: true });
       const { stored } = opened;
       mustBeAt(id, stored, expected, { action, readWith: "app.draft.get" });
       const body = next(opened);
@@ -733,22 +742,6 @@ function fileChangesForPublish(
   return changes;
 }
 
-async function clearPublishedDraft(
-  context: Context,
-  id: string,
-  marked: number,
-): Promise<string | undefined> {
-  try {
-    const cleared = await storeOf(context.drafts).update(id, marked, null);
-    return cleared === undefined ? "Published, but the draft remains." : undefined;
-  } catch (error) {
-    if (!(error instanceof Error)) {
-      throw error;
-    }
-    return `Published, but the draft remains: ${error.message}`;
-  }
-}
-
 interface PublishCustomOptions {
   readonly expected?: number | undefined;
   /** The saved checks the person accepts though they failed on live data or couldn't run. */
@@ -828,14 +821,14 @@ async function commitCustomPublish(
   return withWriteLock(
     context.repoDir,
     async ({ gitRoot }) => {
-      const opened = await openCustom(context, id, { change: true });
+      const opened = await openCustom(context, id, { change: true, held: true });
       if (!publishedUnchanged(opened, checked)) {
         throw publishConflict(id);
       }
-      const sent = { hash: hashOf(appYaml), entries: [] };
-      const marked = await storeOf(context.drafts).update(id, opened.stored.version, {
+      const store = storeOf(context.drafts);
+      const marked = await store.update(id, opened.stored.version, {
         ...draft,
-        sent,
+        sent: publishMarker(draft, appYaml),
       });
       if (marked === undefined) {
         throw publishConflict(id);
@@ -850,7 +843,7 @@ async function commitCustomPublish(
       if (changes.length > 0) {
         await applyRepoChanges(context, changes, message, gitRoot, false);
       }
-      const warning = await clearPublishedDraft(context, id, marked);
+      const warning = await releaseDraft(store, id, marked);
       await context.customState?.clearDraftScope(id);
       return warning === undefined ? { app, message } : { app, message, warning };
     },
