@@ -1,0 +1,1 @@
+- Moving a load’s history start earlier on Data health no longer holds the dialog open while Dagster reads every source again. The new date shows at once and Dagster checks it in the background, even after you leave the page. If Dagster refuses it, Dipper puts the old date back and says why. Upgrade step: none.
