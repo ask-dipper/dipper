@@ -27,8 +27,8 @@ interface Spec {
   /** What a checked draft tells its author, and the stored draft. */
   readonly Told: TObject;
   readonly Body: TObject;
-  /** What the draft's preview returns, where it shows more than the draft tells and its version. */
-  readonly Previewed?: TObject;
+  /** What the draft's preview returns: what the draft tells, its version, the file, and any numbers. */
+  readonly Previewed: TObject;
   /** What the file defines, as the draft's kind and the commit name it: cube, or Cube view. */
   readonly noun: string;
   /** What the agent does before a publish, and what the person is asked. */
@@ -74,7 +74,7 @@ export function fileEditKind<D extends FileDraft, P extends FilePlan>(
       Kept: Type.Object({ ...Body.properties, version: Version }),
     }),
     ...fileEditSteps(kind, {
-      Previewed: spec.Previewed ?? Saved,
+      Previewed: spec.Previewed,
       Told,
       message: (draft) => `Edit ${noun} "${draft}"`,
     }),

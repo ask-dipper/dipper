@@ -79,10 +79,19 @@ export const ORDERS_EDIT_PREVIEW: CubeEditPreviewResult = {
   numbers: [
     {
       cube: "orders",
+      change: "changed",
       metrics: ["orders.count"],
       days: { from: "2026-10-19", to: "2026-11-17" },
       before: { total: counted(1253), byMonth: null },
       after: { total: counted(1190), byMonth: null },
+    },
+  ],
+  noNumbers: ["You can't query orders.net_orders as drafted."],
+  files: [
+    {
+      file: "model/cubes/orders.yml",
+      before: "measures:\n  - name: count\n    type: count\n",
+      text: "measures:\n  - name: net_orders\n    type: count\n  - name: count\n    type: count\n    filters:\n      - sql: NOT {CUBE}.is_test\n",
     },
   ],
   version: 2,
