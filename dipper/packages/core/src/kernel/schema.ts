@@ -90,6 +90,7 @@ export const Happened = Type.Enum([
   "retried",
   "settled",
   "stuck",
+  // Nothing adds this now. Lines from before still say it.
   "taken_over",
   "told",
 ]);

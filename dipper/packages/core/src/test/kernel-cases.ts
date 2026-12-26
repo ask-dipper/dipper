@@ -4,17 +4,7 @@ import { expect } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import Type from "typebox";
 import { newBell } from "../kernel/bell.ts";
-import {
-  answer,
-  askAgain,
-  retry,
-  settle,
-  start,
-  stop,
-  takeOver,
-  told,
-  type Want,
-} from "../kernel/runs.ts";
+import { answer, askAgain, retry, settle, start, stop, told, type Want } from "../kernel/runs.ts";
 import type { Run } from "../kernel/schema.ts";
 import { advance, claim, drain, perform, recover } from "../kernel/steps.ts";
 import type { WorkStore } from "../kernel/store.ts";
@@ -285,7 +275,7 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
     expect(await refusal(go(k, "command:list.add", { key: "monday" }, BEN))).toMatch(/that key/);
   },
 
-  "waits when its person loses access, and an admin who may do it takes it over": async (store) => {
+  "waits when its person loses access, and an admin can stop it": async (store) => {
     const made: unknown[] = [];
     const may = new Set(["ana", "omar"]);
     const barred = (person: string) => (may.has(person) ? undefined : `${person} can't add.`);
@@ -305,18 +295,13 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
       { state: "waiting", stuck: true, error: "ana can't add." },
     ]);
 
-    expect(await refusal(takeOver(k, BEN, id))).toMatch(/no such run/);
-    expect(await refusal(takeOver(k, { ...OMAR, via: "agent" }, id))).toMatch(/Only a person/);
-    may.delete("omar");
-    expect(await refusal(takeOver(k, OMAR, id))).toMatch("omar can't add.");
-    may.add("omar");
-    await takeOver(k, OMAR, id);
+    expect(await refusal(stop(k, BEN, id))).toMatch(/no such run/);
+    await stop(k, OMAR, id);
     await drain(k);
-    // Ana's yes was hers, so Omar is asked.
-    expect(made).toEqual([]);
-    await yes(k, id, OMAR);
-    expect([made, await runOf(k, id)]).toMatchObject([[{}], { state: "done", person: "omar" }]);
-    expect(await happened(k, id)).toContain("taken_over");
+    expect([made, await runOf(k, id)]).toMatchObject([
+      [],
+      { state: "stopped", stuck: false, person: "ana" },
+    ]);
   },
 
   "lists work that needs someone until it no longer does, and once until an admin was told": async (
@@ -346,65 +331,7 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
     expect(await ids()).toEqual([]);
   },
 
-  "is taken over only with all it is part of, so an admin never finishes what isn't theirs": async (
-    store,
-  ) => {
-    const may = new Set(["ana", "omar"]);
-    const own = taskFor(
-      "command:her.own",
-      async (_input, { runs }) => {
-        const add = { step: "add", task: "command:list.add", input: {} } as const;
-        return Promise.resolve(
-          runs.length === 0 ? { wait: { runs: true }, start: [add] } : { result: 1 },
-        );
-      },
-      { barred: (person) => (person === "ana" ? undefined : "This is only ever Ana's.") },
-    );
-    const add = changing([], { barred: (person) => (may.has(person) ? undefined : "No access.") });
-    const k = kitchen(store, [own, add]);
-    const top = await go(k, "command:her.own");
-    await drain(k);
-    const [child] = await store.children(top);
-    const id = child?.id ?? "";
-    await answer(k, ANA, id, { yes: true, seen: await seenOf(k, id) });
-    may.delete("ana");
-    await wear(k);
-    expect((await runOf(k, id)).stuck).toBe(true);
-    expect(await refusal(takeOver(k, OMAR, id))).toMatch("only ever Ana's");
-    const others = { ...k, tasks: new Map([[add.name, add]]) };
-    expect(await refusal(takeOver(others, OMAR, id))).toMatch(/only as its own person/);
-    expect((await runOf(k, id)).person).toBe("ana");
-  },
-
-  "carries on partway through under whoever took it over, without starting again": async (
-    store,
-  ) => {
-    const steps: string[] = [];
-    const pauses = taskFor(
-      "command:ads.pause",
-      async (_input, { memo, person, now }) => {
-        steps.push(`${memo === null ? "paused" : "put back"} by ${person}`);
-        const until = new Date(now.getTime() + MINUTE);
-        return Promise.resolve(memo === null ? { wait: { until }, memo: "paused" } : { result: 1 });
-      },
-      { changes: true },
-    );
-    const k = kitchen(store, [pauses]);
-    const id = await go(k, "command:ads.pause");
-    await drain(k);
-    await yes(k, id);
-    k.people.delete("ana");
-    k.pass(MINUTE);
-    await drain(k);
-    expect(await runOf(k, id)).toMatchObject({ stuck: true, error: "ana is no longer here." });
-    await takeOver(k, OMAR, id);
-    await drain(k);
-    expect(steps).toEqual(["paused by ana", "put back by omar"]);
-  },
-
-  "looks again before the next try of a change that did nothing, whoever has it by then": async (
-    store,
-  ) => {
+  "looks again before the next try of a change that did nothing": async (store) => {
     const made: string[] = [];
     let target = "ten";
     let busy = true;
@@ -419,10 +346,10 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
       { changes: true, target: () => target },
     );
     const k = kitchen(store, [put]);
-    const started = [1, 2, 3].map(async () => go(k, "command:put"));
-    const [same = "", moved = "", left = ""] = await Promise.all(started);
+    const started = [1, 2].map(async () => go(k, "command:put"));
+    const [same = "", moved = ""] = await Promise.all(started);
     await drain(k);
-    for (const id of [same, moved, left]) {
+    for (const id of [same, moved]) {
       await yes(k, id);
     }
     busy = false;
@@ -431,13 +358,7 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
     expect(await advance(k, same)).toMatchObject({ state: "done" });
     target = "ninety";
     expect(await advance(k, moved)).toMatchObject({ state: "waiting", yes: null });
-    k.people.delete("ana");
-    expect(await advance(k, left)).toMatchObject({ stuck: true });
-    await takeOver(k, OMAR, left);
-    expect(await advance(k, left)).toMatchObject({ state: "waiting", stuck: false });
     expect(made).toEqual(["ten by ana"]);
-    await yes(k, left, OMAR);
-    expect(made).toEqual(["ten by ana", "ninety by omar"]);
   },
 
   "tries work that did nothing five times, waiting as long as it is told to": async (store) => {

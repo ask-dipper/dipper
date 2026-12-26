@@ -15,7 +15,7 @@ Git keeps what Dipper does: apps, metrics, functions and `access.yaml`. This kee
 
 ## Access
 
-A person's access is read from `access.yaml` when the work starts, at the yes, and before each step. When they lose it partway, the work waits and says so. An admin with access of their own can take it over or stop it. A yes the earlier person gave doesn't count for the admin.
+A person's access is read from `access.yaml` when the work starts, at the yes, and before each step. When they lose it partway, the work waits and says so. An admin can stop it, or give the person their access back so they can try it again. Nobody can carry it on as themselves.
 
 ## When something goes wrong
 
@@ -27,7 +27,7 @@ A person's access is read from `access.yaml` when the work starts, at the yes, a
 
 ## Work that needs someone
 
-Work needs someone when it is stuck, because its person can no longer do it, or when nobody knows whether its change happened. `run.needing` lists it: what it came from, whose it is, why, and since when, and never what it says. Each admin is told once, in Inbox.
+Work needs someone when it is stuck, because its person can no longer do it, or when nobody knows whether its change happened. `run.needing` lists it: what it came from, whose it is, why, and since when, and never what it says. Each admin is told once, in Inbox. The notice has **Stop it** for stuck work, and asks whether a change that was cut off ran. It says so once the work needs nobody.
 
 ## Commands
 
@@ -37,11 +37,10 @@ An id that starts `r_` names a piece of this work, so it can't be mixed up with 
 |---|---|---|
 | `run.get` | Shows where it stands | Those [below](#who-can-see-it) |
 | `run.needing` | Lists [work that needs someone](#work-that-needs-someone) | Everyone, for their own and what they asked for. Admins, for everyone's |
-| `run.cancel` | Stops it and all it started | Developers, for work that is theirs or that they asked for, and any as an admin |
+| `run.cancel` | Stops it and all it started | Developers, for work that is theirs or that they asked for. Admins, whatever their role, for any |
 | `run.answer` | Says yes or no to exactly what it asks | The person it runs as. Never an AI model |
 | `run.retry` | Tries it again from where it stopped. A change asks again | The person it runs as |
 | `run.settle` | Says whether a change that was cut off happened | The person it runs as, or an admin. Never an AI model |
-| `run.take_over` | Carries on as you | An admin with the access it needs. Never an AI model. An alert's, a routine's or a chat's is only ever its owner's |
 
 Today this holds [Inbox requests](inbox.md#requests), the runs of [routines](routines.md) and [alerts](alerts.md), and the changes a person [answers about in chat](#changes-in-a-chat).
 
@@ -50,11 +49,11 @@ Today this holds [Inbox requests](inbox.md#requests), the runs of [routines](rou
 - A question waits in its chat until the person answers. From the answer on, this keeps it: who said yes or no, to what, and how each change went.
 - Changes asked about together are made in order. When one is cut off, the rest don't run.
 - When Dipper stops partway, it goes on by itself and the chat hears how it ended, once. A message the person sends meanwhile stops nothing.
-- A chat's changes run with its owner's access, so nobody else can take them over.
+- A chat's changes run with its owner's access, so nobody else can carry them on.
 
 ## The log
 
-Every start, question, yes, no, change, retry, takeover and end adds a line, saved together with what it describes. A line is never changed or removed. The one exception is its words, which go when a person deletes the thread, chat or routine the work came from.
+Every start, question, yes, no, change, retry and end adds a line, saved together with what it describes. A line is never changed or removed. The one exception is its words, which go when a person deletes the thread, chat or routine the work came from.
 
 Finished work is deleted after 365 days, with its input and result, and an [alert's run](alerts.md#history) after 90. Its log stays for the contract term ([retention](privacy-and-retention.md)).
 

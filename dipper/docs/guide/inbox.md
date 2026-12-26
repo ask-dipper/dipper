@@ -23,6 +23,10 @@ You and the requester see the outcome. A load receipt shows its status at launch
 Use its run ID to check whether it finished. Private command results stay with you.
 If Dipper asks whether a change ran, check the target before answering.
 
+If you lose access after you allow a request, it stops and every admin gets a notice in
+Inbox. An admin can choose **Stop it** there, or give you your access back so you can
+ask Dipper to try it again.
+
 ## Ask for approval
 
 In your private chat, try “Ask Dev to approve reloading Saturday’s orders.”
