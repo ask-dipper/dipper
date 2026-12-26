@@ -15,7 +15,9 @@ a slower cadence if a reread would be expensive.
 The loader reads all UTC dates touched by the requested window, not rows
 whose update times lie in it. Scheduler partitions can be in the client's
 time zone; include any adjoining partition needed to cover the first or
-last UTC day. Within the root it lists
+last UTC day. UTC dates before the configured first delivery are skipped,
+including when reporting-zone midnight falls on the prior UTC date.
+Within the root it lists
 `_manifests/<model>/dt=YYYY-MM-DD/*.json`. Each manifest must name the
 model, PARQUET format, a zoned ISO end time and a nonempty files list.
 Each data_file_key is relative to the bucket, including the root. Use
@@ -29,7 +31,12 @@ listed, not a guarantee against future late files: end_time isn't a daily
 seal. Replay the original delivery dates for late additions. Restore missing
 files or correct malformed exports before retrying. Files are downloaded
 to temporary disk, then read in projected batches of up to 2,048 rows;
-allow space for the largest file plus the dlt working set.
+allow space for the largest file plus the dlt working set. The reader refuses
+projected column chunks totaling over 256 MiB per row group (counting the
+larger of compressed and uncompressed size per chunk), or a batch over
+16 MiB counting Arrow buffers plus expanded string bytes. Request smaller
+row groups or narrower exports if needed. Reusing an immutable part on
+different dates is safe; duplicate references within one date are rejected.
 
 ## Versions and privacy
 

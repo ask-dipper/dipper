@@ -12,7 +12,25 @@ from analytics_ingestion.postscript_prequel.models import PRIVATE, Model
 
 
 # PyArrow has no type declarations. Keep the untyped boundary to the file reader.
+class _Dictionary(Protocol):
+    dictionary: object
+    indices: object
+
+
+class _Sum(Protocol):
+    def as_py(self) -> int | None: ...
+
+
+class _Compute(Protocol):
+    def binary_length(self, strings: object) -> object: ...
+    def take(self, values: object, indices: object) -> object: ...
+    def sum(self, values: object) -> _Sum: ...
+
+
 class _Batch(Protocol):
+    nbytes: int
+
+    def column(self, index: int) -> _Dictionary: ...
     def to_pylist(self) -> list[dict[str, object]]: ...
 
 
@@ -27,7 +45,23 @@ class _Schema(Protocol):
     def field(self, name: str) -> _Field: ...
 
 
+class _Chunk(Protocol):
+    path_in_schema: str
+    total_uncompressed_size: int
+    total_compressed_size: int
+
+
+class _Group(Protocol):
+    num_columns: int
+
+    def column(self, index: int) -> _Chunk: ...
+
+
 class _Metadata(Protocol):
+    num_row_groups: int
+
+    def row_group(self, index: int) -> _Group: ...
+
     num_rows: int
 
 
@@ -43,7 +77,11 @@ class _File(Protocol):
 
 class _Parquet(Protocol):
     def ParquetFile(
-        self, file: BinaryIO, *, page_checksum_verification: bool
+        self,
+        file: BinaryIO,
+        *,
+        page_checksum_verification: bool,
+        read_dictionary: list[str],
     ) -> _File: ...
 
 
@@ -52,7 +90,7 @@ def _compatible(kind: str, actual: str) -> bool:
     allowed = {
         "timestamp": r"timestamp\[(?:s|ms|us)(?:, tz=[^\]]+)?\]",
         "bool": "bool",
-        "text": "string|large_string",
+        "text": r"dictionary<values=(?:large_)?string, indices=int32, ordered=0>",
         "bigint": "u?int(?:8|16|32|64)",
     }
     return re.fullmatch(allowed[kind], actual) is not None
@@ -93,11 +131,46 @@ def _normalize(model: Model, row: dict[str, object]) -> dict[str, object]:
     return result
 
 
+GROUP_BYTES = 256 * 1024 * 1024
+BATCH_BYTES = 16 * 1024 * 1024
+
+
+def _check_groups(metadata: _Metadata, projection: list[str]) -> None:
+    for index in range(metadata.num_row_groups):
+        group = metadata.row_group(index)
+        size = 0
+        for column in range(group.num_columns):
+            chunk = group.column(column)
+            if chunk.path_in_schema in projection:
+                sizes = (chunk.total_compressed_size, chunk.total_uncompressed_size)
+                size += max(sizes)
+                if min(sizes) < 0 or size > GROUP_BYTES:
+                    raise ValueError("Oversized projected Parquet row group")
+
+
+def _check_batch(batch: _Batch, text_indexes: list[int]) -> None:
+    # Keep strings dictionary encoded until we can price repeated values by
+    # summing their lengths at each index, without expanding the values.
+    compute = cast(_Compute, import_module("pyarrow.compute"))
+    size = batch.nbytes
+    if size > BATCH_BYTES:
+        raise ValueError("Oversized Arrow buffers")
+    for index in text_indexes:
+        column = batch.column(index)
+        lengths = compute.binary_length(column.dictionary)
+        size += compute.sum(compute.take(lengths, column.indices)).as_py() or 0
+    if size > BATCH_BYTES:
+        raise ValueError("Oversized decoded Parquet batch")
+
+
 def rows(file: BinaryIO, model: Model, private: bool) -> Iterator[dict[str, object]]:
     parquet = cast(_Parquet, import_module("pyarrow.parquet"))
-    reader = parquet.ParquetFile(file, page_checksum_verification=True)
-    schema = reader.schema_arrow
     projection = [name for name in model.fields if private or name not in PRIVATE]
+    strings = [name for name in projection if model.fields[name][0] == "text"]
+    reader = parquet.ParquetFile(
+        file, page_checksum_verification=True, read_dictionary=strings
+    )
+    schema = reader.schema_arrow
     if len(set(schema.names)) != len(schema.names) or not set(projection) <= set(
         schema.names
     ):
@@ -105,10 +178,13 @@ def rows(file: BinaryIO, model: Model, private: bool) -> Iterator[dict[str, obje
     for name in projection:
         if not _compatible(model.fields[name][0], str(schema.field(name).type)):
             raise ValueError("Wrong Postscript column type")
+    _check_groups(reader.metadata, projection)
+    text_indexes = [projection.index(name) for name in strings]
     count = 0
     for batch in reader.iter_batches(
         columns=projection, batch_size=2048, use_threads=False
     ):
+        _check_batch(batch, text_indexes)
         for row in batch.to_pylist():
             count += 1
             yield _normalize(model, row)

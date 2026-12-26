@@ -85,9 +85,9 @@ class Export:
     def _read(
         self, model: Model, days: tuple[date, date]
     ) -> Iterator[dict[str, object]]:
-        seen: set[str] = set()
         day, last = days
         while day <= last:
+            seen: set[str] = set()
             for obj in self._parts(model.name, day):
                 if obj.name in seen:
                     raise ValueError("Repeated export part")

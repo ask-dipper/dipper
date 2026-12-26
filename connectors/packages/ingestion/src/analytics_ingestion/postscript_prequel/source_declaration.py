@@ -17,11 +17,15 @@ def _declared() -> Declared:
 
 
 def _loader(
-    _config: ClientConfig, _env: Mapping[str, str], _connection: str | None
+    config: ClientConfig, _env: Mapping[str, str], _connection: str | None
 ) -> WindowedSource:
-    from analytics_ingestion.postscript_prequel.source import POSTSCRIPT_PREQUEL
+    from analytics_client_config.sources.postscript_prequel import SOURCE as options
 
-    return POSTSCRIPT_PREQUEL
+    from analytics_ingestion.postscript_prequel.source import windowed
+
+    settings = config.sources.get(options)
+    assert settings is not None
+    return windowed(settings.history_start)
 
 
 SOURCE = SourceDeclaration(

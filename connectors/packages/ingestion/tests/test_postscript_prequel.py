@@ -15,7 +15,7 @@ from analytics_ingestion.kit.windowed import load
 from analytics_ingestion.postscript_prequel.delivery import Export
 from analytics_ingestion.postscript_prequel.models import MODELS
 from analytics_ingestion.postscript_prequel.rows import version
-from analytics_ingestion.postscript_prequel.source import POSTSCRIPT_PREQUEL
+from analytics_ingestion.postscript_prequel.source import windowed
 from tests.duckdb_reads import source_rows
 from tests.source_environment import write_settings
 
@@ -97,6 +97,69 @@ def read(bucket: Fixture, private: bool = False) -> list[dict[str, object]]:
     )
 
 
+def test_history_begins_at_first_utc_delivery(
+    bucket: Fixture, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from zoneinfo import ZoneInfo
+
+    from analytics_ingestion.postscript_prequel import source
+
+    def open_bucket(*_args: object) -> Fixture:
+        return bucket
+
+    monkeypatch.setattr(source, "Bucket", open_bucket)
+    env = write_settings(
+        tmp_path,
+        {
+            "postscript_prequel": {
+                "bucket": "fixture",
+                "prefix": "export",
+                "service_account": {},
+            }
+        },
+    )
+    tokyo = ZoneInfo("Asia/Tokyo")
+    window = (DAY.replace(tzinfo=tokyo), END.replace(tzinfo=tokyo))
+    reader = source.windowed(DAY.date())
+    assert load(reader, env, window, [NAME])["dim_subscribers_rows"] == 1
+    del bucket.files[MANIFEST]
+    from dlt.pipeline.exceptions import PipelineStepFailed
+
+    with pytest.raises(PipelineStepFailed, match="delivery missing"):
+        _ = load(reader, env, window, [NAME])
+
+
+def test_reused_part_across_days(bucket: Fixture) -> None:
+    bucket.files[MANIFEST.replace("02-02", "02-03")] = bucket.files[MANIFEST]
+    export = Export(bucket, "export/", False)
+    first, last = DAY.date(), END.date()
+    assert list(export.read(MODEL, (first, last))) == [
+        *export.read(MODEL, (first, first)),
+        *export.read(MODEL, (last, last)),
+    ]
+
+
+def test_decoded_text_budget_before_python_rows(
+    bucket: Fixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from analytics_ingestion.postscript_prequel import rows
+
+    path = bucket.files[PART]
+    with duckdb.connect() as db:
+        _ = db.execute(f"""
+            create table wide as select * replace(repeat('x',4096) as email)
+            from read_parquet('{path}'),range(256);
+            copy wide to '{path}' (format parquet,compression zstd)
+        """)
+    monkeypatch.setattr(rows, "BATCH_BYTES", 65536)
+    with pytest.raises(RuntimeError, match="delivery missing"):
+        _ = read(bucket, True)
+    assert len(read(bucket)) == 256
+    monkeypatch.setattr(rows, "GROUP_BYTES", 64)
+    with pytest.raises(RuntimeError, match="delivery missing"):
+        _ = read(bucket)
+
+
 def test_project_only_approved_fields(bucket: Fixture) -> None:
     assert read(bucket)[0]["email"] is None
     assert read(bucket, True)[0]["email"] == "private"
@@ -119,7 +182,7 @@ def test_multiple_manifests_and_batches(bucket: Fixture, tmp_path: Path) -> None
 def test_only_ended_utc_days_can_advance_coverage(tmp_path: Path) -> None:
     from analytics_ingestion.kit.windowed import WindowRead
 
-    opened = POSTSCRIPT_PREQUEL.read(
+    opened = windowed(DAY.date()).read(
         write_settings(tmp_path), DAY, DAY.replace(hour=19)
     )
     assert isinstance(opened, WindowRead)
@@ -203,7 +266,7 @@ def test_version_merge_across_loads(
     )
 
     def run() -> None:
-        report = load(POSTSCRIPT_PREQUEL, env, (DAY, END), [NAME])
+        report = load(windowed(DAY.date()), env, (DAY, END), [NAME])
         assert report["coverage_end"] == END.isoformat()
 
     bucket.write("('a',true,'2023-01-02'),('b',false,'2023-01-01')")

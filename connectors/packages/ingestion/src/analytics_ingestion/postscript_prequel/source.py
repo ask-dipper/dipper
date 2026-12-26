@@ -10,7 +10,7 @@ from dlt.extract.source import DltSource
 from analytics_ingestion.kit.gcs import Bucket
 from analytics_ingestion.kit.schema import DECLARED_ONLY, columns, with_table
 from analytics_ingestion.kit.settings_file import json_value, text_value
-from analytics_ingestion.kit.windowed import day_source
+from analytics_ingestion.kit.windowed import WindowedSource, day_source
 from analytics_ingestion.postscript_prequel.delivery import Export
 from analytics_ingestion.postscript_prequel.models import MODELS, Model
 from analytics_ingestion.postscript_prequel.settings import SETTINGS
@@ -41,6 +41,14 @@ def _read(env: Mapping[str, str], days: tuple[date, date]) -> DltSource:
     return _source(Export(bucket, root, values.get("include_private") == "yes"), days)
 
 
-POSTSCRIPT_PREQUEL = day_source(
-    "postscript_prequel", tuple(model.table for model in MODELS.values()), _read, "UTC"
-)
+def windowed(first_delivery: date) -> WindowedSource:
+    def read(env: Mapping[str, str], days: tuple[date, date]) -> DltSource:
+        # The reporting-zone partition may start on the prior UTC day.
+        return _read(env, (max(first_delivery, days[0]), days[1]))
+
+    return day_source(
+        "postscript_prequel",
+        tuple(model.table for model in MODELS.values()),
+        read,
+        "UTC",
+    )
