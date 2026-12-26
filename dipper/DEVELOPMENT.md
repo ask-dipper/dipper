@@ -55,7 +55,7 @@ You need:
 - [Node](https://nodejs.org/en/download) 24.11 or later, and [Git](https://git-scm.com/downloads)
 - [pnpm](https://pnpm.io/installation), which switches to the version in `package.json` itself
 - [uv](https://docs.astral.sh/uv/getting-started/installation), which gets Python
-- [Docker](https://docs.docker.com/get-started/get-docker), running, with Compose v2
+- [Docker](https://docs.docker.com/get-started/get-docker), running, Engine 25 or newer, with Compose v2
 - About 8 GB of free disk space, and ports 4000, 4750 and 5432
 
 `pnpm check` also needs `shellcheck` and `gitleaks`. Running a client needs

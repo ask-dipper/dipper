@@ -14,6 +14,9 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Dagster's Postgres and webserver are checked every 30 seconds once they run,
+  not every 5 and 10, so a quiet stack uses less CPU. No upgrade step.
+
 - Fix: Shopify loads now fail if a page omits the requested record or returns
   a different one. This prevents a partial read from replacing a snapshot or
   attaching discount codes to the wrong discount. Discount loads also reject
