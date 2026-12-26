@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 10.0.0
+
 - Breaking: a client's own pipes load by day, as the built-in sources do. A person
   can load a pipe's past days, extend its history or reload one day, and its
   freshness is published. Each table has its own asset. A column whose type
