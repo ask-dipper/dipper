@@ -77,7 +77,6 @@ export const LineageNode = Type.Object({
   resource: Type.Optional(LineageResource),
   consumerKind: Type.Optional(LineageConsumerKind),
   load: Type.Optional(Type.String()),
-  rawTables: Type.Optional(Type.Array(Type.String())),
   dagster: Type.Optional(LineageDagsterMeta),
   freshness: Type.Optional(LineageFreshness),
   affected: Type.Optional(

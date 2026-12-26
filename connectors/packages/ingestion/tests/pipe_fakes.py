@@ -2,6 +2,8 @@
 
 import io
 import json
+from collections.abc import Mapping
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -9,6 +11,9 @@ import pytest
 import requests
 from dulwich import porcelain
 from requests.adapters import HTTPAdapter
+
+from analytics_ingestion.client_pipes.load import published_pipe, windowed
+from analytics_ingestion.kit.windowed import Metadata, load
 
 TOKEN = "fixture-pipe-token"
 
@@ -23,6 +28,19 @@ resources:
   - name: tickets
     endpoint: {path: tickets, data_selector: data}
 """
+
+
+YEAR = (datetime(2026, 1, 1, tzinfo=UTC), datetime(2027, 1, 1, tzinfo=UTC))
+
+
+def load_pipe(
+    env: Mapping[str, str],
+    name: str,
+    window: tuple[datetime, datetime] = YEAR,
+    zone: str = "UTC",
+) -> Metadata:
+    """Load every table of the published pipe ``name`` for ``window``."""
+    return load(windowed(published_pipe(env, name), zone), env, window)
 
 
 def commit(repo: Path, files: dict[str, str]) -> str:

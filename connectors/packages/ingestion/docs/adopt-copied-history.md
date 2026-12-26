@@ -3,7 +3,7 @@
 If another dlt pipeline already loaded a source, copy its raw tables instead of
 reading all of that history from the source again. A load can go on from the copy
 once Dagster knows which days it holds
-([ADR 0113](../../../docs/adrs/0113-adopt-copied-history-through-a-reviewed-job.md)).
+([ADR 0115](../../../docs/adrs/0115-adopt-copied-history-through-a-reviewed-job.md)).
 
 1. Turn the source on in client.yaml, with `history_start` at the first day the
    copy holds. Leave its schedule off.

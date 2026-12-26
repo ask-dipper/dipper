@@ -1,5 +1,5 @@
 """Adopting copied Shopify orders, which have nested tables and support a history
-trim: an adoption keeps to the retention a load must (ADR 0065, ADR 0113)."""
+trim: an adoption keeps to the retention a load must (ADR 0065, ADR 0115)."""
 
 from collections.abc import Iterator
 from datetime import date

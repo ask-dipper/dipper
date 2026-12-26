@@ -7,12 +7,11 @@ import pytest
 from pydantic import TypeAdapter
 
 from analytics_ingestion.client_pipes.check import check_pipe
-from analytics_ingestion.client_pipes.load import load_pipe
 from analytics_ingestion.client_pipes.pipe import parse_pipe
 from analytics_ingestion.client_pipes.source import read_secrets
 from analytics_ingestion.kit.prepare_settings import main
 from analytics_ingestion.kit.runtime import read_settings
-from tests.pipe_fakes import PIPE, TOKEN, FakeApi, client_repo, commit
+from tests.pipe_fakes import PIPE, TOKEN, FakeApi, client_repo, commit, load_pipe
 
 
 def _read(folder: Path, key: Path, name: str) -> dict[str, object]:
@@ -98,7 +97,7 @@ def test_only_the_approved_pipe_version_can_use_the_key(
         _ = check_pipe(env, old, "helpdesk")
     assert not api.requests
     assert check_pipe(env, current, "helpdesk").commit == current
-    assert load_pipe(env, "helpdesk")["rows"] == 1
+    assert load_pipe(env, "helpdesk")["tickets_rows"] == 1
     assert {r.headers["Authorization"] for r in api.requests} == {f"Bearer {TOKEN}"}
 
 

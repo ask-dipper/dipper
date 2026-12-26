@@ -1,5 +1,5 @@
 // Starts and reads Dipper Connectors' job that records days copied from another pipeline as loaded
-// (docs/dagster-conventions.md, Dipper Connectors' ADR 0113). toolkit/connector-jobs.ts has its names
+// (docs/dagster-conventions.md, Dipper Connectors' ADR 0115). toolkit/connector-jobs.ts has its names
 // and checks its contract. The job checks the copy first and never changes a row.
 import type { AdoptSettings } from "../toolkit/connector-jobs.ts";
 import type { LoadRun } from "./run.ts";

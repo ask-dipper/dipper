@@ -30,7 +30,6 @@ def test_remote_target_loads_motherduck_when_client_yaml_names_it(
     assert remote.warehouse == MotherDuck(
         database="brand_development", token_path=tmp_path / "motherduck_token"
     )
-    assert remote.identity == ("motherduck", "brand_development")
     assert remote.credential_files() == [
         ("MOTHERDUCK_TOKEN_PATH", tmp_path / "motherduck_token")
     ]

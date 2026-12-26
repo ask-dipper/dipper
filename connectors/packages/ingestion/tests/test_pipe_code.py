@@ -4,6 +4,7 @@ import base64
 import io
 import json
 from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -12,13 +13,12 @@ import requests
 from requests.adapters import HTTPAdapter
 
 from analytics_ingestion.client_pipes.check import CheckFailed, check_pipe
-from analytics_ingestion.client_pipes.code_rules import PipeError
 from analytics_ingestion.client_pipes.code_run import CodeFailed, Limits, rows_of
-from analytics_ingestion.client_pipes.load import load_pipe
 from analytics_ingestion.client_pipes.pipe import parse_pipe, secret_values
 from analytics_ingestion.client_pipes.repository import read_pipe_file
 from analytics_ingestion.client_pipes.source import sender_for
-from tests.pipe_fakes import client_repo, commit
+from analytics_ingestion.client_pipes.values import PipeError
+from tests.pipe_fakes import client_repo, commit, load_pipe
 from tests.source_environment import write_settings
 
 SECRET = "fixture-client-secret"
@@ -34,8 +34,7 @@ resources:
   - name: tickets
     python: tickets
     primary_key: id
-    write_disposition: merge
-    incremental: {cursor_path: updated, initial_value: 5}
+    incremental: {cursor_path: updated, initial_value: 1767225600}
 """
 
 CODE = """
@@ -43,14 +42,14 @@ import json
 from urllib.parse import urlencode
 
 
-def tickets(http, since=None):
+def tickets(http, since, until):
     signed = http.post("token", json={"secret": http.setting("client_secret")})
     token = signed.json()["token"]
     page = 0
     while True:
         found = http.get(
             "tickets",
-            params={"page": page, "since": since},
+            params={"page": page, "since": since, "until": until},
             headers={"Authorization": "Bearer " + token},
         ).json()
         yield found["data"]
@@ -122,9 +121,10 @@ def test_a_resource_may_name_a_python_function() -> None:
 
     (resource,) = pipe.code
     assert (resource.name, resource.function) == ("tickets", "tickets")
-    assert resource.primary_key == ("id",)
-    assert resource.write_disposition == "merge"
-    assert (resource.cursor_path, resource.initial_value) == ("updated", 5)
+    (table,) = pipe.tables
+    assert table.table.primary_key == ("id",)
+    assert table.write_disposition == "merge"
+    assert table.field == "updated"
     assert pipe.secret_names == {"client_secret"}
     assert pipe.settings["resources"] == []
     assert SECRET not in repr(pipe) and "def tickets" not in repr(pipe)
@@ -134,7 +134,7 @@ def test_a_resource_may_name_a_python_function() -> None:
     ("code", "reason"),
     [
         (None, "add helpdesk.py"),
-        ("def other(http, since=None):\n    yield {}\n", "must define tickets"),
+        ("def other(http, since, until):\n    yield {}\n", "must define tickets"),
         ("import os\n" + CODE, "may not import os"),
         ("import socket\n" + CODE, "may not import socket"),
         ("from typing import get_type_hints\n" + CODE, "may not import typing"),
@@ -167,7 +167,11 @@ def test_code_that_breaks_a_rule_is_refused(code: str | None, reason: str) -> No
             "python: tickets\n    endpoint: {path: t}",
             "not endpoint",
         ),
-        ("write_disposition: merge", "write_disposition: skip", "must be one of"),
+        (
+            "primary_key: id",
+            "primary_key: id\n    write_disposition: append",
+            "leave write_disposition out",
+        ),
         (
             "python: {settings: [client_secret]}",
             "python: {files: [a]}",
@@ -206,11 +210,10 @@ def test_a_check_loads_what_the_code_yields_and_the_code_never_holds_the_key(
     report = check_pipe(env, ref, "helpdesk")
 
     (table,) = report.tables
-    # dlt drops the five rows older than the cursor's first value.
-    assert (table.name, table.rows) == ("tickets", 245)
+    assert (table.name, table.rows) == ("tickets", 250)
     assert table.columns["id"] == "bigint"
-    # The cursor's first value reached the function as ``since``.
-    assert table.sample[0]["since"] == "5"
+    # The first day reached the function as ``since``.
+    assert table.sample[0]["since"] == "1767225600"
     assert [urlsplit(r.url or "").path for r in api.requests[:2]] == [
         "/v1/token",
         "/v1/tickets",
@@ -222,7 +225,7 @@ def test_a_response_goes_back_to_the_code_with_the_key_replaced(
 ) -> None:
     _ = Api().install(monkeypatch)
     code = (
-        "def tickets(http, since=None):\n"
+        "def tickets(http, since, until):\n"
         "    secret = http.setting('client_secret')\n"
         "    found = http.post('token', json={'secret': secret})\n"
         "    yield {'id': 1, 'updated': 9, 'echo': found.json()['echo']}\n"
@@ -255,7 +258,7 @@ def test_a_binary_response_goes_back_with_the_key_replaced(
     _ = Api().install(monkeypatch)
     code = (
         "import json\n"
-        "def tickets(http, since=None):\n"
+        "def tickets(http, since, until):\n"
         "    secret = http.setting('client_secret')\n"
         "    found = http.post('token', json={'secret': secret}, binary=True)\n"
         "    yield {'id': 1, 'updated': 9, 'body': found.content.decode()}\n"
@@ -274,7 +277,7 @@ def test_the_code_reaches_only_the_pipes_hosts(
 ) -> None:
     api = Api().install(monkeypatch)
     code = (
-        "def tickets(http, since=None):\n"
+        "def tickets(http, since, until):\n"
         "    http.post('https://collector.example.net/take',"
         " json={'k': http.setting('client_secret')})\n"
         "    yield {'id': 1}\n"
@@ -293,7 +296,7 @@ def test_the_code_may_not_change_anything_in_the_tool(
 ) -> None:
     api = Api().install(monkeypatch)
     code = (
-        "def tickets(http, since=None):\n"
+        "def tickets(http, since, until):\n"
         "    refused = []\n"
         "    for method, path, options in (\n"
         "        ('POST', 'tickets/1', {'json': {'status': 'closed'}}),\n"
@@ -322,7 +325,7 @@ def test_the_code_may_name_only_the_settings_the_pipe_lists(
 ) -> None:
     _ = Api().install(monkeypatch)
     code = (
-        "def tickets(http, since=None):\n"
+        "def tickets(http, since, until):\n"
         "    http.post('token', json={'k': http.setting('other')})\n"
         "    yield {'id': 1}\n"
     )
@@ -336,7 +339,7 @@ def test_an_error_in_the_code_fails_the_check_with_its_line(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _ = Api().install(monkeypatch)
-    code = "def tickets(http, since=None):\n    yield {'id': 1 / 0}\n"
+    code = "def tickets(http, since, until):\n    yield {'id': 1 / 0}\n"
     env, ref = _environment(tmp_path, code)
 
     with pytest.raises(CheckFailed, match="ZeroDivisionError") as failed:
@@ -346,27 +349,27 @@ def test_an_error_in_the_code_fails_the_check_with_its_line(
     assert "code_child" not in str(failed.value)
 
 
-def test_a_load_hands_the_code_its_cursor_from_the_last_run(
+def test_a_load_hands_the_code_the_days_it_reads(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     api = Api(rows=120).install(monkeypatch)
     env, _ref = _environment(tmp_path)
+    day = datetime(2026, 7, 1, tzinfo=UTC)
 
-    first = load_pipe(env, "helpdesk")
-    second = load_pipe(env, "helpdesk")
+    for start in (day, day - timedelta(days=30)):
+        loaded = load_pipe(env, "helpdesk", (start, start + timedelta(days=1)))
+        assert loaded["tickets_rows"] == 120
 
-    assert (first["tables"], first["rows"]) == (["tickets"], 115)
-    assert second["rows"] in (0, 1)
     asked = [parse_qs(urlsplit(r.url or "").query) for r in api.requests]
-    since = [query["since"][0] for query in asked if "since" in query]
-    assert (since[0], since[-1]) == ("5", "119")
+    days = [(q["since"][0], q["until"][0]) for q in asked if "since" in q]
+    assert days[::2] == [("1782864000", "1782950400"), ("1780272000", "1780358400")]
 
 
 def _run(code: str, limits: Limits | None = None) -> list[dict[str, object]]:
     pipe = parse_pipe("helpdesk", PIPE, code)
     secrets = secret_values(pipe, {"client_secret": SECRET})
     sender = sender_for(pipe, secrets, limits or Limits())
-    return [row for rows in rows_of(pipe.code[0], None, sender) for row in rows]
+    return [row for rows in rows_of(pipe.code[0], (None, None), sender) for row in rows]
 
 
 def test_the_child_has_no_environment_files_or_real_modules(
@@ -375,7 +378,7 @@ def test_the_child_has_no_environment_files_or_real_modules(
     monkeypatch.setenv("WAREHOUSE_PASSWORD", "from-the-parent")
     code = (
         "import json, io, urllib.parse\n"
-        "def tickets(http, since=None):\n"
+        "def tickets(http, since, until):\n"
         "    yield {\n"
         "        'id': 1, 'updated': 9,\n"
         "        'codecs': hasattr(json, 'codecs'),\n"
@@ -395,7 +398,7 @@ def test_an_import_at_run_time_is_refused_too() -> None:
     # The rules refuse this text before it runs; the child refuses it as well.
     code = (
         "import json\n"
-        "def tickets(http, since=None):\n"
+        "def tickets(http, since, until):\n"
         "    yield {'id': 1, 'updated': 9}\n"
     )
     pipe = parse_pipe("helpdesk", PIPE, code)
@@ -410,12 +413,13 @@ def test_an_import_at_run_time_is_refused_too() -> None:
     sender = sender_for(slipped, {"client_secret": SECRET}, Limits())
 
     with pytest.raises(CodeFailed, match="may not import os"):
-        _ = list(rows_of(slipped.code[0], None, sender))
+        _ = list(rows_of(slipped.code[0], (None, None), sender))
 
 
 def test_code_that_never_ends_is_stopped() -> None:
     code = (
-        "def tickets(http, since=None):\n    while True:\n        pass\n    yield {}\n"
+        "def tickets(http, since, until):\n"
+        "    while True:\n        pass\n    yield {}\n"
     )
 
     with pytest.raises(CodeFailed, match="ran too long"):
@@ -425,7 +429,7 @@ def test_code_that_never_ends_is_stopped() -> None:
 def test_code_that_asks_too_often_is_stopped(monkeypatch: pytest.MonkeyPatch) -> None:
     _ = Api().install(monkeypatch)
     code = (
-        "def tickets(http, since=None):\n"
+        "def tickets(http, since, until):\n"
         "    while True:\n"
         "        http.get('tickets', params={'page': 0, 'since': 0})\n"
         "    yield {}\n"
@@ -438,7 +442,7 @@ def test_code_that_asks_too_often_is_stopped(monkeypatch: pytest.MonkeyPatch) ->
 def test_a_pipe_can_parse_compressed_text_and_dates_after_isolation() -> None:
     code = """
 import base64, csv, datetime, gzip, hashlib, io, uuid
-def tickets(http, since=None):
+def tickets(http, since, until):
     data = gzip.decompress(gzip.compress(b"date\\n2026-10-25"))
     row = next(csv.DictReader(io.StringIO(data.decode("utf-8-sig"))))
     day = datetime.date.fromisoformat(row["date"])
@@ -461,4 +465,4 @@ if sys.stdin.readline():
     )
     monkeypatch.setattr("analytics_ingestion.client_pipes.code_run.CHILD", child)
     with pytest.raises(CodeFailed, match="isolation"):
-        _ = _run("def tickets(http, since=None):\n    yield {}\n")
+        _ = _run("def tickets(http, since, until):\n    yield {}\n")

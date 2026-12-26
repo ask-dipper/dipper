@@ -18,7 +18,6 @@ from analytics_client_config.run_tags import EXCLUSIVE_RESOURCE, WORK_LANE
 from pydantic import Field
 
 from analytics_ingestion.client import client_config
-from analytics_ingestion.client_pipes.load import dataset_name as pipe_dataset
 from analytics_ingestion.defs.lake_maintenance import LAKE_ENVIRONMENTS
 from analytics_ingestion.kit.dagster import (
     BACKGROUND_PRIORITY,
@@ -29,7 +28,7 @@ from analytics_ingestion.kit.dagster import (
     tick,
 )
 from analytics_ingestion.kit.lake_compaction import compact
-from analytics_ingestion.kit.runtime import pipe_resource_tag, resource_tag, target
+from analytics_ingestion.kit.runtime import resource_tag, target
 
 JOB_NAME = "lake_compaction"
 SCHEDULE_NAME = f"{JOB_NAME}_schedule"
@@ -59,15 +58,10 @@ def _dataset_pair(dataset: str) -> tuple[str, str]:
 
 
 def _targets(config: ClientConfig) -> list[_Target]:
-    found = [
+    return [
         _Target(name, resource_tag(name), _dataset_pair(raw_dataset_name(name)))
-        for name in config.sources.enabled
+        for name in (*config.sources.enabled, *config.pipes)
     ]
-    found.extend(
-        _Target(name, pipe_resource_tag(name), _dataset_pair(pipe_dataset(name)))
-        for name in config.pipes
-    )
-    return found
 
 
 def _resolve(config: ClientConfig, source: str) -> _Target:

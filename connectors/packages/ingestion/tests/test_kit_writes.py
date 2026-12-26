@@ -131,17 +131,12 @@ def counted(quantity: object) -> DltResource:
 
 
 def test_rows_a_column_refuses_do_not_stop_later_loads(tmp_path: Path) -> None:
-    _ = open_writes(duckdb(tmp_path), keeps_cursor=False).run(counted(1))
+    _ = open_writes(duckdb(tmp_path)).run(counted(1))
     with pytest.raises(PipelineStepFailed, match="quantity__v_text"):
-        _ = open_writes(duckdb(tmp_path), keeps_cursor=False).run(counted("2.5"))
+        _ = open_writes(duckdb(tmp_path)).run(counted("2.5"))
     assert duckdb(tmp_path).has_pending_data
 
-    # A pipeline that keeps a cursor has moved past the rows, so it keeps them.
-    with pytest.raises(PipelineStepFailed, match="quantity__v_text"):
-        _ = open_writes(duckdb(tmp_path))
-    assert duckdb(tmp_path).has_pending_data
-
-    _ = open_writes(duckdb(tmp_path), keeps_cursor=False).run(counted(3))
+    _ = open_writes(duckdb(tmp_path)).run(counted(3))
 
     pipeline = duckdb(tmp_path)
     assert not pipeline.has_pending_data

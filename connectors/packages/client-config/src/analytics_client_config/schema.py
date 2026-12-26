@@ -4,6 +4,7 @@ from typing import cast
 
 from analytics_client_config.calendars import AT, PAUSE_UNTIL
 from analytics_client_config.lanes import PIPE_LANE, Cadence, in_lane
+from analytics_client_config.pipes import PIPE_AUDITS
 from analytics_client_config.schedules import TIMED, AuditSlot, Rules
 
 type Schema = dict[str, object]
@@ -274,7 +275,9 @@ def tables_schema(rules: Rules) -> Schema:
 PIPE_SCHEMA: Schema = object_schema(
     {
         "schedule": timed_schema(
-            in_lane(PIPE_LANE), "How often the pipe loads, hourly at the fastest."
+            in_lane(PIPE_LANE),
+            "How often the pipe loads, hourly at the fastest.",
+            audits=PIPE_AUDITS,
         )
     },
     empty=True,

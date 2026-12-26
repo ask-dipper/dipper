@@ -117,13 +117,9 @@ export function extractNeighborhood(
   };
 }
 
-/** Whether a raw node holds the table, by its own name or one of the tables its load fills. */
+/** Whether a raw node is the table's. */
 export function rawMatchesTable(node: LineageNode, table: string): boolean {
-  const sought = table.toLowerCase();
-  if (node.name.toLowerCase() === sought) {
-    return true;
-  }
-  return (node.rawTables ?? []).some((each) => each.toLowerCase() === sought);
+  return node.name.toLowerCase() === table.toLowerCase();
 }
 
 function resolveRawNodeId(

@@ -22,9 +22,7 @@ dlt. Its dependency on orjson remains in the lockfile. The setting keeps
 [the affected parser](https://osv.dev/vulnerability/PYSEC-2026-4403)
 out of ingestion, including fresh run containers. Keep that setting on any
 custom ingestion image. Existing typed JSON state remains readable. A
-change in JSON spelling can produce one extra state version. Check
-[older incremental pipes](docs/pipes.md#upgrade-an-incremental-pipe)
-before switching.
+change in JSON spelling can produce one extra state version.
 
 ## Pages
 

@@ -1,5 +1,5 @@
 """The adoption check takes every table dlt itself creates for a source, and
-follows nested rows to any depth (ADR 0113)."""
+follows nested rows to any depth (ADR 0115)."""
 
 import re
 from collections.abc import Callable

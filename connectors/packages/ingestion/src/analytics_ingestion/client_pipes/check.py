@@ -1,9 +1,9 @@
 """Load a little of a client's pipe into a scratch dataset, and say what came.
 
 ``check_pipe`` reads the pipe at a commit, fills its sign-in from the pipe's
-settings file, and loads at most ``MAX_ROWS`` rows from each resource within
-``MAX_SECONDS`` into the dataset ``check_<pipe>``, replacing what an earlier
-check left there. Every request goes only to the pipe's hosts. It never
+settings file, and loads at most ``MAX_ROWS`` rows from each resource, from its
+first day on, within ``MAX_SECONDS`` into the dataset ``check_<pipe>``, replacing
+what an earlier check left there. Every request goes only to the pipe's hosts. It never
 touches the pipe's own dataset or state: each check is a new dlt pipeline that
 starts with no state and is dropped afterwards.
 
@@ -21,6 +21,7 @@ import shutil
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime, time
 
 from dlt.pipeline.exceptions import PipelineStepFailed
 from dlt.pipeline.pipeline import Pipeline
@@ -106,7 +107,10 @@ def check_pipe(env: Mapping[str, str], ref: str, name: str) -> Report:
     pipe = parse_pipe(name, found.text, found.python)
     secrets = read_secrets(env, pipe)
     hidden = pipe.private_values(secrets)
-    source = pipe_source(pipe, secrets, Limits(seconds=MAX_SECONDS))
+    now = datetime.now(UTC)
+    first = datetime.combine(pipe.first_day or now.date(), time(), UTC)
+    bounds = pipe.bounds(first, now, "UTC")
+    source = pipe_source(pipe, secrets, bounds, Limits(seconds=MAX_SECONDS))
     for resource in source.resources.values():
         _ = resource.add_limit(
             max_items=MAX_ROWS, max_time=MAX_SECONDS, count_rows=True

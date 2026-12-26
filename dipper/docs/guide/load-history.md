@@ -26,7 +26,8 @@ earlier, load missing days and cancel a history load.
    history…** (or ask Dipper to move the start date earlier). Check the date
    before you save it — saving only widens the range and doesn’t load anything
    yet. Dagster takes up to half a minute to check the new date, and you can
-   load the new days once it has.
+   load the new days once it has. A connector your team built keeps its first
+   day in its own settings, so [change it there](build-a-connector.md).
 3. Under **Load history**, set the first and last days you want. Dipper shows
    how many days that covers and roughly how many runs it will take, skipping
    days already loaded unless you ask to reload them. Check those numbers, then

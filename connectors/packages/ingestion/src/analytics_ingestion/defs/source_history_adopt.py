@@ -1,5 +1,5 @@
 """Preview or record that days copied into a source's raw tables are loaded
-(ADR 0113).
+(ADR 0115).
 
 A person who moves from another pipeline can copy its raw tables into the
 source's dataset, but a load knows only the days Dagster recorded, so it

@@ -37,8 +37,9 @@ create an access key for you in that tool.
 5. Mark the personal data. For each table, confirm which columns hold details
    such as names, addresses or emails. Dipper suggests answers but needs your
    decision, because these columns are protected from then on.
-6. Review the tested version and publish it. Then [load the data](load-data.md)
-   and check it before you switch on its [schedule](schedules.md).
+6. Review the tested version and publish it. Then [load its past days](load-history.md),
+   or [run a load](load-data.md) if it has none, and check the data before you
+   switch on its [schedule](schedules.md).
 
 ## What publishing changes
 
@@ -65,5 +66,8 @@ the data it loaded stay until you remove them.
   key can be replaced in its form, with or without a draft. The form refuses if
   your draft changes web addresses or the published connector has errors. Check the
   published connector first, or ask whoever hosts your workspace.
-- **There’s no freshness time.** Connectors you build don’t report
-  [freshness](freshness.md) yet.
+- **A load says a column changed type.** The tool sent something new, such as
+  text where there were numbers. Nothing was saved from that load. Ask Dipper to
+  look at the values, then set the column’s type in the connector.
+- **You need older data.** Ask Dipper to move the connector’s first day earlier.
+  Test and publish the change, then [load the new days](load-history.md).

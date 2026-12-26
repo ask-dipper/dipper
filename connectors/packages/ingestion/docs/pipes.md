@@ -41,6 +41,44 @@ resources:
   request that names another method in a header, a parameter or its body, or
   that holds a GraphQL mutation. Give the pipe a read-only key where the tool
   has one: nothing here can tell what a GET does.
+- **Read by day.** `incremental` says how the API is asked for some days
+  ([ADR 0113](../../../docs/adrs/0113-load-a-clients-pipes-by-day.md)):
+
+  ```yaml
+  resources:
+    - name: tickets
+      primary_key: id
+      endpoint:
+        path: tickets
+        data_selector: data
+        incremental:
+          cursor_path: updated_at
+          start_param: updated_after
+          end_param: updated_before
+          initial_value: "2024-01-01T00:00:00Z"
+  ```
+
+  `initial_value` is the first day of history, written as the API writes a
+  time: a date, a date and time, or a Unix time in seconds or milliseconds.
+  Each run fills `start_param` and `end_param` in the same form, or
+  `{incremental.start_value}` and `{incremental.end_value}` anywhere in the
+  endpoint, such as a search's `json`. The end is not included. For dates it is
+  the day after the last. Filter on when a row changed where the API can, so late
+  changes load. Each run also reads the day before; `lag` widens that, in days
+  for a date and seconds for a time. Leave `end_param` out only when the API has
+  none: every read then answers with all rows since its start, and one run loads
+  the whole history.
+- **Read whole.** A resource without `incremental` is read in full and
+  replaces its table, once a day when an hourly pipe has other tables read by day; `write_disposition: merge` keeps
+  rows that are gone from the tool. A resource read through another, with
+  `{resources.<name>.<field>}`, is read by day when that one is. Nothing
+  appends. A cursor that isn't a time, such as an ID, is refused: leave
+  `incremental` out.
+- **Column types stay.** A column takes the type of its first rows, or the one
+  the resource declares, as in `columns: {total: {data_type: decimal}}`. A value
+  of another type fails the check or load and names the column. Declare money as
+  a decimal: whole amounts alone would make it an integer. A loaded table keeps
+  its types, so after changing one, delete the pipe's data and load it again.
 - **Rate limits.** A refused request is tried again four times over 75
   seconds, or when the API's `Retry-After` says, which outlasts a limit
   counted by the minute.
@@ -75,22 +113,25 @@ resources:
     - name: tickets
       python: tickets
       primary_key: id
-      write_disposition: merge
       incremental: {cursor_path: updated_at, initial_value: "2024-01-01"}
   ```
 
   ```python
-  def tickets(http, since=None):
+  def tickets(http, since, until):
       secret = http.setting("client_secret")
       token = http.post("token", json={"secret": secret}).json()["token"]
       page = http.get(
-          "tickets", params={"since": since}, headers={"Authorization": "Bearer " + token}
+          "tickets",
+          params={"since": since, "until": until},
+          headers={"Authorization": "Bearer " + token},
       )
       yield page.json()["data"]
   ```
 
   The function is a plain generator that yields rows as dicts or lists of
-  dicts; `since` is the cursor's last value. It runs in a process of its own
+  dicts. `since` and `until` are the days to read, written as `initial_value`
+  is and up to but not including `until`; both are None for a resource without
+  `incremental`. It runs in a process of its own
   with an empty environment and never in Dagster's. It holds no key: `http`
   asks the toolkit for each request, which sends it through the same
   host-bound session with the pipe's sign-in, fills in `http.setting(<name>)`
@@ -109,32 +150,21 @@ resources:
   `schedule.refresh` the schedule `pipe_<name>_refresh_schedule`, stopped at
   first, at `hourly`, `daily` or `weekly`
   ([ADR 0050](../../../docs/adrs/0050-load-a-clients-published-pipes-on-a-schedule.md)).
-  Each run reads the file again from the latest commit, never a draft's
-  branch, and loads every resource into `raw_<name>` under the same rules as a
-  check, keeping its dlt state so incremental cursors resume. Published loads
-  follow the [write policy](adding-a-source.md#write-policy): they recover
-  pending packages before reading the API and remove completed job files.
-  Run metadata holds the commit, dataset, hosts, tables and row count. Only
-  the new read contributes tables and rows, not recovered packages. A pipe
-  that is missing or breaks a rule fails only its own run. Listing a pipe
-  needs `ANALYTICS_CLIENT_REPO`; without it definitions stop loading. A
-  pipe's name may not be a toolkit source's or connector's, such as
-  `shopify`, or start like a connection's, such as `bigquery_goodday`, and a
-  check refuses such a name too. Pipes publish no coverage.
-- **After a crash.** If the first extract was interrupted before dlt saved
-  the schema, pipes and built-in sources read again and rely on the API to
-  replay those rows. Previously, built-in sources failed on every retry.
-  An append pipe without a cursor adds a full copy on every read. A retry
-  can add two copies: it finishes a pending read and then reads again, rather
-  than reporting the earlier read as fresh.
-  Any append pipe can repeat rows if the warehouse committed them before dlt
-  marked the job complete. Use merge with a stable key when repeats matter.
-- **First load after switching JSON readers.** A cursor can hold hashes of
-  the rows at its last value. The JSON spelling of a number can change
-  those hashes. The first load checks the saved cursor before appending.
-  New pipes and existing ones with the same text, integer or boolean primary
-  key can continue. For an older incremental append without a stable key,
-  follow [the cursor upgrade steps](#upgrade-an-incremental-pipe).
+  It loads as a built-in source does: an asset per table, daily partitions
+  from the first day the file names, and coverage in `pipelines.coverage`. A
+  pipe with a table read by day needs a history load first. An hourly refresh
+  reads today's rows, and `pipe_<name>_daily_audit_schedule` reads the day
+  before again and the tables read whole, at `schedule.audits.daily.at`.
+  A run reads the file from the latest commit, never a draft's branch, and
+  loads into `raw_<name>` under the same rules as a check. The definitions read
+  it too, for its tables, so reload the code location after publishing. A
+  pipe that is missing or breaks a rule keeps a job that fails with the reason,
+  and other loads go on. Listing a pipe needs `ANALYTICS_CLIENT_REPO`; without
+  it definitions stop loading. A pipe's name may not be a toolkit source's or
+  connector's, such as `shopify`, or start like a connection's, such as
+  `bigquery_goodday`, and a check refuses such a name too.
+- **After a crash.** Loads follow the [write policy](adding-a-source.md#write-policy)
+  every source does. Run the load again: reading the same days twice is harmless.
 - **Why a pipe's run failed.** A failed check or load says the step and
   resource, and for a refused request its method, address, HTTP status and
   the start of the response, in the failure's message and as its metadata
@@ -142,36 +172,6 @@ resources:
   secret replaced before shortening the text, including JSON strings and
   URL or form encodings
   ([ADR 0056](../../../docs/adrs/0056-say-why-a-pipes-run-failed.md)).
-
-## Upgrade an incremental pipe
-
-Before changing images, pause scheduled loads for the affected pipe. Keep
-a protected backup of the warehouse and the pipe's state together. Rehearse
-on an isolated copy, including a repeated page at the last cursor value.
-
-Keep the pipe definition and key types unchanged during that rehearsal.
-Compare the exact `primary_key` with the last published definition that
-loaded successfully. A stored schema identifies key columns but cannot
-show whether `id` was written as `[id]` or how a composite key was
-ordered. Either change can repeat a row, even on the old image.
-
-If you cannot verify the original key, need to change it, or used entire
-rows or floating-point keys, choose a stable identifier that is unique
-for each record, including across pages. Set both
-`primary_key` and `write_disposition: merge` on the resource. For example,
-use `primary_key: id` when the API's ID uniquely identifies a ticket. Adding
-a key while still appending can repeat records already loaded.
-
-The first load refuses a missing key, a different set of key columns or an
-unsupported key type on a legacy append with saved hashes. If
-there is no reliable key, keep that pipe paused and plan a verified rebuild
-from its history. Do not discard the cursor or switch to replace to clear
-the error. A draft check uses fresh state and cannot verify the old cursor.
-
-Verify row counts, uniqueness and the next cursor on the copy, including
-a late record at the boundary. After the upgrade repeat the checks before
-resuming the schedule. To roll back, restore the matching state and data
-together with the old image.
 
 ## Check Python pipe isolation
 

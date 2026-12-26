@@ -58,7 +58,7 @@ def _others(env: Mapping[str, str], config: ClientConfig) -> list[Owned]:
 
 def _config_refusal(env: Mapping[str, str], what: Owned) -> str | None:
     config = load(env)
-    if config.enabled(what.source) or (what.pipe and what.source in config.pipes):
+    if config.enabled(what.source) or what.source in config.pipes:
         return f"client.yaml turns {what.source} on; turn it off, then drop it."
     for other in _others(env, config):
         if other.target == what.target or set(other.datasets) & set(what.datasets):
@@ -74,7 +74,7 @@ def _run_refusal(instance: dg.DagsterInstance, what: Owned) -> str | None:
     exclusive resource, not the source's, but the source is off, so nothing
     schedules its loads: one left queued or running is refused."""
     run = holder(instance, what.resource)
-    if run is None and what.pipe:
+    if run is None:
         run = source_check.active_check(instance, what.source)
     if run is not None:
         return (
@@ -107,9 +107,9 @@ def wipe(instance: dg.DagsterInstance, what: Owned) -> list[str]:
         key
         for key in instance.get_asset_keys(prefix=prefix)
         if list(key.path[: len(prefix)]) == prefix
-        # A pipe owns its one asset; a source or connection, the tables
-        # under its prefix. Named alike, one can be the other's prefix.
-        and (len(key.path) == len(prefix)) == what.pipe
+        # Its tables are one level down. A source's named connections, whose
+        # tables are two, are other owners.
+        and len(key.path) == len(prefix) + 1
     ]
     if keys:
         instance.wipe_assets(keys)

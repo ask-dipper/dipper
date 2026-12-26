@@ -14,12 +14,23 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Breaking: a client's own pipes load by day, as the built-in sources do. A person
+  can load a pipe's past days, extend its history or reload one day, and its
+  freshness is published. Each table has its own asset. A column whose type
+  changes now stops the load, instead of loading empty
+  ([ADR 0113](docs/adrs/0113-load-a-clients-pipes-by-day.md)).
+  Upgrade step, only for a client with pipes in `client.yaml`: a resource with
+  `incremental` needs a `primary_key`, a date or Unix time as `initial_value`, and
+  no `write_disposition` but `merge`. A Python function takes
+  `(http, since, until)`. Check each pipe with `source_check`, then load its
+  history once.
+
 - New: history copied from another pipeline can count as loaded, so a source goes
   on from it instead of reading it all again. Copy its raw tables into the source's
   own raw dataset, then start the `source_history_adopt` job with the days they
   hold in full: a preview checks the tables, and an apply records the days
   ([guide](packages/ingestion/docs/adopt-copied-history.md),
-  [ADR 0113](docs/adrs/0113-adopt-copied-history-through-a-reviewed-job.md)). No
+  [ADR 0115](docs/adrs/0115-adopt-copied-history-through-a-reviewed-job.md)). No
   upgrade step.
 
 - Fix: on Snowflake, adding the columns a new version declares no longer tries to

@@ -333,9 +333,9 @@ def _rows(
     scope: dict[str, object] = {"__builtins__": _builtins(allowed), "__name__": "pipe"}
     exec(compile(cast(str, start["code"]), FILE, "exec"), scope)
     function = cast(
-        Callable[[Http, object], object], scope[cast(str, start["function"])]
+        Callable[[Http, object, object], object], scope[cast(str, start["function"])]
     )
-    found = function(http, start.get("since"))
+    found = function(http, start.get("since"), start.get("until"))
     if not isinstance(found, Iterable):
         raise TypeError("A resource's function must yield its rows")
     return cast(Iterable[object], found)

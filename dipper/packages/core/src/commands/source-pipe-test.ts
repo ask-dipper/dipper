@@ -91,7 +91,7 @@ function triedOf(answer: string | undefined): Static<typeof Tried> {
 
 export const sourcePipeTest = defineCommand({
   name: "source.pipe.test",
-  description: `Tries one Python resource of a pipe's draft offline and returns the rows its function yields. ${ONLY} It runs in the sandbox with no network and no key: each request the code makes is answered by the first unused page you give with that method, path, and params, and a request no page answers stops the trial. Save the pages from the API's docs or from an earlier check's sample rows, never from the API itself. The code runs under Dipper Connectors' rules, so an import, a name, or a POST Dipper Connectors would refuse fails here first. since is what the function gets as the cursor's last value. Nothing loads: draft.check does that, against the API.`,
+  description: `Tries one Python resource of a pipe's draft offline and returns the rows its function yields. ${ONLY} It runs in the sandbox with no network and no key: each request the code makes is answered by the first unused page you give with that method, path, and params, and a request no page answers stops the trial. Save the pages from the API's docs or from an earlier check's sample rows, never from the API itself. The code runs under Dipper Connectors' rules, so an import, a name, or a POST Dipper Connectors would refuse fails here first. since and until are the times the function is asked for, as a load gives them, written as the resource's initial_value is. Nothing loads: draft.check does that, against the API.`,
   guidance:
     "Use after source.pipe.draft whenever the draft holds code, before draft.check: one call for each resource that names a function, with pages for its sign-in, each page of rows, and the last page.",
   input: Type.Object(
@@ -101,6 +101,7 @@ export const sourcePipeTest = defineCommand({
       resource: Type.String({ description: "The resource to try, which names a function." }),
       pages: Type.Array(Page, { maxItems: 50 }),
       since: Type.Optional(Type.Union([Type.String(), Type.Number()])),
+      until: Type.Optional(Type.Union([Type.String(), Type.Number()])),
     },
     strict,
   ),
@@ -114,7 +115,7 @@ export const sourcePipeTest = defineCommand({
   effects: "write",
   draft: true,
   ...FOR_AUTHORS,
-  run: async ({ pipe, version: expected, resource, pages, since }, context) => {
+  run: async ({ pipe, version: expected, resource, pages, since, until }, context) => {
     if (context.sandbox === undefined) {
       throw sandboxUnavailableError(context, "Offline pipe tests");
     }
@@ -137,6 +138,7 @@ export const sourcePipeTest = defineCommand({
       function: named,
       pages,
       since: since ?? null,
+      until: until ?? null,
     };
     const { done } = await calculationTurn(context.sandbox, context.person.email, {
       code: scriptFor(trial),

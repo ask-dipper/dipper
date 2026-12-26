@@ -68,7 +68,11 @@ const Resource = Type.Object(
     endpoint: Type.Optional(Type.Union([Type.String(), Settings])),
     primary_key: Type.Optional(Type.Union([Type.String(), Type.Array(Type.String())])),
     write_disposition: Type.Optional(Type.Union([Type.String(), Settings])),
-    incremental: Type.Optional(Settings),
+    incremental: Type.Optional({
+      ...Settings,
+      description:
+        "Only beside python: { cursor_path, initial_value, lag }. Beside an endpoint it goes inside the endpoint.",
+    }),
     python: Type.Optional(
       Type.String({
         pattern: "^[a-z][a-z0-9_]{0,39}$",
@@ -80,7 +84,7 @@ const Resource = Type.Object(
   {
     additionalProperties: true,
     description:
-      "One of dlt's REST API resources: its name, its endpoint (path under base_url, params, data_selector, paginator, incremental), and its write_disposition and primary_key. Or, with python, a resource a function yields: its name, python, primary_key, write_disposition, and incremental ({ cursor_path, initial_value }), and nothing else.",
+      "One of dlt's REST API resources: its name, its endpoint (path under base_url, params, data_selector, paginator, incremental), its primary_key, and its columns. Or, with python, a resource a function yields: its name, python, primary_key, write_disposition, and incremental, and nothing else. Give incremental wherever the API can be asked for rows by date: the table is then loaded by day, so load.history.start can load its past days, a day can be loaded again, and its freshness shows. It takes cursor_path (the date or time field the API filters on), initial_value (the first day to load, written as the API takes it, such as 2024-01-01, 2024-01-01T00:00:00Z, or Unix seconds), start_param and end_param (the request's parameters for the first and last time), and lag (how far back each run reads again for late changes, in days for a date, in seconds for a time). Leave end_param out only when the API has none: every run then reads through to now. For another shape, put {incremental.start_value} and {incremental.end_value} in params or the body. Such a resource needs primary_key and leaves write_disposition out, since its rows merge. Any other resource is read whole and replaces its table. None appends. A column keeps the type it first loaded with, and a load that finds another fails, so give columns a data_type where the check's guess could change, such as decimal for money.",
   },
 );
 
@@ -149,7 +153,7 @@ export const PipeDraft = Type.Object(
         minLength: 1,
         maxLength: MAX_CODE,
         description:
-          "Python for the resources that name a function, written to pipes/<pipe>.py: one plain generator each, def <function>(http, since=None), that yields rows as dicts or lists of dicts. since is the cursor's last value. http.get(path, params=, headers=) and http.post(path, json=, data=) go through Dipper Connectors to the pipe's hosts with the pipe's sign-in, a POST only to a path in reads, and return status, ok, headers, text, and json(). No dlt, files, sockets, or keys, and only the imports Dipper Connectors allows.",
+          "Python for the resources that name a function, written to pipes/<pipe>.py: one plain generator each, def <function>(http, since, until), that yields rows as dicts or lists of dicts. since and until bound the times to read, written as initial_value is, and are None for a resource without incremental. http.get(path, params=, headers=) and http.post(path, json=, data=) go through Dipper Connectors to the pipe's hosts with the pipe's sign-in, a POST only to a path in reads, and return status, ok, headers, text, and json(). No dlt, files, sockets, or keys, and only the imports Dipper Connectors allows.",
       }),
     ),
   },

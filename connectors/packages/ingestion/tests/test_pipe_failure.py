@@ -7,9 +7,17 @@ import dagster as dg
 import pytest
 
 from analytics_ingestion.client_pipes.check import CheckFailed, check_pipe
-from analytics_ingestion.client_pipes.load import LoadFailed, load_pipe
+from analytics_ingestion.client_pipes.load import LoadFailed
 from analytics_ingestion.defs.source_check import job
-from tests.pipe_fakes import PIPE, TOKEN, BrokenApi, FakeApi, client_repo, commit
+from tests.pipe_fakes import (
+    PIPE,
+    TOKEN,
+    BrokenApi,
+    FakeApi,
+    client_repo,
+    commit,
+    load_pipe,
+)
 from tests.source_environment import write_settings
 
 BODY = '{"code": 500,\n "type": "unknown", "message": "something bad happened"}'

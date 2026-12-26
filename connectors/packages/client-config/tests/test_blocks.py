@@ -190,6 +190,10 @@ GOOD: list[tuple[str, Block]] = [
     ("pipes.<pipe>", None),
     ("pipes.<pipe>", {"schedule": {"refresh": "hourly"}}),
     ("pipes.<pipe>", {"schedule": {"refresh": "weekly"}}),
+    (
+        "pipes.<pipe>",
+        {"schedule": {"refresh": "hourly", "audits": {"daily": {"at": "04:00"}}}},
+    ),
 ]
 
 BAD: list[tuple[str, Block]] = [

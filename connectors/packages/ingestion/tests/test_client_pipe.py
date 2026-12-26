@@ -5,11 +5,9 @@ import pytest
 from analytics_client_config.pipe_repository import PipeFileError
 from dulwich import porcelain
 
-from analytics_ingestion.client_pipes.pipe import (
-    PipeError,
-    parse_pipe,
-)
+from analytics_ingestion.client_pipes.pipe import parse_pipe
 from analytics_ingestion.client_pipes.repository import read_pipe_file
+from analytics_ingestion.client_pipes.values import PipeError
 from analytics_ingestion.kit.redaction import redact, redact_bytes
 from tests.pipe_fakes import PIPE, client_repo, commit
 
@@ -61,9 +59,9 @@ def test_a_pipe_that_breaks_a_rule_is_refused(
 def test_a_date_reaches_the_api_and_the_cursor_as_the_file_writes_it() -> None:
     since = "2026-01-01T00:00:00Z"
     text = PIPE.replace("path: tickets", f"path: tickets, params: {{since: {since}}}")
-    code = "def notes(http, since=None):\n    yield []\n"
+    code = "def notes(http, since, until):\n    yield []\n"
     text += (
-        "  - {name: notes, python: notes, "
+        "  - {name: notes, python: notes, primary_key: id, "
         "incremental: {cursor_path: at, initial_value: 2026-01-01}}\n"
     )
 
@@ -71,7 +69,8 @@ def test_a_date_reaches_the_api_and_the_cursor_as_the_file_writes_it() -> None:
 
     described = cast(list[dict[str, dict[str, object]]], pipe.settings["resources"])
     assert described[0]["endpoint"]["params"] == {"since": since}
-    assert pipe.code[0].initial_value == "2026-01-01"
+    window = pipe.tables[1].window
+    assert window is not None and window.initial_value == "2026-01-01"
 
 
 def test_a_sign_in_header_is_refused() -> None:

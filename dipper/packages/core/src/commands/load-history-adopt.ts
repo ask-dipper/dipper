@@ -127,7 +127,7 @@ const AFTER =
 export const loadHistoryAdoptApply = defineCommand({
   name: "load.history.adopt.apply",
   description:
-    "Records the days a developer copied from another pipeline as loaded, for developers. It takes a preview you ran in the last 15 minutes for the same load, days and tables, with the rows, empty days, unchecked tables and absent tables it reported. Dipper Connectors' source_history_adopt job checks the tables again first, and records nothing if the rows changed. It never changes a row. Loads then skip those days, so a day the copy lacks stays missing until a history load loads it again.",
+    "Records the days a developer copied from another pipeline as loaded, for developers. It takes a preview you ran in the last 15 minutes for the same load, days and tables, with the rows, empty days, unchecked tables and absent tables it reported. Dipper Connectors' source_history_adopt job repeats the check and records nothing if the row counts, empty days, unchecked parts or absent tables changed. It never changes a row. Loads then skip those days, so a day the copy lacks stays missing until a history load loads it again.",
   guidance:
     "Ask explicitly first. Name the source, the days, the days left out, the rows, each table's empty days, any tables the copy doesn't have, and anything the preview couldn't check, and say that loads will skip these days from then on. Wait for the run, and read load.history.adopt.status before you say the days are recorded. If note is set, the days are recorded and only the counts are missing: never apply again. If it fails, give its reason. Say nothing was recorded only when the reason does.",
   input: ApplyInput,

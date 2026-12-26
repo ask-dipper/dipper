@@ -1,17 +1,13 @@
 // Reads Dagster assets and startable loads (when Dagster is configured and reachable) to enrich
 // Dipper lineage with raw -> staging/model edges, build times, row counts, and load health.
-import Type from "typebox";
-import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import type { DagsterAsset } from "../dagster/reads.ts";
 import { CommandError } from "../errors.ts";
 import { isScheduled, type Load } from "../loads/runner.ts";
 import { loadsShown } from "../loads/shown.ts";
 import type { LineageDagsterMeta, LineageFreshness, LineageLayer, LineageNode } from "./schema.ts";
-import { parsedJson } from "../json.ts";
 
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
-const StringArray = Type.Array(Type.String());
 
 export interface DagsterSnapshot {
   readonly connected: boolean;
@@ -29,17 +25,9 @@ export function titleWords(raw: string, fallback: string): string {
   return words === "" ? fallback : words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-function parsePipeTables(details: Readonly<Record<string, string>> | undefined): string[] {
-  const parsed = parsedJson(details?.["tables"] ?? "");
-  return Value.Check(StringArray, parsed) ? parsed : [];
-}
-
-/**
- * The rows the latest load wrote: a library source reports dagster/row_count for each table, and a
- * client's pipe reports rows for the whole load.
- */
+/** The rows the latest load wrote to the table. */
 function parseRowCount(details: Readonly<Record<string, string>> | undefined): number | undefined {
-  const raw = (details?.["dagster/row_count"] ?? details?.["rows"])?.trim();
+  const raw = details?.["dagster/row_count"]?.trim();
   if (raw === undefined || !/^\d+$/u.test(raw)) {
     return undefined;
   }
@@ -100,7 +88,7 @@ export function loadOfAsset(asset: DagsterAsset, loadsByName: LoadsByName): Load
   return undefined;
 }
 
-/** Whether a Dagster asset represents a raw ingestion landing table or pipe dataset. */
+/** Whether a Dagster asset represents a raw ingestion landing table. */
 export function isRawAsset(asset: DagsterAsset, load: Load | undefined): boolean {
   if (asset.key.startsWith("raw/") || asset.kinds.includes("dlt")) {
     return true;
@@ -175,29 +163,15 @@ export function healthAmong(
     : healthOfAsset(asset, loadOfAsset(asset, loadsByName), now);
 }
 
-function rawHref(load: Load | undefined, tables: readonly string[]): string | undefined {
-  if (load?.dataset === undefined) {
-    return undefined;
-  }
-  const base = `/data/raw/${encodeURIComponent(load.name)}`;
-  return tables.length === 1 && tables[0] !== undefined
-    ? `${base}/${encodeURIComponent(tables[0])}`
-    : base;
-}
-
-function rawTablesFor(asset: DagsterAsset): string[] {
-  const fromDetails = parsePipeTables(asset.last?.details);
-  if (fromDetails.length > 0) {
-    return fromDetails;
-  }
-  const leaf = assetLeaf(asset.key);
-  return leaf.startsWith("pipe_") ? [] : [leaf];
-}
+const rawHref = (load: Load | undefined, table: string): string | undefined =>
+  load?.dataset === undefined
+    ? undefined
+    : `/data/raw/${encodeURIComponent(load.name)}/${encodeURIComponent(table)}`;
 
 function rawTitle(asset: DagsterAsset, load: Load | undefined): string {
   const leaf = assetLeaf(asset.key);
   const dataset = load?.dataset ?? asset.last?.details?.["dataset"];
-  return dataset !== undefined && !leaf.startsWith("pipe_") ? `${dataset}.${leaf}` : leaf;
+  return dataset !== undefined ? `${dataset}.${leaf}` : leaf;
 }
 
 function rawGroup(asset: DagsterAsset, load: Load | undefined): string {
@@ -212,8 +186,7 @@ export function buildRawNode(
 ): LineageNode {
   const load = loadOfAsset(asset, loadsByName);
   const leaf = assetLeaf(asset.key);
-  const tables = rawTablesFor(asset);
-  const href = rawHref(load, tables);
+  const href = rawHref(load, leaf);
   const freshness = healthAmong(loadsByName, asset, now);
 
   return {
@@ -225,7 +198,6 @@ export function buildRawNode(
     ...(asset.description === undefined ? {} : { description: asset.description }),
     ...(href === undefined ? {} : { href }),
     ...(load === undefined ? {} : { load: load.name }),
-    ...(tables.length === 0 ? {} : { rawTables: tables }),
     dagster: dagsterMetaOf(asset),
     ...(freshness === undefined ? {} : { freshness }),
   };

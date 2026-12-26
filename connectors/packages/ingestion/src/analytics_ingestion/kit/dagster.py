@@ -30,7 +30,7 @@ from datetime import UTC, datetime, time, timedelta
 import dagster as dg
 from analytics_client_config import LANES, AuditSlot, Cadence, Refresh
 from analytics_client_config.calendars import MINUTES
-from analytics_client_config.lanes import in_lane
+from analytics_client_config.lanes import PIPE_LANE, in_lane
 from analytics_client_config.run_tags import (
     CADENCE_SETTING,
     CADENCES_ALLOWED,
@@ -122,9 +122,12 @@ def audit_schedule_tags(
 
 def cadence_tags(listing: str, block: str | None = None) -> dict[str, str]:
     """The tags of the schedule that ``<block or sources.<listing>>.schedule``
-    times, where ``listing`` is a source or ``<source>.<connection>``."""
+    times, where ``listing`` is a source, ``<source>.<connection>`` or a
+    client's pipe."""
     source = listing.partition(".")[0]
-    return schedule_tags(block or f"sources.{listing}", in_lane(LANES[source]))
+    return schedule_tags(
+        block or f"sources.{listing}", in_lane(LANES.get(source, PIPE_LANE))
+    )
 
 
 def dataset_tag(dataset: str) -> dict[str, str]:

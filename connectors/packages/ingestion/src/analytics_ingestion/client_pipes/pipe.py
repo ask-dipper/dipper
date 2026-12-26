@@ -25,12 +25,14 @@ only reads: a POST goes only to a path the file lists in ``reads``.
 
 A resource may name a function in ``pipes/<pipe>.py`` instead of an endpoint
 (``code_rules``); the code may name only the settings ``python.settings``
-lists, and never holds their values.
+lists, and never holds their values. ``tables`` says how each resource's rows
+are read and written.
 """
 
 import base64
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from datetime import date, datetime
 from typing import cast
 from urllib.parse import urlsplit
 
@@ -40,15 +42,19 @@ from analytics_client_config.yaml_loader import read_yaml
 
 from analytics_ingestion.client_pipes.code_rules import (
     CodeResource,
-    PipeError,
     check_code,
     code_resource,
     code_settings,
     is_code_resource,
-    mapping,
 )
 from analytics_ingestion.client_pipes.reads import read_addresses
+from analytics_ingestion.client_pipes.tables import PipeTable, pipe_tables
+from analytics_ingestion.client_pipes.values import PipeError, mapping
+from analytics_ingestion.client_pipes.windows import Bound
 from analytics_ingestion.kit.host_names import host_names
+
+# What each resource read by day is asked for, by its name.
+Bounds = Mapping[str, tuple[Bound, Bound]]
 
 MAX_RESOURCES = 50
 # Headers that carry a sign-in, which belongs in client.auth with a setting.
@@ -71,15 +77,32 @@ class Pipe:
     """A parsed pipe: its name, hosts and REST API settings with each secret
     still a ``{setting: ...}`` reference, and the resources its Python file
     yields. ``settings`` lists only the resources the settings describe, and
-    ``reads`` the addresses where a POST only reads."""
+    ``reads`` the addresses where a POST only reads. ``tables`` lists every
+    resource's table, whichever way it is read."""
 
     name: str
     hosts: frozenset[str]
     settings: Mapping[str, object] = field(repr=False)
     reads: frozenset[str] = frozenset()
+    tables: tuple[PipeTable, ...] = ()
     code: tuple[CodeResource, ...] = ()
     code_settings: frozenset[str] = frozenset()
     python: str | None = field(default=None, repr=False)
+
+    @property
+    def first_day(self) -> date | None:
+        """The earliest day any resource loads, or None when all are read whole."""
+        days = [table.window.first_day for table in self.tables if table.window]
+        return min(days, default=None)
+
+    def bounds(self, start: datetime, end: datetime, zone: str) -> Bounds:
+        """How each resource read by day is asked for ``[start, end)``.
+        ``zone`` says which dates those are, for an API that takes dates."""
+        return {
+            table.name: table.window.bounds(start, end, zone)
+            for table in self.tables
+            if table.window is not None
+        }
 
     @property
     def secret_names(self) -> frozenset[str]:
@@ -291,6 +314,9 @@ def parse_pipe(name: str, text: str, python: str | None = None) -> Pipe:
         hosts,
         {**body, "resources": described},
         reads=_reads(settings.get("reads"), base_url, hosts),
+        tables=pipe_tables(
+            cast(list[object], settings["resources"]), settings.get("resource_defaults")
+        ),
         code=coded,
         code_settings=named,
         python=python,

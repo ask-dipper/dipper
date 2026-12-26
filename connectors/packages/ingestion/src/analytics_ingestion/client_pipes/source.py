@@ -3,13 +3,17 @@ its Python yields.
 
 Every request goes through one session bound to the pipe's hosts, whether
 dlt's REST API source makes it or the pipe's code asks for it (``code_run``).
+A load and a check read through ``pipe_source``, so what a check accepts, a
+load does too. A column keeps the type its first rows gave it, or the one the
+pipe's file declares: a value of another type stops the run, rather than load
+into a column of its own beside an empty one.
 """
 
 from collections.abc import Iterator, Mapping
 from typing import cast
 
 import dlt
-from dlt.common.schema.typing import TWriteDisposition
+from dlt.common.schema.typing import TSchemaContractDict
 from dlt.extract.resource import DltResource
 from dlt.extract.source import DltSource
 from dlt.sources.rest_api import rest_api_resources
@@ -19,10 +23,17 @@ from dlt.sources.rest_api.typing import AuthConfig, RESTAPIConfig
 from analytics_ingestion.client_pipes.code_rules import CodeResource
 from analytics_ingestion.client_pipes.code_run import Limits, Sender, rows_of
 from analytics_ingestion.client_pipes.hosts import bound_session
-from analytics_ingestion.client_pipes.pipe import Pipe, secret_values
+from analytics_ingestion.client_pipes.pipe import Bounds, Pipe, secret_values
+from analytics_ingestion.client_pipes.values import mapping
+from analytics_ingestion.client_pipes.windows import endpoint_between
 from analytics_ingestion.kit.runtime import read_settings
 
 Rows = Iterator[list[dict[str, object]]]
+TYPES_STAY: TSchemaContractDict = {
+    "tables": "evolve",
+    "columns": "evolve",
+    "data_type": "freeze",
+}
 
 
 def read_secrets(env: Mapping[str, str], pipe: Pipe) -> dict[str, str]:
@@ -33,16 +44,38 @@ def read_secrets(env: Mapping[str, str], pipe: Pipe) -> dict[str, str]:
     return secret_values(pipe, read_settings(env, pipe.name, pipe_hosts=pipe.hosts))
 
 
-def _described(pipe: Pipe, values: Mapping[str, str]) -> list[DltResource]:
+def _asked(pipe: Pipe, bounds: Bounds) -> list[object]:
+    """The resources the settings describe, each asking for its days."""
+    windows = {table.name: table.window for table in pipe.tables}
+    asked: list[object] = []
+    for item in cast(list[object], pipe.settings["resources"]):
+        name = item if isinstance(item, str) else mapping(item, "resource")["name"]
+        window = windows[str(name)]
+        if window is None:
+            asked.append(item)
+            continue
+        settings = mapping(item, "resource")
+        endpoint = endpoint_between(
+            mapping(settings["endpoint"], "endpoint"), window, bounds[str(name)]
+        )
+        asked.append({**settings, "endpoint": endpoint})
+    return asked
+
+
+def _described(
+    pipe: Pipe, values: Mapping[str, str], bounds: Bounds
+) -> list[DltResource]:
     """The resources dlt's REST API source makes from the pipe's settings."""
-    settings = pipe.rest_api_config(values)
-    if not settings["resources"]:
+    resources = _asked(pipe, bounds)
+    if not resources:
         return []
+    settings = pipe.rest_api_config(values)
     client = settings["client"]
     if not isinstance(client, dict):
         raise TypeError("client must be a mapping")
     body: dict[str, object] = {
         **settings,
+        "resources": resources,
         "client": {
             **cast(dict[str, object], client),
             "session": bound_session(pipe.hosts, pipe.reads),
@@ -60,42 +93,39 @@ def sender_for(pipe: Pipe, values: Mapping[str, str], limits: Limits) -> Sender:
     return Sender(pipe, values, bound_session(pipe.hosts, pipe.reads), auth, limits)
 
 
-def _coded(resource: CodeResource, sender: Sender) -> DltResource:
+def _coded(resource: CodeResource, sender: Sender, bounds: Bounds) -> DltResource:
     """A dlt resource whose rows come from the pipe's code, in its process."""
-    path = resource.cursor_path
-    cursor = (
-        None
-        if path is None
-        else dlt.sources.incremental[str | int | float](
-            path, initial_value=resource.initial_value
-        )
-    )
 
-    def rows(since: dlt.sources.incremental[str | int | float] | None = cursor) -> Rows:
-        yield from rows_of(
-            resource, None if since is None else since.last_value, sender
-        )
+    def rows() -> Rows:
+        yield from rows_of(resource, bounds.get(resource.name, (None, None)), sender)
 
-    return dlt.resource(
-        rows,
-        name=resource.name,
-        primary_key=list(resource.primary_key),
-        write_disposition=cast(TWriteDisposition, resource.write_disposition),
-    )
+    return dlt.resource(rows, name=resource.name)
 
 
 def pipe_source(
-    pipe: Pipe, secrets: Mapping[str, str], limits: Limits | None = None
+    pipe: Pipe,
+    secrets: Mapping[str, str],
+    bounds: Bounds,
+    limits: Limits | None = None,
 ) -> DltSource:
-    """The pipe's dlt source, with each secret filled in from ``secrets``."""
+    """The pipe's dlt source for the days ``bounds`` names (``Pipe.bounds``),
+    with each secret filled in from ``secrets``."""
     sender = sender_for(pipe, secrets, limits or Limits())
-    resources = [
-        *_described(pipe, secrets),
-        *(_coded(resource, sender) for resource in pipe.code),
-    ]
+    resources = {
+        resource.name: resource
+        for resource in (
+            *_described(pipe, secrets, bounds),
+            *(_coded(resource, sender, bounds) for resource in pipe.code),
+        )
+    }
+    for table in pipe.tables:
+        _ = resources[table.name].apply_hints(
+            primary_key=list(table.primary_key) or None,
+            write_disposition=table.write_disposition,
+        )
 
-    @dlt.source(name=pipe.name)
+    @dlt.source(name=pipe.name, schema_contract=TYPES_STAY)
     def source() -> list[DltResource]:
-        return resources
+        return list(resources.values())
 
     return source()

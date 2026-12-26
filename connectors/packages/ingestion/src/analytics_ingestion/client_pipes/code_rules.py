@@ -10,11 +10,13 @@ function in ``pipes/<pipe>.py`` instead of an endpoint:
       - name: tickets
         python: tickets
         primary_key: id
-        write_disposition: merge
         incremental: {cursor_path: updated_at, initial_value: "2024-01-01"}
 
-The function is a plain generator, ``def tickets(http, since=None)``, that
-yields rows. It never imports dlt, opens a file or a socket, or holds a key:
+The function is a plain generator, ``def tickets(http, since, until)``, that
+yields rows. A resource with ``incremental`` is read by day: ``since`` and
+``until`` are the days to read, written as ``initial_value`` is, up to but not
+including ``until``. Any other resource gets None for both and yields every
+row. The function never imports dlt, opens a file or a socket, or holds a key:
 it asks for each request through ``http`` and the toolkit sends it
 (``code_run``). ``check_code`` refuses, before anything runs, code that
 imports a module outside ``ALLOWED_IMPORTS`` or reaches for Python's
@@ -24,28 +26,13 @@ process it runs in, and the container around that.
 
 import ast
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import cast
 
 from analytics_client_config.pipes import NAME
 
-
-class PipeError(ValueError):
-    """The pipe file breaks a rule; the message names the rule and the place,
-    never a value from the settings file."""
-
-
-def mapping(value: object, where: str) -> Mapping[str, object]:
-    """``value`` as a mapping with text keys, or a ``PipeError`` naming
-    ``where``."""
-    if not isinstance(value, dict):
-        raise PipeError(f"{where} must be a mapping")
-    found = cast(dict[object, object], value)
-    if not all(isinstance(key, str) for key in found):
-        raise PipeError(f"{where} must be a mapping")
-    return cast(Mapping[str, object], found)
-
+from analytics_ingestion.client_pipes.values import PipeError, mapping
 
 MAX_CODE_BYTES = 100 * 1024
 # The modules a pipe's code may import: parsing, dates, math and hashing, with
@@ -99,11 +86,10 @@ FORBIDDEN_NAMES = frozenset(
 # Attributes that lead from a generator, frame, traceback or code object to
 # the globals of the code that runs the pipe.
 INTERNAL_ATTRIBUTE = re.compile(r"_|(gi|cr|ag|f|tb|co)_")
-DISPOSITIONS = frozenset({"append", "replace", "merge"})
 RESOURCE_KEYS = frozenset(
     {"name", "python", "primary_key", "write_disposition", "incremental"}
 )
-INCREMENTAL_KEYS = frozenset({"cursor_path", "initial_value"})
+PARAMETERS = ("http", "since", "until")
 
 
 @dataclass(frozen=True)
@@ -112,30 +98,6 @@ class CodeResource:
 
     name: str
     function: str
-    primary_key: tuple[str, ...] = ()
-    write_disposition: str = "append"
-    cursor_path: str | None = None
-    initial_value: str | int | float | None = None
-
-
-def _names(value: object, where: str) -> tuple[str, ...]:
-    found = cast(list[object], value) if isinstance(value, list) else [value]
-    if not all(isinstance(item, str) and item for item in found):
-        raise PipeError(f"{where} must be a column's name, or a list of them")
-    return tuple(cast(list[str], found))
-
-
-def _incremental(value: object, where: str) -> tuple[str, str | int | float | None]:
-    found = mapping(value, where)
-    if set(found) - INCREMENTAL_KEYS:
-        raise PipeError(f"{where} may set only {', '.join(sorted(INCREMENTAL_KEYS))}")
-    path = found.get("cursor_path")
-    initial = found.get("initial_value")
-    if not isinstance(path, str) or not path:
-        raise PipeError(f"{where}.cursor_path must name the cursor's column")
-    if isinstance(initial, bool) or not isinstance(initial, str | int | float | None):
-        raise PipeError(f"{where}.initial_value must be text or a number")
-    return path, initial
 
 
 def is_code_resource(item: object) -> bool:
@@ -158,27 +120,7 @@ def code_resource(item: object, where: str) -> CodeResource:
         )
     if not isinstance(function, str) or not NAME.fullmatch(function):
         raise PipeError(f"{where}.python must name a function in the pipe's .py file")
-    disposition = found.get("write_disposition", "append")
-    if disposition not in DISPOSITIONS:
-        raise PipeError(
-            f"{where}.write_disposition must be one of "
-            f"{', '.join(sorted(DISPOSITIONS))}"
-        )
-    path, initial = (
-        _incremental(found["incremental"], f"{where}.incremental")
-        if "incremental" in found
-        else (None, None)
-    )
-    return CodeResource(
-        name=name,
-        function=function,
-        primary_key=_names(found["primary_key"], f"{where}.primary_key")
-        if "primary_key" in found
-        else (),
-        write_disposition=str(disposition),
-        cursor_path=path,
-        initial_value=initial,
-    )
+    return CodeResource(name, function)
 
 
 def code_settings(value: object) -> frozenset[str]:
@@ -251,10 +193,11 @@ def check_code(file: str, text: str, functions: Sequence[str]) -> None:
     defined = {
         node.name
         for node in tree.body
-        if isinstance(node, ast.FunctionDef) and len(node.args.args) >= 1
+        if isinstance(node, ast.FunctionDef)
+        and tuple(arg.arg for arg in node.args.args) == PARAMETERS
     }
     missing = sorted(set(functions) - defined)
     if missing:
         raise PipeError(
-            f"{file} must define {', '.join(missing)} as def <name>(http, since=None)"
+            f"{file} must define {', '.join(missing)} as def <name>(http, since, until)"
         )

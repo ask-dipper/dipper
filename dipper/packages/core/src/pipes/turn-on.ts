@@ -2,12 +2,13 @@
 // the client's own pipes that client.yaml lists under pipes (Dipper Connectors' ADR 0050), so publishing
 // lists the pipe there, committed as the person, and has Dagster load the code location again
 // until the pipe's load shows. If Dagster refuses the change, Dipper takes out a listing this
-// publish added and checks whether Dagster can reload. Dipper Connectors reads the pipe's file when a load runs.
+// publish added and checks whether Dagster can reload. Dagster reads the pipe's file as it loads: the
+// file says which tables the load has and which days. So a pipe published again is read again too.
 import type { Context } from "../command.ts";
 import type { Load } from "../loads/runner.ts";
 import { changeLoadConfiguration } from "../loads/configuration.ts";
 import { readClientYaml } from "../loads/current.ts";
-import { loadOnceReloaded, reloadUntilGone } from "../loads/reload.ts";
+import { loadReadAgain, reloadUntilGone } from "../loads/reload.ts";
 import { clientBlocks, withoutSource, withSource } from "../toolkit/client-yaml.ts";
 import { FIRST_CADENCE } from "../loads/pipe-checks.ts";
 import type { PipeDraft } from "./schema.ts";
@@ -25,10 +26,20 @@ export interface TurnedOn {
 const NEXT =
   "Next: a staging model for its tables in the client's own dbt project (dbt.draft), then a cube.";
 
+/** How the load runs first. */
+function firstRun({ name, byDay, schedules }: Load): string {
+  const run =
+    byDay === true
+      ? "load.history.start loads its past days first, then load.start keeps it up to date"
+      : "load.start runs it";
+  return schedules.length > 0
+    ? `Its load is ${name}, and its schedule is off: ${run}, and load.schedule switches the schedule on.`
+    : `Its load is ${name}, which runs by hand: ${run}.`;
+}
+
 /**
- * Lists the published pipe in client.yaml and has Dagster load it. A pipe that is listed and
- * loaded already, as when a new version is published, changes nothing: each run reads the file
- * as the client repo's latest commit holds it.
+ * Lists the published pipe in client.yaml and has Dagster load it. A pipe that is listed already,
+ * as when a new version is published, leaves client.yaml alone, and Dagster reads its file again.
  */
 export async function turnOnPipe(context: Context, draft: PipeDraft): Promise<TurnedOn> {
   const { pipe } = draft;
@@ -58,7 +69,7 @@ export async function turnOnPipe(context: Context, draft: PipeDraft): Promise<Tu
         },
       };
     },
-    async (runner) => loadOnceReloaded(runner, find),
+    async (runner) => loadReadAgain(runner, find),
     `The pipe's file is committed and its draft is still available to publish again. Dagster couldn't load pipe ${pipe}`,
   );
   if (load === undefined) {
@@ -66,9 +77,5 @@ export async function turnOnPipe(context: Context, draft: PipeDraft): Promise<Tu
       next: `Dagster isn't set up here, so it lists the pipe's load when it next starts. ${NEXT}`,
     };
   }
-  const first =
-    load.schedules.length > 0
-      ? `Its load is ${load.name}, and its schedule is off: load.start runs it once, and load.schedule switches the schedule on.`
-      : `Its load is ${load.name}, which runs by hand: load.start runs it.`;
-  return { load, next: `${first} ${NEXT}` };
+  return { load, next: `${firstRun(load)} ${NEXT}` };
 }

@@ -1,5 +1,5 @@
 """Days copied into a source's raw tables count as loaded once a person
-confirms them (ADR 0113)."""
+confirms them (ADR 0115)."""
 
 import shutil
 from collections.abc import Iterator

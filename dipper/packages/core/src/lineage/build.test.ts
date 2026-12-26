@@ -359,7 +359,7 @@ groups: { finance: Finance, marketing: Marketing }
               ],
             },
             {
-              assetKey: { path: ["raw", "helpdesk", "pipe_helpdesk_raw"] },
+              assetKey: { path: ["raw", "helpdesk", "tickets"] },
               groupName: "helpdesk",
               description: "Pipe helpdesk.",
               kinds: ["dlt"],
@@ -371,8 +371,7 @@ groups: { finance: Finance, marketing: Marketing }
                   timestamp: String(new Date("2026-11-18T13:00:00.000Z").getTime()),
                   metadataEntries: [
                     { __typename: "TextMetadataEntry", label: "dataset", text: "raw_helpdesk" },
-                    { __typename: "JsonMetadataEntry", label: "tables", jsonString: '["tickets"]' },
-                    { __typename: "IntMetadataEntry", label: "rows", intValue: 250 },
+                    { __typename: "IntMetadataEntry", label: "dagster/row_count", intValue: 250 },
                   ],
                 },
               ],
@@ -489,10 +488,9 @@ groups: { finance: Finance, marketing: Marketing }
       note: "Schedule is off",
     });
 
-    const rawPipe = graph.nodes.find((n) => n.id === "raw:raw/helpdesk/pipe_helpdesk_raw");
+    const rawPipe = graph.nodes.find((n) => n.id === "raw:raw/helpdesk/tickets");
     expect(rawPipe).toMatchObject({
       href: "/data/raw/pipe_helpdesk_load/tickets",
-      rawTables: ["tickets"],
       freshness: { status: "failed", note: "Last load failed" },
       dagster: { rowCount: 250 },
     });
@@ -504,7 +502,7 @@ groups: { finance: Finance, marketing: Marketing }
         load: "pipe_helpdesk_load",
         table: "TICKETS",
       }),
-    ).toBe("raw:raw/helpdesk/pipe_helpdesk_raw");
+    ).toBe("raw:raw/helpdesk/tickets");
 
     // Permission boundaries: secret cube, restricted app, archived app, and other person's alert are absent.
     const nodeIds = new Set(graph.nodes.map((n) => n.id));

@@ -210,10 +210,11 @@ def _batches(
 
 
 def rows_of(
-    resource: CodeResource, since: object, sender: Sender
+    resource: CodeResource, bounds: tuple[object, object], sender: Sender
 ) -> Iterator[list[dict[str, object]]]:
     """The rows ``resource``'s function yields, in batches, from its own
-    process. ``since`` is the cursor's last value, or None."""
+    process, for the days between ``bounds``."""
+    since, until = bounds
     with tempfile.TemporaryDirectory() as folder:
         child = _start(folder)
         stop = threading.Timer(sender.limits.seconds, child.kill)
@@ -227,6 +228,7 @@ def rows_of(
                     "code": sender.pipe.python,
                     "function": resource.function,
                     "since": since,
+                    "until": until,
                 },
             )
             yield from _batches(child, sender)

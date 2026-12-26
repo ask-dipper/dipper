@@ -9,8 +9,9 @@ Every source load writes through ``open_writes``. It owns:
 2. Pending packages. dlt's ``run`` loads a pending package and exits without
    extracting the data it was given, so no write may start while one exists.
    A load finishes it first, or rewinds a first extract without a saved
-   default schema, and then reads the source again. A source that keeps no
-   cursor drops an extract whose rows its declared columns refuse.
+   default schema, and then reads the source again. It drops an extract whose
+   rows its columns refuse: no source keeps a cursor, so its days can be read
+   again.
 3. Payload files. A loaded package keeps no job files, since several sources
    hold restricted personal data. Failed and pending packages keep theirs,
    so recovery still works.
@@ -63,12 +64,11 @@ class Writes:
         return info
 
 
-def open_writes(pipeline: Pipeline, *, keeps_cursor: bool = True) -> Writes:
+def open_writes(pipeline: Pipeline) -> Writes:
     """Apply the write policy before any source read or write.
 
-    A pipeline that keeps no cursor can ask for the same rows again, so an
-    extract its declared columns refuse is dropped: replayed, it would fail
-    every later load, even once the source's data is right."""
+    An extract whose rows the columns refuse is dropped: replayed, it would
+    fail every later load, even once the source's data is right."""
     # Resolve the same loader configuration as dlt. In 1.31.0 the loader's
     # environment configuration can override even an explicit load() argument.
     with inject_section(
@@ -88,7 +88,7 @@ def open_writes(pipeline: Pipeline, *, keeps_cursor: bool = True) -> Writes:
         try:
             pipeline.normalize()
         except PipelineStepFailed as error:
-            if keeps_cursor or not _refused_rows(error):
+            if not _refused_rows(error):
                 raise
             _drop_extracts(pipeline)
     if pipeline.has_pending_data:

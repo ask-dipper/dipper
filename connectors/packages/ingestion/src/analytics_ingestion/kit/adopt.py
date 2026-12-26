@@ -1,5 +1,5 @@
 """Check raw tables a person copied from another pipeline, before the days
-they hold count as loaded (ADR 0113).
+they hold count as loaded (ADR 0115).
 
 A load merges on a table's primary key and finds nested rows by dlt's row
 ids, so a copy a load can continue from has columns that take what the source

@@ -122,6 +122,7 @@ from analytics_ingestion.kit.prune import PruneRefused
 from analytics_ingestion.kit.reads import check_slots
 from analytics_ingestion.kit.runtime import resource_tag
 from analytics_ingestion.kit.windowed import (
+    Explained,
     Metadata,
     Table,
     WindowedSource,
@@ -157,13 +158,16 @@ def require_source_files(
 def partitioned_capture(
     config: ClientConfig, env: Mapping[str, str], source: WindowedSource, plan: Plan
 ) -> dg.Definitions:
-    """The source's table assets, its startable job and, with a schedule,
-    its refresh schedule. Nothing unless client.yaml lists the source."""
+    """The source's table assets, job and schedules, if client.yaml lists it."""
     if not config.enabled(source.name):
         return dg.Definitions()
     require_source_files(env, source, plan.settings)
+    return capture_by_day(config.reporting_time_zone, source, plan)
+
+
+def capture_by_day(zone: str, source: WindowedSource, plan: Plan) -> dg.Definitions:
+    """``partitioned_capture`` without its checks, for a client's own pipe too."""
     check_slots(source, plan.slots)
-    zone = config.reporting_time_zone
     days = None
     assets: list[dg.AssetsDefinition] = []
     if any(table.windowed for table in source.tables):
@@ -314,13 +318,14 @@ def snapshot_assets(
 def stoppable_load(
     source: WindowedSource, window: tuple[datetime, datetime], tables: list[str]
 ) -> Metadata:
-    """``load``, failing for good when its run is cancelled or reaches its
-    max runtime, or when a key listing would delete a whole table: a retry
-    only reads it all again."""
+    """``load``, failing for good when its run is stopped or a key listing would
+    delete a whole table: a retry only reads it all again."""
     try:
         return load(source, os.environ, window, tables)
     except PruneRefused as error:
         raise dg.Failure(str(error), error.facts, allow_retries=False) from None
+    except Explained as error:
+        raise dg.Failure(str(error), error.facts) from None
     except dg.DagsterExecutionInterruptedError as error:
         raise dg.Failure("The run was stopped.", allow_retries=False) from error
 
