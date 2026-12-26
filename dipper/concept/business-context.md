@@ -67,4 +67,4 @@ When a person corrects the agent ("when I say sales, I mean net revenue"), the a
 ## Not memory
 
 - **Past conversations:** nothing from them enters a new conversation unless the person brings it in.
-- **Personal preferences**, such as "I only look at the US store," aren't kept.
+- **Personal preferences**, such as "I only look at the US store," aren't kept. The one exception is [how technical Dipper talks](chat.md#how-technical-it-talks), which the person sets themselves.

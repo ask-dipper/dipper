@@ -468,4 +468,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
   ],
   // Home's dates are any date filter an app takes (home/range.ts).
   [filterHomeDates],
+  // How technical Dipper's words are with each person who chose (access/fluency.ts).
+  ["CREATE TABLE IF NOT EXISTS person_fluency (person text PRIMARY KEY, fluency text NOT NULL)"],
 ];

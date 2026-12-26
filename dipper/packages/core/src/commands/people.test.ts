@@ -1,5 +1,6 @@
 // whoami, a person's own name, and their connected apps and sign-ins.
 import { describe, expect, it } from "bun:test";
+import { memoryFluency } from "../access/fluency.ts";
 import type { AccountStore } from "../access/accounts.ts";
 import type { Context } from "../command.ts";
 import type { Surface } from "../calls/caller.ts";
@@ -212,5 +213,33 @@ describe("connection.* and session.*", () => {
     expect(await runCommand("whoami", {}, from("read"))).toMatchObject({
       result: { connection: { surface: "cli", via: "signin", write: false } },
     });
+  });
+});
+
+describe("person.fluency.set", () => {
+  it("starts from what the role does, then keeps each person's own choice", async () => {
+    const fluency = memoryFluency();
+    const levelOf = async (email: string) => {
+      const reply = await runCommand("whoami", {}, contextAs(email, { fluency }));
+      return reply.ok ? reply.result : reply;
+    };
+    expect(await levelOf("sam@acme.com")).toMatchObject({ fluency: "plain" });
+    expect(await levelOf("omar@acme.com")).toMatchObject({ fluency: "engineer" });
+    const sam = contextAs("Sam@acme.com", { fluency });
+    expect(await runCommand("person.fluency.set", { fluency: "technical" }, sam)).toEqual({
+      ok: true,
+      result: { fluency: "technical" },
+    });
+    expect(await levelOf("sam@acme.com")).toMatchObject({ fluency: "technical", role: "viewer" });
+    expect(await levelOf("omar@acme.com")).toMatchObject({ fluency: "engineer" });
+  });
+
+  it("refuses where nothing keeps it", async () => {
+    const reply = await runCommand(
+      "person.fluency.set",
+      { fluency: "data" },
+      contextAs("sam@acme.com"),
+    );
+    expect(reply).toMatchObject({ ok: false, error: { code: "not_set_up" } });
   });
 });

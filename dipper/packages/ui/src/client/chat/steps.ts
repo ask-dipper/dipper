@@ -234,6 +234,10 @@ const WORDS: Readonly<Record<string, Words>> = {
   "run.needing": ["Checked what needs someone", "Checking what needs someone"],
   whoami: ["Read who you are here", "Reading who you are here"],
   "person.name.set": ["Changed your name", "Changing your name"],
+  "person.fluency.set": [
+    "Changed how technical its words are",
+    "Changing how technical its words are",
+  ],
   "access.list": ["Read who is in each group", "Reading who is in each group"],
   "access.edit": ["Changed people and groups", "Changing people and groups"],
   "access.person.invite": ["Emailed an invite", "Emailing an invite"],

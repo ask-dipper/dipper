@@ -103,6 +103,10 @@ _Avoid_: user, member, caller
 What a person can do: viewer, editor, or developer.
 _Avoid_: using "role" for what a component needs
 
+**Fluency**:
+How technical Dipper's words are with a person in chat: not technical, good with data, technical, or data engineer. Each person picks their own. It changes words only, never what they can see or do.
+_Avoid_: skill level, expertise
+
 **Admin**:
 A flag on a person, with any role, that lets them manage people, groups, which groups see a cube, and the workspace's settings, such as its keys, AI models, and spending limits. It builds nothing: sources, loads, dbt models, cubes, and metrics take the developer role.
 _Avoid_: admin role

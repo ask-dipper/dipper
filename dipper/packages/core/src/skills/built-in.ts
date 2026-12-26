@@ -6,9 +6,8 @@ import { readdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { hasRole, type Person } from "../access/access.ts";
+import { builds, hasRole, type Person } from "../access/access.ts";
 import type { Surface } from "../calls/caller.ts";
-import { builds } from "../guide/pages.ts";
 import { connectionOf } from "../surface.ts";
 import { checkSkill, type Audience, type Skill } from "./file.ts";
 

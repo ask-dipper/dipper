@@ -123,7 +123,7 @@ Policies are written by developers in the Cube model and by editors in app files
 Everything a person can be signed in with is a command, so the CLI, the app, and an agent on the person's machine do the same things:
 
 - **`whoami`** says who the caller is: email, name, role, admin and support flags, groups, scopes, the admins who can change them, how the caller is connected, and whether that connection may write. It works everywhere, and the page reads it too.
-- **`person.name.set`** changes the caller's own name, never anyone else's.
+- **`person.name.set`** changes the caller's own name, never anyone else's. **`person.fluency.set`** sets [how technical Dipper's words are](chat.md#how-technical-it-talks) with them.
 - **`session.list`** and **`session.revoke`** show and end sign-ins, in a browser or the CLI, with the device, when it signed in, and when it was last used. It never shows a session's token.
 - **`connected_app.list`** and **`connected_app.revoke`** show and end the apps a person lets act as them, such as Claude, with the app's name and website, what it may do, and when it last renewed its access. Disconnecting ends the app's approval, its refresh tokens, and its live access tokens at once, so it has to ask again. One app is one connection for each person, however many times they added it.
 - **`token.*`** makes, lists, and revokes API tokens.

@@ -104,6 +104,8 @@ function apiFor(session: Session, tokens: TokenInfo[] = TOKENS, more: Partial<Ap
   return sampleApi({
     session: async () => Promise.resolve(session),
     updateName: async () => Promise.resolve(),
+    fluency: async () => Promise.resolve(session.role === "developer" ? "engineer" : "plain"),
+    setFluency: async () => Promise.resolve(),
     listTokens: async (everyone) =>
       Promise.resolve(
         everyone ? [...tokens, { ...SCRIPT, id: "t9", owner: "maya@acme.com" }] : tokens,
@@ -205,6 +207,14 @@ export const ProfileLong: Story = {
 export const ProfileEditingName: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(await within(canvasElement).findByRole("button", { name: "Edit name" }));
+  },
+};
+
+/** One step more technical than an editor starts at, picked with the keyboard. */
+export const ProfileMoreTechnical: Story = {
+  play: async ({ canvasElement }) => {
+    (await within(canvasElement).findByRole("slider")).focus();
+    await userEvent.keyboard("{ArrowRight}");
   },
 };
 

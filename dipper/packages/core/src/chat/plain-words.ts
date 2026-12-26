@@ -9,6 +9,8 @@ interface PlainWord {
   readonly say: string;
   /** What it means for the person, in a short sentence. */
   readonly means: string;
+  /** Set for a word someone good with data uses as it is, even when they are not technical. */
+  readonly dataWord?: true;
 }
 
 const PLAIN_WORDS: readonly PlainWord[] = [
@@ -66,11 +68,13 @@ const PLAIN_WORDS: readonly PlainWord[] = [
     word: "metric",
     say: "metric",
     means: "A number with one agreed definition, such as net revenue.",
+    dataWord: true,
   },
   {
     word: "dimension",
     say: "a way to split or filter",
     means: "What a metric is broken down or filtered by, such as channel or order date.",
+    dataWord: true,
   },
   {
     word: "draft",
@@ -89,9 +93,14 @@ const PLAIN_WORDS: readonly PlainWord[] = [
   },
 ];
 
-/** The list as lines for the agent's prompt: the word, what to say, and what it means. */
-export function plainWordLines(): string {
-  return PLAIN_WORDS.map(({ word, say, means }) =>
-    word === say ? `- ${word}: ${means}` : `- ${word}: say "${say}". ${means}`,
-  ).join("\n");
+/**
+ * The list as lines for the agent's prompt: the word, what to say, and what it means. Someone good
+ * with data needs none for the words they use themselves.
+ */
+export function plainWordLines(goodWithData: boolean): string {
+  return PLAIN_WORDS.filter(({ dataWord }) => !(goodWithData && dataWord === true))
+    .map(({ word, say, means }) =>
+      word === say ? `- ${word}: ${means}` : `- ${word}: say "${say}". ${means}`,
+    )
+    .join("\n");
 }

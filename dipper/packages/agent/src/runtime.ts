@@ -1,5 +1,5 @@
 // What the dipper extension's tools, sections, and hooks need from the open agent.
-import type { Asked, Context, Envelope, FeedbackStore } from "@dipper/core";
+import type { Asked, Context, Envelope, FeedbackStore, Fluency } from "@dipper/core";
 import { BACKGROUND_CONTEXT, type Context as PiContext } from "@earendil-works/chord/context";
 import type { ConversationId, DocumentReader, Harness } from "@earendil-works/pi-durable";
 import type { TextContent } from "@earendil-works/pi-ai";
@@ -35,6 +35,8 @@ export interface PromptContent {
   readonly skills: () => Promise<string | undefined>;
   /** The workspace's MCP servers. */
   readonly mcpServers: () => Promise<string | undefined>;
+  /** How technical the words are with the person (sections/fluency.ts). */
+  readonly fluency: () => Promise<Fluency>;
 }
 
 /** Only these fields can change between looking up the owner and running a command. */
