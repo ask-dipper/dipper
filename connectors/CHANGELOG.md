@@ -39,6 +39,7 @@ first whether an upgrade needs any step.
 
 - Squarespace history loads finish several times sooner: one run now takes 90 days
   instead of 7. An unscheduled load can also catch up after 90 days instead of 7.
+  Upgrade step: none.
 
 ## 10.0.0
 
