@@ -106,10 +106,9 @@ function weekendPorts(
     histories: {
       get: unused,
       cancel: unused,
-      read: async (load) =>
+      read: unused,
+      plan: async () =>
         Promise.resolve({
-          load,
-          historyLoads: [],
           days: {
             first: from,
             last: to,

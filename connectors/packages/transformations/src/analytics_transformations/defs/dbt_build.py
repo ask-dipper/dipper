@@ -16,7 +16,7 @@ One dbt build covers enabled staging, client marts and their tests in the
 environment's namespace (ADR 0037, ADR 0044). The sensor builds only affected
 tables and tests after the first build of the day (ADR 0079, 0086, 0093).
 On Snowflake, matching project files and live marks can let a sensor run
-finish without starting dbt (ADR 0114). The step lists unloaded toolkit
+finish without starting dbt (ADR 0117). The step lists unloaded toolkit
 staging in ``skipped_raw_tables`` and ``skipped_models``; a client model that
 needs it still fails. The project comes from the image or a mounted client
 repository. A ``ref`` pins the project and client.yaml to one commit.

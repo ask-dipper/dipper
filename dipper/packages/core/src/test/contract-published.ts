@@ -1,6 +1,7 @@
 // The parts of a Dipper Connectors contract.json that contract.ts and contract-reports.ts compare with the
 // names in Dipper's own code.
 import Type, { type Static } from "typebox";
+import { RESTART_LOCATION } from "../toolkit/connector-jobs.ts";
 
 /** A job's settings, by the step that takes them. */
 export const Settings = Type.Record(
@@ -17,6 +18,13 @@ const Items = Type.Record(Type.String(), Labels);
 
 /** The parts that publish the names Dipper uses itself. */
 export const Published = Type.Object({
+  // Older code servers reload in place. A new server opts in through its live metadata.
+  code_location_reload: Type.Optional(
+    Type.Object({
+      key: Type.Literal(RESTART_LOCATION.key),
+      value: Type.Literal(RESTART_LOCATION.value),
+    }),
+  ),
   coverage: Type.Object({
     schema: Type.String(),
     relation: Type.String(),

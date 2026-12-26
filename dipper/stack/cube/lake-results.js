@@ -3,9 +3,49 @@
 // catalog what changed since the last one, so a kept answer is never older than the question. That
 // reads the catalog alone, never the lake's files. DuckDB has no result cache of its own.
 
-// About 100 MB of rows, dropping those unused for longest.
-const MOST_CELLS = 2_000_000;
-const MOST_CELLS_IN_ONE = 200_000;
+const { clearTimeout, setTimeout } = require("node:timers");
+
+// Budget for the whole cache, including SQL and parameters even on an empty result.
+const CACHE_BYTES = 32 * 1024 * 1024;
+const RESULT_BYTES = 4 * 1024 * 1024;
+const IDLE_MS = 10 * 60_000;
+// If the last seen snapshot falls outside this window, catchUp discards the old answers.
+const SNAPSHOT_WINDOW = 256;
+
+// Estimate retained bytes without making another copy of the rows. Allow two bytes per
+// character and overhead for the entry, rows and scalar cells. Leave nested values uncached.
+function cellBytes(value) {
+  if (typeof value === "string") {
+    return 2 * value.length;
+  }
+  if (value === null || typeof value !== "object") {
+    return 0;
+  }
+  // DuckDB wraps timestamps and decimals in objects with numeric fields.
+  if (Array.isArray(value) || ArrayBuffer.isView(value)) {
+    return Infinity;
+  }
+  const fields = Object.values(value);
+  return fields.every((field) => typeof field === "bigint" || typeof field === "number")
+    ? 48 * (1 + fields.length)
+    : Infinity;
+}
+
+function resultBytes(key, rows) {
+  let bytes = 512 + 2 * key.length;
+  const columns = Object.keys(rows[0] ?? {});
+  for (const row of rows) {
+    bytes += 64 + 48 * columns.length;
+    for (const column of columns) {
+      bytes += cellBytes(row[column]);
+    }
+    if (bytes > RESULT_BYTES) {
+      break;
+    }
+  }
+  return bytes;
+}
+
 // Parsing takes longer the more SQL there is, and a geography lookup can hold megabytes of it.
 const LONGEST_SQL = 200_000;
 
@@ -69,12 +109,14 @@ class LakeResults {
   constructor(ask, catalog) {
     this.ask = ask;
     this.catalog = catalog;
-    this.functions = new Map();
     this.forget();
   }
 
   /** A query's rows: those it last returned, or `read`'s when anything it reads has changed. */
   async answer(sql, values, read) {
+    if (sql.length > LONGEST_SQL) {
+      return read();
+    }
     try {
       await this.catchUp();
     } catch {
@@ -98,9 +140,11 @@ class LakeResults {
       return undefined;
     });
     const rows = await read();
-    const cells = 1 + rows.length * Object.keys(rows[0] ?? {}).length;
-    if (relations !== undefined && cells <= MOST_CELLS_IN_ONE && changed === this.changed) {
-      this.keep(key, { rows, relations, snapshot: snapshot.id, cells });
+    if (relations !== undefined && changed === this.changed) {
+      const bytes = resultBytes(key, rows);
+      if (bytes <= RESULT_BYTES) {
+        this.keep(key, { rows, relations, snapshot: snapshot.id, bytes });
+      }
     }
     return rows;
   }
@@ -108,9 +152,11 @@ class LakeResults {
   keep(key, result) {
     this.drop(key);
     this.kept.set(key, result);
-    this.cells += result.cells;
+    this.bytes += result.bytes;
+    this.idle ??= setTimeout(() => this.forget(), IDLE_MS).unref();
+    this.idle.refresh();
     for (const oldest of this.kept.keys()) {
-      if (this.cells <= MOST_CELLS) {
+      if (this.bytes <= CACHE_BYTES) {
         break;
       }
       this.drop(oldest);
@@ -118,13 +164,16 @@ class LakeResults {
   }
 
   drop(key) {
-    this.cells -= this.kept.get(key)?.cells ?? 0;
+    this.bytes -= this.kept.get(key)?.bytes ?? 0;
     this.kept.delete(key);
   }
 
   forget() {
+    clearTimeout(this.idle);
+    this.idle = undefined;
+    this.functions = new Map();
     this.kept = new Map();
-    this.cells = 0;
+    this.bytes = 0;
     /** The snapshot each table or view last changed in, by its id in the catalog. */
     this.changed = new Map();
     this.relations = undefined;
@@ -160,9 +209,9 @@ class LakeResults {
       `SELECT snapshot_id::DOUBLE, snapshot_time::VARCHAR, coalesce(changes_made, '')
        FROM ${this.catalog}.ducklake_snapshot
        LEFT JOIN ${this.catalog}.ducklake_snapshot_changes USING (snapshot_id)
-       WHERE snapshot_id >= ${from} ORDER BY snapshot_id`,
+       WHERE snapshot_id >= ${from} ORDER BY snapshot_id DESC LIMIT ${SNAPSHOT_WINDOW}`,
     );
-    return rows.map(([id, time, changes]) => ({ id, time, changes: changesIn(changes) }));
+    return rows.reverse().map(([id, time, changes]) => ({ id, time, changes: changesIn(changes) }));
   }
 
   note(made, snapshot) {
@@ -322,6 +371,7 @@ const lakeDriverOn = (Driver, catalog) =>
 
     async release() {
       this.#looking = undefined;
+      this.#results?.forget();
       this.#results = undefined;
       await super.release();
     }

@@ -23,6 +23,9 @@ the example. The `development` target reads the ignored
 `deploy/compose/.env.development` and stops if it is missing. Set
 `ANALYTICS_ENV_FILE` to choose another file for `local` or `development`.
 CI rejects overrides pointing anywhere except its checked-in fixture.
+The raw upgrade sensor stays registered in CI and skips each tick. The
+fixture has no writable warehouse, so starting upgrade runs would only
+consume containers and retries.
 
 ### Keep the environment file private
 
@@ -68,6 +71,12 @@ configuration rendering before services change. Source-specific required values
 and activation checks stay in the owning package. Settings are not credentials:
 keep credential contents in mounted files, not environment values, because
 Dagster stores the generated context as location metadata.
+
+The `serve-location` command runs one Python process for ingestion and one
+for transformations. After a settings edit, [restart the affected code
+server](../dagster/README.md#reloading-a-code-location) through Dagster.
+Each container replaces its own server on a clean shutdown. Jobs run
+separately and keep their normal entrypoint.
 
 Use `scripts/platform`, including its `compose` command, rather than invoking
 Docker Compose directly. The raw YAML intentionally has no run-container context.
@@ -215,12 +224,16 @@ full check: a manual GitHub run with scope `all`, or `dbt_tests: all`.
 
 Mixed changes take the union of required lanes; renames consider both paths.
 
-Dagster code-location and daemon checks run every 60 seconds after each check
-finishes, with three consecutive failures marking a service unhealthy. These
-CLI checks load Python packages and can consume a full CPU thread for several
-seconds even on an idle stack. Readiness and liveness tests, timeouts, and
-startup grace periods are unchanged. Failure detection takes roughly three to
-four minutes, including check time and timeouts.
+After startup, the code locations and daemon are checked every 60 seconds.
+Three consecutive failures mark a service unhealthy. The code locations answer
+the standard gRPC health request for `DagsterApi`. Only `SERVING` passes.
+Using gRPC directly avoids loading another copy of Dagster at each check.
+The daemon still uses Dagster's liveness check for required heartbeats.
+Postgres and the webserver are checked every 30 seconds.
+
+Postgres keeps up to 64 MiB of database pages in shared buffers per stack.
+Large catalogs may read more pages from the filesystem. DuckLake keeps its
+larger lock table for expiring snapshots.
 
 On a fresh Postgres volume the first code server initializes Dagster's run
 storage. Compose waits for the transformations server to become healthy before
@@ -228,12 +241,12 @@ starting ingestion so the two cannot create the same tables concurrently.
 A standalone `dbt` command still needs no ingestion service or source keys.
 Starting just the ingestion service through Compose also starts transformations.
 
-During startup, health checks probe every second except CI's Dagster
-code-location and daemon probes, which run every ten seconds. Those expensive
-Python probes compete with startup for CPU; CI accepts a longer readiness wait
-rather than repeating them every second. All probes return to their steady-state intervals after
-startup, 30 or 60 seconds, because each one starts a process. Docker Engine 25 or newer is required for `start_interval`. Serialized
-pipeline writes are unchanged.
+During startup, checks run every second except CI's code-location and daemon
+probes, which run every two seconds. After the first pass they run every 30
+or 60 seconds, since each check starts a process. Docker Engine 25 or newer
+is required for `start_interval`. The Postgres check uses TCP so the temporary
+socket-only server cannot signal readiness during database initialization.
+Pipeline writes stay serialized.
 Local commands build by default.
 Only use `--no-build` after building the current checkout; local tags do not prove
 freshness. The package command requires selected prebuilt images and disables pulls.
@@ -507,9 +520,9 @@ service's environment and mounts ([one configuration path](#one-configuration-pa
 | --- | --- | --- |
 | `permissions` | None | Every named volume, to give UID 10001 ownership once |
 | `postgres` | `POSTGRES_PASSWORD` from `DAGSTER_POSTGRES_PASSWORD` | `postgres` volume. DuckLake adds the catalog and reader password files and `ducklake-catalog.sql` |
-| `ingestion` | `ANALYTICS_ENVIRONMENT`, `DAGSTER_POSTGRES_PASSWORD`, `DAGSTER_CURRENT_IMAGE`. Local adds `SLACK_WEBHOOK_PATH` and `LOAD__WORKERS=1`; local and development add `ANALYTICS_CLIENT_REPO` and `ANALYTICS_CLIENT_PIPES_FOLDER` | `client.yaml`; `ingestion-state` and `artifacts` volumes. Local also mounts `working` so `source_drop` can remove staging. Local and development add the optional source decryption key at `/run/secrets/source-settings-key`, the settings folder at `/run/secrets/sources`, the webhook file at `/run/secrets/slack_webhook` and the client repository at `/opt/client/repo`, read-only. DuckLake adds `LOAD__WORKERS=1`, the `DUCKLAKE_*` settings, the catalog password file and the `lake` and `working` volumes |
-| `transformations` | As `ingestion`, without the local additions. Local adds `DBT_RAW_ROOT`; local and development add `ANALYTICS_CLIENT_REPO`, `ANALYTICS_CLIENT_DBT_FOLDER` and `ANALYTICS_CLIENT_PIPES_FOLDER` | `client.yaml`; `artifacts`, `working` and `docs` volumes. Local adds `ingestion-state`, read-only. Local and development add the client repository at `/opt/client/repo`, read-only. DuckLake adds the same lake settings and mounts as `ingestion` |
-| `webserver`, `daemon` | The shared Dagster values, and `ANALYTICS_NETWORK` | Docker socket; `artifacts` volume |
+| `ingestion` | `ANALYTICS_ENVIRONMENT`, `DAGSTER_POSTGRES_PASSWORD`, `DAGSTER_CURRENT_IMAGE`, `DATA_WRITER__BUFFER_MAX_ITEMS=500`. Local adds `SLACK_WEBHOOK_PATH` and `LOAD__WORKERS=1`; local and development add `ANALYTICS_CLIENT_REPO` and `ANALYTICS_CLIENT_PIPES_FOLDER` | `client.yaml`; `ingestion-state` and `artifacts` volumes. Local also mounts `working` so `source_drop` can remove staging. Local and development add the optional source decryption key at `/run/secrets/source-settings-key`, the settings folder at `/run/secrets/sources`, the webhook file at `/run/secrets/slack_webhook` and the client repository at `/opt/client/repo`, read-only. DuckLake adds `LOAD__WORKERS=1`, the `DUCKLAKE_*` settings, the catalog password file and the `lake` and `working` volumes |
+| `transformations` | As `ingestion`, without the writer buffer setting or local additions. Local adds `DBT_RAW_ROOT`; local and development add `ANALYTICS_CLIENT_REPO`, `ANALYTICS_CLIENT_DBT_FOLDER` and `ANALYTICS_CLIENT_PIPES_FOLDER` | `client.yaml`; `artifacts`, `working` and `docs` volumes. Local adds `ingestion-state`, read-only. Local and development add the client repository at `/opt/client/repo`, read-only. DuckLake adds the same lake settings and mounts as `ingestion` |
+| `webserver`, `daemon` | The shared Dagster values and `ANALYTICS_NETWORK`. The daemon also gets `DAGSTER_EVENT_LOG_CONSUMER_DAEMON_INTERVAL_SECONDS=15` | Docker socket; `artifacts` volume |
 | `docs` | `DOCS_SITE_ADDRESS`, `DOCS_PASSWORD_HASH` | `Caddyfile`; `docs` volume, read-only; `docs-state` volume |
 
 ### Read with defaults
@@ -620,13 +633,19 @@ Releases before this kept stopped run containers; remove them with
 `docker container prune --filter label=analytics/project=<project>`, which
 leaves running containers, services and volumes alone.
 
-Each run container has 2 GB of memory. Local and DuckLake ingestion set
+Each run container has 2 GiB of memory. During extraction and normalization,
+dlt flushes each table's buffer at 500 items instead of 5,000. A page that
+arrives as a single list can exceed that threshold. This changes neither
+the requested date window nor the number of runs. Local and DuckLake ingestion set
 `LOAD__WORKERS=1`, so dlt loads one job at a time; its default of 20 parallel
 jobs runs out of memory. On DuckDB that happens on a 12-hour window. On
 DuckLake, each job's connection attaches the lake and holds its catalog, some
 200 MB per connection on a lake with a few months of hourly loads. DuckDB and DuckLake loads run one DuckDB thread per
 CPU of the run container (DuckDB otherwise counts the host's), keep no
 insertion order, and spill to `duckdb.tmp` in the source's ingestion state.
+DuckDB's buffer manager gets 768 MiB, leaving room for Dagster, dlt, the
+catalog and allocations outside the buffer manager. Large sorts can take
+longer and need more temporary disk space.
 dlt's merge removes duplicate keys with a window query that cannot spill, so a
 table with millions of wide rows in one window also declares its rows
 deduplicated. A failed run leaves its load package, and the next run loads it

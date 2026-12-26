@@ -10,6 +10,14 @@ import { NODE } from "./test/node.ts";
 import { tempFolder } from "./test/temp-folder.ts";
 
 const root = resolve(import.meta.dirname, "..");
+const cubeDefaults = {
+  CUBEJS_CACHE_AND_QUEUE_DRIVER: "memory",
+  CUBEJS_COMPILER_CACHE_SIZE: "8",
+  CUBEJS_TRANSPILATION_WORKER_THREADS_COUNT: "1",
+  MALLOC_ARENA_MAX: "2",
+  MALLOC_TRIM_THRESHOLD_: "131072",
+  CUBEJS_REFRESH_KEY_LOCAL_TIME: "true",
+};
 const Preview = Type.Object({
   services: Type.Object({
     cube: Type.Object({ environment: Type.Record(Type.String(), Type.String()) }),
@@ -53,7 +61,7 @@ async function cubeSettings(lines: readonly string[]) {
   const result = execFileSync(join(root, "stack/client.sh"), [join(root, "stack/up.sh")], {
     cwd: root,
     env: {
-      PATH: [home, "/usr/bin", "/bin", resolve(NODE, "..")].join(":"),
+      PATH: [home, resolve(NODE, ".."), "/usr/bin", "/bin"].join(":"),
       HOME: home,
       REAL_DOCKER: docker,
       DOCKER_CONFIG: join(homedir(), ".docker"),
@@ -86,8 +94,7 @@ it("gives Cube only the client's DuckLake reader, signing and readiness settings
     `DIPPER_READY_QUERY='${query}'`,
   ]);
   expect(settings).toEqual({
-    CUBEJS_CACHE_AND_QUEUE_DRIVER: "memory",
-    CUBEJS_REFRESH_KEY_LOCAL_TIME: "true",
+    ...cubeDefaults,
     CUBEJS_API_SECRET: "signing",
     CUBEJS_DB_TYPE: "duckdb",
     CUBEJS_DB_DUCKDB_EXTENSIONS: "ducklake,postgres",
@@ -109,8 +116,7 @@ it("keeps Snowflake's signing key with Cube and the web app's credentials out", 
     "SNOWFLAKE_PRIVATE_KEY_BASE64=Zml4dHVyZQ==",
   ]);
   expect(settings).toEqual({
-    CUBEJS_CACHE_AND_QUEUE_DRIVER: "memory",
-    CUBEJS_REFRESH_KEY_LOCAL_TIME: "true",
+    ...cubeDefaults,
     CUBEJS_API_SECRET: "signing",
     CUBEJS_DB_TYPE: "snowflake",
     CUBEJS_DB_SNOWFLAKE_WAREHOUSE: "reporting",
@@ -130,8 +136,7 @@ it("gives Cube only MotherDuck's reader, and no login of a lake left behind", as
     "CUBEJS_DB_DUCKDB_MOTHERDUCK_TOKEN=made-up-reader",
   ]);
   expect(settings).toEqual({
-    CUBEJS_CACHE_AND_QUEUE_DRIVER: "memory",
-    CUBEJS_REFRESH_KEY_LOCAL_TIME: "true",
+    ...cubeDefaults,
     CUBEJS_API_SECRET: "signing",
     CUBEJS_DB_TYPE: "duckdb",
     CUBEJS_DB_DUCKDB_EXTENSIONS: "motherduck",

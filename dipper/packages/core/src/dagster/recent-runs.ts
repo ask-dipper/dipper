@@ -17,24 +17,14 @@ export const RECENT = 20;
 
 const keyOf = ({ job, schedule }: Runner): string => JSON.stringify([job, schedule]);
 
-/** The newest runs of every job, newest first. */
-export const newestRuns = async (
-  ask: Ask,
-  signal: AbortSignal | undefined,
-): Promise<Static<typeof ListedRun>[]> =>
-  windowRuns(
-    ask,
-    { filter: {}, limit: NEWEST },
-    (typename) => `Dagster couldn't list its runs (${typename}).`,
-    signal,
-  );
+type ByRunner = ReadonlyMap<string, Static<typeof Run>[]>;
 
 /** What the last list of a Dagster's loads found, to spare the next one the same lookups. */
 export interface RunMemory {
   /** The newest run of all, when it was read. */
   newest?: string | undefined;
   /** The runs of each job and schedule whose newest runs had all ended, by keyOf. */
-  ended: ReadonlyMap<string, Static<typeof Run>[]>;
+  ended: ByRunner;
 }
 
 const memories = new Map<string, RunMemory>();
@@ -46,17 +36,24 @@ export function runMemoryOf(url: string): RunMemory {
   return memory;
 }
 
-/** The runs in `newest` by the job, and by the schedule, that started each. */
+/** Keep just the fields used by recentOf. A long backfill can occupy the entire window. */
 function byRunner(newest: readonly Static<typeof ListedRun>[]) {
   const known = new Map<string, Static<typeof Run>[]>();
-  for (const run of newest) {
-    const schedule = tagValue(run.tags, SCHEDULE_TAG);
-    const runners = [
-      { job: run.jobName },
-      ...(schedule === undefined ? [] : [{ job: run.jobName, schedule }]),
-    ];
-    for (const key of runners.map(keyOf)) {
-      known.set(key, [...(known.get(key) ?? []), run]);
+  const add = (runner: Runner, run: Static<typeof Run>) => {
+    const key = keyOf(runner);
+    const runs = known.get(key);
+    if (runs === undefined) {
+      known.set(key, [run]);
+    } else if (runs.length < RECENT) {
+      runs.push(run);
+    }
+  };
+  for (const { jobName: job, tags, runId, status, startTime = null, endTime = null } of newest) {
+    const run = { runId, status, startTime, endTime };
+    add({ job }, run);
+    const schedule = tagValue(tags, SCHEDULE_TAG);
+    if (schedule !== undefined) {
+      add({ job, schedule }, run);
     }
   }
   return known;
@@ -65,33 +62,62 @@ function byRunner(newest: readonly Static<typeof ListedRun>[]) {
 const allEnded = (runs: readonly Static<typeof Run>[]): boolean =>
   runs.every(({ endTime }) => typeof endTime === "number");
 
+interface Latest {
+  readonly id: string | undefined;
+  readonly known: ByRunner;
+}
+
 /**
- * The newest runs of each of `runners`: from `newest` where it has any, and asked for otherwise.
- * When `newest` still holds the run that was newest last time, it holds every run since. So a job
- * with none in it has had none since, and what `memory` has of it still stands.
+ * If no run has started since the last list, every finished run still stands. Otherwise
+ * read the full window. Only reuse older results when the window covers every new run.
  */
+export async function newestRuns(
+  ask: Ask,
+  { newest, ended }: RunMemory,
+  signal: AbortSignal | undefined,
+): Promise<Latest> {
+  const read = async (limit: number) =>
+    windowRuns(
+      ask,
+      { filter: {}, limit },
+      (typename) => `Dagster couldn't list its runs (${typename}).`,
+      signal,
+    );
+  if (newest !== undefined && (await read(1))[0]?.runId === newest) {
+    return { id: newest, known: ended };
+  }
+  const window = await read(NEWEST);
+  const known = byRunner(window);
+  const stands = window.some(({ runId }) => runId === newest);
+  return { id: window[0]?.runId, known: stands ? new Map([...ended, ...known]) : known };
+}
+
+/** Look up only the jobs and schedules missing from the window or still in flight last time. */
 export async function recentRuns(
   ask: Ask,
   runners: readonly Runner[],
-  { newest, memory }: { newest: readonly Static<typeof ListedRun>[]; memory: RunMemory },
+  { newest, memory }: { newest: Latest; memory: RunMemory },
   signal: AbortSignal | undefined,
 ): Promise<(runner: Runner) => Static<typeof Run>[]> {
-  const stands = newest.some(({ runId }) => runId === memory.newest);
-  const known = new Map([...(stands ? memory.ended : []), ...byRunner(newest)]);
-  const missing = runners.filter((runner) => !known.has(keyOf(runner)));
-  const filters = new Map(
-    missing.map((runner) => [
-      keyOf(runner),
-      runner.schedule === undefined
-        ? { pipelineName: runner.job }
-        : taggedRuns(runner.job, SCHEDULE_TAG, runner.schedule),
-    ]),
-  );
-  const asked = await runsOfEach(ask, filters, RECENT, signal);
-  const found = new Map(
-    [...known, ...asked].map(([key, runs]) => [key, runs.slice(0, RECENT)] as const),
-  );
-  memory.newest = newest[0]?.runId;
+  const found = new Map<string, Static<typeof Run>[]>();
+  const filters = new Map<string, unknown>();
+  for (const runner of runners) {
+    const key = keyOf(runner);
+    const runs = newest.known.get(key);
+    if (runs !== undefined) {
+      found.set(key, runs);
+    } else {
+      const { job, schedule } = runner;
+      filters.set(
+        key,
+        schedule === undefined ? { pipelineName: job } : taggedRuns(job, SCHEDULE_TAG, schedule),
+      );
+    }
+  }
+  for (const [key, runs] of await runsOfEach(ask, filters, RECENT, signal)) {
+    found.set(key, runs);
+  }
+  memory.newest = newest.id;
   memory.ended = new Map([...found].filter(([, runs]) => allEnded(runs)));
   return (runner) => found.get(keyOf(runner)) ?? [];
 }

@@ -19,6 +19,7 @@ export const tagList = (tags: Readonly<Record<string, string>>): Static<typeof T
 export const LocationResult = Nullable(
   Type.Object({
     __typename: Type.String(),
+    className: Nullable(Type.String()),
     message: Type.Optional(Type.String()),
     causes: Type.Optional(Type.Array(Type.Object({ message: Type.String() }))),
   }),

@@ -2,13 +2,27 @@
 set -eu
 
 case "${1:-}" in
-    dagster|dagster-webserver|dagster-daemon)
+    dagster|dagster-webserver|dagster-daemon|serve-location)
         case "${ANALYTICS_ENVIRONMENT:-}" in
             local|ci|development|production) ;;
             *) echo 'Select an explicit ANALYTICS_ENVIRONMENT' >&2; exit 2 ;;
         esac
         ;;
 esac
+
+if [ "${1:-}" = serve-location ]; then
+    # A GraphQL shutdown exits cleanly. Replace that process only. A crash
+    # still exits the container under Compose's bounded restart policy.
+    # A bad definition must leave the RPC server up for the recovery restart.
+    while :; do
+        # A background command inherits ignored INT, and Dagster makes TERM
+        # use the INT handler. Restore INT so the forwarded Docker stop works.
+        env --default-signal=INT dagster api grpc --lazy-load-user-code -h 0.0.0.0 -p 4000 -m "$2" &
+        server=$!
+        trap 'kill -TERM "$server" 2>/dev/null || :; wait "$server" || :; exit 0' TERM INT
+        wait "$server"
+    done
+fi
 
 if [ "${1:-}" = dagster ] && [ "${2:-}" = api ]; then
     run_dir=$(mktemp -d /tmp/analytics-run-XXXXXX)

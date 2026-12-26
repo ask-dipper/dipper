@@ -315,7 +315,7 @@ const DescribeInput = Type.Object(
     type: Type.Optional(
       Type.String({
         description:
-          "For app.edit component.add or component.update, list this component type's fields, such as table.",
+          "For app.edit component.add or component.update, list this component type's fields, such as table, each with its type and purpose.",
       }),
     ),
     field: Type.Optional(
@@ -486,9 +486,14 @@ async function describeSingle(
   if (command === undefined) {
     throw new CommandError("not_found", `There is no command named ${name} that you can run.`);
   }
+  // A lookup of a component's fields comes after the command's own, so it doesn't repeat that.
   const details =
     type !== undefined || field !== undefined
-      ? { ...metadata(command), component: componentHelp(name, op, type, field) }
+      ? {
+          ...metadata(command),
+          description: commandSummary(command),
+          component: componentHelp(name, op, type, field),
+        }
       : { ...metadata(command), input: shortInput(all, command, op) };
   return withGuides(details, await agentGuidesFor(context));
 }
@@ -498,7 +503,7 @@ export function catalogCommands(all: () => readonly Command[]): Command[] {
   const describe = defineCommand({
     name: "command.describe",
     description:
-      "Describes one command (with name) or several commands in one call (with names): what each does, when to use it over a command like it, whether it reads or writes, the lowest role that may run it, the JSON Schema 2020-12 of its input and related agent guides to read with guide.get. A command whose input is a list of ops, such as app.edit, lists its ops by name with a line each: give op for one op's fields. For app.edit component.add or component.update, give type to list its fields and field for one setting's schema instead of the whole input.",
+      "Describes one command (with name) or several commands in one call (with names): what each does, when to use it over a command like it, whether it reads or writes, the lowest role that may run it, the JSON Schema 2020-12 of its input and related agent guides to read with guide.get. A command whose input is a list of ops, such as app.edit, lists its ops by name with a line each: give op for one op's fields. For app.edit component.add or component.update, give type to list its fields, each with its type and purpose, and add field for one setting's whole schema, instead of the whole input.",
     input: DescribeInput,
     output: Type.Union([CommandDetails, BatchDetails]),
     effects: "read",

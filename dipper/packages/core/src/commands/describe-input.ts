@@ -4,12 +4,12 @@
 // there. Only what is shown changes: the command still checks its input against its whole schema.
 import { firstSentence } from "../listed.ts";
 import Value from "typebox/value";
-import type { TSchema } from "typebox";
 import { Component, KINDS } from "@dipper/contracts";
 import { draft2020 } from "./json-schema.ts";
 import { CommandError } from "../errors.ts";
 import { SAME_AS } from "../strict.ts";
 import { isRecord } from "../json.ts";
+import { requiredNames, typeText } from "./schema-type.ts";
 
 type Schema = Record<string, unknown>;
 
@@ -105,16 +105,47 @@ export function opsShown(name: string, input: Schema, op: string | undefined): S
   return withItems(input, found, schema, ops["description"]);
 }
 
-function componentFields(type: string): Map<string, TSchema> {
+/** The component type's schema, with the list of known types on a miss. */
+function componentSchema(type: string | undefined) {
   const variant = Component.anyOf.find((each) => Value.Check(each.properties.type, type));
-  return new Map(Object.entries<TSchema>(variant?.properties ?? {}));
+  if (type === undefined || !Object.hasOwn(KINDS, type) || variant === undefined) {
+    throw new CommandError(
+      "invalid_input",
+      `Choose a component type: ${Object.keys(KINDS).join(", ")}.`,
+    );
+  }
+  return { type, whole: draft2020(variant) };
 }
+
+/** What a field is for: the first sentence about it, or about each item of its list. */
+function purpose({ description, items }: Schema): string | undefined {
+  if (typeof description === "string") {
+    return firstSentence(description);
+  }
+  return isRecord(items) ? purpose(items) : undefined;
+}
+
+/** One field in brief: its type and purpose, or the pattern it follows when nothing describes it. */
+function fieldInBrief(name: string, schema: Schema, required: boolean): Schema {
+  const about = purpose(schema);
+  const { pattern } = schema;
+  return {
+    name,
+    type: typeText(schema),
+    ...(required ? { required } : {}),
+    ...(about === undefined ? {} : { about }),
+    ...(about === undefined && pattern !== undefined ? { pattern } : {}),
+  };
+}
+
+const ONE_FIELD =
+  "Each field in brief. Add field to this lookup for one field's limits and whole schema.";
 
 /** Focused, read-only reference for a component op. */
 export function componentHelp(
   name: string,
   op: string | undefined,
-  type: string | undefined,
+  componentType: string | undefined,
   field: string | undefined,
 ): Schema {
   if (name !== "app.edit" || (op !== "component.add" && op !== "component.update")) {
@@ -123,16 +154,19 @@ export function componentHelp(
       "Use type and field with app.edit and op component.add or component.update.",
     );
   }
-  if (type === undefined || !Object.hasOwn(KINDS, type)) {
-    throw new CommandError(
-      "invalid_input",
-      `Choose a component type: ${Object.keys(KINDS).join(", ")}.`,
-    );
-  }
-  const fields = componentFields(type);
+  const { type, whole } = componentSchema(componentType);
+  const { properties } = whole;
+  const fields = new Map(
+    Object.entries(isRecord(properties) ? properties : {}).filter(
+      (entry): entry is [string, Schema] => isRecord(entry[1]),
+    ),
+  );
   const location = op === "component.update" ? "set" : "component";
   if (field === undefined) {
-    return { type, location, fields: [...fields.keys()] };
+    // An update takes any one field, so none is required there.
+    const required = location === "set" ? new Set() : requiredNames(whole);
+    const each = [...fields].map(([key, schema]) => fieldInBrief(key, schema, required.has(key)));
+    return { type, location, about: ONE_FIELD, fields: each };
   }
   const schema = fields.get(field);
   if (schema === undefined) {
@@ -141,7 +175,7 @@ export function componentHelp(
       `${type} has no field ${field}. Its fields: ${[...fields.keys()].join(", ")}.`,
     );
   }
-  return { type, location, field, schema: draft2020(schema) };
+  return { type, location, field, schema };
 }
 
 /** The fields of a schema that another command's input lacks. */

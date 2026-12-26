@@ -25,9 +25,16 @@ instance. Every process that opens the instance reads it, so the code
 locations have it and the run launcher passes it to each run. Raising a limit
 requires a measured, reviewed change.
 
-The daemon looks at the queue every second (`dequeue_interval_seconds`), not
-Dagster's five, so a run a person starts waits about half a second for its
-place instead of about three. A look at an empty queue costs a few milliseconds.
+The daemon checks the queue every two seconds (`dequeue_interval_seconds`).
+Each pass reads running and queued runs from Postgres even when there is
+no work. This halves polling from the previous one-second interval. A new
+run waits about one second on average for the next check.
+
+Separately, Compose sets `DAGSTER_EVENT_LOG_CONSUMER_DAEMON_INTERVAL_SECONDS`
+to 15. This daemon reads completed runs and saves its position in Postgres
+even when it finds no runs. A crash can now wait up to 15 seconds for Dagster
+to notice it needs a retry. The jobs that retry and their limits stay the
+same ([ADR 0102](../../docs/adrs/0102-retry-a-run-only-where-its-job-opts-in.md)).
 
 The offline instance tests compare each concurrency limit with the tags in
 `analytics_client_config.run_tags`. The control plane installs that package
@@ -79,11 +86,12 @@ The source itself takes a window and tables and holds no Dagster lock; an
 independent caller must serialize its own writes
 ([ADR 0058](../../docs/adrs/0058-sources-are-orchestrator-agnostic.md)).
 
-In the smoke checks, the webserver runs `smoke-dagster.py` against its own GraphQL API:
-it waits for both code locations to load, launches `scaffold_check` in each
+In the smoke checks, the webserver runs `smoke-dagster.py` against its own GraphQL API.
+It waits for both code locations to load, launches `scaffold_check` in each
 and `dbt_docs` in transformations, and checks that the docs site requires its
 password and serves the pages that job wrote. Artifacts and compute logs use
-the persistent artifacts volume.
+the persistent artifacts volume. In the CI fixture it also checks both
+locations' published metadata and replaces both servers before launching jobs.
 
 Every exact pin that more than one Python project declares, Dagster's
 included, must match; `scripts/check-versions.sh` verifies this before package
@@ -97,6 +105,35 @@ Before changing the dlt pin, verify its private package layout and rerun
 
 Before a Dagster upgrade that migrates metadata storage, back up the PostgreSQL
 volume and drain queued and running jobs.
+
+## Reloading a code location
+
+Each location runs a single Python server. Its entrypoint replaces it after
+a clean shutdown ([ADR 0114](../../docs/adrs/0114-restart-code-locations-to-read-new-definitions.md)).
+After changing the mounted `client.yaml` in place, a tool can use Dagster's
+private GraphQL API to have the affected location read it again.
+
+1. Read `workspaceOrError.locationEntries` and save the entry's `versionKey`.
+   Only proceed when its `displayMetadata` includes the key and value from
+   `contract.json` under `code_location_reload` (`analytics/reload` = `restart`).
+2. Call `shutdownRepositoryLocation(repositoryLocationName: …)` once.
+   The entrypoint starts a new server inside the same container. Dagster's
+   ordinary reload action can keep the original definitions.
+3. Wait for a different `versionKey` for that location and a
+   `RepositoryLocation` in `locationOrLoadError`. A connection error can be
+   temporary. Verify the jobs and schedules show the intended settings.
+4. If the definitions fail, restore the file and repeat the procedure. Find
+   the location in the workspace even when it has no working repository.
+   Serialize edits through recovery so two shutdown requests cannot overlap.
+
+An operator can also use `scripts/platform local compose restart ingestion`
+or `transformations` on a local stack. If an editor replaced the mounted file
+instead of writing it in place, recreate the affected container to refresh
+the bind mount. Running jobs keep their own containers. A new launch may
+have to wait for the replacement server. A schedule due during the gap
+can briefly show a failed tick. Dagster retries the same tick on the next
+scheduler pass, usually a minute later. Check that tick before starting a
+replacement by hand.
 
 ```sh
 ./scripts/platform local up

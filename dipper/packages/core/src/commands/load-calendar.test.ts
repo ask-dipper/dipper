@@ -170,6 +170,10 @@ it("masks credentials but preserves the exact audit setting on reload", async ()
       "ingestion",
       `${setting}: ${connection}`,
     ).locationOrLoadError;
+    const entry = { name: "ingestion", versionKey: "old", displayMetadata: [] };
+    fake.replies.push({
+      body: { data: { workspaceOrError: { locationEntries: [entry] } } },
+    });
     fake.replies.push({
       body: { data: { reloaded: { __typename: "WorkspaceLocationEntry", locationOrLoadError } } },
     });

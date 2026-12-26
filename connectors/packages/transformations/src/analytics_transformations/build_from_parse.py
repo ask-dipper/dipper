@@ -1,4 +1,4 @@
-"""One dbt build from a verified, uncompiled project (ADR 0114).
+"""One dbt build from a verified, uncompiled project (ADR 0117).
 
 Runs once in a fresh process. The parent has compared the whole project and
 its settings, and supplied its own copy of private build state. The shared

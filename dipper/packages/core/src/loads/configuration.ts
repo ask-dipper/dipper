@@ -1,7 +1,7 @@
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import type { LoadRunner, Reloaded } from "./runner.ts";
-import { changeRepoFile, type Edited } from "../model/change-repo.ts";
+import { withRepoChange, type ChangeFile, type Edited } from "../model/change-repo.ts";
 import { CLIENT_YAML } from "./client-yaml.ts";
 
 interface Recovery {
@@ -16,8 +16,8 @@ interface Recovery {
 type ConfigurationEdit = Edited<Recovery | undefined>;
 
 /**
- * Check prerequisites under the write lock, commit the edit and recover if Dagster refuses it. Once
- * committed, the edit is checked or put back even when the person leaves, so neither takes a signal.
+ * Hold the write lock through verification and recovery so another edit cannot
+ * start a second restart. Once committed, finish even if the person leaves.
  */
 export async function changeLoadConfiguration<T>(
   context: Context,
@@ -25,7 +25,35 @@ export async function changeLoadConfiguration<T>(
   observe: (runner: LoadRunner) => Promise<{ result: T } | { reason: string }>,
   refused: string,
 ): Promise<T | undefined> {
-  const recovery = await changeRepoFile(context, CLIENT_YAML, async (before) => {
+  return withRepoChange(context, async (change) => {
+    const recovery = await saveConfiguration(change, edit);
+    const runner = context.loads;
+    if (runner === undefined) {
+      return undefined;
+    }
+    const outcome = await observe(runner).catch((error: unknown) => {
+      if (error instanceof CommandError) {
+        return { reason: error.message };
+      }
+      throw error;
+    });
+    if ("result" in outcome) {
+      return outcome.result;
+    }
+    const failure = `${refused}. Dagster reported ${outcome.reason}`;
+    const recovered =
+      recovery === undefined
+        ? "Dipper left client.yaml as it was."
+        : await recoverConfiguration(change, runner, recovery);
+    throw new CommandError("upstream", `${failure}\n${recovered}`);
+  });
+}
+
+async function saveConfiguration(
+  change: ChangeFile,
+  edit: (before: string | undefined) => ConfigurationEdit | Promise<ConfigurationEdit>,
+) {
+  return change(CLIENT_YAML, async (before) => {
     const { text, message, result: planned, also } = await edit(before);
     const others = also === undefined ? {} : { also };
     if (planned === undefined || text === before) {
@@ -43,30 +71,16 @@ export async function changeLoadConfiguration<T>(
       },
     };
   });
-  const runner = context.loads;
-  if (runner === undefined) {
-    return undefined;
-  }
-  const outcome = await observe(runner);
-  if ("result" in outcome) {
-    return outcome.result;
-  }
-  const failure = `${refused}. Dagster reported ${outcome.reason}`;
-  const recovered =
-    recovery === undefined
-      ? "Dipper left client.yaml as it was."
-      : await recoverConfiguration(context, runner, recovery);
-  throw new CommandError("upstream", `${failure}\n${recovered}`);
 }
 
+// A caller leaving during the restart must not cancel recovery.
 async function recoverConfiguration(
-  context: Context,
+  change: ChangeFile,
   runner: LoadRunner,
   { undo, message, reload, restored, also }: Recovery,
 ): Promise<string> {
-  const { signal: _signal, ...finish } = context;
   try {
-    await changeRepoFile(finish, CLIENT_YAML, (before) => ({
+    await change(CLIENT_YAML, (before) => ({
       text: undo(before),
       message,
       result: undefined,
