@@ -16,7 +16,9 @@ first whether an upgrade needs any step.
 
 - Fix: Shopify loads now fail if a page omits the requested record or returns
   a different one. This prevents a partial read from replacing a snapshot or
-  attaching discount codes to the wrong discount. No upgrade step.
+  attaching discount codes to the wrong discount. Discount loads also reject
+  codes returned out of ID order and empty pages that claim more codes follow.
+  No upgrade step.
 
 - Squarespace order lines now mark product titles and variant options as
   `pii: false`, matching the product catalog.

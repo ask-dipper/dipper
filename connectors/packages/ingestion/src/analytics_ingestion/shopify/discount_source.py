@@ -65,6 +65,7 @@ from analytics_ingestion.shopify.graphql import follow, page_node
 from analytics_ingestion.shopify.jsonvalue import (
     JsonObject,
     as_object,
+    gid,
     objects,
     optional_instant,
     required_str,
@@ -205,36 +206,51 @@ def _codes(shop: Shop, window: str, start: datetime) -> Iterator[Row]:
     for node in listing(shop.client, CODE_DISCOUNTS, "codeDiscountNodes", window):
         discount_id = required_str(node, "id")
         read.add(discount_id)
-        listed = _listed(node)
-        if next_cursor(listed, set(), "codes") is None:
-            codes = objects(listed.get("nodes"), "codes")
-        else:
-            codes = list(_pages(shop.client, discount_id, ascending=True))
+        first, more_at = _code_page(node, ascending=False)
+        codes = (
+            first
+            if more_at is None
+            else _pages(shop.client, discount_id, ascending=True)
+        )
         yield from (parse_code(shop_id, discount_id, code) for code in codes)
     for node in listing(shop.client, CODE_DISCOUNTS, "codeDiscountNodes", USABLE):
         discount_id = required_str(node, "id")
         if discount_id in read:
             continue
-        for code in _newest(shop.client, discount_id, _listed(node)):
+        for code in _newest(shop.client, discount_id, node):
             created = optional_instant(code, "createdAt")
             if created is not None and created < start:
                 break
             yield parse_code(shop_id, discount_id, code)
 
 
-def _listed(node: JsonObject) -> JsonObject:
-    """The page of newest codes a listing carries with a code discount."""
-    return as_object(as_object(node.get("discount"), "discount").get("codes"), "codes")
+def _code_page(
+    node: JsonObject, *, ascending: bool, at: int | None = None
+) -> tuple[list[JsonObject], int | None]:
+    """Check the whole page before a reader can stop at the first old code.
+    Return the ID for the next search, or None on the last page."""
+    discount = as_object(node.get("discount"), "discount")
+    page = as_object(discount.get("codes"), "codes")
+    codes = objects(page.get("nodes"), "codes")
+    more = next_cursor(page, set(), "codes") is not None
+    if more and not codes:
+        raise SourceError("A page of codes was empty but not the last")
+    for code in codes:
+        identity = gid(code.get("id"), "DiscountRedeemCode", "code.id")
+        number = int(identity.rsplit("/", 1)[-1])
+        if at is not None and (number <= at if ascending else number >= at):
+            raise SourceError("codes did not come in ID order")
+        at = number
+    return codes, at if more else None
 
 
 def _newest(
-    client: ShopifyClient, discount_id: str, listed: JsonObject
+    client: ShopifyClient, discount_id: str, node: JsonObject
 ) -> Iterator[JsonObject]:
-    """A code discount's codes, newest first, from the ``listed`` page on."""
-    codes = objects(listed.get("nodes"), "codes")
+    """A code discount's codes, newest first, starting with its listing."""
+    codes, last = _code_page(node, ascending=False)
     yield from codes
-    if codes and next_cursor(listed, set(), "codes") is not None:
-        last = int(required_str(codes[-1], "id").rsplit("/", 1)[-1])
+    if last is not None:
         yield from _pages(client, discount_id, ascending=False, at=last)
 
 
@@ -252,15 +268,8 @@ def _pages(
         node = page_node(data, discount_id)
         if node is None:
             return
-        page = _listed(node)
-        codes = objects(page.get("nodes"), "codes")
-        for code in codes:
-            number = int(required_str(code, "id").rsplit("/", 1)[-1])
-            if (number <= at) if ascending else (number >= at):
-                raise SourceError("codes did not come in ID order")
-            at = number
-            yield code
-        if next_cursor(page, set(), "codes") is None:
+        codes, last = _code_page(node, ascending=ascending, at=at)
+        yield from codes
+        if last is None:
             return
-        if not codes:
-            raise SourceError("A page of codes was empty but not the last")
+        at = last

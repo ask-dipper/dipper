@@ -281,6 +281,24 @@ def test_codes_an_app_adds_without_an_update_load_by_their_creation(
     assert shop.calls.count("codes") == 2
 
 
+def test_an_empty_first_page_with_more_codes_fails_the_load(tmp_path: Path) -> None:
+    shop = FakeDiscountShop(code_size=0)
+    shop.add(basic_code(1, updated="2026-09-01T00:00:00Z"))
+
+    with pytest.raises(PipelineStepFailed, match="empty but not the last"):
+        _ = run(tmp_path, shop, ["discount_codes"])
+
+
+def test_an_older_code_cannot_hide_a_newer_one_on_the_same_page(tmp_path: Path) -> None:
+    old = "2026-09-01T00:00:00Z"
+    shop = FakeDiscountShop()
+    # The listing serves the codes in reverse, putting the old one first.
+    shop.add(basic_code(1, updated=old, codes=[code(2), code(1, created=old)]))
+
+    with pytest.raises(PipelineStepFailed, match="ID order"):
+        _ = run(tmp_path, shop, ["discount_codes"])
+
+
 def test_a_bulk_discount_reads_its_codes_page_after_page(tmp_path: Path) -> None:
     shop = FakeDiscountShop(code_size=2)
     shop.add(basic_code(1, codes=[code(n) for n in range(1, 6)]))

@@ -129,7 +129,9 @@ often use codes of discounts last changed long ago.
   250.
 - A null node means the discount disappeared during the read. A missing
   node or selected field fails the load. Each code page must also carry the
-  requested discount's full ID.
+  requested discount's full ID. The read checks code IDs in order on each
+  page, including the first page in the listing, before stopping at an old
+  code. An empty page that claims more codes follow fails the load.
 
 ## Settings
 
