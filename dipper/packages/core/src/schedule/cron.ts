@@ -262,10 +262,25 @@ export function inQuiet(quiet: Quiet | undefined, timezone: string, now: Date): 
  */
 export function nextRun(
   cron: Cron,
-  { timezone, quiet }: { readonly timezone: string; readonly quiet?: Quiet | undefined },
+  {
+    timezone,
+    quiet,
+    since,
+  }: {
+    readonly timezone: string;
+    readonly quiet?: Quiet | undefined;
+    /** A check due since the last run or edit can still be waiting for quiet hours to end. */
+    readonly since?: Date;
+  },
   after: Date,
 ): Date | undefined {
-  const next = timeBy(cron, timezone, after, "next");
+  const alreadyDue =
+    since !== undefined &&
+    inQuiet(quiet, timezone, after) &&
+    lastDue(cron, timezone, { now: after, since }) !== undefined;
+  const next = alreadyDue
+    ? new Date(Math.floor(after.getTime() / MINUTE_MS) * MINUTE_MS)
+    : timeBy(cron, timezone, after, "next");
   if (next === undefined || next.getTime() > after.getTime() + AHEAD_MS) {
     return undefined;
   }

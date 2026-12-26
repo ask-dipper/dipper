@@ -1,0 +1,1 @@
+- An alert that is already due during quiet hours shows when those hours end as its next check. Upgrade step: none.

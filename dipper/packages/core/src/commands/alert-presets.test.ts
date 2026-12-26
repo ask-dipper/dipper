@@ -53,6 +53,28 @@ describe("an alert's preset", () => {
     });
   });
 
+  it("keeps showing today's quiet-period end while the 5 AM check is held", async () => {
+    const alertSettings = { quiet: { start: "22:00", end: "06:00" } };
+    const daily = { query, preset, schedule: { every: "day", hour: 5 } };
+    const made = await runCommand("alert.create", daily, { ...context, alertSettings });
+    const { id, nextRunAt } = answer(AlertView, made);
+    // New York is five hours behind UTC. At 5:30 AM the scheduled check is still waiting.
+    expect(nextRunAt).toBe("2026-11-19T11:00:00.000Z");
+    const during = { ...context, alertSettings, now: () => new Date("2026-11-19T10:30:42.500Z") };
+    expect(await runCommand("alert.get", { id }, during)).toMatchObject({
+      ok: true,
+      result: { nextRunAt },
+    });
+    expect(await runCommand("alert.list", {}, during)).toMatchObject({
+      ok: true,
+      result: [{ id, nextRunAt }],
+    });
+
+    // A new alert made after the scheduled check has no held run.
+    const added = await runCommand("alert.create", { ...daily, name: "New" }, during);
+    expect(answer(AlertView, added).nextRunAt).toBe("2026-11-20T11:00:00.000Z");
+  });
+
   it("previews without SQL", async () => {
     expect(await runCommand("alert.preview", { query, preset }, context)).toMatchObject({
       ok: true,

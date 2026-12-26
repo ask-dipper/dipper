@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import Type, { type Static } from "typebox";
 import { runCheck } from "../alerts/check.ts";
 import { alertName, checkSql, cronLine } from "../alerts/settings.ts";
-import { nextRun, parseCron, readableCron } from "../schedule/cron.ts";
+import { dueSince, nextRun, parseCron, readableCron } from "../schedule/cron.ts";
 import {
   AlertSettings,
   AlertView,
@@ -65,7 +65,11 @@ async function checkRoom(context: Context): Promise<void> {
 
 /** The alert as a person reads it: with its schedule in words, and when it next runs. */
 function viewOf(context: Context, alert: Alert): AlertView {
-  const settings = { timezone: context.timezone, quiet: context.alertSettings?.quiet };
+  const settings = {
+    timezone: context.timezone,
+    quiet: context.alertSettings?.quiet,
+    since: dueSince(alert),
+  };
   // An alert kept with a schedule Dipper can't read has no next run, and the scheduler pauses it.
   const cron = alert.state === "active" ? readableCron(alert.schedule) : undefined;
   const next = cron && nextRun(cron, settings, context.now());
