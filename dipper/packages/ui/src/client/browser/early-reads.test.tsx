@@ -82,25 +82,32 @@ it("leaves a claimed read alone when the window for taking it ends", async () =>
   expect(signals).toHaveLength(1);
 });
 
-it("reports a timeout while reading the body instead of blaming the JSON", async () => {
-  const deadline = new AbortController();
-  spyOn(AbortSignal, "timeout").mockReturnValue(deadline.signal);
-  const reading = Promise.withResolvers<undefined>();
-  const body = Promise.withResolvers<unknown>();
-  const response = Response.json({});
-  spyOn(response, "json").mockImplementation(async () => {
-    reading.resolve(undefined);
-    return body.promise;
-  });
-  spyOn(globalThis, "fetch").mockResolvedValue(response);
-  const list = api.listApps();
-  await reading.promise;
-  deadline.abort();
-  body.reject(deadline.signal.reason);
-  expect(await list.catch((error: unknown) => error)).toMatchObject({
-    message: "Dipper didn't answer within 150 seconds.",
-  });
-});
+it.each(["rejects", "resolves"])(
+  "reports a timeout when the body %s after the deadline",
+  async (outcome) => {
+    const deadline = new AbortController();
+    spyOn(AbortSignal, "timeout").mockReturnValue(deadline.signal);
+    const reading = Promise.withResolvers<undefined>();
+    const body = Promise.withResolvers<unknown>();
+    const response = Response.json({});
+    spyOn(response, "json").mockImplementation(async () => {
+      reading.resolve(undefined);
+      return body.promise;
+    });
+    spyOn(globalThis, "fetch").mockResolvedValue(response);
+    const list = api.listApps();
+    await reading.promise;
+    deadline.abort();
+    if (outcome === "rejects") {
+      body.reject(deadline.signal.reason);
+    } else {
+      body.resolve({ ok: true, result: [] });
+    }
+    expect(await list.catch((error: unknown) => error)).toMatchObject({
+      message: "Dipper didn't answer within 150 seconds.",
+    });
+  },
+);
 
 it("does not use up an early reply for a caller that already left", async () => {
   const { signals, answer } = openingApps();

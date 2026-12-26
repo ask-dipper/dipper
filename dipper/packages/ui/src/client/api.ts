@@ -1,6 +1,4 @@
-// The only browser module that calls Dipper's server, with fetch on the web page (oxlint.config.ts)
-// and through the host's MCP tools in a chat. Every reply is checked against a schema before the
-// page uses it.
+// The web app calls the server here. In chat, host-api.ts asks the host to run a tool.
 import {
   AccessResult,
   AddedAnswer,
@@ -27,8 +25,6 @@ import {
   CustomPackageView,
   CustomPythonResult,
   CustomRecord,
-  DatasetResult,
-  type DatasetSlice,
   DiscardedApp,
   DOWNLOAD_TIME_LIMIT_MS,
   DraftView,
@@ -36,7 +32,6 @@ import {
   EditedApp,
   Event,
   ExportedFile,
-  HomeMetricResult,
   HomeMetrics,
   HomeSteps,
   type HomeRange,
@@ -57,7 +52,6 @@ import {
   Published,
   PublishedVersion,
   type QueryInput,
-  QueryResult,
   RecentApp,
   RENDER_LIMIT_MS,
   SkillSummary,
@@ -74,6 +68,17 @@ import { Value } from "typebox/value";
 import { aiCommands } from "./ai-api.ts";
 import { takeEarlyRead } from "./browser/early-reads.ts";
 import { ApiError, parsed, readJson, requestError, successful, UNREADABLE } from "./response.ts";
+import {
+  datasetAnswer,
+  datasetInput,
+  homeMetricAnswer,
+  queryAnswer,
+  type DatasetAnswer,
+  type DatasetSelection,
+  type HomeMetricAnswer,
+  type Inputs,
+  type QueryAnswer,
+} from "./data-reads.ts";
 import { inboxCommands } from "./inbox-api.ts";
 import { stackCommands, type AlertStartCommands } from "./stack-api.ts";
 import { reportSignedOut } from "./states/sign-in-ended.ts";
@@ -85,6 +90,7 @@ const DOWNLOAD_TIMEOUT_MS = DOWNLOAD_TIME_LIMIT_MS + 30_000;
 /** A PDF or PNG may wait for the person's last one to finish, and then takes its own time. */
 const FILE_TIMEOUT_MS = RENDER_LIMIT_MS + 30_000;
 
+export type { DatasetAnswer, HomeMetricAnswer, Inputs, QueryAnswer } from "./data-reads.ts";
 export type { McpClient, Session } from "@dipper/core/browser";
 
 export { ApiError, parsed } from "./response.ts";
@@ -126,7 +132,9 @@ async function fetchAndRead<T>(
     const response = await (early?.answer ?? fetch(path, { ...init, signal }));
     signal.throwIfAborted();
     await checkStatus(response, path, envelopes);
-    return await read(response);
+    const result = await read(response);
+    signal.throwIfAborted();
+    return result;
   } catch (error) {
     throw requestError(error, signal, deadline, timeoutMs);
   } finally {
@@ -243,53 +251,19 @@ async function post(
 /** `draft: true` for a read of the app's draft, and nothing for the published app. */
 const from = (draft: boolean | undefined): { draft?: true } => (draft === true ? { draft } : {});
 
-/** How a dataset is read: from the app's draft, split for sparkline/ad-hoc tree, or sliced. */
-interface DatasetReadOptions {
+interface DatasetReadOptions extends DatasetSelection {
   readonly draft?: boolean;
-  readonly sparkline?: boolean;
-  readonly splitBy?: string;
-  readonly slice?: readonly DatasetSlice[];
   readonly signal?: AbortSignal;
 }
 
-// Check every cell of up to 10,000 rows per period without walking the schema for each one.
-// TypeBox interprets it instead when the host disallows code generation.
-const datasetResponse = Compile(DatasetResult);
-
-/** The same dataset reply reaches an app on the web and in an MCP host. */
-export function datasetAnswer({
-  result,
-  asOf,
-}: { readonly result: unknown } & AsOf): DatasetAnswer {
-  if (!datasetResponse.Check(result)) {
-    throw new ApiError(UNREADABLE);
-  }
-  return asOf === undefined ? result : { ...result, asOf };
-}
-
-/** A custom app's ad-hoc query reply, with the time its data is complete up to, as a dataset's. */
-export function queryAnswer({ result, asOf }: { readonly result: unknown } & AsOf): QueryAnswer {
-  const rows = parsed(QueryResult, result);
-  return asOf === undefined ? rows : { ...rows, asOf };
-}
-
-/** A dataset's result, with the time its data is complete up to when the command says. */
 async function runDataset(
   app: string,
   dataset: string,
   inputs: Inputs,
-  { draft, sparkline, splitBy, slice, signal }: DatasetReadOptions = {},
+  options: DatasetReadOptions = {},
 ): Promise<DatasetAnswer> {
-  const input = {
-    app,
-    dataset,
-    inputs,
-    ...from(draft),
-    ...(sparkline === true ? { sparkline } : {}),
-    ...(splitBy === undefined ? {} : { splitBy }),
-    ...(slice === undefined ? {} : { slice }),
-  };
-  return datasetAnswer(successful(await post("dataset.run", input, signal)));
+  const input = { ...datasetInput(app, dataset, inputs, options), ...from(options.draft) };
+  return datasetAnswer(successful(await post("dataset.run", input, options.signal)));
 }
 
 const catalogResponse = Compile(MetricList);
@@ -316,9 +290,7 @@ async function listMetrics(options?: { readonly include_unlisted?: boolean }): P
 
 /** A Home tile's values and the time its data is complete up to. */
 async function runHomeMetric(metric: string): Promise<HomeMetricAnswer> {
-  const { result, asOf } = successful(await post("home.metric.run", { metric }));
-  const value = parsed(HomeMetricResult, result);
-  return asOf === undefined ? value : { ...value, asOf };
+  return homeMetricAnswer(successful(await post("home.metric.run", { metric })));
 }
 
 /**
@@ -346,28 +318,10 @@ async function readCsv(response: Response, fallback: string): Promise<DatasetCsv
   return { filename: filename?.[1] ?? fallback, csv };
 }
 
-export type Inputs = Readonly<Record<string, unknown>>;
-
-/**
- * The time up to which a result's data is known to be complete, as an ISO instant: null when that
- * isn't known, and left out where the surface doesn't say.
- */
-interface AsOf {
-  readonly asOf?: string | null;
-}
-
-export type DatasetAnswer = DatasetResult & AsOf;
-
 /** A custom component's compiled code: the page its frame opens, and the settings it declares. */
 export interface ComponentBundle extends Pick<ComponentBundleResult, "hash" | "options"> {
   readonly frameUrl: string;
 }
-
-/** An ad-hoc query's rows, as dipper.query returns them to a custom app. */
-export type QueryAnswer = QueryResult & AsOf;
-
-/** A Home tile's number, with its value on each day of both periods. */
-export type HomeMetricAnswer = HomeMetricResult & AsOf;
 
 /**
  * The choices to change on the person's Home, as home.set takes them. Null metrics are the

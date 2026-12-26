@@ -1,1 +1,2 @@
 - Requests started while the page loads now stop when canceled or when they time out. A timeout partway through a reply is reported as a timeout. Upgrade step: none.
+- When you change a filter in a chat app, Dipper asks the host to cancel dataset reads for the old filter and ignores late results. Upgrade step: none.
