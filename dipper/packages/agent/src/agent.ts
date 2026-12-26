@@ -7,7 +7,6 @@ import {
   Refused,
   saveRoutineGrant,
   type AiCatalog,
-  type Approvals,
   type ChatWork,
   type ChatOffReason,
   type Context,
@@ -31,7 +30,6 @@ import {
   ProviderDoc,
   type Conversation,
   type ConversationId,
-  type ModelRef,
   type Storage,
 } from "@earendil-works/pi-durable";
 import { notices } from "./conversations/notice.ts";
@@ -58,9 +56,8 @@ import {
   defaultApproval,
   type ApprovalConversations,
 } from "./conversations/approval-mode.ts";
-import { resetThinking, thinkingLevelsOf } from "./conversations/thinking.ts";
-import { applyTurnOneRouting, awaitsRouting } from "./models/router.ts";
-import { currentModels, readsImages, type CurrentModels } from "./models/current.ts";
+import { thinkingLevelsOf } from "./conversations/thinking.ts";
+import { currentModels, type CurrentModels } from "./models/current.ts";
 import { modelKeeper, type ModelKeeper } from "./models/keep-model.ts";
 import { fixedSettings, type LiveSettings, type ModelSettings } from "./models/live-settings.ts";
 import { startFollowing, type Following } from "./follow/follower.ts";
@@ -71,18 +68,12 @@ import { usageOf } from "./usage/conversation.ts";
 import { baselinesFor } from "./usage/baselines.ts";
 import { allowedRunner } from "./hooks/allowed.ts";
 import { hostedBackend } from "./hosted.ts";
-import { checkFiles, type CheckedFile } from "./attachments/csv-files.ts";
-import { checkImages, imageOf } from "./attachments/images.ts";
+import { imageOf } from "./attachments/images.ts";
 import { approvalsHere, ranOf } from "./conversations/allowed-work.ts";
 import { answerQuestions } from "./conversations/answer-questions.ts";
 import { finishWrite, submitAnswers } from "./conversations/questions-state.ts";
-import {
-  alreadySent,
-  sendMessage,
-  withdrawMessage,
-  type Message,
-} from "./conversations/messages.ts";
-import { withSkill } from "./conversations/skill-run.ts";
+import { withdrawMessage } from "./conversations/messages.ts";
+import { chatSender, type ChatModels, type Send } from "./chat/send.ts";
 import { createRoutineRunner } from "./routines/runner.ts";
 import { turnEnds, type TurnEnds } from "./routines/turn-ends.ts";
 import { runRecorder, type RunRecorder } from "./usage/run-recorder.ts";
@@ -131,12 +122,7 @@ export interface Agent extends Conversations {
    * the AI model can't read, with ImageRefused when one of them is wrong, and with FileRefused when
    * one of its CSV files is.
    */
-  readonly send: (
-    email: string,
-    id: string,
-    message: Message,
-    approvals?: Approvals,
-  ) => Promise<void>;
+  readonly send: Send;
   /** Resolves once the agent has finished working on the conversation. */
   idle(email: string, id: string): Promise<void>;
   /** Sends the conversation's events to the listener until the returned function is called. */
@@ -357,16 +343,15 @@ export async function startAgent(setup: AgentSetup): Promise<Agent> {
   if (setup.ledger !== undefined) {
     recordMissed(store, recorder).catch(onError);
   }
+  const chat = { spending, models, live, keeper, current, routingByConversation };
   return agentOver(store, runtime, {
-    spending,
+    ...chat,
     recorder,
     onError,
-    models,
-    live,
-    keeper,
-    current,
-    routingByConversation,
-    beforeRun: before.take,
+    beforeRun: async (id) => {
+      await prepareModel(store, chat, id);
+      await before.take(id);
+    },
     routines: setup.routines,
     late,
     turns: turnEnds(),
@@ -408,18 +393,10 @@ async function recordMissed(store: Store, recorder: RunRecorder): Promise<void> 
 }
 
 /** What keeps account of AI model spend, and which AI models there are. */
-interface Accounts {
-  readonly spending: Spending | undefined;
+interface Accounts extends ChatModels {
   readonly recorder: RunRecorder;
   readonly onError: (error: unknown) => void;
-  readonly models: Models;
-  readonly live: LiveSettings;
-  readonly keeper: ModelKeeper;
-  /** The AI settings as they are now. */
-  readonly current: () => CurrentModels;
-  /** Cached Turn-1 routing records by conversation ID for synchronous trace attribution. */
-  readonly routingByConversation: Map<string, RoutingRecord>;
-  /** Called with a conversation's ID before a message starts a run in it. */
+  /** Makes sure the conversation has a model and records its use before a run. */
   readonly beforeRun: (id: string) => Promise<void>;
   readonly routines: RoutineStore | undefined;
   readonly late: Late;
@@ -441,7 +418,7 @@ function followFor(
     capped: async (owner, conversation) =>
       (await reachedLimit(spending, owner, await keeper.next(conversation))) !== undefined,
     canAnswer: async (conversation) => (await keeper.next(conversation)) !== undefined,
-    beforeRun: async (id) => startsRun(store, accounts, id),
+    beforeRun: accounts.beforeRun,
     afterRun: open.afterRun,
     onError: (error) => {
       if (!droppedOnClose(error, open.closed())) {
@@ -459,7 +436,7 @@ async function sessionOf(harness: Harness, id: ConversationId): Promise<string |
 /** Notes whether the run about to start does so on a host's key with money left, so it may finish. */
 async function noteLetThrough(
   { harness }: Store,
-  { live: { hostKeys }, spending }: Accounts,
+  { live: { hostKeys }, spending }: ChatModels,
   conversation: Conversation,
 ): Promise<void> {
   const session = await sessionOf(harness, conversation.id);
@@ -471,8 +448,7 @@ async function noteLetThrough(
   hostKeys.use.letThrough(session, onHost);
 }
 
-/** Before a run starts: the conversation has a model that can answer, and its use so far is known. */
-async function startsRun(store: Store, accounts: Accounts, id: string): Promise<void> {
+async function prepareModel(store: Store, accounts: ChatModels, id: string): Promise<void> {
   const known = store.ids.get(id);
   const conversation =
     known === undefined ? undefined : await store.harness.conversation(known, context);
@@ -480,7 +456,6 @@ async function startsRun(store: Store, accounts: Accounts, id: string): Promise<
     await accounts.keeper.keep(conversation);
     await noteLetThrough(store, accounts, conversation);
   }
-  await accounts.beforeRun(id);
 }
 
 /** Once the run a message started ends: its use is recorded, and its reply waits to be read. */
@@ -550,7 +525,7 @@ function openRoutineRunner(
     refresh: accounts.live.refresh,
     nextModel: accounts.keeper.next,
     offReason: () => accounts.live.now().off,
-    beforeRun: async (id) => startsRun(store, accounts, id),
+    beforeRun: accounts.beforeRun,
     recordUsage: (conversation, owner) => {
       accounts.recorder.record(conversation, personKey(owner));
     },
@@ -560,142 +535,6 @@ function openRoutineRunner(
   });
   accounts.late.runner = runner;
   return runner;
-}
-
-/** Whether the fast model can take a message now: it is ready, has money left, and reads its images. */
-async function fastCanAnswer(
-  { live, models, spending }: Accounts,
-  fast: ModelRef,
-  { images = [] }: Message,
-): Promise<boolean> {
-  return (
-    !(await hostUsedUp(spending, fast)) &&
-    (await live.ready(fast)) &&
-    (images.length === 0 || readsImages(models, fast))
-  );
-}
-
-/**
- * The model a message's run would start on: the conversation's next one or, for a first message
- * routing decides on, the fast one when only the regular one's host key is used up.
- */
-async function modelForMessage(
-  store: Store,
-  accounts: Accounts,
-  {
-    email,
-    id,
-    message,
-  }: { readonly email: string; readonly id: string; readonly message: Message },
-): Promise<{ readonly model: ModelRef | undefined; readonly onlyFast: boolean }> {
-  const conversation = await ownConversation(store, email, id);
-  const model = await accounts.keeper.next(conversation);
-  const fast = accounts.current().router?.fast;
-  const onlyFast =
-    model !== undefined &&
-    fast !== undefined &&
-    (await hostUsedUp(accounts.spending, model)) &&
-    (await fastCanAnswer(accounts, fast, message)) &&
-    (await awaitsRouting(store.harness, conversation));
-  return { model: onlyFast ? fast : model, onlyFast };
-}
-
-async function prepareTurn(
-  store: Store,
-  runtime: Runtime,
-  accounts: Accounts,
-  args: {
-    readonly email: string;
-    readonly id: string;
-    readonly message: Message;
-    readonly onlyFast: boolean;
-  },
-): Promise<void> {
-  const conversation = await ownConversation(store, args.email, args.id);
-  const { requestedThinking, router } = accounts.current();
-  await resetThinking(store.harness, conversation, accounts.models, requestedThinking);
-  if (router === undefined) {
-    return;
-  }
-  const person = await runtime.backend.contextOf(args.email);
-  const hasImages = (args.message.images?.length ?? 0) > 0;
-  const hasAttachments = hasImages || (args.message.files?.length ?? 0) > 0;
-  const record = await applyTurnOneRouting(
-    store.harness,
-    conversation,
-    accounts.models,
-    requestedThinking.fast,
-    {
-      ...router,
-      fastUsedUp: async () => hostUsedUp(accounts.spending, router.fast),
-      onlyFast: args.onlyFast,
-    },
-    { text: args.message.text, hasAttachments, hasImages, role: person.person.role },
-  );
-  accounts.routingByConversation.set(args.id, record);
-}
-
-async function sendChatMessage(
-  store: Store,
-  runtime: Runtime,
-  accounts: Accounts,
-  args: {
-    readonly email: string;
-    readonly id: string;
-    readonly message: Message;
-    readonly approvals?: Approvals | undefined;
-    readonly afterRun: (email: string, id: string) => Promise<void>;
-  },
-): Promise<void> {
-  if (
-    args.message.requestId !== undefined &&
-    (await alreadySent(await ownConversation(store, args.email, args.id), args.message.requestId))
-  ) {
-    return;
-  }
-  // The model that will read the images: its own, or the one it is about to move to.
-  const { model, onlyFast } = await modelForMessage(store, accounts, args);
-  const files = checkAttachments(args.message, readsImages(accounts.models, model ?? store.model));
-  await checkLimits(accounts.spending, args.email, model);
-  await startsRun(store, accounts, args.id);
-  const sending = await outgoing(runtime, store, {
-    email: args.email,
-    id: args.id,
-    message: args.message,
-    files,
-  });
-  await prepareTurn(store, runtime, accounts, { ...args, onlyFast });
-  await sendMessage(store, args.email, args.id, sending, args.approvals);
-  await args.afterRun(args.email, args.id);
-}
-
-/** Share an in-flight send until Pi can recognize its request ID durably. */
-function chatSender(
-  store: Store,
-  runtime: Runtime,
-  accounts: Accounts,
-  afterRun: ReturnType<typeof afterRunner>,
-): Agent["send"] {
-  const send: Agent["send"] = async (email, id, message, approvals) =>
-    sendChatMessage(store, runtime, accounts, { email, id, message, approvals, afterRun });
-  const sending = new Map<string, Promise<void>>();
-  return async (email, id, message, approvals) => {
-    if (message.requestId === undefined) {
-      return send(email, id, message, approvals);
-    }
-    const key = JSON.stringify([email, id, message.requestId]);
-    const pending = sending.get(key);
-    if (pending !== undefined) {
-      return pending;
-    }
-    const sent = send(email, id, message, approvals);
-    sending.set(key, sent);
-    try {
-      await sent;
-    } finally {
-      sending.delete(key);
-    }
-  };
 }
 
 /** Gives the chat how an allowed write went, which is the person's answer, and starts its turn. */
@@ -712,7 +551,7 @@ function teller(
     }
     const draft = await finishWrite(conversation, person, write, ranOf(write, ended));
     if (draft !== undefined) {
-      await startsRun(store, accounts, id);
+      await accounts.beforeRun(id);
       await submitAnswers(conversation, draft);
       await afterRun(person, id);
     }
@@ -732,7 +571,7 @@ function answerer(
   const answer: Agent["answer"] = async (email, id, questionsId, answers, approvals = here) => {
     const model = await accounts.keeper.next(await ownConversation(store, email, id));
     await checkLimits(accounts.spending, email, model);
-    await startsRun(store, accounts, id);
+    await accounts.beforeRun(id);
     const outcome = await answerQuestions(store, email, id, {
       questionsId,
       answers,
@@ -781,7 +620,7 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
       detailOf(store, email, id, { approvalSetting: approval.setting, runtime }),
     remove: removeFor(store, accounts),
     notice: notices(store),
-    send: chatSender(store, runtime, accounts, afterRun),
+    send: chatSender({ store, runtime, accounts, beforeRun: accounts.beforeRun, afterRun }),
     seesImages: () => current().seesImages,
     image: async (email, id, ref) => ownImage(store, { email, id, ref }),
     ...answerer(store, runtime, accounts, afterRun),
@@ -813,34 +652,6 @@ async function grantOn(
   if (routines !== undefined) {
     await saveRoutineGrant(routines, { id: routineId, owner: personKey(email) }, grant, now);
   }
-}
-
-/** Refuses a message's images and CSV files when one is wrong, and returns its checked files. */
-function checkAttachments(message: Message, seesImages: boolean): CheckedFile[] {
-  checkImages(message.images ?? [], seesImages);
-  return checkFiles(message.files ?? []);
-}
-
-interface Sending {
-  readonly email: string;
-  readonly id: string;
-  readonly message: Message;
-  readonly files: readonly CheckedFile[];
-}
-
-/**
- * The message as the AI model is sent it: with a skill's steps, and a note for each of its checked
- * CSV files, which are kept for the person in their conversation first.
- */
-async function outgoing(runtime: Runtime, store: Store, { email, id, message, files }: Sending) {
-  const prompt = await withSkill(runtime, email, message.text);
-  if (files.length === 0) {
-    return { ...message, prompt };
-  }
-  const conversation = String((await ownConversation(store, email, id)).id);
-  const attached = await runtime.backend.keepFiles(email, conversation, files);
-  const shownFiles = files.map(({ name, bytes }) => ({ name, bytes }));
-  return { ...message, prompt, attached, shownFiles };
 }
 
 /** An image of the person's conversation, or undefined when they have no such conversation. */
