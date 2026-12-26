@@ -14,6 +14,12 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Fix: Squarespace loads no longer fail when more than 50 orders changed in the
+  days of one run. The source asked for three payment states that Squarespace
+  documents but can't page with, so it refused the second page. Orders with a
+  pending or failed refund, or a part payment, load once they leave that state.
+  Load the failed days again. No other upgrade step.
+
 - Fix: a date in a client's own pipe, such as `initial_value: 2026-01-01` or a
   request's `since: 2026-01-01T00:00:00Z`, reaches the API and the cursor as the
   file writes it. An unquoted one was sent in another format, which an API could

@@ -81,6 +81,10 @@ class FakeSquarespace:
         else:
             first = 0
             self.found[url.path] = self._changed(selector, query)
+            # As the live site answered: the states its cursor can't hold.
+            unpaged = {"REFUND_PENDING", "REFUND_FAILED", "PARTIALLY_PAID"}
+            states = set(query.get("paymentStates", "").split(","))
+            assert not states & unpaged, "Squarespace refuses the next page"
         records = self.found[url.path]
         if url.path == PRODUCTS:
             turn = self.turns.pop(0) if len(self.turns) > 1 else self.turns[0]
