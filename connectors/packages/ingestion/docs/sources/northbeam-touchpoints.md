@@ -18,7 +18,9 @@ The day comes from the basename
 interaction or purchase timestamp. Both integers are opaque. Every matching
 object counts, not just the newest. The loader pages the GCS JSON API and
 checks each live generation against its listing. It streams one uncompressed
-object at a time to temporary disk and checks byte length before parsing.
+object at a time to temporary disk and checks both byte length and the stored
+CRC32C checksum before parsing. A missing, ambiguous or mismatched CRC32C in
+`x-goog-hash` fails the read without replacing any rows.
 
 Coverage stops at the last finished UTC day in the window. Today's files are
 optional and cannot advance coverage through today. Every finished day needs

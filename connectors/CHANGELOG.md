@@ -49,7 +49,8 @@ first whether an upgrade needs any step.
 
 - The optional `northbeam_touchpoints` source loads Northbeam customer journey CSVs
   from Google Cloud Storage, separately from the ad performance API. Rereading
-  a report replaces just that file and keeps identical touches.
+  a report replaces just that file and keeps identical touches. Downloads must
+  match the listed generation, byte count and stored CRC32C checksum.
 
 ## 10.0.0
 
