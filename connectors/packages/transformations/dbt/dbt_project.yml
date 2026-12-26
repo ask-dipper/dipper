@@ -55,6 +55,8 @@ models:
         +enabled: "{{ 'northbeam' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       okendo:
         +enabled: "{{ 'okendo' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      paypal_pos:
+        +enabled: "{{ 'paypal_pos' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       postscript:
         +enabled: "{{ 'postscript' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       rivo:
@@ -87,6 +89,8 @@ models:
         +enabled: "{{ 'shopify_store_credit_transactions' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       shopify_subscriptions:
         +enabled: "{{ 'shopify_subscriptions' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      square:
+        +enabled: "{{ 'square' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       squarespace:
         +enabled: "{{ 'squarespace' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       tiktok_ads:
@@ -147,6 +151,8 @@ sources:
         +enabled: "{{ 'northbeam' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       okendo:
         +enabled: "{{ 'okendo' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      paypal_pos:
+        +enabled: "{{ 'paypal_pos' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       postscript:
         +enabled: "{{ 'postscript' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       rivo:
@@ -179,6 +185,8 @@ sources:
         +enabled: "{{ 'shopify_store_credit_transactions' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       shopify_subscriptions:
         +enabled: "{{ 'shopify_subscriptions' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      square:
+        +enabled: "{{ 'square' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       squarespace:
         +enabled: "{{ 'squarespace' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       tiktok_ads:

@@ -37,7 +37,9 @@ OKENDO_KEY = "okendo-fixture-key-not-a-secret"
 LOOP_KEY = "loop-fixture-key-not-a-secret"
 FAIRING_KEY = "fairing-fixture-key"
 POSTSCRIPT_KEY = "sk_postscript_fixture_key"
+PAYPAL_POS_KEY = "paypal-pos-fixture-key-not-a-secret"
 RIVO_KEY = "rivo-fixture-key-not-a-secret"
+SQUARE_TOKEN = "square-fixture-token-not-a-secret"
 SQUARESPACE_KEY = "squarespace-fixture-key-not-a-secret"
 VERACORE_HOST = "rhu000.veracore.com"
 # The fixture client's connection of each source that takes named
@@ -69,6 +71,7 @@ SNOWFLAKE_KEY = (
 # the .json suffix.
 SETTINGS: dict[str, dict[str, object]] = {
     "fairing": {"api_key": FAIRING_KEY},
+    "paypal_pos": {"client_id": "fixture-client", "api_key": PAYPAL_POS_KEY},
     "postscript": {"api_key": POSTSCRIPT_KEY},
     "rivo": {"api_key": RIVO_KEY},
     "ga4": {"property_id": PROPERTY, "service_account": {"type": "x"}},
@@ -101,6 +104,7 @@ SETTINGS: dict[str, dict[str, object]] = {
         "shop_domain": "fixture.myshopify.com",
         "access_token": "fixture-token-not-a-secret",
     },
+    "square": {"access_token": SQUARE_TOKEN},
     "squarespace": {"api_key": SQUARESPACE_KEY},
     "tiktok_ads": {"access_token": TIKTOK_TOKEN, "advertiser_id": ADVERTISER},
     "bigquery_goodday": {"service_account": SERVICE_ACCOUNT},

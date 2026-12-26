@@ -1,0 +1,471 @@
+{
+  "items": {
+    "id": {
+      "data_type": "text",
+      "description": "Square item identity.",
+      "nullable": false
+    },
+    "item_data__is_archived": {
+      "data_type": "bool",
+      "description": "Whether the seller archived it.",
+      "nullable": true
+    },
+    "item_data__name": {
+      "data_type": "text",
+      "description": "The item's name.",
+      "nullable": true
+    },
+    "item_data__product_type": {
+      "data_type": "text",
+      "description": "The kind of item, such as REGULAR.",
+      "nullable": true
+    },
+    "updated_at": {
+      "data_type": "timestamp",
+      "description": "When the item last changed, UTC.",
+      "nullable": true
+    }
+  },
+  "items__variations": {
+    "id": {
+      "data_type": "text",
+      "description": "Square item variation identity.",
+      "nullable": false
+    },
+    "item_variation_data__name": {
+      "data_type": "text",
+      "description": "The variation's name.",
+      "nullable": true
+    },
+    "item_variation_data__price_money__amount": {
+      "data_type": "bigint",
+      "description": "Price in minor units; null when it is typed in at the sale.",
+      "nullable": true
+    },
+    "item_variation_data__price_money__currency": {
+      "data_type": "text",
+      "description": "ISO 4217 currency code of the price.",
+      "nullable": true
+    },
+    "item_variation_data__sku": {
+      "data_type": "text",
+      "description": "The variation's SKU.",
+      "nullable": true
+    },
+    "item_variation_data__upc": {
+      "data_type": "text",
+      "description": "The variation's barcode.",
+      "nullable": true
+    }
+  },
+  "locations": {
+    "created_at": {
+      "data_type": "timestamp",
+      "description": "When the location was created, UTC.",
+      "nullable": true
+    },
+    "currency": {
+      "data_type": "text",
+      "description": "ISO 4217 currency code the location sells in.",
+      "nullable": true
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Square location identity.",
+      "nullable": false
+    },
+    "name": {
+      "data_type": "text",
+      "description": "The location's name.",
+      "nullable": true
+    },
+    "status": {
+      "data_type": "text",
+      "description": "ACTIVE or INACTIVE.",
+      "nullable": true
+    },
+    "timezone": {
+      "data_type": "text",
+      "description": "The location's time zone.",
+      "nullable": true
+    },
+    "type": {
+      "data_type": "text",
+      "description": "PHYSICAL or MOBILE.",
+      "nullable": true
+    }
+  },
+  "orders": {
+    "closed_at": {
+      "data_type": "timestamp",
+      "description": "When it was completed or canceled, UTC.",
+      "nullable": true
+    },
+    "created_at": {
+      "data_type": "timestamp",
+      "description": "When the order was created, UTC.",
+      "nullable": false
+    },
+    "customer_id": {
+      "data_type": "text",
+      "description": "The customer, if the seller chose one.",
+      "nullable": true
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Square order identity; merge key.",
+      "nullable": false
+    },
+    "location_id": {
+      "data_type": "text",
+      "description": "The location that sold it.",
+      "nullable": false
+    },
+    "net_amounts__discount_money__amount": {
+      "data_type": "bigint",
+      "description": "Discounts less those on items given back, in minor units.",
+      "nullable": true
+    },
+    "net_amounts__tax_money__amount": {
+      "data_type": "bigint",
+      "description": "Tax less what this order gives back, in minor units.",
+      "nullable": true
+    },
+    "net_amounts__tip_money__amount": {
+      "data_type": "bigint",
+      "description": "Tips less what this order gives back, in minor units.",
+      "nullable": true
+    },
+    "net_amounts__total_money__amount": {
+      "data_type": "bigint",
+      "description": "Total less what this order gives back, in minor units.",
+      "nullable": true
+    },
+    "return_amounts__total_money__amount": {
+      "data_type": "bigint",
+      "description": "Total of the items given back in this order, in minor units.",
+      "nullable": true
+    },
+    "source__name": {
+      "data_type": "text",
+      "description": "The app the order was made in.",
+      "nullable": true
+    },
+    "state": {
+      "data_type": "text",
+      "description": "OPEN, COMPLETED, CANCELED or DRAFT.",
+      "nullable": true
+    },
+    "total_discount_money__amount": {
+      "data_type": "bigint",
+      "description": "Discounts, in minor units.",
+      "nullable": true
+    },
+    "total_money__amount": {
+      "data_type": "bigint",
+      "description": "Total to collect, in minor units.",
+      "nullable": true
+    },
+    "total_money__currency": {
+      "data_type": "text",
+      "description": "ISO 4217 currency code of the order's amounts.",
+      "nullable": true
+    },
+    "total_service_charge_money__amount": {
+      "data_type": "bigint",
+      "description": "Service charges, in minor units.",
+      "nullable": true
+    },
+    "total_tax_money__amount": {
+      "data_type": "bigint",
+      "description": "Tax, in minor units.",
+      "nullable": true
+    },
+    "total_tip_money__amount": {
+      "data_type": "bigint",
+      "description": "Tips, in minor units.",
+      "nullable": true
+    },
+    "updated_at": {
+      "data_type": "timestamp",
+      "description": "When the order last changed, UTC.",
+      "nullable": false
+    }
+  },
+  "orders__line_items": {
+    "base_price_money__amount": {
+      "data_type": "bigint",
+      "description": "Price of one, in minor units.",
+      "nullable": true
+    },
+    "catalog_object_id": {
+      "data_type": "text",
+      "description": "The item variation sold, if any.",
+      "nullable": true
+    },
+    "gross_sales_money__amount": {
+      "data_type": "bigint",
+      "description": "The line before discounts and tax, in minor units.",
+      "nullable": true
+    },
+    "item_type": {
+      "data_type": "text",
+      "description": "ITEM, CUSTOM_AMOUNT or GIFT_CARD.",
+      "nullable": true
+    },
+    "name": {
+      "data_type": "text",
+      "description": "The item's name when it was sold.",
+      "nullable": true
+    },
+    "quantity": {
+      "data_type": "decimal",
+      "description": "Units sold.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "total_discount_money__amount": {
+      "data_type": "bigint",
+      "description": "Discounts, in minor units.",
+      "nullable": true
+    },
+    "total_money__amount": {
+      "data_type": "bigint",
+      "description": "The line's total, in minor units.",
+      "nullable": true
+    },
+    "total_tax_money__amount": {
+      "data_type": "bigint",
+      "description": "Tax, in minor units.",
+      "nullable": true
+    },
+    "uid": {
+      "data_type": "text",
+      "description": "The line's identity within the order.",
+      "nullable": false
+    },
+    "variation_name": {
+      "data_type": "text",
+      "description": "The variation's name when it was sold.",
+      "nullable": true
+    }
+  },
+  "orders__return_line_items": {
+    "catalog_object_id": {
+      "data_type": "text",
+      "description": "The item variation given back, if any.",
+      "nullable": true
+    },
+    "gross_return_money__amount": {
+      "data_type": "bigint",
+      "description": "The line before discounts and tax, in minor units.",
+      "nullable": true
+    },
+    "name": {
+      "data_type": "text",
+      "description": "The item's name.",
+      "nullable": true
+    },
+    "quantity": {
+      "data_type": "decimal",
+      "description": "Units given back.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "source_line_item_uid": {
+      "data_type": "text",
+      "description": "The line that sold it, if known.",
+      "nullable": true
+    },
+    "source_order_id": {
+      "data_type": "text",
+      "description": "The order that sold it, if known.",
+      "nullable": true
+    },
+    "total_discount_money__amount": {
+      "data_type": "bigint",
+      "description": "Discounts, in minor units.",
+      "nullable": true
+    },
+    "total_money__amount": {
+      "data_type": "bigint",
+      "description": "The line's total, in minor units.",
+      "nullable": true
+    },
+    "total_tax_money__amount": {
+      "data_type": "bigint",
+      "description": "Tax, in minor units.",
+      "nullable": true
+    },
+    "uid": {
+      "data_type": "text",
+      "description": "The line's identity within the return.",
+      "nullable": false
+    },
+    "variation_name": {
+      "data_type": "text",
+      "description": "The variation's name.",
+      "nullable": true
+    }
+  },
+  "payments": {
+    "amount_money__amount": {
+      "data_type": "bigint",
+      "description": "Amount paid before tip, in minor units.",
+      "nullable": true
+    },
+    "application_details__square_product": {
+      "data_type": "text",
+      "description": "The Square product that took it, such as SQUARE_POS.",
+      "nullable": true
+    },
+    "created_at": {
+      "data_type": "timestamp",
+      "description": "When the payment was made, UTC.",
+      "nullable": false
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Square payment identity; merge key.",
+      "nullable": false
+    },
+    "location_id": {
+      "data_type": "text",
+      "description": "The location that took it.",
+      "nullable": true
+    },
+    "order_id": {
+      "data_type": "text",
+      "description": "The order paid for.",
+      "nullable": true
+    },
+    "refunded_money__amount": {
+      "data_type": "bigint",
+      "description": "Refunded so far, in minor units.",
+      "nullable": true
+    },
+    "source_type": {
+      "data_type": "text",
+      "description": "How it was paid, such as CARD, CASH or WALLET.",
+      "nullable": true
+    },
+    "status": {
+      "data_type": "text",
+      "description": "APPROVED, PENDING, COMPLETED, CANCELED or FAILED.",
+      "nullable": true
+    },
+    "tip_money__amount": {
+      "data_type": "bigint",
+      "description": "Tip, in minor units.",
+      "nullable": true
+    },
+    "total_money__amount": {
+      "data_type": "bigint",
+      "description": "Amount paid with the tip, in minor units.",
+      "nullable": true
+    },
+    "total_money__currency": {
+      "data_type": "text",
+      "description": "ISO 4217 currency code of the payment's amounts.",
+      "nullable": true
+    },
+    "updated_at": {
+      "data_type": "timestamp",
+      "description": "When the payment last changed, UTC.",
+      "nullable": false
+    }
+  },
+  "payments__processing_fee": {
+    "amount_money__amount": {
+      "data_type": "bigint",
+      "description": "Fee in minor units; negative when given back.",
+      "nullable": true
+    },
+    "amount_money__currency": {
+      "data_type": "text",
+      "description": "ISO 4217 currency code of the fee's amounts.",
+      "nullable": true
+    },
+    "effective_at": {
+      "data_type": "timestamp",
+      "description": "When the fee takes effect, UTC.",
+      "nullable": true
+    },
+    "type": {
+      "data_type": "text",
+      "description": "INITIAL, or ADJUSTMENT for a later change.",
+      "nullable": true
+    }
+  },
+  "refunds": {
+    "amount_money__amount": {
+      "data_type": "bigint",
+      "description": "Amount given back, in minor units.",
+      "nullable": true
+    },
+    "amount_money__currency": {
+      "data_type": "text",
+      "description": "ISO 4217 currency code of the refund's amounts.",
+      "nullable": true
+    },
+    "created_at": {
+      "data_type": "timestamp",
+      "description": "When the refund was made, UTC.",
+      "nullable": false
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Square refund identity; merge key.",
+      "nullable": false
+    },
+    "location_id": {
+      "data_type": "text",
+      "description": "The location that gave it back.",
+      "nullable": true
+    },
+    "order_id": {
+      "data_type": "text",
+      "description": "The order that holds the return.",
+      "nullable": true
+    },
+    "payment_id": {
+      "data_type": "text",
+      "description": "The payment given back.",
+      "nullable": true
+    },
+    "status": {
+      "data_type": "text",
+      "description": "PENDING, COMPLETED, REJECTED or FAILED.",
+      "nullable": true
+    },
+    "updated_at": {
+      "data_type": "timestamp",
+      "description": "When the refund last changed, UTC.",
+      "nullable": false
+    }
+  },
+  "refunds__processing_fee": {
+    "amount_money__amount": {
+      "data_type": "bigint",
+      "description": "Fee in minor units; negative when given back.",
+      "nullable": true
+    },
+    "amount_money__currency": {
+      "data_type": "text",
+      "description": "ISO 4217 currency code of the fee's amounts.",
+      "nullable": true
+    },
+    "effective_at": {
+      "data_type": "timestamp",
+      "description": "When the fee takes effect, UTC.",
+      "nullable": true
+    },
+    "type": {
+      "data_type": "text",
+      "description": "INITIAL, or ADJUSTMENT for a later change.",
+      "nullable": true
+    }
+  }
+}
