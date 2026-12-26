@@ -35,6 +35,8 @@ Opening an analysis runs nothing. It shows what each step last returned.
 
 ## Editing by hand
 
+**Apps → New app → Analysis** makes one with no steps yet, for a developer to add them.
+
 Each change is an op the agent also sends, so it lands in the draft and Undo takes it back.
 
 - **Code** is typed into the step. Leaving the box keeps it. Cmd or Ctrl+Enter keeps it and runs the step. Refused code stays in the box with the reason under it, and doesn't run. Tab indents, and Escape leaves the box.

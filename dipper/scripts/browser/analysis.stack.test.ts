@@ -176,3 +176,34 @@ test("a developer keeps an answer as an analysis and runs it again from its page
   expect(await page.getByRole("button", { name: /^(Run|Edit|Publish)/ }).count()).toBe(0);
   expect(browser.errors).toEqual([]);
 }, 180_000);
+
+test("a developer starts a blank analysis from New app and runs its first step", async () => {
+  const stores = memoryStores((error) => {
+    throw error;
+  });
+  const browser = await openBrowser({
+    email: "dev@acme.com",
+    repoDir: await copyAcmeRepo(),
+    stores,
+    cubeDrafts: true,
+    replies: [],
+  });
+  const { page } = browser;
+  await browser.goto("/apps");
+  await page.getByRole("button", { name: "New app" }).click();
+  await page.getByRole("menuitem", { name: /^Analysis/ }).click();
+  const dialog = page.getByRole("dialog", { name: "New analysis" });
+  await dialog.getByLabel("Name").fill("How many returns?");
+  await dialog.getByRole("button", { name: "Create analysis" }).click();
+  await page.getByRole("heading", { name: "How many returns?" }).waitFor();
+  await page.getByRole("button", { name: /^Add a step/ }).click();
+  const adding = page.getByRole("dialog", { name: "Add a step" });
+  await adding.getByRole("textbox").fill("tables");
+  await adding.getByRole("button", { name: "SQL on warehouse tables" }).click();
+  await page.getByRole("button", { name: "Run tables" }).click();
+  await page
+    .getByRole("region", { name: "tables", exact: true })
+    .getByText(/^\d+ rows?, ran /)
+    .waitFor({ timeout: 30_000 });
+  expect(browser.errors).toEqual([]);
+}, 90_000);
