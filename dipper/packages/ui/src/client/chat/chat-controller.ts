@@ -65,3 +65,5 @@ export interface ChatController {
   readonly startNew: () => void;
   readonly remove: (id: string) => Promise<void>;
 }
+
+export const settingDisabled = (chat: ChatController): boolean => chat.approval?.disabled === true;
