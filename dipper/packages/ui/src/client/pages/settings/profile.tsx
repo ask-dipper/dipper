@@ -1,5 +1,6 @@
 // Profile (concept/settings.md, "Your account"): the person's name, email, and avatar, and,
-// read-only, their role and groups with the admins who can change them. Only someone who signed
+// read-only, their role and groups with the admins who can change them, then how technical Dipper
+// talks (fluency.tsx). Only someone who signed
 // in renames themselves. The email comes from sign-in, and the picture from Google.
 import { useCallback, useState, type ReactNode } from "react";
 import { listed, NAME_LIMIT } from "@dipper/core/browser";
@@ -14,9 +15,10 @@ import { ROLE_NAMES } from "../../data/person.ts";
 import { useSessionUpdate } from "../../data/session.tsx";
 import { Problem } from "../../states/problem.tsx";
 import { Tag } from "../../components/tag.tsx";
+import { FluencySection, type FluencyApi } from "./fluency.tsx";
 import { Row, Rows, Section, SettingsPanel } from "./parts.tsx";
 
-export type ProfileApi = Pick<Api, "session" | "updateName">;
+export type ProfileApi = Pick<Api, "session" | "updateName"> & FluencyApi;
 
 /** How many admins "can change them" names before it counts the rest. */
 const ADMINS_SHOWN = 3;
@@ -32,7 +34,7 @@ export function ProfileSection({ api }: { readonly api: ProfileApi }): ReactNode
   return (
     <SettingsPanel
       title="Profile"
-      intro="Your name and how Dipper knows you. Your role and groups are set by an admin."
+      intro="Your name, how Dipper knows you and how it talks to you. Your role and groups are set by an admin."
     >
       <Loaded load={load}>
         {(session) => (
@@ -46,6 +48,7 @@ export function ProfileSection({ api }: { readonly api: ProfileApi }): ReactNode
           />
         )}
       </Loaded>
+      <FluencySection api={api} />
     </SettingsPanel>
   );
 }

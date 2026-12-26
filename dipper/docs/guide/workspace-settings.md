@@ -1,7 +1,7 @@
 ---
 title: Manage workspace settings
 for: everyone
-commands: [whoami, person.name.set, access.list, access.edit, access.person.invite, alert.list, alert.pause, alert.remove, routine.list, routine.pause, routine.remove, usage.status, usage.totals, usage.limits.set, ai.settings.get, ai.model.list, ai.models.set, source.key.list, settings.list, settings.get, settings.set, theme.get, theme.palette.set, theme.series.set, stack.get, view.open]
+commands: [whoami, person.name.set, person.fluency.set, access.list, access.edit, access.person.invite, alert.list, alert.pause, alert.remove, routine.list, routine.pause, routine.remove, usage.status, usage.totals, usage.limits.set, ai.settings.get, ai.model.list, ai.models.set, source.key.list, settings.list, settings.get, settings.set, theme.get, theme.palette.set, theme.series.set, stack.get, view.open]
 ---
 
 # Manage workspace settings
@@ -26,6 +26,11 @@ Open your account menu in the top right corner and choose **Settings**:
   your role, groups and workspace admins. You can also ask Dipper in chat about
   your role or to change your name. If chat masks email addresses, look in Profile
   or run `dipper whoami` to see them.
+- **How technical Dipper talks:** Also under **Profile**. Move the slider to
+  **Not technical**, **Good with data**, **Technical** or **Data engineer**, and
+  read the same answer in each one's words. It changes how Dipper talks to you in
+  chat, never what you can see or do. You can also tell Dipper in chat to be more
+  or less technical.
 - **Appearance:** Switch between **Light**, **Dark** and **System** mode, and
   pick an accent color (**Coral**, **Tangerine**, **Forest**, **Ocean**,
   **Grape** or **Graphite**). Appearance applies to your current browser only.
