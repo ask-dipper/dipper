@@ -48,6 +48,7 @@ test("source.list says what each table of a source takes, apart from its schedul
     spreadsheet_id: "The ID in the spreadsheet's URL.",
     tab_id: "The number after gid= in its URL.",
     header_row: "See Dipper Connectors' docs.",
+    required_column: "A tab header that needs at least one value.",
     daily_snapshots: "Keep one copy of the tab per day.",
   });
   expect(await entry(context, "klaviyo")).not.toHaveProperty("tableTakes");

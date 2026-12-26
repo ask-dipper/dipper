@@ -40,6 +40,7 @@ class SheetTab:
     data_start_row: int | None = None
     column_range: str | None = None
     exclude_columns: tuple[str, ...] = ()
+    required_column: str | None = None
 
 
 @dataclass(frozen=True)
@@ -102,8 +103,13 @@ def _tab(tab: Reader, rules: Rules) -> SheetTab:
         "data_start_row",
         "column_range",
         "exclude_columns",
+        "required_column",
     )
     header = tab.integer("header_row", 1, 1)
+    excluded = _excluded(tab)
+    required = tab.text("required_column") if tab.has("required_column") else None
+    if required in excluded:
+        raise tab.error("cannot be in exclude_columns", "required_column")
     return SheetTab(
         table=tab.path.rpartition(".")[2],
         spreadsheet_id=tab.text("spreadsheet_id", re.compile(_SPREADSHEET)),
@@ -117,7 +123,8 @@ def _tab(tab: Reader, rules: Rules) -> SheetTab:
         else None,
         column_range=_column_range(tab),
         header_aliases=_aliases(tab),
-        exclude_columns=_excluded(tab),
+        exclude_columns=excluded,
+        required_column=required,
     )
 
 
@@ -172,6 +179,12 @@ def _tab_schema(rules: Rules) -> Schema:
                 "description": "The columns to leave out, by their exact headers "
                 "in the tab. One missing from the columns read stops the load.",
             },
+            "required_column": text_schema(
+                r"\S",
+                "The exact header in the tab, before renaming. Stop the load "
+                "and keep the previous rows if this column has no nonblank "
+                "value in the data rows. Leave it out to allow an empty tab.",
+            ),
             "daily_snapshots": {
                 "type": "boolean",
                 "description": "Keep one copy of the tab per day, each stamped "

@@ -254,7 +254,27 @@ def _table(answer: object, tab: SheetTab) -> tuple[dict[int, str], list[list[str
             "with daily snapshots keeps for the day of each copy"
         )
     start = tab.data_start_row or tab.header_row + 1
-    return names, rows[start - 1 :]
+    data = rows[start - 1 :]
+    _require_data(tab, header, data)
+    return names, data
+
+
+def _require_data(tab: SheetTab, header: list[str], data: list[list[str]]) -> None:
+    """Check the original header in the selected range before yielding any rows."""
+    required = tab.required_column
+    if required is None:
+        return
+    if required not in header:
+        raise ValueError(
+            f"Google Sheets table {tab.table} needs the header {required!r} "
+            "in the columns read. Check the header row and column range."
+        )
+    index = header.index(required)
+    if not any(index < len(row) and row[index].strip() for row in data):
+        raise ValueError(
+            f"Google Sheets table {tab.table} needs a value in {required!r}. "
+            "Check the tab and the first data row. No rows were replaced."
+        )
 
 
 def records(

@@ -53,6 +53,7 @@ const NEXT_LOAD = new Set([
   "header_aliases",
   "column_range",
   "exclude_columns",
+  "required_column",
 ]);
 
 /** A table's settings that stay as they were when it was added, whatever is loaded. */

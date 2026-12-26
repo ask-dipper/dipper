@@ -21,8 +21,9 @@ blank header and a row with no values are left out, and a blank cell or an expli
 null, never the text `None`. Two headers that name the same column, such as `SKU` and `sku `, fail
 the load.
 
-Each load replaces the table, so it always holds the tab as last read, and
-a tab emptied upstream empties its table.
+By default each load replaces the table, so a tab emptied upstream empties
+its table. To keep a cleared tab from replacing good data, set
+[`required_column`](#choose-headers-and-rows).
 
 ### Daily snapshots
 
@@ -172,11 +173,20 @@ header_aliases:
   "Fee %": fee_pct
   "Fee $": fee_amount
 exclude_columns: [Email]
+required_column: "Fee %"
 ```
 
 Rows start at 1. By default the first row gives the headers and data starts
 on the next row. The column range uses uppercase A1 columns. Exclusions
 match original headers exactly within that range, before aliases and
 normalization. A missing excluded header stops the load. Aliases must still
-produce distinct normalized names. A header-only tab creates an empty table
-with text columns.
+produce distinct normalized names. By default a header-only tab creates an
+empty table with text columns.
+
+`required_column` names one original header in the range, exactly as written
+in the tab, before aliases. Don't list it in `exclude_columns`. If the header
+is missing or all its cells from the first data row on are blank, the load
+fails before replacing the table or a daily copy. Spaces alone don't count.
+Zero does. If one cell has a value, all rows load as usual, even those without
+a value in that column. This doesn't check the values or prove the tab is
+complete. Leave it unset if an empty tab is a valid result.

@@ -4186,6 +4186,7 @@
         "data_start_row",
         "column_range",
         "exclude_columns",
+        "required_column",
         "daily_snapshots",
         "schedule"
       ],
@@ -5635,6 +5636,11 @@
                     "pattern": "\\S"
                   },
                   "description": "The columns to leave out, by their exact headers in the tab. One missing from the columns read stops the load."
+                },
+                "required_column": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "description": "The exact header in the tab, before renaming. Stop the load and keep the previous rows if this column has no nonblank value in the data rows. Leave it out to allow an empty tab."
                 },
                 "daily_snapshots": {
                   "type": "boolean",
