@@ -60,7 +60,7 @@ export const LOGOS = [
   "veracore",
 ] as const;
 
-/** Other names for a tool that has a logo, such as an MCP server's. */
+/** Other names for a tool that has a logo, such as a function's key. */
 const ALSO: Readonly<Record<string, (typeof LOGOS)[number]>> = {
   facebook_ads: "meta_ads",
   google_analytics: "ga4",
