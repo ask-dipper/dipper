@@ -3,101 +3,30 @@ full, with the personal details the Shopify sources load."""
 
 import json
 import time
-from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
 
 import pytest
-import requests
 from dlt.pipeline.exceptions import PipelineStepFailed
 
+from analytics_ingestion.kit.http import MINUTE_BACKOFF
 from analytics_ingestion.kit.windowed import load
 from analytics_ingestion.squarespace.source import (
-    BACKOFF_SECONDS,
     PAYMENT_STATES,
-    SPECS,
     SQUARESPACE,
     USER_AGENT,
 )
 from tests.conftest import ThrottledAdapter
-from tests.duckdb_reads import source_rows
 from tests.source_environment import SQUARESPACE_KEY, write_settings
-
-HOST = "api.squarespace.com"
-START = datetime(2026, 11, 18, 7, tzinfo=UTC)
-END = datetime(2026, 11, 19, 7, tzinfo=UTC)
-SELECTORS = {f"/{spec.path}": spec.selector for spec in SPECS}
-DISCOUNTS = "/v1/commerce/discounts"
-Record = dict[str, object]
-
-
-class FakeSquarespace:
-    """Squarespace's lists, ``page`` records a page. A cursor stands alone,
-    as Squarespace requires, and its next URL is relative; discounts page by
-    offset. A windowed list answers what changed between its bounds, neither
-    included, which is the narrowest reading of the documentation."""
-
-    def __init__(self, **lists: list[Record]) -> None:
-        self.lists = lists
-        self.page = 2
-        self.asked: list[tuple[str, dict[str, str]]] = []
-        self.requests: list[requests.PreparedRequest] = []
-        self.found: dict[str, list[Record]] = {}
-
-    def install(self, adapter: ThrottledAdapter) -> "FakeSquarespace":
-        _ = adapter(HOST, self.answer)
-        return self
-
-    def answer(self, request: requests.PreparedRequest) -> str:
-        self.requests.append(request)
-        url = urlsplit(request.url or "")
-        query = {name: values[0] for name, values in parse_qs(url.query).items()}
-        self.asked.append((url.path, query))
-        selector = SELECTORS[url.path]
-        if url.path == DISCOUNTS:
-            assert query["sortDirection"] == "ASCENDING"
-            first, last = int(query["offset"]), int(query["limit"])
-            records = self.lists.get(selector, [])
-            return json.dumps(
-                {
-                    selector: records[first : first + last],
-                    "hasNextPage": first + last < len(records),
-                }
-            )
-        if "cursor" in query:
-            assert set(query) == {"cursor"}
-            first = int(query["cursor"])
-        else:
-            first = 0
-            self.found[url.path] = self._changed(selector, query)
-        records = self.found[url.path]
-        after = first + self.page
-        more = after < len(records)
-        return json.dumps(
-            {
-                selector: records[first:after],
-                "pagination": {
-                    "hasNextPage": more,
-                    "nextPageCursor": str(after) if more else None,
-                    "nextPageUrl": f"{url.path}?cursor={after}" if more else None,
-                },
-            }
-        )
-
-    def _changed(self, selector: str, query: dict[str, str]) -> list[Record]:
-        records = self.lists.get(selector, [])
-        if "modifiedAfter" not in query:
-            return records
-        low, high = (
-            datetime.fromisoformat(query[name])
-            for name in ("modifiedAfter", "modifiedBefore")
-        )
-        return [
-            record
-            for record in records
-            if low < datetime.fromisoformat(str(record["modifiedOn"])) < high
-        ]
+from tests.squarespace_fakes import (
+    CONTACTS,
+    END,
+    HOST,
+    START,
+    FakeSquarespace,
+    Record,
+    rows,
+)
 
 
 def money(value: object) -> Record:
@@ -175,8 +104,20 @@ def transaction(key: str, **changes: object) -> Record:
     }
 
 
-def rows(root: Path, sql: str) -> list[tuple[object, ...]]:
-    return source_rows(root, "squarespace", sql)
+def test_orders_load_again_once_a_refused_value_is_right(
+    tmp_path: Path, throttled_adapter: ThrottledAdapter
+) -> None:
+    settings = write_settings(tmp_path)
+    wrong = order("o1", lineItems=[{"id": "l1", "quantity": "2.5"}])
+    _ = FakeSquarespace(result=[wrong]).install(throttled_adapter)
+    with pytest.raises(PipelineStepFailed, match="quantity__v_text"):
+        _ = load(SQUARESPACE, settings, (START, END), ["orders"])
+
+    _ = FakeSquarespace(result=[order("o1")]).install(throttled_adapter)
+    _ = load(SQUARESPACE, settings, (START, END), ["orders"])
+
+    sql = "select quantity from raw_squarespace.orders__line_items"
+    assert rows(tmp_path, sql) == [(2,)]
 
 
 def test_a_window_reads_every_page_of_orders_changed_in_it_in_any_payment_state(
@@ -378,7 +319,10 @@ def test_snapshots_are_read_in_full_and_drop_what_squarespace_no_longer_has(
     report = load(SQUARESPACE, env, (START, END), tables)
 
     assert {name: report[f"{name}_rows"] for name in tables} == dict.fromkeys(tables, 3)
-    assert ("/v1/contacts", {"pageSize": "2"}) in api.asked
+    assert [query for path, query in api.asked if path == CONTACTS] == [
+        {"pageSize": "2"},
+        {"pageSize": "2", "cursor": "2"},
+    ]
     assert rows(
         tmp_path,
         "select p.id, v.id, v.pricing__base_price__value, v.stock__quantity"
@@ -415,7 +359,7 @@ def test_retries_outlast_the_minute_a_rate_limited_key_waits(
 
     def sleep(seconds: float) -> None:
         # dlt's own polling sleeps for less than a retry waits.
-        if seconds < BACKOFF_SECONDS:
+        if seconds < MINUTE_BACKOFF:
             real_sleep(seconds)
         else:
             waits.append(seconds)

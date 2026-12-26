@@ -16,7 +16,7 @@ One dbt build covers enabled staging, client marts and their tests in the
 environment's namespace (ADR 0037, ADR 0044). The sensor builds only affected
 tables and tests after the first build of the day (ADR 0079, 0086, 0093).
 On Snowflake, matching project files and live marks can let a sensor run
-finish without starting dbt (ADR 0111). The step lists unloaded toolkit
+finish without starting dbt (ADR 0114). The step lists unloaded toolkit
 staging in ``skipped_raw_tables`` and ``skipped_models``; a client model that
 needs it still fails. The project comes from the image or a mounted client
 repository. A ``ref`` pins the project and client.yaml to one commit.
@@ -48,12 +48,10 @@ from analytics_transformations import snowflake_unchanged
 from analytics_transformations.client_project import client_project
 from analytics_transformations.dbt_after_loads import (
     AfterLoads,
+    after_loads,
     seed_marks,
-    unchanged,
-    unchanged_views,
 )
 from analytics_transformations.dbt_runs import (
-    EVERYTHING,
     Unloaded,
     Where,
     dbt_build,
@@ -66,13 +64,11 @@ from analytics_transformations.dbt_runs import (
 )
 from analytics_transformations.dbt_settings import project_files
 from analytics_transformations.dbt_state import (
-    KeptBuild,
+    Finished,
     forget,
     keep,
     last_build,
-    narrowable,
     reuse_parse,
-    same_macros,
     today,
 )
 from analytics_transformations.defs.dbt_docs import docs_namespace
@@ -242,29 +238,6 @@ class Built:
     kept_tables: int = 0
 
 
-@dataclass(frozen=True)
-class Read:
-    """What a build read before it chose what to build: its last build, the
-    toolkit staging to leave out, and the project's manifest."""
-
-    kept: KeptBuild | None
-    skipped: Unloaded
-    manifest: object
-
-
-def _after_loads(read: Read, by_sensor: bool) -> AfterLoads:
-    """Leave in place the views that need no re-creating since the namespace's
-    last successful build; with none kept, build everything (ADR 0079). A
-    build the sensor starts leaves tables with no new load too, unless the
-    kept build is of an earlier day (ADR 0086)."""
-    kept, manifest = read.kept, read.manifest
-    if kept is None or not narrowable(manifest) or not same_macros(manifest, kept):
-        return AfterLoads(EVERYTHING)
-    if by_sensor and kept.day == read.skipped.day:
-        return unchanged(manifest, kept, read.skipped)
-    return unchanged_views(manifest, kept, read.skipped)
-
-
 def _read(
     env: Mapping[str, str], where: Where, *, views: bool, files: str
 ) -> tuple[Unloaded, object]:
@@ -278,6 +251,19 @@ def _read(
         marks = seed_marks(manifest, where.project)
         skipped = replace(skipped, loads={**skipped.loads, **marks}, files=files)
     return skipped, manifest
+
+
+def _keep_for_checks(
+    env: Mapping[str, str], where: Where, skipped: Unloaded, plan: AfterLoads
+) -> None:
+    """Keep complete relations when only data tests failed (ADR 0111)."""
+    nodes = results(where.target)
+    failed = [node.node for node in nodes if node.status in ("error", "fail")]
+    if not failed or not all(node.startswith("test.") for node in failed):
+        return
+    done = {node.node for node in nodes if node.status == "success"}
+    done |= {*plan.views, *plan.tables, *plan.other}
+    keep(env, where, skipped, Finished(done, failed))
 
 
 def build(
@@ -307,7 +293,7 @@ def build(
                 skipped, manifest = _read(
                     dbt_env, where, views=ref is None, files=files
                 )
-                plan = _after_loads(Read(kept, skipped, manifest), by_sensor)
+                plan = after_loads(manifest, kept, skipped, by_sensor=by_sensor)
             else:
                 skipped, plan = reused.inventory, reused.plan
                 if reused.idle:
@@ -315,7 +301,13 @@ def build(
                         project.commit, skipped, len(plan.views), len(plan.tables)
                     )
             forget(dbt_env, where.namespace)
-            dbt_build(dbt_env, where, skipped, plan.narrowing)
+            try:
+                dbt_build(dbt_env, where, skipped, plan.narrowing)
+            except RuntimeError:
+                if reused is not None and results(where.target):
+                    reuse_parse(where, reused.manifest)
+                _keep_for_checks(dbt_env, where, skipped, plan)
+                raise
             if reused is not None:
                 reuse_parse(where, reused.manifest)
         except RuntimeError as error:
@@ -324,12 +316,8 @@ def build(
         nodes = results(where.target)
         built = {node.node for node in nodes}
         succeeded = {node.node for node in nodes if node.status == "success"}
-        keep(
-            dbt_env,
-            where,
-            skipped,
-            {*succeeded, *plan.views, *plan.tables, *plan.other},
-        )
+        done = {*succeeded, *plan.views, *plan.tables, *plan.other}
+        keep(dbt_env, where, skipped, Finished(done))
     views = [view for view in plan.views if view not in built]
     tables = [table for table in plan.tables if table not in built]
     return Built(project.commit, skipped, len(views), len(tables))

@@ -38,7 +38,7 @@ async function start(sent: Map<string, string>, baseUrl = "http://127.0.0.1"): P
     secret: "a-test-secret-that-is-at-least-32-characters",
     baseUrl,
     fetchClientFile: clientFile,
-    trustLoopbackProxy: true,
+    proxyHeader: "x-forwarded-for",
     database: pool,
     sendLink: async (email, link) => {
       sent.set(email, link);

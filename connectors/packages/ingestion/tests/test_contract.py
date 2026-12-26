@@ -238,7 +238,7 @@ def source_jobs() -> dict[str, object]:
 
 
 def history_adoption() -> dict[str, object]:
-    """The job that records copied days as loaded (ADR 0110)."""
+    """The job that records copied days as loaded (ADR 0113)."""
     loaded = dg.Definitions(jobs=[source_history_adopt.job])
     settings = describe(loaded, source_history_adopt.JOB_NAME)["settings"]
     return {

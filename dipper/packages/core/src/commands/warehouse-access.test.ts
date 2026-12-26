@@ -56,25 +56,28 @@ beforeEach(async () => {
   ]);
 });
 
-it("opens only commands that read, and analyses, to an editor who holds it", () => {
+it("opens only commands that read, analyses, and a metric's draft to an editor who holds it", () => {
   const { person } = li(["warehouse"]);
   const { person: plain } = li(["pii"]);
   const opened = commands.filter((each) => mayRun(person, each) && !mayRun(plain, each));
   expect(opened.map(({ name }) => name).toSorted()).toEqual([
     "analysis.run",
     "cube.list",
+    "draft.preview",
+    "draft.query",
     "lineage.get",
     "mart.get",
     "mart.list",
     "mart.rows",
     "mart.sql",
+    "metric.draft",
     "source.raw.look",
     "source.tables",
     "warehouse.catalog",
     "warehouse.query",
   ]);
   const writes = opened.filter(({ effects }) => effects !== "read");
-  expect(writes.map(({ name }) => name)).toEqual(["analysis.run"]);
+  expect(writes.map(({ name }) => name).toSorted()).toEqual(["analysis.run", "metric.draft"]);
 });
 
 it("runs a query for whoever holds it, and names it to an editor who doesn't", async () => {

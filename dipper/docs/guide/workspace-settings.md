@@ -118,7 +118,8 @@ another tool, such as Shopify or Klaviyo, with who entered it and when. Choose
   [connect the tool](connect-a-tool.md).
 - **Reading** lets saved functions
   [look something up in the tool](investigate-a-change.md#read-from-another-tool).
-  A developer or an admin adds it, with the tool’s address and a read-only key.
+  A developer or an admin adds it, with the tool’s address and a read-only key. In chat, Dipper
+  can look up the address and show the form filled in.
 - **Making changes** lets saved functions change something in the tool, such as
   pausing an ad. Only developers and admins can run those functions, and people
   an admin names.

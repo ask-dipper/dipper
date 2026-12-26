@@ -8,7 +8,9 @@ import {
   AiModelTested,
   type AiProviderInput,
   AiSettings,
+  ApiAnswer,
   ConnectionChanged,
+  type ConnectionKeyForm,
   ConnectionList,
   KeyForm,
   SourceKeyList,
@@ -37,6 +39,8 @@ export interface NewConnection {
   readonly title: string;
   readonly url: string;
   readonly header: string;
+  /** Other headers every request carries. */
+  readonly headers?: Readonly<Record<string, string>> | undefined;
   readonly reads: readonly string[];
   /** Whether its key makes changes. Otherwise it only reads. */
   readonly changes: boolean;
@@ -77,6 +81,9 @@ function buildAiCommands(run: Run) {
     listApis: async (): Promise<ConnectionList> => run("connection.list", {}, ConnectionList),
     saveApi: async (connection: NewConnection): Promise<unknown> =>
       run("connection.save", connection, ConnectionChanged),
+    /** Sends the one read a key's form names, with the key just saved. */
+    tryApi: async ({ id, try: { path, params } }: ConnectionKeyForm): Promise<ApiAnswer> =>
+      run("connection.request", { connection: id, path, params }, ApiAnswer),
     removeApi: async (connection: string): Promise<unknown> =>
       run("connection.remove", { connection }, ConnectionChanged),
   };

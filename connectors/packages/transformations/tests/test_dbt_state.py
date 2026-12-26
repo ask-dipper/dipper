@@ -223,7 +223,7 @@ def _kept(tmp_path: Path) -> tuple[dict[str, str], Where]:
     target.mkdir()
     _ = (target / PARSED_MANIFEST).write_text(json.dumps(_parsed("first")))
     where = Where(project, "local", target)
-    dbt_state.keep(env, where, Unloaded(), ())
+    dbt_state.keep(env, where, Unloaded(), dbt_state.Finished(()))
     return env, where
 
 
@@ -255,7 +255,7 @@ def test_a_build_chosen_by_a_default_selector_is_not_kept(tmp_path: Path) -> Non
     }
     _ = (where.target / PARSED_MANIFEST).write_text(json.dumps(manifest))
 
-    dbt_state.keep(env, where, Unloaded(), ())
+    dbt_state.keep(env, where, Unloaded(), dbt_state.Finished(()))
 
     assert dbt_state.last_build(env, where, "local") is None
 
@@ -276,10 +276,10 @@ def test_a_build_that_left_a_relation_out_is_not_kept(tmp_path: Path) -> None:
     manifest = _parsed("second", **{"model.p.t": table, "model.p.e": ephemeral})
     _ = (where.target / PARSED_MANIFEST).write_text(json.dumps(manifest))
 
-    dbt_state.keep(env, where, Unloaded(), ())
+    dbt_state.keep(env, where, Unloaded(), dbt_state.Finished(()))
     assert dbt_state.last_build(env, where, "local") is None
 
-    dbt_state.keep(env, where, Unloaded(), ["model.p.t"])
+    dbt_state.keep(env, where, Unloaded(), dbt_state.Finished(["model.p.t"]))
     assert dbt_state.last_build(env, where, "local") is not None
 
 

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { geoCubeText } from "../geo/geo-file.ts";
-import { planJoinIn } from "../cubes/join.ts";
+import { planJoinIn } from "../cubes/join-plan.ts";
 import { cubesIn, readModel } from "../model/model.ts";
 import { runCommand } from "../registry.ts";
 import { repoWithModel } from "../test/metric-repo.ts";

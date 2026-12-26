@@ -1,6 +1,7 @@
 // Better Auth limits requests per client address. linkCap limits successful or pending deliveries
 // per recipient, whatever addresses ask for them.
 import { BlockList, isIP } from "node:net";
+import type { Config } from "@dipper/core";
 import type { BetterAuthOptions } from "better-auth";
 
 /** Better Auth reads only this header, which Dipper overwrites before passing it a request. */
@@ -10,16 +11,22 @@ const loopback = new BlockList();
 loopback.addSubnet("127.0.0.0", 8, "ipv4");
 loopback.addAddress("::1", "ipv6");
 
+/** The header to read a visitor's address from: none unless a proxy serves a public address. */
+export const proxyHeaderOf = ({
+  publicUrl,
+  clientIpHeader = "x-forwarded-for",
+}: Pick<Config, "publicUrl" | "clientIpHeader">): string | undefined =>
+  publicUrl === undefined ? undefined : clientIpHeader;
+
 /**
  * Use the socket address unless the configured same-machine proxy names a single IP.
- * That proxy must overwrite X-Forwarded-For, not append to or pass through a caller's header.
+ * That proxy must overwrite the header it does so in, not append to or pass through a caller's.
  */
 export function authAddress(
   remote: string | undefined,
   forwarded: string | string[] | undefined,
-  trustLoopbackProxy: boolean,
 ): string | undefined {
-  if (!trustLoopbackProxy || remote === undefined || typeof forwarded !== "string") {
+  if (remote === undefined || typeof forwarded !== "string") {
     return remote;
   }
   const address = forwarded.trim();

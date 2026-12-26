@@ -1,7 +1,8 @@
 // Having Dagster read client.yaml again for a load that isn't listed yet (pipes/turn-on.ts,
 // sources/turn-on.ts, commands/source-keys.ts). Dagster doesn't say which code location a new load
 // will be in: it may be one that holds no load yet, as for a client's first source or pipe, so
-// each of Dagster's code locations is reloaded in turn (LoadRunner.locations).
+// each of Dagster's code locations is reloaded in turn (LoadRunner.locations). None of this stops when
+// the person leaves: client.yaml has changed by then, and must be checked or put back.
 import type { Load, LoadRunner, Reloaded, ReloadUntil } from "./runner.ts";
 
 /**
@@ -11,11 +12,10 @@ import type { Load, LoadRunner, Reloaded, ReloadUntil } from "./runner.ts";
 export async function reloadEach(
   runner: LoadRunner,
   { locations, settled }: { locations: readonly string[]; settled: ReloadUntil["settled"] },
-  signal?: AbortSignal,
 ): Promise<Reloaded> {
   const reasons: string[] = [];
   for (const location of locations) {
-    const result = await runner.reload({ location, settled }, signal);
+    const result = await runner.reload({ location, settled });
     if (result.ok) {
       return result;
     }
@@ -31,17 +31,16 @@ export async function reloadEach(
 export async function reloadAll(
   runner: LoadRunner,
   settled: ReloadUntil["settled"],
-  signal?: AbortSignal,
 ): Promise<Reloaded> {
-  const locations = await runner.locations(signal);
+  const locations = await runner.locations();
   // The job list is global. Check it only after all locations have read the change;
   // an earlier location may not be the one that publishes the target job.
   const last = locations.at(-1);
   for (const location of locations) {
-    const result = await runner.reload(
-      { location, settled: location === last ? settled : () => true },
-      signal,
-    );
+    const result = await runner.reload({
+      location,
+      settled: location === last ? settled : () => true,
+    });
     if (!result.ok) {
       return {
         ok: false,
@@ -64,30 +63,25 @@ export type FindLoad = (loads: readonly Load[]) => Load | undefined;
 export async function loadOnceReloaded(
   runner: LoadRunner,
   find: FindLoad,
-  signal?: AbortSignal,
 ): Promise<{ result: Load } | { reason: string }> {
-  const already = find(await runner.list(signal));
+  const already = find(await runner.list());
   if (already !== undefined) {
     return { result: already };
   }
-  const locations = await runner.locations(signal);
+  const locations = await runner.locations();
   const settled = (now: readonly Load[]) => find(now) !== undefined;
-  const result = await reloadEach(runner, { locations, settled }, signal);
+  const result = await reloadEach(runner, { locations, settled });
   if (!result.ok) {
     return { reason: result.reason };
   }
-  const load = find(await runner.list(signal));
+  const load = find(await runner.list());
   return load === undefined
     ? { reason: "Dagster reloaded but lists no load for it." }
     : { result: load };
 }
 
 /** Reloads each code location until the load `find` looks for is gone, after a change is undone. */
-export async function reloadUntilGone(
-  runner: LoadRunner,
-  find: FindLoad,
-  signal?: AbortSignal,
-): Promise<Reloaded> {
-  const locations = await runner.locations(signal);
-  return reloadEach(runner, { locations, settled: (now) => find(now) === undefined }, signal);
+export async function reloadUntilGone(runner: LoadRunner, find: FindLoad): Promise<Reloaded> {
+  const locations = await runner.locations();
+  return reloadEach(runner, { locations, settled: (now) => find(now) === undefined });
 }

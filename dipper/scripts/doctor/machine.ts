@@ -1,10 +1,9 @@
-// What `dipper host doctor` reads from the machine itself: containers, the web app, and the disk.
+// What `dipper host doctor` reads from the machine itself: containers, the disk, and the
+// nightly backup.
 import { execFile } from "node:child_process";
-import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
 import { promisify } from "node:util";
-import { ok, problem, type Finding } from "./finding.ts";
+import { missing, ok, problem, type Finding } from "./finding.ts";
 
 /** Runs a program and gives what it prints. Rejects when it fails. */
 export type Run = (program: string, ...args: readonly string[]) => Promise<string>;
@@ -55,42 +54,6 @@ export async function dagsterUrl(run: Run, project: string): Promise<string | un
   return address === undefined ? undefined : `http://${address}`;
 }
 
-/** The value a client's dipper.env gives a name. */
-async function pinned(dir: string, name: string): Promise<string | undefined> {
-  const text = await readFile(join(dir, "dipper.env"), "utf8").catch(() => "");
-  return new RegExp(`^${name}=["']?([^"'\\s]*)`, "mu").exec(text)?.[1];
-}
-
-/** Where the web app listens: its systemd service's address, or the one client:restart uses. */
-async function webUrl(run: Run, dir: string): Promise<string | undefined> {
-  const service = await pinned(dir, "DIPPER_WEB_SERVICE");
-  if (service === undefined || service === "") {
-    return "http://127.0.0.1:5173";
-  }
-  const show = ["--user", "show", "--property", "MainPID", "--value", service];
-  const pid = await run("systemctl", ...show).catch(() => "");
-  if (!/^[1-9]\d*$/u.test(pid)) {
-    return undefined;
-  }
-  const environment = await readFile(`/proc/${pid}/environ`, "utf8").catch(() => "");
-  const url = environment.split("\0").find((each) => each.startsWith("DIPPER_WEB_URL="));
-  return url?.slice("DIPPER_WEB_URL=".length) ?? "http://127.0.0.1:5173";
-}
-
-/** Whether the web app answers. */
-export async function webApp(run: Run, dir: string): Promise<Finding> {
-  const url = await webUrl(run, dir);
-  if (url === undefined) {
-    return problem("The web app's service isn't running. journalctl --user says why.");
-  }
-  const quiet = ["--fail", "--silent", "--output", "/dev/null", "--max-time", "10"];
-  const answered = await run("curl", ...quiet, new URL("/healthz", url).href).then(
-    () => true,
-    () => false,
-  );
-  return answered ? ok(`The web app answers at ${url}.`) : problem(`No web app answers at ${url}.`);
-}
-
 /** Whether the disk has room for the next update. */
 export async function disk(run: Run): Promise<Finding> {
   const kilobytes = Number(lines(await run("df", "-Pk", homedir()))[1]?.split(/\s+/u)[3]);
@@ -98,4 +61,44 @@ export async function disk(run: Run): Promise<Finding> {
   return free >= LEAST_FREE_GB
     ? ok(`The disk has ${String(free)} GB free.`)
     : problem(`The disk has ${String(free)} GB free. An update needs ${String(LEAST_FREE_GB)} GB.`);
+}
+
+/** What systemd says of a nightly job's timer and its last run. */
+async function nightly(run: Run, job: string) {
+  const names = ["LoadState", "ActiveState", "Result", "ExecMainExitTimestamp", "DropInPaths"];
+  const show = async (unit: string): Promise<readonly string[]> =>
+    lines(await run("systemctl", "show", `--property=${names.join(",")}`, unit).catch(() => ""));
+  const [timer, service] = await Promise.all([show(`${job}.timer`), show(`${job}.service`)]);
+  return { timer, service };
+}
+
+/** Whether the nightly update is there, and isn't stuck on a release a person has to read. */
+export async function updates(run: Run, client: string): Promise<Finding> {
+  const { timer, service } = await nightly(run, `${client}-update`);
+  if (!timer.includes("ActiveState=active")) {
+    return missing(`No ${client}-update.timer runs here. Update this client by hand.`);
+  }
+  // systemd calls a night with nothing new a result of its own.
+  return service.some((line) => /^Result=(?:success|exec-condition)$/u.test(line))
+    ? ok("The nightly update isn't waiting for anyone.")
+    : problem(`The last update stopped. journalctl -u ${client}-update says what it needs.`);
+}
+
+/** Whether the backup `dipper host setup` turns on is there, and worked when it last ran. */
+export async function backup(run: Run, client: string): Promise<Finding> {
+  const { timer, service } = await nightly(run, `${client}-backup`);
+  if (!timer.includes("ActiveState=active")) {
+    return missing(`No ${client}-backup.timer runs here. Check that something else backs it up.`);
+  }
+  if (!service.includes("Result=success")) {
+    return problem(`The last backup failed. journalctl -u ${client}-backup says why.`);
+  }
+  if (service.includes("ExecMainExitTimestamp=")) {
+    return missing("No backup has run since this machine started. The next is tonight.");
+  }
+  return service.some((line) => line.startsWith("DropInPaths=") && line.includes("offsite.conf"))
+    ? ok("The last backup worked, and has a copy off this machine.")
+    : missing(
+        "Backups stay on this machine's disk. Run host setup with --copy-to to send them off it.",
+      );
 }

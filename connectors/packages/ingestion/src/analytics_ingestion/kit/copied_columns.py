@@ -1,5 +1,5 @@
 """Whether a copied raw table's columns can take what its source loads, and
-keep what staging reads (ADR 0110).
+keep what staging reads (ADR 0113).
 
 dlt adds a column a table lacks and changes nothing else, so a stored column
 that is stricter, narrower or of another kind than a load's stays that way:

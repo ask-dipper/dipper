@@ -128,7 +128,7 @@ describe("an early answer", () => {
   it("is given once, to the same command with the same input", () => {
     start("/data");
     expect(takeEarlyRead("/api/commands/cube.list", '{"all":true}')).toBeUndefined();
-    expect(takeEarlyRead("/api/commands/cube.list", "{}")).toBeInstanceOf(Promise);
+    expect(takeEarlyRead("/api/commands/cube.list", "{}")?.answer).toBeInstanceOf(Promise);
     expect(takeEarlyRead("/api/commands/cube.list", "{}")).toBeUndefined();
   });
 });

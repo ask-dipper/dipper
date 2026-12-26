@@ -15,7 +15,10 @@ interface Recovery {
 
 type ConfigurationEdit = Edited<Recovery | undefined>;
 
-/** Check prerequisites under the write lock, commit the edit and recover if Dagster refuses it. */
+/**
+ * Check prerequisites under the write lock, commit the edit and recover if Dagster refuses it. Once
+ * committed, the edit is checked or put back even when the person leaves, so neither takes a signal.
+ */
 export async function changeLoadConfiguration<T>(
   context: Context,
   edit: (before: string | undefined) => ConfigurationEdit | Promise<ConfigurationEdit>,
@@ -61,8 +64,9 @@ async function recoverConfiguration(
   runner: LoadRunner,
   { undo, message, reload, restored, also }: Recovery,
 ): Promise<string> {
+  const { signal: _signal, ...finish } = context;
   try {
-    await changeRepoFile(context, CLIENT_YAML, (before) => ({
+    await changeRepoFile(finish, CLIENT_YAML, (before) => ({
       text: undo(before),
       message,
       result: undefined,

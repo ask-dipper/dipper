@@ -25,6 +25,7 @@ def run(days: int):
 - **Only a function people published.** The connection's ID is written out in the source, so the question before a publish names each connection the function reads, and `connection.list` says which functions use one. A script in chat can't use a connection, and neither can an app's own function. A developer or an admin can run their draft of one to try it.
 - **Or a look, in chat.** A developer or an admin can ask "what do our email lists look like?", and the chat makes the request with `connection.request` and shows what came back. Nothing is saved, and it can only read. The chat gets at most 20,000 characters of an answer, with contact details [blanked out](privacy-and-retention.md#what-reaches-an-ai-model) for someone who may not see them. Nobody else can look this way, since outside data has none of the access rules the warehouse's tables have.
 - **Anyone who may run the function gets what it returns.** The outside API sees the key, not the person, so it can't hold anything back from one of them. Whoever publishes the function decides what it returns.
+- **Dipper says who it is.** Every request carries `User-Agent: Dipper` unless the function sets its own, since some APIs refuse one that doesn't.
 - **Limits.** Dipper waits up to 30 seconds for an answer. Requests count as the run's [command calls](sandbox.md#security). A redirect isn't followed, since the key would go along. A request that fails isn't sent again by itself.
 - **A function that reads always runs.** An equal run doesn't get the earlier result, since the API may have a new answer.
 - **What comes back is untrusted,** as from any outside service ([untrusted content](agent-runtime.md#untrusted-content)).
@@ -76,10 +77,20 @@ Dipper writes down each change before it sends it, as one that may or may not ha
 
 ## Saving one
 
-- **Developers and admins** save, change, and remove connections, in Settings → AI and API keys ([settings](settings.md#workspace)) or with `connection.save` and `connection.remove` on the CLI, which asks for the key hidden. Never in chat, through MCP, in a script, or with an API token.
-- **What is saved:** what the key is for, a name, an https address, the header that carries the key (`Authorization: Bearer {key}` unless the API wants another), the paths where a `POST` only reads, and the key.
+- **Developers and admins** save, change, and remove connections: in the form chat shows ([below](#from-chat)), in Settings → AI and API keys ([settings](settings.md#workspace)), or with `connection.save` and `connection.remove` on the CLI, which asks for the key hidden. The agent itself never saves one, nor does MCP, a script, or an API token.
+- **What is saved:** what the key is for, a name, an https address, the header that carries the key (`Authorization: Bearer {key}` unless the API wants another), other headers every request carries, such as the API's version, the paths where a `POST` only reads, and the key.
 - **A change needs the key again,** so nobody can point a saved key at another address.
 - **Removing one** makes the functions that use it fail from then on. It doesn't end the key in the tool.
+
+### From chat
+
+"Set up a read-only key for our web shop" is enough. The person makes the key and enters it, and Dipper does the rest.
+
+- **Dipper looks up how the tool's API works.** The agent reads the tool's own documentation with `web.read`, which asks before a new site, for the address, the header that carries the key, any other header it needs, where to make a key that only reads, and a small read to try it with.
+- **A form with everything but the key.** `connection.key.form` shows a card with the address, what Dipper can do there, how the key is sent, and where to make it. When it would take a saved one's place at another address, it shows that address too. The key goes from the form to the keychain, as from Settings, and never reaches the conversation or the agent.
+- **The person confirms the address.** A page the agent read could have fooled it, so the form shows the whole address and says to check it. The key goes nowhere else, and the form can't change after it is shown. A newer form for the same connection replaces it.
+- **Tried as it is saved.** Dipper sends the one read the form names. The card says whether the tool answered, and the person's message to the agent says so too, with a refusal's status and never what the tool wrote. So the agent carries on, or finds out what is wrong from the documentation before it blames the key. The key stays saved either way.
+- **In an old conversation** the card says who saved the key and when, and is gone once other details were saved in its place.
 
 ## The keychain
 
@@ -95,6 +106,7 @@ Connections, [AI providers' keys](models-and-usage.md#providers-and-keys), and w
 | Command | Who | What it does |
 |---|---|---|
 | `connection.list` | Editors and admins | Each connection's address, what it is for, who may use it, who saved it, and the functions that use it |
+| `connection.key.form` | Developers and admins, in chat | Shows the form for a key, filled in |
 | `connection.save`, `connection.remove` | Developers and admins, in person | Saves or forgets one |
 | `connection.share` | Admins | Names the people and groups who may use one that makes changes |
 | `connection.request` | A published function's run, and developers and admins, in chat too | One request that reads. A function's change waits |
@@ -103,4 +115,5 @@ Connections, [AI providers' keys](models-and-usage.md#providers-and-keys), and w
 
 ## Later
 
+- **Other ways to sign in.** A connection holds one key, in one header. A username and password go in only as the Basic header's encoded text. A key in the address, several secrets, and an OAuth sign-in that renews itself aren't supported.
 - **Files and forms.** A request's body is JSON.

@@ -8,6 +8,7 @@ import {
 import Type from "typebox";
 import type { Run } from "./stack-api.ts";
 
+const WorkStopped = Type.Object({ run: WorkRun });
 const Id = Type.Object({ id: Type.String() });
 
 function buildInboxCommands(run: Run) {
@@ -23,6 +24,7 @@ function buildInboxCommands(run: Run) {
     inboxAnswer: async (input: InboxAnswer) => run("inbox.answer", input, InboxItem),
     runSettle: async (id: string, happened: boolean) =>
       run("run.settle", { run: id, happened }, WorkRun),
+    workStop: async (id: string) => run("run.cancel", { run: id }, WorkStopped),
   };
 }
 

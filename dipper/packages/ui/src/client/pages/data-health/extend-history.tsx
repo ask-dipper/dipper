@@ -9,13 +9,15 @@ import { formatDay } from "../../data/format.ts";
 
 interface Props {
   readonly first: string;
-  readonly save: (from: string) => Promise<void>;
+  /** Whether Dagster is still checking the date saved last. */
+  readonly checking: boolean;
+  readonly save: (from: string) => void;
 }
 
 /** How many years back the calendar's year dropdown lets a developer extend history. */
 const EXTEND_YEARS = 20;
 
-export function ExtendHistory({ first, save }: Props): ReactNode {
+export function ExtendHistory({ first, checking, save }: Props): ReactNode {
   const [open, setOpen] = useState(false);
   const [from, setFrom] = useState<string>();
   const id = useId();
@@ -25,17 +27,24 @@ export function ExtendHistory({ first, save }: Props): ReactNode {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="text-label text-fg-2">History starts {formatDay(first)}</p>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={() => {
-          setFrom(undefined);
-          setOpen(true);
-        }}
-      >
-        Extend history…
-      </Button>
+      {checking ? (
+        <p role="status" className="text-caption text-fg-2">
+          Dagster is checking the new start date. This can take half a minute, and you can close
+          this window.
+        </p>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setFrom(undefined);
+            setOpen(true);
+          }}
+        >
+          Extend history…
+        </Button>
+      )}
       {open ? (
         <ActionDialog
           title="Extend history"
@@ -45,9 +54,9 @@ export function ExtendHistory({ first, save }: Props): ReactNode {
           onClose={() => {
             setOpen(false);
           }}
-          onSubmit={async () => {
+          onSubmit={() => {
             if (valid) {
-              await save(from);
+              save(from);
             }
           }}
         >

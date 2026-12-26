@@ -178,3 +178,23 @@ it("asks whoever allowed a change that was cut off whether it ran, and shows wha
   expect(await screen.findByText("Checked: it ran.")).toBeDefined();
   expect(screen.queryByRole("button", { name: "It ran" })).toBeNull();
 });
+
+it("lets an admin stop stuck work from the notice, and says when nothing is left to do", async () => {
+  const work = { run: "r_stuck", needs: "stuck" as const };
+  const notice = { ...one(), source: "work" as const, unread: false };
+  let item: InboxItem = { ...notice, work };
+  const stopped: string[] = [];
+  setup({
+    inboxGet: async () => Promise.resolve(item),
+    workStop: async (id) => {
+      stopped.push(id);
+      item = notice;
+      const run = { id, task: "command:in_order", person: sam, state: "stopped" as const };
+      return Promise.resolve({ run: { ...run, stuck: false, createdAt: now, endedAt: now } });
+    },
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Stop it" }));
+  expect(await screen.findByText("This no longer needs anyone.")).toBeDefined();
+  expect(stopped).toEqual(["r_stuck"]);
+  expect(screen.queryByRole("button", { name: "Stop it" })).toBeNull();
+});

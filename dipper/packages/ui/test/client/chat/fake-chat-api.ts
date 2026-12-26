@@ -26,6 +26,8 @@ export function fakeChatApi(calls: Partial<ChatApi> = {}): ChatApi {
     getRun: unexpected,
     loadHistory: unexpected,
     setSourceKey: unexpected,
+    saveApi: unexpected,
+    tryApi: unexpected,
     listRoutines: none,
     pauseRoutine: unexpected,
     resumeRoutine: unexpected,

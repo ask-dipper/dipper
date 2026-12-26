@@ -68,6 +68,10 @@ an answer turns out to be worth keeping, you can [try another chart](charts.md),
 [add it to a dashboard](build-an-app.md) or [write a skill](skills.md) so your
 team can repeat the work on fresh data.
 
+Under an answer with a chart, a table or a number, **Alert me** sets up an
+[alert](alerts.md) and **Repeat this…** schedules a [routine](routines.md). **Keep as an
+analysis** turns the work into [steps you can rerun](analyses.md), if you can make one.
+
 ## Ask from a terminal
 
 If you use the `dipper` command, you can hold the same conversations there:

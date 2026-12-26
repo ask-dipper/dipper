@@ -2,6 +2,7 @@
 // steps for checking, previewing, and publishing through the command registry.
 import Type, { type TInteger, type TObject, type TProperties, type TSchema } from "typebox";
 import { Value } from "typebox/value";
+import { hasRole, type Person } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { seesDraft } from "./authored.ts";
 import { CommandError } from "../errors.ts";
@@ -101,8 +102,11 @@ export interface KeptKind {
   readonly openStore: Drafts<object>["openStore"];
   /** True when an admin may read and discard the kind's drafts too, as for who sees a cube. */
   readonly orAdmin?: true;
-  /** True when an editor may keep, read, and discard their own drafts of the kind, as a function's. */
-  readonly editors?: true;
+  /**
+   * Who else may keep, read, preview, and discard their own drafts of the kind, and never publish
+   * one: an editor for a function.
+   */
+  readonly drafters?: (person: Person) => boolean;
   /** Whether a name is one the kind's drafts may be kept by. */
   readonly names: (name: string) => boolean;
   /** Whether the context has somewhere to keep the kind's drafts. */
@@ -137,6 +141,7 @@ export interface Kept<D extends object> {
   /** A stored draft as the commands return it. */
   readonly Kept: TSchema;
   readonly orAdmin?: true;
+  readonly drafters?: KeptKind["drafters"];
   /** Which drafts the person may see, for a kind editors keep drafts of too. Everyone who may use the kind sees them all when left out. */
   readonly sees?: (context: Context, kept: Pick<Stored<D>, "by">) => boolean;
   /** What the list shows of each draft beside its name, who last changed it and when, and its version. */
@@ -170,7 +175,7 @@ export function keptKind<D extends object>(kind: Kept<D>): KeptKind {
     approval: kind.approval,
     openStore: drafts.openStore,
     ...(kind.orAdmin === true ? { orAdmin: true as const } : {}),
-    ...(kind.sees === undefined ? {} : { editors: true as const }),
+    ...(kind.drafters === undefined ? {} : { drafters: kind.drafters }),
     names: (name) => Value.Check(kind.Named, { [key]: name }),
     kept: (context) => drafts.store(context) !== undefined,
     Kept: kind.Kept,
@@ -229,7 +234,7 @@ export function authoredKind<D extends { readonly name: string }>({
   guidance,
   reach,
   ...kind
-}: Omit<Kept<D>, "approval" | "orAdmin" | "sees"> & {
+}: Omit<Kept<D>, "approval" | "orAdmin" | "drafters" | "sees"> & {
   readonly guidance: string;
   readonly reach: (context: Context, definition: D) => Promise<Reach>;
 }): KeptKind {
@@ -245,6 +250,7 @@ export function authoredKind<D extends { readonly name: string }>({
       }),
     },
     orAdmin: true,
+    drafters: (person) => hasRole(person, "editor"),
     sees: seesDraft,
   });
 }

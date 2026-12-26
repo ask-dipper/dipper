@@ -34,9 +34,9 @@ from dataclasses import dataclass, field
 from typing import cast
 from urllib.parse import urlsplit
 
-import yaml
-from analytics_client_config import DEFAULT_REGISTRY
+from analytics_client_config import DEFAULT_REGISTRY, ConfigError
 from analytics_client_config.pipes import NAME
+from analytics_client_config.yaml_loader import read_yaml
 
 from analytics_ingestion.client_pipes.code_rules import (
     CodeResource,
@@ -255,9 +255,11 @@ def parse_pipe(name: str, text: str, python: str | None = None) -> Pipe:
             "something else"
         )
     try:
-        loaded = cast(object, yaml.safe_load(text))
-    except yaml.YAMLError:
-        raise PipeError(f"{name}.yaml is not valid YAML") from None
+        # As in client.yaml, a date stays the text the file holds: an API and
+        # a cursor take it as it is written.
+        loaded = read_yaml(text, f"{name}.yaml")
+    except ConfigError as error:
+        raise PipeError(str(error)) from None
     settings = mapping(loaded, f"{name}.yaml")
     unknown = set(settings) - TOP_KEYS
     if unknown:

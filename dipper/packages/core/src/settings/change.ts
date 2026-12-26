@@ -322,7 +322,7 @@ async function changeClientYaml(
         result: {
           undo: (now) => (now === undefined ? now : withValues(now, CLIENT_YAML, old)),
           message: `Put ${changed.map(({ key }) => key).join(", ")} back: Dagster couldn't load the change`,
-          reload: async (runner) => reloadAll(runner, () => true, context.signal),
+          reload: async (runner) => reloadAll(runner, () => true),
           restored: "Dipper put the settings back as they were.",
         },
       };
@@ -331,7 +331,7 @@ async function changeClientYaml(
       if (changed.length === 0) {
         return { result: true };
       }
-      const outcome = await reloadAll(runner, () => true, context.signal);
+      const outcome = await reloadAll(runner, () => true);
       return outcome.ok ? { result: true } : { reason: outcome.reason };
     },
     "Dagster couldn't load the change",

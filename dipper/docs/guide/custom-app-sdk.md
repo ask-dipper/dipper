@@ -20,6 +20,17 @@ bridge. Access follows the intersection of the app's declared `capabilities` in
 `app.yaml`, Dipper's platform allowlist, and the signed-in viewer's own roles,
 groups, row policies, and `pii` scope.
 
+## Starter files
+
+When you call `app.custom.create` without any files, Dipper creates a React
+component in `src/App.tsx`. Set `entry` to choose another file under `src/`.
+A `.tsx` or `.jsx` entry contains the component itself. A plain `.ts` or `.js`
+entry exports the component from `src/Starter.tsx` or `src/Starter.jsx`,
+respectively. Edit the component file to change what the app shows.
+
+If you supply files, include the entry and any modules it imports.
+Dipper keeps your files as supplied.
+
 ## SDK methods
 
 Draft previews run against isolated scratch storage for preferences and shared

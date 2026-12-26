@@ -5,7 +5,9 @@ Date: 2026-12-14
 ## Status
 
 Accepted. Extends
-[0094](0094-reuse-ducklake-parquet-blocks-between-dbt-runs.md).
+[0094](0094-reuse-ducklake-parquet-blocks-between-dbt-runs.md). Amended by
+[0110](0110-build-on-duckdb-2-and-read-the-bucket-directly.md): builds no longer
+use the cache.
 
 ## Context
 

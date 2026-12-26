@@ -75,6 +75,9 @@ const Cube = Type.Object({
   dimensions: Type.Optional(Type.Array(Member)),
   segments: Type.Optional(Type.Array(Member)),
   access_policy: Type.Optional(Type.Array(PolicyEntry)),
+  /** Read only to refuse them, by both names Cube takes (cubes/pre-aggregations.ts). */
+  pre_aggregations: Type.Optional(Type.Unknown()),
+  preAggregations: Type.Optional(Type.Unknown()),
 });
 export type ModelCube = Static<typeof Cube>;
 

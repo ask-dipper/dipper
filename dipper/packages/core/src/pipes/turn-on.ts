@@ -53,12 +53,12 @@ export async function turnOnPipe(context: Context, draft: PipeDraft): Promise<Tu
         result: {
           undo: (now) => withoutSource(now, path),
           message: `Take pipe ${pipe}'s load back out: Dagster couldn't load it`,
-          reload: async (runner) => reloadUntilGone(runner, find, context.signal),
+          reload: async (runner) => reloadUntilGone(runner, find),
           restored: "Dipper removed the new listing from client.yaml.",
         },
       };
     },
-    async (runner) => loadOnceReloaded(runner, find, context.signal),
+    async (runner) => loadOnceReloaded(runner, find),
     `The pipe's file is committed and its draft is still available to publish again. Dagster couldn't load pipe ${pipe}`,
   );
   if (load === undefined) {

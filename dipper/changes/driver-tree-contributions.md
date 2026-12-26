@@ -1,0 +1,1 @@
+- Driver trees count a gap between a rate and its underlying totals only once. When the figures disagree too much or a rate divides by zero, the tree keeps each driver's own change and leaves its contribution blank. Upgrade step: none.

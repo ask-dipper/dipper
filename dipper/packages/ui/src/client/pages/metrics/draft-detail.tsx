@@ -34,6 +34,8 @@ export type DraftDetailApi = Pick<Api, "previewMetricDraft" | "calendar"> & Kept
 interface DraftDetailProps {
   readonly row: MetricDraftRow;
   readonly api: DraftDetailApi;
+  /** False for someone who drafts metrics and leaves publishing to a developer. */
+  readonly publishes: boolean;
   /** Once the draft is published, with the metric's name, or discarded. */
   readonly onPublished: (name: string, title: string) => void;
   readonly onDiscarded: (title: string) => void;
@@ -42,7 +44,7 @@ interface DraftDetailProps {
 }
 
 export function DraftDetail(props: DraftDetailProps): ReactNode {
-  const { row, api, notify, onPublished, onDiscarded } = props;
+  const { row, api, publishes, notify, onPublished, onDiscarded } = props;
   const { name } = row.draft;
   const preview = useLoad(useCallback(async () => api.previewMetricDraft(name), [api, name]));
   const shown = preview.state === "loaded" ? preview.value : undefined;
@@ -66,15 +68,17 @@ export function DraftDetail(props: DraftDetailProps): ReactNode {
           },
         }}
         publish={
-          shown === undefined
-            ? undefined
-            : {
-                version: shown.version,
-                title: shown.title,
-                onPublished: () => {
-                  onPublished(name, shown.title);
-                },
-              }
+          !publishes
+            ? "developer"
+            : shown === undefined
+              ? undefined
+              : {
+                  version: shown.version,
+                  title: shown.title,
+                  onPublished: () => {
+                    onPublished(name, shown.title);
+                  },
+                }
         }
       />
       <Loaded load={preview} skeleton={<DetailSkeleton />} heading="Couldn’t preview the draft.">

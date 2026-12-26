@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# `dipper host backup [--client <client>] [--to <folder>]`: copies what only this machine holds for
+# `dipper host backup [--client <client>] [--to <folder>] [--database -]`: copies what only this machine holds for
 # one stack, through stack/client.sh: its Postgres (accounts, usage, pins, alerts, routines, app
 # rows) and its data folder (conversations, attachments, drafts). It writes to a new private folder,
 # never inside a git repo, and says how to restore it. It reads a running stack and stops nothing.
+# With `--database -` it reads the database's pg_dump from its input, for an account without Docker.
 set -euo pipefail
 umask 077
 
@@ -12,11 +13,15 @@ fail() {
 }
 
 to=$HOME/.dipper/backups/$COMPOSE_PROJECT_NAME
-if [[ $# -eq 2 && $1 == --to && -n $2 ]]; then
-  to=$2
-elif [[ $# -ne 0 ]]; then
-  fail "Usage: dipper host backup [--client <client>] [--to <folder>]" 2
-fi
+given=
+while (($#)); do
+  case "$1 ${2:-}" in
+    "--database -") given=true ;;
+    "--to "?*) to=$2 ;;
+    *) fail "Usage: dipper host backup [--client <client>] [--to <folder>] [--database -]" 2 ;;
+  esac
+  shift 2
+done
 [[ $to == /* ]] || to=$PWD/$to
 
 # Only the stack's own database is this script's to copy, over its container's private socket, so no
@@ -52,11 +57,17 @@ finish() {
 }
 trap finish EXIT
 
-docker compose exec -T postgres pg_dump --username=dipper --dbname=dipper --format=custom \
-  >"$backup/database.dump" || fail "Couldn't copy the database. Is the stack running?"
-# A dump that pg_restore can list is whole enough to restore.
-docker compose exec -T postgres pg_restore --list <"$backup/database.dump" >/dev/null ||
-  fail "The database copy can't be read back."
+if [[ -n $given ]]; then
+  cat >"$backup/database.dump"
+  # Whoever made it has checked it further.
+  [[ $(head -c 5 "$backup/database.dump" | tr -d '\0') == PGDMP ]] || fail "The input isn't a pg_dump archive."
+else
+  docker compose exec -T postgres pg_dump --username=dipper --dbname=dipper --format=custom \
+    >"$backup/database.dump" || fail "Couldn't copy the database. Is the stack running?"
+  # A dump that pg_restore can list is whole enough to restore.
+  docker compose exec -T postgres pg_restore --list <"$backup/database.dump" >/dev/null ||
+    fail "The database copy can't be read back."
+fi
 
 # A server may be writing as this reads. GNU tar's exit 1 says only that a file changed meanwhile.
 allowed=0

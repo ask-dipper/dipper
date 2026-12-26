@@ -388,6 +388,16 @@ export async function contractWithSheets(): Promise<string> {
   return file;
 }
 
+/** The contract with the first day of Shopify orders as a date, as Dipper Connectors takes it now. */
+export async function contractWithDays(): Promise<string> {
+  const orders = BLOCKS["sources.shopify_orders"];
+  const day = { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" };
+  const properties = { ...orders.properties, history_start: day };
+  const blocks = { ...BLOCKS, "sources.shopify_orders": { ...orders, properties } };
+  const clientYaml = { ...CONTRACT.client_yaml, blocks };
+  return (await contractFile({ ...CONTRACT, client_yaml: clientYaml })).file;
+}
+
 /** The contract of a toolkit that reads keys in another format. */
 export async function withEncryption(encryption: unknown): Promise<string> {
   const secrets = { ...CONTRACT.secrets_folder, encryption };

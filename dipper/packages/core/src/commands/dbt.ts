@@ -79,7 +79,7 @@ function mustNotBeEditDraft(model: string, current: StoredDbtDraft | undefined):
   }
 }
 
-/** Checks a model's draft with Dipper Connectors' rules and saves it, whichever way it was written. */
+/** Saves a model's draft and runs Dipper Connectors' rules check on it, whichever way it was written. */
 export async function saveModelDraft(
   context: Context,
   draft: StoredDbtDraft,
@@ -91,8 +91,9 @@ export async function saveModelDraft(
   const { model } = draft;
   const { files, reads, changes, with: below } = await chainFiles(context, draft);
   await mustReachStaging(context, reads.sources);
-  const rules = await runRules(context, { model, name: scratchName(model), files });
+  // Saved first: a caller that stops waiting for the check, as Claude does after a minute, keeps the draft.
   const version = await saveDraft(DBT_DRAFTS, context, { definition: draft, ...save });
+  const rules = await runRules(context, { model, name: scratchName(model), files });
   return {
     result: {
       model,

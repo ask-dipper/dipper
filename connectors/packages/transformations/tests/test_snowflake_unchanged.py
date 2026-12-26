@@ -137,6 +137,7 @@ def test_early_finish_checks_previous_day_and_project_before_connecting(
         None,
         replace(kept, files=""),
         replace(kept, files="changed"),
+        replace(kept, failed_tests=(TEST,)),
         replace(kept, day="2026-12-23"),
     ):
         assert quick.reuse({}, "same", previous, DAY) is None
@@ -227,7 +228,7 @@ def test_changed_inputs_need_one_build_then_an_identical_run_needs_none(
         present_tables=(FACT, other),
         files=project_files(env, where),
     )
-    dbt_state.keep(env, where, now, (VIEW, FACT, other))
+    dbt_state.keep(env, where, now, dbt_state.Finished((VIEW, FACT, other)))
     first = dbt_state.last_build(env, where, "local")
     assert first is not None
     new = {SOURCE: "DB.RAW.ORDERS=1:2:4"}

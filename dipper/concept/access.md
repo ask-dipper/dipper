@@ -47,9 +47,9 @@ scopes:
 
 ## Warehouse access
 
-Some people work with data directly and don't build it. The `warehouse` scope is for them. An editor who holds it is a power analyst: they read any table and make analyses, and can't change a source, a dbt model, or a cube.
+Some people work with data directly and don't build it. The `warehouse` scope is for them. An editor who holds it is a power analyst: they read any table, make analyses, and draft metrics for a developer to publish. They can't change a source, a dbt model, or a cube.
 
-- **What it opens.** Queries of the warehouse ([data stack](data-stack.md#querying-the-warehouse)), the Data page's Models, Staging, Raw tables, and Lineage ([interface](interface.md#data-page)), and, with the editor role, [analyses](analyses.md). It opens nothing that changes the data. Someone's role still decides everything else, so a viewer who holds it queries in chat and makes nothing.
+- **What it opens.** Queries of the warehouse ([data stack](data-stack.md#querying-the-warehouse)), the Data page's Models, Staging, Raw tables, and Lineage ([interface](interface.md#data-page)), and, with the editor role, [analyses](analyses.md) and [a metric's draft](metrics.md#adding-a-metric). It opens nothing that changes the data or a published number. Someone's role still decides everything else, so a viewer who holds it queries in chat and makes nothing.
 - **Developers have all of this without it,** since they can already write a dbt model that reads any table.
 - **It shows everything Cube's login can read,** customer details and numbers a cube's access policy hides included. A policy and a personal-data flag cover metrics and dimensions, never a table. It is all or nothing: no limit to some tables, columns, or rows.
 - **No warehouse can tell people apart here.** Every query runs as Cube's one read-only login, so a rule in the warehouse itself, such as a Snowflake masking policy, treats everyone the same. A table nobody should read is one that login can't read.

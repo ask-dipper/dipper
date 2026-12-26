@@ -9,7 +9,7 @@ runs of underscores each brought to one: schemas such as
 ``development_check_orders_staging`` and ``development_check_orders_marts``,
 apart from the ones people read. When the environment's namespace keeps a
 successful build, it builds only what the draft changes and what depends on
-it, reading the rest from that build (``dbt_state``, ADR 0079). It then checks
+it, reading the rest from that build (``dbt_draft``, ADR 0079). It then checks
 that each model it compiled reads only what its ``ref()`` and ``source()``
 calls declare (``compiled_reads``), a rule failure like the manifest checks'.
 
@@ -47,6 +47,12 @@ from analytics_client_config.run_tags import CHECK_LANE, startable_tags
 from pydantic import Field
 
 from analytics_transformations.client_project import client_project
+from analytics_transformations.dbt_draft import (
+    changed,
+    draft_changes,
+    reads_failed,
+    seeds_compared,
+)
 from analytics_transformations.dbt_runs import (
     EVERYTHING,
     BuiltRelation,
@@ -67,12 +73,9 @@ from analytics_transformations.dbt_runs import (
 from analytics_transformations.dbt_state import (
     MANIFEST,
     KeptBuild,
-    changed,
-    draft_changes,
     last_build,
     narrowable,
     same_macros,
-    seeds_compared,
     still_kept,
 )
 from analytics_transformations.defs.dbt_docs import docs_namespace
@@ -190,13 +193,14 @@ def _plan(
 ) -> _Plan:
     """Build only what the draft changes when the environment's namespace
     keeps a build to read the rest from; build everything when it keeps
-    none or the draft changes nothing dbt builds (ADR 0079)."""
+    none, the draft changes nothing dbt builds (ADR 0079), or it reads what a
+    data test of that build failed (ADR 0111)."""
     namespace = docs_namespace(env)
     narrow = narrowable(manifest) and seeds_compared(manifest)
     kept = last_build(env, where, namespace) if narrow else None
     kept = kept if kept is not None and same_macros(manifest, kept) else None
     modified = [] if kept is None else changed(env, where, kept, skipped)
-    if kept is None or not modified:
+    if kept is None or not modified or reads_failed(manifest, kept, modified):
         return _Plan()
     return _Plan(draft_changes(manifest, kept, skipped, modified), kept, namespace)
 

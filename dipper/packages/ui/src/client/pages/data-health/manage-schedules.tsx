@@ -1,6 +1,7 @@
 // One batch is reviewed and applied together, whether opened from the card or a row.
 import {
   isAudit,
+  type CalendarEdit,
   type CalendarPreview,
   type CalendarRequest,
   type OneLoad,
@@ -52,6 +53,7 @@ interface ManagerProps {
   readonly api: Api;
   readonly initial: string;
   readonly saved: () => void;
+  readonly saveBatch: SaveBatch;
   readonly close: () => void;
 }
 
@@ -184,7 +186,23 @@ interface Pending {
   readonly plan: CalendarPreview;
 }
 
-function useReview(api: Api, saved: () => void) {
+/** Whether an edit holds back a start: a skip, a pause, or timing with no start left. */
+const holdsBack = (edit: CalendarEdit): boolean =>
+  "skipNext" in edit ||
+  "pauseUntil" in edit ||
+  ("calendar" in edit && edit.calendar.rules?.every(({ enabled }) => enabled === false) === true);
+
+/**
+ * Whether the dialog waits for Dagster. A person who holds back a start relies on it not running,
+ * and it still can until Dagster has the change. An undo may bring such a hold back.
+ */
+const mustWait = (request: CalendarRequest): boolean =>
+  "undo" in request || request.changes.some(holdsBack);
+
+/** Shows a reviewed batch on its rows while it is saved, after the dialog closes. */
+export type SaveBatch = (plan: CalendarPreview, save: () => Promise<void>) => void;
+
+function useReview({ api, saved, saveBatch, close }: ManagerProps) {
   const { problem, busy, run, clear } = useAction({ again: true });
   const [pending, show] = useState<Pending>();
   const review = (request: CalendarRequest) => {
@@ -193,11 +211,21 @@ function useReview(api: Api, saved: () => void) {
     });
   };
   const apply = () => {
-    if (pending) {
+    if (pending === undefined) {
+      return;
+    }
+    const { request, plan } = pending;
+    const save = async () => {
+      await api.applySchedules(request, plan.version);
+    };
+    if (mustWait(request)) {
       run(async () => {
-        await api.applySchedules(pending.request, pending.plan.version);
+        await save();
         saved();
       });
+    } else {
+      close();
+      saveBatch(plan, save);
     }
   };
   const back = () => {
@@ -250,10 +278,11 @@ function Editor({
   );
 }
 
-function Manager({ api, rows, loads, initial, saved, close }: ManagerProps): ReactNode {
+function Manager(props: ManagerProps): ReactNode {
+  const { rows, loads, initial, close } = props;
   const [keys, select] = useState(initial ? [initial] : []);
   const selected = rows.filter((row) => keys.includes(row.key));
-  const { problem, busy, pending, back, review, apply } = useReview(api, saved);
+  const { problem, busy, pending, back, review, apply } = useReview(props);
   return (
     <Dialog
       open
@@ -305,6 +334,8 @@ export function useScheduleManager(
   loads: Loads,
   changes: { readonly api: Api; readonly started: () => void } | undefined,
   say: (text: string) => void,
+  /** Whether Dagster is still checking an earlier change, and how to save one behind the page. */
+  { checking, saveBatch }: { readonly checking: boolean; readonly saveBatch: SaveBatch },
 ): {
   readonly button?: ReactNode;
   readonly dialog?: ReactNode;
@@ -324,11 +355,12 @@ export function useScheduleManager(
     changes.started();
   };
   return {
-    open,
+    ...(checking ? {} : { open }),
     button: (
       <Button
         variant="outline"
         size="sm"
+        disabled={checking}
         onClick={() => {
           open("");
         }}
@@ -345,6 +377,7 @@ export function useScheduleManager(
           api={changes.api}
           initial={key}
           saved={saved}
+          saveBatch={saveBatch}
           close={close}
         />
       ),

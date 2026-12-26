@@ -45,10 +45,10 @@ async function verify(context: Context, plans: Planned[], restore: boolean): Pro
   for (const location of new Set(plans.map((plan) => plan.load.location))) {
     const targets = plans.filter((plan) => plan.load.location === location);
     try {
-      const status = await runner.reload(
-        { location, settled: (loads) => settled(targets, loads, restore) },
-        restore ? undefined : context.signal,
-      );
+      const status = await runner.reload({
+        location,
+        settled: (loads) => settled(targets, loads, restore),
+      });
       if (!status.ok) {
         failures.push(`${location}: ${status.reason}`);
       }

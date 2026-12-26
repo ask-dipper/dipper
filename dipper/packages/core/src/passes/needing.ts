@@ -3,6 +3,7 @@ import { parseAccess } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import { personKey } from "../access/person.ts";
 import type { InboxStore } from "../inbox/store.ts";
+import { noticeId } from "../inbox/notice.ts";
 import { told } from "../kernel/runs.ts";
 import type { Run } from "../kernel/schema.ts";
 import type { Kernel } from "../kernel/types.ts";
@@ -10,14 +11,14 @@ import { kindOf, whyOf } from "../tasks/needing.ts";
 
 function wordsOf(run: Run): string {
   const next = run.stuck
-    ? "Give them their access back and they can try again with run.retry. Or carry on as you with run.take_over, where that is allowed, or stop it with run.cancel."
-    : "Check what it did, then say so with run.settle. Dipper never repeats it by itself.";
-  return `${kindOf(run)} that runs as ${run.person} needs someone. ${whyOf(run)}\n\n${next}\n\nIts id is ${run.id}. run.needing lists all such work.`;
+    ? "Give them their access back and they can ask Dipper to try it again. Or stop it here."
+    : "Check what it did, then say here whether it ran. Dipper never repeats it by itself.";
+  return `${kindOf(run)} that runs as ${run.person} needs someone. ${whyOf(run)}\n\n${next}`;
 }
 
 /** Gives an admin the notice in their own Inbox. One they already have is left as it is. */
 async function tell(inbox: InboxStore, admin: string, run: Run, at: string): Promise<void> {
-  const id = `work-${run.id}-${admin}`;
+  const id = noticeId(run.id, admin);
   await inbox.save({
     ...{ id, source: "work", subject: run.stuck ? "Work is stuck" : "Check a change" },
     ...{ starter: admin, updatedAt: at, version: 1 },

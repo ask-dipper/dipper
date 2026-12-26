@@ -2,7 +2,7 @@
 // in-app agent asks before a write"): each kind of draft names its own approval, so this reads the
 // kinds, and lives beside them, not in the gate every call passes through (asks.ts).
 import { Value } from "typebox/value";
-import { draftSummary } from "../apps/drafts/draft.ts";
+import { draftSummary } from "../apps/drafts/summary.ts";
 import type { Commands, Context } from "../command.ts";
 import { APPLY, ApplyInput, nowWords, proposedNow } from "../connections/apply.ts";
 import { snapshotRemoveSummary } from "../dbt/snapshot-history.ts";

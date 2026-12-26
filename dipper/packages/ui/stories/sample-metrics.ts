@@ -128,7 +128,7 @@ export const ACME_METRICS: MetricList = {
       ],
     },
   ],
-  can: { editWording: false, openCalculation: false, addMetric: false },
+  can: { editWording: false, openCalculation: false, addMetric: false, draftMetric: false },
 };
 
 /** Words Acme uses that have no data yet. */

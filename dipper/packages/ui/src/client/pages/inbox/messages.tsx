@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Needing } from "./needing.tsx";
 import { Answer, Receipt, pendingFor, type SharedProps } from "./requests.tsx";
 import { COLUMN, who } from "./model.ts";
 
@@ -24,7 +25,7 @@ export function Shared(props: SharedProps): ReactNode {
               </p>
             ),
           )}
-          <Answer {...props} />
+          {item.source === "work" ? <Needing {...props} /> : <Answer {...props} />}
         </div>
       </div>
     </>

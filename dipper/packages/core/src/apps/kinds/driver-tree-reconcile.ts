@@ -15,6 +15,8 @@ export type DriverDatasetState =
   | { readonly status: "ready"; readonly result: DatasetResult };
 
 export interface EdgeAttribution {
+  /** What a unit of change below this child is worth in the parent's units. */
+  readonly multiplier: number | null;
   readonly delta: number | null;
   readonly rootDelta?: number | null | undefined;
   readonly rootImpactShare?: number | null | undefined;
@@ -108,13 +110,15 @@ function modeledResidual(
     return NO_RESIDUAL;
   }
   const residualCurrent = parent.current - modeledCur;
-  const noPrior = { complete: true, residualCurrent, residualPrior: null, residualDelta: null };
-  if (parent.prior === null || !children.every((c) => c.prior !== null)) {
-    return noPrior;
+  if (parent.prior === null) {
+    return { complete: true, residualCurrent, residualPrior: null, residualDelta: null };
+  }
+  if (children.some((child) => child.prior === null)) {
+    return NO_RESIDUAL;
   }
   const modeledPrior = model(children.map((child) => child.prior ?? 0));
   if (modeledPrior === null) {
-    return noPrior;
+    return NO_RESIDUAL;
   }
   const residualPrior = parent.prior - modeledPrior;
   return {
@@ -158,25 +162,16 @@ function syntheticOtherNode(
   };
 }
 
-function withinZeroTolerance(parent: ParentSummary, residual: ResidualReport): boolean {
-  const scale = Math.max(Math.abs(parent.current ?? 0), Math.abs(parent.prior ?? 0), 1);
-  const smallCur = Math.abs(residual.residualCurrent ?? 0) <= ZERO_EPS * scale;
-  const smallDelta =
-    residual.residualDelta === null || Math.abs(residual.residualDelta) <= ZERO_EPS * scale;
-  return smallCur && smallDelta;
+function withinTolerance(residual: ResidualReport, tolerance: number): boolean {
+  return (
+    Math.abs(residual.residualCurrent ?? 0) <= tolerance &&
+    Math.abs(residual.residualPrior ?? 0) <= tolerance
+  );
 }
 
-/**
- * Whether the gap is small beside the parent itself. The parent's own size is the only measure: a
- * rate or a ratio is far below 1, so a floor of 1 would pass a gap several times its size.
- */
-function withinAutoOtherTolerance(parent: ParentSummary, residual: ResidualReport): boolean {
-  const scale = Math.max(Math.abs(parent.current ?? 0), Math.abs(parent.prior ?? 0));
-  const curOk = Math.abs(residual.residualCurrent ?? 0) <= MAX_AUTO_OTHER_SHARE * scale;
-  const priorOk =
-    residual.residualPrior === null ||
-    Math.abs(residual.residualPrior) <= MAX_AUTO_OTHER_SHARE * scale;
-  return curOk && priorOk;
+function roundingOnly(residual: ResidualReport, scale: number): boolean {
+  const tolerance = Math.max(Number.EPSILON, ZERO_EPS * scale);
+  return withinTolerance(residual, tolerance) && Math.abs(residual.residualDelta ?? 0) <= tolerance;
 }
 
 export interface ReconcileInput {
@@ -202,10 +197,12 @@ export function reconcileChildren(input: ReconcileInput): {
   if (!residual.complete) {
     return { children, info: { status: "incomplete" } };
   }
-  if (withinZeroTolerance(parent, residual)) {
+  // A floor of one would hide gaps larger than the rates being explained.
+  const scale = Math.max(Math.abs(parent.current ?? 0), Math.abs(parent.prior ?? 0));
+  if (roundingOnly(residual, scale)) {
     return { children, info: { status: parent.prior === null ? "no_compare" : "reconciled" } };
   }
-  if (withinAutoOtherTolerance(parent, residual)) {
+  if (withinTolerance(residual, MAX_AUTO_OTHER_SHARE * scale)) {
     return {
       children: [...children, syntheticOtherNode(input, residual)],
       info: { status: "adjusted", message: "Residual attributed to Other (unattributed)." },

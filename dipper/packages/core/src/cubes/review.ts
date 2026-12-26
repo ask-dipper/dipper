@@ -12,6 +12,7 @@ import {
   FACTS_KEY,
   rawFacts,
   recordedFacts,
+  repeatedColumn,
   sameColumn,
   withFacts,
   type ColumnFact,
@@ -60,11 +61,9 @@ function mergedFact(was: ColumnFact | undefined, asked: Asked): ColumnFact {
 }
 
 function mustDiffer(columns: readonly Asked[]): void {
-  const twice = columns.find(
-    ({ name }, index) => columns.findIndex((each) => sameColumn(each.name, name)) !== index,
-  );
+  const twice = repeatedColumn(columns.map(({ name }) => name));
   if (twice !== undefined) {
-    throw invalidInput(`${twice.name} is reviewed twice. Say what it holds once.`);
+    throw invalidInput(`${twice} is reviewed twice. Say what it holds once.`);
   }
 }
 

@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
-import { membersOf } from "./members.ts";
+import { keyColumnsOf, membersOf } from "./members.ts";
 
 const column = (name: string, key = false) => ({ name, unique: key, notNull: key });
 const mart = {
@@ -11,6 +11,11 @@ const mart = {
 };
 const time = (name: string) => ({ title: name, name, column: "placed", type: "time" as const });
 const status = { title: "Status", column: "status", type: "string" as const };
+
+it("refuses two spellings of the same unquoted primary key column", () => {
+  const described = { ...mart, columns: [column("status"), column("STATUS")] };
+  expect(() => keyColumnsOf(described, ["status", "STATUS"])).toThrow(/names STATUS twice/);
+});
 
 const dateFor = async (date: string, ...dimensions: (typeof status | ReturnType<typeof time>)[]) =>
   (

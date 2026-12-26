@@ -9,7 +9,8 @@ Every source load writes through ``open_writes``. It owns:
 2. Pending packages. dlt's ``run`` loads a pending package and exits without
    extracting the data it was given, so no write may start while one exists.
    A load finishes it first, or rewinds a first extract without a saved
-   default schema, and then reads the source again.
+   default schema, and then reads the source again. A source that keeps no
+   cursor drops an extract whose rows its declared columns refuse.
 3. Payload files. A loaded package keeps no job files, since several sources
    hold restricted personal data. Failed and pending packages keep theirs,
    so recovery still works.
@@ -31,7 +32,9 @@ from dlt.common.configuration import resolve_configuration
 from dlt.common.configuration.resolve import inject_section
 from dlt.common.configuration.specs import ConfigSectionContext
 from dlt.common.pipeline import LoadInfo
+from dlt.common.schema.exceptions import DataValidationError
 from dlt.load.configuration import LoaderConfiguration
+from dlt.pipeline.exceptions import PipelineStepFailed
 from dlt.pipeline.pipeline import Pipeline
 
 from analytics_ingestion.kit.parse import json_object
@@ -60,8 +63,12 @@ class Writes:
         return info
 
 
-def open_writes(pipeline: Pipeline) -> Writes:
-    """Apply the write policy before any source read or write."""
+def open_writes(pipeline: Pipeline, *, keeps_cursor: bool = True) -> Writes:
+    """Apply the write policy before any source read or write.
+
+    A pipeline that keeps no cursor can ask for the same rows again, so an
+    extract its declared columns refuse is dropped: replayed, it would fail
+    every later load, even once the source's data is right."""
     # Resolve the same loader configuration as dlt. In 1.31.0 the loader's
     # environment configuration can override even an explicit load() argument.
     with inject_section(
@@ -78,11 +85,43 @@ def open_writes(pipeline: Pipeline) -> Writes:
         _retire_first_extract(pipeline)
     if pipeline.has_pending_data:
         _finish_normalization(pipeline)
-        pipeline.normalize()
+        try:
+            pipeline.normalize()
+        except PipelineStepFailed as error:
+            if keeps_cursor or not _refused_rows(error):
+                raise
+            _drop_extracts(pipeline)
+    if pipeline.has_pending_data:
         info = pipeline.load(raise_on_failed_jobs=True)
         info.raise_on_failed_jobs()
     _remove_payload(pipeline, pipeline.list_completed_load_packages())
     return Writes(pipeline)
+
+
+def _refused_rows(error: BaseException) -> bool:
+    """Whether a column's declared type refused the rows, at any depth."""
+    cause: BaseException | None = error
+    while cause is not None and not isinstance(cause, DataValidationError):
+        cause = cause.__cause__ or cause.__context__
+    return cause is not None
+
+
+def _drop_extracts(pipeline: Pipeline) -> None:
+    """Take each extract out of dlt's queue in one rename, then delete it.
+
+    The next load finishes a deletion that was cut short, as it does for a
+    retired first extract."""
+    root = Path(pipeline.working_dir).resolve()
+    for load_id in pipeline.list_extracted_load_packages():
+        shutil.rmtree(root / "load" / "new" / load_id, ignore_errors=True)
+        retired = root / "normalize" / f".retired-first-{load_id}"
+        _ = (root / "normalize" / "extracted" / load_id).rename(retired)
+        shutil.rmtree(retired)
+        logging.getLogger(__name__).warning(
+            "Dropped extract %s, whose rows the declared columns refuse; "
+            "its days need loading again",
+            load_id,
+        )
 
 
 def _retire_first_extract(pipeline: Pipeline) -> None:

@@ -9,7 +9,7 @@ export const WorkRun = Type.Object({
   state: RunState,
   stuck: Type.Boolean({
     description:
-      "Whether its person can no longer do it, so an admin has to take it over or cancel it.",
+      "Whether its person can no longer do it. An admin can stop it, or give them their access back.",
   }),
   createdAt: Type.String(),
   endedAt: Type.Union([Type.String(), Type.Null()]),

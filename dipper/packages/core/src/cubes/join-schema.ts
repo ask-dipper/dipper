@@ -112,7 +112,8 @@ export const JoinPreview = Type.Object({
       description: "The joined mart's key columns, separated by commas for a composite key.",
     }),
     tested: Type.Boolean({
-      description: "Whether dbt tests the single joined column for uniqueness.",
+      description:
+        "Whether dbt tests the joined key for uniqueness. A composite key also needs a not_null test on each column.",
     }),
     rows: Type.Optional(Type.Number({ description: "The joined mart's rows, as Cube counts." })),
     values: Type.Optional(

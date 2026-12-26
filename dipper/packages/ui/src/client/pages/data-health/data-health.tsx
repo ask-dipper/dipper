@@ -16,7 +16,7 @@ import { inFlight } from "../../data/run-status.ts";
 import { useRefreshes } from "../../data/refresh.ts";
 import { usePageTitle } from "../../states/title.ts";
 import { storedChoice } from "../../browser/stored.ts";
-import { loadStamp, LoadsCard, type LoadCommands } from "./loads.tsx";
+import { LoadsCard, type LoadCommands } from "./loads.tsx";
 import { NOT_SET_UP } from "./parts.tsx";
 import { RunsCard } from "./timeline.tsx";
 import type { RunActions } from "./run-details.tsx";
@@ -126,9 +126,8 @@ function useLoads(
   const [starts, setStarts] = useState(0);
   const listLoads = useCallback(
     async (signal: AbortSignal) => {
-      const beganAt = loadStamp();
       const list = await api.listLoads(signal);
-      return { ...list, beganAt, updatedAt: Date.now() };
+      return { ...list, updatedAt: Date.now() };
     },
     [api],
   );

@@ -57,6 +57,11 @@ finish this cleanup in `pipeline.working_dir`. It then calls dlt's
   Leave readable extracts to dlt. Finish deleting a remnant only with no
   jobs, no matching `load/new` or `load/loaded` package and at most initial
   metadata in `load_package_state.json`. A truncate is pending work.
+- **Refused rows** (added 2026-12-26). An extract whose rows a declared
+  column type refuses fails each replay, which stopped every later load of
+  that source. A source that keeps no cursor can read them again, so its next
+  load retires the extract and reads. A pipe's extract stays, since its
+  cursor has moved past those rows.
 
 [The writer](../../packages/ingestion/src/analytics_ingestion/kit/writes.py)
 checks the exact paths, job names, directory contents and state keys. It

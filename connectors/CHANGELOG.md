@@ -19,7 +19,7 @@ first whether an upgrade needs any step.
   own raw dataset, then start the `source_history_adopt` job with the days they
   hold in full: a preview checks the tables, and an apply records the days
   ([guide](packages/ingestion/docs/adopt-copied-history.md),
-  [ADR 0110](docs/adrs/0110-adopt-copied-history-through-a-reviewed-job.md)). No
+  [ADR 0113](docs/adrs/0113-adopt-copied-history-through-a-reviewed-job.md)). No
   upgrade step.
 
 - Fix: on Snowflake, adding the columns a new version declares no longer tries to
@@ -34,6 +34,57 @@ first whether an upgrade needs any step.
   warehouse and time zone separately from loads. See the
   [build guide](packages/transformations/README.md#building-after-loads).
   No upgrade step.
+
+- Loads into a DuckLake in a bucket finish sooner when they change few rows: about
+  4 s instead of 12 s in a test with a bucket's usual delay. Up to 1,000 changed
+  rows of a table stay in the Postgres catalog until the nightly
+  `lake_compaction` writes them to files
+  ([ADR 0112](docs/adrs/0112-keep-small-load-changes-in-the-catalog.md)).
+  No upgrade step.
+
+- Fix: a data test that fails on one table no longer fails the check of every
+  dbt draft. A draft that reads nothing the test covers can now pass and be
+  published. Builds still report the failure until the data is fixed
+  ([ADR 0111](docs/adrs/0111-check-a-draft-beside-failed-tests-it-does-not-read.md)).
+  No upgrade step.
+
+- Fix: a built-in source loads again once its data is right, after a load was
+  refused because a column's type changed. It kept trying the refused rows, so
+  every later load failed too. Load the failed days again. No other upgrade step.
+
+- dbt builds and checks of a DuckLake in a bucket finish sooner: about 27 s
+  instead of 37 to 59 s in a test with a bucket's usual delay. They now run on
+  DuckDB 2.0, which keeps reading while it works, and no longer keep a local cache.
+  Loads don't change
+  ([ADR 0110](docs/adrs/0110-build-on-duckdb-2-and-read-the-bucket-directly.md)).
+  Models keep their meaning, but for two rare expressions: `2 * 3!` is now 12, and
+  `x'41'` is now a blob. No upgrade step, unless a model uses one of those.
+
+- Fix: Squarespace loads no longer fail when more than 50 orders changed in the
+  days of one run. The source asked for three payment states that Squarespace
+  documents but can't page with, so it refused the second page. Orders with a
+  pending or failed refund, or a part payment, load once they leave that state.
+  Load the failed days again. No other upgrade step.
+
+- Fix: a date in a client's own pipe, such as `initial_value: 2026-01-01` or a
+  request's `since: 2026-01-01T00:00:00Z`, reaches the API and the cursor as the
+  file writes it. An unquoted one was sent in another format, which an API could
+  refuse, or was refused as a cursor's start. No upgrade step.
+
+- Fix: a client's own pipe now waits up to 75 seconds when an API refuses more
+  requests, as the Squarespace source does. A large first load stopped after 15
+  seconds at an API whose limit is counted by the minute. No upgrade step.
+
+- Fix: Squarespace loads now read every contact and product. Contacts stopped
+  after the first 1,000. Products changed together in a bulk edit could load twice
+  while others were left out, which failed the uniqueness tests. A load now
+  fails if it can't find every product. The next refresh replaces both tables,
+  and the history of orders and transactions doesn't need loading again. No
+  upgrade step.
+
+- Dagster's Postgres and webserver are checked every 30 seconds once they run,
+  not every 5 and 10, so a quiet stack uses less CPU. No upgrade step.
+
 
 - Fix: Shopify loads now fail if a page omits the requested record or returns
   a different one. This prevents a partial read from replacing a snapshot or

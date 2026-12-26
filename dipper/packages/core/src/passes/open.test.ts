@@ -8,7 +8,6 @@ import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
 import { InboxItem } from "../inbox/schema.ts";
-import { WorkRun } from "../tasks/schema.ts";
 import { clientRepoWith } from "../test/client-repo.ts";
 import { testContext } from "../test/context.ts";
 import { answer } from "../test/result.ts";
@@ -160,24 +159,32 @@ describe("work that waits", () => {
     expect(reported).toEqual([]);
   });
 
-  it("waits for an admin when whoever said yes has lost access, and runs as that admin", async () => {
+  it("waits when whoever said yes has lost access, and any admin stops it from their notice", async () => {
     const { id, dev } = await allowed();
     const run = (await requestIn(id, dev))?.run ?? "";
     const listed = await samLeaves();
     await open().run("work");
-    const maya = { ...dev, person: findPerson(listed, "maya@acme.com") };
-    expect(await stores.work.read(run)).toMatchObject({ stuck: true, person: SAM });
-    expect(await runCommand("run.take_over", { run }, maya)).toMatchObject({
-      ok: true,
-      result: { state: "waiting", stuck: false, person: "maya@acme.com" },
+    // Nia is an admin without the developer role.
+    const nia = contextOf(listed, "nia@acme.com");
+    const notice = async () =>
+      answer(InboxItem, await runCommand("inbox.get", { id: `work-${run}-nia@acme.com` }, nia));
+    const { work, messages } = await notice();
+    expect(work).toEqual({ run, needs: "stuck" });
+    expect(messages[0]?.text).not.toMatch(/run\.|r_/u);
+    expect(await runCommand("run.cancel", { run: "a-dagster-run" }, nia)).toMatchObject({
+      ok: false,
+      error: { code: "forbidden" },
     });
-    const { seen, asks } = answer(WorkRun, await runCommand("run.get", { run }, maya));
-    expect(asks).toContain("Pin to Home");
-    expect((await runCommand("run.answer", { run, seen: "old", yes: true }, maya)).ok).toBe(false);
-    expect(await runCommand("run.answer", { run, seen, yes: true }, maya)).toMatchObject({
+    expect(await runCommand("run.cancel", { run }, contextOf(listed, "li@acme.com"))).toMatchObject(
+      { ok: false },
+    );
+    expect(await runCommand("run.cancel", { run }, nia)).toMatchObject({
       ok: true,
-      result: { state: "done", outcome: "Pinned to Home." },
+      result: { run: { state: "stopped", stuck: false } },
     });
+    expect((await notice()).work).toBeUndefined();
+    const maya = contextOf(listed, "maya@acme.com");
+    expect(await requestIn(id, maya)).toMatchObject({ state: "stopped" });
   });
 
   it("is listed for admins, who are told once, and for its own person", async () => {
@@ -212,7 +219,7 @@ describe("work that waits", () => {
     expect(await threads()).toMatchObject([[{ done: true, version: 1 }], [notice], []]);
   });
 
-  it("of an alert or a routine is only ever its owner's, who can try it again", async () => {
+  it("of an alert or a routine can be tried again by its owner", async () => {
     await stores.alerts.create(LOW);
     const by = { person: SAM, askedBy: SAM, via: "clock" } as const;
     const about = { id: "r_due", task: "command:alert.run", origin: "alert:low" };
@@ -222,8 +229,6 @@ describe("work that waits", () => {
     await open().run("work");
     const as = (email: string) => contextOf(listed, email);
     expect(await stores.work.read("r_due")).toMatchObject({ stuck: true });
-    const taken = await runCommand("run.take_over", { run: "r_due" }, as("maya@acme.com"));
-    expect(taken.ok ? "" : taken.error.message).toMatch(/only as its own person/u);
     await writeFile(join(config.repoDir, "access.yaml"), listed);
     ordersAre(3);
     expect(await runCommand("run.retry", { run: "r_due" }, as(SAM))).toMatchObject({ ok: true });

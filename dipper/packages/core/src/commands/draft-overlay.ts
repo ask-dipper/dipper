@@ -16,6 +16,7 @@ import {
 } from "../cubes/stored.ts";
 import { planView } from "../cubes/view-plan.ts";
 import { DIMENSION_DRAFTS } from "../dimensions/stored.ts";
+import { seesDraft } from "../drafts/authored.ts";
 import { Version } from "../drafts/schemas.ts";
 import { listDrafts, readDraft, type Drafts } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
@@ -66,7 +67,9 @@ async function listIfStored<D extends object>(
   if (drafts.store(context) === undefined) {
     return [];
   }
-  return (await listDrafts(drafts, context)).map(({ name }) => ({ kind, name }));
+  return (await listDrafts(drafts, context))
+    .filter((kept) => seesDraft(context, kept))
+    .map(({ name }) => ({ kind, name }));
 }
 
 async function allOpenCubeDrafts(context: Context): Promise<SelectedDraft[]> {
@@ -175,12 +178,27 @@ async function layDrafts(
   return { edits, drafts: applied };
 }
 
-/** The drafts asked for laid over the model, or every open one. Throws when there are none. */
+/** Refuses a draft that isn't there, or that the person may not see. */
+function mustBeOpen(requested: readonly SelectedDraft[], open: readonly SelectedDraft[]): void {
+  const missing = requested.find(
+    ({ kind, name }) => !open.some((each) => each.kind === kind && each.name === name),
+  );
+  if (missing !== undefined) {
+    throw new CommandError(
+      "not_found",
+      `There is no draft of ${missing.name}. See the drafts with draft.list.`,
+    );
+  }
+}
+
+/** The drafts asked for laid over the model, or every open one the person may see. */
 export async function overlayOf(
   context: Context,
   requested: readonly SelectedDraft[] | undefined,
 ): Promise<DraftOverlay> {
-  const selected = requested ?? (await allOpenCubeDrafts(context));
+  const open = await allOpenCubeDrafts(context);
+  mustBeOpen(requested ?? [], open);
+  const selected = requested ?? open;
   if (selected.length === 0) {
     throw new CommandError(
       "not_found",

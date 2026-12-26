@@ -34,7 +34,7 @@ const api = sampleApi({
   listMetrics: async () =>
     Promise.resolve({
       metrics: [],
-      can: { editWording: false, openCalculation: false, addMetric: false },
+      can: { editWording: false, openCalculation: false, addMetric: false, draftMetric: false },
     }),
   listPins: async () =>
     Promise.resolve([

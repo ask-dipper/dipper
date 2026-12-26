@@ -604,7 +604,7 @@ an unchanged unit test alone does not force it to rebuild unless its inputs
 changed. Otherwise a test of one view could cause unrelated data scans.
 
 On Snowflake the operation reads **each table's own change mark** instead
-([ADR 0111](../../docs/adrs/0111-compare-snowflake-build-inputs-by-table.md)).
+([ADR 0114](../../docs/adrs/0114-compare-snowflake-build-inputs-by-table.md)).
 It compares the table's creation time, last DDL and Snowflake's data change
 token. Changing a row in place counts. Writing the same rows again may
 count too. Only ordinary tables with unquoted names in the target database

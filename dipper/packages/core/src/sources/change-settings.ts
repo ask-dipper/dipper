@@ -273,20 +273,14 @@ async function change(context: Context, target: Target, given: Given): Promise<S
             now === undefined ? now : withValues(now, CLIENT_YAML, valued("before"), path.length),
           message: `Put ${keys} of ${label} back: Dagster couldn't load the change`,
           reload: async (runner) =>
-            reloadAll(
-              runner,
-              (now) => shownIn(target, cadence, now, true) !== undefined,
-              context.signal,
-            ),
+            reloadAll(runner, (now) => shownIn(target, cadence, now, true) !== undefined),
           restored: "Dipper put the settings back in client.yaml.",
         },
       };
     },
     async (runner) => {
-      const outcome = await reloadAll(runner, shows, context.signal);
-      const found = outcome.ok
-        ? shownIn(target, cadence, await runner.list(context.signal))
-        : undefined;
+      const outcome = await reloadAll(runner, shows);
+      const found = outcome.ok ? shownIn(target, cadence, await runner.list()) : undefined;
       return found === undefined
         ? {
             reason: outcome.ok ? `It doesn't list ${target.load} with the change.` : outcome.reason,

@@ -221,6 +221,8 @@ export { NewToken, RevokedToken, TokenDays, TokenInfo } from "./access/tokens.ts
 export {
   BEARER,
   ConnectionChanged,
+  ApiAnswer,
+  ConnectionKeyForm,
   ConnectionList,
   type ConnectionView,
 } from "./connections/schema.ts";

@@ -16,13 +16,17 @@ const OMAR = "omar@acme.com";
 const SAM = "sam@acme.com";
 const FOLDER = "Monthly business review";
 
-/** The folder of each app the person's list holds. */
-async function foldersOf(repo: DraftsRepo, email: string): Promise<Record<string, unknown>> {
+async function appsOf(repo: DraftsRepo, email: string): Promise<AppSummary[]> {
   const listed = await repo.run(email, "app.list", {});
   if (!listed.ok) {
     throw new Error(listed.error.message);
   }
-  const apps = Value.Parse(Type.Array(AppSummary), listed.result);
+  return Value.Parse(Type.Array(AppSummary), listed.result);
+}
+
+/** The folder of each app the person's list holds. */
+async function foldersOf(repo: DraftsRepo, email: string): Promise<Record<string, unknown>> {
+  const apps = await appsOf(repo, email);
   return Object.fromEntries(apps.map(({ id, folder }) => [id, folder]));
 }
 
@@ -73,12 +77,29 @@ it("refuses a folder with no name", async () => {
   expect(await move(repo, " ")).toMatchObject({ ok: false, error: { code: "invalid_input" } });
 });
 
-it("keeps the folder on a copy, as a draft and once it is published", async () => {
+it("lists the same folder, icon, color and description on a copy before and after publish", async () => {
   const repo = await draftsRepo(fake.cube);
-  await move(repo, FOLDER);
-  await repo.run(LI, "app.copy", { from: "sales", app: "november", title: "November" });
-  expect(await foldersOf(repo, LI)).toMatchObject({ sales: FOLDER, november: FOLDER });
-  expect((await repo.run(LI, "app.publish", { app: "november" })).ok).toBe(true);
+  const details = {
+    folder: FOLDER,
+    description: "How many orders we received.",
+    icon: "shopping-cart",
+    color: "sky",
+  };
+  expect((await repo.run(LI, "app.set", { app: "sales", ...details })).ok).toBe(true);
+  const copy = { app: "november", title: "November" };
+  expect((await repo.run(LI, "app.copy", { from: "sales", ...copy })).ok).toBe(true);
+  const summary = {
+    id: copy.app,
+    title: copy.title,
+    ...details,
+    groups: [],
+    visibility: "restricted",
+  };
+  const findCopy = async () => (await appsOf(repo, LI)).find(({ id }) => id === copy.app);
+  expect(await findCopy()).toMatchObject({ ...summary, draft: { published: false } });
+  expect(await foldersOf(repo, SAM)).toEqual({ sales: FOLDER });
+  expect((await repo.run(LI, "app.publish", { app: copy.app })).ok).toBe(true);
+  expect(await findCopy()).toMatchObject(summary);
   expect(await foldersOf(repo, LI)).toMatchObject({ sales: FOLDER, november: FOLDER });
 });
 

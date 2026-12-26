@@ -10,6 +10,7 @@ import { metricsOf, withSharedTitles } from "../model/metric-list.ts";
 import { MetricList, type Metric } from "../model/metric-result.ts";
 import { readModel, type Located } from "../model/model.ts";
 import { readModelReach } from "../model/view-reach.ts";
+import { draftsMetrics } from "./roles.ts";
 
 export const metricList = defineCommand({
   name: "metric.list",
@@ -76,6 +77,7 @@ export const metricList = defineCommand({
           editWording: mayEditWording(person),
           openCalculation: hasRole(person, "developer"),
           addMetric: mayEditWording(person),
+          draftMetric: draftsMetrics(person),
         },
       },
     };

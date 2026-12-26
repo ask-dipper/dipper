@@ -4,9 +4,8 @@ import { publishedView } from "../apps/workbook/state.ts";
 import { findApp } from "../apps/files.ts";
 import { appCan, withCodeFor } from "../apps/permissions.ts";
 import { AppId, AppSummary, OpenedApp, type App, type DraftInfo } from "@dipper/contracts";
-import { listSummaries } from "../apps/summary.ts";
 import { defineCommand } from "../command.ts";
-import { draftInfo, onlyADraft, withDrafts } from "../apps/drafts/draft.ts";
+import { draftInfo, listWithDrafts, onlyADraft } from "../apps/drafts/summary.ts";
 
 export const appList = defineCommand({
   name: "app.list",
@@ -28,7 +27,7 @@ export const appList = defineCommand({
   thread: true,
   role: "viewer",
   run: async ({ archived = false }, context) => ({
-    result: await withDrafts(context, await listSummaries(context, archived), archived),
+    result: await listWithDrafts(context, archived),
   }),
 });
 

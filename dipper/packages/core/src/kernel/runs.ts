@@ -1,5 +1,5 @@
-// What a person does with work: start it, say yes or no, stop it, try it again, settle one whose
-// outcome is unknown, and take over one whose person has left.
+// What a person does with work: start it, say yes or no, stop it, try it again, and settle one
+// whose outcome is unknown.
 import { randomUUID } from "node:crypto";
 import { Value } from "typebox/value";
 import { inDoubt, lineOf, newRun, over, restarted, revived, waiting, woken } from "./moves.ts";
@@ -180,9 +180,6 @@ async function eachOf(
   k.bell.ring();
 }
 
-const NOT_THEIRS =
-  "This runs only as its own person. Give them their access back so they can try again, or cancel it.";
-
 const isAdmin = async (k: Kernel, { person }: Caller): Promise<boolean> =>
   (await k.person(person))?.admin === true;
 
@@ -316,40 +313,4 @@ export async function settle(
     throw new Refused("Its outcome is already known.");
   }
   await revive(k, by, run, "settled");
-}
-
-/** An admin carries on, as themselves, work whose person can no longer do it. */
-export async function takeOver(k: Kernel, by: Caller, id: string): Promise<void> {
-  mustBePerson(by, "take over work");
-  const run = await k.store.read(id);
-  if (run === undefined || !(await isAdmin(k, by))) {
-    throw new Refused(NO_SUCH);
-  }
-  if (!run.stuck) {
-    throw new Refused("Only work that is stuck can be taken over.");
-  }
-  const { person } = by;
-  const top = (await above(k, run)).at(-1) ?? run;
-  const moves = (row: Run): boolean => !isOver(row) && row.person === run.person;
-  const all = (await family(k, top)).filter(moves);
-  // What it is part of goes with it, so all of that must be work an admin may do.
-  for (const row of all) {
-    const task = k.tasks.get(row.task);
-    const why = task === undefined ? NOT_THEIRS : await barredFrom(k, { ...row, person }, task);
-    if (why !== undefined) {
-      throw new Refused(why);
-    }
-  }
-  await eachOf(k, all, (row) => {
-    if (!moves(row)) {
-      return undefined;
-    }
-    const because = `It ran as ${row.person}.`;
-    // A question goes to whoever it now runs as, so it is put again.
-    const mine = { ...row, person, yes: null };
-    return {
-      put: row.stuck || isAsking(row) ? { ...revived(mine, at(k)), question: null } : mine,
-      line: lineOf(mine, "taken_over", at(k), { by, because }),
-    };
-  });
 }

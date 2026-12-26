@@ -117,7 +117,8 @@ export function pipeText(draft: PipeDraft): string {
       ...(defaults === undefined ? {} : { resource_defaults: defaults }),
       resources,
     },
-    WRITTEN_OUT,
+    // Dipper Connectors reads YAML 1.1, where a bare date or no isn't text: this quotes them.
+    { ...WRITTEN_OUT, version: "1.1" },
   );
   document.commentBefore = ` ${draft.description.replaceAll("\n", " ")}`;
   return document.toString({ lineWidth: 0 });

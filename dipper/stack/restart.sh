@@ -116,6 +116,9 @@ prepare_web_files "$data_dir" web.log web.listener web.lock || exit 2
 export ANALYTICS_PROJECT
 ANALYTICS_PROJECT=analytics-$(tr '[:upper:]' '[:lower:]' <<<"$name" | tr -c 'a-z0-9_\n-' -)
 
+# Until something stops, loads that still run can be waited for, and end this with a code of their own.
+wait_until=$((${DIPPER_RESTART_WAIT_MINUTES:-0} * 60))
+loads_run=75
 check_runs() {
   local containers server address query runs jobs
   containers=$(docker ps -q --filter "label=com.docker.compose.project=$ANALYTICS_PROJECT")
@@ -131,8 +134,14 @@ check_runs() {
   fi
   if ! jq -e '.data.runsOrError.results == []' <<<"$runs" >/dev/null; then
     jobs=$(jq -r '[.data.runsOrError.results[].jobName] | join(", ")' <<<"$runs")
+    if ((SECONDS < wait_until)); then
+      echo "Waiting for runs to finish ($jobs)."
+      sleep 60
+      check_runs
+      return
+    fi
     echo "Runs are queued or running ($jobs); wait or cancel them before restarting." >&2
-    exit 1
+    exit "$loads_run"
   fi
 }
 check_runs
@@ -243,6 +252,7 @@ stop_maintenance() {
   fi
 }
 check_runs
+wait_until=0 loads_run=1
 # With a web service, stop only a web app an earlier restart started here, so no older one runs.
 if pid=$(listener) && { [[ -z $web_service ]] || ours "$pid"; }; then
   if ! ours "$pid"; then

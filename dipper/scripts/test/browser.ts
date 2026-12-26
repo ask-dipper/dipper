@@ -1,4 +1,6 @@
 // Shared Playwright harness for browser E2E tests against the disposable Acme stack.
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { afterEach } from "bun:test";
 import { chromium, type Browser, type BrowserContext, type Locator, type Page } from "playwright";
 import { scriptedAgent, type ScriptedReply } from "@dipper/agent/testing";
@@ -139,6 +141,17 @@ export async function copyAcmeRepo(): Promise<string> {
   const dir = await tempFolder();
   await copyRepoSnapshot(readTestStack().repoDir, dir);
   return dir;
+}
+
+/** Gives Priya, an editor of the Acme repo, the warehouse scope (concept/access.md#warehouse-access). */
+export async function givePriyaWarehouse(repoDir: string): Promise<void> {
+  const file = join(repoDir, "access.yaml");
+  const priya = "email: priya@acme.com, role: editor, groups: [marketing]";
+  const people = await readFile(file, "utf8");
+  if (!people.includes(priya)) {
+    throw new Error("access.yaml has no line for priya@acme.com as this expects it.");
+  }
+  await writeFile(file, people.replace(priya, `${priya}, scopes: [warehouse]`));
 }
 
 /**

@@ -4,7 +4,8 @@ Date: 2026-12-14
 
 ## Status
 
-Accepted. Extends
+Superseded by
+[0110](0110-build-on-duckdb-2-and-read-the-bucket-directly.md). Extended
 [0084](0084-store-ducklake-data-in-a-bucket.md).
 [0095](0095-share-ducklake-blocks-between-loads-and-builds.md) extends this cache to loads.
 

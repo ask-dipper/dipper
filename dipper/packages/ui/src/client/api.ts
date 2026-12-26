@@ -1,6 +1,4 @@
-// The only browser module that calls Dipper's server, with fetch on the web page (oxlint.config.ts)
-// and through the host's MCP tools in a chat. Every reply is checked against a schema before the
-// page uses it.
+// The web app calls the server here. In chat, host-api.ts asks the host to run a tool.
 import {
   AccessResult,
   AddedAnswer,
@@ -27,8 +25,6 @@ import {
   CustomPackageView,
   CustomPythonResult,
   CustomRecord,
-  DatasetResult,
-  type DatasetSlice,
   DiscardedApp,
   DOWNLOAD_TIME_LIMIT_MS,
   DraftView,
@@ -36,7 +32,6 @@ import {
   EditedApp,
   Event,
   ExportedFile,
-  HomeMetricResult,
   HomeMetrics,
   HomeSteps,
   type HomeRange,
@@ -57,7 +52,6 @@ import {
   Published,
   PublishedVersion,
   type QueryInput,
-  QueryResult,
   RecentApp,
   RENDER_LIMIT_MS,
   SkillSummary,
@@ -73,7 +67,18 @@ import { Compile } from "typebox/schema";
 import { Value } from "typebox/value";
 import { aiCommands } from "./ai-api.ts";
 import { takeEarlyRead } from "./browser/early-reads.ts";
-import { ApiError, parsed, UNREADABLE } from "./response.ts";
+import { ApiError, parsed, readJson, requestError, successful, UNREADABLE } from "./response.ts";
+import {
+  datasetAnswer,
+  datasetInput,
+  homeMetricAnswer,
+  queryAnswer,
+  type DatasetAnswer,
+  type DatasetSelection,
+  type HomeMetricAnswer,
+  type Inputs,
+  type QueryAnswer,
+} from "./data-reads.ts";
 import { inboxCommands } from "./inbox-api.ts";
 import { stackCommands, type AlertStartCommands } from "./stack-api.ts";
 import { reportSignedOut } from "./states/sign-in-ended.ts";
@@ -85,6 +90,7 @@ const DOWNLOAD_TIMEOUT_MS = DOWNLOAD_TIME_LIMIT_MS + 30_000;
 /** A PDF or PNG may wait for the person's last one to finish, and then takes its own time. */
 const FILE_TIMEOUT_MS = RENDER_LIMIT_MS + 30_000;
 
+export type { DatasetAnswer, HomeMetricAnswer, Inputs, QueryAnswer } from "./data-reads.ts";
 export type { McpClient, Session } from "@dipper/core/browser";
 
 export { ApiError, parsed } from "./response.ts";
@@ -92,61 +98,57 @@ export { ApiError, parsed } from "./response.ts";
 /** Better Auth's own routes, where a 401 doesn't mean a sign-in ended. */
 const AUTH_PATH = "/api/auth/";
 
-async function readJson(response: Response): Promise<unknown> {
-  return response.json().catch((cause: unknown) => {
-    throw new ApiError(UNREADABLE, { cause });
-  });
+async function getJson(path: string, init: RequestInit = {}): Promise<unknown> {
+  return fetchAndRead(path, init, readJson);
 }
 
-async function getJson(path: string, init?: RequestInit): Promise<unknown> {
-  return readJson(await fetchOrFail(path, init, TIMEOUT_MS));
+interface ReplyOptions {
+  readonly timeoutMs?: number;
+  /** A refusal can still be a command's JSON envelope with the reason inside. */
+  readonly envelopes?: boolean;
 }
 
-/** The reply, which index.html may have asked for already. */
-const replyTo = async (path: string, init: RequestInit): Promise<Response> =>
-  takeEarlyRead(path, init.body) ?? fetch(path, init);
-
-/**
- * A reply with a good status, or with `envelopes`, any reply in JSON. Throws an ApiError when there
- * is none in time.
- */
-async function fetchOrFail(
+/** Keep the deadline and cancellation active until the response body has been read. */
+async function fetchAndRead<T>(
   path: string,
-  init: RequestInit | undefined,
-  timeoutMs: number,
-  envelopes = false,
-): Promise<Response> {
+  init: RequestInit,
+  read: (response: Response) => Promise<T> | T,
+  { timeoutMs = TIMEOUT_MS, envelopes = false }: ReplyOptions = {},
+): Promise<T> {
   const deadline = AbortSignal.timeout(timeoutMs);
-  const caller = init?.signal ?? undefined;
-  const signal = caller === undefined ? deadline : AbortSignal.any([caller, deadline]);
-  const response = await replyTo(path, { ...init, signal }).catch((error: unknown) => {
+  const caller = init.signal;
+  const signal = caller ? AbortSignal.any([caller, deadline]) : deadline;
+  if (signal.aborted) {
+    throw requestError(signal.reason, signal, deadline, timeoutMs);
+  }
+  const early = takeEarlyRead(path, init.body);
+  const cancel = () => {
+    early?.controller.abort(signal.reason);
+  };
+  if (early) {
+    signal.addEventListener("abort", cancel);
+  }
+  try {
+    const response = await (early?.answer ?? fetch(path, { ...init, signal }));
+    signal.throwIfAborted();
+    await checkStatus(response, path, envelopes);
+    const result = await read(response);
+    signal.throwIfAborted();
+    return result;
+  } catch (error) {
     throw requestError(error, signal, deadline, timeoutMs);
-  });
+  } finally {
+    signal.removeEventListener("abort", cancel);
+  }
+}
+
+async function checkStatus(response: Response, path: string, envelopes: boolean): Promise<void> {
   if (response.status === 401 && !path.startsWith(AUTH_PATH)) {
     throw await signedOut(response);
   }
   if (!response.ok && !(envelopes && isJson(response))) {
     throw new ApiError(`Dipper's server failed (${String(response.status)}).`);
   }
-  return response;
-}
-
-function requestError(
-  cause: unknown,
-  signal: AbortSignal,
-  deadline: AbortSignal,
-  timeoutMs: number,
-): ApiError {
-  if (!signal.aborted) {
-    return new ApiError("Can't reach Dipper's server.", { cause });
-  }
-  const timedOut = deadline.aborted && signal.reason === deadline.reason;
-  return new ApiError(
-    timedOut
-      ? `Dipper didn't answer within ${String(timeoutMs / 1000)} seconds.`
-      : "The request was canceled.",
-    { cause },
-  );
 }
 
 const isJson = (response: Response): boolean =>
@@ -164,13 +166,16 @@ export async function callRoute(
   signal?: AbortSignal,
 ): Promise<unknown> {
   const init = { method, signal: signal ?? null, ...jsonBody(body) };
-  return successful(await readJson(await fetchOrFail(path, init, TIMEOUT_MS, true))).result;
+  return successful(await fetchAndRead(path, init, readJson, { envelopes: true })).result;
 }
 
 /** A PDF or PNG that the server draws in a browser. */
 export async function renderedFile(path: string, init: RequestInit): Promise<ExportedFile> {
-  const response = await fetchOrFail(path, init, FILE_TIMEOUT_MS, true);
-  return parsed(ExportedFile, successful(await readJson(response)).result);
+  const body = await fetchAndRead(path, init, readJson, {
+    timeoutMs: FILE_TIMEOUT_MS,
+    envelopes: true,
+  });
+  return parsed(ExportedFile, successful(body).result);
 }
 
 const jsonBody = (body: object | undefined): RequestInit =>
@@ -196,7 +201,9 @@ export function watchRoute(path: string, watcher: RouteWatcher): () => void {
     const closed = source.readyState === EventSource.CLOSED;
     if (closed) {
       // EventSource hides HTTP status. Check only sign-in, without opening a second stream.
-      void fetchOrFail(path, { method: "HEAD", signal: probe.signal }, 5000).catch(() => undefined);
+      void fetchAndRead(path, { method: "HEAD", signal: probe.signal }, () => undefined, {
+        timeoutMs: 5000,
+      }).catch(() => undefined);
     }
     watcher.onDrop(closed);
   };
@@ -215,15 +222,6 @@ async function signedOut(response: Response): Promise<ApiError> {
   const body: unknown = await response.json().catch(() => undefined);
   const error = Value.Check(Envelope, body) && !body.ok ? body.error : undefined;
   return new ApiError(error?.message ?? "Sign in first.", { code: error?.code ?? "forbidden" });
-}
-
-/** A successful command envelope, or an ApiError with the command's message. */
-function successful(body: unknown): Extract<Static<typeof Envelope>, { ok: true }> {
-  const envelope = parsed(Envelope, body);
-  if (!envelope.ok) {
-    throw new ApiError(envelope.error.message, { code: envelope.error.code });
-  }
-  return envelope;
 }
 
 /**
@@ -247,59 +245,25 @@ async function post(
   timeoutMs = TIMEOUT_MS,
 ): Promise<unknown> {
   const init = { method: "POST", signal: signal ?? null, ...jsonBody(input) };
-  return readJson(await fetchOrFail(`/api/commands/${name}`, init, timeoutMs, true));
+  return fetchAndRead(`/api/commands/${name}`, init, readJson, { timeoutMs, envelopes: true });
 }
 
 /** `draft: true` for a read of the app's draft, and nothing for the published app. */
 const from = (draft: boolean | undefined): { draft?: true } => (draft === true ? { draft } : {});
 
-/** How a dataset is read: from the app's draft, split for sparkline/ad-hoc tree, or sliced. */
-interface DatasetReadOptions {
+interface DatasetReadOptions extends DatasetSelection {
   readonly draft?: boolean;
-  readonly sparkline?: boolean;
-  readonly splitBy?: string;
-  readonly slice?: readonly DatasetSlice[];
   readonly signal?: AbortSignal;
 }
 
-// Check every cell of up to 10,000 rows per period without walking the schema for each one.
-// TypeBox interprets it instead when the host disallows code generation.
-const datasetResponse = Compile(DatasetResult);
-
-/** The same dataset reply reaches an app on the web and in an MCP host. */
-export function datasetAnswer({
-  result,
-  asOf,
-}: { readonly result: unknown } & AsOf): DatasetAnswer {
-  if (!datasetResponse.Check(result)) {
-    throw new ApiError(UNREADABLE);
-  }
-  return asOf === undefined ? result : { ...result, asOf };
-}
-
-/** A custom app's ad-hoc query reply, with the time its data is complete up to, as a dataset's. */
-export function queryAnswer({ result, asOf }: { readonly result: unknown } & AsOf): QueryAnswer {
-  const rows = parsed(QueryResult, result);
-  return asOf === undefined ? rows : { ...rows, asOf };
-}
-
-/** A dataset's result, with the time its data is complete up to when the command says. */
 async function runDataset(
   app: string,
   dataset: string,
   inputs: Inputs,
-  { draft, sparkline, splitBy, slice, signal }: DatasetReadOptions = {},
+  options: DatasetReadOptions = {},
 ): Promise<DatasetAnswer> {
-  const input = {
-    app,
-    dataset,
-    inputs,
-    ...from(draft),
-    ...(sparkline === true ? { sparkline } : {}),
-    ...(splitBy === undefined ? {} : { splitBy }),
-    ...(slice === undefined ? {} : { slice }),
-  };
-  return datasetAnswer(successful(await post("dataset.run", input, signal)));
+  const input = { ...datasetInput(app, dataset, inputs, options), ...from(options.draft) };
+  return datasetAnswer(successful(await post("dataset.run", input, options.signal)));
 }
 
 const catalogResponse = Compile(MetricList);
@@ -326,9 +290,7 @@ async function listMetrics(options?: { readonly include_unlisted?: boolean }): P
 
 /** A Home tile's values and the time its data is complete up to. */
 async function runHomeMetric(metric: string): Promise<HomeMetricAnswer> {
-  const { result, asOf } = successful(await post("home.metric.run", { metric }));
-  const value = parsed(HomeMetricResult, result);
-  return asOf === undefined ? value : { ...value, asOf };
+  return homeMetricAnswer(successful(await post("home.metric.run", { metric })));
 }
 
 /**
@@ -336,45 +298,30 @@ async function runHomeMetric(metric: string): Promise<HomeMetricAnswer> {
  * before the first line comes as the command's envelope. One after it cuts the connection.
  */
 async function downloadCsv(app: string, dataset: string, inputs: Inputs): Promise<DatasetCsv> {
-  const response = await fetchOrFail(
+  return fetchAndRead(
     "/api/downloads/dataset",
     { method: "POST", ...jsonBody({ app, dataset, inputs }) },
-    DOWNLOAD_TIMEOUT_MS,
-    true,
+    async (response) => readCsv(response, `${app}-${dataset}.csv`),
+    { timeoutMs: DOWNLOAD_TIMEOUT_MS, envelopes: true },
   );
+}
+
+async function readCsv(response: Response, fallback: string): Promise<DatasetCsv> {
   if (response.headers.get("content-type")?.startsWith("text/csv") !== true) {
     successful(await readJson(response));
-    throw new ApiError("Dipper's server sent a reply the page can't read.");
+    throw new ApiError(UNREADABLE);
   }
   const csv = await response.blob().catch((error: unknown) => {
     throw new ApiError("The download stopped before it finished. Try again.", { cause: error });
   });
   const filename = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "");
-  return { filename: filename?.[1] ?? `${app}-${dataset}.csv`, csv };
+  return { filename: filename?.[1] ?? fallback, csv };
 }
-
-export type Inputs = Readonly<Record<string, unknown>>;
-
-/**
- * The time up to which a result's data is known to be complete, as an ISO instant: null when that
- * isn't known, and left out where the surface doesn't say.
- */
-interface AsOf {
-  readonly asOf?: string | null;
-}
-
-export type DatasetAnswer = DatasetResult & AsOf;
 
 /** A custom component's compiled code: the page its frame opens, and the settings it declares. */
 export interface ComponentBundle extends Pick<ComponentBundleResult, "hash" | "options"> {
   readonly frameUrl: string;
 }
-
-/** An ad-hoc query's rows, as dipper.query returns them to a custom app. */
-export type QueryAnswer = QueryResult & AsOf;
-
-/** A Home tile's number, with its value on each day of both periods. */
-export type HomeMetricAnswer = HomeMetricResult & AsOf;
 
 /**
  * The choices to change on the person's Home, as home.set takes them. Null metrics are the

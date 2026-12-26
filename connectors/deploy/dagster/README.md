@@ -87,8 +87,9 @@ the persistent artifacts volume.
 
 Every exact pin that more than one Python project declares, Dagster's
 included, must match; `scripts/check-versions.sh` verifies this before package
-checks. `sh scripts/pin.sh <name> <version>` changes a pin in every project
-that declares it and relocks them. SQLAlchemy is pinned to 2.0.54 because Dagster 1.13.25's storage failed
+checks. DuckDB alone differs, between loads and dbt
+([ADR 0110](../../docs/adrs/0110-build-on-duckdb-2-and-read-the-bucket-directly.md)).
+`sh scripts/pin.sh <name> <version>` changes a pin in every project that declares it and relocks them. SQLAlchemy is pinned to 2.0.54 because Dagster 1.13.25's storage failed
 under 2.1 during actual run submission.
 
 Before changing the dlt pin, verify its private package layout and rerun

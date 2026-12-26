@@ -34,7 +34,14 @@ import { API_TOKEN_ROUTES, apiTokenPlugin, apiTokenReader, tokenStore } from "./
 import { currentAccount, forgetWithdrawnGrant } from "./app-grants.ts";
 import { postmark } from "./email.ts";
 import { invitesFor } from "./invites.ts";
-import { authAddress, AUTH_IP_HEADER, linkCap, LINKS_PER_HOUR, RATE_LIMIT } from "./limits.ts";
+import {
+  authAddress,
+  AUTH_IP_HEADER,
+  linkCap,
+  LINKS_PER_HOUR,
+  proxyHeaderOf,
+  RATE_LIMIT,
+} from "./limits.ts";
 import { mcpChallenge, oauthPlugins, tokenReader, type OAuthOptions } from "./oauth.ts";
 import { log, reportError } from "./telemetry/log.ts";
 
@@ -45,8 +52,8 @@ export interface SignInOptions {
   readonly secret: string;
   /** The web app's address, which emailed links and Google's callback point to. */
   readonly baseUrl: string;
-  /** The public URL is served by a loopback proxy that overwrites X-Forwarded-For. */
-  readonly trustLoopbackProxy?: boolean;
+  /** The header a loopback proxy overwrites with a visitor's address, where one serves the public URL. */
+  readonly proxyHeader?: string | undefined;
   /** Postgres on a stack. Tests pass an in-memory SQLite database. */
   readonly database: Pool | DatabaseSync;
   readonly google?: { readonly clientId: string; readonly clientSecret: string } | undefined;
@@ -108,7 +115,7 @@ export async function signInFor(
     const signIn = await startSignIn({
       secret: auth.secret,
       baseUrl,
-      trustLoopbackProxy: config.publicUrl !== undefined,
+      proxyHeader: proxyHeaderOf(config),
       database,
       google: auth.google,
       ...(auth.email === undefined
@@ -235,13 +242,12 @@ function waysOf({ google, sendLink }: SignInOptions): Method[] {
 /** Give Better Auth only Dipper's checked client address, not a caller-supplied header. */
 function withAuthAddress(
   handler: SignIn["handler"],
-  trustLoopbackProxy: boolean,
+  proxyHeader: string | undefined,
 ): SignIn["handler"] {
   return async (request, response) => {
     request.headers[AUTH_IP_HEADER] = authAddress(
       request.socket.remoteAddress,
-      request.headers["x-forwarded-for"],
-      trustLoopbackProxy,
+      proxyHeader === undefined ? undefined : request.headers[proxyHeader],
     );
     return handler(request, response);
   };
@@ -358,7 +364,7 @@ export async function startSignIn(options: SignInOptions): Promise<SignIn> {
     auth.api.getSession({ headers: fromNodeHeaders(headers) });
   return {
     methods: waysOf(options),
-    handler: withAuthAddress(toNodeHandler(auth), options.trustLoopbackProxy === true),
+    handler: withAuthAddress(toNodeHandler(auth), options.proxyHeader),
     emailOf: async (headers) => listed((await sessionOf(headers))?.user.email),
     sessionIdOf: async (headers) =>
       (await cliSessionIdOf(headers.authorization)) ?? (await sessionOf(headers))?.session.id,

@@ -1,5 +1,5 @@
-// Drafts of code everyone here shares, such as a Python function or a component: an editor sees and
-// changes their own, and whoever may publish sees them all.
+// Drafts an editor may make and someone else publishes, such as a Python function, a component, or
+// a metric: the editor sees and changes their own, and whoever may publish sees them all.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { mayRun } from "../calls/command.ts";
@@ -54,6 +54,19 @@ async function rewriteAll<D extends object>(
   return changed;
 }
 
+/** Refuses to save over a draft the person may not see, checked under the repo lock. */
+export const savesOwn =
+  <D extends object>(storage: Pick<Drafts<D>, "noun" | "command" | "store">) =>
+  async (context: Context, name: string): Promise<void> => {
+    const stored = await storage.store(context)?.get(name);
+    if (stored?.draft !== undefined && !seesDraft(context, stored.draft)) {
+      throw new CommandError(
+        "forbidden",
+        `Someone else is drafting ${name}. Save yours under another name with ${storage.command ?? `${storage.noun}.draft`}.`,
+      );
+    }
+  };
+
 export function authoredDrafts<D extends { readonly name: string }>(
   storage: Pick<Drafts<D>, "noun" | "command" | "store" | "openStore">,
   isBody: IsBody<Body<D>>,
@@ -61,15 +74,7 @@ export function authoredDrafts<D extends { readonly name: string }>(
   const drafts: Drafts<D> = {
     ...storage,
     nameOf: ({ name }) => name,
-    beforeSave: async (context, name) => {
-      const stored = await storage.store(context)?.get(name);
-      if (stored?.draft !== undefined && !seesDraft(context, stored.draft)) {
-        throw new CommandError(
-          "forbidden",
-          `Someone else is drafting ${name}. Save yours under another name with ${storage.command ?? `${storage.noun}.draft`}.`,
-        );
-      }
-    },
+    beforeSave: savesOwn(storage),
   };
   return {
     drafts,

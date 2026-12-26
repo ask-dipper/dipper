@@ -34,8 +34,12 @@ services:
       - postgres:/var/lib/postgresql
     healthcheck:
       test: [CMD, pg_isready, --username=dipper, --dbname=dipper]
-      interval: 2s
-      retries: 30
+      # Often only until it first passes: each check starts a process, and one machine may run
+      # several stacks.
+      interval: 30s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
 
   cube:
     # The newest release at least 7 days old (AGENTS.md). The DuckLake spike tested 1.8.19.
@@ -83,8 +87,10 @@ services:
               process.exit(0);
             })
             .catch(() => process.exit(1));
-      interval: 2s
-      retries: 60
+      interval: 30s
+      retries: 3
+      start_period: 120s
+      start_interval: 2s
 
 volumes:
   postgres:

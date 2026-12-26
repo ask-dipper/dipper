@@ -20,6 +20,13 @@ it("writes the paths where a POST only reads into the pipe's file", () => {
   expect(parse(pipeText(DRAFT))).not.toHaveProperty("reads");
 });
 
+it("keeps text as text where Dipper Connectors reads YAML 1.1", () => {
+  const params = { after: "2026-01-01T00:00:00Z", from: "2026-01-01", archived: "no" };
+  const resources = [{ name: "tickets", endpoint: { path: "tickets", params } }];
+  const text = pipeText({ ...DRAFT, resources });
+  expect(parse(text, { version: "1.1" })).toMatchObject({ resources });
+});
+
 it.each(["https://api.other.example/token", "http://api.example.com/token", "https://a b"])(
   "refuses %s, which isn't at one of the pipe's hosts",
   (path) => {

@@ -24,8 +24,8 @@ type Item = Omit<WaterfallStep, "start" | "end">;
 
 /** The most bars drawn before the smallest drivers share one. */
 const MOST_BARS = 8;
-/** The share of the change the drivers may leave unexplained before a bar says so. */
-const GAP_TOLERANCE = 0.005;
+/** Ignore rounding noise, even when large contributions nearly cancel. */
+const GAP_TOLERANCE = 1e-9;
 
 function collectTitles(node: ResolvedDriverNode, out: Map<string, string>): void {
   out.set(node.id, driverNodeTitle(node));

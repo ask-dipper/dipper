@@ -24,8 +24,12 @@ esac
 `;
 
 /** Runs the script as stack/client.sh would, for a stack whose files are all in a temporary home. */
-const backup = async (args: readonly string[], settings: Record<string, string> = {}) =>
-  run("bash", ["stack/backup.sh", ...args], {
+async function backup(
+  args: readonly string[],
+  settings: Record<string, string> = {},
+  input = "",
+): Promise<void> {
+  const started = run("bash", ["stack/backup.sh", ...args], {
     cwd: ROOT,
     env: {
       PATH: `${join(home, "bin")}:/usr/bin:/bin:${resolve(process.execPath, "..")}:${NODE}`,
@@ -36,6 +40,9 @@ const backup = async (args: readonly string[], settings: Record<string, string> 
       ...settings,
     },
   });
+  started.child.stdin?.end(input);
+  await started;
+}
 
 const NODE = (await run("sh", ["-c", "dirname $(command -v node)"])).stdout.trim();
 
@@ -83,6 +90,18 @@ describe("dipper host backup", () => {
     const chats = new DatabaseSync(join(restored, "agent", "pi.sqlite"));
     expect(chats.prepare("select id from chat").all()).toMatchObject([{ id: "one" }]);
     chats.close();
+  });
+
+  it("takes the database from its input, for an account without Docker", async () => {
+    await writeFile(join(home, "bin", "docker"), "#!/bin/sh\nexit 9\n");
+    const to = join(home, "kept");
+    await backup(["--to", to, "--database", "-"], {}, "PGDMP made-up");
+    const [time = ""] = await readdir(to);
+    expect(await readFile(join(to, time, "database.dump"), "utf8")).toBe("PGDMP made-up");
+    const empty = join(home, "empty");
+    const refused = await rejectionOf(backup(["--to", empty, "--database", "-"]));
+    expect(String(refused)).toContain("isn't a pg_dump archive");
+    expect(await readdir(empty)).toEqual([]);
   });
 
   it("refuses a folder in a git repo", async () => {

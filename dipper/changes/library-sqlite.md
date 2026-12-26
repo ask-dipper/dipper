@@ -1,0 +1,1 @@
+- Commands that leave the library closed no longer load its database or trigger its SQLite warning on earlier Node 24 releases. Upgrade step: none.

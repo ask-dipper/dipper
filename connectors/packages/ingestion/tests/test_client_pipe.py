@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import cast
 
 import pytest
 from analytics_client_config.pipe_repository import PipeFileError
@@ -55,6 +56,22 @@ def test_a_pipe_that_breaks_a_rule_is_refused(
 ) -> None:
     with pytest.raises(PipeError, match=message):
         _ = parse_pipe("helpdesk", PIPE.replace(*change))
+
+
+def test_a_date_reaches_the_api_and_the_cursor_as_the_file_writes_it() -> None:
+    since = "2026-01-01T00:00:00Z"
+    text = PIPE.replace("path: tickets", f"path: tickets, params: {{since: {since}}}")
+    code = "def notes(http, since=None):\n    yield []\n"
+    text += (
+        "  - {name: notes, python: notes, "
+        "incremental: {cursor_path: at, initial_value: 2026-01-01}}\n"
+    )
+
+    pipe = parse_pipe("helpdesk", text, code)
+
+    described = cast(list[dict[str, dict[str, object]]], pipe.settings["resources"])
+    assert described[0]["endpoint"]["params"] == {"since": since}
+    assert pipe.code[0].initial_value == "2026-01-01"
 
 
 def test_a_sign_in_header_is_refused() -> None:

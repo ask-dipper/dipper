@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { queryAnswer } from "./api.ts";
+import { queryAnswer } from "./data-reads.ts";
 
 const result = {
   columns: [{ name: "orders.count", title: "Orders", type: "number" }],

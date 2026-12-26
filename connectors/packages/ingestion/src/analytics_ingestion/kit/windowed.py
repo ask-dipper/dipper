@@ -238,7 +238,7 @@ def load(
         chosen = [source.table(name).name for name in names]
         opened = pipeline(source.name, env)
         timing.opening(pending=opened.has_pending_data)
-        writes = open_writes(opened)
+        writes = open_writes(opened, keeps_cursor=False)
         timing.recovered()
         began = datetime.now(UTC)
         window_read = source.read(env, start, end)

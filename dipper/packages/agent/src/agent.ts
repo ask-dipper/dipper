@@ -64,6 +64,7 @@ import { startFollowing, type Following } from "./follow/follower.ts";
 import { dipperExtension } from "./extension.ts";
 import { historyFor } from "./chat/history.ts";
 import { refreshKeyForms } from "./chat/key-forms.ts";
+import { runAs } from "./command-runtime/run-as.ts";
 import { usageOf } from "./usage/conversation.ts";
 import { baselinesFor } from "./usage/baselines.ts";
 import { allowedRunner } from "./hooks/allowed.ts";
@@ -689,7 +690,9 @@ async function detailOf(
   return {
     ...summary,
     ...(await approvalSetting(conversation)),
-    history: await refreshKeyForms(history, async () => runtime.backend.contextOf(email)),
+    history: await refreshKeyForms(history, async (name, input) =>
+      runAs(name, input, await runtime.backend.contextOf(email)),
+    ),
     questions: open.map(({ id: setId, kind, questions: asked }) => ({
       id: setId,
       kind,

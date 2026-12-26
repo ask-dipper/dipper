@@ -16,6 +16,16 @@ import {
 const BASE = { DIPPER_REPO: "/repo", DIPPER_CUBE_URL: "http://cube", DIPPER_CUBE_SECRET: "s" };
 const LISTENER = "http://127.0.0.1:5173";
 
+describe("DIPPER_CLIENT_IP_HEADER", () => {
+  it("is one header's name, in lowercase", () => {
+    const read = (header: string) =>
+      readConfig({ ...BASE, DIPPER_CLIENT_IP_HEADER: header }).clientIpHeader;
+    expect(read("CF-Connecting-IP")).toBe("cf-connecting-ip");
+    expect(read("")).toBeUndefined();
+    expect(() => read("a, b")).toThrow("DIPPER_CLIENT_IP_HEADER");
+  });
+});
+
 describe("DIPPER_PUBLIC_URL", () => {
   it.each(["https://acme.askdipper.com", "https://analytics.example.com:8443"])(
     "accepts the HTTPS origin %s in front of a loopback listener",

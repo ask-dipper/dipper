@@ -5,6 +5,7 @@ import type { IncomingMessage } from "node:http";
 import { Agent, request as httpsRequest } from "node:https";
 import type { FetchLike } from "@modelcontextprotocol/client";
 import { CommandError } from "../errors.ts";
+import { USER_AGENT } from "./outside.ts";
 
 const MAX_BYTES = 5_000_000;
 const MAX_REDIRECTS = 5;
@@ -81,10 +82,17 @@ function bodyOf(response: IncomingMessage): ReadableStream<Uint8Array<ArrayBuffe
   });
 }
 
+/** What a request carries: its own headers, and who Dipper is unless it says so itself. */
+export const sentHeaders = (asked: Request): Record<string, string> => ({
+  "user-agent": USER_AGENT,
+  ...Object.fromEntries(asked.headers),
+  "accept-encoding": "identity",
+});
+
 async function send(at: URL, init: RequestInit | undefined, agent: Agent): Promise<Response> {
   // Request works out the body's bytes and its content type, as fetch would.
   const asked = new Request(at, init);
-  const headers = { ...Object.fromEntries(asked.headers), "accept-encoding": "identity" };
+  const headers = sentHeaders(asked);
   const body = Buffer.from(await asked.arrayBuffer());
   const { signal } = asked;
   const response = await new Promise<IncomingMessage>((resolve, reject) => {

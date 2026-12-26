@@ -6,11 +6,11 @@ import { QueryInput, QueryResult } from "../cube/schema.ts";
 import { withSavedDraft } from "../model/cube-draft.ts";
 import { runQuery } from "../query/run.ts";
 import { DraftRef, overlayOf, SelectedDraft } from "./draft-overlay.ts";
-import { FOR_AUTHORS, ONLY } from "./roles.ts";
+import { FOR_WAREHOUSE_READERS, READERS_ONLY } from "./roles.ts";
 
 export const draftQuery = defineCommand({
   name: "draft.query",
-  description: `Runs a Cube query against open Cube-model drafts in an isolated overlay, without publishing anything. ${ONLY} Supports dimensions, timeDimensions, filters, segments, order, limit, total, and sql so you can split or slice a drafted metric, dimension, segment, cube, view, or access policy (even on a cube with no counting date). Omit drafts to overlay every open Cube draft, or pass drafts to scope which ones apply (open member dependencies are pulled in automatically). Results follow the caller's groups and scopes.`,
+  description: `Runs a Cube query against open Cube-model drafts in an isolated overlay, without publishing anything. ${READERS_ONLY} Someone with only the scope reads the metrics they drafted. Supports dimensions, timeDimensions, filters, segments, order, limit, total, and sql so you can split or slice a drafted metric, dimension, segment, cube, view, or access policy (even on a cube with no counting date). Omit drafts to overlay every open Cube draft, or pass drafts to scope which ones apply (open member dependencies are pulled in automatically). Results follow the caller's groups and scopes.`,
   input: Type.Object(
     {
       ...QueryInput.properties,
@@ -30,7 +30,7 @@ export const draftQuery = defineCommand({
     drafts: Type.Array(DraftRef, { description: "The open drafts overlaid for this query." }),
   }),
   effects: "read",
-  ...FOR_AUTHORS,
+  ...FOR_WAREHOUSE_READERS,
   example: {
     measures: ["orders.repeat_rate"],
     dimensions: ["orders.first_order_month"],

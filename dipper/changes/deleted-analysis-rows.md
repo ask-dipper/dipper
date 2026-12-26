@@ -1,0 +1,1 @@
+- Deleting an analysis now also deletes the rows its steps returned. Before, they stayed in Dipper's database, and a new analysis with the same name and steps showed them and could publish them without a run. Upgrade step: none. Rows left by an analysis you deleted earlier stay until you delete another analysis or custom app of the same name.

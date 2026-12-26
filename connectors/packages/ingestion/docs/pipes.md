@@ -41,6 +41,9 @@ resources:
   request that names another method in a header, a parameter or its body, or
   that holds a GraphQL mutation. Give the pipe a read-only key where the tool
   has one: nothing here can tell what a GET does.
+- **Rate limits.** A refused request is tried again four times over 75
+  seconds, or when the API's `Retry-After` says, which outlasts a limit
+  counted by the minute.
 - **Checking a draft.** With `ANALYTICS_CLIENT_REPO` set, the startable job
   `source_check` takes a commit or branch (`ref`) and the pipe's `name`, and
   loads at most 1,000 rows per resource within 10 minutes into

@@ -2,6 +2,7 @@
 import Type, { type Static } from "typebox";
 import { InboxRequest } from "./content.ts";
 import { strict } from "../strict.ts";
+import { WorkNeeding } from "../tasks/schema.ts";
 
 export const InboxMessage = Type.Object({
   id: Type.String(),
@@ -31,7 +32,12 @@ export type InboxThread = Static<typeof InboxThread>;
 
 const State = { unread: Type.Boolean(), done: Type.Boolean(), needsAnswer: Type.Boolean() };
 
-export const InboxItem = Type.Object({ ...InboxThread.properties, ...State });
+export const InboxItem = Type.Object({
+  ...InboxThread.properties,
+  ...State,
+  /** For a notice to an admin, the work it is about while that needs someone (concept/work.md). */
+  work: Type.Optional(Type.Object({ run: Type.String(), needs: WorkNeeding.properties.needs })),
+});
 export type InboxItem = Static<typeof InboxItem>;
 
 export const InboxRow = Type.Object({ ...Header, ...State, preview: Type.String() });

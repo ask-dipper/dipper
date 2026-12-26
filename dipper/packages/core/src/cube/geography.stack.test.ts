@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { contextFor } from "../context.ts";
 import { geoCubeText } from "../geo/geo-file.ts";
-import { planJoinIn } from "../cubes/join.ts";
+import { planJoinIn } from "../cubes/join-plan.ts";
 import { withCubeDraft } from "../model/cube-draft.ts";
 import { cubesIn } from "../model/model.ts";
 import { relationMart, warehouseMarts } from "../model/warehouse.ts";

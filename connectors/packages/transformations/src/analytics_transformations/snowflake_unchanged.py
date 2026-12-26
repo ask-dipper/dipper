@@ -119,7 +119,9 @@ def reuse(
     env: Mapping[str, str], files: str, kept: KeptBuild | None, day: str
 ) -> Reuse | None:
     """Check a kept build already matched by settings, or fall back to dbt."""
-    if not kept or not files or kept.files != files or kept.day != day or kept.skipped:
+    if kept is None or kept.failed_tests or kept.skipped:
+        return None
+    if not files or kept.files != files or kept.day != day:
         return None
     manifest = read_json(kept.folder / MANIFEST)
     if not _supported(manifest):

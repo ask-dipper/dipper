@@ -27,7 +27,9 @@ from analytics_transformations.dbt_state import (
     descendants,
     failure_tables,
     moved,
+    narrowable,
     reads_connections,
+    same_macros,
     selector,
     tested,
     toolkit_hooks,
@@ -58,6 +60,22 @@ class AfterLoads:
     views: tuple[str, ...] = ()
     tables: tuple[str, ...] = ()
     other: tuple[str, ...] = ()
+
+
+def after_loads(
+    manifest: object, kept: KeptBuild | None, skipped: Unloaded, *, by_sensor: bool
+) -> AfterLoads:
+    """A failed check-only baseline can never narrow a subsequent build."""
+    if (
+        kept is None
+        or kept.failed_tests
+        or not narrowable(manifest)
+        or not same_macros(manifest, kept)
+    ):
+        return AfterLoads(EVERYTHING)
+    if by_sensor and kept.day == skipped.day:
+        return unchanged(manifest, kept, skipped)
+    return unchanged_views(manifest, kept, skipped)
 
 
 def unchanged_views(

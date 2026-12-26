@@ -16,6 +16,10 @@ the loaded sources, which this record rejected.
 [0093](0093-check-only-affected-data-after-loads.md) narrows data tests
 of views left in place on later automatic builds that day.
 
+Amended by [0111](0111-check-a-draft-beside-failed-tests-it-does-not-read.md):
+a check may also read a build that failed only data tests the draft does not
+read.
+
 ## Context
 
 A client on a small server took 4 to 9 minutes for a `dbt_build` that took

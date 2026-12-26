@@ -1,5 +1,5 @@
 import type { HistoryItem } from "@dipper/agent/browser";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it } from "bun:test";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
 import { fakeApi } from "../../../test/client/fake-api.ts";
@@ -129,7 +129,12 @@ it("shows what a script found and every picture it brought back, and counts the 
   const { container } = render(
     <ChatPanel api={fakeChatApi()} chat={chat} onClose={none} sandboxApi={SANDBOX} />,
   );
-  fireEvent.click(await screen.findByRole("button", { name: /View activity/u }));
+  const activity = await screen.findByRole("button", { name: /View activity/u });
+  await act(async () => {
+    fireEvent.click(activity);
+    // Let the lazy import finish before looking for the rendered results.
+    await import("./function-card.tsx");
+  });
   expect(await screen.findByText("Orders grew.")).toBeDefined();
   expect(await screen.findByText("Returns fell.")).toBeDefined();
   expect(screen.getByText(/2 more results from the script aren’t shown/u)).toBeDefined();
@@ -144,4 +149,64 @@ it("says which keys open and close the panel, but not in Inbox, where they don't
   render(<InboxConversation api={fakeChatApi()} chat={CHAT} off={undefined} onEscape={none} />);
   await screen.findByRole("textbox");
   expect(screen.queryByText(says)).toBeNull();
+});
+
+it.each(["panel", "Inbox"])(
+  "keeps a dismissed plan in the right conversation in the %s",
+  (place) => {
+    const api = fakeChatApi();
+    const history: HistoryItem[] = [
+      { type: "person", text: "Compare the two months." },
+      {
+        type: "tool_result",
+        callId: "plan-1",
+        ok: true,
+        plan: {
+          title: "Compare monthly sales",
+          steps: [
+            { text: "Read the totals", status: "done" },
+            { text: "Compare each region", status: "running" },
+          ],
+        },
+      },
+    ];
+    const thread = (current: string) => {
+      const chat = { ...CHAT, current, view: { ...EMPTY_VIEW, history, conversation: current } };
+      return place === "panel" ? (
+        <ChatPanel api={api} chat={chat} onClose={none} />
+      ) : (
+        <InboxConversation api={api} chat={chat} off={undefined} onEscape={none} />
+      );
+    };
+    const toggle = { name: /Compare monthly sales/u, expanded: false };
+    const { rerender } = render(thread("first"));
+    fireEvent.click(screen.getByRole("button", toggle));
+    fireEvent.click(screen.getByRole("button", { name: "Move plan to transcript" }));
+    expect(screen.queryByRole("button", toggle)).toBeNull();
+    expect(screen.getByRole("heading", { name: "Compare monthly sales" })).toBeDefined();
+    rerender(thread("second"));
+    expect(screen.getByRole("button", toggle)).toBeDefined();
+    rerender(thread("first"));
+    expect(screen.queryByRole("button", toggle)).toBeNull();
+  },
+);
+
+it("only offers to retry a failed follow-up while the agent is still working", () => {
+  const api = fakeChatApi();
+  const sent: string[] = [];
+  const thread = (unsent?: string) => {
+    const view = {
+      ...CHAT.view,
+      problem: "Could not send the message.",
+      running: true,
+      unsent: unsent === undefined ? undefined : { text: unsent },
+    };
+    const chat = { ...CHAT, view, retry: () => sent.push(view.unsent?.text ?? "") };
+    return <ChatPanel api={api} chat={chat} onClose={none} />;
+  };
+  const { rerender } = render(thread());
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  rerender(thread("What about March?"));
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(sent).toEqual(["What about March?"]);
 });

@@ -16,26 +16,20 @@ import {
 } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { useAction } from "../../data/action.ts";
-import { errorMessage, listOf, type Load } from "../../data/load.ts";
+import { errorMessage, listOf, orNone, type HeldLoad } from "../../data/load.ts";
 import { HistoryDialog, type HistoryChanges } from "./history-dialog.tsx";
 import { useOpenHistory, type HistoryReads } from "./open-history.ts";
 import { startsOpen } from "./load-groups.ts";
 import { LoadsTable, type GroupToggles } from "./loads-table.tsx";
-import type { ScheduleEdit } from "./how-often.tsx";
+import { isChecking, useChecks, type Checks } from "./dagster-checks.ts";
+import type { PendingEdit, ScheduleEdit } from "./how-often.tsx";
 import { rowKey, type LoadEdits } from "./way-cells.tsx";
 import type { HealthCommands } from "../../stack-api.ts";
 import type { Clock } from "../../data/clock.ts";
-import { useScheduleManager } from "./manage-schedules.tsx";
+import { useScheduleManager, type SaveBatch } from "./manage-schedules.tsx";
 import { HealthCard, NOT_SET_UP, Quiet, Ready, RowsSkeleton } from "./parts.tsx";
 import { draftRows, usePipeDrafts, type PipeDraftApi } from "./pipe-draft-row.tsx";
 import type { RunActions } from "./run-details.tsx";
-
-let loadOrder = 0;
-
-/** Orders poll starts and completed schedule changes, even within the same clock tick. */
-export function loadStamp(): number {
-  return ++loadOrder;
-}
 
 /** The commands available on the Loads card when the person can make changes. */
 export type LoadCommands = HistoryChanges["api"] &
@@ -55,7 +49,7 @@ interface LoadChanges extends HistoryChanges {
 }
 
 interface LoadsCardProps {
-  readonly load: Load<LoadList & { readonly beganAt: number }>;
+  readonly load: HeldLoad<LoadList & { readonly updatedAt: number }>;
   /** Unset until the client's time zone is known. */
   readonly clock: Clock | undefined;
   /** Whether the stack has a Dagster. Unset until the page knows. */
@@ -71,26 +65,25 @@ interface LoadsCardProps {
 export function LoadsCard(props: LoadsCardProps): ReactNode {
   const { load, clock, hasDagster, changes, history, getRun } = props;
   const { ticks } = history;
-  const beganAt = load.state === "loaded" ? load.value.beganAt : 0;
   const [said, say] = useState<string>();
-  const { edits, problem, shown } = useChanged(changes, beganAt, say);
-  const { open, setOpen, opened, reads } = useHistoryOpen(history);
+  const { edits, problem, refusedBatch, manage } = useChanged(changes, load.change, say);
+  const { open, setOpen, opened, refused, reads } = useHistoryOpen(history, changes);
   const drafts = usePipeDrafts(changes?.api);
   const listed = listOf(drafts);
   const groups = useGroupToggles();
   const everyday =
     load.state === "loaded"
-      ? shown(load.value.loads.filter((each) => placeOfLoad(each) !== undefined))
+      ? load.value.loads.filter((each) => placeOfLoad(each) !== undefined)
       : [];
   const instead = notSetUp(hasDagster, changes !== undefined);
-  const manager = useScheduleManager(everyday, changes, say);
+  const manager = useScheduleManager(everyday, changes, say, manage);
   return (
     <HealthCard
       title="Loads"
       aside={manager.button}
       about="What brings data in, and each way it runs. Averages are over the last 20 runs."
     >
-      <FailedLocations load={load} />
+      <Failures load={load} refused={[...refusedBatch, ...refused]} />
       <Notes
         problem={problem ?? (drafts.state === "failed" ? draftsFailed(drafts.message) : undefined)}
         said={said}
@@ -129,21 +122,26 @@ export function LoadsCard(props: LoadsCardProps): ReactNode {
 }
 
 /** The load whose History dialog is open, read here for the dialog and its load's button both. */
-function useHistoryOpen(history: HistoryReads) {
+function useHistoryOpen(history: HistoryReads, changes: LoadChanges | undefined) {
   const [open, setOpen] = useState<OneLoad>();
-  const opened = useOpenHistory(open?.name, history);
+  const { opened, refused } = useOpenHistory(open, history, changes?.api.extendHistory);
   const reads: HistoryReads = { ...history, open: opened };
-  return { open, setOpen, opened, reads };
+  return { open, setOpen, opened, refused, reads };
 }
 
 const draftsFailed = (message: string): string => `Couldn’t read the pipes’ drafts: ${message}`;
 
-function FailedLocations({ load }: Pick<LoadsCardProps, "load">) {
-  return load.state === "loaded"
-    ? load.value.failedLocations?.map(({ location, message }) => (
-        <Problem key={location} text={message} />
-      ))
-    : null;
+/** The locations Dagster couldn't load, and the start dates it refused after their dialog closed. */
+function Failures({
+  load,
+  refused,
+}: Pick<LoadsCardProps, "load"> & { refused: readonly string[] }) {
+  const locations = load.state === "loaded" ? (load.value.failedLocations ?? []) : [];
+  const failures = [
+    ...locations.map(({ location, message }) => ({ key: location, text: message })),
+    ...refused.map((text) => ({ key: text, text })),
+  ];
+  return failures.map(({ key, text }) => <Problem key={key} text={text} />);
 }
 
 /** A change that failed, and a short line on one that worked. */
@@ -189,19 +187,6 @@ function notSetUp(hasDagster: boolean | undefined, isDeveloper: boolean) {
     }
     const plain = "Loads can’t be shown until whoever hosts this workspace updates its setup.";
     return <Quiet>{isDeveloper ? message : plain}</Quiet>;
-  };
-}
-
-interface ChangedLoad {
-  readonly load: OneLoad;
-  readonly changedAt: number;
-}
-
-function addFirst(changes: LoadChanges, say: (text: string) => void): LoadEdits["addSchedule"] {
-  return async (input) => {
-    const { next } = await changes.api.addSchedule(input);
-    say(`Schedule added. ${next}`);
-    changes.started();
   };
 }
 
@@ -252,7 +237,7 @@ async function writeSchedule(
   name: string,
   schedule: LoadSchedule,
   edit: ScheduleEdit,
-  keep: (load: OneLoad) => void,
+  keep: Keep,
 ): Promise<void> {
   let load: OneLoad;
   let failure: ApiError | undefined;
@@ -266,7 +251,7 @@ async function writeSchedule(
       error instanceof ApiError ? error : new ApiError(errorMessage(error), { cause: error });
     load = await verifyWrite(api, name, error);
   }
-  keep(load);
+  keep([load]);
   const result = load.schedules.find((each) => each.name === schedule.name);
   if (result === undefined) {
     throw new ApiError("The schedule is no longer available.");
@@ -277,67 +262,83 @@ async function writeSchedule(
   }
 }
 
-function clearSchedule(key: string) {
-  return (now: LoadEdits["schedules"]) => {
-    const next = new Map(now);
-    next.delete(key);
-    return next;
+type Keep = (loads: readonly OneLoad[]) => void;
+
+/** Shows the loads a save answered with until the page reads them again. */
+const keepIn =
+  (change: LoadsCardProps["load"]["change"]): Keep =>
+  (saved) => {
+    const now = new Map(saved.map((load) => [load.name, load]));
+    change((list) => ({ ...list, loads: list.loads.map((each) => now.get(each.name) ?? each) }));
   };
+
+/** The changes to schedules, each shown on its rows while Dagster checks it. */
+function useScheduleChanges(
+  changes: LoadChanges | undefined,
+  change: LoadsCardProps["load"]["change"],
+  say: (text: string) => void,
+) {
+  const { checks, check } = useChecks<PendingEdit>();
+  if (changes === undefined) {
+    return { checks, edits: undefined, saveBatch: () => undefined };
+  }
+  const { api, started } = changes;
+  const keep = keepIn(change);
+  const changeSchedule: LoadEdits["changeSchedule"] = async (name, schedule, edit) => {
+    const write = async (step: ScheduleEdit) =>
+      check(new Map([[rowKey(name, schedule.name), step]]), async () =>
+        writeSchedule(api, name, schedule, step, keep),
+      );
+    if ("on" in edit) {
+      await write(edit);
+    } else if ((active(schedule, edit.cadence) || (await write(edit))) && !schedule.on) {
+      await write({ on: true });
+    }
+  };
+  const addSchedule: LoadEdits["addSchedule"] = (name, first) => {
+    const edits = new Map([[rowKey(name, undefined), { cadence: first.cadence }]]);
+    void check(edits, async () => {
+      const { load, next } = await api.addSchedule(first);
+      keep(load === undefined ? [] : [load]);
+      say(`Schedule added. ${next}`);
+      started();
+    });
+  };
+  const saveBatch: SaveBatch = (plan, save) => {
+    const edits = new Map(
+      plan.changes.map(({ load, schedule, after }) => [rowKey(load, schedule), { after }]),
+    );
+    void check(edits, async () => {
+      await save();
+      // The batch is saved by now, so a failed read here doesn't refuse it.
+      keep((await orNone(api.listLoads()))?.loads ?? []);
+      say("Schedule changes verified.");
+    }).then(started);
+  };
+  return { checks, edits: { schedules: checks, changeSchedule, addSchedule }, saveBatch };
 }
 
-/** Keep a successful write until a read that started after it comes back. */
-function useSavedLoads(beganAt: number) {
-  const [changed, setChanged] = useState<ReadonlyMap<string, ChangedLoad>>(new Map());
-  const keep = (load: OneLoad) => {
-    const changedAt = loadStamp();
-    setChanged((now) => new Map([...now, [load.name, { load, changedAt }]]));
-  };
-  const shown = (loads: readonly OneLoad[]) =>
-    loads.map((each) => {
-      const saved = changed.get(each.name);
-      return saved !== undefined && saved.changedAt >= beganAt ? saved.load : each;
-    });
-  return { keep, shown };
+/** Why the batches from Manage schedules were refused, once each, since a batch is one save. */
+function batchRefusals(checks: Checks<PendingEdit>): readonly string[] {
+  const refused = [...checks.values()].flatMap(({ edit, refused: why }) =>
+    "after" in edit && why !== undefined ? [why] : [],
+  );
+  return [...new Set(refused)];
 }
 
 function useChanged(
   changes: LoadChanges | undefined,
-  beganAt: number,
+  change: LoadsCardProps["load"]["change"],
   say: (text: string) => void,
 ) {
-  const { keep, shown } = useSavedLoads(beganAt);
+  const { checks, edits: schedules, saveBatch } = useScheduleChanges(changes, change, say);
   const { busy, problem, run } = useAction({ again: true });
   const [starting, setStarting] = useState<string>();
-  const [schedules, setSchedules] = useState<LoadEdits["schedules"]>(new Map());
   const edits: LoadEdits | undefined =
-    changes === undefined
+    changes === undefined || schedules === undefined
       ? undefined
       : {
-          addSchedule: addFirst(changes, say),
-          schedules,
-          changeSchedule: async (name, schedule, edit) => {
-            const key = rowKey(name, schedule.name);
-            setSchedules((now) => new Map(now).set(key, { edit }));
-            let step = edit;
-            try {
-              if ("cadence" in edit) {
-                if (!active(schedule, edit.cadence)) {
-                  await writeSchedule(changes.api, name, schedule, edit, keep);
-                }
-                if (!schedule.on) {
-                  step = { on: true };
-                }
-              }
-              if ("on" in step) {
-                await writeSchedule(changes.api, name, schedule, step, keep);
-              }
-              setSchedules(clearSchedule(key));
-            } catch (error) {
-              setSchedules((now) =>
-                new Map(now).set(key, { edit: step, error: errorMessage(error) }),
-              );
-            }
-          },
+          ...schedules,
           start: (name, schedule) => {
             setStarting(rowKey(name, schedule));
             run(async () => {
@@ -347,5 +348,10 @@ function useChanged(
           },
           starting: busy ? starting : undefined,
         };
-  return { edits, problem, shown };
+  return {
+    edits,
+    problem,
+    refusedBatch: batchRefusals(checks),
+    manage: { checking: [...checks.values()].some(isChecking), saveBatch },
+  };
 }

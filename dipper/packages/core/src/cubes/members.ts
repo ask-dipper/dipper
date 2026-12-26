@@ -7,6 +7,7 @@ import { readSql } from "../metrics/plan.ts";
 import { readExpression } from "../metrics/expression.ts";
 import { segmentOf } from "../metrics/segment-draft.ts";
 import type { Measure } from "../model/write.ts";
+import { repeatedColumn } from "../model/column-facts.ts";
 import type { Readable } from "./access.ts";
 import type { CubeDraft, CubeMetric, DimensionDraft } from "./draft.ts";
 import { timeSqlOf, type DayZone } from "./day-sql.ts";
@@ -79,7 +80,7 @@ type Keyed = Omit<Key, "dimension">;
 /** The columns named as a key. Throws when one repeats or the mart lacks it. */
 export function keyColumnsOf(mart: Mart, asked: string | readonly string[]): readonly string[] {
   const columns = typeof asked === "string" ? [asked] : asked;
-  const twice = columns.find((column, index) => columns.indexOf(column) !== index);
+  const twice = repeatedColumn(columns);
   if (twice !== undefined) {
     throw invalidInput(`primary_key names ${twice} twice.`);
   }

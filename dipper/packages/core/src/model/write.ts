@@ -192,13 +192,20 @@ function cubeIn(doc: Document, cubeName: string): YAMLMap {
 }
 
 function memberSplice(text: string, cube: YAMLMap, list: string, measure: Measure): Splice {
-  const measures = cube.get(list, true);
+  const pair = cube.items.find(({ key }) => isScalar(key) && key.value === list);
+  const measures = pair?.value;
   const item = listItem(printMeasure(measure));
-  if (measures === undefined) {
-    const indent = keyIndent(text, cube);
-    return after(text, cube, block(`${list}:\n${indentBy(item, 2)}`, indent));
+  const whole = (): string => block(`${list}:\n${indentBy(item, 2)}`, keyIndent(text, cube));
+  if (pair === undefined) {
+    return after(text, cube, whole());
   }
-  if (!isSeq(measures) || measures.flow === true || measures.items.length === 0) {
+  // A cube of dimensions only is written with `measures: []`, which its first metric replaces.
+  const keyAt = isScalar(pair.key) ? pair.key.range?.[0] : undefined;
+  if (isSeq(measures) && measures.items.length === 0 && keyAt !== undefined) {
+    const at = lineStart(text, keyAt);
+    return { at, drop: lineEnd(text, measures) - at, text: whole() };
+  }
+  if (!isSeq(measures) || measures.flow === true) {
     throw unreadable(`doesn't write the cube's ${list} as a list with one to a line`);
   }
   return after(text, measures, block(item, columnOf(text, startOf(measures))));

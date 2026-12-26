@@ -50,7 +50,7 @@ export function MetricsPage({ api = dipperApi }: MetricsPageProps): ReactNode {
   const { list, detail } = partsOf(shown, browse, setEditing, drafting);
   return (
     <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-5 px-6 pt-8 pb-16">
-      <MetricsHeader canAdd={shown.state === "loaded" && shown.value.can.addMetric} />
+      <MetricsHeader can={shown.state === "loaded" ? shown.value.can : undefined} />
       <Toolbar
         browse={browse}
         areas={areasOf(listedMetrics(all, showingUnlisted))}
@@ -87,13 +87,18 @@ export function MetricsPage({ api = dipperApi }: MetricsPageProps): ReactNode {
 const ASKS = [
   {
     label: "New cube",
+    needs: "addMetric",
     request:
       "Add a new cube on a dbt mart. Ask me what data it is for and which groups should see it.",
   },
-  { label: "New metric", request: "Add a new metric. Ask me what it should count." },
-];
+  {
+    label: "New metric",
+    needs: "draftMetric",
+    request: "Add a new metric. Ask me what it should count.",
+  },
+] as const;
 
-function MetricsHeader({ canAdd }: { canAdd: boolean }): ReactNode {
+function MetricsHeader({ can }: { can: MetricList["can"] | undefined }): ReactNode {
   return (
     <header className="flex items-start justify-between gap-4">
       <div className="flex flex-col gap-1">
@@ -103,10 +108,10 @@ function MetricsHeader({ canAdd }: { canAdd: boolean }): ReactNode {
         </p>
       </div>
       <div className="flex shrink-0 gap-2">
-        {ASKS.map(({ label, request }) => (
+        {ASKS.map(({ label, needs, request }) => (
           <AskButton
             key={label}
-            allowed={canAdd}
+            allowed={can?.[needs] === true}
             request={request}
             label={label}
             variant="outline"

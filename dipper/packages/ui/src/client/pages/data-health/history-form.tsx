@@ -121,11 +121,20 @@ interface HistoryFormProps {
   readonly start: (span: HistorySpan, reload: boolean) => void;
   /** Whether a start is under way, which the button waits for. */
   readonly starting: boolean;
+  /** Whether Dagster is still checking an earlier start date, before which nothing can start. */
+  readonly waiting: boolean;
   readonly close: () => void;
 }
 
 /** Asks for the days to load, says what loading them does, and starts it. */
-export function HistoryForm({ load, days, start, starting, close }: HistoryFormProps): ReactNode {
+export function HistoryForm({
+  load,
+  days,
+  start,
+  starting,
+  waiting,
+  close,
+}: HistoryFormProps): ReactNode {
   const [span, setSpan] = useState(() => firstHistorySpan(days));
   const [reload, setReload] = useState(false);
   const plan = historyPlan(days, span, reload);
@@ -166,7 +175,7 @@ export function HistoryForm({ load, days, start, starting, close }: HistoryFormP
           Close
         </Button>
         <Button
-          disabled={starting || (plan.days === 0 && !plan.approximate)}
+          disabled={starting || waiting || (plan.days === 0 && !plan.approximate)}
           onClick={() => {
             start(span, reload);
           }}

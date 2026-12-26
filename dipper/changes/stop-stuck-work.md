@@ -1,0 +1,2 @@
+- Breaking: `run.take_over` is gone. When someone loses access after they allow a request, an admin stops it or gives them their access back so they can try it again. Upgrade step: stop using `run.take_over` in scripts, and send a new request to whoever should allow the work.
+- An admin's Inbox notice about stuck work has a **Stop it** button, and one about a change that was cut off asks whether it ran. Before, both named commands to type in a terminal. An admin no longer needs the developer role to stop this work. Upgrade step: none.

@@ -174,7 +174,7 @@ A page for anyone signed in, at `/help`, opened from the avatar menu and from th
 
 ## Drafts in the app
 
-The shared drafts of the model and the data stack ([edit lifecycle](edit-lifecycle.md)) show on the page where each kind already lives, for the people who may publish that kind. They publish or discard a draft there, as they can in the chat. An admin who isn't a developer sees only drafts of who sees a cube. Nobody else sees a draft, and no page lists every draft.
+The shared drafts of the model and the data stack ([edit lifecycle](edit-lifecycle.md)) show on the page where each kind already lives, for the people who may publish that kind. They publish or discard a draft there, as they can in the chat. An admin who isn't a developer sees only drafts of who sees a cube. An editor with the [`warehouse` scope](access.md#warehouse-access) sees the metrics they drafted, with Discard and a line that a developer publishes it. Nobody else sees a draft, and no page lists every draft.
 
 - **One shape.** A draft carries a Draft mark wherever it shows. Opening one shows its preview from `draft.preview`, who last changed it and when, Discard, and Publish. The page shows what the preview returns for that kind ([metrics](metrics.md#changing-the-model), [data stack](data-stack.md#changing-dbt-models), [connectors](connectors.md#preview-and-publish)), and nothing more.
 - **Publish asks first,** in Dipper's own words, as the chat does: what changes, and what uses it. It sends the version of the draft the page showed, so a draft that changed since is shown again before a second press. Discard asks first too. A refused publish, such as one whose check failed, shows why and keeps the draft.

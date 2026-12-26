@@ -75,6 +75,14 @@ DUCKLAKE_RETRIES: dict[str, object] = {
     "ducklake_retry_wait_ms": 100,
     "ducklake_retry_backoff": 1.05,
 }
+# A load keeps up to this many inserted or deleted rows of a table in the
+# catalog, not in files of its own, until the nightly compaction writes them
+# out. Each small file costs a load one slow request to a bucket (ADR 0112).
+# dbt keeps DuckLake's default of 10: it replaces its tables, so more would
+# only leave the catalog more tables to drop.
+DUCKLAKE_INLINING: dict[str, object] = {
+    "ducklake_default_data_inlining_row_limit": 1000
+}
 # The CPU quota of this process's cgroup (v2), as Docker sets it.
 CPU_MAX = Path("/sys/fs/cgroup/cpu.max")
 
@@ -363,6 +371,7 @@ class Target:
                 lake.global_config = {
                     **_duckdb_settings(self.root),
                     **DUCKLAKE_RETRIES,
+                    **DUCKLAKE_INLINING,
                 }
                 if isinstance(self.warehouse.data_path, Bucket):
                     return BucketDestination(credentials=lake)

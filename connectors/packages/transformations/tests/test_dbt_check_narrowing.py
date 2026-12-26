@@ -124,6 +124,47 @@ def test_a_check_finds_what_a_draft_breaks_downstream(tmp_path: Path) -> None:
     assert failure.value.metadata["deferred_to"] == dg.MetadataValue.text("local")
 
 
+def _failed_test(tmp_path: Path) -> tuple[Path, dict[str, str]]:
+    """The sample client after a build that failed only the test of order lines,
+    which no other model reads: one line was loaded twice."""
+    repo, env = _sample(tmp_path)
+    database = tmp_path / "warehouse.duckdb"
+    database.unlink()
+    write_raw(database, GOOD_ORDERS, [*GOOD_LINES, GOOD_LINES[0]])
+    with pytest.raises(dg.Failure, match="shopify_staged_lines_unique_line"):
+        _ = dbt_build.build(env)
+    return repo, env
+
+
+def test_a_check_passes_beside_a_failed_test_it_does_not_read(tmp_path: Path) -> None:
+    repo, env = _failed_test(tmp_path)
+    body = (repo / DAILY).read_text() + "-- Reviewed.\n"
+    commit = commit_file(repo, DAILY, body, branch="draft")
+
+    report = dbt_check.check(env, commit, "daily")
+
+    assert report.deferred_to == "local"
+
+
+def test_a_check_that_reads_what_failed_a_test_fails(tmp_path: Path) -> None:
+    repo, env = _failed_test(tmp_path)
+    sql = (
+        "select count(*) as order_count "
+        "from {{ ref('analytics_toolkit', 'stg_shopify_orders__order_lines') }}\n"
+    )
+    commit = commit_file(repo, TOTAL_PATH, sql, branch="draft")
+
+    with pytest.raises(dg.Failure, match="shopify_staged_lines_unique_line"):
+        _ = dbt_check.check(env, commit, "lines")
+
+
+def test_a_build_after_a_failed_test_builds_everything(tmp_path: Path) -> None:
+    _, env = _failed_test(tmp_path)
+
+    with pytest.raises(dg.Failure, match="shopify_staged_lines_unique_line"):
+        _ = dbt_build.build(env, by_sensor=True)
+
+
 def test_a_check_runs_a_changed_unit_test(tmp_path: Path) -> None:
     repo, env = _sample(tmp_path)
     yml = "transform/models/marts/_marts__models.yml"

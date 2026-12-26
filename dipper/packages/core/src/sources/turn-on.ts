@@ -68,12 +68,12 @@ export async function addSource(
         result: {
           undo: (now) => withoutSource(now, path),
           message: `Take ${label} back out: Dagster couldn't load it`,
-          reload: async (runner) => reloadUntilGone(runner, find, context.signal),
+          reload: async (runner) => reloadUntilGone(runner, find),
           restored: "Dipper removed the new block from client.yaml.",
         },
       };
     },
-    async (runner) => loadOnceReloaded(runner, complete, context.signal),
+    async (runner) => loadOnceReloaded(runner, complete),
     `Dagster couldn't load ${label}`,
   );
   const base = {

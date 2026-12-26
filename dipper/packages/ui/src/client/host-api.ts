@@ -9,21 +9,16 @@ import {
 } from "@dipper/core/browser";
 import Type, { type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
-import {
-  ApiError,
-  datasetAnswer,
-  parsed,
-  type Api,
-  type AppApi,
-  type DatasetAnswer,
-} from "./api.ts";
+import type { Api, AppApi } from "./api.ts";
+import { datasetAnswer, datasetInput, type DatasetAnswer } from "./data-reads.ts";
+import { ApiError, parsed } from "./response.ts";
 
 /** An MCP Apps host, such as Claude.ai, that calls Dipper's MCP tools for a view in a chat. */
 export interface Host {
-  readonly callServerTool: (params: {
-    name: string;
-    arguments: Record<string, unknown>;
-  }) => Promise<unknown>;
+  readonly callServerTool: (
+    params: { name: string; arguments: Record<string, unknown> },
+    options?: { readonly signal: AbortSignal },
+  ) => Promise<unknown>;
 }
 
 const ToolError = Type.Object({
@@ -78,8 +73,15 @@ export function toolAnswer(reply: unknown): ToolAnswer {
 
 /** The commands a view in a chat runs, through the host's MCP tools. */
 export function hostApi(host: Host): AppApi & Pick<Api, "theme" | "calendar"> {
-  const answer = async (name: string, args: object) =>
-    toolAnswer(await host.callServerTool({ name, arguments: { ...args } }));
+  const answer = async (name: string, args: object, signal?: AbortSignal) => {
+    signal?.throwIfAborted();
+    const reply = await host.callServerTool(
+      { name, arguments: { ...args } },
+      signal === undefined ? undefined : { signal },
+    );
+    signal?.throwIfAborted();
+    return toolAnswer(reply);
+  };
   const call = async <T extends TSchema>(name: string, args: object, schema: T) =>
     parsed(schema, (await answer(name, args)).result);
   const read = async <T extends TSchema>(command: string, input: object, schema: T) =>
@@ -88,16 +90,9 @@ export function hostApi(host: Host): AppApi & Pick<Api, "theme" | "calendar"> {
     theme: async () => read("theme.get", {}, ThemeResult),
     calendar: async () => read("calendar.get", {}, CalendarResult),
     runDataset: async (app, dataset, inputs, options): Promise<DatasetAnswer> => {
-      const args = {
-        app,
-        dataset,
-        inputs,
-        ...(options?.sparkline === true ? { sparkline: true } : {}),
-        ...(options?.splitBy === undefined ? {} : { splitBy: options.splitBy }),
-        ...(options?.slice === undefined ? {} : { slice: options.slice }),
-      };
+      const input = datasetInput(app, dataset, inputs, options);
       return datasetAnswer(
-        await answer("run_read_command", { command: "dataset.run", input: args }),
+        await answer("run_read_command", { command: "dataset.run", input }, options?.signal),
       );
     },
     options: async (app, input) => read("input.options", { app, input }, OptionsResult),

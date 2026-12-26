@@ -231,9 +231,8 @@ Starting just the ingestion service through Compose also starts transformations.
 During startup, health checks probe every second except CI's Dagster
 code-location and daemon probes, which run every ten seconds. Those expensive
 Python probes compete with startup for CPU; CI accepts a longer readiness wait
-rather than repeating them every second. The checks, timeouts, retries and grace
-periods stay the same. All probes return to their steady-state intervals after
-startup. Docker Engine 25 or newer is required for `start_interval`. Serialized
+rather than repeating them every second. All probes return to their steady-state intervals after
+startup, 30 or 60 seconds, because each one starts a process. Docker Engine 25 or newer is required for `start_interval`. Serialized
 pipeline writes are unchanged.
 Local commands build by default.
 Only use `--no-build` after building the current checkout; local tags do not prove
@@ -429,7 +428,7 @@ continue to run in their isolated containers.
 | postgres | Dagster metadata | Back up and restore PostgreSQL before relying on remote operation |
 | artifacts | Dagster artifacts and compute logs | Retain or back up required run evidence |
 | ingestion-state | dlt pipeline working state; local raw DuckDB files, one per source | Define destination restoration and interrupted-load recovery per source. Local transformations mount it read-only (ADR 0029) |
-| working | Local DuckDB database or the shared [DuckLake read cache](#ducklake-read-cache) | Rebuild the database from source checkpoints and transformations. Never back up or restore the cache. |
+| working | Local DuckDB database or the loads' [DuckLake read cache](#ducklake-read-cache) | Rebuild the database from source checkpoints and transformations. Never back up or restore the cache. |
 | docs | dbt documentation page for the docs site | Rerun the `dbt_docs` job |
 | docs-state | Caddy's state | Caddy recreates it on start |
 | lake | DuckLake Parquet data files in directory mode | Back up with the `postgres` volume, which holds the catalog. For bucket mode, back up the catalog and all referenced bucket objects together |
@@ -759,31 +758,31 @@ have not.
   `ingestion`, `transformations` and their runs, because the catalog records it. For a new bucket-backed lake, set
   `DUCKLAKE_DATA_PATH=s3://bucket/client/prefix/` and mount its writer file.
 - The images install DuckDB's `ducklake`, `postgres` and `httpfs` extensions at build
-  time, so runs never download them. Ingestion and transformations also
-  install the signed community extension `cache_httpfs` 0.14.3. The build checks
+  time, so runs never download them. The ingestion image also
+  installs the signed community extension `cache_httpfs` 0.14.3. The build checks
   the SHA-256 of its Linux amd64 or arm64 binary. DuckDB's community
   repository has no historical version selector, so review both hashes when
   upgrading DuckDB or the extension. `smoke` checks that they load.
 
 ### DuckLake read cache
 
-With a bucket, ingestion and dbt share immutable DuckLake Parquet blocks under
+With a bucket, loads keep immutable DuckLake Parquet blocks they have read under
 `/var/lib/analytics/working/ducklake-cache` on the stack's `working` volume.
 That folder contains **client data**. Do not share it between stacks or
 back it up. The catalog and bucket, not the cache, determine which files
 and deletes a query sees. Writes go to the bucket. A missing or unwritable
-cache leaves both services reading the bucket directly. Directory lakes
+cache leaves loads reading the bucket directly, as dbt always does. Directory lakes
 do not use this cache.
 
-The cache targets 8 GiB total across both services and all identities.
+The cache targets 8 GiB total across all identities.
 It reserves at least 5% of the filesystem for other uses. These are free-space
 thresholds, not a filesystem quota. Connections remove blocks not touched
 for a day. At capacity they also remove the oldest blocks until 10% of the
 budget is available again. With no runs, blocks stay on disk.
 For immediate removal, or before
-reusing a volume for another client or restoring a lake, stop ingestion and
-dbt runs and clear **only** `ducklake-cache` on that volume. The next load
-or build repopulates it. See [ADR 0095](../../docs/adrs/0095-share-ducklake-blocks-between-loads-and-builds.md).
+reusing a volume for another client or restoring a lake, stop loads
+and clear **only** `ducklake-cache` on that volume. The next load
+repopulates it. See [ADR 0095](../../docs/adrs/0095-share-ducklake-blocks-between-loads-and-builds.md).
 
 ### Start the development stack
 

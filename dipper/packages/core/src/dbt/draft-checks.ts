@@ -124,15 +124,16 @@ interface Saving<D> {
 }
 
 /**
- * Runs Dipper Connectors' rules check on the draft's files, where there is one to run, then saves the
- * draft, whatever the check found. Returns its new version, and the rules check's run, if it ran.
+ * Saves the draft, then runs Dipper Connectors' rules check on its files, where there is one to run.
+ * Returns the draft's new version, and the rules check's run, if it ran.
  */
 export async function saveRuled<D extends object>(
   context: Context,
   drafts: Drafts<D>,
   { name, files, draft, expected }: Saving<D>,
 ): Promise<{ version: number; rules?: RulesResult }> {
-  const rules = await runRules(context, { model: name, name: scratchName(name), files });
+  // Saved first: a caller that stops waiting for the check, as Claude does after a minute, keeps the draft.
   const version = await saveDraft(drafts, context, { definition: draft, expected });
+  const rules = await runRules(context, { model: name, name: scratchName(name), files });
   return { version, ...(rules === undefined ? {} : { rules }) };
 }

@@ -556,6 +556,31 @@ describe("facts when the cube changes", () => {
   });
 });
 
+describe("pre-aggregations", () => {
+  it.each(["pre_aggregations", "preAggregations"])(
+    "refuses a draft that adds %s, and points to a summary table",
+    async (key) => {
+      const { who } = await omar();
+      const drafted = await runCommand(
+        "cube.edit",
+        {
+          cube: "shipments",
+          edits: [
+            {
+              old: "    measures:\n",
+              new: `    ${key}:\n      - { name: daily, measures: [count] }\n    measures:\n`,
+            },
+          ],
+        },
+        who,
+      );
+      expect(drafted.ok).toBe(false);
+      expect(text(drafted)).toContain("shipments has pre-aggregations");
+      expect(text(drafted)).toContain("summary table in dbt");
+    },
+  );
+});
+
 describe("marks from elsewhere on the same table", () => {
   const PEER = LABELS.replaceAll("labels", "returns").replace(
     "SELECT * FROM lake.raw.returns",

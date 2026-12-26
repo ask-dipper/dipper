@@ -104,6 +104,16 @@ function rootDeltaForSummary(
   return rootDelta;
 }
 
+function missingContribution(parent: ResolvedDriverNode): string {
+  if (parent.prior === null) {
+    return "Turn period comparison on to see variance attribution.";
+  }
+  const title = driverNodeTitle(parent);
+  return parent.reconciliation?.status === "unreconciled"
+    ? `The drivers don't match ${title} in one or both periods.`
+    : `Dipper needs values for every driver in both periods to explain the change in ${title}.`;
+}
+
 function attributionSummary(
   node: ResolvedDriverNode,
   parent: ResolvedDriverNode | undefined,
@@ -123,7 +133,7 @@ function attributionSummary(
     return directionalSummary(node, parent);
   }
   if (attr.delta === null) {
-    return "Turn period comparison on to see variance attribution.";
+    return missingContribution(parent);
   }
   const rootDelta = rootDeltaForSummary(node, root, impactUnits);
   if (rootDelta !== undefined) {

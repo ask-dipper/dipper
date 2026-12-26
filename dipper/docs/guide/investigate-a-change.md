@@ -65,14 +65,32 @@ Ask “Which functions can I run?” to see yours beside the nine that come with
 A saved function can read straight from another tool’s API, such as today’s spend from your
 ad platform, when no load brings that data in yet.
 
-1. A developer or an admin opens **Settings → AI and API keys**, chooses **Add key**, then
-   **Reading**, and enters the tool’s address and a read-only key.
+1. A developer or an admin asks Dipper in chat: “Set up a read-only key for our ads platform.”
+   Dipper looks up how the tool’s API works, says where to make the key, and shows a form with the
+   rest filled in. Check the address, then enter the key in the form, never in a message. Dipper
+   tries it with one read and says whether it works. You can also add one in **Settings → AI and
+   API keys**: choose **Add key**, then **Reading**.
 2. Ask Dipper for the function: “Save a function that gets this week’s spend for each
    campaign from the ads API.” Dipper adds the key as each request goes out. The function and
    the chat never see it.
 3. A developer or an admin publishes the function, and then anyone who can run it can ask for it.
 
 A key added here only reads. Dipper refuses any request meant to change something in the tool.
+
+## Change something in another tool
+
+A saved function can also make changes, such as pausing ads that lose money. It needs a
+key of its own, added in **Settings → AI and API keys** with **Add key**, then
+[**Making changes**](workspace-settings.md#add-keys-to-your-other-tools).
+
+1. Ask Dipper to run the function. It lists every change it would make and makes none.
+2. Check the list and answer the question. Dipper asks each time, whichever approval
+   setting you use, and sends only the changes you saw, each once.
+3. To repeat it, ask for a [routine](routines.md) that runs the function. Your yes then
+   covers that code, its inputs and a limit on how many changes each run makes.
+
+If the tool never answers, the change may have happened. Dipper doesn’t send it again, so
+look in the tool.
 
 ## Turning a finding into a dashboard chart
 

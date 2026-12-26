@@ -298,5 +298,5 @@ export interface LoadRunner {
    * Has Dagster load a code location's definitions again, as after client.yaml changed, until
    * its loads show the change. Fails with Dagster's reason when they don't load.
    */
-  readonly reload: (until: ReloadUntil, signal?: AbortSignal) => Promise<Reloaded>;
+  readonly reload: (until: ReloadUntil) => Promise<Reloaded>;
 }

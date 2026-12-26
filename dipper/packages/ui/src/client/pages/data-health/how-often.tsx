@@ -27,6 +27,9 @@ import { cn } from "../../../vendor/shadcn/utils.ts";
 /** One choice the developer has confirmed, if it needed confirmation. */
 export type ScheduleEdit = { readonly on: boolean } | { readonly cadence: string };
 
+/** An edit Dagster is checking: a choice made here, or new timing reviewed in Manage schedules. */
+export type PendingEdit = ScheduleEdit | { readonly after: string };
+
 const OFF = "off";
 const ON = "on";
 
@@ -56,6 +59,24 @@ function currentWords(schedule: LoadSchedule): string {
   return wordOf(choicesOf(schedule).at);
 }
 
+/** What the schedule will say once Dagster has the edit. New timing leaves a schedule off or on. */
+function pendingWords(schedule: LoadSchedule, pending: PendingEdit): string {
+  if ("cadence" in pending) {
+    return wordOf(pending.cadence);
+  }
+  if ("after" in pending) {
+    return schedule.on ? pending.after : wordOf(OFF);
+  }
+  return currentWords({ ...schedule, on: pending.on });
+}
+
+function pendingOn(schedule: LoadSchedule, pending: PendingEdit): boolean {
+  if ("on" in pending) {
+    return pending.on;
+  }
+  return "cadence" in pending || schedule.on;
+}
+
 /** How often the schedule runs now, in a word, for someone who may not change it. */
 export function HowOftenWord({ schedule }: { readonly schedule: LoadSchedule }): ReactNode {
   return (
@@ -70,7 +91,7 @@ interface HowOftenProps {
   /** Whether to say which cadence Dipper recommends: only for a standard-library source. */
   readonly advise: boolean;
   readonly advanced?: (() => void) | undefined;
-  readonly pending?: ScheduleEdit | undefined;
+  readonly pending?: PendingEdit | undefined;
   readonly change: (edit: ScheduleEdit) => Promise<void>;
 }
 
@@ -114,13 +135,8 @@ function FrequencyButton({
   open,
 }: Pick<HowOftenProps, "label" | "schedule" | "pending"> & { readonly open: boolean }) {
   const busy = pending !== undefined;
-  const words =
-    pending === undefined
-      ? currentWords(schedule)
-      : "cadence" in pending
-        ? wordOf(pending.cadence)
-        : currentWords({ ...schedule, on: pending.on });
-  const on = pending && "on" in pending ? pending.on : busy || schedule.on;
+  const words = pending === undefined ? currentWords(schedule) : pendingWords(schedule, pending);
+  const on = pending === undefined ? schedule.on : pendingOn(schedule, pending);
   return (
     <PopoverTrigger
       aria-label={`${label}: ${words}`}

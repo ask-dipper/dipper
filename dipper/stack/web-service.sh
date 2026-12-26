@@ -79,6 +79,20 @@ served_url() {
   echo "${url:-http://127.0.0.1:5173}"
 }
 
+# Dipper runs code on the daemon its service names in DOCKER_HOST, which may be one apart from the
+# daemon that built the sandbox image (docs/new-client.md#isolate-code-runs). Copies the image there.
+# share_sandbox_image <pid> <sandbox image>
+share_sandbox_image() {
+  local host
+  host=$(tr '\0' '\n' <"${DIPPER_PROC_DIR:-/proc}/$1/environ" 2>/dev/null | sed -n 's/^DOCKER_HOST=//p' | tail -n 1 || true)
+  if [[ -z $host ]] || docker --host "$host" image inspect "$2" >/dev/null 2>&1; then return 0; fi
+  echo "Copying $2 to $host, where Dipper runs code."
+  if ! docker save "$2" | docker --host "$host" load >/dev/null; then
+    echo "Could not copy $2 to $host, so Dipper can't run code." >&2
+    return 1
+  fi
+}
+
 # Whether the process listens on the URL's port, and the URL answers.
 answers() {
   local pid=$1 url=$2 port
@@ -145,7 +159,8 @@ ExecStart=/usr/bin/env \"DIPPER_ENV_FILE=$4\" \"DIPPER_DATA_DIR=$8\" \"DIPPER_SA
         if [[ $pid =~ ^[1-9][0-9]*$ ]]; then
           web_service_url=$(served_url "$pid")
           if answers "$pid" "$web_service_url"; then
-            return 0
+            share_sandbox_image "$pid" "$5"
+            return
           fi
         fi
         ;;

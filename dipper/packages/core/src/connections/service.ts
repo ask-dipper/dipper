@@ -89,7 +89,12 @@ async function send(
   { at, request, signal }: Sending,
 ): Promise<ApiAnswer> {
   const [name, value] = keyHeader(connection.header, key);
-  const headers = new Headers({ accept: "application/json", ...request.headers });
+  const headers = new Headers({ accept: "application/json" });
+  for (const given of [connection.headers, request.headers]) {
+    for (const [each, text] of Object.entries(given ?? {})) {
+      headers.set(each, text);
+    }
+  }
   if (request.json !== undefined) {
     headers.set("content-type", "application/json");
   }

@@ -2,7 +2,7 @@
 // last changed and by whom, and what the person may do with it.
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
-import { hasRole } from "../access/access.ts";
+import { hasRole, type Person } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { appFile, visibleApps } from "./files.ts";
@@ -11,16 +11,14 @@ import { folderOf, lookOf, type App, type AppSummary } from "@dipper/contracts";
 import { appCan } from "./permissions.ts";
 import { placedComponents } from "./tree.ts";
 
+type AppTimes = Pick<AppSummary, "createdAt" | "updatedAt" | "updatedBy">;
+
 /**
  * When the app's or hub's file was made and last changed: its first commit, and its last commit
  * and who made it, where the client repo is its own git repo. Elsewhere, and for a file never
  * committed, the times on the file, with no name.
  */
-export async function fileTimes(
-  repoDir: string,
-  file: string,
-  spans: Spans,
-): Promise<Pick<AppSummary, "createdAt" | "updatedAt" | "updatedBy">> {
+export async function fileTimes(repoDir: string, file: string, spans: Spans): Promise<AppTimes> {
   const span = spans.get(file);
   if (span !== undefined) {
     return { createdAt: span.since, updatedAt: span.at, updatedBy: span.by };
@@ -47,32 +45,37 @@ function settingsOf(app: App) {
   };
 }
 
-async function summaryOf(context: Context, app: App, spans: Spans): Promise<AppSummary> {
+/** The same details for the Apps page, with dates from the draft or the published file. */
+export function appSummary(app: App, person: Person, times: AppTimes): AppSummary {
   return {
     ...settingsOf(app),
     ...(app.workbook === undefined ? {} : { workbookRevision: app.workbook.revision }),
     ...(app.custom === undefined ? {} : { customRuntime: app.custom.runtime }),
     components: placedComponents(app).flatMap(({ component }) => component.title ?? []),
     datasets: Object.keys(app.datasets ?? {}).toSorted(),
-    ...(await fileTimes(context.repoDir, appFile(app.id), spans)),
-    can: appCan(app, context.person),
+    ...times,
+    can: appCan(app, person),
   };
 }
 
-/** One app's summary, as a change to its settings returns it. */
-export async function summarize(context: Context, app: App): Promise<AppSummary> {
-  return summaryOf(context, app, await keptSpans(context.repoDir, "apps"));
+/** A published app's summary. When listing several, read the history once for all of them. */
+export async function summarize(context: Context, app: App, spans?: Spans): Promise<AppSummary> {
+  const history = spans ?? (await keptSpans(context.repoDir, "apps"));
+  const times = await fileTimes(context.repoDir, appFile(app.id), history);
+  return appSummary(app, context.person, times);
 }
 
 /**
  * The apps the person can see, without the archived ones. Or only the archived ones, which editors
  * see under Archived on the Apps page.
  */
-export async function listSummaries(context: Context, archived: boolean): Promise<AppSummary[]> {
+export async function publishedSummaries(
+  context: Context,
+  archived: boolean,
+): Promise<AppSummary[]> {
   if (archived && !hasRole(context.person, "editor")) {
     throw new CommandError("forbidden", "Only editors see archived apps.");
   }
-  // One read of the history for every file, not one git process for each.
   const [apps, spans] = await Promise.all([
     visibleApps(context),
     keptSpans(context.repoDir, "apps"),
@@ -80,6 +83,6 @@ export async function listSummaries(context: Context, archived: boolean): Promis
   return Promise.all(
     apps
       .filter((app) => (app.archived !== undefined) === archived)
-      .map(async (app) => summaryOf(context, app, spans)),
+      .map(async (app) => summarize(context, app, spans)),
   );
 }

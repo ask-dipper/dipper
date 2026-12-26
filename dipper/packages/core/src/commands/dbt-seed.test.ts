@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import type { Surface } from "../calls/caller.ts";
 import type { SeedDraftBody } from "../dbt/seed.ts";
+import type { DbtChecks } from "../loads/dbt-checks.ts";
 import { memoryDrafts } from "../drafts/store.ts";
 import { runCommand } from "../registry.ts";
 import { salesCube } from "../test/drafts-repo.ts";
@@ -69,4 +70,33 @@ describe("a seed's CSV as text", () => {
       error: { code: "invalid_input", message: matching(/over 20,000/u) },
     });
   });
+});
+
+it("keeps the draft when the caller stops waiting for the rules check", async () => {
+  const repoDir = await clientRepo(true);
+  await mkdir(join(repoDir, "transform"), { recursive: true });
+  await writeFile(join(repoDir, "transform", "dbt_project.yml"), PROJECT);
+  await writeFile(join(repoDir, "client.yaml"), "client: acme\n");
+  const run = { id: "rules-1", load: "dbt_rules", status: "queued" as const };
+  const gone = new AbortController();
+  const checks: DbtChecks = {
+    start: async () => Promise.resolve(run),
+    latest: async () => Promise.resolve(undefined),
+    rules: {
+      start: async () => {
+        gone.abort();
+        return Promise.reject(new Error("The caller hung up."));
+      },
+      latest: async () => Promise.resolve(undefined),
+    },
+  };
+  const later = {
+    ...fake.as("omar@acme.com", repoDir),
+    draftStores: { "dbt.seed": memoryDrafts<SeedDraftBody>() },
+  };
+  context = { ...later, dbtChecks: checks, signal: gone.signal };
+  await draftFrom({ name: "chat" }, "region,target\nwest,100\n").catch(() => undefined);
+  const kept = await runCommand("draft.get", { kind: "dbt.seed", name: "targets" }, later);
+  expect(kept).toMatchObject({ ok: true, result: { version: 1 } });
+  expect(gone.signal.aborted).toBe(true);
 });

@@ -44,21 +44,6 @@ export function keyHeader(header: string, key: string): readonly [name: string, 
   return [name, `${before}${key}`];
 }
 
-/** What is wrong with a connection as someone saves it, if anything. */
-export function savedProblem({
-  url,
-  header,
-}: Pick<Connection, "url" | "header">): string | undefined {
-  const { name } = headerOf(header);
-  return (
-    addressProblem(url) ??
-    (url.includes("?")
-      ? "The address can't hold a ?. A function adds what it asks for."
-      : undefined) ??
-    (takenHeader(name) ? `A key can't go in the ${name} header.` : undefined)
-  );
-}
-
 /** A path with no slash at its end, so /reports and /reports/ are one. */
 const trimmed = (path: string): string => path.replace(/\/+$/u, "");
 
@@ -128,9 +113,10 @@ function changeProblem(
     : `only reads, so it can't ${method} ${under}`;
 }
 
-function headerProblem({ header }: Connection, headers: ApiRequest["headers"]): string | undefined {
+/** The first of these headers that Dipper sets itself, or that could make a request do another thing. */
+function refusedHeader(header: string, headers: ApiRequest["headers"]): string | undefined {
   const own = headerOf(header).name.toLowerCase();
-  const refused = Object.keys(headers ?? {}).find((name) => {
+  return Object.keys(headers ?? {}).find((name) => {
     const each = name.toLowerCase();
     return (
       each === own ||
@@ -140,7 +126,29 @@ function headerProblem({ header }: Connection, headers: ApiRequest["headers"]): 
       !/^[a-z][a-z0-9-]*$/u.test(each)
     );
   });
+}
+
+function headerProblem({ header }: Connection, headers: ApiRequest["headers"]): string | undefined {
+  const refused = refusedHeader(header, headers);
   return refused === undefined ? undefined : `doesn't take the header ${refused} from a function`;
+}
+
+/** What is wrong with a connection as someone saves it, if anything. */
+export function savedProblem({
+  url,
+  header,
+  headers,
+}: Pick<Connection, "url" | "header" | "headers">): string | undefined {
+  const { name } = headerOf(header);
+  const refused = refusedHeader(header, headers);
+  return (
+    addressProblem(url) ??
+    (url.includes("?")
+      ? "The address can't hold a ?. A function adds what it asks for."
+      : undefined) ??
+    (takenHeader(name) ? `A key can't go in the ${name} header.` : undefined) ??
+    (refused === undefined ? undefined : `${refused} can't be one of the other headers.`)
+  );
 }
 
 /** What is wrong with how it is written. For changes too, so a request does what it says it does. */

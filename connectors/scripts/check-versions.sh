@@ -1,6 +1,8 @@
 #!/bin/sh
 # Every exact pin (name==version) that more than one Python project declares
 # must name the same version everywhere: runtime, development and build pins.
+# One split is on purpose: loads stay on DuckDB 1.5.6 while dbt builds on 2.0
+# (ADR 0110). Only that exact pin is let through. Delete the exception when loads move.
 # Every project also has a [tool.uv] table, its own or that of a subtable:
 # without one, uv takes the settings of a parent folder.
 # Arguments replace the default: every project's pyproject.toml, found by its
@@ -33,6 +35,7 @@ for versions_file do
             print name, $2, file
         }'
 done | sort | awk '
+    $0 == "duckdb 1.5.6 packages/ingestion/pyproject.toml" { next }
     {
         if (($1 in version) && version[$1] != $2) {
             printf "%s differs: %s in %s, %s in %s\n", $1, version[$1], where[$1], $2, $3 > "/dev/stderr"

@@ -15,8 +15,11 @@ import { declaredSources } from "./source-definitions.ts";
 import { commitForCheck } from "../loads/draft-checks.ts";
 import type { RepoFile } from "../repo/files.ts";
 
-/** How long dbt.draft waits for the rules check, and how often it asks Dagster again. */
-const RULES_WAIT = { ms: 90_000, askEveryMs: 2000 };
+/**
+ * How long dbt.draft waits for the rules check, and how often it asks Dagster again. Claude gives up
+ * on a call after 60 seconds, so the wait ends well before that.
+ */
+const RULES_WAIT = { ms: 40_000, askEveryMs: 2000 };
 
 /** What the rules check reads: the draft's model, the files it writes, and its scratch name. */
 interface Ruled {

@@ -19,6 +19,10 @@ for smoke_service in ingestion transformations; do
     compose exec -T "$smoke_service" python -c "
 import duckdb
 connection = duckdb.connect(config={'autoinstall_known_extensions': False})
-for extension in ('ducklake', 'postgres', 'httpfs', 'cache_httpfs', 'motherduck'):
+for extension in ('ducklake', 'postgres', 'httpfs', 'motherduck'):
     connection.load_extension(extension)"
 done
+# Only loads read a bucket through the local cache.
+compose exec -T ingestion python -c "
+import duckdb
+duckdb.connect(config={'autoinstall_known_extensions': False}).load_extension('cache_httpfs')"

@@ -100,6 +100,57 @@ describe("saving a connection", () => {
   });
 });
 
+describe("the key form chat shows", () => {
+  const { key: _key, ...DETAILS } = MAIL;
+  const FORM = {
+    ...DETAILS,
+    help: "In Mail, open Settings > API keys and make a read-only key.",
+    try: { path: "/campaigns", params: { limit: 1 } },
+  };
+  const form = async (person: string, change: object = {}) =>
+    run(person, "connection.key.form", { ...FORM, ...change }, { surface: CHAT });
+
+  it("comes back filled in, and says once a key is saved with those details", async () => {
+    const { connection: id, ...filled } = FORM;
+    const shown = { id, ...filled, header: "Authorization: Bearer {key}", reads: [] };
+    expect(await form("omar")).toEqual({
+      ok: true,
+      result: { ...shown, changes: false, key: { set: false } },
+    });
+    await run("omar", "connection.save", MAIL);
+    expect(await form("omar")).toMatchObject({
+      result: { key: { set: true, setBy: "omar@acme.com" } },
+    });
+    // Another address or header takes the saved one's place, and needs its key again.
+    expect(await form("omar", { header: "X-Api-Key: {key}" })).toMatchObject({
+      result: { key: { set: false }, replaces: URL_ },
+    });
+    expect(world.asked).toEqual([]);
+  });
+
+  it("is for those who may save a key, who hear in chat that they can", async () => {
+    expect(said(await form("ana"))).toStartWith("forbidden");
+    expect(said(await form("maya"))).toBe("It ran.");
+    expect(await run("omar", "connection.list", {}, { surface: CHAT })).toMatchObject({
+      result: { canSave: true },
+    });
+    expect(await run("ana", "connection.list", {}, { surface: CHAT })).toMatchObject({
+      result: { canSave: false },
+    });
+  });
+
+  it("refuses what couldn't be saved, or a first read outside the address", async () => {
+    expect(said(await form("omar", { url: "http://api.mail.example" }))).toContain(
+      "isn't an https address",
+    );
+    expect(
+      said(await form("omar", { try: { path: "https://elsewhere.example/campaigns" } })),
+    ).toContain("reaches only addresses under");
+    await run("omar", "connection.save", MAIL);
+    expect(said(await form("omar", { changes: true }))).toStartWith("conflict");
+  });
+});
+
 describe("a function that reads an outside API", () => {
   beforeEach(async () => {
     await run("omar", "connection.save", MAIL);
@@ -203,6 +254,25 @@ describe("connection.request", () => {
     expect(said(await run("omar", "connection.request", post, { surface: CHAT }))).toContain(
       "only reads",
     );
+  });
+
+  it("carries the headers saved with the key, unless the request sets its own", async () => {
+    const headers = { revision: "2026-10-15" };
+    await run("omar", "connection.save", { ...MAIL, headers });
+    await run("omar", "connection.request", REQUEST);
+    await run("omar", "connection.request", { ...REQUEST, headers: { Revision: "2026-11-15" } });
+    expect(world.asked.map((each) => each.headers.get("revision"))).toEqual([
+      "2026-10-15",
+      "2026-11-15",
+    ]);
+    expect(await run("omar", "connection.list", {})).toMatchObject({
+      result: { connections: [{ headers }] },
+    });
+    // None may carry a second key, or make a read do something else.
+    for (const name of ["Authorization", "X-HTTP-Method-Override", "Host"]) {
+      const other = { ...MAIL, connection: "other", headers: { [name]: "DELETE" } };
+      expect(said(await run("omar", "connection.save", other))).toStartWith("invalid_input");
+    }
   });
 
   it("says when the API gives no answer, without its error", async () => {
