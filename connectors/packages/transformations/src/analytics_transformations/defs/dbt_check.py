@@ -192,7 +192,7 @@ def _plan(
     """Build only what the draft changes when the environment's namespace
     keeps a build to read the rest from; build everything when it keeps
     none, the draft changes nothing dbt builds (ADR 0079), or it reads what a
-    data test of that build failed (ADR 0110)."""
+    data test of that build failed (ADR 0111)."""
     namespace = docs_namespace(env)
     narrow = narrowable(manifest) and seeds_compared(manifest)
     kept = last_build(env, where, namespace) if narrow else None

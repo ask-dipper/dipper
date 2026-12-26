@@ -21,7 +21,7 @@ per namespace (ADR 0079). Two runs read them:
 
 A build that wrote every relation and failed only data tests is kept too, with
 those tests, for checks alone: a check whose draft reads nothing they tested
-need not fail on them (ADR 0110). The next build still builds everything.
+need not fail on them (ADR 0111). The next build still builds everything.
 
 A run whose settings (``dbt_settings``) differ from the kept ones reads no
 kept build, as when none is kept: it builds everything. A build forgets the
@@ -86,7 +86,7 @@ class KeptBuild:
     each of its unit tests said (ADR 0086). Only a build in the same namespace
     compares where data tests write their failures (ADR 0093).
     ``failed_tests`` are the data tests that build failed; only a check reads
-    a build with any (ADR 0110)."""
+    a build with any (ADR 0111)."""
 
     folder: Path
     skipped: tuple[str, ...]

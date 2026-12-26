@@ -16,7 +16,7 @@ the loaded sources, which this record rejected.
 [0093](0093-check-only-affected-data-after-loads.md) narrows data tests
 of views left in place on later automatic builds that day.
 
-Amended by [0110](0110-check-a-draft-beside-failed-tests-it-does-not-read.md):
+Amended by [0111](0111-check-a-draft-beside-failed-tests-it-does-not-read.md):
 a check may also read a build that failed only data tests the draft does not
 read.
 

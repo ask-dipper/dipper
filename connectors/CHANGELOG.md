@@ -17,8 +17,23 @@ first whether an upgrade needs any step.
 - Fix: a data test that fails on one table no longer fails the check of every
   dbt draft. A draft that reads nothing the test covers can now pass and be
   published. Builds still report the failure until the data is fixed
-  ([ADR 0110](docs/adrs/0110-check-a-draft-beside-failed-tests-it-does-not-read.md)).
+  ([ADR 0111](docs/adrs/0111-check-a-draft-beside-failed-tests-it-does-not-read.md)).
   No upgrade step.
+
+- dbt builds and checks of a DuckLake in a bucket finish sooner: about 27 s
+  instead of 37 to 59 s in a test with a bucket's usual delay. They now run on
+  DuckDB 2.0, which keeps reading while it works, and no longer keep a local cache.
+  Loads don't change
+  ([ADR 0110](docs/adrs/0110-build-on-duckdb-2-and-read-the-bucket-directly.md)).
+  Models keep their meaning, but for two rare expressions: `2 * 3!` is now 12, and
+  `x'41'` is now a blob. No upgrade step, unless a model uses one of those.
+
+- Fix: Squarespace loads no longer fail when more than 50 orders changed in the
+  days of one run. The source asked for three payment states that Squarespace
+  documents but can't page with, so it refused the second page. Orders with a
+  pending or failed refund, or a part payment, load once they leave that state.
+  Load the failed days again. No other upgrade step.
+
 - Fix: a date in a client's own pipe, such as `initial_value: 2026-01-01` or a
   request's `since: 2026-01-01T00:00:00Z`, reaches the API and the cursor as the
   file writes it. An unquoted one was sent in another format, which an API could

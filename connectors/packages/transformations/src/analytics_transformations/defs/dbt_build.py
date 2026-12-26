@@ -278,7 +278,7 @@ def _after_loads(env: Mapping[str, str], read: Read, by_sensor: bool) -> AfterLo
 
 def _keep_for_checks(env: Mapping[str, str], read: Read, plan: AfterLoads) -> None:
     """Keep a build that wrote every relation and failed only data tests, so a
-    check of a draft that reads none of what they tested can pass (ADR 0110)."""
+    check of a draft that reads none of what they tested can pass (ADR 0111)."""
     nodes = results(read.where.target)
     failed = [node.node for node in nodes if node.status in ("error", "fail")]
     if not failed or not all(node.startswith("test.") for node in failed):
