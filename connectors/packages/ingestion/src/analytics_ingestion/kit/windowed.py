@@ -271,16 +271,15 @@ def _check_selection(opened: Pipeline, selection: tuple[str, bool]) -> None:
                         f"{opened.pipeline_name}: cannot verify {key} for an "
                         "existing dataset without its load state"
                     )
-    with opened.managed_state() as state:
-        options = state.setdefault("sources", {}).setdefault("read_selection", {})
-        retained = pending or not opened.first_run
-        if retained and options.get(key, False) is not requested:
-            raise ValueError(
-                f"{opened.pipeline_name}: {key} differs from retained data. "
-                "Restore the previous setting or remove the source's data "
-                "before starting over."
-            )
-        options[key] = requested
+    # Recovery compares a first extract's snapshot with local state.
+    # Even an unmarked default package must stay untouched until then.
+    options = opened.state.get("sources", {}).get("read_selection", {})
+    retained = pending or not opened.first_run
+    if retained and options.get(key, False) is not requested:
+        raise ValueError(
+            f"{opened.pipeline_name}: {key} differs from retained data. "
+            "Reconnect with the original choice to resume without deleting data."
+        )
 
 
 def _load(
@@ -298,6 +297,13 @@ def _load(
         if source.selection is not None:
             _check_selection(opened, source.selection)
         writes = open_writes(opened)
+        if source.selection is not None:
+            key, requested = source.selection
+            with opened.managed_state() as state:
+                options = state.setdefault("sources", {}).setdefault(
+                    "read_selection", {}
+                )
+                options[key] = requested
         timing.recovered()
         began = datetime.now(UTC)
         window_read = source.read(env, start, end)

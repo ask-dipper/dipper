@@ -97,7 +97,7 @@ export async function addSource(
 
 function selectionAdvice({ preset }: Placement): string {
   return preset.settings.includes("load_updated_profiles")
-    ? " If reconnecting, use the same load_updated_profiles choice. A different choice stops the load before it writes any retained or new rows."
+    ? " If reconnecting, use the same load_updated_profiles choice. A different choice stops the load. To correct it, use source.remove then source.add with the original choice, keeping the data."
     : "";
 }
 

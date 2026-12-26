@@ -1,7 +1,7 @@
 ---
 title: Connect a tool
 for: developers
-commands: [source.list, source.tables, source.key.list, source.key.form, source.add, source.table.options, source.table.key.check, source.table.add, source.table.remove, source.table.data.remove, source.set, source.table.set]
+commands: [source.list, source.tables, source.key.list, source.key.form, source.add, source.remove, source.table.options, source.table.key.check, source.table.add, source.table.remove, source.table.data.remove, source.set, source.table.set]
 ---
 
 # Connect a tool
@@ -55,8 +55,8 @@ isn’t listed, upgrade Dipper Connectors first.
 
 Turning a source off leaves its data behind. Reconnect with the same choice.
 If the choice differs, the load stops before it writes anything, even rows
-waiting from a failed run. Restore the previous choice to resume. Don’t
-delete data unless you intend to start over.
+waiting from a failed run. Ask Dipper to turn the source off (`source.remove`)
+and reconnect with the original choice (`source.add`). Keep the data.
 
 ## Connect your own warehouse
 

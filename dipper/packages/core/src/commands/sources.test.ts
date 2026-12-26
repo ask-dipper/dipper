@@ -86,21 +86,29 @@ test("Only a connector offering profile updates accepts the opt-in and source.se
     result: { next: advice },
   });
   expect(await clientYaml()).toContain("load_updated_profiles: true");
+  const remove = async () => {
+    loads.list.mockResolvedValueOnce([job]).mockResolvedValueOnce([]);
+    expect(await runCommand("source.remove", { source: "klaviyo" }, context)).toMatchObject({
+      ok: true,
+    });
+  };
+  await remove();
+  expect(await runCommand("source.add", { source: "klaviyo" }, context)).toMatchObject({
+    ok: true,
+  });
   const cube = mockProfileTables();
   try {
-    expect(
-      await runCommand(
-        "source.set",
-        { source: "klaviyo", settings: { load_updated_profiles: null } },
-        context,
-      ),
-    ).toMatchObject({
+    const keep: unknown = expect.stringContaining("source.remove then source.add");
+    expect(await runCommand("source.set", input, context)).toMatchObject({
       ok: false,
-      error: { code: "conflict" },
+      error: { code: "conflict", message: keep },
     });
   } finally {
     cube.mockRestore();
   }
+  await remove();
+  expect(await runCommand("source.add", input, context)).toMatchObject({ ok: true });
+  expect(await clientYaml()).toContain("load_updated_profiles: true");
 });
 
 const VENDOR = {
