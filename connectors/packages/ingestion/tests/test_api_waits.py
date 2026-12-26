@@ -161,6 +161,29 @@ def test_a_report_wait_does_not_block_a_different_report_or_account(
     ]
 
 
+def test_replacing_the_key_in_the_same_state_folder_does_not_inherit_a_wait(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api = Limited(failures={"campaign-values-reports": [429]})
+    _ = api.install(monkeypatch)
+    original = Settings.read(environment(tmp_path))
+    with pytest.raises(quota.RateLimited):
+        _ = list(documents(original.client(), "campaign-values-reports", body={}))
+    next_key = "pk_other_fixture"
+    changed = Settings.read(environment(tmp_path, {"api_key": next_key}))
+    assert list(documents(changed.client(), "campaign-values-reports", body={}))
+    restored = Settings.read(environment(tmp_path))
+    with pytest.raises(quota.RateLimited):
+        _ = list(documents(restored.client(), "campaign-values-reports", body={}))
+    assert api.paths() == ["/api/campaign-values-reports"] * 2
+    path = original.waits
+    assert path is not None and path.is_file()
+    assert path.parent == tmp_path / "state" / "klaviyo" / "local"
+    for key in (KLAVIYO_KEY, next_key):
+        assert key not in str(path)
+        assert key.encode() not in path.read_bytes()
+
+
 def test_a_throttled_job_cannot_publish_or_retry_in_place(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

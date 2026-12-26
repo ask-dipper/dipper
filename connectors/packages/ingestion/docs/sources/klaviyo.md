@@ -122,9 +122,11 @@ instants, so a consumer that loads hourly reads an hour of events.
 A 429 with a `Retry-After` longer than five minutes stops that read. The run
 fails with the earliest UTC retry time (`retry_at`), without in-place retries
 or new coverage. A later read of the same endpoint before then fails without
-calling it. Another endpoint can still run. Separate readers share deadlines
-under the local ingestion state root; only the endpoint group and UTC time
-are stored. Other hosts with their own state cannot see that wait.
+calling it. Another endpoint can still run. Readers using the same key share
+deadlines in the Klaviyo source's state folder for that environment. It
+stores only a key fingerprint, endpoint group and UTC time. A new key or
+a host with separate state won't see that wait. After key rotation the
+provider may enforce the same account limit again.
 
 No worker waits for the reset. The next regular load after it can try again.
 A history request is not automatically rescheduled. If several days are

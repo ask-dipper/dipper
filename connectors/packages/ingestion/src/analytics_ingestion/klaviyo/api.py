@@ -8,6 +8,7 @@ ignored until it is declared. dlt retries short limits and server errors;
 the transport reports longer quota waits without sleeping through them.
 """
 
+import hashlib
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -31,7 +32,7 @@ from analytics_ingestion.kit.http import retrying_session
 from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.quota import Quota
 from analytics_ingestion.kit.redaction import redacted_http_error
-from analytics_ingestion.kit.runtime import read_settings, state_root
+from analytics_ingestion.kit.runtime import read_settings, source_state
 from analytics_ingestion.kit.schema import DECLARED_ONLY
 from analytics_ingestion.kit.settings_file import text_value
 from analytics_ingestion.klaviyo.settings import SETTINGS as KLAVIYO
@@ -58,7 +59,7 @@ class Settings:
     waits: Path | None = None
 
     def client(self) -> RESTClient:
-        """A private session per reader, sharing the account's long waits."""
+        """A private session per reader, sharing this key's long waits."""
         return rest_client(self.api_key, self.waits)
 
     @classmethod
@@ -81,7 +82,7 @@ class Settings:
             included,
             profile_readers=int(str(values.get("profile_readers", "1"))),
             event_readers=int(str(values.get("event_readers", "1"))),
-            waits=state_root(env) / "klaviyo-waits.sqlite",
+            waits=source_state(env, SOURCE) / "waits.sqlite",
         )
 
 
@@ -128,12 +129,16 @@ def _quota_group(url: str) -> str:
 
 def rest_client(key: str, waits: Path | None = None) -> RESTClient:
     """dlt follows links and retries short limits. Longer waits end this read."""
+    fingerprint = hashlib.sha256(key.encode()).hexdigest()
+    policy = Quota(
+        waits, lambda url: f"{fingerprint}:{_quota_group(url)}", max_wait=300
+    )
     return RESTClient(
         base_url=BASE_URL,
         headers=dict(HEADERS),
         auth=auth(key),
         paginator=JSONLinkPaginator(next_url_path="links.next"),
-        session=retrying_session(quota=Quota(waits, _quota_group, max_wait=300)),
+        session=retrying_session(quota=policy),
     )
 
 

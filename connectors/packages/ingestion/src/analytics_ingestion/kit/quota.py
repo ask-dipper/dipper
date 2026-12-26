@@ -1,6 +1,6 @@
 """Honor long API waits across independent readers without holding a worker.
 
-The account's local state folder holds only route groups and UTC deadlines,
+The source's state folder holds key-scoped route groups and UTC deadlines,
 not API keys, URLs, query strings, response text or progress through a load.
 Short limits still belong to the HTTP client's normal retry policy.
 """
@@ -77,7 +77,7 @@ def _deadline(path: Path, group: str, until: datetime | None) -> datetime | None
     """Parallel 429s may extend a wait, never shorten it. The first reader
     can see a new database file just before the first writer creates the table."""
     if until is not None:
-        path.parent.mkdir(parents=True, exist_ok=True)
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with closing(sqlite3.connect(path)) as db, db:
         _ = db.execute(
             "create table if not exists waits (scope text primary key, until_utc real)"
