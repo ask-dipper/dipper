@@ -40,7 +40,7 @@ def test_no_engine_when_client_discards_limit(
 
 
 @pytest.mark.parametrize(
-    ("kind", "bounds"),
+    "window_case",
     [
         ("TIMESTAMP", ("2026-03-08 04:30:00+00:00", "2026-03-09 04:30:00+00:00")),
         ("DATETIME", ("2026-03-08T04:30:00.000000", "2026-03-09T04:30:00.000000")),
@@ -52,10 +52,10 @@ def test_no_engine_when_client_discards_limit(
 def test_query_limits_and_window_bounds_reach_bigquery(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    kind: str,
-    bounds: tuple[str, str],
+    window_case: tuple[str, tuple[str, str]],
     limit: int | None,
 ) -> None:
+    kind, bounds = window_case
     reads: list[tuple[str, object]] = []
 
     def credentials(*_: object, **__: object) -> AnonymousCredentials:
