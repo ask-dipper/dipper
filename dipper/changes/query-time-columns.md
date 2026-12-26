@@ -1,1 +1,0 @@
-- When a query groups dates in several ways, its time columns now follow the order you requested, even if Cube lists them differently. Upgrade step: none.

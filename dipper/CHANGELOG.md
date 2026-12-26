@@ -7,6 +7,128 @@ publishes them as a stable release tagged `v<version>` after all checks pass
 in `dipper.env`, and `pnpm client:restart` runs that tag. Each section lists the changes a person
 would notice, starting breaking ones with "Breaking:", and the steps a client upgrade needs.
 
+## 0.13.0
+
+- Breaking: New chats now suggest up to three tasks for the current page. The `view.set` command and its mode and accent events have been removed. Upgrade step: Choose light, dark or system mode and an accent color in Settings under Appearance. Existing browser preferences are preserved.
+- Breaking: The command that makes one request through a connection is now `connection.request`, not `connection.read`. Upgrade step: change any script that runs `connection.read`.
+- Breaking: On Home, choose metrics under Add. Dates now takes any date filter an app does, such as
+  month to date, last quarter, a fixed range, all dates or a comparison with last year, and keeps
+  your metrics in place. `home.set` takes that filter as `range`, where null is all dates, and
+  `home.metric.list` returns it, with `period` in the form datasets use. Upgrade step: in scripts
+  that send `home.set` a `range`, send a date filter such as
+  `{"operator":"in_last","count":4,"unit":"week","completed":true,"compare":"previous_period"}`.
+  Saved weeks and months convert on their own. One that also counted the current week or month so
+  far becomes the last weeks or months through yesterday.
+- Breaking: Numbers a Python function or a script works out are now labeled **Not governed** instead of Analysis, so that an analysis means one thing: the page you keep work in. The label has the same meaning as before. `dataset.run` and `app.check` return it as `ungoverned`, and `function.run`, `code.run` and custom apps' `dipper.python.run` say `label: "Not governed"`. Upgrade step: a custom app whose code compares that label with "Analysis" needs the new text.
+- Breaking: The commands that list and disconnect apps signed in to Dipper, such as Claude, are now `connected_app.list` and `connected_app.revoke`. `connection.list` lists the outside APIs functions can read. Upgrade step: change any script that runs `connection.list` or `connection.revoke`.
+- Breaking: Document apps are gone, with their reading and presentation modes, `app.create`'s
+  `document` option, and the `document.*` edits. A chart copied with `component.copy` no longer
+  takes `block` or `position`. Upgrade step: Before upgrading, recreate any document you need as a
+  dashboard with notes, then delete its folder from `apps/` in the client repo.
+- Breaking: Dashboards now use Draft, Review and Publish throughout. Sketch mode, placeholder cards, promotion and sketch callouts are gone. Upgrade step: Before upgrading, save any notes you need, replace or remove placeholder cards, and publish the completed drafts. Remove any remaining `sketch` and `callouts` fields from app files. Stop sending `sketch`, `placeholder` or `callout.*` in app commands.
+- Breaking: `run.take_over` is gone. When someone loses access after they allow a request, an admin stops it or gives them their access back so they can try it again. Upgrade step: stop using `run.take_over` in scripts, and send a new request to whoever should allow the work.
+- Breaking: An admin or a developer can give someone access to the warehouse without making them a developer. The built-in `lake` scope, which did nothing, is now `warehouse`. An editor who holds it can run SQL on any table in chat, look through models, staging, raw tables and lineage on the Data page, and make, publish and share analyses. They can draft a metric, which a developer publishes from the Metrics page. They can't change sources, models, cubes or published metrics. The scope shows every table Dipper can read, customer details and numbers that metrics hide included, and Dipper says so before giving it. Upgrade step: if `access.yaml` or a cube's access policy names `lake`, take it out before you upgrade. Rename any group or scope of your own called `warehouse`.
+- AI providers' keys are now kept in the same encrypted keychain as the keys for outside APIs and MCP servers. Dipper copies the saved ones as it starts, so nobody enters a key again. Upgrade step: none.
+- The guide has a page on analyses: how to start one, run it, share it and make a step a metric or a function. It also says how a saved function changes something in another tool. Chat answers from both. Upgrade step: none.
+- Developers, and editors with the `warehouse` scope, can keep a chat answer as an analysis. Under an answer, choose Keep as an analysis, and Dipper rebuilds it as text and steps you can open and rerun. Or start an empty one with New app on the Apps page. A step can use metrics, SQL on any warehouse table, SQL on the steps above it, or Python. Steps run only when you run them. You can change a step's code, add and remove steps, and switch between a table and a chart on the page, or ask Dipper to. Publish one to share it: others see the rows your last run returned, without the code, and only the columns you pick under Others see. When a step is worth relying on, Make a metric or Save as a function asks Dipper to draft it from the step. Upgrade step: none.
+- Ask Dipper in chat to set up an API key for another tool. It looks up how the tool's API works and
+  shows a secure form with everything but the key filled in. Once you save the key, Dipper tries it
+  with one read and carries on by itself, as it now does after a source's key too. Upgrade step: none.
+- A key for functions can carry other headers its API wants on every request, such as a version.
+  Upgrade step: none.
+- Requests to outside APIs and MCP servers now say they come from Dipper. Tools such as Squarespace
+  refused them with a 403, even with a valid key. Upgrade step: none.
+- A copy on the Apps page now shows its icon, color and description while it is still a draft. Upgrade step: none.
+- Approval cards show only the question, a short summary and the buttons. Everything technical is under Details, which starts closed, and loads and schedules go by their titles instead of their technical names. Upgrade step: none.
+- Approvals are easier to read, in chat, Inbox, custom apps and when you publish a draft. Each says in plain words what it changes, and keeps the exact command under Details. A long one in chat or Inbox also gets a short summary by AI, which the buttons never wait for. Upgrade step: none.
+- Apps now sorts by name A–Z, last updated or created (newest first). Folders stay alphabetical, and Recently opened always lists the last app opened first. Links with retired sort options fall back to A–Z. Upgrade step: none.
+- Chat now offers next steps such as “Alert me” only when the latest reply showed a chart, table or number. Upgrade step: none.
+- Chat plans show each step's latest result even when an earlier check showed the run was waiting or had failed. Upgrade step: none.
+- The web server now checks that a custom app compiles before publishing it. If the code fails to compile, the draft stays open and the published app stays unchanged. Upgrade step: none.
+- Dipper catches repeated columns in a cube key or join even when their capitalization differs. Join previews now say when Cube needs to count a composite key. Upgrade step: none.
+- You can now add, update or remove datasets in a custom app that already has a dataset. Upgrade step: none.
+- Custom app starter code now compiles when you choose a JavaScript, JSX, or plain TypeScript entry file. Upgrade step: none.
+- If publishing a custom app finishes but leaves its draft behind, Dipper clears the draft when an editor reopens it. Later edits are kept. Upgrade step: none.
+- On Linux, `pnpm client:restart` now gives Dagster the group that owns Docker's socket, so it can
+  start jobs. Before, every load, build and lake job failed as it started unless the host had set
+  `DOCKER_SOCKET_GID` in `connectors.env`. A value set there still wins. Upgrade step: update the
+  checkout you run `pnpm client:restart` from, then restart each client on a Linux host.
+- A dbt model, seed or snapshot draft made from Claude or ChatGPT is saved even when the check of its rules takes over a minute. Before, the call timed out and the draft was lost. Upgrade step: none.
+- Deleting an analysis now also deletes the rows its steps returned. Before, they stayed in Dipper's database, and a new analysis with the same name and steps showed them and could publish them without a run. Upgrade step: none. Rows left by an analysis you deleted earlier stay until you delete another analysis or custom app of the same name.
+- Removing a join now checks the queries in an app draft after all its edits, including restored versions and queries grouped only by time. A removed dataset or a filter value that looks like a column name no longer blocks the change. Upgrade step: none.
+- Drafting a dbt model whose rows are told apart by several columns, such as an order and its line,
+  no longer fails with "Unresolved alias". When Dipper itself breaks during a chat step, the agent
+  now knows which step it was and that your request wasn't refused. Upgrade step: none.
+- Driver trees count a gap between a rate and its underlying totals only once. When the figures disagree too much or a rate divides by zero, the tree keeps each driver's own change and leaves its contribution blank. Upgrade step: none.
+- Driver tree splits leave missing averages and empty values blank instead of showing a change to or from zero. A missing group still counts as zero for sums and counts. Upgrade step: none.
+- Requests started while the page loads now stop when canceled or when they time out. A timeout partway through a reply is reported as a timeout. Upgrade step: none.
+- When you change a filter in a chat app, Dipper asks the host to cancel dataset reads for the old filter and ignores late results. Upgrade step: none.
+- Choose Edit details… in an app’s ⋯ menu to change its name, description, icon, and color in one save. Upgrade step: none.
+- Chat loses its connection to the AI model less often on servers with an unreliable IPv6 route: the
+  web server now tries IPv4 first, and still uses IPv6 when IPv4 can't connect. Upgrade step: none.
+- A saved function can now change something in another tool, such as pausing ads that earn less than twice what they cost. It works from chat, or on a schedule as a routine without AI. Dipper shows every change first, makes none past the run's limit, sends each one once, and records what the tool answered. It needs a connection saved for making changes, with a key of its own. Developers and admins may use one, and an admin can name others with `dipper connection.share`. Upgrade step: none.
+- Routines without AI that read an outside API now work on their schedule. Before, they worked only when someone ran them by hand. Upgrade step: none.
+- An alert that is already due during quiet hours shows when those hours end as its next check. Upgrade step: none.
+- `pnpm dipper host setup <client> --copy-to <file>` ends each nightly backup with one encrypted copy off
+  the machine: chats, accounts, the client's repo, the lake and its catalog, Dagster's database and the
+  passwords ([how](docs/new-client.md#keep-copies-off-the-machine)). Upgrade step: none.
+- `pnpm dipper host doctor <client>` checks that everything a client runs on this machine works: its
+  containers, web app, Dagster, disk space, and any job whose last run failed. It also says what a
+  new client still needs: an AI key, sign-in, an address that reaches it, code runs, or a nightly
+  backup. It starts a harmless
+  job, since containers can all be healthy while no job can start. `pnpm client:restart` now ends
+  with the same test job, and exits with 1 when jobs can't run
+  ([check a stack](docs/new-client.md#check-that-a-stack-works)). Upgrade step: none.
+- `pnpm dipper host setup <client>` takes a Linux machine from nothing to a client's running Dipper on
+  DuckLake: its own account, repo, passwords, connector images, services, private ports, HTTPS address,
+  a separate Docker for code runs, and a nightly backup on the machine. It ends with `host doctor`.
+  Running it again with only the client's name carries on after a failure, or starts the versions the
+  client's repo now pins ([how](docs/new-client.md#set-up-a-client-on-a-linux-machine)). Upgrade step: none.
+- `pnpm dipper host update <client>` moves a client to the latest stable releases of Dipper and Dipper
+  Connectors, waits for running loads, and puts the old versions back when the new ones don't come up. A
+  release that needs steps waits until you name it with `--reviewed`. A client made by `host setup`
+  runs it each night ([how](docs/new-client.md#update-a-client)). Upgrade step: none.
+- Pick how technical Dipper talks to you in chat, from no jargon at all to full data engineering language, with a slider in Settings → Profile. Until you pick, developers get the technical end and everyone else gets everyday words. Upgrade step: none.
+- A cube can be joined to a cube that has only dimensions, and that cube can be given its first metric. Before, both were refused because of its empty metric list. Upgrade step: none.
+- Resizing a card with the arrow keys keeps any changes another editor made to its other edge. Upgrade step: none.
+- Commands that leave the library closed no longer load its database or trigger its SQLite warning on earlier Node 24 releases. Upgrade step: none.
+- Dipper's Cube and Postgres are checked every 30 seconds once they run, not every 2. On a machine
+  with several stacks the old checks used over a core. `pnpm stack` now needs Docker Engine 25 or
+  newer, as Dipper Connectors already does. Upgrade step: none.
+- Developers and admins can ask Dipper what an outside tool holds, such as "what do our email lists look like?". Dipper asks the tool through a saved connection and shows what came back. It only reads, and nothing is saved. Upgrade step: none.
+- Settings → AI and API keys now has one list of the keys to your tools, and one **Add key** button that asks what the key is for: loading data, reading, or making changes. Each key says what it does, and never does more than that. Upgrade step: none.
+- A saved function can read from another tool's API, such as today's spend from an ad platform, with a key it never sees. A developer or an admin adds a key for reading in Settings → AI and API keys, with the tool's address and a read-only key. Dipper adds the key to each request, sends it only to that address, and refuses any request meant to change something. Upgrade step: none.
+- A connector you build keeps dates and words such as `no` as you wrote them. They could reach the
+  tool in another format, and the tool could refuse them. Upgrade step: none. A published connector
+  gets the fix with the next Dipper Connectors, or when you publish it again.
+- A connector you build for your own tool now loads by day, as the built-in ones do. You can load its past days, load a day again and see its freshness. If a column changes type, the load stops and names the column, instead of loading it empty. Publishing a new version takes effect at once. Upgrade step: if you have files under `pipes/`, take the Dipper Connectors release that adds this with this one, and give each resource with `incremental` a `primary_key`, take `append` out, and change each Python function to `(http, since, until)`.
+- A connector you build for your own tool now only reads, so its key can't change anything there. Its draft lists each path where a POST only reads, such as a sign-in for a token, and Dipper Connectors refuses the rest. Upgrade step: with the Dipper Connectors release that adds this, list those paths in `reads` in each file under `pipes/` that sends a POST.
+- Chat plans use the same run status for every step that tracks that run. Upgrade step: none.
+- When a query groups dates in several ways, its time columns now follow the order you requested, even if Cube lists them differently. Upgrade step: none.
+- Dipper refuses Cube pre-aggregations, in a cube's draft and in `dipper validate`. Publishing one made
+  every question it covered fail. For a slow question, build a summary table in dbt and add a cube on
+  it. Upgrade step: none.
+- `pnpm client:restart` installs the browser each release draws screenshots and PDFs with, so they keep
+  working after an update. `pnpm dipper host doctor` checks that it starts. Upgrade step: none.
+- Dipper now compresses query results that reach 16 KiB because of multibyte text, such as Japanese place names. Upgrade step: none.
+- Restoring a custom app keeps the latest table columns, sharing and lock settings even if they changed while Dipper read the old version. An unreadable table definition stops the restore and leaves the draft unchanged. Upgrade step: none.
+- A routine without AI can take an action, such as starting a load or publishing an app, as soon as you set it up. Confirming the routine is the permission, so there is no separate step on the command line, and a one-time routine can act too. It does only the exact action you confirmed, with your access at the time, and its run says what it did. Claude and ChatGPT can't set one up. Upgrade step: none.
+- `pnpm client:restart` copies the release's sandbox image to the Docker daemon the web service runs
+  code on, when its `DOCKER_HOST` names one of its own. Before, code runs failed after an update until
+  someone copied it. Upgrade step: none.
+- Changing schedule times or adding a first schedule on Data health no longer holds the dialog open while Dagster reads every source again. The row shows the new timing while Dagster checks it, and goes back with the reason if Dagster refuses. Skipping, pausing and undoing still wait, since the start they hold back can run until Dagster has the change. Upgrade step: none.
+- Once Dipper saves a change to a source or a schedule, it finishes checking it with Dagster, or puts it back, even if you close the page or stop the chat. Upgrade step: none.
+- Alerts and routines show the correct next run when clocks change. They skip times that never occur and run at both occurrences of a repeated time. Upgrade step: none.
+- The chart alert form now offers threshold checks and hourly, daily or weekly schedules. Choose Ask Dipper in the form to describe a custom condition or schedule in chat. Upgrade step: none.
+- Skills launched from Search or Home now ask for missing required details in chat. You can answer in your own words and include any extra context in the same reply. Upgrade step: none.
+- Moving a load’s history start earlier on Data health no longer holds the dialog open while Dagster reads every source again. The new date shows at once and Dagster checks it in the background, even after you leave the page. If Dagster refuses it, Dipper puts the old date back and says why. Upgrade step: none.
+- An admin's Inbox notice about stuck work has a **Stop it** button, and one about a change that was cut off asks whether it ran. Before, both named commands to type in a terminal. An admin no longer needs the developer role to stop this work. Upgrade step: none.
+- `pnpm dipper host setup <client> --url <address> --tunnel <file>` serves a client through Cloudflare Tunnel with
+  no other proxy in between. `DIPPER_CLIENT_IP_HEADER` names the header Dipper reads a visitor's address
+  from, such as `cf-connecting-ip`. Unset, it still reads `X-Forwarded-For`
+  ([how](docs/public-hosting.md#route-only-this-workspace)). Upgrade step: none.
+- Reloading a spreadsheet keeps your current version and offers a retry if the draft disappears while the page is loading it. Upgrade step: none.
+
 ## 0.12.0
 
 - Breaking: Chat handles reasoning automatically and no longer requests priority service. Upgrade step: Remove `speed` and `thinking` from `conversation.create` calls. Use `conversation.set` only for approvals. Stop reading speed and thinking choices from conversation replies. You can remove `DIPPER_ULTRAFAST`.

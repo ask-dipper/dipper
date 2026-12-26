@@ -1,1 +1,0 @@
-- Resizing a card with the arrow keys keeps any changes another editor made to its other edge. Upgrade step: none.

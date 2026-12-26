@@ -1,1 +1,0 @@
-- Breaking: New chats now suggest up to three tasks for the current page. The `view.set` command and its mode and accent events have been removed. Upgrade step: Choose light, dark or system mode and an accent color in Settings under Appearance. Existing browser preferences are preserved.

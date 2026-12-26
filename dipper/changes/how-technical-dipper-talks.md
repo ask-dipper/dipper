@@ -1,1 +1,0 @@
-- Pick how technical Dipper talks to you in chat, from no jargon at all to full data engineering language, with a slider in Settings → Profile. Until you pick, developers get the technical end and everyone else gets everyday words. Upgrade step: none.

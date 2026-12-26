@@ -1,1 +1,0 @@
-- Custom app starter code now compiles when you choose a JavaScript, JSX, or plain TypeScript entry file. Upgrade step: none.

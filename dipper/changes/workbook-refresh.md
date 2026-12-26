@@ -1,1 +1,0 @@
-- Reloading a spreadsheet keeps your current version and offers a retry if the draft disappears while the page is loading it. Upgrade step: none.

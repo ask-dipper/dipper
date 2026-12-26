@@ -1,1 +1,0 @@
-- Skills launched from Search or Home now ask for missing required details in chat. You can answer in your own words and include any extra context in the same reply. Upgrade step: none.

@@ -1,1 +1,0 @@
-- The web server now checks that a custom app compiles before publishing it. If the code fails to compile, the draft stays open and the published app stays unchanged. Upgrade step: none.

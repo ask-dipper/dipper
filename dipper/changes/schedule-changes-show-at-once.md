@@ -1,2 +1,0 @@
-- Changing schedule times or adding a first schedule on Data health no longer holds the dialog open while Dagster reads every source again. The row shows the new timing while Dagster checks it, and goes back with the reason if Dagster refuses. Skipping, pausing and undoing still wait, since the start they hold back can run until Dagster has the change. Upgrade step: none.
-- Once Dipper saves a change to a source or a schedule, it finishes checking it with Dagster, or puts it back, even if you close the page or stop the chat. Upgrade step: none.

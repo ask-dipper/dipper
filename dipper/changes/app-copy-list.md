@@ -1,1 +1,0 @@
-- A copy on the Apps page now shows its icon, color and description while it is still a draft. Upgrade step: none.
