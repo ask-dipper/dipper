@@ -37,6 +37,7 @@ export function useWidth(
   workbook = false,
 ): {
   width: number;
+  viewport: number;
   handle: ResizeProps;
 } {
   const [chosen, setChosen] = useState(storedWidth);
@@ -49,6 +50,7 @@ export function useWidth(
   };
   return {
     width,
+    viewport,
     handle: {
       panel,
       dimension: "width",

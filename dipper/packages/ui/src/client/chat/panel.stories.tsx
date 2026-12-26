@@ -9,7 +9,7 @@ import { ChatPanel } from "./panel.tsx";
 import { startersFor } from "./starters.ts";
 import { EMPTY_VIEW, type ChatView } from "./state.ts";
 import type { ChatController } from "./chat-controller.ts";
-import { WIDTH_KEY } from "./width-math.ts";
+import { SIDEBAR_KEY, WIDTH_KEY } from "./width-math.ts";
 import type { ApprovalMode, HistoryItem } from "@dipper/agent/browser";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
 import { NEW_CUSTOMERS } from "../../../stories/sample-answer.ts";
@@ -258,6 +258,82 @@ export const AtAStoredWidth: Story = {
     return () => {
       window.localStorage.removeItem(WIDTH_KEY);
     };
+  },
+};
+
+const SIDEBAR_NOW = new Date("2026-11-06T18:10:00.000Z");
+
+const SIDEBAR_CONVERSATIONS: ChatController["conversations"] = [
+  {
+    id: "c1",
+    title: "How did last week compare?",
+    createdAt: "2026-11-06T18:00:00.000Z",
+    updatedAt: "2026-11-06T18:08:00.000Z",
+    unread: false,
+  },
+  {
+    id: "c2",
+    title: "Which products are driving returns?",
+    createdAt: "2026-11-06T17:00:00.000Z",
+    updatedAt: "2026-11-06T17:50:00.000Z",
+    unread: true,
+  },
+  {
+    id: "c3",
+    title: "Load Shopify orders for Q4",
+    createdAt: "2026-11-06T17:20:00.000Z",
+    updatedAt: "2026-11-06T17:28:00.000Z",
+    unread: false,
+    waiting: true,
+  },
+  {
+    id: "c4",
+    title: "Discount code usage in November",
+    createdAt: "2026-11-05T14:00:00.000Z",
+    updatedAt: "2026-11-05T14:00:00.000Z",
+    unread: false,
+  },
+  {
+    id: "c5",
+    title: "Why did AOV drop on Tuesday?",
+    createdAt: "2026-11-02T14:00:00.000Z",
+    updatedAt: "2026-11-02T14:00:00.000Z",
+    unread: false,
+  },
+];
+
+/** At 680px or wider, the floating popup shows the conversation sidebar instead of Recent. */
+export const WideWithSidebar: Story = {
+  args: {
+    chat: { ...sampleChat({ history: EARLIER }), conversations: SIDEBAR_CONVERSATIONS },
+    copyId: true,
+    now: SIDEBAR_NOW,
+  },
+  beforeEach: () => {
+    window.localStorage.setItem(WIDTH_KEY, "840");
+    window.localStorage.removeItem(SIDEBAR_KEY);
+    return () => {
+      window.localStorage.removeItem(WIDTH_KEY);
+      window.localStorage.removeItem(SIDEBAR_KEY);
+    };
+  },
+};
+
+/** Expanded to a full page, the conversation sidebar sits beside the centered thread. */
+export const ExpandedWithSidebar: Story = {
+  args: {
+    chat: { ...sampleChat({ history: EARLIER }), conversations: SIDEBAR_CONVERSATIONS },
+    copyId: true,
+    now: SIDEBAR_NOW,
+  },
+  beforeEach: () => {
+    window.localStorage.removeItem(SIDEBAR_KEY);
+    return () => {
+      window.localStorage.removeItem(SIDEBAR_KEY);
+    };
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Expand chat" }));
   },
 };
 
