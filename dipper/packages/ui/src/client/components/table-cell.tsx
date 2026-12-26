@@ -3,10 +3,11 @@
 // (concept/apps.md#images-and-links), and text cut or wrapped at its column's width
 // (concept/apps.md#column-widths-and-wrapping).
 import { valueRoom, type Column, type DatasetResult } from "@dipper/core/browser";
-import { useState, type CSSProperties, type ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { TableCell } from "../../vendor/shadcn/table.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import type { Display } from "./table-display.ts";
+import { TablePicture } from "./table-picture.tsx";
 import { paintColor, type Bar, type Paint } from "./table-paint.ts";
 
 interface PaintedCellProps {
@@ -108,6 +109,8 @@ interface CellValueProps {
   readonly width?: number | undefined;
   /** Whether the column's text wraps onto more lines instead of being cut. */
   readonly wraps?: boolean | undefined;
+  /** What the row is about, which names its picture. */
+  readonly name: string;
   /** The value as text, in the column's format. */
   readonly children: ReactNode;
 }
@@ -135,11 +138,11 @@ function textBox(width: number | undefined, wraps: boolean) {
 
 /** The cell's value: text, or the picture or link its column shows an address as. */
 export function CellValue(props: CellValueProps): ReactNode {
-  const { display, row, column, width, wraps = false, children } = props;
+  const { display, row, column, width, wraps = false, name, children } = props;
   const value = row[column.name];
   if (column.type === "number" || column.type === "time" || display?.show === "image") {
     return (
-      <Shown display={display} row={row} field={column.name}>
+      <Shown display={display} row={row} field={column.name} name={name}>
         {children}
       </Shown>
     );
@@ -150,7 +153,7 @@ export function CellValue(props: CellValueProps): ReactNode {
   const { className, style } = textBox(width, wraps);
   return (
     <span className={className} style={style} title={cut ? value : undefined}>
-      <Shown display={display} row={row} field={column.name}>
+      <Shown display={display} row={row} field={column.name} name={name}>
         {children}
       </Shown>
     </span>
@@ -159,10 +162,13 @@ export function CellValue(props: CellValueProps): ReactNode {
 
 type ShownProps = Omit<CellValueProps, "column"> & { readonly field: string };
 
-function Shown({ display, row, field, children }: ShownProps): ReactNode {
+function Shown({ display, row, field, name, children }: ShownProps): ReactNode {
   if (display?.show === "image") {
     const src = addressOf(row[field], ["https:"]);
-    return src === undefined ? null : <CellImage key={src} src={src} />;
+    const large = display.href === undefined ? src : addressOf(row[display.href], ["https:"]);
+    return src === undefined ? null : (
+      <TablePicture key={src} src={src} large={large ?? src} name={name} />
+    );
   }
   if (display?.show === "link") {
     const href = addressOf(row[display.href ?? field], ["https:", "http:"]);
@@ -180,22 +186,4 @@ function Shown({ display, row, field, children }: ShownProps): ReactNode {
     );
   }
   return children;
-}
-
-/** A small picture from an outside host, which learns nothing of the page. Blank if it fails. */
-function CellImage({ src }: { src: string }): ReactNode {
-  const [failed, setFailed] = useState(false);
-  return failed ? null : (
-    <img
-      src={src}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      referrerPolicy="no-referrer"
-      className="size-10 rounded-md bg-sunken object-cover"
-      onError={() => {
-        setFailed(true);
-      }}
-    />
-  );
 }

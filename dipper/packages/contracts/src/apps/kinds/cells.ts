@@ -26,7 +26,7 @@ const CellDisplay = Type.Object(
     show: Type.Optional(
       Type.Enum(["bar", "image", "link"], {
         description:
-          "bar draws a bar behind the number, from zero, as long as the value is large. image draws the cell's https address as a small picture, such as a product's photo. link makes the cell's text a link to the address in href, or to its own value. An address has to be a column of the dataset: never write one yourself. A PDF or PNG leaves pictures blank.",
+          "bar draws a bar behind the number, from zero, as long as the value is large. image draws the cell's https address as a small picture, such as a product's photo, which opens larger in a popup when clicked. link makes the cell's text a link to the address in href, or to its own value. An address has to be a column of the dataset: never write one yourself. A PDF or PNG leaves pictures blank.",
       }),
     ),
     heat: Type.Optional(
@@ -43,7 +43,7 @@ const CellDisplay = Type.Object(
     href: Type.Optional({
       ...Field,
       description:
-        "With show: link, the dataset column that holds the address, which the table needn't show.",
+        "With show: link, the dataset column that holds the address. With show: image, the one that holds a larger version of the picture for its popup, about 1,000 pixels wide; left out, the popup shows the cell's own. The table needn't show the column.",
     }),
     scale: Type.Optional({
       ...Name,
@@ -118,8 +118,8 @@ const setsScale = ({ min, max, scale }: CellDisplay): boolean =>
 function strayProblems(display: CellDisplay): string[] {
   const { show, heat } = display;
   const problems: string[] = [];
-  if (display.href !== undefined && show !== "link") {
-    problems.push("sets an href, which only show: link has");
+  if (display.href !== undefined && show !== "link" && show !== "image") {
+    problems.push("sets an href, which only show: link and show: image have");
   }
   if (display.center !== undefined && heat !== "diverging") {
     problems.push("sets a center, which only heat: diverging has");
@@ -136,7 +136,7 @@ function displayProblems(display: CellDisplay): string[] {
   return [...strayProblems(display), ...(crossed === undefined ? [] : [crossed])];
 }
 
-/** The dataset columns the cells read besides their own: each link's address. */
+/** The dataset columns the cells read besides their own: each link's address, and each picture's larger version. */
 export function cellsFields(cells: Cells | undefined): string[] {
   return Object.values(cells ?? {}).flatMap((display) => display.href ?? []);
 }

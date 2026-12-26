@@ -262,6 +262,7 @@ const RowValues = memo(function RowValues({
   paint,
   formats,
 }: RowValuesProps) {
+  const name = rowName(row, columns, cells);
   return columns.map((column, index) => (
     <PaintedCell key={column.name} className={alignOf(column)} paint={paint(row, column)}>
       <CellValue
@@ -270,12 +271,20 @@ const RowValues = memo(function RowValues({
         column={column}
         width={widths[index]}
         wraps={wrapsOf(cells, column)}
+        name={name}
       >
         {formatCell(row[column.name], column, numberFormatOf(formats, column.name))}
       </CellValue>
     </PaintedCell>
   ));
 });
+
+/** What a row is about: its first text that isn't a picture's address. */
+function rowName(row: Row, columns: readonly Column[], cells: Settled | undefined): string {
+  const named = columns.find((column) => column.type === "string" && !isPictured(cells, column));
+  const value = named === undefined ? undefined : row[named.name];
+  return typeof value === "string" && value !== "" ? value : "picture";
+}
 
 function shownColumns(all: readonly Column[], names: readonly string[] | undefined): Column[] {
   // A time dimension comes back under its bucket, such as orders.ordered_at.month.
