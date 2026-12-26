@@ -72,7 +72,7 @@ export async function previewCube(context: Context, draft: CubeDraft): Promise<C
     metrics.length === 0
       ? { total: null, byMonth: null }
       : await withSavedDraft(context, [plan], async (cube) =>
-          previewNumbers(context, cube, metrics, plan.date),
+          previewNumbers(context, cube, { metrics }, plan.date),
         );
   return {
     ...shown,

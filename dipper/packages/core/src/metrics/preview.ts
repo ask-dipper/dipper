@@ -113,7 +113,12 @@ export async function previewMetric(
   }
   return withSavedDraft(context, [plan], async (cube) => {
     const comparedWith = await beside(context, cube, compare ?? nearest(plan, draft), compare);
-    const numbers = await previewNumbers(context, cube, [name, ...comparedWith], dateOf(plan.home));
+    const numbers = await previewNumbers(
+      context,
+      cube,
+      { metrics: [name, ...comparedWith] },
+      dateOf(plan.home),
+    );
     const before = plan.changes ? await numbersNow(context, plan) : undefined;
     return { ...shown, comparedWith, ...numbers, ...(before === undefined ? {} : { before }) };
   });
@@ -128,7 +133,12 @@ async function numbersNow(context: Context, plan: Plan): Promise<MetricPreview["
   if (!visible.has(plan.name)) {
     return undefined;
   }
-  const now = await previewNumbers(context, context.cube, [plan.name], dateOf(plan.home));
+  const now = await previewNumbers(
+    context,
+    context.cube,
+    { metrics: [plan.name] },
+    dateOf(plan.home),
+  );
   return now.total === null ? undefined : { total: now.total, byMonth: now.byMonth };
 }
 
@@ -152,16 +162,23 @@ async function beside(
 type TimeDimension = NonNullable<CubeQuery["timeDimensions"]>[number];
 export type Numbers = Pick<MetricPreview, "days" | "months" | "total" | "byMonth">;
 
+/** What a preview counts: metrics, over only the rows the segments keep when it names any. */
+interface Counted {
+  readonly metrics: string[];
+  readonly segments?: string[];
+}
+
 /** The metrics over the preview's periods, or over all time for a cube with no date. */
 export async function previewNumbers(
   context: Context,
   cube: CubeConnection,
-  measures: string[],
+  { metrics, segments }: Counted,
   date: string | undefined,
 ): Promise<Numbers> {
+  const measures = { measures: metrics, ...(segments && { segments }) };
   const ask = async (query: CubeQuery) => loadQuery(cube, requestFor(context, query));
   if (date === undefined) {
-    return { total: await ask({ measures }), byMonth: null };
+    return { total: await ask(measures), byMonth: null };
   }
   const { days, months } = previewPeriods(context);
   const over = ({ from, to }: Span): TimeDimension => ({
@@ -169,8 +186,8 @@ export async function previewNumbers(
     dateRange: [from, to],
   });
   const [total, byMonth] = await Promise.all([
-    ask({ measures, timeDimensions: [over(days)] }),
-    ask({ measures, timeDimensions: [{ ...over(months), granularity: "month" }] }),
+    ask({ ...measures, timeDimensions: [over(days)] }),
+    ask({ ...measures, timeDimensions: [{ ...over(months), granularity: "month" }] }),
   ]);
   return { days, months, total, byMonth };
 }

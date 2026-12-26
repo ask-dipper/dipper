@@ -34,9 +34,11 @@ import {
   refuseInUse,
   sideOf,
   type Diff,
+  type FileSide,
   type Side,
 } from "./edit-diff.ts";
 import type { CubeEditDraft } from "./edit-draft.ts";
+import { movesOf, type CubePair, type Moves } from "./edit-moves.ts";
 import type { Warehouse } from "../warehouse-settings.ts";
 import type { Mart } from "../marts/dbt.ts";
 import { readExpression } from "../metrics/expression.ts";
@@ -50,15 +52,8 @@ const READS = ["sql", "sql_table", "extends", "data_source", "joins"];
 export interface CubeEditPlan extends FilePlan {
   /** What Cube runs: each member the draft adds or changes, in any cube of the file, that a query may name. */
   readonly checks: { readonly what: string; readonly query: CubeQuery }[];
-  /**
-   * The metrics whose own definition the draft changes, by cube, with the date both the published
-   * cube and the drafted one count by. Without one date for both, they are compared over all time.
-   */
-  readonly changed: {
-    readonly cube: string;
-    readonly date: string | undefined;
-    readonly metrics: string[];
-  }[];
+  /** Follow dependencies only for a preview, never on save, summary, or publish. */
+  readonly previewMoves: () => Moves;
 }
 
 /**
@@ -509,21 +504,9 @@ interface Models {
   readonly elsewhere: () => Promise<Titled[] | string>;
 }
 
-type Part = Pick<CubeEditPlan, "changes" | "uses" | "warnings" | "checks" | "changed">;
-
-/** The metrics the draft changes in a cube the model already has. */
-function changedIn(before: Side | undefined, after: Side, diffs: readonly Diff[]): Part["changed"] {
-  const metrics = diffs
-    .filter(({ list }) => list === "measures")
-    .flatMap(({ changed }) => changed.map((name) => `${after.cube.name}.${name}`));
-  if (before === undefined || metrics.length === 0) {
-    return [];
-  }
-  const date = dateOf(after.cube);
-  return [
-    { cube: after.cube.name, date: date === dateOf(before.cube) ? date : undefined, metrics },
-  ];
-}
+type Part = Pick<CubeEditPlan, "changes" | "uses" | "warnings" | "checks"> & {
+  readonly pair: CubePair;
+};
 
 /** What the draft does to one cube of the file. A cube beside the drafted one is named in each change. */
 async function partOf(
@@ -537,6 +520,7 @@ async function partOf(
   const diffs = LISTS.map((list) => diffOf(list, was, after));
   const changes = before === undefined ? [`Adds the cube ${name}.`] : changesOf(diffs, was, after);
   return {
+    pair: { before, after, diffs },
     changes:
       beside && before !== undefined ? changes.map((each) => `In ${name}: ${each}`) : changes,
     uses: await usesOfChanged(context, models.now, name, diffs),
@@ -547,8 +531,48 @@ async function partOf(
       ...factWarnings(was, after),
     ],
     checks: checksOf(after.cube, diffs),
-    changed: changedIn(before, after, diffs),
   };
+}
+
+/** Include removed cubes and note any view edits in the same file. */
+function previewMoves(
+  models: Models,
+  parts: readonly Part[],
+  published: FileSide,
+  drafted: FileSide,
+  removed: readonly ModelCube[],
+): Moves {
+  const pairs = parts.map(({ pair }) => pair);
+  const empty = { cube: { name: "" }, raw: {} };
+  for (const cube of removed) {
+    const before = published.pick(cube.name);
+    if (before !== undefined) {
+      pairs.push({
+        before,
+        after: undefined,
+        diffs: LISTS.map((list) => diffOf(list, before, empty)),
+      });
+    }
+  }
+  const preview = movesOf(pairs, models);
+  const views = ({ rest }: FileSide) => (Value.Check(Fields, rest) ? listOf(rest["views"]) : []);
+  if (!isDeepStrictEqual(views(published), views(drafted))) {
+    preview.without.push("The file also changes Cube views. A view preview shows no data values.");
+  }
+  return preview;
+}
+
+/** Cubes beside the one being edited that the draft also adds or changes. */
+function alsoChanged(published: FileSide, drafted: FileSide, name: string) {
+  return [...new Set(drafted.cubes.map((cube) => cube.name))]
+    .filter((each) => each !== name)
+    .flatMap((each) => {
+      const before = published.pick(each);
+      const after = drafted.pick(each);
+      return after === undefined || isDeepStrictEqual(before?.raw, after.raw)
+        ? []
+        : [{ before, after }];
+    });
 }
 
 /** The draft's change, read against the model as it is now. Throws when it can't be published. */
@@ -570,15 +594,7 @@ export async function planCubeEdit(context: Context, draft: CubeEditDraft): Prom
   // A preview refuses what a publish would, so a view Dipper manages is checked here too.
   await refuseBrokenViews(context.repoDir, new Map([[file, text]]));
   const after = drafted.drafted();
-  // Every other cube of the file the draft adds or changes is read the same way as the drafted one.
-  const beside = [...new Set(drafted.cubes.map((cube) => cube.name))]
-    .filter((each) => each !== name)
-    .flatMap((each) => {
-      const pair = { before: published.pick(each), after: drafted.pick(each) };
-      return pair.after === undefined || isDeepStrictEqual(pair.before?.raw, pair.after.raw)
-        ? []
-        : [{ before: pair.before, after: pair.after }];
-    });
+  const beside = alsoChanged(published, drafted, name);
   const cubes = next.map(({ cube }) => cube);
   let asked: Promise<Titled[] | string> | undefined;
   const models = {
@@ -595,6 +611,7 @@ export async function planCubeEdit(context: Context, draft: CubeEditDraft): Prom
   return {
     name,
     file,
+    before: live.text,
     text,
     checkedInputs: draft.base,
     changes: [
@@ -611,6 +628,6 @@ export async function planCubeEdit(context: Context, draft: CubeEditDraft): Prom
         : [`Changes ${file} outside the cube ${name}.`]),
     ],
     checks: parts.flatMap((part) => part.checks),
-    changed: parts.flatMap((part) => part.changed),
+    previewMoves: () => previewMoves(models, parts, published, drafted, removed),
   };
 }

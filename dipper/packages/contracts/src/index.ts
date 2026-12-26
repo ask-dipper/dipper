@@ -57,7 +57,7 @@ export {
   SplitDimension,
   SplitDimensionsResult,
 } from "./apps/result.ts";
-export { COLUMN_WIDTH } from "./apps/kinds/cells.ts";
+export { COLUMN_WIDTH, headingRoom, valueRoom } from "./apps/kinds/cells.ts";
 export { combo } from "./apps/kinds/combo.ts";
 export type { ComboComponent } from "./apps/kinds/combo.ts";
 export {

@@ -16,7 +16,7 @@ Dataset `raw_squarespace`:
 
 | Table | Content | Kind |
 | --- | --- | --- |
-| `orders` | Orders in every payment state [but three](#how-it-reads), with nested `line_items`, `discount_lines`, `shipping_lines`, `fulfillments`, `form_submission` and `internal_notes` | Windowed on `modified_on`, merged on `id` |
+| `orders` | Orders in [every payment state](#how-it-reads), with nested `line_items`, `discount_lines`, `shipping_lines`, `fulfillments`, `form_submission` and `internal_notes` | Windowed on `modified_on`, merged on `id` |
 | `transactions` | What each order or donation came to, with nested `payments`, `refunds`, `processing_fees` and `sales_line_items` | Windowed on `modified_on`, merged on `id` |
 | `products` | Physical, service, gift card and digital products, with nested `variants` | Snapshot: read in full and replaced |
 | `inventory` | Stock of physical and service variants | Snapshot |
@@ -62,12 +62,13 @@ Values stay Squarespace's: a `financial_status` here is `REFUNDED`, never
 `kit.windowed.load(SQUARESPACE, env, (start, end), tables)`; it imports no
 orchestrator and keeps no cursor.
 
-- **Six payment states are asked for.** Without a filter Squarespace lists
-  only orders not charged, authorized, paid or refunded, so a pending or
-  failed payment would be missing. Filter on staging's
-  `financial_status` downstream. Three more are documented (`REFUND_PENDING`,
-  `REFUND_FAILED` and `PARTIALLY_PAID`), but a live site refused the second
-  page of any list that asked for one. An order loads once it leaves them.
+- **Every payment state is asked for, in two lists.** Without a filter
+  Squarespace lists only orders not charged, authorized, paid or refunded, so
+  a pending or failed payment would be missing. Filter on staging's
+  `financial_status` downstream. A live site refused the second page of any
+  list that asked for `REFUND_PENDING`, `REFUND_FAILED` or `PARTIALLY_PAID`.
+  So those are asked for on their own, and a range of time with more of them
+  than one page holds is asked for again in halves.
 - **The window starts a second early.** Squarespace documents its bounds only
   as "after" and "before". Merge makes the overlap harmless.
 - **Pages follow `pagination.nextPageCursor`.** Contacts have a cursor but no

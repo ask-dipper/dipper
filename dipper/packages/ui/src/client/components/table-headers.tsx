@@ -2,7 +2,7 @@
 // measure's header shows its metric's card on hover (concept/chat.md#metric-definitions), and each
 // header's right edge resizes its column (concept/apps.md#column-widths-and-wrapping).
 import { useId, type ReactNode } from "react";
-import type { Column } from "@dipper/core/browser";
+import { headingRoom, type Column } from "@dipper/core/browser";
 import type { ReactTable, RowData } from "@tanstack/react-table";
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 import { TableHead, TableHeader, TableRow } from "../../vendor/shadcn/table.tsx";
@@ -11,10 +11,6 @@ import { columnLabel } from "../data/format.ts";
 import { MetricHover } from "./metric-card.tsx";
 import { alignOf, type features } from "./table-features.ts";
 import { ColumnEdge, type Edges } from "./table-resize.tsx";
-import { valueRoom } from "./table-widths.ts";
-
-/** The sort arrow's room beside the label, and the gap between them. */
-const ARROW_ROOM = 16;
 
 const ARIA_SORT = { asc: "ascending", desc: "descending" } as const;
 
@@ -37,11 +33,7 @@ function Label({ width, label, children }: LabelProps): ReactNode {
   return width === undefined ? (
     children
   ) : (
-    <span
-      className="block min-w-0 truncate"
-      title={label}
-      style={{ maxWidth: Math.max(0, valueRoom(width) - ARROW_ROOM) }}
-    >
+    <span className="block min-w-0 truncate" title={label} style={{ maxWidth: headingRoom(width) }}>
       {children}
     </span>
   );

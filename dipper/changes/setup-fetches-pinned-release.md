@@ -1,0 +1,1 @@
+- `host setup` and `host restore` now fetch the Dipper release the client's repo pins, so a client that pins another release than the newest one starts. Upgrade step: none.

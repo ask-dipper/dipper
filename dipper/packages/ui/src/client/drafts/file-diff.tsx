@@ -1,8 +1,8 @@
 // One file a draft changes, line by line: a model's SQL and YAML, and a custom component's code.
 import type { ReactNode } from "react";
+import { lineDiff, type DiffLine } from "@dipper/core/browser";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import { counted } from "../data/format.ts";
-import { lineDiff, type DiffLine } from "./line-diff.ts";
 
 const LINE_LOOK: Readonly<Record<"same" | "removed" | "added", string>> = {
   same: "",
@@ -26,12 +26,6 @@ function Line({ line }: { line: DiffLine }): ReactNode {
   );
 }
 
-/** More lines than this take too long to compare in the browser. */
-const MOST_LINES = 3000;
-
-const longerThan = (text: string | undefined): boolean =>
-  (text?.split("\n").length ?? 0) > MOST_LINES;
-
 interface FileDiffProps {
   readonly file: string;
   /** The published text. Undefined for a new file. */
@@ -40,6 +34,7 @@ interface FileDiffProps {
 }
 
 export function FileDiff({ file, before, after }: FileDiffProps): ReactNode {
+  const lines = lineDiff(before, after);
   return (
     <figure className="overflow-hidden rounded-control bg-sunken">
       <figcaption className="px-3 pt-2.5 pb-1.5 font-mono text-caption text-fg-2">
@@ -47,10 +42,10 @@ export function FileDiff({ file, before, after }: FileDiffProps): ReactNode {
         {before === undefined ? " (new file)" : ""}
       </figcaption>
       <div className="pb-2.5 font-mono text-caption leading-relaxed">
-        {longerThan(before) || longerThan(after) ? (
+        {lines === undefined ? (
           <p className="px-3 text-fg-3">This file is too long to compare here.</p>
         ) : (
-          lineDiff(before, after).map((line, at) => <Line key={at} line={line} />)
+          lines.map((line, at) => <Line key={at} line={line} />)
         )}
       </div>
     </figure>

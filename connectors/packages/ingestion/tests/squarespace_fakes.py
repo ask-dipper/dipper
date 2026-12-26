@@ -18,7 +18,9 @@ END = datetime(2026, 11, 19, 7, tzinfo=UTC)
 SELECTORS = {f"/{spec.path}": spec.selector for spec in SPECS}
 DISCOUNTS = "/v1/commerce/discounts"
 CONTACTS = "/v1/contacts"
+ORDERS = "/1.0/commerce/orders"
 PRODUCTS = "/v2/commerce/products"
+UNPAGED_STATES = ("REFUND_PENDING", "REFUND_FAILED", "PARTIALLY_PAID")
 Record = dict[str, object]
 
 
@@ -39,6 +41,8 @@ class FakeSquarespace:
         self.found: dict[str, list[Record]] = {}
         # How far each products request turns its ties; the last one repeats.
         self.turns = [0]
+        # Whether the last orders list asked for a state a cursor can't hold.
+        self.unpaged = False
 
     def install(self, adapter: ThrottledAdapter) -> "FakeSquarespace":
         _ = adapter(HOST, self.answer)
@@ -63,14 +67,20 @@ class FakeSquarespace:
         if "cursor" in query:
             assert set(query) <= {"cursor", "pageSize"}
             assert "pageSize" not in query or url.path == CONTACTS
+            # As the live site answered: a cursor can't hold these states.
+            assert not (url.path == ORDERS and self.unpaged), "Squarespace answers 400"
             first = int(query["cursor"])
         else:
             first = 0
             self.found[url.path] = self._changed(selector, query)
-            # As the live site answered: the states its cursor can't hold.
-            unpaged = {"REFUND_PENDING", "REFUND_FAILED", "PARTIALLY_PAID"}
             states = set(query.get("paymentStates", "").split(","))
-            assert not states & unpaged, "Squarespace refuses the next page"
+            if url.path == ORDERS:
+                self.unpaged = bool(states & {*UNPAGED_STATES})
+                self.found[ORDERS] = [
+                    record
+                    for record in self.found[ORDERS]
+                    if record["paymentState"] in states
+                ]
         records = self.found[url.path]
         if url.path == PRODUCTS:
             turn = self.turns.pop(0) if len(self.turns) > 1 else self.turns[0]

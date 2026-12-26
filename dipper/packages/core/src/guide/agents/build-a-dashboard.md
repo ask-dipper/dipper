@@ -45,9 +45,11 @@ create a second app to make a small change to an existing one.
 8. Read what came back. Each change returns check, with each component's state. Fix a failed
    component with a component.update op, or take the change back with `app.draft.undo`, and
    check again with `app.check`: { "app": "the-app-id", "draft": true }. Review each component's
-   warnings. Fix raw labels, excessive precision and inconsistent formats. Fix layout warnings
-   on tiles you placed: stacked full-width charts, uneven neighbours and a heading with nothing
-   under it. Keep a layout the person asked for or arranged by hand, and say what you left. Verify missing units
+   warnings. Fix raw labels, excessive precision and inconsistent formats. If a table heading
+   is cut off, shorten the label or widen the column. Keep widths the person asked for.
+   Fix layout warnings on tiles you placed: stacked full-width charts, uneven neighbours
+   and a heading with nothing under it. Keep a layout the person asked for or arranged by
+   hand, and say what you left. Verify missing units
    against the metric or SQL before setting formats: a ratio isn't always a percent. Keep deliberate
    differences the person requested. Read the draft with
    `app.draft.get`: { "app": "the-app-id" }. Its problems must be empty, and keep its version.
