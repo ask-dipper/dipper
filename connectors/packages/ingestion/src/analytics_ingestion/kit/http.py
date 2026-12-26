@@ -28,6 +28,10 @@ if TYPE_CHECKING:
 
 # As many pooled connections to a host as dlt's own adapter keeps.
 MAX_CONNECTIONS = 50
+# Seconds to wait before a first retry for an API that refuses requests for a
+# minute once its limit is passed. dlt doubles the wait for each of its four
+# retries, so they take 75 seconds in all.
+MINUTE_BACKOFF = 5
 
 
 class StandardReasonAdapter(HTTPAdapter):

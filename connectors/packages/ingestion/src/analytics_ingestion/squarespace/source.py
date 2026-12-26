@@ -16,12 +16,11 @@ Commerce and Contacts APIs on ``api.squarespace.com``.
 * The rest (``squarespace.snapshots``) are read in full and replaced by each
   load, so a record Squarespace no longer has leaves raw.
 
-Every list but the discounts pages by ``pagination.nextPageUrl``, which
-holds the cursor alone: Squarespace refuses a cursor beside other
-parameters. Discounts page by offset, oldest first, so one created during
-the read shifts no page. The bounds are documented only as "after" and
-"before", so the window starts a second early; merge makes the overlap
-harmless.
+Every list but the discounts pages by cursor (``squarespace.paging``), which
+also finds the products their pages skip. Discounts page by offset, oldest
+first, so one created during the read shifts no page. The bounds are
+documented only as "after" and "before", so the window starts a second early;
+merge makes the overlap harmless.
 
 Squarespace allows 300 requests a minute, then answers 429 for a minute.
 The lists are read one after another, and the retries wait 75 seconds in
@@ -36,21 +35,24 @@ from typing import cast
 from dlt.extract.source import DltSource
 from dlt.sources.helpers.requests import Client
 from dlt.sources.helpers.rest_client.auth import BearerTokenAuth
-from dlt.sources.helpers.rest_client.paginators import (
-    JSONLinkPaginator,
-    OffsetPaginator,
-)
+from dlt.sources.helpers.rest_client.paginators import OffsetPaginator
 from dlt.sources.rest_api import rest_api_source
 from dlt.sources.rest_api.typing import EndpointResource, RESTAPIConfig
 
-from analytics_ingestion.kit.http import retrying_session
+from analytics_ingestion.kit.http import MINUTE_BACKOFF, retrying_session
 from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.rest import Row, TableSpec, resource
 from analytics_ingestion.kit.settings_file import text_value
 from analytics_ingestion.kit.windowed import WindowedSource, utc_text
+from analytics_ingestion.squarespace.paging import CursorPages, ProductPages
 from analytics_ingestion.squarespace.sales import ORDERS, TRANSACTIONS
 from analytics_ingestion.squarespace.settings import SETTINGS
-from analytics_ingestion.squarespace.snapshots import CONTACTS, DISCOUNTS, SNAPSHOTS
+from analytics_ingestion.squarespace.snapshots import (
+    CONTACTS,
+    DISCOUNTS,
+    PRODUCTS,
+    SNAPSHOTS,
+)
 
 SOURCE = "squarespace"
 BASE_URL = "https://api.squarespace.com/"
@@ -59,8 +61,6 @@ USER_AGENT = "Dipper Connectors"
 # The largest page of contacts and of discounts; the other lists take none.
 PAGE_SIZE = 1000
 PAD = timedelta(seconds=1)
-# Seconds dlt waits before its first retry, doubled for each after it.
-BACKOFF_SECONDS = 5
 # Every state an order's payment can be in.
 PAYMENT_STATES = (
     "NOT_CHARGED",
@@ -87,9 +87,9 @@ def read(env: Mapping[str, str], start: datetime, end: datetime) -> DltSource:
             "base_url": BASE_URL,
             "headers": {"Accept": "application/json", "User-Agent": USER_AGENT},
             "auth": BearerTokenAuth(text_value(SETTINGS.read(env), "api_key")),
-            "paginator": JSONLinkPaginator(next_url_path="pagination.nextPageUrl"),
+            "paginator": CursorPages(),
             "session": retrying_session(
-                Client(raise_for_status=False, request_backoff_factor=BACKOFF_SECONDS)
+                Client(raise_for_status=False, request_backoff_factor=MINUTE_BACKOFF)
             ),
         },
         "resources": [_resource(spec, start, end) for spec in SPECS],
@@ -118,7 +118,24 @@ def _resource(spec: TableSpec, start: datetime, end: datetime) -> EndpointResour
                 limit=PAGE_SIZE, total_path=None, has_more_path="hasNextPage"
             ),
         )
+    elif spec is PRODUCTS:
+        built = resource(replace(spec, paginator=ProductPages()), params)
+        steps = built.get("processing_steps") or []
+        built["processing_steps"] = [*steps, {"filter": _first_seen()}]
+        return built
     return resource(spec, params, shape)
+
+
+def _first_seen() -> Callable[[Row], bool]:
+    """A dlt filter step that keeps the first row of each ID."""
+    seen: set[object] = set()
+
+    def first(row: Row) -> bool:
+        new = row["id"] not in seen
+        seen.add(row["id"])
+        return new
+
+    return first
 
 
 def _transaction(item: object) -> Row:
