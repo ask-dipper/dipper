@@ -297,6 +297,36 @@ export const SOURCE_KEYS: SourceKeyList = {
   ],
 };
 
+/** No key yet, and every connector the library has to add one for. */
+export const WHOLE_LIBRARY: SourceKeyList = {
+  set_up: true,
+  connections: [],
+  others: [
+    ["bigquery", "BigQuery"],
+    ["extensiv", "Extensiv"],
+    ["fairing", "Fairing"],
+    ["ga4", "GA4"],
+    ["google_ads", "Google Ads"],
+    ["google_search_console", "Google Search Console"],
+    ["google_sheets", "Google Sheets"],
+    ["gorgias", "Gorgias"],
+    ["impact_radius", "Impact Radius"],
+    ["klaviyo", "Klaviyo"],
+    ["loop_returns", "Loop Returns"],
+    ["meta_ads", "Meta Ads"],
+    ["northbeam", "Northbeam"],
+    ["okendo", "Okendo"],
+    ["postscript", "Postscript"],
+    ["rivo", "Rivo"],
+    ["roster", "Roster"],
+    ["shopify", "Shopify"],
+    ["snowflake", "Snowflake"],
+    ["squarespace", "Squarespace"],
+    ["tiktok_ads", "TikTok Ads"],
+    ["veracore", "VeraCore"],
+  ].map(([source = "", label = ""]) => ({ source, label, connections: false })),
+};
+
 const KEY_FORM: KeyForm = {
   source: "shopify",
   file: "shopify.json",

@@ -22,7 +22,10 @@ export const Published = Type.Object({
     relation: Type.String(),
     columns: Type.Array(Type.Object({ name: Type.String() })),
   }),
-  client_yaml: Type.Object({ cadences: Type.Array(Type.String()) }),
+  client_yaml: Type.Object({
+    cadences: Type.Array(Type.String()),
+    connectors: Type.Optional(Type.Record(Type.String(), Type.String())),
+  }),
   startable_jobs: Type.Object({
     tag: Type.Record(Type.String(), Type.String()),
     role_tag: Type.String(),

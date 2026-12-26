@@ -276,6 +276,12 @@ describe("the names Dipper uses", () => {
       '"known_until"',
       "Its coverage has no column complete_until.",
     ],
+    [
+      "a connector with no logo",
+      '"klaviyo": "klaviyo"',
+      '"klaviyo": "new_tool"',
+      "new_tool has no logo in packages/ui/public/logos.",
+    ],
     ...["fortnightly", "every_7_minutes", "every_90_minutes"].map(
       (cadence) =>
         [
