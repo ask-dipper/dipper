@@ -1,5 +1,6 @@
 // Variance math, reconciliation, and primary-driver scoring for driver trees
 // (concept/apps.md#driver-trees). Pure and browser-safe so the UI and app.check share exact math.
+import { finiteNumber } from "../numbers.ts";
 import type { Column } from "../../cube/schema.ts";
 import {
   type App,
@@ -46,17 +47,6 @@ const EMPTY_VALUES = {
   delta: null,
   pctChange: null,
 };
-
-export function finiteNumber(value: unknown): number | null {
-  if (typeof value === "number") {
-    return Number.isFinite(value) ? value : null;
-  }
-  if (typeof value === "string" && value.trim() !== "") {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : null;
-  }
-  return null;
-}
 
 function readRowValue(
   rows: readonly Readonly<Record<string, unknown>>[],
