@@ -391,7 +391,7 @@ A column is headed by its title from the model. For a raw SQL name made of lower
     products.title: { show: link, href: products.page_url }
 ```
 
-- **`show: image`** draws the address in the cell as a small picture, and the table's rows grow to fit it. Only `https` addresses draw. A cell that is empty, holds anything else, or whose picture fails to load stays blank.
+- **`show: image`** draws the address in the cell as a small picture, and the table's rows grow to fit it. Only `https` addresses draw. A cell that is empty, holds anything else, or whose picture fails to load stays blank. Clicking a picture opens it larger in a popup, titled with the row's first text. `href` names the dataset column that holds the address of a larger version for the popup, which the table needn't show. Left out, the popup shows the cell's own picture, so a small one looks soft there.
 - **`show: link`** makes the cell's text a link that opens in a new tab. `href` names the dataset column that holds the address, which the table needn't show. Left out, the cell's own value is the address. Only `http` and `https` addresses become links, and other cells stay plain text.
 - **Outside hosts.** The viewer's browser loads each picture from the host in the address, such as the store's CDN, which sees the request but not the page it came from, since no referring page is sent. The headless browser never loads pictures from outside hosts, so a PDF or PNG shows those cells blank. That keeps an address in the data from reaching hosts inside Dipper's network.
 - Sorting, the CSV, and the [check](agent-runtime.md#checking-an-edit) read the address as text.
