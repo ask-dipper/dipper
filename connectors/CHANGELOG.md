@@ -14,6 +14,10 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Fix: a built-in source loads again once its data is right, after a load was
+  refused because a column's type changed. It kept trying the refused rows, so
+  every later load failed too. Load the failed days again. No other upgrade step.
+
 - Fix: Squarespace loads no longer fail when more than 50 orders changed in the
   days of one run. The source asked for three payment states that Squarespace
   documents but can't page with, so it refused the second page. Orders with a

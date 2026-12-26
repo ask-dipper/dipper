@@ -204,6 +204,9 @@ and then through the `Writes.run` it returns, never through dlt's
   The loader checks that the saved state still matches the pre-read snapshot,
   removes the interrupted local schema save, moves that extract out of the
   queue in one rename and reads again.
+  A source that keeps no cursor also drops an extract whose rows its
+  declared columns refuse, so correcting the data lets the next load pass.
+  The refused days stay failed until they are loaded again.
   A package the destination will never accept, such as one whose schema
   change the warehouse refuses, fails every later run before the source is
   read. Only if the data can be read again, discard that rejected package with

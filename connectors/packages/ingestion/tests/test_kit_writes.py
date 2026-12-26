@@ -11,6 +11,8 @@ import pytest
 from dlt.common.exceptions import TerminalValueError
 from dlt.common.schema.typing import TTableSchema
 from dlt.common.typing import TDataItems
+from dlt.extract import DltResource
+from dlt.pipeline.exceptions import PipelineStepFailed
 from dlt.pipeline.pipeline import Pipeline
 
 from analytics_ingestion.kit.writes import open_writes
@@ -117,3 +119,35 @@ def test_loaded_packages_keep_no_payload_files(tmp_path: Path) -> None:
 
     pending(pipeline)
     assert holders(working, PII)  # a pending package keeps its files
+
+
+def counted(quantity: object) -> DltResource:
+    return dlt.resource(
+        [{"id": 1, "quantity": quantity}],
+        name="lines",
+        columns={"quantity": {"data_type": "bigint"}},
+        schema_contract={"data_type": "freeze"},
+    )
+
+
+def test_rows_a_column_refuses_do_not_stop_later_loads(tmp_path: Path) -> None:
+    _ = open_writes(duckdb(tmp_path), keeps_cursor=False).run(counted(1))
+    with pytest.raises(PipelineStepFailed, match="quantity__v_text"):
+        _ = open_writes(duckdb(tmp_path), keeps_cursor=False).run(counted("2.5"))
+    assert duckdb(tmp_path).has_pending_data
+
+    # A pipeline that keeps a cursor has moved past the rows, so it keeps them.
+    with pytest.raises(PipelineStepFailed, match="quantity__v_text"):
+        _ = open_writes(duckdb(tmp_path))
+    assert duckdb(tmp_path).has_pending_data
+
+    _ = open_writes(duckdb(tmp_path), keeps_cursor=False).run(counted(3))
+
+    pipeline = duckdb(tmp_path)
+    assert not pipeline.has_pending_data
+    with pipeline.sql_client() as client:
+        found = client.execute_sql("select quantity from raw.lines order by 1")
+    assert [tuple(row) for row in found or []] == [(1,), (3,)]
+    working = Path(pipeline.working_dir)
+    assert not list((working / "normalize").glob(".retired*"))
+    assert not list((working / "load" / "new").iterdir())
