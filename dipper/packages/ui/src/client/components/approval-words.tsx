@@ -1,10 +1,19 @@
 // What a person reads before they allow a change, the same in chat, the Inbox and dialogs
 // (concept/commands.md, "The in-app agent asks before a write"): a fast AI model's short account of
-// it, what it does in Dipper's own words, and the exact call under Details. Only Dipper's words are
-// always there, so whoever asks can answer without waiting for the AI model.
+// it, or what it does in Dipper's own words when there is none. Everything else, down to the exact
+// call, is under Details, closed until someone asks.
 import { SparklesIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { More } from "./more.tsx";
+
+/** The call as it will run. */
+function Call({ text }: { readonly text: string }): ReactNode {
+  return (
+    <pre className="max-h-60 overflow-auto rounded-control bg-sunken px-3 py-2 font-mono text-caption wrap-anywhere whitespace-pre-wrap text-fg-2">
+      {text}
+    </pre>
+  );
+}
 
 /** The call as it will run, closed until someone asks. */
 export function ApprovalDetails({
@@ -16,46 +25,80 @@ export function ApprovalDetails({
 }): ReactNode {
   return (
     <More label="Details" startsOpen={startsOpen}>
-      <pre className="max-h-60 overflow-auto rounded-control border bg-sunken px-3 py-2 font-mono text-caption wrap-anywhere whitespace-pre-wrap text-foreground">
-        {text}
-      </pre>
+      <Call text={text} />
     </More>
+  );
+}
+
+/** One change of several: what it is, then what it does on the lines below. */
+function Change({ text }: { readonly text: string }): ReactNode {
+  const [what, ...does] = text.split("\n");
+  return (
+    <li className="flex min-w-0 flex-col">
+      <span className="font-medium text-foreground">{what}</span>
+      {does.length === 0 ? null : <span className="whitespace-pre-line">{does.join("\n")}</span>}
+    </li>
+  );
+}
+
+/** Dipper's own words. Lines that start with a dash are changes, each a point of a list. */
+function Effect({ text }: { readonly text: string }): ReactNode {
+  return (
+    <div className="flex max-w-prose min-w-0 flex-col gap-2 text-label wrap-anywhere text-fg-2">
+      {text.split("\n\n").map((part, index) =>
+        part.startsWith("- ") ? (
+          <ul key={index} className="flex flex-col gap-2">
+            {part
+              .slice(2)
+              .split("\n- ")
+              .map((change, at) => (
+                <Change key={at} text={change} />
+              ))}
+          </ul>
+        ) : (
+          <p key={index} className="whitespace-pre-line">
+            {part}
+          </p>
+        ),
+      )}
+    </div>
   );
 }
 
 /** How long the summary's place stays while nothing comes, a little past the server's own limit. */
 const PATIENCE_MS = 10_000;
 
-/** Holds the summary's place, so the buttons stay where they are as it arrives. */
-function SummaryPlace(): ReactNode {
-  const [waiting, setWaiting] = useState(true);
+/** Whether a summary is still on its way. */
+function useWaiting(summary: string | null | undefined): boolean {
+  const [patient, setPatient] = useState(true);
   useEffect(() => {
     const timer = setTimeout(() => {
-      setWaiting(false);
+      setPatient(false);
     }, PATIENCE_MS);
     return () => {
       clearTimeout(timer);
     };
   }, []);
-  return waiting ? (
-    <SummaryBox>
-      <span role="status" aria-label="Writing a summary" className="flex flex-col gap-2 py-1">
-        <span className="h-3 w-full animate-pulse rounded-chip bg-border motion-reduce:animate-none" />
-        <span className="h-3 w-3/5 animate-pulse rounded-chip bg-border motion-reduce:animate-none" />
-      </span>
-    </SummaryBox>
-  ) : null;
+  return summary === null && patient;
 }
 
-function SummaryBox({ children }: { readonly children: ReactNode }): ReactNode {
+/** Holds the summary's place, so the buttons stay where they are as it arrives. */
+function SummaryPlace(): ReactNode {
   return (
-    <div className="flex min-w-0 flex-col gap-1 rounded-control bg-sunken px-3 py-2">
-      <p className="flex items-center gap-1 text-caption text-fg-3">
-        <SparklesIcon aria-hidden="true" className="size-3 shrink-0" />
-        Summary by AI
-      </p>
-      {children}
-    </div>
+    <span role="status" aria-label="Writing a summary" className="flex flex-col gap-2.5 py-1">
+      <span className="h-3 w-full animate-pulse rounded-chip bg-border motion-reduce:animate-none" />
+      <span className="h-3 w-3/5 animate-pulse rounded-chip bg-border motion-reduce:animate-none" />
+    </span>
+  );
+}
+
+/** Who wrote the words above it. */
+function ByAi(): ReactNode {
+  return (
+    <span className="flex shrink-0 items-center gap-1 text-caption text-fg-3">
+      <SparklesIcon aria-hidden="true" className="size-3 shrink-0" />
+      Summary by AI
+    </span>
   );
 }
 
@@ -66,21 +109,41 @@ interface ApprovalWordsProps {
   readonly details?: string | undefined;
 }
 
+/** What the card keeps closed: Dipper's own words where a summary stands for them, and the call. */
+function Rest({
+  effect,
+  details,
+  byAi,
+}: {
+  readonly effect: string;
+  readonly details: string;
+  readonly byAi: boolean;
+}): ReactNode {
+  return effect === "" && details === "" ? null : (
+    <More label="Details" aside={byAi ? <ByAi /> : null}>
+      <div className="flex min-w-0 flex-col gap-3">
+        {effect === "" ? null : <Effect text={effect} />}
+        {details === "" ? null : <Call text={details} />}
+      </div>
+    </More>
+  );
+}
+
 export function ApprovalWords({ summary, effect, details = "" }: ApprovalWordsProps): ReactNode {
+  const waiting = useWaiting(summary);
+  const byAi = waiting || typeof summary === "string";
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      {summary === null ? <SummaryPlace /> : null}
+      {waiting ? <SummaryPlace /> : null}
       {typeof summary === "string" ? (
-        <SummaryBox>
-          <p className="text-body wrap-anywhere">{summary}</p>
-        </SummaryBox>
+        <p className="max-w-prose text-body wrap-anywhere">{summary}</p>
       ) : null}
-      {effect === "" ? null : (
-        <p className="max-h-60 overflow-y-auto text-label wrap-anywhere whitespace-pre-line text-fg-2">
-          {effect}
-        </p>
+      {byAi || effect === "" ? null : (
+        <div className="max-h-60 overflow-y-auto">
+          <Effect text={effect} />
+        </div>
       )}
-      {details === "" ? null : <ApprovalDetails text={details} />}
+      <Rest effect={byAi ? effect : ""} details={details} byAi={byAi} />
     </div>
   );
 }

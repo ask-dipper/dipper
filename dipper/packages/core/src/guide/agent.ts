@@ -1,10 +1,10 @@
 // Task instructions shipped with Dipper, separate from the public articles and client skills.
 import Type, { type Static } from "typebox";
-import { hasRole } from "../access/access.ts";
+import { builds, hasRole } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import type { Surface } from "../calls/caller.ts";
 import { connectionOf, credentialAllowsWrite, offersLoads } from "../surface.ts";
-import { builds, markdownPages } from "./pages.ts";
+import { markdownPages } from "./pages.ts";
 
 const FOLDER = new URL("agents/", import.meta.url);
 const Header = Type.Object(

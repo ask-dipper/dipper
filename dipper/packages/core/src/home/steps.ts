@@ -185,6 +185,14 @@ interface News extends Offer {
  */
 export const NEWS: readonly News[] = [
   {
+    added: "2026-12-25",
+    role: "viewer",
+    title: "Pick how technical Dipper talks",
+    about: "From no jargon at all to full data engineering language, just for you.",
+    label: "Open Profile",
+    page: "/settings/profile",
+  },
+  {
     added: "2026-12-24",
     role: "viewer",
     title: "Bring a chart from any app onto Home",

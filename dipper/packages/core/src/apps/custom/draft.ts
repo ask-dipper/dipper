@@ -19,6 +19,7 @@ import { applyRepoChanges, type FileChange } from "../../repo/change.ts";
 import { repoText } from "../../repo/files.ts";
 import { withWriteLock } from "../../repo/lock.ts";
 import { setValues } from "../../repo/yaml-edit.ts";
+import { WRITTEN_OUT } from "../../repo/yaml-print.ts";
 import { checkApp } from "../check.ts";
 import { publishConflict, type PublishedApp } from "../drafts/draft.ts";
 import { appIn, changedSince, formatted, SETTINGS, withSettings } from "../drafts/replay.ts";
@@ -679,7 +680,7 @@ function buildRestoredFiles(
     ...Object.entries(snapshotFiles).filter(([path]) => !path.startsWith("tables/")),
     ...Object.entries(tables).map(([name, schema]): [string, string] => [
       `tables/${name}.yaml`,
-      stringify(schema, { lineWidth: 100 }),
+      stringify(schema, { ...WRITTEN_OUT, lineWidth: 100 }),
     ]),
   ]);
 }

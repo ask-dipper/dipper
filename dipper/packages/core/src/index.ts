@@ -11,10 +11,10 @@ export { maskContacts } from "./privacy/mask.ts";
 export { type Command, type Context } from "./command.ts";
 export { failure, mayRun, resultOf, type Envelope } from "./calls/command.ts";
 export { type McpProfile, type Surface } from "./calls/caller.ts";
-export { parseAccess, policyNamesOf, type Access, type Person } from "./access/access.ts";
+export { builds, parseAccess, policyNamesOf, type Access, type Person } from "./access/access.ts";
 export type { Session } from "./access/result.ts";
 export { agentGuidesFor } from "./guide/agent.ts";
-export { builds, guidePages, type GuidePage } from "./guide/pages.ts";
+export { guidePages, type GuidePage } from "./guide/pages.ts";
 export { accessLists, readAccessFile } from "./access/file.ts";
 export {
   DEVICE_CLIENT,
@@ -189,6 +189,7 @@ export type { TokenDays, TokenInfo, TokenStore } from "./access/tokens.ts";
 export {
   Whoami,
   type AccountProfile,
+  type Fluency,
   type AccountStore,
   type ConnectionInfo,
   type SignInServices,
@@ -254,6 +255,7 @@ export {
   type UsageAlert,
 } from "./usage/caps.ts";
 export { monthIn, type LedgerRun, type LedgerTotals, type UsageLedger } from "./usage/ledger.ts";
+export { fluencyOf } from "./access/fluency.ts";
 export { personKey } from "./access/person.ts";
 export { memoryLedger } from "./usage/memory.ts";
 export { pathOf, ViewOpened } from "./web/view.ts";

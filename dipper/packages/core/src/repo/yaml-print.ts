@@ -2,6 +2,12 @@
 // the way the client repo's files are written, so lines the change didn't touch stay as they were.
 import { visit, YAMLSeq, type Document } from "yaml";
 
+/**
+ * For making YAML from data. The yaml library writes a list or map that appears twice as an anchor
+ * and an alias, &a1 and *a1, which people don't expect in a file. This writes it in full each time.
+ */
+export const WRITTEN_OUT = { aliasDuplicateObjects: false } as const;
+
 /** Prints flow lists without padding, [a, b], as Prettier writes them, so other lines stay. */
 export function printYaml(doc: Document): string {
   visit(doc, {

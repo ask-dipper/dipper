@@ -2,6 +2,7 @@
 import { posix } from "node:path";
 import { CUSTOM_APP_RUNTIME } from "@dipper/contracts";
 import { stringify } from "yaml";
+import { WRITTEN_OUT } from "../../repo/yaml-print.ts";
 import type { CustomDraft } from "../drafts/schema.ts";
 import type { CreateCustomInput } from "./input.ts";
 
@@ -99,5 +100,5 @@ export function starterPackage(
     },
     layout: [],
   };
-  return { appYaml: stringify(doc, { lineWidth: 100 }), files };
+  return { appYaml: stringify(doc, { ...WRITTEN_OUT, lineWidth: 100 }), files };
 }

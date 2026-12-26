@@ -9,15 +9,19 @@ const createWorkbook = async (app: string, title: string) => {
   made.push(`${app.replace(/-[0-9a-f]{8}$/, "-ID")} ${title}`);
   return Promise.resolve({ path: "/apps/new-spreadsheet" });
 };
-const api = { createWorkbook };
+const createAnalysis = async (app: string, title: string) => {
+  made.push(`${app.replace(/-[0-9a-f]{8}$/, "-ID")} ${title}`);
+  return Promise.resolve({ path: "/apps/new-analysis" });
+};
+const api = { createWorkbook, createAnalysis };
 
-function open(chat: boolean): void {
+function open(chat: boolean, developer = false): void {
   const value = {
     conversations: [],
     ask: ({ text }: { readonly text: string }) => asked.push(text),
     open: () => undefined,
   };
-  const menu = <NewAppMenu api={api} />;
+  const menu = <NewAppMenu api={api} developer={developer} />;
   render(chat ? <PageChatProvider value={value}>{menu}</PageChatProvider> : menu);
 }
 const openMenu = (): HTMLElement[] => {
@@ -53,17 +57,12 @@ it("lists each kind of app, with the question that starts the ones Dipper builds
 it.each([true, false])("names and creates a blank spreadsheet, chat: %s", async (chat) => {
   open(chat);
   const start = (): void => {
-    if (chat) {
-      pick(/^Spreadsheet/);
-    } else {
-      fireEvent.click(screen.getByRole("button", { name: "New spreadsheet" }));
-    }
+    pick(/^Spreadsheet/);
   };
   const field = async (): Promise<HTMLInputElement> => {
     const dialog = await screen.findByRole("dialog", { name: "New spreadsheet" });
     return within(dialog).getByLabelText<HTMLInputElement>("Name");
   };
-  expect(screen.queryAllByRole("button", { name: "New app" })).toHaveLength(chat ? 1 : 0);
   start();
   fireEvent.change(await field(), { target: { value: "Left behind" } });
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -84,4 +83,22 @@ it.each([true, false])("names and creates a blank spreadsheet, chat: %s", async 
   });
   expect(made).toEqual(["q4-plan-ID Q4 Plan!"]);
   expect(window.location.pathname).toBe("/apps/new-spreadsheet");
+});
+
+it("lets a developer name and create a blank analysis, with or without the chat", async () => {
+  open(false, true);
+  expect(openMenu().map((item) => item.textContent)).toEqual([
+    "SpreadsheetFormulas and live warehouse tabs",
+    "AnalysisSQL and Python on any table",
+  ]);
+  fireEvent.click(screen.getByRole("menuitem", { name: /^Analysis/ }));
+  const dialog = within(await screen.findByRole("dialog", { name: "New analysis" }));
+  made.length = 0;
+  fireEvent.change(dialog.getByLabelText("Name"), { target: { value: "Why returns?" } });
+  await act(async () => {
+    fireEvent.click(dialog.getByRole("button", { name: "Create analysis" }));
+    await Promise.resolve();
+  });
+  expect(made).toEqual(["why-returns-ID Why returns?"]);
+  expect(window.location.pathname).toBe("/apps/new-analysis");
 });

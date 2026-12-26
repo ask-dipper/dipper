@@ -91,16 +91,18 @@ function dottedMemberPattern(target: MemberTarget, flags = ""): RegExp {
   return new RegExp(String.raw`(?<![\w.])${cube}\.${member}${end}`, flags);
 }
 
-/**
- * Matches `cube.` before any of the cube's members (with optional granularity), or any member of
- * an unknown cube/view when `members` is omitted.
- */
+/** Match the cube prefix alone so a rename leaves the member's first letter intact. */
+export function cubePrefixPattern(cubes: readonly string[], flags = ""): RegExp {
+  const names = cubes.map(escapeRegex).join("|");
+  return new RegExp(String.raw`(?<![\w.])(?:${names})\.(?=[A-Za-z_])`, flags);
+}
+
+/** Match any member of the cube, restricted to the known members when listed. */
 function dottedCubePattern(target: CubeTarget, flags = ""): RegExp {
-  const cube = escapeRegex(target.cube);
   if (target.members === undefined) {
-    // The member's first letter is looked at, not matched, so a rename doesn't replace it.
-    return new RegExp(String.raw`(?<![\w.])${cube}\.(?=[A-Za-z_])`, flags);
+    return cubePrefixPattern([target.cube], flags);
   }
+  const cube = escapeRegex(target.cube);
   if (target.members.length === 0) {
     return new RegExp("(?!)", flags);
   }

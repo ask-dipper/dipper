@@ -3,7 +3,7 @@
 // touch stays as it was, comments and folded text included.
 import { Document, isMap, isScalar, isSeq, parseDocument, type YAMLMap, type YAMLSeq } from "yaml";
 import { CommandError } from "../errors.ts";
-import { lineEnd } from "../repo/yaml-print.ts";
+import { lineEnd, WRITTEN_OUT } from "../repo/yaml-print.ts";
 import type { PolicyEntry } from "./model.ts";
 
 /** A measure as Cube's YAML takes it, in the order its keys are written. */
@@ -136,7 +136,7 @@ export function swap(node: unknown, from: string, to: string): Splice[] {
 
 /** The measure as it is written in the file, with no indent. */
 export function printMeasure(measure: Measure): string {
-  const doc = new Document(measure);
+  const doc = new Document(measure, WRITTEN_OUT);
   const { contents } = doc;
   if (isMap(contents)) {
     const aliases = contents.getIn(["meta", "aliases"], true);

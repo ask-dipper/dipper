@@ -19,11 +19,13 @@ import {
   playDesks,
   playChoices,
   playChanges,
+  playFluency,
   playMcpChoices,
   playKeychain,
   playPins,
   playRanges,
 } from "../test/store-scenarios.ts";
+import { memoryFluency, sqlFluency } from "../access/fluency.ts";
 import { PASS_ANSWERS, playPasses } from "../schedule/pass-scenario.ts";
 import { sqlPasses } from "../schedule/pass-sql.ts";
 import { postgresStores, storeMigration } from "../stores.ts";
@@ -107,6 +109,14 @@ it("keeps each person's dates for Home as the store in memory does", async () =>
   const sql = connect();
   await sql.query("TRUNCATE home_desk");
   expect(await playRanges(sqlHomeDesks(sql))).toEqual(await playRanges(memoryHomeDesks()));
+});
+
+it("keeps how technical Dipper talks with each person as the store in memory does", async () => {
+  const sql = connect();
+  await sql.query("TRUNCATE person_fluency");
+  const kept = await playFluency(sqlFluency(sql));
+  expect(kept).toEqual(await playFluency(memoryFluency()));
+  expect(kept).toEqual({ sam: "technical", maya: undefined });
 });
 
 it("keeps settings, sign-ins, and keys for MCP servers as the stores in memory do", async () => {

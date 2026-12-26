@@ -1,6 +1,12 @@
 import { mcpServersSection } from "./mcp-servers.ts";
 import type { PromptContent } from "./runtime.ts";
-import { escapeClosingTag, readBrandContextForModel, skillsFor, type Context } from "@dipper/core";
+import {
+  escapeClosingTag,
+  fluencyOf,
+  readBrandContextForModel,
+  skillsFor,
+  type Context,
+} from "@dipper/core";
 import { skillsSection } from "./conversations/skill-run.ts";
 
 /** How much of context.md the agent reads (concept/business-context.md#brand-context). */
@@ -28,5 +34,6 @@ export function promptContent(owner: Context): PromptContent {
     brand: async () => brandContext(owner),
     skills: async () => skillsSection(await skillsFor(owner)),
     mcpServers: async () => mcpServersSection(owner),
+    fluency: async () => fluencyOf(owner),
   };
 }

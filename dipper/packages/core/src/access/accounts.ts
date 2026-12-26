@@ -10,6 +10,16 @@ import { Role } from "./result.ts";
 /** The longest name a person can give themselves, which still fits a page. */
 export const NAME_LIMIT = 80;
 
+/** How technical Dipper's words are with a person in chat (fluency.ts), least technical first. */
+export const Fluency = Type.Enum(["plain", "data", "technical", "engineer"], {
+  description:
+    "How technical Dipper's words are in chat: plain (no SQL or technical words), data (SQL, tables and metrics, but not how the data gets there), technical (pipelines, ETL and schemas too), or engineer (everything, such as dbt models, file paths and exact errors).",
+});
+export type Fluency = Static<typeof Fluency>;
+
+/** What person.fluency.set takes and returns. */
+export const FluencyChoice = Type.Object({ fluency: Fluency }, { additionalProperties: false });
+
 /** An app someone allowed to act as them, such as Claude, through Dipper's sign-in. */
 export const ConnectionInfo = Type.Object({
   id: Type.String(),
@@ -99,6 +109,7 @@ export const Whoami = Type.Object({
   scopes: Type.Array(Type.String(), {
     description: "The sensitive data they may see, directly or through a group, such as pii.",
   }),
+  fluency: Fluency,
   admins: Type.Array(Type.String(), {
     description: "The admins, who can change their role, groups, and scopes.",
   }),

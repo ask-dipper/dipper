@@ -95,6 +95,11 @@ export function hasRole(person: Person, needed: Role): boolean {
   return ROLE_RANK[person.role] >= ROLE_RANK[needed];
 }
 
+/** Whether the person builds: a developer, or Dipper's support account. */
+export function builds(person: Person): boolean {
+  return hasRole(person, "developer") || person.support;
+}
+
 type File = Static<typeof AccessFile>;
 
 /** What the file's groups and scopes are. */

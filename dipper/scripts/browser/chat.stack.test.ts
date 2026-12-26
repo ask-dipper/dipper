@@ -76,7 +76,7 @@ describe("browser chat end-to-end", () => {
 
     const questions = panel.getByRole("form", { name: "The agent's questions" });
     await questions.waitFor({ timeout: 30_000 });
-    await questions.getByRole("radio", { name: /Allow/i }).first().click();
+    await questions.getByRole("button", { name: "Allow", exact: true }).click();
 
     await panel.getByText("Renamed Weekly sales to Sales by week.").waitFor({ timeout: 30_000 });
 
@@ -128,7 +128,7 @@ describe("browser chat end-to-end", () => {
     const questions = panel.getByRole("form", { name: "The agent's questions" });
     await questions.waitFor({ timeout: 30_000 });
     await questions
-      .getByRole("radio", { name: /^Decline|^No\b|^Don't/i })
+      .getByRole("button", { name: /^Don't/i })
       .first()
       .click();
 

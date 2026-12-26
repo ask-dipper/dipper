@@ -34,6 +34,7 @@ import {
   type MemberRef,
   type Splice,
 } from "./write.ts";
+import { WRITTEN_OUT } from "../repo/yaml-print.ts";
 
 /** The keys a draft of each kind can set. One the draft leaves out is taken off the member. */
 const DRAFTED: Record<MemberList, { readonly own: string[]; readonly meta: string[] }> = {
@@ -134,7 +135,7 @@ function keySplices(
     if (value === undefined) {
       again.item.delete(key);
     } else {
-      again.item.set(key, again.doc.createNode(value));
+      again.item.set(key, again.doc.createNode(value, WRITTEN_OUT));
     }
   }
   setMeta(again.item, meta);

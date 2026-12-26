@@ -1,0 +1,1 @@
+- Chat plans show each step's latest result even when an earlier check showed the run was waiting or had failed. Upgrade step: none.

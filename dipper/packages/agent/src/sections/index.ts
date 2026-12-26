@@ -54,9 +54,12 @@ export function sections(runtime: Runtime): PromptSection[] {
   const skills: Render = async (input, context) => (await prompt(input, context)).content.skills();
   const servers: Render = async (input, context) =>
     (await prompt(input, context)).content.mcpServers();
-  // The person's role, so the agent offers what they may do without looking it up first.
-  const who: Render = async (input, context) =>
-    personSection((await prompt(input, context)).owner.person);
+  // The person's role, so the agent offers what they may do without looking it up first, and how
+  // technical its words are with them, read each time so a change in Settings holds from the next message.
+  const who: Render = async (input, context) => {
+    const { owner, content } = await prompt(input, context);
+    return personSection(owner.person, await content.fluency());
+  };
   const page: Render = async (input, context) => {
     const state = await input.read.snapshot(PageDoc, input.conversationId, context);
     return state === undefined || state.text === "" ? undefined : state.text;

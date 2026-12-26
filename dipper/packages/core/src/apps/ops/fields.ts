@@ -1,6 +1,7 @@
 // Setting fields on a node of an app file's YAML document, the same way for every kind of op.
 import { isCollection, isNode, type Document, type YAMLMap } from "yaml";
 import { CommandError } from "../../errors.ts";
+import { WRITTEN_OUT } from "../../repo/yaml-print.ts";
 
 /** Sets each field, and removes a field set to null. A component's id never changes. */
 export function setFields(
@@ -34,7 +35,10 @@ function replacement(doc: Document, old: unknown, value: unknown): unknown {
   if (typeof value !== "object") {
     return value;
   }
-  const node = doc.createNode(value, { flow: isCollection(old) && old.flow === true });
+  const node = doc.createNode(value, {
+    ...WRITTEN_OUT,
+    flow: isCollection(old) && old.flow === true,
+  });
   if (isNode(old)) {
     node.comment = old.comment ?? null;
     node.commentBefore = old.commentBefore ?? null;

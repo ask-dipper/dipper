@@ -10,7 +10,7 @@ import {
   visit,
 } from "yaml";
 import { CommandError } from "../errors.ts";
-import { printYaml } from "./yaml-print.ts";
+import { printYaml, WRITTEN_OUT } from "./yaml-print.ts";
 
 function documentOf(text: string, file: string): Document {
   const doc = parseDocument(text);
@@ -35,7 +35,7 @@ function openParents(doc: Document, path: readonly string[]): void {
  * YAML readers take them as text rather than as timestamps of their own.
  */
 export function quoted(doc: Document, block: unknown): Node {
-  const node = doc.createNode(block);
+  const node = doc.createNode(block, WRITTEN_OUT);
   visit(node, {
     Scalar(_key, scalar) {
       if (typeof scalar.value === "string" && /^\d{4}-\d{2}-\d{2}/u.test(scalar.value)) {
