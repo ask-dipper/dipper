@@ -26,6 +26,8 @@ from tests.squarespace_fakes import (
     rows,
 )
 
+IMAGES = "https://images.squarespace-cdn.com/content/v1/site"
+
 
 def money(value: object) -> Record:
     return {"currency": "USD", "value": value}
@@ -273,7 +275,19 @@ def test_snapshots_are_read_in_full_and_drop_what_squarespace_no_longer_has(
                     "attributes": {"Color": "Red"},
                     "pricing": {"basePrice": money("12.00"), "onSale": False},
                     "stock": {"quantity": 4, "unlimited": False},
+                    "image": {"id": "photo-2", "url": f"{IMAGES}/red.png"},
                 }
+            ],
+            "images": [
+                {
+                    "id": "photo-1",
+                    "orderIndex": 0,
+                    "url": f"{IMAGES}/mug.png",
+                    "altText": "A mug",
+                    "originalSize": {"width": 2000, "height": 2000},
+                    "availableFormats": ["100w", "original"],
+                },
+                {"id": "photo-2", "orderIndex": 1, "url": f"{IMAGES}/red.png"},
             ],
         },
         {
@@ -325,6 +339,17 @@ def test_snapshots_are_read_in_full_and_drop_what_squarespace_no_longer_has(
         " from raw_squarespace.products p"
         " join raw_squarespace.products__variants v on v._dlt_parent_id = p._dlt_id",
     ) == [("mug", "mug-red", Decimal("12.00"), 4)]
+    assert rows(
+        tmp_path,
+        "select p.id, i.id, i.order_index, i.url, i.alt_text, v.id"
+        " from raw_squarespace.products p"
+        " join raw_squarespace.products__images i on i._dlt_parent_id = p._dlt_id"
+        " left join raw_squarespace.products__variants v on v.image__id = i.id"
+        " order by i.order_index",
+    ) == [
+        ("mug", "photo-1", 0, f"{IMAGES}/mug.png", "A mug", None),
+        ("mug", "photo-2", 1, f"{IMAGES}/red.png", None, "mug-red"),
+    ]
     assert rows(
         tmp_path,
         "select distinct default_shipping_address__address__line1,"

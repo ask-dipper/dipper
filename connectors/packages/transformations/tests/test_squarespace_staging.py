@@ -66,9 +66,13 @@ insert into raw_squarespace.transactions__sales_line_items by name
 select 's1' as id, 'rootT' as _dlt_parent_id, 35.10 as total_sales__value;
 insert into raw_squarespace.products by name
 select 'mug' as id, 'rootM' as _dlt_id, 'PHYSICAL' as type;
+insert into raw_squarespace.products__images by name
+select 'photo' as id, 'rootM' as _dlt_parent_id, 0 as order_index,
+    'https://images.example.com/mug.png' as url;
 insert into raw_squarespace.products__variants by name
 select 'mug-red' as id, 'rootM' as _dlt_parent_id, 12.00 as pricing__base_price__value,
-    4 as stock__quantity, cast('{"Color": "Red"}' as json) as attributes;
+    4 as stock__quantity, cast('{"Color": "Red"}' as json) as attributes,
+    'photo' as image__id;
 insert into raw_squarespace.inventory by name
 select 'mug-red' as variant_id, 4 as quantity, false as is_unlimited;
 insert into raw_squarespace.contacts by name
@@ -151,8 +155,11 @@ def test_squarespace_stages_every_table(
         ("t1", Decimal("35.10"))
     ]
     assert staged("products", "product_id, product_type") == [("mug", "PHYSICAL")]
-    assert staged("variants", "product_id, variant_id, available_quantity") == [
-        ("mug", "mug-red", 4)
+    assert staged(
+        "variants", "product_id, variant_id, available_quantity, media_id"
+    ) == [("mug", "mug-red", 4, "photo")]
+    assert staged("product_media", "product_id, media_id, preview_image_url") == [
+        ("mug", "photo", "https://images.example.com/mug.png?format=100w")
     ]
     assert staged("inventory_levels", "variant_id, available_quantity") == [
         ("mug-red", 4)

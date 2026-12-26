@@ -696,6 +696,28 @@
       "nullable": true
     }
   },
+  "products__images": {
+    "alt_text": {
+      "data_type": "text",
+      "description": "The image's alternative text.",
+      "nullable": true
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Squarespace image identity.",
+      "nullable": false
+    },
+    "order_index": {
+      "data_type": "bigint",
+      "description": "The image's place in the product's list.",
+      "nullable": true
+    },
+    "url": {
+      "data_type": "text",
+      "description": "The image's public address, at its full size.",
+      "nullable": false
+    }
+  },
   "products__variants": {
     "attributes": {
       "data_type": "json",
@@ -711,6 +733,11 @@
       "data_type": "text",
       "description": "Squarespace variant identity.",
       "nullable": false
+    },
+    "image__id": {
+      "data_type": "text",
+      "description": "The product image chosen for the variant.",
+      "nullable": true
     },
     "mpn": {
       "data_type": "text",

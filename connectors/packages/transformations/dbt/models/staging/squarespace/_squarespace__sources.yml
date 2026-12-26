@@ -32,6 +32,8 @@ sources:
     description: 'The sales totals of each item sold.'
   - name: products
     description: 'Squarespace products of every kind, with their variants.'
+  - name: products__images
+    description: 'The images of each product, as public addresses.'
   - name: products__variants
     description: 'The variants of each physical, service and gift card product.'
   - name: inventory
