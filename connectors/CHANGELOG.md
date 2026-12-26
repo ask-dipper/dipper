@@ -16,13 +16,16 @@ first whether an upgrade needs any step.
 
 - Squarespace history loads finish several times sooner: one run now takes 90 days
   instead of 7. An unscheduled load can also catch up after 90 days instead of 7.
+  Upgrade step: none.
 
 - The Shopify discounts source now loads code and automatic discounts limited
   to markets. The discount's buyer rows hold the eligible market IDs. Grant
   `read_markets` alongside `read_discounts` for these discounts. Without it
-  the load fails and keeps the stored rows. Other shops need no change.
-- Shopify GraphQL reads now retry the same page through a short outage, up
-  to six attempts in all, within the load's existing limits.
+  the load fails and keeps the stored rows. Other shops need no new permission.
+  Upgrade step: none.
+
+- Fix: Shopify GraphQL reads now retry the same page through a short outage,
+  up to six attempts in all, within the load's existing limits. Upgrade step: none.
 
 ## 10.0.0
 
