@@ -1,5 +1,7 @@
 // Ask Dipper floats over the page or expands to fill it below the top bar.
 import {
+  useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -26,8 +28,12 @@ import type { SandboxApi } from "../custom-app/sandbox-frame.tsx";
 import { DockedPlan } from "./plan.tsx";
 import type { About } from "./ask-box.tsx";
 import { AskBox } from "./ask-box-lazy.tsx";
+import { readKept, writeKept } from "../browser/stored.ts";
+import { useToast } from "../components/toast.tsx";
 import { useExpand, useStillPage } from "./expand.ts";
-import { ChatHeader } from "./header.tsx";
+import { ChatHeader, copyConversationId, RemoveDialog } from "./header.tsx";
+import { ChatSidebar } from "./sidebar.tsx";
+import { SIDEBAR_KEY, SIDEBAR_MIN_WIDTH } from "./width-math.ts";
 import { PendingFollowUpList } from "./pending-follow-up.tsx";
 import { ActiveRoutineHeader } from "./routine-header.tsx";
 import { QueriesProvider } from "./number-tag.tsx";
@@ -364,10 +370,12 @@ function useEdges(
   workbook: boolean,
   chat: ChatController,
 ) {
-  const { width, handle } = useWidth(panel, workbook);
+  const { width, viewport, handle } = useWidth(panel, workbook);
   const height = useHeight(panel, !expanded, !expanded && hasWarehousePreview(chat));
   if (expanded) {
     return {
+      width,
+      viewport,
       className:
         "fixed inset-x-0 top-(--chrome) bottom-0 z-30 flex flex-col bg-background outline-none",
       style: undefined,
@@ -375,6 +383,8 @@ function useEdges(
     };
   }
   return {
+    width,
+    viewport,
     className: FLOATING,
     style: {
       width,
@@ -393,22 +403,37 @@ function useEdges(
   };
 }
 
+function useSidebarCollapsed(): readonly [boolean, () => void] {
+  const [collapsed, setCollapsed] = useState(() => readKept(SIDEBAR_KEY) === "collapsed");
+  const toggle = useCallback(() => {
+    setCollapsed((current) => {
+      const next = !current;
+      writeKept(SIDEBAR_KEY, next ? "collapsed" : "open");
+      return next;
+    });
+  }, []);
+  return [collapsed, toggle];
+}
+
 function SplitBody({
+  sidebar,
   activePreview,
   conversationColumn,
   sandboxApi,
   onClosePreview,
   onOpenFullPage,
 }: {
+  readonly sidebar: ReactNode;
   readonly activePreview: CustomAppPreview | undefined;
   readonly conversationColumn: ReactNode;
   readonly sandboxApi?: SandboxApi | undefined;
   readonly onClosePreview: () => void;
   readonly onOpenFullPage: (path: string) => void;
 }): ReactNode {
-  // One wrapper with or without a preview, or React would mount the chat again and lose the draft.
+  // Keep conversationColumn in a stable slot so toggling the sidebar or preview preserves draft and scroll.
   return (
     <div className="flex min-h-0 flex-1">
+      {sidebar}
       {conversationColumn}
       {activePreview === undefined ? null : (
         <CustomPreviewPane
@@ -441,20 +466,7 @@ function useDockedPlan(rows: readonly Row[], conversation: string | undefined) {
 
 const BESIDE_PREVIEW = "flex min-h-0 w-[440px] max-w-[45vw] shrink-0 flex-col border-r";
 
-function ConversationColumn({
-  expanded,
-  hasPreview,
-  workbook,
-  chat,
-  starters,
-  api,
-  about,
-  fresh,
-  off,
-  now,
-  inInbox = false,
-  onEscape,
-}: Pick<
+type ColumnProps = Pick<
   ChatPanelProps,
   "workbook" | "api" | "chat" | "about" | "starters" | "fresh" | "off" | "now"
 > & {
@@ -462,11 +474,17 @@ function ConversationColumn({
   readonly hasPreview: boolean;
   readonly inInbox?: boolean;
   readonly onEscape: () => void;
-}): ReactNode {
+};
+
+function ConversationColumn(props: ColumnProps): ReactNode {
+  const { expanded, hasPreview, workbook, chat, starters, api, now, inInbox = false } = props;
   const { rows, empty, queries } = useTranscript(chat.view);
   const { transcriptRows, dockedPlan, dismissPlan } = useDockedPlan(rows, chat.current);
   return (
     <div className={hasPreview ? BESIDE_PREVIEW : column(expanded)}>
+      {inInbox ? null : (
+        <ActiveRoutineHeader routines={chat.routines} running={chat.view.running} now={now} />
+      )}
       {empty ? (
         <Greeting workbook={workbook} chat={chat} starters={starters} />
       ) : (
@@ -481,14 +499,14 @@ function ConversationColumn({
         onDismissPlan={dismissPlan}
         getRun={api.getRun}
         empty={empty && chat.view.opening !== true}
-        about={about}
+        about={props.about}
         expanded={expanded}
         hasPreview={hasPreview}
-        fresh={fresh ?? 0}
-        off={off}
+        fresh={props.fresh ?? 0}
+        off={props.off}
         now={now}
         inInbox={inInbox}
-        onEscape={onEscape}
+        onEscape={props.onEscape}
       />
     </div>
   );
@@ -528,33 +546,137 @@ function useCustomPreviewState(onCloseChat: () => void) {
   return { active, clear, openFullPage, value };
 }
 
-export function ChatPanel(props: ChatPanelProps): ReactNode {
-  const {
-    workbook,
-    api,
-    chat,
-    onClose,
-    about,
-    starters,
-    onLeave,
-    fresh = 0,
-    off,
-    copyId = false,
-    now,
-    sandboxApi,
-  } = props;
-  const panel = useRef<HTMLElement>(null);
+function useConversationActions(chat: ChatController, copyId: boolean) {
+  const [removing, setRemoving] = useState<string>();
+  const [toast, notify] = useToast();
+  const copyIdToClipboard = useCallback(
+    (id: string) => {
+      copyConversationId(id, notify);
+    },
+    [notify],
+  );
+  const dialog =
+    removing === undefined ? null : (
+      <RemoveDialog
+        id={removing}
+        chat={chat}
+        onClose={() => {
+          setRemoving(undefined);
+        }}
+      />
+    );
+  return {
+    setRemoving,
+    toast: copyId ? toast : null,
+    dialog,
+    onCopyId: copyId ? copyIdToClipboard : undefined,
+  };
+}
+
+function PanelSidebar({
+  open,
+  chat,
+  onRemove,
+  onCopyId,
+  now,
+}: {
+  readonly open: boolean;
+  readonly chat: ChatController;
+  readonly onRemove: (id: string) => void;
+  readonly onCopyId: ((id: string) => void) | undefined;
+  readonly now: Date | undefined;
+}): ReactNode {
+  if (!open) {
+    return null;
+  }
+  return (
+    <ChatSidebar
+      conversations={chat.conversations}
+      current={chat.current}
+      routines={chat.routines?.byConversation}
+      select={chat.select}
+      readAhead={chat.readAhead}
+      onRemove={onRemove}
+      onCopyId={onCopyId}
+      now={now}
+    />
+  );
+}
+
+function useLiveWide(
+  panel: RefObject<HTMLElement | null>,
+  fallback: boolean,
+  active: boolean,
+): boolean {
+  const [observed, setObserved] = useState<boolean>();
+  useEffect(() => {
+    const element = panel.current;
+    if (!active || element === null || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver(([entry]) => {
+      const boxWidth = entry?.borderBoxSize[0]?.inlineSize ?? entry?.contentRect.width ?? 0;
+      if (boxWidth > 0) {
+        setObserved(boxWidth >= SIDEBAR_MIN_WIDTH);
+      }
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, [panel, active]);
+  return active ? (observed ?? fallback) : fallback;
+}
+
+function usePanelLayout(
+  panel: RefObject<HTMLElement | null>,
+  workbook: boolean,
+  chat: ChatController,
+  onClose: () => void,
+) {
   const preview = useCustomPreviewState(onClose);
   const { expanded: baseExpanded, onExpand } = useSize();
-  const expanded = baseExpanded || preview.active !== undefined;
-  const edges = useEdges(panel, expanded, workbook !== undefined, chat);
-  const { leave, onKeyDown } = useLeave(panel, expanded, onLeave);
-  const conversationColumn = (
-    <ConversationColumn
-      {...{ expanded, workbook, chat, starters, api, about, fresh, off, now }}
-      hasPreview={preview.active !== undefined}
-      onEscape={leave}
+  const hasPreview = preview.active !== undefined;
+  const expanded = baseExpanded || hasPreview;
+  const edges = useEdges(panel, expanded, workbook, chat);
+  const [sidebarCollapsed, toggleSidebar] = useSidebarCollapsed();
+  const wideEnough = useLiveWide(
+    panel,
+    (expanded ? edges.viewport : edges.width) >= SIDEBAR_MIN_WIDTH,
+    !hasPreview && !expanded,
+  );
+  const sidebarAvailable =
+    !hasPreview && (expanded ? edges.viewport >= SIDEBAR_MIN_WIDTH : wideEnough);
+  return {
+    preview,
+    hasPreview,
+    expanded,
+    onExpand,
+    edges,
+    sidebarAvailable,
+    sidebarOpen: sidebarAvailable && !sidebarCollapsed,
+    toggleSidebar,
+  };
+}
+
+export function ChatPanel(props: ChatPanelProps): ReactNode {
+  const { workbook, chat, onClose, onLeave, copyId = false, now, sandboxApi } = props;
+  const panel = useRef<HTMLElement>(null);
+  const layout = usePanelLayout(panel, workbook !== undefined, chat, onClose);
+  const actions = useConversationActions(chat, copyId);
+  const { leave, onKeyDown } = useLeave(panel, layout.expanded, onLeave);
+  const { expanded, hasPreview, onExpand, edges, preview, sidebarAvailable, sidebarOpen } = layout;
+  const sidebar = (
+    <PanelSidebar
+      open={sidebarOpen}
+      chat={chat}
+      onRemove={actions.setRemoving}
+      onCopyId={actions.onCopyId}
+      now={now}
     />
+  );
+  const conversationColumn = (
+    <ConversationColumn {...props} {...{ expanded, hasPreview }} onEscape={leave} />
   );
   return (
     <aside
@@ -565,18 +687,27 @@ export function ChatPanel(props: ChatPanelProps): ReactNode {
       onKeyDown={onKeyDown}
       className={cn(edges.className, "opacity-[var(--chat-opacity,1)]")}
     >
-      {edges.handles}
-      <ChatHeader {...{ copyId, chat, expanded, onExpand, onClose }} />
-      <ActiveRoutineHeader routines={chat.routines} running={chat.view.running} now={now} />
-      <CustomPreviewProvider value={preview.value}>
-        <SplitBody
-          activePreview={preview.active}
-          conversationColumn={conversationColumn}
-          sandboxApi={sandboxApi}
-          onClosePreview={preview.clear}
-          onOpenFullPage={preview.openFullPage}
+      <div
+        className={cn("flex min-h-0 flex-1 flex-col overflow-hidden", !expanded && "rounded-card")}
+      >
+        <ChatHeader
+          {...{ chat, expanded, onExpand, onClose, sidebarAvailable, sidebarOpen }}
+          onCopyId={actions.onCopyId}
+          onRemove={actions.setRemoving}
+          onToggleSidebar={layout.toggleSidebar}
         />
-      </CustomPreviewProvider>
+        {actions.toast}
+        {actions.dialog}
+        <CustomPreviewProvider value={preview.value}>
+          <SplitBody
+            {...{ sidebar, conversationColumn, sandboxApi }}
+            activePreview={preview.active}
+            onClosePreview={preview.clear}
+            onOpenFullPage={preview.openFullPage}
+          />
+        </CustomPreviewProvider>
+      </div>
+      {edges.handles}
     </aside>
   );
 }
