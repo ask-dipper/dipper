@@ -62,13 +62,14 @@ def _ducklake_settings(root: Path) -> tuple[Path, dict[str, object]]:
 def test_ducklake_loads_get_the_same_settings(tmp_path: Path) -> None:
     """A DuckLake connection is in memory, so it has no spill directory of
     its own. It retries a commit that lost the race for the next snapshot
-    to another writer of the lake."""
+    to another writer of the lake, and keeps small changes in the catalog."""
     root, settings = _ducklake_settings(tmp_path)
     assert settings == {
         "threads": cpus(),
         "preserve_insertion_order": False,
         "temp_directory": str(root / "duckdb.tmp"),
         **RETRIES,
+        "ducklake_default_data_inlining_row_limit": 1000,
     }
 
 

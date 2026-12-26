@@ -14,6 +14,13 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Loads into a DuckLake in a bucket finish sooner when they change few rows: about
+  4 s instead of 12 s in a test with a bucket's usual delay. Up to 1,000 changed
+  rows of a table stay in the Postgres catalog until the nightly
+  `lake_compaction` writes them to files
+  ([ADR 0112](docs/adrs/0112-keep-small-load-changes-in-the-catalog.md)).
+  No upgrade step.
+
 - Fix: a data test that fails on one table no longer fails the check of every
   dbt draft. A draft that reads nothing the test covers can now pass and be
   published. Builds still report the failure until the data is fixed

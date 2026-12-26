@@ -101,7 +101,9 @@ pipes:
   settle period, and on DuckLake vacuums the Postgres catalog tables. It never runs beside
   a dbt build. One hour later, `lake_compaction_schedule` queues one
   `lake_compaction` run per idle enabled source or pipe under that source's
-  exclusive-resource tag to flush inlined data, rewrite delete files, and merge
+  exclusive-resource tag to flush inlined data (the small changes loads keep in
+  the catalog, [ADR 0112](../../../docs/adrs/0112-keep-small-load-changes-in-the-catalog.md)),
+  rewrite delete files, and merge
   adjacent Parquet files without racing loads
   ([ADR 0078](../../../docs/adrs/0078-keep-a-week-of-ducklake-history.md),
   [ADR 0090](../../../docs/adrs/0090-batch-ducklake-expiry-vacuum-catalog-and-compact-sources.md),
