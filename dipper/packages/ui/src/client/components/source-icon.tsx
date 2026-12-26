@@ -51,6 +51,7 @@ export const LOGOS = [
   "northbeam",
   "okendo",
   "postscript",
+  "retailnext",
   "rivo",
   "roster",
   "shopify",
