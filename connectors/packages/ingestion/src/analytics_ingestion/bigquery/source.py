@@ -64,7 +64,12 @@ def connect(
     """The engine that reads connection ``name``, and the schema its tables
     are in. Settings fail before any query."""
     info = json_value(BIGQUERY.connection(name).read(env), "service_account")
-    engine = engine_from_info(connection.billing_project, connection.location, info)
+    engine = engine_from_info(
+        connection.billing_project,
+        connection.location,
+        info,
+        connection.maximum_bytes_billed,
+    )
     return engine, f"{connection.project}.{connection.dataset}"
 
 
@@ -76,16 +81,28 @@ def _instant(sql_type: TypeEngineAny) -> TypeEngineAny:
 
 
 def engine_from_info(
-    billing_project: str, location: str, info: dict[str, object]
+    billing_project: str,
+    location: str,
+    info: dict[str, object],
+    maximum_bytes_billed: int | None = None,
 ) -> sa.Engine:
     """Never use generic Google credentials or an implicit billing project."""
     credentials = service_account_credentials(info, SCOPE, "BigQuery")
+    # With user_supplied_client the dialect does not build a client from URL
+    # options. DB-API query_and_wait merges this default into each query.
+    config = bigquery.QueryJobConfig(use_query_cache=False)
+    if maximum_bytes_billed is not None:
+        config.maximum_bytes_billed = maximum_bytes_billed
     client = bigquery.Client(
         project=billing_project,
         credentials=credentials,
         location=location,
-        default_query_job_config=bigquery.QueryJobConfig(use_query_cache=False),
+        default_query_job_config=config,
     )
+    if maximum_bytes_billed is not None:
+        applied = client.default_query_job_config
+        if applied is None or applied.maximum_bytes_billed != maximum_bytes_billed:
+            raise RuntimeError("BigQuery could not apply maximum_bytes_billed")
     # The BigQuery Storage client is not installed, so read through the REST
     # API rather than warn on every connection that it falls back to it.
     return sa.create_engine(

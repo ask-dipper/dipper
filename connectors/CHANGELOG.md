@@ -14,6 +14,9 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- BigQuery connections can set `maximum_bytes_billed` per query, including
+  key scans and key checks. Upgrade step: none.
+
 - Breaking: ingestion and transformations each run one Python server.
   A settings change briefly restarts the affected server. A plain Dagster
   reload can keep old definitions. Upgrade step: update Dipper or any tool

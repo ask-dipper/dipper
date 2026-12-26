@@ -79,7 +79,9 @@ class FakeBigQuery:
             self.reads += 1
             return self.engine, "main"
 
-        def engine(_billing: str, _location: str, _info: object) -> sa.Engine:
+        def engine(
+            _billing: str, _location: str, _info: object, _limit: int | None
+        ) -> sa.Engine:
             return self.engine
 
         monkeypatch.setattr(module, "connect", connect)

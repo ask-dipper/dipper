@@ -97,6 +97,14 @@ Any other type fails the load, as does a window column the table lacks. Each
 read is one BigQuery query with the query cache off. A keys read projects only
 the key columns but scans all dates.
 
+To limit what BigQuery can bill, set `maximum_bytes_billed` beside
+`billing_project` on the connection. Use a whole number from 1 to
+9,007,199,254,740,991, in bytes. For example, `maximum_bytes_billed: 1000000000`
+allows up to 1 GB **per query**. BigQuery rejects a query whose estimate exceeds
+the limit. A table read, its separate key scan for pruning, and a candidate key
+check each get the full limit. This is not a load or daily budget. Omit the
+setting to leave the limit to BigQuery.
+
 ## Reference Dagster consumer
 
 `defs/sources.py` wires each connection from `bigquery/source_declaration.py`

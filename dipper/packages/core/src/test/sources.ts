@@ -388,6 +388,19 @@ export async function contractWithSheets(): Promise<string> {
   return file;
 }
 
+export async function contractWithQueryLimit(): Promise<string> {
+  const key = "sources.bigquery.<connection>";
+  const yaml = CONTRACT.client_yaml;
+  const block = BLOCKS[key];
+  const properties = {
+    ...block.properties,
+    maximum_bytes_billed: { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
+  };
+  const settings = { ...yaml.settings, [key]: [...yaml.settings[key], "maximum_bytes_billed"] };
+  const blocks = { ...BLOCKS, [key]: { ...block, properties } };
+  return (await contractFile({ ...CONTRACT, client_yaml: { ...yaml, settings, blocks } })).file;
+}
+
 /** The contract with the first day of Shopify orders as a date, as Dipper Connectors takes it now. */
 export async function contractWithDays(): Promise<string> {
   const orders = BLOCKS["sources.shopify_orders"];

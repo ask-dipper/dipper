@@ -19,6 +19,7 @@ from analytics_client_config.schema import (
 from analytics_client_config.sources import SAMPLE_WINDOW, SourceDeclaration
 from analytics_client_config.tables import SqlTable, sql_table
 
+_MAX_SAFE_INTEGER = 2**53 - 1
 # Bare, as the parser names them in errors; the JSON Schema anchors them.
 _PROJECT = r"[A-Za-z0-9][A-Za-z0-9_-]*"
 _DATASET = r"[A-Za-z_][A-Za-z0-9_]*"
@@ -46,15 +47,24 @@ class BigQueryConnection:
     history_start: date
     schedule: Refresh | None
     tables: Mapping[str, SqlTable]
+    maximum_bytes_billed: int | None = None
 
 
 def _parse(source: Reader, rules: Rules) -> BigQueryConnection:
-    source.only(*_REQUIRED[:-1], "schedule", "tables")
+    source.only(*_REQUIRED[:-1], "maximum_bytes_billed", "schedule", "tables")
+    limit = None
+    if source.has("maximum_bytes_billed"):
+        limit = source.integer("maximum_bytes_billed", 1, 1)
+        if limit > _MAX_SAFE_INTEGER:
+            raise source.error(
+                f"must be at most {_MAX_SAFE_INTEGER}", "maximum_bytes_billed"
+            )
     return BigQueryConnection(
         project=source.text("project", re.compile(_PROJECT)),
         dataset=source.text("dataset", re.compile(_DATASET)),
         billing_project=source.text("billing_project", re.compile(_PROJECT)),
         location=source.text("location", re.compile(_LOCATION)),
+        maximum_bytes_billed=limit,
         history_start=source.day("history_start"),
         schedule=rules.schedule(source),
         tables=tables(source, lambda table: sql_table(table, rules)),
@@ -71,6 +81,15 @@ def _schema(rules: Rules) -> Schema:
             "billing_project": text_schema(
                 f"^{_PROJECT}$", "The project queries are billed to."
             ),
+            "maximum_bytes_billed": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": _MAX_SAFE_INTEGER,
+                "description": (
+                    "Maximum bytes BigQuery may bill per query, including key scans "
+                    "and checks. Not a daily budget."
+                ),
+            },
             "location": text_schema(
                 f"^{_LOCATION}$", "The dataset's location, such as US."
             ),
