@@ -88,8 +88,10 @@ test("Only a connector offering profile updates accepts the opt-in and source.se
   expect(await clientYaml()).toContain("load_updated_profiles: true");
   const remove = async () => {
     loads.list.mockResolvedValueOnce([job]).mockResolvedValueOnce([]);
+    const original: unknown = expect.stringContaining("choice the retained data was loaded with");
     expect(await runCommand("source.remove", { source: "klaviyo" }, context)).toMatchObject({
       ok: true,
+      result: { next: original },
     });
   };
   await remove();

@@ -294,10 +294,13 @@ def _load(
         chosen = [source.table(name).name for name in names]
         opened = pipeline(source.name, env)
         timing.opening(pending=opened.has_pending_data)
-        if source.selection is not None:
+        if source.selection is not None and opened.has_pending_data:
             _check_selection(opened, source.selection)
         writes = open_writes(opened)
         if source.selection is not None:
+            # Recovery may discard a refused first extract. Sync now, so dlt
+            # clears its orphaned schema before we save the selection.
+            _check_selection(opened, source.selection)
             key, requested = source.selection
             with opened.managed_state() as state:
                 options = state.setdefault("sources", {}).setdefault(

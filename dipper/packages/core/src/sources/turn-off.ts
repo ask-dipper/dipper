@@ -312,7 +312,7 @@ export async function removeSource(
     ...(declared.length === 0 ? {} : { deleted: declared.map(({ file }) => file) }),
   };
   const selection = placement.preset.settings.includes("load_updated_profiles")
-    ? " Use the same load_updated_profiles choice when reconnecting to resume this history."
+    ? " Reconnect with the load_updated_profiles choice the retained data was loaded with. If a load refused the choice just removed, use the original one instead."
     : "";
   const stays = `${deletedText(declared)} ${STAYS}${selection}`.trim();
   if (reloaded === undefined) {

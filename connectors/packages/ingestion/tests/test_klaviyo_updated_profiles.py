@@ -142,6 +142,29 @@ def test_denied_profiles_do_not_fall_back_to_events(
     assert api.paths() == ["/api/profiles"]
 
 
+def test_selection_survives_a_refused_first_extract(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, updated: WindowedSource
+) -> None:
+    env = environment(tmp_path)
+    _ = fake(
+        monkeypatch,
+        profiles=[
+            [record("profile", "P1", updated="2026-11-10T10:00:00Z", created="bad")]
+        ],
+    )
+    with pytest.raises(PipelineStepFailed):
+        _ = load(updated, env, WINDOW, ["profiles"])
+    assert pipeline("klaviyo", env).has_pending_data
+    _ = fake(
+        monkeypatch,
+        profiles=[[record("profile", "P1", updated="2026-11-10T10:00:00Z")]],
+    )
+    _ = load(updated, env, WINDOW, ["profiles"])
+    _ = load(updated, env, WINDOW, ["profiles"])
+    with pytest.raises(ValueError, match="load_updated_profiles"):
+        _ = load(KLAVIYO, env, WINDOW, ["events"])
+
+
 def test_pending_updates_cannot_be_replayed_as_conversion_profiles(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, updated: WindowedSource
 ) -> None:
