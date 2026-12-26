@@ -22,7 +22,7 @@ import { makePasswords, makeSourceKey } from "./secrets.ts";
 
 const ORIGIN = "https://github.com/ask-dipper/dipper.git";
 const TOOLS =
-  "docker git node pnpm uv jq lsof curl python3 flock nft setfacl systemctl systemd-creds systemd-run runuser";
+  "docker git node pnpm uv jq lsof curl python3 flock nft setfacl systemctl systemd-creds runuser setpriv";
 
 export interface Context {
   /** The commit of Dipper this command runs from, which the client's checkout starts at. */

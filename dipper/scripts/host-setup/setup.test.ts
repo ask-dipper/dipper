@@ -236,7 +236,7 @@ describe("the credentials", () => {
     await makeSourceKey(machine, "beta-blankets", accountOf(machine, "beta-blankets", 1010));
     const [kept, shared] = calls;
     expect(kept?.line).toContain("--name=beta-blankets-source-key");
-    expect(shared?.line).toContain("SupplementaryGroups=10001");
+    expect(shared?.line).toContain("--groups=10001");
     expect(shared?.input).toStartWith("-----BEGIN PUBLIC KEY-----\n");
     const locked = publicEncrypt(shared?.input ?? "", Buffer.from("made up"));
     expect(privateDecrypt(kept?.input ?? "", locked).toString()).toBe("made up");

@@ -36,19 +36,14 @@ export function accountOf(machine: Machine, client: string, uid: number): Accoun
       await account.run("/", `umask 077; ${line}`, [path, mode.toString(8)], { input: text });
     },
     run: async (cwd, line, words = [], { group, ...options } = {}) => {
-      const bash = ["/bin/bash", "-euo", "pipefail", "-c", line, "setup", ...words];
-      if (group === undefined) {
-        const env = ["env", "-i", `--chdir=${cwd}`, ...settings];
-        return machine.run("runuser", ["-u", client, "--", ...env, ...bash], options);
-      }
-      const how = ["--quiet", "--wait", "--pipe", "--collect", `--uid=${client}`];
-      const properties = [`SupplementaryGroups=${group}`, "UMask=0022", `WorkingDirectory=${cwd}`];
+      // --norc: Bash takes Node's pipes for a remote shell's, and would read the machine's bashrc.
+      const bash = ["/bin/bash", "--norc", "-euo", "pipefail", "-c", line, "setup", ...words];
+      const groups = group === undefined ? "--clear-groups" : `--groups=${group}`;
       return machine.run(
-        "systemd-run",
+        "setpriv",
         [
-          ...how,
-          ...properties.flatMap((each) => ["-p", each]),
-          ...settings.flatMap((each) => ["-E", each]),
+          ...[`--reuid=${client}`, `--regid=${client}`, groups],
+          ...["env", "-i", `--chdir=${cwd}`, ...settings],
           ...bash,
         ],
         options,
