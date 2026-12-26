@@ -1,6 +1,6 @@
 // cube.list: the cubes a person's groups can query, with each one's columns, which the Data page
-// browses (concept/interface.md#data-page). It is for developers and admins, and leaves out the
-// personal data a person's groups can't see. It reads definitions only. The page reads rows with
+// browses (concept/interface.md#data-page). It is for developers, admins and people with the
+// warehouse scope, and leaves out the personal data a person's groups can't see. It reads definitions only. The page reads rows with
 // query.run, so Cube's access policies and the personal data rules decide what it shows.
 import { organized, readSections } from "../cubes/organization.ts";
 import { listGroups } from "../access/access.ts";
@@ -22,7 +22,7 @@ import { NOTHING } from "../strict.ts";
 export const cubeList = defineCommand({
   name: "cube.list",
   description:
-    "Lists every cube the person's groups can query, for developers and admins, in workspace section order, as the Data page shows them: each one's title, icon, what its rows are, the time dimension its metrics are counted by, and its dimensions and metrics with what each means. It also counts the cubes and columns only other groups can query, without naming them. A column of personal data the person's groups can't see is one of those. It returns definitions only and runs no query. Read a cube's rows with query.run and ungrouped.",
+    "Lists every cube the person's groups can query, for developers, admins and people with the warehouse scope, in workspace section order, as the Data page shows them: each one's title, icon, what its rows are, the time dimension its metrics are counted by, and its dimensions and metrics with what each means. It also counts the cubes and columns only other groups can query, without naming them. A column of personal data the person's groups can't see is one of those. It returns definitions only and runs no query. Read a cube's rows with query.run and ungrouped.",
   guidance:
     "Use for the cubes with their fields, joins, and what the person's groups can't see, such as before you draft a Cube view or a cube that joins another. To find a metric, use discover.",
   input: NOTHING,
@@ -32,6 +32,7 @@ export const cubeList = defineCommand({
   thread: true,
   role: "developer",
   orAdmin: true,
+  orWarehouse: true,
   run: async (_input, context) => {
     const { cube, person, signal, repoDir } = context;
     // Every group access.yaml names sees the whole model but the tables only Dipper reads.

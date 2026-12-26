@@ -9,7 +9,7 @@ import { Dipping } from "./states/dipping.tsx";
 import { onDemand } from "./states/on-demand.ts";
 import { api as dipperApi, type Api, type Session } from "./api.ts";
 import { DEVICE_PATH, isConnectPath } from "./browser/session.ts";
-import { canBrowseData, isDeveloper, nameOf } from "./data/person.ts";
+import { canBrowseData, isDeveloper, nameOf, readsWarehouse } from "./data/person.ts";
 import { cubeDraftKinds } from "./drafts/cube-kinds.ts";
 import type { ChatApi } from "./chat/chat-api.ts";
 import { LayersKnown } from "./pages/data/layers.tsx";
@@ -84,27 +84,30 @@ const layered =
 
 /**
  * The Data page's addresses. For anyone who can't browse data they are pages that aren't there,
- * and so are the models', staging tables', and raw tables' for anyone but a developer. Those come
+ * and so are the models', staging tables', and raw tables' for anyone who can't read the warehouse. Those come
  * first, so /data/models, /data/staging, and /data/raw open them and not a cube of that name.
  */
 function dataRoutes(session: Session): Route[] {
   if (!canBrowseData(session)) {
     return [];
   }
-  const layers = isDeveloper(session);
+  const layers = readsWarehouse(session);
+  const builds = isDeveloper(session);
   const cubes = {
     viewer: session.current ?? "",
-    changesIcons: layers,
+    changesIcons: builds,
     layers,
     drafts: cubeDraftKinds(session),
   };
   const routes = [
     ...(layers
       ? [
-          page("/data/models", () => <ModelsPage />),
-          page("/data/models/:model", ({ model }) => <ModelsPage model={model} />),
-          page("/data/staging", () => <ModelsPage layer="staging" />),
-          page("/data/staging/:model", ({ model }) => <ModelsPage layer="staging" model={model} />),
+          page("/data/models", () => <ModelsPage builds={builds} />),
+          page("/data/models/:model", ({ model }) => <ModelsPage model={model} builds={builds} />),
+          page("/data/staging", () => <ModelsPage layer="staging" builds={builds} />),
+          page("/data/staging/:model", ({ model }) => (
+            <ModelsPage layer="staging" model={model} builds={builds} />
+          )),
           page("/data/raw", () => <RawPage />),
           page("/data/raw/:load", ({ load }) => <RawPage load={load} />),
           page("/data/raw/:load/:table", ({ load, table }) => (

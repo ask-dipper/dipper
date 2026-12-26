@@ -45,8 +45,8 @@ interface Choice {
   readonly description: string;
   /** What the agent is asked, or the blank app the person names. */
   readonly starts: string | Blank;
-  /** Whether only developers can make one. */
-  readonly developers?: true;
+  /** Whether making one takes reading the warehouse. */
+  readonly readsWarehouse?: true;
 }
 
 const CHOICES: readonly Choice[] = [
@@ -75,7 +75,7 @@ const CHOICES: readonly Choice[] = [
       placeholder: "Do late deliveries cost us repeat orders?",
       create: (api) => api.createAnalysis,
     },
-    developers: true,
+    readsWarehouse: true,
   },
   {
     icon: GitForkIcon,
@@ -163,7 +163,7 @@ function MenuChoice({
 
 interface NewAppMenuProps {
   readonly api: NewAppApi;
-  readonly developer: boolean;
+  readonly makesAnalyses: boolean;
 }
 
 /**
@@ -171,12 +171,13 @@ interface NewAppMenuProps {
  * the agent. Spreadsheet and Analysis open a dialog that creates a blank draft, so without a chat
  * the menu has only them.
  */
-export function NewAppMenu({ api, developer }: NewAppMenuProps): ReactNode {
+export function NewAppMenu({ api, makesAnalyses }: NewAppMenuProps): ReactNode {
   const ask = usePageChat()?.ask;
   const [naming, setNaming] = useState<Blank>();
   const choices = CHOICES.filter(
-    ({ starts, developers }) =>
-      (developer || developers !== true) && (ask !== undefined || typeof starts !== "string"),
+    ({ starts, readsWarehouse }) =>
+      (makesAnalyses || readsWarehouse !== true) &&
+      (ask !== undefined || typeof starts !== "string"),
   );
   return (
     <>

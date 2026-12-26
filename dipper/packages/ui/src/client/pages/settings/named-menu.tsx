@@ -109,7 +109,7 @@ function renameProblem(to: string, name: string, taken: readonly string[]): stri
   if (!NAME.test(to)) {
     return "Use lowercase letters, digits, and underscores, starting with a letter.";
   }
-  if (["everyone", "dipper", "pii", "lake", ...taken].includes(to)) {
+  if (["everyone", "dipper", "pii", "warehouse", ...taken].includes(to)) {
     return `${to} is taken. Pick another name.`;
   }
   return undefined;

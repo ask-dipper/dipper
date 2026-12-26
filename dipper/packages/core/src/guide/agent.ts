@@ -1,6 +1,6 @@
 // Task instructions shipped with Dipper, separate from the public articles and client skills.
 import Type, { type Static } from "typebox";
-import { builds, hasRole } from "../access/access.ts";
+import { builds, hasRole, makesAnalyses, type Person } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import type { Surface } from "../calls/caller.ts";
 import { connectionOf, credentialAllowsWrite, offersLoads } from "../surface.ts";
@@ -10,7 +10,7 @@ const FOLDER = new URL("agents/", import.meta.url);
 const Header = Type.Object(
   {
     description: Type.String({ minLength: 1, maxLength: 160 }),
-    for: Type.Enum(["everyone", "editors", "developers", "managers", "schedulers"]),
+    for: Type.Enum(["everyone", "editors", "developers", "analysts", "managers", "schedulers"]),
     commands: Type.Array(Type.String(), { minItems: 1, uniqueItems: true }),
   },
   { additionalProperties: false },
@@ -37,11 +37,12 @@ function onConnection(guide: AgentGuide, surface: Surface): boolean {
   return guide.for === "editors" && guide.name !== "build-a-custom-app";
 }
 
-function buildsAvailable(guide: AgentGuide, context: Reader): boolean {
-  if (guide.name === "build-a-mart") {
-    return context.dbtChecks !== undefined;
+/** Whether this Dipper has what the guide's work needs. */
+function workHere(guide: AgentGuide, context: Reader): boolean {
+  if (guide.for === "schedulers") {
+    return offersLoads(context);
   }
-  return true;
+  return guide.name !== "build-a-mart" || context.dbtChecks !== undefined;
 }
 
 /** Everyone reads these, but no external profile offers the commands that change Home. */
@@ -51,6 +52,17 @@ function openTo(guide: AgentGuide, connection: Surface): boolean {
     (connection.name !== "mcp" && credentialAllowsWrite(connection))
   );
 }
+
+/** Whether a guide's readers, past everyone, include the person. */
+const FOR_PERSON: Readonly<
+  Record<Exclude<AgentGuide["for"], "everyone">, (person: Person) => boolean>
+> = {
+  editors: (person) => hasRole(person, "editor"),
+  analysts: makesAnalyses,
+  managers: (person) => person.admin || hasRole(person, "developer"),
+  schedulers: (person) => hasRole(person, "developer"),
+  developers: builds,
+};
 
 /** Analysis and personal settings are useful on read-only connections. Other tasks need writes. */
 function available(guide: AgentGuide, context: Reader): boolean {
@@ -62,16 +74,7 @@ function available(guide: AgentGuide, context: Reader): boolean {
   if (!credentialAllowsWrite(connection) || !onConnection(guide, connection)) {
     return false;
   }
-  if (guide.for === "editors") {
-    return hasRole(person, "editor");
-  }
-  if (guide.for === "managers") {
-    return person.admin || hasRole(person, "developer");
-  }
-  if (guide.for === "schedulers") {
-    return hasRole(person, "developer") && offersLoads(context);
-  }
-  return buildsAvailable(guide, context) && builds(person);
+  return FOR_PERSON[guide.for](person) && workHere(guide, context);
 }
 
 export async function agentGuidesFor(context: Reader): Promise<AgentGuide[]> {

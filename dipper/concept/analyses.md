@@ -35,7 +35,7 @@ Opening an analysis runs nothing. It shows what each step last returned.
 
 ## Editing by hand
 
-**Apps → New app → Analysis** makes one with no steps yet, for a developer to add them.
+**Apps → New app → Analysis** makes one with no steps yet, to add by hand.
 
 Each change is an op the agent also sends, so it lands in the draft and Undo takes it back.
 
@@ -49,21 +49,21 @@ The agent does the rest: a step on metrics, another name for a step, moving one,
 
 ## Sharing
 
-Developers make, edit and run analyses, since a warehouse table has no access rules or personal-data flags and they can already read those tables with `warehouse.query`. An unpublished one is a draft its owner sees, as do admins who are developers. Publishing it and choosing who sees it work as for any [app](access.md#what-groups-and-scopes-control).
+Developers, and editors with the [`warehouse` scope](access.md#warehouse-access), make, edit and run analyses, since a warehouse table has no access rules or personal-data flags and they can already read those tables with `warehouse.query`. An unpublished one is a draft its owner sees, as do admins who can make one. Publishing it and choosing who sees it work as for any [app](access.md#what-groups-and-scopes-control).
 
 - **Others see what the last run returned.** Opening a published analysis never queries, for anyone. So it is published only once every step has run as it is. **Run all** on a published one runs it again as the person who presses it, and everyone sees the new rows.
 - **Columns are hidden until its author shares them.** Under each step's rows, **Others see** has a button for each column, kept as `shared` in the file. Any other column shows `[hidden]`, in the page, a CSV file and the chat, and a chart that draws one says Restricted. A new column starts hidden. In a shared column, emails and phone numbers show as `[email]` and `[phone]` to anyone without the `pii` scope. Text the author writes is shown as it is.
 - **Metrics steps have no such buttons.** The Cube model already says what is personal, and hides it as in any app.
 - **A step on metrics someone can't see is locked** for them, with every step worked out from it. An analysis can't be shared with a whole group who couldn't see its metrics.
-- **The code stays with developers.** Others see each step's name, kind and rows, and can't copy the analysis or a component from it.
-- **Developers who hold the `pii` scope see every column.** Other developers see `[hidden]` too, except in rows they ran themselves in the draft.
+- **The code stays with people who read the warehouse.** Others see each step's name, kind and rows, and can't copy the analysis or a component from it.
+- **People who read the warehouse and hold the `pii` scope see every column.** Without `pii`, they see `[hidden]` too, except in rows they ran themselves in the draft.
 - A step whose file changed outside Dipper shows no rows until it runs again.
 
 ## Reusing a step
 
 A step's numbers aren't governed. When one is worth relying on, its header has a button that asks the agent to make it something everyone can use. **Make a metric** is on SQL steps, and **Save as a function** is on Python ones.
 
-The agent makes an ordinary draft of a [metric](metrics.md), of a [cube](metrics.md#adding-a-cube) when none has the rows, or of a [function](functions.md). It compares the draft's numbers with the step's, and publishes only when a person says so. Then the step can use what was published in place of its own code. It follows the `build-an-analysis` guide too.
+The agent makes an ordinary draft of a [metric](metrics.md), of a [cube](metrics.md#adding-a-cube) when none has the rows, or of a [function](functions.md). It compares the draft's numbers with the step's, and publishes only when a person says so. Only a developer publishes a metric or a cube, and a developer or an admin a function. Then the step can use what was published in place of its own code. It follows the `build-an-analysis` guide too.
 
 ## Keeping a chat answer
 

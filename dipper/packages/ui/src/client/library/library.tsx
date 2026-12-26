@@ -22,7 +22,7 @@ export interface Viewer {
   readonly email: string | null;
   readonly editor: boolean;
   /** Whether the person can make an analysis. */
-  readonly developer?: boolean | undefined;
+  readonly makesAnalyses?: boolean | undefined;
 }
 
 /** The pins come from the store every reader of the same Api shares, so the page loads them once. */

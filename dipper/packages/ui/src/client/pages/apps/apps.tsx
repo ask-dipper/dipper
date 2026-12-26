@@ -5,6 +5,7 @@ import { useCallback, type ReactNode } from "react";
 import { Dipping } from "../../states/dipping.tsx";
 import { api as dipperApi, type Api, type Session } from "../../api.ts";
 import { useLoadSaves } from "../../data/ahead.ts";
+import { makesAnalyses } from "../../data/person.ts";
 import { reportWrote } from "../../data/change-signal.ts";
 import { useLoad } from "../../data/load.ts";
 import type { MenuCallbacks } from "../../app-menu/types.ts";
@@ -37,21 +38,21 @@ interface AppsPageProps {
 const viewerOf = (session: Session): Viewer => ({
   email: session.current,
   editor: session.role === "editor" || session.role === "developer",
-  developer: session.role === "developer",
+  makesAnalyses: makesAnalyses(session),
 });
 
 function useApps(api: AppsApi, person: Viewer | undefined) {
   const email = person?.email;
   const editor = person?.editor;
-  const developer = person?.developer;
+  const analyses = person?.makesAnalyses;
   return useLoad(
     useCallback(async () => {
       const viewer =
         email === undefined || editor === undefined
           ? api.session().then(viewerOf)
-          : Promise.resolve({ email, editor, developer });
+          : Promise.resolve({ email, editor, makesAnalyses: analyses });
       return Promise.all([viewer, api.listApps(), api.calendar(), api.listHubs()]);
-    }, [api, email, editor, developer]),
+    }, [api, email, editor, analyses]),
   );
 }
 
@@ -81,7 +82,7 @@ export function AppsPage(props: AppsPageProps): ReactNode {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-display font-bold tracking-tight text-foreground">Apps</h1>
         {load.state === "loaded" && load.value[0].editor ? (
-          <NewAppMenu api={api} developer={load.value[0].developer === true} />
+          <NewAppMenu api={api} makesAnalyses={load.value[0].makesAnalyses === true} />
         ) : null}
       </div>
       {load.state === "failed" ? (

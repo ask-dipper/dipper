@@ -1,7 +1,7 @@
 // What the agent asks before it changes access.yaml, in Dipper's own words: which group or person,
 // and what changes (concept/access.md#changing-people-and-groups). Each change commits as the
 // person and takes effect on the next request.
-import { listed, fieldsOf } from "@dipper/core";
+import { listed, fieldsOf, WAREHOUSE } from "@dipper/core";
 import { always, textsOf, type Fields, type Worded, type Wording } from "./approval.ts";
 
 const NOW = "Takes effect straight away.";
@@ -9,6 +9,16 @@ const COMMITS = "Dipper commits the change to access.yaml as you.";
 
 /** What Dipper says when a change gives people pii, which shows customer names and emails. */
 const PII = "They will see customer names and emails everywhere in Dipper.";
+
+/** What it says when a change gives people the warehouse scope, which no metric's rules narrow. */
+const WAREHOUSE_ACCESS =
+  "They can query every warehouse table with SQL. That includes customer details, and numbers that metrics hide from some groups, such as margin.";
+
+/** What a change that gives these scopes shows people, in a sentence for each that needs one. */
+const shows = (scopes: readonly string[]): (string | undefined)[] => [
+  scopes.includes("pii") ? PII : undefined,
+  scopes.includes(WAREHOUSE) ? WAREHOUSE_ACCESS : undefined,
+];
 
 const sentences = (...parts: (string | undefined)[]): string =>
   [...parts.filter((part) => part !== undefined && part !== ""), NOW].join(" ");
@@ -61,7 +71,7 @@ function scopeGiveWording(input: unknown): Wording {
     textsOf(fields.get("groups")).length > 0 ? "Everyone in a group that carries it holds it." : "";
   return {
     question: `Give ${scope} to ${holdersOf(fields)}?`,
-    effect: sentences(everyone, scope === "pii" ? PII : undefined),
+    effect: sentences(everyone, ...shows([scope])),
   };
 }
 
@@ -95,7 +105,7 @@ function personAddWording(input: unknown): Wording {
     effect: sentences(
       groups.length === 0 ? "In no group." : `In the groups ${listed(groups)}.`,
       scopes.length === 0 ? undefined : `With the scopes ${listed(scopes)}.`,
-      scopes.includes("pii") ? PII : undefined,
+      ...shows(scopes),
     ),
   };
 }

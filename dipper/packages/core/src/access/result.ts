@@ -65,7 +65,7 @@ export type GroupMembers = Static<typeof GroupMembers>;
 export const ScopeMembers = Type.Object({
   name: Type.String(),
   description: Type.Optional(Type.String()),
-  builtIn: Type.Boolean({ description: "pii and lake: every client has them." }),
+  builtIn: Type.Boolean({ description: "pii and warehouse: every client has them." }),
   people: Type.Array(Type.String(), {
     description: "The email of each person who holds it directly, in the file's order.",
   }),

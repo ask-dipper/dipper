@@ -15,13 +15,13 @@ const createAnalysis = async (app: string, title: string) => {
 };
 const api = { createWorkbook, createAnalysis };
 
-function open(chat: boolean, developer = false): void {
+function open(chat: boolean, makesAnalyses = false): void {
   const value = {
     conversations: [],
     ask: ({ text }: { readonly text: string }) => asked.push(text),
     open: () => undefined,
   };
-  const menu = <NewAppMenu api={api} developer={developer} />;
+  const menu = <NewAppMenu api={api} makesAnalyses={makesAnalyses} />;
   render(chat ? <PageChatProvider value={value}>{menu}</PageChatProvider> : menu);
 }
 const openMenu = (): HTMLElement[] => {
@@ -85,7 +85,7 @@ it.each([true, false])("names and creates a blank spreadsheet, chat: %s", async 
   expect(window.location.pathname).toBe("/apps/new-spreadsheet");
 });
 
-it("lets a developer name and create a blank analysis, with or without the chat", async () => {
+it("lets whoever makes analyses name and create a blank analysis, with or without the chat", async () => {
   open(false, true);
   expect(openMenu().map((item) => item.textContent)).toEqual([
     "SpreadsheetFormulas and live warehouse tabs",

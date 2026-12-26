@@ -11,7 +11,7 @@ import { useChatDock, WithChat, type Dock } from "../chat/dock.tsx";
 import { pinIds, usePins, type PinsApi } from "../data/pins.ts";
 import { NotFoundPage } from "../states/not-found.tsx";
 import { useDark, useMode } from "../theme/mode.ts";
-import { canBrowseData, isDeveloper } from "../data/person.ts";
+import { canBrowseData, makesAnalyses, readsWarehouse } from "../data/person.ts";
 import { ChatChordProvider, useGoHint } from "../navigation/go-hint.tsx";
 import type { Reach } from "../navigation/go-keys.ts";
 import { useGlobalKeys } from "../navigation/keys.ts";
@@ -118,12 +118,12 @@ function usePersonDock({ session, api, chat }: Omit<ShellProps, "routes">) {
   // The people who would hand a conversation's ID to whoever looks into a problem with it.
   const copyId = session.role === "developer" || session.admin || session.support === true;
   const writesSkills = session.support !== true;
-  const makesAnalyses = session.role === "developer";
+  const analyses = makesAnalyses(session);
   const dock = useChatDock(
     chat,
     useMemo(
-      () => ({ editor, copyId, writesSkills, makesAnalyses, pins }),
-      [editor, copyId, writesSkills, makesAnalyses, pins],
+      () => ({ editor, copyId, writesSkills, makesAnalyses: analyses, pins }),
+      [editor, copyId, writesSkills, analyses, pins],
     ),
   );
   return { pins, dock };
@@ -132,7 +132,7 @@ function usePersonDock({ session, api, chat }: Omit<ShellProps, "routes">) {
 /** What G then a key can reach: Data and its layers, Settings' admin sections, and the chat. */
 function useReach(session: Session, dock: Dock): Reach {
   const data = canBrowseData(session);
-  const layers = isDeveloper(session);
+  const layers = readsWarehouse(session);
   const { admin } = session;
   const chat = dock.toggle !== undefined;
   return useMemo(() => ({ data, chat, layers, admin }), [data, chat, layers, admin]);

@@ -62,7 +62,10 @@ describe("parseAccess", () => {
       ],
       scopes: [
         { name: "pii", description: "Customer names and emails" },
-        { name: "lake", description: "Raw, staging, and mart tables in the sandbox" },
+        {
+          name: "warehouse",
+          description: "Every warehouse table, with customer details and numbers that metrics hide",
+        },
       ],
     });
   });
@@ -166,7 +169,7 @@ describe("scopes", () => {
   it("keeps Dipper's full model access separate from any person's memberships", () => {
     const model = modelAccess(SCOPED);
     expect(model.groups).toEqual(["everyone", "finance", "growth", "dipper"]);
-    expect(model.scopes).toEqual(["pii", "lake", "profitability"]);
+    expect(model.scopes).toEqual(["pii", "warehouse", "profitability"]);
     expect(policyNamesOf(model).toSorted()).toEqual([...listGroups(SCOPED), "dipper"].toSorted());
     expect(policyNamesOf(findPerson(SCOPED, "fin@acme.com"))).toEqual([
       "everyone",
@@ -180,7 +183,7 @@ describe("scopes", () => {
     if (finance === undefined) {
       throw new Error("Expected the finance group.");
     }
-    Object.assign(finance, { 0: "lake" });
+    Object.assign(finance, { 0: "warehouse" });
     expect(accessNames(SCOPED).carried.get("finance")).toEqual(["profitability"]);
     expect(findPerson(SCOPED, "fin@acme.com").scopes).toEqual(["profitability"]);
   });
@@ -207,7 +210,10 @@ describe("scopes", () => {
     ]);
     expect(access.scopes).toEqual([
       { name: "pii", description: "Names and emails" },
-      { name: "lake", description: "Raw, staging, and mart tables in the sandbox" },
+      {
+        name: "warehouse",
+        description: "Every warehouse table, with customer details and numbers that metrics hide",
+      },
       { name: "profitability", description: "COGS and margin" },
     ]);
     expect(describeGroups(SCOPED).map(({ name }) => name)).toEqual(["finance", "growth"]);
@@ -215,7 +221,7 @@ describe("scopes", () => {
     expect(listGroups(SCOPED)).toEqual([
       "everyone",
       "pii",
-      "lake",
+      "warehouse",
       "profitability",
       "finance",
       "growth",
@@ -242,9 +248,9 @@ describe("scopes", () => {
       "access.yaml lists pii among fin@acme.com's groups. It is a scope: list it under scopes.",
     ],
     [
-      "lake described among the groups, as files wrote it before scopes",
-      SCOPED.replace("  growth: Paid channels", "  growth: Paid channels\n  lake: Raw tables"),
-      "access.yaml describes lake under groups. It is a scope: describe it under scopes.",
+      "warehouse described among the groups, as files wrote it before scopes",
+      SCOPED.replace("  growth: Paid channels", "  growth: Paid channels\n  warehouse: Raw tables"),
+      "access.yaml describes warehouse under groups. It is a scope: describe it under scopes.",
     ],
     [
       "a group that carries a scope the file doesn't declare",

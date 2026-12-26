@@ -16,10 +16,13 @@ export const EVERYONE = "everyone";
 /** Dipper's own group in Cube, which no person can have. Only it sees the coverage cube. */
 export const DIPPER_GROUP = "dipper";
 
+/** The scope that lets someone who isn't a developer read the warehouse's own tables. */
+export const WAREHOUSE = "warehouse";
+
 /** The scopes every client has and their descriptions unless access.yaml supplies its own. */
 const BUILT_IN_SCOPES = new Map([
   ["pii", "Customer names and emails"],
-  ["lake", "Raw, staging, and mart tables in the sandbox"],
+  [WAREHOUSE, "Every warehouse table, with customer details and numbers that metrics hide"],
 ]);
 
 function isBuiltInScope(name: string): boolean {
@@ -100,6 +103,20 @@ export function builds(person: Person): boolean {
   return hasRole(person, "developer") || person.support;
 }
 
+/**
+ * Whether the person reads the warehouse's own tables, which no access policy or personal-data flag
+ * covers: a developer, who can already build a model on any of them, or anyone with the warehouse
+ * scope (concept/access.md#warehouse-access).
+ */
+export function readsWarehouse(person: Person): boolean {
+  return hasRole(person, "developer") || person.scopes?.includes(WAREHOUSE) === true;
+}
+
+/** Whether the person makes analyses: apps, so an editor, whose steps can read the warehouse. */
+export function makesAnalyses(person: Person): boolean {
+  return hasRole(person, "editor") && readsWarehouse(person);
+}
+
 type File = Static<typeof AccessFile>;
 
 /** What the file's groups and scopes are. */
@@ -137,7 +154,7 @@ function checkNames(file: File, { groups, scopes }: Declared): void {
       "access.yaml can't declare everyone as a scope. It is the group everyone is in.",
     );
   }
-  // Files written before scopes described pii and lake among the groups.
+  // Files written before scopes described pii among the groups.
   const builtIn = [...groups.keys()].filter(isBuiltInScope);
   if (builtIn.length > 0) {
     throw new Error(

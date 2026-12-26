@@ -64,13 +64,16 @@ function heading({ name, effects, role }: Command): string {
   return `${name}  (${effects}, ${role})`;
 }
 
-function permissions({ role, admin, support, orAdmin, orSupport }: Command): string {
+function permissions({ role, admin, support, orAdmin, orSupport, orWarehouse }: Command): string {
   return [
     `Minimum role: ${role}.`,
     admin === true ? "Admin account required." : undefined,
     support === true ? "Support account required." : undefined,
     orAdmin === true ? "Admins can also run it regardless of role." : undefined,
     orSupport === true ? "Support accounts can also run it regardless of role." : undefined,
+    orWarehouse === true
+      ? "People with the warehouse scope can also run it regardless of role."
+      : undefined,
   ]
     .filter((line) => line !== undefined)
     .join(" ");

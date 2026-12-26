@@ -7,7 +7,7 @@ import { clientRepo, failed } from "../test/client-repo.ts";
 
 const fake = fakeCube();
 
-// pii and lake are scopes, which an app can't name.
+// pii and warehouse are scopes, which an app can't name.
 const GROUPS = [
   { name: "finance", description: "Margins" },
   { name: "marketing", description: "Ads" },
