@@ -71,6 +71,15 @@ const VERBS: ReadonlyMap<string, Verb> = new Map<string, Verb>([
     },
   ],
   [
+    "restore",
+    {
+      usage: "restore <client> <folder>",
+      about:
+        "Get a client that setup made back from the copy that left its machine, once restic has restored it to the folder.",
+      run: ["node", "scripts/host-restore/main.ts"],
+    },
+  ],
+  [
     "stack",
     {
       usage: "stack [--client <client>]",

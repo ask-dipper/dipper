@@ -5,7 +5,8 @@ import { addTile, foldDesk, moveTile, tidyDesk } from "./grid.ts";
 import { Value } from "typebox/value";
 import { HomeLayout, type HomeTile } from "./layout.ts";
 
-const bird: HomeTile = { id: "bird", kind: "bird", x: 0, y: 0, w: 2, h: 2 };
+const bird: HomeTile = { id: "bird", kind: "bird", x: 0, y: 0, w: 1, h: 1 };
+const total: HomeTile = { id: "total", kind: "number", metric: "a.b", x: 0, y: 0, w: 2, h: 2 };
 const icon: HomeTile = { id: "one", kind: "app", target: "sales", x: 2, y: 0, w: 1, h: 1 };
 
 it("keeps existing qualified metric names longer than a shortcut nickname", () => {
@@ -27,11 +28,18 @@ it("gives a phone the full row for each widget and a compact bird without changi
 
 it("keeps gaps and moves only displaced tiles to their nearest free cell", () => {
   const far = { ...icon, id: "far", x: 11, y: 5 };
-  const desk = [bird, icon, far];
-  expect(moveTile(desk, bird, { x: 1 })).toEqual([{ ...bird, x: 1 }, { ...icon, x: 3 }, far]);
+  const desk = [total, icon, far];
+  expect(moveTile(desk, total, { x: 1 })).toEqual([{ ...total, x: 1 }, { ...icon, x: 3 }, far]);
   expect(moveTile(desk, icon, { x: 0 })).toEqual(desk);
-  expect(moveTile(desk, bird, { w: 3 })).toEqual([{ ...bird, w: 3 }, { ...icon, x: 3 }, far]);
-  expect(moveTile(desk, bird, { x: 11, y: 5 })?.[0]).toEqual({ ...bird, x: 10, y: 4 });
+  expect(moveTile(desk, total, { w: 3 })).toEqual([{ ...total, w: 3 }, { ...icon, x: 3 }, far]);
+  expect(moveTile(desk, total, { x: 11, y: 5 })?.[0]).toEqual({ ...total, x: 10, y: 4 });
+});
+
+it("keeps the bird to one cell", () => {
+  expect(moveTile([bird], bird, { w: 3, h: 2 })).toEqual([bird]);
+  const layout = { ...initialLayout([], []), items: [bird] };
+  const items = [{ id: "bird", x: 0, y: 0, w: 2, h: 2 }];
+  expect(() => arrange(layout, { op: "place", items })).toThrow(/bird can be 1×1, not 2×2/);
 });
 
 it("refuses an addition to a full desk and never drops anything while tidying or folding", () => {
@@ -43,7 +51,7 @@ it("refuses an addition to a full desk and never drops anything while tidying or
   }));
   expect(addTile(full, bird)).toBeUndefined();
   expect(tidyDesk(full)).toHaveLength(72);
-  const folded = foldDesk([bird, icon, { ...bird, id: "two", x: 8, w: 4 }], 3);
+  const folded = foldDesk([total, icon, { ...total, id: "two", x: 8, w: 4 }], 3);
   expect(folded.items).toHaveLength(3);
   expect(folded.items[0]).toEqual({ ...icon, x: 0, y: 0 });
   expect(folded.items.every(({ x, y, w, h }) => x + w <= 3 && y + h <= folded.rows)).toBe(true);
@@ -92,7 +100,6 @@ const wide: HomeTile = {
   w: 4,
   h: 3,
 };
-const total: HomeTile = { id: "total", kind: "number", metric: "a.b", x: 0, y: 0, w: 2, h: 2 };
 const spots = (items: readonly HomeTile[]) =>
   items.map(({ id, x, y, w, h }) => `${id} ${[x, y, w, h].join(",")}`);
 

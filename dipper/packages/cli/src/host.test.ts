@@ -43,6 +43,10 @@ describe("dipper host", () => {
       ["update", "juno", "--reviewed", "0.13.0"],
       ["node", "scripts/host-update/main.ts"],
     ],
+    [
+      ["restore", "juno", "/root/juno"],
+      ["node", "scripts/host-restore/main.ts"],
+    ],
     [["stack"], ["stack/client.sh", "stack/up.sh"]],
     [["web", "--chat", "juno"], ["stack/web.sh"]],
     [["tunnel"], ["scripts/tunnel.sh"]],

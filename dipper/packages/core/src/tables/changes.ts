@@ -470,4 +470,16 @@ export const CHANGES: readonly (readonly Step[])[] = [
   [filterHomeDates],
   // How technical Dipper's words are with each person who chose (access/fluency.ts).
   ["CREATE TABLE IF NOT EXISTS person_fluency (person text PRIMARY KEY, fluency text NOT NULL)"],
+  // Home's bird takes one cell (home/grid.ts). It stays where it stood: low and centered in its old box.
+  [
+    `UPDATE home_desk SET version = version + 1, data = jsonb_set(data, '{layout,items}', (
+      SELECT jsonb_agg(
+        CASE WHEN item->>'kind' = 'bird' THEN item || jsonb_build_object(
+          'x', (item->>'x')::int + ((item->>'w')::int - 1) / 2,
+          'y', (item->>'y')::int + (item->>'h')::int - 1, 'w', 1, 'h', 1) ELSE item END
+        ORDER BY place)
+      FROM jsonb_array_elements(data->'layout'->'items') WITH ORDINALITY AS tile(item, place)
+    ))
+    WHERE jsonb_path_exists(data, '$.layout.items[*] ? (@.kind == "bird" && (@.w > 1 || @.h > 1))')`,
+  ],
 ];

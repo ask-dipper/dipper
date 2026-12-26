@@ -14,6 +14,9 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Squarespace history loads finish several times sooner: one run now takes 90 days
+  instead of 7. An unscheduled load can also catch up after 90 days instead of 7.
+
 - The Shopify discounts source now loads code and automatic discounts limited
   to markets. The discount's buyer rows hold the eligible market IDs. Grant
   `read_markets` alongside `read_discounts` for these discounts. Without it

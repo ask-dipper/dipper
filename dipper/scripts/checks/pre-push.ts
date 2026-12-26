@@ -1,7 +1,8 @@
 // Git supplies one proposed ref update per line on stdin. Never print a ref or scanner output:
 // even the path or commit message of a finding may contain a private name.
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { createHmac } from "node:crypto";
+import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { gitBytes, gitCheck } from "./files.ts";
 
@@ -11,13 +12,17 @@ const LIST = "blocked-names";
 
 class PushError extends Error {}
 
-function readNames(): string[] {
-  const commonDir = gitBytes(["rev-parse", "--path-format=absolute", "--git-common-dir"])
+function privatePath(file: string): string {
+  const dir = gitBytes(["rev-parse", "--path-format=absolute", "--git-common-dir"])
     .toString()
     .replace(/\n$/, "");
+  return join(dir, file);
+}
+
+function readNames(): string[] {
   let list: string;
   try {
-    list = readFileSync(join(commonDir, LIST), "utf8");
+    list = readFileSync(privatePath(LIST), "utf8");
   } catch {
     throw new PushError(
       `Install the private ${LIST} file in the Git common directory before pushing.`,
@@ -33,9 +38,43 @@ function readNames(): string[] {
   return names;
 }
 
-function rejectName(data: string, names: string[]): void {
+// One reviewed name in one message already on public main (docs/publish-safely.md).
+// A keyed fingerprint lets us pin the exact object and match without publishing
+// either a pointer to the message or a searchable hash of the private name.
+const PUBLIC_MESSAGE = "d5cf90865f3d747e694530aabcf3802e1a80d698e5e1f7ceb609349d4585c1df";
+
+function reviewedMessage(id: string, data: Buffer, name: string): boolean {
+  const text = data.toString("utf8").toLowerCase();
+  const split = text.indexOf("\n\n");
+  const first = text.indexOf(name);
+  if (split < 0 || first < split + 2 || first !== text.lastIndexOf(name)) {
+    return false;
+  }
+  try {
+    const path = privatePath("reviewed-message");
+    const file = lstatSync(path);
+    if (!file.isFile() || file.size !== 32 || (file.mode & 0o077) !== 0) {
+      return false;
+    }
+    const pin = createHmac("sha256", readFileSync(path))
+      .update(id)
+      .update(data)
+      .update(`\0${name}`)
+      .digest("hex");
+    if (pin !== PUBLIC_MESSAGE) {
+      return false;
+    }
+    gitCheck(["merge-base", "--is-ancestor", id, "refs/remotes/origin/main"]);
+    return true;
+  } catch {
+    // With no private receipt or no evidence from main, the finding stands.
+    return false;
+  }
+}
+
+function rejectName(data: string, names: string[], reviewed?: (name: string) => boolean): void {
   const lower = data.toLowerCase();
-  if (names.some((name) => lower.includes(name))) {
+  if (names.some((name) => lower.includes(name) && reviewed?.(name) !== true)) {
     throw new PushError(
       "Found a blocked name in the proposed push. Check the outgoing files, paths, commit metadata and refs locally.",
     );
@@ -58,7 +97,7 @@ function scanEncodedBlob(data: Buffer, names: string[]): void {
   }
 }
 
-function scanBatch(ids: string[], names: string[]): void {
+function scanBatch(ids: string[], names: string[], newBranch: boolean): void {
   const batch = gitBytes(["cat-file", "--batch"], `${ids.join("\n")}\n`);
   let start = 0;
   for (const id of ids) {
@@ -72,7 +111,11 @@ function scanBatch(ids: string[], names: string[]): void {
       throw new PushError("Could not read an outgoing Git object.");
     }
     const data = batch.subarray(newline + 1, end);
-    rejectName(data.toString("utf8"), names);
+    const reviewed =
+      newBranch && kind === "commit"
+        ? (name: string) => reviewedMessage(id, data, name)
+        : undefined;
+    rejectName(data.toString("utf8"), names, reviewed);
     if (kind === "blob") {
       scanEncodedBlob(data, names);
     }
@@ -138,8 +181,9 @@ export function checkPush(input: string): void {
       .toString()
       .trim();
     const ids = objects === "" ? [] : objects.split("\n");
+    const newBranch = range === tip && dest.startsWith("refs/heads/");
     for (let index = 0; index < ids.length; index += 32) {
-      scanBatch(ids.slice(index, index + 32), names);
+      scanBatch(ids.slice(index, index + 32), names, newBranch);
     }
     scanGitHistory(range);
   }

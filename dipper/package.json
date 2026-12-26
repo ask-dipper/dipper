@@ -43,6 +43,7 @@
     "client:setup": "node scripts/host-setup/main.ts",
     "client:doctor": "node scripts/doctor/main.ts",
     "client:restart": "stack/restart.sh",
+    "client:restore": "node scripts/host-restore/main.ts",
     "client:update": "node scripts/host-update/main.ts",
     "feedback:setup": "bash scripts/feedback-setup.sh",
     "demo": "bash scripts/demo.sh",
