@@ -1,17 +1,21 @@
 // connection.* (concept/connections.md): the outside APIs functions can reach, whose keys developers
-// and admins save. A key is typed in Settings or at a terminal, so it never passes through a model,
+// and admins save. A key is typed in Settings, in the form chat shows, or at a terminal, so it never passes through a model,
 // and no command gives it back.
+import { isDeepStrictEqual } from "node:util";
 import Type from "typebox";
 import { mayRun } from "../calls/command.ts";
 import { defineCommand, type Context } from "../command.ts";
-import { SAVERS, savedProblem } from "../connections/rules.ts";
+import { checkedRequest, SAVERS, savedProblem } from "../connections/rules.ts";
 import {
   ApiAnswer,
   ApiRequest,
   BEARER,
   ConnectionChanged,
+  ConnectionChanges,
   ConnectionFields,
   ConnectionId,
+  ConnectionKeyAsk,
+  ConnectionKeyForm,
   ConnectionList,
   ConnectionUsers,
   Held,
@@ -51,7 +55,7 @@ const connectionList = defineCommand({
   description:
     "Lists the outside APIs that functions can reach: each one's address, whether it can make changes and who may use it then, the paths where a POST only reads, who saved it, and the functions that use it. Never its key.",
   guidance:
-    "Read this before you write a function that reads from another tool or changes something there. When the tool isn't listed, a developer or an admin saves its key in [API settings](/settings/api). Never take a key in a message.",
+    "Read this before you write a function that reads from another tool or changes something there. When the tool isn't listed, show a developer or an admin its key form with connection.key.form. Never take a key in a message.",
   input: Type.Object({}, { additionalProperties: false }),
   output: ConnectionList,
   effects: "read",
@@ -70,7 +74,10 @@ const connectionList = defineCommand({
             .map(({ name }) => name),
         })),
         unreadable: [...unreadable],
-        canSave: mayRun(context.person, SAVERS) && signedIn(context.surface),
+        // From chat a person saves one in the form the agent shows.
+        canSave:
+          mayRun(context.person, SAVERS) &&
+          (context.surface.name === "chat" || signedIn(context.surface)),
       },
     };
   },
@@ -100,6 +107,67 @@ function checkKind(
   }
 }
 
+type Details = Pick<Connection, "title" | "url" | "header" | "headers" | "reads">;
+
+/** Everything about a connection but its key, or a refusal that says what is wrong with it. */
+function detailsOf({
+  title,
+  url,
+  header = BEARER,
+  headers,
+  reads = [],
+}: Pick<Details, "title" | "url"> & Partial<Details>): Details {
+  const problem = savedProblem({ url, header, ...(headers && { headers }) });
+  if (problem !== undefined) {
+    throw new CommandError("invalid_input", problem);
+  }
+  return { title, url, header, ...(headers && { headers }), reads };
+}
+
+/** Whether a saved connection reaches the same place in the same way. Its name may differ. */
+const sameDetails = (saved: Connection, asked: Details): boolean =>
+  isDeepStrictEqual(
+    [saved.url, saved.header, saved.headers ?? {}, saved.reads],
+    [asked.url, asked.header, asked.headers ?? {}, asked.reads],
+  );
+
+const connectionKeyForm = defineCommand({
+  name: "connection.key.form",
+  description:
+    "Shows a developer or an admin a form in chat for an outside API's key, with its address, how it takes the key, and where to make one filled in. The person checks the address and enters the key, which goes straight to Dipper's keychain: never to you or the chat. Once it is saved, Dipper tries it with one read and tells you how that went. Returns the form and whether a key is saved with these details, never a key.",
+  guidance:
+    "Use when someone wants Dipper to read from or change something in a tool that connection.list doesn't have, or when a saved one has the wrong address or header. Don't send them to Settings to work it out. First read the tool's own API documentation with web.read for the address, the header that carries the key, any header every request needs, a small GET to try, and where to make a key that only reads. Set changes only when they asked to change something in the tool. To correct a saved one, use its ID.",
+  example: {
+    connection: "klaviyo",
+    title: "Klaviyo",
+    url: "https://a.klaviyo.com/api",
+    header: "Authorization: Klaviyo-API-Key {key}",
+    headers: { revision: "2026-10-15" },
+    help: "In Klaviyo, open Settings > API keys and create a private key with read-only access.",
+    try: { path: "/lists", params: { "page[size]": 1 } },
+  },
+  input: ConnectionKeyAsk,
+  output: ConnectionKeyForm,
+  effects: "read",
+  ...SAVERS,
+  run: async ({ connection: id, changes = false, help, try: trial, ...given }, context) => {
+    const asked = { id, ...detailsOf(given) };
+    checkedRequest({ ...asked, savedBy: "", savedAt: "" }, { connection: id, ...trial });
+    const saved = await live(context).list();
+    const before = saved.connections.find((each) => each.id === id);
+    checkKind(id, { before, unreadable: saved.unreadable.includes(id), changes });
+    const form = { ...asked, changes, help, try: trial };
+    if (before === undefined) {
+      return { result: { ...form, key: { set: false } } };
+    }
+    return {
+      result: sameDetails(before, asked)
+        ? { ...form, key: { set: true, setBy: before.savedBy, setAt: before.savedAt } }
+        : { ...form, key: { set: false }, replaces: before.url },
+    };
+  },
+});
+
 const connectionSave = defineCommand({
   name: "connection.save",
   description:
@@ -108,12 +176,7 @@ const connectionSave = defineCommand({
     {
       connection: ConnectionId,
       ...ConnectionFields,
-      changes: Type.Optional(
-        Type.Boolean({
-          description:
-            "Set it for a key that makes changes. Only developers, admins, and the people and groups an admin names with connection.share can then run the functions that use it.",
-        }),
-      ),
+      changes: ConnectionChanges,
       key: Type.String({ pattern: "^[\\x21-\\x7e]+$", minLength: 8, maxLength: 8000 }),
       replace: Type.Optional(
         Type.Boolean({ description: "Set it to change a connection that is already saved." }),
@@ -125,15 +188,9 @@ const connectionSave = defineCommand({
   effects: "write",
   ...SAVERS,
   ...IN_PERSON,
-  run: async (
-    { connection: id, title, url, header = BEARER, reads = [], changes = false, key, replace },
-    context,
-  ) => {
+  run: async ({ connection: id, changes = false, key, replace, ...given }, context) => {
     const connections = savedInPerson(context);
-    const problem = savedProblem({ url, header });
-    if (problem !== undefined) {
-      throw new CommandError("invalid_input", problem);
-    }
+    const details = detailsOf(given);
     const saved = await connections.list();
     const taken = [...saved.connections.map((each) => each.id), ...saved.unreadable].includes(id);
     if (taken && replace !== true) {
@@ -148,7 +205,7 @@ const connectionSave = defineCommand({
       ? { changes, ...(before?.users === undefined ? {} : { users: before.users }) }
       : {};
     const by = { savedBy: context.person.email, savedAt: context.now().toISOString() };
-    await connections.save({ id, title, url, header, reads, ...kind, ...by }, key);
+    await connections.save({ id, ...details, ...kind, ...by }, key);
     return { result: { connection: id } };
   },
 });
@@ -294,6 +351,7 @@ const connectionChanges = defineCommand({
 
 export const connectionCommands = [
   connectionList,
+  connectionKeyForm,
   connectionSave,
   connectionRemove,
   connectionShare,

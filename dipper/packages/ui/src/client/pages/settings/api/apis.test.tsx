@@ -54,6 +54,7 @@ it("adds an API with a name of its own and the usual header", async () => {
   await type("Address", "https://api.klaviyo.example/v1 ");
   await type("Key", KEY);
   await type(/a POST only reads/u, "reports/search, /graphql");
+  await type(/^Other headers/u, "revision: 2026-10-15\n\nX-Region: eu:1 ");
   // Shown before it is saved, so people know where the key goes and what a function calls it.
   expect(screen.getByText(/only to api\.klaviyo\.example\./u)).toBeTruthy();
   expect(screen.getByText("A function calls it klaviyo-2.")).toBeTruthy();
@@ -65,6 +66,7 @@ it("adds an API with a name of its own and the usual header", async () => {
       title: "Klaviyo",
       url: "https://api.klaviyo.example/v1",
       header: "Authorization: Bearer {key}",
+      headers: { revision: "2026-10-15", "X-Region": "eu:1" },
       reads: ["/reports/search", "/graphql"],
       changes: false,
       key: KEY,

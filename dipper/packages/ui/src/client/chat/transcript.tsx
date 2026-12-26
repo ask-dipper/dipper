@@ -9,7 +9,7 @@ import type { ChatApi } from "./chat-api.ts";
 import { settingDisabled, type ChatController } from "./chat-controller.ts";
 import { CubePreviewCard } from "./cube-preview.tsx";
 import { CustomPreviewCard } from "./custom-preview.tsx";
-import { KeyFormCard } from "./key-form.tsx";
+import { ConnectionFormCard, KeyFormCard } from "./key-form.tsx";
 import { PlanCard } from "./plan.tsx";
 import { MetricPreviewCard } from "./metric-preview.tsx";
 import { SegmentPreviewCard } from "./segment-preview.tsx";
@@ -39,7 +39,10 @@ const { View: AnswerCard } = onDemand(
 const STOPPED =
   "The agent stopped after many steps without an answer. Ask again, or narrow the question.";
 
-export type TranscriptApi = Pick<ChatApi, "getRun" | "loadHistory" | "setSourceKey">;
+export type TranscriptApi = Pick<
+  ChatApi,
+  "getRun" | "loadHistory" | "setSourceKey" | "saveApi" | "tryApi"
+>;
 
 interface RowViewProps {
   readonly api: TranscriptApi;
@@ -51,6 +54,8 @@ interface RowViewProps {
   readonly onWithdraw: (requestId: string) => void;
   /** Reads the conversation again once the runs Dipper waits on have ended. */
   readonly onRunsEnded: () => void;
+  /** Sends a message as the person. */
+  readonly onSay: (text: string) => void;
 }
 
 /** A new metric's or a new segment's preview. Only a segment's says which rows it matched. */
@@ -62,17 +67,28 @@ function DraftPreviewCard({ preview }: { readonly preview: DraftPreview }): Reac
   );
 }
 
-/** A card a command's result drew: a draft's preview, a custom app preview, or a source's key form. */
-type CardRow = Extract<Row, { kind: "preview" | "cube" | "customPreview" | "keyForm" | "plan" }>;
+/** A card a command's result drew: a draft's preview, a custom app preview, or a key form. */
+type CardRow = Extract<
+  Row,
+  { kind: "preview" | "cube" | "customPreview" | "keyForm" | "connectionForm" | "plan" }
+>;
 
 const isCard = (row: Row): row is CardRow =>
   row.kind === "preview" ||
   row.kind === "cube" ||
   row.kind === "customPreview" ||
   row.kind === "keyForm" ||
+  row.kind === "connectionForm" ||
   row.kind === "plan";
 
-function CardView({ row, api }: { readonly row: CardRow; readonly api: TranscriptApi }): ReactNode {
+interface CardViewProps {
+  readonly row: CardRow;
+  readonly api: TranscriptApi;
+  /** Sends a message as the person, such as that they saved a key. */
+  readonly onSay: (text: string) => void;
+}
+
+function CardView({ row, api, onSay }: CardViewProps): ReactNode {
   switch (row.kind) {
     case "preview":
       return <DraftPreviewCard preview={row.preview} />;
@@ -81,7 +97,9 @@ function CardView({ row, api }: { readonly row: CardRow; readonly api: Transcrip
     case "customPreview":
       return <CustomPreviewCard preview={row.preview} />;
     case "keyForm":
-      return <KeyFormCard form={row.form} setKey={api.setSourceKey} />;
+      return <KeyFormCard form={row.form} setKey={api.setSourceKey} onSay={onSay} />;
+    case "connectionForm":
+      return <ConnectionFormCard form={row.form} api={api} onSay={onSay} />;
     case "plan":
       return <PlanCard plan={row.plan} getRun={api.getRun} />;
   }
@@ -139,9 +157,10 @@ function LineView({
   }
 }
 
-function RowView({ row, api, newest, place, onWithdraw, onRunsEnded }: RowViewProps): ReactNode {
+function RowView(props: RowViewProps): ReactNode {
+  const { row, api, newest, place, onWithdraw, onRunsEnded, onSay } = props;
   if (isCard(row)) {
-    return <CardView row={row} api={api} />;
+    return <CardView row={row} api={api} onSay={onSay} />;
   }
   if (isLine(row)) {
     return <LineView row={row} api={api} onRunsEnded={onRunsEnded} />;
@@ -207,7 +226,7 @@ function liveReply(row: Row, view: ChatController["view"]): boolean {
   );
 }
 
-interface EntryRenderProps extends RowViewProps {
+interface EntryRenderProps extends Omit<RowViewProps, "onSay"> {
   readonly animate: boolean;
   readonly send: ChatController["send"];
   readonly revealOnHover: boolean;
@@ -229,7 +248,10 @@ const EntryRow = memo(function EntryRow({
   const { row, newest } = props;
   // Decide on mount only: don't replay history, or restart with each streamed word.
   const [arriving] = useState(animate);
-  const content = <RowView {...props} />;
+  const say = (text: string): void => {
+    send({ text });
+  };
+  const content = <RowView {...props} onSay={say} />;
   return (
     <>
       {arriving ? <div className="min-w-0 motion-safe:animate-row-in">{content}</div> : content}
@@ -241,14 +263,7 @@ const EntryRow = memo(function EntryRow({
           revealOnHover={revealOnHover}
         />
       )}
-      {steps.length === 0 ? null : (
-        <NextSteps
-          steps={steps}
-          onSend={(text) => {
-            send({ text });
-          }}
-        />
-      )}
+      {steps.length === 0 ? null : <NextSteps steps={steps} onSend={say} />}
     </>
   );
 });

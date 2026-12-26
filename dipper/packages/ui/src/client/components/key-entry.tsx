@@ -223,35 +223,25 @@ function useFocusAgain(problem: string | undefined): RefObject<HTMLFormElement |
   return form;
 }
 
-/** The form itself: its fields, where the key goes, and Save. Calls `saved` once it is set. */
-export function KeyEntry({
-  form,
-  setKey,
-  saved,
-  onCancel,
-}: {
-  readonly form: KeyForm;
-  readonly setKey: SetKey;
-  readonly saved: (key: KeyStatus) => void;
+interface KeyFieldsProps {
+  readonly fields: readonly KeyEntryField[];
+  /** Where the key goes and what it can do, given what is entered so far. */
+  readonly note: (values: Readonly<Record<string, string>>) => ReactNode;
+  readonly save: (values: Readonly<Record<string, string>>) => Promise<void>;
   /** Leaves the form with nothing saved. With it, the first field takes the focus. */
-  readonly onCancel?: () => void;
-}): ReactNode {
+  readonly onCancel?: (() => void) | undefined;
+}
+
+/** The fields of any key, a note on where it goes, and Save. */
+export function KeyFields({ fields, note, save, onCancel }: KeyFieldsProps): ReactNode {
   const { values, entries, change, blocked } = useKeyValues();
   const { busy, problem: error, run } = useAction({ message: keyProblem });
   const entry = useFocusAgain(error);
-  const confirmed = { file: form.file, hosts: displayedHosts(form, values) };
   const submit = (event: SyntheticEvent): void => {
     event.preventDefault();
-    if (blocked) {
-      return;
+    if (!blocked) {
+      run(async () => save(values));
     }
-    run(async () => {
-      const set =
-        form.connection === undefined
-          ? await setKey(form.source, values, confirmed)
-          : await setKey(form.source, values, confirmed, form.connection);
-      saved(set.key);
-    });
   };
   return (
     <form
@@ -261,7 +251,7 @@ export function KeyEntry({
       onKeyDown={onEscape(busy ? undefined : onCancel)}
     >
       <fieldset disabled={busy} className="flex min-w-0 flex-col gap-3">
-        {form.fields.map((field, index) => (
+        {fields.map((field, index) => (
           <FieldInput
             key={field.name}
             field={field}
@@ -274,11 +264,37 @@ export function KeyEntry({
         ))}
       </fieldset>
       <p className="rounded-chip bg-sunken px-3 py-2 text-caption text-pretty wrap-anywhere">
-        It goes only to {confirmed.hosts.join(", ")}. Dipper encrypts the key and keeps it out of
-        chat.
+        {note(values)}
       </p>
       <Problem text={error} className="text-label text-destructive" />
       <SaveKey busy={busy} blocked={blocked} onCancel={onCancel} />
     </form>
+  );
+}
+
+interface KeyEntryProps extends Pick<KeyFieldsProps, "onCancel"> {
+  readonly form: KeyForm;
+  readonly setKey: SetKey;
+  readonly saved: (key: KeyStatus) => void;
+}
+
+/** A source's key form. Calls `saved` once the key is set. */
+export function KeyEntry({ form, setKey, saved, onCancel }: KeyEntryProps): ReactNode {
+  return (
+    <KeyFields
+      fields={form.fields}
+      note={(values) =>
+        `It goes only to ${displayedHosts(form, values).join(", ")}. Dipper encrypts the key and keeps it out of chat.`
+      }
+      save={async (values) => {
+        const confirmed = { file: form.file, hosts: displayedHosts(form, values) };
+        const set =
+          form.connection === undefined
+            ? await setKey(form.source, values, confirmed)
+            : await setKey(form.source, values, confirmed, form.connection);
+        saved(set.key);
+      }}
+      onCancel={onCancel}
+    />
   );
 }
