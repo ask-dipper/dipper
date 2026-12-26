@@ -1,0 +1,1 @@
+- Requests started while the page loads now stop when canceled or when they time out. A timeout partway through a reply is reported as a timeout. Upgrade step: none.

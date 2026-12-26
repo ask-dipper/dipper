@@ -73,7 +73,7 @@ import { Compile } from "typebox/schema";
 import { Value } from "typebox/value";
 import { aiCommands } from "./ai-api.ts";
 import { takeEarlyRead } from "./browser/early-reads.ts";
-import { ApiError, parsed, UNREADABLE } from "./response.ts";
+import { ApiError, parsed, readJson, requestError, successful, UNREADABLE } from "./response.ts";
 import { inboxCommands } from "./inbox-api.ts";
 import { stackCommands, type AlertStartCommands } from "./stack-api.ts";
 import { reportSignedOut } from "./states/sign-in-ended.ts";
@@ -92,61 +92,55 @@ export { ApiError, parsed } from "./response.ts";
 /** Better Auth's own routes, where a 401 doesn't mean a sign-in ended. */
 const AUTH_PATH = "/api/auth/";
 
-async function readJson(response: Response): Promise<unknown> {
-  return response.json().catch((cause: unknown) => {
-    throw new ApiError(UNREADABLE, { cause });
-  });
+async function getJson(path: string, init: RequestInit = {}): Promise<unknown> {
+  return fetchAndRead(path, init, readJson);
 }
 
-async function getJson(path: string, init?: RequestInit): Promise<unknown> {
-  return readJson(await fetchOrFail(path, init, TIMEOUT_MS));
+interface ReplyOptions {
+  readonly timeoutMs?: number;
+  /** A refusal can still be a command's JSON envelope with the reason inside. */
+  readonly envelopes?: boolean;
 }
 
-/** The reply, which index.html may have asked for already. */
-const replyTo = async (path: string, init: RequestInit): Promise<Response> =>
-  takeEarlyRead(path, init.body) ?? fetch(path, init);
-
-/**
- * A reply with a good status, or with `envelopes`, any reply in JSON. Throws an ApiError when there
- * is none in time.
- */
-async function fetchOrFail(
+/** Keep the deadline and cancellation active until the response body has been read. */
+async function fetchAndRead<T>(
   path: string,
-  init: RequestInit | undefined,
-  timeoutMs: number,
-  envelopes = false,
-): Promise<Response> {
+  init: RequestInit,
+  read: (response: Response) => Promise<T> | T,
+  { timeoutMs = TIMEOUT_MS, envelopes = false }: ReplyOptions = {},
+): Promise<T> {
   const deadline = AbortSignal.timeout(timeoutMs);
-  const caller = init?.signal ?? undefined;
-  const signal = caller === undefined ? deadline : AbortSignal.any([caller, deadline]);
-  const response = await replyTo(path, { ...init, signal }).catch((error: unknown) => {
+  const caller = init.signal;
+  const signal = caller ? AbortSignal.any([caller, deadline]) : deadline;
+  if (signal.aborted) {
+    throw requestError(signal.reason, signal, deadline, timeoutMs);
+  }
+  const early = takeEarlyRead(path, init.body);
+  const cancel = () => {
+    early?.controller.abort(signal.reason);
+  };
+  if (early) {
+    signal.addEventListener("abort", cancel);
+  }
+  try {
+    const response = await (early?.answer ?? fetch(path, { ...init, signal }));
+    signal.throwIfAborted();
+    await checkStatus(response, path, envelopes);
+    return await read(response);
+  } catch (error) {
     throw requestError(error, signal, deadline, timeoutMs);
-  });
+  } finally {
+    signal.removeEventListener("abort", cancel);
+  }
+}
+
+async function checkStatus(response: Response, path: string, envelopes: boolean): Promise<void> {
   if (response.status === 401 && !path.startsWith(AUTH_PATH)) {
     throw await signedOut(response);
   }
   if (!response.ok && !(envelopes && isJson(response))) {
     throw new ApiError(`Dipper's server failed (${String(response.status)}).`);
   }
-  return response;
-}
-
-function requestError(
-  cause: unknown,
-  signal: AbortSignal,
-  deadline: AbortSignal,
-  timeoutMs: number,
-): ApiError {
-  if (!signal.aborted) {
-    return new ApiError("Can't reach Dipper's server.", { cause });
-  }
-  const timedOut = deadline.aborted && signal.reason === deadline.reason;
-  return new ApiError(
-    timedOut
-      ? `Dipper didn't answer within ${String(timeoutMs / 1000)} seconds.`
-      : "The request was canceled.",
-    { cause },
-  );
 }
 
 const isJson = (response: Response): boolean =>
@@ -164,13 +158,16 @@ export async function callRoute(
   signal?: AbortSignal,
 ): Promise<unknown> {
   const init = { method, signal: signal ?? null, ...jsonBody(body) };
-  return successful(await readJson(await fetchOrFail(path, init, TIMEOUT_MS, true))).result;
+  return successful(await fetchAndRead(path, init, readJson, { envelopes: true })).result;
 }
 
 /** A PDF or PNG that the server draws in a browser. */
 export async function renderedFile(path: string, init: RequestInit): Promise<ExportedFile> {
-  const response = await fetchOrFail(path, init, FILE_TIMEOUT_MS, true);
-  return parsed(ExportedFile, successful(await readJson(response)).result);
+  const body = await fetchAndRead(path, init, readJson, {
+    timeoutMs: FILE_TIMEOUT_MS,
+    envelopes: true,
+  });
+  return parsed(ExportedFile, successful(body).result);
 }
 
 const jsonBody = (body: object | undefined): RequestInit =>
@@ -196,7 +193,9 @@ export function watchRoute(path: string, watcher: RouteWatcher): () => void {
     const closed = source.readyState === EventSource.CLOSED;
     if (closed) {
       // EventSource hides HTTP status. Check only sign-in, without opening a second stream.
-      void fetchOrFail(path, { method: "HEAD", signal: probe.signal }, 5000).catch(() => undefined);
+      void fetchAndRead(path, { method: "HEAD", signal: probe.signal }, () => undefined, {
+        timeoutMs: 5000,
+      }).catch(() => undefined);
     }
     watcher.onDrop(closed);
   };
@@ -215,15 +214,6 @@ async function signedOut(response: Response): Promise<ApiError> {
   const body: unknown = await response.json().catch(() => undefined);
   const error = Value.Check(Envelope, body) && !body.ok ? body.error : undefined;
   return new ApiError(error?.message ?? "Sign in first.", { code: error?.code ?? "forbidden" });
-}
-
-/** A successful command envelope, or an ApiError with the command's message. */
-function successful(body: unknown): Extract<Static<typeof Envelope>, { ok: true }> {
-  const envelope = parsed(Envelope, body);
-  if (!envelope.ok) {
-    throw new ApiError(envelope.error.message, { code: envelope.error.code });
-  }
-  return envelope;
 }
 
 /**
@@ -247,7 +237,7 @@ async function post(
   timeoutMs = TIMEOUT_MS,
 ): Promise<unknown> {
   const init = { method: "POST", signal: signal ?? null, ...jsonBody(input) };
-  return readJson(await fetchOrFail(`/api/commands/${name}`, init, timeoutMs, true));
+  return fetchAndRead(`/api/commands/${name}`, init, readJson, { timeoutMs, envelopes: true });
 }
 
 /** `draft: true` for a read of the app's draft, and nothing for the published app. */
@@ -336,21 +326,24 @@ async function runHomeMetric(metric: string): Promise<HomeMetricAnswer> {
  * before the first line comes as the command's envelope. One after it cuts the connection.
  */
 async function downloadCsv(app: string, dataset: string, inputs: Inputs): Promise<DatasetCsv> {
-  const response = await fetchOrFail(
+  return fetchAndRead(
     "/api/downloads/dataset",
     { method: "POST", ...jsonBody({ app, dataset, inputs }) },
-    DOWNLOAD_TIMEOUT_MS,
-    true,
+    async (response) => readCsv(response, `${app}-${dataset}.csv`),
+    { timeoutMs: DOWNLOAD_TIMEOUT_MS, envelopes: true },
   );
+}
+
+async function readCsv(response: Response, fallback: string): Promise<DatasetCsv> {
   if (response.headers.get("content-type")?.startsWith("text/csv") !== true) {
     successful(await readJson(response));
-    throw new ApiError("Dipper's server sent a reply the page can't read.");
+    throw new ApiError(UNREADABLE);
   }
   const csv = await response.blob().catch((error: unknown) => {
     throw new ApiError("The download stopped before it finished. Try again.", { cause: error });
   });
   const filename = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "");
-  return { filename: filename?.[1] ?? `${app}-${dataset}.csv`, csv };
+  return { filename: filename?.[1] ?? fallback, csv };
 }
 
 export type Inputs = Readonly<Record<string, unknown>>;
