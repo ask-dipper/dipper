@@ -1,0 +1,1 @@
+- Chat now offers next steps such as “Alert me” only when the latest reply showed a chart, table or number. Upgrade step: none.

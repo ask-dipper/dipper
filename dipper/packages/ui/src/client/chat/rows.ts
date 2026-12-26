@@ -250,6 +250,10 @@ const isSaid = (row: Row): boolean => row.kind === "person" && row.waiting === u
 const startsReply = (row: Row): boolean =>
   isSaid(row) || row.kind === "answers" || row.kind === "dipper" || row.kind === "divider";
 
+/** A queued message starts a new reply only once the agent reads it. */
+export const newestReplyStart = (rows: readonly Row[]): number =>
+  rows.findLastIndex(startsReply) + 1;
+
 function dipperRow(item: Extract<HistoryItem, { readonly type: "dipper" }>): Row {
   const source =
     item.inbox !== undefined
@@ -491,7 +495,7 @@ function beforeRequest(plan: Plan, running: boolean): Plan {
 
 /** Leave past replies alone. Only show a current wait once the person can respond. */
 function withActionableWait(rows: Row[], view: ChatView): Row[] {
-  const start = rows.findLastIndex(startsReply) + 1;
+  const start = newestReplyStart(rows);
   const reply = rows.slice(start);
   const hasRequest =
     view.questions.length > 0 ||
@@ -636,14 +640,13 @@ export function ratedRows(rows: readonly Row[], running: boolean): Map<number, n
 
 /**
  * The answers of the newest reply, which the agent's pointing names (point.tsx): each is the row's
- * place in `rows`, with the answer's place among the reply's answers, from 0. A reply starts after
- * the person's last message or answers.
+ * place in `rows`, with the answer's place among the reply's answers, from 0.
  */
 export function replyPlaces(rows: readonly Row[]): Map<number, number> {
-  const start = rows.findLastIndex(startsReply);
+  const start = newestReplyStart(rows);
   const places = new Map<number, number>();
   rows.forEach((row, index) => {
-    if (index > start && row.kind === "answer") {
+    if (index >= start && row.kind === "answer") {
       places.set(index, places.size);
     }
   });
