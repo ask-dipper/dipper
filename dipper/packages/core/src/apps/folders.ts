@@ -6,11 +6,11 @@ import { CommandError } from "../errors.ts";
 import { applyRepoChanges, type FileChange } from "../repo/change.ts";
 import { repoText } from "../repo/files.ts";
 import { withWriteLock } from "../repo/lock.ts";
-import { rewriteAppDrafts, withDrafts } from "./drafts/draft.ts";
+import { rewriteAppDrafts } from "./drafts/draft.ts";
+import { listWithDrafts } from "./drafts/summary.ts";
 import type { DraftBody } from "./drafts/schema.ts";
 import { editYaml } from "./edit.ts";
 import { appFile, listAppIds } from "./files.ts";
-import { listSummaries } from "./summary.ts";
 
 /** Whether two names are one folder: they are in any case. */
 const same = (a: unknown, b: string): boolean =>
@@ -60,7 +60,7 @@ export async function renameFolder(context: Context, from: string, to: string): 
   if (from === to) {
     throw new CommandError("invalid_input", `The folder is already called ${to}.`);
   }
-  const seen = await withDrafts(context, await listSummaries(context, false), false);
+  const seen = await listWithDrafts(context, false);
   const inside = seen.filter(({ folder }) => same(folder, from));
   if (inside.length === 0) {
     throw new CommandError(

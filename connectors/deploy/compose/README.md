@@ -231,9 +231,8 @@ Starting just the ingestion service through Compose also starts transformations.
 During startup, health checks probe every second except CI's Dagster
 code-location and daemon probes, which run every ten seconds. Those expensive
 Python probes compete with startup for CPU; CI accepts a longer readiness wait
-rather than repeating them every second. The checks, timeouts, retries and grace
-periods stay the same. All probes return to their steady-state intervals after
-startup. Docker Engine 25 or newer is required for `start_interval`. Serialized
+rather than repeating them every second. All probes return to their steady-state intervals after
+startup, 30 or 60 seconds, because each one starts a process. Docker Engine 25 or newer is required for `start_interval`. Serialized
 pipeline writes are unchanged.
 Local commands build by default.
 Only use `--no-build` after building the current checkout; local tags do not prove

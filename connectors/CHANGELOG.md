@@ -22,6 +22,25 @@ first whether an upgrade needs any step.
   Models keep their meaning, but for two rare expressions: `2 * 3!` is now 12, and
   `x'41'` is now a blob. No upgrade step, unless a model uses one of those.
 
+- Fix: a date in a client's own pipe, such as `initial_value: 2026-01-01` or a
+  request's `since: 2026-01-01T00:00:00Z`, reaches the API and the cursor as the
+  file writes it. An unquoted one was sent in another format, which an API could
+  refuse, or was refused as a cursor's start. No upgrade step.
+
+- Fix: a client's own pipe now waits up to 75 seconds when an API refuses more
+  requests, as the Squarespace source does. A large first load stopped after 15
+  seconds at an API whose limit is counted by the minute. No upgrade step.
+
+- Fix: Squarespace loads now read every contact and product. Contacts stopped
+  after the first 1,000. Products changed together in a bulk edit could load twice
+  while others were left out, which failed the uniqueness tests. A load now
+  fails if it can't find every product. The next refresh replaces both tables,
+  and the history of orders and transactions doesn't need loading again. No
+  upgrade step.
+
+- Dagster's Postgres and webserver are checked every 30 seconds once they run,
+  not every 5 and 10, so a quiet stack uses less CPU. No upgrade step.
+
 - Fix: Shopify loads now fail if a page omits the requested record or returns
   a different one. This prevents a partial read from replacing a snapshot or
   attaching discount codes to the wrong discount. Discount loads also reject

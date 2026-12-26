@@ -7,7 +7,9 @@ import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { beforeEach, describe, expect, it } from "bun:test";
+import { restoreCustomVersion } from "../apps/custom/draft.ts";
 import { memoryCustomState } from "../apps/custom/state-store.ts";
+import { CustomPackageView } from "../apps/custom/schema.ts";
 import { runCommand } from "../registry.ts";
 import { commitFiles, git } from "../repo/git.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
@@ -99,22 +101,37 @@ async function createAndPublishCrm(): Promise<void> {
   expect(published.ok).toBe(true);
 }
 
+async function draftFiles(app: string): Promise<CustomPackageView["files"]> {
+  const read = await repo.run("omar@acme.com", "app.custom.get", { app, draft: true });
+  if (!read.ok) {
+    throw new Error(read.error.message);
+  }
+  return Value.Parse(CustomPackageView, read.result).files;
+}
+
 describe("app.custom.create, edit, get, and check", () => {
   it("keeps JSX punctuation in a starter title, uses @dipper/app-sdk, and passes app.custom.check", async () => {
     const title = 'Sales < 30 days {region} "East"';
     const app = "title-lab";
     await repo.run("omar@acme.com", "app.custom.create", { app, title });
-    const pkg = await repo.run("omar@acme.com", "app.custom.get", { app, draft: true });
-    const Starter = Type.Object({
-      result: Type.Object({ files: Type.Object({ "src/App.tsx": Type.String() }) }),
-    });
-    const source = Value.Parse(Starter, pkg).result.files["src/App.tsx"];
+    const source = (await draftFiles(app))["src/App.tsx"];
     expect(source).toContain(`{${JSON.stringify(title)}}`);
     expect(source).toContain('from "@dipper/app-sdk"');
     expect(source).toContain("dipper.user.current()");
     expect(await repo.run("omar@acme.com", "app.custom.check", { app, draft: true })).toMatchObject(
       { ok: true, result: { ok: true, problems: [] } },
     );
+  });
+
+  it("keeps the supplied files for a plain JavaScript entry without adding a starter", async () => {
+    const app = "revenue";
+    const entry = "src/main.js";
+    const files = { [entry]: "export default function App() { return null; }" };
+    const owner = "omar@acme.com";
+    expect(
+      (await repo.run(owner, "app.custom.create", { app, title: "Revenue", entry, files })).ok,
+    ).toBe(true);
+    expect(await draftFiles(app)).toEqual(files);
   });
 
   it("finds @dipper/app-sdk and dipper.query in docs.search and reads custom-app-sdk", async () => {
@@ -398,6 +415,67 @@ describe("custom app publish, migrations, lock, history, and data-preserving res
     expect(destructivePublish).toMatchObject({ ok: false, error: { code: "invalid_input" } });
     expect(destructivePublish).toHaveProperty("error.message", expect.stringContaining("notes"));
   });
+
+  it("preserves a lock and a new column published while a restore reads history", async () => {
+    await createAndPublishCrm();
+    const app = "retention-crm";
+    const manifest = `apps/${app}/app.yaml`;
+    const table = `apps/${app}/tables/notes.yaml`;
+    const commit = (await git(repo.repoDir, ["rev-parse", "HEAD"])).trim();
+    const text = await readFile(join(repo.repoDir, manifest), "utf8");
+    let reads = 0;
+    const drafts = {
+      ...repo.drafts,
+      get: async (id: string) => {
+        // The first open checks who can restore. The next reads again under the write lock.
+        reads += 1;
+        if (reads === 2) {
+          await writeFile(join(repo.repoDir, manifest), `${text}\nlocked: true\n`);
+          await writeFile(join(repo.repoDir, table), NOTES_V2);
+          await commitFiles(repo.repoDir, [manifest, table], {
+            author: "omar@acme.com",
+            message: "Lock the app and add a column",
+          });
+        }
+        return repo.drafts.get(id);
+      },
+    };
+    const context = { ...repo.as("omar@acme.com"), drafts };
+    const restored = await restoreCustomVersion(context, app, commit, false);
+    expect(restored).toMatchObject({ app: { locked: true }, problems: [] });
+    const result = await repo.run("omar@acme.com", "app.publish", {
+      app,
+      version: restored.version,
+    });
+    expect(result.ok).toBe(true);
+    expect(await readFile(join(repo.repoDir, table), "utf8")).toContain("stage");
+  });
+
+  it.each(["published", "earlier"])(
+    "refuses a restore if the %s table definition cannot be read",
+    async (which) => {
+      await createAndPublishCrm();
+      const app = "retention-crm";
+      const owner = "omar@acme.com";
+      const table = `apps/${app}/tables/notes.yaml`;
+      const writeTable = async (text: string) => {
+        await writeFile(join(repo.repoDir, table), text);
+        await commitFiles(repo.repoDir, [table], { author: owner, message: "Update notes" });
+      };
+      if (which === "earlier") {
+        await writeTable("name: notes\ncolumns: [\n");
+      }
+      const commit = (await git(repo.repoDir, ["rev-parse", "HEAD"])).trim();
+      await writeTable(which === "earlier" ? NOTES_V2 : "name: notes\ncolumns: [\n");
+      const restored = await repo.run(owner, "app.restore_version", { app, commit });
+      expect(restored).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+      expect(restored).toHaveProperty(
+        "error.message",
+        expect.stringContaining("tables/notes.yaml"),
+      );
+      expect((await repo.drafts.get(app)).draft).toBeUndefined();
+    },
+  );
 
   it("publishes additive v2 and restores v1 code while preserving v2 tables and columns", async () => {
     await createAndPublishCrm();

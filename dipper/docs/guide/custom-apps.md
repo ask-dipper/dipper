@@ -80,6 +80,11 @@ Review then shows when they ran and what failed:
 
 Any change to the draft after a run needs another run.
 
+When you choose **Publish**, Dipper’s web server also compiles the exact code
+in the draft. If that fails, the draft stays open for fixes and the published
+app stays as it was. If someone edits the draft during that check, review
+the new version before publishing again.
+
 ## Edit a published custom app and restore safely
 
 Once published, open the app and choose **Ask** in the top bar to iterate
@@ -88,8 +93,12 @@ the app’s shared draft; viewers keep seeing the published version until someon
 publishes.
 
 Restoring an older version from **History…** puts the older code into a draft
-for review while **keeping all stored team records and additive table schemas
-intact**. Code rollback never wipes operational data.
+for review. It keeps your team’s records, any tables and columns added since
+that version, and the app’s current sharing and lock settings.
+
+If Dipper can’t read a table definition in either version, it names the file
+and leaves the draft unchanged. Ask a developer to check that definition
+before trying again.
 
 ## Data, privacy, and approvals
 

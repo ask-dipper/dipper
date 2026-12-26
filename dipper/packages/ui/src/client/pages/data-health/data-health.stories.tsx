@@ -92,6 +92,18 @@ export const ManageSchedules: Story = {
   },
 };
 
+/** A new cadence shows on its row at once, while Dagster still checks it. */
+export const CheckingSchedule: Story = {
+  args: { runsLoads: true, api: sampleApi({ applySchedules: never }) },
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const often = { name: /^How often Shopify orders Keep up to date runs/u };
+    await userEvent.click(await body.findByRole("button", often));
+    await userEvent.click(await body.findByRole("radio", { name: "Daily" }));
+    await userEvent.click(await body.findByRole("button", { name: "Run daily" }));
+  },
+};
+
 /** A pipe's draft as a developer sees it, given its latest check. */
 const pipeDraft = (check = KLAVIYO_CHECK) => ({
   runsLoads: true,
@@ -231,6 +243,29 @@ export const ExtendHistory: Story = {
     await openOrders(context);
     const body = within(context.canvasElement.ownerDocument.body);
     await userEvent.click(await body.findByRole("button", { name: "Extend history…" }));
+  },
+};
+
+/** An earlier start date shows at once, while Dagster still checks it. */
+export const CheckingStartDate: Story = {
+  args: {
+    api: {
+      ...withHistory("gaps"),
+      loadHistory: async (load) => {
+        const history = await sampleHistory("gaps").loadHistory(load);
+        return { ...history, canExtend: true };
+      },
+      extendHistory: never,
+    },
+    runsLoads: true,
+  },
+  play: async (context) => {
+    await openOrders(context);
+    const body = within(context.canvasElement.ownerDocument.body);
+    await userEvent.click(await body.findByRole("button", { name: "Extend history…" }));
+    await userEvent.click(await body.findByRole("button", { name: "Earlier start date" }));
+    await userEvent.click(await body.findByRole("button", { name: /December 1st, 2022/u }));
+    await userEvent.click(await body.findByRole("button", { name: "Save start date" }));
   },
 };
 

@@ -1,16 +1,21 @@
 // What a developer changes from the Data health page: each change locks its buttons while it runs,
 // says why it failed, and asks once more where it stops something.
 import { expect, it } from "bun:test";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { HistoryLoad, LoadRun, OneRun } from "@dipper/core/browser";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type {
+  CalendarRequest,
+  HistoryLoad,
+  LoadRun,
+  OneRun,
+  SettingsChanged,
+} from "@dipper/core/browser";
 import { ACME_LOADS, HEALTH_NOW } from "../../../../stories/sample-health.ts";
+import { sampleHistory } from "../../../../stories/sample-history.ts";
 import { sampleApi } from "../../../../stories/sample.ts";
 import { ApiError } from "../../api.ts";
 import { DataHealthPage } from "./data-health.tsx";
 import { EmptyTable } from "./empty-table.tsx";
-import { FirstSchedule } from "./first-schedule.tsx";
 import { HistoryRunning } from "./history-run.tsx";
-import { useScheduleManager } from "./manage-schedules.tsx";
 import { RunDetails } from "./run-details.tsx";
 import { ScheduleForm } from "./schedule-form.tsx";
 
@@ -53,27 +58,37 @@ function command<A extends readonly unknown[], T = undefined>() {
   };
 }
 
-it("adds a first schedule, and stays open with the reason when it can't", async () => {
-  const add = command<[object]>();
+it("closes at once on a first schedule, and the row says how it went", async () => {
+  const add = command<[object], SettingsChanged>();
+  const [load] = ACME_LOADS.loads;
+  if (load === undefined) {
+    throw new Error("missing load");
+  }
   const target = { source: "klaviyo", connection: "main", cadences: ["hourly", "daily"] };
-  render(<FirstSchedule title="Klaviyo" target={target} add={add.call} />);
+  const bare = { ...load, name: "klaviyo_load", title: "Klaviyo", schedules: [] };
+  let loads = [{ ...bare, firstSchedule: target }];
+  const api = sampleApi({
+    listLoads: async () => Promise.resolve({ loads }),
+    addSchedule: add.call,
+  });
+  render(<DataHealthPage api={api} now={HEALTH_NOW} runsLoads />);
+  fireEvent.click(await screen.findByRole("button", { name: "Add schedule for Klaviyo" }));
+  click("Add daily schedule");
+  expect(screen.queryByText("Adding daily schedule…")).not.toBeNull();
+  expect(screen.queryByRole("button", { name: "Add daily schedule" })).toBeNull();
+  await add.fail("Dagster is down.");
+  expect(screen.queryByText("Dagster is down.")).not.toBeNull();
+
   click("Add schedule for Klaviyo");
   click("Add daily schedule");
-  expect(button("Adding…").disabled).toBe(true);
-  await add.fail("Dagster is down.");
-  expect(problem()).toBe("Dagster is down.");
-
-  click("Add daily schedule");
-  expect(problem()).toBeUndefined();
-  await add.answer(undefined);
+  expect(screen.queryByText("Dagster is down.")).toBeNull();
+  loads = [];
+  await add.answer({ changed: [], next: "Its schedule is off until someone switches it on." });
+  expect(screen.queryByText(/^Schedule added\. Its schedule is off/u)).not.toBeNull();
   expect(add.calls).toEqual([
     [{ source: "klaviyo", connection: "main", cadence: "daily" }],
     [{ source: "klaviyo", connection: "main", cadence: "daily" }],
   ]);
-  await waitFor(() => {
-    expect(screen.queryByRole("button", { name: "Add daily schedule" })).toBeNull();
-  });
-  expect(button("Add schedule for Klaviyo").disabled).toBe(false);
 });
 
 it("cancels a run after asking once more", async () => {
@@ -173,51 +188,42 @@ it("changes how often a load runs from its row, once the new cadence is confirme
   expect(applied).toMatchObject([{ changes: [{ cadence: "daily" }] }, "sample"]);
 });
 
-it("reviews schedule changes before applying them, and Back clears why one failed", async () => {
-  const loads = ACME_LOADS.loads.map((load) => ({
+/** Loads whose schedules Manage schedules can change. */
+const timedLoads = () =>
+  ACME_LOADS.loads.map((load) => ({
     ...load,
     schedules: load.schedules.map((row) => ({
       ...row,
       calendar: { cron: row.cron, zone: "America/New_York", value: {} },
     })),
   }));
+
+it("waits for Dagster on an undo, and Back clears why one failed", async () => {
   const plan = { version: "v1", changes: [] };
   const preview = command<[object], typeof plan>();
   const apply = command<[object, string], { changed: string[] }>();
-  const said: string[] = [];
-  const say = (text: string): void => {
-    said.push(text);
-  };
-  const changes = {
-    api: { previewSchedules: preview.call, applySchedules: apply.call },
-    started: () => {
-      say("started");
-    },
-  };
-  function Manager() {
-    const { button: opens, dialog } = useScheduleManager(loads, changes, say);
-    return (
-      <>
-        {opens}
-        {dialog}
-      </>
-    );
-  }
-  render(<Manager />);
+  const api = sampleApi({
+    listLoads: async () => Promise.resolve({ loads: timedLoads() }),
+    previewSchedules: preview.call,
+    applySchedules: apply.call,
+  });
+  render(<DataHealthPage api={api} now={HEALTH_NOW} runsLoads />);
+  await screen.findByRole("button", { name: "Manage schedules" });
   click("Manage schedules");
+  const dialog = () => within(screen.getByRole("dialog"));
   click("Undo last change");
   expect(screen.getByText("Checking schedules…")).toBeTruthy();
   await preview.fail("There is nothing to undo.");
-  expect(problem()).toBe("There is nothing to undo.");
+  expect(dialog().getByRole("alert").textContent).toBe("There is nothing to undo.");
 
   click("Undo last change");
   await preview.answer(plan);
   click("Apply changes");
   expect(screen.getByText("Verifying schedules…")).toBeTruthy();
   await apply.fail("The schedules changed.");
-  expect(problem()).toBe("The schedules changed.");
+  expect(dialog().getByRole("alert").textContent).toBe("The schedules changed.");
   click("Back");
-  expect(problem()).toBeUndefined();
+  expect(dialog().queryByRole("alert")).toBeNull();
 
   click("Undo last change");
   await preview.answer(plan);
@@ -227,8 +233,73 @@ it("reviews schedule changes before applying them, and Back clears why one faile
     [{ undo: "latest" }, "v1"],
     [{ undo: "latest" }, "v1"],
   ]);
-  expect(said).toEqual(["Schedule changes verified.", "started"]);
+  expect(screen.queryByText("Schedule changes verified.")).not.toBeNull();
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+/** Applies a reviewed edit of Shopify orders' refresh from Manage schedules. */
+async function applyEdit(choose: () => void) {
+  const change = {
+    load: "shopify_orders_dlt_load",
+    schedule: "shopify_orders_refresh_schedule",
+    title: "Shopify orders · Keep up to date",
+    on: true,
+    before: "Every hour",
+    after: "Every day at 07:00",
+    zone: "America/New_York",
+    next: [],
+    warnings: [],
+  };
+  const requests: CalendarRequest[] = [];
+  const apply = command<[object, string], { changed: string[] }>();
+  const api = sampleApi({
+    listLoads: async () => Promise.resolve({ loads: timedLoads() }),
+    previewSchedules: async (request) => {
+      requests.push(request);
+      return Promise.resolve({ version: "v1", changes: [change] });
+    },
+    applySchedules: apply.call,
+  });
+  render(<DataHealthPage api={api} now={HEALTH_NOW} runsLoads />);
+  await screen.findByRole("button", { name: "Manage schedules" });
+  click("Manage schedules");
+  fireEvent.click(screen.getByRole("checkbox", { name: /^Shopify orders · Keep up to date/u }));
+  choose();
+  fireEvent.click(await screen.findByRole("button", { name: "Apply changes" }));
+  return { apply, requests };
+}
+
+const often = (words: string) => ({
+  name: `How often Shopify orders Keep up to date runs: ${words}`,
+});
+
+it("closes on applied timing, shows it on its row, and says once why it was refused", async () => {
+  const { apply } = await applyEdit(() => {
+    click("Review changes");
+  });
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  expect(screen.getByRole("button", often("Every day at 07:00")).getAttribute("aria-busy")).toBe(
+    "true",
+  );
+  expect(button("Manage schedules").disabled).toBe(true);
+  await apply.fail("Dagster refused the batch.");
+  expect(screen.getAllByText("Dagster refused the batch.")).toHaveLength(1);
+  expect(screen.queryByRole("button", often("Every day at 07:00"))).toBeNull();
+  expect(button("Manage schedules").disabled).toBe(false);
+});
+
+it("stays open while Dagster checks a skipped start, which could still run", async () => {
+  const { apply, requests } = await applyEdit(() => {
+    click("Pause or skip");
+    click("Review changes");
+  });
+  expect(requests).toMatchObject([{ changes: [{ skipNext: true }] }]);
+  expect(screen.queryByText("Verifying schedules…")).not.toBeNull();
+  await apply.answer({ changed: [] });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByText("Schedule changes verified.")).not.toBeNull();
 });
 
 it("confirms an emptied table from its failed load, with the rows named before the delete", async () => {
@@ -363,4 +434,56 @@ it("blocks review while an audit has no enabled windows but permits an empty ref
   expect(button("Review changes").disabled).toBe(true);
   rerender(form(false));
   expect(button("Review changes").disabled).toBe(false);
+});
+
+/** Picks the day before the first one in Shopify orders' History dialog, and saves it. */
+async function extendOrders() {
+  const extend = command<[string, string]>();
+  const { loadHistory } = sampleHistory("gaps");
+  const api = sampleApi({
+    listLoads: async () => Promise.resolve(ACME_LOADS),
+    loadHistory: async (load) => ({ ...(await loadHistory(load)), canExtend: true }),
+    extendHistory: extend.call,
+  });
+  render(<DataHealthPage api={api} now={HEALTH_NOW} runsLoads />);
+  const openHistory = async () => {
+    fireEvent.click(await screen.findByRole("button", { name: "History of Shopify orders" }));
+    await screen.findByText(/^History starts/u);
+  };
+  await openHistory();
+  click("Extend history…");
+  click("Earlier start date");
+  fireEvent.click(await screen.findByRole("button", { name: /December 31st, 2022/u }));
+  click("Save start date");
+  await waitFor(() => {
+    expect(screen.queryByRole("button", { name: "Save start date" })).toBeNull();
+  });
+  return { extend, openHistory };
+}
+
+it("shows an earlier start date at once, and lets nothing start until Dagster has it", async () => {
+  const { extend } = await extendOrders();
+  expect(extend.calls).toEqual([["shopify_orders_dlt_load", "2022-12-31"]]);
+  expect(screen.queryByText("History starts Dec 31, 2022")).not.toBeNull();
+  expect(screen.queryByText(/Dagster is checking the new start date/u)).not.toBeNull();
+  const start = screen.getByRole<HTMLButtonElement>("button", { name: /^Load 39 days$/u });
+  expect(start.disabled).toBe(true);
+  await extend.answer(undefined);
+  await waitFor(() => {
+    expect(screen.queryByText(/Dagster is checking/u)).toBeNull();
+  });
+  expect(button("Extend history…").disabled).toBe(false);
+});
+
+it("puts the old start date back when Dagster refuses it, and says why on the closed card", async () => {
+  const { extend, openHistory } = await extendOrders();
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  await extend.fail("Dagster couldn’t verify it.");
+  expect(screen.queryByText("Shopify orders: Dagster couldn’t verify it.")).not.toBeNull();
+  await openHistory();
+  expect(screen.queryByText("History starts Jan 1, 2023")).not.toBeNull();
+  expect(screen.queryByText("Dagster couldn’t verify it.")).not.toBeNull();
 });

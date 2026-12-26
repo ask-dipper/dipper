@@ -1,0 +1,1 @@
+- A dbt model, seed or snapshot draft made from Claude or ChatGPT is saved even when the check of its rules takes over a minute. Before, the call timed out and the draft was lost. Upgrade step: none.

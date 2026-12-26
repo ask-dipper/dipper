@@ -37,32 +37,39 @@ export interface CheckedPlan {
   readonly problems: readonly string[];
 }
 
-/** Reads each run a step names, and gives the plan as the runs say it stands. */
+/** Read each run once per plan, then reconcile the steps in the order the agent wrote them. */
 export async function checkedPlan(
   written: WrittenPlan,
   look: (run: string) => Promise<RunLook>,
 ): Promise<CheckedPlan> {
+  const runs = new Set(written.steps.flatMap(({ run }) => run ?? []));
+  const readings = new Map(
+    await Promise.all(
+      Array.from(runs, async (run): Promise<[string, RunLook]> => [run, await look(run)]),
+    ),
+  );
   const notes: string[] = [];
   const problems: string[] = [];
-  const steps = await Promise.all(
-    written.steps.map(async ({ text, status, run }, index): Promise<PlanStep> => {
-      const found = run === undefined ? undefined : await look(run);
-      if (run === undefined || found === undefined) {
-        return { text, status, ...(run === undefined ? {} : { run }) };
-      }
-      const place = `Step ${String(index + 1)} ("${text}")`;
-      if (!found.found) {
-        problems.push(
-          `${place} names run ${run}, which Dagster doesn't have. Give the id load.start or a check returned, or leave run out.`,
-        );
-        return { text, status, run };
-      }
-      const now = statusFrom(found.status, status);
-      if (now !== status) {
-        notes.push(`${place} shows as ${now}, not ${status}: ${WHY[found.status]}.`);
-      }
-      return { text, status: now, run, ...(found.status === "queued" ? { queued: true } : {}) };
-    }),
-  );
+  const steps = written.steps.map(({ text, status, run }, index): PlanStep => {
+    if (run === undefined) {
+      return { text, status };
+    }
+    const found = readings.get(run);
+    if (found === undefined) {
+      return { text, status, run };
+    }
+    const place = `Step ${String(index + 1)} ("${text}")`;
+    if (!found.found) {
+      problems.push(
+        `${place} names run ${run}, which Dagster doesn't have. Give the id load.start or a check returned, or leave run out.`,
+      );
+      return { text, status, run };
+    }
+    const now = statusFrom(found.status, status);
+    if (now !== status) {
+      notes.push(`${place} shows as ${now}, not ${status}: ${WHY[found.status]}.`);
+    }
+    return { text, status: now, run, ...(found.status === "queued" ? { queued: true } : {}) };
+  });
   return { plan: { title: written.title, steps }, notes, problems };
 }

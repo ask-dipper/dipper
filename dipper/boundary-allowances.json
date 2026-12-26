@@ -2,6 +2,8 @@
   "packages/core/src/privacy/redact.test.ts": 1,
   "scripts/client-new.ts": 1,
   "scripts/client-toolkit.test.ts": 1,
+  "scripts/host-setup/layout.ts": 1,
+  "scripts/host-setup/setup.ts": 1,
   "scripts/release-push.test.ts": 1,
   "scripts/sync-acme-contract.test.ts": 1,
   "scripts/sync-acme-contract.ts": 2,

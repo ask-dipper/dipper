@@ -14,6 +14,7 @@ import {
   CubePreviewResult,
   type ChartResult,
   DraftPreview,
+  ConnectionKeyForm,
   KeyForm,
   QueryResult,
   queryPreview,
@@ -62,6 +63,12 @@ function cubePreviewOf(blocks: readonly string[]): { cubePreview?: CubePreviewRe
 function keyFormOf(blocks: readonly string[]): { keyForm?: KeyForm } {
   const found = resultIn(blocks, fits(KeyForm));
   return found === undefined ? {} : { keyForm: found.result };
+}
+
+/** An outside API's key form (concept/connections.md#saving-one), drawn the same way. */
+function connectionFormOf(blocks: readonly string[]): { connectionForm?: ConnectionKeyForm } {
+  const found = resultIn(blocks, fits(ConnectionKeyForm));
+  return found === undefined ? {} : { connectionForm: found.result };
 }
 
 function analysisOf(tool: string, blocks: readonly string[]): { analysis?: FunctionResult } {
@@ -209,6 +216,7 @@ const CARDS: Readonly<Partial<Record<ChatStep, Card>>> = {
   "draft.preview": (blocks) => ({ ...previewOf(blocks), ...cubePreviewOf(blocks) }),
   "app.custom.create": customPreviewOf,
   "app.custom.edit": customPreviewOf,
+  "connection.key.form": connectionFormOf,
   "source.key.form": keyFormOf,
 };
 const cards = new Map<string, Card>([

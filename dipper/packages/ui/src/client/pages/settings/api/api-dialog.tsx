@@ -6,6 +6,7 @@ import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Input } from "../../../../vendor/shadcn/input.tsx";
 import type { NewConnection } from "../../../ai-api.ts";
 import { ActionDialog } from "../../../components/action-dialog.tsx";
+import { TextArea } from "../../../components/text-area.tsx";
 import { idFrom } from "../mcp-server-form.tsx";
 import { hostOf } from "./names.ts";
 import { Field } from "./provider-dialog.tsx";
@@ -49,14 +50,29 @@ interface Draft {
   readonly title: string;
   readonly url: string;
   readonly header: string;
+  /** One on each line, as name: value. */
+  readonly headers: string;
   readonly reads: string;
   readonly does: Does;
 }
 
 const draftOf = (
-  { title = "", url = "", header = BEARER, reads = [], changes }: Partial<ConnectionView>,
+  {
+    title = "",
+    url = "",
+    header = BEARER,
+    headers = {},
+    reads = [],
+    changes,
+  }: Partial<ConnectionView>,
   does: Does = changes === true ? "changes" : "reads",
-): Draft => ({ title, url, header, reads: reads.join(", "), does });
+): Draft => ({
+  ...{ title, url, header, does },
+  headers: Object.entries(headers)
+    .map(([name, value]) => `${name}: ${value}`)
+    .join("\n"),
+  reads: reads.join(", "),
+});
 
 const isHttps = (url: string): boolean => URL.parse(url.trim())?.protocol === "https:";
 
@@ -66,13 +82,28 @@ const pathsIn = (text: string): string[] =>
     .filter((path) => path !== "")
     .map((path) => (path.startsWith("/") ? path : `/${path}`));
 
+/** The headers named, one on each line. A line with no colon is a name with no value, which is refused. */
+function headersIn(text: string): Pick<SavedApi, "headers"> {
+  const lines = text.split("\n").filter((line) => line.trim() !== "");
+  const headers = lines.map((line) => {
+    const [name = "", ...value] = line.split(":");
+    return [name.trim(), value.join(":").trim()] as const;
+  });
+  return headers.length === 0 ? {} : { headers: Object.fromEntries(headers) };
+}
+
 /** What to save, with the key as it is in its field. */
-function savedFrom(id: string, { title, url, header, reads, does }: Draft, key: string): SavedApi {
+function savedFrom(
+  id: string,
+  { title, url, header, headers, reads, does }: Draft,
+  key: string,
+): SavedApi {
   return {
     connection: id,
     title: title.trim(),
     url: url.trim(),
     header: header.trim() === "" ? BEARER : header.trim(),
+    ...headersIn(headers),
     reads: pathsIn(reads),
     changes: does === "changes",
     key: key.trim(),
@@ -161,6 +192,12 @@ function ApiFields({ id, draft, keyInput, set }: ApiFieldsProps): ReactNode {
           set({ header });
         }}
       />
+      <HeadersField
+        value={draft.headers}
+        onChange={(headers) => {
+          set({ headers });
+        }}
+      />
       <Field
         label="Paths where a POST only reads (optional)"
         value={draft.reads}
@@ -171,6 +208,38 @@ function ApiFields({ id, draft, keyInput, set }: ApiFieldsProps): ReactNode {
         }}
       />
     </>
+  );
+}
+
+function HeadersField({
+  value,
+  onChange,
+}: {
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+}): ReactNode {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-label font-medium">
+        Other headers (optional)
+      </label>
+      <TextArea
+        id={id}
+        rows={2}
+        value={value}
+        placeholder="revision: 2026-10-15"
+        spellCheck={false}
+        aria-describedby={`${id}-hint`}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+      />
+      <p id={`${id}-hint`} className="text-caption text-pretty text-fg-3">
+        Some APIs want one on every request, such as their version. Put each on its own line. People
+        can read these, so never put a secret here.
+      </p>
+    </div>
   );
 }
 

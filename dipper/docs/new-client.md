@@ -1,14 +1,105 @@
 # Set up and smoke test a new client
 
-The steps we follow to take a new client from an empty repo to a source loading through Dipper.
-Keep each real client's checklist private. Add general lessons here without including client details.
+This is how we set up a client. [Set up a client on a Linux machine](#set-up-a-client-on-a-linux-machine) is the
+whole process for hosting one. [Part 1](#1-hosting) explains each piece for a Mac, another warehouse, or a
+client set up by hand, and Parts 2 to 7 try the new client out in Dipper.
 
-Part 1 is hosting: work for whoever runs the client's machine. `pnpm dipper host` lists its scripts, such
-as `host new`, `host restart`, and `host backup`, which run the `pnpm` scripts below. Every step after it is done by the
-client's developer with Dipper's own commands, in its chat, its app, or the CLI, never in Dagster or by
-editing the client's files. If a step works only outside Dipper, flag it as a product gap.
+Never set a client up with steps that aren't here. When something has to be done by hand, first try to
+remove the need for it, then put it in `host setup`, and only then write it down here. Keep each real
+client's checklist private. Add general lessons here without including client details.
+
+## Set up a client on a Linux machine
+
+`pnpm dipper host setup` does the work for a DuckLake client. `pnpm dipper host doctor` says what is still missing.
+
+### Prepare the machine
+
+Once for each machine, on Ubuntu 24.04:
+
+1. Install [Docker Engine](https://docs.docker.com/engine/install/ubuntu/) from Docker's own packages, and
+   `sudo apt install acl git jq lsof nftables`.
+2. Install Node 24.11 or later, pnpm and uv where every account finds them, `/usr/local/bin` or `/usr/bin`,
+   not in your home folder. For uv, `UV_INSTALL_DIR=/usr/local/bin` does that.
+3. Install [gVisor](https://gvisor.dev/docs/user_guide/install/#install-from-an-apt-repository) from its apt repository. Setup makes
+   the separate Docker that uses it for [code runs](#isolate-code-runs).
+4. Install [Tailscale](https://tailscale.com/download/linux) and sign in, for a private address and for SSH.
+5. Clone Dipper in your own account and run `pnpm install` in `dipper/`.
+
+### Set up the client
+
+1. In Google Cloud, make an OAuth client of type **Web application**. Put its ID and secret in a file, made
+   with `umask 077`, as `DIPPER_GOOGLE_CLIENT_ID=…` and `DIPPER_GOOGLE_CLIENT_SECRET=…` lines. For email links
+   instead, or as well, give `DIPPER_POSTMARK_TOKEN` and `DIPPER_EMAIL_FROM`.
+2. Pull the latest `main`, and run this from `dipper/`. `--dry-run` first shows the account, ports and address.
+
+   ```sh
+   sudo pnpm dipper host setup <client> --timezone America/Los_Angeles --admin <email> \
+     --sign-in <file> --url https://<client>.example.com
+   ```
+
+   Leave out `--url` to serve the client only to your tailnet. If setup stops, fix what it names and run it
+   again: it keeps what it already made. Delete the sign-in file afterwards.
+3. Add `<address>/api/auth/callback/google` to the OAuth client's redirect URIs.
+4. For a public address, [route it to the web app](public-hosting.md#route-only-this-workspace), at the port setup printed.
+5. Sign in as the admin. Add an AI key in **Settings → AI and API keys**, and connect the first source in chat.
+6. Set up [copies on another machine](#keep-copies-off-the-machine).
+7. Run the doctor until it has nothing left to name, then go through [Parts 2 to 7](#2-empty-state):
+
+   ```sh
+   sudo pnpm dipper host doctor /srv/<client>/projects/clients/<client>
+   ```
+
+Setup gives the client an account of its own with everything under `/srv/<client>`, its repo on the latest
+stable releases, passwords encrypted for this machine, and services named `<client>-…`. Only root,
+the account that owns your checkout, and the client's own can reach its local ports. With `--url`, any
+account can reach the web app's, which has sign-in.
+
+### Keep copies off the machine
+
+`<client>-backup.timer` runs [`host backup`](#back-up-a-stack) at 1:30 AM and keeps the last seven in
+`/srv/<client>/.dipper/backups/daily`, on the same disk. Each night, copy these somewhere else, encrypted:
+
+- That folder: chats, accounts and Dipper's data.
+- `/srv/<client>/projects/clients/<client>`: the client's repo.
+- [The lake and its catalog](../../connectors/docs/lake-backup.md).
+
+The passwords can't be copied, since they open only on this machine. After a move to another one, people
+sign in again, and an admin enters the AI and source keys again.
+
+### Update a client
+
+1. Read both changelogs from the versions it runs to the new ones, and note any upgrade step.
+2. Run `sudo systemctl start <client>-backup`.
+3. As the client's account, set `DIPPER_VERSION` in its repo's `dipper.env` and `TOOLKIT_VERSION` in
+   `toolkit.env`, and commit them.
+4. Pull the latest `main` in your checkout and run `sudo pnpm dipper host setup <client>`. It builds what the new
+   versions need, restarts the client, and ends with the doctor.
+
+To restart it with no change, run `sudo systemctl start <client>-restart`.
+
+### Remove a client
+
+Copy its backups and repo somewhere else first. Nothing here can be undone, and setup never does it for you.
+
+1. Remove its DNS record and tunnel. On Tailscale, `sudo tailscale serve --https=<port> off`.
+2. Stop and disable `<client>-backup.timer`, `<client>-private.service` and `<client>-credentials.service`. Run
+   `sudo loginctl disable-linger <client>` and stop its `user@<uid>.service`, which stops its web app.
+3. Remove the containers, volumes and networks of its two Compose projects, `dipper-<client>` and `analytics-<client>`.
+   List them first by their `com.docker.compose.project` label. Then remove the images named after it.
+4. Run `sudo nft delete table inet dipper_<client>`, with `_` for each `-` in the name.
+5. Delete `/etc/systemd/system/<client>-*`, `/etc/systemd/system/dipper-sandbox-docker.service.d/<client>.conf`,
+   `/etc/dipper-host/<client>.*` and `/etc/credstore.encrypted/<client>-*`. Check first that no other client's
+   name starts the same way. Then run `sudo systemctl daemon-reload`.
+6. Run `sudo setfacl -x u:<client> /run/dipper-sandbox/docker.sock`, then `sudo userdel --remove <client>`,
+   which deletes `/srv/<client>`.
+7. Remove its redirect URI from the OAuth client.
 
 ## 1. Hosting
+
+Work for whoever runs the client's machine. `pnpm dipper host` lists its scripts, such as `host new`,
+`host restart`, and `host backup`, which run the `pnpm` scripts below. Every step after this part is done by
+the client's developer with Dipper's own commands, in its chat, its app, or the CLI, never in Dagster or by
+editing the client's files. If a step works only outside Dipper, flag it as a product gap.
 
 ### Install what the machine needs
 
@@ -249,8 +340,11 @@ Retire the old container and rotate any credentials that may have been exposed.
 On a built or publicly served web app, set `DIPPER_SANDBOX_RUNTIME` to a kernel sandbox
 configured on the Docker daemon, such as `runsc` for gVisor. Verify that the name maps to
 that runtime. Dipper passes the name to Docker and never retries a failed run without it.
-Use a dedicated sandbox daemon or isolated host. The web account must have no access to the
-Docker daemon that controls ingestion, its mounts, or the workspace private key.
+Use a dedicated sandbox daemon or isolated host. `pnpm dipper host setup` makes that daemon,
+`dipper-sandbox-docker.service`, when the machine has none. The web account must have no access to the
+Docker daemon that controls ingestion, its mounts, or the workspace private key. Name the
+dedicated daemon in the web service's `DOCKER_HOST`. `pnpm client:restart` builds the sandbox image
+on the main daemon and copies it there, so the account that runs the restart needs both.
 
 Without a runtime, or with the ordinary `runc` runtime, code runs, functions and offline
 Python pipe tests are unavailable. Sign-in and queries still work. The exception
@@ -461,12 +555,13 @@ port 5173, stop it yourself first. The web app's log is `~/.dipper/clients/<clie
 
 ### Check that a stack works
 
-`pnpm dipper host doctor <client>` checks the containers, the web app, Dagster, free disk space, and
-whether any job's last run failed. Containers can all be healthy while no job can start, so it also
-starts Dipper Connectors' `scaffold_check` in each code location, which reads and writes no business
-data. It prints one line for each check and exits with 1 when something needs fixing.
-`pnpm client:restart` starts the same test jobs last. If they fail, it leaves the app running and
-exits with 1.
+`pnpm dipper host doctor <client>` checks the containers, the web app, Dagster, free disk space, the last
+nightly backup, and whether any job's last run failed. Containers can all be healthy while no job can start,
+so it also starts Dipper Connectors' `scaffold_check` in each code location, which reads and writes no
+business data. When the web app runs as a service, it tries a code run, and whether the public address
+reaches this app. It prints one line for each check, says what is still to do, such as adding an
+AI key, and exits with 1 when something is broken. `pnpm client:restart` starts the same test jobs last. If
+they fail, it leaves the app running and exits with 1.
 
 ### Back up a stack
 

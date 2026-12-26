@@ -5,16 +5,18 @@ import json
 import time
 from datetime import UTC, datetime
 from decimal import Decimal
+from itertools import groupby
 from pathlib import Path
+from typing import cast, override
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import requests
 from dlt.pipeline.exceptions import PipelineStepFailed
 
+from analytics_ingestion.kit.http import MINUTE_BACKOFF
 from analytics_ingestion.kit.windowed import load
 from analytics_ingestion.squarespace.source import (
-    BACKOFF_SECONDS,
     PAYMENT_STATES,
     SPECS,
     SQUARESPACE,
@@ -29,14 +31,19 @@ START = datetime(2026, 11, 18, 7, tzinfo=UTC)
 END = datetime(2026, 11, 19, 7, tzinfo=UTC)
 SELECTORS = {f"/{spec.path}": spec.selector for spec in SPECS}
 DISCOUNTS = "/v1/commerce/discounts"
+CONTACTS = "/v1/contacts"
+PRODUCTS = "/v2/commerce/products"
 Record = dict[str, object]
 
 
 class FakeSquarespace:
-    """Squarespace's lists, ``page`` records a page. A cursor stands alone,
-    as Squarespace requires, and its next URL is relative; discounts page by
-    offset. A windowed list answers what changed between its bounds, neither
-    included, which is the narrowest reading of the documentation."""
+    """Squarespace's lists, ``page`` records a page. A cursor stands alone but
+    for a page size, as Squarespace requires; discounts page by offset. As on
+    a live site, contacts have a cursor but no next URL, and products that
+    changed at one instant start from another one on each ``turns`` request, so
+    pages repeat some and skip others. A windowed list answers what changed
+    between its bounds, neither included, which is the narrowest reading of the
+    documentation."""
 
     def __init__(self, **lists: list[Record]) -> None:
         self.lists = lists
@@ -44,6 +51,8 @@ class FakeSquarespace:
         self.asked: list[tuple[str, dict[str, str]]] = []
         self.requests: list[requests.PreparedRequest] = []
         self.found: dict[str, list[Record]] = {}
+        # How far each products request turns its ties; the last one repeats.
+        self.turns = [0]
 
     def install(self, adapter: ThrottledAdapter) -> "FakeSquarespace":
         _ = adapter(HOST, self.answer)
@@ -66,12 +75,16 @@ class FakeSquarespace:
                 }
             )
         if "cursor" in query:
-            assert set(query) == {"cursor"}
+            assert set(query) <= {"cursor", "pageSize"}
+            assert "pageSize" not in query or url.path == CONTACTS
             first = int(query["cursor"])
         else:
             first = 0
             self.found[url.path] = self._changed(selector, query)
         records = self.found[url.path]
+        if url.path == PRODUCTS:
+            turn = self.turns.pop(0) if len(self.turns) > 1 else self.turns[0]
+            records = turned(records, turn)
         after = first + self.page
         more = after < len(records)
         return json.dumps(
@@ -80,7 +93,9 @@ class FakeSquarespace:
                 "pagination": {
                     "hasNextPage": more,
                     "nextPageCursor": str(after) if more else None,
-                    "nextPageUrl": f"{url.path}?cursor={after}" if more else None,
+                    "nextPageUrl": f"https://{HOST}{url.path}?cursor={after}"
+                    if more and url.path != CONTACTS
+                    else None,
                 },
             }
         )
@@ -98,6 +113,18 @@ class FakeSquarespace:
             for record in records
             if low < datetime.fromisoformat(str(record["modifiedOn"])) < high
         ]
+
+
+def turned(records: list[Record], turn: int) -> list[Record]:
+    """``records`` with each run changed at one instant turned by ``turn``."""
+    runs = [
+        list(run) for _, run in groupby(records, lambda record: record["modifiedOn"])
+    ]
+    return [
+        record
+        for run in runs
+        for record in run[turn % len(run) :] + run[: turn % len(run)]
+    ]
 
 
 def money(value: object) -> Record:
@@ -378,7 +405,10 @@ def test_snapshots_are_read_in_full_and_drop_what_squarespace_no_longer_has(
     report = load(SQUARESPACE, env, (START, END), tables)
 
     assert {name: report[f"{name}_rows"] for name in tables} == dict.fromkeys(tables, 3)
-    assert ("/v1/contacts", {"pageSize": "2"}) in api.asked
+    assert [query for path, query in api.asked if path == CONTACTS] == [
+        {"pageSize": "2"},
+        {"pageSize": "2", "cursor": "2"},
+    ]
     assert rows(
         tmp_path,
         "select p.id, v.id, v.pricing__base_price__value, v.stock__quantity"
@@ -405,6 +435,87 @@ def test_snapshots_are_read_in_full_and_drop_what_squarespace_no_longer_has(
     ]
 
 
+def product(key: str, modified: str = "2026-11-17T20:32:48.132Z") -> Record:
+    return {
+        "id": key,
+        "modifiedOn": modified,
+        "variants": [{"id": f"{key}-1"}, {"id": f"{key}-2"}],
+    }
+
+
+@pytest.mark.parametrize(
+    "turns",
+    [
+        # Only the whole list's second page is turned; the instant alone is not.
+        [0, 3, 0],
+        # The instant alone skips one too, and the whole list again finds it.
+        [0, 3, 0, 3, 3, 0],
+    ],
+)
+def test_products_changed_at_one_instant_all_load_once_when_pages_skip_some(
+    tmp_path: Path, throttled_adapter: ThrottledAdapter, turns: list[int]
+) -> None:
+    products = [
+        product("newest", "2026-11-18T06:13:54.070Z"),
+        *(product(f"tied{number}") for number in range(5)),
+        product("oldest", "2026-08-25T17:22:26.244Z"),
+    ]
+    api = FakeSquarespace(products=products)
+    api.page, api.turns = 3, turns
+    _ = api.install(throttled_adapter)
+
+    report = load(SQUARESPACE, write_settings(tmp_path), (START, END), ["products"])
+
+    assert report["products_rows"] == 7
+    assert rows(tmp_path, "select id from raw_squarespace.products order by id") == [
+        ("newest",),
+        ("oldest",),
+        *((f"tied{number}",) for number in range(5)),
+    ]
+    assert rows(
+        tmp_path,
+        "select count(*), count(distinct id) from raw_squarespace.products__variants",
+    ) == [(14, 14)]
+    assert (
+        PRODUCTS,
+        {
+            "modifiedAfter": "2026-11-17T20:32:48.131Z",
+            "modifiedBefore": "2026-11-17T20:32:48.133Z",
+        },
+    ) in api.asked
+
+
+def test_products_still_missing_after_every_round_fail_the_load(
+    tmp_path: Path, throttled_adapter: ThrottledAdapter
+) -> None:
+    class Stuck(FakeSquarespace):
+        """Gives the first page again as the second, whatever is asked."""
+
+        @override
+        def answer(self, request: requests.PreparedRequest) -> str:
+            page = cast(Record, json.loads(super().answer(request)))
+            return json.dumps({**page, "products": self.lists["products"][:2]})
+
+    api = Stuck(products=[product(f"tied{number}") for number in range(4)])
+    _ = api.install(throttled_adapter)
+
+    with pytest.raises(PipelineStepFailed, match="listed 4 products but gave only 2"):
+        _ = load(SQUARESPACE, write_settings(tmp_path), (START, END), ["products"])
+
+
+@pytest.mark.parametrize("pagination", [None, {}, {"hasNextPage": True}])
+def test_a_page_that_does_not_say_how_to_go_on_fails_instead_of_ending_the_list(
+    tmp_path: Path, throttled_adapter: ThrottledAdapter, pagination: object
+) -> None:
+    def answer(_request: requests.PreparedRequest) -> str:
+        return json.dumps({"contacts": [{"id": "c1"}], "pagination": pagination})
+
+    _ = throttled_adapter(HOST, answer)
+
+    with pytest.raises(PipelineStepFailed, match="how to read the next page"):
+        _ = load(SQUARESPACE, write_settings(tmp_path), (START, END), ["contacts"])
+
+
 def test_retries_outlast_the_minute_a_rate_limited_key_waits(
     tmp_path: Path,
     throttled_adapter: ThrottledAdapter,
@@ -415,7 +526,7 @@ def test_retries_outlast_the_minute_a_rate_limited_key_waits(
 
     def sleep(seconds: float) -> None:
         # dlt's own polling sleeps for less than a retry waits.
-        if seconds < BACKOFF_SECONDS:
+        if seconds < MINUTE_BACKOFF:
             real_sleep(seconds)
         else:
             waits.append(seconds)

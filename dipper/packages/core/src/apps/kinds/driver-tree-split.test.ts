@@ -27,12 +27,14 @@ function scalarResult(field: string, cur: number, prev?: number, aggType = "sum"
   };
 }
 
+type SliceRow = readonly [string | null, number | string | null];
+
 function splitResult(
   field: string,
   dimension: string,
-  currentRows: readonly (readonly [string | null, number | string | null])[],
+  currentRows: readonly SliceRow[],
   opts: {
-    readonly priorRows?: readonly (readonly [string | null, number])[] | undefined;
+    readonly priorRows?: readonly SliceRow[] | undefined;
     readonly aggType?: string;
   } = {},
 ): DatasetResult {
@@ -69,6 +71,82 @@ const ROOT: DriverNode = {
 };
 
 describe("applyDriverSplits", () => {
+  function comparedSlices(currentRows: SliceRow[], priorRows: SliceRow[], aggType: string) {
+    const dimension = "sales.region";
+    const field = aggType === "avg" ? AOV : REV;
+    const split: DriverNodeSplitState = {
+      status: "ready",
+      spec: { dimension, dimensionTitle: "Region" },
+      result: splitResult(field, dimension, currentRows, { priorRows, aggType }),
+    };
+    const applied = applyDriverSplits({ ...ROOT, field }, new Map(), new Map([["net_rev", split]]));
+    const { children } = resolveDriverTree(
+      applied.root,
+      applied.datasetStates,
+      new Set(["net_rev"]),
+    );
+    return Object.fromEntries(
+      children.map(
+        ({ node, current, prior, delta }) =>
+          [node.label ?? node.field, { current, prior, delta }] as const,
+      ),
+    );
+  }
+
+  it("uses zero for an absent sum but keeps an explicit null unknown", () => {
+    const slices = comparedSlices(
+      [
+        ["East", null],
+        ["West", 10],
+        ["North", 5],
+      ],
+      [
+        ["East", 20],
+        ["West", null],
+        ["South", 30],
+      ],
+      "sum",
+    );
+    expect(slices).toEqual({
+      East: { current: null, prior: 20, delta: null },
+      West: { current: 10, prior: null, delta: null },
+      North: { current: 5, prior: 0, delta: 5 },
+      South: { current: 0, prior: 30, delta: -30 },
+    });
+  });
+
+  it("does not invent a zero average for a period without that slice", () => {
+    const slices = comparedSlices(
+      [
+        ["East", 10],
+        ["North", 0],
+      ],
+      [
+        ["West", 8],
+        ["North", 4],
+      ],
+      "avg",
+    );
+    expect(slices).toEqual({
+      East: { current: 10, prior: null, delta: null },
+      West: { current: null, prior: 8, delta: null },
+      North: { current: 0, prior: 4, delta: -4 },
+    });
+  });
+
+  it("keeps an all-null period unknown in the Other row", () => {
+    const first = Array.from({ length: 6 }, (_, i): SliceRow => [String(i), 100]);
+    const slices = comparedSlices(
+      [...first, ["East", null], ["West", null]],
+      [
+        ["East", 2],
+        ["West", 3],
+      ],
+      "sum",
+    );
+    expect(slices["Other (2 more)"]).toEqual({ current: null, prior: 5, delta: null });
+  });
+
   it("joins repeated slices by dimension and ranks them by the size of the change", () => {
     const dimension = "sales.region";
     const result = splitResult(

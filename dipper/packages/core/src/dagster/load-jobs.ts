@@ -112,13 +112,9 @@ async function switchSchedule(
 const RELOAD_TIMEOUT_MS = 60_000;
 
 /** Reloads the code location, and says whether its definitions loaded again. */
-async function reload(
-  ask: Ask,
-  location: string,
-  signal: AbortSignal | undefined,
-): Promise<ReloadOutcome> {
+async function reload(ask: Ask, location: string): Promise<ReloadOutcome> {
   const { reloaded } = await ask(
-    { query: RELOAD, variables: { location }, signal, timeoutMs: RELOAD_TIMEOUT_MS },
+    { query: RELOAD, variables: { location }, signal: undefined, timeoutMs: RELOAD_TIMEOUT_MS },
     Reloaded,
   );
   if (reloaded.__typename !== "WorkspaceLocationEntry") {
@@ -141,13 +137,12 @@ async function reloadUntil(
   dagster: Lister,
   { location, settled, only }: ReloadUntil,
   jobs: PipelineJobs | undefined,
-  signal: AbortSignal | undefined,
 ): Promise<ReloadOutcome> {
-  const outcome = await reload(dagster.ask, location, signal);
+  const outcome = await reload(dagster.ask, location);
   if (!outcome.ok) {
     return outcome;
   }
-  const loads = await readLoads(dagster, jobs, signal, only);
+  const loads = await readLoads(dagster, jobs, undefined, only);
   if (settled(loads)) {
     return only === undefined || !loads[0] ? outcome : { ok: true, load: loads[0] };
   }
@@ -193,6 +188,6 @@ export function loadsThrough(dagster: Lister, readJobs?: ReadJobs): LoadRunner {
     },
     switchSchedule: async (change, signal) =>
       switchSchedule(ask, change, await readJobs?.(), signal),
-    reload: async (until, signal) => reloadUntil(dagster, until, await readJobs?.(), signal),
+    reload: async (until) => reloadUntil(dagster, until, await readJobs?.()),
   };
 }

@@ -4,7 +4,8 @@ import type { dagsterAsk } from "@dipper/core";
 import { Value } from "typebox/value";
 import { dagsterFindings, jobsStart } from "./dagster.ts";
 import type { Finding } from "./finding.ts";
-import { containers, dagsterUrl, disk, webApp, type Run } from "./machine.ts";
+import { backup, containers, dagsterUrl, disk, type Run } from "./machine.ts";
+import { webFindings } from "./web.ts";
 
 type Ask = ReturnType<typeof dagsterAsk>;
 const NOW = 1_800_000_000;
@@ -207,23 +208,113 @@ describe("the machine", () => {
     expect(await dagsterUrl(prints(""), "analytics-juno")).toBeUndefined();
   });
 
-  test("asks the web app at the address client:restart uses", async () => {
-    const asked: string[] = [];
-    const curl: Run = async (...args) => {
-      asked.push(args.join(" "));
-      return Promise.resolve("");
-    };
-    expect((await webApp(curl, "/no/such/client")).level).toBe("ok");
-    expect(asked.join()).toContain("http://127.0.0.1:5173/healthz");
-    const down: Run = async () => Promise.reject(new Error("refused"));
-    expect((await webApp(down, "/no/such/client")).level).toBe("problem");
-  });
-
   test.each<[Finding["level"], number]>([
     ["ok", 20],
     ["problem", 3],
   ])("is %s with %d GB free", async (level, free) => {
     const table = `Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/sda1 1 1 ${String(free * 1024 * 1024)} 1% /`;
     expect((await disk(prints(table))).level).toBe(level);
+  });
+
+  test.each<[Finding["level"], string, string]>([
+    ["ok", "ActiveState=active", "Result=success\nExecMainExitTimestamp=Fri 2026-12-25 01:31:00"],
+    ["problem", "ActiveState=active", "Result=exit-code\nExecMainExitTimestamp=Fri 2026-12-25"],
+    ["missing", "ActiveState=active", "Result=success\nExecMainExitTimestamp="],
+    ["missing", "ActiveState=inactive", "Result=success\nExecMainExitTimestamp="],
+  ])("is %s with a backup timer that is %s", async (level, timer, service) => {
+    const run: Run = async (...args) =>
+      Promise.resolve(args.at(-1)?.endsWith(".timer") === true ? timer : service);
+    expect((await backup(run, "juno")).level).toBe(level);
+  });
+});
+
+describe("the web app", () => {
+  const HERE = "http://127.0.0.1:5210";
+  const HOSTED = {
+    DIPPER_WEB_URL: HERE,
+    DIPPER_PUBLIC_URL: "https://juno.example.com",
+    DIPPER_SANDBOX_IMAGE: "dipper-sandbox:1.2.3",
+    DIPPER_SANDBOX_RUNTIME: "runsc",
+    DOCKER_HOST: "unix:///run/sandbox.sock",
+  };
+  const REPLIES = {
+    [`${HERE}/healthz`]: "ok",
+    [`${HERE}/version`]: "1.2.3",
+    [`${HERE}/api/session`]: '{"methods":["google"]}',
+    [`${HERE}/api/chat`]: '{"ok":true,"result":{"available":true,"images":true}}',
+    "https://juno.example.com/version": "1.2.3",
+    "http://127.0.0.1:5173/healthz": "ok",
+    "http://127.0.0.1:5173/api/chat": '{"ok":true,"result":{"available":false}}',
+  };
+
+  /** What the doctor finds with these settings, when the web answers this and code can run or not. */
+  async function found(
+    settings: Readonly<Record<string, string>> | undefined,
+    replies: Readonly<Record<string, string | undefined>> = {},
+    image = true,
+  ) {
+    const all: Readonly<Record<string, string | undefined>> = { ...REPLIES, ...replies };
+    const run: Run = async (program, ...args) => {
+      if (program === "docker") {
+        expect(args.slice(0, 2)).toEqual(["--host", HOSTED.DOCKER_HOST]);
+        return image ? "" : Promise.reject(new Error("No such image"));
+      }
+      return all[args.at(-1) ?? ""] ?? Promise.reject(new Error("refused"));
+    };
+    const now = settings === undefined ? undefined : new Map(Object.entries(settings));
+    const findings = await webFindings(run, "/no/such/client", async () => Promise.resolve(now));
+    return findings.filter(({ level }) => level !== "ok");
+  }
+
+  test("is well when people can reach it, sign in, chat and run code", async () => {
+    expect(await found(HOSTED)).toEqual([]);
+  });
+
+  test("has a problem when it doesn't run or answer", async () => {
+    expect(await found(undefined)).toMatchObject([{ level: "problem" }]);
+    expect(await found(HOSTED, { [`${HERE}/healthz`]: undefined })).toMatchObject([
+      { level: "problem" },
+    ]);
+  });
+
+  test("has a problem when the release's sandbox image isn't where code runs", async () => {
+    const [finding, ...others] = await found(HOSTED, {}, false);
+    expect(others).toEqual([]);
+    expect(finding?.level).toBe("problem");
+    expect(finding?.text).toContain("dipper-sandbox:1.2.3");
+  });
+
+  test("names each part of setting up that is still to do", async () => {
+    const findings = await found(
+      { ...HOSTED, DIPPER_SANDBOX_RUNTIME: "" },
+      {
+        [`${HERE}/api/session`]: '{"methods":[]}',
+        [`${HERE}/api/chat`]: '{"ok":true,"result":{"available":false}}',
+        "https://juno.example.com/version": undefined,
+      },
+    );
+    expect(findings.map(({ level }) => level)).toEqual([
+      "missing",
+      "missing",
+      "missing",
+      "missing",
+    ]);
+    expect((await found({ ...HOSTED, DIPPER_PUBLIC_URL: "" }))[0]?.text).toContain("Only this");
+  });
+
+  test("says so when the address reaches another Dipper", async () => {
+    expect(await found(HOSTED, { "https://juno.example.com/version": "1.0.0" })).toMatchObject([
+      { level: "missing" },
+    ]);
+  });
+
+  test("has a problem with an answer it can't read", async () => {
+    expect(await found(HOSTED, { [`${HERE}/api/session`]: "<html>" })).toMatchObject([
+      { level: "problem" },
+    ]);
+  });
+
+  test("asks an app that is no service only whether it answers and has a model", async () => {
+    expect(await found({})).toMatchObject([{ level: "missing" }]);
   });
 });

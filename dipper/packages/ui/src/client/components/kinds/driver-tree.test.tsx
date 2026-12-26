@@ -113,8 +113,30 @@ function WithChat({ children }: { readonly children: ReactNode }): ReactNode {
   );
 }
 
+function scalar(current: number, prior?: number | null): DatasetResult {
+  const value = result([{ [REV]: current }]);
+  if (prior === undefined) {
+    return value;
+  }
+  return {
+    ...value,
+    comparison: {
+      compare: "previous_period",
+      dates: { match: "in", periods: [] },
+      rows: [{ [REV]: prior }],
+      truncated: false,
+    },
+  };
+}
+
+interface ShowOptions {
+  readonly app?: App;
+  readonly strict?: boolean;
+  readonly prior?: { readonly total: number; readonly retail: number | null };
+}
+
 /** The tree, with every read it makes held until the test answers it. */
-function show({ app = FILL, strict = false }: { app?: App; strict?: boolean } = {}) {
+function show({ app = FILL, strict = false, prior }: ShowOptions = {}) {
   const reads: Read[] = [];
   const dimensions: PromiseWithResolvers<{ dimensions: typeof DIMENSIONS }>[] = [];
   const api = fakeApi({
@@ -155,8 +177,8 @@ function show({ app = FILL, strict = false }: { app?: App; strict?: boolean } = 
     api,
     slotMap: {},
     datasets: new Map([
-      ["total", { state: "loaded", value: result([{ [REV]: 100 }]) }],
-      ["retail", { state: "loaded", value: result([{ [REV]: 40 }]) }],
+      ["total", { state: "loaded", value: scalar(100, prior?.total) }],
+      ["retail", { state: "loaded", value: scalar(40, prior?.retail) }],
     ]),
     weekStart: "monday",
     timezone: "America/New_York",
@@ -213,6 +235,30 @@ async function splitBy(node: string, dimension: string, page: ReturnType<typeof 
   }
   press(new RegExp(`^${dimension}`));
 }
+
+it("offers period comparison when it is off", async () => {
+  show();
+  fireEvent.pointerEnter(button("Retail"));
+  await screen.findByText(REV);
+  expect(screen.queryByText(/^Turn period comparison on/)).not.toBeNull();
+});
+
+it.each([
+  { retail: 45, message: "The drivers don't match Total in one or both periods." },
+  {
+    retail: null,
+    message: "Dipper needs values for every driver in both periods to explain the change in Total.",
+  },
+])(
+  "explains why contributions are missing with a prior value of $retail",
+  async ({ retail, message }) => {
+    show({ prior: { total: 110, retail } });
+    fireEvent.pointerEnter(button("Retail"));
+    await screen.findByText(REV);
+    expect(screen.queryByText(/^Turn period comparison on/)).toBeNull();
+    expect(has(message)).toBe(true);
+  },
+);
 
 describe.each([false, true])("reads with StrictMode %p", (strict) => {
   it("reads a branch when it first opens, and again only on Retry", async () => {

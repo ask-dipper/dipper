@@ -106,13 +106,12 @@ const settledWhen =
 async function reloaded(
   runner: LoadRunner,
   name: string,
-  signal: AbortSignal | undefined,
 ): Promise<{ result: Load } | { reason: string }> {
-  const outcome = await reloadAll(runner, settledWhen(name, true), signal);
+  const outcome = await reloadAll(runner, settledWhen(name, true));
   if (!outcome.ok) {
     return { reason: outcome.reason };
   }
-  const load = find(await runner.list(signal), name);
+  const load = find(await runner.list(), name);
   return load === undefined
     ? { reason: `Dagster reloaded but no longer lists ${name}.` }
     : { result: load };
@@ -226,13 +225,12 @@ export async function addTable(
         result: {
           undo: (now) => withoutTable(now, placement, table),
           message: `Take the table ${table} back out of ${placement.label}: Dagster couldn't load it`,
-          reload: async (runner) =>
-            reloadAll(runner, settledWhen(targetLoad, !perTable), context.signal),
+          reload: async (runner) => reloadAll(runner, settledWhen(targetLoad, !perTable)),
           restored: "Dipper took the table back out of client.yaml.",
         },
       };
     },
-    async (runner) => reloaded(runner, targetLoad, context.signal),
+    async (runner) => reloaded(runner, targetLoad),
     `Dagster couldn't load the table ${table}`,
   );
   const base = { ...named(placement, table), wrote: tableText(table, settings) };
@@ -364,19 +362,19 @@ export async function removeTable(context: Context, place: TablePlace): Promise<
       result: {
         undo: (now) => withTable(now, placement, { table, settings }),
         message: `Put the table ${table} back in ${placement.label}: Dagster couldn't load the client without it`,
-        reload: async (runner) => reloadAll(runner, settledWhen(targetLoad, true), context.signal),
+        reload: async (runner) => reloadAll(runner, settledWhen(targetLoad, true)),
         restored: "Dipper put the table back in client.yaml.",
         ...(declared === undefined ? {} : { also: [{ file: declared.file, text: declared.text }] }),
       },
     }),
     async (runner) => {
       if (!perTable) {
-        return reloaded(runner, targetLoad, context.signal);
+        return reloaded(runner, targetLoad);
       }
-      const outcome = await reloadAll(runner, settledWhen(targetLoad, false), context.signal);
+      const outcome = await reloadAll(runner, settledWhen(targetLoad, false));
       return outcome.ok
         ? {
-            result: loads.find(await runner.list(context.signal)),
+            result: loads.find(await runner.list()),
           }
         : { reason: outcome.reason };
     },
