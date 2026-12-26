@@ -1,4 +1,4 @@
-// run.needing, run.answer, run.retry, run.settle and run.take_over: what a person does about Dipper's own work that didn't
+// run.needing, run.answer, run.retry and run.settle: what a person does about Dipper's own work that didn't
 // end well (concept/work.md). run.get and run.cancel (runs.ts) take the same runs.
 import Type from "typebox";
 import { defineCommand, type Command, type Commands } from "../command.ts";
@@ -8,7 +8,7 @@ import { WorkNeeding, WorkRun } from "../tasks/schema.ts";
 import { workNeeding } from "../tasks/needing.ts";
 import { readWork } from "../tasks/view.ts";
 import { noteAnswer } from "../inbox/answer.ts";
-import { answer, retry, settle, takeOver } from "../kernel/runs.ts";
+import { answer, retry, settle } from "../kernel/runs.ts";
 import { advance } from "../kernel/steps.ts";
 import { NOTHING, strict } from "../strict.ts";
 
@@ -17,7 +17,7 @@ const Note = Type.Optional(
   Type.String({ maxLength: 500, description: "Why, for the log. Leave out anyone's data." }),
 );
 
-/** Only a person can say what they saw, or put their own access behind someone's work. */
+/** Only a person can say what they saw, or give their own yes. */
 const BY_HAND = { effects: "write", role: "viewer", mcp: false, agent: false } as const;
 
 const runNeeding = defineCommand({
@@ -25,7 +25,7 @@ const runNeeding = defineCommand({
   description:
     "Lists Dipper's own work that needs someone, newest first and 200 at most: work that is stuck because its person can no longer do it, and changes that were cut off, so they may or may not have happened. Says what each came from, whose it is, why, and since when, and never what it said. You see your own and what you asked for. An admin sees everyone's.",
   guidance:
-    "Use for 'is anything stuck' or 'what is waiting for an admin'. For stuck work, its person tries again with run.retry once they have access, or an admin uses run.take_over or run.cancel. For a change that may have happened, a person checks, then says so with run.settle. Never guess whether it happened.",
+    "Use for 'is anything stuck' or 'what is waiting for an admin'. For stuck work, its person tries again with run.retry once they have access, or an admin stops it with run.cancel. For a change that may have happened, a person checks, then says so with run.settle. Never guess whether it happened.",
   input: NOTHING,
   output: Type.Object({ work: Type.Array(WorkNeeding) }),
   effects: "read",
@@ -91,20 +91,5 @@ export function workCommands(commands: Commands): Command[] {
       return { result: await readWork(context, id) };
     },
   });
-
-  const runTakeOver = defineCommand({
-    ...BY_HAND,
-    name: "run.take_over",
-    description:
-      "Carries on, as you, work whose person can no longer do it. For admins, who need the access the work needs. A question it was asking is asked of you.",
-    input: Type.Object({ run: WorkId }, strict),
-    output: WorkRun,
-    run: async ({ run: id }, context) => {
-      const k = requestKernel(context, commands);
-      await refusing(takeOver(k, callerOf(context), id));
-      await advance(k, id);
-      return { result: await readWork(context, id) };
-    },
-  });
-  return [runNeeding, runRetry, runAnswer, runSettle, runTakeOver];
+  return [runNeeding, runRetry, runAnswer, runSettle];
 }

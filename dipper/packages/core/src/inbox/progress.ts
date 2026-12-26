@@ -35,13 +35,13 @@ function finished(request: InboxRequest, run: Run): Standing {
   };
 }
 
-const lost = (id: string): string =>
-  `The person who allowed it can no longer run it. An admin can take it over with run.take_over, or cancel it with run.cancel: ${id}.`;
+const LOST =
+  "The person who allowed it can no longer run it. An admin can stop it, or give them their access back so they can try again.";
 
 /** What a run that no longer asks says last, or undefined while it is still going. */
 function latest(request: InboxRequest, run: Run): Standing | undefined {
   if (run.stuck) {
-    return { state: "stuck", result: lost(run.id) };
+    return { state: "stuck", result: LOST };
   }
   const ends: Partial<Record<Run["state"], Standing>> = {
     done: finished(request, run),
