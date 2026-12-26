@@ -1097,6 +1097,56 @@ models:
         temporal:
           kind: instant
           timezone: UTC
+- name: stg_squarespace__product_media
+  description: 'The images of each Squarespace product as it is now, in order. The first is its main image.'
+  config:
+    meta:
+      grain: One row per product and image
+      key:
+      - product_id
+      - media_id
+  data_tests:
+  - unique_combination:
+      name: squarespace_product_media_unique_key
+      arguments:
+        columns:
+        - product_id
+        - media_id
+  columns:
+  - name: product_id
+    data_type: varchar
+    description: 'The product.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+  - name: media_id
+    data_type: varchar
+    description: 'Squarespace image identity.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+  - name: media_position
+    data_type: bigint
+    description: 'Zero-based place in the product''s list of images.'
+    config:
+      meta: {pii: false}
+  - name: alt_text
+    data_type: varchar
+    description: 'Alternative text.'
+    config:
+      meta: {pii: false}
+  - name: source_url
+    data_type: varchar
+    description: 'Public address of the original image, often several megabytes.'
+    config:
+      meta: {pii: false}
+  - name: preview_image_url
+    data_type: varchar
+    description: 'Public address of the image at 100 pixels wide, for a table.'
+    config:
+      meta: {pii: false}
 - name: stg_squarespace__variants
   description: 'One row per variant of a Squarespace product as it is now. Digital products have none.'
   config:
@@ -1136,6 +1186,11 @@ models:
   - name: variant_options
     data_type: json
     description: 'The variant''s options, such as its size, as a JSON object.'
+    config:
+      meta: {pii: false}
+  - name: media_id
+    data_type: varchar
+    description: 'The product image chosen for the variant, if any.'
     config:
       meta: {pii: false}
   - name: price_currency_code

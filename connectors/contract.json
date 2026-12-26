@@ -3070,6 +3070,14 @@
           {"name": "gateway_currency_code", "type": "varchar", "pii": false},
           {"name": "gateway_fee_amount", "type": "decimal(38, 9)", "pii": false}
         ],
+        "stg_squarespace__product_media": [
+          {"name": "product_id", "type": "varchar", "pii": false},
+          {"name": "media_id", "type": "varchar", "pii": false},
+          {"name": "media_position", "type": "bigint", "pii": false},
+          {"name": "alt_text", "type": "varchar", "pii": false},
+          {"name": "source_url", "type": "varchar", "pii": false},
+          {"name": "preview_image_url", "type": "varchar", "pii": false}
+        ],
         "stg_squarespace__products": [
           {"name": "product_id", "type": "varchar", "pii": false},
           {"name": "title", "type": "varchar", "pii": false},
@@ -3144,6 +3152,7 @@
           {"name": "barcode", "type": "varchar", "pii": false},
           {"name": "manufacturer_part_number", "type": "varchar", "pii": false},
           {"name": "variant_options", "type": "json", "pii": false},
+          {"name": "media_id", "type": "varchar", "pii": false},
           {"name": "price_currency_code", "type": "varchar", "pii": false},
           {"name": "base_price_amount", "type": "decimal(38, 9)", "pii": false},
           {"name": "sale_price_amount", "type": "decimal(38, 9)", "pii": false},

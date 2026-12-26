@@ -18,7 +18,7 @@ Dataset `raw_squarespace`:
 | --- | --- | --- |
 | `orders` | Orders in [every payment state](#how-it-reads), with nested `line_items`, `discount_lines`, `shipping_lines`, `fulfillments`, `form_submission` and `internal_notes` | Windowed on `modified_on`, merged on `id` |
 | `transactions` | What each order or donation came to, with nested `payments`, `refunds`, `processing_fees` and `sales_line_items` | Windowed on `modified_on`, merged on `id` |
-| `products` | Physical, service, gift card and digital products, with nested `variants` | Snapshot: read in full and replaced |
+| `products` | Physical, service, gift card and digital products, with nested `variants` and `images` | Snapshot: read in full and replaced |
 | `inventory` | Stock of physical and service variants | Snapshot |
 | `contacts` | Customers, subscribers and donors | Snapshot |
 | `discounts` | Active, scheduled and expired discounts | Snapshot |
@@ -48,12 +48,15 @@ Not loaded:
   each contact;
 - tax by jurisdiction, refunds of processing fees, and shipping and discount
   lines of transactions, whose totals are kept;
-- product images and search settings.
+- product search settings, and image files: `products__images` holds each
+  image's public address.
 
 Staging names a table or column as Shopify's staging does where it means the
 same, such as `order_email`, `financial_status` and `total_price_amount`.
 Values stay Squarespace's: a `financial_status` here is `REFUNDED`, never
-`PARTIALLY_REFUNDED`. Contacts are staged as `customers` and `addresses`.
+`PARTIALLY_REFUNDED`. Contacts are staged as `customers` and `addresses`, and
+product images as `product_media`. Its `source_url` is the original, often
+several megabytes, so show `preview_image_url`, 100 pixels wide, in a table.
 
 ## How it reads
 

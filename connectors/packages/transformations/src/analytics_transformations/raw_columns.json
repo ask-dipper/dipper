@@ -3708,6 +3708,16 @@
    "url_slug": "text",
    "variant_attributes": "json"
   },
+  "products__images": {
+   "_dlt_id": "text",
+   "_dlt_list_idx": "bigint",
+   "_dlt_parent_id": "text",
+   "_dlt_root_id": "text",
+   "alt_text": "text",
+   "id": "text",
+   "order_index": "bigint",
+   "url": "text"
+  },
   "products__variants": {
    "_dlt_id": "text",
    "_dlt_list_idx": "bigint",
@@ -3716,6 +3726,7 @@
    "attributes": "json",
    "gtin": "text",
    "id": "text",
+   "image__id": "text",
    "mpn": "text",
    "pricing__base_price__currency": "text",
    "pricing__base_price__value": "decimal(38, 9)",

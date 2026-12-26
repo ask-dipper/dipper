@@ -14,6 +14,7 @@ select
     variants.gtin as barcode,
     variants.mpn as manufacturer_part_number,
     variants.attributes as variant_options,
+    variants.image__id as media_id,
     variants.pricing__base_price__currency as price_currency_code,
     variants.pricing__base_price__value as base_price_amount,
     variants.pricing__sale_price__value as sale_price_amount,

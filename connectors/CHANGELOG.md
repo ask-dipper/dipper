@@ -14,6 +14,12 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Squarespace products now load the address of each of their images, so a table
+  can show a product's picture. The new staging model
+  `stg_squarespace__product_media` has the original and a small preview, and
+  `stg_squarespace__variants` has the `media_id` of the variant's own image.
+  Upgrade step: none. The next load of products brings the images.
+
 - New connectors for in-person sales: Square and PayPal POS (formerly Zettle). Each
   loads sales with their items, discounts, refunds, payments and fees, with staging
   models. Square also loads locations and items. They keep no card numbers,

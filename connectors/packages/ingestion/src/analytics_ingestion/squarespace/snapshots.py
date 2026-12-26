@@ -2,8 +2,9 @@
 its stock, and the site's contacts and discounts.
 
 A contact's default shipping address loads with it; the rest of the address
-book takes a request for each contact, so it is not read. Product images and
-search settings are not declared, so they never load.
+book takes a request for each contact, so it is not read. Product images load
+as addresses, never as files. Search settings are not declared, so they never
+load.
 """
 
 from analytics_ingestion.kit.rest import TableSpec
@@ -13,7 +14,7 @@ PRODUCTS = TableSpec(
     path="v2/commerce/products",
     selector="products",
     key=("id",),
-    description="Squarespace products of every kind, with their variants.",
+    description="Squarespace products of every kind, with their variants and images.",
     fields={
         "id": ("text", "Squarespace product identity."),
         "type": ("text", "PHYSICAL, SERVICE, GIFT_CARD or DIGITAL."),
@@ -41,9 +42,15 @@ PRODUCTS = TableSpec(
         "pricing__sale_price__value": ("decimal", "A digital product's sale price."),
         "pricing__on_sale": ("bool", "Whether a digital product is on sale."),
     },
-    lists={"variants": ("variants",)},
-    nested_required={"variants": ("id",)},
+    lists={"images": ("images",), "variants": ("variants",)},
+    nested_required={"images": ("id", "url"), "variants": ("id",)},
     nested={
+        "images": {
+            "id": ("text", "Squarespace image identity."),
+            "order_index": ("bigint", "The image's place in the product's list."),
+            "url": ("text", "The image's public address, at its full size."),
+            "alt_text": ("text", "The image's alternative text."),
+        },
         "variants": {
             "id": ("text", "Squarespace variant identity."),
             "sku": ("text", "The variant's SKU."),
@@ -63,6 +70,7 @@ PRODUCTS = TableSpec(
                 "bool",
                 "Whether the variant sells at its sale price.",
             ),
+            "image__id": ("text", "The product image chosen for the variant."),
             "stock__quantity": ("bigint", "Units that can be bought."),
             "stock__unlimited": ("bool", "Whether stock is unlimited."),
             "shipping_measurements__weight__value": ("decimal", "Shipping weight."),
@@ -70,7 +78,7 @@ PRODUCTS = TableSpec(
                 "text",
                 "Unit of the shipping weight: POUND or KILOGRAM.",
             ),
-        }
+        },
     },
 )
 
