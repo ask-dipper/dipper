@@ -3,12 +3,10 @@
 Ruff and type-checker suppressions in Python comments must name the rule and
 explain why it does not apply. This includes line, block and file directives.
 
-Ratchet: `suppressions.json` lists how many suppressions each tracked file may
-have. The Python count covers those lint and type suppressions,
-`fmt: off|skip` comments and `pytest.mark.skip|skipif|xfail`, `pytest.skip(`
-and `pytest.xfail(` in code; the SQL count covers SQLFluff `-- noqa`. A file may
-not exceed its allowance, and an allowance it no longer needs must be lowered
-with `--tighten`, which never raises one.
+Each tracked file has a limit in `suppressions.json`. The Python count includes
+lint and type directives, `fmt: off|skip`, `yapf: disable` and pytest skips and
+expected failures. SQL files count SQLFluff `-- noqa` comments. Lower unused
+allowances with `--tighten`, which never raises one.
 
 Only real comments and code count, so a string that contains a pragma is not
 checked or counted. With file arguments, only those files' reasons are checked.
@@ -27,16 +25,15 @@ from typing import cast
 DIRECTIVE = re.compile(
     r"#\s*(?:"
     r"(?:(?:ruff|flake8)\s*:\s*)?(?P<noqa>(?i:noqa))\b"
-    r"|(?:type|pyright):\s*ignore\b"
-    r"|ruff\s*:\s*(?:ignore|disable)\b\s*"
+    r"(?P<codes>\s*:\s*[A-Z]+\d+(?:[,\s]+[A-Z]+\d+)*)?"
+    r"|(?:(?:type|pyright):\s*ignore\b|ruff\s*:\s*(?:ignore|disable)\b\s*)"
+    r"(?P<bracketed>\[\s*\w+[^\]]*\])?"
     r")"
 )
-NOQA_CODES = re.compile(r"\s*:\s*[A-Z]+\d+(?:[,\s]+[A-Z]+\d+)*")
-BRACKETED_CODES = re.compile(r"\[\s*\w+[^\]]*\]")
 MINIMUM_WORDS = 2
 
 ALLOWANCES = Path("suppressions.json")
-COUNTED_FORMAT = re.compile(r"#\s*fmt:\s*(?:off|skip)\b")
+COUNTED_FORMAT = re.compile(r"#\s*(?:fmt:\s*(?:off|skip)|yapf:\s*disable)\b")
 # Matched on code tokens joined by spaces, so strings and comments never match.
 COUNTED_CODE = re.compile(
     r"(?<!\. )\bpytest \. (?:mark \. (?:skipif|skip|xfail)\b|(?:skip|xfail) \()"
@@ -47,6 +44,8 @@ CODE_TOKENS = {tokenize.NAME, tokenize.OP}
 
 def has_reason(text: str) -> bool:
     """Whether the text after a pragma explains it in at least two words."""
+    # A single explanation can follow several directives.
+    text = COUNTED_FORMAT.sub(" ", DIRECTIVE.sub(" ", text))
     reason = re.sub(r"^[\s#:;,.\-]+", "", text)
     return len(reason.split()) >= MINIMUM_WORDS
 
@@ -55,14 +54,11 @@ def comment_problems(comment: str) -> list[str]:
     """What is wrong with the suppressions in one comment, if anything."""
     found: list[str] = []
     for directive in DIRECTIVE.finditer(comment):
-        noqa = directive.group("noqa") is not None
-        pattern = NOQA_CODES if noqa else BRACKETED_CODES
-        codes = pattern.match(comment, directive.end())
-        if codes is None:
-            expected = "rule codes" if noqa else "rule in brackets"
+        if not (directive["codes"] or directive["bracketed"]):
+            expected = "rule codes" if directive["noqa"] else "rule in brackets"
             found.append(f"`{directive[0]}` must name the {expected}")
-        elif not has_reason(comment[codes.end() :]):
-            found.append(f"`{directive[0]}{codes[0]}` needs a reason after it")
+        elif not has_reason(comment[directive.end() :]):
+            found.append(f"`{directive[0]}` needs a reason after it")
     return found
 
 

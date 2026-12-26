@@ -56,3 +56,32 @@ class SuppressionsTest(unittest.TestCase):
         source = 'examples = ["# ruff: noqa", "#NOQA:F401", "#ruff:ignore[F401]"]'
         self.assertEqual(problems("a.py", source), [])
         self.assertEqual(count_python(source), 0)
+
+    def test_formatter_aliases_count_once_and_enabling_is_free(self) -> None:
+        for directive in (
+            "# fmt: off",
+            "# fmt:skip",
+            "# yapf:disable",
+            "# yapf: disable",
+        ):
+            with self.subTest(directive=directive):
+                source = f"{directive}\nx=  1\n# fmt: on\n# yapf: enable\n"
+                self.assertEqual(count_python(source), 1)
+        self.assertEqual(count_python('text = "# yapf: disable"'), 0)
+
+    def test_stacked_pragmas_cannot_explain_each_other(self) -> None:
+        for other in (
+            "# fmt: skip",
+            "# noqa: E501",
+            "# pyright: ignore[reportUnusedImport]",
+        ):
+            with self.subTest(other=other):
+                source = f"import os  # ruff: ignore[F401]  {other}"
+                self.assertEqual(count_python(source), 2)
+                self.assertIn(
+                    "`# ruff: ignore[F401]` needs a reason",
+                    " ".join(problems("a.py", source)),
+                )
+                explained = source + "  # needed for registration"
+                self.assertEqual(problems("a.py", explained), [])
+                self.assertEqual(count_python(explained), 2)
