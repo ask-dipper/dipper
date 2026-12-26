@@ -12,8 +12,3 @@ def source_prefix(source: str) -> tuple[str, ...]:
 
 def table_path(source: str, table: str) -> tuple[str, ...]:
     return (*source_prefix(source), table)
-
-
-def pipe_path(pipe: str) -> tuple[str, ...]:
-    """A pipe owns exactly one asset, even when a connector shares its name."""
-    return ("raw", pipe, f"pipe_{pipe}_raw")

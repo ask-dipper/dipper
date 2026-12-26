@@ -3,7 +3,8 @@
 ``pipes`` in client.yaml lists them by name. Listing a pipe gives it a load
 job; a ``schedule`` also gives it a schedule at the cadence ``refresh`` names,
 no faster than ``PIPE_LANE``, and for a daily or weekly refresh at the time of
-day ``at`` names (ADR 0063):
+day ``at`` names (ADR 0063). An hourly refresh reads today, and ``audits.daily``
+times the daily run beside it, as for a source (ADR 0077):
 
 .. code-block:: yaml
 
@@ -13,8 +14,8 @@ day ``at`` names (ADR 0063):
           refresh: daily
           at: "00:00"
 
-The pipe itself, ``pipes/<name>.yaml`` in the client repository (ADR 0049), is
-read when a load runs, never here.
+The pipe itself is ``pipes/<name>.yaml`` in the client repository (ADR 0049),
+never read here.
 """
 
 import re
@@ -23,10 +24,11 @@ from dataclasses import dataclass
 
 from analytics_client_config.lanes import PIPE_LANE
 from analytics_client_config.reader import Reader
-from analytics_client_config.schedules import Refresh, refresh
+from analytics_client_config.schedules import Refresh, allowed_audit_slots, refresh
 
 # A pipe's name, as its file, its settings file and its dataset carry it.
 NAME = re.compile(r"[a-z][a-z0-9_]{0,39}")
+PIPE_AUDITS = allowed_audit_slots(PIPE_LANE, windowed=True)
 
 
 @dataclass(frozen=True)
@@ -48,5 +50,5 @@ def parse_pipes(reader: Reader, claimed: Callable[[str], bool]) -> dict[str, Pip
             )
         pipe = reader.child(name)
         pipe.only("schedule")
-        pipes[name] = Pipe(refresh(pipe, PIPE_LANE))
+        pipes[name] = Pipe(refresh(pipe, PIPE_LANE, audits=PIPE_AUDITS))
     return pipes

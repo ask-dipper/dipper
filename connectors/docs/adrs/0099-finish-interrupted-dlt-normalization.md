@@ -59,9 +59,9 @@ finish this cleanup in `pipeline.working_dir`. It then calls dlt's
   metadata in `load_package_state.json`. A truncate is pending work.
 - **Refused rows** (added 2026-12-26). An extract whose rows a declared
   column type refuses fails each replay, which stopped every later load of
-  that source. A source that keeps no cursor can read them again, so its next
-  load retires the extract and reads. A pipe's extract stays, since its
-  cursor has moved past those rows.
+  that source. No source keeps a cursor, a client's pipe included
+  ([ADR 0113](0113-load-a-clients-pipes-by-day.md)), so the next load retires
+  the extract and reads those rows again.
 
 [The writer](../../packages/ingestion/src/analytics_ingestion/kit/writes.py)
 checks the exact paths, job names, directory contents and state keys. It
@@ -87,9 +87,8 @@ This covers interrupted cleanup, not every interruption:
 - **Append retries.** A destination can commit a job before dlt records its
   completion in `PackageStorage.save_pending_transition`. A kill in that
   gap can repeat an append on retry, as reproduced on DuckDB. This cleanup
-  cannot guarantee exactly-once writes. Built-in sources merge or replace;
-  an append pipe without a cursor adds a full copy on every read, so a
-  retry can add two: the pending read and the new one.
+  cannot guarantee exactly-once writes. Every source and pipe merges or
+  replaces, so a retry adds nothing twice.
 
 Recovery depends on dlt's publication order and private layout, not just its
 API. **On every dlt upgrade**, before changing the pin, verify those

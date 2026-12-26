@@ -15,11 +15,13 @@ to explain an error, cut short; it is never a row of data.
 from collections.abc import Iterator, Sequence
 from dataclasses import asdict, dataclass
 
+from dlt.common.schema.exceptions import DataValidationError
 from dlt.extract.exceptions import ResourceExtractionError
 from dlt.pipeline.exceptions import PipelineStepFailed
 from requests import HTTPError, RequestException
 
 from analytics_ingestion.kit.redaction import redact
+from analytics_ingestion.kit.windowed import Explained
 
 MAX_RESPONSE = 500
 MAX_URL = 300
@@ -50,11 +52,11 @@ class Reason:
         }
 
 
-class RunFailed(Exception):
+class RunFailed(Explained):
     """A pipe's run failed; ``reason`` holds why, with every secret replaced."""
 
     def __init__(self, reason: Reason) -> None:
-        super().__init__(reason.message)
+        super().__init__(reason.message, reason.metadata())
         self.reason: Reason = reason
 
 
@@ -106,8 +108,24 @@ def _refused(error: RequestException, secrets: Sequence[str]) -> Reason:
     )
 
 
+def _changed_type(error: DataValidationError) -> Reason:
+    """A value whose type its column doesn't hold. dlt's own text names the
+    row, which is data, so this says only the table and the column."""
+    column, _, found = error.column_name.partition("__v_")
+    came = f"came a value of type {found}" if found else "came another type"
+    message = (
+        f"{error.table_name}.{column} holds one type, and {came}. Declare the "
+        "type that fits every value under the resource's columns, such as "
+        f"columns: {{{column}: {{data_type: decimal}}}}. A table that has loaded "
+        "keeps its types, so delete the pipe's data and load it again."
+    )
+    return Reason(message, message)
+
+
 def _cause(chain: Sequence[BaseException], secrets: Sequence[str]) -> Reason:
     for error in chain:
+        if isinstance(error, DataValidationError):
+            return _changed_type(error)
         if isinstance(error, RequestException):
             return _refused(error, secrets)
     last = chain[-1]
@@ -118,6 +136,7 @@ def explain(error: PipelineStepFailed, secrets: Sequence[str]) -> Reason:
     """Why the run failed, from dlt's exception, with ``secrets`` replaced."""
     chain = list(_chain(error))
     cause = _cause(chain, secrets)
+    typed = any(isinstance(found, DataValidationError) for found in chain)
     resource = next(
         (
             found.pipe_name
@@ -133,7 +152,7 @@ def explain(error: PipelineStepFailed, secrets: Sequence[str]) -> Reason:
     message = _excerpt(cause.message, secrets, MAX_ERROR)
     return Reason(
         message=f"{redact(where, secrets)}. {message}",
-        error=redact(str(error), secrets)[:MAX_ERROR],
+        error=redact(cause.error if typed else str(error), secrets)[:MAX_ERROR],
         step=str(error.step),
         resource=redact(resource, secrets) if resource is not None else None,
         status=cause.status,

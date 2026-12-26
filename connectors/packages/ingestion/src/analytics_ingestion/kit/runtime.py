@@ -11,7 +11,6 @@ to another writer (``DUCKLAKE_RETRIES``).
 CI uses fixtures only.
 """
 
-import hashlib
 import os
 import re
 from collections.abc import Mapping
@@ -83,11 +82,6 @@ def resource_tag(source: str) -> str:
     """The exclusive-resource tag of ``source``'s loads and of every job that
     rewrites what they wrote (``kit.dagster.hold``)."""
     return re.sub(r"[._]", "-", source)
-
-
-def pipe_resource_tag(pipe: str) -> str:
-    """The exclusive-resource tag of client pipe ``pipe``'s loads."""
-    return f"pipe-{resource_tag(pipe)}"
 
 
 def cpus(cpu_max: Path = CPU_MAX) -> int:
@@ -261,19 +255,6 @@ class Target:
         return self.root / f"{self.source}.duckdb"
 
     @property
-    def identity(self) -> tuple[str, str]:
-        """Destination identity for pipeline names that must not share cursors."""
-        match self.warehouse:
-            case None:
-                return ("duckdb", str(self.duckdb_path))
-            case Snowflake(account=account, database=database):
-                return (account, database)
-            case DuckLake(host=host, port=port, database=database):
-                return ("ducklake", f"{host}:{port}/{database}")
-            case MotherDuck(database=database):
-                return ("motherduck", database)
-
-    @property
     def catalog(self) -> Catalog:
         """The DuckLake that maintenance and compaction work on."""
         match self.warehouse:
@@ -296,15 +277,6 @@ class Target:
                 return [(CATALOG_PASSWORD_VARIABLE, path)]
             case MotherDuck(token_path=path):
                 return [(MOTHERDUCK_TOKEN_VARIABLE, path)]
-
-    def pipeline_name(self, dataset: str, scope: str) -> str:
-        """A pipeline name for state that keeps cursors, such as a client
-        pipe's: unique to this environment, destination, ``dataset`` and
-        ``scope``, such as the hosts it reads, so a changed destination or
-        scope never resumes another's cursor. A windowed source keeps none
-        and is named for its target (``kit.windowed.pipeline``)."""
-        key = "|".join((self.environment, *self.identity, dataset, scope))
-        return f"{self.source}_{hashlib.sha256(key.encode()).hexdigest()[:24]}"
 
     def pipeline(self, name: str, dataset: str) -> Pipeline:
         """Callers serialize runs of this pipeline (one exclusive-resource tag)

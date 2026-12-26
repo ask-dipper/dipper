@@ -14,6 +14,17 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Breaking: a client's own pipes load by day, as the built-in sources do. A person
+  can load a pipe's past days, extend its history or reload one day, and its
+  freshness is published. Each table has its own asset. A column whose type
+  changes now stops the load, instead of loading empty
+  ([ADR 0113](docs/adrs/0113-load-a-clients-pipes-by-day.md)).
+  Upgrade step, only for a client with pipes in `client.yaml`: a resource with
+  `incremental` needs a `primary_key`, a date or Unix time as `initial_value`, and
+  no `write_disposition` but `merge`. A Python function takes
+  `(http, since, until)`. Check each pipe with `source_check`, then load its
+  history once.
+
 - Fix: a data test that fails on one table no longer fails the check of every
   dbt draft. A draft that reads nothing the test covers can now pass and be
   published. Builds still report the failure until the data is fixed

@@ -155,7 +155,7 @@ No deployment file changes. These conventions replace per-source settings:
 | --- | --- |
 | On/off | List `<source>` under `sources` in `client.yaml`. Unlisted sources register no job |
 | Settings | One JSON object, `<source>.json`, in `ANALYTICS_SOURCE_SECRETS_ROOT` (default `/run/secrets/sources`). Named connections use `<source>_<connection>.json`. The file holds credentials and plain settings. Errors name the file, never its contents. Shopify and Loop Returns use the same folder: `shopify.json` and `loop_returns.json` |
-| State | `<ANALYTICS_INGESTION_STATE_ROOT>/<source>/<environment>/` (default root `/var/lib/analytics/ingestion`), holding the source's one dlt pipeline, named `<source>`, which loads `raw_<source>`. A source keeps no cursor in dlt state, so nothing else goes into the name; a client pipe, which does keep one, adds a digest of its destination and hosts (`Target.pipeline_name`) |
+| State | `<ANALYTICS_INGESTION_STATE_ROOT>/<source>/<environment>/` (default root `/var/lib/analytics/ingestion`), holding the source's one dlt pipeline, named `<source>`, which loads `raw_<source>`. A source keeps no cursor in dlt state, so nothing else goes into the name |
 | Local raw file | `<source>.duckdb` in that state folder, the file local dbt attaches |
 | Remote destination | The warehouse `client.yaml` names, unless the source is local-only: DuckLake from the `DUCKLAKE_*` settings, MotherDuck from the `MOTHERDUCK_*` settings, or Snowflake from the `SNOWFLAKE_*` settings ([ADR 0038](../../../docs/adrs/0038-serve-each-client-from-ducklake-or-snowflake.md), [ADR 0096](../../../docs/adrs/0096-add-motherduck-as-a-serving-warehouse.md)). The DuckLake attaches as `lake` with Postgres metadata schema `lake`, as dbt attaches it; the catalog password reaches libpq through `PGPASSWORD`, so it never appears in the attach string that DuckDB repeats in errors. A missing setting stops the run; nothing falls back to another target |
 | Environment | `ANALYTICS_ENVIRONMENT` must be `local`, `development` or `production`; CI is refused |
@@ -204,8 +204,7 @@ and then through the `Writes.run` it returns, never through dlt's
   The loader checks that the saved state still matches the pre-read snapshot,
   removes the interrupted local schema save, moves that extract out of the
   queue in one rename and reads again.
-  A source that keeps no cursor also drops an extract whose rows its
-  declared columns refuse, so correcting the data lets the next load pass.
+  It also drops an extract whose rows the declared columns refuse, so correcting the data lets the next load pass.
   The refused days stay failed until they are loaded again.
   A package the destination will never accept, such as one whose schema
   change the warehouse refuses, fails every later run before the source is
