@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from analytics_transformations import dbt_after_loads, dbt_state
+from analytics_transformations import dbt_after_loads, dbt_draft, dbt_state
 from analytics_transformations.dbt_runs import Narrowing, Unloaded
 from analytics_transformations.manifest_values import mapping, sequence
 
@@ -165,7 +165,7 @@ def test_a_generic_test_whose_failure_table_moves_runs_again() -> None:
         chosen = dbt_after_loads.unchanged(manifest, kept, now).narrowing.select
         assert ("fqn:p.unique_id" in chosen) == (schema == "new_audit")
         # A draft always has its own namespace for failures.
-        draft = dbt_state.draft_changes(manifest, kept, now, ["model.p.fct_o"])
+        draft = dbt_draft.draft_changes(manifest, kept, now, ["model.p.fct_o"])
         assert "fqn:p.unique_id+" not in draft.select
 
 

@@ -35,21 +35,18 @@ import json
 import os
 import shutil
 import tempfile
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import cast
 from zoneinfo import ZoneInfo
 
 from analytics_client_config import load
 
 from analytics_transformations.dbt_runs import (
     PARSED_MANIFEST,
-    Narrowing,
     Unloaded,
     Where,
-    run_output,
 )
 from analytics_transformations.dbt_settings import comparable, settings
 from analytics_transformations.manifest_values import (
@@ -62,9 +59,8 @@ from analytics_transformations.manifest_values import (
 STATE_VARIABLE = "ANALYTICS_DBT_STATE_PATH"
 MANIFEST = "manifest.json"
 BUILD = "build.json"
-# What a check selects beside the toolkit staging the kept build left out.
+# Selects what changed since the kept build and what depends on it.
 CHANGED = "state:modified+"
-CHECKED_TYPES = ("model", "seed", "snapshot", "test", "unit_test", "function")
 # The nodes a build writes a relation or function for, unless ephemeral.
 RELATION_TYPES = ("model", "seed", "snapshot", "function")
 # Resource types selected beside models before narrowing tests after loads.
@@ -98,6 +94,15 @@ class KeptBuild:
     unit_tests: Mapping[str, object] = field(default_factory=dict[str, object])
     failure_tables: Mapping[str, str] = field(default_factory=dict[str, str])
     failed_tests: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Finished:
+    """What a build that wrote every relation did: ``done``, the nodes it built
+    or left in place, and ``failed_tests``, the data tests it failed."""
+
+    done: Collection[str]
+    failed_tests: Collection[str] = ()
 
 
 def _folder(env: Mapping[str, str], namespace: str) -> Path | None:
@@ -139,21 +144,20 @@ def keep(
     env: Mapping[str, str],
     where: Where,
     skipped: Unloaded,
-    done: Iterable[str],
-    failed_tests: Iterable[str] = (),
+    finished: Finished,
 ) -> None:
     """Keep the build in ``where.target`` as ``where.namespace``'s last
     successful one, unless a default selector chose what it built or a
-    relation is neither in ``done``, what it built or left in place, nor in
+    relation is neither one it ``finished`` nor in
     ``skipped``, as when a dbt setting left it out. Its manifest is the one
     ``parse_build`` kept, without the SQL dbt compiled, which can hold what a
-    query returned. ``failed_tests`` are the data tests the build failed."""
+    query returned."""
     folder = _folder(env, where.namespace)
     parsed = where.target / PARSED_MANIFEST
     manifest = read_json(parsed)
     if folder is None or not narrowable(manifest):
         return
-    if _unbuilt(manifest, {*done, *skipped.models}):
+    if _unbuilt(manifest, {*finished.done, *skipped.models}):
         return
     folder.mkdir(parents=True, exist_ok=True)
     built = {
@@ -164,7 +168,7 @@ def keep(
         # When the build read the marks: one that ends on the next day is
         # still that day's, so the next day's first build builds every table.
         "day": skipped.day,
-        "failed_tests": sorted(failed_tests),
+        "failed_tests": sorted(finished.failed_tests),
     }
     _replace(parsed, folder / MANIFEST)
     record = where.target / BUILD
@@ -238,32 +242,7 @@ def still_kept(env: Mapping[str, str], namespace: str, kept: KeptBuild) -> bool:
     return built is not None and built["invocation"] == kept.invocation
 
 
-def _listed(output: str) -> list[str]:
-    """The node IDs ``dbt ls --output json`` printed, one object a line."""
-    lines = [line for line in output.splitlines() if line.startswith("{")]
-    return [text(mapping(_json(line))["unique_id"]) for line in lines]
-
-
-def _json(line: str) -> object:
-    return cast(object, json.loads(line))
-
-
-def changed(
-    env: Mapping[str, str], where: Where, kept: KeptBuild, skipped: Unloaded
-) -> list[str]:
-    """Parse the project and list the nodes a check builds that changed since
-    ``kept`` or depend on one that did, but for those ``skipped`` leaves out."""
-    options = ["--quiet", "--log-format", "text", "--select", CHANGED]
-    options += ["--indirect-selection", "eager"]
-    options += ["--state", str(kept.folder)]
-    excluded = skipped.exclude()
-    options += ["--exclude", *excluded] if excluded else []
-    listed = ["--resource-type", *CHECKED_TYPES, "--output", "json"]
-    keys = ["--output-keys", "unique_id"]
-    return _listed(run_output(env, "ls", where, *options, *listed, *keys))
-
-
-def _nodes(manifest: object) -> dict[str, object]:
+def manifest_nodes(manifest: object) -> dict[str, object]:
     return mapping(mapping(manifest)["nodes"])
 
 
@@ -277,7 +256,7 @@ def _uncompared(manifest: object) -> dict[str, list[str]]:
     it reads and its tags, which its SQL can read."""
     return {
         id_: [*depends_on(node, "nodes"), *(f"tag:{tag}" for tag in _tags(node))]
-        for id_, node in _nodes(manifest).items()
+        for id_, node in manifest_nodes(manifest).items()
     }
 
 
@@ -285,7 +264,7 @@ def failure_tables(manifest: object) -> dict[str, str]:
     """Generic tests omit their failure relation from dbt's state comparison."""
     return {
         id_: text(mapping(node)["relation_name"])
-        for id_, node in _nodes(manifest).items()
+        for id_, node in manifest_nodes(manifest).items()
         if id_.startswith("test.") and mapping(node).get("relation_name")
     }
 
@@ -313,25 +292,6 @@ def descendants(manifest: object, ids: Iterable[str]) -> set[str]:
             seen.add(id_)
             queue += map(text, sequence(children.get(id_) or []))
     return seen
-
-
-def reads_failed(manifest: object, kept: KeptBuild, modified: Iterable[str]) -> bool:
-    """Whether a node in ``modified``, or one it reads, directly or through
-    others, is read by a data test that ``kept`` failed."""
-    nodes = _nodes(manifest)
-    tested_nodes = {
-        id_
-        for test in kept.failed_tests
-        for id_ in depends_on(nodes.get(test, {}), "nodes")
-    }
-    parents = mapping(mapping(manifest).get("parent_map") or {})
-    queue, seen = list(modified), set[str]()
-    while queue:
-        id_ = queue.pop()
-        if id_ not in seen:
-            seen.add(id_)
-            queue += map(text, sequence(parents.get(id_) or []))
-    return bool(tested_nodes & seen)
 
 
 def depends_on(node: object, kind: str) -> list[str]:
@@ -393,7 +353,7 @@ def narrowable(manifest: object) -> bool:
     results in an ``on-run-end`` hook."""
     selectors = mapping(mapping(manifest).get("selectors") or {})
     default = any(mapping(found).get("default") for found in selectors.values())
-    nodes = _nodes(manifest).values()
+    nodes = manifest_nodes(manifest).values()
     return (
         not default
         and not any(map(_versioned_contract, nodes))
@@ -413,45 +373,6 @@ def _versioned_contract(node: object) -> bool:
     entry = mapping(node)
     contract = mapping(mapping(entry.get("config") or {}).get("contract") or {})
     return entry.get("version") is not None and contract.get("enforced") is True
-
-
-def seeds_compared(manifest: object) -> bool:
-    """Whether dbt compares every seed's contents: it compares a seed over
-    1 MiB by its path alone."""
-    seeds = (
-        node
-        for node in _nodes(manifest).values()
-        if mapping(node)["resource_type"] == "seed"
-    )
-    return all(mapping(mapping(seed)["checksum"])["name"] != "path" for seed in seeds)
-
-
-def _between(manifest: object, modified: Iterable[str]) -> set[str]:
-    """The nodes from a node that reads every connection of a source to one
-    in ``modified``. A deferred relation on that path may predate a
-    connection's first load."""
-    nodes = _nodes(manifest)
-    parents = mapping(mapping(manifest).get("parent_map") or {})
-    readers = calling(manifest, UNION_CONNECTIONS)
-    reaches: dict[str, bool] = {}
-
-    def reads(id_: str) -> bool:
-        if id_ not in reaches:
-            reaches[id_] = False
-            above = map(text, sequence(parents.get(id_) or []))
-            node = nodes.get(id_)
-            here = node is not None and reads_connections(node, readers)
-            reaches[id_] = here or any(reads(parent) for parent in above)
-        return reaches[id_]
-
-    queue = list(modified)
-    seen: set[str] = set()
-    while queue:
-        id_ = queue.pop()
-        if id_ not in seen:
-            seen.add(id_)
-            queue += map(text, sequence(parents.get(id_) or []))
-    return {id_ for id_ in seen - set(modified) if id_ in nodes and reads(id_)}
 
 
 def tested(manifest: object, unit_tests: Iterable[str] | None = None) -> set[str]:
@@ -481,28 +402,3 @@ def changed_unit_tests(manifest: object, kept: KeptBuild) -> set[str]:
     return {
         id_ for id_, test in _unit_tests(manifest).items() if before.get(id_) != test
     }
-
-
-def draft_changes(
-    manifest: object, kept: KeptBuild, skipped: Unloaded, modified: Iterable[str]
-) -> Narrowing:
-    """Build what a draft changes, what depends on it, the models whose
-    ``modified`` unit tests changed, each node from one that reads every
-    connection of a source to a modified one, the toolkit staging the kept
-    build left out that has loaded since, each node that reads another node
-    than in the kept build and what depends on it, and every function, which
-    a check writes where the next one reads it; read the rest from the kept
-    build's namespace."""
-    nodes = _nodes(manifest)
-    other = sorted(moved(manifest, kept))
-    built = {*modified, *descendants(manifest, other)}
-    loaded = set(kept.skipped) - set(skipped.models)
-    loaded |= tested(manifest, modified) | _between(manifest, built)
-    restored = sorted(id_ for id_ in loaded if id_ in nodes)
-    selectors = (
-        CHANGED,
-        "resource_type:function",
-        *(selector(nodes[id_]) for id_ in restored),
-        *(selector(nodes[id_]) + "+" for id_ in other),
-    )
-    return Narrowing(select=selectors, state=kept.folder, defer=True)

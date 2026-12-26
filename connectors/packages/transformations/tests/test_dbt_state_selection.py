@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from analytics_transformations import dbt_after_loads, dbt_state
+from analytics_transformations import dbt_after_loads, dbt_draft, dbt_state
 from analytics_transformations.dbt_runs import Narrowing, Unloaded
 from analytics_transformations.manifest_values import mapping
 
@@ -141,7 +141,7 @@ def test_draft_changes_also_builds_staging_loaded_since_the_kept_build() -> None
 
     skipped = Unloaded(models=("model.p.b",))
 
-    found = dbt_state.draft_changes(manifest, kept, skipped, ["model.p.t"])
+    found = dbt_draft.draft_changes(manifest, kept, skipped, ["model.p.t"])
 
     assert found == Narrowing(
         select=("state:modified+", FUNCTIONS, "fqn:p.a"),
@@ -167,7 +167,7 @@ def test_draft_changes_builds_from_a_node_that_reads_another_node() -> None:
         Path("state"), (), uncompared={"model.p.t": ["model.client.a"]}
     )
 
-    found = dbt_state.draft_changes(manifest, kept, Unloaded(), ["model.p.a"])
+    found = dbt_draft.draft_changes(manifest, kept, Unloaded(), ["model.p.a"])
 
     assert found.select == ("state:modified+", FUNCTIONS, "fqn:p.t+")
 
@@ -178,7 +178,7 @@ def test_draft_changes_builds_from_a_node_whose_tags_changed() -> None:
     manifest["nodes"] = {"model.p.t": {**mapping(nodes["model.p.t"]), "tags": ["b"]}}
     kept = dbt_state.KeptBuild(Path("state"), (), uncompared={"model.p.t": ["tag:a"]})
 
-    found = dbt_state.draft_changes(manifest, kept, Unloaded(), ["model.p.other"])
+    found = dbt_draft.draft_changes(manifest, kept, Unloaded(), ["model.p.other"])
 
     assert "fqn:p.t+" in found.select
 
@@ -205,7 +205,7 @@ def test_draft_changes_builds_the_path_from_every_connection_to_a_moved_node() -
     parents = {"model.p.t": ["model.p.union", "model.client.a"]}
     kept = dbt_state.KeptBuild(Path("state"), (), uncompared=parents)
 
-    found = dbt_state.draft_changes(manifest, kept, Unloaded(), ["model.p.other"])
+    found = dbt_draft.draft_changes(manifest, kept, Unloaded(), ["model.p.other"])
 
     assert "fqn:p.union" in found.select
 
@@ -219,7 +219,7 @@ def test_draft_changes_builds_the_model_of_a_changed_unit_test() -> None:
     manifest = _unit_tested(_manifest("duckdb"), "model.p.t")
     kept = dbt_state.KeptBuild(Path("state"), ())
 
-    found = dbt_state.draft_changes(manifest, kept, Unloaded(), [UNIT_TEST])
+    found = dbt_draft.draft_changes(manifest, kept, Unloaded(), [UNIT_TEST])
 
     assert found.select == ("state:modified+", FUNCTIONS, "fqn:p.t")
 
@@ -244,9 +244,9 @@ def test_a_seed_compared_by_its_path_alone_is_found() -> None:
     seed = {"resource_type": "seed", "checksum": {"name": "sha256"}}
     nodes = {**mapping(manifest["nodes"]), "seed.p.s": seed}
 
-    assert dbt_state.seeds_compared({**manifest, "nodes": nodes})
+    assert dbt_draft.seeds_compared({**manifest, "nodes": nodes})
     seed["checksum"] = {"name": "path"}
-    assert not dbt_state.seeds_compared({**manifest, "nodes": nodes})
+    assert not dbt_draft.seeds_compared({**manifest, "nodes": nodes})
 
 
 def test_a_project_with_a_default_selector_is_not_narrowed() -> None:
@@ -284,7 +284,7 @@ def test_draft_changes_builds_the_path_from_every_connection() -> None:
     }
     kept = dbt_state.KeptBuild(Path("state"), ())
 
-    found = dbt_state.draft_changes(manifest, kept, Unloaded(), ["model.p.t"])
+    found = dbt_draft.draft_changes(manifest, kept, Unloaded(), ["model.p.t"])
 
     assert found.select == (
         "state:modified+",

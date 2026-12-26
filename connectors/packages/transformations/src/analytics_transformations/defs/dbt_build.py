@@ -73,6 +73,7 @@ from analytics_transformations.dbt_runs import (
     unloaded,
 )
 from analytics_transformations.dbt_state import (
+    Finished,
     forget,
     keep,
     last_build,
@@ -285,7 +286,7 @@ def _keep_for_checks(env: Mapping[str, str], read: Read, plan: AfterLoads) -> No
         return
     done = {node.node for node in nodes if node.status == "success"}
     done |= {*plan.views, *plan.tables}
-    keep(env, read.where, read.skipped, done, failed)
+    keep(env, read.where, read.skipped, Finished(done, failed))
 
 
 def build(
@@ -325,7 +326,8 @@ def build(
         nodes = results(where.target)
         built = {node.node for node in nodes}
         succeeded = {node.node for node in nodes if node.status == "success"}
-        keep(dbt_env, where, skipped, {*succeeded, *plan.views, *plan.tables})
+        done = {*succeeded, *plan.views, *plan.tables}
+        keep(dbt_env, where, skipped, Finished(done))
     views = [view for view in plan.views if view not in built]
     tables = [table for table in plan.tables if table not in built]
     return Built(project.commit, skipped, len(views), len(tables))
