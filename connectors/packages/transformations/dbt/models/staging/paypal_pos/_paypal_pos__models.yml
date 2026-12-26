@@ -1,0 +1,402 @@
+models:
+- name: stg_paypal_pos__purchases
+  description: 'One row per PayPal POS purchase or refund. A refund is a purchase of its own with negative amounts, so summing total_price_amount gives sales less refunds.'
+  config:
+    meta:
+      grain: One row per PayPal POS purchase or refund
+      key:
+      - purchase_id
+  columns:
+  - name: purchase_id
+    data_type: varchar
+    description: 'PayPal POS purchase identity; merge key.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+    - unique
+  - name: purchase_number
+    data_type: bigint
+    description: 'The receipt number.'
+    config:
+      meta: {pii: false}
+  - name: global_purchase_number
+    data_type: bigint
+    description: 'The receipt number across the merchant''s cash registers.'
+    config:
+      meta: {pii: false}
+  - name: source_name
+    data_type: varchar
+    description: 'Where the purchase was made: POS, WEB_SHOP or SDK.'
+    config:
+      meta: {pii: false}
+  - name: is_refund
+    data_type: boolean
+    description: 'Whether the purchase is a refund.'
+    config:
+      meta: {pii: false}
+  - name: refunded_purchase_id
+    data_type: varchar
+    description: 'The purchase a refund gives back.'
+    config:
+      meta: {pii: false}
+  - name: is_custom_sale
+    data_type: boolean
+    description: 'Whether the seller typed in one amount instead of choosing products.'
+    config:
+      meta: {pii: false}
+  - name: exchange_type
+    data_type: varchar
+    description: 'RETURN for the items given back in an exchange; MONEY_IN, MONEY_OUT or EVEN_OUT for the new ones.'
+    config:
+      meta: {pii: false}
+  - name: exchange_return_purchase_id
+    data_type: varchar
+    description: 'The purchase that holds the items given back in an exchange.'
+    config:
+      meta: {pii: false}
+  - name: exchange_sale_purchase_id
+    data_type: varchar
+    description: 'The purchase that holds the new items of an exchange.'
+    config:
+      meta: {pii: false}
+  - name: country_code
+    data_type: varchar
+    description: 'The merchant''s country, ISO 3166-1 alpha-2.'
+    config:
+      meta: {pii: false}
+  - name: latitude
+    data_type: decimal(38, 9)
+    description: 'Latitude of the sale, to two decimals, which is about a kilometer.'
+    config:
+      meta: {pii: false}
+  - name: longitude
+    data_type: decimal(38, 9)
+    description: 'Longitude of the sale, to two decimals.'
+    config:
+      meta: {pii: false}
+  - name: tax_type
+    data_type: varchar
+    description: 'The kind of tax, such as VAT.'
+    config:
+      meta: {pii: false}
+  - name: tax_mode
+    data_type: varchar
+    description: 'Whether the prices include tax, such as INCLUSIVE.'
+    config:
+      meta: {pii: false}
+  - name: currency_code
+    data_type: varchar
+    description: 'ISO 4217 currency code of the purchase''s amounts.'
+    config:
+      meta: {pii: false}
+  - name: total_price_amount
+    data_type: decimal(38, 9)
+    description: 'Total with tax; negative in a refund.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+  - name: total_tax_amount
+    data_type: decimal(38, 9)
+    description: 'Tax in the total.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+  - name: service_charge_amount
+    data_type: decimal(38, 9)
+    description: 'A charge added to the purchase, such as delivery.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+  - name: created_at
+    data_type: timestamp
+    description: 'When the purchase was made, UTC.'
+    config:
+      meta: {pii: false}
+- name: stg_paypal_pos__purchase_lines
+  description: 'One row per item line of a PayPal POS purchase. PayPal POS gives lines no identity, so a row is known by its position. A discount on the whole purchase is not in the line.'
+  config:
+    meta:
+      grain: One row per item line of a PayPal POS purchase
+      key:
+      - purchase_id
+      - line_index
+  data_tests:
+  - unique_combination:
+      name: paypal_pos_purchase_lines_unique_key
+      arguments:
+        columns:
+        - purchase_id
+        - line_index
+  columns:
+  - name: purchase_id
+    data_type: varchar
+    description: 'The purchase.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+  - name: line_index
+    data_type: bigint
+    description: 'Position of the entry in PayPal POS''s list.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+  - name: line_item_type
+    data_type: varchar
+    description: 'PRODUCT, CUSTOM_AMOUNT or GIFTCARD.'
+    config:
+      meta: {pii: false}
+  - name: product_id
+    data_type: varchar
+    description: 'The product, if it is in the library.'
+    config:
+      meta: {pii: false}
+  - name: variant_id
+    data_type: varchar
+    description: 'The variant, if it is in the library.'
+    config:
+      meta: {pii: false}
+  - name: sku
+    data_type: varchar
+    description: 'The variant''s SKU.'
+    config:
+      meta: {pii: false}
+  - name: barcode
+    data_type: varchar
+    description: 'The variant''s barcode.'
+    config:
+      meta: {pii: false}
+  - name: title
+    data_type: varchar
+    description: 'The product''s name when it was sold.'
+    config:
+      meta: {pii: false}
+  - name: variant_title
+    data_type: varchar
+    description: 'The variant''s name when it was sold.'
+    config:
+      meta: {pii: false}
+  - name: purchase_line_quantity
+    data_type: decimal(38, 9)
+    description: 'Units sold; negative in a refund.'
+    config:
+      meta: {pii: false}
+  - name: unit_name
+    data_type: varchar
+    description: 'The unit the quantity counts, such as kg.'
+    config:
+      meta: {pii: false}
+  - name: tax_rate_percentage
+    data_type: decimal(38, 9)
+    description: 'Tax rate of the line, in percent.'
+    config:
+      meta: {pii: false}
+  - name: currency_code
+    data_type: varchar
+    description: 'ISO 4217 currency code of the purchase''s amounts.'
+    config:
+      meta: {pii: false}
+  - name: unit_price_amount
+    data_type: decimal(38, 9)
+    description: 'Price of one unit.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+  - name: discount_amount
+    data_type: decimal(38, 9)
+    description: 'Discount on the line.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+  - name: taxable_amount
+    data_type: decimal(38, 9)
+    description: 'Amount of the line that tax is charged on.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+- name: stg_paypal_pos__discount_applications
+  description: 'One row per discount on a whole PayPal POS purchase. A discount on one line is in purchase_lines.'
+  config:
+    meta:
+      grain: One row per discount on a whole PayPal POS purchase
+      key:
+      - purchase_id
+      - application_index
+  data_tests:
+  - unique_combination:
+      name: paypal_pos_discount_applications_unique_key
+      arguments:
+        columns:
+        - purchase_id
+        - application_index
+  columns:
+  - name: purchase_id
+    data_type: varchar
+    description: 'The purchase.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+  - name: application_index
+    data_type: bigint
+    description: 'Position of the entry in PayPal POS''s list.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+  - name: discount_title
+    data_type: varchar
+    description: 'The discount''s name, if any.'
+    config:
+      meta: {pii: false}
+  - name: discount_percentage
+    data_type: decimal(38, 9)
+    description: 'Percent taken off, for such a discount.'
+    config:
+      meta: {pii: false}
+  - name: discount_quantity
+    data_type: decimal(38, 9)
+    description: 'Times the discount was given.'
+    config:
+      meta: {pii: false}
+  - name: currency_code
+    data_type: varchar
+    description: 'ISO 4217 currency code of the purchase''s amounts.'
+    config:
+      meta: {pii: false}
+  - name: discount_amount
+    data_type: decimal(38, 9)
+    description: 'Amount taken off.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+- name: stg_paypal_pos__payments
+  description: 'One row per payment of a PayPal POS purchase or refund. A refund''s payment is negative.'
+  config:
+    meta:
+      grain: One row per payment of a PayPal POS purchase or refund
+      key:
+      - payment_id
+  columns:
+  - name: payment_id
+    data_type: varchar
+    description: 'PayPal POS payment identity.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+    - unique
+  - name: purchase_id
+    data_type: varchar
+    description: 'The purchase.'
+    config:
+      meta: {pii: false}
+  - name: refunded_payment_id
+    data_type: varchar
+    description: 'The payment a refund gives back.'
+    config:
+      meta: {pii: false}
+  - name: payment_type
+    data_type: varchar
+    description: 'How it was paid, such as IZETTLE_CARD or IZETTLE_CASH.'
+    config:
+      meta: {pii: false}
+  - name: credit_card_type
+    data_type: varchar
+    description: 'The card''s brand, for a card payment.'
+    config:
+      meta: {pii: false}
+  - name: currency_code
+    data_type: varchar
+    description: 'ISO 4217 currency code of the purchase''s amounts.'
+    config:
+      meta: {pii: false}
+  - name: payment_amount
+    data_type: decimal(38, 9)
+    description: 'Amount paid, tip included.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+  - name: tip_amount
+    data_type: decimal(38, 9)
+    description: 'Tip in the amount.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+  - name: paid_at
+    data_type: timestamp
+    description: 'When the purchase was made, UTC.'
+    config:
+      meta: {pii: false}
+- name: stg_paypal_pos__transactions
+  description: 'One row per movement of money in a PayPal POS account. A PAYMENT_FEE names its payment, and is negative.'
+  config:
+    meta:
+      grain: One row per movement of money in a PayPal POS account
+      key:
+      - originating_id
+      - transaction_type
+      - transacted_at
+  data_tests:
+  - unique_combination:
+      name: paypal_pos_transactions_unique_key
+      arguments:
+        columns:
+        - originating_id
+        - transaction_type
+        - transacted_at
+  columns:
+  - name: originating_id
+    data_type: varchar
+    description: 'What the money moved for; the payment, for a payment or its fee.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+  - name: transaction_type
+    data_type: varchar
+    description: 'The kind of transaction, such as PAYMENT, PAYMENT_FEE or PAYOUT.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+  - name: currency_code
+    data_type: varchar
+    description: 'ISO 4217 currency code of the account, taken from its purchases.'
+    config:
+      meta: {pii: false}
+  - name: transaction_amount
+    data_type: decimal(38, 9)
+    description: 'Amount; negative when it left the account, as a fee does.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+  - name: transacted_at
+    data_type: timestamp
+    description: 'When it reached the account, UTC; can be hours after the sale.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
