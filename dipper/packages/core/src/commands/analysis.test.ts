@@ -420,4 +420,23 @@ describe("a published analysis", () => {
       });
     }
   });
+
+  it("takes its rows with it when deleted, so a later one of its name starts empty", async () => {
+    await publish();
+    await share();
+    const remove = { app: APP, confirm: true };
+    expect(await call("app.remove", remove, { customState: undefined })).toMatchObject({
+      ok: false,
+      error: { code: "not_set_up" },
+    });
+    expect(await call("app.remove", remove)).toMatchObject({ ok: true });
+
+    await create();
+    await edit(add("refunds", ROWS), add("late", LATE));
+    expect(await read("refunds")).toMatchObject({
+      ok: true,
+      result: { current: { rows: [] }, ran: { at: null } },
+    });
+    expect(await publish()).toMatchObject(refused(/Run refunds, late first/));
+  });
 });
