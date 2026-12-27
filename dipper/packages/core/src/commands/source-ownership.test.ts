@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "bun:test";
 import { parse } from "yaml";
 import { runsWith } from "../test/active-runs.ts";
+import { loadsShown } from "../loads/shown.ts";
 import { runCommand } from "../registry.ts";
 import { commitAll } from "../test/client-repo.ts";
 import { git } from "../repo/git.ts";
@@ -44,6 +45,49 @@ async function setup(short: string, long: string) {
 }
 
 describe("overlapping per-tab job names", () => {
+  it("uses the same client.yaml for a tab's inherited timing and owner", async () => {
+    const { context, path, repoDir } = await setup("eu_prices", "other");
+    const connection = { tables: { eu_prices: TAB }, ...DAILY.settings };
+    await writeFile(path, JSON.stringify({ sources: { google_sheets: { catalog: connection } } }));
+    const schedule = {
+      name: "refresh",
+      title: "Refresh",
+      when: "Daily",
+      cron: "5 6 * * *",
+      on: true,
+      cadence: {
+        setting: "sources.google_sheets.catalog.tables.eu_prices.schedule.refresh",
+        allowed: ["daily", "weekly"],
+      },
+    };
+    const timed = { ...load(JOB, "catalog"), schedules: [schedule] };
+    let reads = 0;
+    const listing = async (job: Load) =>
+      loadsShown(
+        {
+          sources: context.sources,
+          get repoDir() {
+            reads++;
+            return repoDir;
+          },
+        },
+        [job],
+      );
+    expect(await listing(timed)).toMatchObject([
+      {
+        connection: { name: "catalog" },
+        schedules: [{ cadence: { current: "daily" } }],
+      },
+    ]);
+    expect(reads).toBe(1);
+
+    await writeFile(path, "sources: [");
+    // Only a schedule lookup requires well-formed YAML.
+    expect(await listing(load(JOB, "catalog"))).toMatchObject([{ origin: "library" }]);
+    expect(await listing(timed).catch((error: unknown) => error)).toMatchObject({
+      code: "invalid_input",
+    });
+  });
   it("lists the configured pair, not the longest connection prefix", async () => {
     const { context } = await setup("eu_prices", "other");
     expect(await runCommand("load.list", {}, context)).toMatchObject({
