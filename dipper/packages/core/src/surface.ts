@@ -179,14 +179,14 @@ export function refusal(command: Command, surface: Surface, input: unknown): Fai
   return undefined;
 }
 
-/** A model may be editing an older masked copy even when the person has pii access now. */
+/** A model may edit an older masked copy or save it in a routine that runs later. */
 export function risksReplacingContacts(
   surface: Surface,
   before: string | undefined,
   next: string,
 ): boolean {
   return (
-    feedsModel(surface) &&
+    (feedsModel(surface) || surface.name === "schedule") &&
     before !== undefined &&
     hasContactMask(next) &&
     maskContacts(before) !== before

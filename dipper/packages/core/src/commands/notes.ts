@@ -161,7 +161,13 @@ export const noteRevise = defineCommand({
     own(desk, from);
     const base = stateOf(note, from) === "draft" ? from.base : from.id;
     current(note, base);
-    if (risksReplacingContacts(context.surface, from.body.text, text)) {
+    // A draft may have removed details that are still in the published note it replaces.
+    const published =
+      base === from.id ? undefined : note.revisions.find((each) => each.id === base)?.body.text;
+    if (
+      risksReplacingContacts(context.surface, from.body.text, text) ||
+      risksReplacingContacts(context.surface, published, text)
+    ) {
       throw new CommandError(
         "conflict",
         "Placeholders could replace contact details in the note. If you can see those details, read the full text with note.get and edit that copy. Otherwise, edit the full text from the CLI.",
