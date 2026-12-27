@@ -7,10 +7,8 @@ import { withWriteLock } from "../repo/lock.ts";
 import { currentViewer } from "../access/subjects.ts";
 import { restoreCommit, subjectHistory } from "../apps/subject-history.ts";
 import Type from "typebox";
-import { changeAppDraft, publishAppDraft, withEntries } from "../apps/drafts/draft.ts";
-import { publishWorkbook } from "../apps/workbook/review.ts";
-import { isWorkbookApp } from "../apps/workbook/state.ts";
-import { isCustomApp, publishCustomDraft, restoreCustomVersion } from "../apps/custom/draft.ts";
+import { changeAppDraft, withEntries } from "../apps/drafts/draft.ts";
+import { appDraftKind } from "./app-draft-kind.ts";
 import { codeAt } from "../apps/components/files.ts";
 import {
   DraftView,
@@ -61,11 +59,8 @@ export const appPublish = defineCommand({
   mcp: "analyst",
   role: "editor",
   run: async ({ app: id, version, acknowledge }, context) => {
-    const { app, ...published } = (await isCustomApp(context, id))
-      ? await publishCustomDraft(context, id, { expected: version, acknowledged: acknowledge })
-      : (await isWorkbookApp(context, id))
-        ? await publishWorkbook(context, id, version)
-        : await publishAppDraft(context, id, version);
+    const kind = await appDraftKind(context, id);
+    const { app, ...published } = await kind.publish(context, id, version, acknowledge);
     const summary = await summarize(context, app);
     const note =
       summary.visibility === "restricted" && summary.groups.length === 0
@@ -138,8 +133,9 @@ export const appRestoreVersion = defineCommand({
   draft: true,
   role: "editor",
   run: async ({ app: id, commit: requested, replace = false, version }, context) => {
-    if (await isCustomApp(context, id)) {
-      return { result: await restoreCustomVersion(context, id, requested, replace, version) };
+    const kind = await appDraftKind(context, id);
+    if ("restore" in kind) {
+      return { result: await kind.restore(context, id, requested, replace, version) };
     }
     await changeAppDraft(
       context,

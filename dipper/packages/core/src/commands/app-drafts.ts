@@ -5,9 +5,7 @@ import { strict } from "../strict.ts";
 import Type from "typebox";
 import { stringify } from "yaml";
 import { mustMakeAnalyses } from "../apps/permissions.ts";
-import { readWorkbookDraft, discardWorkbook } from "../apps/workbook/review.ts";
-import { isWorkbookApp } from "../apps/workbook/state.ts";
-import { discardCustomDraft, isCustomApp, readCustomDraftView } from "../apps/custom/draft.ts";
+import { appDraftKind } from "./app-draft-kind.ts";
 import type { CodeFiles } from "../apps/components/code.ts";
 import { copyAppDraft } from "../apps/drafts/copy.ts";
 import {
@@ -285,13 +283,10 @@ export const appDraftGet = defineCommand({
   effects: "read",
   mcp: "analyst",
   role: "editor",
-  run: async ({ app, publishedCubes }, context) => ({
-    result: (await isCustomApp(context, app))
-      ? await readCustomDraftView(context, app)
-      : (await isWorkbookApp(context, app))
-        ? await readWorkbookDraft(context, app)
-        : await readPreviewedDraft(context, app, publishedCubes),
-  }),
+  run: async ({ app, publishedCubes }, context) => {
+    const kind = await appDraftKind(context, app);
+    return { result: await kind.read(context, app, publishedCubes) };
+  },
 });
 
 /** The id of the person's most recent change, which a plain undo takes out. */
@@ -334,27 +329,8 @@ export const appDiscard = defineCommand({
   mcp: "analyst",
   role: "editor",
   run: async ({ app, version }, context) => {
-    if (await isCustomApp(context, app)) {
-      await discardCustomDraft(context, app, version);
-      return { result: { app } };
-    }
-    if (await isWorkbookApp(context, app)) {
-      await discardWorkbook(context, app, version);
-      return { result: { app } };
-    }
-    await changeAppDraft(
-      context,
-      app,
-      (_, opened) => {
-        if (opened.stored.draft === undefined) {
-          throw new CommandError("not_found", `${opened.app.title} has no draft.`);
-        }
-        return null;
-      },
-      version,
-    );
-    // What an analysis's steps returned goes with it, so a later one of its id never shows them.
-    await context.customState?.clearDraftScope(app);
+    const kind = await appDraftKind(context, app);
+    await kind.discard(context, app, version);
     return { result: { app } };
   },
 });

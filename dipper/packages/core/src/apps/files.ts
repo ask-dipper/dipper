@@ -39,14 +39,20 @@ export async function readApp(
   id: string,
   weekStart: Weekday,
 ): Promise<Checked | undefined> {
-  const text = await repoText(repoDir, appFile(id));
-  if (text === undefined) {
-    return undefined;
-  }
-  return checkedApps([repoDir, id, weekStart], text, () => checkedFile(id, text, weekStart));
+  return (await readSource(repoDir, id, weekStart)).checked;
 }
 
-function checkedFile(id: string, text: string, weekStart: Weekday): Checked {
+async function readSource(repoDir: string, id: string, weekStart: Weekday) {
+  const text = await repoText(repoDir, appFile(id));
+  const checked =
+    text === undefined
+      ? undefined
+      : checkedApps([repoDir, id, weekStart], text, () => checkedFile(id, text, weekStart));
+  return { text, checked };
+}
+
+/** Check the YAML, the app it defines, and its place in the repo together. */
+export function checkedFile(id: string, text: string, weekStart: Weekday): Checked {
   const document = workbookDocument(text);
   if (document.errors.length > 0) {
     return { ok: false, problems: document.errors.map((error) => error.message) };
@@ -74,42 +80,52 @@ export async function listApps(context: Context, only?: ReadonlySet<string>): Pr
     );
 }
 
-/** The app's file as it checks. Undefined for a missing app, or one with problems. */
-async function readChecked(context: Context, id: string): Promise<App | undefined> {
-  const checked = await readApp(context.repoDir, id, context.weekStart);
-  return checked?.ok === true ? checked.app : undefined;
-}
-
 /** The apps the person can see, archived ones too. Ones with problems are left out until they pass. */
 export async function visibleApps(context: Context, only?: ReadonlySet<string>): Promise<App[]> {
   const ids = await listAppIds(context.repoDir, only);
-  const apps = await Promise.all(ids.map(async (id) => readChecked(context, id)));
+  const apps = await Promise.all(
+    ids.map(async (id) => {
+      const checked = await readApp(context.repoDir, id, context.weekStart);
+      return checked?.ok === true ? checked.app : undefined;
+    }),
+  );
   return apps.filter((app): app is App => app !== undefined && canSee(app, context.person));
 }
 
 /**
- * Finds an app for the person, archived or not. A missing one, one hidden from the person, and one
- * with problems get the same answer, so hidden ones can't be found by guessing. `dipper validate`
- * lists the problems.
+ * Authorize the exact text a caller will work from. A draft may supply the app when
+ * there's no published file, never when one is hidden or fails its checks.
  */
-export async function findApp(context: Context, id: string): Promise<App> {
-  const app = await readChecked(context, id);
+export async function openAppFile(
+  context: Context,
+  id: string,
+  {
+    allowArchived,
+    unpublished,
+  }: {
+    readonly allowArchived: boolean;
+    readonly unpublished?: () => App | undefined;
+  },
+): Promise<{ app: App; text: string | undefined }> {
+  const { text, checked } = await readSource(context.repoDir, id, context.weekStart);
+  const app = checked === undefined ? unpublished?.() : checked.ok ? checked.app : undefined;
   if (app === undefined || !canSee(app, context.person)) {
     throw new CommandError("not_found", `There is no app ${id}.`);
   }
-  return app;
-}
-
-/**
- * Opens an app for the person, to show it or change it. An archived one answers `archived`, but
- * only to someone who could see it: to anyone else it is missing, like any hidden one.
- */
-export async function openApp(context: Context, id: string): Promise<App> {
-  const app = await findApp(context, id);
-  if (app.archived !== undefined) {
+  if (text !== undefined && !allowArchived && app.archived !== undefined) {
     throw new CommandError("archived", `The app ${id} was archived by ${app.archived.by}.`);
   }
-  return app;
+  return { app, text };
+}
+
+/** Finds an app for the person, archived or not. */
+export async function findApp(context: Context, id: string): Promise<App> {
+  return (await openAppFile(context, id, { allowArchived: true })).app;
+}
+
+/** Opens an app for the person, to show it or change it. */
+export async function openApp(context: Context, id: string): Promise<App> {
+  return (await openAppFile(context, id, { allowArchived: false })).app;
 }
 
 async function isFile(path: string): Promise<boolean> {
