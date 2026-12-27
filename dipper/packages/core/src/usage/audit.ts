@@ -56,6 +56,18 @@ export const AuditMetadata = Type.Union([
     { grant: Type.Literal("account"), changes: Type.Array(AccountChange, { minItems: 1 }) },
     strict,
   ),
+  // Never the chat's title, or anything said in it.
+  Type.Object(
+    {
+      grant: Type.Literal("chat"),
+      conversation: Reference,
+      /** Who got the chat or lost it. Until it is known to have worked, whom the call was for. */
+      people: Names,
+      /** The teams an invitation named that brought any of them. */
+      teams: maybe(Some),
+    },
+    strict,
+  ),
   Type.Object(
     {
       ...Report,

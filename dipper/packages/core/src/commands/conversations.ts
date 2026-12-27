@@ -18,7 +18,7 @@ import {
 } from "../chat/conversation-schema.ts";
 import { approvalsOf, forgetChat } from "../chat/allowed.ts";
 import { CHAT_OFF } from "../ai/settings-file.ts";
-import type { Conversations, SubmissionLink } from "../chat/conversations.ts";
+import type { BeforeAccess, Conversations, SubmissionLink } from "../chat/conversations.ts";
 import { withQuotedRows } from "../chat/quoted-rows.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -419,6 +419,15 @@ export const conversationRead = defineCommand({
   },
 });
 
+/** Has the audit keep who loses the chat, which goes ahead even when it can't. */
+export const auditLosing =
+  (context: Context, conversation: string): BeforeAccess =>
+  async (people) => {
+    const details = { grant: "chat" as const, conversation, people: [...people] };
+    await context.beforeEffect?.(details);
+    context.auditDetails?.(details);
+  };
+
 export const conversationRemove = defineCommand({
   name: "conversation.remove",
   description:
@@ -429,7 +438,12 @@ export const conversationRemove = defineCommand({
   role: "viewer",
   ...peopleOnly,
   run: async ({ conversation }, context) => {
-    if (!(await conversationsOf(context).remove(context.person.email, conversation))) {
+    const removed = await conversationsOf(context).remove(
+      context.person.email,
+      conversation,
+      auditLosing(context, conversation),
+    );
+    if (!removed) {
       throw missing(conversation);
     }
     await forgetChat(context, conversation);

@@ -2,7 +2,7 @@
 // anyone can leave. Losing access takes back everything the person still had going there.
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation, ConversationId, Tx } from "@earendil-works/pi-durable";
-import { CommandError, listed, personKey } from "@dipper/core";
+import { CommandError, listed, personKey, type BeforeAccess } from "@dipper/core";
 import { isMember, OwnerOnly, peopleIn } from "./access.ts";
 import {
   anyConversation,
@@ -13,7 +13,7 @@ import {
   unlist,
   type Store,
 } from "./conversations.ts";
-import { InfoDoc, WaitingDoc, without } from "./docs.ts";
+import { InfoDoc, WaitingDoc, without, type ConversationInfo } from "./docs.ts";
 import { holderOf } from "./floor.ts";
 import { withFloor } from "./floor-lock.ts";
 import { forgetStarted } from "./followed-runs.ts";
@@ -28,33 +28,71 @@ const MOST_PEOPLE = 20;
 const named = async (store: Store, email: string): Promise<string> =>
   (await store.workspace.nameOf(email)) ?? email;
 
-/** Adds the people, and gives the ones who weren't in it yet. All of them or none. */
-export async function invite(
-  store: Store,
-  email: string,
-  id: string,
-  people: readonly string[],
-): Promise<string[]> {
-  if (!(await store.workspace.sharing())) {
+/** Which of the people aren't in the chat yet, or a refusal when it can't hold them. */
+function joining(info: ConversationInfo, people: readonly string[]): string[] {
+  const inIt = peopleIn(info);
+  const fresh = [...new Set(people.map(personKey))].filter((person) => !inIt.includes(person));
+  const total = inIt.length + fresh.length;
+  if (total > MOST_PEOPLE) {
+    throw new CommandError(
+      "invalid_input",
+      `A chat holds ${String(MOST_PEOPLE)} people at most, its owner included. This would make ${String(total)}.`,
+    );
+  }
+  return fresh;
+}
+
+async function mustShare({ workspace }: Store): Promise<void> {
+  if (!(await workspace.sharing())) {
     throw new CommandError("forbidden", "An admin turned shared chats off for this workspace.");
   }
+}
+
+async function mustBeListed({ workspace }: Store, people: readonly string[]): Promise<void> {
+  for (const person of people) {
+    if (!(await workspace.lists(person))) {
+      throw new CommandError("not_found", `${person} isn't in this workspace any more.`);
+    }
+  }
+}
+
+/** Who asks to change who is in which chat, and what to tell before it changes. */
+interface Asked<Before> {
+  readonly email: string;
+  readonly id: string;
+  readonly before: Before;
+}
+
+/**
+ * Adds the people, and gives the ones who weren't in it yet. All of them or none. Telling `before`
+ * can take seconds, so the commit checks everything again.
+ */
+export async function invite(
+  store: Store,
+  { email, id, before }: Asked<BeforeAccess>,
+  people: readonly string[],
+): Promise<string[]> {
+  await mustShare(store);
   const conversation = await ownConversation(store, email, id);
   const by = personKey(email);
+  const found = await infoFor(store, id);
+  if (found?.owner !== by) {
+    throw new OwnerOnly("do this");
+  }
+  const asked = joining(found, people);
+  if (asked.length === 0) {
+    return [];
+  }
+  await before(asked);
   const added: string[] = [];
   await changeOwn(conversation, email, async (info, tx) => {
-    added.length = 0;
+    await mustShare(store);
+    await mustBeListed(store, [by, ...asked]);
+    added.splice(0, added.length, ...joining(info, asked));
+    const at = store.now().toISOString();
     const members = { ...info.members };
-    for (const person of new Set(people.map(personKey))) {
-      if (person !== info.owner && !isMember(info, person)) {
-        members[person] = { by, at: store.now().toISOString(), unread: true };
-        added.push(person);
-      }
-    }
-    if (Object.keys(members).length + 1 > MOST_PEOPLE) {
-      throw new CommandError(
-        "invalid_input",
-        `A chat holds ${String(MOST_PEOPLE)} people at most, its owner included. This would make ${String(Object.keys(members).length + 1)}.`,
-      );
+    for (const person of added) {
+      members[person] = { by, at, unread: true };
     }
     if (added.length > 0) {
       info.members = members;
@@ -70,11 +108,16 @@ export async function invite(
   return added;
 }
 
+function mustBeIn(info: ConversationInfo | undefined, person: string): void {
+  if (info === undefined || !isMember(info, person)) {
+    throw new CommandError("not_found", `${person} isn't in this chat.`);
+  }
+}
+
 /** Ends the person's part in the chat: the owner removes someone, or someone leaves. */
 export async function removeMember(
   store: Store,
-  email: string,
-  id: string,
+  { email, id, before }: Asked<BeforeAccess | undefined>,
   person: string,
 ): Promise<void> {
   const by = personKey(email);
@@ -90,12 +133,12 @@ export async function removeMember(
       "The owner can't leave their own chat. They can remove it, or the people in it.",
     );
   }
+  mustBeIn(info, gone);
+  await before?.([gone]);
   await withFloor(conversation, async () => {
     await conversation.commit(async (tx) => {
       const now = await tx.doc(InfoDoc, conversation.id);
-      if (!isMember(now, gone)) {
-        throw new CommandError("not_found", `${gone} isn't in this chat.`);
-      }
+      mustBeIn(now, gone);
       now.members = without(now.members ?? {}, gone);
       await unlist(tx, conversation.id, gone);
       await indexConversation(tx, conversation.id, now);

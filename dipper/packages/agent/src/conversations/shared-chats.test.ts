@@ -22,6 +22,8 @@ const Who = Type.Object({ admin: Type.Boolean() });
 const calls = (command: string, input: Record<string, string> = {}) =>
   fauxAssistantMessage(fauxToolCall("run_command", { command, input }), { stopReason: "toolUse" });
 const says = (text: string) => fauxAssistantMessage(text);
+/** An invitation straight to the agent. The command is what audits one. */
+const unaudited = async () => Promise.resolve();
 
 /** Holds an AI model's reply until the test lets it go. */
 function held(reply: ReturnType<typeof fauxAssistantMessage>) {
@@ -371,9 +373,9 @@ it("sends everyone in it what others write, live", async () => {
 it("holds 20 people at most, and adds nobody when that would be passed", async () => {
   const t = await shared([]);
   const many = Array.from({ length: 19 }, (_, index) => `p${String(index)}@acme.com`);
-  expect(await codeOfError(t.agent.invite(MAYA, t.id, many))).toBe("invalid_input");
+  expect(await codeOfError(t.agent.invite(MAYA, t.id, many, unaudited))).toBe("invalid_input");
   expect((await t.detail(MAYA))?.sharing?.people).toHaveLength(2);
-  expect(await t.agent.invite(MAYA, t.id, many.slice(1))).toHaveLength(18);
+  expect(await t.agent.invite(MAYA, t.id, many.slice(1), unaudited)).toHaveLength(18);
 });
 
 it("doesn't call a person's reply done while their message waits", async () => {
@@ -487,7 +489,7 @@ it("keeps each person's messages in the order they sent them", async () => {
   const maya = held(says("Maya's."));
   const sam = held(says("Sam's."));
   const t = await shared([maya.step, sam.step, says("Priya's."), says("Sam's two.")]);
-  await t.agent.invite(MAYA, t.id, [PRIYA]);
+  await t.agent.invite(MAYA, t.id, [PRIYA], unaudited);
   await t.agent.send(MAYA, t.id, { text: "M1" });
   await maya.asked;
   await t.agent.send(SAM, t.id, { text: "S1" });

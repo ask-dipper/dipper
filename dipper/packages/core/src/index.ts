@@ -289,6 +289,7 @@ export type { ErrorCode } from "./errors.ts";
 export type { FeedbackStore } from "./feedback/feedback.ts";
 export type {
   AnswerOutcome,
+  BeforeAccess,
   BeforeDecision,
   Conversations,
   NewConversation,

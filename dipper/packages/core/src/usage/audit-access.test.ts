@@ -252,6 +252,11 @@ it("reads details that Postgres holds as a string as damage, never as details", 
   };
   expect(readAction({ ...row, metadata })).toMatchObject({ metadata });
   expect(readAction({ ...row, metadata: JSON.stringify(metadata) }).metadata).toBe("unreadable");
+  const chat = { grant: "chat", conversation: "12", people: [SAM], teams: ["brand"] };
+  expect(readAction({ ...row, metadata: chat })).toMatchObject({ metadata: chat });
+  expect(readAction({ ...row, metadata: { ...chat, title: "private" } }).metadata).toBe(
+    "unreadable",
+  );
 });
 
 describe("an audit that doesn't answer", () => {

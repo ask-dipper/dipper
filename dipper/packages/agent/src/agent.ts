@@ -7,6 +7,7 @@ import {
   Refused,
   saveRoutineGrant,
   type AiCatalog,
+  type BeforeAccess,
   type ChatWork,
   type ChatOffReason,
   type Context,
@@ -706,13 +707,13 @@ function memberCalls(
   sharing: SharedChats,
 ): Pick<Agent, "invite" | "removeMember" | "sharing" | "sharingChanged"> {
   return {
-    invite: async (email, id, people) => {
-      const added = await invite(store, email, id, people);
+    invite: async (email, id, people, before) => {
+      const added = await invite(store, { email, id, before }, people);
       await sharing.shared(id);
       return added;
     },
-    removeMember: async (email, id, person) => {
-      await removeMember(store, email, id, person);
+    removeMember: async (email, id, person, before) => {
+      await removeMember(store, { email, id, before }, person);
       await sharing.check();
     },
     sharing: store.workspace.sharing,
@@ -893,8 +894,8 @@ function openingHarness() {
 }
 
 function removeFor(store: Store, accounts: Accounts) {
-  return async (email: string, id: string) => {
-    const removed = await deleteConversation(store, email, id);
+  return async (email: string, id: string, before?: BeforeAccess) => {
+    const removed = await deleteConversation(store, email, id, before);
     if (removed) {
       accounts.routingByConversation.delete(id);
       await pauseConversationRoutines(accounts.routines, email, id, store.now());

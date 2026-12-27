@@ -1,7 +1,13 @@
 // A person's conversations: making, listing, finding, and deleting them. A conversation is its
 // owner's and the people's they invited (concept/chat.md#conversations), so every call names the
 // person, and one they aren't in answers as if it didn't exist.
-import { personKey, withoutTags, type NewConversation, type ThinkingLevel } from "@dipper/core";
+import {
+  personKey,
+  withoutTags,
+  type BeforeAccess,
+  type NewConversation,
+  type ThinkingLevel,
+} from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type {
   Conversation,
@@ -382,29 +388,47 @@ function titleFrom(text: string): string {
   return line.length <= 60 ? line : `${line.slice(0, 59).trimEnd()}…`;
 }
 
+/** Whom the owner invited who is still in it, or undefined for a chat that was never shared. */
+const invitedIn = ({ shared, members = {} }: ConversationInfo): string[] | undefined =>
+  shared === true ? Object.keys(members) : undefined;
+
 /**
  * Deletes the person's conversation, as far as Pi Durable allows (#75). Its run stops, and it
  * leaves the person's list and every lookup, and Dipper's own documents about it are retired, which
  * in SQLite storage deletes their contents. Pi Durable keeps transcript entries for good: its
  * storage has no way to remove a conversation or an entry, so the messages stay in the file.
+ * `before` hears who loses a chat that was ever shared, and again at the end, since someone can be
+ * invited or leave meanwhile.
  */
 export async function deleteConversation(
   store: Store,
   email: string,
   id: string,
+  before?: BeforeAccess,
 ): Promise<boolean> {
   const conversation = await findConversation(store, email, id);
   if (conversation === undefined) {
     return false;
   }
-  if ((await infoFor(store, id))?.owner !== personKey(email)) {
+  const info = await infoFor(store, id);
+  if (info?.owner !== personKey(email)) {
     throw new OwnerOnly("remove it. You can leave it instead");
   }
+  let losing = invitedIn(info);
+  if (losing !== undefined) {
+    await before?.(losing);
+  }
   // With the floor held, or stopping the run would start the next person's (floor.ts).
-  await withFloor(conversation, async () => {
+  const removed = await withFloor(conversation, async () => {
+    // Another call can delete it first, while this one waits.
+    if (!store.ids.has(id)) {
+      return false;
+    }
     await conversation.abort(context);
     await store.harness.commit(async (tx) => {
-      for (const person of peopleIn(await tx.doc(InfoDoc, conversation.id))) {
+      const now = await tx.doc(InfoDoc, conversation.id);
+      losing = invitedIn(now);
+      for (const person of peopleIn(now)) {
         await unlist(tx, conversation.id, person);
       }
       await clearMark(tx, { id });
@@ -416,6 +440,10 @@ export async function deleteConversation(
       await retireQuestions(tx, conversation.id);
     }, context);
     store.ids.delete(id);
+    return true;
   });
-  return true;
+  if (removed && losing !== undefined) {
+    await before?.(losing);
+  }
+  return removed;
 }
