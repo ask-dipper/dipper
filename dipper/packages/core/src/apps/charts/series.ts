@@ -147,12 +147,14 @@ function dimensionsOf(result: DatasetResult, grouping?: readonly string[]): Colu
   return result.columns.filter((column) => columns.has(column));
 }
 
+const splitLabel = (row: Row, column: Column): string => String(row[column.name] ?? "–");
+
 /** Current values keep their order and colors; values unique to the comparison follow. */
 function splitValuesOf(result: DatasetResult, column: Column): string[] {
   const found = new Set<string>();
   for (const rows of [result.current.rows, result.comparison?.rows ?? []]) {
     for (const row of rows) {
-      found.add(String(row[column.name] ?? "–"));
+      found.add(splitLabel(row, column));
     }
   }
   return [...found];
@@ -190,16 +192,8 @@ export function chartData(
   }));
   const withComparison = result.comparison === null ? formatted : formatted.map(compared);
   const previous = buckets(result.comparison?.rows ?? [], xColumn, time);
-  const previousByCategory = new Map(previous.map((bucket) => [bucket[0], bucket]));
-  const aligned = current.map(([x], index) => (time ? previous[index] : previousByCategory.get(x)));
-  const rows = current.map(([x, bucketRows], index) => ({
-    ...(time ? { date: new Date(String(x ?? "")) } : {}),
-    label: xColumn === undefined ? "" : formatCell(x, xColumn),
-    ...values(withComparison, bucketRows, split, ""),
-    ...comparisonValues(withComparison, aligned[index], xColumn, split),
-  }));
   return {
-    rows,
+    rows: chartRows(current, previous, withComparison, xColumn, split),
     series: withComparison,
     time,
     ...bucketSize(xColumn),
@@ -310,34 +304,43 @@ function buckets(
     : entries;
 }
 
-function values(
-  series: readonly ChartSeries[],
-  rows: readonly Row[],
-  split: Column | undefined,
-  suffix: string,
-): Record<string, unknown> {
-  return Object.fromEntries(
-    series.map((s) => {
-      const row = rows.find(
-        (r) => split === undefined || String(r[split.name] ?? "–") === s.splitValue,
-      );
-      return [`${s.key}${suffix}`, row?.[s.column.name] ?? null];
-    }),
-  );
+/** Several measures of one split all read the first matching row in the bucket. */
+function firstBySplit(rows: readonly Row[], split: Column) {
+  const first = new Map<string, Row>();
+  for (const row of rows) {
+    const key = splitLabel(row, split);
+    if (!first.has(key)) {
+      first.set(key, row);
+    }
+  }
+  return first;
 }
 
-function comparisonValues(
+function chartRows(
+  current: readonly Bucket[],
+  previous: readonly Bucket[],
   series: readonly ChartSeries[],
-  bucket: Bucket | undefined,
   x: Column | undefined,
   split: Column | undefined,
-): Record<string, unknown> {
-  if (bucket === undefined || series[0]?.comparisonKey === undefined) {
-    return {};
+): ChartData["rows"] {
+  const time = x?.type === "time";
+  const categories = time ? undefined : new Map(previous.map((bucket) => [bucket[0], bucket]));
+  function fill(row: Record<string, unknown>, [value, rows]: Bucket, suffix: string) {
+    row[`label${suffix}`] = x === undefined ? "" : formatCell(value, x);
+    const first = split === undefined ? undefined : firstBySplit(rows, split);
+    for (const { key, column, splitValue } of series) {
+      const source = splitValue === undefined ? rows[0] : first?.get(splitValue);
+      row[`${key}${suffix}`] = source?.[column.name] ?? null;
+    }
   }
-  const [value, rows] = bucket;
-  return {
-    [`label${COMPARISON}`]: x === undefined ? "" : formatCell(value, x),
-    ...values(series, rows, split, COMPARISON),
-  };
+  return current.map((bucket, index) => {
+    const [value] = bucket;
+    const row: Record<string, unknown> = time ? { date: new Date(String(value ?? "")) } : {};
+    fill(row, bucket, "");
+    const prior = time ? previous[index] : categories?.get(value);
+    if (prior !== undefined && series.length > 0) {
+      fill(row, prior, COMPARISON);
+    }
+    return row;
+  });
 }
