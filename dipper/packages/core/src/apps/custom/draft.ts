@@ -9,7 +9,7 @@ import {
   type CustomReview,
   type Dataset,
 } from "@dipper/contracts";
-import { parseDocument, stringify } from "yaml";
+import { stringify } from "yaml";
 import { hasRole } from "../../access/access.ts";
 import type { Context } from "../../command.ts";
 import { isVersion, mustBeAt, stale, storeOf, type Stored } from "../../drafts/store.ts";
@@ -20,8 +20,7 @@ import { repoText } from "../../repo/files.ts";
 import { withWriteLock } from "../../repo/lock.ts";
 import { setValues } from "../../repo/yaml-edit.ts";
 import { WRITTEN_OUT } from "../../repo/yaml-print.ts";
-import { checkApp } from "../check.ts";
-import { publishConflict, type PublishedApp } from "../drafts/draft.ts";
+import { draftBase, publishConflict, type PublishedApp } from "../drafts/draft.ts";
 import { appIn, changedSince, formatted, SETTINGS, withSettings } from "../drafts/replay.ts";
 import {
   publishMarker,
@@ -30,10 +29,10 @@ import {
   type DraftOpenOptions,
 } from "../drafts/publication.ts";
 import type { CustomDraft, DraftBody, DraftView } from "../drafts/schema.ts";
-import { appFile, findApp, folderProblems, openApp } from "../files.ts";
+import { appFile, checkedFile, openApp } from "../files.ts";
 import { restoreCommit } from "../subject-history.ts";
 import { firstPublication, linkOpenedApp } from "../subjects.ts";
-import { appCan, canSee, mustEdit, mustRestore, ownsPrivateDraft } from "../permissions.ts";
+import { appCan, mustRestore, ownsPrivateDraft } from "../permissions.ts";
 import { packageChecks } from "./package-checks.ts";
 import { parseTablesIn, reviewCustomApp } from "./check.ts";
 import { editedFiles } from "./edit-files.ts";
@@ -49,36 +48,6 @@ import type { CustomCheckResult, CustomPackageView } from "./schema.ts";
 import { starterPackage } from "./starter.ts";
 
 type StoredDraft = Stored<DraftBody>;
-
-function parseCheckedApp(
-  id: string,
-  text: string,
-  context: Context,
-): { readonly app?: App; readonly problems: string[] } {
-  const doc = parseDocument(text);
-  if (doc.errors.length > 0) {
-    return { problems: doc.errors.map((error) => error.message) };
-  }
-  const checked = checkApp(doc.toJS(), context.weekStart);
-  if (!checked.ok) {
-    return { problems: [...checked.problems] };
-  }
-  const folder = folderProblems(id, checked.app);
-  return folder.length === 0 ? { app: checked.app, problems: [] } : { problems: folder };
-}
-
-/** True when the app is a published custom app or has an unpublished custom app draft. */
-export async function isCustomApp(context: Context, id: string): Promise<boolean> {
-  const stored = await context.drafts?.get(id);
-  if (stored?.draft?.custom !== undefined) {
-    return true;
-  }
-  const text = await repoText(context.repoDir, appFile(id));
-  if (text === undefined) {
-    return false;
-  }
-  return appIn(formatted(text), context.weekStart)?.custom !== undefined;
-}
 
 interface OpenedCustom {
   readonly app: App;
@@ -100,34 +69,20 @@ async function readCustomDraft(
   id: string,
   change: boolean,
 ): Promise<OpenedCustom> {
-  const stored = await storeOf(context.drafts).get(id);
-  const publishedText = await repoText(context.repoDir, appFile(id));
-  const app = await resolveCustomApp(context, id, publishedText, stored.draft, change);
-  mustEdit(app, context.person);
+  const {
+    app,
+    text: publishedText,
+    stored,
+  } = await draftBase(context, id, change, (draft) => {
+    const base = draft?.custom?.appYaml ?? draft?.base.text;
+    return base === undefined ? undefined : appIn(formatted(base), context.weekStart);
+  });
   if (app.custom === undefined) {
     throw new CommandError("invalid_input", `${app.title} is not a custom app.`);
   }
   const publishedFiles =
     publishedText === undefined ? undefined : await readCustomFiles(context.repoDir, id);
   return { app, publishedText, publishedFiles, stored };
-}
-
-async function resolveCustomApp(
-  context: Context,
-  id: string,
-  publishedText: string | undefined,
-  draft: DraftBody | undefined,
-  change: boolean,
-): Promise<App> {
-  if (publishedText !== undefined) {
-    return change ? openApp(context, id) : findApp(context, id);
-  }
-  const baseText = draft?.custom?.appYaml ?? draft?.base.text;
-  const app = baseText === undefined ? undefined : appIn(formatted(baseText), context.weekStart);
-  if (app === undefined || !canSee(app, context.person)) {
-    throw new CommandError("not_found", `There is no app ${id}.`);
-  }
-  return app;
 }
 
 /** The draft and its custom app, or not_found when the app has no draft. */
@@ -177,13 +132,14 @@ function evaluateDraft(
   custom: CustomDraft,
 ): EvaluatedDraft {
   const merged = mergedDraft(opened, draft, custom);
-  const { app, problems } = parseCheckedApp(draft.app, merged.appYaml, context);
-  if (app?.custom === undefined) {
+  const checked = checkedFile(draft.app, merged.appYaml, context.weekStart);
+  if (!checked.ok || checked.app.custom === undefined) {
     return {
       ...merged,
-      problems: problems.length > 0 ? problems : ["Custom app manifest is invalid."],
+      problems: checked.ok ? ["Custom app manifest is invalid."] : [...checked.problems],
     };
   }
+  const { app } = checked;
   const reviewed = reviewCustomApp({
     app,
     files: custom.files,
@@ -274,8 +230,8 @@ export async function createCustomAppDraft(
 ): Promise<DraftView> {
   const store = storeOf(context.drafts);
   const { appYaml, files } = starterPackage(input, context.person.email);
-  const parsed = parseCheckedApp(input.app, appYaml, context);
-  if (parsed.app === undefined) {
+  const parsed = checkedFile(input.app, appYaml, context.weekStart);
+  if (!parsed.ok) {
     throw new CommandError("invalid_input", parsed.problems.join(" "));
   }
   const now = context.now().toISOString();
@@ -374,8 +330,8 @@ function buildEditedBody(
     changes: [],
   };
   const nextYaml = applyManifestPatch(baseCustom.appYaml, input);
-  const checked = parseCheckedApp(input.app, nextYaml, context);
-  if (checked.app === undefined) {
+  const checked = checkedFile(input.app, nextYaml, context.weekStart);
+  if (!checked.ok) {
     throw new CommandError("invalid_input", checked.problems.join(" "));
   }
   const touched = [
@@ -564,12 +520,6 @@ function fileChangesForPublish(
   return changes;
 }
 
-interface PublishCustomOptions {
-  readonly expected?: number | undefined;
-  /** The saved checks the person accepts though they failed on live data or couldn't run. */
-  readonly acknowledged?: readonly string[] | undefined;
-}
-
 /** The app the draft publishes. Throws while a check blocks it or waits for the person's word. */
 async function publishableApp(
   context: Context,
@@ -588,7 +538,9 @@ async function publishableApp(
 export async function publishCustomDraft(
   context: Context,
   id: string,
-  { expected, acknowledged = [] }: PublishCustomOptions = {},
+  expected: number | undefined,
+  // Saved checks the person accepts though they failed on live data or couldn't run.
+  acknowledged: readonly string[] = [],
 ): Promise<PublishedApp> {
   const checked = await openCustom(context, id, { change: true });
   mustBeAt(id, checked.stored, expected, { action: "publish", readWith: "app.draft.get" });
@@ -728,8 +680,8 @@ function prepareRestoredPackage(
     formatted(opened.publishedText ?? snapshot.appYaml),
     SETTINGS,
   ).toString();
-  const checked = parseCheckedApp(id, appYaml, context);
-  if (checked.app === undefined || checked.app.custom === undefined) {
+  const checked = checkedFile(id, appYaml, context.weekStart);
+  if (!checked.ok || checked.app.custom === undefined) {
     throw new CommandError("invalid_input", "That version of the custom app no longer checks.");
   }
   const files = buildRestoredFiles(snapshot.files, merged.tables);

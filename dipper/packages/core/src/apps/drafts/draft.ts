@@ -26,7 +26,7 @@ import { publishedCode, visibleCode } from "../components/shared.ts";
 import { readCode } from "../components/files.ts";
 import { cardsWithoutCode, codeProblems, missingCode } from "../components/review.ts";
 import { rowsToPublish } from "../analysis/kept.ts";
-import { appFile, findApp, folderProblems, openApp } from "../files.ts";
+import { appFile, folderProblems, openApp, openAppFile } from "../files.ts";
 import { firstPublication, linkOpenedApp } from "../subjects.ts";
 import { requireDashboard } from "../workbook.ts";
 import {
@@ -38,7 +38,7 @@ import {
   listed,
   shrunkTooFar,
 } from "@dipper/contracts";
-import { appCan, canSee, mustEdit, ownsPrivateDraft } from "../permissions.ts";
+import { appCan, mustEdit, ownsPrivateDraft } from "../permissions.ts";
 import { placedComponents } from "../tree.ts";
 import { appCubeProblems } from "../validate.ts";
 import {
@@ -82,16 +82,19 @@ export function memoryAppDrafts(): AppDraftStore {
 }
 
 /** An app opened for its draft. */
-export interface OpenedAppDraft {
+interface DraftBase {
   /** The published app, or the draft's for an app never published. Who may do what follows it. */
   readonly app: App;
   /** The published file's text, or undefined for an app never published. */
   readonly text: string | undefined;
+  readonly stored: StoredDraft;
+}
+
+export interface OpenedAppDraft extends DraftBase {
   /** The published code of the app's custom components. */
   readonly code: CodeFiles;
   /** The code of the shared components, with the person's drafts of them. */
   readonly shared: CodeFiles;
-  readonly stored: StoredDraft;
 }
 
 /** The next draft, or null to delete it. */
@@ -152,27 +155,26 @@ async function readAppDraft(
   id: string,
   change: boolean,
 ): Promise<OpenedAppDraft> {
+  const base = await draftBase(context, id, change, unpublishedApp);
+  requireDashboard(base.app);
+  const [code, shared] = await Promise.all([readCode(context.repoDir, id), visibleCode(context)]);
+  return { ...base, code, shared };
+}
+
+/** The same access and drift checks start from the same file in a dashboard or a custom app. */
+export async function draftBase(
+  context: Context,
+  id: string,
+  change: boolean,
+  unpublished: typeof unpublishedApp,
+): Promise<DraftBase> {
   const stored = await draftsOf(context).get(id);
-  const text = await publishedText(context.repoDir, id);
-  const code = await readCode(context.repoDir, id);
-  let app: App | undefined;
-  if (text === undefined) {
-    app = unpublishedApp(stored.draft, context);
-    if (app === undefined || !canSee(app, context.person)) {
-      throw new CommandError("not_found", `There is no app ${id}.`);
-    }
-  } else {
-    app = change ? await openApp(context, id) : await findApp(context, id);
-  }
+  const { app, text } = await openAppFile(context, id, {
+    allowArchived: !change,
+    unpublished: () => unpublished(stored.draft, context),
+  });
   mustEdit(app, context.person);
-  requireDashboard(app);
-  return {
-    app,
-    text,
-    code,
-    shared: await visibleCode(context),
-    stored,
-  };
+  return { app, text, stored };
 }
 
 /**
@@ -432,6 +434,26 @@ export async function changeAppDraft(
     },
     { signal: context.signal },
   );
+}
+
+export async function discardAppDraft(
+  context: Context,
+  app: string,
+  version?: number,
+): Promise<void> {
+  await changeAppDraft(
+    context,
+    app,
+    (_, opened) => {
+      if (opened.stored.draft === undefined) {
+        throw new CommandError("not_found", `${opened.app.title} has no draft.`);
+      }
+      return null;
+    },
+    version,
+  );
+  // What an analysis's steps returned goes with it, so a later one of its id never shows them.
+  await context.customState?.clearDraftScope(app);
 }
 
 /** The ops as changes the person made now. */
