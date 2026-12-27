@@ -76,9 +76,7 @@ export const eventPreview = defineCommand({
   mcp: "developer",
   run: async (draft, context) => {
     await checkDraft(context, draft);
-    const db = await dbEventsFor(context);
-    const all = db ? db.records.map(eventViewOf) : await readEvents(context.repoDir);
-    return { result: place(context, draft, all) };
+    return { result: place(context, draft, await readEvents(context)) };
   },
 });
 

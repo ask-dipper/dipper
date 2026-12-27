@@ -12,7 +12,7 @@ import { visibleMeta } from "../cube/request.ts";
 import { addDays, todayIn } from "../dates/calendar.ts";
 import { CommandError } from "../errors.ts";
 import type { Event } from "../events/event.ts";
-import { eventsBetween } from "../events/file.ts";
+import { eventsBetween, overlaps } from "../events/file.ts";
 import { type Named, namedIn, namesOf, phraseOf } from "../model/match-names.ts";
 import { Source } from "../notes/context-source.ts";
 import { liveRevision, publicationOf } from "../notes/history.ts";
@@ -337,16 +337,15 @@ async function eventsFor(asked: Asked): Promise<Event[]> {
     return eventsBetween(viewer, { from: at, to: at });
   }
   const today = todayIn(viewer.timezone, viewer.now());
-  const [all, near] = await Promise.all([
-    eventsBetween(viewer, {}),
-    eventsBetween(viewer, { from: addDays(today, -NEARBY_DAYS), to: addDays(today, NEARBY_DAYS) }),
-  ]);
+  const nearby = { from: addDays(today, -NEARBY_DAYS), to: addDays(today, NEARBY_DAYS) };
+  const all = await eventsBetween(viewer, {});
   const exact = namedBy(
     asked,
     all.map(({ id, title }) => ({ name: id, kind: "term", title })),
   );
   const named = all.filter(({ id }) => exact.has(id));
-  return [...named, ...near.filter(({ id }) => !exact.has(id))];
+  const near = all.filter((event) => !exact.has(event.id) && overlaps(event, nearby));
+  return [...named, ...near];
 }
 
 async function eventsPart(asked: Asked): Promise<Part> {
