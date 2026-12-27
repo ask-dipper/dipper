@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { memoryAppDrafts } from "../apps/drafts/draft.ts";
@@ -262,4 +262,23 @@ it("an interrupted outcome stays authorized and never frees the operation for re
   });
   expect(tokens.days).toEqual([7]);
   expect(await audit.list({})).toMatchObject([{ outcome: "authorized" }]);
+});
+
+it("explains how to enable server-side exports in standalone mode", async () => {
+  const repoDir = await clientRepo(false);
+  await writeFile(join(repoDir, "dipper.config.yaml"), "timezone: UTC\n");
+  for (const options of [{}, { dataDir: join(repoDir, "private") }]) {
+    const context = await contextFor({ repoDir, cube: cube.cube, ...options }, "sam@acme.com", {
+      name: "web",
+      via: "picker",
+    });
+    const results = [
+      await runCommand("export.app", { app: "sales", format: "pdf" }, context),
+      await downloadDataset(dataset, context),
+    ];
+    for (const result of results) {
+      expect(result).toMatchObject({ ok: false, error: { code: "not_set_up" } });
+      expect(result.ok ? "" : result.error.message).toContain("DIPPER_DATA_DIR");
+    }
+  }
 });

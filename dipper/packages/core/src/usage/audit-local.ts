@@ -2,10 +2,16 @@
 // outage: that would give a retry a second chance to claim the same operation.
 import { join, relative, sep } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { rowsOf } from "../db/sql.ts";
 import { preparePrivateSqlite } from "../private-files.ts";
-import { AuditAction, type AuditStore } from "./audit.ts";
-import { AUDIT_TABLES, INSERT_ACTION, FINISH_ACTION, PAGE } from "./audit-sql.ts";
+import type { AuditStore } from "./audit.ts";
+import {
+  ACTION_COLUMNS,
+  AUDIT_TABLES,
+  INSERT_ACTION,
+  FINISH_ACTION,
+  PAGE,
+  readAction,
+} from "./audit-sql.ts";
 
 async function connected<T>(path: string, work: (db: DatabaseSync) => T): Promise<T> {
   const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
@@ -16,6 +22,15 @@ async function connected<T>(path: string, work: (db: DatabaseSync) => T): Promis
     for (const statement of AUDIT_TABLES) {
       db.exec(statement);
     }
+    // Serialize the check and upgrade across processes opening an older workspace.
+    db.exec("BEGIN IMMEDIATE");
+    if (
+      db.prepare("SELECT 1 FROM pragma_table_info('audit_action') WHERE name='metadata'").get() ===
+      undefined
+    ) {
+      db.exec("ALTER TABLE audit_action ADD COLUMN metadata TEXT");
+    }
+    db.exec("COMMIT");
     return await Promise.resolve(work(db));
   } finally {
     db.close();
@@ -34,25 +49,22 @@ export function standaloneAudit(repoDir: string, dataDir: string): AuditStore | 
 export function localAudit(dataDir: string): AuditStore {
   const path = join(dataDir, "audit", "actions.sqlite");
   return {
-    authorize: async ({ operation, command, person, surface, at }) =>
-      connected(
-        path,
-        (db) =>
-          db.prepare(positional(INSERT_ACTION)).get(operation, command, person, surface, at) !==
-          undefined,
-      ),
+    authorize: async ({ operation, command, person, surface, at, metadata }) =>
+      connected(path, (db) => {
+        const details = metadata === undefined ? null : JSON.stringify(metadata);
+        const insert = db.prepare(positional(INSERT_ACTION));
+        return insert.get(operation, command, person, surface, at, details) !== undefined;
+      }),
     finish: async (operation, outcome, finished) =>
       connected(path, (db) => {
         db.prepare(positional(FINISH_ACTION)).run(outcome, finished, operation);
       }),
     list: async ({ before }) =>
       connected(path, (db) =>
-        rowsOf(
-          AuditAction,
-          db
-            .prepare(`SELECT * FROM audit_action ${positional(PAGE)}`)
-            .all(before?.at ?? "9999-12-31T23:59:59.999Z", before?.operation ?? "~"),
-        ),
+        db
+          .prepare(`SELECT ${ACTION_COLUMNS} FROM audit_action ${positional(PAGE)}`)
+          .all(before?.at ?? "9999-12-31T23:59:59.999Z", before?.operation ?? "~")
+          .map(readAction),
       ),
   };
 }

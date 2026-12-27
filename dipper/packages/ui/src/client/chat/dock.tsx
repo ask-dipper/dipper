@@ -129,7 +129,7 @@ function useAnswerTools(api: ChatApi, options: ToolsFor): AnswerTools {
       const file = await answerPng(conversation, callId);
       download(file.filename, file.type, fromBase64(file.base64));
     };
-    return { look, bundleShared, png, addToApp, writesSkills, makesAnalyses };
+    return { conversation, look, bundleShared, png, addToApp, writesSkills, makesAnalyses };
   }, [look, answerPng, bundleShared, conversation, addToApp, writesSkills, makesAnalyses]);
 }
 

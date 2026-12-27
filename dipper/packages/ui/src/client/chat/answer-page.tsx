@@ -39,7 +39,13 @@ export function AnswerPage({ api, conversation, callId }: AnswerPageProps): Reac
         answer === undefined ? (
           <NotFoundPage />
         ) : (
-          <Alone answer={answer} callId={callId} look={look} bundleShared={api.bundleShared} />
+          <Alone
+            conversation={conversation}
+            answer={answer}
+            callId={callId}
+            look={look}
+            bundleShared={api.bundleShared}
+          />
         )
       }
     </Loaded>
@@ -47,16 +53,17 @@ export function AnswerPage({ api, conversation, callId }: AnswerPageProps): Reac
 }
 
 interface AloneProps extends Pick<ChatApi, "bundleShared"> {
+  readonly conversation: string;
   readonly answer: ShownAnswer;
   readonly callId: string;
   readonly look: Look;
 }
 
-function Alone({ answer, callId, look, bundleShared }: AloneProps): ReactNode {
+function Alone({ conversation, answer, callId, look, bundleShared }: AloneProps): ReactNode {
   const [ready, report] = useReady(IDS);
   const tools = useMemo<AnswerTools>(
-    () => ({ look: { state: "loaded", value: look }, bundleShared }),
-    [look, bundleShared],
+    () => ({ conversation, look: { state: "loaded", value: look }, bundleShared }),
+    [conversation, look, bundleShared],
   );
   return (
     <ReadyProvider value={report}>

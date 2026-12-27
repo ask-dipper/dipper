@@ -319,13 +319,25 @@ function useReloadOn(sent: Sent | undefined, error: string | undefined, reload: 
 
 export function CustomView({ component }: { readonly component: CustomComponent }): ReactNode {
   const { id, title, dataset, also } = component;
-  const unavailable = usePage().api.bundleComponent === undefined;
+  const { app, api, changed } = usePage();
+  const { answer } = useCustomCards();
+  const unavailable = api.bundleComponent === undefined;
   const [box, near] = useNear(useCapturing());
   const code = useCode(component, near);
   const { bundle, data, ran, stopped } = code;
   useReportDrawn(id, unavailable || code.settled);
   const offer = !stopped && data.state === "loaded" ? ran.offer : null;
-  const shown = useMemo(() => offerDownload(offer), [offer]);
+  const revision = bundle.state === "loaded" ? bundle.value.hash : undefined;
+  const shown = useMemo(
+    () =>
+      revision === undefined
+        ? undefined
+        : offerDownload(offer, {
+            ...(answer ?? { app: app.id, component: id, draft: changed !== undefined }),
+            revision,
+          }),
+    [offer, answer, app.id, id, changed, revision],
+  );
   return (
     <Frame id={id} title={title} dataset={dataset} also={also} custom={{ shown }}>
       <div ref={box} data-custom-component={id} className="relative size-full overflow-hidden">

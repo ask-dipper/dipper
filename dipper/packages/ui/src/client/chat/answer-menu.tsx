@@ -1,6 +1,6 @@
 // An answer's "..." menu (concept/chat.md#answers), headed by the line that describes its query: Add to app for an editor, View as table,
 // Download CSV, made on the page from the saved rows, and Download PNG, which the server draws. The
-// card shows the menu in its top-right corner and what the PNG is doing in the line under it.
+// card shows the menu in its top-right corner and the download status in the line under it.
 import { answerCsv, answerFileName } from "@dipper/core/browser";
 import { EllipsisIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -15,7 +15,7 @@ import {
 } from "../../vendor/shadcn/dropdown-menu.tsx";
 import { CustomLine } from "../components/card-actions.tsx";
 import type { Action } from "../data/action.ts";
-import { download } from "../download.ts";
+import { browserCsv } from "../browser-csv.ts";
 import { AddToAppBox } from "./add-to-app.tsx";
 import { useAnswerTools } from "./answer-tools.ts";
 import type { ShownAnswer } from "@dipper/agent/browser";
@@ -29,26 +29,29 @@ interface AnswerMenuProps {
   readonly onTable: (on: boolean) => void;
   /** Whether code everyone here shares draws the answer, which the menu says. */
   readonly custom: boolean;
-  /** Download PNG: whether the server is drawing it, and why it couldn't. */
-  readonly png: Action;
+  /** A CSV or PNG download in progress, or why it failed. */
+  readonly file: Action;
 }
 
-interface ItemsProps extends Omit<AnswerMenuProps, "png" | "callId"> {
+interface ItemsProps extends Omit<AnswerMenuProps, "file" | "callId"> {
   /** Opens the Add to app box. Left out when the answer can't be added. */
   readonly onAdd?: (() => void) | undefined;
   /** Draws the PNG. Left out when nothing can, and off while one is being drawn. */
   readonly onPng?: (() => void) | undefined;
+  readonly onCsv?: (() => void) | undefined;
   readonly working: boolean;
 }
 
-function Items({ answer, table, onTable, custom, onAdd, onPng, working }: ItemsProps): ReactNode {
-  const csv = (): void => {
-    download(
-      `${answerFileName(answer.line)}.csv`,
-      "text/csv",
-      new Blob([answerCsv(answer.result)]),
-    );
-  };
+function Items({
+  answer,
+  table,
+  onTable,
+  custom,
+  onAdd,
+  onPng,
+  onCsv,
+  working,
+}: ItemsProps): ReactNode {
   return (
     <>
       <DropdownMenuLabel className="max-w-64 text-caption font-normal wrap-anywhere text-fg-2">
@@ -70,7 +73,11 @@ function Items({ answer, table, onTable, custom, onAdd, onPng, working }: ItemsP
           {table ? "View as chart" : "View as table"}
         </DropdownMenuItem>
       )}
-      <DropdownMenuItem onSelect={csv}>Download CSV</DropdownMenuItem>
+      {onCsv === undefined ? null : (
+        <DropdownMenuItem disabled={working} onSelect={onCsv}>
+          Download CSV
+        </DropdownMenuItem>
+      )}
       {onPng === undefined ? null : (
         <DropdownMenuItem disabled={working} onSelect={onPng}>
           Download PNG
@@ -81,13 +88,13 @@ function Items({ answer, table, onTable, custom, onAdd, onPng, working }: ItemsP
   );
 }
 
-/** Under the card: that the PNG is being drawn, or why it couldn't be. */
-export function PngStatus({ png }: { png: Action }): ReactNode {
-  const { busy, problem } = png;
+/** Under the card: download progress or a failure. */
+export function DownloadStatus({ file }: { file: Action }): ReactNode {
+  const { busy, problem } = file;
   if (busy) {
     return (
       <span role="status" className="text-caption text-fg-3">
-        Preparing the PNG…
+        Preparing the download…
       </span>
     );
   }
@@ -99,17 +106,28 @@ export function PngStatus({ png }: { png: Action }): ReactNode {
 }
 
 export function AnswerMenu(props: AnswerMenuProps): ReactNode {
-  const { answer, callId, png: drawing, ...rest } = props;
-  const { png, addToApp } = useAnswerTools();
+  const { answer, callId, file, ...rest } = props;
+  const { conversation, png, addToApp } = useAnswerTools();
   const [adding, setAdding] = useState(false);
   // A verified answer is in an app already. What a function worked out is not an app dataset.
   const add = answer.source === undefined && answer.analysis === undefined ? addToApp : undefined;
   const onAdd = (): void => {
     setAdding(true);
   };
+  const onCsv = (): void => {
+    if (conversation !== undefined) {
+      const { current, comparison } = answer.result;
+      const rows = current.rows.length + (comparison?.rows.length ?? 0);
+      file.run(async () =>
+        browserCsv({ conversation, call: callId }, rows, `${answerFileName(answer.line)}.csv`, () =>
+          answerCsv(answer.result),
+        ),
+      );
+    }
+  };
   const onPng = (): void => {
     if (png !== undefined) {
-      drawing.run(async () => png(callId));
+      file.run(async () => png(callId));
     }
   };
   const menu = (
@@ -134,8 +152,9 @@ export function AnswerMenu(props: AnswerMenuProps): ReactNode {
           answer={answer}
           {...rest}
           onAdd={add === undefined ? undefined : onAdd}
+          onCsv={conversation === undefined ? undefined : onCsv}
           onPng={png === undefined ? undefined : onPng}
-          working={drawing.busy}
+          working={file.busy}
         />
       </DropdownMenuContent>
     </DropdownMenu>

@@ -82,6 +82,10 @@ const NamesApp = Type.Object({ app: AppId });
  * text in the daily totals for the contract term.
  */
 function touchedApp(command: string, input: unknown, ok: boolean): string | null {
+  // Browser CSVs link only checked identities. Never carry restricted names into totals.
+  if (command === "export.browser") {
+    return null;
+  }
   if (command === "hub.get") {
     return ok && Value.Check(NamesHub, input) ? input.hub : null;
   }

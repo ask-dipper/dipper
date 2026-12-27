@@ -28,7 +28,16 @@ const permissions = "usage_permissions";
 const interrupted = "usage_interrupted";
 const decisions = "usage_decisions";
 const settlement = "usage_settlement";
-const databases = testDatabases(db, recent, permissions, interrupted, decisions, settlement);
+const upgrade = "usage_audit_upgrade";
+const databases = testDatabases(
+  upgrade,
+  db,
+  recent,
+  permissions,
+  interrupted,
+  decisions,
+  settlement,
+);
 const cube = fakeCube();
 const at = "2026-11-18T12:00:00.000Z";
 const person = "sam@acme.com";
@@ -280,4 +289,44 @@ it("keeps one event per attempt, counts requests separately, then forgets every 
   expect((await sql.query("SELECT * FROM usage_origin")).rows).toEqual([]);
   expect(await audit.list({})).toEqual([{ ...action, outcome: "succeeded", finished: at }]);
   expect(await audit.authorize(action)).toBe(false);
+});
+
+it("upgrades existing audit rows without inventing metadata and reads new and old actions together", async () => {
+  const sql = databases.connect(upgrade);
+  const before = CHANGES.findIndex((steps) =>
+    steps.some(
+      (step) =>
+        typeof step === "string" && step.includes("audit_action ADD COLUMN IF NOT EXISTS metadata"),
+    ),
+  );
+  expect(before).toBeGreaterThan(0);
+  await updateSchema(sql, CHANGES.slice(0, before));
+  await sql.query(
+    `INSERT INTO audit_action (operation,command,person,surface,at) VALUES ('legacy','export.dataset',$1,'web',$2)`,
+    [person, at],
+  );
+  await updateSchema(sql);
+  const audit = sqlAudit(sql);
+  const metadata = {
+    format: "csv",
+    part: "answer",
+    verifiedSession: true,
+    reportedRows: 2,
+    conversation: "1",
+    call: "answer",
+  } as const;
+  const details = { person, surface: "web", at } as const;
+  const action = { ...details, operation: "new", command: "export.browser", metadata };
+  await audit.authorize(action);
+  await audit.finish("new", "succeeded", at);
+  expect(await audit.list({})).toEqual([
+    { ...action, outcome: "succeeded", finished: at },
+    {
+      ...details,
+      operation: "legacy",
+      command: "export.dataset",
+      outcome: "authorized",
+      finished: null,
+    },
+  ]);
 });
