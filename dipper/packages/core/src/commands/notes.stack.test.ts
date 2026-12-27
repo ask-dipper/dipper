@@ -122,7 +122,11 @@ it("keeps a publication recorded before notes named their audit operation", asyn
     CHANGES.slice(0, BEFORE_OPERATIONS),
   );
   const at = "2026-11-18T14:00:00.000Z";
-  await sql.query("INSERT INTO note VALUES ($1, $2, 1)", [workspace, note.id]);
+  await sql.query("INSERT INTO note VALUES ($1, $2, 2)", [workspace, note.id]);
+  await sql.query(
+    "INSERT INTO note_subject (workspace, note, kind, id, place) VALUES ($1, $2, 'workspace', $1, 0)",
+    [workspace, note.id],
+  );
   await sql.query(
     `INSERT INTO note_revision (workspace, note, id, person, email, at, body)
       VALUES ($1, $2, $3, $4, $5, $6, '{"text":"One."}')`,
@@ -135,7 +139,11 @@ it("keeps a publication recorded before notes named their audit operation", asyn
   );
   await updateSchema(sql);
   const [found] = await sqlNotes(sql).find(workspace, { ids: [note.id] });
-  expect(found?.actions).toMatchObject([{ revision: revision.id, operation: null }]);
+  expect(found).toMatchObject({
+    subjects: note.subjects,
+    revisions: [{ id: revision.id, body: revision.body }],
+    actions: [{ revision: revision.id, operation: null }],
+  });
 });
 
 it("never records a save as earlier than what the note already holds", async () => {
