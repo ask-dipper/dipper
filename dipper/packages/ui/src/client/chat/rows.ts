@@ -16,6 +16,7 @@ import { workingText } from "./steps.ts";
 import type {
   AnsweredSet,
   BarSelection,
+  ContextRead,
   CustomAppPreview,
   DriverNodeSelection,
   FileRef,
@@ -97,6 +98,8 @@ export type Row =
       readonly analysesLeftOut?: number;
       /** The code runs among the steps: each script and what it returned. */
       readonly scripts?: readonly Script[];
+      /** What people wrote that the agent read, once for each time it gathered it. */
+      readonly contexts?: readonly ContextRead[];
     }
   | {
       readonly kind: "answers";
@@ -127,6 +130,7 @@ interface Activity {
   analyses?: FunctionResult[];
   analysesLeftOut?: number;
   scripts?: Script[];
+  contexts?: ContextRead[];
 }
 
 /** Adds a function's card, or those of the functions a script ran. */
@@ -167,7 +171,7 @@ class TranscriptRows {
     conversation: string,
     ok?: boolean,
   ): void {
-    const { callId, script } = result;
+    const { callId, script, context } = result;
     const call = this.calls.get(callId);
     if (call !== undefined) {
       const { activity, index } = call;
@@ -178,6 +182,9 @@ class TranscriptRows {
       addAnalyses(activity, result);
       if (script !== undefined) {
         (activity.scripts ??= []).push(script);
+      }
+      if (context !== undefined) {
+        (activity.contexts ??= []).push(context);
       }
     }
     addShown(this.rows, result, conversation);
@@ -491,6 +498,9 @@ function mergeActivity(
   }
   if (row.scripts !== undefined) {
     (activity.scripts ??= []).push(...row.scripts);
+  }
+  if (row.contexts !== undefined) {
+    (activity.contexts ??= []).push(...row.contexts);
   }
 }
 

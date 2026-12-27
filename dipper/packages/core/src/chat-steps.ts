@@ -12,6 +12,7 @@ type InScript = "alone" | "carried";
 export const CHAT_STEPS = {
   "answer.show": "alone",
   "connection.key.form": "alone",
+  "context.assemble": "alone",
   "draft.preview": "alone",
   "source.key.form": "alone",
   "view.open": "alone",

@@ -25,6 +25,7 @@ import { CODE_RUN, PLAN, QUERY } from "../content/command-names.ts";
 import { resultNameIn, shownName, tableKindOf, type TableKind } from "../content/result-label.ts";
 import { fits, resultIn } from "../content/blocks.ts";
 import {
+  ContextRead,
   Plan,
   type CustomAppPreview,
   type ImageRef,
@@ -69,6 +70,16 @@ function keyFormOf(blocks: readonly string[]): { keyForm?: KeyForm } {
 function connectionFormOf(blocks: readonly string[]): { connectionForm?: ConnectionKeyForm } {
   const found = resultIn(blocks, fits(ConnectionKeyForm));
   return found === undefined ? {} : { connectionForm: found.result };
+}
+
+/** What people wrote that the agent read. The result is already masked for whoever asked. */
+function contextOf(blocks: readonly string[]): { context?: ContextRead } {
+  const found = resultIn(blocks, fits(ContextRead));
+  if (found === undefined) {
+    return {};
+  }
+  const { text, sources, more } = found.result;
+  return { context: { text, sources, more } };
 }
 
 function analysisOf(tool: string, blocks: readonly string[]): { analysis?: FunctionResult } {
@@ -213,6 +224,7 @@ type Card = (blocks: readonly string[]) => Omit<ToolDisplay, "image" | "images">
 /** The commands whose own result the chat draws. A script refuses each or carries it. */
 const CARDS: Readonly<Partial<Record<ChatStep, Card>>> = {
   "answer.show": answerOf,
+  "context.assemble": contextOf,
   "draft.preview": (blocks) => ({ ...previewOf(blocks), ...cubePreviewOf(blocks) }),
   "app.custom.create": customPreviewOf,
   "app.custom.edit": customPreviewOf,
@@ -234,7 +246,7 @@ function planOf(tool: string, blocks: readonly string[]): { plan?: Plan } {
 /**
  * What the chat keeps of a successful call's result: a function's result, a code run's script and
  * result with the queries it showed, an answer shown, a query's rows, a new metric's, segment's, or cube's preview, a
- * source's key form, or the agent's plan.
+ * source's key form, what people wrote that it read, or the agent's plan.
  */
 export function shownOf(
   called: Called,

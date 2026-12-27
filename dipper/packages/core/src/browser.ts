@@ -387,6 +387,7 @@ export {
   QueuedMessage,
   Sharing,
 } from "./chat/conversation-schema.ts";
+export { ContextRead } from "./notes/context-source.ts";
 export { ShownAnswer } from "./apps/answer.ts";
 export {
   LineageConsumerKind,

@@ -92,7 +92,8 @@ be kept.
 
 When you ask why something changed, what happened or what was decided, Dipper looks
 for notes about it. It says who wrote the ones it uses, if you’re allowed to see contact
-details. It doesn’t look for notes when you only want a number. You can always ask:
+details. It doesn’t look for notes when you only want a number. To see what it read, open
+**View activity** in the chat. You can always ask:
 
 > What notes do we have about the Weekly sales app?
 
@@ -100,8 +101,8 @@ To see notes beside the events and business terms for the same question, ask:
 
 > Gather what we’ve written about why wholesale orders fell in March.
 
-You get only what you can open, with each note’s author and date. A corrected note
-comes with its correction. If there’s too much to show, Dipper lists what it left out.
+You get only what you can open, with each note’s date. A corrected note comes with its
+correction. If there’s too much to show, Dipper lists what it left out.
 
 You can also ask for your own drafts, for notes about a certain day, or for a note’s
 earlier versions.
