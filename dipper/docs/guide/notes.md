@@ -1,7 +1,7 @@
 ---
 title: Write down what you learned in a note
 for: everyone
-commands: [note.create, note.revise, note.publish, note.supersede, note.withdraw, note.get, note.list, note.history, context.assemble, subject.initialize]
+commands: [note.create, note.revise, note.publish, note.supersede, note.withdraw, note.erase, note.get, note.list, note.history, context.assemble, subject.initialize]
 ---
 
 # Write down what you learned in a note
@@ -85,6 +85,14 @@ When a published note should no longer appear in current answers or note lists, 
 Its author or an admin who can read it can withdraw it. The note leaves current answers and
 `note.list`, while its permitted history stays readable through `note.history` and earlier
 `knownAt` times. Nobody can publish a new version of it, and you can’t undo a withdrawal.
+
+## Erase sensitive text (admins)
+
+If a note contains sensitive text that must be removed from every version and stored work copy,
+an admin can erase it from the terminal with `dipper note.erase '{"id":"...","confirm":true}'`.
+Dipper erases the text, effective days and evidence links across every draft and published
+version, leaving a content-free record of the erasure. Previously quoted text in append-only
+chat transcripts, backups or outside AI providers may remain.
 
 ## Link the evidence
 

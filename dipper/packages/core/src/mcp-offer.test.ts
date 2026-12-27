@@ -284,6 +284,7 @@ const NEVER: readonly string[] = [
   "feedback.file",
   "home.layout.edit",
   "home.set",
+  "note.erase",
   "source.key.set",
   "source.raw.look",
   "subject.initialize",

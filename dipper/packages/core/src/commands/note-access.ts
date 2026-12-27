@@ -10,6 +10,7 @@ import { kept } from "../kept.ts";
 import { knownBy, liveRevision, publicationOf, stateOf } from "../notes/history.ts";
 import type { Effective, NotesQuery, NoteView } from "../notes/schema.ts";
 import type {
+  ErasureSave,
   NoteRecord,
   NoteRevision,
   NoteSave,
@@ -52,6 +53,24 @@ function proven({ surface, pickerEnabled }: Context): boolean {
   }
   const via = "via" in from ? from.via : undefined;
   return via !== "picker" && (pickerEnabled !== true || via === "session" || via === "token");
+}
+
+export async function openEraser(
+  context: Context,
+): Promise<{ readonly erase: (save: Pick<ErasureSave, "id" | "operation">) => Promise<void> }> {
+  if (context.signsIn !== true) {
+    throw new CommandError("not_set_up", SIGN_IN);
+  }
+  const store = kept(context.notes, "Notes are");
+  const { person: who, principalId } = await currentViewer(context);
+  const resolve = await subjectResolver(context);
+  const workspace = await resolve({ kind: "workspace", name: "workspace" });
+  const person = required(principalId, IDENTITY);
+  const { id } = required(workspace, IDENTITY);
+  const me = { person, email: who.email.toLowerCase() };
+  return {
+    erase: async (save) => store.erase(id, { ...save, ...me }),
+  };
 }
 
 /**
@@ -171,6 +190,24 @@ export interface Selection extends Opened {
   readonly revision: NoteRevision;
 }
 
+function marksOf(
+  note: NoteRecord,
+  id: string,
+  replacements: ReadonlyMap<string, NonNullable<NoteView["supersededBy"]>>,
+) {
+  const supersededBy = note.superseded?.revision === id ? replacements.get(note.id) : undefined;
+  const withdrawn =
+    note.withdrawn?.revision === id
+      ? { by: note.withdrawn.email, at: note.withdrawn.at }
+      : undefined;
+  const erased = note.erased ? { by: note.erased.email, at: note.erased.at } : undefined;
+  return {
+    ...(supersededBy && { supersededBy }),
+    ...(withdrawn && { withdrawn }),
+    ...(erased && { erased }),
+  };
+}
+
 export async function viewsOf(
   desk: Desk,
   selected: Selection[],
@@ -199,16 +236,10 @@ export async function viewsOf(
   return selected.map(({ note, subjects, revision }) => {
     const { body, email, at, id } = revision;
     const published = publicationOf(note, id);
-    const supersededBy = note.superseded?.revision === id ? replacements.get(note.id) : undefined;
-    const withdrawn =
-      note.withdrawn?.revision === id
-        ? { by: note.withdrawn.email, at: note.withdrawn.at }
-        : undefined;
     return desk.mask({
       ...links(note, id),
       ...evidence(revision),
-      ...(supersededBy && { supersededBy }),
-      ...(withdrawn && { withdrawn }),
+      ...marksOf(note, id, replacements),
       id: note.id,
       revision: id,
       state: stateOf(note, revision),
@@ -235,7 +266,7 @@ export async function viewOf(
 
 /** The person's own unpublished words, when nothing newer in the note is. */
 export function draftIn({ me }: Desk, note: NoteRecord): string | undefined {
-  if (note.withdrawn !== undefined) {
+  if (note.withdrawn !== undefined || note.erased !== undefined) {
     return undefined;
   }
   const last = note.revisions.findLast((revision) => revision.person === me.person);

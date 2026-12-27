@@ -1614,7 +1614,88 @@ const CASES: readonly Case[] = [
       });
     },
   ],
+
+  [
+    "erases a note's text, days, evidence and stored work copies while leaving a content-free record",
+    async (started) => {
+      const { stores, workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const maya = await workspace.as(MAYA);
+      const cited = await publish(sam, { text: "Supporting note." });
+      const note = await publish(sam, {
+        text: "Sensitive secret phrase.",
+        effective: { from: "2026-03-01", to: "2026-03-31" },
+        evidence: [{ kind: "note", id: cited.id, revision: cited.revision, relation: "supports" }],
+      });
+      await seedNoteWorkCopy(stores, note.id, "Sensitive secret phrase.");
+      expect(
+        await runCommand(
+          "note.erase",
+          { id: note.id, confirm: true },
+          await workspace.as(MAYA, { surface: CHAT }),
+        ),
+      ).toMatchObject({ ok: false, error: { code: "unknown_command" } });
+      expect(await runCommand("note.erase", { id: note.id, confirm: true }, sam)).toMatchObject({
+        ok: false,
+        error: { code: "forbidden" },
+      });
+      const unknownId = newSubjectId();
+      const missingReply = await runCommand("note.erase", { id: unknownId, confirm: true }, maya);
+      const erasedReply = await runCommand("note.erase", { id: note.id, confirm: true }, maya);
+      expect(missingReply).toMatchObject({ ok: true, result: { id: unknownId, erased: true } });
+      expect(erasedReply).toMatchObject({ ok: true, result: { id: note.id, erased: true } });
+      expect(await runCommand("note.erase", { id: note.id, confirm: true }, maya)).toEqual(
+        erasedReply,
+      );
+      expect((await readNotes(sam)).map(({ id }) => id)).toEqual([cited.id]);
+      expect(
+        (await readNotes(sam, { knownAt: note.publishedAt ?? "" })).map(({ id }) => id),
+      ).toEqual([cited.id]);
+      const kept = await view(sam, "note.get", { id: note.id });
+      expect(kept).toMatchObject({ state: "erased", text: "", erased: { by: MAYA } });
+      expect(kept.effective).toBeUndefined();
+      expect(kept.evidence).toBeUndefined();
+      expect(JSON.stringify(await stores.work.read("run-note-copy"))).not.toContain(
+        "Sensitive secret phrase.",
+      );
+    },
+  ],
 ];
+
+async function seedNoteWorkCopy(stores: Stores, noteId: string, phrase: string): Promise<void> {
+  await stores.work.add(
+    {
+      id: "run-note-copy",
+      task: "command:chat.call",
+      input: { call: { command: "note.publish", input: JSON.stringify({ id: noteId }) } },
+      person: SAM,
+      askedBy: SAM,
+      via: "person",
+      origin: "chat:c1",
+      parent: null,
+      step: null,
+      state: "done",
+      due: null,
+      question: null,
+      yes: null,
+      agreed: null,
+      change: true,
+      passed: true,
+      began: true,
+      stuck: false,
+      poked: false,
+      memo: null,
+      result: { ok: true, result: `Published: ${noteId} ${phrase}` },
+      error: null,
+      tries: 1,
+      holder: null,
+      lease: null,
+      created: "2026-03-01T00:00:00.000Z",
+      ended: "2026-03-01T00:00:01.000Z",
+    },
+    [],
+  );
+}
 
 /** Registers the cases. `open` gives stores that hold no note of theirs yet. */
 export function noteCases(

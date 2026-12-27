@@ -169,6 +169,29 @@ it("replaces a note once, whole or not at all, and never changes that record", a
   ]) {
     expect((await rejectionOf(one.query(change))).message).toContain("never changed");
   }
+  const erasing = await written();
+  // Direct SQL redaction without an erasure row is still refused by note_keeps.
+  expect(
+    (
+      await rejectionOf(
+        one.query(
+          `UPDATE note_revision SET body = '{"text":""}'::jsonb, evidence = NULL WHERE note = $1`,
+          [erasing.id],
+        ),
+      )
+    ).message,
+  ).toContain("never changed");
+  await store.erase(workspace, { id: erasing.id, ...by, operation: newSubjectId() });
+  const after = await store.find(workspace, { ids: [erasing.id] });
+  expect(after[0]?.revisions[0]?.body).toEqual({ text: "" });
+  expect(after[0]?.erased).toBeDefined();
+  for (const change of [
+    "UPDATE note_erasure SET email = 'li@acme.com'",
+    "DELETE FROM note_erasure",
+    `DELETE FROM note_revision WHERE note = '${erasing.id}'`,
+  ]) {
+    expect((await rejectionOf(one.query(change))).message).toContain("never changed");
+  }
 });
 
 it("waits its turn when a correction is published again as it replaces its original", async () => {

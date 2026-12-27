@@ -64,6 +64,8 @@ export interface WorkStore {
   ) => Promise<ReadonlyMap<string, number>>;
   /** Clears the words and data of what came from something a person deleted. */
   readonly clear: (origin: string) => Promise<void>;
+  /** Clears payloads of runs of these tasks whose stored data contains the given token. */
+  readonly clearContaining: (needle: string, tasks: readonly string[]) => Promise<void>;
   /** Deletes runs, or one task's, that ended before this. Their log stays. Gives how many. */
   readonly forget: (before: string, task?: string) => Promise<number>;
 }
@@ -165,6 +167,16 @@ function historyOf(runs: Kept, log: readonly Line[]): History {
   };
 }
 
+function clearMatchingRuns(runs: Kept, needle: string, tasks: readonly string[]): void {
+  const has = (value: unknown): boolean =>
+    value !== null && value !== undefined && JSON.stringify(value).includes(needle);
+  for (const run of runs.values()) {
+    if (tasks.includes(run.task) && (has(run.input) || has(run.result) || has(run.memo))) {
+      runs.set(run.id, { ...run, ...BLANK });
+    }
+  }
+}
+
 /** Runs kept in memory, for a server with no database, and for tests. */
 export function memoryWork(): WorkStore {
   const runs: Kept = new Map();
@@ -217,6 +229,10 @@ export function memoryWork(): WorkStore {
       for (const [i, line] of log.entries()) {
         log[i] = line.origin === origin ? wordless(line) : line;
       }
+    },
+    clearContaining: async (needle, tasks) => {
+      clearMatchingRuns(runs, needle, tasks);
+      return Promise.resolve();
     },
     forget: async (before, task) => Promise.resolve(forget(runs, before, task)),
   };

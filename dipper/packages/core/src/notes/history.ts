@@ -24,11 +24,14 @@ export const publicationOf = (note: NoteRecord, revision: string): NoteAction | 
 export const lastPublished = (note: NoteRecord): string | undefined =>
   note.actions.at(-1)?.revision;
 
-/** The version everyone who may open the note reads now. Undefined once withdrawn. */
+/** The version everyone who may open the note reads now. Undefined once withdrawn or erased. */
 export const liveRevision = (note: NoteRecord): string | undefined =>
-  note.withdrawn === undefined ? lastPublished(note) : undefined;
+  note.withdrawn === undefined && note.erased === undefined ? lastPublished(note) : undefined;
 
 export function stateOf(note: NoteRecord, revision: NoteRevision): NoteView["state"] {
+  if (note.erased !== undefined) {
+    return "erased";
+  }
   if (publicationOf(note, revision.id) === undefined) {
     return "draft";
   }

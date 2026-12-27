@@ -4,8 +4,28 @@ import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { liveRevision } from "../notes/history.ts";
 import { ExactVersion, NoteView } from "../notes/schema.ts";
+import type { NoteRecord } from "../notes/store.ts";
 import { openDesk, openNote, versionOf, viewOf } from "./note-access.ts";
 import { outdated } from "./note-supersession.ts";
+
+function checkWithdrawable(note: NoteRecord, revision: string): void {
+  if (note.erased !== undefined) {
+    throw new CommandError("conflict", "This note was erased.");
+  }
+  if (note.withdrawn !== undefined) {
+    throw outdated();
+  }
+  const live = liveRevision(note);
+  if (live === undefined) {
+    throw new CommandError(
+      "conflict",
+      "Publish the note first. Only published notes can be withdrawn.",
+    );
+  }
+  if (live !== revision) {
+    throw outdated();
+  }
+}
 
 export const noteWithdraw = defineCommand({
   name: "note.withdraw",
@@ -28,19 +48,7 @@ export const noteWithdraw = defineCommand({
       throw new CommandError("forbidden", "Only its author or an admin can withdraw a note.");
     }
     if (note.withdrawn?.revision !== revision) {
-      if (note.withdrawn !== undefined) {
-        throw outdated();
-      }
-      const live = liveRevision(note);
-      if (live === undefined) {
-        throw new CommandError(
-          "conflict",
-          "Publish the note first. Only published notes can be withdrawn.",
-        );
-      }
-      if (live !== revision) {
-        throw outdated();
-      }
+      checkWithdrawable(note, revision);
       await desk.withdraw({
         note: { id, revision, version: note.version },
         ...desk.me,

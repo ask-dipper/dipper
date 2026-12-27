@@ -1,0 +1,1 @@
+- Admins can irreversibly erase a note's text, effective days, evidence links and stored work copies from the CLI or a signed-in web session, leaving a content-free record. Upgrade step: run `stack.migrate` or restart the web server.

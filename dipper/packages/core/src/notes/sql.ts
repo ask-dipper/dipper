@@ -6,6 +6,8 @@ import { EvidenceLink } from "./schema.ts";
 import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
 import { SubjectRef } from "../repo/subject.ts";
 import {
+  Erasure,
+  type ErasureSave,
   NoteAction,
   NoteRevision,
   type NoteFilter,
@@ -93,6 +95,33 @@ export const NOTE_WITHDRAWALS: string[] = [
     FOR EACH ROW EXECUTE FUNCTION note_keeps()`,
 ];
 
+/** Admin erasure of a note's text. Only a row here permits redacting note_revision in place. */
+export const NOTE_ERASURES: string[] = [
+  `CREATE TABLE IF NOT EXISTS note_erasure (
+    workspace uuid NOT NULL, note uuid NOT NULL,
+    person uuid NOT NULL, email text NOT NULL, at timestamptz NOT NULL, operation text NOT NULL,
+    PRIMARY KEY (workspace, note), UNIQUE (workspace, operation),
+    FOREIGN KEY (workspace, note) REFERENCES note (workspace, id)
+  )`,
+  `CREATE OR REPLACE FUNCTION note_keeps() RETURNS trigger LANGUAGE plpgsql AS $$
+  BEGIN
+    IF TG_OP = 'UPDATE' AND TG_TABLE_NAME = 'note' THEN
+      IF to_jsonb(NEW) = to_jsonb(OLD) || jsonb_build_object('version', OLD.version + 1) THEN
+        RETURN NEW;
+      END IF;
+    END IF;
+    IF TG_OP = 'UPDATE' AND TG_TABLE_NAME = 'note_revision' THEN
+      IF to_jsonb(NEW) = to_jsonb(OLD) || jsonb_build_object('body', '{"text":""}'::jsonb, 'evidence', NULL)
+        AND EXISTS (SELECT 1 FROM note_erasure e WHERE e.workspace = OLD.workspace AND e.note = OLD.note) THEN
+        RETURN NEW;
+      END IF;
+    END IF;
+    RAISE EXCEPTION 'What a note recorded is never changed.';
+  END $$`,
+  `CREATE OR REPLACE TRIGGER note_erasure_keeps BEFORE UPDATE OR DELETE ON note_erasure
+    FOR EACH ROW EXECUTE FUNCTION note_keeps()`,
+];
+
 // One statement, so a note is never read half-way through a save.
 const FIND = `SELECT n.id, n.version, n.corrects_id, n.corrects_revision,
     (SELECT jsonb_agg(jsonb_build_object('kind', s.kind, 'id', s.id) ORDER BY s.place)
@@ -112,7 +141,10 @@ const FIND = `SELECT n.id, n.version, n.corrects_id, n.corrects_revision,
       FROM note_supersession x WHERE x.workspace = n.workspace AND x.note = n.id) AS superseded,
     (SELECT jsonb_build_object('revision', w.revision, 'person', w.person, 'email', w.email,
         'at', ${instant("w.at")}, 'operation', w.operation)
-      FROM note_withdrawal w WHERE w.workspace = n.workspace AND w.note = n.id) AS withdrawn
+      FROM note_withdrawal w WHERE w.workspace = n.workspace AND w.note = n.id) AS withdrawn,
+    (SELECT jsonb_build_object('person', e.person, 'email', e.email,
+        'at', ${instant("e.at")}, 'operation', e.operation)
+      FROM note_erasure e WHERE e.workspace = n.workspace AND e.note = n.id) AS erased
   FROM note n
   WHERE n.workspace = $1
     AND ($4::uuid[] IS NULL OR (n.corrects_id = ANY($4) AND EXISTS
@@ -133,6 +165,7 @@ const Row = Type.Object({
   actions: Type.Array(NoteAction),
   superseded: Type.Union([Supersession, Type.Null()]),
   withdrawn: Type.Union([Withdrawal, Type.Null()]),
+  erased: Type.Union([Erasure, Type.Null()]),
 });
 
 async function find(
@@ -144,7 +177,7 @@ async function find(
   const { rows } = await sql.query(FIND, [workspace, ids ?? null, about, correcting ?? null]);
   // Check links separately. A damaged or unrecognized link can't close the note or its siblings.
   return rowsOf(Row, rows).map(
-    ({ corrects_id, corrects_revision, superseded, withdrawn, ...row }) => ({
+    ({ corrects_id, corrects_revision, superseded, withdrawn, erased, ...row }) => ({
       ...(corrects_id !== null &&
         corrects_revision !== null && {
           corrects: { id: corrects_id, revision: corrects_revision },
@@ -152,6 +185,7 @@ async function find(
       ...row,
       ...(superseded && { superseded }),
       ...(withdrawn && { withdrawn }),
+      ...(erased && { erased }),
       revisions: row.revisions.map(({ evidence, ...revision }) => {
         const links = Value.Check(Type.Array(Type.Unknown()), evidence)
           ? evidence
@@ -184,7 +218,8 @@ const NOW = `SELECT ${instant(`GREATEST(date_trunc('milliseconds', clock_timesta
         (SELECT corrects_id FROM note WHERE workspace = $1 AND id = ANY ($2::uuid[])))),
       (SELECT max(at) FROM note_supersession
         WHERE workspace = $1 AND (note = ANY ($2::uuid[]) OR by_note = ANY ($2::uuid[]))),
-      (SELECT max(at) FROM note_withdrawal WHERE workspace = $1 AND note = ANY ($2::uuid[]))
+      (SELECT max(at) FROM note_withdrawal WHERE workspace = $1 AND note = ANY ($2::uuid[])),
+      (SELECT max(at) FROM note_erasure WHERE workspace = $1 AND note = ANY ($2::uuid[]))
     ) + interval '1 millisecond')`)} AS at`;
 const Now = Type.Object({ at: Type.String() });
 
@@ -240,6 +275,7 @@ async function add(tx: Queries, workspace: string, save: NoteSave): Promise<bool
     const live = await tx.query(
       `SELECT revision FROM note_action WHERE workspace=$1 AND note=$2
         AND NOT EXISTS (SELECT 1 FROM note_withdrawal WHERE workspace=$1 AND note=$2)
+        AND NOT EXISTS (SELECT 1 FROM note_erasure WHERE workspace=$1 AND note=$2)
         ORDER BY seq DESC LIMIT 1`,
       values,
     );
@@ -323,11 +359,39 @@ async function withdraw(sql: Sql, workspace: string, save: WithdrawalSave): Prom
   });
 }
 
+const ERASE = `INSERT INTO note_erasure (workspace, note, person, email, at, operation)
+  VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (workspace, note) DO NOTHING RETURNING note`;
+const REDACT = `UPDATE note_revision SET body = '{"text":""}'::jsonb, evidence = NULL
+  WHERE workspace = $1 AND note = $2`;
+
+/** Redacts every revision of the note in place. No-op when absent or already erased. */
+async function erase(sql: Sql, workspace: string, save: ErasureSave): Promise<void> {
+  const { id, person, email, operation } = save;
+  await sql.transaction(async (tx) => {
+    const found = await tx.query(
+      `SELECT version FROM note WHERE workspace = $1 AND id = $2 FOR NO KEY UPDATE`,
+      [workspace, id],
+    );
+    const row = rowsOf(Type.Object({ version: Type.Integer() }), found.rows)[0];
+    if (row === undefined) {
+      return;
+    }
+    const at = await timeOf(tx, workspace, id);
+    const added = await tx.query(ERASE, [workspace, id, person, email, at, operation]);
+    if (added.rows.length === 0) {
+      return;
+    }
+    await tx.query(REDACT, [workspace, id]);
+    await tx.query(BUMP, [workspace, id, row.version]);
+  });
+}
+
 export function sqlNotes(sql: Sql): NoteStore {
   return {
     find: async (workspace, filter) => find(sql, workspace, filter),
     save: async (workspace, save) => sql.transaction(async (tx) => add(tx, workspace, save)),
     supersede: async (workspace, save) => supersede(sql, workspace, save),
     withdraw: async (workspace, save) => withdraw(sql, workspace, save),
+    erase: async (workspace, save) => erase(sql, workspace, save),
   };
 }
