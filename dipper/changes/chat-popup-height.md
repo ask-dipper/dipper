@@ -1,0 +1,1 @@
+- Chat now adjusts its height automatically. You can still move the popup, drag its left edge to change its width, or expand it to a full page. Upgrade step: none.

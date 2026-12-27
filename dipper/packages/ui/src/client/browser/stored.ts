@@ -9,7 +9,6 @@ export const KEPT = {
   "dipper.chat-width": "How wide the chat panel is drawn: layout a person drags, not a setting.",
   "dipper.chat-sidebar":
     "Whether the chat conversation sidebar is collapsed on this device, not a setting.",
-  "dipper.chat-height": "The height a person drags the floating workbook chat to on this device.",
   "dipper.runs-range":
     "How far back the Data health timeline looks: a view a person leaves open, not a setting.",
   "dipper.bar":

@@ -53,7 +53,6 @@ export function useWidth(
     viewport,
     handle: {
       panel,
-      dimension: "width",
       size: width,
       min: MIN_WIDTH,
       max: maxWidth(viewport),
