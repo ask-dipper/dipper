@@ -11,7 +11,8 @@ import { sampleChatController } from "../../../test/client/chat/sample-chat.ts";
 import { AnswerToolsProvider, PLAIN_LOOK } from "./answer-tools.ts";
 import { FeedbackProvider } from "./feedback-tools.ts";
 import { ChatPanel } from "./panel.tsx";
-import { EMPTY_VIEW, type ChatView } from "./state.ts";
+import { EMPTY_VIEW } from "./state.ts";
+import type { ChatView } from "./view.ts";
 import type { RoutineController } from "./chat-controller.ts";
 
 const NOW = new Date("2026-12-06T15:00:00.000Z");

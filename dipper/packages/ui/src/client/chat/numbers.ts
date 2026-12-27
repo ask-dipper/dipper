@@ -3,7 +3,7 @@
 // is kept only when its words are the stored value, allowing for display rounding, and without
 // its sign for a measure stored as a negative amount.
 import type { Column } from "@dipper/core/browser";
-import type { ChatView } from "./state.ts";
+import type { ChatView } from "./view.ts";
 import type { SavedQuery } from "@dipper/agent/browser";
 
 /** The conversation's saved query results, by name. */

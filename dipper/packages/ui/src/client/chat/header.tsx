@@ -69,19 +69,6 @@ interface RecentProps extends Pick<
   readonly onCopyId: ((id: string) => void) | undefined;
 }
 
-/** The menu item that takes a conversation off the person's list. */
-export function RemoveWords({ guest }: { readonly guest: boolean }): ReactNode {
-  return guest ? (
-    <>
-      <LogOutIcon /> Leave chat…
-    </>
-  ) : (
-    <>
-      <Trash2Icon /> Remove from history…
-    </>
-  );
-}
-
 /** The mark beside a conversation others are in, with words for a screen reader. */
 export function SharedMark({
   conversation: { owner, shared },
@@ -99,20 +86,22 @@ export function SharedMark({
   );
 }
 
-/** What the menu does with the open conversation. */
-function OpenItems({
+/** What a menu does with one conversation. */
+export function ConversationItems({
   id,
   guest,
   onRemove,
   onCopyId,
-}: Pick<RecentProps, "onRemove" | "onCopyId"> & {
+}: {
   readonly id: string;
   /** Whether someone else owns it. */
   readonly guest: boolean;
-}) {
+  readonly onRemove: (id: string) => void;
+  /** Left out for people who can't copy it. */
+  readonly onCopyId: ((id: string) => void) | undefined;
+}): ReactNode {
   return (
-    <div className="shrink-0">
-      <DropdownMenuSeparator />
+    <>
       {onCopyId === undefined ? null : (
         <DropdownMenuItem
           className={MENU_ITEM}
@@ -129,9 +118,17 @@ function OpenItems({
           onRemove(id);
         }}
       >
-        <RemoveWords guest={guest} />
+        {guest ? (
+          <>
+            <LogOutIcon /> Leave chat…
+          </>
+        ) : (
+          <>
+            <Trash2Icon /> Remove from history…
+          </>
+        )}
       </DropdownMenuItem>
-    </div>
+    </>
   );
 }
 
@@ -213,15 +210,8 @@ function RecentList({
   );
 }
 
-const Recent = memo(function RecentMenu({
-  conversations,
-  current,
-  routines,
-  select,
-  readAhead,
-  onRemove,
-  onCopyId,
-}: RecentProps): ReactNode {
+const Recent = memo(function RecentMenu(props: RecentProps): ReactNode {
+  const { conversations, current, onRemove, onCopyId } = props;
   const hasUnread = conversations.some(({ id, unread }) => unread && id !== current);
   const guest = isGuest(conversations.find(({ id }) => id === current) ?? {});
   return (
@@ -259,15 +249,12 @@ const Recent = memo(function RecentMenu({
         <DropdownMenuLabel className="shrink-0 text-caption text-fg-3">
           Your conversations
         </DropdownMenuLabel>
-        <RecentList
-          conversations={conversations}
-          current={current}
-          routines={routines}
-          select={select}
-          readAhead={readAhead}
-        />
+        <RecentList {...props} />
         {current === undefined ? null : (
-          <OpenItems id={current} {...{ guest, onRemove, onCopyId }} />
+          <div className="shrink-0">
+            <DropdownMenuSeparator />
+            <ConversationItems id={current} {...{ guest, onRemove, onCopyId }} />
+          </div>
         )}
       </DropdownMenuContent>
     </DropdownMenu>

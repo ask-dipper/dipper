@@ -3,7 +3,7 @@
 import type { ChatPerson, HistoryItem, Sharing } from "@dipper/core/browser";
 import type { StreamEvent } from "@dipper/agent/browser";
 import { Value } from "typebox/value";
-import type { ChatView, Segment, Submitted } from "./state.ts";
+import type { ChatView, Segment, Submitted } from "./view.ts";
 
 /** Whether the turn under way, or the last one, is the person's own. */
 export const isOwnTurn = ({ sharing, turn }: Pick<ChatView, "sharing" | "turn">): boolean =>

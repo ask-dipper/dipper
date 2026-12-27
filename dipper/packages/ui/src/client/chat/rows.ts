@@ -10,7 +10,7 @@ import type {
 import { bytesOf } from "./csv-files.ts";
 import { dataUrl, imagePath } from "./images.ts";
 import type { Message } from "../page-chat.ts";
-import type { Segment, ChatView } from "./state.ts";
+import type { Segment, ChatView } from "./view.ts";
 import { nameIn, shownInLine } from "./sharing.ts";
 import { workingText } from "./steps.ts";
 import type {

@@ -2,7 +2,7 @@ import type { Coworker } from "@dipper/core/browser";
 import type { Answer, ApprovalMode, ConversationSummary } from "@dipper/agent/browser";
 import type { RoutineView } from "@dipper/core/browser";
 import type { Message } from "../page-chat.ts";
-import type { ChatView } from "./state.ts";
+import type { ChatView } from "./view.ts";
 
 /** How the conversation's writes are approved (concept/commands.md). */
 export interface ApprovalControl {

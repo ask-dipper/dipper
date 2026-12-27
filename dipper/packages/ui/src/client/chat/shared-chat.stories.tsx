@@ -3,12 +3,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { Coworker, Sharing } from "@dipper/core/browser";
 import type { HistoryItem } from "@dipper/agent/browser";
-import { userEvent, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
 import { sampleChatController } from "../../../test/client/chat/sample-chat.ts";
 import type { ChatController } from "./chat-controller.ts";
 import { ChatPanel } from "./panel.tsx";
-import { EMPTY_VIEW, type ChatView } from "./state.ts";
+import { EMPTY_VIEW } from "./state.ts";
+import type { ChatView } from "./view.ts";
 
 const [MAYA, SAM, PRIYA] = ["maya@acme.com", "sam@acme.com", "priya@acme.com"] as const;
 
@@ -25,7 +26,7 @@ const SHARING: Sharing = {
 };
 
 const HISTORY: HistoryItem[] = [
-  { type: "person", text: "How did last week compare?" },
+  { type: "person", text: "How did last week compare?", by: MAYA },
   { type: "agent", text: "Net revenue was **$41,200** last week, up 12% on the week before." },
   { type: "person", text: "@Dipper was that the hoodie launch?", by: SAM },
   { type: "agent", text: "Mostly. The Cozy Hoodie was **$9,800** of it." },
@@ -120,6 +121,10 @@ export const SomeoneElsesChange: Story = {
 /** The owner's list of the people in the chat. */
 export const Members: Story = {
   play: async ({ canvasElement }) => {
+    // The panel first puts the caret in its ask box, which would close the list.
+    await waitFor(async () => {
+      await expect(document.activeElement?.getAttribute("role")).toBe("textbox");
+    });
     await userEvent.click(
       await within(canvasElement).findByRole("button", { name: "3 people in this chat" }),
     );

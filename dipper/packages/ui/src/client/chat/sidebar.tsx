@@ -2,22 +2,21 @@
 // (concept/chat.md): searchable, filterable by routines, grouped by day, with row actions.
 import type { ConversationSummary } from "@dipper/agent/browser";
 import { daysBetween, todayIn, type RoutineView } from "@dipper/core/browser";
-import { HashIcon, MoreHorizontalIcon, RepeatIcon } from "lucide-react";
+import { MoreHorizontalIcon, RepeatIcon } from "lucide-react";
 import { memo, useMemo, useState, type ReactNode } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../vendor/shadcn/dropdown-menu.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
-import { MENU, MENU_ITEM } from "../components/more-menu.tsx";
+import { MENU } from "../components/more-menu.tsx";
 import { SearchBox } from "../components/search-box.tsx";
 import { StatusChip } from "../components/status-chip.tsx";
 import { sinceText } from "../data/when.ts";
 import { PLAIN_LOOK, useAnswerTools } from "./answer-tools.ts";
 import type { ChatController } from "./chat-controller.ts";
-import { RemoveWords, SharedMark } from "./header.tsx";
+import { ConversationItems, SharedMark } from "./header.tsx";
 import { isGuest } from "./sharing.ts";
 import { UnreadDot } from "./unread.tsx";
 import { WaitingMark } from "./waiting.tsx";
@@ -68,24 +67,7 @@ function RowMenu({
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className={MENU}>
-        {onCopyId === undefined ? null : (
-          <DropdownMenuItem
-            className={MENU_ITEM}
-            onSelect={() => {
-              onCopyId(id);
-            }}
-          >
-            <HashIcon /> Copy conversation ID
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuItem
-          className={MENU_ITEM}
-          onSelect={() => {
-            onRemove(id);
-          }}
-        >
-          <RemoveWords guest={guest} />
-        </DropdownMenuItem>
+        <ConversationItems {...{ id, guest, onRemove, onCopyId }} />
       </DropdownMenuContent>
     </DropdownMenu>
   );

@@ -6,14 +6,8 @@ import type { Message } from "../page-chat.ts";
 import { errorMessage, hasCode, settle } from "../data/load.ts";
 import type { ChatApi, ConversationSetting } from "./chat-api.ts";
 import type { ApprovalControl } from "./chat-controller.ts";
-import {
-  chatReducer,
-  detailOf,
-  EMPTY_VIEW,
-  type ChatAction,
-  type ChatView,
-  type Submitted,
-} from "./state.ts";
+import { chatReducer, detailOf, EMPTY_VIEW, type ChatAction } from "./state.ts";
+import type { ChatView, Submitted } from "./view.ts";
 import {
   watchConversation,
   type ConversationEffects,
