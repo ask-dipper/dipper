@@ -4,7 +4,14 @@ import { join, relative, sep } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { preparePrivateSqlite } from "../private-files.ts";
 import type { AuditStore } from "./audit.ts";
-import { AUDIT_TABLES, INSERT_ACTION, FINISH_ACTION, PAGE, readAction } from "./audit-sql.ts";
+import {
+  ACTION_COLUMNS,
+  AUDIT_TABLES,
+  INSERT_ACTION,
+  FINISH_ACTION,
+  PAGE,
+  readAction,
+} from "./audit-sql.ts";
 
 async function connected<T>(path: string, work: (db: DatabaseSync) => T): Promise<T> {
   const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
@@ -55,7 +62,7 @@ export function localAudit(dataDir: string): AuditStore {
     list: async ({ before }) =>
       connected(path, (db) =>
         db
-          .prepare(`SELECT * FROM audit_action ${positional(PAGE)}`)
+          .prepare(`SELECT ${ACTION_COLUMNS} FROM audit_action ${positional(PAGE)}`)
           .all(before?.at ?? "9999-12-31T23:59:59.999Z", before?.operation ?? "~")
           .map(readAction),
       ),

@@ -17,7 +17,7 @@ const Report = {
   reportedRows: Type.Integer({ minimum: 0, maximum: 20_000 }),
 };
 const Reference = Type.String({ minLength: 1, maxLength: 200 });
-const AuditMetadata = Type.Union([
+export const AuditMetadata = Type.Union([
   Type.Object(
     {
       ...Report,
@@ -44,9 +44,8 @@ const AuditMetadata = Type.Union([
 ]);
 export type AuditMetadata = Static<typeof AuditMetadata>;
 
-export const AuditAction = Type.Object(
+export const AuditBase = Type.Object(
   {
-    metadata: Type.Optional(AuditMetadata),
     operation: Type.String(),
     command: Type.String(),
     person: Type.String(),
@@ -57,8 +56,18 @@ export const AuditAction = Type.Object(
   },
   strict,
 );
+// Unreadable is a read-side marker only, never an authorization a caller can supply.
+export const AuditAction = Type.Object(
+  {
+    ...AuditBase.properties,
+    metadata: Type.Optional(Type.Union([AuditMetadata, Type.Literal("unreadable")])),
+  },
+  strict,
+);
 export type AuditAction = Static<typeof AuditAction>;
-type Authorization = Omit<AuditAction, "finished" | "outcome">;
+type Authorization = Omit<Static<typeof AuditBase>, "finished" | "outcome"> & {
+  metadata?: AuditMetadata;
+};
 type Outcome = Exclude<AuditAction["outcome"], "authorized">;
 
 export const AuditPage = Type.Object(
@@ -97,7 +106,7 @@ export type Authorized = FinishAudit & { readonly operation: string };
 export function auditOf({ audit }: Pick<Place, "audit">): AuditStore {
   return required(
     audit,
-    "This action needs a durable audit log. Check the workspace database or private data directory.",
+    "This action needs a durable audit log. Check the workspace database. Without a database, set DIPPER_DATA_DIR to a private directory outside the client repo and restart Dipper.",
   );
 }
 

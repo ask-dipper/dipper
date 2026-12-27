@@ -33,13 +33,16 @@ const Report = Type.Union([
   ),
 ]);
 
-async function checked(input: Static<typeof Report>, context: Context): Promise<AuditMetadata> {
-  const { surface } = context;
-  const report = {
+function reported(rows: number, { surface }: Context) {
+  return {
     format: "csv" as const,
     verifiedSession: surface.name === "web" && surface.via === "session",
-    reportedRows: input.rows,
+    reportedRows: rows,
   };
+}
+
+async function checked(input: Static<typeof Report>, context: Context): Promise<AuditMetadata> {
+  const report = reported(input.rows, context);
   if ("conversation" in input) {
     await shownAnswer(context, input);
     return {
@@ -55,12 +58,19 @@ async function checked(input: Static<typeof Report>, context: Context): Promise<
     throw new CommandError("not_found", "There is no such custom card.");
   }
   // A draft need not have a published identity. Never substitute a restricted slug or card name.
-  const id = input.draft === true ? undefined : await openedId(context.repoDir, app.id);
+  const variant = input.draft === true ? "draft" : "published";
+  const id =
+    variant === "draft"
+      ? undefined
+      : await openedId(context.repoDir, app.id).catch(() => undefined);
+  const kind: "app" | "analysis" = app.analysis === true ? "analysis" : "app";
+  const subject = id === undefined ? undefined : { kind, id };
+  context.activityTarget?.({ subject, variant });
   return {
     ...report,
     part: "card",
-    variant: input.draft === true ? "draft" : "published",
-    subject: id === undefined ? null : { kind: app.analysis === true ? "analysis" : "app", id },
+    variant,
+    subject: subject ?? null,
     reportedRevision: input.revision,
   };
 }

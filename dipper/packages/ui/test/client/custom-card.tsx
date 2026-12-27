@@ -54,6 +54,7 @@ interface Drawn {
   readonly totals?: Load<DatasetResult>;
   readonly goals?: Load<DatasetResult>;
   readonly canEdit?: boolean;
+  readonly draft?: boolean;
   readonly card?: CustomComponent;
   readonly bundleComponent?: AppApi["bundleComponent"];
 }
@@ -99,6 +100,7 @@ export function draw(first: Drawn = {}): {
       weekStart: "monday",
       timezone: "America/New_York",
       canEdit,
+      changed: props.draft === true ? new Set([card.id]) : undefined,
     };
     const cards = {
       change: (...said: Parameters<ChangeInput>) => {

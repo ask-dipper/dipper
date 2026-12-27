@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "../../vendor/shadcn/dropdown-menu.tsx";
 import { download, fromBase64 } from "../download.ts";
+import { pendingActions } from "../data/action.ts";
 import { errorMessage } from "../data/load.ts";
 import { usePage } from "../page.ts";
 import { Problem } from "../states/problem.tsx";
@@ -32,18 +33,13 @@ export function useExports(): {
   run: (item: Download) => () => void;
 } {
   const [problem, setProblem] = useState<string>();
-  const [working, setWorking] = useState<ReadonlySet<string>>(new Set());
+  const [pending] = useState(pendingActions);
+  const working = pending.use();
   const run = (item: Download) => (): void => {
     setProblem(undefined);
-    setWorking((now) => new Set(now).add(item.working));
-    item
-      .run()
-      .catch((error: unknown) => {
-        setProblem(errorMessage(error));
-      })
-      .finally(() => {
-        setWorking((now) => new Set([...now].filter((each) => each !== item.working)));
-      });
+    void pending.run(item.working, item.run).catch((error: unknown) => {
+      setProblem(errorMessage(error));
+    });
   };
   return { problem, working, run };
 }
