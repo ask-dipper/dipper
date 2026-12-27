@@ -5,13 +5,15 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import type { Surface } from "../calls/caller.ts";
 import type { Context } from "../command.ts";
 import type { Config } from "../config.ts";
 import { contextFor } from "../context.ts";
 import type { StartedCube } from "./fake-cube.ts";
 import { readNotes } from "../commands/note-access.ts";
-import { NoteView } from "../notes/schema.ts";
+import { resolveSubject } from "../commands/subjects.ts";
+import { type EvidenceLink, NoteView } from "../notes/schema.ts";
 import { runCommand } from "../registry.ts";
 import { newSubjectId, SubjectRef } from "../repo/subject.ts";
 import type { Stores } from "../store-types.ts";
@@ -137,6 +139,198 @@ type Case = readonly [
 ];
 
 const CASES: readonly Case[] = [
+  [
+    "pins the analysis before publishing, marks changes for readers and follows only its ID",
+    async (started) => {
+      const { workspace } = await started();
+      const { repoDir } = workspace;
+      const sam = await workspace.as(SAM);
+      const file = "apps/sales/app.yaml";
+      await edit(repoDir, file, /id: sales/u, "id: sales\nanalysis: true");
+      const target = await resolveSubject(sam, { kind: "analysis", name: "sales" });
+      if (target?.revision === undefined) {
+        throw new Error("Expected an analysis revision");
+      }
+      const link: EvidenceLink = {
+        kind: "analysis",
+        id: target.id,
+        revision: target.revision,
+        relation: "supports",
+      };
+      const input = { text: "Review the totals.", evidence: [link] };
+      const { id, revision } = await view(sam, "note.create", input);
+      const read = async () => (await view(sam, "note.get", { id })).evidence;
+      expect(await read()).toEqual([link]);
+      await edit(repoDir, file, /Weekly sales/u, "Monthly sales");
+      const changed = [{ ...link, changed: true as const }];
+      expect((await view(sam, "note.publish", { id, revision })).evidence).toEqual(changed);
+      expect((await view(await workspace.as(ANA), "note.get", { id })).evidence).toBeUndefined();
+      expect(await runCommand("note.create", input, sam)).toMatchObject(MISSING);
+      await edit(repoDir, file, /Monthly sales/u, "Weekly sales");
+      expect(await read()).toEqual([link]);
+      await edit(repoDir, file, /Weekly sales/u, "Daily sales");
+      expect(await read()).toEqual(changed);
+      const path = join(repoDir, "apps/sales/subject.id");
+      for (const replacement of ["broken", newSubjectId()]) {
+        await writeFile(path, replacement);
+        expect(await read()).toBeUndefined();
+      }
+      await rm(path);
+      expect(await read()).toBeUndefined();
+      await writeFile(path, target.id);
+      expect(await read()).toEqual(changed);
+    },
+  ],
+  [
+    "records a load observation on its source and cites a dashboard through a rename and removal",
+    async (started) => {
+      const { workspace } = await started();
+      const { repoDir } = workspace;
+      await mkdir(join(repoDir, "pipes"));
+      await writeFile(join(repoDir, "dipper.config.yaml"), "{}\n");
+      await writeFile(join(repoDir, "pipes/helpdesk.yaml"), "{}\n");
+      await writeFile(
+        join(repoDir, "client.yaml"),
+        "reporting_time_zone: UTC\npipes: {helpdesk: {}}\n",
+      );
+      await commitAll(repoDir, "Add a source");
+      expect(await runCommand("subject.initialize", {}, await workspace.as(MAYA))).toMatchObject({
+        ok: true,
+      });
+      const omar = await workspace.as(OMAR);
+      const id = (await resolveSubject(omar, { kind: "app", name: "sales" }))?.id;
+      const evidence: EvidenceLink[] = [{ kind: "app", id: id ?? "", relation: "contradicts" }];
+      const note = await publish(omar, {
+        text: "Today's load finished late.",
+        subjects: [{ kind: "source", name: "pipe.helpdesk" }],
+        evidence,
+      });
+      const read = async () => (await view(omar, "note.get", { id: note.id })).evidence;
+      const folder = join(repoDir, "apps/sales");
+      const moved = join(repoDir, "apps/orders");
+      await rename(folder, moved);
+      await edit(repoDir, "apps/orders/app.yaml", /id: sales/u, "id: orders");
+      expect(await read()).toEqual(evidence);
+      await rename(moved, folder);
+      await edit(repoDir, "apps/sales/app.yaml", /id: orders/u, "id: sales");
+      await rm(join(folder, "subject.id"));
+      expect(await read()).toBeUndefined();
+      await writeFile(join(folder, "subject.id"), newSubjectId());
+      expect(await read()).toBeUndefined();
+    },
+  ],
+  [
+    "checks evidence independently on every read, revision and publication, even after losing access",
+    async (started) => {
+      const { workspace, stores } = await started();
+      const sam = await workspace.as(SAM);
+      const target = await publish(sam, { subjects: [APP], text: "Ask jo@outside.example." });
+      const evidence: EvidenceLink[] = [
+        { relation: "supports", kind: "app", id: target.subjects[0]?.id ?? "" },
+        { relation: "contradicts", kind: "note", id: target.id, revision: target.revision },
+      ];
+      const text = "An observation.";
+      const draft = await view(sam, "note.create", { text, evidence });
+      expect(draft.evidence).toEqual(evidence);
+      const exact = { id: draft.id, revision: draft.revision };
+      expect(await runCommand("note.get", exact, await workspace.as(LI))).toMatchObject(MISSING);
+      const live = await view(sam, "note.publish", exact);
+      expect(await view(sam, "note.publish", exact)).toEqual(live);
+      expect(JSON.stringify(await stores.audit?.list({}))).not.toContain(target.revision);
+      const newer = await view(sam, "note.revise", {
+        id: target.id,
+        revision: target.revision,
+        text,
+      });
+      await view(sam, "note.publish", { id: newer.id, revision: newer.revision });
+      const chat = await workspace.as(SAM, { surface: CHAT });
+      const read = await view(chat, "note.get", exact);
+      expect(read.evidence).toEqual(evidence);
+      expect(JSON.stringify(read)).not.toContain("jo@outside.example");
+      const next = await view(sam, "note.revise", { ...exact, text });
+      expect(next.evidence).toEqual(evidence);
+      await access(workspace, { op: "group.remove_people", group: "finance", people: [SAM] });
+      const { evidence: omitted, ...plain } = live;
+      expect(omitted).toEqual(evidence);
+      const ana = await workspace.as(ANA);
+      expect(await view(ana, "note.get", { ...exact, knownAt: live.publishedAt })).toEqual(plain);
+      expect(await runCommand("note.history", { id: live.id }, ana)).toEqual({
+        ok: true,
+        result: { versions: [plain] },
+      });
+      expect(await runCommand("note.list", {}, ana)).toEqual({
+        ok: true,
+        result: { notes: [plain], more: false },
+      });
+      expect(await readNotes(sam)).toEqual([plain]);
+      expect(
+        await runCommand("note.publish", { id: next.id, revision: next.revision }, sam),
+      ).toMatchObject(MISSING);
+      expect((await view(sam, "note.revise", { ...exact, text })).evidence).toBeUndefined();
+      expect(await runCommand("note.create", { text, evidence }, sam)).toMatchObject(MISSING);
+    },
+  ],
+  [
+    "retries a lost publication reply without recording the evidence twice, and revises without rewriting it",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const store = sam.notes;
+      if (!store) {
+        throw new Error("Expected a note store");
+      }
+      const target = await publish(sam, { text: "First report." });
+      const evidence: EvidenceLink[] = [
+        { kind: "note", relation: "supports", id: target.id, revision: target.revision },
+      ];
+      const { id, revision } = await view(sam, "note.create", { text: "One.", evidence });
+      const lost: Context = {
+        ...sam,
+        notes: {
+          ...store,
+          save: async (workspaceId, save) => {
+            await store.save(workspaceId, save);
+            throw new Error("lost after save");
+          },
+        },
+      };
+      const error = await rejectionOf(runCommand("note.publish", { id, revision }, lost));
+      expect(error.message).toContain("lost after save");
+      const retried = await view(sam, "note.publish", { id, revision });
+      expect(retried.evidence).toEqual(evidence);
+      const [record] = await store.find(target.subjects[0]?.id ?? "", { ids: [id] });
+      expect(record?.actions).toHaveLength(1);
+      const next = await view(sam, "note.revise", { id, revision, text: "Two.", evidence: [] });
+      const updated = await view(sam, "note.publish", { id, revision: next.revision });
+      expect(updated.evidence).toBeUndefined();
+      expect(await view(sam, "note.get", { id, knownAt: retried.publishedAt })).toEqual(retried);
+      expect(await runCommand("note.history", { id }, sam)).toEqual({
+        ok: true,
+        result: { versions: [updated, { ...retried, state: "replaced" }] },
+      });
+    },
+  ],
+  [
+    "refuses drafts, duplicate targets, extra data and excessive evidence",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const text = "No citations yet.";
+      const { id, revision } = await view(sam, "note.create", { text });
+      const link = { kind: "note", relation: "supports", id, revision };
+      const cite = async (evidence: object[]) => runCommand("note.create", { text, evidence }, sam);
+      expect(await cite([link])).toMatchObject(MISSING);
+      await view(sam, "note.publish", { id, revision });
+      for (const evidence of [
+        [link, link],
+        [link, { ...link, relation: "contradicts" }],
+        [{ ...link, title: text }],
+        Array.from({ length: 21 }, () => link),
+      ]) {
+        expect(await cite(evidence)).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+      }
+    },
+  ],
   [
     "lets a signed-in viewer publish what they wrote, to those with access to what it is about",
     async (started) => {
@@ -592,7 +786,12 @@ const CASES: readonly Case[] = [
           list: async () => Promise.reject(new Error("down")),
         },
       };
-      const draft = await view(down, "note.revise", { id, revision, text: "Unrecorded." });
+      const draft = await view(down, "note.revise", {
+        id,
+        revision,
+        text: "Unrecorded.",
+        evidence: [{ kind: "note", id, revision, relation: "supports" }],
+      });
       const next = { id, revision: draft.revision };
       for (const context of [down, { ...sam, audit: undefined }]) {
         expect(await runCommand("note.publish", next, context)).toMatchObject({ ok: false });

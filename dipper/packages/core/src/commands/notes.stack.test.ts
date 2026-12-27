@@ -22,7 +22,8 @@ const KEEPS = "note_keeps";
 const UNNAMED = "note_unnamed";
 const TIMES = "note_times";
 const MATCHES = "note_matches";
-const databases = testDatabases(CASES, OLDER, KEEPS, UNNAMED, TIMES, MATCHES);
+const EVIDENCE = "note_evidence";
+const databases = testDatabases(EVIDENCE, CASES, OLDER, KEEPS, UNNAMED, TIMES, MATCHES);
 const fake = fakeCube(resetCube);
 
 /** Every case has its own workspace in one database, which is also what keeps them apart. */
@@ -126,6 +127,63 @@ async function seed(database: string, at: string, version: number, changes = CHA
   );
   return { sql, workspace, by, note, revision };
 }
+
+it("upgrades a published note and its audit row without backfilling evidence", async () => {
+  const at = "2026-11-18T14:00:00.000Z";
+  const before = CHANGES.findIndex((step) =>
+    step.some(
+      (change) =>
+        typeof change === "string" && change.includes("ADD COLUMN IF NOT EXISTS evidence"),
+    ),
+  );
+  expect(before).toBeGreaterThan(BEFORE_OPERATIONS);
+  const { sql, workspace, by, note, revision } = await seed(
+    EVIDENCE,
+    at,
+    2,
+    CHANGES.slice(0, before),
+  );
+  await sql.query(
+    `INSERT INTO audit_action (operation,command,person,surface,at) VALUES ('op','note.publish',$1,'cli',$2)`,
+    [by.email, at],
+  );
+  await sql.query(
+    `INSERT INTO note_action (workspace,note,what,person,email,at,revision,operation)
+    VALUES ($1,$2,'published',$3,$4,$5,$6,'op')`,
+    [workspace, note.id, by.person, by.email, at, revision.id],
+  );
+  await updateSchema(sql);
+  const store = sqlNotes(sql);
+  expect(await store.find(workspace, {})).toEqual([
+    {
+      ...note,
+      revisions: [{ ...revision, at }],
+      actions: [{ what: "published", ...by, at, revision: revision.id, operation: "op" }],
+    },
+  ]);
+  expect((await sql.query("SELECT operation, command FROM audit_action")).rows).toEqual([
+    { operation: "op", command: "note.publish" },
+  ]);
+  expect(
+    (await rejectionOf(sql.query("UPDATE note_revision SET evidence = '[]'"))).message,
+  ).toContain("never changed");
+  const link = { kind: "note", id: note.id, revision: revision.id, relation: "supports" };
+  await sql.query(
+    `INSERT INTO note_revision (workspace,note,id,person,email,at,body,evidence)
+    VALUES ($1,$2,$3,$4,$5,$6,'{"text":"Next."}',$7::jsonb)`,
+    [
+      workspace,
+      note.id,
+      newSubjectId(),
+      by.person,
+      by.email,
+      at,
+      JSON.stringify([null, { ...link, kind: "unknown" }, link, { ...link, title: "Unexpected" }]),
+    ],
+  );
+  const [found] = await store.find(workspace, {});
+  expect(found?.revisions[1]).toMatchObject({ body: { text: "Next." }, evidence: [link] });
+});
 
 it("keeps legacy publications but refuses new ones without an audit operation", async () => {
   const at = "2026-11-18T14:00:00.000Z";

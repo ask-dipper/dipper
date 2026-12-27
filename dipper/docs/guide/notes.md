@@ -33,6 +33,27 @@ To change a published note, ask Dipper to revise it. The published text stays un
 you publish the new one, and the earlier versions stay in its history. Only the
 author can change a note’s words.
 
+## Link the evidence
+
+When you write or revise a note, you can ask:
+
+> Link the Weekly sales dashboard as supporting evidence and yesterday’s published
+> note about returns as contradicting evidence.
+
+You can link up to 20 things, including apps, metrics, sources and published
+versions of notes. Check the links in the preview before publishing. A link
+stays with that version of your note. It doesn’t copy the evidence or give anyone
+access to it. Readers see only links they can open. Keep private details out of
+the words of a more widely read note.
+
+A link to another note points to the version you cited, even if the author later
+revises it. If a saved analysis has changed since you cited it, Dipper says so.
+Don’t treat today’s analysis as the one you saw then.
+
+A new draft keeps the links you can still open unless you ask to replace or
+remove them. If you lose access before publishing, ask for a new draft and
+check its links again.
+
 ## Find a note
 
 Dipper doesn’t bring notes into a chat on its own, so ask for them:

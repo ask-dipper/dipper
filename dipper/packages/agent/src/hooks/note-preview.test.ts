@@ -1,3 +1,5 @@
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { testAgent } from "../test/fixtures.ts";
 import { expect, it } from "bun:test";
@@ -114,6 +116,29 @@ it("shows the exact words of a note before publishing, and nothing of one it can
   const replaced = await writePreview(author, "note.publish", first);
   expect(replaced.refusal).toContain("Revise the current version");
   expect(replaced.summary).toBeUndefined();
+});
+
+it("previews the cited revision, not a copy of the evidence", async () => {
+  const { author, run, repoDir } = await setup();
+  const target = await run("note.create", {
+    text: "Do not copy this.",
+    subjects: [{ kind: "app", name: "weekly-sales" }],
+  });
+  await run("note.publish", target);
+  const draft = await run("note.create", {
+    text: "New account.",
+    evidence: [{ kind: "note", relation: "contradicts", ...target }],
+  });
+  const preview = await writePreview(author, "note.publish", draft);
+  expect(preview.summary).toContain(
+    `Evidence (contradicts): note ${target.id} revision ${target.revision}`,
+  );
+  expect(preview.summary).not.toContain("Do not copy this.");
+  await rm(join(repoDir, "apps/weekly-sales/subject.id"));
+  const unseen = await writePreview(author, "note.publish", draft);
+  expect(unseen.summary).toContain("New account.");
+  expect(unseen.summary).not.toContain("Evidence");
+  expect(JSON.stringify(unseen)).not.toContain(target.id);
 });
 
 it("rechecks a pending publication on reload, reconnect and approval", async () => {

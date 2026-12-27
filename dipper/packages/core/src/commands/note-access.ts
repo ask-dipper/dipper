@@ -10,14 +10,14 @@ import { knownBy, liveRevision, publicationOf, stateOf } from "../notes/history.
 import type { Effective, NotesQuery, NoteView } from "../notes/schema.ts";
 import type { NoteFilter, NoteRecord, NoteRevision, NoteSave } from "../notes/store.ts";
 import { connectionOf, maskFor } from "../surface.ts";
+import { evidenceFor, type EvidenceReader } from "./note-evidence.ts";
 import { subjectResolver, type SubjectResolver } from "./subjects.ts";
 
 /** One call's caller, as access.yaml has them now, and their workspace's notes. */
-export interface Desk {
+export interface Desk extends EvidenceReader {
   readonly me: { readonly person: string; readonly email: string };
   readonly find: (filter: NoteFilter) => Promise<NoteRecord[]>;
   readonly save: (save: NoteSave) => Promise<void>;
-  readonly resolve: SubjectResolver;
   readonly unchecked: Context["reportNoteAccess"];
   /** Hides contact details this surface may not show the person. */
   readonly mask: <T>(value: T) => T;
@@ -63,6 +63,14 @@ export async function openDesk(context: Context): Promise<Desk> {
   return {
     me: { person, email: who.email.toLowerCase() },
     find: async (filter) => store.find(id, filter),
+    targets: async (ids) => {
+      // A failure reading a citation must not reveal that another note was linked.
+      const targets = await store.find(id, { ids }).catch(() => []);
+      const checked = await Promise.all(
+        targets.map(async (note) => opened({ resolve, unchecked: undefined }, note)),
+      );
+      return checked.flatMap((target) => (target ? [target.note] : []));
+    },
     save: async (save) => {
       if (!(await store.save(id, save))) {
         throw new CommandError("conflict", "The note changed. Read it again before changing it.");
@@ -88,7 +96,10 @@ interface Opened {
  * a metric's can't while Cube is down, stays closed: failing the call would tell the reader that a
  * note they may not see exists.
  */
-async function opened({ resolve, unchecked }: Desk, note: NoteRecord): Promise<Opened | undefined> {
+async function opened(
+  { resolve, unchecked }: Pick<Desk, "resolve" | "unchecked">,
+  note: NoteRecord,
+): Promise<Opened | undefined> {
   let found: Awaited<ReturnType<SubjectResolver>>[];
   try {
     found = await Promise.all(note.subjects.map(resolve));
@@ -123,24 +134,36 @@ export function versionOf(desk: Desk, note: NoteRecord, id: string | undefined):
 }
 
 /** The version as the reader sees it. `note` may be one cut to an earlier time. */
-export function viewOf(
-  { mask }: Desk,
-  { note, subjects }: Opened,
-  revision: NoteRevision,
-): NoteView {
-  const { body, email, at, id } = revision;
-  const published = publicationOf(note, id);
-  return mask({
-    id: note.id,
-    revision: id,
-    state: stateOf(note, revision),
-    text: body.text,
-    subjects,
-    author: email,
-    recordedAt: at,
-    ...(body.effective && { effective: body.effective }),
-    ...(published && { publishedAt: published.at }),
+interface Selection extends Opened {
+  readonly revision: NoteRevision;
+}
+
+export async function viewsOf(desk: Desk, selected: Selection[]): Promise<NoteView[]> {
+  const evidence = await evidenceFor(
+    desk,
+    selected.map((each) => each.revision),
+  );
+  return selected.map(({ note, subjects, revision }) => {
+    const { body, email, at, id } = revision;
+    const published = publicationOf(note, id);
+    return desk.mask({
+      ...evidence(revision),
+      id: note.id,
+      revision: id,
+      state: stateOf(note, revision),
+      text: body.text,
+      subjects,
+      author: email,
+      recordedAt: at,
+      ...(body.effective && { effective: body.effective }),
+      ...(published && { publishedAt: published.at }),
+    });
   });
+}
+
+export async function viewOf(desk: Desk, open: Opened, revision: NoteRevision): Promise<NoteView> {
+  const [view] = await viewsOf(desk, [{ ...open, revision }]);
+  return required(view, missing().message, "not_found");
 }
 
 /** The person's own unpublished words, when nothing newer in the note is. */
@@ -188,10 +211,13 @@ export async function readVersions(
         return undefined;
       }
       const open = await opened(desk, note);
-      return open && viewOf(desk, open, revision);
+      return open && { ...open, revision };
     }),
   );
-  return views.filter((view) => view !== undefined);
+  return viewsOf(
+    desk,
+    views.filter((view) => view !== undefined),
+  );
 }
 
 /**

@@ -1,6 +1,8 @@
 // Notes in the stack's Postgres. The tables refuse to rewrite history, whatever the code asks.
 // Every key starts with the workspace, so a row can't join another workspace's note.
 import Type from "typebox";
+import { Value } from "typebox/value";
+import { EvidenceLink } from "./schema.ts";
 import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
 import { SubjectRef } from "../repo/subject.ts";
 import {
@@ -63,7 +65,7 @@ const FIND = `SELECT n.id, n.version,
     (SELECT jsonb_agg(jsonb_build_object('kind', s.kind, 'id', s.id) ORDER BY s.place)
       FROM note_subject s WHERE s.workspace = n.workspace AND s.note = n.id) AS subjects,
     (SELECT jsonb_agg(jsonb_build_object('id', r.id, 'person', r.person, 'email', r.email,
-        'at', ${instant("r.at")}, 'base', r.base, 'body', r.body) ORDER BY r.seq)
+        'at', ${instant("r.at")}, 'base', r.base, 'body', r.body, 'evidence', r.evidence) ORDER BY r.seq)
       FROM note_revision r WHERE r.workspace = n.workspace AND r.note = n.id) AS revisions,
     (SELECT coalesce(jsonb_agg(jsonb_build_object('what', a.what, 'person', a.person,
         'email', a.email, 'at', ${instant("a.at")}, 'revision', a.revision,
@@ -82,7 +84,7 @@ const Row = Type.Object({
   id: Type.String(),
   version: Type.Integer(),
   subjects: Type.Array(SubjectRef),
-  revisions: Type.Array(NoteRevision),
+  revisions: Type.Array(Type.Object({ ...NoteRevision.properties, evidence: Type.Unknown() })),
   actions: Type.Array(NoteAction),
 });
 
@@ -93,7 +95,18 @@ async function find(
 ): Promise<NoteRecord[]> {
   const about = subjects === undefined ? null : JSON.stringify(subjects);
   const { rows } = await sql.query(FIND, [workspace, ids ?? null, about]);
-  return rowsOf(Row, rows);
+  // Check links separately. A damaged or unrecognized link can't close the note or its siblings.
+  return rowsOf(Row, rows).map((row) => ({
+    ...row,
+    revisions: row.revisions.map(({ evidence, ...revision }) => {
+      const links = Value.Check(Type.Array(Type.Unknown()), evidence)
+        ? evidence
+            .slice(0, 20)
+            .filter((link): link is EvidenceLink => Value.Check(EvidenceLink, link))
+        : [];
+      return links.length ? { ...revision, evidence: links } : revision;
+    }),
+  }));
 }
 
 const ADD = `INSERT INTO note (workspace, id, version) VALUES ($1, $2, 1)
@@ -102,8 +115,8 @@ const ADD_SUBJECT = `INSERT INTO note_subject (workspace, note, kind, id, place)
   VALUES ($1, $2, $3, $4, $5)`;
 const BUMP = `UPDATE note SET version = version + 1
   WHERE workspace = $1 AND id = $2 AND version = $3 RETURNING id`;
-const REVISION = `INSERT INTO note_revision (workspace, note, id, person, email, at, base, body)
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)`;
+const REVISION = `INSERT INTO note_revision (workspace, note, id, person, email, at, base, body, evidence)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb)`;
 const ACTION = `INSERT INTO note_action
   (workspace, note, what, person, email, at, revision, operation)
   VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`;
@@ -145,7 +158,17 @@ async function add(tx: Queries, workspace: string, save: NoteSave): Promise<bool
   const at = await timeOf(tx, workspace, note.id);
   if (revision) {
     const { id, person, email, base, body } = revision;
-    const values = [workspace, note.id, id, person, email, at, base, JSON.stringify(body)];
+    const values = [
+      workspace,
+      note.id,
+      id,
+      person,
+      email,
+      at,
+      base,
+      JSON.stringify(body),
+      revision.evidence === undefined ? null : JSON.stringify(revision.evidence),
+    ];
     await tx.query(REVISION, values);
   }
   if (action) {

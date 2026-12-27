@@ -8,6 +8,17 @@ const Shown = Type.Object({
   revision: Type.String(),
   state: Type.String(),
   text: Type.String(),
+  evidence: Type.Optional(
+    Type.Array(
+      Type.Object({
+        relation: Type.String(),
+        kind: Type.String(),
+        id: Type.String(),
+        revision: Type.Optional(Type.String()),
+        changed: Type.Optional(Type.Boolean()),
+      }),
+    ),
+  ),
   subjects: Type.Array(Type.Object({ kind: Type.String(), name: Type.String() })),
   effective: Type.Optional(
     Type.Object({ from: Type.Optional(Type.String()), to: Type.Optional(Type.String()) }),
@@ -64,6 +75,10 @@ export async function noteShown(
     summary: [
       `About: ${note.subjects.map(({ kind, name }) => `${name} (${kind})`).join(", ")}`,
       `Days: ${days(note.effective ?? {})}`,
+      ...(note.evidence ?? []).map(({ relation, kind, id: target, revision: cited, changed }) => {
+        const version = cited !== undefined ? ` revision ${cited}` : "";
+        return `Evidence (${relation}): ${kind} ${target}${version}${changed === true ? " (changed since cited)" : ""}`;
+      }),
       replacing(note.state, live.state !== "draft"),
       "",
       note.text,
