@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { failure } from "../test/command-error.ts";
 import { readModel } from "./model.ts";
-import { readModelReach } from "./view-reach.ts";
+import { readModelReach, readModelWithReach } from "./view-reach.ts";
 
 const ORDERS = "model/cubes/orders.yml";
 const cube = (name: string, rest = ""): string =>
@@ -104,12 +104,22 @@ test("nobody can change a cube that other requests share", async () => {
 
 test("the model's reach is worked out again only after a cube or view changes", async () => {
   const repoDir = await repoWithView();
-  const reach = await readModelReach(repoDir);
+  const { model, reach } = await readModelWithReach(repoDir);
+  expect(model).toEqual(await readModel(repoDir));
+  expect(model[0]?.cube).toBe(reach.cubes.get("orders"));
+  expect(Object.isFrozen(model)).toBe(true);
+  expect(Object.isFrozen(model[0])).toBe(true);
   expect(reach.views.get("shop")?.canSplit("count", "category")).toBe(true);
   expect(await readModelReach(repoDir)).toBe(reach);
 
   // A draft neither takes the live reach nor replaces it.
-  const drafted = await readModelReach(repoDir, new Map([[ORDERS, cube("orders")]]));
+  const { model: edited, reach: drafted } = await readModelWithReach(
+    repoDir,
+    new Map([[ORDERS, cube("orders")]]),
+  );
+  expect(edited[0]?.cube).toBe(drafted.cubes.get("orders"));
+  expect(edited[0]?.cube).not.toBe(model[0]?.cube);
+  expect((await readModelWithReach(repoDir)).model).toBe(model);
   expect(drafted.canReach("orders", "products")).toBe(false);
   expect(await readModelReach(repoDir, new Map())).not.toBe(reach);
   expect(await readModelReach(repoDir)).toBe(reach);
@@ -123,10 +133,23 @@ test("the model's reach is worked out again only after a cube or view changes", 
   expect(turned.canReach("products", "orders")).toBe(true);
 });
 
+test("nested cube files have the same repo paths in the model, reach, and draft overlays", async () => {
+  const repoDir = await repoWithView();
+  const nested = "model/cubes/retail/visits.yml";
+  await write(repoDir, nested, cube("visits"));
+  const { model, reach } = await readModelWithReach(repoDir);
+  expect(model).toEqual(await readModel(repoDir));
+  expect(model.find(({ file }) => file === nested)?.cube.name).toBe("visits");
+  const draft = await readModelWithReach(repoDir, new Map([[nested, cube("sessions")]]));
+  expect([...draft.reach.cubes.keys()]).toEqual(["orders", "products", "sessions"]);
+  expect(await readModelReach(repoDir)).toBe(reach);
+});
+
 test("a bad cube file leaves the views with no cubes only while it is bad", async () => {
   const repoDir = await repoWithView();
   await write(repoDir, ORDERS, "cubes: {");
-  const broken = await readModelReach(repoDir);
+  const { model, reach: broken } = await readModelWithReach(repoDir);
+  expect(model).toEqual([]);
   expect([broken.cubes.size, [...broken.views.keys()]]).toEqual([0, ["shop"]]);
   expect(await readModelReach(repoDir)).not.toBe(broken);
   await write(repoDir, ORDERS, JOINED);

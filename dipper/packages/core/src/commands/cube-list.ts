@@ -14,8 +14,8 @@ import { calculationsOf } from "../cubes/calculation.ts";
 import { joinsOf } from "../cubes/joins.ts";
 import { lookupsIn } from "../model/lookups.ts";
 import { CubeList, DEFAULT_CUBE_ICON, type CubeColumn, type ListedCube } from "../cubes/listed.ts";
-import { readModel, type Located } from "../model/model.ts";
-import { readModelReach, type ModelReach } from "../model/view-reach.ts";
+import type { Located } from "../model/model.ts";
+import { readModelWithReach, type ModelReach } from "../model/view-reach.ts";
 import { splitsOnly, type ViewReach } from "../cube/view-reach.ts";
 import { NOTHING } from "../strict.ts";
 
@@ -37,12 +37,10 @@ export const cubeList = defineCommand({
     const { cube, person, signal, repoDir } = context;
     // Every group access.yaml names sees the whole model but the tables only Dipper reads.
     const everyGroup = listGroups(await readAccessFile(repoDir));
-    const [own, whole, model, reach, saved] = await Promise.all([
+    const [own, whole, { model, reach }, saved] = await Promise.all([
       visibleMeta(context),
       loadMeta(cube, everyGroup, signal),
-      // A model file Dipper can't read leaves the page without joins, not without its cubes.
-      readModel(repoDir).catch((): Located[] => []),
-      readModelReach(repoDir),
+      readModelWithReach(repoDir),
       readSections(repoDir),
     ]);
     const list = cubesOf(own, whole, maskedMembers(own, person.scopes));

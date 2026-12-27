@@ -102,7 +102,8 @@ export async function modelFiles(
   dir: string,
   edits?: ModelEdits,
 ): Promise<LiveFile[]> {
-  const names = await namesUnder(repoDir, dir);
+  // Model paths and draft keys use /, including when listing the whole model from its root.
+  const names = await namesUnder(repoDir, dir, "/");
   const paths = new Set([...names.map((name) => `${dir}/${name}`), ...(edits?.keys() ?? [])]);
   const files = [...paths].filter((file) => file.startsWith(`${dir}/`) && /\.ya?ml$/.test(file));
   const live = await liveFiles(
