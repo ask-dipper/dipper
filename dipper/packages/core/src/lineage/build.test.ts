@@ -2,7 +2,7 @@
 // Cube lookups & views, permission boundaries, drafts, staleness propagation, and Dagster fallback.
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "bun:test";
 import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
@@ -12,6 +12,7 @@ import { memoryAlerts } from "../alerts/store.ts";
 import { memoryWork } from "../kernel/store.ts";
 import type { Context } from "../command.ts";
 import { coverageReply } from "../cube/fake.ts";
+import { coverageCubeText } from "../cubes/coverage-file.ts";
 import { dagsterReads } from "../dagster/client.ts";
 import { startFakeDagster, type FakeDagster } from "../dagster/fake.ts";
 import type { DbtDraftBody } from "../dbt/draft.ts";
@@ -21,6 +22,7 @@ import type { DraftStores } from "../drafts/stores.ts";
 import { memoryHomeDesks } from "../home/desk-store.ts";
 import { initialLayout } from "../home/starter.ts";
 import type { Load, LoadRunner } from "../loads/runner.ts";
+import * as live from "../repo/live-files.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { NO_SOURCES } from "../test/sources.ts";
 import { ACCESS, fixtureRepo } from "../test/client-repo.ts";
@@ -157,9 +159,14 @@ describe("buildLineage", () => {
       homeDesks,
     };
 
+    const listings = vi.spyOn(live, "namesUnder");
     const graph = await buildLineage(context);
     expect(graph.dagsterConnected).toBe(false);
     expect(graph.dagsterWarning).toBeUndefined();
+    // Edges, consumers and source freshness use one reading of the visible and local models.
+    expect(
+      listings.mock.calls.map(([, dir]) => dir).filter((dir) => dir.startsWith("model")),
+    ).toEqual(["model"]);
 
     // No self-loops on Acme pass-through staging models.
     expect(graph.edges.some((edge) => edge.from === edge.to)).toBe(false);
@@ -187,6 +194,32 @@ describe("buildLineage", () => {
     expect(edgeIds.has("model:fct_sales->cube:margins")).toBe(true);
     expect(edgeIds.has("cube:orders->consumer:home")).toBe(true);
     expect(edgeIds.has("cube:orders->consumer:app:weekly-sales")).toBe(true);
+  });
+
+  it("uses live source coverage when present, and the named report otherwise", async () => {
+    const dir = await tempFolder();
+    await writeFile(join(dir, "access.yaml"), ACCESS);
+    await mkdir(join(dir, "model/cubes"), { recursive: true });
+    const file = join(dir, "model/cubes/coverage.yml");
+    const context = fake.as("sam@acme.com", dir);
+    fake.members.set("everyone", [{ name: "orders.count", kind: "measure" }]);
+    fake.cubeMeta.set("orders", { sources: ["shop"], coverage: "landing_page_coverage" });
+    const check = async (expected: string) => {
+      const at = "2026-11-17T06:00:00.000Z";
+      fake.replies.push(coverageReply({ shop: at }, expected));
+      const graph = await buildLineage(context);
+      expect(graph.nodes.find(({ id }) => id === "cube:orders")?.freshness).toEqual({
+        status: "fresh",
+        at,
+      });
+      expect(fake.queries.at(-1)).toMatchObject({
+        dimensions: [`${expected}.source`, `${expected}.complete_until`],
+      });
+    };
+    await writeFile(file, coverageCubeText());
+    await check("coverage");
+    await writeFile(file, "cubes: [");
+    await check("landing_page_coverage");
   });
 
   it("stitches Dagster raw assets, Dipper Connectors staging, dbt intermediate, Cube views, alerts, and staleness", async () => {
