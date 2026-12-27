@@ -9,7 +9,6 @@ import { appDraftKind } from "./app-draft-kind.ts";
 import type { CodeFiles } from "../apps/components/code.ts";
 import { copyAppDraft } from "../apps/drafts/copy.ts";
 import {
-  changeAppDraft,
   createAppDraft,
   entriesOf,
   PublishedCubes,
@@ -40,7 +39,7 @@ import {
 } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { overCubeDrafts, readPreviewedDraft } from "./app-cube-drafts.ts";
+import { editAndPreview, overCubeDrafts, readPreviewedDraft } from "./app-cube-drafts.ts";
 import { pathOf } from "../web/view.ts";
 
 /** The version of the draft a change was made against. */
@@ -76,8 +75,8 @@ async function editDraft(
   version?: number,
 ): Promise<DraftView> {
   const planned = await plannedOps(context, ops);
-  const change = async (catalog?: Catalog): Promise<number> =>
-    changeAppDraft(
+  const change = async (catalog?: Catalog): Promise<DraftView> =>
+    editAndPreview(
       context,
       id,
       (draft, { code }) => {
@@ -90,15 +89,14 @@ async function editDraft(
       version,
     );
   try {
-    await change();
+    return await change();
   } catch (error) {
     if (!(error instanceof CatalogNeeded)) {
       throw error;
     }
     const { context: over } = await overCubeDrafts(context, error.app);
-    await change(await filterCatalog(over));
+    return change(await filterCatalog(over));
   }
-  return readPreviewedDraft(context, id);
 }
 
 /** The app a draft would publish. Throws when it has problems. */
@@ -308,7 +306,7 @@ export const appDraftUndo = defineCommand({
   draft: true,
   role: "editor",
   run: async ({ app, change }, context) => {
-    await changeAppDraft(context, app, (draft, { code }) =>
+    const result = await editAndPreview(context, app, (draft, { code }) =>
       withoutEntry(
         context,
         draft,
@@ -316,7 +314,7 @@ export const appDraftUndo = defineCommand({
         code,
       ),
     );
-    return { result: await readPreviewedDraft(context, app) };
+    return { result };
   },
 });
 

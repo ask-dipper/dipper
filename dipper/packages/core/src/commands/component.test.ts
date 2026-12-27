@@ -217,6 +217,34 @@ describe("an app that draws a shared component", () => {
     expect(String(reports[0])).toContain(NAME);
   });
 
+  it("does not save an edit or undo when the components needed for Review cannot be read", async () => {
+    await shared();
+    const store = draftStores.component;
+    if (store === undefined) {
+      throw new Error("No component store.");
+    }
+    const fail = (): void => {
+      draftStores.component = {
+        ...store,
+        list: async () => Promise.reject(new Error("Unavailable")),
+      };
+    };
+    const current = async () => (await repo.drafts.get("sales")).draft?.entries.length;
+    fail();
+    expect(await edit(card()).catch(String)).toContain("Unavailable");
+    expect(await current()).toBeUndefined();
+
+    draftStores.component = store;
+    expect(await edit(card(), { op: "component.remove", id: "margin" })).toMatchObject({
+      ok: true,
+    });
+    fail();
+    expect(await run("li", "app.draft.undo", { app: "sales" }).catch(String)).toContain(
+      "Unavailable",
+    );
+    expect(await current()).toBe(2);
+  });
+
   it("looks up only the components the draft uses, once each, and sees only permitted drafts", async () => {
     await shared();
     await mkdir(inRepo("components/other"));

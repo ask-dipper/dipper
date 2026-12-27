@@ -95,11 +95,11 @@ export interface OpenedAppDraft extends DraftBase {
   readonly code: CodeFiles;
 }
 
-/** The next draft, or null to delete it. */
+/** The next draft, built from the version we can still write. */
 export type NextAppDraft = (
   draft: DraftBody,
   opened: OpenedAppDraft,
-) => DraftBody | null | Promise<DraftBody | null>;
+) => DraftBody | Promise<DraftBody>;
 
 /**
  * What publish did: the app as published, and the commit message it wrote. A warning says the
@@ -282,14 +282,21 @@ function codeChanges(from: CodeFiles, to: CodeFiles): NonNullable<DraftView["cod
 /** The app's draft as Review shows it, for the person. */
 export async function readDraftView(context: Context, id: string): Promise<DraftView> {
   const opened = await openAppDraft(context, id, { change: false });
-  const draft = draftIn(opened);
+  const review = await reviewOf(context, opened, draftIn(opened));
+  return { ...review, version: opened.stored.version };
+}
+
+async function reviewOf(
+  context: Context,
+  opened: OpenedAppDraft,
+  draft: DraftBody,
+): Promise<Omit<DraftView, "version">> {
   const state = await stateOf(context, opened, draft);
   const driverTrees = driverTreesOf(state.app);
   const code =
     state.app === undefined ? [] : codeChanges(opened.code, usedCode(state.app, state.files));
   return {
     id: draft.app,
-    version: opened.stored.version,
     published: opened.text !== undefined,
     app: state.app ?? null,
     can: appCan(opened.app, context.person),
@@ -411,37 +418,54 @@ function current(context: Context, opened: OpenedAppDraft, id: string): DraftBod
     : caughtUp(draft, text);
 }
 
+async function withEditableDraft<T>(
+  context: Context,
+  id: string,
+  expected: number | undefined,
+  change: (opened: OpenedAppDraft) => Promise<T>,
+): Promise<T> {
+  return withWriteLock(
+    context.repoDir,
+    async (held) => {
+      const opened = await openAppDraft(context, id, { change: true, held });
+      mustBeAt(id, opened.stored, expected, { action: "edit", readWith: "app.draft.get" });
+      return change(opened);
+    },
+    { signal: context.signal },
+  );
+}
+
+async function save(
+  context: Context,
+  id: string,
+  opened: OpenedAppDraft,
+  updated: DraftBody | null,
+): Promise<number> {
+  if (opened.text !== undefined || !ownsPrivateDraft(opened.app, context.person)) {
+    await context.beforeEffect?.();
+  }
+  return written(await draftsOf(context).update(id, opened.stored.version, updated), id);
+}
+
 /**
- * Changes the draft of an app the person may edit, and returns the draft's new version. With
- * `expected`, the version the caller read, a draft that changed since is a conflict.
+ * Review the change before saving it. A failed component read must leave the draft alone,
+ * and a successful edit returns exactly what it saved, even if another editor is next.
  */
 export async function changeAppDraft(
   context: Context,
   id: string,
   next: NextAppDraft,
   expected?: number,
-): Promise<number> {
-  return withWriteLock(
-    context.repoDir,
-    async (held) => {
-      const opened = await openAppDraft(context, id, { change: true, held });
-      mustBeAt(id, opened.stored, expected, { action: "edit", readWith: "app.draft.get" });
-      const draft = current(context, opened, id);
-      if (draft === undefined) {
-        throw new CommandError("not_found", `There is no app ${id}.`);
-      }
-      const updated = await next(draft, opened);
-      if (opened.text !== undefined || !ownsPrivateDraft(opened.app, context.person)) {
-        await context.beforeEffect?.();
-      }
-      const version = written(
-        await draftsOf(context).update(id, opened.stored.version, updated),
-        id,
-      );
-      return version;
-    },
-    { signal: context.signal },
-  );
+): Promise<DraftView> {
+  return withEditableDraft(context, id, expected, async (opened) => {
+    const draft = current(context, opened, id);
+    if (draft === undefined) {
+      throw new CommandError("not_found", `There is no app ${id}.`);
+    }
+    const updated = await next(draft, opened);
+    const review = await reviewOf(context, opened, updated);
+    return { ...review, version: await save(context, id, opened, updated) };
+  });
 }
 
 export async function discardAppDraft(
@@ -449,17 +473,10 @@ export async function discardAppDraft(
   app: string,
   version?: number,
 ): Promise<void> {
-  await changeAppDraft(
-    context,
-    app,
-    (_, opened) => {
-      if (opened.stored.draft === undefined) {
-        throw new CommandError("not_found", `${opened.app.title} has no draft.`);
-      }
-      return null;
-    },
-    version,
-  );
+  await withEditableDraft(context, app, version, async (opened) => {
+    draftIn(opened);
+    await save(context, app, opened, null);
+  });
   // What an analysis's steps returned goes with it, so a later one of its id never shows them.
   await context.customState?.clearDraftScope(app);
 }
