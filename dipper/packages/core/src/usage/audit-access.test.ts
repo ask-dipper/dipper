@@ -326,6 +326,21 @@ describe("an audit that doesn't answer", () => {
     expect(JSON.stringify(outcome.answer)).not.toContain("token:");
   }, 15_000);
 
+  it("counts an answer that comes back too late as none, though no timer could fire", async () => {
+    // SQLite works without letting anything else run, so it can overrun and still answer.
+    const blocked = (ms: number) => async () => {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+      return Promise.resolve(true);
+    };
+    const revoked = await timedRun("token.revoke", { authorize: blocked(2050) });
+    expect(revoked.answer).toMatchObject({ ok: true });
+    expect(revoked.losses).toEqual([{ command: "token.revoke", stage: "start" }]);
+    expect(revoked.finished).toEqual([]);
+    const created = await timedRun("token.create", { authorize: blocked(5050) });
+    expect(created.answer).toMatchObject({ ok: false, error: { code: "upstream" } });
+    expect(created.left).toBe(1);
+  }, 15_000);
+
   it("takes none of the removal's own time from the wait", async () => {
     const { context, losses } = await workspace(SAM);
     const tokens = memoryStore();
@@ -393,11 +408,24 @@ describe("the details of an access.edit", () => {
       { op: "person.future", email: SAM },
       { ...fine, email: "" },
       { op: "person.change", email: SAM },
+      { op: "group.add_people", group: "brand", people: [] },
+      { op: "group.remove_people", group: "brand", people: [] },
       { op: "scope.give", scope: "pii" },
+      { op: "scope.give", scope: "pii", people: [], groups: [] },
+      { op: "scope.take", scope: "pii", groups: [] },
       ...broken,
     ]) {
       expect(read([fine, bad])).toBe("unreadable");
     }
     expect(read([])).toBe("unreadable");
+    for (const some of [
+      { op: "scope.give", scope: "pii", people: [SAM], groups: [] },
+      { op: "scope.take", scope: "pii", people: [], groups: ["brand"] },
+      { op: "person.change", email: SAM, role: "viewer", admin: false },
+      { op: "group.create", group: "brand", people: [] },
+    ]) {
+      const details: unknown = read([some]);
+      expect(details).toEqual({ grant: "account", changes: [some] });
+    }
   });
 });

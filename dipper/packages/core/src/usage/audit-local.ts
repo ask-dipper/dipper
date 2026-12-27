@@ -14,7 +14,7 @@ import {
   readAction,
 } from "./audit-sql.ts";
 
-/** One transaction. `timeoutMs` covers all of it, though SQLite waits for each lock on its own. */
+/** One transaction, with one statement of `work`'s. `timeoutMs` covers all of it. */
 async function connected<T>(
   path: string,
   work: (db: DatabaseSync) => T,
@@ -23,27 +23,35 @@ async function connected<T>(
   const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
   const end = performance.now() + timeoutMs;
   preparePrivateSqlite(path);
-  const db = new DatabaseSync(path, { timeout: timeoutMs });
-  /** Runs one step that may wait for a lock, for no longer than is left. */
+  const db = new DatabaseSync(path);
+  /** Runs a statement in the time left. SQLite waits for each lock anew, so each needs its own. */
+  const within = <R>(statement: () => R): R => {
+    const left = end - performance.now();
+    if (left <= 0) {
+      throw new Error("No time is left for the audit file.");
+    }
+    db.exec(`PRAGMA busy_timeout=${String(Math.floor(left))}`);
+    return statement();
+  };
   const step = (sql: string) => {
-    const left = Math.max(0, Math.floor(end - performance.now()));
-    db.exec(`PRAGMA busy_timeout=${String(left)}`);
-    db.exec(sql);
+    within(() => {
+      db.exec(sql);
+    });
   };
   try {
     step("PRAGMA synchronous=FULL");
     // Serialize the check and upgrade across processes opening an older workspace.
     step("BEGIN IMMEDIATE");
     for (const statement of AUDIT_TABLES) {
-      db.exec(statement);
+      step(statement);
     }
-    if (
-      db.prepare("SELECT 1 FROM pragma_table_info('audit_action') WHERE name='metadata'").get() ===
-      undefined
-    ) {
-      db.exec("ALTER TABLE audit_action ADD COLUMN metadata TEXT");
+    const found = within(() =>
+      db.prepare("SELECT 1 FROM pragma_table_info('audit_action') WHERE name='metadata'").get(),
+    );
+    if (found === undefined) {
+      step("ALTER TABLE audit_action ADD COLUMN metadata TEXT");
     }
-    const result = work(db);
+    const result = within(() => work(db));
     // Closing before this takes the whole transaction back.
     step("COMMIT");
     return await Promise.resolve(result);

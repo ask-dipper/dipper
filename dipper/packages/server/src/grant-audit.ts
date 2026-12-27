@@ -96,8 +96,9 @@ async function reserve(
     if (request === undefined) {
       throw new Error("An answer came from outside a request.");
     }
-    const at = new Date(Math.floor(Date.now() / 1000) * 1000);
     const finish = await (allows ? authorizeAction : authorizeRemoval)(command, place, details);
+    // Not before the wait for the record, or an approval given meanwhile would pass for this one.
+    const at = new Date(Math.floor(Date.now() / 1000) * 1000);
     request.answer = { command, at, finish };
   } catch (error) {
     const replay = isReplay(error);

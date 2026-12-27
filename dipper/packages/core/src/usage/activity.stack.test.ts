@@ -104,6 +104,7 @@ it("follows a group rename across Git and Postgres, then hides both history and 
   expect(details.filter((each) => each !== undefined)).toHaveLength(2);
   expect(audit).toMatchObject({ result: { actions } });
   expect(JSON.stringify(actions.map(({ metadata: _, ...rest }) => rest))).not.toContain(person);
+  expect(JSON.stringify(audit).split(person)).toHaveLength(2);
   for (const read of ["app.get", "app.recent", "app.history", open.subject.id]) {
     expect(JSON.stringify(audit)).not.toContain(read);
   }

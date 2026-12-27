@@ -22,12 +22,10 @@ const Name = Type.String({ minLength: 1 });
 const Names = Type.Array(Name);
 const Role = Type.Enum(["viewer", "editor", "developer"]);
 const maybe = Type.Optional;
-/** `least` counts `op` too, for ops where any one of several fields will do. */
-const change = <const Op extends string, P extends TProperties>(
-  ops: readonly Op[],
-  fields: P,
-  least = 1,
-) => Type.Object({ op: Type.Enum([...ops]), ...fields }, { ...strict, minProperties: least });
+const Some = Type.Array(Name, { minItems: 1 });
+const Holding = ["scope.give", "scope.take"] as const;
+const change = <const Op extends string, P extends TProperties>(ops: readonly Op[], fields: P) =>
+  Type.Object({ op: Type.Enum([...ops]), ...fields }, strict);
 /** One op of access.edit and whom or what it changes, without the descriptions people write. */
 export const AccountChange = Type.Union([
   change(["person.add"], {
@@ -37,18 +35,17 @@ export const AccountChange = Type.Union([
     groups: maybe(Names),
     scopes: maybe(Names),
   }),
-  change(["person.change"], { email: Name, role: maybe(Role), admin: maybe(Type.Boolean()) }, 3),
+  change(["person.change"], { email: Name, role: Role, admin: maybe(Type.Boolean()) }),
+  change(["person.change"], { email: Name, admin: Type.Boolean() }),
   change(["person.remove"], { email: Name }),
   change(["group.create"], { group: Name, people: maybe(Names) }),
-  change(["group.add_people", "group.remove_people"], { group: Name, people: Names }),
+  change(["group.add_people", "group.remove_people"], { group: Name, people: Some }),
   change(["group.describe", "group.remove"], { group: Name }),
   change(["group.rename"], { group: Name, to: Name }),
   change(["scope.create"], { scope: Name, people: maybe(Names), groups: maybe(Names) }),
-  change(
-    ["scope.give", "scope.take"],
-    { scope: Name, people: maybe(Names), groups: maybe(Names) },
-    3,
-  ),
+  // Either list may come empty beside the other.
+  change(Holding, { scope: Name, people: Some, groups: maybe(Names) }),
+  change(Holding, { scope: Name, people: maybe(Names), groups: Some }),
   change(["scope.describe", "scope.remove"], { scope: Name }),
   change(["scope.rename"], { scope: Name, to: Name }),
 ]);
@@ -231,11 +228,14 @@ export async function authorize(
     at: context.now().toISOString(),
     ...(metadata === undefined ? {} : { metadata }),
   };
+  const start = wait ?? { leftMs: WRITE_MS };
   let fresh: boolean;
   try {
-    fresh = await answered(wait ?? { leftMs: WRITE_MS }, async (limit) =>
-      store.authorize(action, limit),
-    );
+    fresh = await answered(start, async (limit) => store.authorize(action, limit));
+    // No timer fires while SQLite works, so an answer can come back too late.
+    if (start.leftMs < 0) {
+      throw new Error("The audit answered too late.");
+    }
   } catch {
     throw new CommandError("upstream", "The audit log is unavailable. The action did not start.");
   }
@@ -262,8 +262,9 @@ export async function authorize(
 }
 
 /**
- * For a change that only takes access away. An audit that can't be written, or isn't in
- * time, is reported and never stops it, since a leaked credential must still be revocable. A replay is refused as usual.
+ * For a change that only takes access away. An audit that can't be written, or isn't in time, is
+ * reported and never stops it, since a leaked credential must still be revocable. A replay is
+ * refused as usual.
  */
 export async function authorizeRemoval(
   command: string,

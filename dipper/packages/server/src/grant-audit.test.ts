@@ -1,6 +1,7 @@
 // What the action audit records when someone allows or ends an app's or a CLI's access through
 // Better Auth's own routes, and that nothing is allowed without a record.
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { memoryAudit, type AuditStore } from "@dipper/core";
 import { answerCode, codesFor, collect, loginCli, openRequest } from "../test/device-harness.ts";
 import {
@@ -14,6 +15,7 @@ import {
   startWithApp,
 } from "../test/oauth-harness.ts";
 import { call, closeServers, signInAs, type Started } from "../test/sign-in-harness.ts";
+import { grantAudit } from "./grant-audit.ts";
 
 const SAM = "sam@acme.com";
 const MAYA = "maya@acme.com";
@@ -370,4 +372,30 @@ it("a disconnect or a sign-out gives the audit safe facts, and really ends the a
   ]);
   expect(await started.signIn.mcpPersonOf(`Bearer ${token}`)).toBeUndefined();
   expect(await started.signIn.cliPersonOf(`Bearer ${cli}`)).toBeUndefined();
+});
+
+it("takes an approval saved while it waited for the record as someone else's", async () => {
+  const kept = memoryAudit();
+  let reserved = 0;
+  const slow: AuditStore = {
+    ...kept,
+    authorize: async (action) => {
+      await delay(1100);
+      reserved = Math.floor(Date.now() / 1000) * 1000;
+      return kept.authorize(action);
+    },
+  };
+  const grants = grantAudit(slow);
+  await grants.answer(async () => {
+    await grants.decide({
+      command: "connected_app.approve",
+      allows: true,
+      person: SAM,
+      surface: "web",
+      key: "one",
+      details: { grant: "app", scopes: ["read"] },
+    });
+    expect(grants.decidedAt().getTime()).toBeGreaterThanOrEqual(reserved);
+    return new Response();
+  });
 });
