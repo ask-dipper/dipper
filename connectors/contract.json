@@ -4510,8 +4510,14 @@
         "window_column",
         "primary_key",
         "prune_deletes",
+        "columns",
+        "row_filter",
         "keep_history",
         "schedule"
+      ],
+      "sources.bigquery.<connection>.tables.<table>.row_filter": [
+        "column",
+        "equals"
       ],
       "sources.bigquery.<connection>.tables.<table>.schedule": [
         "refresh",
@@ -5129,7 +5135,13 @@
         "window_column",
         "primary_key",
         "prune_deletes",
+        "columns",
+        "row_filter",
         "keep_history"
+      ],
+      "sources.snowflake.<connection>.tables.<table>.row_filter": [
+        "column",
+        "equals"
       ],
       "sources.square": [
         "history_start",
@@ -5280,6 +5292,37 @@
                   "type": "boolean",
                   "description": "Read every key of a windowed table to remove rows deleted at the source (default true). Turn it off for a table too large to list in full; deleted rows then stay in raw."
                 },
+                "columns": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                  },
+                  "description": "Replacement snapshots only: load these top-level columns. Omit for all."
+                },
+                "row_filter": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "column": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                      "description": "A top-level text column."
+                    },
+                    "equals": {
+                      "type": "string",
+                      "pattern": "\\S",
+                      "description": "The exact text to match, not SQL."
+                    }
+                  },
+                  "required": [
+                    "column",
+                    "equals"
+                  ],
+                  "description": "Replacement snapshots only: {column, equals} keeps rows matching one text value. The column need not be in columns. Use non-secret text: settings are committed."
+                },
                 "keep_history": {
                   "type": "boolean",
                   "description": "Keep every read of a snapshot, each stamped with _snapshot_at, instead of replacing the last."
@@ -5298,10 +5341,52 @@
                 ]
               },
               "not": {
-                "type": "object",
-                "required": [
-                  "window_column",
-                  "keep_history"
+                "anyOf": [
+                  {
+                    "required": [
+                      "window_column",
+                      "keep_history"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "window_column"
+                    ],
+                    "anyOf": [
+                      {
+                        "required": [
+                          "columns"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "row_filter"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "required": [
+                      "keep_history"
+                    ],
+                    "properties": {
+                      "keep_history": {
+                        "const": true
+                      }
+                    },
+                    "anyOf": [
+                      {
+                        "required": [
+                          "columns"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "row_filter"
+                        ]
+                      }
+                    ]
+                  }
                 ]
               },
               "allOf": [
@@ -6162,6 +6247,37 @@
                   "type": "boolean",
                   "description": "Read every key of a windowed table to remove rows deleted at the source (default true). Turn it off for a table too large to list in full; deleted rows then stay in raw."
                 },
+                "columns": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                  },
+                  "description": "Replacement snapshots only: load these top-level columns. Omit for all."
+                },
+                "row_filter": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "column": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+                      "description": "A top-level text column."
+                    },
+                    "equals": {
+                      "type": "string",
+                      "pattern": "\\S",
+                      "description": "The exact text to match, not SQL."
+                    }
+                  },
+                  "required": [
+                    "column",
+                    "equals"
+                  ],
+                  "description": "Replacement snapshots only: {column, equals} keeps rows matching one text value. The column need not be in columns. Use non-secret text: settings are committed."
+                },
                 "keep_history": {
                   "type": "boolean",
                   "description": "Keep every read of a snapshot, each stamped with _snapshot_at, instead of replacing the last."
@@ -6179,10 +6295,52 @@
                 ]
               },
               "not": {
-                "type": "object",
-                "required": [
-                  "window_column",
-                  "keep_history"
+                "anyOf": [
+                  {
+                    "required": [
+                      "window_column",
+                      "keep_history"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "window_column"
+                    ],
+                    "anyOf": [
+                      {
+                        "required": [
+                          "columns"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "row_filter"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "required": [
+                      "keep_history"
+                    ],
+                    "properties": {
+                      "keep_history": {
+                        "const": true
+                      }
+                    },
+                    "anyOf": [
+                      {
+                        "required": [
+                          "columns"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "row_filter"
+                        ]
+                      }
+                    ]
+                  }
                 ]
               }
             },

@@ -14,6 +14,10 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- BigQuery and Snowflake replacement snapshots can [select columns and match a text
+  value](packages/ingestion/docs/sql-keys.md#select-a-snapshot) at the source.
+  Key checks follow the listed filter. Upgrade step: none.
+
 - Overlapping scheduled loads can now share one automatic dbt build. The
   sensor waits up to five minutes from the first success and asks for the
   build sooner if the other loads finish or fail. Manual builds, loads

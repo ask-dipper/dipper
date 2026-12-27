@@ -61,6 +61,8 @@ def test_a_table_accepts_the_settings_of_a_windowed_table() -> None:
         "window_column",
         "primary_key",
         "prune_deletes",
+        "columns",
+        "row_filter",
         "keep_history",
         "schedule",
     ]
@@ -68,6 +70,8 @@ def test_a_table_accepts_the_settings_of_a_windowed_table() -> None:
         "window_column",
         "primary_key",
         "prune_deletes",
+        "columns",
+        "row_filter",
         "keep_history",
     ]
 
