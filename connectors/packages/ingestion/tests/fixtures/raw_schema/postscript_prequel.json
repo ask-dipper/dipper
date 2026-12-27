@@ -1,0 +1,275 @@
+{
+  "dim_messages": {
+    "_updated_at": {
+      "data_type": "timestamp",
+      "description": "Postscript row version time in UTC.",
+      "nullable": false
+    },
+    "delivery_day": {
+      "data_type": "date",
+      "description": "UTC delivery partition of the copy read.",
+      "nullable": true
+    },
+    "direction": {
+      "data_type": "text",
+      "description": "Postscript direction.",
+      "nullable": true
+    },
+    "failed": {
+      "data_type": "bool",
+      "description": "Postscript failed.",
+      "nullable": true
+    },
+    "failed_at": {
+      "data_type": "timestamp",
+      "description": "Postscript failed at.",
+      "nullable": true
+    },
+    "media_url": {
+      "data_type": "text",
+      "description": "Postscript media url (private; opt-in only).",
+      "nullable": true
+    },
+    "message_id": {
+      "data_type": "text",
+      "description": "Postscript message id.",
+      "nullable": false
+    },
+    "message_service": {
+      "data_type": "text",
+      "description": "Postscript message service.",
+      "nullable": true
+    },
+    "postscript_message_id": {
+      "data_type": "text",
+      "description": "Postscript postscript message id.",
+      "nullable": true
+    },
+    "shop_id": {
+      "data_type": "bigint",
+      "description": "Postscript shop id.",
+      "nullable": true
+    },
+    "text": {
+      "data_type": "text",
+      "description": "Postscript text (private; opt-in only).",
+      "nullable": true
+    },
+    "type": {
+      "data_type": "text",
+      "description": "Postscript type.",
+      "nullable": true
+    },
+    "type_id": {
+      "data_type": "bigint",
+      "description": "Postscript type id.",
+      "nullable": true
+    },
+    "type_name": {
+      "data_type": "text",
+      "description": "Postscript type name (private; opt-in only).",
+      "nullable": true
+    },
+    "version_hash": {
+      "data_type": "text",
+      "description": "SHA-256 of canonical projected values.",
+      "nullable": false
+    }
+  },
+  "dim_subscribers": {
+    "_updated_at": {
+      "data_type": "timestamp",
+      "description": "Postscript row version time in UTC.",
+      "nullable": false
+    },
+    "created_at": {
+      "data_type": "timestamp",
+      "description": "Postscript created at.",
+      "nullable": true
+    },
+    "current_opt_in_source": {
+      "data_type": "text",
+      "description": "Postscript current opt in source (private; opt-in only).",
+      "nullable": true
+    },
+    "customer_id": {
+      "data_type": "bigint",
+      "description": "Postscript customer id.",
+      "nullable": true
+    },
+    "delivery_day": {
+      "data_type": "date",
+      "description": "UTC delivery partition of the copy read.",
+      "nullable": true
+    },
+    "do_not_send": {
+      "data_type": "bool",
+      "description": "Postscript do not send.",
+      "nullable": true
+    },
+    "do_not_send_at": {
+      "data_type": "timestamp",
+      "description": "Postscript do not send at.",
+      "nullable": true
+    },
+    "do_not_send_reason": {
+      "data_type": "text",
+      "description": "Postscript do not send reason (private; opt-in only).",
+      "nullable": true
+    },
+    "email": {
+      "data_type": "text",
+      "description": "Postscript email (private; opt-in only).",
+      "nullable": true
+    },
+    "first_opt_in_source": {
+      "data_type": "text",
+      "description": "Postscript first opt in source (private; opt-in only).",
+      "nullable": true
+    },
+    "first_opt_in_source_detail": {
+      "data_type": "text",
+      "description": "Postscript first opt in source detail (private; opt-in only).",
+      "nullable": true
+    },
+    "is_international": {
+      "data_type": "bool",
+      "description": "Postscript is international.",
+      "nullable": true
+    },
+    "phone_number": {
+      "data_type": "text",
+      "description": "Postscript phone number (private; opt-in only).",
+      "nullable": true
+    },
+    "postscript_subscriber_id": {
+      "data_type": "text",
+      "description": "Postscript postscript subscriber id.",
+      "nullable": true
+    },
+    "raw_subscriber_id": {
+      "data_type": "bigint",
+      "description": "Postscript raw subscriber id.",
+      "nullable": true
+    },
+    "shop_id": {
+      "data_type": "bigint",
+      "description": "Postscript shop id.",
+      "nullable": true
+    },
+    "subscriber_id": {
+      "data_type": "text",
+      "description": "Postscript subscriber id.",
+      "nullable": false
+    },
+    "tags": {
+      "data_type": "text",
+      "description": "Postscript tags (private; opt-in only).",
+      "nullable": true
+    },
+    "transactional_only": {
+      "data_type": "bool",
+      "description": "Postscript transactional only.",
+      "nullable": true
+    },
+    "version_hash": {
+      "data_type": "text",
+      "description": "SHA-256 of canonical projected values.",
+      "nullable": false
+    }
+  },
+  "fct_messages": {
+    "_updated_at": {
+      "data_type": "timestamp",
+      "description": "Postscript row version time in UTC.",
+      "nullable": false
+    },
+    "created_at": {
+      "data_type": "timestamp",
+      "description": "Postscript created at.",
+      "nullable": true
+    },
+    "delivery_day": {
+      "data_type": "date",
+      "description": "UTC delivery partition of the copy read.",
+      "nullable": true
+    },
+    "direction": {
+      "data_type": "text",
+      "description": "Postscript direction.",
+      "nullable": true
+    },
+    "message_id": {
+      "data_type": "text",
+      "description": "Postscript message id.",
+      "nullable": false
+    },
+    "shop_id": {
+      "data_type": "bigint",
+      "description": "Postscript shop id.",
+      "nullable": true
+    },
+    "subscriber_id": {
+      "data_type": "text",
+      "description": "Postscript subscriber id.",
+      "nullable": true
+    },
+    "version_hash": {
+      "data_type": "text",
+      "description": "SHA-256 of canonical projected values.",
+      "nullable": false
+    }
+  },
+  "fct_platform_actions": {
+    "_updated_at": {
+      "data_type": "timestamp",
+      "description": "Postscript row version time in UTC.",
+      "nullable": false
+    },
+    "action_performed_at": {
+      "data_type": "timestamp",
+      "description": "Postscript action performed at.",
+      "nullable": true
+    },
+    "action_type": {
+      "data_type": "text",
+      "description": "Postscript action type.",
+      "nullable": true
+    },
+    "delivery_day": {
+      "data_type": "date",
+      "description": "UTC delivery partition of the copy read.",
+      "nullable": true
+    },
+    "message_id": {
+      "data_type": "text",
+      "description": "Postscript message id.",
+      "nullable": true
+    },
+    "platform_action_detail_id": {
+      "data_type": "text",
+      "description": "Postscript platform action detail id.",
+      "nullable": true
+    },
+    "platform_action_id": {
+      "data_type": "text",
+      "description": "Postscript platform action id.",
+      "nullable": false
+    },
+    "shop_id": {
+      "data_type": "bigint",
+      "description": "Postscript shop id.",
+      "nullable": true
+    },
+    "subscriber_id": {
+      "data_type": "text",
+      "description": "Postscript subscriber id.",
+      "nullable": true
+    },
+    "version_hash": {
+      "data_type": "text",
+      "description": "SHA-256 of canonical projected values.",
+      "nullable": false
+    }
+  }
+}

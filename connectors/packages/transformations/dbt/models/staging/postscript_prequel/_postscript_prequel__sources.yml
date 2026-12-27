@@ -1,0 +1,14 @@
+sources:
+- name: postscript_prequel
+  description: Projected Postscript Parquet versions delivered by Prequel.
+  database: '{{ ''raw_postscript_prequel'' if target.name == ''local'' and env_var(''DBT_RAW_ROOT'', '''') else target.database }}'
+  schema: raw_postscript_prequel
+  tables:
+  - name: dim_messages
+    description: Distinct dim_messages versions by ID, UTC update time and projected values.
+  - name: dim_subscribers
+    description: Distinct dim_subscribers versions by ID, UTC update time and projected values.
+  - name: fct_messages
+    description: Distinct fct_messages versions by ID, UTC update time and projected values.
+  - name: fct_platform_actions
+    description: Distinct fct_platform_actions versions by ID, UTC update time and projected values.

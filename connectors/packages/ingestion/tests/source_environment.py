@@ -73,6 +73,7 @@ SETTINGS: dict[str, dict[str, object]] = {
     "fairing": {"api_key": FAIRING_KEY},
     "paypal_pos": {"client_id": "fixture-client", "api_key": PAYPAL_POS_KEY},
     "postscript": {"api_key": POSTSCRIPT_KEY},
+    "postscript_prequel": {"bucket": "fixture", "service_account": SERVICE_ACCOUNT},
     "retailnext": {
         "subscription": "example",
         "access_key": "a",

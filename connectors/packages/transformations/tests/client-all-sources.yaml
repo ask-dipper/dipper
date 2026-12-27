@@ -66,6 +66,8 @@ sources:
     history_start: '2026-01-01'
   postscript:
     history_start: '2026-01-01'
+  postscript_prequel:
+    history_start: '2026-01-01'
   retailnext:
     history_start: '2026-01-01'
   rivo:

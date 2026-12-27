@@ -14,6 +14,11 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Connect [Postscript exports](packages/ingestion/docs/sources/postscript-prequel.md)
+  from Prequel in Google Cloud Storage. Replay UTC deliveries without replacing
+  newer subscriber, message or action versions. Downloads must match the
+  stored CRC32C checksum. Private fields are opt-in. Upgrade step: none for existing sources.
+
 - The optional `northbeam_touchpoints` source loads Northbeam customer journey CSVs
   from Google Cloud Storage, separately from the ad performance API. Rereading
   a report replaces just that file and keeps identical touches. Downloads must

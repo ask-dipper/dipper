@@ -1544,6 +1544,77 @@
    "updated_at": "timestamp with time zone"
   }
  },
+ "postscript_prequel": {
+  "dim_messages": {
+   "_dlt_id": "text",
+   "_dlt_load_id": "text",
+   "_updated_at": "timestamp with time zone",
+   "delivery_day": "date",
+   "direction": "text",
+   "failed": "bool",
+   "failed_at": "timestamp with time zone",
+   "media_url": "text",
+   "message_id": "text",
+   "message_service": "text",
+   "postscript_message_id": "text",
+   "shop_id": "bigint",
+   "text": "text",
+   "type": "text",
+   "type_id": "bigint",
+   "type_name": "text",
+   "version_hash": "text"
+  },
+  "dim_subscribers": {
+   "_dlt_id": "text",
+   "_dlt_load_id": "text",
+   "_updated_at": "timestamp with time zone",
+   "created_at": "timestamp with time zone",
+   "current_opt_in_source": "text",
+   "customer_id": "bigint",
+   "delivery_day": "date",
+   "do_not_send": "bool",
+   "do_not_send_at": "timestamp with time zone",
+   "do_not_send_reason": "text",
+   "email": "text",
+   "first_opt_in_source": "text",
+   "first_opt_in_source_detail": "text",
+   "is_international": "bool",
+   "phone_number": "text",
+   "postscript_subscriber_id": "text",
+   "raw_subscriber_id": "bigint",
+   "shop_id": "bigint",
+   "subscriber_id": "text",
+   "tags": "text",
+   "transactional_only": "bool",
+   "version_hash": "text"
+  },
+  "fct_messages": {
+   "_dlt_id": "text",
+   "_dlt_load_id": "text",
+   "_updated_at": "timestamp with time zone",
+   "created_at": "timestamp with time zone",
+   "delivery_day": "date",
+   "direction": "text",
+   "message_id": "text",
+   "shop_id": "bigint",
+   "subscriber_id": "text",
+   "version_hash": "text"
+  },
+  "fct_platform_actions": {
+   "_dlt_id": "text",
+   "_dlt_load_id": "text",
+   "_updated_at": "timestamp with time zone",
+   "action_performed_at": "timestamp with time zone",
+   "action_type": "text",
+   "delivery_day": "date",
+   "message_id": "text",
+   "platform_action_detail_id": "text",
+   "platform_action_id": "text",
+   "shop_id": "bigint",
+   "subscriber_id": "text",
+   "version_hash": "text"
+  }
+ },
  "retailnext": {
   "traffic": {
    "_dlt_id": "text",
