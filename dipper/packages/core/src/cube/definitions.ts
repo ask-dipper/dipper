@@ -1,5 +1,5 @@
 import Type, { type Static } from "typebox";
-import { splitsOnly, type ViewReach } from "./view-reach.ts";
+import { withSplitLimits, type ViewReach } from "./view-reach.ts";
 import { STANDARD_GRANULARITIES } from "./schema.ts";
 import type { Meta } from "./client.ts";
 import { titleOf, wordingOf, type MetaMember } from "./wording.ts";
@@ -61,50 +61,30 @@ interface DefinitionsOptions {
   readonly reach?: { readonly views: ReadonlyMap<string, ViewReach> };
 }
 
-function dimensionDefinition(
-  member: MetaMember,
-  cube: Meta["cubes"][number],
-  view: ViewReach | undefined,
-): Definition {
-  const definition = toDefinition(member, "dimension");
-  const only = splitsOnly(
-    view,
-    cube.measures.map(({ name }) => name),
-    member.name,
-  );
-  return only === undefined ? definition : { ...definition, splitsOnly: only };
-}
-
 /** Cube's measures, dimensions, and segments, with the titles and aliases people call them by. */
 export function definitionsOf(
   meta: Meta,
   { includeUnlisted = false, reach }: DefinitionsOptions = {},
 ): Definition[] {
-  const copies = copiesOf(meta);
-  const shown = (member: MetaMember): boolean =>
-    includeUnlisted || wordingOf(member.meta).unlisted !== true;
-  return meta.cubes.flatMap((cube) => {
-    const view = reach?.views.get(cube.name);
-    return [
-      ...cube.measures
-        .filter(shown)
-        .map((member) => withCopies(toDefinition(member, "measure"), copies.get(member.name))),
-      ...cube.dimensions.filter(shown).map((member) => dimensionDefinition(member, cube, view)),
+  // Hidden copies still belong to their original measure. Work out split limits
+  // against all queryable measures before hiding unlisted definitions.
+  const all = meta.cubes.flatMap((cube) =>
+    withSplitLimits(reach?.views.get(cube.name), [
+      ...cube.measures.map((member) => toDefinition(member, "measure")),
+      ...cube.dimensions.map((member) => toDefinition(member, "dimension")),
       ...(cube.segments ?? []).map((member) => toDefinition(member, "segment")),
-    ];
-  });
-}
-
-/** The measures that say they copy each metric, by that metric's name. */
-function copiesOf(meta: Meta): Map<string | undefined, MetaMember[]> {
-  const measures = meta.cubes.flatMap((cube) => cube.measures);
-  return Map.groupBy(measures, (measure) => wordingOf(measure.meta).copyOf);
-}
-
-function withCopies(definition: Definition, copies: readonly MetaMember[] = []): Definition {
-  return copies.length === 0
-    ? definition
-    : { ...definition, copies: copies.map(({ name }) => name) };
+    ]),
+  );
+  const copies = Map.groupBy(
+    all.filter((field) => field.kind === "measure" && field.copyOf !== undefined),
+    (field) => field.copyOf,
+  );
+  return all
+    .filter((field) => includeUnlisted || field.kind === "segment" || field.unlisted !== true)
+    .map((field) => {
+      const others = field.kind === "measure" ? copies.get(field.name) : undefined;
+      return others === undefined ? field : { ...field, copies: others.map(({ name }) => name) };
+    });
 }
 
 function toDefinition(member: MetaMember, kind: Definition["kind"]): Definition {

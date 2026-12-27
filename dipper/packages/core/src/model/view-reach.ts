@@ -78,22 +78,34 @@ function buildGraph(cubes: readonly ModelCube[]): Map<string, Set<string>> {
   return graph;
 }
 
-function hasPath(
-  graph: ReadonlyMap<string, ReadonlySet<string>>,
-  from: string,
-  to: string,
-): boolean {
-  // A Set visits what is added while it is read.
-  const seen = new Set([from]);
-  for (const each of seen) {
-    if (each === to) {
+/** Follow indirect joins at most once per source in this version of the model. */
+function reachAmong(cubes: readonly ModelCube[]): JoinReach["canReach"] {
+  const graph = buildGraph(cubes);
+  const paths = new Map<string, Set<string>>();
+  return (fact, target) => {
+    if (fact === target) {
       return true;
     }
-    for (const next of graph.get(each) ?? []) {
-      seen.add(next);
+    const direct = graph.get(fact);
+    if (direct === undefined) {
+      return false;
     }
-  }
-  return false;
+    if (direct.has(target)) {
+      return true;
+    }
+    let destinations = paths.get(fact);
+    if (destinations === undefined) {
+      // A Set visits what is added while it is read, including paths with cycles.
+      destinations = new Set(direct);
+      for (const each of destinations) {
+        for (const next of graph.get(each) ?? []) {
+          destinations.add(next);
+        }
+      }
+      paths.set(fact, destinations);
+    }
+    return destinations.has(target);
+  };
 }
 
 const MEASURE_TOKEN = /\{([A-Za-z_][A-Za-z0-9_]*)(?:\.([A-Za-z_][A-Za-z0-9_]*))?\}/g;
@@ -260,8 +272,14 @@ function buildViewReach(
     const path = members.dimensions.get(shortDim)?.path ?? [];
     return path.every((to, index) => canReach(path[index - 1] ?? fact, to));
   };
-  const allReach = (required: ReadonlySet<string>, shortDim: string): boolean =>
-    [...required].every((fact) => canFactReachDimension(fact, shortDim));
+  const allReach = (required: ReadonlySet<string>, shortDim: string): boolean => {
+    for (const fact of required) {
+      if (!canFactReachDimension(fact, shortDim)) {
+        return false;
+      }
+    }
+    return true;
+  };
   return {
     name: view.name,
     facts,
@@ -283,8 +301,7 @@ export function buildModelReach(
   viewFiles: readonly LiveFile[],
 ): ModelReach {
   const cubesByName = new Map(cubes.map((cube) => [cube.name, cube]));
-  const graph = buildGraph(cubes);
-  const canReach = (fact: string, target: string): boolean => hasPath(graph, fact, target);
+  const canReach = reachAmong(cubes);
   const views = new Map<string, ViewReach>();
   for (const view of viewFiles.flatMap(viewsIn)) {
     views.set(view.name, buildViewReach(view, cubesByName, canReach));

@@ -9,16 +9,26 @@ import { visibleDate } from "./primary-date.ts";
 import { catalogKeys } from "./match-names.ts";
 import { DEFAULT_METRIC_ICON, type Metric } from "./metric-result.ts";
 
-function dimensionsForMeasure(
-  dimensions: readonly MetaMember[],
-  measureName: string,
-  view: ViewReach | undefined,
-): readonly MetaMember[] {
+/** Build the descriptions once. A view of several facts limits which ones each measure can use. */
+function breakdowns(cube: Meta["cubes"][number], view: ViewReach | undefined) {
+  const date = visibleDate(cube);
+  const splitBy = cube.dimensions.flatMap((dimension) => {
+    const { unlisted, nuance } = wordingOf(dimension.meta);
+    return unlisted === true
+      ? []
+      : [{ ...titledMember(dimension), ...(nuance === undefined ? {} : { nuance }) }];
+  });
   if (view?.isMultiFact !== true) {
-    return dimensions;
+    return () => ({ date, splitBy });
   }
-  const shortMeasure = shortName(measureName);
-  return dimensions.filter((dimension) => view.canSplit(shortMeasure, shortName(dimension.name)));
+  return (name: string) => {
+    const measure = shortName(name);
+    const allowed = (dimension: string) => view.canSplit(measure, shortName(dimension));
+    return {
+      date: date !== undefined && allowed(date) ? date : undefined,
+      splitBy: splitBy.filter((dimension) => allowed(dimension.name)),
+    };
+  };
 }
 
 /**
@@ -30,13 +40,9 @@ export function metricsOf(meta: Meta, apps: readonly App[], reach?: ModelReach):
   const targets = Map.groupBy(measures, (measure) => wordingOf(measure.meta).targetFor);
   const readers = readersOf(apps);
   return meta.cubes.flatMap((cube) => {
-    const view = reach?.views.get(cube.name);
-    const defaultSplit = splitsOf(cube.dimensions);
-    const defaultDate = visibleDate(cube);
+    const forMeasure = breakdowns(cube, reach?.views.get(cube.name));
     return cube.measures.map((measure): Metric => {
-      const allowed = dimensionsForMeasure(cube.dimensions, measure.name, view);
-      const splitBy = view?.isMultiFact === true ? splitsOf(allowed) : defaultSplit;
-      const date = view?.isMultiFact === true ? visibleDate(cube, allowed) : defaultDate;
+      const { date, splitBy } = forMeasure(measure.name);
       return {
         ...describe(measure, date),
         targets: (targets.get(measure.name) ?? []).map(titledMember),
@@ -98,16 +104,6 @@ export function withSharedTitles(metrics: readonly Metric[]): Metric[] {
     }
   }
   return metrics.map((metric) => shared.get(metric) ?? metric);
-}
-
-/** The dimensions a metric is offered to split by: every one that isn't unlisted. */
-function splitsOf(dimensions: readonly MetaMember[]): Metric["splitBy"] {
-  return dimensions.filter((dimension) => wordingOf(dimension.meta).unlisted !== true).map(toSplit);
-}
-
-function toSplit(dimension: MetaMember): Metric["splitBy"][number] {
-  const { nuance } = wordingOf(dimension.meta);
-  return { ...titledMember(dimension), ...(nuance === undefined ? {} : { nuance }) };
 }
 
 /** The apps whose datasets name each member, in the apps' order. */
