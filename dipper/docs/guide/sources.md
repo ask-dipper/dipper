@@ -20,8 +20,7 @@ end-to-end lineage on the **Data** page.
    chart selected and ask where the number comes from or what feeds it.
 2. On the **Metrics** page, select a metric to read its definition, source and
    guidance.
-3. If you are a developer, open **Data** from the account menu (or press **G**
-   then **D**) and switch the view toggle to **lineage** to trace connections
+3. If you are a developer, open **Data** from the account menu and switch the view toggle to **lineage** to trace connections
    from raw tables through staging, intermediate, models, cubes, apps, alerts
    and Home. See [Explore tables and lineage on the Data page](browse-data.md).
 

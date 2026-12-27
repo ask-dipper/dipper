@@ -6,7 +6,7 @@ commands: [inbox.list, inbox.get, inbox.mark, inbox.request, inbox.discuss, inbo
 
 # Read and answer your Inbox
 
-Open **Inbox** in the top bar or press **G** then **I**. **Needs you** lists
+Open **Inbox** in the top bar. **Needs you** lists
 questions and approvals first. You can also read reports from your
 [routines](routines.md), notices from your [alerts](alerts.md) and invitations to
 [chats your coworkers share](ask-a-question.md#ask-together).

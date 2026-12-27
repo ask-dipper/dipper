@@ -4,6 +4,7 @@ import type { PageContext, StreamEvent } from "@dipper/agent/browser";
 import { useLayoutEffect, useMemo, useSyncExternalStore } from "react";
 import {
   reportAnswered,
+  reportPageOpened,
   reportDraftChanged,
   reportEventsChanged,
   reportHubChanged,
@@ -18,7 +19,6 @@ import type { ChatController } from "./chat-controller.ts";
 import { useRoutines } from "./chat-routines.ts";
 import { ChatSession, type ChatHost } from "./chat-session.ts";
 import { selectedIn } from "./mentions.ts";
-import { askPanel } from "./panel-size.ts";
 import { pointer } from "./point.tsx";
 import { stopPointing } from "./pointing.ts";
 import { NO_CONVERSATIONS, type Listing } from "./use-conversations.ts";
@@ -113,7 +113,7 @@ function browserChatHost(store: OpenAppStore): ChatHost {
             point(event);
           }
           if (event.type === "open") {
-            askPanel("docked");
+            reportPageOpened();
             follow(event, store.get());
           }
           if (event.type === "run_end") {

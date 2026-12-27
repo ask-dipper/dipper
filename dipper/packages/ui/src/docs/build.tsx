@@ -25,12 +25,9 @@ const assets = await build({
     rolldownOptions: {
       input: fileURLToPath(new URL("./main.ts", import.meta.url)),
       // Use the shared search and keyboard helpers without the signed-in app's
-      // command schemas or the routes built for its G-key shortcuts.
+      // command schemas.
       treeshake: {
-        moduleSideEffects: [
-          { test: /\/core\/src\/browser\.ts$/u, sideEffects: false },
-          { test: /\/client\/navigation\/go-keys\.ts$/u, sideEffects: false },
-        ],
+        moduleSideEffects: [{ test: /\/core\/src\/browser\.ts$/u, sideEffects: false }],
       },
     },
   },

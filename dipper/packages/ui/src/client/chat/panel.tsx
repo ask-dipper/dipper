@@ -14,7 +14,6 @@ import { cn } from "../../vendor/shadcn/utils.ts";
 import { MoveChat, SheetContext, SheetWelcome } from "./sheet-context.tsx";
 import type { OpenApp } from "../data/open-app.ts";
 import { Pond } from "../brand/pond.tsx";
-import { useChatChord } from "../navigation/go-hint.tsx";
 import { Kbd } from "../navigation/kbd.tsx";
 import { chatKeys } from "../navigation/keys.ts";
 import { LoadingLine } from "../states/skeleton.tsx";
@@ -209,7 +208,6 @@ function Composer({
   context,
 }: ComposerProps) {
   const { running, history, sent, waiting, starting } = chat.view;
-  const chord = useChatChord();
   // The person's questions so far, whose tags say what they chose each word to mean.
   const said = useMemo(
     () => [
@@ -239,7 +237,7 @@ function Composer({
         about={about}
         // The panel is there to type in: opening, expanding, or docking it readies the box, and
         // so does opening or closing a preview, and each ask for a new conversation.
-        focusOn={chord ? undefined : [expanded, hasPreview, fresh].join(" ")}
+        focusOn={[expanded, hasPreview, fresh].join(" ")}
         onEscape={onEscape}
         {...(running && mayStop(chat.view) ? { onStop: chat.stop } : {})}
       />

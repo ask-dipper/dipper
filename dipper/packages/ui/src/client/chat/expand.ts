@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from "react";
 import { usePathname } from "../navigation/location.tsx";
-import { usePanelAsks } from "./panel-size.ts";
+import { usePageOpens } from "../data/change-signal.ts";
 
 /**
  * While the panel fills the page, the page under it holds still (styles.css): the panel's own
@@ -21,21 +21,14 @@ export function useStillPage(expanded: boolean): void {
 
 /** Keep the same panel mounted at both sizes so its draft and popup position survive. */
 export function useExpand(): { expanded: boolean; toggle: () => void } {
-  const pathname = usePathname();
+  const page = `${String(usePageOpens())}:${usePathname()}`;
   const [fullPage, setFullPage] = useState<string>();
   // Navigation restores the popup, even if the person later returns to the same page.
-  if (fullPage !== undefined && fullPage !== pathname) {
+  if (fullPage !== undefined && fullPage !== page) {
     setFullPage(undefined);
   }
   const toggle = (): void => {
-    setFullPage((current) => (current === pathname ? undefined : pathname));
+    setFullPage((current) => (current === page ? undefined : page));
   };
-  usePanelAsks((ask) => {
-    if (ask === "toggle") {
-      toggle();
-    } else {
-      setFullPage(ask === "full" ? pathname : undefined);
-    }
-  });
-  return { expanded: fullPage === pathname, toggle };
+  return { expanded: fullPage === page, toggle };
 }

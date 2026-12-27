@@ -7,7 +7,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../vendor/shadcn/dialog.tsx";
-import { shortcutRows, type Reach } from "../navigation/go-keys.ts";
 import { Kbd } from "../navigation/kbd.tsx";
 import { chatKeys, newChatKeys, searchKeys, undoKeys } from "../navigation/keys.ts";
 
@@ -16,14 +15,13 @@ interface Shortcut {
   readonly does: string;
 }
 
-const shortcuts = (reach: Reach): { heading: string; rows: Shortcut[] }[] => [
+const shortcuts = (): { heading: string; rows: Shortcut[] }[] => [
   {
     heading: "Anywhere",
     rows: [
       { keys: [searchKeys()], does: "Search apps and metrics" },
       { keys: [chatKeys()], does: "Open and close the chat" },
       { keys: [newChatKeys()], does: "Start a new chat" },
-      ...shortcutRows(reach),
       { keys: ["?"], does: "Show this list" },
     ],
   },
@@ -50,20 +48,13 @@ const shortcuts = (reach: Reach): { heading: string; rows: Shortcut[] }[] => [
 ];
 
 interface ShortcutsDialogProps {
-  /** What the person can reach, for the G rows. */
-  readonly reach: Reach;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   /** Runs once the list has closed, to put the keyboard's focus back. */
   readonly onClosed: (event: Event) => void;
 }
 
-export function ShortcutsDialog({
-  reach,
-  open,
-  onOpenChange,
-  onClosed,
-}: ShortcutsDialogProps): ReactNode {
+export function ShortcutsDialog({ open, onOpenChange, onClosed }: ShortcutsDialogProps): ReactNode {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -74,7 +65,7 @@ export function ShortcutsDialog({
           <DialogTitle>Keyboard shortcuts</DialogTitle>
           <DialogDescription>Quicker ways around Dipper.</DialogDescription>
         </DialogHeader>
-        {shortcuts(reach).map(({ heading, rows }) => (
+        {shortcuts().map(({ heading, rows }) => (
           <section key={heading} aria-label={heading} className="flex flex-col gap-1">
             <h3 className="text-caption font-semibold tracking-wide text-fg-3 uppercase">
               {heading}
