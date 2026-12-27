@@ -2,22 +2,27 @@
 // A published note opens for whoever has access today to every subject it describes, whatever their
 // role, and a draft for its author alone. One that doesn't open is not found, with no word that it
 // exists. Every read and change of a note goes through here, and what it returns is already masked.
+import { hasRole } from "../access/access.ts";
 import { currentViewer } from "../access/subjects.ts";
 import type { Context } from "../command.ts";
 import { CommandError, invalidInput, required } from "../errors.ts";
 import { kept } from "../kept.ts";
 import { knownBy, liveRevision, publicationOf, stateOf } from "../notes/history.ts";
 import type { Effective, NotesQuery, NoteView } from "../notes/schema.ts";
-import type { NoteRecord, NoteRevision, NoteSave } from "../notes/store.ts";
+import type { NoteRecord, NoteRevision, NoteSave, SupersessionSave } from "../notes/store.ts";
 import { connectionOf, maskFor } from "../surface.ts";
 import { checkedInTime, correctionsFor, type CorrectionReader } from "./note-corrections.ts";
 import { evidenceFor } from "./note-evidence.ts";
+import { replacementsFor } from "./note-supersession.ts";
 import { subjectResolver, type SubjectResolver } from "./subjects.ts";
 
 /** One call's caller, as access.yaml has them now, and their workspace's notes. */
 export interface Desk extends CorrectionReader {
   readonly me: { readonly person: string; readonly email: string };
+  /** Whether their role lets them mark another person's note as replaced. */
+  readonly edits: boolean;
   readonly save: (save: NoteSave) => Promise<void>;
+  readonly supersede: (save: SupersessionSave) => Promise<void>;
   readonly unchecked: Context["reportNoteAccess"];
 }
 
@@ -62,6 +67,11 @@ export async function openDesk(context: Context, resolver?: SubjectResolver): Pr
   const { id } = required(workspace, IDENTITY);
   const mask = await maskFor({ ...context, person: who });
   const started = Date.now();
+  const saved = async (save: Promise<boolean>): Promise<void> => {
+    if (!(await save)) {
+      throw new CommandError("conflict", "The note changed. Read it again before changing it.");
+    }
+  };
   return {
     // Read batches start together in viewsOf, after the note's own access check.
     remaining: (purpose) =>
@@ -72,11 +82,9 @@ export async function openDesk(context: Context, resolver?: SubjectResolver): Pr
     canOpen: async (note) => (await resolvedNote(resolve, note)) !== undefined,
     checked: new Map(),
     originals: new Map(),
-    save: async (save) => {
-      if (!(await store.save(id, save))) {
-        throw new CommandError("conflict", "The note changed. Read it again before changing it.");
-      }
-    },
+    edits: hasRole(who, "editor") || who.admin,
+    save: async (save) => saved(store.save(id, save)),
+    supersede: async (save) => saved(store.supersede(id, save)),
     resolve,
     unchecked: context.reportNoteAccess,
     mask,
@@ -159,7 +167,7 @@ export async function viewsOf(
   time?: string,
   loaded?: NoteRecord[],
 ): Promise<NoteView[]> {
-  const [links, evidence] = await Promise.all([
+  const [links, evidence, replacements] = await Promise.all([
     correctionsFor(
       desk,
       selected.map((each) => each.note),
@@ -171,13 +179,20 @@ export async function viewsOf(
       selected.map((each) => each.revision),
       labels,
     ),
+    replacementsFor(
+      desk,
+      selected.map((each) => each.note),
+      loaded,
+    ),
   ]);
   return selected.map(({ note, subjects, revision }) => {
     const { body, email, at, id } = revision;
     const published = publicationOf(note, id);
+    const supersededBy = note.superseded?.revision === id ? replacements.get(note.id) : undefined;
     return desk.mask({
       ...links(note, id),
       ...evidence(revision),
+      ...(supersededBy && { supersededBy }),
       id: note.id,
       revision: id,
       state: stateOf(note, revision),

@@ -8,6 +8,7 @@ import {
   type EntryRecord,
 } from "@earendil-works/pi-durable";
 import { commandsOn, personKey } from "@dipper/core";
+import { noteCard } from "../note-cards.ts";
 import { closedForChat, watchQuestions } from "../conversations/questions-state.ts";
 import type { QuestionsState } from "../conversations/docs.ts";
 import { stoppedAtLimit } from "../hooks/run-limits.ts";
@@ -202,7 +203,7 @@ function summaryEvents(before: QuestionsState | null, after: QuestionsState): Ag
     before?.open.flatMap(({ id, questions }) => (questions[0]?.summary === null ? [id] : [])),
   );
   return after.open.flatMap(({ id, questions, call }): AgentEvent[] => {
-    if (call?.command === "note.publish") {
+    if (noteCard(call?.command) !== undefined) {
       return [];
     }
     const summary = questions[0]?.summary;

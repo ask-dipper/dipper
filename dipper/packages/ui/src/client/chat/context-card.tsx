@@ -19,7 +19,7 @@ const byline = (author: string | undefined): string =>
   author?.includes("@") === true ? ` by ${author}` : "";
 
 function sourceLine(source: Source): string {
-  const { kind, label, author, date, corrects, corrected } = source;
+  const { kind, label, author, date, corrects, corrected, replaced } = source;
   const day = date === undefined ? [] : [formatDay(date.slice(0, 10))];
   const what = kind === "brief" || label === undefined ? KINDS[kind] : `${KINDS[kind]}: ${label}`;
   return [
@@ -28,6 +28,7 @@ function sourceLine(source: Source): string {
       ? [what, [`added${byline(author)}`, ...day].join(byline(author) === "" ? " " : ", ")]
       : [`${what}${byline(author)}`, ...day]),
     ...(corrects === undefined ? [] : ["corrects another note"]),
+    ...(replaced === true ? ["replaced since"] : []),
     ...(corrected === true ? ["corrected since"] : []),
   ].join(" · ");
 }

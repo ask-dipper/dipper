@@ -26,6 +26,7 @@ import {
   type CommandCall,
 } from "@dipper/core";
 import { Value } from "typebox/value";
+import { noteCard } from "../note-cards.ts";
 import type { Question } from "../browser.ts";
 import { withText } from "../content/blocks.ts";
 import { turnEntry } from "../conversations/activity.ts";
@@ -135,6 +136,7 @@ const UNSHOWN = new Map([
     "Run load.schedule.preview again. The version is out of date or the schedules could not be verified. Review the current proposal before asking again.",
   ],
   ["note.publish", "No note you can read has that ID and revision, so there is nothing to ask."],
+  ["note.supersede", "You can’t read both of those notes, so there is nothing to ask."],
 ]);
 
 function writeOpenSpec(
@@ -268,7 +270,7 @@ async function openWrite(
   const { effect = "", details = "", sends = "" } = question;
   const asked = { question: question.question, effect, details: detailsOf(details, sends) };
   const explain =
-    set.call?.command !== "note.publish" && worthExplaining(asked) ? as.explain : undefined;
+    noteCard(set.call?.command) === undefined && worthExplaining(asked) ? as.explain : undefined;
   await runtime.harness().commit(async (tx) => {
     await openQuestions(tx, conversationId, {
       ...set,

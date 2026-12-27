@@ -12,6 +12,7 @@ import {
 } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
+import { noteCard } from "../note-cards.ts";
 import { writableConversation, touch, type Store } from "./conversations.ts";
 import {
   closeWrite,
@@ -143,7 +144,7 @@ export async function answerQuestions(
   if ("problem" in write) {
     return { ok: false, message: write.problem };
   }
-  const call = write.write.calls.find((item) => item.command === "note.publish");
+  const call = write.write.calls.find((item) => noteCard(item.command) !== undefined);
   if (write.allowed && call !== undefined) {
     const question = await answering.readNote(call);
     if (question.notePreview === undefined) {

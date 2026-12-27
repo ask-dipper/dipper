@@ -25,7 +25,11 @@ const TIMES = "note_times";
 const MATCHES = "note_matches";
 const EVIDENCE = "note_evidence";
 const CORRECTIONS = "note_corrections";
+const REPLACES = "note_replaces";
+const LOCKS = "note_locks";
 const databases = testDatabases(
+  REPLACES,
+  LOCKS,
   CORRECTIONS,
   EVIDENCE,
   CASES,
@@ -115,6 +119,105 @@ it("lets one of two saves through, all of it or none, and never rewrites a revis
     expect((await rejectionOf(one.query(change))).message).toContain("never changed");
   }
   expect(await left.find(workspace, { ids: [note.id] })).toEqual(found ? [found] : []);
+});
+
+it("replaces a note once, whole or not at all, and never changes that record", async () => {
+  await updateSchema(databases.connect(REPLACES));
+  const [one, two] = [databases.connect(REPLACES), databases.connect(REPLACES)];
+  const store = sqlNotes(one);
+  const workspace = newSubjectId();
+  const by = { person: newSubjectId(), email: "sam@acme.com" };
+  const written = async () => {
+    const note = { id: newSubjectId(), subjects: [{ kind: "workspace" as const, id: workspace }] };
+    const revision = { id: newSubjectId(), ...by, base: null, body: { text: "Words." } };
+    expect(await store.save(workspace, { note: { ...note, version: 0 }, revision })).toBe(true);
+    return { id: note.id, revision: revision.id, version: 1 };
+  };
+  const [a, b] = [await written(), await written()];
+  const crossed = await Promise.all([
+    store.supersede(workspace, { original: a, replacement: b, ...by, operation: "ab" }),
+    sqlNotes(two).supersede(workspace, { original: b, replacement: a, ...by, operation: "ba" }),
+  ]);
+  expect(crossed.filter((saved) => saved)).toHaveLength(1);
+  const kept = await store.find(workspace, {});
+  expect(kept.map(({ version }) => version)).toEqual([2, 2]);
+  expect(kept.filter(({ superseded }) => superseded !== undefined)).toHaveLength(1);
+  // The first note's counter goes back when the second changed.
+  const [fresh, stale] = [await written(), { ...a, version: 1 }];
+  for (const [original, replacement] of [
+    [fresh, stale],
+    [stale, fresh],
+  ] as const) {
+    const save = { original, replacement, ...by, operation: newSubjectId() };
+    expect(await store.supersede(workspace, save)).toBe(false);
+  }
+  expect(await store.find(workspace, { ids: [fresh.id] })).toMatchObject([{ version: 1 }]);
+  for (const change of [
+    "UPDATE note_supersession SET email = 'li@acme.com'",
+    "DELETE FROM note_supersession",
+  ]) {
+    expect((await rejectionOf(one.query(change))).message).toContain("never changed");
+  }
+});
+
+it("waits its turn when a correction is published again as it replaces its original", async () => {
+  await updateSchema(databases.connect(LOCKS));
+  const [holder, one, two] = [
+    databases.connect(LOCKS),
+    databases.connect(LOCKS),
+    databases.connect(LOCKS),
+  ];
+  const store = sqlNotes(one);
+  const workspace = newSubjectId();
+  const by = { person: newSubjectId(), email: "sam@acme.com" };
+  const subjects = [{ kind: "workspace" as const, id: workspace }];
+  // The correction sorts first, so locking the original first would cross the other write.
+  const [first = "", last = ""] = [newSubjectId(), newSubjectId()].toSorted();
+  const words = () => ({ id: newSubjectId(), ...by, base: null, body: { text: "Words." } });
+  const live = (revision: string) => ({
+    what: "published" as const,
+    ...by,
+    revision,
+    operation: newSubjectId(),
+  });
+  const old = words();
+  const original = { id: last, subjects, version: 0 };
+  expect(await store.save(workspace, { note: original, revision: old, action: live(old.id) })).toBe(
+    true,
+  );
+  const fix = words();
+  const corrects = { id: last, revision: old.id };
+  const correction = { id: first, subjects, corrects, version: 0 };
+  expect(
+    await store.save(workspace, { note: correction, revision: fix, action: live(fix.id) }),
+  ).toBe(true);
+  const waiting = async (count: number) => {
+    const query = `SELECT 1 FROM pg_stat_activity
+      WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+    while ((await holder.query(query)).rows.length < count) {
+      await Bun.sleep(10);
+    }
+  };
+  const again = words();
+  const writes = await holder.transaction(async (tx) => {
+    await tx.query("SELECT 1 FROM note WHERE id = $1 FOR UPDATE", [last]);
+    const published = store.save(workspace, {
+      note: { ...correction, version: 1 },
+      revision: again,
+      action: live(again.id),
+      originalLive: old.id,
+    });
+    await waiting(1);
+    const replaced = sqlNotes(two).supersede(workspace, {
+      original: { id: last, revision: old.id, version: 1 },
+      replacement: { id: first, revision: fix.id, version: 1 },
+      ...by,
+      operation: newSubjectId(),
+    });
+    await waiting(2);
+    return { settled: Promise.all([published, replaced]) };
+  });
+  expect(await writes.settled).toEqual([true, false]);
 });
 
 const AUTHOR = { email: "sam@acme.com" };

@@ -180,6 +180,160 @@ function hiding(reader: Context, id: string): Context {
   };
 }
 
+const REPLACED = { ok: false, error: { code: "conflict" } };
+
+async function replace(context: Context, original: NoteView, replacement: NoteView) {
+  const input = { original: refOf(original), replacement: refOf(replacement) };
+  return runCommand("note.supersede", input, context);
+}
+
+const REPLACEMENTS: readonly Case[] = [
+  [
+    "marks a note as replaced for every reader, changes no words and takes no new version",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const li = await workspace.as(LI);
+      const old = await publish(sam, { text: "Orders exclude returns.", subjects: [COUNT] });
+      const draft = await view(sam, "note.revise", { ...refOf(old), text: "Draft." });
+      const next = await publish(li, { text: "Orders include returns.", subjects: [COUNT] });
+      const reply = await replace(sam, old, next);
+      expect(reply).toMatchObject({
+        ok: true,
+        result: {
+          text: old.text,
+          state: "published",
+          supersededBy: { ...refOf(next), markedBy: SAM },
+        },
+      });
+      const seen = await view(li, "note.get", { id: old.id });
+      expect(reply).toMatchObject({ result: seen });
+      expect(await view(li, "note.get", { id: next.id })).toEqual(next);
+      // Before the mark was made, nothing had replaced the note.
+      const knownAt = next.publishedAt;
+      expect((await view(li, "note.get", { id: old.id, knownAt })).supersededBy).toBeUndefined();
+      expect(await readNotes(li)).toMatchObject([{ supersededBy: refOf(next) }, { id: next.id }]);
+      // A lost reply can be asked for again. Anything else is refused.
+      expect(await replace(sam, old, next)).toEqual(reply);
+      const third = await publish(sam, { text: "Third.", subjects: [COUNT] });
+      expect(await replace(sam, old, third)).toMatchObject(REPLACED);
+      expect(await replace(sam, third, old)).toMatchObject(REPLACED);
+      expect(await replace(li, next, old)).toMatchObject(REPLACED);
+      for (const [name, input] of [
+        ["note.publish", refOf(draft)],
+        ["note.revise", { ...refOf(old), text: "Again." }],
+      ] as const) {
+        const refused = await runCommand(name, input, sam);
+        expect(refused).toMatchObject(REPLACED);
+        expect(JSON.stringify(refused)).toContain("Another note replaced this one");
+      }
+      // A chain goes on from the newest note.
+      expect(await replace(li, next, third)).toMatchObject({ ok: true });
+    },
+  ],
+  [
+    "lets only the author, editors, developers and admins who read both notes mark one",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const li = await workspace.as(LI);
+      const ana = await workspace.as(ANA);
+      const mine = await publish(li, { text: "Li's note." });
+      const newer = await publish(sam, { text: "Sam's note." });
+      expect(await replace(sam, mine, newer)).toMatchObject({
+        ok: false,
+        error: { code: "forbidden" },
+      });
+      const secret = await publish(sam, { text: "Costs.", subjects: [COGS] });
+      // An editor can't use a note they can't read, and learns nothing of it.
+      const unknown = { ...secret, id: newSubjectId() };
+      expect(await replace(ana, newer, secret)).toEqual(await replace(ana, newer, unknown));
+      expect(await replace(ana, secret, newer)).toMatchObject(MISSING);
+      const draft = await view(li, "note.create", { text: "Draft." });
+      // Nor does a viewer learn that another person's draft exists.
+      const nowhere = { ...draft, id: newSubjectId() };
+      const hidden = await replace(sam, mine, draft);
+      expect(hidden).toMatchObject(MISSING);
+      expect(hidden).toEqual(await replace(sam, mine, nowhere));
+      expect(await replace(li, newer, draft)).toMatchObject(REPLACED);
+      expect(await replace(await workspace.as(OMAR), newer, draft)).toMatchObject(MISSING);
+      expect(await replace(li, mine, mine)).toMatchObject({
+        ok: false,
+        error: { code: "invalid_input" },
+      });
+      for (const who of [ANA, OMAR, NIA]) {
+        const old = await publish(sam, { text: `For ${who}.` });
+        expect(await replace(await workspace.as(who), old, newer)).toMatchObject({ ok: true });
+      }
+    },
+  ],
+  [
+    "refuses a replacement that some readers of the original couldn't open",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const open = await publish(sam, { text: "Orders.", subjects: [COUNT] });
+      const costs = await publish(sam, { text: "Costs.", subjects: [COUNT, COGS] });
+      const refused = await replace(sam, open, costs);
+      expect(refused).toMatchObject(REPLACED);
+      expect(JSON.stringify(refused)).toContain("not every reader of the original can see");
+      expect((await view(sam, "note.get", refOf(open))).supersededBy).toBeUndefined();
+      expect(await replace(sam, costs, open)).toMatchObject({ ok: true });
+      const everyone = await publish(sam, { text: "For everyone." });
+      expect(await replace(sam, open, everyone)).toMatchObject({ ok: true });
+    },
+  ],
+  [
+    "shows no trace of a replacement the reader can't open, in reads or refusals",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const old = await publish(sam, { text: "Old." });
+      const plain = await view(sam, "note.get", refOf(old));
+      const next = await publish(sam, { text: "New." });
+      const other = await publish(sam, { text: "Other." });
+      const stale = await publish(sam, { text: "First." });
+      const later = await view(sam, "note.revise", { ...refOf(stale), text: "Second." });
+      await view(sam, "note.publish", refOf(later));
+      expect(await replace(sam, old, next)).toMatchObject({ ok: true });
+      const blind = hiding(sam, next.id);
+      expect(await view(blind, "note.get", refOf(old))).toEqual(plain);
+      expect(await runCommand("note.history", { id: old.id }, blind)).toEqual({
+        ok: true,
+        result: { versions: [plain] },
+      });
+      expect(await replace(blind, old, next)).toMatchObject(MISSING);
+      // The same refusal as for a note that only has a newer version.
+      const change = (note: NoteView) => ({ ...refOf(note), text: "Mine." });
+      const ordinary = await runCommand("note.publish", refOf(stale), sam);
+      expect(ordinary).toMatchObject(REPLACED);
+      expect(await runCommand("note.revise", change(old), blind)).toEqual(ordinary);
+      expect(await replace(blind, old, other)).toEqual(ordinary);
+      expect((await view(sam, "note.get", refOf(old))).supersededBy).toMatchObject(refOf(next));
+    },
+  ],
+  [
+    "lets one of two replacements through when both are made at once",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const [one, two] = [
+        await publish(sam, { text: "One." }),
+        await publish(sam, { text: "Two." }),
+      ];
+      const crossed = await Promise.all([replace(sam, one, two), replace(sam, two, one)]);
+      expect(crossed.filter(({ ok }) => ok)).toHaveLength(1);
+      const [old, left, right] = [
+        await publish(sam, { text: "Old." }),
+        await publish(sam, { text: "Left." }),
+        await publish(sam, { text: "Right." }),
+      ];
+      const raced = await Promise.all([replace(sam, old, left), replace(sam, old, right)]);
+      expect(raced.filter(({ ok }) => ok)).toHaveLength(1);
+    },
+  ],
+];
+
 const CORRECTIONS: readonly Case[] = [
   [
     "does not warn of a newer original until its publication was known",
@@ -408,6 +562,7 @@ function refOf({ id, revision }: { id: string; revision: string }) {
 
 const CASES: readonly Case[] = [
   ...CORRECTIONS,
+  ...REPLACEMENTS,
   [
     "won't silently drop metric evidence when Cube is down, even through a cited note",
     async (started) => {

@@ -3,10 +3,25 @@
 import type { CommandCall } from "@dipper/core";
 import type { OpenQuestions, Question } from "../browser.ts";
 import type { OpenSet } from "../conversations/docs.ts";
-import type { ChatBackend } from "../runtime.ts";
+import type { ChatBackend, WritePreview } from "../runtime.ts";
 import { writeQuestion } from "../hooks/wordings.ts";
+import { noteCard } from "../note-cards.ts";
 
 export type ReadNoteQuestion = (call: CommandCall) => Promise<Question>;
+
+/** Why nothing can be allowed: the approval checked nothing, or something it checked changed. */
+function refusalOf(
+  command: string,
+  shown: WritePreview,
+  checked: string | undefined,
+): string | undefined {
+  const card = noteCard(command);
+  if (checked === undefined) {
+    return card?.unchecked;
+  }
+  const changed = shown.summary !== undefined && shown.noteEvidence !== checked;
+  return shown.refusal ?? (changed ? card?.changed : undefined);
+}
 
 export function noteQuestionFor(backend: ChatBackend, email: string): ReadNoteQuestion {
   return async ({ command, input, noteEvidence }) => {
@@ -15,18 +30,12 @@ export function noteQuestionFor(backend: ChatBackend, email: string): ReadNoteQu
     const shown = await as.preview(command, args);
     // Build from scratch: an older card may have saved the words or a summary.
     const question = writeQuestion(command, args, shown);
-    const refusal =
-      noteEvidence === undefined
-        ? "This approval didn't check the note's evidence. Ask again for approval before publishing."
-        : (shown.refusal ??
-          (shown.summary !== undefined && shown.noteEvidence !== noteEvidence
-            ? "The note's evidence or correction changed. Ask again for approval before publishing."
-            : undefined));
+    const refusal = refusalOf(command, shown, noteEvidence);
     if (shown.summary === undefined || refusal !== undefined) {
       return {
         ...(shown.retryNote === true && noteEvidence !== undefined && { retryNote: true }),
         header: question.header,
-        question: "This note can’t be published.",
+        question: noteCard(command)?.refused ?? question.question,
         effect: refusal ?? "This version is no longer available to you.",
         options: question.options.filter(({ label }) => label === "Don't allow"),
       };
@@ -52,7 +61,7 @@ export function noteChecks(
     const timer = setTimeout(() => {
       expired.resolve({
         header: "Permission",
-        question: "This note can’t be published.",
+        question: noteCard(call.command)?.refused ?? "",
         effect: "Dipper can’t check this note right now.",
         retryNote: true,
         options: [{ label: "Don't allow", description: "" }],
@@ -69,10 +78,15 @@ export function noteChecks(
   };
 }
 
-function waiting(mine: boolean): Question {
+function waiting(call: CommandCall, mine: boolean): Question {
   return {
     header: "Permission",
-    question: mine ? "Publish this note?" : "This note can’t be published.",
+    question: mine
+      ? writeQuestion(call.command, JSON.parse(call.input), {
+          title: undefined,
+          summary: undefined,
+        }).question
+      : (noteCard(call.command)?.refused ?? ""),
     effect: mine ? "Checking the note…" : "This version is no longer available to you.",
     ...(mine && { checkingNote: true as const }),
     options: [{ label: "Don't allow", description: "" }],
@@ -91,8 +105,8 @@ export async function displayedQuestions(
 ): Promise<OpenQuestions> {
   const mine = (by ?? owner ?? you) === you;
   const shown =
-    call?.command === "note.publish"
-      ? [mine && read ? await read(call) : waiting(mine)]
+    call !== undefined && noteCard(call.command) !== undefined
+      ? [mine && read ? await read(call) : waiting(call, mine)]
       : questions;
   return { id, kind, questions: shown, ...(owner === undefined ? {} : { by: by ?? owner }) };
 }

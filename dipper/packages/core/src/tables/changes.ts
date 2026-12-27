@@ -9,7 +9,7 @@ import { filterHomeDates, importHome, type HomeDefaults } from "./home-upgrade.t
 import type { SealedRow } from "../ai/saved-files.ts";
 import type { Queries } from "../db/sql.ts";
 import { ORIGIN_TABLES } from "../tasks/activity.ts";
-import { NOTE_OPERATIONS, NOTE_TABLES } from "../notes/sql.ts";
+import { NOTE_OPERATIONS, NOTE_SUPERSESSIONS, NOTE_TABLES } from "../notes/sql.ts";
 import { AUDIT_TABLES } from "../usage/audit-sql.ts";
 
 /** What an update brings into the tables from the workspace's files. */
@@ -521,4 +521,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
        REFERENCES note_revision (workspace,note,id)`,
     `CREATE INDEX IF NOT EXISTS note_corrections ON note (workspace,corrects_id,corrects_revision) WHERE corrects_id IS NOT NULL`,
   ],
+  // Which note replaced another (concept/business-context.md#notes).
+  NOTE_SUPERSESSIONS,
 ];

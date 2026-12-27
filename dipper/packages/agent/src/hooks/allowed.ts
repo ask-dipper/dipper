@@ -14,6 +14,7 @@ import { WorkbookCreated } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { ConversationId } from "@earendil-works/pi-durable";
+import { noteCard } from "../note-cards.ts";
 import { personIn, type AgentContext, type Runtime } from "../runtime.ts";
 import { textBlocks } from "../content/blocks.ts";
 import { startCreatedTestRun } from "../routines/routine-grants.ts";
@@ -30,8 +31,9 @@ async function changedSince(
   call: CommandCall,
   input: unknown,
 ): Promise<string | undefined> {
-  if (call.command === "note.publish" && call.noteEvidence === undefined) {
-    return "This approval didn't check the note's evidence. Ask again for approval before publishing.";
+  const card = noteCard(call.command);
+  if (card !== undefined && call.noteEvidence === undefined) {
+    return card.unchecked;
   }
   if (call.command === "feedback.file") {
     const { summary } = await as.preview(call.command, input);

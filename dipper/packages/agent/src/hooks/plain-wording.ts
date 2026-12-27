@@ -54,6 +54,10 @@ export const PLAIN_WORDINGS: Readonly<Record<string, Worded>> = {
     () => "Publish this note?",
     `The workspace keeps this version under your name. Everyone with access to all its subjects can read it. Contact details may be masked in this preview. Publishing keeps the original contact details for readers allowed to see them. ${NOW}`,
   ),
+  "note.supersede": always(
+    () => "Mark this note as replaced?",
+    `Everyone who can read the old note sees which note replaced it. Neither note’s words change. Nobody can publish a new version of the old one, and this can’t be undone. ${NOW}`,
+  ),
   "skill.switch": always(
     (fields) =>
       `Turn the skill ${of(fields, "id")} ${fields.get("enabled") === true ? "on" : "off"}?`,
