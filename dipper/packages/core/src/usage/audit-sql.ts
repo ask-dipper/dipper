@@ -1,7 +1,7 @@
 // The same schema on both durable backends. ISO instants sort identically, with operation
 // breaking ties so paging never drops a second command that began in the same millisecond.
 import { Value } from "typebox/value";
-import { instant, type Queries } from "../db/sql.ts";
+import { instant, type Sql } from "../db/sql.ts";
 import { type AuditAction, AuditBase, AuditMetadata, PAGE_SIZE, type AuditStore } from "./audit.ts";
 
 export const AUDIT_TABLES: string[] = [
@@ -15,8 +15,8 @@ export const AUDIT_TABLES: string[] = [
 
 export const INSERT_ACTION = `INSERT INTO audit_action (operation,command,person,surface,at,metadata)
  VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (operation) DO NOTHING RETURNING operation`;
-export const FINISH_ACTION = `UPDATE audit_action SET outcome=$1, finished=$2
- WHERE operation=$3 AND outcome='authorized'`;
+export const FINISH_ACTION = `UPDATE audit_action SET outcome=$1, finished=$2,
+ metadata=COALESCE($3,metadata) WHERE operation=$4 AND outcome='authorized'`;
 export const PAGE = `WHERE (at,operation) < ($1,$2) ORDER BY at DESC,operation DESC LIMIT ${String(PAGE_SIZE)}`;
 
 // run.answer and run.settle already guard the transition and append a line in the same
@@ -32,17 +32,19 @@ const ACTIONS = `SELECT * FROM (
    (what IN ('agreed','declined') OR (what='settled' AND outcome IS NOT NULL))
  ) actions ${PAGE}`;
 
-// A corrupt or newer detail must not hide this operation or unrelated actions on its page.
-function detailsOf(raw: unknown): AuditMetadata | "unreadable" {
+/** SQLite keeps details as text. Postgres hands over JSON it already read, so a string is damage. */
+export function parseText(raw: unknown): unknown {
   try {
-    const details: unknown = typeof raw === "string" ? JSON.parse(raw) : raw;
-    return Value.Check(AuditMetadata, details) ? details : "unreadable";
+    return typeof raw === "string" ? JSON.parse(raw) : raw;
   } catch {
-    return "unreadable";
+    return undefined;
   }
 }
 
-export function readAction(row: unknown): AuditAction {
+export function readAction(
+  row: unknown,
+  decode: (raw: unknown) => unknown = (raw) => raw,
+): AuditAction {
   if (typeof row !== "object" || row === null || !("metadata" in row)) {
     throw new Error("Missing audit columns.");
   }
@@ -50,17 +52,23 @@ export function readAction(row: unknown): AuditAction {
   if (!Value.Check(AuditBase, action)) {
     throw new Error("Invalid audit action.");
   }
-  return metadata === null ? action : { ...action, metadata: detailsOf(metadata) };
+  if (metadata === null) {
+    return action;
+  }
+  // A corrupt or newer detail must not hide this operation or unrelated actions on its page.
+  const details = decode(metadata);
+  return { ...action, metadata: Value.Check(AuditMetadata, details) ? details : "unreadable" };
 }
 
-export function sqlAudit(sql: Queries): AuditStore {
+export function sqlAudit(sql: Pick<Sql, "query">): AuditStore {
   return {
     includesWorkDecisions: true,
-    authorize: async ({ operation, command, person, surface, at, metadata }) =>
-      (await sql.query(INSERT_ACTION, [operation, command, person, surface, at, metadata ?? null]))
-        .rows.length === 1,
-    finish: async (operation, outcome, finished) => {
-      await sql.query(FINISH_ACTION, [outcome, finished, operation]);
+    authorize: async ({ operation, command, person, surface, at, metadata }, limit) => {
+      const values = [operation, command, person, surface, at, metadata ?? null];
+      return (await sql.query(INSERT_ACTION, values, limit)).rows.length === 1;
+    },
+    finish: async (operation, outcome, finished, metadata, limit) => {
+      await sql.query(FINISH_ACTION, [outcome, finished, metadata ?? null, operation], limit);
     },
     list: async ({ before }) =>
       (
@@ -68,6 +76,6 @@ export function sqlAudit(sql: Queries): AuditStore {
           before?.at ?? "9999-12-31T23:59:59.999Z",
           before?.operation ?? "~",
         ])
-      ).rows.map(readAction),
+      ).rows.map((row) => readAction(row)),
   };
 }

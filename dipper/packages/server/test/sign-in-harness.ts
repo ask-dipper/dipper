@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { DatabaseSync } from "node:sqlite";
 import { call as callServer, portOf, type Reply } from "./http-harness.ts";
+import { memoryAudit } from "@dipper/core";
 import { startSignIn, type SignIn, type SignInOptions } from "../src/sign-in.ts";
 
 const GOOGLE = { clientId: "google-id", clientSecret: "secret" };
@@ -45,6 +46,8 @@ export interface Ways {
   readonly isListed?: SignInOptions["isListed"];
   readonly forgetPerson?: SignInOptions["forgetPerson"];
   readonly fetchClientFile?: SignInOptions["fetchClientFile"];
+  /** Where approvals are recorded. Left out, in memory. */
+  readonly audit?: SignInOptions["audit"];
   /**
    * The public HTTPS origin a proxy serves this sign-in at, such as https://acme.askdipper.com.
    * Left out, sign-in names the local server's own address.
@@ -113,6 +116,7 @@ export async function start(ways: Ways = {}): Promise<Started> {
     isListed: ways.isListed ?? (async (email) => Promise.resolve(listed.has(email))),
     forgetPerson: ways.forgetPerson,
     fetchClientFile: ways.fetchClientFile,
+    audit: ways.audit ?? memoryAudit(),
   });
   mounted.signIn = signIn;
   return { signIn, database, port, baseUrl, sent, sentTo, listed };

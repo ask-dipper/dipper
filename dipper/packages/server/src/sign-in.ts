@@ -10,6 +10,7 @@ import {
   postmarkMail,
   type Mail,
   type AccountStore,
+  type AuditStore,
   type AuthConfig,
   type Config,
   type Invites,
@@ -32,7 +33,9 @@ import {
 } from "./device-sign-in.ts";
 import { API_TOKEN_ROUTES, apiTokenPlugin, apiTokenReader, tokenStore } from "./api-tokens.ts";
 import { currentAccount, forgetWithdrawnGrant } from "./app-grants.ts";
+import { consentAudit } from "./consent-audit.ts";
 import { postmark } from "./email.ts";
+import { grantAudit, type GrantAudit } from "./grant-audit.ts";
 import { invitesFor } from "./invites.ts";
 import {
   authAddress,
@@ -65,6 +68,8 @@ export interface SignInOptions {
   readonly isListed: (email: string) => Promise<boolean>;
   /** Forgets what else Dipper keeps for someone no longer listed, such as their MCP sign-ins. */
   readonly forgetPerson?: ((email: string) => Promise<void>) | undefined;
+  /** Where approvals are recorded first. Without it, nobody can allow an app or a CLI. */
+  readonly audit?: AuditStore | undefined;
   /** Fetches an MCP client's client file. Tests pass one that answers without the network. */
   readonly fetchClientFile?: OAuthOptions["fetchClientFile"] | undefined;
 }
@@ -102,7 +107,7 @@ export interface SignIn extends SignInServices {
 export async function signInFor(
   config: Config,
   auth: AuthConfig,
-  forgetPerson?: (email: string) => Promise<void>,
+  { forgetPerson, audit }: Pick<SignInOptions, "forgetPerson" | "audit"> = {},
 ): Promise<SignIn & { readonly close: () => Promise<void> }> {
   // Sign-in names it in links, in Google's callback, and as the audience of every token it gives an
   // app for /mcp.
@@ -126,6 +131,7 @@ export async function signInFor(
           }),
       isListed: listedIn(config.repoDir),
       forgetPerson,
+      audit,
     });
     return { ...signIn, close: async () => database.end() };
   } catch (error) {
@@ -300,7 +306,7 @@ async function forgetGoogleTokens(database: SignInOptions["database"]): Promise<
   }
 }
 
-function authSettings(options: SignInOptions) {
+function authSettings(options: SignInOptions, grants: GrantAudit) {
   const { baseUrl, google, sendLink, isListed, fetchClientFile } = options;
   return {
     secret: options.secret,
@@ -311,7 +317,7 @@ function authSettings(options: SignInOptions) {
     // Hash at the adapter so links issued just before an upgrade still work until they expire.
     verification: { storeIdentifier: "hashed" },
     databaseHooks: { account: { create: identityOnly, update: identityOnly } },
-    hooks: { after: forgetWithdrawnGrant },
+    hooks: { after: forgetWithdrawnGrant(grants) },
     // Where a sign-in returns to must be a path on this site. Better Auth checks that, but skips
     // the check under a test runner unless told not to, and the tests should see what runs.
     advanced: { disableOriginCheck: false, ipAddress: { ipAddressHeaders: [AUTH_IP_HEADER] } },
@@ -319,11 +325,12 @@ function authSettings(options: SignInOptions) {
       google === undefined ? {} : { google: { ...google, prompt: "select_account" } },
     plugins: [
       ...oauthPlugins({ baseUrl, fetchClientFile }),
+      consentAudit(grants, isListed),
       ...(sendLink === undefined
         ? []
         : [magicLink({ sendMagicLink: sendToListed(sendLink, isListed) })]),
       apiTokenPlugin(),
-      ...devicePlugins(isListed),
+      ...devicePlugins(isListed, grants),
     ],
     // The JWT plugin's own route would hand out session JWTs, which /mcp has no use for.
     disabledPaths: ["/token", ...API_TOKEN_ROUTES, ...ACCOUNT_ROUTES],
@@ -342,7 +349,8 @@ function authSettings(options: SignInOptions) {
 /** Creates the sign-in tables the database lacks, and starts Better Auth. */
 export async function startSignIn(options: SignInOptions): Promise<SignIn> {
   const { baseUrl, isListed } = options;
-  const authOptions = authSettings(options);
+  const grants = grantAudit(options.audit);
+  const authOptions = authSettings(options, grants);
   // Before Better Auth starts, since it checks the tables as it starts.
   const { runMigrations } = await getMigrations(authOptions);
   await runMigrations();
@@ -364,7 +372,10 @@ export async function startSignIn(options: SignInOptions): Promise<SignIn> {
     auth.api.getSession({ headers: fromNodeHeaders(headers) });
   return {
     methods: waysOf(options),
-    handler: withAuthAddress(toNodeHandler(auth), options.proxyHeader),
+    handler: withAuthAddress(
+      toNodeHandler(async (request) => grants.answer(async () => auth.handler(request))),
+      options.proxyHeader,
+    ),
     emailOf: async (headers) => listed((await sessionOf(headers))?.user.email),
     sessionIdOf: async (headers) =>
       (await cliSessionIdOf(headers.authorization)) ?? (await sessionOf(headers))?.session.id,

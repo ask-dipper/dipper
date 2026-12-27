@@ -13,6 +13,7 @@ import {
 } from "@dipper/core";
 import type { AgentPorts } from "./agent-ports.ts";
 import { codeTools } from "./code-tools.ts";
+import { reportAuditLoss } from "./grant-audit.ts";
 import { heldAnswers } from "./held-answers.ts";
 import type { SignIn } from "./sign-in.ts";
 import { errorName, log } from "./telemetry/log.ts";
@@ -66,6 +67,7 @@ export function servicesFor(
     readOnlyHome: config.auth === undefined && signIn === undefined,
     report: reportDraft,
     reportNoteAccess,
+    reportAuditLoss,
     stores,
     heldAnswers,
     feedback: stores.feedback,

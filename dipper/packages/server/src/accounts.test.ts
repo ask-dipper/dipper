@@ -51,9 +51,9 @@ describe("sign-ins", () => {
     expect(await accounts.sessions()).toHaveLength(3);
 
     const id = (await sessionIdOf({ cookie: first })) ?? "";
-    expect(await accounts.endSession(id, MAYA)).toBe(false);
-    expect(await accounts.endSession(id, SAM)).toBe(true);
-    expect(await accounts.endSession(id, SAM)).toBe(false);
+    expect(await accounts.endSession(id, MAYA)).toBeUndefined();
+    expect(await accounts.endSession(id, SAM)).toBeDefined();
+    expect(await accounts.endSession(id, SAM)).toBeUndefined();
     expect(await emailOf({ cookie: first })).toBeUndefined();
     expect(await emailOf({ cookie: second })).toBe(SAM);
     expect(await accounts.sessions("zoe@acme.com")).toEqual([]);
@@ -74,7 +74,7 @@ describe("sign-ins", () => {
       device: "Dipper CLI on sams-laptop",
       write: false,
     });
-    expect(await accounts.endSession(id, SAM)).toBe(true);
+    expect(await accounts.endSession(id, SAM)).toBeDefined();
     expect(await cliPersonOf(authorization)).toBeUndefined();
     expect(await sessionIdOf({ authorization })).toBeUndefined();
     expect(await started.signIn.emailOf({ cookie })).toBe(SAM);
@@ -113,9 +113,9 @@ describe("connected apps", () => {
       asked: "read write offline_access",
     });
     const [app] = await signIn.accounts.connections(SAM);
-    expect(await signIn.accounts.disconnect(app?.id ?? "", MAYA)).toBe(false);
+    expect(await signIn.accounts.disconnect(app?.id ?? "", MAYA)).toBeUndefined();
     expect(await signIn.mcpPersonOf(`Bearer ${first.token}`)).toBeDefined();
-    expect(await signIn.accounts.disconnect(app?.id ?? "", SAM)).toBe(true);
+    expect(await signIn.accounts.disconnect(app?.id ?? "", SAM)).toBeDefined();
     for (const { token, refresh } of [first, second]) {
       expect(await signIn.mcpPersonOf(`Bearer ${token}`)).toBeUndefined();
       expect((await refreshToken(started, refresh)).status).toBe(400);
@@ -138,7 +138,7 @@ describe("connected apps", () => {
       `INSERT INTO "oauthConsent" ("id", "clientId", "userId", "scopes", "createdAt", "updatedAt")
        SELECT 'twin', "clientId", "userId", "scopes", "createdAt", "updatedAt" FROM "oauthConsent"`,
     );
-    expect(await accounts.disconnect(app?.id ?? "", SAM)).toBe(true);
+    expect(await accounts.disconnect(app?.id ?? "", SAM)).toBeDefined();
     expect(await accounts.connections(SAM)).toEqual([]);
     expect(await mcpPersonOf(`Bearer ${token}`)).toBeUndefined();
   });

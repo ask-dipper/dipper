@@ -38,6 +38,8 @@ export interface ContextOptions extends SignInServices {
   readonly report?: Report | undefined;
   /** Told, once a context, that a note was left out because access to it couldn't be checked. */
   readonly reportNoteAccess?: Context["reportNoteAccess"];
+  /** Told of a removal of access whose audit record was lost. */
+  readonly reportAuditLoss?: Context["reportAuditLoss"];
   /** Where commands record usage, pins, Home's metrics and the ledger. Unset, they keep none. */
   readonly stores?: (CommandStores & Partial<Pick<Stores, "keychain">>) | undefined;
   /** A server with only temporary stores can show Home but cannot keep personal choices. */
@@ -255,6 +257,7 @@ export async function contextFor(
     now,
     ...draftsOf(config.dataDir, options.report),
     reportNoteAccess: once(options.reportNoteAccess),
+    reportAuditLoss: options.reportAuditLoss,
     ...(config.auth === undefined && config.dataDir !== undefined
       ? { audit: standaloneAudit(config.repoDir, config.dataDir) }
       : {}),

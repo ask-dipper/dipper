@@ -30,10 +30,21 @@ export function memoryStore(): TokenStore & { readonly days: number[] } {
     },
     list: async (owner) =>
       Promise.resolve(tokens.filter((token) => owner === undefined || token.owner === owner)),
-    revoke: async (id, owner) =>
-      Promise.resolve(
-        remove((token) => token.id !== id || (owner !== undefined && token.owner !== owner)) > 0,
-      ),
+    revoke: async (id, owner) => {
+      const ended = tokens.find(
+        (token) => token.id === id && (owner === undefined || token.owner === owner),
+      );
+      remove((token) => token !== ended);
+      return Promise.resolve(
+        ended && {
+          grant: "token",
+          id,
+          scopes: ["read"],
+          expires: ended.expiresAt,
+          person: ended.owner,
+        },
+      );
+    },
     revokeAll: async (owner) =>
       Promise.resolve(remove((token) => token.owner.toLowerCase() !== owner.toLowerCase())),
   };

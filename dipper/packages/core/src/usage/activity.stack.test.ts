@@ -20,7 +20,7 @@ import { updateSchema } from "../tables/update.ts";
 import { fail, testDatabases } from "../test/databases.ts";
 import { activityOrigin } from "./activity.ts";
 import { sqlAudit } from "./audit-sql.ts";
-import type { AuditStore } from "./audit.ts";
+import type { AuditMetadata, AuditStore } from "./audit.ts";
 
 const db = "usage_activity";
 const recent = "usage_recent";
@@ -95,7 +95,23 @@ it("follows a group rename across Git and Postgres, then hides both history and 
       ],
     },
   });
-  expect(JSON.stringify(audit)).not.toContain(person);
+  // The details hold what each edit changed. Nothing else names whoever it changed, or what they read.
+  const actions = (await stores.audit?.list({})) ?? [];
+  const details: unknown[] = actions.map(({ metadata }) => metadata);
+  const removal = { op: "group.remove_people", group: "money", people: [person] };
+  expect(details).toContainEqual({ grant: "account", changes: [rename] });
+  expect(details).toContainEqual({ grant: "account", changes: [removal] });
+  expect(details.filter((each) => each !== undefined)).toHaveLength(2);
+  expect(audit).toMatchObject({ result: { actions } });
+  expect(JSON.stringify(actions.map(({ metadata: _, ...rest }) => rest))).not.toContain(person);
+  expect(JSON.stringify(audit).split(person)).toHaveLength(2);
+  for (const read of ["app.get", "app.recent", "app.history", open.subject.id]) {
+    expect(JSON.stringify(audit)).not.toContain(read);
+  }
+  expect(await runCommand("usage.audit", {}, await as(person))).toMatchObject({
+    ok: false,
+    error: { code: "forbidden" },
+  });
 });
 
 it("never resolves a recorded metric by a stale Home name after the Postgres rewrite rolls back", async () => {
@@ -289,6 +305,32 @@ it("keeps one event per attempt, counts requests separately, then forgets every 
   expect((await sql.query("SELECT * FROM usage_origin")).rows).toEqual([]);
   expect(await audit.list({})).toEqual([{ ...action, outcome: "succeeded", finished: at }]);
   expect(await audit.authorize(action)).toBe(false);
+});
+
+it("replaces reserved details with the outcome's, and reads a JSON string as damage", async () => {
+  const sql = databases.connect(db);
+  const audit = sqlAudit(sql);
+  const base = {
+    person: "grants@acme.com",
+    surface: "web",
+    at: "2026-11-18T14:00:00.000Z",
+  } as const;
+  const reserved = { grant: "token", scopes: ["read"] } satisfies AuditMetadata;
+  const learned = { ...reserved, id: "abc" };
+  const [replaced, kept, damaged] = [randomUUID(), randomUUID(), randomUUID()];
+  for (const operation of [replaced, kept, damaged]) {
+    await audit.authorize({ ...base, operation, command: "token.create", metadata: reserved });
+  }
+  await audit.finish(replaced, "succeeded", base.at, learned);
+  await audit.finish(kept, "succeeded", base.at);
+  await sql.query("UPDATE audit_action SET metadata=to_jsonb($1::text) WHERE operation=$2", [
+    JSON.stringify(reserved),
+    damaged,
+  ]);
+  const rows = new Map((await audit.list({})).map((row) => [row.operation, row.metadata]));
+  expect(rows.get(replaced)).toEqual(learned);
+  expect(rows.get(kept)).toEqual(reserved);
+  expect(rows.get(damaged)).toBe("unreadable");
 });
 
 it("upgrades existing audit rows without inventing metadata and reads new and old actions together", async () => {

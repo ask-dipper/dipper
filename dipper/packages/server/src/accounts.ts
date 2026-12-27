@@ -1,11 +1,18 @@
 // People's accounts, as the account commands read and change them (packages/core/src/commands/
 // people.ts, connections.ts, and sessions.ts): names, connected apps, and sign-ins, from Better
 // Auth's database. No session, access, or refresh token ever leaves here.
-import type { AccountProfile, AccountStore, ConnectionInfo, StoredSession } from "@dipper/core";
+import {
+  accessOf,
+  knownScopes,
+  type AccountProfile,
+  type AccountStore,
+  type ConnectionInfo,
+  type StoredSession,
+} from "@dipper/core";
 import type { AuthContext, BetterAuthOptions } from "better-auth";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
-import { accountId, EVERY_ROW, withOwners } from "./account-owners.ts";
+import { accountId, endedOwner, EVERY_ROW, withOwners } from "./account-owners.ts";
 import { revokeAppConnection } from "./app-grants.ts";
 import { browserNamed } from "./device-name.ts";
 
@@ -28,7 +35,10 @@ function deviceOf({
   userAgent,
   cliScope,
   cliMachine,
-}: Static<typeof SessionRow>): Pick<StoredSession, "kind" | "device" | "write"> {
+}: Pick<Static<typeof SessionRow>, "userAgent" | "cliScope" | "cliMachine">): Pick<
+  StoredSession,
+  "kind" | "device" | "write"
+> {
   if (typeof cliScope !== "string") {
     return { kind: "browser", device: browserNamed(userAgent), write: true };
   }
@@ -222,22 +232,36 @@ export function accountStore<Options extends BetterAuthOptions>(
     connections: async (owner) => listConnections(await auth.$context, isListed, owner),
     disconnect: async (id, owner) => {
       const context = await auth.$context;
-      const row = await ownRow(context, "oauthConsent", id, owner);
-      if (row === null) {
-        return false;
+      const found = await ownRow(context, "oauthConsent", id, owner);
+      if (found === null) {
+        return undefined;
       }
-      await revokeAppConnection(context, Value.Parse(ConsentRow, row));
-      return true;
+      const row = Value.Parse(ConsentRow, found);
+      await revokeAppConnection(context, row);
+      return {
+        grant: "app",
+        id,
+        scopes: knownScopes(row.scopes),
+        ...(await endedOwner(context, row.userId)),
+      };
     },
     sessions: async (owner) => listSessions(await auth.$context, isListed, owner),
     endSession: async (id, owner) => {
       const context = await auth.$context;
       const row = await ownRow(context, "session", id, owner);
       if (row === null) {
-        return false;
+        return undefined;
       }
       await context.internalAdapter.deleteSession(Value.Parse(TokenRow, row).token);
-      return true;
+      const { userId, expiresAt, ...session } = Value.Parse(SessionRow, row);
+      const { kind, write } = deviceOf(session);
+      return {
+        grant: kind,
+        id,
+        ...(kind === "cli" ? { scopes: accessOf(write) } : {}),
+        expires: expiresAt.toISOString(),
+        ...(await endedOwner(context, userId)),
+      };
     },
   };
 }

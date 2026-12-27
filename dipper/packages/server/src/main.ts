@@ -84,12 +84,15 @@ async function openChat(
 }
 
 /** A local server using the person picker needs none of the sign-in providers. */
-async function openSignIn(config: Config, mcp: McpServers) {
+async function openSignIn(config: Config, mcp: McpServers, { audit }: Stores) {
   if (config.auth === undefined) {
     return undefined;
   }
   const { signInFor } = await import("./sign-in.ts");
-  return signInFor(config, config.auth, async (person) => mcp.forgetPerson(person));
+  return signInFor(config, config.auth, {
+    forgetPerson: async (person) => mcp.forgetPerson(person),
+    audit,
+  });
 }
 
 /**
@@ -137,7 +140,7 @@ await runUntilShutdown(async (resources, shutdown) => {
   const stores = { ...(await openStores(config)), homeMirror };
   resources.defer(stores.close);
   const mcp = openMcpServers(config, stores.keychain);
-  const signIn = await openSignIn(config, mcp);
+  const signIn = await openSignIn(config, mcp, stores);
   if (signIn !== undefined) {
     resources.defer(signIn.close);
   }

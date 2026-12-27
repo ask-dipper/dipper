@@ -152,6 +152,8 @@ Everything a person can be signed in with is a command, so the CLI, the app, and
 - **`connected_app.list`** and **`connected_app.revoke`** show and end the apps a person lets act as them, such as Claude, with the app's name and website, what it may do, and when it last renewed its access. Disconnecting ends the app's approval, its refresh tokens, and its live access tokens at once, so it has to ask again. One app is one connection for each person, however many times they added it.
 - **`token.*`** makes, lists, and revokes API tokens.
 
+The [action audit](measurement.md#access-grants) records apps, CLI sign-ins and tokens as they are given and ended, and a browser's sign-in when someone ends it with `session.revoke`. It doesn't record ordinary browser sign-ins or sign-outs.
+
 Each person sees and ends their own, and an admin sees and ends everyone's. These need a sign-in that may write, in the web app or the CLI: an API token, a connected app, the agent, and the person picker are refused, so nothing can mint itself a longer life. A CLI run on the server's own machine with no web server beside it has no sign-ins to read, and says so.
 
 `access.edit` ends the sign-ins, tokens, and connected apps of everyone it adds or takes off, wherever it runs: the app, the chat, the CLI, or an MCP connection. Where it can't reach them, its result says so. They are refused anyway from the next request, since each one checks `access.yaml`, but listing the same email again before they end would bring them back.

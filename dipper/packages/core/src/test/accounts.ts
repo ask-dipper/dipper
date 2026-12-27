@@ -1,5 +1,6 @@
 // Accounts in memory, for tests of the commands that read and end sign-ins and connected apps.
 import type { AccountStore, ConnectionInfo, StoredSession } from "../access/accounts.ts";
+import { knownScopes } from "../access/grants.ts";
 
 export const SAMS_BROWSER: StoredSession = {
   id: "s1",
@@ -37,10 +38,6 @@ export function memoryAccounts(): AccountStore {
   let connections = [SAMS_CLAUDE, { ...SAMS_CLAUDE, id: "c2", owner: "maya@acme.com" }];
   const owned = <T extends Owned>(rows: T[], owner?: string): T[] =>
     rows.filter((row) => owner === undefined || row.owner === owner);
-  const without = <T extends Owned>(rows: T[], id: string, owner?: string): T[] => {
-    const ended = owned(rows, owner).find((row) => row.id === id);
-    return rows.filter((row) => row !== ended);
-  };
   return {
     profile: async (email) => {
       const name = names.get(email);
@@ -55,15 +52,19 @@ export function memoryAccounts(): AccountStore {
     },
     connections: async (owner) => Promise.resolve(owned(connections, owner)),
     disconnect: async (id, owner) => {
-      const before = connections.length;
-      connections = without(connections, id, owner);
-      return Promise.resolve(connections.length < before);
+      const ended = owned(connections, owner).find((row) => row.id === id);
+      connections = connections.filter((row) => row !== ended);
+      return Promise.resolve(
+        ended && { grant: "app", id, scopes: knownScopes(ended.scopes), person: ended.owner },
+      );
     },
     sessions: async (owner) => Promise.resolve(owned(sessions, owner)),
     endSession: async (id, owner) => {
-      const before = sessions.length;
-      sessions = without(sessions, id, owner);
-      return Promise.resolve(sessions.length < before);
+      const ended = owned(sessions, owner).find((row) => row.id === id);
+      sessions = sessions.filter((row) => row !== ended);
+      return Promise.resolve(
+        ended && { grant: ended.kind, id, expires: ended.expiresAt, person: ended.owner },
+      );
     },
   };
 }

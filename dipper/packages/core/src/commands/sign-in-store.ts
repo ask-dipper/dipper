@@ -2,6 +2,8 @@
 // connected apps, and sign-ins (concept/access.md#sign-ins-and-connected-apps).
 import Type from "typebox";
 import { RevokedAccess, type AccountStore } from "../access/accounts.ts";
+import type { GrantDetails } from "../access/grants.ts";
+import { personKey, personOf } from "../access/person.ts";
 import { defineCommand, type Command, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { needsWebServer } from "../kept.ts";
@@ -45,6 +47,13 @@ export function ownerOf({ person }: Context, everyone: boolean, what: string): s
 export const revocableBy = ({ person }: Context): string | undefined =>
   person.admin ? undefined : person.email;
 
+/** Tells the audit what ended, and whose it was when that isn't the caller. */
+export function auditEnded(context: Context, { person, ...ended }: GrantDetails): void {
+  const owner = person === undefined ? undefined : personKey(person);
+  const others = owner !== undefined && owner !== personOf(context);
+  context.auditDetails?.(others ? { ...ended, person: owner } : ended);
+}
+
 /** A list's input: the person's own, or everyone's for an admin. */
 export const OWN_OR_EVERYONE = Type.Object(
   { everyone: Type.Optional(Type.Boolean({ description: "Lists every person's. Admins only." })) },
@@ -64,8 +73,12 @@ export function endingCommand({
   /** What several are called, such as "connected apps", and what one is. */
   readonly what: string;
   readonly one: string;
-  /** Ends it, or answers false when the owner has none with this ID. */
-  readonly end: (accounts: AccountStore, id: string, owner?: string) => Promise<boolean>;
+  /** Ends it, or answers undefined when the owner has none with this ID. */
+  readonly end: (
+    accounts: AccountStore,
+    id: string,
+    owner?: string,
+  ) => Promise<GrantDetails | undefined>;
 }): Command {
   return defineCommand({
     name: `${group}.revoke`,
@@ -82,9 +95,12 @@ export function endingCommand({
     agent: false,
     run: async ({ id }, context) => {
       const accounts = credentialStore(context, context.accounts, what);
-      if (!(await end(accounts, id, revocableBy(context)))) {
-        throw new CommandError("not_found", `You have no ${one} with the ID ${id}.`);
+      const ended = await end(accounts, id, revocableBy(context));
+      if (ended === undefined) {
+        // Never repeat the ID: someone may have pasted the credential itself.
+        throw new CommandError("not_found", `You have no ${one} with that ID.`);
       }
+      auditEnded(context, ended);
       return { result: { id } };
     },
   });

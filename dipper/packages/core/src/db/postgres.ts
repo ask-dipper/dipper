@@ -1,5 +1,5 @@
 // Opens a Postgres pool and gives database adapters queries and transactions.
-import { Pool, type PoolClient } from "pg";
+import { Pool, type PoolClient, type QueryResult } from "pg";
 import type { Queries, Sql } from "./sql.ts";
 
 /** How long a process waits for Postgres before it gives up on a connection. */
@@ -27,15 +27,85 @@ export function postgres(
   pool.on("error", report);
   return {
     query: async (text, values = [], { timeoutMs } = {}) =>
-      pool.query({
-        text,
-        values: [...values],
-        // Then the pool closes the connection too, whether or not Postgres ever answers.
-        ...(timeoutMs === undefined ? {} : { query_timeout: timeoutMs }),
-      }),
-    transaction: async (work) => inTransaction(await pool.connect(), work, report),
+      timeoutMs === undefined
+        ? pool.query({ text, values: [...values] })
+        : timed(pool, { text, values: [...values] }, timeoutMs),
+    transaction: async (work) => inTransaction(await checkOut(pool), work, report),
     close: async () => pool.end(),
   };
+}
+
+// The query under way rejects with the same error, and a query after it is refused.
+const heardByQuery = (): void => undefined;
+
+/**
+ * A connection of the caller's own, to give back with giveBack. The pool stops listening for its
+ * errors meanwhile, and with no listener a dropped connection would stop the process.
+ */
+async function checkOut(pool: Pool): Promise<PoolClient> {
+  const client = await pool.connect();
+  client.on("error", heardByQuery);
+  return client;
+}
+
+/** Gives the connection back, or closes it when something broke. */
+function giveBack(client: PoolClient, broken?: Error): void {
+  client.release(broken);
+  // The pool listens again by now. A closed one can still report how it ended.
+  if (broken === undefined) {
+    client.off("error", heardByQuery);
+  }
+}
+
+const asError = (error: unknown): Error =>
+  error instanceof Error ? error : new Error(String(error));
+
+const noneFree = (): Error => new Error("No connection was free in time");
+
+/** A free connection. One that comes too late goes straight back. */
+async function freeWithin(pool: Pool, timeoutMs: number): Promise<PoolClient> {
+  const connecting = checkOut(pool);
+  const late = Promise.withResolvers<never>();
+  const timer = setTimeout(() => {
+    late.reject(noneFree());
+    connecting.then(
+      (client) => {
+        giveBack(client);
+      },
+      () => undefined,
+    );
+  }, timeoutMs);
+  try {
+    return await Promise.race([connecting, late.promise]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Asks in the time left once a connection is free, so a caller that gave up sends nothing. */
+async function timed(
+  pool: Pool,
+  query: { readonly text: string; readonly values: unknown[] },
+  timeoutMs: number,
+): Promise<QueryResult> {
+  const end = performance.now() + timeoutMs;
+  const client = await freeWithin(pool, timeoutMs);
+  const left = Math.ceil(end - performance.now());
+  if (left <= 0) {
+    giveBack(client);
+    throw noneFree();
+  }
+  const limited = { ...query, query_timeout: left };
+  let broken: Error | undefined;
+  try {
+    return await client.query(limited);
+  } catch (error) {
+    // This closes the connection, whether or not Postgres ever answers.
+    broken = asError(error);
+    throw error;
+  } finally {
+    giveBack(client, broken);
+  }
 }
 
 /**
@@ -60,10 +130,10 @@ async function inTransaction<T>(
       await client.query("ROLLBACK");
     } catch (rollback) {
       report(rollback);
-      broken = rollback instanceof Error ? rollback : new Error(String(rollback));
+      broken = asError(rollback);
     }
     throw error;
   } finally {
-    client.release(broken);
+    giveBack(client, broken);
   }
 }

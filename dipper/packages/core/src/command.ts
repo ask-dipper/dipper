@@ -8,7 +8,7 @@ import {
   type CommandSpec,
 } from "./calls/command.ts";
 import type { SendMail } from "./email.ts";
-import type { AuditMetadata } from "./usage/audit.ts";
+import type { AuditLoss, AuditMetadata } from "./usage/audit.ts";
 import type { Caps } from "./usage/caps.ts";
 import type { ActivityOrigin, ActivityTarget, PendingOrigin } from "./usage/activity.ts";
 import type { ChartResult } from "./apps/answer.ts";
@@ -65,6 +65,15 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
   readonly beforeEffect?: ((metadata?: AuditMetadata) => Promise<void>) | undefined;
   /** The audit log's name for this call, which the registry reserves before the effect. */
   readonly auditOperation?: (() => string | undefined) | undefined;
+  /** Tells the audit what the command learned by running, such as a new token's ID. */
+  readonly auditDetails?: ((metadata: AuditMetadata) => void) | undefined;
+  /**
+   * access.edit says whether its change only takes access away, under its lock and before writing.
+   * Throws when it doesn't and the audit couldn't reserve it.
+   */
+  readonly confirmRemoval?: ((narrows: boolean) => void) | undefined;
+  /** Told that taking access away went ahead although its audit record couldn't be written. */
+  readonly reportAuditLoss?: ((loss: AuditLoss) => void) | undefined;
   /** A single logical effect across retries. Nested calls must not inherit this key. */
   readonly operationId?: string | undefined;
   /**
