@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogTitle,
@@ -51,12 +52,13 @@ export function TablePicture({ src, large, name }: TablePictureProps): ReactNode
 
 /**
  * The large picture over the small one, which gives the popup the picture's shape before the large
- * one loads, and stays if it never does.
+ * one loads, and stays if it never does. A click on it, or on the space beside a tall one, closes the
+ * popup, since that space looks like it's outside. The keyboard has Escape and the Close button.
  */
 function LargePicture({ src, large, name }: TablePictureProps): ReactNode {
   const [loaded, setLoaded] = useState(false);
   return (
-    <div className="relative">
+    <DialogClose tabIndex={-1} className="relative block w-full cursor-zoom-out">
       <img
         src={src}
         alt=""
@@ -72,6 +74,6 @@ function LargePicture({ src, large, name }: TablePictureProps): ReactNode {
           setLoaded(true);
         }}
       />
-    </div>
+    </DialogClose>
   );
 }

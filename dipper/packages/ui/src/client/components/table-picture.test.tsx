@@ -50,3 +50,9 @@ it("never loads a larger picture from an address that isn't https", () => {
     SMALL,
   );
 });
+
+it("closes the popup with a click on the picture or beside it", () => {
+  openPicture({ show: "image" }, LARGE);
+  fireEvent.click(screen.getByRole("img", { name: "Heritage quilt" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
