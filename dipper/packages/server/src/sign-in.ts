@@ -325,7 +325,7 @@ function authSettings(options: SignInOptions, grants: GrantAudit) {
       google === undefined ? {} : { google: { ...google, prompt: "select_account" } },
     plugins: [
       ...oauthPlugins({ baseUrl, fetchClientFile }),
-      consentAudit(grants),
+      consentAudit(grants, isListed),
       ...(sendLink === undefined
         ? []
         : [magicLink({ sendMagicLink: sendToListed(sendLink, isListed) })]),

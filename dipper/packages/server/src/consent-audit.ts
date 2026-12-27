@@ -10,18 +10,31 @@ import { Value } from "typebox/value";
 import { consentOf } from "./app-grants.ts";
 import type { GrantAudit } from "./grant-audit.ts";
 
+type IsListed = (email: string) => Promise<boolean>;
+
 const Answer = Type.Object({
   accept: Type.Boolean(),
   oauth_query: Type.String({ minLength: 1 }),
   scope: Type.Optional(Type.String()),
 });
 
-const recordAnswer = (audit: GrantAudit) =>
+/** Someone access.yaml no longer lists can't allow an app with a browser that is still open. */
+async function checkListed(email: string, isListed: IsListed): Promise<void> {
+  if (!(await isListed(email))) {
+    throw new APIError("FORBIDDEN", {
+      error: "access_denied",
+      message: "This email can't sign in to this Dipper.",
+    });
+  }
+}
+
+const recordAnswer = (audit: GrantAudit, isListed: IsListed) =>
   createAuthMiddleware(async (ctx) => {
     const session = await getSessionFromCtx(ctx);
     if (session === null) {
       throw new APIError("UNAUTHORIZED", { error: "unauthorized", message: "Sign in first." });
     }
+    await checkListed(session.user.email, isListed);
     const body: unknown = ctx.body;
     const request = (await getOAuthProviderState())?.query;
     // The signature is unique to one request, and is kept only inside the operation's hash.
@@ -73,12 +86,12 @@ const settleAnswer = (audit: GrantAudit) =>
   });
 
 /** List it after the OAuth provider, whose hook checks the request first. */
-export function consentAudit(audit: GrantAudit): BetterAuthPlugin {
+export function consentAudit(audit: GrantAudit, isListed: IsListed): BetterAuthPlugin {
   const answers = ({ path }: { path?: string | undefined }) => path === "/oauth2/consent";
   return {
     id: "dipper-consent-audit",
     hooks: {
-      before: [{ matcher: answers, handler: recordAnswer(audit) }],
+      before: [{ matcher: answers, handler: recordAnswer(audit, isListed) }],
       after: [{ matcher: answers, handler: settleAnswer(audit) }],
     },
   };

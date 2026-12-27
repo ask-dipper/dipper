@@ -1,5 +1,5 @@
 // Opens a Postgres pool and gives database adapters queries and transactions.
-import { Pool, type PoolClient } from "pg";
+import { Pool, type PoolClient, type QueryResult } from "pg";
 import type { Queries, Sql } from "./sql.ts";
 
 /** How long a process waits for Postgres before it gives up on a connection. */
@@ -27,15 +27,52 @@ export function postgres(
   pool.on("error", report);
   return {
     query: async (text, values = [], { timeoutMs } = {}) =>
-      pool.query({
-        text,
-        values: [...values],
-        // Then the pool closes the connection too, whether or not Postgres ever answers.
-        ...(timeoutMs === undefined ? {} : { query_timeout: timeoutMs }),
-      }),
+      timeoutMs === undefined
+        ? pool.query({ text, values: [...values] })
+        : timed(pool, { text, values: [...values] }, timeoutMs),
     transaction: async (work) => inTransaction(await pool.connect(), work, report),
     close: async () => pool.end(),
   };
+}
+
+/** A free connection. One that comes too late goes straight back. */
+async function freeWithin(pool: Pool, timeoutMs: number): Promise<PoolClient> {
+  const connecting = pool.connect();
+  const late = Promise.withResolvers<never>();
+  const timer = setTimeout(() => {
+    late.reject(new Error("No connection was free in time"));
+    connecting.then(
+      (client) => {
+        client.release();
+      },
+      () => undefined,
+    );
+  }, timeoutMs);
+  try {
+    return await Promise.race([connecting, late.promise]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Asks in the time left once a connection is free, so a caller that gave up sends nothing. */
+async function timed(
+  pool: Pool,
+  query: { readonly text: string; readonly values: unknown[] },
+  timeoutMs: number,
+): Promise<QueryResult> {
+  const end = performance.now() + timeoutMs;
+  const client = await freeWithin(pool, timeoutMs);
+  const limited = { ...query, query_timeout: Math.max(1, Math.ceil(end - performance.now())) };
+  try {
+    const result = await client.query(limited);
+    client.release();
+    return result;
+  } catch (error) {
+    // This closes the connection, whether or not Postgres ever answers.
+    client.release(true);
+    throw error;
+  }
 }
 
 /**

@@ -5,6 +5,8 @@ import {
   attempt,
   authorize,
   authorizeRemoval,
+  extendWait,
+  removalWait,
   type AuditMetadata,
   type Authorized,
   type FinishAudit,
@@ -138,14 +140,16 @@ async function reserveEdit(
   let authorized: Authorized | undefined;
   let refused: CommandError | undefined;
   let removes = false;
+  const mayRemove = mayOnlyRemove(input);
+  const wait = mayRemove ? removalWait() : undefined;
   try {
-    authorized = await authorize(command, context, details);
+    authorized = await authorize(command, context, details, wait);
   } catch (error) {
     if (!(error instanceof CommandError) || error.code === "conflict") {
       throw error;
     }
     refused = new CommandError(error.code, `${error.message} ${REMOVE_ALONE}`);
-    if (!mayOnlyRemove(input)) {
+    if (!mayRemove) {
       throw refused;
     }
   }
@@ -153,6 +157,9 @@ async function reserveEdit(
     operation: authorized?.operation,
     confirmRemoval: (narrows) => {
       removes = narrows;
+      if (!narrows && wait !== undefined) {
+        extendWait(wait);
+      }
       if (refused !== undefined) {
         if (!narrows) {
           throw refused;

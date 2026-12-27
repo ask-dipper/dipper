@@ -95,7 +95,22 @@ it("follows a group rename across Git and Postgres, then hides both history and 
       ],
     },
   });
-  expect(JSON.stringify(audit)).not.toContain(person);
+  // The details hold what each edit changed. Nothing else names whoever it changed, or what they read.
+  const actions = (await stores.audit?.list({})) ?? [];
+  const details: unknown[] = actions.map(({ metadata }) => metadata);
+  const removal = { op: "group.remove_people", group: "money", people: [person] };
+  expect(details).toContainEqual({ grant: "account", changes: [rename] });
+  expect(details).toContainEqual({ grant: "account", changes: [removal] });
+  expect(details.filter((each) => each !== undefined)).toHaveLength(2);
+  expect(audit).toMatchObject({ result: { actions } });
+  expect(JSON.stringify(actions.map(({ metadata: _, ...rest }) => rest))).not.toContain(person);
+  for (const read of ["app.get", "app.recent", "app.history", open.subject.id]) {
+    expect(JSON.stringify(audit)).not.toContain(read);
+  }
+  expect(await runCommand("usage.audit", {}, await as(person))).toMatchObject({
+    ok: false,
+    error: { code: "forbidden" },
+  });
 });
 
 it("never resolves a recorded metric by a stale Home name after the Postgres rewrite rolls back", async () => {

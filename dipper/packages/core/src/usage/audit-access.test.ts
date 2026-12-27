@@ -1,15 +1,24 @@
 // The audit of commands that give or take away access: what it keeps, and what an outage stops.
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { describe, expect, it } from "bun:test";
+import { changePerson } from "../access/edit.ts";
 import { narrows } from "../access/narrows.ts";
 import { findPerson, parseAccess } from "../access/access.ts";
 import type { Context } from "../command.ts";
+import { groupMoves } from "../commands/access-group-moves.ts";
+import { groupOps } from "../commands/access-groups.ts";
+import { personOps } from "../commands/access-people.ts";
+import { scopeMoves } from "../commands/access-scope-moves.ts";
+import { scopeOps } from "../commands/access-scopes.ts";
 import { runCommand } from "../registry.ts";
+import { withWriteLock } from "../repo/lock.ts";
 import { clientRepo } from "../test/client-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { memoryAccounts } from "../test/accounts.ts";
 import { memoryStore } from "../test/tokens.ts";
+import { accessDetails } from "./audit-access.ts";
 import { memoryAudit, type AuditLoss, type AuditStore } from "./audit.ts";
 import { readAction } from "./audit-sql.ts";
 
@@ -35,7 +44,7 @@ async function workspace(person = ADMIN) {
   const text = async () => readFile(join(dir, "access.yaml"), "utf8");
   const edit = async (audit: AuditStore, ...ops: object[]) =>
     runCommand("access.edit", { ops }, { ...context, audit });
-  return { losses, context, text, edit };
+  return { dir, losses, context, text, edit };
 }
 
 describe("API tokens", () => {
@@ -171,15 +180,33 @@ describe("access.edit", () => {
   });
 
   it("judges a role by what the person holds when it is saved, not when it was asked", async () => {
-    const { edit, text } = await workspace();
-    const toEditor = { op: "person.change", email: "omar@acme.com", role: "editor" };
-    expect(findPerson(await text(), "omar@acme.com").role).toBe("developer");
-    expect(await edit(noStart(), toEditor)).toMatchObject({ ok: true });
-    expect(await edit(memoryAudit(), { ...toEditor, role: "viewer" })).toMatchObject({ ok: true });
-    const before = await text();
-    // The same request would now raise the role.
-    expect(await edit(noStart(), toEditor)).toMatchObject({ ok: false });
-    expect(await text()).toBe(before);
+    const { edit, text, dir } = await workspace();
+    const omar = "omar@acme.com";
+    const toEditor = { op: "person.change", email: omar, role: "editor" };
+    expect(findPerson(await text(), omar).role).toBe("developer");
+    // Asked while omar is a developer, so it would lower his role. Someone else holds the file, and
+    // makes him a viewer before it gets its turn, so it would raise it.
+    const asked = Promise.withResolvers<null>();
+    const audit: AuditStore = {
+      ...memoryAudit(),
+      authorize: async () => {
+        asked.resolve(null);
+        return reject();
+      },
+    };
+    const { late, viewer } = await withWriteLock(dir, async () => {
+      const waiting = edit(audit, toEditor);
+      await asked.promise;
+      await delay(100);
+      const lowered = changePerson(await text(), omar, { role: "viewer" });
+      await writeFile(join(dir, "access.yaml"), lowered);
+      return { late: waiting, viewer: lowered };
+    }).then(async ({ late: waiting, viewer: lowered }) => ({
+      late: await waiting,
+      viewer: lowered,
+    }));
+    expect(late).toMatchObject({ ok: false, error: { code: "upstream" } });
+    expect(await text()).toBe(viewer);
   });
 
   it("refuses a removal with any other field", async () => {
@@ -225,4 +252,152 @@ it("reads details that Postgres holds as a string as damage, never as details", 
   };
   expect(readAction({ ...row, metadata })).toMatchObject({ metadata });
   expect(readAction({ ...row, metadata: JSON.stringify(metadata) }).metadata).toBe("unreadable");
+});
+
+describe("an audit that doesn't answer", () => {
+  const never = async <T>(): Promise<T> => Promise.withResolvers<T>().promise;
+
+  /** Runs one command on a token of Sam's, and says how long it took and what the audit was asked. */
+  async function timedRun(command: "token.create" | "token.revoke", ways: Partial<AuditStore>) {
+    const { context, losses } = await workspace(SAM);
+    const tokens = memoryStore();
+    const { id } = await tokens.create(SAM, "Script", 7);
+    const limits: number[] = [];
+    const finished: string[] = [];
+    const kept = memoryAudit();
+    const audit: AuditStore = {
+      ...kept,
+      authorize: async (action, limit) => {
+        limits.push(limit?.timeoutMs ?? Infinity);
+        return (ways.authorize ?? kept.authorize)(action, limit);
+      },
+      finish: async (...asked) => {
+        limits.push(asked[4]?.timeoutMs ?? Infinity);
+        finished.push(asked[0]);
+        return (ways.finish ?? kept.finish)(...asked);
+      },
+    };
+    const input = command === "token.create" ? { name: "New", days: 7 } : { id };
+    const started = performance.now();
+    const answer = await runCommand(command, input, { ...context, audit, tokens });
+    const ms = performance.now() - started;
+    return { answer, ms, losses, limits, finished, left: (await tokens.list()).length };
+  }
+
+  it("holds a removal up for 2 seconds in all, then it goes ahead and is reported", async () => {
+    const slow = async () => delay(1200, true);
+    const [start, outcome, both] = await Promise.all([
+      timedRun("token.revoke", { authorize: never }),
+      timedRun("token.revoke", { finish: never }),
+      timedRun("token.revoke", { authorize: slow, finish: never }),
+    ]);
+    for (const { answer, ms, left } of [start, outcome, both]) {
+      expect(answer).toMatchObject({ ok: true });
+      expect(left).toBe(0);
+      expect(ms).toBeGreaterThan(1900);
+      expect(ms).toBeLessThan(3000);
+    }
+    expect(start.losses).toEqual([{ command: "token.revoke", stage: "start" }]);
+    expect(start.finished).toEqual([]);
+    expect(outcome.losses).toEqual([{ command: "token.revoke", stage: "outcome" }]);
+    expect(both.losses).toEqual(outcome.losses);
+    // The store is told how long is left, so it can stop too.
+    expect(both.limits[0]).toBe(2000);
+    expect(both.limits[1]).toBeLessThan(900);
+  }, 10_000);
+
+  it("never finishes a record that was reserved too late", async () => {
+    const revoked = await timedRun("token.revoke", { authorize: async () => delay(2300, true) });
+    await delay(600);
+    expect(revoked.answer).toMatchObject({ ok: true });
+    expect(revoked.finished).toEqual([]);
+  }, 10_000);
+
+  it("gives nothing without a record, and is unsure without an outcome", async () => {
+    const [start, outcome] = await Promise.all([
+      timedRun("token.create", { authorize: never }),
+      timedRun("token.create", { finish: never }),
+    ]);
+    expect(start.answer).toMatchObject({ ok: false, error: { code: "upstream" } });
+    expect(start.left).toBe(1);
+    expect(start.finished).toEqual([]);
+    expect(outcome.answer).toMatchObject({ ok: false, error: { code: "unsure" } });
+    expect(outcome.finished).toHaveLength(1);
+    expect(JSON.stringify(outcome.answer)).not.toContain("token:");
+  }, 15_000);
+
+  it("takes none of the removal's own time from the wait", async () => {
+    const { context, losses } = await workspace(SAM);
+    const tokens = memoryStore();
+    const { id } = await tokens.create(SAM, "Script", 7);
+    const slow: Context["tokens"] = {
+      ...tokens,
+      revoke: async (...asked) => {
+        await delay(2100);
+        return tokens.revoke(...asked);
+      },
+    };
+    const audit = memoryAudit();
+    await runCommand("token.revoke", { id }, { ...context, audit, tokens: slow });
+    expect(await audit.list({})).toMatchObject([{ outcome: "succeeded" }]);
+    expect(losses).toEqual([]);
+  }, 10_000);
+});
+
+describe("the details of an access.edit", () => {
+  const known: Record<string, object> = {
+    "person.add": { email: SAM, role: "viewer", groups: ["brand"], scopes: ["pii"] },
+    "person.change": { email: SAM, admin: false },
+    "person.remove": { email: SAM },
+    "group.create": { group: "brand", people: [SAM] },
+    "group.describe": { group: "brand" },
+    "group.add_people": { group: "brand", people: [SAM] },
+    "group.remove_people": { group: "brand", people: [SAM] },
+    "group.rename": { group: "brand", to: "ads" },
+    "group.remove": { group: "brand" },
+    "scope.create": { scope: "pii", people: [SAM], groups: ["brand"] },
+    "scope.describe": { scope: "pii" },
+    "scope.give": { scope: "pii", people: [SAM] },
+    "scope.take": { scope: "pii", groups: ["brand"] },
+    "scope.rename": { scope: "pii", to: "contact" },
+    "scope.remove": { scope: "pii" },
+  };
+
+  it("cover every op, and leave out its description", () => {
+    const ops = [...personOps, ...groupOps, ...groupMoves, ...scopeOps, ...scopeMoves];
+    expect(Object.keys(known).toSorted()).toEqual(ops.map(({ name }) => name).toSorted());
+    for (const [op, fields] of Object.entries(known)) {
+      const asked = { op, ...fields, description: "private words" };
+      const details: unknown = accessDetails("access.edit", { ops: [asked] });
+      expect(details).toEqual({ grant: "account", changes: [{ op, ...fields }] });
+    }
+  });
+
+  it("read as damage with an unknown op, no target or no change, beside rows that are fine", () => {
+    const base = { command: "access.edit", person: ADMIN, surface: "web", finished: null } as const;
+    const read = (changes: object[]) =>
+      readAction({
+        ...base,
+        operation: "a",
+        at: "2026-11-18T14:00:00.000Z",
+        outcome: "succeeded",
+        metadata: { grant: "account", changes },
+      }).metadata;
+    const fine = { op: "person.remove", email: SAM };
+    expect(read([fine])).toMatchObject({ changes: [fine] });
+    const broken = Object.entries(known).map(([op, fields]) => {
+      const [, ...others] = Object.entries(fields);
+      return { op, ...Object.fromEntries(others) };
+    });
+    for (const bad of [
+      { op: "person.future", email: SAM },
+      { ...fine, email: "" },
+      { op: "person.change", email: SAM },
+      { op: "scope.give", scope: "pii" },
+      ...broken,
+    ]) {
+      expect(read([fine, bad])).toBe("unreadable");
+    }
+    expect(read([])).toBe("unreadable");
+  });
 });

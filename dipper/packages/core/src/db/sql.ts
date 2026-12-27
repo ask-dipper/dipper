@@ -14,7 +14,7 @@ export interface Queries {
 /** The calls the stores make of a database. */
 export interface Sql extends Queries {
   /**
-   * `timeoutMs` is how long to wait for the answer. Unset, it is as long as that takes, as the
+   * `timeoutMs` is how long to wait for the answer, a free connection included. Unset, it is as long as that takes, as the
    * nightly rollup needs.
    */
   readonly query: (

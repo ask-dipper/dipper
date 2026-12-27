@@ -49,6 +49,17 @@ it("gives up on a query with a time limit, and can still close", async () => {
   await sql.close();
 });
 
+it("counts the wait for a free connection, and sends nothing after it", async () => {
+  const sql = postgres(await silentPostgres(), () => undefined, 1);
+  const holding = rejectionOf(sql.query("SELECT 1", [], { timeoutMs: 400 }));
+  const asked = performance.now();
+  const error = await rejectionOf(sql.query("SELECT 2", [], { timeoutMs: 50 }));
+  expect(error.message).toBe("No connection was free in time");
+  expect(performance.now() - asked).toBeLessThan(300);
+  await holding;
+  await sql.close();
+});
+
 it("gives a write of usage events a time limit, since the next one and a stop wait for it", async () => {
   const limits: (number | undefined)[] = [];
   const usage = sqlUsage({

@@ -46,14 +46,12 @@ function changeOf(op: unknown): AccountChange[] {
   if (!Value.Check(AccountChange, known)) {
     return [];
   }
-  const { email, people, ...rest } = known;
-  return [
-    {
-      ...rest,
-      ...(email === undefined ? {} : { email: personKey(email) }),
-      ...(people === undefined ? {} : { people: people.map(personKey) }),
-    },
-  ];
+  const keyed: unknown = {
+    ...known,
+    ...("email" in known ? { email: personKey(known.email) } : {}),
+    ...("people" in known ? { people: known.people.map(personKey) } : {}),
+  };
+  return Value.Check(AccountChange, keyed) ? [keyed] : [];
 }
 
 /** What to keep of the call as it is reserved. Its input has passed the command's schema. */
@@ -61,7 +59,10 @@ export function accessDetails(command: string, input: unknown): AuditMetadata | 
   if (command === "token.create") {
     return { grant: "token", scopes: knownScopes(["read"]) };
   }
-  return command === "access.edit" && Value.Check(Ops, input)
-    ? { grant: "account", changes: input.ops.flatMap(changeOf) }
-    : undefined;
+  if (command !== "access.edit" || !Value.Check(Ops, input)) {
+    return undefined;
+  }
+  const changes = input.ops.flatMap(changeOf);
+  // Some of the changes would read as all of them.
+  return changes.length === input.ops.length ? { grant: "account", changes } : undefined;
 }

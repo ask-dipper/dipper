@@ -1,7 +1,7 @@
 // The same schema on both durable backends. ISO instants sort identically, with operation
 // breaking ties so paging never drops a second command that began in the same millisecond.
 import { Value } from "typebox/value";
-import { instant, type Queries } from "../db/sql.ts";
+import { instant, type Sql } from "../db/sql.ts";
 import { type AuditAction, AuditBase, AuditMetadata, PAGE_SIZE, type AuditStore } from "./audit.ts";
 
 export const AUDIT_TABLES: string[] = [
@@ -60,14 +60,15 @@ export function readAction(
   return { ...action, metadata: Value.Check(AuditMetadata, details) ? details : "unreadable" };
 }
 
-export function sqlAudit(sql: Queries): AuditStore {
+export function sqlAudit(sql: Pick<Sql, "query">): AuditStore {
   return {
     includesWorkDecisions: true,
-    authorize: async ({ operation, command, person, surface, at, metadata }) =>
-      (await sql.query(INSERT_ACTION, [operation, command, person, surface, at, metadata ?? null]))
-        .rows.length === 1,
-    finish: async (operation, outcome, finished, metadata) => {
-      await sql.query(FINISH_ACTION, [outcome, finished, metadata ?? null, operation]);
+    authorize: async ({ operation, command, person, surface, at, metadata }, limit) => {
+      const values = [operation, command, person, surface, at, metadata ?? null];
+      return (await sql.query(INSERT_ACTION, values, limit)).rows.length === 1;
+    },
+    finish: async (operation, outcome, finished, metadata, limit) => {
+      await sql.query(FINISH_ACTION, [outcome, finished, metadata ?? null, operation], limit);
     },
     list: async ({ before }) =>
       (

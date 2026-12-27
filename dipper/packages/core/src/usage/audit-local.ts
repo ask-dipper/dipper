@@ -3,7 +3,7 @@
 import { join, relative, sep } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { preparePrivateSqlite } from "../private-files.ts";
-import type { AuditMetadata, AuditStore } from "./audit.ts";
+import type { AuditLimit, AuditMetadata, AuditStore } from "./audit.ts";
 import {
   ACTION_COLUMNS,
   AUDIT_TABLES,
@@ -14,25 +14,39 @@ import {
   readAction,
 } from "./audit-sql.ts";
 
-async function connected<T>(path: string, work: (db: DatabaseSync) => T): Promise<T> {
+/** One transaction. `timeoutMs` covers all of it, though SQLite waits for each lock on its own. */
+async function connected<T>(
+  path: string,
+  work: (db: DatabaseSync) => T,
+  { timeoutMs }: AuditLimit = { timeoutMs: 5000 },
+): Promise<T> {
   const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
+  const end = performance.now() + timeoutMs;
   preparePrivateSqlite(path);
-  const db = new DatabaseSync(path, { timeout: 5000 });
+  const db = new DatabaseSync(path, { timeout: timeoutMs });
+  /** Runs one step that may wait for a lock, for no longer than is left. */
+  const step = (sql: string) => {
+    const left = Math.max(0, Math.floor(end - performance.now()));
+    db.exec(`PRAGMA busy_timeout=${String(left)}`);
+    db.exec(sql);
+  };
   try {
-    db.exec("PRAGMA synchronous=FULL");
+    step("PRAGMA synchronous=FULL");
+    // Serialize the check and upgrade across processes opening an older workspace.
+    step("BEGIN IMMEDIATE");
     for (const statement of AUDIT_TABLES) {
       db.exec(statement);
     }
-    // Serialize the check and upgrade across processes opening an older workspace.
-    db.exec("BEGIN IMMEDIATE");
     if (
       db.prepare("SELECT 1 FROM pragma_table_info('audit_action') WHERE name='metadata'").get() ===
       undefined
     ) {
       db.exec("ALTER TABLE audit_action ADD COLUMN metadata TEXT");
     }
-    db.exec("COMMIT");
-    return await Promise.resolve(work(db));
+    const result = work(db);
+    // Closing before this takes the whole transaction back.
+    step("COMMIT");
+    return await Promise.resolve(result);
   } finally {
     db.close();
   }
@@ -53,15 +67,25 @@ export function standaloneAudit(repoDir: string, dataDir: string): AuditStore | 
 export function localAudit(dataDir: string): AuditStore {
   const path = join(dataDir, "audit", "actions.sqlite");
   return {
-    authorize: async ({ operation, command, person, surface, at, metadata }) =>
-      connected(path, (db) => {
-        const insert = db.prepare(positional(INSERT_ACTION));
-        return insert.get(operation, command, person, surface, at, asText(metadata)) !== undefined;
-      }),
-    finish: async (operation, outcome, finished, metadata) =>
-      connected(path, (db) => {
-        db.prepare(positional(FINISH_ACTION)).run(outcome, finished, asText(metadata), operation);
-      }),
+    authorize: async ({ operation, command, person, surface, at, metadata }, limit) =>
+      connected(
+        path,
+        (db) => {
+          const insert = db.prepare(positional(INSERT_ACTION));
+          return (
+            insert.get(operation, command, person, surface, at, asText(metadata)) !== undefined
+          );
+        },
+        limit,
+      ),
+    finish: async (operation, outcome, finished, metadata, limit) =>
+      connected(
+        path,
+        (db) => {
+          db.prepare(positional(FINISH_ACTION)).run(outcome, finished, asText(metadata), operation);
+        },
+        limit,
+      ),
     list: async ({ before }) =>
       connected(path, (db) =>
         db

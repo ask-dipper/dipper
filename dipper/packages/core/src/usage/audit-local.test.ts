@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { localAudit } from "./audit-local.ts";
 import { AUDIT_TABLES, readAction } from "./audit-sql.ts";
 
@@ -80,4 +81,27 @@ it("keeps a page and its cursor readable across invalid JSON and future metadata
     { operation: "00" },
   ]);
   expect(() => readAction({ ...last, outcome: "invalid", metadata: "broken" })).toThrow();
+});
+
+it.each([
+  ["a writer", "BEGIN IMMEDIATE"],
+  ["a reader", "BEGIN; SELECT * FROM audit_action"],
+])("gives up in time on a file that %s holds, and writes nothing late", async (_who, hold) => {
+  const { db, audit } = await workspace();
+  await audit.authorize({ ...base, operation: "a" });
+  db.exec(hold);
+  if (hold.includes("SELECT")) {
+    // exec finishes the read, so keep one open.
+    db.prepare("SELECT * FROM audit_action").get();
+  }
+  const asked = performance.now();
+  expect(
+    (await rejectionOf(audit.authorize({ ...base, operation: "b" }, { timeoutMs: 300 }))).message,
+  ).toContain("locked");
+  expect(
+    (await rejectionOf(audit.finish("a", "succeeded", at, undefined, { timeoutMs: 300 }))).message,
+  ).toContain("locked");
+  expect(performance.now() - asked).toBeLessThan(1500);
+  db.exec("ROLLBACK");
+  expect(await audit.list({})).toMatchObject([{ operation: "a", outcome: "authorized" }]);
 });

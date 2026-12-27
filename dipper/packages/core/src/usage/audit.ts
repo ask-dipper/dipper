@@ -2,7 +2,7 @@
 // request/attempt identifiers go here. An authorization without an outcome means UNKNOWN,
 // including across a crash. It never expires into permission to try the effect again.
 import { createHash, randomUUID } from "node:crypto";
-import Type, { type Static } from "typebox";
+import Type, { type Static, type TProperties } from "typebox";
 import { GrantDetails } from "../access/grants.ts";
 import { personOf } from "../access/person.ts";
 import type { CallContext } from "../calls/caller.ts";
@@ -18,27 +18,47 @@ const Report = {
   reportedRows: Type.Integer({ minimum: 0, maximum: 20_000 }),
 };
 const Reference = Type.String({ minLength: 1, maxLength: 200 });
-const Names = Type.Optional(Type.Array(Type.String()));
-/** One op of access.edit, without the descriptions people write. */
-export const AccountChange = Type.Object(
-  {
-    op: Type.String({ pattern: "^(person|group|scope)[.][a-z_]+$" }),
-    email: Type.Optional(Type.String()),
-    role: Type.Optional(Type.Enum(["viewer", "editor", "developer"])),
-    admin: Type.Optional(Type.Boolean()),
-    people: Names,
-    group: Type.Optional(Type.String()),
-    groups: Names,
-    scope: Type.Optional(Type.String()),
-    scopes: Names,
-    to: Type.Optional(Type.String()),
-  },
-  strict,
-);
+const Name = Type.String({ minLength: 1 });
+const Names = Type.Array(Name);
+const Role = Type.Enum(["viewer", "editor", "developer"]);
+const maybe = Type.Optional;
+/** `least` counts `op` too, for ops where any one of several fields will do. */
+const change = <const Op extends string, P extends TProperties>(
+  ops: readonly Op[],
+  fields: P,
+  least = 1,
+) => Type.Object({ op: Type.Enum([...ops]), ...fields }, { ...strict, minProperties: least });
+/** One op of access.edit and whom or what it changes, without the descriptions people write. */
+export const AccountChange = Type.Union([
+  change(["person.add"], {
+    email: Name,
+    role: Role,
+    admin: maybe(Type.Boolean()),
+    groups: maybe(Names),
+    scopes: maybe(Names),
+  }),
+  change(["person.change"], { email: Name, role: maybe(Role), admin: maybe(Type.Boolean()) }, 3),
+  change(["person.remove"], { email: Name }),
+  change(["group.create"], { group: Name, people: maybe(Names) }),
+  change(["group.add_people", "group.remove_people"], { group: Name, people: Names }),
+  change(["group.describe", "group.remove"], { group: Name }),
+  change(["group.rename"], { group: Name, to: Name }),
+  change(["scope.create"], { scope: Name, people: maybe(Names), groups: maybe(Names) }),
+  change(
+    ["scope.give", "scope.take"],
+    { scope: Name, people: maybe(Names), groups: maybe(Names) },
+    3,
+  ),
+  change(["scope.describe", "scope.remove"], { scope: Name }),
+  change(["scope.rename"], { scope: Name, to: Name }),
+]);
 export type AccountChange = Static<typeof AccountChange>;
 export const AuditMetadata = Type.Union([
   GrantDetails,
-  Type.Object({ grant: Type.Literal("account"), changes: Type.Array(AccountChange) }, strict),
+  Type.Object(
+    { grant: Type.Literal("account"), changes: Type.Array(AccountChange, { minItems: 1 }) },
+    strict,
+  ),
   Type.Object(
     {
       ...Report,
@@ -105,15 +125,21 @@ export const AuditPage = Type.Object(
 type Page = Static<typeof AuditPage>;
 export const PAGE_SIZE = 100;
 
+/** How long a write may take, waits for a connection or a lock included. */
+export interface AuditLimit {
+  readonly timeoutMs: number;
+}
+
 export interface AuditStore {
   /** One atomic insert. False for every replay, even while the first caller is running. */
-  readonly authorize: (action: Authorization) => Promise<boolean>;
+  readonly authorize: (action: Authorization, limit?: AuditLimit) => Promise<boolean>;
   /** Details known only once the action ran replace the ones reserved with it. */
   readonly finish: (
     operation: string,
     outcome: Outcome,
     finished: string,
     metadata?: AuditMetadata,
+    limit?: AuditLimit,
   ) => Promise<void>;
   readonly list: (page: Page) => Promise<AuditAction[]>;
   /** The kernel commits the decision and its log line atomically in this same database. */
@@ -147,12 +173,50 @@ export function auditOf({ audit }: Pick<Place, "audit">): AuditStore {
   );
 }
 
+/** How long each write may take when the action can't go ahead without it. */
+const WRITE_MS = 5000;
+
+/** How long a removal waits for the audit in all, before and after it. */
+const REMOVAL_MS = 2000;
+
+/** What is left of an action's wait for the audit. The action's own work takes nothing from it. */
+export interface AuditWait {
+  leftMs: number;
+}
+
+export const removalWait = (): AuditWait => ({ leftMs: REMOVAL_MS });
+
+/** Gives the wait back in full, for an edit that turns out to give access. */
+export const extendWait = (wait: AuditWait): void => {
+  wait.leftMs = WRITE_MS;
+};
+
+/** Stops waiting on time even when the store never answers, whatever it does with the limit. */
+async function answered<T>(wait: AuditWait, ask: (limit: AuditLimit) => Promise<T>): Promise<T> {
+  const asked = performance.now();
+  const timeoutMs = Math.ceil(wait.leftMs);
+  if (timeoutMs <= 0) {
+    throw new Error("No time is left for the audit.");
+  }
+  const late = Promise.withResolvers<never>();
+  const timer = setTimeout(() => {
+    late.reject(new Error("The audit didn't answer in time."));
+  }, timeoutMs);
+  try {
+    return await Promise.race([ask({ timeoutMs }), late.promise]);
+  } finally {
+    clearTimeout(timer);
+    wait.leftMs -= performance.now() - asked;
+  }
+}
+
 /** Only the host can supply a retry key. Don't retain its raw value or derive it from content:
  * two intentional, identical requests are two actions. Never substitute usage correlation IDs. */
 export async function authorize(
   command: string,
   context: Place,
   metadata?: AuditMetadata,
+  wait?: AuditWait,
 ): Promise<Authorized> {
   const store = auditOf(context);
   const person = personOf(context);
@@ -169,7 +233,9 @@ export async function authorize(
   };
   let fresh: boolean;
   try {
-    fresh = await store.authorize(action);
+    fresh = await answered(wait ?? { leftMs: WRITE_MS }, async (limit) =>
+      store.authorize(action, limit),
+    );
   } catch {
     throw new CommandError("upstream", "The audit log is unavailable. The action did not start.");
   }
@@ -181,7 +247,10 @@ export async function authorize(
   }
   const finish: FinishAudit = async (outcome, details) => {
     try {
-      await store.finish(operation, outcome, context.now().toISOString(), details);
+      const finished = context.now().toISOString();
+      await answered(wait ?? { leftMs: WRITE_MS }, async (limit) =>
+        store.finish(operation, outcome, finished, details, limit),
+      );
     } catch {
       throw new CommandError(
         "unsure",
@@ -193,8 +262,8 @@ export async function authorize(
 }
 
 /**
- * For a change that only takes access away. An audit that can't be written is reported and never
- * stops it, since a leaked credential must still be revocable. A replay is refused as usual.
+ * For a change that only takes access away. An audit that can't be written, or isn't in
+ * time, is reported and never stops it, since a leaked credential must still be revocable. A replay is refused as usual.
  */
 export async function authorizeRemoval(
   command: string,
@@ -203,7 +272,7 @@ export async function authorizeRemoval(
 ): Promise<FinishAudit & Partial<Authorized>> {
   let finish: Authorized;
   try {
-    finish = await authorize(command, context, metadata);
+    finish = await authorize(command, context, metadata, removalWait());
   } catch (error) {
     if (error instanceof CommandError && error.code === "conflict") {
       throw error;
