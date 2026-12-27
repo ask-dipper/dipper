@@ -3,6 +3,7 @@
 // never in Dipper's process.
 import Type from "typebox";
 import { Value } from "typebox/value";
+import { parsedJson } from "../../json.ts";
 import { CommandError } from "../../errors.ts";
 import { runTestPage, type RenderTarget } from "../render.ts";
 
@@ -17,15 +18,7 @@ const Report = Type.Array(
 );
 
 function problemsIn(report: string): string[] {
-  let results: unknown;
-  try {
-    results = JSON.parse(report);
-  } catch (error) {
-    if (!(error instanceof SyntaxError)) {
-      throw error;
-    }
-    return ["The tests reported a result Dipper couldn't read."];
-  }
+  const results = parsedJson(report);
   if (!Value.Check(Report, results)) {
     return ["The tests reported a result Dipper couldn't read."];
   }

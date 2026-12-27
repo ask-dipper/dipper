@@ -6,7 +6,7 @@ import type { FetchLike } from "@modelcontextprotocol/client";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
-import { parsedJson } from "./json.ts";
+import { parsedJson } from "../json.ts";
 
 /** What a provider gives for a code, a refresh token, or a new client. */
 const Granted = Type.Union([

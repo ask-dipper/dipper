@@ -12,22 +12,12 @@ import {
   type OptionValue,
 } from "@dipper/contracts";
 import { Value } from "typebox/value";
+import { parsedJson } from "../../json.ts";
 import { describeErrors } from "../../schema/describe.ts";
 import { sourceProblems } from "../custom/source.ts";
 import { codeOf, customCards, filesIn, ownFolders, type CodeFiles } from "./code.ts";
 
 export type DeclaredOptions = { readonly options: ComponentOptions } | { readonly problem: string };
-
-function parsed(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return undefined;
-    }
-    throw error;
-  }
-}
 
 /** Why no value suits the option, or why its own default doesn't. */
 function ruleProblem(name: string, option: ComponentOption): string | undefined {
@@ -44,7 +34,7 @@ export function declaredOptions(files: Readonly<Record<string, string>>): Declar
   if (text === undefined) {
     return { options: {} };
   }
-  const value = parsed(text);
+  const value = parsedJson(text);
   if (value === undefined) {
     return { problem: `${OPTIONS_FILE} isn't valid JSON.` };
   }
