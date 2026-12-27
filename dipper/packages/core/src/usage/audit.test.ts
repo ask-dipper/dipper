@@ -92,6 +92,25 @@ it("protects shared drafts and live checks without blocking a private draft in t
   expect(
     await runCommand("draft.check", { kind: "dbt", name: "orders", version: 1 }, developer),
   ).toMatchObject(refused);
+  expect(
+    await runCommand("draft.discard", { kind: "dbt", name: "orders" }, developer),
+  ).toMatchObject(refused);
+});
+
+it("only the owner can discard an unpublished app without audit", async () => {
+  const repo = await clientRepo(false);
+  const drafts = memoryAppDrafts();
+  const owner = { ...cube.as("li@acme.com", repo), drafts, audit: undefined };
+  const admin = { ...cube.as("maya@acme.com", repo), drafts, audit: undefined };
+  for (const create of ["app.create", "app.custom.create"]) {
+    const app = "unpublished";
+    expect(await runCommand(create, { app, title: "Mine" }, owner)).toMatchObject({ ok: true });
+    expect(await runCommand("app.discard", { app }, admin)).toMatchObject({
+      ok: false,
+      error: { code: "not_set_up" },
+    });
+    expect(await runCommand("app.discard", { app }, owner)).toMatchObject({ ok: true });
+  }
 });
 
 it("commits one authorization before access changes, across independent local connections, and exposes no content or private reads", async () => {

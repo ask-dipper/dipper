@@ -216,6 +216,31 @@ describe("an app's draft over open Cube drafts", () => {
     expect(await run(OMAR, "dataset.run", points(true))).toMatchObject(rowsAre(10));
   });
 
+  it("authorizes a draft export before reading Cube and exports the previewed numbers", async () => {
+    await ok(OMAR, "cube.edit", ADD_VALUE);
+    await startAppDraft();
+    const context = as(OMAR);
+    const input = points(true);
+    const reads = fake.metaReads.length;
+    loads = [];
+    expect(
+      await runCommand("export.dataset", input, { ...context, audit: undefined }),
+    ).toMatchObject({
+      ok: false,
+      error: { code: "not_set_up" },
+    });
+    expect(fake.metaReads).toHaveLength(reads);
+    expect(loads).toEqual([]);
+    const csv = answer(
+      Type.Object({ csv: Type.String() }),
+      await runCommand("export.dataset", input, context),
+    );
+    expect(csv.csv).toContain("99");
+    expect(await context.audit?.list({})).toMatchObject([
+      { command: "export.dataset", outcome: "succeeded" },
+    ]);
+  });
+
   it("reads the same drafts from a fresh web request, as the read worker does", async () => {
     await writeFile(join(repoDir, "dipper.config.yaml"), "timezone: UTC\n");
     const config = { repoDir, cube: fake.cube, dataDir: await tempFolder() };

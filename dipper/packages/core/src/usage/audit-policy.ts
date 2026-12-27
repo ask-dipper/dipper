@@ -14,6 +14,8 @@ const EXPORTS = new Set([
 // It calls beforeEffect with the relevant draft locked or the question checked.
 const DEFERRED = new Set([
   "conversation.answer",
+  "function.draft",
+  "app.component.share",
   "app.edit",
   "app.custom.edit",
   "app.draft.undo",
@@ -26,7 +28,6 @@ const PRIVATE = new Set([
   "app.create",
   "app.copy",
   "app.custom.create",
-  "function.draft",
   "source.pipe.test",
   "skill.create",
   "skill.copy",
@@ -77,6 +78,19 @@ function needsAudit({ name, effects }: Effect, input: unknown, context: Place): 
   return !PRIVATE.has(name);
 }
 
+// Discarding other kinds may stop external checks before touching the draft itself.
+function deferredFor(name: string, input: unknown): boolean {
+  if (name !== "draft.discard") {
+    return DEFERRED.has(name);
+  }
+  return (
+    typeof input === "object" &&
+    input !== null &&
+    "kind" in input &&
+    (input.kind === "function" || input.kind === "component")
+  );
+}
+
 interface Guard {
   readonly beforeEffect: (() => Promise<void>) | undefined;
   readonly execute: (run: () => Promise<Envelope>) => Promise<Envelope>;
@@ -87,7 +101,7 @@ export function auditGuard(command: Effect, input: unknown, context: Place): Gua
   if (!needsAudit(command, input, context)) {
     return undefined;
   }
-  const deferred = DEFERRED.has(command.name);
+  const deferred = deferredFor(command.name, input);
   let finish: FinishAudit | undefined;
   const start = async (): Promise<void> => {
     finish ??= await authorize(command.name, context);

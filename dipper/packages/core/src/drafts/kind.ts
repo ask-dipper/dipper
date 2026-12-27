@@ -11,6 +11,7 @@ import {
   dropDraft,
   listDrafts,
   missingDraft,
+  mustBeVersion,
   readDraft,
   summaryOf,
   type DraftPublishApproval,
@@ -200,8 +201,10 @@ export function keptKind<D extends object>(kind: Kept<D>): KeptKind {
           version,
         })),
     discard: async (context, named) => {
-      await seen(context, named.name);
-      return dropDraft(drafts, context, named);
+      // Discard only the version whose author we checked, even if the caller omitted it.
+      const visible = await seen(context, named.name);
+      mustBeVersion(visible, named.expected);
+      return dropDraft(drafts, context, { name: named.name, expected: visible.version });
     },
   };
 }

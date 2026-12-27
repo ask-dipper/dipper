@@ -38,7 +38,7 @@ import {
   listed,
   shrunkTooFar,
 } from "@dipper/contracts";
-import { appCan, canSee, mustEdit } from "../permissions.ts";
+import { appCan, canSee, mustEdit, ownsPrivateDraft } from "../permissions.ts";
 import { placedComponents } from "../tree.ts";
 import { appCubeProblems } from "../validate.ts";
 import {
@@ -421,7 +421,7 @@ export async function changeAppDraft(
         throw new CommandError("not_found", `There is no app ${id}.`);
       }
       const updated = await next(draft, opened);
-      if (opened.text !== undefined) {
+      if (opened.text !== undefined || !ownsPrivateDraft(opened.app, context.person)) {
         await context.beforeEffect?.();
       }
       const version = written(

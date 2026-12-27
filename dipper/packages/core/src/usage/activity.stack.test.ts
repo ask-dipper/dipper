@@ -1,13 +1,19 @@
 import { expect, it, onTestFinished } from "bun:test";
+import { rejects } from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { contextFor } from "../context.ts";
+import { start } from "../kernel/runs.ts";
 import { runCommand } from "../registry.ts";
-import { clientRepo, commitAll } from "../test/client-repo.ts";
-import { fakeCube } from "../test/fake-cube.ts";
+import { callerOf, openWork } from "../tasks/open.ts";
+import { clientRepo, commitAll, logOf } from "../test/client-repo.ts";
+import { cubeReply, fakeCube } from "../test/fake-cube.ts";
+import { taskFor } from "../test/kernel-tasks.ts";
+import { authorIn, repoWithModel, resetCube } from "../test/metric-repo.ts";
 import { postgresStores } from "../stores.ts";
-import type { SubjectRef } from "../repo/subject.ts";
+import { SubjectRef } from "../repo/subject.ts";
+import { rowsOf } from "../db/sql.ts";
 import { CHANGES } from "../tables/changes.ts";
 import { updateSchema } from "../tables/update.ts";
 import { fail, testDatabases } from "../test/databases.ts";
@@ -18,7 +24,9 @@ import type { AuditStore } from "./audit.ts";
 const db = "usage_activity";
 const recent = "usage_recent";
 const permissions = "usage_permissions";
-const databases = testDatabases(db, recent, permissions);
+const interrupted = "usage_interrupted";
+const decisions = "usage_decisions";
+const databases = testDatabases(db, recent, permissions, interrupted, decisions);
 const cube = fakeCube();
 const at = "2026-11-18T12:00:00.000Z";
 const person = "sam@acme.com";
@@ -77,6 +85,73 @@ it("follows a group rename across Git and Postgres, then hides both history and 
     },
   });
   expect(JSON.stringify(audit)).not.toContain(person);
+});
+
+it("never resolves a recorded metric by a stale Home name after the Postgres rewrite rolls back", async () => {
+  const repo = await repoWithModel();
+  const stores = await postgresStores(databases.urlOf(interrupted), fail, { makeTables: true });
+  onTestFinished(stores.close);
+  const sql = databases.connect(interrupted);
+  resetCube(cube);
+  cube.cubeMeta.set("orders", { date: "placed" });
+  cube.members.get("everyone")?.push({ name: "orders.placed", kind: "dimension", type: "time" });
+  const admin = { ...cube.as("maya@acme.com", repo), ...stores };
+  expect(await runCommand("subject.initialize", {}, admin)).toMatchObject({ ok: true });
+  const editor = { ...authorIn(cube, "omar@acme.com", repo), ...stores };
+  const old = "orders.cogs";
+  const next = "orders.cost";
+  const resolve = async (lookup: unknown) => runCommand("subject.resolve", lookup, editor);
+  expect(await resolve({ kind: "member", name: old })).toMatchObject({ ok: true });
+  await stores.settled();
+  const result = await sql.query(
+    "SELECT activity->'subject'->>'kind' AS kind, activity->'subject'->>'id' AS id FROM usage_event WHERE command='subject.resolve'",
+  );
+  const [ref] = rowsOf(SubjectRef, result.rows);
+  expect(ref).toBeDefined();
+  expect(await runCommand("home.set", { metrics: [old] }, editor)).toMatchObject({ ok: true });
+  // Fail the actual UPDATE, after the model's Git commit has succeeded.
+  await sql.query("ALTER TABLE home_desk ADD CONSTRAINT frozen_home CHECK (version = 1)");
+  cube.draftMembers.set("everyone", [{ name: next, kind: "measure" }]);
+  cube.replies.push(cubeReply([{ [next]: 5 }]));
+  const rename = { kind: "metric", name: old, to: "cost" };
+  await rejects(runCommand("model.rename", rename, editor), /frozen_home/);
+  expect((await logOf(repo))[0]).toContain(`Rename metric ${old} to ${next}`);
+  expect((await stores.homeDesks.metrics.get(editor.person.email))?.metrics).toEqual([old]);
+  expect(await resolve(ref)).toMatchObject({ ok: false, error: { code: "not_found" } });
+  cube.members.set("finance", [{ name: next, kind: "measure" }]);
+  expect(await resolve(ref)).toMatchObject({ result: { ...ref, name: next } });
+  const actions = await stores.audit?.list({});
+  expect(actions?.find(({ command }) => command === "model.rename")).toMatchObject({
+    outcome: "unknown",
+  });
+});
+
+it("projects a work decision once, without the question, input or reply, even if retried", async () => {
+  const stores = await postgresStores(databases.urlOf(decisions), fail, { makeTables: true });
+  onTestFinished(stores.close);
+  const repo = await clientRepo(false);
+  const viewer = { ...cube.as(person, repo), ...stores };
+  const task = taskFor("command:send", async () => Promise.resolve({ result: 1 }));
+  const kernel = openWork(viewer, [task]);
+  const run = await start(kernel, callerOf(viewer), {
+    task: task.name,
+    input: { text: "private input" },
+    shown: { words: "private question", target: "private target" },
+  });
+  const seen = (await stores.work.read(run))?.question?.seen;
+  const reply = { run, seen, yes: false, note: "private reply" };
+  expect(await runCommand("run.answer", reply, viewer)).toMatchObject({ ok: true });
+  expect(await runCommand("run.answer", reply, viewer)).toMatchObject({
+    ok: false,
+    error: { code: "conflict" },
+  });
+  const admin = { ...cube.as("nia@acme.com", repo), ...stores };
+  const audit = await runCommand("usage.audit", {}, admin);
+  expect(audit).toMatchObject({
+    result: { actions: [{ command: "run.answer", outcome: "succeeded", surface: "work", person }] },
+  });
+  expect(JSON.stringify(audit)).not.toContain("private");
+  expect((await databases.connect(decisions).query("SELECT * FROM audit_action")).rows).toEqual([]);
 });
 
 it("keeps two app identities distinct under the same slug and isolates a reused address", async () => {

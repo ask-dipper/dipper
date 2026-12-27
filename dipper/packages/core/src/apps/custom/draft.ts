@@ -33,7 +33,7 @@ import type { CustomDraft, DraftBody, DraftView } from "../drafts/schema.ts";
 import { appFile, findApp, folderProblems, openApp } from "../files.ts";
 import { restoreCommit } from "../subject-history.ts";
 import { firstPublication, linkOpenedApp } from "../subjects.ts";
-import { appCan, canSee, mustEdit, mustRestore } from "../permissions.ts";
+import { appCan, canSee, mustEdit, mustRestore, ownsPrivateDraft } from "../permissions.ts";
 import { packageChecks } from "./package-checks.ts";
 import { parseTablesIn, reviewCustomApp } from "./check.ts";
 import { editedFiles } from "./edit-files.ts";
@@ -253,7 +253,7 @@ async function changeCustomDraft(
       const { stored } = opened;
       mustBeAt(id, stored, expected, { action, readWith: "app.draft.get" });
       const body = await next(opened);
-      if (opened.publishedText !== undefined) {
+      if (opened.publishedText !== undefined || !ownsPrivateDraft(opened.app, context.person)) {
         await context.beforeEffect?.();
       }
       if ((await storeOf(context.drafts).update(id, stored.version, body)) === undefined) {

@@ -132,6 +132,58 @@ describe("function.draft", () => {
     expect(await run("ana", "draft.discard", named)).toMatchObject({ ok: true });
   });
 
+  it("requires audit before a publisher replaces or discards another author's draft", async () => {
+    const withoutAudit = (email: string) => ({
+      ...contextIn(repoDir, email, cube.cube),
+      draftStores,
+      sandbox: functionSandbox(() => returnedFixture(), received),
+      audit: undefined,
+    });
+    const ana = withoutAudit("ana@acme.com");
+    const omar = withoutAudit("omar@acme.com");
+    const name = "workspace.ltv";
+    const mine = { name, source: LTV };
+    const target = { kind: "function", name, version: 1 };
+    expect(await runCommand("function.draft", mine, ana)).toMatchObject({ ok: true });
+    const blocked = refused("not_set_up", "audit");
+    expect(await runCommand("function.draft", { ...mine, version: 1 }, omar)).toMatchObject(
+      blocked,
+    );
+    expect(await runCommand("draft.discard", target, omar)).toMatchObject(blocked);
+    expect(await runCommand("draft.discard", target, ana)).toMatchObject({ ok: true });
+  });
+
+  it("cannot discard the next author's draft while waiting for the lock", async () => {
+    const name = "workspace.ltv";
+    const store = draftStores.function;
+    if (!store) {
+      throw new Error("Expected a function draft store.");
+    }
+    await draft("ana", name, LTV);
+    const own = await store.get(name);
+    await draft("omar", name, LTV);
+    const newer = await store.get(name);
+    // The first visibility check sees Ana's draft. The locked read sees Omar's.
+    for (const version of [undefined, newer.version]) {
+      let first = true;
+      draftStores.function = {
+        ...store,
+        get: async (key) => {
+          if (first) {
+            first = false;
+            return own;
+          }
+          return store.get(key);
+        },
+      };
+      const input = { kind: "function", name, ...(version === undefined ? {} : { version }) };
+      expect(await run("ana", "draft.discard", input)).toMatchObject(
+        refused("conflict", "version"),
+      );
+      expect(await store.get(name)).toEqual(newer);
+    }
+  });
+
   it("opens no other kind of draft to an editor", async () => {
     expect(await run("ana", "draft.list", { kind: "metric" })).toMatchObject({
       ok: false,
