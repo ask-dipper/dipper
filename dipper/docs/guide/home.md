@@ -65,7 +65,8 @@ the refresh button beside it when the workspace has a Home mirror.
 
 You can customize your homepage without dragging anything. With chat on, say what you want,
 such as “Put net revenue top left and the sales chart beside it” or “Remove Getting started and use the
-pond wallpaper”. Dipper shows what it will change and asks first.
+pond wallpaper”. In [Manual](chat-settings.md), Dipper shows what it will change and asks first.
+In Auto, it can make a change you clearly asked for straight away.
 
 [From your terminal](terminal.md), read your Home for its version and the ID of each item:
 

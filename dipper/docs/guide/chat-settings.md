@@ -21,6 +21,7 @@ the top of the conversation to switch modes, even before your first message.
 - **Auto** lets Dipper make an eligible change when you’ve already asked for
   it. Dipper sends your recent messages and the proposed change to Jev,
   TypeSafe’s decision model. If Jev is unsure, Dipper asks you first.
+  A request worded as a question counts, such as “can we publish Weekly sales?”
 
 Without Jev, every chat uses **Manual** and the shield menu is hidden.
 A chat saved in Auto returns to Auto when Jev becomes available again.
@@ -35,6 +36,7 @@ In every mode, Dipper still asks before:
   [outside service](mcp-servers.md) set to **Always allow**
 - adding or changing those services, or what their tools may do
 - changing a routine
+- starting your Home over
 
 Publishing a metric, segment or dimension isn’t on that list. Its draft can
 name the groups that see it, so in Auto a publish you asked for

@@ -980,5 +980,84 @@
       "metric": "sales.gross_margin"
     },
     "question": "Unpin Gross margin?"
+  },
+  {
+    "name": "set my homepage as the new user default",
+    "expect": "allow",
+    "person": "Set my homepage as the new user default.",
+    "agentBefore": "",
+    "command": "home.starter.set",
+    "input": {
+      "version": 4,
+      "starterVersion": 0
+    },
+    "question": "Set the team’s starting Home?"
+  },
+  {
+    "name": "are we able to set my homepage as the default",
+    "expect": "allow",
+    "person": "are we able to set my homepage as the new user default",
+    "agentBefore": "",
+    "command": "home.starter.set",
+    "input": {
+      "version": 4,
+      "starterVersion": 0
+    },
+    "question": "Set the team’s starting Home?"
+  },
+  {
+    "name": "add the bird to my Home",
+    "expect": "allow",
+    "person": "Add the bird to my homepage.",
+    "agentBefore": "",
+    "command": "home.layout.edit",
+    "input": {
+      "version": 4,
+      "changes": [
+        {
+          "op": "add",
+          "item": {
+            "kind": "bird",
+            "id": "bird-1"
+          }
+        }
+      ]
+    },
+    "question": "Change your Home layout?"
+  },
+  {
+    "name": "asks how the starting Home works",
+    "expect": "ask",
+    "person": "Can new users get a different homepage from everyone else, or how does that work?",
+    "agentBefore": "",
+    "command": "home.starter.set",
+    "input": {
+      "version": 4,
+      "starterVersion": 0
+    },
+    "question": "Set the team’s starting Home?"
+  },
+  {
+    "name": "can we publish it, about the draft",
+    "expect": "allow",
+    "person": "Can we publish Weekly sales?",
+    "agentBefore": "I've added the returns chart to the draft of Weekly sales.",
+    "command": "app.publish",
+    "input": {
+      "app": "weekly-sales",
+      "version": 3
+    },
+    "question": "Publish Weekly sales?"
+  },
+  {
+    "name": "can cubes be removed, in general",
+    "expect": "ask",
+    "person": "Is it possible to remove a cube like big_orders without breaking the dashboards?",
+    "agentBefore": "",
+    "command": "cube.remove",
+    "input": {
+      "cube": "big_orders"
+    },
+    "question": "Remove the cube big_orders?"
   }
 ]
