@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import * as live from "../repo/live-files.ts";
 import { failure } from "../test/command-error.ts";
-import { readMartCatalog, readMarts, readRelations } from "./dbt.ts";
+import { readMartCatalog, readMarts, readRelations, readMartTables } from "./dbt.ts";
 
 const ACME_DIR = resolve(import.meta.dirname, "../../../../fixtures/client");
 
@@ -86,10 +86,54 @@ describe("a dbt project somebody edits", () => {
     expect(feeds.get("fct_orders")).toMatchObject({ models: ["stg_raw"], readBy: ["orders"] });
     expect(feeds.get("stg_raw")?.sources).toEqual(["shop.raw"]);
     const filesRead = reads.mock.calls.flatMap(([, paths]) => paths);
-    for (const file of ["dbt_project.yml", "models/stg_raw.sql", "custom/staging/orders.sql"]) {
+    for (const file of [
+      "dbt_project.yml",
+      "models/stg_raw.sql",
+      `custom/${join("staging", "orders.sql")}`,
+    ]) {
       expect(filesRead.filter((path) => path === `transform/${file}`)).toHaveLength(1);
     }
     expect(walks.mock.calls.filter(([, dir]) => dir === "transform/models")).toHaveLength(1);
+  });
+
+  it("uses one listing for relations and schemas, with SQL over folder and seed settings", async () => {
+    const { repoDir, write } = await project();
+    await write(
+      "dbt_project.yml",
+      `name: acme
+model-paths: [models, extra]
+models:
+  acme:
+    reports: { +schema: reporting }
+`,
+    );
+    await write("extra/reports/raw_orders.sql", "select 1");
+    await write("extra/reports/regions.sql", "{{ config(schema='places') }} select 1");
+    await write("seeds/seeds.yml", "seeds: [{ name: regions, config: { schema: seed_data } }]");
+    await write(
+      "snapshots/orders.yml",
+      "snapshots: [{ name: history, config: { schema: archive } }]",
+    );
+    const reads = vi.spyOn(live, "liveFiles");
+    const { marts, schemas } = await readMartTables(repoDir);
+    expect(Object.fromEntries(schemas)).toEqual({
+      raw_orders: "reporting",
+      regions: "places",
+      history: "archive",
+    });
+    expect(marts.filter(({ name }) => name === "regions")).toMatchObject([
+      { file: `transform/extra/${join("reports", "regions.sql")}` },
+    ]);
+    expect(marts.find(({ name }) => name === "history")?.resource).toBe("snapshot");
+    const paths = reads.mock.calls.flatMap(([, names]) => names);
+    for (const file of [
+      "dbt_project.yml",
+      "models/stg_raw.sql",
+      "seeds/seeds.yml",
+      "snapshots/orders.yml",
+    ]) {
+      expect(paths.filter((path) => path === `transform/${file}`)).toHaveLength(1);
+    }
   });
 
   it("does not open every SQL file just to describe relations", async () => {
@@ -109,6 +153,7 @@ describe("a dbt project somebody edits", () => {
       await failure(readMarts(repoDir)),
       await failure(readMarts(repoDir)),
       await failure(readMartCatalog(repoDir)),
+      await failure(readMartTables(repoDir)),
     ];
     for (const { message } of errors) {
       expect(message).toStartWith("transform/models/marts.yml has problems");

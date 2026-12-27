@@ -3,8 +3,8 @@
 // mart's, and Cube counts a key dbt doesn't test there before anything is written.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { optionalMarts, warehouseTable } from "../model/warehouse.ts";
-import { readSchemas, type Mart } from "../marts/dbt.ts";
+import { optionalMartTables, warehouseTable } from "../model/warehouse.ts";
+import type { Mart, MartTables } from "../marts/dbt.ts";
 import { FACTS_KEY, recordedFacts } from "../model/column-facts.ts";
 import type { Located, ModelCube } from "../model/model.ts";
 import { editCube } from "../model/member-edit.ts";
@@ -48,7 +48,7 @@ function handMart(cube: ModelCube, ask: ReadingAsk, marts: readonly Mart[]): { m
 function newMart(
   { cube }: Located,
   ask: ReadingAsk,
-  known: { model: readonly Located[]; marts: readonly Mart[]; schemas: Map<string, string> },
+  known: Placing["known"],
 ): { mart: Mart; table?: string } {
   if (warehouseTable(cube) !== undefined) {
     throw new CommandError(
@@ -140,11 +140,7 @@ function moved(
 interface Placing {
   readonly home: Located;
   readonly text: string;
-  readonly known: {
-    model: readonly Located[];
-    marts: readonly Mart[];
-    schemas: Map<string, string>;
-  };
+  readonly known: MartTables & { readonly model: readonly Located[] };
 }
 
 /** The cube's file with its mart, table, and key as asked. Undefined where the change names none. */
@@ -156,11 +152,8 @@ export async function planReading(
   if (ask.primary_key === undefined && ask.mart === undefined && ask.table === undefined) {
     return undefined;
   }
-  const [marts, schemas] = await Promise.all([
-    optionalMarts(context.repoDir),
-    readSchemas(context.repoDir),
-  ]);
-  const { mart, ...at } = moved({ home, text, known: { model, marts, schemas } }, ask);
+  const tables = await optionalMartTables(context.repoDir);
+  const { mart, ...at } = moved({ home, text, known: { model, ...tables } }, ask);
   if (ask.primary_key === undefined) {
     return at;
   }

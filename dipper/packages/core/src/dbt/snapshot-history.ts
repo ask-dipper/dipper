@@ -9,7 +9,7 @@ import { tablesOf } from "../model/reads.ts";
 import { tableOf } from "../marts/table.ts";
 import { SNAPSHOT_SCHEMA } from "./snapshot-files.ts";
 import { CommandError } from "../errors.ts";
-import { readMarts, readSchemas } from "../marts/dbt.ts";
+import { readMartTables } from "../marts/dbt.ts";
 import { readModel } from "../model/model.ts";
 import { queryWarehouse } from "../warehouse/query.ts";
 
@@ -17,14 +17,13 @@ const Read = Type.Object({ since: Type.Union([Type.String(), Type.Null()]), rows
 
 /** The snapshot's table as Cube reads it, such as lake.acme_snapshots.dim_products_history. */
 async function tableIn(repoDir: string, name: string): Promise<string> {
-  const [model, marts, schemas] = await Promise.all([
+  const [model, { marts, schemas }] = await Promise.all([
     readModel(repoDir),
-    readMarts(repoDir),
-    readSchemas(repoDir),
+    readMartTables(repoDir),
   ]);
   const known = {
     tables: model.flatMap(({ cube }) => tablesOf(cube)),
-    marts: [...marts, { name }],
+    marts: [...marts.filter(({ resource }) => resource === undefined), { name }],
     schemas: new Map([...schemas, [name, SNAPSHOT_SCHEMA]]),
   };
   return tableOf(known, { mart: name });
