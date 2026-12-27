@@ -12,6 +12,7 @@ import { clientRepo, contextIn, SALES } from "../test/client-repo.ts";
 import { coverageCubeText } from "../cubes/coverage-file.ts";
 import { runCommand } from "../registry.ts";
 import * as client from "../cube/client.ts";
+import * as model from "../model/model.ts";
 import { coverageReply, startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { requestFor } from "./request.ts";
 import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
@@ -532,6 +533,7 @@ describe("a native Cube view's freshness", () => {
   });
 
   it("uses current source settings on every selected path, including intermediate cubes", async () => {
+    const reads = vi.spyOn(model, "readModel");
     const defaultTimes = { ...COVERAGE, "sheets.suppliers": "2026-11-18T09:00:00Z" };
     const productTimes = {
       "shopify.products": "2026-11-17T05:00:00Z",
@@ -553,6 +555,7 @@ describe("a native Cube view's freshness", () => {
       ]),
     );
     expect(fake.queries[2]).toMatchObject(query);
+    expect(reads).toHaveBeenCalledTimes(1);
 
     await writeFile(
       join(repoDir, "model/cubes/orders.yml"),
@@ -563,6 +566,7 @@ describe("a native Cube view's freshness", () => {
       ok: true,
       asOf: "2026-11-18T09:00:00Z",
     });
+    expect(reads).toHaveBeenCalledTimes(2);
   });
 
   it("does not promote live raw coverage on any path of a managed view", async () => {
@@ -614,6 +618,16 @@ describe("a native Cube view's freshness", () => {
       join(repoDir, "model/cubes/orders.yml"),
       sourceModel.replace("    meta: { sources: [sheets.suppliers] }\n", ""),
     );
+    fake.replies.push(viewRows);
+    expect(await runCommand("query.run", query, { ...sam(), repoDir })).toMatchObject({
+      ok: true,
+      asOf: null,
+    });
+    expect(fake.queries).toMatchObject([query]);
+  });
+
+  it("doesn't date rows when a cube file can't be checked for live coverage", async () => {
+    await writeFile(join(repoDir, "model/cubes/broken.yml"), "cubes: [");
     fake.replies.push(viewRows);
     expect(await runCommand("query.run", query, { ...sam(), repoDir })).toMatchObject({
       ok: true,
