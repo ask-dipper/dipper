@@ -177,7 +177,7 @@ export const WIDGET_NAMES = {
   number: "Number",
   component: "App widget",
   bird: "Dipper",
-  note: "Note",
+  note: "Home note",
   chats: "Conversations",
   tips: "Getting started",
   ask: "Ask Dipper",

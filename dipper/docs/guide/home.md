@@ -47,7 +47,7 @@ the refresh button beside it when the workspace has a Home mirror.
   all copies, including ones inside folders.
 - Choose **Link** under **Widgets** to save an HTTPS address, or paste the
   address into Add’s search box. It opens in a new tab.
-  Choose **Note** under **Widgets** for a private reminder. Click outside
+  Choose **Home note** under **Widgets** for a private reminder. Click outside
   the note to save it or press **Escape** to discard what you just typed.
 - Drag one shortcut onto another to make a folder. Open the folder to drag
   a shortcut back out. The **…** menu also offers **Move to folder** and
@@ -59,7 +59,7 @@ the refresh button beside it when the workspace has a Home mirror.
   layout leaves your saved positions alone.
 - Open **Home settings** to change the wallpaper and time of day, or select
   **Tidy up** to close gaps. **Start over** replaces your whole layout,
-  including notes, pins and filters, with the current starting layout.
+  including Home notes, pins and filters, with the current starting layout.
 
 ## Ask Dipper or use your terminal
 
@@ -132,7 +132,7 @@ your access.
 
 As an admin, arrange your own Home and select **Home settings → Set team
 starting layout**. Review the confirmation before saving. The copy includes
-shortcut names, folders, widgets and wallpaper. Notes, links, conversations,
+shortcut names, folders, widgets and wallpaper. Home notes, links, conversations,
 personal skills, filter values and window positions stay private.
 
 People starting fresh see what they have access to. Existing personal

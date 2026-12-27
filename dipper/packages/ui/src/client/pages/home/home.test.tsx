@@ -151,7 +151,7 @@ it("keeps typed text separate from the saved note and asks before removing a not
   });
   const api = desktopApi({ layout });
   show(api);
-  const note = await screen.findByRole("textbox", { name: "Note on Home" });
+  const note = await screen.findByRole("textbox", { name: "Home note" });
   fireEvent.change(note, { target: { value: "Discard" } });
   fireEvent.keyDown(note, { key: "Escape" });
   fireEvent.blur(note);
@@ -163,9 +163,9 @@ it("keeps typed text separate from the saved note and asks before removing a not
       text: "Remember",
     });
   });
-  const box = screen.getByRole("group", { name: "Note widget" });
+  const box = screen.getByRole("group", { name: "Home note widget" });
   fireEvent.keyDown(box, { key: "Delete" });
-  await screen.findByText("Delete this note?");
+  await screen.findByText("Delete this Home note?");
   fireEvent.click(button("Cancel"));
   expect(screen.getByDisplayValue("Remember")).toBeDefined();
   fireEvent.keyDown(box, { key: "Delete" });

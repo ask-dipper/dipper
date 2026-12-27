@@ -47,7 +47,7 @@ const ITEMS: Record<HomeAddition["kind"], string> = {
   link: "a link",
   number: "a number",
   component: "an app widget",
-  note: "a note",
+  note: "a Home note",
   bird: "the bird",
   ask: "an ask box",
   chats: "Conversations",
@@ -58,19 +58,19 @@ const ITEMS: Record<HomeAddition["kind"], string> = {
 };
 
 const ACTIONS = {
-  write: "Change the text of a note.",
+  write: "Change the text of a Home note.",
   rename: "Change a name on Home only.",
   move: "Move or resize an item.",
   place: "Move or resize several items.",
   file: "Move a shortcut into a folder.",
   remove:
-    "Remove an item. A removed note or folder loses its contents. Removing the last app or hub shortcut unpins it.",
+    "Remove an item. A removed Home note or folder loses its contents. Removing the last app or hub shortcut unpins it.",
   wallpaper: "Change your wallpaper or time of day.",
   window: "Save an app window’s size and position.",
   filter: "Change the filters on your widgets.",
   tidy: "Close gaps between your shortcuts and widgets.",
   reset:
-    "Replace your pins, notes, filters and widgets with the current starting layout. You can’t undo this.",
+    "Replace your pins, Home notes, filters and widgets with the current starting layout. You can’t undo this.",
 } as const;
 const changes = Type.Array(HomeEdit, { minItems: 1 });
 const layout: Worded = (input) => {
@@ -95,7 +95,7 @@ export const HOME_WORDINGS: Readonly<Record<string, Worded>> = {
     question: "Set the team’s starting Home?",
     effect: [
       "Copy your layout for new people and anyone who chooses Start over.",
-      "Personal notes, links, conversations, personal skills, window positions and filters stay private.",
+      "Home notes, links, conversations, personal skills, window positions and filters stay private.",
     ].join(" "),
   }),
 };

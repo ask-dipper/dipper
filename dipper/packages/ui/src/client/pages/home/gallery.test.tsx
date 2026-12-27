@@ -67,7 +67,7 @@ it("leaves out scattered letters and says when nothing matches", async () => {
   await waitFor(() => {
     expect(panel.getAllByRole("option")).toHaveLength(1);
   });
-  expect(panel.getByRole("option", { name: /Note/ })).toBeDefined();
+  expect(panel.getByRole("option", { name: /Home note/ })).toBeDefined();
   type("zzzz");
   expect(await panel.findByText("Nothing matches “zzzz”.")).toBeDefined();
 });

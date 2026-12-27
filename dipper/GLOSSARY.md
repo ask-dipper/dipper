@@ -143,8 +143,12 @@ _Avoid_: concept, placeholder metric
 
 **Note**:
 An attributed account of what someone saw or decided and why, about the workspace or things in it such as an app or a metric. A draft is its author's alone until they publish it.
-_Not_: a private note on [Home](concept/interface.md#home), which is text a person places there for themselves, and which the `note.*` commands never read
+_Not_: a **Home note**
 _Avoid_: comment, memory
+
+**Home note**:
+Text a person places on their own [Home](concept/interface.md#home). Only they see it, and the `note.*` commands never read it.
+_Avoid_: note alone, sticky note
 
 **Correction**:
 A separate note pointing to the exact published version it corrects. It keeps its own author and date and leaves the original words alone.
