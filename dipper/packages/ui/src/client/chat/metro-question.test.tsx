@@ -15,7 +15,7 @@ const bar: BarSelection = {
   inputs: {},
   metro: { name: "New York, NY", value: 10, markets: 2, average: 20 },
 };
-it("refreshes an untouched suggestion when switching metros and removes it for a bar", async () => {
+it("refreshes an untouched suggestion when switching metros", async () => {
   const box = (selected: BarSelection) => (
     <AskBox
       placeholder="Ask"
@@ -27,9 +27,6 @@ it("refreshes an untouched suggestion when switching metros and removes it for a
   const input = await screen.findByRole("textbox");
   rerender(box({ ...bar, metro: { name: "Los Angeles, CA", value: 30, average: 20, markets: 2 } }));
   expect(input.textContent).toContain("above the mapped average");
-  const { metro: _metro, ...category } = bar;
-  rerender(box(category));
-  expect(input.textContent).toBe("");
 });
 it("drafts a question beside a removable metro, preserves existing words, and waits for Send", async () => {
   const sent: Message[] = [];
@@ -57,24 +54,4 @@ it("drafts a question beside a removable metro, preserves existing words, and wa
   rerender(box(bar));
   fireEvent.keyDown(input, { key: "Enter" });
   expect(sent).toMatchObject([{ bar, text: "How did repeat orders compare?" }]);
-});
-it("drafts the question picked on a chart, replaces it with the next one, and never sends it", async () => {
-  const sent: Message[] = [];
-  const { metro: _metro, ...point } = bar;
-  const box = (question: string | undefined, selected: BarSelection = point) => (
-    <AskBox
-      placeholder="Ask"
-      onSend={(m) => sent.push(m)}
-      about={{ bar: selected, question, taken: () => undefined }}
-    />
-  );
-  const { rerender } = render(box("What explains this value?"));
-  const input = await screen.findByRole("textbox");
-  expect(input.textContent).toBe("What explains this value?");
-  rerender(box("Break this value down.", { ...point, label: "Another day" }));
-  expect(input.textContent).toBe("Break this value down.");
-  expect(screen.getByText("Another day")).toBeTruthy();
-  rerender(box(undefined));
-  expect(input.textContent).toBe("");
-  expect(sent).toHaveLength(0);
 });

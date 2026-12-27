@@ -173,6 +173,7 @@ const TimeSeriesChartCore = memo(function TimeSeriesChartCoreImpl(
   return (
     <ChartProvider value={buildPlotContext(props, scales, interaction, reveal)}>
       <ChartSvgFrame
+        svgProps={props.includeZero ? undefined : interaction.inspection}
         boundsClipPadY={2}
         extraDefs={extraDefs}
         hasFixedDomains={Object.keys(fixed).length > 0}

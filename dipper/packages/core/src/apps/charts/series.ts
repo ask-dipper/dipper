@@ -71,13 +71,10 @@ export interface ChartData {
    */
   readonly rows: Record<string, unknown>[];
   readonly series: readonly ChartSeries[];
-  /** Raw bucket identity, in plot order, for actions on individual marks. */
+  /** Raw x values, in plot order, for lining up chart layers. */
   readonly buckets?: {
     readonly x: Column | undefined;
-    readonly split: Column | undefined;
-    readonly current: readonly Bucket[];
-    readonly previous: readonly (Bucket | undefined)[];
-    readonly overlapping: ReadonlySet<unknown>;
+    readonly values: readonly FormatCell[];
   };
   /** True when x is a time dimension. */
   readonly time: boolean;
@@ -208,25 +205,9 @@ export function chartData(
     ...bucketSize(xColumn),
     buckets: {
       x: xColumn,
-      split,
-      current,
-      previous: aligned,
-      overlapping: overlappingLabels(rows),
+      values: current.map(([x]) => x),
     },
   };
-}
-
-/** Bars use the display label as their band key. Marks in the same band cannot be distinguished. */
-function overlappingLabels(rows: readonly { label: string }[]): ReadonlySet<unknown> {
-  const seen = new Set<string>();
-  const overlaps = new Set<string>();
-  for (const { label } of rows) {
-    if (seen.has(label)) {
-      overlaps.add(label);
-    }
-    seen.add(label);
-  }
-  return overlaps;
 }
 
 function exceedsLimits(

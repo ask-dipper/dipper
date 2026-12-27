@@ -1,11 +1,9 @@
 // Rendering primitives and scale helpers used by Dipper's chart tiles.
 export { Area } from "./area.tsx";
 export { BandLine } from "./band-line.tsx";
-export { BarActions } from "./bar-actions.ts";
-export type { BarAction } from "./bar-actions.ts";
 export { BarChart } from "./bar-chart.tsx";
 export { Bar } from "./bar.tsx";
-export { chartCssVars, useChart, useChartStable, useTooltipData } from "./chart-context.tsx";
+export { chartCssVars, useChartStable, useTooltipData } from "./chart-context.tsx";
 export type { LineConfig } from "./chart-context.tsx";
 export { FixedDomains, LogAxes } from "./fixed-domains.tsx";
 export { Grid } from "./grid.tsx";
@@ -13,7 +11,7 @@ export { BarCategoryAxis, BarValueAxis, HorizontalBarChart } from "./horizontal-
 export { AreaChart, LineChart } from "./line-chart.tsx";
 export { Line } from "./line.tsx";
 export { fewLogTicks, logDomain } from "./log-ticks.ts";
-export { MarkerList, MarkerTooltipContent } from "./markers/chart-markers.tsx";
+export { MarkerTooltipContent } from "./markers/chart-markers.tsx";
 export { MarkerButtons } from "./markers/marker-buttons.tsx";
 export { markersNear } from "./markers/near-markers.ts";
 export type { MarkedRow } from "./markers/near-markers.ts";
@@ -27,7 +25,6 @@ export { TooltipContent } from "./tooltip/tooltip-content.tsx";
 export type { TooltipRow } from "./tooltip/tooltip-content.tsx";
 export { useLabelWidth } from "./use-label-width.ts";
 export { XAxis } from "./x-axis.tsx";
-export { nearestIndex } from "./x-model.ts";
 export type { XKind, XModel } from "./x-model.ts";
 export { SankeyChart } from "./sankey-chart.tsx";
 export { YAxis } from "./y-axis.tsx";

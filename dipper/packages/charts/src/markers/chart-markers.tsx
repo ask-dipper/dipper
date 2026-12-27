@@ -9,17 +9,13 @@ interface MarkerListProps {
   readonly marks: readonly MarkedRow[];
   /** The inspected row. */
   readonly index: number;
-  /** The most markers to list. A hover tooltip can't scroll, so it counts the rest. */
-  readonly limit?: number | undefined;
-  /** Whether a marker's title opens its page, where the pointer can reach it. */
-  readonly links?: boolean | undefined;
 }
 
 const MAX_TOOLTIP_MARKERS = 3;
 
 const TITLE = "truncate font-semibold text-chart-tooltip-foreground text-label";
 
-function MarkerTitle({ marker, links }: { readonly marker: ChartMarker; readonly links: boolean }) {
+function MarkerTitle({ marker }: { readonly marker: ChartMarker }) {
   const { title, href } = marker;
   if (href === undefined || href === "") {
     return <div className={TITLE}>{title}</div>;
@@ -29,17 +25,7 @@ function MarkerTitle({ marker, links }: { readonly marker: ChartMarker; readonly
       ↗
     </span>
   );
-  return links ? (
-    <a
-      className={`${TITLE} block hover:underline`}
-      href={href}
-      rel="noopener noreferrer"
-      target="_blank"
-    >
-      {title}
-      {arrow}
-    </a>
-  ) : (
+  return (
     <div className={TITLE}>
       {title}
       {arrow}
@@ -47,7 +33,7 @@ function MarkerTitle({ marker, links }: { readonly marker: ChartMarker; readonly
   );
 }
 
-function MarkerRow({ marker, links }: { readonly marker: ChartMarker; readonly links: boolean }) {
+function MarkerRow({ marker }: { readonly marker: ChartMarker }) {
   return (
     <div className="flex items-start gap-2">
       <div
@@ -62,7 +48,7 @@ function MarkerRow({ marker, links }: { readonly marker: ChartMarker; readonly l
         </span>
       </div>
       <div className="min-w-0 flex-1">
-        <MarkerTitle links={links} marker={marker} />
+        <MarkerTitle marker={marker} />
         <div className="truncate text-chart-tooltip-muted text-caption">{marker.description}</div>
       </div>
     </div>
@@ -70,21 +56,16 @@ function MarkerRow({ marker, links }: { readonly marker: ChartMarker; readonly l
 }
 
 /** The markers on the row, then those close by under a heading that says only that they are near. */
-export function MarkerList({
-  marks,
-  index,
-  limit = Number.POSITIVE_INFINITY,
-  links = false,
-}: MarkerListProps): ReactNode {
+function MarkerList({ marks, index }: MarkerListProps): ReactNode {
   const { here, nearby } = markersNear(marks, useChartStable(), index);
   const total = here.length + nearby.length;
   if (total === 0) {
     return null;
   }
-  const own = here.slice(0, limit);
-  const close = nearby.slice(0, limit - own.length);
+  const own = here.slice(0, MAX_TOOLTIP_MARKERS);
+  const close = nearby.slice(0, MAX_TOOLTIP_MARKERS - own.length);
   const hidden = total - own.length - close.length;
-  const row = (marker: ChartMarker) => <MarkerRow key={marker.id} links={links} marker={marker} />;
+  const row = (marker: ChartMarker) => <MarkerRow key={marker.id} marker={marker} />;
   return (
     <div className="space-y-2 border-chart-tooltip-border border-t pt-2">
       {own.map(row)}
@@ -106,9 +87,7 @@ export function MarkerTooltipContent({
   readonly marks: readonly MarkedRow[];
 }): ReactNode {
   const index = useTooltipData()?.index;
-  return index === undefined ? null : (
-    <MarkerList index={index} limit={MAX_TOOLTIP_MARKERS} marks={marks} />
-  );
+  return index === undefined ? null : <MarkerList index={index} marks={marks} />;
 }
 
 MarkerTooltipContent.displayName = "MarkerTooltipContent";

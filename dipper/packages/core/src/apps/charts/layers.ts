@@ -257,7 +257,7 @@ export function withLayers(
     return data;
   }
   const all = layers.map((layer, index) => placed(layer, index, data));
-  const xs = (buckets?.current ?? []).map(([x]) => String(x ?? ""));
+  const xs = (buckets?.values ?? []).map((x) => String(x ?? ""));
   const own = new Set(xs);
   const later = [
     ...new Set(all.flatMap(({ values }) => strays(values, own, data).later)),

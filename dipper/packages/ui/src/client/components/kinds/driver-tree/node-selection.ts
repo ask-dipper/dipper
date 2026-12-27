@@ -11,7 +11,7 @@ import {
 } from "@dipper/core/browser";
 import type { Inputs } from "../../../api.ts";
 import { datesLabel } from "../../../data/periods.ts";
-import { chartCanSelect } from "../bar-selection.ts";
+import { chartCanSelect } from "../selection-period.ts";
 
 export interface DriverNodeSelectionContext {
   readonly app: App;
