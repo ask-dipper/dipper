@@ -48,11 +48,22 @@ export const skillGet = defineCommand({
 });
 
 /** What skill.list and skill.get both say of a skill. */
-function summaryOf({ name, kind, description, inputs, output, builds }: Skill): SkillSummary {
+function summaryOf({
+  name,
+  kind,
+  description,
+  activation,
+  applies,
+  inputs,
+  output,
+  builds,
+}: Skill): SkillSummary {
   return {
     name,
     kind,
     description,
+    ...(activation === undefined ? {} : { activation }),
+    ...(applies === undefined ? {} : { applies }),
     ...(inputs === undefined ? {} : { inputs: [...inputs] }),
     ...(output === undefined ? {} : { output }),
     ...(builds === undefined ? {} : { builds }),

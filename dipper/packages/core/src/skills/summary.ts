@@ -3,6 +3,7 @@
 // lists them in the chat's / menu and in search.
 import Type, { type Static } from "typebox";
 import { OutputColumns } from "../ai-calls/output.ts";
+import { SubjectRef } from "../repo/subject.ts";
 
 export const SkillName = Type.String({
   pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$",
@@ -27,6 +28,18 @@ export const SkillSummary = Type.Object({
       "built-in when the skill ships with Dipper, client when it is in the client repo, personal for a method a person owns and can share. A client skill with a built-in skill's name replaces it.",
   }),
   description: Type.String(),
+  activation: Type.Optional(Type.Enum(["explicit", "automatic"])),
+  applies: Type.Optional(
+    Type.Object(
+      {
+        subjects: Type.Optional(Type.Array(SubjectRef, { minItems: 1, maxItems: 20 })),
+        tasks: Type.Optional(
+          Type.Array(Type.String({ minLength: 1, maxLength: 64 }), { minItems: 1, maxItems: 10 }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
+  ),
   inputs: Type.Optional(Type.Array(SkillInput)),
   output: Type.Optional(OutputColumns),
   builds: Type.Optional(

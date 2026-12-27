@@ -3,6 +3,7 @@
 import Type, { type Static } from "typebox";
 import { OutputColumns, wrongColumns } from "../ai-calls/output.ts";
 import { checkYaml, MARKDOWN_PARTS } from "../parse.ts";
+import { SubjectRef } from "../repo/subject.ts";
 import type { SkillInput, SkillOutput } from "./summary.ts";
 
 /** The longest the steps may be, since the agent reads them whole (concept/skills.md). */
@@ -26,6 +27,20 @@ const InputField = Type.Object(
   { additionalProperties: false },
 );
 
+const SkillActivation = Type.Enum(["explicit", "automatic"]);
+type SkillActivation = Static<typeof SkillActivation>;
+
+const SkillApplies = Type.Object(
+  {
+    subjects: Type.Optional(Type.Array(SubjectRef, { minItems: 1, maxItems: 20 })),
+    tasks: Type.Optional(
+      Type.Array(Type.String({ minLength: 1, maxLength: 64 }), { minItems: 1, maxItems: 10 }),
+    ),
+  },
+  { additionalProperties: false },
+);
+type SkillApplies = Static<typeof SkillApplies>;
+
 /**
  * The front matter Dipper reads. The standard's other fields, such as license and metadata, are
  * allowed and ignored, so the same file works in other agents.
@@ -39,6 +54,9 @@ const FrontMatter = Type.Object({
       { additionalProperties: false },
     ),
   ),
+  applies: Type.Optional(SkillApplies),
+  activation: Type.Optional(SkillActivation),
+  summary: Type.Optional(Type.String({ minLength: 1, maxLength: 400 })),
   inputs: Type.Optional(Type.Array(InputField, { maxItems: MAX_INPUTS })),
   output: Type.Optional(OutputColumns),
   dipperTitle: Type.Optional(Type.String({ minLength: 1, maxLength: 120 })),
@@ -62,6 +80,12 @@ export interface Skill {
   readonly description: string;
   /** The groups that may run it. Undefined when everyone may. */
   readonly groups?: readonly string[] | undefined;
+  /** Optional subject and task scope for task-time matching (concept/skills.md). */
+  readonly applies?: SkillApplies;
+  /** Explicit (default) or automatic at task time. Personal skills are always explicit. */
+  readonly activation?: SkillActivation;
+  /** Short exact instruction loaded at task time; full steps stay on demand via skill.get. */
+  readonly summary?: string;
   /** What it asks the person before it runs, in order. Undefined when it asks nothing. */
   readonly inputs?: readonly SkillInput[];
   /** The columns of the table it closes with. Undefined when it promises none. */
@@ -136,11 +160,20 @@ function declared({
   output,
   dipperTitle,
   dipperEnabled,
-}: Static<typeof FrontMatter>): Pick<Skill, "output" | "title" | "disabled"> {
+  applies,
+  activation,
+  summary,
+}: Static<typeof FrontMatter>): Pick<
+  Skill,
+  "output" | "title" | "disabled" | "applies" | "activation" | "summary"
+> {
   return {
     ...(output === undefined ? {} : { output }),
     ...(dipperTitle === undefined ? {} : { title: dipperTitle }),
     ...(dipperEnabled === false ? { disabled: true } : {}),
+    ...(applies === undefined ? {} : { applies }),
+    ...(activation === undefined ? {} : { activation }),
+    ...(summary === undefined ? {} : { summary }),
   };
 }
 
