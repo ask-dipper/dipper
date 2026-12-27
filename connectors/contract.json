@@ -5342,6 +5342,7 @@
                 ]
               },
               "not": {
+                "type": "object",
                 "anyOf": [
                   {
                     "required": [
@@ -6296,6 +6297,7 @@
                 ]
               },
               "not": {
+                "type": "object",
                 "anyOf": [
                   {
                     "required": [
