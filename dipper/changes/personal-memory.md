@@ -1,0 +1,1 @@
+- Added private, opt-in personal preferences (`memory.list`, `memory.learn`, `memory.edit`, `memory.undo`, `memory.forget`, `memory.receipt`, `memory.block.remove`) with inline expandable receipts and do-not-learn category blocks. Upgrade step: run `stack.migrate`.

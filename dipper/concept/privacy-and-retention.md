@@ -42,6 +42,7 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 | Inbox notices, approval items, receipts and each person's read and Done state | The contract term | Marking Done changes only the reader's view |
 | Conversations, drafts | The contract term | A person can delete their own conversations at any time. Deleting hides the conversation ([below](#deleted-conversations)) |
 | [Notes](business-context.md#notes), including private drafts, every published version, corrections and evidence links | The contract term | An author or admin with access can withdraw a published note from current answers while keeping its permitted history. An admin can irreversibly erase a note's text, effective days, evidence links and stored work copies across every version, leaving a content-free record ([below](#note-erasure)). Removing a subject the note describes hides the note, its corrections and their histories; removing evidence hides just that link. Neither deletes the record |
+| [Personal preferences](business-context.md#personal-preferences) (opt-in, private per person) and do-not-learn category settings | Until edited, undone or forgotten, or the contract term | Off by default and switchable off at any time without affecting routine suggestions. Forgetting removes the value from current memory, revisions, previews, receipts, logs and derived work copies, keeping only a visible, removable do-not-learn setting for the category without the forgotten value ([below](#personal-preferences)) |
 | Each person's [Home](interface.md#home) layout, with its pins, metrics, Home notes, links, and filter values, and the last day the bird greeted them | The contract term | A person can remove any item, or start over from the team's layout, at any time. That takes it out of the saved layout. The layout itself stays |
 | Alerts | The contract term | A person can delete their own at any time, which deletes its runs too ([alerts](alerts.md)) |
 | An alert's runs, with each check's row | 90 days | Deleted by the [retention pass](hosting.md#work-that-starts-by-itself) |
@@ -61,6 +62,21 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 | Keys admins enter for AI providers and TypeSafe | Until an admin replaces or removes them ([below](#keys)) | Deleted |
 | Decision requests to TypeSafe, only with its key set. For a write in a conversation in Auto: up to 8 of the person's recent typed messages, the agent's message before each, and the proposed call ([commands](commands.md)); Manual sends nothing about a write. Separately, in any approval mode, when the client has turned on first-message model routing: the conversation's opening message and the person's role | No fixed period: TypeSafe keeps them as long as it needs to provide the service, and deletes them as soon as it answers once zero data retention is on for the account. It doesn't train on them | Deleted by TypeSafe, or on request |
 | Emails and attachments at Postmark | 7 days, set below Postmark's 45-day default | Deleted by Postmark |
+
+### Personal preferences
+
+Personal memory is off by default for new and existing users and is controlled by its own switch,
+independent of routine suggestions. While it is off, Dipper stores no preferences. Once opted in,
+a person can switch learning off, edit a preference, undo the latest change, or forget a category
+at any time.
+
+Forgetting removes the preference value from current state, all memory revisions, previews,
+receipts, logs and stored chat-work copies, and keeps only a visible, removable do-not-learn
+setting for the category name without the forgotten value. Expanding an older receipt after a
+preference is forgotten cannot recover erased content, and Dipper never rebuilds forgotten
+preferences by reading old transcripts. As with [deleted conversations](#deleted-conversations),
+a person's original words may still remain in append-only chat transcripts, backups and outside
+AI providers' retention windows.
 
 ### Note erasure
 

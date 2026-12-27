@@ -13,6 +13,7 @@ const BY_OWNER: Readonly<Record<string, readonly string[]>> = {
   HomeMetricStore: ["all", "get", "getRange"],
   HomeMirror: ["close", "get", "refreshedAt"],
   McpChoiceStore: ["list"],
+  MemoryStore: ["get", "list", "receipt"],
   Keychain: ["get", "list"],
   NoteStore: ["brief", "find"],
   PinStore: ["list"],

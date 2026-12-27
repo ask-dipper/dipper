@@ -290,6 +290,15 @@ import {
   discoveryDismiss,
   discoverySuggestions,
 } from "./commands/discovery.ts";
+import {
+  memoryBlockRemove,
+  memoryEdit,
+  memoryForget,
+  memoryLearn,
+  memoryList,
+  memoryReceipt,
+  memoryUndo,
+} from "./commands/memory.ts";
 import { noteErase } from "./commands/note-erase.ts";
 import { noteSupersede } from "./commands/note-supersede.ts";
 import { noteWithdraw } from "./commands/note-withdraw.ts";
@@ -614,6 +623,13 @@ export const commands: readonly Command[] = [
   discoveryConsentSet,
   discoverySuggestions,
   discoveryDismiss,
+  memoryList,
+  memoryLearn,
+  memoryEdit,
+  memoryUndo,
+  memoryForget,
+  memoryReceipt,
+  memoryBlockRemove,
   usageStatus,
   usageTotals,
   usageAudit,

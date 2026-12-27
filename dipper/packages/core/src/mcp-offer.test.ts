@@ -276,6 +276,7 @@ const NEVER_GROUPS: readonly string[] = [
   "discovery.",
   "export.",
   "mcp.",
+  "memory.",
   "pin.add",
   "pin.remove",
   "session.",

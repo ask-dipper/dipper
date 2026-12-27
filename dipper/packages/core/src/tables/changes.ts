@@ -11,6 +11,7 @@ import type { Queries } from "../db/sql.ts";
 import { ORIGIN_TABLES } from "../tasks/activity.ts";
 import { DISCOVERY_TABLES } from "../discovery/sql.ts";
 import { EVENT_TABLES } from "../events/sql.ts";
+import { MEMORY_TABLES } from "../memory/sql.ts";
 import {
   NOTE_BRIEF,
   NOTE_ERASURES,
@@ -542,4 +543,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
   NOTE_BRIEF,
   // Personal consent switches and 90-day routine suggestions.
   DISCOVERY_TABLES,
+  // Private, correctable, forgettable personal preferences and do-not-learn blocks.
+  MEMORY_TABLES,
 ];
