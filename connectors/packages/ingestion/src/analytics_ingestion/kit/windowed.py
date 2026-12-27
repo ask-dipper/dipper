@@ -155,6 +155,9 @@ class WindowedSource:
     # Says why dlt failed, for a source whose errors could show a secret.
     explain: Callable[[Mapping[str, str], PipelineStepFailed], Explained] | None = None
 
+    # Optional population choice. Unmarked packages used the default (false).
+    selection: tuple[str, bool] | None = None
+
     def __post_init__(self) -> None:
         names: set[str] = set()
         for table in self.tables:
@@ -382,6 +385,34 @@ def _prepare(
     return opened.prepare(frozenset(chosen), window.retry_from)
 
 
+def _check_selection(opened: Pipeline, selection: tuple[str, bool]) -> None:
+    """Bind the population to dlt state, including an uncommitted package.
+
+    Never sync over pending work. With a fresh local folder restore the
+    warehouse copy before deciding whether this is the first load.
+    """
+    key, requested = selection
+    pending = opened.has_pending_data
+    if not pending:
+        opened.sync_destination()
+        if opened.first_run:
+            with opened.sql_client() as client:
+                if client.has_dataset():
+                    raise ValueError(
+                        f"{opened.pipeline_name}: cannot verify {key} for an "
+                        "existing dataset without its load state"
+                    )
+    # Recovery compares a first extract's snapshot with local state.
+    # Even an unmarked default package must stay untouched until then.
+    options = opened.state.get("sources", {}).get("read_selection", {})
+    retained = pending or not opened.first_run
+    if retained and options.get(key, False) is not requested:
+        raise ValueError(
+            f"{opened.pipeline_name}: {key} differs from retained data. "
+            "Reconnect with the original choice to resume without deleting data."
+        )
+
+
 def _load(
     source: WindowedSource,
     env: Mapping[str, str],
@@ -395,7 +426,19 @@ def _load(
         chosen = [source.table(name).name for name in names]
         opened = pipeline(source.name, env)
         timing.opening(pending=opened.has_pending_data)
+        if source.selection is not None and opened.has_pending_data:
+            _check_selection(opened, source.selection)
         writes = open_writes(opened)
+        if source.selection is not None:
+            # Recovery may discard a refused first extract. Sync now, so dlt
+            # clears its orphaned schema before we save the selection.
+            _check_selection(opened, source.selection)
+            key, requested = source.selection
+            with opened.managed_state() as state:
+                options = state.setdefault("sources", {}).setdefault(
+                    "read_selection", {}
+                )
+                options[key] = requested
         timing.recovered()
         began = datetime.now(UTC)
         window_read = source.read(env, start, end)

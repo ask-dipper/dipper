@@ -1,5 +1,6 @@
 """Kill a load after dlt publishes the extract but before saving local state."""
 
+import dataclasses
 import os
 import shutil
 import subprocess
@@ -101,6 +102,16 @@ def test_first_window_replays_after_extract_commit(tmp_path: Path, stage: str) -
             assert client.execute_sql(
                 'select id, "at" from raw_fake.events order by 2'
             ) == [(1, at) for at in (START, END) if at <= start]
+
+
+def test_unmarked_first_extract_recovers_before_saving_selection(
+    tmp_path: Path,
+) -> None:
+    env = local(tmp_path)
+    _interrupt(env)
+    source = dataclasses.replace(fake_source(), selection=("by_update", False))
+    _ = load(source, env, (START, END))
+    assert not pipeline("fake", env).has_pending_data
 
 
 def test_missing_schema_never_aborts_a_normalized_package(

@@ -95,7 +95,17 @@ export async function addSource(
   if (id !== undefined) {
     context.activityTarget?.({ subject: { kind: "source", id } });
   }
-  return { ...base, ...(load === undefined ? {} : { load }), next };
+  return {
+    ...base,
+    ...(load === undefined ? {} : { load }),
+    next: next + selectionAdvice(placement),
+  };
+}
+
+function selectionAdvice({ preset }: Placement): string {
+  return preset.settings.includes("load_updated_profiles")
+    ? " If reconnecting, use the same load_updated_profiles choice. A different choice stops the load. To correct it, use source.remove then source.add with the original choice, keeping the data."
+    : "";
 }
 
 /**

@@ -1,7 +1,7 @@
 ---
 title: Connect a tool
 for: developers
-commands: [source.list, source.tables, source.key.list, source.key.form, source.add, source.table.options, source.table.key.check, source.table.add, source.table.remove, source.table.data.remove, source.set, source.table.set]
+commands: [source.list, source.tables, source.key.list, source.key.form, source.add, source.remove, source.table.options, source.table.key.check, source.table.add, source.table.remove, source.table.data.remove, source.set, source.table.set]
 ---
 
 # Connect a tool
@@ -124,6 +124,23 @@ personal details. Don’t paste examples into chat.
 Turning either option off stops collection on future reads. It doesn’t erase
 old rows. Reloading a period clears those fields on orders returned again,
 but not on orders that have disappeared from Extensiv.
+
+## Choose which Klaviyo profiles to load
+
+By default, Dipper loads profiles linked to conversions, usually orders. To
+include people who change their consent without ordering, ask before the first load:
+
+> Connect Klaviyo and load every profile updated since January 1, including people who never ordered.
+
+This brings in more people’s personal data. You get each profile’s latest
+details and consent, not a record of every change. Events and attribution
+stay the same. The option is `load_updated_profiles` in `source.list`. If it
+isn’t listed, upgrade Dipper Connectors first.
+
+Turning a source off leaves its data behind. Reconnect with the same choice.
+If the choice differs, the load stops before it writes anything, even rows
+waiting from a failed run. Ask Dipper to turn the source off (`source.remove`)
+and reconnect with the original choice (`source.add`). Keep the data.
 
 ## Connect your own warehouse
 

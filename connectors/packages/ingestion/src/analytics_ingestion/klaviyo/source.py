@@ -16,8 +16,8 @@ through dlt's REST client (``klaviyo.api``):
   profiles a request, several lists at a time (``klaviyo.membership``); on a
   large account it takes far longer than the rest.
 * **Windowed** tables, merged on their keys: events, their attributions and
-  the profiles behind conversions, by event ``datetime`` in ``[start,
-  end)`` (``klaviyo.events``), and the flow series report for the account's
+  profiles by conversion event ``datetime`` or profile ``updated`` in
+  ``[start, end)`` (``klaviyo.events``), and the flow series report for the account's
   days the window touches (``klaviyo.reports``). Reading a window twice is
   harmless.
 
@@ -28,7 +28,7 @@ A value that no longer fits its declared type fails the load.
 
 from collections.abc import Callable, Iterator, Mapping
 from datetime import datetime
-from functools import cache
+from functools import cache, partial
 
 import dlt
 from dlt.extract.resource import DltResource
@@ -53,6 +53,7 @@ from analytics_ingestion.klaviyo.events import (
     PROFILE_IDS,
     PROFILES_TABLE,
     attribution_rows,
+    changed_profiles,
     event_rows,
     profile_rows,
 )
@@ -146,12 +147,10 @@ def _definitions(
 def _activity(
     client: RESTClient,
     settings: Settings,
-    metric: Callable[[], str],
     window: tuple[datetime, datetime],
+    conversion: Callable[[], str] | None,
 ) -> Iterator[DltResource]:
-    """Events, attributions and conversion profiles from one read of the
-    window's pages of events, and the flow series report."""
-    start, end = window
+    """Share event pages only with resources that need them."""
     found = event_pages(client, settings, window)
     events = dlt.resource(found, name="event_pages")
 
@@ -169,27 +168,36 @@ def _activity(
     def conversions(page: Mapping[str, object]) -> Rows:
         # dlt interleaves transformer iterators. Finish this page before
         # another can flush its incomplete batch. Never buffer a window.
-        return iter(list(profile_rows(client, page, metric(), pending)))
-
-    def flows() -> Rows:
-        yield from flow_daily(client, metric(), account_days(client, start, end))
+        assert conversion is not None
+        return iter(list(profile_rows(client, page, conversion(), pending)))
 
     for name, rows in (
         (EVENTS_TABLE.name, event_rows),
         (ATTRIBUTIONS.name, attribution_rows),
-        (PROFILES_TABLE.name, conversions),
     ):
         found = dlt.transformer(step(rows), data_from=events, name=name)
         yield _hinted(name, found)
-    yield _hinted("flow_daily", dlt.resource(_created(flows()), name="flow_daily"))
+    name = PROFILES_TABLE.name
+    if conversion is None:
+        profiles = dlt.resource(_created(changed_profiles(client, window)), name=name)
+    else:
+        profiles = dlt.transformer(step(conversions), data_from=events, name=name)
+    yield _hinted(name, profiles)
 
 
 @dlt.source(name=SOURCE, max_table_nesting=0)
 def klaviyo(
-    settings: Settings, start: datetime, end: datetime
+    settings: Settings,
+    start: datetime,
+    end: datetime,
+    *,
+    load_updated_profiles: bool = False,
 ) -> Iterator[DltResource]:
     client = settings.client()
     metric = cache(lambda: conversion_metric(client, settings))
+
+    def flows() -> Rows:
+        yield from flow_daily(client, metric(), account_days(client, start, end))
 
     def values() -> Rows:
         yield from campaign_values(client, metric())
@@ -201,16 +209,32 @@ def klaviyo(
         _created(profile_ids(client, settings)), name=PROFILE_IDS.name
     )
     yield _hinted(PROFILE_IDS.name, listed)
-    yield from _activity(client, settings, metric, (start, end))
+    yield from _activity(
+        client, settings, (start, end), None if load_updated_profiles else metric
+    )
+    yield _hinted("flow_daily", dlt.resource(_created(flows()), name="flow_daily"))
 
 
-def read(env: Mapping[str, str], start: datetime, end: datetime) -> DltSource:
+def read(
+    env: Mapping[str, str],
+    start: datetime,
+    end: datetime,
+    *,
+    load_updated_profiles: bool = False,
+) -> DltSource:
     """Every table: the windowed ones over ``[start, end)``, the snapshots in
     full. Settings fail before any request."""
     settings = Settings.read(env)
-    return klaviyo(settings, start, end)
+    return klaviyo(settings, start, end, load_updated_profiles=load_updated_profiles)
 
 
-KLAVIYO = windowed.WindowedSource(
-    SOURCE, tuple(table.manifest for table in TABLES), read
-)
+def configured(*, load_updated_profiles: bool) -> windowed.WindowedSource:
+    return windowed.WindowedSource(
+        SOURCE,
+        tuple(table.manifest for table in TABLES),
+        partial(read, load_updated_profiles=load_updated_profiles),
+        selection=("load_updated_profiles", load_updated_profiles),
+    )
+
+
+KLAVIYO = configured(load_updated_profiles=False)

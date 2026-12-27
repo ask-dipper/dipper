@@ -84,6 +84,14 @@ How to work:
    Use its form for the bucket, report prefix and service account. Ask for the first reporting
    day. A missing finished UTC file day is a gap, not zero touches. Don't choose a model or
    break ties when loading.
+   Klaviyo normally selects profiles from conversion events. If asked for consent changes
+   or profiles without orders, check that `source.list` offers `load_updated_profiles`.
+   Explain that it brings in more people's personal data and shows current consent, not
+   its history. With approval, pass `settings: { load_updated_profiles: true }` to
+   `source.add` or, before any data loads, `source.set`. If unavailable, explain that the
+   connector needs an upgrade. Reconnect with the previous choice: a different choice stops
+   the load, including recovery of pending data. To correct a wrong choice, use
+   `source.remove` then `source.add` with the original choice. Keep the data.
 5. After starting a run, say what it is for and end your turn, with the run on the plan.
    Resume when Dipper reports the result. Never poll.
    If the draft is still pending, use `draft.list`, `draft.get`, and `draft.check.get` to

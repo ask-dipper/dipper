@@ -1,6 +1,6 @@
 sources:
 - name: klaviyo
-  description: Raw Klaviyo records as the REST API returned them. Definitions, list and segment membership and campaign values are snapshots, replaced in full by every load that reads them; events, their attributions, conversion profiles and flow figures merge on their keys per window.
+  description: Raw Klaviyo records as the REST API returned them. Definitions, list and segment membership and campaign values are snapshots, replaced in full by every load that reads them; events, their attributions, profiles and flow figures merge on their keys per window.
   # Local only (ADR 0029): read the loader's raw file attached read-only.
   database: '{{ ''raw_klaviyo'' if target.name == ''local'' and env_var(''DBT_RAW_ROOT'', '''') else target.database }}'
   # The loader names its dataset itself; no setting renames it.
@@ -35,6 +35,6 @@ sources:
   - name: event_attributions
     description: 'The campaign or flow message Klaviyo credits with each event.'
   - name: profiles
-    description: 'Profiles the loaded events are for. Personal data.'
+    description: 'Profiles selected by conversion event or by last update. Personal data.'
   - name: flow_daily
     description: 'Flow performance by day, per message and channel.'
