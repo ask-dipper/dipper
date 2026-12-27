@@ -8,12 +8,18 @@ import { CommandError, inTurn } from "@dipper/core";
 import { newestFirst } from "../content/transcript.ts";
 import { mayWrite } from "./access.ts";
 import { onceIdle, type Sink } from "./after-run.ts";
-import { infoFor, type Store } from "./conversations.ts";
+import { infoFor, writableConversation, type Store } from "./conversations.ts";
 import { InfoDoc, WaitingDoc, waitedMessage, type WaitingMessage } from "./docs.ts";
 import { noteLine } from "./notice.ts";
 import { senderIn, type TurnEntry } from "./sender.ts";
 
 const context = BACKGROUND_CONTEXT;
+
+/** How often Dipper tries to start a waiting message whose start failed, before it says so. */
+const TRIES = 3;
+/** How long it waits before it tries again, longer each time. */
+const TRY_AGAIN_MS = 1000;
+const LONGEST_MS = 60_000;
 
 /** How many messages one person may have waiting in a chat. */
 const MOST_WAITING = 5;
@@ -40,10 +46,19 @@ export interface Floor {
   readonly goOn: (conversation: Conversation) => void;
 }
 
-interface Parts extends Sink {
+/** How often in a row starting each waiting message, or each chat's line, failed. */
+type Failures = Map<string, number>;
+
+interface FloorParts extends Sink {
   readonly store: Store;
   /** Starts the turn of a message that waited. */
   readonly begin: (conversation: Conversation, waiting: WaitingMessage) => Promise<void>;
+  /** Starts a turn of the person's again from what a failed run of theirs left unread. */
+  readonly restart: (
+    conversation: Conversation,
+    by: string,
+    submit: () => Promise<void>,
+  ) => Promise<void>;
   /** Resolves once the use of the runs so far is booked, so the next person's isn't theirs. */
   readonly booked: (id: string) => Promise<void>;
 }
@@ -82,7 +97,20 @@ export async function waitingIn(
   return (await harness.snapshot(WaitingDoc, id, context))?.messages ?? [];
 }
 
-const keyOf = ({ id }: Conversation): string => `chat:${String(id)}`;
+interface Parts extends FloorParts {
+  readonly failures: Failures;
+}
+
+/**
+ * Does the work while nothing else can start a turn in the conversation, or end one person's part
+ * in it. Whoever is found to have the turn then still has it, or it is over.
+ */
+export async function withFloor<T>(
+  { id }: Pick<Conversation, "id">,
+  work: () => Promise<T>,
+): Promise<T> {
+  return inTurn(`chat:${String(id)}`, undefined, work);
+}
 
 async function forget(conversation: Conversation, id: string): Promise<void> {
   await conversation.commit(async (tx) => {
@@ -113,18 +141,25 @@ async function wait(conversation: Conversation, waiting: WaitingMessage): Promis
 const QUOTED = 120;
 
 /** What everyone reads of a message that waited and then couldn't start, such as at a limit. */
-function unanswered(waiting: WaitingMessage, name: string, error: CommandError): string {
+function unanswered(waiting: WaitingMessage, name: string, error: unknown): string {
   const words = waitedMessage(waiting)?.text.replace(/\s+/g, " ").trim() ?? "";
   const quoted = words.length > QUOTED ? `${words.slice(0, QUOTED - 1).trimEnd()}…` : words;
-  return `Dipper couldn’t answer ${name}${quoted === "" ? "" : `, who wrote “${quoted}”`}. ${error.message}`;
+  const why = error instanceof CommandError ? error.message : "Something went wrong.";
+  return `Dipper couldn’t answer ${name}${quoted === "" ? "" : `, who wrote “${quoted}”`}. ${why}`;
 }
 
-/** Whether the person's turn can start now, clearing what a failed run left of someone else's. */
-async function free(
-  { store, booked }: Parts,
-  conversation: Conversation,
+const mayStart = async (
+  { store }: Pick<Parts, "store">,
+  { id }: Conversation,
   by: string,
-): Promise<boolean> {
+): Promise<boolean> => mayWrite(store.workspace, await infoFor(store, String(id)), by);
+
+/**
+ * Whether the person's turn can start now. A failed run may have left messages it never read, which
+ * would join this turn: those of someone else's get a turn of their own first.
+ */
+async function free(parts: Parts, conversation: Conversation, by: string): Promise<boolean> {
+  const { store, booked, restart } = parts;
   const holder = await holderOf(store, conversation);
   if (holder?.by === by) {
     return true;
@@ -132,43 +167,87 @@ async function free(
   if (holder?.running === true) {
     return false;
   }
-  for (const { id } of await queuedInputs(store, conversation)) {
+  const left = await queuedInputs(store, conversation);
+  for (const { id } of left) {
     await store.harness.abortSubmission(id, context, conversation.id);
   }
   await booked(String(conversation.id));
-  return true;
+  if (
+    holder === undefined ||
+    left.length === 0 ||
+    !(await mayStart(parts, conversation, holder.by))
+  ) {
+    return true;
+  }
+  await restart(conversation, holder.by, async () => {
+    // Without their request IDs, since Pi Durable takes each of those once.
+    for (const { content, entry } of left) {
+      await conversation.submit(
+        { type: "input", content, whenBusy: "steer", ...(entry === undefined ? {} : { entry }) },
+        context,
+      );
+    }
+  });
+  goOn(parts, conversation);
+  return false;
+}
+
+/** Counts a failure, and gives how many there were in a row. */
+function failedAgain(failures: Failures, key: string): number {
+  const times = (failures.get(key) ?? 0) + 1;
+  failures.set(key, times);
+  return times;
 }
 
 /** Starts the first message in line, if it can. False when nothing changed. */
 async function startNext(parts: Parts, conversation: Conversation): Promise<boolean> {
-  const { store, begin } = parts;
+  const { store, begin, failures } = parts;
   const [next] = await waitingIn(store, conversation);
   if (next === undefined || !(await free(parts, conversation, next.by))) {
     return false;
   }
-  if (await mayWrite(store.workspace, await infoFor(store, String(conversation.id)), next.by)) {
+  if (await mayStart(parts, conversation, next.by)) {
     try {
       await begin(conversation, next);
     } catch (error) {
       if (!(error instanceof CommandError)) {
-        throw error;
+        if (parts.closed() || failedAgain(failures, next.id) < TRIES) {
+          throw error;
+        }
+        parts.onError(error);
       }
       const name = (await store.workspace.nameOf(next.by)) ?? next.by;
       await noteLine(conversation, unanswered(next, name, error));
     }
   }
   await forget(conversation, next.id);
+  failures.delete(next.id);
   return true;
 }
 
 function goOn(parts: Parts, conversation: Conversation): void {
-  const { ids } = parts.store;
+  const { failures, store } = parts;
+  const id = String(conversation.id);
   onceIdle(conversation, parts, async () => {
-    const went = await inTurn(keyOf(conversation), undefined, async () =>
-      ids.has(String(conversation.id)) ? startNext(parts, conversation) : false,
-    );
-    if (went) {
-      goOn(parts, conversation);
+    try {
+      const went = await withFloor(conversation, async () =>
+        store.ids.has(id) ? startNext(parts, conversation) : false,
+      );
+      failures.delete(id);
+      if (went) {
+        goOn(parts, conversation);
+      }
+    } catch (error) {
+      if (!parts.closed()) {
+        // Nothing else may come to move the line on.
+        const delay = Math.min(TRY_AGAIN_MS * 2 ** (failedAgain(failures, id) - 1), LONGEST_MS);
+        setTimeout(() => {
+          if (!parts.closed()) {
+            goOn(parts, conversation);
+          }
+        }, delay).unref();
+      }
+      throw error;
     }
   });
 }
@@ -187,7 +266,10 @@ async function takeNow(
     return true;
   }
   const holder = await holderOf(store, conversation);
-  const behind = holder?.by !== by && (await waitingIn(store, conversation)).length > 0;
+  // Not past anyone who waits, nor past an earlier message of the person's own.
+  const behind = (await waitingIn(store, conversation)).some(
+    (each) => holder?.by !== by || each.by === by,
+  );
   if (behind || !(await free(parts, conversation, by))) {
     return false;
   }
@@ -196,21 +278,26 @@ async function takeNow(
   return true;
 }
 
-export function floorOf(parts: Parts): Floor {
-  const holding = async <T>(conversation: Conversation, work: () => Promise<T>): Promise<T> =>
-    inTurn(keyOf(conversation), undefined, work);
+export function floorOf(given: FloorParts): Floor {
+  const parts: Parts = { ...given, failures: new Map() };
   return {
+    // Access is checked with the floor held, since losing it takes the floor too (members.ts).
     take: async (conversation, by, start) =>
-      holding(conversation, async () => takeNow(parts, conversation, by, start)),
+      withFloor(
+        conversation,
+        async () =>
+          (await mayStart(parts, conversation, by)) && takeNow(parts, conversation, by, start),
+      ),
     takeOrWait: async (conversation, waiting, start) =>
-      holding(conversation, async () => {
+      withFloor(conversation, async () => {
+        await writableConversation(parts.store, waiting.by, String(conversation.id));
         if (!(await takeNow(parts, conversation, waiting.by, start))) {
           await wait(conversation, waiting);
           goOn(parts, conversation);
         }
       }),
     takeBack: async (conversation, by, id) =>
-      holding(conversation, async () => {
+      withFloor(conversation, async () => {
         const found = (await waitingIn(parts.store, conversation)).some(
           (each) => each.id === id && each.by === by && each.message !== undefined,
         );

@@ -23,7 +23,10 @@ export const peopleIn = ({ owner, members = {} }: ConversationInfo): string[] =>
 export const isMember = ({ members = {} }: ConversationInfo, person: string): boolean =>
   Object.hasOwn(members, person);
 
-/** Whether the person may read the conversation now. */
+/**
+ * Whether the person may read the conversation now. An open stream asks this too, so in a shared
+ * chat it ends for someone who left the workspace.
+ */
 export async function mayRead(
   workspace: Workspace,
   info: ConversationInfo | undefined,
@@ -33,7 +36,11 @@ export async function mayRead(
   if (info === undefined || info.owner === "") {
     return false;
   }
-  return info.owner === person || (isMember(info, person) && (await workspace.sharing()));
+  if (info.owner === person) {
+    // Nobody but the owner adds to a chat that was never shared.
+    return info.shared !== true || workspace.lists(person);
+  }
+  return isMember(info, person) && (await workspace.sharing()) && workspace.lists(person);
 }
 
 /**

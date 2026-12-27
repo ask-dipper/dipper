@@ -4,6 +4,7 @@ import {
   mayRaiseWorkspace,
   personKey,
   readClientConfig,
+  CommandError,
   Refused,
   saveRoutineGrant,
   type AiCatalog,
@@ -573,7 +574,10 @@ function teller(store: Store, submit: Submit): ChatWork["tell"] {
       throw new Refused("The chat was removed.");
     }
     const draft = await finishWrite(conversation, person, write, ended);
-    await submit(conversation, draft);
+    await submit(conversation, draft).catch((error: unknown) => {
+      // They lost the chat while the write ran, so trying again wouldn't help.
+      throw error instanceof CommandError ? new Refused(error.message) : error;
+    });
   };
 }
 
@@ -657,6 +661,12 @@ function turnsOver(
     onError: accounts.onError,
     closed,
     booked: accounts.recorder.booked,
+    restart: async (conversation, by, submit) => {
+      const id = String(conversation.id);
+      await accounts.beforeRun(id);
+      await submit();
+      await afterRun(by, id);
+    },
     begin: async (conversation, waiting) => {
       if (waiting.message !== undefined) {
         await sendWaited(conversation, waiting);
@@ -688,7 +698,11 @@ function memberCalls(
   sharing: SharedChats,
 ): Pick<Agent, "invite" | "removeMember" | "sharing" | "sharingChanged"> {
   return {
-    invite: async (email, id, people) => invite(store, email, id, people),
+    invite: async (email, id, people) => {
+      const added = await invite(store, email, id, people);
+      await sharing.shared(id);
+      return added;
+    },
     removeMember: async (email, id, person) => {
       await removeMember(store, email, id, person);
       await sharing.check();

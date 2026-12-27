@@ -20,6 +20,7 @@ const SHARING: Sharing = {
 /** A session on a shared chat, whose server says what the test has it say. */
 async function shared(first: Sharing = SHARING) {
   let say: (event: StreamEvent) => void = () => undefined;
+  const watched: string[] = [];
   const sent: string[] = [];
   const session = new ChatSession({
     api: fakeChatApi({
@@ -28,7 +29,8 @@ async function shared(first: Sharing = SHARING) {
         sent.push(message.requestId);
         return Promise.resolve();
       },
-      watch: (_id, watcher) => {
+      watch: (id, watcher) => {
+        watched.push(id);
         say = watcher.onEvent;
         return () => undefined;
       },
@@ -41,6 +43,7 @@ async function shared(first: Sharing = SHARING) {
   return {
     session,
     sent,
+    watched,
     say: (event: StreamEvent) => {
       say(event);
     },
@@ -104,4 +107,13 @@ it("empties the chat for someone who lost it", async () => {
   say({ type: "closed" });
   expect(view()).toMatchObject({ closed: true, history: [], live: [] });
   expect(view().sharing).toBeUndefined();
+});
+
+it("opens a chat again for someone who got it back", async () => {
+  const { session, say, view, watched } = await shared();
+  say({ type: "closed" });
+  expect(watched).toEqual(["c1"]);
+  session.select("c1");
+  expect(watched).toEqual(["c1", "c1"]);
+  expect(view().closed).toBeUndefined();
 });

@@ -14,7 +14,7 @@ import {
   type Store,
 } from "./conversations.ts";
 import { InfoDoc, WaitingDoc, without } from "./docs.ts";
-import { holderOf } from "./floor.ts";
+import { holderOf, withFloor } from "./floor.ts";
 import { forgetStarted } from "./followed-runs.ts";
 import { noteLine } from "./notice.ts";
 import { dropAnswerer } from "./questions-state.ts";
@@ -89,18 +89,20 @@ export async function removeMember(
       "The owner can't leave their own chat. They can remove it, or the people in it.",
     );
   }
-  await conversation.commit(async (tx) => {
-    const now = await tx.doc(InfoDoc, conversation.id);
-    if (!isMember(now, gone)) {
-      throw new CommandError("not_found", `${gone} isn't in this chat.`);
-    }
-    now.members = without(now.members ?? {}, gone);
-    await unlist(tx, conversation.id, gone);
-    await indexConversation(tx, conversation.id, now);
-    await dropWork(tx, conversation.id, gone);
-    await forgetStarted(tx, id, gone);
-  }, context);
-  await stopFor(store, conversation, gone);
+  await withFloor(conversation, async () => {
+    await conversation.commit(async (tx) => {
+      const now = await tx.doc(InfoDoc, conversation.id);
+      if (!isMember(now, gone)) {
+        throw new CommandError("not_found", `${gone} isn't in this chat.`);
+      }
+      now.members = without(now.members ?? {}, gone);
+      await unlist(tx, conversation.id, gone);
+      await indexConversation(tx, conversation.id, now);
+      await dropWork(tx, conversation.id, gone);
+      await forgetStarted(tx, id, gone);
+    }, context);
+    await stopFor(store, conversation, gone);
+  });
   const name = await named(store, gone);
   const line = by === gone ? `${name} left` : `${await named(store, by)} removed ${name}`;
   await noteLine(conversation, line);
@@ -133,20 +135,56 @@ export async function stopRun(
   conversation: Conversation,
 ): Promise<void> {
   const info = await infoFor(store, String(conversation.id));
-  const by = personKey(email);
-  const holder = info?.shared === true ? await holderOf(store, conversation) : undefined;
-  if (info?.owner !== by && holder !== undefined && holder.by !== by) {
-    throw new CommandError(
-      "forbidden",
-      "Only the person Dipper is answering, or the owner of this chat, can stop it.",
-    );
+  if (info?.shared !== true) {
+    await conversation.abort(context);
+    return;
   }
-  await conversation.abort(context);
+  const by = personKey(email);
+  await withFloor(conversation, async () => {
+    const holder = await holderOf(store, conversation);
+    if (info.owner !== by && holder !== undefined && holder.by !== by) {
+      throw new CommandError(
+        "forbidden",
+        "Only the person Dipper is answering, or the owner of this chat, can stop it.",
+      );
+    }
+    await conversation.abort(context);
+  });
 }
 
+/** Stops the person's run. Called with the floor held, or the next person's could start first. */
 async function stopFor(store: Store, conversation: Conversation, person: string): Promise<void> {
   if ((await holderOf(store, conversation))?.by === person) {
     await conversation.abort(context);
+  }
+}
+
+/** Ends what the person has going in the chat, whoever is kept in it. */
+async function endWork(store: Store, conversation: Conversation, person: string): Promise<void> {
+  await withFloor(conversation, async () => {
+    await conversation.commit(async (tx) => dropWork(tx, conversation.id, person), context);
+    await stopFor(store, conversation, person);
+  });
+}
+
+/** Which of the chats were ever shared, with who is in each. */
+async function sharedOf(store: Store, ids: Iterable<string>) {
+  const chats: { readonly id: string; readonly owner: string; readonly people: string[] }[] = [];
+  for (const id of ids) {
+    const info = await infoFor(store, id);
+    if (info?.shared === true && info.owner !== "") {
+      chats.push({ id, owner: info.owner, people: peopleIn(info) });
+    }
+  }
+  return chats;
+}
+
+async function endAll(store: Store, id: string, people: readonly string[]): Promise<void> {
+  const conversation = people.length === 0 ? undefined : await anyConversation(store, id);
+  if (conversation !== undefined) {
+    for (const person of people) {
+      await endWork(store, conversation, person);
+    }
   }
 }
 
@@ -154,16 +192,38 @@ async function stopFor(store: Store, conversation: Conversation, person: string)
  * Ends what everyone but the owners has going, once an admin turns shared chats off. Who is in
  * each chat is kept, so turning them on again gives it back.
  */
-export async function closeShared(store: Store): Promise<void> {
-  for (const id of store.ids.keys()) {
-    const info = await infoFor(store, id);
-    const conversation = info?.members === undefined ? undefined : await anyConversation(store, id);
-    if (info === undefined || conversation === undefined) {
-      continue;
-    }
-    for (const person of peopleIn(info).filter((each) => each !== info.owner)) {
-      await conversation.commit(async (tx) => dropWork(tx, conversation.id, person), context);
-      await stopFor(store, conversation, person);
+export async function closeShared(store: Store, ids: Iterable<string>): Promise<void> {
+  for (const { id, owner, people } of await sharedOf(store, ids)) {
+    await endAll(
+      store,
+      id,
+      people.filter((each) => each !== owner),
+    );
+  }
+}
+
+/**
+ * Ends what people who left the workspace have going in shared chats, and gives everyone who has
+ * left. Those in `known` were seen to already.
+ */
+export async function closeForLeavers(
+  store: Store,
+  ids: Iterable<string>,
+  known: ReadonlySet<string>,
+): Promise<ReadonlySet<string>> {
+  const chats = await sharedOf(store, ids);
+  const gone = new Set<string>();
+  for (const person of new Set(chats.flatMap(({ people }) => people))) {
+    if (!(await store.workspace.lists(person))) {
+      gone.add(person);
     }
   }
+  for (const { id, people } of chats) {
+    await endAll(
+      store,
+      id,
+      people.filter((each) => gone.has(each) && !known.has(each)),
+    );
+  }
+  return gone;
 }

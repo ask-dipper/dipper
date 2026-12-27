@@ -5,7 +5,7 @@ import type { AgentEvent as PiEvent, Conversation, EntryRecord } from "@earendil
 import { personKey } from "@dipper/core";
 import type { HistoryItem } from "@dipper/core/browser";
 import { imageRefs } from "../attachments/images.ts";
-import { mayRead } from "../conversations/access.ts";
+import { mayRead, type Workspace } from "../conversations/access.ts";
 import type { Store } from "../conversations/conversations.ts";
 import { infoFor } from "../conversations/conversations.ts";
 import { InfoDoc, WaitingDoc } from "../conversations/docs.ts";
@@ -64,24 +64,52 @@ function itemsOf(events: readonly PiEvent[], owner: string): AgentEvent[] {
 /** What changes the page someone is on, which only their own message may do. */
 const MOVES_PAGE = new Set<AgentEvent["type"]>(["open", "open_conversation"]);
 
+/** How old an answer about the workspace may be while a reply streams in, piece by piece. */
+const FRESH_MS = 250;
+
+/** The workspace, asked at most every FRESH_MS, since each answer reads a file. */
+function briefly({ sharing, lists, nameOf }: Workspace): Workspace {
+  const kept = new Map<string, { readonly at: number; readonly answer: Promise<boolean> }>();
+  const ask = async (key: string, read: () => Promise<boolean>): Promise<boolean> => {
+    const now = performance.now();
+    const last = kept.get(key);
+    if (last !== undefined && now - last.at < FRESH_MS) {
+      return last.answer;
+    }
+    const answer = read();
+    kept.set(key, { at: now, answer });
+    return answer;
+  };
+  return {
+    sharing: async () => ask("sharing", sharing),
+    lists: async (email) => ask(`lists:${email}`, async () => lists(email)),
+    nameOf,
+  };
+}
+
 type Seen = Pick<SharedWatch, "pass" | "check"> & { readonly end: () => void };
 
 /** Lets events through only while the person may read the chat, and says once that they can't. */
-function gate(mayStill: () => Promise<boolean>, listener: Listener): Seen {
+function gate(
+  mayStill: () => Promise<boolean>,
+  /** The same, asked before every event. */
+  mayStillOften: () => Promise<boolean>,
+  listener: Listener,
+): Seen {
   const state = { ended: false };
   const isEnded = (): boolean => state.ended;
-  const check = async (): Promise<void> => {
+  const look = async (may: () => Promise<boolean>): Promise<void> => {
     // Another check may end it while this one asks.
-    if (!isEnded() && !(await mayStill()) && !isEnded()) {
+    if (!isEnded() && !(await may()) && !isEnded()) {
       state.ended = true;
       listener({ type: "closed" });
     }
   };
   return {
-    check,
+    check: async () => look(mayStill),
     pass: async (events) => {
       if (events.length > 0) {
-        await check();
+        await look(mayStillOften);
       }
       if (!isEnded()) {
         events.forEach(listener);
@@ -117,7 +145,8 @@ export async function sharedWatch(
   listener: Listener,
 ): Promise<SharedWatch> {
   const info = async () => infoFor(store, String(conversation.id));
-  const seen = gate(async () => mayRead(store.workspace, await info(), email), listener);
+  const may = (workspace: Workspace) => async () => mayRead(workspace, await info(), email);
+  const seen = gate(may(store.workspace), may(briefly(store.workspace)), listener);
   let sent = "";
   // A turn may be over by the time its last events are sent.
   let answered: string | undefined;

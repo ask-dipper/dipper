@@ -5,6 +5,7 @@ import { expect, it, vi } from "bun:test";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import type { FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import Type from "typebox";
@@ -384,4 +385,129 @@ it("opens a page only for the person who asked for it", async () => {
     expect([opened(MAYA), opened(SAM)]).toEqual([0, 1]);
   });
   await Promise.all(stops.map(async (stop) => stop()));
+});
+
+it("cuts off a member who left the workspace: their stream, turn and waiting messages", async () => {
+  let gone = false;
+  const maya = held(says("Secret."));
+  const t = await shared([maya.step, says("Sam's.")], {
+    lists: (email) => !(gone && email === SAM),
+  });
+  const seen: AgentEvent[] = [];
+  const stop = await t.agent.watch(SAM, t.id, (event) => {
+    seen.push(event);
+  });
+  await t.agent.send(MAYA, t.id, { text: "One" });
+  await maya.asked;
+  await t.agent.send(SAM, t.id, { text: "Two" });
+  gone = true;
+  await t.agent.sharingChanged();
+  expect((await t.detail(MAYA))?.sharing?.queue).toEqual([]);
+  // A streaming reply asks about the workspace at most four times a second.
+  await delay(300);
+  maya.go();
+  await t.idle();
+  expect(seen.at(-1)).toEqual({ type: "closed" });
+  expect(JSON.stringify(seen)).not.toContain("Secret");
+  expect(await t.agent.get(SAM, t.id)).toBeUndefined();
+  await stop();
+});
+
+it("never starts the turn of someone removed while their message was on its way", async () => {
+  const t = await shared([says("Too late.")]);
+  const sending = t.agent.send(SAM, t.id, { text: "Quick one" }).catch(() => undefined);
+  await t.agent.removeMember(MAYA, t.id, SAM);
+  await sending;
+  await t.idle();
+  const history = (await t.detail(MAYA))?.history ?? [];
+  expect(history.some((item) => item.type === "agent" && item.text === "Too late.")).toBe(false);
+});
+
+it("stops only the turn of the person who asked, not the next one", async () => {
+  const sam = held(says("Sam's."));
+  const t = await shared([sam.step, says("Maya's.")]);
+  await t.agent.send(SAM, t.id, { text: "One" });
+  await sam.asked;
+  await t.agent.send(MAYA, t.id, { text: "Two" });
+  sam.go();
+  // Either it stops Sam's reply, or it comes too late and is refused.
+  await t.agent.abort(SAM, t.id).catch(() => undefined);
+  await t.idle();
+  expect((await t.detail(MAYA))?.history.at(-1)).toMatchObject({ type: "agent", text: "Maya's." });
+});
+
+it("answers what a failed run left unread before the next person's turn", async () => {
+  const first = held(fauxAssistantMessage("", { stopReason: "error", errorMessage: "Broken." }));
+  const t = await shared([
+    first.step,
+    calls("whoami"),
+    says("Both."),
+    calls("whoami"),
+    says("Sam's."),
+  ]);
+  await t.agent.send(MAYA, t.id, { text: "One", requestId: "m1" });
+  await first.asked;
+  await t.agent.send(MAYA, t.id, { text: "Two", requestId: "m2" });
+  first.go();
+  await t.agent.idle(MAYA, t.id);
+  await t.agent.send(SAM, t.id, { text: "Three" });
+  await t.idle();
+  const words = ((await t.detail(MAYA))?.history ?? []).flatMap((item) =>
+    item.type === "person" ? [item.text] : [],
+  );
+  expect(words).toEqual(["One", "Two", "Three"]);
+  expect(t.whoRan()).toEqual([MAYA, SAM]);
+});
+
+it("keeps each person's messages in the order they sent them", async () => {
+  const maya = held(says("Maya's."));
+  const sam = held(says("Sam's."));
+  const t = await shared([maya.step, sam.step, says("Priya's."), says("Sam's two.")]);
+  await t.agent.invite(MAYA, t.id, [PRIYA]);
+  await t.agent.send(MAYA, t.id, { text: "M1" });
+  await maya.asked;
+  await t.agent.send(SAM, t.id, { text: "S1" });
+  await t.agent.send(PRIYA, t.id, { text: "P1" });
+  await t.agent.send(SAM, t.id, { text: "S2" });
+  maya.go();
+  await sam.asked;
+  await t.agent.send(SAM, t.id, { text: "S3" });
+  sam.go();
+  await t.idle();
+  const words = ((await t.detail(MAYA))?.history ?? []).flatMap((item) =>
+    item.type === "person" ? [item.text] : [],
+  );
+  expect(words).toEqual(["M1", "S1", "P1", "S2", "S3"]);
+});
+
+it("tries a waiting message again after a failure that has nothing to do with it", async () => {
+  let broken = false;
+  const maya = held(says("Maya's."));
+  const failures: unknown[] = [];
+  const t = await shared([maya.step, says("Sam's.")], {
+    lists: () => {
+      if (broken) {
+        throw new Error("access.yaml can't be read.");
+      }
+      return true;
+    },
+    onError: (error) => {
+      failures.push(error);
+    },
+  });
+  await t.agent.send(MAYA, t.id, { text: "One" });
+  await maya.asked;
+  await t.agent.send(SAM, t.id, { text: "Two" });
+  broken = true;
+  maya.go();
+  await eventually(() => {
+    expect(failures.length).toBeGreaterThan(0);
+  });
+  broken = false;
+  await eventually(
+    async () => {
+      expect((await t.detail(MAYA))?.history.at(-1)).toMatchObject({ text: "Sam's." });
+    },
+    { timeout: 4000 },
+  );
 });

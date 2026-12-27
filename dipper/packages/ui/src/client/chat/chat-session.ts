@@ -267,7 +267,8 @@ export class ChatSession {
   };
 
   readonly select = (id: string): void => {
-    if (id === this.view.conversation) {
+    // One that closed is opened anew, since the person may have it again.
+    if (id === this.view.conversation && this.view.closed !== true) {
       this.readCurrent();
     } else {
       this.resetConversation(id);
@@ -400,7 +401,7 @@ export class ChatSession {
   }
 
   private syncWatch(kept = false): void {
-    const target = this.connected ? this.view.conversation : undefined;
+    const target = this.connected && this.view.closed !== true ? this.view.conversation : undefined;
     if (this.watched?.id === target) {
       return;
     }

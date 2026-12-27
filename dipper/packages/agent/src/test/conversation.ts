@@ -24,7 +24,7 @@ export const Waited = Type.Object({
 
 interface Options extends Pick<
   TestAgentOptions,
-  "responses" | "tokensPerSecond" | "judge" | "sharing" | "lists" | "onCommand" | "file"
+  "responses" | "tokensPerSecond" | "judge" | "sharing" | "lists" | "onCommand" | "file" | "onError"
 > {
   readonly web?: WebReader;
   readonly ports?: Pick<
