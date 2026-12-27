@@ -189,23 +189,6 @@ async function settled(machine: Machine, asked: Asked): Promise<Choices> {
   return choices;
 }
 
-/** Setup installs stable releases. A client moved to nightly since is past what it can carry on. */
-async function refuseNightly(machine: Machine, client: string): Promise<void> {
-  const { repo } = placesOf(client);
-  if (!machine.exists(repo)) {
-    return;
-  }
-  const account = accountOf(machine, client, Number(await machine.run("id", ["-u", client])));
-  const pins = await Promise.all(
-    ["dipper.env", "toolkit.env"].map(async (file) => account.read(`${repo}/${file}`)),
-  );
-  if (pins.some((text) => /^[A-Z]+_VERSION=nightly$/mu.test(text))) {
-    throw new Error(
-      `${client} now runs nightly, and setup only carries on a client on stable releases. To restart it, run systemctl start ${placesOf(client).restartService}.`,
-    );
-  }
-}
-
 async function makeSandbox(machine: Machine, step: (text: string) => void): Promise<void> {
   if (machine.exists(SANDBOX_SOCKET)) {
     return;
@@ -255,8 +238,17 @@ async function makeCheckout(
 /** Where a checkout keeps the library whose release command builds a client's images. */
 export const connectorsIn = (checkout: string): string => `${checkout}/connectors`;
 
+/** The tag of a version a client pins. `nightly` has one of its own, which moves. */
+const tagOf = (prefix: "" | "connectors-", version: string): string =>
+  version === "nightly" ? `${prefix}nightly` : `${prefix}v${version}`;
+
+/** Fetches a tag once. A client on nightly stays at the build it has until something updates it. */
 const fetchTag = async (account: Account, checkout: string, tag: string): Promise<string> =>
-  account.run(checkout, 'git fetch --quiet --no-tags origin "refs/tags/$1:refs/tags/$1"', [tag]);
+  account.run(
+    checkout,
+    'git rev-parse --quiet --verify "refs/tags/$1" >/dev/null || git fetch --quiet --no-tags origin "refs/tags/$1:refs/tags/$1"',
+    [tag],
+  );
 
 /** The value a settings file gives a name. */
 function valueOf(text: string, name: string): string {
@@ -431,7 +423,6 @@ export async function setUp(
   const choices = await settled(machine, asked);
   const { client } = choices;
   const { registry, checkout } = placesOf(client);
-  await refuseNightly(machine, client);
   const tunneled = tunnel !== undefined || machine.exists(credentialPath(client, "tunnel"));
   machine.say(`Setting up ${client}:\n${summary(choices, tunneled)}`);
   if (asked.dryRun) {
@@ -451,9 +442,9 @@ export async function setUp(
   step("The client's repo");
   const pins = await makeRepo(machine, choices, account);
   // The repo may pin an earlier release than this one, as a restored or moved client's does.
-  await fetchTag(account, checkout, `v${pins.dipper}`);
+  await fetchTag(account, checkout, tagOf("", pins.dipper));
   step(`Dipper Connectors ${pins.connectors}'s images`);
-  const tag = `connectors-v${pins.connectors}`;
+  const tag = tagOf("connectors-", pins.connectors);
   await fetchTag(account, checkout, tag);
   const build = './scripts/platform local release "$1"';
   await account.run(connectorsIn(checkout), build, [tag], { group: "docker", show: true });

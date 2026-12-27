@@ -102,9 +102,9 @@ journalctl -u <client>-update
 sudo pnpm dipper host update <client> --reviewed 0.13.0
 ```
 
-Leave out `--reviewed` to update now instead of tonight. A client that pins `nightly` moves to stable once a
-release has everything its nightly does. To hold a client where it is, run
-`sudo systemctl disable --now <client>-update.timer`.
+Leave out `--reviewed` to update now instead of tonight. A client that pins `nightly` stays at the build it
+has, through setup too, and moves to stable once a release has everything in that build. To hold a client
+where it is, run `sudo systemctl disable --now <client>-update.timer`.
 
 After changing the machine's setup itself, pull the latest `main` in your checkout and run
 `sudo pnpm dipper host setup <client>`, which also restarts it. To restart it with no change, run
