@@ -6,6 +6,8 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { FACTS_KEY } from "../model/column-facts.ts";
 import {
+  allMembersOf,
+  cubesByName,
   cubesIn,
   findCube,
   membersOf,
@@ -13,14 +15,7 @@ import {
   runnableMemberOf,
   type Located,
 } from "../model/model.ts";
-import {
-  allMembersOf,
-  cubeRefs,
-  renameInSql,
-  renameInText,
-  textUses,
-  type Refs,
-} from "../model/refs.ts";
+import { cubeRefs, renameInSql, renameInText, textUses, type Refs } from "../model/refs.ts";
 import { applyRename, type Renamed, type RenamePlan } from "../model-rename.ts";
 import type { Rewritten } from "../model-uses.ts";
 import { applySplices, swap, type Splice } from "../model/write.ts";
@@ -148,7 +143,7 @@ async function planRename(context: Context, from: string, to: string): Promise<R
   const home = findCube(model, from);
   const rename: CubeRename = { from, to };
   await mustBeFree(context, model, rename);
-  const members = allMembersOf(model, home.cube);
+  const members = allMembersOf(cubesByName(model), home.cube);
   const refs = cubeRefs({ cube: from, members: members ?? membersOf(home.cube) }, to);
   const [own, ...rest] = modelFiles(model, home.file, rename, refs);
   if (own === undefined) {

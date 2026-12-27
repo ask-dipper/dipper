@@ -2,9 +2,8 @@ import { expect, test } from "bun:test";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { appFile, listAppIds } from "../apps/files.ts";
-import { membersOf, readModel } from "./model.ts";
+import { allMembersOf, cubesByName, membersOf, readModel } from "./model.ts";
 import {
-  allMembersOf,
   cubeRefs,
   granularitiesOf,
   memberRefs,
@@ -42,13 +41,14 @@ test("a cube's use is found by its members' full names, which derived SQL can't 
 // A rename rewrites derived SQL too, so it tells apart any use that only the SQL shows.
 test("every Acme app uses exactly the cubes and members a rename would change in it", async () => {
   const model = await readModel(ACME);
+  const byName = cubesByName(model);
   const texts = await Promise.all(
     (await listAppIds(ACME)).map(async (id) => readFile(join(ACME, appFile(id)), "utf8")),
   );
   let used = 0;
   for (const text of texts) {
     for (const { cube } of model) {
-      const target = { cube: cube.name, members: allMembersOf(model, cube) ?? membersOf(cube) };
+      const target = { cube: cube.name, members: allMembersOf(byName, cube) ?? membersOf(cube) };
       const uses = textUses(text, cubeRefs(target));
       expect(renameInText(text, cubeRefs(target, "another_cube")) !== text).toBe(uses);
       used += uses ? 1 : 0;

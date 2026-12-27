@@ -10,8 +10,14 @@ import { visibleAppFiles, type VisibleAppFile } from "../apps/files.ts";
 import type { Context } from "../command.ts";
 import { personKey } from "../access/person.ts";
 import type { Meta } from "../cube/client.ts";
-import { membersOf, type Located, type ModelMember } from "../model/model.ts";
-import { allMembersOf, cubeRefs, textUses, type Refs } from "../model/refs.ts";
+import {
+  allMembersOf,
+  cubesByName,
+  membersOf,
+  type Located,
+  type ModelMember,
+} from "../model/model.ts";
+import { cubeRefs, textUses, type Refs } from "../model/refs.ts";
 import { pathOf } from "../web/view.ts";
 import type { LineageEdge, LineageNode } from "./schema.ts";
 
@@ -42,13 +48,13 @@ interface Target {
 }
 
 function targetsOf(meta: Meta, located: readonly Located[]): readonly Target[] {
-  const byName = new Map(located.map((each) => [each.cube.name, each.cube]));
+  const byName = cubesByName(located);
   return meta.cubes.map((cube) => {
     const modelCube = byName.get(cube.name);
     const members =
       modelCube === undefined
         ? metaMembers(cube)
-        : (allMembersOf(located, modelCube) ?? membersOf(modelCube));
+        : (allMembersOf(byName, modelCube) ?? membersOf(modelCube));
     return { cube: cube.name, refs: cubeRefs({ cube: cube.name, members }) };
   });
 }

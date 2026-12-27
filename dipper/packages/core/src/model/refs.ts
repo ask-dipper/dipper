@@ -4,7 +4,7 @@
 import { isMap, isScalar, parseDocument, type Scalar } from "yaml";
 import { GRANULARITIES } from "../cube/schema.ts";
 import { pieceAt } from "@dipper/contracts";
-import { membersOf, type Located, type ModelCube, type ModelMember } from "./model.ts";
+import type { ModelMember } from "./model.ts";
 import { applySplices, type Splice } from "./write.ts";
 
 /** One member to match or rename across the model, client repo files, and stores. */
@@ -45,33 +45,6 @@ export function granularitiesOf(member: ModelMember | undefined): readonly strin
   }
   const custom = (member.granularities ?? []).map(({ name }) => name);
   return sortedGranularities([...GRANULARITIES, ...custom]);
-}
-
-/**
- * Every member of a cube, including any inherited through `extends`. Returns `undefined` when an
- * `extends` parent isn't in `model`, so callers fall back to prefix matching.
- */
-export function allMembersOf(
-  model: readonly Located[],
-  cube: ModelCube,
-): ModelMember[] | undefined {
-  const byName = new Map(model.map((each) => [each.cube.name, each.cube]));
-  const seen = new Set<string>();
-  const members = new Map<string, ModelMember>();
-  let current: ModelCube | undefined = cube;
-  while (current !== undefined && !seen.has(current.name)) {
-    seen.add(current.name);
-    for (const member of membersOf(current)) {
-      if (!members.has(member.name)) {
-        members.set(member.name, member);
-      }
-    }
-    if (current.extends === undefined) {
-      return [...members.values()];
-    }
-    current = byName.get(current.extends);
-  }
-  return undefined;
 }
 
 function granularitySuffix(granularities: readonly string[]): string {
