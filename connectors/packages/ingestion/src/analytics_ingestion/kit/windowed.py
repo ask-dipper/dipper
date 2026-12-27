@@ -26,7 +26,7 @@ which tables, which window and when.
 """
 
 from collections.abc import Callable, Collection, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -57,6 +57,8 @@ class WindowRead:
 
     source: DltSource
     coverage_end: datetime | None
+    # Final after extraction. Absence means the reader did not measure this table.
+    unread_listings: Mapping[str, int] = field(default_factory=dict[str, int])
 
 
 class Explained(Exception):
@@ -222,6 +224,27 @@ def read_facts(metadata: Metadata) -> Metadata:
     return facts
 
 
+def table_counts(metadata: Metadata, name: str) -> Metadata:
+    """The counts belonging to just this table's materialization."""
+    counts: Metadata = {"dagster/row_count": metadata[f"{name}_rows"]}
+    key = f"{name}_unread_listings"
+    if key in metadata:
+        counts["unread_listings"] = metadata[key]
+    return counts
+
+
+def _unread_listings(
+    opened: DltSource | WindowRead, chosen: Collection[str]
+) -> Metadata:
+    if not isinstance(opened, WindowRead):
+        return {}
+    return {
+        f"{name}_unread_listings": count
+        for name, count in opened.unread_listings.items()
+        if name in chosen
+    }
+
+
 def _utc_window(
     source: str, window: tuple[datetime, datetime]
 ) -> tuple[datetime, datetime]:
@@ -299,6 +322,7 @@ def _load(
             "window_start": start.isoformat(),
             "window_end": end.isoformat(),
             **_coverage_metadata(window_read, end),
+            **_unread_listings(window_read, chosen),
             **{f"{table}_rows": counts.get(table, 0) for table in sorted(chosen)},
             "load_ids": list(info.loads_ids),
         }

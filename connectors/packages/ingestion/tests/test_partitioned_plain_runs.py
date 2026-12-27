@@ -69,10 +69,19 @@ def test_a_plain_run_catches_up_from_the_last_loaded_day(
 ) -> None:
     recorder = Recorder()
     defs = definitions(monkeypatch, tmp_path, recorder)
+    recorder.unread = {"events": 0}
     loaded = _days_before_today(3)
     today = datetime.now(ZONE).date().isoformat()
     with dg.instance_for_test() as instance:
-        assert run(defs, instance, (loaded[0], loaded[-1])).success
+        history = run(defs, instance, (loaded[0], loaded[-1]))
+        assert history.success
+        for event in history.get_asset_materialization_events():
+            metadata = event.materialization.metadata
+            if event.asset_key == EVENTS:
+                assert metadata["unread_listings"].value == 0
+            else:
+                assert "unread_listings" not in metadata
+        recorder.unread = {"events": 3}
         recorder.windows.clear()
         before = datetime.now(UTC).replace(microsecond=0)
         result = plain_run(defs, instance)
@@ -95,6 +104,10 @@ def test_a_plain_run_catches_up_from_the_last_loaded_day(
     assert {e.partition for e in events} == {loaded[-2], loaded[-1], today}
     counted = [e for e in events if "dagster/row_count" in e.metadata]
     assert {e.partition for e in counted} == {today}
+    [measured] = [e for e in events if "unread_listings" in e.metadata]
+    assert measured.asset_key == EVENTS and measured.partition == today
+    assert measured.metadata["unread_listings"].value == 3
+    assert measured.metadata["dagster/row_count"].value == 1
 
 
 @pytest.mark.usefixtures("env")

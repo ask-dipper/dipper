@@ -21,7 +21,7 @@ from analytics_ingestion.kit.partitioned import Plan, partitioned_capture
 from analytics_ingestion.kit.partitioned_schedules import RANGE_END, RANGE_START
 from analytics_ingestion.kit.plan import DAYS_PER_RUN
 from analytics_ingestion.kit.reads import Slots
-from analytics_ingestion.kit.windowed import Table, WindowedSource
+from analytics_ingestion.kit.windowed import Table, WindowedSource, WindowRead
 from tests.client_files import client
 from tests.dagster_runs import turn_on_refresh
 from tests.duckdb_reads import coverage, raw_rows
@@ -59,11 +59,12 @@ class Recorder:
         self.api_budget: str | None = None
         # Plan.incremental for the definitions built on this source.
         self.incremental = incremental
+        self.unread: dict[str, int] = {}
         self.windows: list[tuple[datetime, datetime]] = []
 
     def read(
         self, _env: Mapping[str, str], start: datetime, end: datetime
-    ) -> DltSource:
+    ) -> DltSource | WindowRead:
         self.windows.append((start, end))
         day = {"day": start.date().isoformat()}
 
@@ -88,7 +89,7 @@ class Recorder:
                         [row], name=table.name, write_disposition="replace"
                     )
 
-        return fake()
+        return WindowRead(fake(), end, self.unread) if self.unread else fake()
 
 
 @pytest.fixture
@@ -162,6 +163,8 @@ def test_a_range_of_days_reads_as_one_window_in_the_reporting_zone(
         result = run(defs, instance, ("2026-07-01", "2026-07-03"))
 
     assert result.success
+    for event in result.get_asset_materialization_events():
+        assert "unread_listings" not in event.materialization.metadata
     assert recorder.windows == [
         (datetime(2026, 7, 1, 4, tzinfo=UTC), datetime(2026, 7, 4, 4, tzinfo=UTC))
     ]
