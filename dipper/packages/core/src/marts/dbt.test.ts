@@ -86,7 +86,11 @@ describe("a dbt project somebody edits", () => {
     expect(feeds.get("fct_orders")).toMatchObject({ models: ["stg_raw"], readBy: ["orders"] });
     expect(feeds.get("stg_raw")?.sources).toEqual(["shop.raw"]);
     const filesRead = reads.mock.calls.flatMap(([, paths]) => paths);
-    for (const file of ["dbt_project.yml", "models/stg_raw.sql", "custom/staging/orders.sql"]) {
+    for (const file of [
+      "dbt_project.yml",
+      "models/stg_raw.sql",
+      `custom/${join("staging", "orders.sql")}`,
+    ]) {
       expect(filesRead.filter((path) => path === `transform/${file}`)).toHaveLength(1);
     }
     expect(walks.mock.calls.filter(([, dir]) => dir === "transform/models")).toHaveLength(1);
@@ -118,7 +122,7 @@ models:
       history: "archive",
     });
     expect(marts.filter(({ name }) => name === "regions")).toMatchObject([
-      { file: "transform/extra/reports/regions.sql" },
+      { file: `transform/extra/${join("reports", "regions.sql")}` },
     ]);
     expect(marts.find(({ name }) => name === "history")?.resource).toBe("snapshot");
     const paths = reads.mock.calls.flatMap(([, names]) => names);
@@ -149,6 +153,7 @@ models:
       await failure(readMarts(repoDir)),
       await failure(readMarts(repoDir)),
       await failure(readMartCatalog(repoDir)),
+      await failure(readMartTables(repoDir)),
     ];
     for (const { message } of errors) {
       expect(message).toStartWith("transform/models/marts.yml has problems");
