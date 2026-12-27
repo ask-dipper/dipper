@@ -7,7 +7,7 @@ import type { Context } from "../command.ts";
 import { cubeCouldNotRun, loadMembers, type CubeConnection, type Members } from "../cube/client.ts";
 import type { QueryResult } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
-import { previewNumbers, type Numbers } from "../metrics/preview.ts";
+import { previewQueries, type Numbers, type PreviewQueries } from "../query/preview.ts";
 import { withSavedDraft } from "../model/cube-draft.ts";
 import type { Move } from "./edit-moves.ts";
 import type { CubeEditPlan } from "./edit-plan.ts";
@@ -27,15 +27,10 @@ interface Reading {
 }
 
 /** Keep a query failure separate from an empty result and from a member that didn't exist. */
-async function run(context: Context, move: Move, version: Version): Promise<Reading> {
+async function run(read: PreviewQueries, move: Move, version: Version): Promise<Reading> {
   const { metrics, segment, dates } = move;
   try {
-    const value = await previewNumbers(
-      context,
-      version.cube,
-      { metrics, ...(segment === undefined ? {} : { segments: [segment] }) },
-      dates[version.side],
-    );
+    const value = await read.numbers(version.cube, { metrics, segment, date: dates[version.side] });
     return { version, value };
   } catch (error) {
     if (error instanceof CommandError) {
@@ -106,17 +101,20 @@ function single(reading: Reading, metrics: string[], name: string): Reading {
     return reading;
   }
   const keep = (column: string) => column === name || !metrics.includes(column);
-  const select = (result: QueryResult | null): QueryResult | null =>
-    result && {
-      ...result,
-      columns: result.columns.filter((column) => keep(column.name)),
-      rows: result.rows.map((row) =>
-        Object.fromEntries(Object.entries(row).filter(([column]) => keep(column))),
-      ),
-    };
+  const select = (result: QueryResult): QueryResult => ({
+    ...result,
+    columns: result.columns.filter((column) => keep(column.name)),
+    rows: result.rows.map((row) =>
+      Object.fromEntries(Object.entries(row).filter(([column]) => keep(column))),
+    ),
+  });
   return {
     version,
-    value: { ...value, total: select(value.total), byMonth: select(value.byMonth) },
+    value: {
+      ...value,
+      total: select(value.total),
+      byMonth: value.byMonth && select(value.byMonth),
+    },
   };
 }
 
@@ -128,7 +126,7 @@ function record(report: Report, move: Move, readings: Reading[]): void {
     if (value instanceof CommandError) {
       const what = [move.segment, ...move.metrics].filter((name) => name !== undefined).join(", ");
       report.without.push(`Cube couldn't run ${what} ${version.words}. ${value.message}`);
-    } else if (value.total !== null) {
+    } else {
       const { total, byMonth, ...periods } = value;
       shown[version.side] = { total, byMonth };
       Object.assign(shown, periods);
@@ -141,7 +139,7 @@ function record(report: Report, move: Move, readings: Reading[]): void {
 
 /** Retry just the failed side, one metric at a time. No retry can add an unapproved member. */
 async function compare(
-  context: Context,
+  read: PreviewQueries,
   move: Move,
   versions: Version[],
   report: Report,
@@ -153,7 +151,7 @@ async function compare(
   }
   const batch: Reading[] = [];
   for (const version of versions) {
-    batch.push(await run(context, seen, version));
+    batch.push(await run(read, seen, version));
   }
   const { metrics } = seen;
   if (metrics.length === 1 || !batch.some(rejected) || metrics.length > report.retries) {
@@ -166,9 +164,7 @@ async function compare(
     const results: Reading[] = [];
     for (const reading of batch) {
       results.push(
-        rejected(reading)
-          ? await run(context, one, reading.version)
-          : single(reading, metrics, name),
+        rejected(reading) ? await run(read, one, reading.version) : single(reading, metrics, name),
       );
     }
     record(report, one, results);
@@ -194,8 +190,9 @@ async function ranMoves(
   return withSavedDraft(context, [plan], async (cube) => {
     const drafted = await versionOf("after", cube, "as drafted");
     const report: Report = { numbers: [], without: [], retries: 12 };
+    const read = previewQueries(context);
     for (const move of moves) {
-      await compare(context, move, versionsOf(move, now, drafted), report);
+      await compare(read, move, versionsOf(move, now, drafted), report);
     }
     return report;
   });

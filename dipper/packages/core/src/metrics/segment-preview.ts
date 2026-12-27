@@ -4,15 +4,15 @@
 // person's own groups.
 import { policyNamesOf } from "../access/access.ts";
 import type { Context } from "../command.ts";
-import { loadMembers, loadQuery, type CubeConnection } from "../cube/client.ts";
-import { requestFor } from "../query/request.ts";
-import type { CubeQuery, QueryResult } from "../cube/schema.ts";
+import { loadMembers } from "../cube/client.ts";
+import { previewQueries } from "../query/preview.ts";
+import type { QueryResult } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { withSavedDraft } from "../model/cube-draft.ts";
 import type { ModelCube } from "../model/model.ts";
 import type { PlanOptions } from "./draft-deps.ts";
 import { planSegment } from "./plan.ts";
-import { dateOf, hiddenFrom, previewPeriods } from "./preview.ts";
+import { dateOf, hiddenFrom } from "./preview.ts";
 import type { SegmentDraft } from "./segment-draft.ts";
 import type { SegmentPreview } from "../model/segment-preview-result.ts";
 
@@ -65,11 +65,10 @@ export async function previewSegment(
       );
     }
     const date = dateOf(home);
-    const { days } = previewPeriods(context);
-    const over = date === undefined ? {} : dated(date, days);
+    const { days, total } = previewQueries(context);
     const [matched, all] = await Promise.all([
-      ask(context, cube, { measures: metrics, segments: [name], ...over }),
-      ask(context, cube, { measures: metrics, ...over }),
+      total(cube, { metrics, date, segment: name }),
+      total(cube, { metrics, date }),
     ]);
     const count = rowCount(home);
     const counted = count === undefined ? undefined : `${home.name}.${count}`;
@@ -82,18 +81,6 @@ export async function previewSegment(
       share: counted === undefined ? null : shareOf(matched, all, counted),
     };
   });
-}
-
-/** The query's part that keeps it to the days, by the cube's date. */
-function dated(
-  date: string,
-  days: { from: string; to: string },
-): Pick<CubeQuery, "timeDimensions"> {
-  return { timeDimensions: [{ dimension: date, dateRange: [days.from, days.to] }] };
-}
-
-async function ask(context: Context, cube: CubeConnection, query: CubeQuery): Promise<QueryResult> {
-  return loadQuery(cube, requestFor(context, query));
 }
 
 /** The matched rows as a part of all rows, by the column that counts them. */
