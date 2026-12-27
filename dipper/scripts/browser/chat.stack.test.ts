@@ -197,7 +197,7 @@ describe("browser chat end-to-end", () => {
   }, 120_000);
 });
 
-test("shows the evidence before publishing a note from chat", async () => {
+test("shows the evidence and the exact original before publishing a correction from chat", async () => {
   const repoDir = await copyAcmeRepo();
   const stack = readTestStack();
   const auth = { secret: "s".repeat(32), databaseUrl: stack.databaseUrl };
@@ -224,7 +224,10 @@ test("shows the evidence before publishing a note from chat", async () => {
   await run("subject.initialize", {});
   const app = await run("subject.resolve", { kind: "app", name: "weekly-sales" });
   const evidence = [{ kind: "app", id: app.get("id"), relation: "supports" }];
-  const draft = await run("note.create", { text: "Kept small for phones.", evidence });
+  const original = await run("note.create", { text: "Kept small for tablets." });
+  const corrects = { id: original.get("id"), revision: original.get("revision") };
+  await run("note.publish", corrects);
+  const draft = await run("note.create", { text: "Kept small for phones.", evidence, corrects });
   const input = { id: String(draft.get("id")), revision: String(draft.get("revision")) };
   const browser = await openBrowser({
     email,
@@ -247,6 +250,10 @@ test("shows the evidence before publishing a note from chat", async () => {
   await questions
     .getByText(`Evidence (supports): weekly-sales (app) ${String(app.get("id"))}`, { exact: false })
     .waitFor({ timeout: 30_000 });
+  await questions
+    .getByText('Original excerpt: "Kept small for tablets."', { exact: false })
+    .waitFor();
+  await questions.getByText(String(corrects.revision), { exact: false }).waitFor();
   await questions.getByRole("button", { name: "Allow", exact: true }).click();
   await panel.getByText("Published the note.").waitFor({ timeout: 30_000 });
   expect((await run("note.get", input)).get("state")).toBe("published");

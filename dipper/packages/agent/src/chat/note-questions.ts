@@ -20,7 +20,7 @@ export function noteQuestionFor(backend: ChatBackend, email: string): ReadNoteQu
         ? "This approval didn't check the note's evidence. Ask again for approval before publishing."
         : (shown.refusal ??
           (shown.summary !== undefined && shown.noteEvidence !== noteEvidence
-            ? "The note's evidence changed. Ask again for approval before publishing."
+            ? "The note's evidence or correction changed. Ask again for approval before publishing."
             : undefined));
     if (shown.summary === undefined || refusal !== undefined) {
       return {

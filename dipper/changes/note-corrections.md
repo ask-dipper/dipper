@@ -1,0 +1,2 @@
+- Correct a published note without changing someone else’s words. Readers can follow the correction from the exact version you chose. Upgrade step: start the updated web server or run `stack.migrate`, and update the CLI before using corrections.
+- Reopen chats without a long wait for a note preview and try again on the same card without approving it. Upgrade step: none.

@@ -230,7 +230,7 @@ it("rechecks a pending publication on reload, reconnect and approval", async () 
     expect(missing.result).toContain("didn't check");
     const wrong = await agent.work.run(email, id, { ...call, noteEvidence: "wrong" });
     expect(wrong.ok).toBe(false);
-    expect(wrong.result).toContain("evidence changed");
+    expect(wrong.result).toContain("evidence or correction changed");
     await agent.send(email, id, { text: "Publish my note." });
     await agent.idle(email, id);
     const pending = async () => {
@@ -297,4 +297,30 @@ it("rechecks a pending publication on reload, reconnect and approval", async () 
     fake.close();
     await agent.close();
   }
+});
+
+it("binds approval to a masked excerpt and warns when a correction addresses an older version", async () => {
+  const { as, author, run } = await setup();
+  const original = await run("note.create", { text: "Contact jo@outside.example today." });
+  await run("note.publish", original);
+  const draft = await run("note.create", { text: "Tomorrow instead.", corrects: original });
+  const first = await writePreview(author, "note.publish", draft);
+  expect(first.summary).toContain("Corrects:");
+  expect(first.summary).toContain(original.revision);
+  expect(first.summary).toContain("Contact [email] today.");
+  expect(first.summary).not.toContain("jo@outside.example");
+  expect(first.summary).not.toContain("newer version");
+  const next = await run("note.revise", { ...original, text: "Change" });
+  await run("note.publish", next);
+  const second = await writePreview(author, "note.publish", draft);
+  expect(second.summary).toContain("A newer version");
+  expect(second.noteEvidence).not.toBe(first.noteEvidence);
+  const read = noteQuestionFor(hostedBackend(as, {}), "sam@acme.com");
+  const stale = await read({
+    command: "note.publish",
+    input: JSON.stringify(draft),
+    noteEvidence: first.noteEvidence ?? "",
+  });
+  expect(stale.notePreview).toBeUndefined();
+  expect(stale.options.map((o) => o.label)).toEqual(["Don't allow"]);
 });

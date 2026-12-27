@@ -33,6 +33,29 @@ To change a published note, ask Dipper to revise it. The published text stays un
 you publish the new one, and the earlier versions stay in its history. Only the
 author can change a note’s words.
 
+## Correct a published note
+
+You can correct any published note you can read, even one someone else wrote.
+Ask in chat, for example:
+
+> Write a correction to yesterday’s delivery note. The delay was one day, not two.
+
+Dipper starts a separate private draft about exactly the same things. Check the
+original author, date and excerpt before you publish. If someone has since
+published a newer version, Dipper says so. Your correction still points to the
+version you chose. To correct a different version, start another draft.
+
+When you publish, readers of that version see your name, when you published and
+a link to your correction. The original words stay as written. If the author
+publishes a new version, ask for the history to find the earlier correction.
+Each version shows the 20 most recent corrections you can read. You can also
+correct a correction. Linking evidence that disagrees with a note doesn’t mark it
+as corrected.
+
+If a preview can’t load, choose **Try again**. This only checks the preview;
+choose **Allow** separately to publish. If a link is missing during an outage,
+ask again later.
+
 ## Link the evidence
 
 When you write or revise a note, you can ask:

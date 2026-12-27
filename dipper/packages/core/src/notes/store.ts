@@ -4,7 +4,7 @@
 import Type, { type Static } from "typebox";
 import { SubjectId, type SubjectRef } from "../repo/subject.ts";
 import { strict } from "../strict.ts";
-import { Effective, Evidence } from "./schema.ts";
+import { Effective, Evidence, type ExactVersion } from "./schema.ts";
 
 /** Who did it: the stable ID decides access, the email is the one they had then. */
 const By = { person: SubjectId, email: Type.String(), at: Type.String() };
@@ -37,6 +37,7 @@ export type NoteAction = Static<typeof NoteAction>;
 
 /** A note's subjects never change, so removing one can't widen who reads it. */
 export interface NoteRecord {
+  readonly corrects?: ExactVersion;
   readonly id: string;
   readonly subjects: readonly SubjectRef[];
   /** Counts the saves, so a decision made on an older reading is refused. Never shown. */
@@ -47,13 +48,16 @@ export interface NoteRecord {
 
 /** One save: a new note where `version` is 0, or an addition to the note at that version. */
 export interface NoteSave {
-  readonly note: Pick<NoteRecord, "id" | "subjects" | "version">;
+  readonly note: Pick<NoteRecord, "id" | "subjects" | "version" | "corrects">;
+  /** Recheck under lock that the original publication shown at approval is still current. */
+  readonly originalLive?: string;
   readonly revision?: Omit<NoteRevision, "at">;
   readonly action?: Omit<NoteAction, "at" | "operation"> & { readonly operation: string };
 }
 
 /** Notes that meet every condition given. */
 export interface NoteFilter {
+  readonly correcting?: readonly string[];
   readonly ids?: readonly string[] | undefined;
   /** Describes any of these. */
   readonly subjects?: readonly SubjectRef[] | undefined;

@@ -509,4 +509,16 @@ export const CHANGES: readonly (readonly Step[])[] = [
     `ALTER TABLE note_revision ADD COLUMN IF NOT EXISTS evidence jsonb
     CHECK (evidence IS NULL OR (jsonb_typeof(evidence) = 'array' AND jsonb_array_length(evidence) <= 20))`,
   ],
+  // One fixed correction target for the lifetime of a note. note_keeps already
+  // refuses every change except incrementing version, including to these columns.
+  [
+    `ALTER TABLE note ADD COLUMN IF NOT EXISTS corrects_id uuid,
+      ADD COLUMN IF NOT EXISTS corrects_revision uuid`,
+    `ALTER TABLE note DROP CONSTRAINT IF EXISTS correction_target,
+      DROP CONSTRAINT IF EXISTS correction_pair,
+      ADD CONSTRAINT correction_pair CHECK ((corrects_id IS NULL) = (corrects_revision IS NULL) AND corrects_id <> id),
+      ADD CONSTRAINT correction_target FOREIGN KEY (workspace, corrects_id, corrects_revision)
+       REFERENCES note_revision (workspace,note,id)`,
+    `CREATE INDEX IF NOT EXISTS note_corrections ON note (workspace,corrects_id,corrects_revision) WHERE corrects_id IS NOT NULL`,
+  ],
 ];

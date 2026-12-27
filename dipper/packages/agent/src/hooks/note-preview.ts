@@ -1,10 +1,20 @@
 // What the person reads before note.publish: the exact version, as they may see it. It comes from
 // note.get as them, so access and masking are the registry's.
 import { fieldsOf, runCommand, type Context } from "@dipper/core";
-import Type from "typebox";
+import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 
+const Attribution = {
+  id: Type.String(),
+  revision: Type.String(),
+  author: Type.String(),
+  publishedAt: Type.String(),
+};
 const Shown = Type.Object({
+  corrects: Type.Optional(
+    Type.Object({ ...Attribution, newer: Type.Optional(Type.Boolean()), excerpt: Type.String() }),
+  ),
+  correctedBy: Type.Optional(Type.Array(Type.Object(Attribution))),
   revision: Type.String(),
   state: Type.String(),
   text: Type.String(),
@@ -40,6 +50,22 @@ function replacing(state: string, published: boolean): string {
     return "This version is already published.";
   }
   return published ? "Replaces the published version." : "This is its first published version.";
+}
+
+function corrections({ corrects, correctedBy }: Static<typeof Shown>): string[] {
+  const lines = (correctedBy ?? []).map(
+    (link) =>
+      `Corrected by ${link.author}, ${link.publishedAt} (${link.id}, revision ${link.revision})`,
+  );
+  if (corrects) {
+    lines.unshift(
+      `Corrects: ${corrects.author}, ${corrects.publishedAt} (${corrects.id}, revision ${corrects.revision})`,
+      ...(corrects.newer === true ? ["A newer version of the original exists."] : []),
+      `Original excerpt: ${JSON.stringify(corrects.excerpt)}`,
+      "Your correction:",
+    );
+  }
+  return lines;
 }
 
 interface Preview {
@@ -102,6 +128,7 @@ export async function noteShown(as: Context, input: unknown): Promise<Preview> {
         },
       ),
       replacing(note.state, published),
+      ...corrections(note),
       "",
       note.text,
     ].join("\n"),

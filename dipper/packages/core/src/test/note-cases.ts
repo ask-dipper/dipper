@@ -161,7 +161,203 @@ async function approvalOf(context: Context, exact: object): Promise<string> {
   return approved;
 }
 
+const CORRECTIONS: readonly Case[] = [
+  [
+    "shows only the latest twenty visible corrections without counting private drafts",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const li = await workspace.as(LI);
+      const corrects = refOf(await publish(sam, { text: "Original" }));
+      const published: NoteView[] = [];
+      for (let index = 0; index < 21; index += 1) {
+        published.push(await publish(li, { corrects, text: `Correction ${String(index)}` }));
+      }
+      const before = await view(sam, "note.get", corrects);
+      const dates = published
+        .map((item) => item.publishedAt ?? "")
+        .sort((a, b) => b.localeCompare(a))
+        .slice(0, 20);
+      expect(before.correctedBy?.map((link) => link.publishedAt)).toEqual(dates);
+      expect(new Set(before.correctedBy?.map((link) => link.id)).size).toBe(20);
+      await view(li, "note.create", { text: "Private", corrects });
+      expect(await view(sam, "note.get", corrects)).toEqual(before);
+      expect((await readNotes(sam))[0]).toEqual(before);
+    },
+  ],
+  [
+    "checks the original again at commit and accepts independent concurrent corrections",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const li = await workspace.as(LI);
+      const original = await publish(li, { text: "Original" });
+      const input = { text: "Correction", corrects: refOf(original) };
+      const first = await view(sam, "note.create", input);
+      const second = await view(li, "note.create", input);
+      const updated = await view(li, "note.revise", { ...refOf(original), text: "Updated" });
+      const store = sam.notes;
+      if (!store) {
+        throw new Error("Expected a note store");
+      }
+      const concurrent = {
+        ...sam,
+        notes: {
+          ...store,
+          save: async (...args: Parameters<typeof store.save>) => {
+            await view(li, "note.publish", refOf(updated));
+            return store.save(...args);
+          },
+        },
+      };
+      expect(await runCommand("note.publish", refOf(first), concurrent)).toMatchObject({
+        error: { code: "conflict" },
+      });
+      expect((await view(li, "note.get", refOf(original))).correctedBy).toBeUndefined();
+      await Promise.all([
+        view(sam, "note.publish", refOf(first)),
+        view(li, "note.publish", refOf(second)),
+      ]);
+      const links = (await view(li, "note.get", refOf(original))).correctedBy;
+      expect(new Set(links?.map((item) => item.id))).toEqual(new Set([first.id, second.id]));
+    },
+  ],
+  [
+    "links corrections only to exact publications, not later versions, and rechecks previews",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const li = await workspace.as(LI);
+      const first = await publish(li, { text: "Ask jo@example.org", subjects: [APP, COGS] });
+      const corrects = refOf(first);
+      const input = { text: "There were two", corrects };
+      const draft = await view(sam, "note.create", input);
+      expect(draft.subjects).toEqual(first.subjects);
+      expect(draft.corrects).toMatchObject(corrects);
+      const key = refOf(draft);
+      expect(await runCommand("note.get", key, li)).toMatchObject(MISSING);
+      expect(await readNotes(li)).toEqual([first]);
+      expect(await runCommand("note.history", { id: first.id }, li)).toMatchObject({
+        result: { versions: [first] },
+      });
+      const approvedEvidence = await approvalOf(sam, key);
+      const newer = await view(li, "note.revise", { ...corrects, text: "Updated" });
+      const live = await view(li, "note.publish", refOf(newer));
+      expect(await runCommand("note.publish", key, { ...sam, approvedEvidence })).toMatchObject({
+        error: { code: "conflict" },
+      });
+      const sent = await view(sam, "note.publish", key);
+      expect(sent.corrects).toMatchObject({ ...corrects, newer: true });
+      expect(await view(sam, "note.publish", key)).toEqual(sent);
+      expect(await view(li, "note.get", { id: first.id })).toEqual(live);
+      const before = await view(li, "note.get", { ...corrects, knownAt: live.publishedAt });
+      expect(before.correctedBy).toBeUndefined();
+      const after = await view(li, "note.get", { ...corrects, knownAt: sent.publishedAt });
+      expect(after.correctedBy).toEqual([
+        { ...key, author: SAM, publishedAt: sent.publishedAt ?? "" },
+      ]);
+      expect(await runCommand("note.history", { id: first.id }, li)).toEqual({
+        ok: true,
+        result: { versions: [live, after] },
+      });
+      const second = await publish(li, input);
+      const chain = await publish(sam, { text: "Updated again", corrects: key });
+      expect(
+        new Set((await view(li, "note.get", corrects)).correctedBy?.map((link) => link.id)),
+      ).toEqual(new Set([second.id, key.id]));
+      expect((await view(li, "note.get", key)).correctedBy?.map(refOf)).toEqual([refOf(chain)]);
+      await access(workspace, { op: "group.remove_people", group: "finance", people: [SAM] });
+      await hiddenFrom(sam, sent);
+      expect(
+        await runCommand("note.get", { ...key, knownAt: sent.publishedAt }, sam),
+      ).toMatchObject(MISSING);
+      await access(workspace, { op: "group.add_people", group: "finance", people: [SAM] });
+      expect(await view(sam, "note.get", { ...corrects, knownAt: sent.publishedAt })).toEqual(
+        after,
+      );
+    },
+  ],
+  [
+    "refuses correction retargeting, drafts, hidden targets, extra subjects and masked placeholders",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM, { surface: CHAT });
+      const draft = await view(await workspace.as(LI), "note.create", {
+        subjects: [APP],
+        text: "Ask jo@example.org",
+      });
+      const corrects = refOf(draft);
+      const input = { corrects, text: "Other" };
+      expect(await runCommand("note.create", input, sam)).toMatchObject(MISSING);
+      await view(await workspace.as(LI), "note.publish", corrects);
+      expect(await runCommand("note.create", input, await workspace.as(ANA))).toMatchObject(
+        MISSING,
+      );
+      expect(await runCommand("note.create", { ...input, subjects: [COUNT] }, sam)).toMatchObject({
+        ok: false,
+      });
+      expect(await runCommand("note.create", { corrects, text: "Ask [email]" }, sam)).toMatchObject(
+        { error: { code: "conflict" } },
+      );
+      const note = await view(sam, "note.create", input);
+      expect(await runCommand("note.revise", { ...refOf(note), ...input }, sam)).toMatchObject({
+        ok: false,
+      });
+      expect(
+        await runCommand("note.revise", { ...refOf(note), text: "Ask [email]" }, sam),
+      ).toMatchObject({ error: { code: "conflict" } });
+      const revised = await view(sam, "note.revise", { ...refOf(note), text: "Changed" });
+      expect(revised.corrects).toMatchObject(corrects);
+      expect(JSON.stringify(revised)).not.toContain("jo@example.org");
+    },
+  ],
+  [
+    "refuses correction writes during outages and rolls back refused publications",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const first = await publish(sam, { text: "Cost", subjects: [COGS] });
+      const input = { corrects: refOf(first), text: "Recheck" };
+      const draft = await view(sam, "note.create", input);
+      const down = {
+        ...sam,
+        cube: { ...sam.cube, apiUrl: "http://127.0.0.1:1/cubejs-api/v1", metas: new Map() },
+      };
+      const refused = await runCommand("note.create", input, down);
+      expect(refused).toMatchObject(MISSING);
+      expect(refused).toEqual(
+        await runCommand(
+          "note.create",
+          { ...input, corrects: { id: newSubjectId(), revision: newSubjectId() } },
+          sam,
+        ),
+      );
+      expect(refused).toEqual(await runCommand("note.create", input, await workspace.as(ANA)));
+      for (const [name, args] of [
+        ["note.revise", { ...refOf(draft), text: "Changed" }],
+        ["note.publish", refOf(draft)],
+      ] as const) {
+        expect(await runCommand(name, args, down)).toMatchObject({ error: { code: "upstream" } });
+      }
+      expect(
+        await runCommand("note.publish", refOf(draft), { ...sam, audit: undefined }),
+      ).toMatchObject({ ok: false });
+      expect(await readNotes(sam)).toEqual([first]);
+      expect(await runCommand("note.list", { show: "mine" }, sam)).toEqual({
+        ok: true,
+        result: { notes: [draft], more: false },
+      });
+      const sent = await view(sam, "note.publish", refOf(draft));
+      expect((await readNotes(sam))[0]?.correctedBy?.map(refOf)).toEqual([refOf(sent)]);
+    },
+  ],
+];
+function refOf({ id, revision }: { id: string; revision: string }) {
+  return { id, revision };
+}
+
 const CASES: readonly Case[] = [
+  ...CORRECTIONS,
   [
     "won't silently drop metric evidence when Cube is down, even through a cited note",
     async (started) => {
@@ -432,7 +628,11 @@ const CASES: readonly Case[] = [
       const evidence: EvidenceLink[] = [
         { kind: "note", relation: "supports", id: target.id, revision: target.revision },
       ];
-      const { id, revision } = await view(sam, "note.create", { text: "One.", evidence });
+      const { id, revision } = await view(sam, "note.create", {
+        text: "One.",
+        evidence,
+        corrects: refOf(target),
+      });
       const lost: Context = {
         ...sam,
         notes: {
@@ -447,11 +647,20 @@ const CASES: readonly Case[] = [
       expect(error.message).toContain("lost after save");
       const retried = await view(sam, "note.publish", { id, revision });
       expect(retried.evidence).toEqual(evidence);
+      expect((await view(sam, "note.get", refOf(target))).correctedBy?.map(refOf)).toEqual([
+        { id, revision },
+      ]);
       const [record] = await store.find(target.subjects[0]?.id ?? "", { ids: [id] });
       expect(record?.actions).toHaveLength(1);
       const next = await view(sam, "note.revise", { id, revision, text: "Two.", evidence: [] });
       const updated = await view(sam, "note.publish", { id, revision: next.revision });
       expect(updated.evidence).toBeUndefined();
+      expect((await view(sam, "note.get", refOf(target))).correctedBy?.map(refOf)).toEqual([
+        refOf(updated),
+      ]);
+      expect(
+        (await readNotes(sam, { knownAt: retried.publishedAt ?? "" }))[0]?.correctedBy?.map(refOf),
+      ).toEqual([{ id, revision }]);
       expect(await view(sam, "note.get", { id, knownAt: retried.publishedAt })).toEqual(retried);
       expect(await runCommand("note.history", { id }, sam)).toEqual({
         ok: true,
@@ -609,6 +818,7 @@ const CASES: readonly Case[] = [
       const { workspace } = await started();
       const sam = await workspace.as(SAM);
       const note = await publish(sam, { text: "About the first app.", subjects: [APP, COUNT] });
+      const correction = await publish(sam, { text: "A fix.", corrects: refOf(note) });
       const folder = join(workspace.repoDir, "apps", "sales");
       const id = await readFile(join(folder, "subject.id"), "utf8");
       const app = await readFile(join(folder, "app.yaml"), "utf8");
@@ -621,9 +831,12 @@ const CASES: readonly Case[] = [
       await hiddenFrom(sam, note);
       await writeFile(join(folder, "subject.id"), `${newSubjectId()}\n`);
       await hiddenFrom(sam, note);
+      await hiddenFrom(sam, correction);
       // The same definition brought back with its own identity is the same subject.
       await writeFile(join(folder, "subject.id"), id);
-      expect(await view(sam, "note.get", { id: note.id })).toEqual(note);
+      expect((await view(sam, "note.get", { id: note.id })).correctedBy?.map(refOf)).toEqual([
+        refOf(correction),
+      ]);
     },
   ],
 

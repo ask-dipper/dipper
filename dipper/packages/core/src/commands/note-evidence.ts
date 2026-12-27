@@ -16,6 +16,7 @@ interface Target {
 type Check = Target | undefined | "unchecked";
 
 export interface EvidenceReader {
+  readonly remaining: (purpose: "read" | "save") => number;
   readonly me: { readonly person: string };
   readonly resolve: SubjectResolver;
   readonly targets: (ids: string[]) => Promise<NoteRecord[]>;
@@ -100,7 +101,7 @@ async function readable(reader: EvidenceReader, links: EvidenceLink[], purpose: 
   );
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<void>((finish) => {
-    timer = setTimeout(finish, purpose === "read" ? 2000 : 30_000);
+    timer = setTimeout(finish, reader.remaining(purpose));
   });
   try {
     await Promise.race([done, deadline]);
@@ -195,15 +196,17 @@ export async function checkedEvidence(
   return evidence.length ? { evidence } : {};
 }
 
-/** Bind the approval to the exact links and their status, never their display names. Both
+/** Bind approval to evidence IDs and status (not labels) and the masked correction preview. Both
  * the preview and publication reuse this complete check when rendering the returned note. */
 export async function publicationEvidence(
   reader: EvidenceReader,
   version: NoteRevision,
+  correction?: NoteView["corrects"],
 ): Promise<string> {
   await checkedEvidence(reader, version.evidence, version.evidence);
   const visible = await evidenceFor(reader, [version], false);
+  const evidence = visible(version).evidence ?? [];
   return createHash("sha256")
-    .update(canonical(visible(version).evidence ?? []))
+    .update(canonical(correction ? { evidence, correction } : evidence))
     .digest("hex");
 }

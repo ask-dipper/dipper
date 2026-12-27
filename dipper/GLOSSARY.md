@@ -146,6 +146,10 @@ An attributed account of what someone saw or decided and why, about the workspac
 _Not_: a private note on [Home](concept/interface.md#home), which is text a person places there for themselves, and which the `note.*` commands never read
 _Avoid_: comment, memory
 
+**Correction**:
+A separate note pointing to the exact published version it corrects. It keeps its own author and date and leaves the original words alone.
+_Not_: a link to contradicting evidence, or a change to a definition
+
 **Event**:
 Something that happened or will happen to the brand on given dates, such as a sale or a launch.
 A sale event is a "promotion event".

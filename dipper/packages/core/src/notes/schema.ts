@@ -73,11 +73,35 @@ export const EvidenceInput = Type.Array(VisibleEvidence.items, {
     "What supports or contradicts this version. Use subject.resolve IDs (and the revision for an analysis), or a published note's ID and revision. On revision, omit to keep links you can still open, or give [] to clear them. A returned changed flag is ignored.",
 });
 
+export const ExactVersion = Type.Object({ id: NoteId, revision: RevisionId }, strict);
+export type ExactVersion = Static<typeof ExactVersion>;
+const Attribution = {
+  ...ExactVersion.properties,
+  author: Type.String(),
+  publishedAt: Type.String(),
+};
+
 /** One version of a note, as this reader may see it now. */
 export const NoteView = Type.Object(
   {
     id: NoteId,
     revision: RevisionId,
+    corrects: Type.Optional(
+      Type.Object(
+        {
+          ...Attribution,
+          newer: Type.Optional(Type.Literal(true)),
+          excerpt: Type.Optional(Type.String()),
+        },
+        strict,
+      ),
+    ),
+    correctedBy: Type.Optional(
+      Type.Array(Type.Object(Attribution, strict), {
+        maxItems: 20,
+        description: "The latest published corrections of this exact version, newest first.",
+      }),
+    ),
     state: Type.Enum(["draft", "published", "replaced"], {
       description:
         "This version's state: a draft only its author reads, published, or replaced by a later version.",
