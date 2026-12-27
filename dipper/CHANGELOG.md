@@ -7,6 +7,60 @@ publishes them as a stable release tagged `v<version>` after all checks pass
 in `dipper.env`, and `pnpm client:restart` runs that tag. Each section lists the changes a person
 would notice, starting breaking ones with "Breaking:", and the steps a client upgrade needs.
 
+## 0.14.0
+
+- Breaking: `command.describe` now lists a component's fields with their types, choices and required settings in one lookup. Component and field lookups no longer repeat the full `app.edit` description. Upgrade step: scripts that read `component.fields` as a list of strings should read each entry's `name` instead.
+- Breaking: `draft.preview` shows the published and drafted files for `cube.edit` and `cube.view.edit`. Cube edits also show before and after numbers for affected metrics and segments, and explain missing comparisons in `noNumbers`. Upgrade step: scripts reading `numbers` should check `change` and `segment`, and handle a null `before` or `after` rather than treating a missing value as zero.
+- Breaking: The label on numbers worked out beyond your team's metrics now reads **Custom calculation**
+  instead of Not governed. On a card it shows only while you hover, and opens to one sentence on how
+  the numbers were worked out, which Dipper writes when it builds the card (`how` on a dataset and on
+  `answer.chart`). A card whose dataset has no sentence yet uses the first one of its function's own
+  description. `label` in function and script results, and the end of a CSV's file name, use the new
+  words. Upgrade step: in a custom app, change code that compares `label` with "Not governed".
+- Breaking: `mart.rows` returns a table's first rows only. Its `columns`, `where`, `order`, `group_by` and `count` options are gone. Upgrade step: a script that used them should send the SQL to `warehouse.query` instead.
+- Breaking: A custom app's Python runs as an ordinary function, so `dipper.python.run` is now `dipper.function(name, params)` and the command `app.python.run` is now `app.custom.function`. It gets 60 seconds instead of 30, and repeated runs with the same inputs can reuse the day's result. Upgrade step: in a custom app with Python, change `def run(input)` to name its inputs, read the answer from `values` and `tables`, and call `dipper.function`.
+- Developers can keep history they copied from another pipeline. In a load's **History**, or in chat,
+  Dipper checks the copied tables and shows the days with no rows. Once a developer confirms, it
+  records the days as loaded, so the load goes on from there. The commands are
+  `load.history.adopt.preview`, `load.history.adopt.apply` and `load.history.adopt.status`.
+  Upgrade step: to use it, upgrade Dipper Connectors to a release with the `source_history_adopt` job.
+- A dashboard draft now previews the open cube drafts you can query, so you can check a chart
+  against a new metric before publishing either change. The heading and `app.check` list the drafts in
+  use and explain any omissions. Publish any cube changes the dashboard needs first. Upgrade step: none.
+- In Auto, Dipper changes your Home layout or sets the team's starting Home without a second question
+  when you clearly asked for it. Start over still asks, because it can't be undone. Upgrade step: none.
+- Auto counts a request worded as a question, such as "are we able to set my homepage as the new user
+  default", as asking for the change. Upgrade step: none.
+- Cards, the pinned filters and the chat stand out from the page: cards and the chat have a clear outline, the page is a
+  little darker, and card titles are bolder. Upgrade step: none.
+- Hovering a scatter plot in a window on Home shows the point under the pointer, not one up and to its left. Upgrade step: none.
+- Ask Dipper now shows a searchable conversation sidebar when the chat popup is dragged wide (680px or wider, up to 960px) or expanded to a full page, grouped by day with a Routines filter and a collapse toggle in the header. **New chat** stays in the header across every size, and the header keeps its card background so widening or collapsing doesn't flash. Upgrade step: none.
+- When Dipper builds a connector, it can look at how Airbyte and dlt read the same tool, for details the tool's own documentation leaves out. Upgrade step: none.
+- `app.check` now flags table headings that a saved column width is likely to cut off and suggests how to make them fit. Upgrade step: none.
+- Click a picture in a table to see it larger in a popup, and click it again or anywhere outside to
+  close it. The column's `href` can name a column that holds a larger version, so the popup is sharp
+  while the table stays quick to load. Upgrade step: none.
+- The bird on Home now takes one cell of the grid instead of at least four, so its box fits it and leaves
+  room for other things. It can't be resized. Homes that have the bird keep it where it stood. Upgrade step: none.
+- `pnpm dipper host restore <client> <folder>` gets a client that `host setup` made back from its nightly off-machine copy, on the same machine or a new one: its repo, lake, databases, chats and saved keys. Nothing is deleted, since what was there moves aside. `host setup` now ends by naming only the steps that client still needs. Upgrade step: none.
+- Square and PayPal POS (formerly Zettle) are ready-made connectors, with their logos in **Add key**
+  and Data health. They need the Dipper Connectors release that adds them. Upgrade step: none.
+- **Add key** in Settings says which connectors are ready-made and shows each tool's logo, as Data
+  health does. Developers can choose **Add a custom connector** there, which opens the chat to build
+  one. Upgrade step: none.
+- Restarting a client, and its nightly update, now also wait for a history load that is between two of its runs or still being canceled. Before, the update could begin in such a moment and then stop when the next run started. Upgrade step: none.
+- The stack uses less memory when you edit models and custom apps. Cube and the web server release cached lake results and compiled apps after ten idle minutes. Postgres keeps 32 MiB of shared buffers. Upgrade step: none.
+- Previewing and starting history loads fetch less data from Dagster. Dipper checks fewer runs when you open the list of loads again. Upgrade step: none.
+- Dipper restarts the affected Dagster code server automatically when a settings change needs it. The new servers use less memory between loads. A save can take a few seconds longer. Upgrade step: update Dipper before switching to a Connectors release that advertises [code server restarts](docs/dagster-conventions.md#reloading-code-locations).
+- Name the sections a scatter plot's reference lines make, such as the four corners of a 2x2. Each name shows how many points it holds and can tint its section. Any number of lines works, and a scatter plot's lines and section names are now in its Edit menu. Upgrade step: none.
+- A scatter plot can name its points by any fields you choose, such as the product, while it colors
+  them by another, such as the category. Ask Dipper to set the tooltip's title. Upgrade step: none.
+- `host setup` and `host restore` now fetch the Dipper release the client's repo pins, so a client that pins another release than the newest one starts. Upgrade step: none.
+- `pnpm dipper host setup`, and the restarts and nightly updates of clients it sets up from now on, run at low
+  priority, so installing one client no longer slows the others on the machine until their health checks
+  fail. Upgrade step: none.
+- Restarting or updating a client takes Dipper offline for less time. The image that code runs in is now built and copied before anything stops. On one server that took about 3 minutes of the time offline. Upgrade step: none.
+
 ## 0.13.0
 
 - Breaking: New chats now suggest up to three tasks for the current page. The `view.set` command and its mode and accent events have been removed. Upgrade step: Choose light, dark or system mode and an accent color in Settings under Appearance. Existing browser preferences are preserved.

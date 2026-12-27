@@ -1,3 +1,0 @@
-- The stack uses less memory when you edit models and custom apps. Cube and the web server release cached lake results and compiled apps after ten idle minutes. Postgres keeps 32 MiB of shared buffers. Upgrade step: none.
-- Previewing and starting history loads fetch less data from Dagster. Dipper checks fewer runs when you open the list of loads again. Upgrade step: none.
-- Dipper restarts the affected Dagster code server automatically when a settings change needs it. The new servers use less memory between loads. A save can take a few seconds longer. Upgrade step: update Dipper before switching to a Connectors release that advertises [code server restarts](../docs/dagster-conventions.md#reloading-code-locations).

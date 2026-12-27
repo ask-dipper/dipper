@@ -1,1 +1,0 @@
-- Restarting or updating a client takes Dipper offline for less time. The image that code runs in is now built and copied before anything stops. On one server that took about 3 minutes of the time offline. Upgrade step: none.

@@ -1,1 +1,0 @@
-- `app.check` now flags table headings that a saved column width is likely to cut off and suggests how to make them fit. Upgrade step: none.

@@ -1,1 +1,0 @@
-- Restarting a client, and its nightly update, now also wait for a history load that is between two of its runs or still being canceled. Before, the update could begin in such a moment and then stop when the next run started. Upgrade step: none.

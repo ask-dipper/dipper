@@ -1,1 +1,0 @@
-- Ask Dipper now shows a searchable conversation sidebar when the chat popup is dragged wide (680px or wider, up to 960px) or expanded to a full page, grouped by day with a Routines filter and a collapse toggle in the header. **New chat** stays in the header across every size, and the header keeps its card background so widening or collapsing doesn't flash. Upgrade step: none.
