@@ -20,6 +20,7 @@ import {
   WaitingDoc,
   without,
 } from "./docs.ts";
+import { withFloor } from "./floor-lock.ts";
 import { initializeQuestions, retireQuestions } from "./questions-state.ts";
 import type { ApprovalMode, ConversationDetail, ConversationSummary } from "../browser.ts";
 import { followedFor, followedIn, forgetFollowed, heardFrom } from "./followed-runs.ts";
@@ -399,19 +400,22 @@ export async function deleteConversation(
   if ((await infoFor(store, id))?.owner !== personKey(email)) {
     throw new OwnerOnly("remove it. You can leave it instead");
   }
-  await conversation.abort(context);
-  await store.harness.commit(async (tx) => {
-    for (const person of peopleIn(await tx.doc(InfoDoc, conversation.id))) {
-      await unlist(tx, conversation.id, person);
-    }
-    await clearMark(tx, { id });
-    await forgetFollowed(tx, id);
-    await tx.retireDoc(InfoDoc, conversation.id);
-    await tx.retireDoc(PageDoc, conversation.id);
-    await tx.retireDoc(ClockDoc, conversation.id);
-    await tx.retireDoc(WaitingDoc, conversation.id);
-    await retireQuestions(tx, conversation.id);
-  }, context);
-  store.ids.delete(id);
+  // With the floor held, or stopping the run would start the next person's (floor.ts).
+  await withFloor(conversation, async () => {
+    await conversation.abort(context);
+    await store.harness.commit(async (tx) => {
+      for (const person of peopleIn(await tx.doc(InfoDoc, conversation.id))) {
+        await unlist(tx, conversation.id, person);
+      }
+      await clearMark(tx, { id });
+      await forgetFollowed(tx, id);
+      await tx.retireDoc(InfoDoc, conversation.id);
+      await tx.retireDoc(PageDoc, conversation.id);
+      await tx.retireDoc(ClockDoc, conversation.id);
+      await tx.retireDoc(WaitingDoc, conversation.id);
+      await retireQuestions(tx, conversation.id);
+    }, context);
+    store.ids.delete(id);
+  });
   return true;
 }

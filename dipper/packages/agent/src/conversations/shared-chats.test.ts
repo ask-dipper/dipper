@@ -1,6 +1,6 @@
 // A chat with several people in it (concept/chat.md#shared-chats): whose access each turn has, who
 // waits for whom, and what losing the chat takes away.
-import { CommandError, runCommand } from "@dipper/core";
+import { CommandError, memoryLedger, runCommand, type Caps } from "@dipper/core";
 import { expect, it, vi } from "bun:test";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -510,4 +510,156 @@ it("tries a waiting message again after a failure that has nothing to do with it
     },
     { timeout: 4000 },
   );
+});
+
+const LIMITS: Caps = { ceilingUsd: 100, perPersonUsd: 5, people: {} };
+const broken = () => fauxAssistantMessage("", { stopReason: "error", errorMessage: "Broken." });
+
+/** Every line of the chat that a person wrote or Dipper added, in order. */
+const linesOf = (history: readonly { readonly type: string }[] = []): string[] =>
+  history.flatMap((item) =>
+    ["person", "dipper"].includes(item.type) && "text" in item ? [String(item.text)] : [],
+  );
+
+it("keeps what a failed run left unread through a failure to start it again", async () => {
+  let failing = false;
+  const first = held(broken());
+  const failures: unknown[] = [];
+  const t = await shared([first.step, says("Two's."), says("Sam's.")], {
+    ledger: memoryLedger(),
+    ports: {
+      get caps(): Caps {
+        if (failing) {
+          throw new Error("dipper.yaml can't be read.");
+        }
+        return LIMITS;
+      },
+    },
+    onError: (error) => {
+      failures.push(error);
+    },
+  });
+  await t.agent.send(MAYA, t.id, { text: "One", requestId: "m1" });
+  await first.asked;
+  await t.agent.send(MAYA, t.id, { text: "Two", requestId: "m2" });
+  await t.agent.send(SAM, t.id, { text: "Three", requestId: "s1" });
+  failing = true;
+  first.go();
+  await eventually(() => {
+    expect(failures.length).toBeGreaterThan(0);
+  });
+  expect((await t.detail(SAM))?.sharing?.queue).toMatchObject([
+    { message: "m2", by: MAYA, text: "Two" },
+    { message: "s1", by: SAM, text: "Three" },
+  ]);
+  failing = false;
+  await eventually(
+    async () => {
+      expect((await t.detail(MAYA))?.history.at(-1)).toMatchObject({ text: "Sam's." });
+    },
+    { timeout: 4000 },
+  );
+  expect(linesOf((await t.detail(MAYA))?.history).slice(-3)).toEqual(["One", "Two", "Three"]);
+});
+
+it("holds what a failed run left unread to its sender's limit, and says so", async () => {
+  let caps = LIMITS;
+  const first = held(broken());
+  const t = await shared([first.step, says("Sam's.")], {
+    ledger: memoryLedger(),
+    ports: {
+      get caps() {
+        return caps;
+      },
+    },
+  });
+  await t.agent.send(MAYA, t.id, { text: "One" });
+  await first.asked;
+  await t.agent.send(MAYA, t.id, { text: "Two" });
+  await t.agent.send(SAM, t.id, { text: "Three" });
+  caps = { ...LIMITS, people: { [MAYA]: 0 } };
+  first.go();
+  await t.idle();
+  const lines = linesOf((await t.detail(MAYA))?.history).slice(-3);
+  expect(lines[0]).toBe("One");
+  expect(lines[1]).toContain("who wrote “Two”");
+  expect(lines[2]).toBe("Three");
+});
+
+it("spaces its tries at a waiting message, however many wait, and says when it gives up", async () => {
+  let failing = false;
+  const tries: number[] = [];
+  const maya = held(says("Maya's."));
+  const t = await shared([maya.step, says("Late.")], {
+    ledger: memoryLedger(),
+    ports: {
+      get caps(): Caps {
+        if (failing) {
+          tries.push(performance.now());
+          throw new Error("dipper.yaml can't be read.");
+        }
+        return LIMITS;
+      },
+    },
+    onError: () => {
+      // The third failure is the last for this message, so let the next one through.
+      failing = tries.length < 3;
+    },
+  });
+  await t.agent.send(MAYA, t.id, { text: "One" });
+  await maya.asked;
+  await t.agent.send(SAM, t.id, { text: "Two" });
+  await t.agent.send(SAM, t.id, { text: "Three" });
+  failing = true;
+  maya.go();
+  await eventually(
+    async () => {
+      expect((await t.detail(MAYA))?.history.at(-1)).toMatchObject({ text: "Late." });
+    },
+    { timeout: 8000 },
+  );
+  expect(tries).toHaveLength(3);
+  expect((tries[1] ?? 0) - (tries[0] ?? 0)).toBeGreaterThan(900);
+  expect((tries[2] ?? 0) - (tries[1] ?? 0)).toBeGreaterThan(1800);
+  const lines = linesOf((await t.detail(MAYA))?.history);
+  expect(lines.some((line) => line.includes("who wrote “Two”"))).toBe(true);
+}, 10_000);
+
+it("tells someone whose message waited when the owner leaves the workspace", async () => {
+  let gone = false;
+  const maya = held(says("Never."));
+  const t = await shared([maya.step, says("Never.")], {
+    lists: (email) => !(gone && email === MAYA),
+  });
+  await t.agent.send(MAYA, t.id, { text: "One" });
+  await maya.asked;
+  await t.agent.send(SAM, t.id, { text: "Two" });
+  gone = true;
+  await t.agent.sharingChanged();
+  maya.go();
+  await eventually(async () => {
+    const detail = await t.detail(SAM);
+    expect(detail?.sharing?.queue).toEqual([]);
+    expect(linesOf(detail?.history).at(-1)).toContain("who wrote “Two”");
+  });
+});
+
+it("starts nobody's turn in a chat that is being deleted", async () => {
+  let calledForSam = false;
+  const maya = held(says("Maya's."));
+  const t = await shared([
+    maya.step,
+    () => {
+      calledForSam = true;
+      return says("Sam's.");
+    },
+  ]);
+  await t.agent.send(MAYA, t.id, { text: "One" });
+  await maya.asked;
+  await t.agent.send(SAM, t.id, { text: "Two" });
+  const removed = t.agent.remove(MAYA, t.id);
+  maya.go();
+  await removed;
+  await delay(50);
+  expect(calledForSam).toBe(false);
 });

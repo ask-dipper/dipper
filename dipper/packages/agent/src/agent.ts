@@ -4,7 +4,6 @@ import {
   mayRaiseWorkspace,
   personKey,
   readClientConfig,
-  CommandError,
   Refused,
   saveRoutineGrant,
   type AiCatalog,
@@ -83,7 +82,9 @@ import {
   submitAnswers,
   type ReadyAnswers,
 } from "./conversations/questions-state.ts";
-import type { Workspace } from "./conversations/access.ts";
+import { ReadOnly, type Workspace } from "./conversations/access.ts";
+import { ConversationNotFound } from "./errors.ts";
+import { submitLeft } from "./conversations/left-message.ts";
 import { floorOf, type Floor } from "./conversations/floor.ts";
 import { invite, removeMember, stopRun } from "./conversations/members.ts";
 import { sharedChats, type SharedChats } from "./conversations/shared-chats.ts";
@@ -576,7 +577,8 @@ function teller(store: Store, submit: Submit): ChatWork["tell"] {
     const draft = await finishWrite(conversation, person, write, ended);
     await submit(conversation, draft).catch((error: unknown) => {
       // They lost the chat while the write ran, so trying again wouldn't help.
-      throw error instanceof CommandError ? new Refused(error.message) : error;
+      const lost = error instanceof ConversationNotFound || error instanceof ReadOnly;
+      throw lost ? new Refused(error.message) : error;
     });
   };
 }
@@ -661,15 +663,17 @@ function turnsOver(
     onError: accounts.onError,
     closed,
     booked: accounts.recorder.booked,
-    restart: async (conversation, by, submit) => {
-      const id = String(conversation.id);
-      await accounts.beforeRun(id);
-      await submit();
-      await afterRun(by, id);
-    },
     begin: async (conversation, waiting) => {
       if (waiting.message !== undefined) {
         await sendWaited(conversation, waiting);
+        return;
+      }
+      if (waiting.left !== undefined) {
+        const id = String(conversation.id);
+        await checkLimits(accounts.spending, waiting.by, await accounts.keeper.next(conversation));
+        await accounts.beforeRun(id);
+        await submitLeft(conversation, waiting.left);
+        await afterRun(waiting.by, id);
         return;
       }
       const draft = await deliveryOf(store.harness, conversation.id, waiting.id);

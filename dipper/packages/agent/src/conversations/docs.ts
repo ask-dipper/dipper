@@ -1,5 +1,6 @@
 // The documents Dipper keeps beside each transcript in Pi Durable. Each is committed atomically
 // with the work that changes it, so a restart finds them as they were.
+import type { InboxItem } from "@earendil-works/pi-durable";
 import {
   defineDoc,
   defineDocFamily,
@@ -181,6 +182,12 @@ const WaitedMessage = Type.Object({
 });
 export type WaitedMessage = Static<typeof WaitedMessage>;
 
+/** What a failed run left in Pi's queue, as Pi had it. */
+export type LeftInput = Pick<Exclude<InboxItem, { mode: "write" }>, "content" | "entry"> & {
+  /** The ID Pi gave it there. */
+  readonly submission: string;
+};
+
 const WaitingMessage = Type.Object({
   /** The ID it was sent with, or for answers their question set's. */
   id: Type.String(),
@@ -188,6 +195,8 @@ const WaitingMessage = Type.Object({
   at: Type.String(),
   /** The message as JSON. Left out for answers, which QuestionsDoc keeps until they are sent. */
   message: Type.Optional(Type.String()),
+  /** Set instead for what a failed run never read (left-message.ts). */
+  left: Type.Optional(Type.Unsafe<LeftInput>(Type.Object({ submission: Type.String() }))),
 });
 export type WaitingMessage = Static<typeof WaitingMessage>;
 

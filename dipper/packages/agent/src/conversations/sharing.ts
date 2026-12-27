@@ -5,17 +5,14 @@ import type { ChatPerson, HistoryItem, QueuedMessage, Sharing } from "@dipper/co
 import { personKey } from "@dipper/core";
 import { peopleIn } from "./access.ts";
 import type { Store } from "./conversations.ts";
-import { waitedMessage, type ConversationInfo, type WaitingMessage } from "./docs.ts";
+import type { ConversationInfo, WaitingMessage } from "./docs.ts";
 import { holderOf, waitingIn } from "./floor.ts";
+import { wordsOf } from "./left-message.ts";
 
 function queued(waiting: WaitingMessage): QueuedMessage[] {
-  const message = waitedMessage(waiting);
-  if (message === undefined) {
-    return [];
-  }
+  const words = wordsOf(waiting);
   const { id, by, at } = waiting;
-  const { text, images = [], shownFiles = [] } = message;
-  return [{ message: id, by, at, text, images: images.length, files: shownFiles }];
+  return words === undefined ? [] : [{ message: id, by, at, ...words }];
 }
 
 /** What to show, or undefined for a chat that was never shared. */

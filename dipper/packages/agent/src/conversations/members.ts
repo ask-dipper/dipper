@@ -14,7 +14,8 @@ import {
   type Store,
 } from "./conversations.ts";
 import { InfoDoc, WaitingDoc, without } from "./docs.ts";
-import { holderOf, withFloor } from "./floor.ts";
+import { holderOf } from "./floor.ts";
+import { withFloor } from "./floor-lock.ts";
 import { forgetStarted } from "./followed-runs.ts";
 import { noteLine } from "./notice.ts";
 import { dropAnswerer } from "./questions-state.ts";
