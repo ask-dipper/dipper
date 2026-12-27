@@ -50,13 +50,7 @@ function swapSides(node: HTMLElement | null) {
 }
 
 /** Keep the grab handle on screen even after resizing the window. */
-export function MoveChat({
-  panel,
-  onMoved,
-}: {
-  readonly panel: RefObject<HTMLElement | null>;
-  readonly onMoved: () => void;
-}): ReactNode {
+export function MoveChat({ panel }: { readonly panel: RefObject<HTMLElement | null> }): ReactNode {
   const start = useRef<{ left: number; top: number } | undefined>(undefined);
   const dragged = useRef(false);
   function begin(event: PointerEvent<HTMLButtonElement>) {
@@ -98,7 +92,6 @@ export function MoveChat({
       onPointerMove={drag}
       onLostPointerCapture={() => {
         start.current = undefined;
-        onMoved();
       }}
     >
       <GripHorizontalIcon className="size-4" />

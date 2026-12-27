@@ -11,7 +11,6 @@ import {
 } from "react";
 import { ArrowRightIcon } from "lucide-react";
 import { cn } from "../../vendor/shadcn/utils.ts";
-import { useHeight } from "./height.ts";
 import { MoveChat, SheetContext, SheetWelcome } from "./sheet-context.tsx";
 import type { OpenApp } from "../data/open-app.ts";
 import { Pond } from "../brand/pond.tsx";
@@ -44,7 +43,7 @@ import { fullName, nameIn, SharingProvider } from "./sharing.ts";
 import { settingDisabled, type ChatController } from "./chat-controller.ts";
 import { Transcript, type TranscriptApi } from "./transcript.tsx";
 import { useDocks, useWidth } from "./width.tsx";
-import { ResizeCorner, ResizeHandle } from "./resize-handle.tsx";
+import { ResizeHandle } from "./resize-handle.tsx";
 import { starterLabel } from "./skills.ts";
 
 interface EmptyProps {
@@ -357,7 +356,7 @@ const column = (expanded: boolean): string =>
   );
 
 const FLOATING =
-  "fixed z-25 flex h-(--chat-height) max-h-[calc(100dvh-var(--chrome,0px)-4.5rem)] max-w-[calc(100vw-1.5rem)] flex-col rounded-card border border-line-strong bg-background shadow-panel outline-none right-[clamp(10px,var(--chat-right,16px),calc(100vw_-_var(--panel-width)_-_10px))] bottom-[clamp(var(--chat-inset),var(--chat-bottom,var(--chat-inset)),calc(100dvh_-_var(--chat-height,32rem)_-_10px))]";
+  "fixed z-25 flex h-(--chat-height) [--chat-height:min(var(--chat-preferred-height),100dvh_-_var(--chrome,0px)_-_4.5rem)] max-w-[calc(100vw-1.5rem)] flex-col rounded-card border border-line-strong bg-background shadow-panel outline-none right-[clamp(10px,var(--chat-right,16px),calc(100vw_-_var(--panel-width)_-_10px))] bottom-[clamp(var(--chat-inset),var(--chat-bottom,var(--chat-inset)),calc(100dvh_-_var(--chat-height)_-_10px))]";
 
 function useTranscript(view: ChatController["view"]) {
   const { history, live, conversation } = view;
@@ -412,7 +411,6 @@ function useEdges(
   chat: ChatController,
 ) {
   const { width, viewport, handle } = useWidth(panel, workbook);
-  const height = useHeight(panel, !expanded, !expanded && hasWarehousePreview(chat));
   if (expanded) {
     return {
       width,
@@ -430,15 +428,13 @@ function useEdges(
     style: {
       width,
       "--chat-inset": workbook ? "52px" : "16px",
-      "--chat-height": `${String(height.handle.size)}px`,
+      "--chat-preferred-height": hasWarehousePreview(chat) ? "740px" : "660px",
       "--panel-width": `${String(width)}px`,
     },
     handles: (
       <>
         <ResizeHandle {...handle} />
-        <ResizeHandle {...height.handle} />
-        <ResizeCorner width={handle} height={height.handle} />
-        <MoveChat panel={panel} onMoved={height.measure} />
+        <MoveChat panel={panel} />
       </>
     ),
   };
