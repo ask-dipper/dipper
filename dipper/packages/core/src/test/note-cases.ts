@@ -1,7 +1,7 @@
 // What note.* promises, held against any store: a stand-in in the unit tests and the real Postgres
 // in the stack tests. Every context is built the way a signed-in surface builds one.
 import { expect, it } from "bun:test";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type from "typebox";
 import { Value } from "typebox/value";
@@ -347,6 +347,40 @@ const CASES: readonly Case[] = [
       expect(await view(sam, "note.get", { id })).toMatchObject({
         revision: drafts[won]?.revision,
       });
+    },
+  ],
+
+  [
+    "keeps a renamed app's notes with it, and out of a new app in its old name",
+    async (started) => {
+      const { workspace } = await started();
+      const { repoDir } = workspace;
+      const sam = await workspace.as(SAM);
+      const note = await publish(sam, { text: "Small on purpose.", subjects: [APP] });
+      const sales = await readFile(join(repoDir, "apps/sales/app.yaml"), "utf8");
+      await rename(join(repoDir, "apps/sales"), join(repoDir, "apps/orders"));
+      await edit(repoDir, "apps/orders/app.yaml", /id: sales/u, "id: orders");
+      await mkdir(join(repoDir, "apps/sales"));
+      await writeFile(join(repoDir, "apps/sales/app.yaml"), sales);
+      await commitAll(repoDir, "Rename sales, and make another");
+      const ready = await runCommand("subject.initialize", {}, await workspace.as(MAYA));
+      expect(ready).toMatchObject({ ok: true });
+      const replacement = await publish(sam, { text: "The new one.", subjects: [APP] });
+      const [old, current] = [note.subjects, replacement.subjects];
+      expect(await view(await workspace.as(LI), "note.get", { id: note.id })).toMatchObject({
+        subjects: [{ kind: "app", name: "orders" }],
+      });
+      for (const [subjects, id] of [
+        [old, note.id],
+        [current, replacement.id],
+      ] as const) {
+        const query = {
+          subjects: subjects.map(({ kind, id: subject }) => ({ kind, id: subject })),
+        };
+        const listed = await runCommand("note.list", query, sam);
+        expect(listed).toMatchObject({ result: { notes: [{ id }], more: false } });
+      }
+      await hiddenFrom(await workspace.as(ANA), note);
     },
   ],
 

@@ -3,12 +3,15 @@
 import { expect, it } from "bun:test";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import Type from "typebox";
+import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import type { NoteView } from "../notes/schema.ts";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { runCommand } from "../registry.ts";
 import type { SubjectKind } from "../repo/subject.ts";
 import { memoryStores } from "../stores.ts";
-import { SALES, commitAll } from "../test/client-repo.ts";
+import { SALES, commitAll, logOf, undo } from "../test/client-repo.ts";
 import { fail } from "../test/databases.ts";
 import { cubeReply, fakeCube } from "../test/fake-cube.ts";
 import { memoryNotes } from "../test/memory-notes.ts";
@@ -26,6 +29,8 @@ const OK = { ok: true };
 const OPEN = [true, true];
 const CLOSED = [false, false];
 const MISSING = { ok: false, error: { code: "not_found" } };
+
+const Versioned = Type.Object({ version: Type.Number() });
 
 type Named = readonly [kind: SubjectKind, name: string];
 
@@ -74,7 +79,8 @@ async function started() {
     return open;
   };
   const file = (name: string) => join(workspace.repoDir, name);
-  return { ...workspace, must, notesOn, about, reads, file, usage, activity };
+  const audit = async () => (await stores.audit?.list({})) ?? [];
+  return { ...workspace, audit, run, must, notesOn, about, reads, file, usage, activity };
 }
 
 async function change(path: string, from: string | RegExp, to: string): Promise<void> {
@@ -235,4 +241,132 @@ it("closes notes about a person once they leave, and to whoever gets their addre
   const again: Context = await as("samuel@acme.com");
   expect(await runCommand("note.revise", draft, again)).toMatchObject({ ok: false });
   expect(await reads(MAYA, own)).toBe(true);
+});
+
+const REFUNDS = "      - name: refunds\n        type: count\n";
+const ORDERS_FILE = "model/cubes/orders.yml";
+
+it("reopens a removed metric's notes when Git undoes the removal, and not for a replacement", async () => {
+  const { about, file, must, notesOn, reads, repoDir } = await started();
+  const add = async () => {
+    await change(file(ORDERS_FILE), "    dimensions:\n", `${REFUNDS}    dimensions:\n`);
+    await commitAll(repoDir, "Add refunds");
+    await must(MAYA, "subject.initialize", {});
+  };
+  await add();
+  fake.members.get("everyone")?.push({ name: "orders.refunds", kind: "measure" });
+  const note = await about(SAM, ["member", "orders.refunds"]);
+  const omar = authorIn(fake, OMAR, repoDir);
+  const remove = async () => {
+    const text = await readFile(file(ORDERS_FILE), "utf8");
+    const start = text.indexOf("      - name: refunds\n");
+    const old = text.slice(start, text.indexOf("    dimensions:\n"));
+    fake.replies.push(cubeReply([{ "orders.count": 5 }]), cubeReply([{ "orders.count": 5 }]));
+    const input = { cube: "orders", edits: [{ old, new: "" }] };
+    const drafted = await runCommand("cube.edit", input, omar);
+    expect(drafted).toMatchObject(OK);
+    const { version } = Value.Parse(Versioned, drafted.ok ? drafted.result : undefined);
+    const draft = { kind: "cube.edit", name: "orders", version };
+    expect(await runCommand("draft.publish", draft, omar)).toMatchObject(OK);
+  };
+  await remove();
+  expect(await reads(SAM, note)).toBe(false);
+  await undo(repoDir);
+  expect(await reads(SAM, note)).toBe(true);
+  await remove();
+  await add();
+  expect(await notesOn(["member", "orders.refunds"])).toMatchObject({ result: { notes: [] } });
+  expect(await reads(SAM, note)).toBe(false);
+});
+
+it("reopens a removed group's notes when Git undoes the removal", async () => {
+  const { about, must, reads, repoDir } = await started();
+  const create = { op: "group.create", group: "ops", description: "On call", people: [SAM, LI] };
+  await must(MAYA, "access.edit", { ops: [create] });
+  const note = await about(SAM, ["group", "ops"]);
+  await must(MAYA, "access.edit", { ops: [{ op: "group.remove", group: "ops" }] });
+  expect([await reads(SAM, note), await reads(LI, note)]).toEqual(CLOSED);
+  await undo(repoDir);
+  expect([await reads(SAM, note), await reads(LI, note)]).toEqual(OPEN);
+  expect(await reads(ANA, note)).toBe(false);
+});
+
+it("undoing a person's removal in Git gives back their access and notes, which only Git records", async () => {
+  const { about, as, audit, must, reads, repoDir } = await started();
+  const concerning = await about(MAYA, ["person", SAM]);
+  const own = await about(SAM, ["app", "sales"]);
+  await must(MAYA, "access.edit", { ops: [{ op: "person.remove", email: SAM }] });
+  await rejectionOf(as(SAM));
+  expect(await reads(MAYA, concerning)).toBe(false);
+  const before = await audit();
+  expect(before.some(({ command }) => command === "access.edit")).toBe(true);
+  await undo(repoDir);
+  // They are back as they were, groups included, so what their groups open is open again.
+  await must(SAM, "app.get", { app: "sales" });
+  expect([await reads(SAM, concerning), await reads(SAM, own)]).toEqual(OPEN);
+  const draft = { id: own.id, revision: own.revision, text: "Still mine." };
+  await must(SAM, "note.revise", draft);
+  // Git's history says who undid it. Dipper's audit covers only what is done through Dipper.
+  expect((await logOf(repoDir))[0]).toMatch(/Revert/u);
+  expect(await audit()).toEqual(before);
+});
+
+it("a cube file Git left in conflict closes only its own metrics, says nothing of itself, and reopens when repaired", async () => {
+  const { about, as, file, must, reads, repoDir, run } = await started();
+  const [count, product] = [
+    await about(SAM, ["member", "orders.count"]),
+    await about(SAM, ["member", "products.count"]),
+  ];
+  const workspace = await about(SAM, ["workspace", "workspace"]);
+  const open = async () => [
+    await reads(SAM, count),
+    await reads(SAM, product),
+    await reads(SAM, workspace),
+  ];
+  expect(await open()).toEqual([true, true, true]);
+  const good = await readFile(file(ORDERS_FILE), "utf8");
+  const id = /subject_id: ([0-9a-f-]+)/u.exec(good)?.[1] ?? "?";
+  const theirs = "9b2f8c1e-0000-4000-8000-000000000000";
+  const conflict = `\n<<<<<<< ours\n          subject_id: ${id}\n=======\n          subject_id: ${theirs}\n>>>>>>> theirs\n`;
+  await change(file(ORDERS_FILE), `subject_id: ${id}`, conflict);
+  await commitAll(repoDir, "Merge badly");
+  expect(await open()).toEqual([false, true, true]);
+  // The same answer as for a metric that never was.
+  const unknown = await run(SAM, "subject.resolve", { kind: "member", name: "orders.nothing" });
+  expect(unknown).toMatchObject(MISSING);
+  for (const lookup of [{ name: "orders.count" }, { id }, { id: theirs }]) {
+    expect(await run(SAM, "subject.resolve", { kind: "member", ...lookup })).toEqual(unknown);
+  }
+  const broken = JSON.stringify(await run(OMAR, "workspace.validate", {}));
+  expect(broken).toContain('"ok":false');
+  const problem = "It still has Git conflict markers. Resolve them in Git.";
+  expect(broken).toContain(`{"file":"${ORDERS_FILE}","problems":["${problem}"]`);
+  // Dipper's own editor can't open the file, and leaves no draft that would hold up the repair.
+  const omar = { ...(await as(OMAR)), ...authorIn(fake, OMAR, repoDir) };
+  const input = { cube: "orders", edits: [{ old: "type: sum", new: "type: avg" }] };
+  expect(await runCommand("cube.edit", input, omar)).toMatchObject({ ok: false });
+  await writeFile(file(ORDERS_FILE), good);
+  const repaired = JSON.stringify(await run(OMAR, "workspace.validate", {}));
+  expect(repaired).not.toContain("conflict markers");
+  await commitAll(repoDir, "Repair");
+  expect(await open()).toEqual([true, true, true]);
+  await must(MAYA, "subject.initialize", {});
+  expect(await runCommand("cube.edit", input, omar)).toMatchObject({
+    ok: true,
+    result: { version: 1 },
+  });
+});
+
+it("an ID a cube file in conflict also holds is claimed by neither file", async () => {
+  const { about, file, reads } = await started();
+  const note = await about(SAM, ["member", "products.count"]);
+  const products = await readFile(file("model/cubes/products.yml"), "utf8");
+  const id = /subject_id: ([0-9a-f-]+)/u.exec(products)?.[1] ?? "?";
+  await writeFile(
+    file("model/cubes/merged.yml"),
+    `cubes:\n<<<<<<< ours\n  - name: old\n=======\n  - { name: new, id: ${id} }\n>>>>>>> theirs\n`,
+  );
+  expect(await reads(SAM, note)).toBe(false);
+  await rm(file("model/cubes/merged.yml"));
+  expect(await reads(SAM, note)).toBe(true);
 });

@@ -1,13 +1,15 @@
 // Resolve only through the owning domain, using today's access even for an old reference.
 // A lookup never writes, and a missing ID never falls back to a name.
 import Type, { type Static } from "typebox";
+import { builds } from "../access/access.ts";
 import { isGitRoot } from "../repo/git.ts";
 import { accessSubjects, currentViewer, prepareAccessSubjects } from "../access/subjects.ts";
-import { appSubjects, prepareAppSubjects, storedAppIds } from "../apps/subjects.ts";
+import { appSubjects, prepareAppSubjects, storedAppIds, subjectFile } from "../apps/subjects.ts";
 import { type Context, defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { withRepoChange } from "../model/change-repo.ts";
+import { readableModel } from "../model/model.ts";
 import { memberSubjects, prepareMemberSubjects, storedMemberIds } from "../model/subjects.ts";
 import {
   findSubject,
@@ -123,12 +125,21 @@ export const subjectInitialize = defineCommand({
       if (!viewer.person.admin) {
         throw new CommandError("forbidden", "Only an admin can initialize workspace identities.");
       }
-      const [apps, members, clientYaml] = await Promise.all([
+      const [apps, { model, unreadable }, clientYaml, entries] = await Promise.all([
         storedAppIds(viewer.repoDir),
-        storedMemberIds(viewer.repoDir),
+        readableModel(viewer.repoDir),
         readClientYaml(viewer),
+        appSubjects(viewer),
       ]);
-      refuseDamagedIds([...apps, ...members, ...storedSourceIds(clientYaml ?? "")]);
+      const validates = builds(viewer.person);
+      const open = new Set(
+        entries.filter(({ visible }) => visible).map(({ name }) => subjectFile(name)),
+      );
+      refuseDamagedIds(
+        [...apps, ...storedMemberIds(model), ...storedSourceIds(clientYaml ?? "")],
+        unreadable,
+        { sees: (file) => validates || open.has(file), validates },
+      );
       const changes = await Promise.all([
         prepareAccessSubjects(viewer),
         prepareAppSubjects(viewer),

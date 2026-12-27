@@ -2,6 +2,7 @@
 // A damaged or shared ID closes the links to its subject, which otherwise only reads as missing.
 import { CommandError } from "../errors.ts";
 import { listed } from "../listed.ts";
+import { hasConflictMarkers } from "../parse.ts";
 import type { FileReport } from "./files.ts";
 import { namespace, subjectIdOf, type SubjectKind } from "./subject.ts";
 
@@ -22,7 +23,7 @@ const ANY_ID = /[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gu;
 /** The kind of damage, never the text itself. */
 function damageIn(value: unknown): string {
   const text = typeof value === "string" ? value : "";
-  if (/^(?:<{7}|={7}|>{7})/mu.test(text)) {
+  if (hasConflictMarkers(text)) {
     return "still has Git conflict markers where its permanent ID goes";
   }
   if ((text.match(ANY_ID) ?? []).length > 1) {
@@ -35,17 +36,68 @@ function damaged(stored: readonly StoredId[]): StoredId[] {
   return stored.filter(({ value }) => subjectIdOf(value) === undefined);
 }
 
-/** Never choose between two IDs, or replace one that a repair could bring back. It names files and
- * no members, since an admin may not see every metric. */
-export function refuseDamagedIds(stored: readonly StoredId[]): void {
-  const found = damaged(stored);
-  if (found.length > 0) {
-    const files = found.map(({ file, value }) => `${file} ${damageIn(value)}.`);
-    throw new CommandError(
-      "invalid_file",
-      `No IDs were assigned. ${[...new Set(files)].join(" ")} ${REPAIR} workspace.validate says where in the file it is.`,
-    );
+/** A cube file nobody can read, in words that repeat none of it. */
+const unreadableIn = ({ text }: { readonly text: string }): string =>
+  hasConflictMarkers(text) ? "still has Git conflict markers" : "can't be read as a cube file";
+
+interface Reader {
+  /** Whether the person may already see this file. The rest are only counted. */
+  readonly sees: (file: string) => boolean;
+  /** Whether they may run workspace.validate, which says more about each file. */
+  readonly validates: boolean;
+}
+
+/** Never choose between two IDs, or replace one that a repair could bring back. It names no
+ * members, and no file the person can't see. */
+export function refuseDamagedIds(
+  stored: readonly StoredId[],
+  unreadable: readonly { readonly file: string; readonly text: string }[],
+  { sees, validates }: Reader,
+): void {
+  const ids = damaged(stored).map(({ file, value }) => ({ file, wrong: damageIn(value) }));
+  const files = unreadable.map((each) => ({ file: each.file, wrong: unreadableIn(each) }));
+  const found = [...ids, ...files];
+  if (found.length === 0) {
+    return;
   }
+  const seen = found.filter(({ file }) => sees(file));
+  const hidden = new Set(found.map(({ file }) => file).filter((file) => !sees(file))).size;
+  const said = [
+    "No IDs were assigned.",
+    ...new Set(seen.map(({ file, wrong }) => `${file} ${wrong}.`)),
+    ...(ids.some(({ file }) => sees(file)) ? [REPAIR] : []),
+    ...(files.some(({ file }) => sees(file)) ? ["Repair the cube file in Git first."] : []),
+    ...(hidden === 0
+      ? []
+      : [
+          `${String(hidden)} ${seen.length === 0 ? "" : "more "}${hidden === 1 ? "file you can't see here needs" : "files you can't see here need"} repair. Ask a developer to run workspace.validate, which names ${hidden === 1 ? "it" : "them"}.`,
+        ]),
+    ...(validates ? ["workspace.validate says more about each file."] : []),
+  ];
+  throw new CommandError("invalid_file", said.join(" "));
+}
+
+/** The cube files Dipper can't read. A broken one fails, since Cube can't run it either. */
+export function cubeFileReports(
+  unreadable: readonly {
+    readonly file: string;
+    readonly text: string;
+    readonly problems: readonly string[];
+    readonly broken: boolean;
+  }[],
+): FileReport[] {
+  return unreadable.map(({ file, text, problems, broken }) => {
+    const why = hasConflictMarkers(text)
+      ? "It still has Git conflict markers. Resolve them in Git."
+      : `Dipper can't read it: ${problems.join("; ")}`;
+    return broken
+      ? { file, problems: [why] }
+      : {
+          file,
+          problems: [],
+          warnings: [`${why} Links to its members, such as notes, don't open.`],
+        };
+  });
 }
 
 function sharedWith(holders: readonly StoredId[], one: StoredId): string {

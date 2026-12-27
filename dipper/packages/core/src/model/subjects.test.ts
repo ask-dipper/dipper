@@ -9,7 +9,7 @@ import type { Context } from "../command.ts";
 import { resolveSubject } from "../commands/subjects.ts";
 import { memoryHomeDesks } from "../home/desk-store.ts";
 import { runCommand } from "../registry.ts";
-import { commitAll, logOf } from "../test/client-repo.ts";
+import { commitAll, logOf, undo } from "../test/client-repo.ts";
 import { subjectIdOf } from "../repo/subject.ts";
 import { cubeReply, fakeCube } from "../test/fake-cube.ts";
 import { authorIn, ORDERS, ordersIn, repoWithModel, resetCube } from "../test/metric-repo.ts";
@@ -295,7 +295,46 @@ it("leaves a damaged ID alone in an edit beside it, and says when an edit replac
   expect(JSON.stringify(beside.told)).not.toContain("Existing links");
   const replaced = await edit(names, ["subject_id: oops", "note: mine"]);
   expect(subjectIdOf(replaced.after["orders.cogs"])).toBeDefined();
-  warned(replaced.told[0], "orders.cogs, such as", "orders.cogs gets a new");
+  warned(replaced.told[0], "orders.cogs, such as", "orders.cogs gets a new", "damaged");
+  expect(JSON.stringify(replaced.told)).not.toContain("model.rename");
+});
+
+it("a list where another member's ID goes fails no edit beside it", async () => {
+  const { context, count, cogs, edit } = await editing();
+  const path = join(context.repoDir, file);
+  const list = `[${count}, ${cogs}]`;
+  await writeFile(path, (await ordersIn(context.repoDir)).replace(count, list));
+  await commitAll(context.repoDir, "Merge badly");
+  const { told, after } = await edit(["count", "cogs"], ["sql: cost\n", "sql: cost * 2\n"]);
+  expect(after["orders.cogs"]).toBe(cogs);
+  expect(after["orders.count"]).toBeUndefined();
+  expect(await ordersIn(context.repoDir)).toContain(list);
+  expect(JSON.stringify(told)).not.toContain("Existing links");
+});
+
+it("cube.edit returns the version of every draft it saves, metadata shared by an alias included", async () => {
+  const { context } = await editing();
+  const added = `      - { name: one, type: count, meta: &m { better: higher } }
+      - { name: two, type: count, meta: *m }
+    dimensions:\n`;
+  const input = { cube: "orders", edits: [{ old: "    dimensions:\n", new: added }] };
+  const saved = resultOf(await runCommand("cube.edit", input, context));
+  expect(saved).toMatchObject({ version: 1, warnings: [] });
+  const next = { ...input, version: 1, edits: [{ old: "name: two", new: "name: three" }] };
+  expect(resultOf(await runCommand("cube.edit", next, context))).toMatchObject({ version: 2 });
+});
+
+it("a metric renamed in Git with its ID keeps it, and keeps it when the rename is undone", async () => {
+  const { context, cogs } = await editing();
+  const path = join(context.repoDir, file);
+  const text = await ordersIn(context.repoDir);
+  await writeFile(path, text.replaceAll(/\bcogs\b/gu, "cost_of_goods"));
+  await commitAll(context.repoDir, "Rename cogs");
+  const renamed = await idsOf(context);
+  expect(renamed["orders.cost_of_goods"]).toBe(cogs);
+  expect(renamed).not.toHaveProperty(["orders.cogs"]);
+  await undo(context.repoDir);
+  expect((await idsOf(context))["orders.cogs"]).toBe(cogs);
 });
 
 it("a renamed cube's members keep their IDs, and one copied or damaged in Git suspends only itself", async () => {
@@ -322,8 +361,9 @@ it("a renamed cube's members keep their IDs, and one copied or damaged in Git su
   const maya = authorIn(fake, "maya@acme.com", context.repoDir);
   const refused = await runCommand("subject.initialize", {}, maya);
   expect(refused).toMatchObject({ ok: false, error: { code: "invalid_file" } });
-  expect(JSON.stringify(refused)).toContain(moved);
-  expect(JSON.stringify(refused)).not.toContain("cogs");
+  // Maya is an admin and not a developer, so she learns how many files, and not which.
+  expect(JSON.stringify(refused)).toContain("1 file you can't see here needs repair");
+  expect(JSON.stringify(refused)).not.toMatch(/purchases|orders|cogs/u);
   expect(await readFile(path, "utf8")).toContain("oops");
   expect(await prepareMemberSubjects(context)).toEqual([]);
 });

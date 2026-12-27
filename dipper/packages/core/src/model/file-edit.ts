@@ -93,9 +93,10 @@ export async function editFileDraft<D extends FileDraft, P extends FilePlan>(
   // A draft the file changed under is told so, whatever the replacements are.
   await kind.live(context, start);
   const definition = { ...start, text: replaced(start.text, edits, { readCommand }) };
-  const plan = await kind.plan(context, definition);
+  // Before the save: a failure after it would keep a draft whose version the caller never learns.
+  const told = toldOf(await kind.plan(context, definition));
   const saved = await saveDraft(drafts, context, { definition, expected });
-  return { ...toldOf(plan), version: saved };
+  return { ...told, version: saved };
 }
 
 interface Steps {

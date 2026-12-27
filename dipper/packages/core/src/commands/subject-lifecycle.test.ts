@@ -7,7 +7,7 @@ import { currentViewer } from "../access/subjects.ts";
 import { runCommand } from "../registry.ts";
 import type { SubjectKind } from "../repo/subject.ts";
 import { git } from "../repo/git.ts";
-import { commitAll, logOf, SALES } from "../test/client-repo.ts";
+import { commitAll, logOf, SALES, undo } from "../test/client-repo.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 import { memoryUsage } from "../usage/memory.ts";
 import { usageLog } from "../usage/store.ts";
@@ -90,10 +90,7 @@ it("gives a removed app its identity back when Git undoes the removal, but not a
   const app = await ref(repo, "sales");
   expect(await repo.run(OWNER, "app.remove", { app: "sales", confirm: true })).toMatchObject(OK);
   expect(await nameOf(repo, app)).toBeUndefined();
-  await git(repo.repoDir, [
-    ...["-c", "user.name=Li", "-c", "user.email=li@acme.com"],
-    ...["revert", "--no-edit", "HEAD"],
-  ]);
+  await undo(repo.repoDir);
   expect(await ref(repo, "sales")).toEqual(app);
   expect(await repo.run(OWNER, "app.remove", { app: "sales", confirm: true })).toMatchObject(OK);
   await another(repo, "sales");
@@ -305,4 +302,72 @@ it("warns whoever builds the workspace about damaged and copied IDs, naming each
       error: { code: "forbidden" },
     });
   }
+});
+
+it("names a damaged file only to an admin who may see it, and counts the rest", async () => {
+  const repo = await initialized();
+  await writeFile(join(repo.repoDir, ID_FILE), "oops\n");
+  // Nobody can tell who may open an app whose own file is unreadable.
+  await mkdir(join(repo.repoDir, "apps/secret-merger"));
+  await writeFile(join(repo.repoDir, "apps/secret-merger/app.yaml"), "id: [\n");
+  await writeFile(join(repo.repoDir, "apps/secret-merger/subject.id"), "oops\n");
+  await mkdir(join(repo.repoDir, "model/cubes"), { recursive: true });
+  const cube = "model/cubes/payroll.yml";
+  await writeFile(
+    join(repo.repoDir, cube),
+    "cubes:\n<<<<<<< ours\n  - name: pay\n=======\n  - name: wages\n>>>>>>> theirs\n",
+  );
+  await commitAll(repo.repoDir, "Damage");
+  const before = await logOf(repo.repoDir);
+  const told = async (person: object) => {
+    const maya = repo.as(ADMIN);
+    const context = { ...maya, person: { ...maya.person, ...person } };
+    const reply = await runCommand("subject.initialize", {}, context);
+    expect(reply).toMatchObject({ ok: false, error: { code: "invalid_file" } });
+    return JSON.stringify(reply);
+  };
+  const admin = await told({});
+  expect(admin).toContain(ID_FILE);
+  expect(admin).toContain("2 more files you can't see here need repair. Ask a developer");
+  expect(admin).not.toMatch(/secret|payroll|pay|wages|<<<</u);
+  await change(repo, "access.yaml", (text) =>
+    text.replace(/(maya@acme\.com,\s+role: )editor/u, "$1developer"),
+  );
+  const developer = await told({ role: "developer" });
+  for (const file of [ID_FILE, "apps/secret-merger/subject.id", `${cube} still has Git conflict`]) {
+    expect(developer).toContain(file);
+  }
+  expect(developer).not.toMatch(/you can't see|wages/u);
+  expect(await logOf(repo.repoDir)).toEqual(before);
+});
+
+it("fails validation for a cube file that isn't YAML, and only warns about Jinja, beside a managed view", async () => {
+  const repo = await initialized();
+  const [cubes, views] = ["model/cubes", "model/views"].map((dir) => join(repo.repoDir, dir));
+  await mkdir(cubes ?? "", { recursive: true });
+  await mkdir(views ?? "", { recursive: true });
+  await writeFile(
+    join(views ?? "", "margin.yml"),
+    "views: [{ name: margin, meta: { made_in_dipper: true } }]\n",
+  );
+  const jinja = "{% set day = 1 %}\ncubes:\n  - name: visits\n";
+  await writeFile(join(cubes ?? "", "visits.yml"), jinja);
+  const file = "model/cubes/visits.yml";
+  const warned = await warningsIn(repo);
+  expect(warned).toMatchObject({
+    result: {
+      ok: true,
+      files: [{ file, problems: [], warnings: [expect.stringContaining("can't read it")] }],
+    },
+  });
+  await writeFile(join(cubes ?? "", "visits.yml"), "cubes: [\n");
+  expect(await warningsIn(repo)).toMatchObject({
+    result: {
+      ok: false,
+      files: [{ file, problems: [expect.stringContaining("can't read it")], warnings: [] }],
+    },
+  });
+  // A merge left halfway is broken, whatever else the file holds.
+  await writeFile(join(cubes ?? "", "visits.yml"), `${jinja}<<<<<<< ours\n>>>>>>> theirs\n`);
+  expect(await warningsIn(repo)).toMatchObject({ result: { ok: false } });
 });

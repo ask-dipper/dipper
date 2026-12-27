@@ -146,3 +146,9 @@ export const LOCKED = failed(
   "forbidden",
   "Weekly sales is locked, so only its owner and admins can change it.",
 );
+
+/** Undoes the last commit the way someone in the client repo would, in a commit of its own. */
+export async function undo(repoDir: string): Promise<void> {
+  const author = ["-c", "user.name=Li", "-c", "user.email=li@acme.com"];
+  await git(repoDir, [...author, "revert", "--no-edit", "HEAD"]);
+}
