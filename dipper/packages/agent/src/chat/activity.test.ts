@@ -1,4 +1,4 @@
-import { runCommand, type UsageEvent } from "@dipper/core";
+import { runCommand, type Context, type UsageEvent } from "@dipper/core";
 import Type from "typebox";
 import { expect, it, spyOn } from "bun:test";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
@@ -66,6 +66,48 @@ it("links tool calls to the individual session send, never the chat or the CLI i
   }
   expect(new Set(calls.map((call) => call.attemptId)).size).toBe(4);
   expect(JSON.stringify(events)).not.toContain("private");
+});
+
+it("tells an analysis the person ran from one the agent ran in their turn, whatever the agent claims", async () => {
+  const claims = { app: "refund-check", trigger: "human", executor: "caller", parentId: null };
+  const analysis = (input: Record<string, string | null>) =>
+    fauxAssistantMessage(fauxToolCall("run_command", { command: "analysis.run", input }), {
+      stopReason: "toolUse",
+    });
+  const { run, agent, context, stores } = await open({
+    responses: [analysis({ app: "refund-check" }), analysis(claims), fauxAssistantMessage("Done")],
+  });
+  const { id: conversation } = await run("conversation.create", {}, Started);
+  const events: UsageEvent[] = [];
+  spyOn(stores.usage, "record").mockImplementation((event) => {
+    events.push(event);
+  });
+  const web: Context = { ...context, surface: { name: "web", via: "session" } };
+  const send = { conversation, text: "How are refunds?", requestId: "one" };
+  expect((await runCommand("conversation.send", send, web)).ok).toBe(true);
+  await agent.idle(MAYA, conversation);
+  await runCommand("analysis.run", { app: "refund-check" }, web);
+  const message = events.find((event) => event.command === "conversation.send")?.activity;
+  const runs = events.filter((event) => event.command === "analysis.run");
+  const direct = runs.at(-1);
+  expect(runs).toHaveLength(3);
+  for (const { person, surface, activity } of runs.slice(0, 2)) {
+    expect({ person, surface }).toEqual({ person: MAYA, surface: "chat" });
+    expect(activity).toMatchObject({
+      trigger: "human",
+      initiator: MAYA,
+      executor: "agent",
+      rootId: message?.rootId,
+      parentId: message?.attemptId,
+    });
+  }
+  expect(direct).toMatchObject({
+    person: MAYA,
+    surface: "web",
+    activity: { trigger: "human", initiator: MAYA, executor: "caller" },
+  });
+  expect(direct?.activity).not.toHaveProperty("parentId");
+  expect(direct?.activity?.rootId).not.toBe(message?.rootId);
 });
 
 it("counts concurrent and later sends of the same admitted message as attempts of one request", async () => {

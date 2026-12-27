@@ -8,6 +8,7 @@ import { runCommand } from "./registry.ts";
 import { clientRepo, SALES } from "./test/client-repo.ts";
 import { fakeCube } from "./test/fake-cube.ts";
 import { memoryNotes } from "./test/memory-notes.ts";
+import { memoryOrigins } from "./tasks/activity.ts";
 import { activityOrigin } from "./usage/activity.ts";
 import { memoryUsage } from "./usage/memory.ts";
 import { usageLog } from "./usage/store.ts";
@@ -96,6 +97,105 @@ it("does not infer intent from surfaces, store input, or count rendering and pol
   }
   expect(events[0]).toMatchObject({ app: null, ok: false, activity: { reason: "invalid_input" } });
   expect(JSON.stringify(events)).not.toMatch(/sensitive-guess|fake-id/);
+});
+
+const RUNS = [
+  "analysis.run",
+  "app.workbook.refresh",
+  "dbt.cleanup",
+  "load.history.adopt.apply",
+  "load.history.adopt.preview",
+  "load.history.start",
+  "load.history.trim.apply",
+  "load.history.trim.preview",
+  "load.history.trim.rebuild",
+  "load.start",
+  "routine.run",
+  "source.table.empty.apply",
+  "source.table.empty.preview",
+];
+
+it("records a run a signed-in person starts as theirs, and one from anywhere else as unknown", async () => {
+  const { context, store, usage } = await recording();
+  const surfaces: Context["surface"][] = [
+    { name: "web", via: "session" },
+    { name: "web", via: "token" },
+    { name: "web", via: "picker" },
+    { name: "cli", via: "signin", scope: "write" },
+    { name: "mcp", profile: "developer", scope: "write" },
+    { name: "chat" },
+    { name: "schedule" },
+  ];
+  for (const command of RUNS) {
+    for (const surface of surfaces) {
+      await runCommand(command, {}, { ...context, surface });
+    }
+  }
+  await usage.settled();
+  const events = store.events();
+  expect(events).toHaveLength(RUNS.length * surfaces.length);
+  const human = events.filter((event) => event.activity?.trigger === "human");
+  expect(human.map((event) => event.command)).toEqual(RUNS);
+  for (const { activity } of human) {
+    expect(activity).toMatchObject({ initiator: "maya@acme.com", executor: "caller" });
+    expect(activity).not.toHaveProperty("parentId");
+  }
+  expect(new Set(human.map((event) => event.activity?.rootId)).size).toBe(RUNS.length);
+  for (const event of events.filter((each) => !human.includes(each))) {
+    expect(event.activity).toMatchObject({ trigger: "unknown", initiator: null });
+  }
+});
+
+it("never makes a run human because of where it ran, once something else started it", async () => {
+  const { context, store, usage } = await recording();
+  const web: Context = { ...context, surface: { name: "web", via: "session" } };
+  const custom = { command: "app.custom.action.run", input: {}, context: web };
+  await recorded(custom, async (child: Context) => runCommand("analysis.run", {}, child));
+  const activity = activityOrigin({ trigger: "schedule", executor: "scheduler", initiator: null });
+  await runCommand("analysis.run", {}, { ...web, activity });
+  await usage.settled();
+  const [nested, , scheduled] = store.events().map((event) => event.activity);
+  expect(nested).toMatchObject({ trigger: "unknown", initiator: null });
+  expect(nested?.parentId).toBeString();
+  expect(scheduled).toMatchObject({ trigger: "schedule", initiator: null });
+});
+
+it("keeps an origin it can't resolve unknown, even on a signed-in person's own surface", async () => {
+  const { context, store, usage } = await recording();
+  const origins = memoryOrigins();
+  const expired = "11111111-1111-8111-8111-111111111111";
+  const missing = "22222222-2222-8222-8222-222222222222";
+  const human = activityOrigin({ trigger: "human", executor: "caller", initiator: "li@acme.com" });
+  const longAgo = new Date(context.now().getTime() - 200 * 24 * 3_600_000);
+  await origins.save(expired, human, longAgo);
+  expect(await origins.get(expired, longAgo)).toEqual(human);
+  const lost = activityOrigin({ trigger: "unknown", executor: "worker", initiator: null });
+  const web: Context = { ...context, origins, surface: { name: "web", via: "session" } };
+  for (const linkKey of [expired, missing]) {
+    await runCommand("analysis.run", {}, { ...web, activity: { ...lost, linkKey } });
+  }
+  await usage.settled();
+  expect(store.events()).toHaveLength(2);
+  for (const { activity } of store.events()) {
+    expect(activity).toMatchObject({ trigger: "unknown", initiator: null, executor: "worker" });
+  }
+});
+
+it("still names the agent as what ran a call whose link to the message is missing", async () => {
+  const { context, store, usage } = await recording();
+  const chat: Context = { ...context, surface: { name: "chat" } };
+  const activity = activityOrigin({
+    trigger: "human",
+    executor: "agent",
+    initiator: "maya@acme.com",
+  });
+  await runCommand("analysis.run", {}, { ...chat, activity });
+  await runCommand("analysis.run", {}, chat);
+  await usage.settled();
+  const [unparented, unlinked] = store.events().map((event) => event.activity);
+  expect(unparented).toMatchObject({ trigger: "human", executor: "agent" });
+  expect(unparented).not.toHaveProperty("parentId");
+  expect(unlinked).toMatchObject({ trigger: "unknown", initiator: null, executor: "agent" });
 });
 
 it("does not let a broken usage sink undo a read or replace a refusal", async () => {
