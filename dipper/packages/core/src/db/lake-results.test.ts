@@ -1,7 +1,9 @@
 // stack/cube/lake-results.js, which Cube's DuckDB driver answers repeated queries from. The lake
 // here is an attached DuckDB, and `ducklake` holds tables shaped as DuckLake's catalog. The stack
 // test in scripts/lake-reader.stack.test.ts runs it on a real one.
+import { once } from "node:events";
 import { createRequire } from "node:module";
+import { Readable } from "node:stream";
 import { DuckDBInstance } from "@duckdb/node-api";
 import { describe, expect, it, vi } from "bun:test";
 
@@ -11,11 +13,16 @@ interface Driver {
   query(sql: string): Promise<Rows>;
   release(): Promise<void>;
 }
+interface OpenDuckDB {
+  id: number;
+  defaultConnection: { closeSync(): void };
+  instance: { closeSync(): void };
+}
 interface Opened {
-  initPromise: Promise<{ id: number }> | null;
-  getInitiatedState(): Promise<{ id: number }>;
+  initPromise: Promise<OpenDuckDB> | null;
+  getInitiatedState(): Promise<OpenDuckDB>;
   query(sql: string): Promise<number>;
-  stream(sql: string): Promise<number>;
+  stream(sql: string): Promise<{ rowStream: Readable }>;
 }
 interface LakeResults {
   readonly reopeningOn: (driver: new () => Opened) => new () => Opened;
@@ -64,7 +71,9 @@ async function lake() {
         return connection.runAndReadAll(sql, values);
       };
       return Promise.resolve({
-        instance: { connect: async () => Promise.resolve({ runAndReadAll }) },
+        instance: {
+          connect: async () => Promise.resolve({ runAndReadAll, closeSync: () => undefined }),
+        },
       });
     }
     async query(sql: string) {
@@ -258,58 +267,109 @@ describe("lakeDriverOn", () => {
   });
 });
 
-/** A driver whose first `lost` DuckDB instances fail each query with this message. */
+const CRASH =
+  "INTERNAL Error: Attempted to access index 0 within vector of size 0\n\nStack Trace:\n\n/root/x(+0x1)";
+const INVALIDATED =
+  "FATAL Error: Failed: database has been invalidated because of a previous fatal error.";
+
+/** A driver whose first `lost` DuckDBs fail each query with this message, as "crash" always does. */
 function reopening(message: string, lost = 1) {
-  const state = { opened: 0, reads: 0 };
+  const closed: number[] = [];
+  const state = { opened: 0, reads: 0, closed };
+  const broken = new Set<number>();
   class Fake implements Opened {
-    initPromise: Promise<{ id: number }> | null = null;
+    initPromise: Promise<OpenDuckDB> | null = null;
     async getInitiatedState() {
-      this.initPromise ??= Promise.resolve({ id: (state.opened += 1) });
+      this.initPromise ??= Promise.resolve().then(() => {
+        const id = (state.opened += 1);
+        const closeSync = () => {
+          state.closed.push(id);
+        };
+        return { id, defaultConnection: { closeSync: () => undefined }, instance: { closeSync } };
+      });
       return this.initPromise;
     }
-    async query() {
+    async query(sql: string) {
       const { id } = await this.getInitiatedState();
       state.reads += 1;
       await Promise.resolve();
       if (id <= lost) {
         throw new Error(message);
       }
+      if (broken.has(id)) {
+        throw new Error(INVALIDATED);
+      }
+      if (sql === "crash") {
+        broken.add(id);
+        throw new Error(CRASH);
+      }
       return id;
     }
-    async stream() {
-      return this.query();
+    async stream(sql: string) {
+      await this.query(sql);
+      return { rowStream: Readable.from([1, 2]) };
     }
   }
   return { driver: new (reopeningOn(Fake))(), state };
 }
 
-const CRASH =
-  "INTERNAL Error: Attempted to access index 0 within vector of size 0\n\nStack Trace:\n\n/root/x(+0x1)";
-
 describe("reopeningOn", () => {
   it.each([
     CRASH,
-    "FATAL Error: Failed: database has been invalidated because of a previous fatal error.",
+    INVALIDATED,
     "Binder Error: Failed to get data file list from DuckLake: ERROR:  current transaction is aborted",
     "Invalid Input Error: Attempting to fetch from an unsuccessful query result\nError: TransactionContext Error: Current transaction is aborted (please ROLLBACK)",
     'IO Error: relation "lake.ducklake_inlined_data_86_95" does not exist',
-    'Binder Error: Catalog "lake" does not exist!',
   ])("opens DuckDB again and answers after %s", async (message) => {
     const { driver, state } = reopening(message);
     expect(await driver.query("SELECT 1")).toBe(2);
-    expect(await driver.stream("SELECT 1")).toBe(2);
-    expect(state).toEqual({ opened: 2, reads: 3 });
+    expect(state).toEqual({ opened: 2, reads: 2, closed: [1] });
   });
 
-  it("opens DuckDB once for queries that fail together", async () => {
+  it("opens DuckDB once for queries that fail together, and closes the old one", async () => {
     const { driver, state } = reopening(CRASH);
-    expect(await Promise.all([1, 2, 3].map(async () => driver.query("SELECT 1")))).toEqual([
-      2, 2, 2,
-    ]);
-    expect(state.opened).toBe(2);
+    const answers = await Promise.all([1, 2, 3].map(async () => driver.query("SELECT 1")));
+    expect(answers).toEqual([2, 2, 2]);
+    expect(state).toMatchObject({ opened: 2, closed: [1] });
   });
 
-  it("tries once more only, and leaves the stack trace out of the error", async () => {
+  it("answers the queries beside one that always crashes, and the next one", async () => {
+    const { driver } = reopening(CRASH, 0);
+    const results = await Promise.allSettled(
+      ["crash", "SELECT 1", "SELECT 2"].map(async (sql) => driver.query(sql)),
+    );
+    expect(results.map(({ status }) => status)).toEqual(["rejected", "fulfilled", "fulfilled"]);
+    expect(await driver.query("SELECT 3")).toBeGreaterThan(1);
+  });
+
+  it("keeps the old DuckDB open until a stream on it ends", async () => {
+    const { driver, state } = reopening(CRASH, 0);
+    const { rowStream } = await driver.stream("SELECT 1");
+    await driver.query("crash").catch(() => undefined);
+    expect(state.closed).not.toContain(1);
+    const closed = once(rowStream, "close");
+    rowStream.destroy();
+    await closed;
+    await Promise.resolve();
+    expect(state.closed).toContain(1);
+  });
+
+  it("stops opening DuckDB when that doesn't help, then tries again a minute later", async () => {
+    const { driver, state } = reopening(CRASH, 0);
+    vi.useFakeTimers();
+    try {
+      for (let index = 0; index < 50; index += 1) {
+        await driver.query("crash").catch(() => undefined);
+      }
+      expect(state.opened).toBeLessThan(10);
+      vi.advanceTimersByTime(61_000);
+      expect(await driver.query("SELECT 1")).toBe(state.opened);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves the stack trace out of the error", async () => {
     const { driver, state } = reopening(CRASH, 9);
     const error: unknown = await driver.query("SELECT 1").catch((caught: unknown) => caught);
     expect(error).toEqual(
@@ -323,6 +383,6 @@ describe("reopeningOn", () => {
     const { driver, state } = reopening(message);
     const error: unknown = await driver.query("SELECT x").catch((caught: unknown) => caught);
     expect(error).toEqual(new Error(message));
-    expect(state).toEqual({ opened: 1, reads: 1 });
+    expect(state).toEqual({ opened: 1, reads: 1, closed: [] });
   });
 });

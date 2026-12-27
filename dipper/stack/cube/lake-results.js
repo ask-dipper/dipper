@@ -4,6 +4,7 @@
 // reads the catalog alone, never the lake's files. DuckDB has no result cache of its own.
 // It also opens DuckDB again when DuckDB can no longer read the lake.
 
+const { randomUUID } = require("node:crypto");
 const { clearTimeout, setTimeout } = require("node:timers");
 
 // Budget for the whole cache, including SQL and parameters even on an empty result.
@@ -344,9 +345,15 @@ class LakeResults {
 // How a query fails once this DuckDB can no longer read the lake. DuckLake keeps the names of the
 // catalog's tables, and isn't told when another process, such as the nightly compaction, drops one.
 // Reading a dropped one fails, then invalidates the whole DuckDB, so every later query fails too.
-// Cube's driver also carries on without the lake when Postgres is away as DuckDB opens.
 const LOST_LAKE =
-  /^(?:INTERNAL|FATAL) Error|Failed to get data file list from DuckLake|current transaction is aborted|ducklake_inlined_\w+" does not exist|Catalog "lake" does not exist/iu;
+  /^(?:INTERNAL|FATAL) Error|Failed to get data file list from DuckLake|current transaction is aborted|ducklake_inlined_\w+" does not exist/iu;
+// How a query fails when another one broke the DuckDB they share.
+const INVALIDATED = /database has been invalidated/iu;
+// A query runs again once, or this many times when others keep breaking the DuckDB under it.
+const MOST_RETRIES = 3;
+// Each DuckDB takes memory and a catalog session, so a query that always crashes can't open them
+// without end.
+const OPENS_A_MINUTE = 6;
 
 /** The error without DuckDB's stack trace, which a card would otherwise show. */
 function withoutTrace(error) {
@@ -354,31 +361,137 @@ function withoutTrace(error) {
   return trace === undefined ? error : new Error(message);
 }
 
+function closeDuckDB({ defaultConnection, instance }) {
+  try {
+    defaultConnection.closeSync();
+  } finally {
+    instance.closeSync();
+  }
+}
+
+/**
+ * Attaches a lake whose catalog is in Postgres, to read. Its catalog sessions get a name of their
+ * own, so they can be ended.
+ */
+async function attachPostgresLake(connection, options) {
+  const sessions = `dipper-cube-${randomUUID()}`;
+  await connection.run(
+    `ATTACH 'ducklake:postgres:application_name=${sessions}' AS lake (${options}, READ_ONLY, METADATA_SCHEMA 'lake')`,
+  );
+  connection.sessions = sessions;
+}
+
+/** Ends what a crashed DuckDB leaves behind: it keeps its catalog sessions even once it closes. */
+async function endSessions({ defaultConnection: { sessions } }, { instance }) {
+  if (sessions === undefined) {
+    return;
+  }
+  const connection = await instance.connect();
+  try {
+    await connection.run(
+      `FROM postgres_query('__ducklake_metadata_lake', 'SELECT pg_terminate_backend(pid)
+        FROM pg_stat_activity WHERE usename = current_user AND application_name = ''${sessions}''')`,
+    );
+  } finally {
+    connection.closeSync();
+  }
+}
+
+/** The DuckDBs a driver opened, each known by the promise it opened with. */
+class Openings {
+  /** How many reads each has in progress. */
+  reads = new Map();
+  replaced = new Set();
+  replacedAt = [];
+
+  hold(opened) {
+    this.reads.set(opened, (this.reads.get(opened) ?? 0) + 1);
+  }
+
+  /** Ends a read. True when it was the last one of a DuckDB that was replaced. */
+  letGo(opened) {
+    const left = this.reads.get(opened) - 1;
+    if (left > 0) {
+      this.reads.set(opened, left);
+      return false;
+    }
+    this.reads.delete(opened);
+    return this.replaced.delete(opened);
+  }
+
+  /** Notes that this one gives way to a new one. False when that happened too often of late. */
+  replace(opened) {
+    const now = Date.now();
+    this.replacedAt = this.replacedAt.filter((at) => now - at < 60_000);
+    if (this.replacedAt.length >= OPENS_A_MINUTE) {
+      return false;
+    }
+    this.replacedAt.push(now);
+    this.replaced.add(opened);
+    return true;
+  }
+}
+
 /**
  * A DuckDB driver that opens DuckDB again when it can no longer read the lake, then runs the query
- * once more. Attaching the lake again isn't enough. Nothing closes the old DuckDB here, since other
- * queries may still be running on it: it goes once nothing refers to it.
+ * once more. Attaching the lake again isn't enough. The old DuckDB closes when its last read ends.
  */
 const reopeningOn = (Driver) =>
   class extends Driver {
-    async #run(read) {
-      await this.getInitiatedState();
-      const opened = this.initPromise;
-      try {
-        return await read();
-      } catch (error) {
-        if (!(error instanceof Error && LOST_LAKE.test(error.message))) {
-          throw error;
+    #openings = new Openings();
+
+    /** Has the next read open DuckDB again. Queries that fail together do it once. */
+    #replace(opened) {
+      if (this.initPromise === opened) {
+        if (!this.#openings.replace(opened)) {
+          return false;
         }
-        // Queries that fail together open it once.
-        if (this.initPromise === opened) {
-          this.initPromise = null;
-        }
+        this.initPromise = null;
       }
+      return true;
+    }
+
+    #letGo(opened) {
+      if (this.#openings.letGo(opened)) {
+        // The queries have their answers, so one too broken to close is left as it is.
+        this.#close(opened).catch(() => undefined);
+      }
+    }
+
+    async #close(opened) {
+      const old = await opened;
       try {
-        return await read();
-      } catch (error) {
-        throw error instanceof Error ? withoutTrace(error) : error;
+        closeDuckDB(old);
+      } finally {
+        await endSessions(old, await this.getInitiatedState());
+      }
+    }
+
+    async #run(read) {
+      let retries = MOST_RETRIES;
+      for (;;) {
+        // Cube's driver takes its DuckDB before it first waits, so this is the one it reads.
+        const reading = read();
+        const opened = this.initPromise;
+        this.#openings.hold(opened);
+        try {
+          const result = await reading;
+          if (result.rowStream !== undefined) {
+            this.#openings.hold(opened);
+            result.rowStream.once("close", () => this.#letGo(opened));
+          }
+          return result;
+        } catch (error) {
+          if (!(error instanceof Error && LOST_LAKE.test(error.message))) {
+            throw error;
+          }
+          retries = (INVALIDATED.test(error.message) ? retries : Math.min(retries, 1)) - 1;
+          if (!this.#replace(opened) || retries < 0) {
+            throw withoutTrace(error);
+          }
+        } finally {
+          this.#letGo(opened);
+        }
       }
     }
 
@@ -398,27 +511,16 @@ const reopeningOn = (Driver) =>
 const lakeDriverOn = (Driver, catalog) =>
   class extends Driver {
     #results;
-    #looking;
-    #lookingAt;
 
     /** Looks at the catalog on a connection of its own, since queries on one take turns. */
     async #look(sql, values = []) {
       const { instance } = await this.getInitiatedState();
-      // DuckDB may have opened again since the last look.
-      if (this.#lookingAt !== instance) {
-        this.#lookingAt = instance;
-        this.#looking = undefined;
-      }
-      this.#looking ??= instance.connect();
-      const looking = this.#looking;
+      const connection = await instance.connect();
       try {
-        return (await (await looking).runAndReadAll(sql, values)).getRows();
-      } catch (error) {
-        // The next look connects again.
-        if (this.#looking === looking) {
-          this.#looking = undefined;
-        }
-        throw error;
+        return (await connection.runAndReadAll(sql, values)).getRows();
+      } finally {
+        // An open connection would keep a replaced DuckDB in memory.
+        connection.closeSync();
       }
     }
 
@@ -428,12 +530,10 @@ const lakeDriverOn = (Driver, catalog) =>
     }
 
     async release() {
-      this.#looking = undefined;
-      this.#lookingAt = undefined;
       this.#results?.forget();
       this.#results = undefined;
       await super.release();
     }
   };
 
-module.exports = { lakeDriverOn, reopeningOn };
+module.exports = { attachPostgresLake, lakeDriverOn, reopeningOn };

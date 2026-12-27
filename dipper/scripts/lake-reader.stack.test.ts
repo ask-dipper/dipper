@@ -319,4 +319,12 @@ it("switches only to a volume that holds the lake its catalog describes", async 
   writeLake(name, second, "CALL ducklake_flush_inlined_data('lake')");
   expect(Number(inlined())).toBeLessThan(kept);
   expect(await count()).toBe(8787);
+  // The DuckDB that crashed leaves no session behind in the catalog.
+  const names = () =>
+    psql(`SELECT count(DISTINCT application_name) FROM pg_stat_activity
+      WHERE application_name LIKE 'dipper-cube-%'`);
+  for (let tries = 0; tries < 20 && names() !== "1"; tries += 1) {
+    await Bun.sleep(100);
+  }
+  expect(names()).toBe("1");
 }, 240_000);
