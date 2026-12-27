@@ -20,12 +20,16 @@ export interface DayRange {
 }
 
 /**
- * The repo's events, in the file's order. None when events.yaml is missing. Throws on problems
- * without listing them, since they can name events the caller can't see; dipper validate does.
+ * All events, including restricted ones, from the database once imported or the file until then.
+ * Don't list file problems here: they can name events the caller can't see.
  */
-export async function readEvents(repoDir: string): Promise<Event[]> {
+export async function readEvents(context: Pick<Context, "repoDir" | "events">): Promise<Event[]> {
+  const db = await dbEventsFor(context);
+  if (db !== undefined) {
+    return db.records.map(eventViewOf);
+  }
   return itemsOf(
-    await checkEventsFile(repoDir),
+    await checkEventsFile(context.repoDir),
     () => `${EVENTS_FILE} has problems, so Dipper can't read its events. Run workspace.validate.`,
   );
 }
@@ -84,7 +88,7 @@ export function canSeeEvent(person: Person, event: Pick<Event, "access">): boole
 }
 
 /** Whether the event has a day in the range. */
-function overlaps(event: Pick<Event, "dates">, range: DayRange): boolean {
+export function overlaps(event: Pick<Event, "dates">, range: DayRange): boolean {
   return (
     (range.to === undefined || event.dates.start <= range.to) &&
     (range.from === undefined || lastDay(event) >= range.from)
@@ -117,8 +121,7 @@ export async function eventsBetween(
   range: DayRange,
   types?: readonly EventType[],
 ): Promise<Event[]> {
-  const db = await dbEventsFor(context);
-  const events = db ? db.records.map(eventViewOf) : await readEvents(context.repoDir);
+  const events = await readEvents(context);
   return events
     .filter(
       (event) =>

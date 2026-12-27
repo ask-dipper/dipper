@@ -123,6 +123,50 @@ it("goes on when apps can't be read, saying the same whatever it hides", async (
   }
 }, 15_000);
 
+it("chooses named and nearby events from the same list, before and after import", async () => {
+  const workspace = await ready();
+  const event = (id: string, dates: string) => `- id: ${id}
+  title: ${id}
+  dates: { ${dates} }
+  type: other
+  added: { by: sam@acme.com, at: 2026-10-01 }
+`;
+  await writeContext(
+    workspace,
+    event("just-before", "start: 2026-10-18") +
+      event("ends-on-first-day", "start: 2026-10-18, end: 2026-10-19") +
+      event("starts-on-last-day", "start: 2026-12-18") +
+      event("just-after", "start: 2026-12-19"),
+  );
+  const maya = await workspace.as("maya@acme.com");
+  const { events } = maya;
+  if (events === undefined) {
+    throw new Error("Expected an event store.");
+  }
+  let reads = 0;
+  const viewer = {
+    ...maya,
+    events: {
+      ...events,
+      list: async (id: string) => {
+        reads += 1;
+        return events.list(id);
+      },
+    },
+  };
+  const chosen = async () => {
+    const result = await assemble(viewer, { task: "Spring launch", brief: false });
+    return result.sources.map(({ id }) => id);
+  };
+  const expected = ["spring-launch", "ends-on-first-day", "autumn-sale", "starts-on-last-day"];
+  expect(await chosen()).toEqual(expected);
+  expect(reads).toBe(0);
+  expect(await runCommand("event.import", { confirm: true }, maya)).toMatchObject({ ok: true });
+  expect(await chosen()).toEqual(expected);
+  // One for today's visible events, one for the resolver (including hidden names).
+  expect(reads).toBe(2);
+});
+
 it("names a file it can't read without saying what is in it", async () => {
   const workspace = await ready();
   await writeFile(join(workspace.repoDir, "events.yaml"), "- id: secret-launch\n");
