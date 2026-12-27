@@ -111,14 +111,14 @@ export async function audience(
     }
   }
   const [apps, hubs, metrics, skills, chats] = await Promise.all([
-    visibleApps(context, appIds),
+    visibleApps(context, { only: appIds }),
     visibleHubs(context, ids("hub")),
     metricAccess(context, items),
     ids("skill").size === 0 ? [] : skillsFor(context),
     ids("chat").size === 0 ? [] : (context.conversations?.list(context.person.email) ?? []),
   ]);
   return {
-    apps: new Map(apps.filter((app) => app.archived === undefined).map((app) => [app.id, app])),
+    apps: new Map(apps.map((app) => [app.id, app])),
     hubs: new Set(hubs.map(({ hub }) => hub.id)),
     ...metrics,
     skills: new Set(skills.map(({ name }) => name)),

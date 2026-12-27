@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { Value } from "typebox/value";
 import { isMap, isScalar, isSeq, parseDocument } from "yaml";
 import type { Checked } from "../apps/check.ts";
-import { readApp } from "../apps/files.ts";
+import { listedApp, readApp } from "../apps/files.ts";
 import type { Weekday } from "../dates/calendar.ts";
 import { repoText } from "../repo/files.ts";
 import { ifMissing, CommandError } from "../errors.ts";
@@ -13,7 +13,7 @@ import type { Context } from "../command.ts";
 import { appOf, checkHub, type CheckedHub } from "./check.ts";
 import { AppId } from "@dipper/contracts";
 import type { Hub, HubTab } from "./schema.ts";
-import { readTabApps, tabApp, tabsFor } from "./tabs.ts";
+import { readTabApps, tabsFor } from "./tabs.ts";
 
 const SUFFIX = ".yaml";
 const checkedHubs = parsedFiles<CheckedHub>((checked) => checked.ok);
@@ -93,7 +93,7 @@ interface OpenedHub {
 /** A hub shows to anyone who can open at least one of its apps (concept/apps.md#hubs). */
 export async function seen(context: Context, hub: Hub): Promise<boolean> {
   return (await readTabApps(context, hub.apps)).some(
-    (checked) => tabApp(context, checked) !== undefined,
+    (checked) => listedApp(context, checked) !== undefined,
   );
 }
 
@@ -101,7 +101,7 @@ export async function seen(context: Context, hub: Hub): Promise<boolean> {
 function visibleTabs(context: Context) {
   const visible = new Map<string, Promise<boolean>>();
   const check = async (id: string) =>
-    tabApp(context, await readApp(context.repoDir, id, context.weekStart)) !== undefined;
+    listedApp(context, await readApp(context.repoDir, id, context.weekStart)) !== undefined;
   return async (hub: Hub): Promise<string[]> => {
     const ids = hub.apps.map(appOf);
     const shown = await Promise.all(

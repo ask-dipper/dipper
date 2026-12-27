@@ -212,17 +212,15 @@ export const homeWidgetList = defineCommand({
     ]);
     const titles = memberTitles(meta);
     return {
-      result: apps
-        .filter((app) => app.archived === undefined)
-        .flatMap((app) =>
-          widgetComponents(app).map((each) => ({
-            app: app.id,
-            appTitle: app.title,
-            component: each.id,
-            title: widgetTitle(app, each, titles),
-            kind: each.type,
-          })),
-        ),
+      result: apps.flatMap((app) =>
+        widgetComponents(app).map((each) => ({
+          app: app.id,
+          appTitle: app.title,
+          component: each.id,
+          title: widgetTitle(app, each, titles),
+          kind: each.type,
+        })),
+      ),
     };
   },
 });

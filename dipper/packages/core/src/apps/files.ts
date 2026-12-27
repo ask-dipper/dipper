@@ -70,26 +70,62 @@ export function folderProblems(id: string, app: App): string[] {
   return app.id === id ? [] : [`The app's id is ${app.id}, but its folder is ${id}.`];
 }
 
-/** The apps the person can find by searching: the ones they see that aren't archived. */
-export async function listApps(context: Context, only?: ReadonlySet<string>): Promise<FoundApp[]> {
-  const apps = await visibleApps(context, only);
-  return apps
-    .filter((app) => app.archived === undefined)
-    .map(({ id, title, description }) =>
-      description === undefined ? { id, title } : { id, title, description },
-    );
+type AppSelection = "active" | "archived" | "all";
+
+interface Listing {
+  readonly only?: ReadonlySet<string> | undefined;
+  readonly selection?: AppSelection;
 }
 
-/** The apps the person can see, archived ones too. Ones with problems are left out until they pass. */
-export async function visibleApps(context: Context, only?: ReadonlySet<string>): Promise<App[]> {
+/** The same apps appear in lists, searches and hub tabs. Only explicit requests include archives. */
+export function listedApp(
+  context: Context,
+  checked: Checked | undefined,
+  selection: AppSelection = "active",
+): App | undefined {
+  if (checked?.ok !== true) {
+    return undefined;
+  }
+  const { app } = checked;
+  const status = app.archived === undefined ? "active" : "archived";
+  if (selection !== "all" && selection !== status) {
+    return undefined;
+  }
+  return canSee(app, context.person) ? app : undefined;
+}
+
+/** The authorized app and the exact YAML that passed its checks. */
+export interface VisibleAppFile {
+  readonly app: App;
+  readonly text: string;
+}
+
+export async function visibleAppFiles(
+  context: Context,
+  { only, selection }: Listing = {},
+): Promise<VisibleAppFile[]> {
   const ids = await listAppIds(context.repoDir, only);
-  const apps = await Promise.all(
+  const files = await Promise.all(
     ids.map(async (id) => {
-      const checked = await readApp(context.repoDir, id, context.weekStart);
-      return checked?.ok === true ? checked.app : undefined;
+      const { checked, text } = await readSource(context.repoDir, id, context.weekStart);
+      const app = listedApp(context, checked, selection);
+      return app !== undefined && text !== undefined ? { app, text } : undefined;
     }),
   );
-  return apps.filter((app): app is App => app !== undefined && canSee(app, context.person));
+  return files.filter((file) => file !== undefined);
+}
+
+/** Active apps the person can see, unless another selection is requested. */
+export async function visibleApps(context: Context, listing?: Listing): Promise<App[]> {
+  return (await visibleAppFiles(context, listing)).map(({ app }) => app);
+}
+
+/** The apps the person can find by searching. */
+export async function listApps(context: Context, only?: ReadonlySet<string>): Promise<FoundApp[]> {
+  const apps = await visibleApps(context, { only });
+  return apps.map(({ id, title, description }) =>
+    description === undefined ? { id, title } : { id, title, description },
+  );
 }
 
 /**

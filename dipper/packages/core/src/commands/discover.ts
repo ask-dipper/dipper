@@ -140,7 +140,7 @@ export const discover = defineCommand({
     const catalogs = {
       definitions: { entries: marked, nameOf: ({ name }: Definition) => name },
       terms: { entries: markedTerms, nameOf: ({ id }: FoundTerm) => id },
-      apps: { entries: apps.flatMap(searchedApp), nameOf: ({ id }: SearchedApp) => id },
+      apps: { entries: apps.map(searchedApp), nameOf: ({ id }: SearchedApp) => id },
       hubs: { entries: hubs.map(searchedHub), nameOf: ({ id }: Static<typeof FoundHub>) => id },
       skills: {
         entries: words.length === 0 ? [] : skills.map(searchedSkill),
@@ -170,11 +170,11 @@ export const discover = defineCommand({
 type SearchedApp = FoundApp & { readonly shows: readonly string[] };
 
 /** An app that isn't archived, with its components' titles, as the app's own search reads it. */
-function searchedApp(app: App): SearchedApp[] {
-  const { id, title, description, archived } = app;
+function searchedApp(app: App): SearchedApp {
+  const { id, title, description } = app;
   const shows = placedComponents(app).flatMap(({ component }) => component.title ?? []);
   const about = description === undefined ? {} : { description };
-  return archived === undefined ? [{ id, title, ...about, shows }] : [];
+  return { id, title, ...about, shows };
 }
 
 /** The app with only the component titles that match. */

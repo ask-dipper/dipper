@@ -50,13 +50,7 @@ export const metricList = defineCommand({
     const { person } = context;
     const { cubes, sections } = organized(meta.cubes, saved);
     const headings = sectionTitles(sections);
-    const listed = withSharedTitles(
-      metricsOf(
-        { ...meta, cubes },
-        apps.filter((app) => app.archived === undefined),
-        reach,
-      ),
-    ).map((metric) =>
+    const listed = withSharedTitles(metricsOf({ ...meta, cubes }, apps, reach)).map((metric) =>
       sections.length
         ? { ...metric, section: headings.get(metric.name.split(".")[0] ?? "") ?? "Other" }
         : metric,
@@ -65,7 +59,6 @@ export const metricList = defineCommand({
       include_calculation === true ? withCalculations(listed, meta.cubes, model) : listed;
     return {
       result: {
-        // An archived app is hidden everywhere but the Apps page's Archived list.
         metrics:
           include_unlisted === true
             ? enriched
