@@ -14,6 +14,7 @@ import { memoryHomeDesks, sqlHomeDesks } from "./home/desk-store.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "./mcp/choices.ts";
 import { savedAiKeys } from "./ai/saved-files.ts";
 import { memoryKeychain, sqlKeychain } from "./keychain/store.ts";
+import { sqlNotes } from "./notes/sql.ts";
 import { sqlRoutines } from "./routines/sql.ts";
 import { withRuns } from "./routines/history.ts";
 import { memoryRoutines, type RoutineTable } from "./routines/store.ts";
@@ -144,6 +145,7 @@ async function sqlStores(
       usage: sqlUsage(sql),
       origins: sqlOrigins(sql, report),
       audit: sqlAudit(sql),
+      notes: sqlNotes(sql),
       homeDesks: sqlHomeDesks(sql),
       ledger: sqlLedger(sql),
       feedback: sqlFeedback(sql),

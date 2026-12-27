@@ -1,0 +1,139 @@
+// Notes in the stack's Postgres. The tables refuse to rewrite history, whatever the code asks.
+// Every key starts with the workspace, so a row can't join another workspace's note.
+import Type from "typebox";
+import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
+import { SubjectRef } from "../repo/subject.ts";
+import {
+  NoteAction,
+  NoteRevision,
+  type NoteFilter,
+  type NoteRecord,
+  type NoteSave,
+  type NoteStore,
+} from "./store.ts";
+
+const OF_NOTE = "FOREIGN KEY (workspace, note) REFERENCES note (workspace, id)";
+
+export const NOTE_TABLES: string[] = [
+  `CREATE TABLE IF NOT EXISTS note (
+    workspace uuid NOT NULL, id uuid NOT NULL, version integer NOT NULL,
+    PRIMARY KEY (workspace, id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS note_subject (
+    workspace uuid NOT NULL, note uuid NOT NULL, kind text NOT NULL, id uuid NOT NULL,
+    place integer NOT NULL, PRIMARY KEY (workspace, note, kind, id), ${OF_NOTE}
+  )`,
+  "CREATE INDEX IF NOT EXISTS note_subject_of ON note_subject (workspace, kind, id)",
+  `CREATE TABLE IF NOT EXISTS note_revision (
+    seq bigserial PRIMARY KEY, workspace uuid NOT NULL, note uuid NOT NULL, id uuid NOT NULL,
+    person uuid NOT NULL, email text NOT NULL, at timestamptz NOT NULL, base uuid,
+    body jsonb NOT NULL, UNIQUE (workspace, note, id), ${OF_NOTE},
+    FOREIGN KEY (workspace, note, base) REFERENCES note_revision (workspace, note, id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS note_action (
+    seq bigserial PRIMARY KEY, workspace uuid NOT NULL, note uuid NOT NULL, what text NOT NULL,
+    person uuid NOT NULL, email text NOT NULL, at timestamptz NOT NULL, revision uuid NOT NULL,
+    ${OF_NOTE},
+    FOREIGN KEY (workspace, note, revision) REFERENCES note_revision (workspace, note, id)
+  )`,
+  "CREATE INDEX IF NOT EXISTS note_action_of ON note_action (workspace, note, seq)",
+  `CREATE OR REPLACE FUNCTION note_keeps() RETURNS trigger LANGUAGE plpgsql AS $$
+  BEGIN
+    IF TG_OP = 'UPDATE' AND TG_TABLE_NAME = 'note' THEN
+      IF to_jsonb(NEW) = to_jsonb(OLD) || jsonb_build_object('version', OLD.version + 1) THEN
+        RETURN NEW;
+      END IF;
+    END IF;
+    RAISE EXCEPTION 'What a note recorded is never changed.';
+  END $$`,
+  ...["note", "note_subject", "note_revision", "note_action"].map(
+    (table) => `CREATE OR REPLACE TRIGGER ${table}_keeps BEFORE UPDATE OR DELETE ON ${table}
+      FOR EACH ROW EXECUTE FUNCTION note_keeps()`,
+  ),
+];
+
+// One statement, so a note is never read half-way through a save.
+const FIND = `SELECT n.id, n.version,
+    (SELECT jsonb_agg(jsonb_build_object('kind', s.kind, 'id', s.id) ORDER BY s.place)
+      FROM note_subject s WHERE s.workspace = n.workspace AND s.note = n.id) AS subjects,
+    (SELECT jsonb_agg(jsonb_build_object('id', r.id, 'person', r.person, 'email', r.email,
+        'at', ${instant("r.at")}, 'base', r.base, 'body', r.body) ORDER BY r.seq)
+      FROM note_revision r WHERE r.workspace = n.workspace AND r.note = n.id) AS revisions,
+    (SELECT coalesce(jsonb_agg(jsonb_build_object('what', a.what, 'person', a.person,
+        'email', a.email, 'at', ${instant("a.at")}, 'revision', a.revision)
+        ORDER BY a.seq), '[]'::jsonb)
+      FROM note_action a WHERE a.workspace = n.workspace AND a.note = n.id) AS actions
+  FROM note n
+  WHERE n.workspace = $1
+    AND ($2::uuid[] IS NULL OR n.id = ANY ($2))
+    AND ($3::jsonb IS NULL OR EXISTS (SELECT 1 FROM note_subject s
+      JOIN jsonb_to_recordset($3) AS asked (kind text, id uuid)
+        ON asked.kind = s.kind AND asked.id = s.id
+      WHERE s.workspace = n.workspace AND s.note = n.id))`;
+
+const Row = Type.Object({
+  id: Type.String(),
+  version: Type.Integer(),
+  subjects: Type.Array(SubjectRef),
+  revisions: Type.Array(NoteRevision),
+  actions: Type.Array(NoteAction),
+});
+
+async function find(
+  sql: Queries,
+  workspace: string,
+  { ids, subjects }: NoteFilter,
+): Promise<NoteRecord[]> {
+  const about = subjects === undefined ? null : JSON.stringify(subjects);
+  const { rows } = await sql.query(FIND, [workspace, ids ?? null, about]);
+  return rowsOf(Row, rows);
+}
+
+const ADD = `INSERT INTO note (workspace, id, version) VALUES ($1, $2, 1)
+  ON CONFLICT DO NOTHING RETURNING id`;
+const ADD_SUBJECT = `INSERT INTO note_subject (workspace, note, kind, id, place)
+  VALUES ($1, $2, $3, $4, $5)`;
+const BUMP = `UPDATE note SET version = version + 1
+  WHERE workspace = $1 AND id = $2 AND version = $3 RETURNING id`;
+const REVISION = `INSERT INTO note_revision (workspace, note, id, person, email, at, base, body)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)`;
+const ACTION = `INSERT INTO note_action (workspace, note, what, person, email, at, revision)
+  VALUES ($1, $2, $3, $4, $5, $6, $7)`;
+
+/** Takes the note's row, so two saves of one note follow each other. */
+async function claim(tx: Queries, workspace: string, { note }: NoteSave): Promise<boolean> {
+  if (note.version > 0) {
+    return (await tx.query(BUMP, [workspace, note.id, note.version])).rows.length > 0;
+  }
+  if ((await tx.query(ADD, [workspace, note.id])).rows.length === 0) {
+    return false;
+  }
+  for (const [place, { kind, id }] of note.subjects.entries()) {
+    await tx.query(ADD_SUBJECT, [workspace, note.id, kind, id, place]);
+  }
+  return true;
+}
+
+export function sqlNotes(sql: Sql): NoteStore {
+  return {
+    find: async (workspace, filter) => find(sql, workspace, filter),
+    save: async (workspace, save) =>
+      sql.transaction(async (tx) => {
+        if (!(await claim(tx, workspace, save))) {
+          return false;
+        }
+        const { note, revision, action } = save;
+        if (revision) {
+          const { id, person, email, at, base, body } = revision;
+          const values = [workspace, note.id, id, person, email, at, base, JSON.stringify(body)];
+          await tx.query(REVISION, values);
+        }
+        if (action) {
+          const { what, person, email, at } = action;
+          const values = [workspace, note.id, what, person, email, at, action.revision];
+          await tx.query(ACTION, values);
+        }
+        return true;
+      }),
+  };
+}

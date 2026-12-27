@@ -11,6 +11,7 @@ const BY_OWNER: Readonly<Record<string, readonly string[]>> = {
   HomeMirror: ["close", "get", "refreshedAt"],
   McpChoiceStore: ["list"],
   Keychain: ["get", "list"],
+  NoteStore: ["find"],
   PinStore: ["list"],
   RoutineStore: ["get", "list", "runs", "waiting"],
   TokenStore: ["list"],

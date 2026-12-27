@@ -253,6 +253,14 @@ import { docsCommands } from "./commands/docs.ts";
 import { guideGet, guideList } from "./commands/guides.ts";
 import { runCommands } from "./commands/runs.ts";
 import { stackGet } from "./commands/stack.ts";
+import {
+  noteCreate,
+  noteGet,
+  noteHistory,
+  noteList,
+  notePublish,
+  noteRevise,
+} from "./commands/notes.ts";
 import { subjectInitialize, subjectResolve } from "./commands/subjects.ts";
 import { toolkitGet } from "./commands/toolkit.ts";
 import { workCommands } from "./commands/work.ts";
@@ -541,6 +549,12 @@ export const commands: readonly Command[] = [
   sourcePipeRemove,
   subjectInitialize,
   subjectResolve,
+  noteCreate,
+  noteGet,
+  noteHistory,
+  noteList,
+  notePublish,
+  noteRevise,
   usageStatus,
   usageTotals,
   usageAudit,

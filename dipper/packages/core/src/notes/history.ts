@@ -1,0 +1,27 @@
+// What a note's record says, as of now or of an earlier time. Nothing here decides who may read it.
+import type { NoteView } from "./schema.ts";
+import type { NoteAction, NoteRecord, NoteRevision } from "./store.ts";
+
+/** The note as it was recorded by the time, or as it is now without one. */
+export function knownBy(note: NoteRecord, at: string | undefined): NoteRecord {
+  return at === undefined
+    ? note
+    : {
+        ...note,
+        revisions: note.revisions.filter((revision) => revision.at <= at),
+        actions: note.actions.filter((action) => action.at <= at),
+      };
+}
+
+export const publicationOf = (note: NoteRecord, revision: string): NoteAction | undefined =>
+  note.actions.findLast((action) => action.revision === revision);
+
+/** The version everyone who may open the note reads. */
+export const liveRevision = (note: NoteRecord): string | undefined => note.actions.at(-1)?.revision;
+
+export function stateOf(note: NoteRecord, revision: NoteRevision): NoteView["state"] {
+  if (publicationOf(note, revision.id) === undefined) {
+    return "draft";
+  }
+  return liveRevision(note) === revision.id ? "published" : "replaced";
+}

@@ -32,6 +32,9 @@ const PRIVATE = new Set([
   "skill.create",
   "skill.copy",
   "code.run",
+  // Drafts only their author reads. Publishing one is audited.
+  "note.create",
+  "note.revise",
   // Personal state and private conversations. Changes to approval settings still need audit.
   "app.custom.pref.set",
   "pin.add",

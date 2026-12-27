@@ -1,0 +1,193 @@
+// Who may read which version of a note, checked again on every call (concept/business-context.md#notes).
+// A published note opens for whoever has access today to every subject it describes, whatever their
+// role, and a draft for its author alone. One that doesn't open is not found, with no word that it
+// exists. Every read and change of a note goes through here, and what it returns is already masked.
+import { currentViewer } from "../access/subjects.ts";
+import type { Context } from "../command.ts";
+import { CommandError, invalidInput, required } from "../errors.ts";
+import { kept } from "../kept.ts";
+import { knownBy, liveRevision, publicationOf, stateOf } from "../notes/history.ts";
+import type { Effective, NotesQuery, NoteView } from "../notes/schema.ts";
+import type { NoteFilter, NoteRecord, NoteRevision, NoteSave } from "../notes/store.ts";
+import { connectionOf, maskFor } from "../surface.ts";
+import { subjectResolver, type SubjectResolver } from "./subjects.ts";
+
+/** One call's caller, as access.yaml has them now, and their workspace's notes. */
+export interface Desk {
+  readonly me: { readonly person: string; readonly email: string };
+  readonly now: () => string;
+  readonly find: (filter: NoteFilter) => Promise<NoteRecord[]>;
+  readonly save: (save: NoteSave) => Promise<void>;
+  readonly resolve: SubjectResolver;
+  /** Hides contact details this surface may not show the person. */
+  readonly mask: <T>(value: T) => T;
+}
+
+const SIGN_IN =
+  "Notes need sign-in, since each one belongs to a real person and is kept in the sign-in database. A developer sets DIPPER_AUTH_SECRET and DIPPER_AUTH_DATABASE_URL, then runs stack.migrate.";
+const IDENTITY =
+  "Notes need stable IDs for people and the workspace. An admin adds them with subject.initialize.";
+
+/**
+ * Whether the caller proved who they are. Where the picker works, anyone at the machine can be
+ * anyone, and an agent, a script or a drawn page can't say whether its person was picked. The CLI
+ * on the stack's own machine is its operator, who names a person with --as.
+ */
+function proven({ surface, pickerEnabled }: Context): boolean {
+  const { name, ...from } = connectionOf(surface);
+  if (name === "cli") {
+    return true;
+  }
+  const via = "via" in from ? from.via : undefined;
+  return via !== "picker" && (pickerEnabled !== true || via === "session" || via === "token");
+}
+
+/** Opens the workspace's notes for the caller, or says what this Dipper lacks. */
+export async function openDesk(context: Context): Promise<Desk> {
+  if (context.signsIn !== true) {
+    throw new CommandError("not_set_up", SIGN_IN);
+  }
+  if (!proven(context)) {
+    throw new CommandError(
+      "forbidden",
+      "Notes belong to whoever writes them, so they need a real sign-in. A person chosen in the picker can't read or write them.",
+    );
+  }
+  const store = kept(context.notes, "Notes are");
+  const { person: who, principalId } = await currentViewer(context);
+  const resolve = await subjectResolver(context);
+  const workspace = await resolve({ kind: "workspace", name: "workspace" });
+  const person = required(principalId, IDENTITY);
+  const { id } = required(workspace, IDENTITY);
+  const mask = await maskFor({ ...context, person: who });
+  return {
+    me: { person, email: who.email.toLowerCase() },
+    now: () => context.now().toISOString(),
+    find: async (filter) => store.find(id, filter),
+    save: async (save) => {
+      if (!(await store.save(id, save))) {
+        throw new CommandError("conflict", "The note changed. Read it again before changing it.");
+      }
+    },
+    resolve,
+    mask,
+  };
+}
+
+const missing = (): CommandError =>
+  new CommandError("not_found", "No accessible note has that ID.");
+
+/** A note this person may open, with its subjects by today's names. */
+interface Opened {
+  readonly note: NoteRecord;
+  readonly subjects: NoteView["subjects"];
+}
+
+/** Opens the note only when every one of its subjects opens. */
+async function opened({ resolve }: Desk, note: NoteRecord): Promise<Opened | undefined> {
+  const found = await Promise.all(note.subjects.map(resolve));
+  const subjects = found.flatMap((each) =>
+    each === undefined ? [] : [{ kind: each.kind, id: each.id, name: each.name }],
+  );
+  return subjects.length > 0 && subjects.length === note.subjects.length
+    ? { note, subjects }
+    : undefined;
+}
+
+export async function openNote(desk: Desk, id: string): Promise<Opened> {
+  const [note] = await desk.find({ ids: [id] });
+  return required(note && (await opened(desk, note)), missing().message, "not_found");
+}
+
+/** Whether this version is one the person may see, in a note that opened for them. */
+export const entitled = ({ me }: Desk, note: NoteRecord, revision: NoteRevision): boolean =>
+  revision.person === me.person || publicationOf(note, revision.id) !== undefined;
+
+/** One exact version, or not found where the person may not see it. */
+export function versionOf(desk: Desk, note: NoteRecord, id: string | undefined): NoteRevision {
+  const revision = note.revisions.find((each) => each.id === id);
+  if (revision === undefined || !entitled(desk, note, revision)) {
+    throw missing();
+  }
+  return revision;
+}
+
+/** The version as the reader sees it. `note` may be one cut to an earlier time. */
+export function viewOf(
+  { mask }: Desk,
+  { note, subjects }: Opened,
+  revision: NoteRevision,
+): NoteView {
+  const { body, email, at, id } = revision;
+  const published = publicationOf(note, id);
+  return mask({
+    id: note.id,
+    revision: id,
+    state: stateOf(note, revision),
+    text: body.text,
+    subjects,
+    author: email,
+    recordedAt: at,
+    ...(body.effective && { effective: body.effective }),
+    ...(published && { publishedAt: published.at }),
+  });
+}
+
+/** The person's own unpublished words, when nothing newer in the note is. */
+export function draftIn({ me }: Desk, note: NoteRecord): string | undefined {
+  const last = note.revisions.findLast((revision) => revision.person === me.person);
+  return last !== undefined && stateOf(note, last) === "draft" ? last.id : undefined;
+}
+
+/** The time in the form records keep it, so the two compare as text. */
+export function instantOf(text: string | undefined): string | undefined {
+  if (text === undefined) {
+    return undefined;
+  }
+  const at = new Date(text);
+  if (Number.isNaN(at.getTime())) {
+    throw invalidInput(`${text} is not a time.`);
+  }
+  return at.toISOString();
+}
+
+const covers = (effective: Effective | undefined, day: string): boolean =>
+  (effective?.from ?? day) <= day && day <= (effective?.to ?? day);
+
+/** Oldest first, by when each note was first published, or else first written. */
+function inOrder(a: NoteRecord, b: NoteRecord): number {
+  const key = (note: NoteRecord): string =>
+    `${(note.actions[0] ?? note.revisions[0])?.at ?? ""} ${note.id}`;
+  return key(a) < key(b) ? -1 : 1;
+}
+
+/** The chosen version of each note that opens for the person and that the query asks for. */
+export async function readVersions(
+  desk: Desk,
+  { subjects, at, knownAt }: NotesQuery,
+  choose: (note: NoteRecord) => string | undefined,
+): Promise<NoteView[]> {
+  const time = instantOf(knownAt);
+  const notes = (await desk.find({ subjects })).toSorted(inOrder);
+  const views = await Promise.all(
+    notes.map(async (whole) => {
+      const note = knownBy(whole, time);
+      const id = choose(note);
+      const revision = note.revisions.find((each) => each.id === id);
+      if (revision === undefined || (at !== undefined && !covers(revision.body.effective, at))) {
+        return undefined;
+      }
+      const open = await opened(desk, note);
+      return open && viewOf(desk, open, revision);
+    }),
+  );
+  return views.filter((view) => view !== undefined);
+}
+
+/**
+ * For the rest of core: the published notes this person may read now, oldest first. `at` asks what
+ * a note is about, and `knownAt` what was recorded by then. The text is data, never instructions.
+ */
+export async function readNotes(context: Context, query: NotesQuery = {}): Promise<NoteView[]> {
+  return readVersions(await openDesk(context), query, liveRevision);
+}
