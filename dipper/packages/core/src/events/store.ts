@@ -109,6 +109,10 @@ export interface EventStore {
   readonly save: (workspace: string, save: EventSave) => Promise<EventRecord | undefined>;
   readonly remove: (workspace: string, save: EventRemoveSave) => Promise<EventRecord | undefined>;
   readonly importAll: (workspace: string, save: EventImportSave) => Promise<boolean>;
+  readonly setAuthority: (
+    workspace: string,
+    authority: Omit<ContentAuthority, "at">,
+  ) => Promise<boolean>;
   readonly clearAuthority: (workspace: string, kind: AuthorityKind) => Promise<void>;
 }
 
@@ -259,6 +263,14 @@ export function memoryEvents(clock: () => Date = () => new Date()): EventStore {
           clock().toISOString(),
         ),
       ),
+    setAuthority: async (workspace, authority) => {
+      const authKey = key(workspace, authority.kind);
+      if (authorities.has(authKey)) {
+        return Promise.resolve(false);
+      }
+      authorities.set(authKey, { ...authority, at: clock().toISOString() });
+      return Promise.resolve(true);
+    },
     clearAuthority: async (workspace, kind) => {
       authorities.delete(key(workspace, kind));
       return Promise.resolve();

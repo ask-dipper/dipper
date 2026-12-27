@@ -6,6 +6,7 @@ import {
   compactCommandIndex,
   contextFor,
   readBrandContextForModel,
+  readBriefForModel,
   version,
   type Config,
   type ContextOptions,
@@ -46,8 +47,10 @@ async function buildServer(
   const ready = "error" in opened ? undefined : opened.context;
   // Local stdio keeps these instructions even if access changes. Only context.get can
   // check the person's current access on that connection.
-  const reader = person?.via === "local" ? undefined : ready?.person;
-  const brandContext = await readBrandContextForModel(config.repoDir, reader);
+  const brandContext =
+    ready === undefined
+      ? await readBrandContextForModel(config.repoDir, undefined)
+      : await readBriefForModel(ready, person?.via !== "local");
   const commandIndex =
     ready && compactCommandIndex(commandsFor(ready), DIRECT_COMMANDS, INDEX_LIMIT);
   const scripts = ready?.sandbox !== undefined;

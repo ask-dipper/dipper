@@ -15,6 +15,7 @@ const REVOKES = new Set([
   "conversation.leave",
   "conversation.remove",
   "note.withdraw",
+  "brief.remove",
 ]);
 
 /** Whether the call only ends a credential or a part in a chat, so an audit outage must not stop it. */

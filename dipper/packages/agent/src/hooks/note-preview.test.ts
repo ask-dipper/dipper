@@ -44,6 +44,9 @@ function notesInMemory(): NoteStore {
     supersede: async () => Promise.reject(new Error("No test here replaces a note.")),
     withdraw: async () => Promise.reject(new Error("No test here withdraws a note.")),
     erase: async () => Promise.reject(new Error("No test here erases a note.")),
+    brief: async () => Promise.resolve([]),
+    setBrief: async () => Promise.reject(new Error("No test here sets the brief.")),
+    removeBrief: async () => Promise.reject(new Error("No test here removes from the brief.")),
   };
 }
 

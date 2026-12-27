@@ -300,6 +300,15 @@ export function sqlEvents(sql: Sql): EventStore {
     save: async (workspace, save) => saveEvent(sql, workspace, save),
     remove: async (workspace, save) => removeEvent(sql, workspace, save),
     importAll: async (workspace, save) => importEvents(sql, workspace, save),
+    setAuthority: async (workspace, { kind, sourceCommit, fileHash, person, email }) =>
+      (
+        await sql.query(
+          `INSERT INTO content_authority (workspace, kind, source_commit, file_hash, person, email, at)
+           VALUES ($1, $2, $3, $4, $5, $6, clock_timestamp())
+           ON CONFLICT (workspace, kind) DO NOTHING RETURNING kind`,
+          [workspace, kind, sourceCommit, fileHash, person, email],
+        )
+      ).rows.length > 0,
     clearAuthority: async (workspace, kind) => {
       await sql.query("DELETE FROM content_authority WHERE workspace = $1 AND kind = $2", [
         workspace,

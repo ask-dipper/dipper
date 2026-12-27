@@ -11,6 +11,7 @@ import type { Queries } from "../db/sql.ts";
 import { ORIGIN_TABLES } from "../tasks/activity.ts";
 import { EVENT_TABLES } from "../events/sql.ts";
 import {
+  NOTE_BRIEF,
   NOTE_ERASURES,
   NOTE_OPERATIONS,
   NOTE_SUPERSESSIONS,
@@ -536,4 +537,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
   NOTE_ERASURES,
   // Structured business events and single-authority markers.
   EVENT_TABLES,
+  // Published workspace note revisions pinned to the company brief.
+  NOTE_BRIEF,
 ];
