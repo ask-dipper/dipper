@@ -44,18 +44,27 @@ function metaMembers(cube: Meta["cubes"][number]): ModelMember[] {
 /** A cube a consumer may read, and how its members are found. */
 interface Target {
   readonly cube: string;
-  readonly refs: Refs;
+  readonly usedIn: (text: string) => boolean;
 }
 
 function targetsOf(meta: Meta, located: readonly Located[]): readonly Target[] {
   const byName = cubesByName(located);
-  return meta.cubes.map((cube) => {
+  function refsFor(cube: Meta["cubes"][number]): Refs {
     const modelCube = byName.get(cube.name);
     const members =
       modelCube === undefined
         ? metaMembers(cube)
         : (allMembersOf(byName, modelCube) ?? membersOf(modelCube));
-    return { cube: cube.name, refs: cubeRefs({ cube: cube.name, members }) };
+    return cubeRefs({ cube: cube.name, members });
+  }
+  return meta.cubes.map((cube) => {
+    // Only a dotted name can match. Build the member pattern on the first possible hit.
+    const prefix = `${cube.name}.`;
+    let refs: Refs | undefined;
+    return {
+      cube: cube.name,
+      usedIn: (text: string) => text.includes(prefix) && textUses(text, (refs ??= refsFor(cube))),
+    };
   });
 }
 
@@ -68,7 +77,7 @@ function appConsumers(files: readonly VisibleAppFile[], targets: readonly Target
   const nodes: LineageNode[] = [];
   const edges: LineageEdge[] = [];
   for (const { app, text } of files) {
-    const matched = targets.filter(({ refs }) => textUses(text, refs));
+    const matched = targets.filter(({ usedIn }) => usedIn(text));
     if (matched.length === 0) {
       continue;
     }
@@ -107,9 +116,7 @@ async function alertConsumers(
   for (const alert of alerts) {
     const queryText = JSON.stringify(alert.query);
     // A flat SQL name like orders_count can only refer to a member the query already names.
-    const matched = targets.filter(
-      ({ refs }) => textUses(queryText, refs) || textUses(alert.sql, refs),
-    );
+    const matched = targets.filter(({ usedIn }) => usedIn(queryText) || usedIn(alert.sql));
     if (matched.length === 0) {
       continue;
     }
