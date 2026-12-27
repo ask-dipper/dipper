@@ -6,7 +6,6 @@ import Type, { type Static } from "typebox";
 import { currentViewer } from "../access/subjects.ts";
 import type { App } from "@dipper/contracts";
 import { visibleApps } from "../apps/files.ts";
-import { readBrandContext } from "../brand-context.ts";
 import { type Context, defineCommand } from "../command.ts";
 import { definitionsOf } from "../cube/definitions.ts";
 import { visibleMeta } from "../cube/request.ts";
@@ -24,6 +23,7 @@ import { maskFor } from "../surface.ts";
 import { namedTerm, readTerms } from "../terms/file.ts";
 import type { Term } from "../terms/term.ts";
 import { textRank, words } from "../text-rank.ts";
+import { readBrief } from "./brief-read.ts";
 import {
   briefText,
   eventText,
@@ -279,12 +279,16 @@ async function involvedIn(asked: Asked, given: readonly Lookup[]): Promise<Invol
 }
 
 async function briefPart({ viewer, mask, gaps }: Asked): Promise<Part> {
-  const file = await gaps.read("brief", readBrandContext(viewer.repoDir));
-  if (file === undefined) {
+  const found = await gaps.read("brief", readBrief(viewer));
+  if (found === undefined) {
     return EMPTY;
   }
-  const { text, shortened } = briefText(mask(file));
-  const source = { kind: "brief" as const, id: "context.md", label: "Brand brief" };
+  const { text, shortened } = briefText(mask(found.text));
+  const source = {
+    kind: "brief" as const,
+    id: found.migrated ? "brief" : "context.md",
+    label: "Brand brief",
+  };
   return { groups: [[{ text, source }]], cut: [], shortened };
 }
 

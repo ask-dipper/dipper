@@ -1,6 +1,6 @@
 // Notes held in memory, for unit tests. It is here and not beside the Postgres store so that no
 // running Dipper can ever keep notes this way.
-import type { NoteFilter, NoteRecord, NoteStore, NoteSave } from "../notes/store.ts";
+import type { BriefEntry, NoteFilter, NoteRecord, NoteStore, NoteSave } from "../notes/store.ts";
 
 function matches(note: NoteRecord, { ids, subjects, correcting }: NoteFilter): boolean {
   return (
@@ -96,36 +96,48 @@ function eraseNote(
   });
 }
 
+function supersedeNote(
+  notes: Map<string, NoteRecord>,
+  { original, replacement, ...by }: Parameters<NoteStore["supersede"]>[1],
+  clock: () => Date,
+): boolean {
+  const [before, next] = [notes.get(original.id), notes.get(replacement.id)];
+  if (before?.version !== original.version || next?.version !== replacement.version) {
+    return false;
+  }
+  const at = timeOf(
+    {
+      revisions: [...before.revisions, ...next.revisions],
+      actions: [...before.actions, ...next.actions],
+    },
+    clock,
+  );
+  const { id, revision } = replacement;
+  const superseded = { ...by, at, revision: original.revision, by: { id, revision } };
+  notes.set(original.id, { ...before, version: before.version + 1, superseded });
+  notes.set(id, { ...next, version: next.version + 1 });
+  return true;
+}
+
 export function memoryNotes(clock: () => Date = () => new Date()): NoteStore {
   const workspaces = new Map<string, Map<string, NoteRecord>>();
+  const briefs = new Map<string, Map<string, BriefEntry>>();
   const notesOf = (workspace: string): Map<string, NoteRecord> => {
     const notes = workspaces.get(workspace) ?? new Map<string, NoteRecord>();
     workspaces.set(workspace, notes);
     return notes;
   };
+  const briefOf = (workspace: string): Map<string, BriefEntry> => {
+    const map = briefs.get(workspace) ?? new Map<string, BriefEntry>();
+    briefs.set(workspace, map);
+    return map;
+  };
   return {
     find: async (workspace, filter) =>
       Promise.resolve([...notesOf(workspace).values()].filter((note) => matches(note, filter))),
     save: async (workspace, save) => Promise.resolve(saveNote(notesOf(workspace), save, clock)),
-    supersede: async (workspace, { original, replacement, ...by }) => {
-      const notes = notesOf(workspace);
-      const [before, next] = [notes.get(original.id), notes.get(replacement.id)];
-      if (before?.version !== original.version || next?.version !== replacement.version) {
-        return Promise.resolve(false);
-      }
-      const at = timeOf(
-        {
-          revisions: [...before.revisions, ...next.revisions],
-          actions: [...before.actions, ...next.actions],
-        },
-        clock,
-      );
-      const { id, revision } = replacement;
-      const superseded = { ...by, at, revision: original.revision, by: { id, revision } };
-      notes.set(original.id, { ...before, version: before.version + 1, superseded });
-      notes.set(id, { ...next, version: next.version + 1 });
-      return Promise.resolve(true);
-    },
+    supersede: async (workspace, save) =>
+      Promise.resolve(supersedeNote(notesOf(workspace), save, clock)),
     withdraw: async (workspace, { note, ...by }) => {
       const notes = notesOf(workspace);
       const before = notes.get(note.id);
@@ -144,5 +156,15 @@ export function memoryNotes(clock: () => Date = () => new Date()): NoteStore {
       eraseNote(notesOf(workspace), id, by, clock);
       return Promise.resolve();
     },
+    brief: async (workspace) =>
+      Promise.resolve([...briefOf(workspace).values()].toSorted((a, b) => a.place - b.place)),
+    setBrief: async (workspace, save) => {
+      const map = briefOf(workspace);
+      const existing = map.get(save.note);
+      const place = existing?.place ?? map.size;
+      map.set(save.note, { ...save, place, at: clock().toISOString() });
+      return Promise.resolve();
+    },
+    removeBrief: async (workspace, note) => Promise.resolve(briefOf(workspace).delete(note)),
   };
 }

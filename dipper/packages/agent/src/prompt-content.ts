@@ -3,7 +3,7 @@ import type { PromptContent } from "./runtime.ts";
 import {
   escapeClosingTag,
   fluencyOf,
-  readBrandContextForModel,
+  readBriefForModel,
   skillsFor,
   type Context,
 } from "@dipper/core";
@@ -16,8 +16,8 @@ const BRAND_WORDS = 1000;
  * The brand's context.md, cut at BRAND_WORDS, or undefined when the repo has none. A closing tag
  * inside the file can't end its section early.
  */
-async function brandContext({ repoDir, person }: Context): Promise<string | undefined> {
-  const file = await readBrandContextForModel(repoDir, person);
+async function brandContext(owner: Context): Promise<string | undefined> {
+  const file = await readBriefForModel(owner);
   if (file === undefined) {
     return undefined;
   }

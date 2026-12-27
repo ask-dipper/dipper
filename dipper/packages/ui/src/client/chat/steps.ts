@@ -176,6 +176,12 @@ const WORDS: Readonly<Record<string, Words>> = {
   ],
   "context.get": ["Read the brand context", "Reading the brand context"],
   "context.publish": ["Saved the brand context", "Saving the brand context"],
+  "brief.list": ["Read the company brief", "Reading the company brief"],
+  "brief.add": ["Published a note to the company brief", "Publishing a note to the company brief"],
+  "brief.remove": [
+    "Removed a note from the company brief",
+    "Removing a note from the company brief",
+  ],
   "subject.resolve": ["Looked up what a name refers to", "Looking up what a name refers to"],
   "note.create": ["Drafted a note", "Drafting a note"],
   "note.revise": ["Revised a note's draft", "Revising a note's draft"],

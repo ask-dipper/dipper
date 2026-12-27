@@ -3,11 +3,12 @@
 // the text for them to publish. Each change commits like a publish.
 import { NOTHING } from "../strict.ts";
 import Type from "typebox";
-import { brandContextWarnings, CONTEXT_FILE, readBrandContext } from "../brand-context.ts";
+import { brandContextWarnings, CONTEXT_FILE } from "../brand-context.ts";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { risksReplacingContacts } from "../surface.ts";
 import { changeRepoFile } from "../model/change-repo.ts";
+import { readBrief } from "./brief-read.ts";
 
 const Warnings = Type.Array(Type.String(), {
   description:
@@ -24,7 +25,8 @@ export const contextGet = defineCommand({
   mcp: "analyst",
   role: "viewer",
   run: async (_input, context) => {
-    const text = await readBrandContext(context.repoDir);
+    const brief = await readBrief(context);
+    const text = brief?.text;
     return {
       result: {
         text: text ?? null,
@@ -54,6 +56,13 @@ export const contextPublish = defineCommand({
   role: "viewer",
   admin: true,
   run: async ({ text }, context) => {
+    const existing = await readBrief(context);
+    if (existing?.migrated === true) {
+      throw new CommandError(
+        "conflict",
+        "The company brief now comes from foundational workspace notes. Publish a workspace note with note.publish and pin it with brief.add.",
+      );
+    }
     const saved = text.endsWith("\n") ? text : `${text}\n`;
     return {
       result: await changeRepoFile(context, CONTEXT_FILE, (before) => {

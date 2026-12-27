@@ -57,6 +57,10 @@ export async function validateRepo(
     workspaceId !== undefined &&
     config.events !== undefined &&
     (await config.events.authority(workspaceId, "events")) !== undefined;
+  const briefInDb =
+    workspaceId !== undefined &&
+    config.events !== undefined &&
+    (await config.events.authority(workspaceId, "brief")) !== undefined;
   const reports = await Promise.all([
     validateApps(repo),
     validateHubs(repo),
@@ -64,7 +68,7 @@ export async function validateRepo(
     validateTerms(repo),
     validateEvents(repo, client.timezone, eventsInDb),
     validateMcp(config.repoDir),
-    validateBrandContext(config.repoDir),
+    validateBrandContext(config.repoDir, briefInDb),
     validateSkills(config.repoDir, repo.groups),
     validateFunctions(config.repoDir),
     validateComponents(config.repoDir),
@@ -158,10 +162,20 @@ async function validateMcp(repoDir: string): Promise<FileReport[]> {
 }
 
 /** Warns about numbers Dipper can calculate in context.md, and about its length. */
-async function validateBrandContext(repoDir: string): Promise<FileReport[]> {
+async function validateBrandContext(repoDir: string, briefInDb: boolean): Promise<FileReport[]> {
   const text = await readBrandContext(repoDir);
   if (text === undefined) {
     return [];
+  }
+  if (briefInDb) {
+    return [
+      {
+        file: CONTEXT_FILE,
+        problems: [
+          "context.md still exists after the company brief was imported into notes. Run context.import with confirm: true to remove the leftover file.",
+        ],
+      },
+    ];
   }
   const warnings = brandContextWarnings(text);
   return [{ file: CONTEXT_FILE, problems: [], ...(warnings.length === 0 ? {} : { warnings }) }];
