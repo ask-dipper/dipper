@@ -6,6 +6,7 @@ import {
   ChevronDownIcon,
   HashIcon,
   HistoryIcon,
+  LogOutIcon,
   Maximize2Icon,
   Minimize2Icon,
   PanelLeftCloseIcon,
@@ -15,6 +16,7 @@ import {
   ShieldQuestionIcon,
   SquarePenIcon,
   Trash2Icon,
+  UsersIcon,
   XIcon,
 } from "lucide-react";
 import { memo, type ReactNode } from "react";
@@ -36,6 +38,8 @@ import { ActionDialog } from "../components/action-dialog.tsx";
 import { MENU, MENU_ITEM } from "../components/more-menu.tsx";
 import { StatusChip } from "../components/status-chip.tsx";
 import { copy } from "../components/copy.ts";
+import { Members } from "./members.tsx";
+import { isGuest } from "./sharing.ts";
 import { UnreadDot } from "./unread.tsx";
 import { WaitingMark } from "./waiting.tsx";
 import type { ApprovalControl, ChatController } from "./chat-controller.ts";
@@ -65,15 +69,39 @@ interface RecentProps extends Pick<
   readonly onCopyId: ((id: string) => void) | undefined;
 }
 
-/** What the menu does with the open conversation. */
-function OpenItems({
+/** The mark beside a conversation others are in, with words for a screen reader. */
+export function SharedMark({
+  conversation: { owner, shared },
+}: {
+  readonly conversation: ChatController["conversations"][number];
+}): ReactNode {
+  return owner === undefined && shared !== true ? null : (
+    <span
+      className="flex shrink-0 items-center"
+      title={owner === undefined ? "Shared by you" : `Shared by ${owner}`}
+    >
+      <UsersIcon aria-hidden className="size-3.5 text-fg-3" />
+      <span className="sr-only">Shared chat</span>
+    </span>
+  );
+}
+
+/** What a menu does with one conversation. */
+export function ConversationItems({
   id,
+  guest,
   onRemove,
   onCopyId,
-}: Pick<RecentProps, "onRemove" | "onCopyId"> & { id: string }) {
+}: {
+  readonly id: string;
+  /** Whether someone else owns it. */
+  readonly guest: boolean;
+  readonly onRemove: (id: string) => void;
+  /** Left out for people who can't copy it. */
+  readonly onCopyId: ((id: string) => void) | undefined;
+}): ReactNode {
   return (
-    <div className="shrink-0">
-      <DropdownMenuSeparator />
+    <>
       {onCopyId === undefined ? null : (
         <DropdownMenuItem
           className={MENU_ITEM}
@@ -90,9 +118,17 @@ function OpenItems({
           onRemove(id);
         }}
       >
-        <Trash2Icon /> Remove from history…
+        {guest ? (
+          <>
+            <LogOutIcon /> Leave chat…
+          </>
+        ) : (
+          <>
+            <Trash2Icon /> Remove from history…
+          </>
+        )}
       </DropdownMenuItem>
-    </div>
+    </>
   );
 }
 
@@ -132,6 +168,7 @@ function RecentItem({
       {routine?.state === "paused" ? (
         <StatusChip tone="bg-warning-bg text-warning">Paused</StatusChip>
       ) : null}
+      <SharedMark conversation={conversation} />
       {waiting === true ? <WaitingMark /> : null}
       {unread && id !== current ? <UnreadDot /> : null}
     </DropdownMenuItem>
@@ -173,16 +210,10 @@ function RecentList({
   );
 }
 
-const Recent = memo(function RecentMenu({
-  conversations,
-  current,
-  routines,
-  select,
-  readAhead,
-  onRemove,
-  onCopyId,
-}: RecentProps): ReactNode {
+const Recent = memo(function RecentMenu(props: RecentProps): ReactNode {
+  const { conversations, current, onRemove, onCopyId } = props;
   const hasUnread = conversations.some(({ id, unread }) => unread && id !== current);
+  const guest = isGuest(conversations.find(({ id }) => id === current) ?? {});
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -218,15 +249,12 @@ const Recent = memo(function RecentMenu({
         <DropdownMenuLabel className="shrink-0 text-caption text-fg-3">
           Your conversations
         </DropdownMenuLabel>
-        <RecentList
-          conversations={conversations}
-          current={current}
-          routines={routines}
-          select={select}
-          readAhead={readAhead}
-        />
+        <RecentList {...props} />
         {current === undefined ? null : (
-          <OpenItems id={current} onRemove={onRemove} onCopyId={onCopyId} />
+          <div className="shrink-0">
+            <DropdownMenuSeparator />
+            <ConversationItems id={current} {...{ guest, onRemove, onCopyId }} />
+          </div>
         )}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -314,10 +342,24 @@ export function RemoveDialog({
   readonly chat: ChatController;
   readonly onClose: () => void;
 }): ReactNode {
+  const conversation = chat.conversations.find((each) => each.id === id);
+  if (conversation !== undefined && isGuest(conversation)) {
+    return (
+      <ActionDialog
+        title="Leave this chat?"
+        description="You can’t open it again unless its owner invites you. What you asked for that is still under way stops."
+        submit={{ label: "Leave chat", busy: "Leaving…" }}
+        destructive
+        onSubmit={async () => chat.leave(id)}
+        onClose={onClose}
+      />
+    );
+  }
+  const others = conversation?.shared === true ? "Everyone you invited loses it too. " : "";
   const pausesRoutine = chat.routines?.byConversation.get(id)?.state === "active";
   const description = pausesRoutine
-    ? "You won’t be able to reopen it, and its recurring routine will pause. Dipper keeps its messages and images until your brand leaves Dipper."
-    : "You won’t be able to reopen it. Dipper keeps its messages and images until your brand leaves Dipper.";
+    ? `${others}You won’t be able to reopen it, and its recurring routine will pause. Dipper keeps its messages and images until your brand leaves Dipper.`
+    : `${others}You won’t be able to reopen it. Dipper keeps its messages and images until your brand leaves Dipper.`;
   return (
     <ActionDialog
       title="Remove this conversation from history?"
@@ -385,6 +427,7 @@ function HeaderActions({
 }): ReactNode {
   return (
     <div className="relative z-10 ml-auto flex items-center gap-0.5">
+      <Members chat={chat} onLeave={onRemove} />
       {chat.approval === undefined ? null : <ApprovalMenu {...chat.approval} />}
       {sidebarOpen ? null : (
         <Recent

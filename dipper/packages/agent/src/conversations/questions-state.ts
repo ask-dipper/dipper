@@ -14,7 +14,13 @@ import {
 import type { Draft } from "@earendil-works/chord";
 import { QuestionsDoc } from "./questions-doc.ts";
 import type { RunningIn } from "./running.ts";
-import type { OpenSet, QuestionsState } from "./docs.ts";
+import {
+  InfoDoc,
+  without,
+  type AnsweringState,
+  type OpenSet,
+  type QuestionsState,
+} from "./docs.ts";
 import { dipperNote } from "../content/notes.ts";
 import { allowedAnswer, refusedAnswer, type AskedWrite } from "./write-answer.ts";
 import { grantChosen, permissionAnswer, type PermissionAnswer } from "./permission-choices.ts";
@@ -31,6 +37,7 @@ import {
 import { answerText, checkAnswers } from "./questions.ts";
 import type { Answer } from "../browser.ts";
 import { messageEntry } from "./message-entry.ts";
+import { sentBy } from "../sections/people.ts";
 
 const context = BACKGROUND_CONTEXT;
 
@@ -58,6 +65,47 @@ export async function watchQuestions(
   return harness.watchDoc(QuestionsDoc, id, ctx);
 }
 
+/** Every write someone allowed that isn't over. */
+const allRunning = (doc: QuestionsState): string[] =>
+  [doc, ...Object.values(doc.others ?? {})].flatMap(({ running = [] }) => running);
+
+/** Whether the question is this person's to answer: they sent the turn that asked it. */
+const isFor = (open: Pick<OpenSet, "by">, person: string, owner: string): boolean =>
+  (open.by ?? owner) === person;
+
+/** The document, with one person's own part of it. */
+interface Mine {
+  readonly doc: Draft<QuestionsState>;
+  readonly by: string;
+  readonly owner: string;
+  readonly own: Draft<AnsweringState>;
+}
+
+/** Answers wait and go out one person at a time, so nobody's ride along in another's turn. */
+async function mine(tx: Tx, id: ConversationId, by: string): Promise<Mine> {
+  const doc = await tx.doc(QuestionsDoc, id);
+  const { owner } = await tx.doc(InfoDoc, id);
+  if (by === owner) {
+    return { doc, by, owner, own: doc };
+  }
+  doc.others ??= {};
+  doc.others[by] ??= { pending: [], hosts: [] };
+  return { doc, by, owner, own: doc.others[by] };
+}
+
+/** Whether the person let Dipper read from the host in this conversation. */
+export async function hostAllowed(
+  read: DocumentReader,
+  id: ConversationId,
+  { by, host }: { readonly by: string; readonly host: string },
+  ctx: Context,
+): Promise<boolean> {
+  const doc = await questionSnapshot(read, id, ctx);
+  const info = await read.snapshot(InfoDoc, id, ctx);
+  const own = info?.owner === by ? doc : doc?.others?.[by];
+  return own?.hosts.includes(host) === true;
+}
+
 function alreadyOpen(open: OpenSet, next: OpenSet): boolean {
   if (open.id === next.id) {
     return true;
@@ -72,9 +120,13 @@ function alreadyOpen(open: OpenSet, next: OpenSet): boolean {
   );
 }
 
-export async function openQuestions(tx: Tx, id: ConversationId, set: OpenSet): Promise<void> {
+/** A set as it is asked, which always says whose turn asks. */
+type AskedSet = OpenSet & { readonly by: string };
+
+export async function openQuestions(tx: Tx, id: ConversationId, set: AskedSet): Promise<void> {
   const doc = await tx.doc(QuestionsDoc, id);
-  if (doc.open.some((open) => alreadyOpen(open, set))) {
+  const { owner } = await tx.doc(InfoDoc, id);
+  if (doc.open.some((open) => isFor(open, set.by, owner) && alreadyOpen(open, set))) {
     return;
   }
   const taskId = (await tx.doc(LiveDoc, id)).run?.taskId;
@@ -110,7 +162,7 @@ export async function askedInRun(api: HookApi, ctx: Context): Promise<boolean> {
 
 /** Keep the form mounted for a retry until the answer (including any write result) is admitted. */
 export function closedForChat(doc: QuestionsState): Record<string, string> {
-  const pending = new Set(doc.running);
+  const pending = new Set(allRunning(doc));
   for (const { id } of doc.deliveries ?? []) {
     pending.add(id);
   }
@@ -126,12 +178,15 @@ export async function waitingForAnswers(tx: Tx, id: ConversationId): Promise<boo
     }
   }
   delete doc.deliveries;
-  return doc.open.length > 0 || (doc.running?.length ?? 0) > 0;
+  return doc.open.length > 0 || allRunning(doc).length > 0;
 }
 
 export async function resetQuestions(tx: Tx, id: ConversationId): Promise<void> {
   const doc = await tx.doc(QuestionsDoc, id);
   doc.hosts = [];
+  for (const own of Object.values(doc.others ?? {})) {
+    own.hosts = [];
+  }
   doc.ran = {};
   doc.closed = {};
 }
@@ -161,38 +216,70 @@ function cutOffNote(sets: readonly string[]): string {
 }
 
 /** Stops waiting for the writes that nothing will finish, and says so. */
-function settleLost(doc: Draft<QuestionsState>, lost: readonly string[]): string | undefined {
-  const running = doc.running ?? [];
+function settleLost({ own }: Mine, lost: readonly string[]): string | undefined {
+  const running = own.running ?? [];
   const cutOff = running.filter((id) => lost.includes(id));
   if (cutOff.length === 0) {
     return undefined;
   }
-  doc.running = running.filter((id) => !lost.includes(id));
+  own.running = running.filter((id) => !lost.includes(id));
   return cutOffNote(cutOff);
 }
 
-/** Closes every open question, as a message in place of an answer does. An allowed write goes on. */
+/**
+ * Closes the person's open questions, as a message in place of an answer does. An allowed write goes
+ * on, and so do questions that others' turns asked.
+ */
 export async function declineQuestions(
   tx: Tx,
   id: ConversationId,
   by: string,
   lost: readonly string[],
 ): Promise<string> {
-  const doc = await tx.doc(QuestionsDoc, id);
+  const at = await mine(tx, id, by);
+  const { doc, own, owner } = at;
   for (const open of doc.open) {
-    doc.closed[open.id] = by;
+    if (isFor(open, by, owner)) {
+      doc.closed[open.id] = by;
+    }
   }
   doc.closed = recent(doc.closed);
-  doc.open = [];
-  doc.pending = [];
-  doc.settled = [];
-  return settleLost(doc, lost) ?? "";
+  doc.open = doc.open.filter((open) => !isFor(open, by, owner));
+  own.pending = [];
+  own.settled = [];
+  return settleLost(at, lost) ?? "";
+}
+
+/** Closes what only this person could answer, and forgets what they allowed, as they lose access. */
+export async function dropAnswerer(tx: Tx, id: ConversationId, person: string): Promise<void> {
+  const { doc, owner } = await mine(tx, id, person);
+  for (const open of doc.open.filter((each) => isFor(each, person, owner))) {
+    close(doc, open.id, person);
+  }
+  if (person !== owner) {
+    doc.others = without(doc.others ?? {}, person);
+  }
+  doc.deliveries = (doc.deliveries ?? []).filter((each) => !isFor(each, person, owner));
+}
+
+/** The answers that wait to be sent as this set's, or undefined once they are. */
+export async function deliveryOf(
+  read: DocumentReader,
+  id: ConversationId,
+  set: string,
+): Promise<ReadyAnswers | undefined> {
+  const doc = await questionSnapshot(read, id, context);
+  const kept = doc?.deliveries?.find((each) => each.id === set);
+  const owner = (await read.snapshot(InfoDoc, id, context))?.owner ?? "";
+  return kept === undefined
+    ? undefined
+    : submission(structuredClone({ ...kept, sets: [...kept.sets] }), kept.by ?? owner);
 }
 
 type Refused = Extract<AnswerOutcome, { ok: false }>;
 
 function recordOneShotHost(
-  doc: Draft<QuestionsState>,
+  { own }: Mine,
   open: OpenSet,
   permission: PermissionAnswer,
   grant: PendingGrant | undefined,
@@ -203,7 +290,7 @@ function recordOneShotHost(
     permission.allowed &&
     grant === undefined
   ) {
-    doc.hosts.push(open.host);
+    own.hosts.push(open.host);
   }
 }
 
@@ -216,13 +303,13 @@ function close(doc: Draft<QuestionsState>, set: string, by: string): void {
 
 /** Keeps an answer for the chat: the words the model reads, and what the person sees. */
 function keepAnswer(
-  doc: Draft<QuestionsState>,
+  { own }: Mine,
   words: string,
   { kind, questions }: Pick<OpenSet, "kind" | "questions">,
   answers: Answer[],
 ): void {
-  doc.pending.push(words);
-  doc.settled = [...(doc.settled ?? []), { kind, questions, answers }];
+  own.pending.push(words);
+  own.settled = [...(own.settled ?? []), { kind, questions, answers }];
 }
 
 const askedOf = (write: AllowedWrite): AskedWrite => ({ ...write, question: wordsOf(write) });
@@ -231,18 +318,13 @@ const askedOf = (write: AllowedWrite): AskedWrite => ({ ...write, question: word
  * Settles one set of questions with checked answers, in the commit. An allowed host joins the
  * conversation's hosts unless scoped as a permanent routine grant.
  */
-function settle(
-  doc: Draft<QuestionsState>,
-  open: OpenSet,
-  answers: Answer[],
-  by: string,
-): PendingGrant | undefined {
-  close(doc, open.id, by);
+function settle(at: Mine, open: OpenSet, answers: Answer[]): PendingGrant | undefined {
+  close(at.doc, open.id, at.by);
   const permission = permissionAnswer(answers);
   const grant =
     open.kind === "host" ? grantChosen(open.routineGrant, permission.alwaysForRoutine) : undefined;
-  recordOneShotHost(doc, open, permission, grant);
-  keepAnswer(doc, answerText(open.questions, answers), open, answers);
+  recordOneShotHost(at, open, permission, grant);
+  keepAnswer(at, answerText(open.questions, answers), open, answers);
   return grant;
 }
 
@@ -252,6 +334,10 @@ function callsOf(open: OpenSet): CommandCall[] {
     ? (open.calls ?? (open.call === undefined ? [] : [open.call])).map((call) => ({ ...call }))
     : [];
 }
+
+/** Why someone else can't answer. An allowed change runs with the access of the turn that asked. */
+const notYours = ({ by }: Pick<OpenSet, "by">, owner: string): string =>
+  `Only ${by ?? owner} can answer this, since their message led to it.`;
 
 /** What a person's answers say of a write that is open, or undefined when the set asks no write. */
 export async function writeAnswered(
@@ -269,15 +355,28 @@ export async function writeAnswered(
   if (open === undefined || calls.length === 0) {
     return undefined;
   }
+  const owner = (await read.snapshot(InfoDoc, id, context))?.owner ?? "";
+  if (!isFor(open, by, owner)) {
+    return { problem: notYours(open, owner) };
+  }
   const checked = checkAnswers(open.questions, answers);
   if ("problem" in checked) {
     return checked;
   }
-  const permission = permissionAnswer(checked.answers);
+  return writeOf(open, { conversation: String(id), owner: by, set, calls }, checked.answers);
+}
+
+/** The write as the kernel keeps it, with what the person chose. */
+function writeOf(
+  open: OpenSet,
+  about: Pick<AllowedWrite, "conversation" | "owner" | "set" | "calls">,
+  answers: Answer[],
+) {
+  const permission = permissionAnswer(answers);
   const grant = grantChosen(open.routineGrant, permission.alwaysForRoutine);
   const write = {
-    ...{ conversation: String(id), owner: by, set, calls },
-    ...{ questions: open.questions, answers: checked.answers },
+    ...about,
+    ...{ questions: open.questions, answers },
     ...(open.testRun === true && permission.wantsTestRun ? { testRun: true } : {}),
     ...(grant === undefined ? {} : { grant }),
   };
@@ -293,64 +392,72 @@ export async function closeWrite(
   id: ConversationId,
   { write, by, allowed }: { write: AllowedWrite; by: string; allowed: boolean },
   lost: readonly string[],
-): Promise<false | { readonly draft: ReturnType<typeof ready>; readonly message: string }> {
-  const doc = await tx.doc(QuestionsDoc, id);
+): Promise<false | { readonly draft: ReadyAnswers | undefined; readonly message: string }> {
+  const at = await mine(tx, id, by);
+  const { doc, own } = at;
   const open = doc.open.find((each) => each.id === write.set);
   if (open === undefined) {
     return false;
   }
-  const cutOff = settleLost(doc, lost);
+  const cutOff = settleLost(at, lost);
   close(doc, open.id, by);
   if (allowed) {
-    doc.running = [...(doc.running ?? []), write.set];
+    own.running = [...(own.running ?? []), write.set];
   } else {
     const words = refusedAnswer(askedOf(write), permissionAnswer(write.answers).answers);
-    keepAnswer(doc, words, open, write.answers);
+    keepAnswer(at, words, open, write.answers);
   }
   if (cutOff !== undefined) {
-    doc.pending.push(cutOff);
+    own.pending.push(cutOff);
   }
-  const message = doc.pending.join(" ");
-  return { draft: ready(doc, write.set), message };
+  const message = own.pending.join(" ");
+  return { draft: ready(at, write.set), message };
 }
 
 type Delivery = NonNullable<QuestionsState["deliveries"]>[number];
 const answerRequest = (id: string): string => `answers:${id}`;
-function submission({ id, text, sets }: Delivery) {
-  return {
-    type: "input" as const,
-    requestId: answerRequest(id),
-    content: text,
-    entry: messageEntry({ sets }),
-  };
+/** Answers ready for the AI model, as the message of whoever gave them. */
+export interface ReadyAnswers {
+  readonly set: string;
+  readonly by: string;
+  readonly text: string;
+  readonly entry: ReturnType<typeof messageEntry>;
+}
+function submission({ id, text, sets }: Delivery, by: string): ReadyAnswers {
+  return { set: id, by, text, entry: messageEntry({ by, sets }) };
 }
 
 /** Keep the exact message until Pi acknowledges it. Build the entry while the draft is valid. */
-function ready(doc: Draft<QuestionsState>, id: string) {
-  if (doc.open.length > 0 || (doc.running?.length ?? 0) > 0 || doc.pending.length === 0) {
+function ready({ doc, own, by, owner }: Mine, id: string): ReadyAnswers | undefined {
+  const asked = doc.open.some((open) => isFor(open, by, owner));
+  if (asked || (own.running?.length ?? 0) > 0 || own.pending.length === 0) {
     return undefined;
   }
-  const delivery = { id, text: doc.pending.join(" "), sets: doc.settled ?? [] };
+  const delivery = { id, by, text: own.pending.join(" "), sets: own.settled ?? [] };
   doc.deliveries = [...(doc.deliveries ?? []), delivery];
-  const draft = submission(delivery);
-  doc.pending = [];
-  doc.settled = [];
+  const draft = submission(delivery, by);
+  own.pending = [];
+  own.settled = [];
   return draft;
 }
 
 export async function submitAnswers(
   conversation: Conversation,
-  draft: ReturnType<typeof ready>,
+  { set, by, text, entry }: ReadyAnswers,
 ): Promise<void> {
-  if (draft === undefined) {
-    return;
-  }
-  await conversation.submit(draft, context);
+  const info = await conversation.commit(async (tx) => {
+    const { shared } = await tx.doc(InfoDoc, conversation.id);
+    return { shared };
+  }, context);
+  const requestId = answerRequest(set);
+  const content = info.shared === true ? `${text}${dipperNote(sentBy(by))}` : text;
+  await conversation.submit(
+    { type: "input", requestId, content, whenBusy: "steer", entry },
+    context,
+  );
   await conversation.commit(async (tx) => {
     const doc = await tx.doc(QuestionsDoc, conversation.id);
-    doc.deliveries = (doc.deliveries ?? []).filter(
-      ({ id }) => answerRequest(id) !== draft.requestId,
-    );
+    doc.deliveries = (doc.deliveries ?? []).filter(({ id }) => id !== set);
   }, context);
 }
 
@@ -366,10 +473,11 @@ function closedMessage(doc: Draft<QuestionsState>, questionsId: string): Refused
 const ranIds = ({ set, calls }: AllowedWrite): string[] =>
   calls.length === 1 ? [set] : calls.map((_call, index) => `${set}.${String(index + 1)}`);
 
-function ranEntry(command: string, ended: Ended | undefined) {
+function ranEntry(command: string, by: string, ended: Ended | undefined) {
   const outcome = ended && !("why" in ended) ? ended : undefined;
   return {
     command,
+    by,
     ok: outcome?.ok ?? false,
     ...(outcome?.openedApp === undefined ? {} : { openedApp: outcome.openedApp }),
     ...(outcome?.openedConversation === undefined
@@ -387,27 +495,28 @@ export async function finishWrite(
   by: string,
   write: AllowedWrite,
   ran: readonly Ended[],
-): Promise<ReturnType<typeof ready>> {
+): Promise<ReadyAnswers | undefined> {
   return conversation.commit(async (tx) => {
-    const doc = await tx.doc(QuestionsDoc, conversation.id);
+    const at = await mine(tx, conversation.id, by);
+    const { doc, own } = at;
     const open = doc.open.find((each) => each.id === write.set);
     // Dipper stopped after the kernel had the yes and before the chat closed the question.
     if (open !== undefined) {
       close(doc, open.id, by);
-    } else if (doc.running?.includes(write.set) !== true) {
+    } else if (own.running?.includes(write.set) !== true) {
       const kept = doc.deliveries?.find(({ id }) => id === write.set);
-      return kept === undefined ? undefined : submission(kept);
+      return kept === undefined ? undefined : submission(kept, by);
     }
-    doc.running = (doc.running ?? []).filter((id) => id !== write.set);
+    own.running = (own.running ?? []).filter((id) => id !== write.set);
     const ranNow = { ...doc.ran };
     for (const [index, id] of ranIds(write).entries()) {
-      ranNow[id] = ranEntry(write.calls[index]?.command ?? "", ran[index]);
+      ranNow[id] = ranEntry(write.calls[index]?.command ?? "", by, ran[index]);
     }
     doc.ran = recent(ranNow);
     // Not kept as the question closed, since a message sent meanwhile clears what waits.
     const shown = { kind: "write", questions: write.questions } as const;
-    keepAnswer(doc, allowedAnswer(askedOf(write), ran), shown, write.answers);
-    return ready(doc, write.set);
+    keepAnswer(at, allowedAnswer(askedOf(write), ran), shown, write.answers);
+    return ready(at, write.set);
   }, context);
 }
 
@@ -415,22 +524,23 @@ type Settled =
   | Refused
   | {
       readonly ok: true;
-      readonly draft: ReturnType<typeof ready>;
+      readonly draft: ReadyAnswers | undefined;
       readonly message: string;
     };
 
 async function retryAnswer(
   tx: Tx,
   at: RunningIn,
-  doc: Draft<QuestionsState>,
+  { doc, by, owner }: Mine,
   id: string,
 ): Promise<Settled> {
   const delivery = doc.deliveries?.find((each) => each.id === id);
   if (
     delivery !== undefined &&
+    isFor(delivery, by, owner) &&
     (await tx.submissionByRequest(at.conversation, answerRequest(id))) === undefined
   ) {
-    return { ok: true, draft: submission(delivery), message: delivery.text };
+    return { ok: true, draft: submission(delivery, by), message: delivery.text };
   }
   return closedMessage(doc, id);
 }
@@ -459,11 +569,15 @@ export async function settleQuestions(
     readonly onGrant?: ((grant: PendingGrant) => Promise<void>) | undefined;
   },
 ): Promise<Settled> {
-  const doc = await tx.doc(QuestionsDoc, at.conversation);
+  const person = await mine(tx, at.conversation, by);
+  const { doc, own, owner } = person;
   const { questionsId, answers, lost, onGrant } = answer;
   const open = doc.open.find((each) => each.id === questionsId);
   if (open === undefined) {
-    return retryAnswer(tx, at, doc, questionsId);
+    return retryAnswer(tx, at, person, questionsId);
+  }
+  if (!isFor(open, by, owner)) {
+    return { ok: false, message: notYours(open, owner) };
   }
   const checked = checkAnswers(open.questions, answers);
   if ("problem" in checked) {
@@ -472,17 +586,17 @@ export async function settleQuestions(
   if (open.kind === "host") {
     await answer.beforeDecision?.("host");
   }
-  const cutOff = settleLost(doc, lost);
+  const cutOff = settleLost(person, lost);
   // Saving a standing grant is idempotent. Failure aborts this commit, leaving the card open.
-  const grant = settle(doc, open, checked.answers, by);
+  const grant = settle(person, open, checked.answers);
   if (grant !== undefined && onGrant !== undefined) {
     await saveGrant(grant, onGrant);
   }
   if (cutOff !== undefined) {
-    doc.pending.push(cutOff);
+    own.pending.push(cutOff);
   }
-  const message = doc.pending.join(" ");
-  return { ok: true, draft: ready(doc, questionsId), message };
+  const message = own.pending.join(" ");
+  return { ok: true, draft: ready(person, questionsId), message };
 }
 
 /** The allowed writes the chat waits for that nothing will finish, as those who keep them say. */
@@ -492,6 +606,6 @@ export async function lostWrites(
   approvals: Pick<Approvals, "lost"> | undefined,
 ): Promise<string[]> {
   const doc = await questionSnapshot(read, id, context);
-  const running = [...(doc?.running ?? [])];
+  const running = doc === undefined ? [] : allRunning(doc);
   return approvals === undefined || running.length === 0 ? [] : approvals.lost(String(id), running);
 }

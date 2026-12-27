@@ -63,7 +63,8 @@ you change the dashboard before sending.
 
 ## Keeping or sharing an answer
 
-Chat answers stay private to your conversation, so you can explore freely. When
+Chat answers stay private to you unless you
+[invite coworkers into the chat](#ask-together), so you can explore freely. When
 an answer turns out to be worth keeping, you can [try another chart](charts.md),
 [add it to a dashboard](build-an-app.md) or [write a skill](skills.md) so your
 team can repeat the work on fresh data.
@@ -71,6 +72,23 @@ team can repeat the work on fresh data.
 Under an answer with a chart, a table or a number, **Alert me** sets up an
 [alert](alerts.md) and **Repeat this…** schedules a [routine](routines.md). **Keep as an
 analysis** turns the work into [steps you can rerun](analyses.md), if you can make one.
+
+## Ask together
+
+You can invite coworkers into a chat, so you can work on a question together.
+Choose the person icon at the top of the chat, then pick people or a whole team.
+
+- **They see everything in it**, past and future, including numbers and personal
+  data they can’t normally see. You’re responsible for what you share.
+- **Dipper answers each person with their own access**, not yours.
+- **Dipper answers one person at a time.** Other people’s messages wait in line,
+  and the chat shows whose turn it is.
+- **Only the person who asked for a change can allow it.** Dipper always asks
+  first in a shared chat.
+
+Choose the faces at the top to see who is in the chat, remove someone or leave. A
+chat holds up to 20 people. If you don’t see the icon, an admin turned shared
+chats off.
 
 ## Ask from a terminal
 

@@ -43,11 +43,18 @@ function Answered({ question, chosen }: { readonly question: string; readonly ch
 }
 
 /** Every question of the sets answered together, with the choices made. */
-export function AnsweredQuestions({ sets }: { readonly sets: readonly AnsweredSet[] }): ReactNode {
+export function AnsweredQuestions({
+  sets,
+  by,
+}: {
+  readonly sets: readonly AnsweredSet[];
+  /** Who answered, when someone else did. */
+  readonly by?: string | undefined;
+}): ReactNode {
   return (
     <div
       role="group"
-      aria-label="Your answers"
+      aria-label={by === undefined ? "Your answers" : `${by}’s answers`}
       className="flex min-w-0 flex-col divide-y rounded-card border px-4 text-foreground"
     >
       {sets.flatMap((set, at) =>

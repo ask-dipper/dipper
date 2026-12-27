@@ -49,7 +49,7 @@ const PRIVATE = new Set([
   // Drafts only their author reads. Publishing one is audited.
   "note.create",
   "note.revise",
-  // Personal state and private conversations. Changes to approval settings still need audit.
+  // Personal state and conversations. Inviting, removing and leaving are audited. Changes to approval settings still need audit.
   "app.custom.pref.set",
   "pin.add",
   "pin.remove",

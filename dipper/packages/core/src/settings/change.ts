@@ -359,6 +359,9 @@ export async function changeSettings(
   const file = chosen[0]?.file ?? CONFIG_FILE;
   const change = file === CLIENT_YAML ? changeClientYaml : changeConfig;
   const changed = await change(context, chosen, given);
+  if (changed.some(({ key }) => key === "chat.sharing")) {
+    await context.conversations?.sharingChanged();
+  }
   const next = nextOf(context, chosen, changed);
   return { file, changed, ...(next === "" ? {} : { next }) };
 }

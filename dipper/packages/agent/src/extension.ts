@@ -31,7 +31,7 @@ export function dipperExtension(runtime: Runtime): Extension {
       runCommandTool(runtime),
       publishCubeDraftsTool(runtime),
       askTogetherTool(runtime),
-      askTool(),
+      askTool(runtime),
       planTool(runtime),
       thinkingTool(runtime),
       ...(runtime.gaps === undefined ? [] : [gapTool(runtime, runtime.gaps)]),

@@ -3,6 +3,7 @@
 
 const BY_OWNER: Readonly<Record<string, readonly string[]>> = {
   // Kept in the database.
+  AccountStore: ["profile"],
   AlertStore: ["get", "list", "runs"],
   CustomAppStateStore: ["findRecords", "getPreference", "getRecord"],
   FeedbackStore: ["rated", "review"],

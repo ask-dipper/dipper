@@ -358,9 +358,11 @@ export {
   type AnsweredSet,
   ApprovalMode,
   Attachment,
+  ChatPerson,
   ChatStatus,
   ConversationDetail,
   ConversationSummary,
+  Coworker,
   CsvFile,
   CustomAppPreview,
   FileRef,
@@ -382,6 +384,8 @@ export {
   Script,
   ToolDisplay,
   strictQuestions,
+  QueuedMessage,
+  Sharing,
 } from "./chat/conversation-schema.ts";
 export { ShownAnswer } from "./apps/answer.ts";
 export {

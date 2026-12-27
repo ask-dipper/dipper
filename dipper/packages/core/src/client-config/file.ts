@@ -75,6 +75,19 @@ export const ClientConfigFile = Type.Object({
   skills: Type.Optional(SkillsSettings),
   // Read by marts/layer.ts; checked here for the same reason.
   dbt_layers: Type.Optional(DbtLayersSettings),
+  chat: Type.Optional(
+    Type.Object(
+      {
+        sharing: Type.Optional(
+          Type.Boolean({
+            description:
+              "Whether people can invite coworkers into their chats with Dipper. While it is off, only a chat's owner can open it.",
+          }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
+  ),
   alerts: Type.Optional(
     Type.Object(
       {
@@ -134,6 +147,8 @@ export interface ClientConfig {
   readonly homeRefresh: string;
   /** When alerts' checks don't run, and what failed runs do, from `alerts` in the file. */
   readonly alertSettings: AlertSettings;
+  /** Whether people can invite coworkers into their chats, from `chat.sharing` in the file. */
+  readonly sharedChats: boolean;
 }
 
 /** How many failed runs in a row the owner hears about, and when failing pauses an alert. */
@@ -203,6 +218,7 @@ export function clientSettingsOf(text: string, clientYaml?: string): ClientConfi
     homeMetrics: file.home?.metrics ?? [],
     homeRefresh: homeRefreshOf(file.home?.refresh),
     alertSettings: alertSettingsOf(file.alerts),
+    sharedChats: file.chat?.sharing ?? true,
   };
 }
 

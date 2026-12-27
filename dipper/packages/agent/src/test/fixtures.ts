@@ -17,8 +17,17 @@ import {
 import { MemoryStorage } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { startAgent, type Agent, type AgentSetup } from "../agent.ts";
+import type { Workspace } from "../conversations/access.ts";
+import { fixedSettings, type LiveSettings } from "../models/live-settings.ts";
 import type { Judge } from "../hooks/judge.ts";
 import type { CommandRun } from "../types.ts";
+
+/** A workspace that allows shared chats, with everyone in it and nobody named. */
+export const openWorkspace: Workspace = {
+  sharing: async () => Promise.resolve(true),
+  lists: async () => Promise.resolve(true),
+  nameOf: async () => Promise.resolve(undefined),
+};
 
 export interface TestAgent {
   readonly agent: Agent;
@@ -49,9 +58,21 @@ export interface TestAgentOptions extends Pick<AgentSetup, "ledger" | "onError" 
   readonly onCommand?: (run: CommandRun) => void;
   /** What says a write was asked for, so it runs unasked. Left out, every write asks. */
   readonly judge?: Judge | undefined;
+  /** Whether the workspace allows shared chats. Left out, it does. */
+  readonly sharing?: () => boolean;
+  /** Whether any AI model can answer now. Left out, one always can. */
+  readonly modelReady?: () => boolean;
+  /** Whether access.yaml lists the person. Left out, everyone is. */
+  readonly lists?: (email: string) => boolean;
   /** Gives a person's context, in place of one read from the repo. */
   readonly captureContext?: AgentSetup["contextOf"];
 }
+
+/** The fixed settings, on a model that can answer only while `modelReady` says so. */
+const liveWhile = (modelReady: () => boolean, judge: Judge | undefined): LiveSettings => ({
+  ...fixedSettings({ model: "faux/faux-1", summaryModel: "faux/faux-1", judge }),
+  ready: async () => Promise.resolve(modelReady()),
+});
 
 /** The agent on the faux AI model, which answers with `responses` in order. */
 export async function testAgent({
@@ -69,6 +90,9 @@ export async function testAgent({
   judge,
   captureContext,
   caps,
+  sharing,
+  lists,
+  modelReady,
   ...setup
 }: TestAgentOptions): Promise<TestAgent> {
   const faux = fauxProvider({
@@ -97,11 +121,17 @@ export async function testAgent({
             ...(capture === undefined ? {} : { capture, webUrl: "http://127.0.0.1:5173" }),
           }
         : { audit, ...(await captureContext(email)) },
+    workspace: {
+      ...openWorkspace,
+      sharing: async () => Promise.resolve(sharing?.() ?? true),
+      lists: async (email) => Promise.resolve(lists?.(email) ?? true),
+    },
     clientOf: async () => ({ ...(await readClientConfig(repoDir)), ...monthly }),
     // 9 a.m. in New York.
     now: () => new Date("2026-11-18T14:00:00.000Z"),
     onCommand,
     judge,
+    live: modelReady && liveWhile(modelReady, judge),
   });
   return { agent, faux };
 }

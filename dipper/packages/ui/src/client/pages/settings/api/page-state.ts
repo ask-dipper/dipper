@@ -11,6 +11,7 @@ export type ApiSettingsApi = Pick<
   Api,
   | "calendar"
   | "getAiSettings"
+  | "getChatSharing"
   | "getSourceKeyForm"
   | "listAiModels"
   | "listConnections"
@@ -23,6 +24,7 @@ export type ApiSettingsApi = Pick<
   | "saveConnection"
   | "setAiKey"
   | "setAiModels"
+  | "setChatSharing"
   | "setSourceKey"
   | "setUsageLimits"
   | "testAiModel"
@@ -61,6 +63,7 @@ export function followedByChat(api: ApiSettingsApi): ApiSettingsApi {
   return {
     ...api,
     setAiModels: async (change) => then(api.setAiModels(change)),
+    setChatSharing: async (on) => then(api.setChatSharing(on)),
     setAiKey: async (input) => then(api.setAiKey(input)),
     removeAiKey: async (provider) => then(api.removeAiKey(provider)),
     saveAiProvider: async (input) => then(api.saveAiProvider(input)),

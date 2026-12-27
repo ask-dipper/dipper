@@ -11,6 +11,7 @@ import {
 import { afterEach, expect, it, setSystemTime, spyOn } from "bun:test";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import Type from "typebox";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { CONFIG, MAYA, open, Started, Sent, Waited } from "../test/conversation.ts";
 import { allowedAnswer } from "../conversations/write-answer.ts";
 
@@ -33,13 +34,17 @@ const asks = () => [
 const Pins = Type.Array(Type.Unknown());
 
 /** A chat where Dipper has asked Maya to pin an app, over a kernel whose process a test can stop. */
-async function asked({ pinning }: { readonly pinning?: () => Promise<void> } = {}) {
+async function asked({
+  pinning,
+  modelReady = () => true,
+}: { readonly pinning?: () => Promise<void>; readonly modelReady?: () => boolean } = {}) {
   const work = memoryWork();
   const process = { stopped: false };
   const claim: typeof work.claim = async (which) =>
     process.stopped ? Promise.reject(new Error("Stopped")) : work.claim(which);
   const session = await open({
     responses: asks(),
+    modelReady,
     ports: { work: { ...work, claim } },
     ...(pinning === undefined ? {} : { pinning }),
   });
@@ -233,7 +238,7 @@ it("tries a cut-off one again only when its own person asks and says yes", async
   const { pin, call, work, agent, run, nextPass, pins, effects } = await cutOff();
   const { id, task, input } = call;
   const theirs = chatTasks(agent.work).find(({ name }) => name === task);
-  expect(await theirs?.barred(input, "li@acme.com")).toMatch(/only as the chat's owner/u);
+  expect(await theirs?.barred(input, "li@acme.com")).toMatch(/only as the person who allowed it/u);
   const Id = Type.Object({ id: Type.String() });
   await run("run.retry", { run: id }, Id);
   await nextPass();
@@ -243,7 +248,7 @@ it("tries a cut-off one again only when its own person asks and says yes", async
   await run("run.answer", { run: id, seen: question?.seen, yes: true }, Id);
   await nextPass();
   expect([(await work.read(id))?.state, pin.tries, await pins()]).toEqual(["done", 2, 1]);
-  const [first, again] = effects.mock.calls.map(([, , options]) => options);
+  const [first, again] = effects.mock.calls.map(([, , , options]) => options);
   if (!first || !again) {
     throw new Error("Expected both approved attempts.");
   }
@@ -281,4 +286,21 @@ it("clears its words when the chat is deleted", async () => {
   ]);
   const lines = await Promise.all(kept.map(async ({ id }) => work.lines(id)));
   expect(lines.flat().flatMap(({ shown }) => shown ?? [])).toEqual([]);
+});
+
+it("tells the chat once an AI model is back, when none could answer after the yes", async () => {
+  let ready = true;
+  const { answer, told, runs, pins, nextPass } = await asked({ modelReady: () => ready });
+  ready = false;
+  // It resolves only once the chat is told.
+  const answered = answer("Allow");
+  await eventually(async () => {
+    expect((await runs())[0]?.tries).toBeGreaterThan(0);
+  });
+  ready = true;
+  setSystemTime(new Date(Date.now() + 120_000));
+  await nextPass();
+  expect((await runs())[0]?.state).toBe("done");
+  expect([await pins(), await told()]).toEqual([1, ["Allow", "Noted."]]);
+  await answered;
 });

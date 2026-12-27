@@ -3,7 +3,7 @@ import type { InboxItem, InboxMessage, InboxThread } from "./schema.ts";
 import type { InboxStore } from "./store.ts";
 
 interface Notice {
-  readonly source: "routine" | "alert";
+  readonly source: "routine" | "alert" | "chat";
   readonly id: string;
   readonly subject: string;
   readonly owner: string;
@@ -23,7 +23,7 @@ function noticeThread(notice: Notice, id: string, old: InboxItem | undefined): I
     updatedAt: message.at,
     version: (old?.version ?? 0) + 1,
     ...(conversation !== undefined ? { conversation } : {}),
-    messages: source === "routine" ? [message] : [...(old?.messages ?? []), message],
+    messages: source !== "alert" ? [message] : [...(old?.messages ?? []), message],
   };
 }
 

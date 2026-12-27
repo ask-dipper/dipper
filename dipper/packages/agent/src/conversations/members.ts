@@ -1,0 +1,230 @@
+// Who is in a shared chat (concept/chat.md#shared-chats): the owner invites and removes people, and
+// anyone can leave. Losing access takes back everything the person still had going there.
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import type { Conversation, ConversationId, Tx } from "@earendil-works/pi-durable";
+import { CommandError, listed, personKey } from "@dipper/core";
+import { isMember, OwnerOnly, peopleIn } from "./access.ts";
+import {
+  anyConversation,
+  changeOwn,
+  indexConversation,
+  infoFor,
+  ownConversation,
+  unlist,
+  type Store,
+} from "./conversations.ts";
+import { InfoDoc, WaitingDoc, without } from "./docs.ts";
+import { holderOf } from "./floor.ts";
+import { withFloor } from "./floor-lock.ts";
+import { forgetStarted } from "./followed-runs.ts";
+import { noteLine } from "./notice.ts";
+import { dropAnswerer } from "./questions-state.ts";
+
+const context = BACKGROUND_CONTEXT;
+
+/** How many people one chat holds, its owner included. */
+const MOST_PEOPLE = 20;
+
+const named = async (store: Store, email: string): Promise<string> =>
+  (await store.workspace.nameOf(email)) ?? email;
+
+/** Adds the people, and gives the ones who weren't in it yet. All of them or none. */
+export async function invite(
+  store: Store,
+  email: string,
+  id: string,
+  people: readonly string[],
+): Promise<string[]> {
+  if (!(await store.workspace.sharing())) {
+    throw new CommandError("forbidden", "An admin turned shared chats off for this workspace.");
+  }
+  const conversation = await ownConversation(store, email, id);
+  const by = personKey(email);
+  const added: string[] = [];
+  await changeOwn(conversation, email, async (info, tx) => {
+    added.length = 0;
+    const members = { ...info.members };
+    for (const person of new Set(people.map(personKey))) {
+      if (person !== info.owner && !isMember(info, person)) {
+        members[person] = { by, at: store.now().toISOString(), unread: true };
+        added.push(person);
+      }
+    }
+    if (Object.keys(members).length + 1 > MOST_PEOPLE) {
+      throw new CommandError(
+        "invalid_input",
+        `A chat holds ${String(MOST_PEOPLE)} people at most, its owner included. This would make ${String(Object.keys(members).length + 1)}.`,
+      );
+    }
+    if (added.length > 0) {
+      info.members = members;
+      info.shared = true;
+      await tx.doc(WaitingDoc, conversation.id);
+      await indexConversation(tx, conversation.id, info);
+    }
+  });
+  if (added.length > 0) {
+    const names = await Promise.all(added.map(async (each) => named(store, each)));
+    await noteLine(conversation, `${await named(store, by)} added ${listed(names)}`);
+  }
+  return added;
+}
+
+/** Ends the person's part in the chat: the owner removes someone, or someone leaves. */
+export async function removeMember(
+  store: Store,
+  email: string,
+  id: string,
+  person: string,
+): Promise<void> {
+  const by = personKey(email);
+  const gone = personKey(person);
+  const conversation = await memberChat(store, by, id, gone);
+  const info = await infoFor(store, id);
+  if (info?.owner !== by && by !== gone) {
+    throw new OwnerOnly("remove people from it");
+  }
+  if (info?.owner === gone) {
+    throw new CommandError(
+      "invalid_input",
+      "The owner can't leave their own chat. They can remove it, or the people in it.",
+    );
+  }
+  await withFloor(conversation, async () => {
+    await conversation.commit(async (tx) => {
+      const now = await tx.doc(InfoDoc, conversation.id);
+      if (!isMember(now, gone)) {
+        throw new CommandError("not_found", `${gone} isn't in this chat.`);
+      }
+      now.members = without(now.members ?? {}, gone);
+      await unlist(tx, conversation.id, gone);
+      await indexConversation(tx, conversation.id, now);
+      await dropWork(tx, conversation.id, gone);
+      await forgetStarted(tx, id, gone);
+    }, context);
+    await stopFor(store, conversation, gone);
+  });
+  const name = await named(store, gone);
+  const line = by === gone ? `${name} left` : `${await named(store, by)} removed ${name}`;
+  await noteLine(conversation, line);
+}
+
+/** Someone may leave even while the workspace has shared chats off. */
+async function memberChat(
+  store: Store,
+  by: string,
+  id: string,
+  gone: string,
+): Promise<Conversation> {
+  const info = await infoFor(store, id);
+  const leaving = by === gone && info !== undefined && isMember(info, by);
+  const conversation = leaving ? await anyConversation(store, id) : undefined;
+  return conversation ?? ownConversation(store, by, id);
+}
+
+/** Drops the person's waiting messages, and closes what only they could answer. */
+async function dropWork(tx: Tx, id: ConversationId, person: string): Promise<void> {
+  const waiting = await tx.doc(WaitingDoc, id);
+  waiting.messages = waiting.messages.filter(({ by }) => by !== person);
+  await dropAnswerer(tx, id, person);
+}
+
+/** Stops the run of the person, or anyone's in the owner's own chat. */
+export async function stopRun(
+  store: Store,
+  email: string,
+  conversation: Conversation,
+): Promise<void> {
+  const info = await infoFor(store, String(conversation.id));
+  if (info?.shared !== true) {
+    await conversation.abort(context);
+    return;
+  }
+  const by = personKey(email);
+  await withFloor(conversation, async () => {
+    const holder = await holderOf(store, conversation);
+    if (info.owner !== by && holder !== undefined && holder.by !== by) {
+      throw new CommandError(
+        "forbidden",
+        "Only the person Dipper is answering, or the owner of this chat, can stop it.",
+      );
+    }
+    await conversation.abort(context);
+  });
+}
+
+/** Stops the person's run. Called with the floor held, or the next person's could start first. */
+async function stopFor(store: Store, conversation: Conversation, person: string): Promise<void> {
+  if ((await holderOf(store, conversation))?.by === person) {
+    await conversation.abort(context);
+  }
+}
+
+/** Ends what the person has going in the chat, whoever is kept in it. */
+async function endWork(store: Store, conversation: Conversation, person: string): Promise<void> {
+  await withFloor(conversation, async () => {
+    await conversation.commit(async (tx) => dropWork(tx, conversation.id, person), context);
+    await stopFor(store, conversation, person);
+  });
+}
+
+/** Which of the chats were ever shared, with who is in each. */
+async function sharedOf(store: Store, ids: Iterable<string>) {
+  const chats: { readonly id: string; readonly owner: string; readonly people: string[] }[] = [];
+  for (const id of ids) {
+    const info = await infoFor(store, id);
+    if (info?.shared === true && info.owner !== "") {
+      chats.push({ id, owner: info.owner, people: peopleIn(info) });
+    }
+  }
+  return chats;
+}
+
+async function endAll(store: Store, id: string, people: readonly string[]): Promise<void> {
+  const conversation = people.length === 0 ? undefined : await anyConversation(store, id);
+  if (conversation !== undefined) {
+    for (const person of people) {
+      await endWork(store, conversation, person);
+    }
+  }
+}
+
+/**
+ * Ends what everyone but the owners has going, once an admin turns shared chats off. Who is in
+ * each chat is kept, so turning them on again gives it back.
+ */
+export async function closeShared(store: Store, ids: Iterable<string>): Promise<void> {
+  for (const { id, owner, people } of await sharedOf(store, ids)) {
+    await endAll(
+      store,
+      id,
+      people.filter((each) => each !== owner),
+    );
+  }
+}
+
+/**
+ * Ends what people who left the workspace have going in shared chats, and gives everyone who has
+ * left. Those in `known` were seen to already.
+ */
+export async function closeForLeavers(
+  store: Store,
+  ids: Iterable<string>,
+  known: ReadonlySet<string>,
+): Promise<ReadonlySet<string>> {
+  const chats = await sharedOf(store, ids);
+  const gone = new Set<string>();
+  for (const person of new Set(chats.flatMap(({ people }) => people))) {
+    if (!(await store.workspace.lists(person))) {
+      gone.add(person);
+    }
+  }
+  for (const { id, people } of chats) {
+    await endAll(
+      store,
+      id,
+      people.filter((each) => gone.has(each) && !known.has(each)),
+    );
+  }
+  return gone;
+}

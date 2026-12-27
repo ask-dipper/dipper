@@ -52,7 +52,7 @@ Principles:
 - Governed components.
 - Governed metrics. Results from functions are labeled Custom calculation.
 - Every metric and dimension is defined once, in the Cube model, so the same word means the same number on every surface.
-- Customer personal data is flagged and shown only to people with the `pii` scope and the AI models working for them.
+- Customer personal data is flagged and shown only to people with the `pii` scope and the AI models working for them, and to coworkers such a person invites into a [shared chat](concept/chat.md#shared-chats).
 - Central core, per-client config.
 
 ## Concepts

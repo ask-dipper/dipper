@@ -5,7 +5,7 @@ import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/provid
 import { dipperExtension } from "../extension.ts";
 import { sourceOf } from "../content/command-names.ts";
 import type { Agent } from "../agent.ts";
-import { testAgent, type TestAgentOptions } from "./fixtures.ts";
+import { openWorkspace, testAgent, type TestAgentOptions } from "./fixtures.ts";
 
 /** JSON, as a tool call's arguments. */
 type ScriptJson =
@@ -54,6 +54,7 @@ export function registeredChatSteps(): string[] {
     throw new Error("This fixture only reads the registered tool names.");
   };
   const extension = dipperExtension({
+    workspace: openWorkspace,
     backend: hostedBackend(unavailable, {}),
     harness: unavailable,
     seesImages: true,
