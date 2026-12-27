@@ -87,7 +87,14 @@ import { ReadOnly, type Workspace } from "./conversations/access.ts";
 import { ConversationNotFound } from "./errors.ts";
 import { againId, submitLeft } from "./conversations/left-message.ts";
 import { floorOf, type Floor } from "./conversations/floor.ts";
-import { invite, noteAdded, noteGone, removeMember, stopRun } from "./conversations/members.ts";
+import {
+  invite,
+  leaveAll,
+  noteAdded,
+  noteGone,
+  removeMember,
+  stopRun,
+} from "./conversations/members.ts";
 import { sharedChats, type SharedChats } from "./conversations/shared-chats.ts";
 import { sharingOf } from "./conversations/sharing.ts";
 import { alreadySent, withdrawMessage } from "./conversations/messages.ts";
@@ -706,7 +713,7 @@ function memberCalls(
   store: Store,
   sharing: SharedChats,
   report: (error: unknown) => void,
-): Pick<Agent, "invite" | "removeMember" | "sharing" | "sharingChanged"> {
+): Pick<Agent, "invite" | "removeMember" | "leaveAll" | "sharing" | "sharingChanged"> {
   return {
     invite: async (email, id, people, before) => {
       const added = await invite(store, { email, id, before }, people);
@@ -719,6 +726,16 @@ function memberCalls(
       // First, so nothing keeps the person's open window on the chat.
       await sharing.check();
       await noteGone(store, { email, id, report }, person);
+    },
+    leaveAll: async (email) => {
+      try {
+        await leaveAll(store, email, async (id) => noteGone(store, { email, id, report }, email));
+      } catch (error) {
+        report(error);
+        throw error;
+      } finally {
+        await sharing.check();
+      }
     },
     sharing: store.workspace.sharing,
     sharingChanged: sharing.changed,

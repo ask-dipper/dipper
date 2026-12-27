@@ -1,28 +1,40 @@
 // Revoke browser sessions, app grants, API tokens and MCP sign-ins when someone joins or leaves. Removing
 // access takes effect at once. Listing an address again also clears credentials that a direct
 // edit of access.yaml could have left behind (concept/access.md, API tokens).
-import { parseAccess, type Access } from "../access/access.ts";
+import { checkedAccess } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import type { SignInsEnded } from "../access/result.ts";
 import { CommandError } from "../errors.ts";
 import { listed } from "../listed.ts";
 import type { Editor } from "./access-change.ts";
 
-const emailsOf = (access: Access): Set<string> =>
-  new Set(access.people.map(({ email }) => email.toLowerCase()));
+/** Each listed email, in lowercase, with the permanent ID of the person who has it. */
+const listedIn = (text: string): Map<string, string> =>
+  new Map(checkedAccess(text).file.people.map(({ email, id = "" }) => [email.toLowerCase(), id]));
+
+/** The emails, in lowercase, that a change puts on access.yaml and takes off it. */
+export interface Moves {
+  readonly joined: Set<string>;
+  readonly left: Set<string>;
+}
 
 /**
- * The editor, noting in `moved` each email, in lowercase, its change takes off access.yaml or
- * puts on it.
+ * The editor, noting whom its change lists and takes off. An address taken off and listed again
+ * in one change has someone new, so it joined.
  */
-export function noteMoves<T>(editor: Editor<T>, moved: Set<string>): Editor<T> {
+export function noteMoves<T>(editor: Editor<T>, { joined, left }: Moves): Editor<T> {
   return (before, access) => {
     const edit = editor(before, access);
-    const was = emailsOf(access);
-    const now = emailsOf(parseAccess(edit.text));
-    for (const email of [...was, ...now]) {
-      if (was.has(email) !== now.has(email)) {
-        moved.add(email);
+    const was = listedIn(before);
+    const now = listedIn(edit.text);
+    for (const [email, id] of now) {
+      if (was.get(email) !== id) {
+        joined.add(email);
+      }
+    }
+    for (const email of was.keys()) {
+      if (!now.has(email)) {
+        left.add(email);
       }
     }
     return edit;
@@ -36,12 +48,15 @@ const notEnded = (emails: readonly string[]): string =>
  * Ends the credentials of everyone who joined or left, and says whether it could. Says nothing
  * when nobody did, or where nobody signs in. Without the web server there is no store: sign-in then
  * revokes a removed person's credentials when it first refuses them (sign-in.ts), which never
- * happens to someone listed again before they come back, so the result says so.
+ * happens to someone listed again before they come back, so the result says so. A failure also says
+ * `also`, what else the change left undone.
  */
 export async function revokeTokensOf(
   context: Context,
-  emails: ReadonlySet<string>,
+  { joined, left }: Moves,
+  also?: string,
 ): Promise<SignInsEnded | undefined> {
+  const emails = new Set([...left, ...joined]);
   const { tokens, mcp, signsIn } = context;
   if (emails.size === 0) {
     return undefined;
@@ -54,7 +69,7 @@ export async function revokeTokensOf(
   } catch (error) {
     throw new CommandError(
       "upstream",
-      `access.yaml changed, but Dipper couldn't revoke all sessions, app grants, API tokens and MCP sign-ins for ${listed([...emails])}. Unlisted people are still refused. Check sign-in storage before restoring access.`,
+      `access.yaml changed, but Dipper couldn't revoke all sessions, app grants, API tokens and MCP sign-ins for ${listed([...emails])}. Unlisted people are still refused. Check sign-in storage before restoring access.${also === undefined ? "" : ` ${also}`}`,
       { cause: error },
     );
   }

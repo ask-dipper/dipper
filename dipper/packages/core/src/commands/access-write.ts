@@ -22,7 +22,8 @@ import { groupOps } from "./access-groups.ts";
 import { personOps } from "./access-people.ts";
 import { scopeMoves } from "./access-scope-moves.ts";
 import { scopeOps } from "./access-scopes.ts";
-import { noteMoves, revokeTokensOf } from "./access-tokens.ts";
+import { endChatsOf, freeAddresses } from "./access-chats.ts";
+import { noteMoves, revokeTokensOf, type Moves } from "./access-tokens.ts";
 import { moveName } from "./name-moves.ts";
 
 const OPS: readonly AccessOp[] = [
@@ -99,9 +100,20 @@ export const accessEdit = defineCommand({
       const { name, files } = await moveName(context, moving);
       return { result: { results: [{ [moving.kind]: name, files }] } };
     }
-    const moved = new Set<string>();
-    const { result } = await changeAccess(context, noteMoves(inOrder(context, ops), moved));
-    const signIns = await revokeTokensOf(context, moved);
-    return { result: { ...result, ...(signIns === undefined ? {} : { signIns }) } };
+    const moves: Moves = { joined: new Set(), left: new Set() };
+    const { result } = await changeAccess(
+      context,
+      noteMoves(inOrder(context, ops), moves),
+      async () => freeAddresses(context, moves.joined),
+    );
+    const sharedChats = await endChatsOf(context, moves.left);
+    const signIns = await revokeTokensOf(context, moves, sharedChats);
+    return {
+      result: {
+        ...result,
+        ...(signIns === undefined ? {} : { signIns }),
+        ...(sharedChats === undefined ? {} : { sharedChats }),
+      },
+    };
   },
 });

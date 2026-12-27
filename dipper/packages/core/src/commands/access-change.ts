@@ -50,13 +50,14 @@ export const Email = Type.String({
 /**
  * Reads access.yaml, hands it to `edit`, which throws to refuse the change, then writes and
  * commits the new text as the person. Changes run one at a time, so each reads the file the one
- * before it left.
+ * before it left. `beforeWrite` runs once the change is allowed, and stops it by throwing.
  */
 export async function changeAccess<T>(
   context: Context,
   edit: Editor<T>,
+  beforeWrite?: () => Promise<void>,
 ): Promise<{ readonly result: T }> {
-  const result = await changeRepoFile(context, ACCESS_FILE, (before) => {
+  const result = await changeRepoFile(context, ACCESS_FILE, async (before) => {
     if (before === undefined) {
       throw new CommandError("invalid_file", "The client repo has no access.yaml.");
     }
@@ -64,6 +65,7 @@ export async function changeAccess<T>(
     const change = edit(before, access);
     const after = parseAccess(change.text);
     context.confirmRemoval?.(narrows(access, after));
+    await beforeWrite?.();
     return { text: change.text, message: change.message, result: change.result(after) };
   });
   return { result };

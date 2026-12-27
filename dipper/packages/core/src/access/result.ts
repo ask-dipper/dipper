@@ -154,6 +154,12 @@ export type SignInsEnded = Static<typeof SignInsEnded>;
 
 export const AccessEdited = Type.Object({
   signIns: Type.Optional(SignInsEnded),
+  sharedChats: Type.Optional(
+    Type.String({
+      description:
+        "Given only when someone was removed but Dipper couldn't take them out of others' shared chats: what that leaves.",
+    }),
+  ),
   results: Type.Array(
     Type.Union([
       PersonInfo,

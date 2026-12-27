@@ -107,6 +107,8 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
    * else, and where no AI model is set.
    */
   readonly conversations?: Conversations | undefined;
+  /** Where the web server keeps people's chats. No file there means nobody has chatted yet. */
+  readonly chatFile?: string;
   /** Lends a chart in no conversation a page, for answer.export to draw. Only the web server has pages. */
   readonly heldAnswers?: HeldAnswers | undefined;
   /** Where conversation.rate keeps a rating of Dipper's reply. */

@@ -46,3 +46,6 @@ what changed and what still depends on data access or sharing. Adding someone
 allows sign-in; it doesn't send an invitation. Offer `access.person.invite`
 separately. Send only when requested. If mail isn't configured, report that
 access was saved but no email was sent. Don't add the person again.
+
+If the result has `sharedChats`, the person was removed but Dipper couldn't take
+them out of others' shared chats. Say so, and pass on what it says.

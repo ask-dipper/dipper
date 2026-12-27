@@ -24,6 +24,7 @@ export const holding = (
   remove: unexpected,
   invite: unexpected,
   removeMember: unexpected,
+  leaveAll: unexpected,
   sharing: unexpected,
   sharingChanged: unexpected,
   setApproval: unexpected,

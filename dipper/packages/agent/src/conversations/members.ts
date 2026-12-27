@@ -13,7 +13,7 @@ import {
   unlist,
   type Store,
 } from "./conversations.ts";
-import { InfoDoc, WaitingDoc, without, type ConversationInfo } from "./docs.ts";
+import { InfoDoc, OwnerIndexDoc, WaitingDoc, without, type ConversationInfo } from "./docs.ts";
 import { holderOf } from "./floor.ts";
 import { withFloor } from "./floor-lock.ts";
 import { forgetStarted } from "./followed-runs.ts";
@@ -188,6 +188,11 @@ export async function removeMember(
   }
   mustBeIn(info, gone);
   await before([gone]);
+  await takeOut(store, conversation, gone);
+}
+
+/** Takes the person out of the chat, and ends what they have going in it. */
+async function takeOut(store: Store, conversation: Conversation, gone: string): Promise<void> {
   await withFloor(conversation, async () => {
     await conversation.commit(async (tx) => {
       const now = await tx.doc(InfoDoc, conversation.id);
@@ -196,10 +201,47 @@ export async function removeMember(
       await unlist(tx, conversation.id, gone);
       await indexConversation(tx, conversation.id, now);
       await dropWork(tx, conversation.id, gone);
-      await forgetStarted(tx, id, gone);
+      await forgetStarted(tx, String(conversation.id), gone);
     }, context);
     await stopFor(store, conversation, gone);
   });
+}
+
+/**
+ * Takes someone who left the workspace out of every chat they were invited to, so whoever has
+ * their address next gets none of them. Their own chats stay. Calls
+ * `left` with each one. A chat that fails doesn't stop the rest, and is thrown once all were tried.
+ */
+export async function leaveAll(
+  store: Store,
+  email: string,
+  left: (id: string) => Promise<void>,
+): Promise<void> {
+  const person = personKey(email);
+  const index = await store.harness.snapshot(OwnerIndexDoc, person, context);
+  const failures: unknown[] = [];
+  for (const id of Object.keys(index?.conversations ?? {})) {
+    try {
+      const conversation = await anyConversation(store, id);
+      if (conversation !== undefined && (await isIn(store, id, person))) {
+        await takeOut(store, conversation, person);
+        await left(id);
+      }
+    } catch (error) {
+      // The owner can take them out, or delete the chat, meanwhile.
+      if (!(error instanceof CommandError && error.code === "not_found")) {
+        failures.push(error);
+      }
+    }
+  }
+  if (failures.length > 0) {
+    throw new AggregateError(failures, "Could not end someone's part in every shared chat.");
+  }
+}
+
+async function isIn(store: Store, id: string, person: string): Promise<boolean> {
+  const info = await infoFor(store, id);
+  return info !== undefined && isMember(info, person);
 }
 
 /** Someone may leave even while the workspace has shared chats off. */

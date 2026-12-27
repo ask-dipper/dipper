@@ -1,0 +1,147 @@
+// What access.edit does about shared chats when they can't be reached: a removal always goes ahead
+// and says so, and nobody is added (concept/chat.md#shared-chats).
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { describe, expect, it, spyOn } from "bun:test";
+import { chatFileIn } from "../chat/conversations.ts";
+import type { ConversationDetail } from "../chat/conversation-schema.ts";
+import type { Context } from "../command.ts";
+import { runCommand } from "../registry.ts";
+import { clientRepo, logOf } from "../test/client-repo.ts";
+import { holding } from "../test/conversations.ts";
+import { fakeCube } from "../test/fake-cube.ts";
+import { memoryStore } from "../test/tokens.ts";
+
+const fake = fakeCube();
+const SAM = "sam@acme.com";
+const ZOE = "zoe@acme.com";
+const REMOVE = { op: "person.remove", email: SAM };
+const ADD = { op: "person.add", email: ZOE, role: "viewer" };
+const DETAIL: ConversationDetail = {
+  id: "1",
+  title: "",
+  createdAt: "",
+  updatedAt: "",
+  unread: false,
+  history: [],
+  questions: [],
+};
+
+const chats = (leaveAll: (email: string) => Promise<void>) => holding(DETAIL, { leaveAll });
+const reject = async () => Promise.reject(new Error("private cause"));
+const LEFT: unknown = expect.stringContaining(`couldn't take ${SAM} out of the shared chats`);
+
+async function repo() {
+  const dir = await clientRepo(true);
+  return {
+    dir,
+    edit: async (ops: object[], more: Partial<Context>) =>
+      runCommand("access.edit", { ops }, { ...fake.as("maya@acme.com", dir), ...more }),
+    text: async () => readFile(join(dir, "access.yaml"), "utf8"),
+  };
+}
+
+/** The data folder's chat file, as the web server leaves it. */
+async function chatFile(made: boolean): Promise<string> {
+  const file = chatFileIn(await mkdtemp(join(tmpdir(), "dipper-chats-")));
+  if (made) {
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, "");
+  }
+  return file;
+}
+
+describe("when ending someone's part in shared chats fails", () => {
+  it("the removal goes ahead and says so", async () => {
+    const t = await repo();
+    const answer = await t.edit([REMOVE], { conversations: chats(reject) });
+    expect(answer).toMatchObject({ ok: true, result: { sharedChats: LEFT } });
+    expect(JSON.stringify(answer)).not.toContain("private cause");
+    expect(await t.text()).not.toContain(SAM);
+  });
+
+  it("the removal says so even when ending their sign-ins fails too", async () => {
+    const t = await repo();
+    const tokens = { ...memoryStore(), revokeAll: reject };
+    expect(await t.edit([REMOVE], { conversations: chats(reject), tokens })).toMatchObject({
+      ok: false,
+      error: { code: "upstream", message: LEFT },
+    });
+    expect(await t.text()).not.toContain(SAM);
+  });
+
+  it("nobody is added, nor anything else in the edit changed", async () => {
+    const t = await repo();
+    const before = await t.text();
+    const other = { op: "person.change", email: SAM, role: "editor" };
+    const answer = await t.edit([other, ADD], { conversations: chats(reject) });
+    expect(answer).toMatchObject({ ok: false, error: { code: "upstream" } });
+    expect(await t.text()).toBe(before);
+    expect(await logOf(t.dir)).toEqual(["setup@acme.com: Start"]);
+  });
+
+  it("neither waits for it forever", async () => {
+    const timeUp = spyOn(AbortSignal, "timeout").mockImplementation(() =>
+      AbortSignal.abort(new Error("Time is up")),
+    );
+    try {
+      const t = await repo();
+      const conversations = chats(async () => Promise.withResolvers<undefined>().promise);
+      expect(await t.edit([ADD], { conversations })).toMatchObject({ ok: false });
+      expect(await t.edit([REMOVE], { conversations })).toMatchObject({
+        ok: true,
+        result: { sharedChats: LEFT },
+      });
+    } finally {
+      timeUp.mockRestore();
+    }
+  });
+});
+
+it("asks only for people who join or leave, before one is listed and after one is taken off", async () => {
+  const t = await repo();
+  const asked: [string, boolean][] = [];
+  const conversations = chats(async (email) => {
+    asked.push([email, (await t.text()).includes(email)]);
+  });
+  const group = { op: "group.remove_people", group: "finance", people: ["li@acme.com"] };
+  expect(await t.edit([group], { conversations })).toMatchObject({ ok: true });
+  expect(asked).toEqual([]);
+  expect(await t.edit([ADD, REMOVE], { conversations })).toMatchObject({ ok: true });
+  expect(asked).toEqual([
+    [ZOE, false],
+    [SAM, false],
+  ]);
+});
+
+describe("without the web server", () => {
+  it.each([{}, { chatFile: "" }])("nothing changes where nobody ever chatted", async (parts) => {
+    const t = await repo();
+    const more = "chatFile" in parts ? { chatFile: await chatFile(false) } : {};
+    const answer = await t.edit([ADD, REMOVE], more);
+    expect(answer).toMatchObject({ ok: true });
+    expect(answer.ok && answer.result).not.toHaveProperty("sharedChats");
+  });
+
+  it("nobody is added where there are chats, and a removal says what it left", async () => {
+    const t = await repo();
+    const more = { chatFile: await chatFile(true) };
+    const message: unknown = expect.stringContaining("running web server");
+    expect(await t.edit([ADD], more)).toMatchObject({
+      ok: false,
+      error: { code: "not_set_up", message },
+    });
+    expect(await t.text()).not.toContain(ZOE);
+    expect(await t.edit([REMOVE], more)).toMatchObject({ ok: true, result: { sharedChats: LEFT } });
+  });
+});
+
+it("ends the old credentials when one edit removes a person and adds the address again", async () => {
+  const t = await repo();
+  const tokens = memoryStore();
+  await tokens.create(SAM, "Script", 7);
+  const again = { op: "person.add", email: SAM, role: "viewer" };
+  expect(await t.edit([REMOVE, again], { tokens })).toMatchObject({ ok: true });
+  expect(await tokens.list()).toEqual([]);
+});

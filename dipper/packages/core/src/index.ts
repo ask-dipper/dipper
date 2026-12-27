@@ -298,6 +298,7 @@ export type {
   TurnState,
   WithdrawOutcome,
 } from "./chat/conversations.ts";
+export { chatFileIn } from "./chat/conversations.ts";
 
 export { AI_NOTE, FunctionResult } from "./functions/schema.ts";
 export { CodeResult, ScriptCall, type RunAsk } from "./sandbox/protocol.ts";
