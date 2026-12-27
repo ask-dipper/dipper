@@ -5,7 +5,7 @@ import Type, { type Static } from "typebox";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { liveFiles, namesUnder, perFile, type LiveFile } from "../repo/live-files.ts";
-import { checkRead, readYaml, type Checked } from "../parse.ts";
+import { checkRead, hasConflictMarkers, readYaml, type Checked } from "../parse.ts";
 
 /** Where a client repo keeps its cubes. */
 const MODEL_DIR = "model/cubes";
@@ -117,6 +117,45 @@ export async function modelFiles(
 
 /** One parse of a model file, which each reader checks for the parts it reads. */
 export const modelYaml = perFile(({ text }) => readYaml(text));
+
+/** A cube file Dipper can't read, and why. */
+export interface UnreadableFile {
+  readonly file: string;
+  readonly text: string;
+  readonly problems: readonly string[];
+  /** False when Cube may still run the file: it holds Jinja, or YAML of a shape Dipper doesn't know. */
+  readonly broken: boolean;
+}
+
+const JINJA = /\{[%{#]/u;
+
+/** Read apart from publishedCubes, which throws at the first bad file. */
+const readableCubes = perFile(({ file, text }): ModelCube[] | UnreadableFile => {
+  const read = readYaml(text);
+  const checked = checkRead(CubeFile, read, {});
+  if ("value" in checked) {
+    return checked.value.cubes ?? [];
+  }
+  const broken = "problems" in read && (hasConflictMarkers(text) || !JINJA.test(text));
+  return { file, text, problems: checked.problems, broken };
+});
+
+/** The cubes in every file Dipper can read, and the files it can't, so one can't hide the rest. */
+export async function readableModel(
+  repoDir: string,
+): Promise<{ readonly model: Located[]; readonly unreadable: UnreadableFile[] }> {
+  const model: Located[] = [];
+  const unreadable: UnreadableFile[] = [];
+  for (const entry of await modelFiles(repoDir, MODEL_DIR)) {
+    const cubes = readableCubes(entry);
+    if ("problems" in cubes) {
+      unreadable.push(cubes);
+    } else {
+      model.push(...cubes.map((cube) => ({ file: entry.file, text: entry.text, cube })));
+    }
+  }
+  return { model, unreadable };
+}
 
 const publishedCubes = perFile((entry) => cubesOf(entry.file, modelYaml(entry)));
 

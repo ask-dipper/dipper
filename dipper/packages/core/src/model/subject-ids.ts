@@ -1,15 +1,17 @@
 import { isDeepStrictEqual } from "node:util";
 import { isMap, isScalar, isSeq, parseDocument, type YAMLMap } from "yaml";
 import { isRecord } from "../json.ts";
+import { listed } from "../listed.ts";
 import { newSubjectId, subjectIdOf } from "../repo/subject.ts";
 import { metaSplices, setMeta, startOf } from "./key-splices.ts";
-import { cubesIn, type ModelCube, type ModelMember } from "./model.ts";
+import { cubesIn, type ModelMember } from "./model.ts";
 import { applySplices, unreadable, type MemberList, type Splice } from "./write.ts";
 
 const KEY = "subject_id";
 const lists: MemberList[] = ["measures", "dimensions", "segments"];
 
-function stored({ meta }: ModelMember): unknown {
+/** Whatever a member holds in place of its ID, valid or not. */
+export function stored({ meta }: ModelMember): unknown {
   return isRecord(meta) ? meta[KEY] : undefined;
 }
 
@@ -99,17 +101,103 @@ function writeId(text: string, item: unknown, id: string): Splice[] {
   return [{ at, drop: end - at, text: id }];
 }
 
+/** One member of a file, with its ID as the text holds it, valid or not. */
+interface Place {
+  readonly name: string;
+  readonly list: MemberList;
+  readonly index: number;
+  readonly position: number;
+  readonly id: unknown;
+}
+
+type Places = ReadonlyMap<string, Place>;
+
+/** Every member, by the list and name that hold it. */
+function placesIn(file: string, text: string): Places {
+  const places = new Map<string, Place>();
+  for (const [index, { cube }] of cubesIn(file, text).entries()) {
+    for (const list of lists) {
+      for (const [position, member] of (cube[list] ?? []).entries()) {
+        const name = `${cube.name}.${member.name}`;
+        places.set(`${list} ${name}`, { name, list, index, position, id: stored(member) });
+      }
+    }
+  }
+  return places;
+}
+
+/** IDs an edit takes from one member and gives to another. A copy leaves its original in place,
+ * so it moves nothing. */
+function movedIds(prior: Places, next: Places): Set<string> {
+  const changed = (from: Places, to: Places): string[] =>
+    [...from].flatMap(([place, { id }]) => {
+      const valid = subjectIdOf(id);
+      return valid === undefined || to.get(place)?.id === valid ? [] : [valid];
+    });
+  const given = new Set(changed(next, prior));
+  return new Set(changed(prior, next).filter((id) => given.has(id)));
+}
+
+/** The ID to write for each member that needs one. With no baseline, those that hold nothing. */
+function newIds(next: Places, prior: Places | undefined): Map<string, string> {
+  const ids = new Map<string, string>();
+  const moved = prior === undefined ? new Set<string>() : movedIds(prior, next);
+  for (const [place, { id }] of next) {
+    const written = prior === undefined ? missingId(id) : idAfterEdit(prior.get(place), id, moved);
+    if (written !== undefined) {
+      ids.set(place, written);
+    }
+  }
+  return ids;
+}
+
+/** Warns when an edit ends a member's identity, since its notes and activity stay with the ID.
+ * It writes nothing, so a file whose IDs can't be written still keeps its draft. */
+export function identityWarnings(file: string, before: string, text: string): string[] {
+  if (!isCubeFile(file)) {
+    return [];
+  }
+  const prior = placesIn(file, before);
+  const next = placesIn(file, text);
+  const ids = newIds(next, prior);
+  const lost = [...prior].filter(
+    ([place, { id }]) =>
+      id !== undefined &&
+      (ids.has(place) ? ids.get(place) !== id : !isDeepStrictEqual(next.get(place)?.id, id)),
+  );
+  if (lost.length === 0) {
+    return [];
+  }
+  const known = new Set([...prior.values()].map(({ id }) => id));
+  const fresh = [...ids].flatMap(([place, id]) =>
+    known.has(id) ? [] : (next.get(place)?.name ?? []),
+  );
+  const given =
+    fresh.length === 0
+      ? ""
+      : ` ${listed(fresh)} ${fresh.length === 1 ? "gets a new identity" : "get new identities"}.`;
+  const advice = lost.some(([, { id }]) => subjectIdOf(id) !== undefined)
+    ? "To rename a member and keep its links, use model.rename instead."
+    : "Its old ID is damaged. To keep the links, put the right ID back in Git instead.";
+  return [
+    `Existing links to ${listed(lost.map(([, { name }]) => name))}, such as notes and activity, won't open after this change.${given} ${advice}`,
+  ];
+}
+
+export const isCubeFile = (file: string): boolean => /^model\/cubes\/.*\.ya?ml$/.test(file);
+
 /** Only the explicit backfill supplies no baseline. Ordinary edits leave legacy members alone,
- * carry the live ID through a metadata rewrite, and never accept a copied ID on an addition. */
+ * carry the live ID through a metadata rewrite, and never accept a copied ID on an addition.
+ * When an edit moves an ID between members, neither keeps it: the name and the ID disagree. */
 export function withMemberIds(file: string, text: string, before?: string): string {
-  const prior =
-    before === undefined
-      ? undefined
-      : new Map(cubesIn(file, before).map(({ cube }) => [cube.name, cube]));
+  const next = placesIn(file, text);
+  const ids = newIds(next, before === undefined ? undefined : placesIn(file, before));
   const doc = parseDocument(text);
   const splices: Splice[] = [];
-  for (const [index, { cube }] of cubesIn(file, text).entries()) {
-    for (const { list, position, id } of assignments(cube, prior)) {
+  for (const [place, id] of ids) {
+    const at = next.get(place);
+    if (at !== undefined) {
+      const { index, list, position } = at;
       splices.push(...writeId(text, doc.getIn(["cubes", index, list, position], true), id));
     }
   }
@@ -124,30 +212,24 @@ export function withMemberIds(file: string, text: string, before?: string): stri
   return changed;
 }
 
-function* assignments(cube: ModelCube, prior: ReadonlyMap<string, ModelCube> | undefined) {
-  const original = prior?.get(cube.name);
-  for (const list of lists) {
-    const previous = new Map(original?.[list]?.map((member) => [member.name, member]));
-    for (const [position, member] of (cube[list] ?? []).entries()) {
-      const id =
-        prior === undefined ? missingId(member) : idAfterEdit(previous.get(member.name), member);
-      if (id !== undefined) {
-        yield { list, position, id };
-      }
-    }
-  }
+/** A damaged ID isn't missing. Replacing it would end links that a repair could bring back. */
+function missingId(id: unknown): string | undefined {
+  return id === undefined ? newSubjectId() : undefined;
 }
 
-function missingId(member: ModelMember): string | undefined {
-  return memberId(member) === undefined ? newSubjectId() : undefined;
-}
-
-function idAfterEdit(old: ModelMember | undefined, member: ModelMember): string | undefined {
+function idAfterEdit(
+  old: Place | undefined,
+  id: unknown,
+  moved: ReadonlySet<string>,
+): string | undefined {
   if (!old) {
     return newSubjectId();
   }
-  if (stored(old) === stored(member)) {
+  // By value: a damaged ID may be a list, which each reading of the file makes again.
+  if (isDeepStrictEqual(old.id, id)) {
     return undefined;
   }
-  return memberId(old) ?? newSubjectId();
+  const live = subjectIdOf(old.id);
+  const conflicts = [live, subjectIdOf(id)].some((each) => each !== undefined && moved.has(each));
+  return live === undefined || conflicts ? newSubjectId() : live;
 }

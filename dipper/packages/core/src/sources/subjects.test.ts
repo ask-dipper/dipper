@@ -7,6 +7,7 @@ import { runCommand } from "../registry.ts";
 import { newSubjectId, subjectIdOf } from "../repo/subject.ts";
 import { memoryUsage } from "../usage/memory.ts";
 import { usageLog } from "../usage/store.ts";
+import { commitAll } from "../test/client-repo.ts";
 import { setUp } from "../test/sources.ts";
 import { clientBlocks, parseClientYaml } from "../toolkit/client-yaml.ts";
 import { prepareSourceSubjects, sourceSubjects } from "../pipes/subjects.ts";
@@ -96,6 +97,24 @@ it("source.add assigns a fresh ID, source.set preserves it and source.remove ret
   expect(await idFor(context, "bigquery.vendor")).not.toBe(id);
 });
 
+it("keeps an installation's ID when Dagster can't load the client without it", async () => {
+  const { context, repoDir, clientYaml, loads } = await setUp();
+  for (const change of await prepareSourceSubjects(context)) {
+    await writeFile(`${repoDir}/${change.file}`, change.text ?? "");
+  }
+  await commitAll(repoDir, "Give sources IDs");
+  const id = await idFor(context, "shopify_orders");
+  const before = await clientYaml();
+  loads.reload.mockResolvedValueOnce({ ok: false, reason: "code rejected" });
+  const place = { source: "shopify_orders" };
+  expect(await runCommand("source.remove", place, context)).toMatchObject({
+    ok: false,
+    error: { code: "upstream" },
+  });
+  expect(await clientYaml()).toBe(before);
+  expect(await idFor(context, "shopify_orders")).toBe(id);
+});
+
 it("records only the new installation ID on a successful source.add, never on a rejected add", async () => {
   const { context, settingsDir } = await setUp();
   const { loads: _loads, ...offline } = context;
@@ -165,6 +184,14 @@ it("a pipe listing keeps its ID across publish and is visible to support, unlike
     person: { ...context.person, role: "viewer", support: true, admin: false },
   };
   expect(await idFor(support, "pipe.helpdesk")).toBe(id);
+  await commitAll(repoDir, "Publish the pipe");
+  const removed = await runCommand("source.pipe.remove", { pipe: "helpdesk" }, offline);
+  expect(removed).toMatchObject({ ok: true });
+  expect((await sourceSubjects(context)).some((entry) => entry.id === id)).toBe(false);
+  await mkdir(`${repoDir}/pipes`, { recursive: true });
+  await writeFile(`${repoDir}/pipes/helpdesk.yaml`, pipeText(draft));
+  await turnOnPipe(offline, draft);
+  expect(await idFor(context, "pipe.helpdesk")).not.toBe(id);
   expect(await sourceSubjects(support)).toContainEqual({
     kind: "source",
     name: "shopify_orders",

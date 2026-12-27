@@ -189,7 +189,10 @@ async function recentApps(context: Context, opened: readonly Opening[]): Promise
   const entries = await appSubjects(context);
   const legacy = new Set(
     entries
-      .filter((entry) => entry.visible && entry.archived !== true && entry.id === undefined)
+      .filter(
+        ({ visible, archived, id, damaged }) =>
+          visible && archived !== true && id === undefined && damaged !== true,
+      )
       .map((entry) => entry.name),
   );
   const recent = new Map<string, RecentApp>();

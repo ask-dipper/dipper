@@ -11,6 +11,7 @@ import { storeOf } from "../drafts/store.ts";
 import { mustBeReadVersion, replaced } from "../drafts/text-edit.ts";
 import { readDraft, saveDraft, type Drafts } from "../drafts/versioned.ts";
 import { publishChecked } from "./publish.ts";
+import { identityWarnings } from "./subject-ids.ts";
 
 /** What every file draft stores beside the name it is kept by. */
 export interface FileDraft {
@@ -54,12 +55,12 @@ export interface FileEdits<D extends FileDraft, P extends FilePlan> {
   readonly previewed?: (context: Context, plan: P) => Promise<Record<string, unknown>>;
 }
 
-const toldOf = ({ name, file, changes, uses, warnings }: FilePlan) => ({
+const toldOf = ({ name, file, before, text, changes, uses, warnings }: FilePlan) => ({
   name,
   file,
   changes,
   uses,
-  warnings,
+  warnings: [...warnings, ...identityWarnings(file, before, text)],
 });
 
 /** The open draft of the file, as the kind's get command shows it beside the published text. */
@@ -92,9 +93,10 @@ export async function editFileDraft<D extends FileDraft, P extends FilePlan>(
   // A draft the file changed under is told so, whatever the replacements are.
   await kind.live(context, start);
   const definition = { ...start, text: replaced(start.text, edits, { readCommand }) };
-  const plan = await kind.plan(context, definition);
+  // Before the save: a failure after it would keep a draft whose version the caller never learns.
+  const told = toldOf(await kind.plan(context, definition));
   const saved = await saveDraft(drafts, context, { definition, expected });
-  return { ...toldOf(plan), version: saved };
+  return { ...told, version: saved };
 }
 
 interface Steps {

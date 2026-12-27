@@ -9,6 +9,9 @@ export const MARKDOWN_PARTS = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)([\s\
 /** A checked value, or every problem that kept it from passing. */
 export type Checked<T> = { readonly value: T } | { readonly problems: readonly string[] };
 
+/** Whether Git left a merge conflict in the text. */
+export const hasConflictMarkers = (text: string): boolean => /^(?:<{7}|>{7})(?: |$)/mu.test(text);
+
 /** Parses YAML text, returning the problem instead of throwing. An empty file's value is null. */
 export function readYaml(text: string): Checked<unknown> {
   try {

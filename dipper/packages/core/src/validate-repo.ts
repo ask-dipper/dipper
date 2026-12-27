@@ -3,7 +3,15 @@
 // events.yaml, mcp.yaml, context.md, skills, functions, shared components, and the Cube model's dates.
 import { accessNames, DIPPER_GROUP } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
+import { storedAccessIds } from "./access/subjects.ts";
+import { storedAppIds } from "./apps/subjects.ts";
 import { validateApps } from "./apps/validate.ts";
+import { ifRefused } from "./errors.ts";
+import { readClientYaml } from "./loads/current.ts";
+import { readableModel } from "./model/model.ts";
+import { storedMemberIds } from "./model/subjects.ts";
+import { cubeFileReports, identityReports } from "./repo/subject-check.ts";
+import { storedSourceIds } from "./sources/subjects.ts";
 import { validateHubs } from "./hubs/validate.ts";
 import { dateWarnings } from "./cubes/date-check.ts";
 import { preAggregationReports } from "./cubes/pre-aggregations.ts";
@@ -57,10 +65,31 @@ export async function validateRepo(
     validateComponents(config.repoDir),
     dateWarnings(config.repoDir, zone),
     preAggregationReports(config.repoDir),
-    viewReports(config.repoDir),
+    // validateIdentities reports a cube file Dipper can't read, and no view can be checked beside it.
+    viewReports(config.repoDir).catch(ifRefused<FileReport[]>([], "invalid_file")),
+    validateIdentities(config.repoDir, access),
   ]);
   const home = await validateHome(repo, client.homeMetrics);
   return [...reports.flat(), ...home];
+}
+
+/** Each cube file Dipper can't read, then each file that holds a damaged or repeated permanent ID. */
+async function validateIdentities(repoDir: string, access: string): Promise<FileReport[]> {
+  const [apps, { model, unreadable }, clientYaml] = await Promise.all([
+    storedAppIds(repoDir),
+    readableModel(repoDir),
+    readClientYaml({ repoDir }),
+  ]);
+  const sources = clientYaml === undefined ? [] : storedSourceIds(clientYaml);
+  return [
+    ...cubeFileReports(unreadable),
+    ...identityReports([
+      ...storedAccessIds(access),
+      ...apps,
+      ...storedMemberIds(model),
+      ...sources,
+    ]),
+  ];
 }
 
 /**
