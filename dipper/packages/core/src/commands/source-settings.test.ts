@@ -1,6 +1,7 @@
 import { copyFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
+import { parse } from "yaml";
 import type { Context } from "../command.ts";
 import { CommandError, type ErrorCode } from "../errors.ts";
 import type { Load } from "../loads/runner.ts";
@@ -72,6 +73,7 @@ async function setup({ email = "omar@acme.com", yaml = YAML } = {}) {
       loadOf("bill_load", "raw_bill"),
       loadOf("loop_returns_dlt_snapshot", "loop_returns"),
       loadOf("google_sheets_catalog_load", "raw_catalog"),
+      loadOf("google_sheets_catalog_prices_load", "raw_catalog"),
     ]);
   const context: Context = {
     ...base.context,
@@ -334,19 +336,51 @@ test("source.table.set changes one table, and guards how its rows are kept.", as
   );
 });
 
-test("A tab stays the tab it was added as.", async () => {
+async function pricesTab() {
   const yaml = `sources:
   google_sheets:
     catalog:
       tables:
         prices: { spreadsheet_id: sheet, tab_id: 0 }
 `;
-  const { context, clientYaml } = await setup({ yaml });
+  const { context, clientYaml, loads } = await setup({ yaml });
   if (context.sources === undefined) {
     throw new Error("No source fixture");
   }
   await copyFile(await contractWithSheets(), context.sources.contract);
   const at = { source: "google_sheets", connection: "catalog", table: "prices" };
+  return { context, clientYaml, loads, at, yaml };
+}
+
+test("A developer can protect an already loaded tab and remove the rule.", async () => {
+  const { context, clientYaml, loads, at, yaml } = await pricesTab();
+  const change = async (required_column: string | null) =>
+    runCommand("source.table.set", { ...at, settings: { required_column } }, context);
+  expect(await change("  ")).toMatchObject({ ok: false });
+  expect(await clientYaml()).toBe(yaml);
+  expect(await change("Product #")).toMatchObject({ ok: true });
+  expect(await clientYaml()).toContain("required_column:");
+  expect(await clientYaml()).toContain("Product #");
+  expect(await change(null)).toMatchObject({ ok: true });
+  expect(await clientYaml()).not.toContain("required_column:");
+  expect(loads.reload).toHaveBeenCalledTimes(2);
+});
+
+test("A header stays text to the loader when set and replaced.", async () => {
+  const { context, clientYaml, at } = await pricesTab();
+  for (const header of ["No", "Item", "ON"]) {
+    const input = { ...at, settings: { required_column: header } };
+    expect(await runCommand("source.table.set", input, context)).toMatchObject({ ok: true });
+    expect(parse(await clientYaml(), { version: "1.1" })).toMatchObject({
+      sources: {
+        google_sheets: { catalog: { tables: { prices: { required_column: header } } } },
+      },
+    });
+  }
+});
+
+test("A tab stays the tab it was added as.", async () => {
+  const { context, clientYaml, at, yaml } = await pricesTab();
   expect(
     await runCommand("source.table.set", { ...at, settings: { tab_id: 7 } }, context),
   ).toMatchObject(refusal("tab_id is chosen when a table is added", "conflict"));

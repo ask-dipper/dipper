@@ -130,7 +130,26 @@ def test_tab_headers_and_rows() -> None:
         _ = parse(MINIMAL + sheets(t=tab.replace("row: 5", "row: 3")))
 
 
-@pytest.mark.parametrize("setting", ["column_range: AA:Z", "header_aliases: null"])
+def test_a_required_header_is_exact_and_must_be_included() -> None:
+    tab = "{spreadsheet_id: s, tab_id: 0, required_column: 'Product # '}"
+    config = parse(MINIMAL + sheets(t=tab))
+    found = config.sources.connections_of(google_sheets.SOURCE)["a"].tables["t"]
+    assert found.required_column == "Product # "
+    excluded = tab[:-1] + ", exclude_columns: ['Product # ']}"
+    with pytest.raises(ConfigError, match="required_column.*exclude_columns"):
+        _ = parse(MINIMAL + sheets(t=excluded))
+
+
+@pytest.mark.parametrize(
+    "setting",
+    [
+        "column_range: AA:Z",
+        "header_aliases: null",
+        "required_column: '   '",
+        "required_column: null",
+        "required_column: 7",
+    ],
+)
 def test_rejects_invalid_header_settings(setting: str) -> None:
     with pytest.raises(ConfigError, match=setting.split(":")[0]):
         _ = parse(MINIMAL + sheets(t=f"{{spreadsheet_id: s, tab_id: 0, {setting}}}"))
