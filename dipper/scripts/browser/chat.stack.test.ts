@@ -95,9 +95,8 @@ describe("browser chat end-to-end", () => {
     await openChat(page);
     await panel.getByRole("button", { name: /^Recent/i }).click();
     await page
-      .getByRole("group", { name: "Your conversations" })
-      .getByRole("menuitem")
-      .first()
+      .getByRole("navigation", { name: "Your conversations" })
+      .getByRole("button", { name: /^How many orders has Acme processed/u })
       .click();
     await panel.getByText("Renamed Weekly sales to Sales by week.").waitFor({ timeout: 20_000 });
     expect(await panel.getByText("Acme has processed orders in the live Cube.").isVisible()).toBe(

@@ -106,6 +106,27 @@ describe("chat conversation sidebar", () => {
     expect(screen.getByRole("button", { name: "New chat" })).toBeDefined();
   });
 
+  it("searches Recent, filters routines and closes after choosing a conversation", async () => {
+    const select = mock<(id: string) => void>(() => undefined);
+    render(<ChatPanel api={fakeChatApi()} chat={makeChat({ select })} onClose={none} now={NOW} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Recent/u }));
+    const nav = await screen.findByRole("navigation", { name: "Your conversations" });
+    const list = within(nav);
+    expect(list.getByText("Yesterday")).toBeTruthy();
+    fireEvent.click(list.getByRole("button", { name: "Routines" }));
+    expect(list.queryByText("How did last week compare?")).toBeNull();
+    const search = list.getByRole("searchbox", { name: "Filter chats" });
+    fireEvent.change(search, { target: { value: "returns" } });
+    expect(list.getByText("No matching conversations.")).toBeTruthy();
+    fireEvent.change(search, { target: { value: "revenue" } });
+    fireEvent.keyDown(search, { key: "ArrowDown" });
+    const row = list.getByRole("button", { name: /Recurring routine Weekly revenue brief/u });
+    expect(document.activeElement === row).toBe(true);
+    fireEvent.click(row);
+    expect(select).toHaveBeenCalledWith("c3");
+    expect(screen.queryByRole("navigation", { name: "Your conversations" })).toBeNull();
+  });
+
   it("shows when the floating panel is wide enough, hides Recent, and keeps New chat in the header", () => {
     setViewportWidth(1440);
     window.localStorage.setItem(WIDTH_KEY, "840");
