@@ -70,7 +70,9 @@
           {"name": "sku", "type": "varchar", "pii": false},
           {"name": "charge_per_unit", "type": "decimal(38, 9)", "pii": false},
           {"name": "num_units", "type": "decimal(38, 9)", "pii": false},
-          {"name": "charge_amount", "type": "decimal(38, 9)", "pii": false}
+          {"name": "charge_amount", "type": "decimal(38, 9)", "pii": false},
+          {"name": "warehouse_transaction_price_calc_id", "type": "bigint", "pii": false},
+          {"name": "charge_label", "type": "varchar", "pii": true}
         ],
         "stg_extensiv__order_items": [
           {"name": "connection", "type": "varchar", "pii": false},
@@ -117,6 +119,8 @@
           {"name": "carrier_service", "type": "varchar", "pii": false},
           {"name": "carrier_scac_code", "type": "varchar", "pii": false},
           {"name": "tracking_number", "type": "varchar", "pii": false},
+          {"name": "ship_to_name", "type": "varchar", "pii": true},
+          {"name": "ship_to_company_name", "type": "varchar", "pii": true},
           {"name": "ship_to_city", "type": "varchar", "pii": false},
           {"name": "ship_to_state", "type": "varchar", "pii": false},
           {"name": "ship_to_postal_code", "type": "varchar", "pii": false},
@@ -4504,7 +4508,9 @@
         "facility_id",
         "time_zone",
         "history_start",
-        "schedule"
+        "schedule",
+        "collect_recipient_names",
+        "collect_charge_labels"
       ],
       "sources.extensiv.<connection>.schedule": [
         "refresh",
@@ -5346,7 +5352,15 @@
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "description": "The first day of orders and receipts, in the reporting time zone. A date, YYYY-MM-DD."
           },
-          "schedule": {"type":"object","additionalProperties":false,"properties":{"refresh":{"enum":["daily","weekly"],"description":"How often the load runs, no faster than the source's lane."},"at":{"type":"string","pattern":"^([01][0-9]|2[0-3]):[0-5][0-9]$","description":"The time of day a daily or weekly run starts, in the reporting time zone, on the 24-hour clock, such as \"00:00\". Unset, the toolkit picks it."},"calendar":{"$ref":"#/$defs/calendar"}},"required":["refresh"]}
+          "schedule": {"type":"object","additionalProperties":false,"properties":{"refresh":{"enum":["daily","weekly"],"description":"How often the load runs, no faster than the source's lane."},"at":{"type":"string","pattern":"^([01][0-9]|2[0-3]):[0-5][0-9]$","description":"The time of day a daily or weekly run starts, in the reporting time zone, on the 24-hour clock, such as \"00:00\". Unset, the toolkit picks it."},"calendar":{"$ref":"#/$defs/calendar"}},"required":["refresh"]},
+          "collect_recipient_names": {
+            "type": "boolean",
+            "description": "Load sensitive ship-to names and company names on orders. Off by default. Turning off does not erase earlier rows."
+          },
+          "collect_charge_labels": {
+            "type": "boolean",
+            "description": "Load sensitive billing detail labels, which may contain tracking numbers. Off by default. Turning off does not erase earlier rows."
+          }
         },
         "required": [
           "customer_id",

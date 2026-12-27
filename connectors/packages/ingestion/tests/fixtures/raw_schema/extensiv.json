@@ -27,10 +27,22 @@
     }
   },
   "order_billing__charges": {
+    "charge_amount": {
+      "data_type": "decimal",
+      "description": "Exact detail amount in invoice currency, if known.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
     "charge_index": {
       "data_type": "bigint",
       "description": "Position of this charge within the order, from zero.",
       "nullable": false
+    },
+    "charge_label": {
+      "data_type": "text",
+      "description": "Sensitive detail label, by opt-in only.",
+      "nullable": true
     },
     "charge_per_unit": {
       "data_type": "decimal",
@@ -67,6 +79,11 @@
       "nullable": true,
       "precision": 38,
       "scale": 9
+    },
+    "warehouse_transaction_price_calc_id": {
+      "data_type": "bigint",
+      "description": "Extensiv price calculation ID for this detail.",
+      "nullable": true
     }
   },
   "orders": {
@@ -218,9 +235,19 @@
       "description": "Ship-to city.",
       "nullable": true
     },
+    "ship_to__company_name": {
+      "data_type": "text",
+      "description": "Sensitive ship-to company, by opt-in only.",
+      "nullable": true
+    },
     "ship_to__country": {
       "data_type": "text",
       "description": "Ship-to country.",
+      "nullable": true
+    },
+    "ship_to__name": {
+      "data_type": "text",
+      "description": "Sensitive ship-to recipient name, by opt-in only.",
       "nullable": true
     },
     "ship_to__state": {

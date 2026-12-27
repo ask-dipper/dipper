@@ -225,7 +225,7 @@ def test_lines_and_packages_load_as_nested_tables_and_times_are_utc(
     ) == [(2, datetime(2026, 1, 2, 5, 30, 0, 123456, tzinfo=UTC), "A-01")]
 
 
-def test_names_streets_contacts_and_notes_never_load(
+def test_sensitive_values_default_to_null_and_other_contacts_never_load(
     tmp_path: Path, throttled_adapter: ThrottledAdapter
 ) -> None:
     _ = FakeExtensiv().install(throttled_adapter)
@@ -233,7 +233,11 @@ def test_names_streets_contacts_and_notes_never_load(
     _ = load(EXTENSIV, environment(tmp_path), (START, END))
 
     found = {table: columns(tmp_path, table) for table in TABLES}
-    assert "charge_label" not in found["order_billing__charges"]
+    schema = f"raw_extensiv_{EXTENSIV_CONNECTION}"
+    names = f"select distinct ship_to__name, ship_to__company_name from {schema}.orders"
+    labels = f"select distinct charge_label from {schema}.order_billing__charges"
+    assert rows(tmp_path, names) == [(None, None)]
+    assert rows(tmp_path, labels) == [(None,)]
     personal = {
         name
         for names in found.values()
@@ -254,6 +258,8 @@ def test_names_streets_contacts_and_notes_never_load(
         )
     }
     assert personal == {
+        "ship_to__name",
+        "ship_to__company_name",
         "read_only__facility_identifier__name",
         "read_only__unit_identifier__name",
         "package_def_identifier__name",
@@ -421,7 +427,8 @@ def test_a_reread_order_replaces_its_row_and_packages_and_keeps_the_rest(
     _ = load(EXTENSIV, env, (END - timedelta(days=2), END))
 
     schema = f"raw_extensiv_{EXTENSIV_CONNECTION}"
-    assert counts(tmp_path)["order_billing__charges"] == 8
+    after = counts(tmp_path)
+    assert (after["order_billing"], after["order_billing__charges"]) == (5, 8)
     assert rows(
         tmp_path,
         f"select o.read_only__order_id, o.read_only__status, count(p._dlt_id) "

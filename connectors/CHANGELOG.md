@@ -14,6 +14,12 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Extensiv adds billing detail price calculation IDs and exact amounts. Missing
+  units now use the rate alone. Recipient names and billing detail labels are
+  separate sensitive settings, off by default. Upgrade step: wait for
+  `raw_upgrade` before staging. Staging calculates amounts for earlier rows
+  from stored details. See [Extensiv](packages/ingestion/docs/sources/extensiv.md).
+
 - A Google Sheets tab can now require a value in one column. Set
   [`required_column`](packages/ingestion/docs/sources/google-sheets.md#choose-headers-and-rows)
   to its header. If the header is missing or the column holds only blanks

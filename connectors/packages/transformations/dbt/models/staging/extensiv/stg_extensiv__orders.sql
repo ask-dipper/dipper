@@ -33,6 +33,8 @@ select
     routing_info__mode as carrier_service,
     routing_info__scac_code as carrier_scac_code,
     routing_info__tracking_number as tracking_number,
+    ship_to__name as ship_to_name,
+    ship_to__company_name as ship_to_company_name,
     ship_to__city as ship_to_city,
     ship_to__state as ship_to_state,
     ship_to__zip as ship_to_postal_code,
