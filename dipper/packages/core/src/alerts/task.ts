@@ -88,10 +88,10 @@ async function attend(
   const { id, owner, schedule } = alert;
   const now = k.now();
   const cron = readableCron(schedule);
-  // An unreadable schedule has no due time. Pause it once for this version of the alert.
+  // Use the pass minute for an unreadable schedule so a failed pause can start again.
   const due =
     cron === undefined
-      ? `pause:${alert.updatedAt}`
+      ? `pause:${now.toISOString().slice(0, 16)}`
       : lastDue(cron, timezone, { now, since: dueSince(alert) })?.toISOString();
   if (due === undefined) {
     return undefined;
