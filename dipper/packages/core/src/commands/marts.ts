@@ -5,8 +5,8 @@ import Type from "typebox";
 import { defineCommand } from "../command.ts";
 import { dbtRef } from "../dbt/reference.ts";
 import { CommandError } from "../errors.ts";
-import { readRelations, type Mart } from "../marts/dbt.ts";
-import { feedsOf, readFeeds } from "../marts/feeds.ts";
+import { readMartCatalog, type Mart } from "../marts/dbt.ts";
+import { feedsOf } from "../marts/feeds.ts";
 import { ModelDetail, ModelSummary } from "../marts/results.ts";
 import { cubesByMart, cubesOn } from "../model/reads.ts";
 import { readModel } from "../model/model.ts";
@@ -37,10 +37,9 @@ const martList = defineCommand({
   thread: true,
   ...FOR_WAREHOUSE_READERS,
   run: async ({ search }, { repoDir }) => {
-    const [marts, model, feeds] = await Promise.all([
-      readRelations(repoDir),
+    const [{ relations: marts, feeds }, model] = await Promise.all([
+      readMartCatalog(repoDir),
       readModel(repoDir),
-      readFeeds(repoDir),
     ]);
     const word = search?.trim().toLowerCase() ?? "";
     const selected = marts.filter((mart) => holds(mart, word));
@@ -72,10 +71,9 @@ const martGet = defineCommand({
   thread: true,
   ...FOR_WAREHOUSE_READERS,
   run: async ({ name }, { repoDir }) => {
-    const [marts, model, feeds] = await Promise.all([
-      readRelations(repoDir),
+    const [{ relations: marts, feeds }, model] = await Promise.all([
+      readMartCatalog(repoDir),
       readModel(repoDir),
-      readFeeds(repoDir),
     ]);
     const mart = marts.find((each) => each.name === name);
     if (mart === undefined) {

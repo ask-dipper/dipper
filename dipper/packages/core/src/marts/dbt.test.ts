@@ -1,10 +1,10 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, vi } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import * as live from "../repo/live-files.ts";
 import { failure } from "../test/command-error.ts";
-import { readMarts, readRelations } from "./dbt.ts";
-import { readFeeds } from "./feeds.ts";
+import { readMartCatalog, readMarts, readRelations } from "./dbt.ts";
 
 const ACME_DIR = resolve(import.meta.dirname, "../../../../fixtures/client");
 
@@ -55,24 +55,61 @@ describe("a dbt project somebody edits", () => {
     const before = { fct_orders: "id", regions: "code", stg_raw: "a" };
     expect(await columns()).toEqual(before);
     expect(await columns()).toEqual(before);
-    expect((await readFeeds(repoDir)).get("stg_raw")?.readBy).toEqual(["fct_orders"]);
+    expect((await readMartCatalog(repoDir)).feeds.get("stg_raw")?.readBy).toEqual(["fct_orders"]);
 
     await write("models/marts.yml", files["models/marts.yml"].replace("id", "no"));
     await write("models/sources.yml", files["models/sources.yml"].replace("name: a", "name: b"));
     await write("seeds/seeds.yml", files["seeds/seeds.yml"].replace("code", "zone"));
     await write("models/fct_orders.sql", "select 1");
     expect(await columns()).toEqual({ fct_orders: "no", regions: "zone", stg_raw: "b" });
-    expect((await readFeeds(repoDir)).get("stg_raw")?.readBy).toEqual([]);
+    expect((await readMartCatalog(repoDir)).feeds.get("stg_raw")?.readBy).toEqual([]);
 
     await write("dbt_project.yml", "seed-paths: [elsewhere]\n");
     await rm(join(repoDir, "transform/models/stg_raw.sql"));
     expect(await columns()).toEqual({ fct_orders: "no" });
   });
 
+  it("lists the project once for columns and dependencies, including pass-through models", async () => {
+    const { repoDir, write } = await project();
+    await write("dbt_project.yml", "model-paths: [models, custom]\nseed-paths: [seeds]\n");
+    await write("custom/staging/orders.sql", "select * from {{ ref('fct_orders') }}");
+    const reads = vi.spyOn(live, "liveFiles");
+    const walks = vi.spyOn(live, "namesUnder");
+    const { relations, feeds } = await readMartCatalog(repoDir);
+    expect(relations.map(({ name }) => name)).toEqual([
+      "fct_orders",
+      "orders",
+      "regions",
+      "stg_raw",
+    ]);
+    expect(relations.find(({ name }) => name === "stg_raw")?.columns[0]?.name).toBe("a");
+    expect(feeds.get("fct_orders")).toMatchObject({ models: ["stg_raw"], readBy: ["orders"] });
+    expect(feeds.get("stg_raw")?.sources).toEqual(["shop.raw"]);
+    const filesRead = reads.mock.calls.flatMap(([, paths]) => paths);
+    for (const file of ["dbt_project.yml", "models/stg_raw.sql", "custom/staging/orders.sql"]) {
+      expect(filesRead.filter((path) => path === `transform/${file}`)).toHaveLength(1);
+    }
+    expect(walks.mock.calls.filter(([, dir]) => dir === "transform/models")).toHaveLength(1);
+  });
+
+  it("does not open every SQL file just to describe relations", async () => {
+    const { repoDir } = await project();
+    const reads = vi.spyOn(live, "liveFiles");
+    await readRelations(repoDir);
+    const sql = reads.mock.calls.flatMap(([, paths]) =>
+      paths.filter((name) => name.endsWith(".sql")),
+    );
+    expect(sql).toEqual(["transform/models/stg_raw.sql"]);
+  });
+
   it("refuses a bad file on every read, until it is fixed", async () => {
     const { repoDir, write, columns } = await project();
     await write("models/marts.yml", "models: {");
-    const errors = [await failure(readMarts(repoDir)), await failure(readMarts(repoDir))];
+    const errors = [
+      await failure(readMarts(repoDir)),
+      await failure(readMarts(repoDir)),
+      await failure(readMartCatalog(repoDir)),
+    ];
     for (const { message } of errors) {
       expect(message).toStartWith("transform/models/marts.yml has problems");
     }
