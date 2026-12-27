@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { mailOf } from "./email.ts";
-import { findPerson, principalIdOf } from "./access/access.ts";
+import { identityIn } from "./access/access.ts";
 import type { AiCatalog } from "./ai/ai-catalog.ts";
 import { aiHostOf } from "./ai/host.ts";
 import { aiKeysOf } from "./ai/keys.ts";
@@ -228,12 +228,12 @@ export async function contextFor(
     readAccessFile(config.repoDir),
     readClientConfig(config.repoDir),
   ]);
-  const person = findPerson(access, email);
+  const { person, principalId } = identityIn(access, email);
   const now = () => new Date();
   const pagesUrl = pagesUrlOf(config);
   return {
     person,
-    principalId: principalIdOf(access, person),
+    principalId,
     surface,
     cube: { ...cubeForRequest(config.cube), owner: person.email },
     // Code runs and functions each start a container (concept/sandbox.md).

@@ -290,8 +290,7 @@ const currentFile = latestParsed(checkedAccess);
 const currentAccess = (text: string) => currentFile(text).access;
 
 /** An uninitialized workspace still has legacy recents. A collision must show no history. */
-export function principalIdOf(text: string, person: Person): string | null | undefined {
-  const { people } = currentFile(text).file;
+function principalIdOf({ people }: File, person: Person): string | null | undefined {
   const id = people.find((entry) => entry.email === person.email)?.id;
   if (id === undefined) {
     return undefined;
@@ -364,10 +363,26 @@ export function listPeople(accessYaml: string): string[] {
  * use Dipper.
  */
 export function findPerson(accessYaml: string, email: string): Person {
+  return personIn(currentAccess(accessYaml), email);
+}
+
+/** Look up the person and both of their stored IDs in the same version of access.yaml. */
+export function identityIn(
+  text: string,
+  email: string,
+): {
+  readonly person: Person;
+  readonly principalId: string | null | undefined;
+  readonly workspaceId: string | undefined;
+} {
+  const { access, file } = currentFile(text);
+  const person = personIn(access, email);
+  return { person, principalId: principalIdOf(file, person), workspaceId: file.workspaceId };
+}
+
+function personIn(access: Access, email: string): Person {
   const lower = email.toLowerCase();
-  const person = currentAccess(accessYaml).people.find(
-    (listed) => listed.email.toLowerCase() === lower,
-  );
+  const person = access.people.find((listed) => listed.email.toLowerCase() === lower);
   if (person === undefined) {
     throw new CommandError(
       "forbidden",

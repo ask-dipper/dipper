@@ -1,31 +1,19 @@
 // memory.list, memory.learn, memory.edit, memory.undo, memory.forget, memory.receipt,
 // and memory.block.remove (#1154): private, correctable, forgettable personal preferences.
 import Type from "typebox";
-import { checkedAccess } from "../access/access.ts";
-import { readAccessFile } from "../access/file.ts";
-import { currentViewer } from "../access/subjects.ts";
+import { workspaceActor } from "../access/subjects.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { required } from "../errors.ts";
-import { MemorySnapshot, PreferenceReceipt, type MemoryStore } from "../memory/store.ts";
+import { MemorySnapshot, PreferenceReceipt } from "../memory/store.ts";
 import { NOTHING, strict } from "../strict.ts";
 
 const Category = Type.String({ minLength: 1, maxLength: 80, pattern: "^[a-z0-9][a-z0-9._-]*$" });
 const PreferenceValue = Type.String({ minLength: 1, maxLength: 500 });
 const CHAT_WORK_TASKS = ["command:chat.call", "command:chat.allowed"] as const;
 
-async function memoryContext(context: Context): Promise<{
-  readonly store: MemoryStore;
-  readonly workspace: string;
-  readonly person: string;
-}> {
+async function memoryContext(context: Context) {
   const store = required(context.memory, "Personal memory store is not available.");
-  const { principalId } = await currentViewer(context);
-  const { workspaceId } = checkedAccess(await readAccessFile(context.repoDir)).file;
-  return {
-    store,
-    workspace: required(workspaceId, "Run subject.initialize before using personal memory."),
-    person: required(principalId, "Run subject.initialize before using personal memory."),
-  };
+  return { store, ...(await workspaceActor(context, "using personal memory")) };
 }
 
 export const memoryList = defineCommand({
