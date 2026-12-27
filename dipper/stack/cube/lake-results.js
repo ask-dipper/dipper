@@ -2,6 +2,7 @@
 // it reads changes (docs/cube-conventions.md#repeated-queries). Every query first asks the lake's
 // catalog what changed since the last one, so a kept answer is never older than the question. That
 // reads the catalog alone, never the lake's files. DuckDB has no result cache of its own.
+// It also opens DuckDB again when DuckDB can no longer read the lake.
 
 const { clearTimeout, setTimeout } = require("node:timers");
 
@@ -340,6 +341,56 @@ class LakeResults {
   }
 }
 
+// How a query fails once this DuckDB can no longer read the lake. DuckLake keeps the names of the
+// catalog's tables, and isn't told when another process, such as the nightly compaction, drops one.
+// Reading a dropped one fails, then invalidates the whole DuckDB, so every later query fails too.
+// Cube's driver also carries on without the lake when Postgres is away as DuckDB opens.
+const LOST_LAKE =
+  /^(?:INTERNAL|FATAL) Error|Failed to get data file list from DuckLake|current transaction is aborted|ducklake_inlined_\w+" does not exist|Catalog "lake" does not exist/iu;
+
+/** The error without DuckDB's stack trace, which a card would otherwise show. */
+function withoutTrace(error) {
+  const [message, trace] = error.message.split(/\s*Stack Trace:/u);
+  return trace === undefined ? error : new Error(message);
+}
+
+/**
+ * A DuckDB driver that opens DuckDB again when it can no longer read the lake, then runs the query
+ * once more. Attaching the lake again isn't enough. Nothing closes the old DuckDB here, since other
+ * queries may still be running on it: it goes once nothing refers to it.
+ */
+const reopeningOn = (Driver) =>
+  class extends Driver {
+    async #run(read) {
+      await this.getInitiatedState();
+      const opened = this.initPromise;
+      try {
+        return await read();
+      } catch (error) {
+        if (!(error instanceof Error && LOST_LAKE.test(error.message))) {
+          throw error;
+        }
+        // Queries that fail together open it once.
+        if (this.initPromise === opened) {
+          this.initPromise = null;
+        }
+      }
+      try {
+        return await read();
+      } catch (error) {
+        throw error instanceof Error ? withoutTrace(error) : error;
+      }
+    }
+
+    async query(...args) {
+      return this.#run(async () => super.query(...args));
+    }
+
+    async stream(...args) {
+      return this.#run(async () => super.stream(...args));
+    }
+  };
+
 /**
  * A DuckDB driver for a lake, which answers a repeated query from what it kept. `catalog` is where
  * the attached lake keeps DuckLake's own tables. A stream isn't kept.
@@ -348,10 +399,17 @@ const lakeDriverOn = (Driver, catalog) =>
   class extends Driver {
     #results;
     #looking;
+    #lookingAt;
 
     /** Looks at the catalog on a connection of its own, since queries on one take turns. */
     async #look(sql, values = []) {
-      this.#looking ??= this.getInitiatedState().then(({ instance }) => instance.connect());
+      const { instance } = await this.getInitiatedState();
+      // DuckDB may have opened again since the last look.
+      if (this.#lookingAt !== instance) {
+        this.#lookingAt = instance;
+        this.#looking = undefined;
+      }
+      this.#looking ??= instance.connect();
       const looking = this.#looking;
       try {
         return (await (await looking).runAndReadAll(sql, values)).getRows();
@@ -371,10 +429,11 @@ const lakeDriverOn = (Driver, catalog) =>
 
     async release() {
       this.#looking = undefined;
+      this.#lookingAt = undefined;
       this.#results?.forget();
       this.#results = undefined;
       await super.release();
     }
   };
 
-module.exports = { lakeDriverOn };
+module.exports = { lakeDriverOn, reopeningOn };

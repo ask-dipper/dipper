@@ -308,7 +308,7 @@ const { createRequire } = process.getBuiltinModule("node:module");
 const { Readable } = process.getBuiltinModule("node:stream");
 
 const { URL } = process.getBuiltinModule("node:url");
-const { lakeDriverOn } = require("./lake-results.js");
+const { lakeDriverOn, reopeningOn } = require("./lake-results.js");
 const BUCKET_ROOT_FILE = "/run/dipper-lake-root";
 const BUCKET_SETTINGS = "/run/secrets/ducklake-reader.json";
 
@@ -391,7 +391,7 @@ const CATALOG = "__ducklake_metadata_lake";
 const duckdbDriver = () => createRequire("/cube/conf/cube.js")("@cubejs-backend/duckdb-driver");
 
 function bucketDriver() {
-  class BucketDriver extends duckdbDriver() {
+  class BucketDriver extends reopeningOn(duckdbDriver()) {
     // The image contains signed extensions for this DuckDB ABI. The parent loads
     // them after calling this hook. Never fetch extensions on a client connection.
     installExtensions() {
@@ -456,7 +456,10 @@ function lakeDriver() {
   const initSql = inFile
     ? `ATTACH 'ducklake:/lake/catalog.duckdb' AS lake (${options})`
     : `ATTACH 'ducklake:postgres:' AS lake (${options}, METADATA_SCHEMA 'lake')`;
-  const Driver = lakeDriverOn(duckdbDriver(), `${CATALOG}.${inFile ? "main" : "lake"}`);
+  const Driver = lakeDriverOn(
+    reopeningOn(duckdbDriver()),
+    `${CATALOG}.${inFile ? "main" : "lake"}`,
+  );
   return new Driver({ initSql });
 }
 

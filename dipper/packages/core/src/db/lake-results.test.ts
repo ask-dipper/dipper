@@ -11,18 +11,25 @@ interface Driver {
   query(sql: string): Promise<Rows>;
   release(): Promise<void>;
 }
+interface Opened {
+  initPromise: Promise<{ id: number }> | null;
+  getInitiatedState(): Promise<{ id: number }>;
+  query(sql: string): Promise<number>;
+  stream(sql: string): Promise<number>;
+}
 interface LakeResults {
+  readonly reopeningOn: (driver: new () => Opened) => new () => Opened;
   readonly lakeDriverOn: (driver: new () => Driver, catalog: string) => new () => Driver;
 }
 
 // The file is JavaScript for Cube to load, so TypeScript knows nothing of it.
 const loaded: unknown = createRequire(import.meta.url)("../../../../stack/cube/lake-results.js");
 const isLakeResults = (value: unknown): value is LakeResults =>
-  typeof value === "object" && value !== null && "lakeDriverOn" in value;
+  typeof value === "object" && value !== null && "lakeDriverOn" in value && "reopeningOn" in value;
 if (!isLakeResults(loaded)) {
-  throw new Error("Expected lake-results.js to export lakeDriverOn.");
+  throw new Error("Expected lake-results.js to export its drivers.");
 }
-const { lakeDriverOn } = loaded;
+const { lakeDriverOn, reopeningOn } = loaded;
 
 const CATALOG = `
   ATTACH ':memory:' AS lake;
@@ -248,5 +255,74 @@ describe("lakeDriverOn", () => {
     const before = state.looks;
     await run(TOTAL);
     expect(state.looks - before).toBe(1);
+  });
+});
+
+/** A driver whose first `lost` DuckDB instances fail each query with this message. */
+function reopening(message: string, lost = 1) {
+  const state = { opened: 0, reads: 0 };
+  class Fake implements Opened {
+    initPromise: Promise<{ id: number }> | null = null;
+    async getInitiatedState() {
+      this.initPromise ??= Promise.resolve({ id: (state.opened += 1) });
+      return this.initPromise;
+    }
+    async query() {
+      const { id } = await this.getInitiatedState();
+      state.reads += 1;
+      await Promise.resolve();
+      if (id <= lost) {
+        throw new Error(message);
+      }
+      return id;
+    }
+    async stream() {
+      return this.query();
+    }
+  }
+  return { driver: new (reopeningOn(Fake))(), state };
+}
+
+const CRASH =
+  "INTERNAL Error: Attempted to access index 0 within vector of size 0\n\nStack Trace:\n\n/root/x(+0x1)";
+
+describe("reopeningOn", () => {
+  it.each([
+    CRASH,
+    "FATAL Error: Failed: database has been invalidated because of a previous fatal error.",
+    "Binder Error: Failed to get data file list from DuckLake: ERROR:  current transaction is aborted",
+    "Invalid Input Error: Attempting to fetch from an unsuccessful query result\nError: TransactionContext Error: Current transaction is aborted (please ROLLBACK)",
+    'IO Error: relation "lake.ducklake_inlined_data_86_95" does not exist',
+    'Binder Error: Catalog "lake" does not exist!',
+  ])("opens DuckDB again and answers after %s", async (message) => {
+    const { driver, state } = reopening(message);
+    expect(await driver.query("SELECT 1")).toBe(2);
+    expect(await driver.stream("SELECT 1")).toBe(2);
+    expect(state).toEqual({ opened: 2, reads: 3 });
+  });
+
+  it("opens DuckDB once for queries that fail together", async () => {
+    const { driver, state } = reopening(CRASH);
+    expect(await Promise.all([1, 2, 3].map(async () => driver.query("SELECT 1")))).toEqual([
+      2, 2, 2,
+    ]);
+    expect(state.opened).toBe(2);
+  });
+
+  it("tries once more only, and leaves the stack trace out of the error", async () => {
+    const { driver, state } = reopening(CRASH, 9);
+    const error: unknown = await driver.query("SELECT 1").catch((caught: unknown) => caught);
+    expect(error).toEqual(
+      new Error("INTERNAL Error: Attempted to access index 0 within vector of size 0"),
+    );
+    expect(state.reads).toBe(2);
+  });
+
+  it("leaves a query's own mistake alone", async () => {
+    const message = 'Binder Error: Referenced column "x" not found in FROM clause!';
+    const { driver, state } = reopening(message);
+    const error: unknown = await driver.query("SELECT x").catch((caught: unknown) => caught);
+    expect(error).toEqual(new Error(message));
+    expect(state).toEqual({ opened: 1, reads: 1 });
   });
 });
