@@ -77,7 +77,14 @@ describe("the draft commands", () => {
     const edit = { op: "setCells", sheetId, cells: { A1: { value: 10 } } };
     const opened = answer(OpenedApp, await run("app.get"));
     const revision = "workbook" in opened ? opened.workbook.revision : undefined;
-    expect(await run("app.workbook.edit", { revision, ops: [edit] })).toMatchObject({ ok: true });
+    expect(await run("app.workbook.edit", { revision, ops: [edit], report: true })).toMatchObject({
+      ok: true,
+      result: { draft: { outputs: ["total"] }, impact: { total: 1 } },
+    });
+    expect(await run("app.draft.get")).toMatchObject({
+      ok: true,
+      result: { review: { total: 1, outputs: [{ name: "total" }] }, outputs: [{ name: "total" }] },
+    });
     expect(await run("app.discard", { version: 1 })).toMatchObject({
       ok: false,
       error: { code: "conflict" },

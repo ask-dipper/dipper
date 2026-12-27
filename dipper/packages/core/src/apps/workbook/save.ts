@@ -119,18 +119,18 @@ async function examine(
   }
   const current = await calc(working);
   const changed = await calc(next);
-  const { outputs, ...impact } = assess(current, changed, links);
-  let file = outputs.length ? undefined : await proposedFile(state, ops, next);
+  const { names, impact } = assess(current, changed, links);
+  let file = names.length ? undefined : await proposedFile(state, ops, next);
   // An edit that looks independent in the draft can still feed the published formula.
   if (state.pending && file) {
     await checkTabRemoval(context, published, file, removed);
     const live = assess(await calc(published), await calc(file), links);
-    if (live.outputs.length > 0) {
-      outputs.push(...live.outputs);
+    if (live.names.length > 0) {
+      names.push(...live.names);
       file = undefined;
     }
   }
-  return { file, names: outputs.map((o) => o.name), impact: report ? impact : undefined };
+  return { file, names, impact: report ? impact() : undefined };
 }
 
 async function prepare(context: Context, state: State, ops: WorkbookOp[]) {

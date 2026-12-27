@@ -9,6 +9,7 @@ import {
   type WorkbookCell,
   type OutputInfo,
   type WorkbookReview,
+  type WorkbookImpact,
 } from "@dipper/contracts";
 import { Value } from "typebox/value";
 import { CommandError } from "../../errors.ts";
@@ -82,10 +83,17 @@ function edits(first: Workbook, last: Workbook) {
   return [...ids].flatMap((id) => changesIn(find(first, id), find(last, id)));
 }
 
-function refers(formula: string, name: string) {
-  // Names are validated identifiers. Ignore quoted data, including escaped double quotes.
-  const tokens = formula.replaceAll(/"(?:[^"]|"")*"/g, "").match(/[a-z_][a-z_0-9]*/gi);
-  return tokens?.some((token) => token.toLowerCase() === name.toLowerCase()) === true;
+/** Only a check of a named range needs the formula's identifiers. Ignore quoted data,
+ * including escaped double quotes. Names are case-insensitive. */
+function namedReferences(formula: string) {
+  let names: Set<string> | undefined;
+  return (name: string) => {
+    if (names === undefined) {
+      const tokens = formula.replaceAll(/"(?:[^"]|"")*"/g, "").match(/[a-z_][a-z_0-9]*/gi);
+      names = new Set(tokens?.map((token) => token.toLowerCase()));
+    }
+    return names.has(name.toLowerCase());
+  };
 }
 
 function changedNames(first: Workbook, last: Workbook) {
@@ -112,7 +120,7 @@ function formulas({ book, result }: Evaluated) {
         {
           location: point(sheet.id, address),
           name: `${sheet.name}!${address}`,
-          formula: cell.formula,
+          refers: namedReferences(cell.formula),
           inputs: inputs ?? [],
           uncertain: inputs === undefined || /\b(?:INDIRECT|OFFSET)\s*\(/i.test(cell.formula),
         },
@@ -159,7 +167,7 @@ function affected(cells: Formulas, initial: Reference[], names: NamedRange[]) {
   for (const item of pending) {
     if (
       (item.uncertain && (initial.length > 0 || names.length > 0)) ||
-      names.some((n) => refers(item.formula, n.name))
+      names.some((n) => item.refers(n.name))
     ) {
       touched.push(item.location);
       pending.delete(item);
@@ -243,27 +251,36 @@ export function referencesTo(
 
 export type Links = ReadonlyMap<string, readonly string[]>;
 
-export function outputsOf(snapshot: Evaluated, links: Links): OutputInfo[] {
-  return describeOutputs(snapshot.book, formulas(snapshot), links);
-}
-
-function describeOutputs(book: Workbook, cells: Formulas, links: Links): OutputInfo[] {
-  return (book.ranges ?? []).map((named) => {
-    const area = bounds(named);
-    const used = cells.filter(
-      (cell) =>
-        cell.inputs.some((source) => overlaps(source, area)) || refers(cell.formula, named.name),
-    );
-    return {
-      ...named,
-      consumers: [...used.map((cell) => cell.name), ...(links.get(named.id) ?? [])],
-    };
+/** Save needs only the guarded names. Describe consumers when showing a workbook or its review. */
+function analysis(snapshot: Evaluated, links: Links) {
+  const cells = formulas(snapshot);
+  const outputs = (snapshot.book.ranges ?? []).map((range) => {
+    const area = bounds(range);
+    let info: OutputInfo | undefined;
+    function describe() {
+      if (info === undefined) {
+        const used = cells.filter(
+          (cell) => cell.inputs.some((source) => overlaps(source, area)) || cell.refers(range.name),
+        );
+        info = {
+          ...range,
+          consumers: [...used.map((cell) => cell.name), ...(links.get(range.id) ?? [])],
+        };
+      }
+      return info;
+    }
+    return { range, area, describe };
   });
+  return { cells, outputs };
 }
 
-function checkRemoved(first: Workbook, last: Evaluated, links: Links) {
+export function outputsOf(snapshot: Evaluated, links: Links): OutputInfo[] {
+  return analysis(snapshot, links).outputs.map((output) => output.describe());
+}
+
+function checkRemoved(first: Workbook, last: Workbook, cells: Formulas, links: Links) {
   for (const old of first.ranges ?? []) {
-    const current = last.book.ranges?.find((r) => r.id === old.id);
+    const current = last.ranges?.find((r) => r.id === old.id);
     const used = links.has(old.id);
     if (used && (!current || !sameShape(old, current))) {
       throw new CommandError(
@@ -271,10 +288,7 @@ function checkRemoved(first: Workbook, last: Evaluated, links: Links) {
         `Another app uses ${old.name}. Keep its size or remove the link in that app first.`,
       );
     }
-    if (
-      current?.name !== old.name &&
-      formulas(last).some((cell) => refers(cell.formula, old.name))
-    ) {
+    if (current?.name !== old.name && cells.some((cell) => cell.refers(old.name))) {
       throw new CommandError(
         "invalid_input",
         `A formula still uses ${old.name}. Update it before removing or renaming this range.`,
@@ -292,26 +306,40 @@ function sameShape(a: NamedRange, b: NamedRange) {
   );
 }
 
-export function assess(before: Evaluated, after: Evaluated, links: Links): WorkbookReview {
-  checkRemoved(before.book, after, links);
+interface Assessment {
+  readonly names: string[];
+  readonly impact: () => WorkbookImpact;
+  readonly details: () => { review: WorkbookReview; outputs: OutputInfo[] };
+}
+
+/** Check both versions even for a quick save. Only build the report the caller needs. */
+export function assess(before: Evaluated, after: Evaluated, links: Links): Assessment {
+  const current = analysis(after, links);
+  checkRemoved(before.book, after.book, current.cells, links);
   const changed = edits(before.book, after.book);
   const names = changedNames(before.book, after.book);
-  const guarded = new Map<string, OutputInfo>();
-  for (const snapshot of [before, after]) {
-    const cells = formulas(snapshot);
-    const impact = affected(cells, changed, names);
-    for (const output of describeOutputs(snapshot.book, cells, links)) {
-      if (!output.protected && !links.has(output.id)) {
-        continue;
-      }
-      const area = bounds(output);
-      if (names.some((n) => n.id === output.id) || impact.some((r) => overlaps(r, area))) {
-        guarded.set(output.id, output);
+  const guarded = new Map<string, (typeof current.outputs)[number]>();
+  for (const { cells, outputs } of [analysis(before, links), current]) {
+    const protectedOutputs = outputs.filter(({ range }) => range.protected || links.has(range.id));
+    if (protectedOutputs.length === 0) {
+      continue;
+    }
+    const reached = affected(cells, changed, names);
+    for (const output of protectedOutputs) {
+      const { range, area } = output;
+      if (names.some((n) => n.id === range.id) || reached.some((r) => overlaps(r, area))) {
+        guarded.set(range.id, output);
       }
     }
   }
+  const touched = [...guarded.values()];
+  const impact = () => impactOf(before.book, after.book, before.result, after.result);
   return {
-    outputs: [...guarded.values()],
-    ...impactOf(before.book, after.book, before.result, after.result),
+    names: touched.map(({ range }) => range.name),
+    impact,
+    details: () => ({
+      review: { outputs: touched.map((output) => output.describe()), ...impact() },
+      outputs: current.outputs.map((output) => output.describe()),
+    }),
   };
 }
