@@ -5,10 +5,9 @@ from pathlib import Path
 from typing import cast
 
 import pytest
-from dlt.extract.source import DltSource
 from dlt.pipeline.exceptions import PipelineStepFailed
 
-from analytics_ingestion.kit.windowed import load
+from analytics_ingestion.kit.windowed import WindowRead, load
 from analytics_ingestion.veracore.orders import products
 from analytics_ingestion.veracore.source import source
 from tests.conftest import ThrottledAdapter
@@ -339,7 +338,7 @@ def test_stream_assignment_wins_before_merge(
     ]
     api.most["api/Orders"] = 1
     opened = VERACORE.read(environment(tmp_path), START, END)
-    assert isinstance(opened, DltSource)
-    found = cast(list[dict[str, object]], list(opened.with_resources("orders")))
+    assert isinstance(opened, WindowRead)
+    found = cast(list[dict[str, object]], list(opened.source.with_resources("orders")))
     assert len(found) == 2
     assert [row["current_order_status"] for row in found] == ["Complete", "Complete"]

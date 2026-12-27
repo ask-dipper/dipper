@@ -20,6 +20,10 @@ which tables, which window and when.
   ``nested`` tables, which dlt creates only once a row needs them, are
   created empty if no row has, so a reader finds them. There is no cursor,
   lookback or catch-up: reading a window twice is harmless.
+* **Live refresh.** A consumer can pass a ``RefreshWindow`` instead of a pair
+  of bounds (ADR 0118). The source can then check a shared prerequisite
+  before extraction and report an incomplete read after saving confirmed
+  tables. No partial read publishes source coverage.
 
 ``env`` selects the destination and settings files, as for every source
 (``kit.runtime``).
@@ -52,6 +56,65 @@ Metadata = dict[str, str | int | list[str]]
 
 
 @dataclass(frozen=True)
+class RefreshWindow:
+    """A caller may allow a live read to save independent tables if a
+    related list is refused, and to retry a refused period from an earlier
+    UTC instant. A plain pair of bounds never grants either permission."""
+
+    window: tuple[datetime, datetime]
+    retry_from: datetime | None = None
+
+
+@dataclass(frozen=True)
+class Hold:
+    """Tables not to touch when a source cannot confirm a related list."""
+
+    tables: frozenset[str]
+    # Tables whose dated rows were confirmed but whose current list was not.
+    unknown_lists: frozenset[str]
+    reason: str
+
+
+class Incomplete(Exception):
+    """An incomplete refresh. Only the named tables were written."""
+
+    def __init__(self, reason: str, saved: list[str], metadata: Metadata) -> None:
+        super().__init__(reason)
+        self.saved = saved
+        self.metadata = metadata
+
+
+@dataclass(frozen=True)
+class InputCounts:
+    """A dated list and, when confirmed, its companion snapshot. A wider
+    read cannot give the count for just the requested window."""
+
+    dated_rows: int
+    dated_keys: int
+    overlap_start: datetime | None = None
+    snapshot_rows: int | None = None
+    snapshot_keys: int | None = None
+    shared_keys: int | None = None
+
+    def facts(self) -> Metadata:
+        period = "window" if self.overlap_start is None else "overlap"
+        counts: Metadata = {
+            f"{period}_rows": self.dated_rows,
+            f"{period}_keys": self.dated_keys,
+        }
+        if self.overlap_start is not None:
+            counts["overlap_start"] = self.overlap_start.isoformat()
+        if self.snapshot_rows is not None:
+            assert self.snapshot_keys is not None and self.shared_keys is not None
+            counts.update(
+                snapshot_rows=self.snapshot_rows,
+                snapshot_keys=self.snapshot_keys,
+                shared_keys=self.shared_keys,
+            )
+        return counts
+
+
+@dataclass(frozen=True)
 class WindowRead:
     """A ``DltSource`` together with the furthest UTC instant the read holds
     in full (ADR 0041), or ``None`` when no whole day in the window has ended."""
@@ -60,6 +123,10 @@ class WindowRead:
     coverage_end: datetime | None
     # Final after extraction. Absence means the reader did not measure this table.
     unread_listings: Mapping[str, int] = field(default_factory=dict[str, int])
+    # Filled during extraction, without keys or customer data.
+    inputs: Mapping[str, InputCounts] = field(default_factory=dict[str, InputCounts])
+    # Before a live extract, check any prerequisite shared by the selection.
+    prepare: Callable[[frozenset[str], datetime | None], Hold | None] | None = None
 
 
 class Explained(Exception):
@@ -199,9 +266,15 @@ def day_source(
 def _coverage_metadata(opened: DltSource | WindowRead, end: datetime) -> Metadata:
     if not isinstance(opened, WindowRead):
         return {}
-    if opened.coverage_end is None:
-        return {"coverage_end": ""}
-    return {"coverage_end": min(opened.coverage_end, end).isoformat()}
+    ceiling = opened.coverage_end
+    return {
+        "coverage_end": "" if ceiling is None else min(ceiling, end).isoformat(),
+        **{
+            f"{table}_{name}": value
+            for table, counts in opened.inputs.items()
+            for name, value in counts.facts().items()
+        },
+    }
 
 
 def coverage_end(metadata: Metadata, default: datetime) -> datetime | None:
@@ -213,8 +286,8 @@ def coverage_end(metadata: Metadata, default: datetime) -> datetime | None:
     return None if not raw else min(default, datetime.fromisoformat(raw))
 
 
-def read_facts(metadata: Metadata) -> Metadata:
-    """Common per-run metadata fields copied onto Dagster materializations."""
+def read_facts(metadata: Metadata, table: str) -> Metadata:
+    """The read evidence copied onto a table's materialization."""
     facts: Metadata = {
         "window_start": metadata["window_start"],
         "window_end": metadata["window_end"],
@@ -222,6 +295,23 @@ def read_facts(metadata: Metadata) -> Metadata:
     }
     if "coverage_end" in metadata:
         facts["coverage_end"] = metadata["coverage_end"]
+    if metadata.get(f"{table}_current_list") == "unknown":
+        facts["current_list"] = "unknown"
+        # Keep the dated read for resumption, but don't let another table's
+        # later load use it to publish source coverage for an unknown list.
+        facts["coverage_end"] = ""
+    for name in (
+        "overlap_start",
+        "overlap_rows",
+        "overlap_keys",
+        "window_rows",
+        "window_keys",
+        "snapshot_rows",
+        "snapshot_keys",
+        "shared_keys",
+    ):
+        if (value := metadata.get(f"{table}_{name}")) is not None:
+            facts[name] = value
     return facts
 
 
@@ -262,11 +352,12 @@ def _utc_window(
 def load(
     source: WindowedSource,
     env: Mapping[str, str],
-    window: tuple[datetime, datetime],
+    window: tuple[datetime, datetime] | RefreshWindow,
     tables: Collection[str] | None = None,
 ) -> Metadata:
     """Load ``tables`` (all by default) for ``window``, ``[start, end)``;
-    the load's metadata: the window, rows per table and dlt load ids."""
+    the load's metadata: the window, rows per table and dlt load ids.
+    A live refresh can raise Incomplete after saving independent tables."""
     try:
         return _load(source, env, window, tables)
     except PipelineStepFailed as error:
@@ -277,14 +368,29 @@ def load(
         raise source.explain(env, error) from None
 
 
+def _prepare(
+    opened: DltSource | WindowRead,
+    window: tuple[datetime, datetime] | RefreshWindow,
+    chosen: list[str],
+) -> Hold | None:
+    if (
+        not isinstance(window, RefreshWindow)
+        or not isinstance(opened, WindowRead)
+        or opened.prepare is None
+    ):
+        return None
+    return opened.prepare(frozenset(chosen), window.retry_from)
+
+
 def _load(
     source: WindowedSource,
     env: Mapping[str, str],
-    window: tuple[datetime, datetime],
+    window: tuple[datetime, datetime] | RefreshWindow,
     tables: Collection[str] | None,
 ) -> Metadata:
     with attempt(source.name) as timing:
-        start, end = _utc_window(source.name, window)
+        bounds = window.window if isinstance(window, RefreshWindow) else window
+        start, end = _utc_window(source.name, bounds)
         names = [table.name for table in source.tables] if tables is None else tables
         chosen = [source.table(name).name for name in names]
         opened = pipeline(source.name, env)
@@ -293,6 +399,11 @@ def _load(
         timing.recovered()
         began = datetime.now(UTC)
         window_read = source.read(env, start, end)
+        hold = _prepare(window_read, window, chosen)
+        if hold is not None:
+            chosen = [name for name in chosen if name not in hold.tables]
+            if not chosen:
+                raise Incomplete(hold.reason, [], {})
         dlt_source = (
             window_read.source if isinstance(window_read, WindowRead) else window_read
         )
@@ -321,7 +432,7 @@ def _load(
             for table, rows in row_counts(writes.pipeline).items()
             if table in chosen
         }
-        return {
+        metadata: Metadata = {
             "window_start": start.isoformat(),
             "window_end": end.isoformat(),
             **_coverage_metadata(window_read, end),
@@ -329,3 +440,8 @@ def _load(
             **{f"{table}_rows": counts.get(table, 0) for table in sorted(chosen)},
             "load_ids": list(info.loads_ids),
         }
+        if hold is not None:
+            for table in hold.unknown_lists.intersection(chosen):
+                metadata[f"{table}_current_list"] = "unknown"
+            raise Incomplete(hold.reason, chosen, metadata)
+        return metadata

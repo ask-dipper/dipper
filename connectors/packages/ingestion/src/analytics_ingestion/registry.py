@@ -58,9 +58,9 @@ class SourceDeclaration:
     days_per_run: int = 7
     max_runtime: timedelta | None = None
     incremental: bool = False
-    # Which scheduled run reads each table the refresh does not, or not
-    # only: the daily or the weekly audit (ADR 0089).
-    reads: tuple[Reads, ...] = ()
+    # Table rules (ADR 0089), fixed or chosen from this connection's
+    # parsed settings. They never inspect the scheduler or the warehouse.
+    reads: tuple[Reads, ...] | Callable[[object], tuple[Reads, ...]] = ()
     api_budget: str | None = None
     lists_tables: bool = False
     job_per_table: bool = False

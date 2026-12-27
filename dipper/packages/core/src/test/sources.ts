@@ -534,6 +534,47 @@ export async function extensivContract(current: boolean): Promise<string> {
   ).file;
 }
 
+/** A connection can opt in to refreshing its stock reports with its orders. */
+export async function contractWithStock(): Promise<string> {
+  const { client_yaml: yaml, startable_jobs: jobs, secrets_folder: secrets } = CONTRACT;
+  const block = "sources.veracore.<connection>";
+  const properties = {
+    history_start: { type: "string" },
+    refresh_stock_reports: { type: "boolean", description: "Refresh stock and backorders." },
+    schedule: SCHEDULE,
+  };
+  const { file } = await contractFile({
+    ...CONTRACT,
+    client_yaml: {
+      connectors: { ...yaml.connectors, veracore: "veracore" },
+      settings: {
+        ...yaml.settings,
+        sources: [...yaml.settings.sources, "veracore"],
+        [block]: Object.keys(properties),
+        [`${block}.schedule`]: ["refresh"],
+      },
+      blocks: {
+        ...BLOCKS,
+        [block]: {
+          type: "object",
+          additionalProperties: false,
+          required: ["history_start"],
+          properties,
+        },
+      },
+    },
+    startable_jobs: {
+      ...jobs,
+      by_source: { ...jobs.by_source, veracore: { "veracore_<connection>_load": {} } },
+    },
+    secrets_folder: {
+      ...secrets,
+      files: { ...secrets.files, veracore: "veracore_<connection>.json" },
+    },
+  });
+  return file;
+}
+
 /** The contract with the first day of Shopify orders as a date, as Dipper Connectors takes it now. */
 export async function contractWithDays(): Promise<string> {
   const orders = BLOCKS["sources.shopify_orders"];

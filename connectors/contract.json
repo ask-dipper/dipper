@@ -5135,7 +5135,8 @@
       ],
       "sources.veracore.<connection>": [
         "history_start",
-        "schedule"
+        "schedule",
+        "refresh_stock_reports"
       ],
       "sources.veracore.<connection>.schedule": [
         "refresh",
@@ -6185,7 +6186,11 @@
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "description": "The first day of orders, warehouse orders, packages, cancellations and receipts, in the reporting time zone. A date, YYYY-MM-DD."
           },
-          "schedule": {"type":"object","additionalProperties":false,"properties":{"refresh":{"enum":["every_5_minutes","every_15_minutes","every_30_minutes","hourly","daily","weekly"],"description":"How often the load runs, no faster than the source's lane."},"at":{"type":"string","pattern":"^([01][0-9]|2[0-3]):[0-5][0-9]$","description":"The time of day a daily or weekly run starts, in the reporting time zone, on the 24-hour clock, such as \"00:00\". Unset, the toolkit picks it."},"calendar":{"$ref":"#/$defs/calendar"},"audits":{"type":"object","additionalProperties":false,"properties":{"daily":{"type":"object","additionalProperties":false,"properties":{"at":{"type":"string","pattern":"^([01][0-9]|2[0-3]):[0-5][0-9]$","description":"The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."},"calendar":{"allOf":[{"$ref":"#/$defs/calendar"},{"properties":{"rules":{"contains":{"properties":{"enabled":{"const":true}}}}}}]}}}}}},"required":["refresh"],"allOf":[{"if":{"properties":{"refresh":{"enum":["every_5_minutes","every_15_minutes","every_30_minutes","hourly"]}}},"then":{"not":{"required":["at"]}}},{"if":{"properties":{"refresh":{"enum":["daily","weekly"]}}},"then":{"properties":{"audits":{"not":{"required":["daily"]}}}}}]}
+          "schedule": {"type":"object","additionalProperties":false,"properties":{"refresh":{"enum":["every_5_minutes","every_15_minutes","every_30_minutes","hourly","daily","weekly"],"description":"How often the load runs, no faster than the source's lane."},"at":{"type":"string","pattern":"^([01][0-9]|2[0-3]):[0-5][0-9]$","description":"The time of day a daily or weekly run starts, in the reporting time zone, on the 24-hour clock, such as \"00:00\". Unset, the toolkit picks it."},"calendar":{"$ref":"#/$defs/calendar"},"audits":{"type":"object","additionalProperties":false,"properties":{"daily":{"type":"object","additionalProperties":false,"properties":{"at":{"type":"string","pattern":"^([01][0-9]|2[0-3]):[0-5][0-9]$","description":"The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."},"calendar":{"allOf":[{"$ref":"#/$defs/calendar"},{"properties":{"rules":{"contains":{"properties":{"enabled":{"const":true}}}}}}]}}}}}},"required":["refresh"],"allOf":[{"if":{"properties":{"refresh":{"enum":["every_5_minutes","every_15_minutes","every_30_minutes","hourly"]}}},"then":{"not":{"required":["at"]}}},{"if":{"properties":{"refresh":{"enum":["daily","weekly"]}}},"then":{"properties":{"audits":{"not":{"required":["daily"]}}}}}]},
+          "refresh_stock_reports": {
+            "type": "boolean",
+            "description": "Also run the warehouse balances and open backorders reports on each refresh faster than daily. Off by default. Confirm that the warehouse permits frequent reports before turning this on."
+          }
         },
         "required": [
           "history_start"
