@@ -52,6 +52,7 @@ export const LOGOS = [
   "okendo",
   "paypal_pos",
   "postscript",
+  "retailnext",
   "rivo",
   "roster",
   "shopify",

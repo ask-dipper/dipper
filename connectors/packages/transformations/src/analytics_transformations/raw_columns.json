@@ -1518,6 +1518,24 @@
    "updated_at": "timestamp with time zone"
   }
  },
+ "retailnext": {
+  "traffic": {
+   "_dlt_id": "text",
+   "_dlt_load_id": "text",
+   "business_date": "date",
+   "first_traffic_date": "date",
+   "interval_end": "timestamp with time zone",
+   "interval_start": "timestamp with time zone",
+   "store_id": "text",
+   "store_name": "text",
+   "store_uuid": "text",
+   "time_zone": "text",
+   "traffic_in": "bigint",
+   "traffic_in_validity": "text",
+   "traffic_out": "bigint",
+   "traffic_out_validity": "text"
+  }
+ },
  "rivo": {
   "customers": {
    "_dlt_id": "text",

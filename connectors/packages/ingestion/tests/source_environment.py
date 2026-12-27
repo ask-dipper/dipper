@@ -73,6 +73,14 @@ SETTINGS: dict[str, dict[str, object]] = {
     "fairing": {"api_key": FAIRING_KEY},
     "paypal_pos": {"client_id": "fixture-client", "api_key": PAYPAL_POS_KEY},
     "postscript": {"api_key": POSTSCRIPT_KEY},
+    "retailnext": {
+        "subscription": "example",
+        "access_key": "a",
+        "secret_key": "b",
+        "time_zone": "Asia/Tokyo",
+        "open_time": "08:00",
+        "close_time": "18:30",
+    },
     "rivo": {"api_key": RIVO_KEY},
     "ga4": {"property_id": PROPERTY, "service_account": {"type": "x"}},
     "google_ads": {

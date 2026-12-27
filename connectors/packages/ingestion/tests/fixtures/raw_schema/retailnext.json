@@ -1,0 +1,64 @@
+{
+  "traffic": {
+    "business_date": {
+      "data_type": "date",
+      "description": "Calendar date at the store.",
+      "nullable": true
+    },
+    "first_traffic_date": {
+      "data_type": "date",
+      "description": "First traffic date at the store, when available.",
+      "nullable": true
+    },
+    "interval_end": {
+      "data_type": "timestamp",
+      "description": "Exclusive end of the half hour in UTC.",
+      "nullable": true
+    },
+    "interval_start": {
+      "data_type": "timestamp",
+      "description": "Start of the half hour in UTC.",
+      "nullable": false
+    },
+    "store_id": {
+      "data_type": "text",
+      "description": "Store identifier as configured in RetailNext, when set.",
+      "nullable": true
+    },
+    "store_name": {
+      "data_type": "text",
+      "description": "Store name at read time.",
+      "nullable": true
+    },
+    "store_uuid": {
+      "data_type": "text",
+      "description": "RetailNext location UUID for the store.",
+      "nullable": false
+    },
+    "time_zone": {
+      "data_type": "text",
+      "description": "Store and business IANA time zone.",
+      "nullable": true
+    },
+    "traffic_in": {
+      "data_type": "bigint",
+      "description": "Inbound traffic count, null when unavailable.",
+      "nullable": true
+    },
+    "traffic_in_validity": {
+      "data_type": "text",
+      "description": "Inbound data quality: complete, incomplete or imputed.",
+      "nullable": true
+    },
+    "traffic_out": {
+      "data_type": "bigint",
+      "description": "Outbound traffic count, null when unavailable.",
+      "nullable": true
+    },
+    "traffic_out_validity": {
+      "data_type": "text",
+      "description": "Outbound data quality: complete, incomplete or imputed.",
+      "nullable": true
+    }
+  }
+}

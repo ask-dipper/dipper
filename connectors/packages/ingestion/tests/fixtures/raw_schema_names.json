@@ -59,6 +59,9 @@
   "postscript": [
     "raw_postscript"
   ],
+  "retailnext": [
+    "raw_retailnext"
+  ],
   "rivo": [
     "raw_rivo"
   ],

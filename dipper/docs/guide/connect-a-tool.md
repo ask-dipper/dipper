@@ -41,6 +41,19 @@ access keys too, whatever their role.
    once and check the result. Then [switch on a schedule](schedules.md) so it
    stays current.
 
+## Connect RetailNext
+
+Ask Dipper to add RetailNext. If it isn't in `source.list`, ask your host to
+upgrade Dipper Connectors first. In the key form, enter the subscription
+label, check the address ending in `.api.retailnext.net` and enter both
+halves of the system access token. Use one IANA time zone matching all
+active stores and one daily opening and closing time, on the half hour.
+Choose hours outside repeated clock times when daylight saving ends.
+
+Choose the first history day in your reporting time zone. The traffic
+table gives you UTC times and the store's local date. Check inbound and
+outbound validity separately: an incomplete reading isn't a zero.
+
 ## Connect your own warehouse
 
 BigQuery and Snowflake work a little differently, because you choose which

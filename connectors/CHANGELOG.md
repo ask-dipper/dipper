@@ -14,6 +14,10 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- [RetailNext](packages/ingestion/docs/sources/retailnext.md) loads half-hour
+  inbound and outbound traffic with validity for active stores sharing a time
+  zone and hours. Upgrade step: none.
+
 ## 11.0.0
 
 - Squarespace products now load the address of each of their images, so a table

@@ -1,0 +1,8 @@
+sources:
+- name: retailnext
+  description: 'RetailNext traffic at active stores.'
+  database: '{{ ''raw_retailnext'' if target.name == ''local'' and env_var(''DBT_RAW_ROOT'', '''') else target.database }}'
+  schema: raw_retailnext
+  tables:
+  - name: traffic
+    description: 'Inbound and outbound traffic by store and half hour.'
