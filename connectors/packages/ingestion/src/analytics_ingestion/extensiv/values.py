@@ -8,7 +8,7 @@ type, with times in UTC, and fails on a value that would not load unchanged.
 
 import json
 from datetime import UTC, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, localcontext
 from functools import cache
 from typing import cast
 from zoneinfo import ZoneInfo
@@ -115,6 +115,21 @@ def id_or_none(value: object) -> int | None:
         return _whole(Decimal(cast(str | int | Decimal, value)))
     except (InvalidOperation, TypeError, ValueError):
         return None
+
+
+def price_detail(line: Row) -> None:
+    """Replace the single-line fallback only when there is a typed rate."""
+    rate = line["charge_per_unit"]
+    units = line["num_units"]
+    if isinstance(rate, Decimal):
+        with localcontext() as context:
+            # Both operands already fit the raw decimal; never round their product.
+            context.prec = 2 * DECIMAL_PRECISION
+            amount = rate * units if isinstance(units, Decimal) else rate
+        try:
+            line["charge_amount"] = _amount(amount)
+        except ValueError as error:
+            raise ValueError(f"Extensiv charge_amount {error}") from None
 
 
 def _amount(number: Decimal) -> Decimal:

@@ -56,7 +56,7 @@ from dlt.sources.rest_api import rest_api_source
 from dlt.sources.rest_api.typing import EndpointResource, RESTAPIConfig
 from requests import PreparedRequest, Request, Response
 
-from analytics_ingestion.extensiv.details import with_allocations, with_charges
+from analytics_ingestion.extensiv.details import order_row, with_charges
 from analytics_ingestion.extensiv.settings import SETTINGS
 from analytics_ingestion.extensiv.stock import StockReader, require_sole_customer
 from analytics_ingestion.extensiv.tables import (
@@ -69,7 +69,12 @@ from analytics_ingestion.extensiv.tables import (
     SPECS,
     STOCK,
 )
-from analytics_ingestion.extensiv.values import exact_numbers, id_or_none, typed
+from analytics_ingestion.extensiv.values import (
+    exact_numbers,
+    id_or_none,
+    price_detail,
+    typed,
+)
 from analytics_ingestion.kit import windowed
 from analytics_ingestion.kit.http import retrying_session
 from analytics_ingestion.kit.parse import json_object
@@ -317,6 +322,16 @@ def _unqualified_as_empty(item: object) -> object:
     return {**record, "qualifier": ""}
 
 
+def _project(spec: TableSpec, connection: ExtensivConnection, item: object) -> Row:
+    if spec is ORDERS:
+        return order_row(item, connection.collect_recipient_names)
+    if spec is BILLING:
+        item = with_charges(item, connection.collect_charge_labels)
+    elif spec is STOCK:
+        item = _unqualified_as_empty(item)
+    return spec.row(item)
+
+
 def _shape(
     spec: TableSpec, connection: ExtensivConnection, zone: ZoneInfo
 ) -> Callable[[object], Row]:
@@ -330,13 +345,7 @@ def _shape(
     seen: set[tuple[object, ...]] = set()
 
     def shape(item: object) -> Row:
-        if spec is STOCK:
-            item = _unqualified_as_empty(item)
-        elif spec is ORDERS:
-            item = with_allocations(item)
-        elif spec is BILLING:
-            item = with_charges(item)
-        row = typed(spec.row(item), spec.fields, zone, spec.name)
+        row = typed(_project(spec, connection, item), spec.fields, zone, spec.name)
         if spec is STOCK:
             _once(seen, row, spec.key, spec.name)
             if row["facility_id"] != facility:
@@ -350,6 +359,8 @@ def _shape(
             ids: set[tuple[object, ...]] = set()
             for line in cast(list[Row], row[child]):
                 _ = typed(line, fields, zone, f"{spec.name} {child}")
+                if spec is BILLING:
+                    price_detail(line)
                 key = spec.nested_required.get(child, ())
                 _once(ids, line, key, f"{spec.name} {child}")
         return row

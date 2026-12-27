@@ -1,6 +1,6 @@
 sources:
 - name: extensiv
-  description: 'Raw Extensiv (3PL Warehouse Manager) data for one customer at one facility: orders and receipts merged on their IDs by last-modified time, with their lines and packages, and a snapshot of current stock. Only declared columns load: names, companies, street lines, contact details and free-text notes are dropped by the loader. Times are converted from the facility''s time zone to UTC.'
+  description: 'Raw Extensiv (3PL Warehouse Manager) data for one customer at one facility: orders and receipts merged on their IDs by last-modified time, with their lines and packages, and a snapshot of current stock. Only declared columns load: recipient names and charge labels require separate opt-ins. Street lines, phone numbers, emails and notes are dropped. Times are converted from the facility''s time zone to UTC.'
   # ADR 0067 / ADR 0069: each Extensiv account is a connection,
   # extensiv.<name>, that loads raw_extensiv_<name>; staging models read
   # every enabled one through union_connections().
@@ -38,6 +38,8 @@ sources:
     - name: routing_info__tracking_number
     - name: ship_cancel_date
     - name: ship_to__city
+    - name: ship_to__company_name
+    - name: ship_to__name
     - name: ship_to__country
     - name: ship_to__state
     - name: ship_to__zip
@@ -144,6 +146,9 @@ sources:
   - name: order_billing__charges
     description: Charge detail lines or a single subtotal when no details exist.
     columns:
+    - name: charge_amount
+    - name: charge_label
+    - name: warehouse_transaction_price_calc_id
     - name: charge_index
     - name: detail_index
     - name: charge_type

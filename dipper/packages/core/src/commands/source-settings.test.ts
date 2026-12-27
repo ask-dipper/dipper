@@ -13,6 +13,7 @@ import {
   contractWithBill,
   contractWithQueryLimit,
   contractWithSheets,
+  extensivContract,
   setUp,
 } from "../test/sources.ts";
 import { contextIn, logOf } from "../test/client-repo.ts";
@@ -385,6 +386,33 @@ test("A tab stays the tab it was added as.", async () => {
     await runCommand("source.table.set", { ...at, settings: { tab_id: 7 } }, context),
   ).toMatchObject(refusal("tab_id is chosen when a table is added", "conflict"));
   expect(await clientYaml()).toBe(yaml);
+});
+
+test("Extensiv sensitive fields change for the next read only when the contract offers them", async () => {
+  const yaml = 'sources:\n  extensiv:\n    east:\n      customer_id: "12"\n';
+  const { context, clientYaml, loads } = await setup({ yaml });
+  if (!context.sources) {
+    throw new Error("No source fixture");
+  }
+  loads.list.mockResolvedValue([loadOf("extensiv_east_load", "raw_extensiv_east")]);
+  const place = { source: "extensiv", connection: "east" };
+  const change = async (settings: object) =>
+    runCommand("source.set", { ...place, settings }, context);
+  await copyFile(await extensivContract(false), context.sources.contract);
+  expect(await change({ collect_recipient_names: true })).toMatchObject(
+    refusal("takes no setting"),
+  );
+  expect(await clientYaml()).toBe(yaml);
+  await copyFile(await extensivContract(true), context.sources.contract);
+  expect(await change({ collect_charge_labels: "false" })).toMatchObject(
+    refusal("collect_charge_labels"),
+  );
+  expect(await change({ collect_recipient_names: true })).toMatchObject({ ok: true });
+  expect(
+    await change({ collect_charge_labels: true, collect_recipient_names: false }),
+  ).toMatchObject({ ok: true });
+  expect(await clientYaml()).toContain("collect_recipient_names: false");
+  expect(await clientYaml()).toContain("collect_charge_labels: true");
 });
 
 test("Only a developer changes a source's settings.", async () => {

@@ -113,6 +113,18 @@ choose to reload already loaded days, check the preview and start the load.
 Extend history first if that day is before your current start. Run a regular
 load afterwards. If the bill changed again, use its new update day.
 
+## Choose sensitive fields for Extensiv
+
+By default, Dipper skips recipient names and billing labels. A developer can
+ask to collect the recipient and company names on orders, the labels on
+individual billing charges, or both. Name the connection and ask only for
+the fields approved for it. Labels may contain tracking numbers or other
+personal details. Don’t paste examples into chat.
+
+Turning either option off stops collection on future reads. It doesn’t erase
+old rows. Reloading a period clears those fields on orders returned again,
+but not on orders that have disappeared from Extensiv.
+
 ## Connect your own warehouse
 
 BigQuery and Snowflake work a little differently, because you choose which

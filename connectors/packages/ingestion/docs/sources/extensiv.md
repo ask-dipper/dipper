@@ -23,9 +23,9 @@ Four tables and their nested tables in the connection's dataset,
 | `stock` | `GET inventory/stocksummaries` | Snapshot: each item's quantities in the facility | `item_identifier__id`, `qualifier` |
 
 Only the columns declared in `extensiv.tables` load. Every other field is
-dropped before dlt sees it, including every name, company, street line,
-phone, email and free-text note or description; an order keeps only its
-ship-to city, state, postal code and country. Each value is parsed as its
+dropped before dlt sees it, including street lines, phone numbers, emails
+and notes. By default orders keep only ship-to city, state, postal code
+and country. See the two independent sensitive-field settings below. Each value is parsed as its
 column's type before it loads: identities and statuses are whole numbers,
 quantities, weights and invoice amounts exact decimals (JSON numbers are
 read as decimals, never floats), and times UTC timestamps. An ID sent as
@@ -43,10 +43,21 @@ An empty list gives zero; uncertain quantities stay null.
 A second paged read with the same filters requests billing details. Each
 order replaces all its charges, even if none remain. Staging keys details by
 connection, order and zero-based charge and detail positions. Sum charge
-amounts, not repeated subtotals. A missing rate or unit count uses the subtotal
-only for a single line, including charges with no details. Other incomplete
-amounts stay null. Free-text billing labels, unit descriptions, ship-to
-names and companies are not loaded.
+amounts, not repeated subtotals. Each detail keeps Extensiv's optional
+`warehouseTransactionPriceCalcId` as `warehouse_transaction_price_calc_id`,
+not as a key. The exact decimal `charge_amount` is `chargePerUnit` times
+`numUnits`, or the rate alone when units are missing. Zero is a value.
+Without a rate, only a sole detail or the single row for a charge with no
+details can use a known subtotal. Otherwise the amount stays null. A product
+that cannot fit exactly fails the read. Join orders by connection and order
+ID for other order fields.
+
+On upgrade, let `raw_upgrade` add the nullable columns before rebuilding
+staging. It does not populate history. For older rows with no stored amount,
+staging applies the same pricing rules to the existing raw detail fields,
+even if the order is no longer returned. Products with fractional billionths
+stay null rather than being rounded. Reload earlier windows if you need the
+new raw fields populated for orders still returned.
 
 The raw `orders__packages` table keeps `tracking_number`, `carrier` and `ship_date` (UTC) separately for each parcel. Missing values stay null, even when the order has a tracking number.
 
@@ -183,6 +194,18 @@ sources:
 - `history_start`: the first day of orders and receipts, `YYYY-MM-DD`, in the
   reporting time zone.
 - `schedule.refresh`: optional; `daily` or `weekly`.
+- `collect_recipient_names` (boolean, default false): collect only
+  `shipTo.name` and `shipTo.companyName` on orders.
+- `collect_charge_labels` (boolean, default false): collect only
+  `detail.chargeLabel` on billing details. This is free text, not a verified
+  tracking number. Charge-level labels and unit descriptions never load.
+
+Both options collect restricted personal data. Enable each only with approval
+for that connection. The columns always exist; disabled or absent values are
+null. Staging marks all three as personal data. Keep them out of grants,
+reports and chat. Turning off affects new reads, not stored rows. Reload
+affected windows to clear values on orders returned again. Deleted orders,
+other copies and backups may retain values; turning off is not erasure.
 
 `extensiv_<connection>.json` in `ANALYTICS_SOURCE_SECRETS_ROOT` holds
 `client_id`, `client_secret` and `user_login_id` (see

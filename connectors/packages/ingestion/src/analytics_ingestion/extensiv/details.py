@@ -2,7 +2,7 @@
 
 from typing import cast
 
-from analytics_ingestion.extensiv.tables import ORDER_ITEM_REL
+from analytics_ingestion.extensiv.tables import ORDER_ITEM_REL, ORDERS
 from analytics_ingestion.extensiv.values import id_or_none
 from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.rest import Row
@@ -60,7 +60,16 @@ def with_allocations(item: object) -> object:
     }
 
 
-def with_charges(item: object) -> Row:
+def order_row(item: object, collect_names: bool) -> Row:
+    row = ORDERS.row(with_allocations(item))
+    order = json_object(item) or {}
+    recipient = json_object(order.get("shipTo")) if collect_names else None
+    row["ship_to__name"] = (recipient or {}).get("name")
+    row["ship_to__company_name"] = (recipient or {}).get("companyName")
+    return row
+
+
+def with_charges(item: object, collect_labels: bool) -> Row:
     order = json_object(item) or {}
     billing = json_object(order.get("billing"))
     if billing is None and order.get("billing") is not None:
@@ -71,7 +80,19 @@ def with_charges(item: object) -> Row:
         for position, detail in enumerate(details or [{}]):
             charges.append(
                 {
-                    **detail,
+                    "warehouseTransactionPriceCalcId": detail.get(
+                        "warehouseTransactionPriceCalcId"
+                    ),
+                    "chargeLabel": detail.get("chargeLabel")
+                    if collect_labels
+                    else None,
+                    "chargePerUnit": detail.get("chargePerUnit"),
+                    "numUnits": detail.get("numUnits"),
+                    "sku": detail.get("sku"),
+                    # Only a sole detail may use the parent amount as a fallback.
+                    "chargeAmount": charge.get("subtotal")
+                    if len(details) <= 1
+                    else None,
                     "chargeIndex": index,
                     "detailIndex": position,
                     "chargeType": charge.get("chargeType"),
