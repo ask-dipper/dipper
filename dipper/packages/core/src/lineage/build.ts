@@ -9,12 +9,11 @@ import type { DraftBodies } from "../drafts/stores.ts";
 import { CommandError, ifRefused } from "../errors.ts";
 import { DBT_BUILD_JOB } from "../toolkit/connector-jobs.ts";
 import { readClientYaml } from "../loads/current.ts";
-import type { Mart } from "../marts/dbt.ts";
-import { feedsOf, readFeeds, type Feeds } from "../marts/feeds.ts";
+import { readMartCatalog, type Mart } from "../marts/dbt.ts";
+import { feedsOf, type Feeds } from "../marts/feeds.ts";
 import type { Located } from "../model/model.ts";
 import { memberDrafts } from "../model/open-drafts.ts";
 import { readModelWithReach, type ModelReach } from "../model/view-reach.ts";
-import { optionalMarts } from "../model/warehouse.ts";
 import { clientBlocks } from "../toolkit/client-yaml.ts";
 import { readStaging, type Staging } from "../toolkit/library.ts";
 import { buildConsumers } from "./consumers.ts";
@@ -445,8 +444,7 @@ function sortNodes(nodes: Iterable<LineageNode>): LineageNode[] {
 /** Builds the caller-scoped end-to-end workspace lineage graph. */
 export async function buildLineage(context: Context): Promise<LineageGraph> {
   const [
-    relations,
-    feeds,
+    { relations, feeds },
     connectors,
     clientYaml,
     meta,
@@ -455,8 +453,9 @@ export async function buildLineage(context: Context): Promise<LineageGraph> {
     dagster,
     drafts,
   ] = await Promise.all([
-    optionalMarts(context.repoDir),
-    readFeeds(context.repoDir).catch(ifRefused(new Map<string, Feeds>(), "not_found")),
+    readMartCatalog(context.repoDir).catch(
+      ifRefused({ relations: [], feeds: new Map<string, Feeds>() }, "not_found"),
+    ),
     readConnectorStaging(context),
     readClientYaml(context),
     visibleMeta(context),
