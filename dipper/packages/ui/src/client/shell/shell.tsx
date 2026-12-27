@@ -11,12 +11,8 @@ import { useChatDock, WithChat, type Dock } from "../chat/dock.tsx";
 import { pinIds, usePins, type PinsApi } from "../data/pins.ts";
 import { NotFoundPage } from "../states/not-found.tsx";
 import { useDark, useMode } from "../theme/mode.ts";
-import { canBrowseData, readsWarehouse } from "../data/person.ts";
-import { ChatChordProvider, useGoHint } from "../navigation/go-hint.tsx";
-import type { Reach } from "../navigation/go-keys.ts";
 import { useGlobalKeys } from "../navigation/keys.ts";
 import { useAskOff } from "./ask-off.tsx";
-import { useGo } from "./go-to.ts";
 import { PAGE_ICONS } from "../navigation/pages.ts";
 import { useReturnFocus } from "./return-focus.ts";
 import {
@@ -124,15 +120,6 @@ function usePersonDock({ session, api, chat }: Omit<ShellProps, "routes">) {
   return { pins, dock };
 }
 
-/** What G then a key can reach: Data and its layers, Settings' admin sections, and the chat. */
-function useReach(session: Session, dock: Dock): Reach {
-  const data = canBrowseData(session);
-  const layers = readsWarehouse(session);
-  const { admin } = session;
-  const chat = dock.toggle !== undefined;
-  return useMemo(() => ({ data, chat, layers, admin }), [data, chat, layers, admin]);
-}
-
 /** Search and the list of shortcuts, which open over the page and give the focus back on closing. */
 function useOverlays() {
   const [open, setOpen] = useState<"search" | "shortcuts">();
@@ -173,9 +160,6 @@ export function Shell({ session, api, routes, chat }: ShellProps): ReactNode {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const { open, toggleSearch, toggleShortcuts, showShortcuts, close, giveBack } = useOverlays();
   const { pins, dock } = usePersonDock({ session, api, chat });
-  const reach = useReach(session, dock);
-  const onGo = useGo({ ...reach, dock }, { pathname, recent: pins.recent });
-  const [goHint, onWaiting, chatChord] = useGoHint(reach);
   const { state: chatOff, toggle: sayWhy } = useAskOff(dock.off, open !== undefined);
   useGlobalKeys({
     onSearch: toggleSearch,
@@ -183,8 +167,6 @@ export function Shell({ session, api, routes, chat }: ShellProps): ReactNode {
     // Without a chat, its keys say why, rather than fall through to the browser's own.
     onChat: dock.toggle ?? sayWhy,
     onNewChat: dock.startNew ?? sayWhy,
-    onGo,
-    onWaiting,
   });
   const actions = useActions(showShortcuts);
   return (
@@ -202,13 +184,11 @@ export function Shell({ session, api, routes, chat }: ShellProps): ReactNode {
           chatOff={chatOff}
         />
       </div>
-      <ChatChordProvider value={chatChord}>
-        <WithChat dock={dock} path={match?.route.path}>
-          <TopBarSlotProvider value={slot}>
-            <CurrentPage match={match} />
-          </TopBarSlotProvider>
-        </WithChat>
-      </ChatChordProvider>
+      <WithChat dock={dock} path={match?.route.path}>
+        <TopBarSlotProvider value={slot}>
+          <CurrentPage match={match} />
+        </TopBarSlotProvider>
+      </WithChat>
       <SearchPalette
         open={open === "search"}
         onOpenChange={close}
@@ -219,13 +199,7 @@ export function Shell({ session, api, routes, chat }: ShellProps): ReactNode {
         onAsk={dock.ask}
         top={searchTop(session)}
       />
-      <ShortcutsDialog
-        reach={reach}
-        open={open === "shortcuts"}
-        onOpenChange={close}
-        onClosed={giveBack}
-      />
-      {goHint}
+      <ShortcutsDialog open={open === "shortcuts"} onOpenChange={close} onClosed={giveBack} />
     </div>
   );
 }

@@ -22,8 +22,7 @@ Nobody else sees the Data page.
 
 ## Browse a cube’s rows and columns
 
-1. Open your account menu in the top right corner and choose **Data** (or press
-   **G** then **D**). It opens on **Cubes**.
+1. Open your account menu in the top right corner and choose **Data**. It opens on **Cubes**.
 2. Click the cube title in the heading to switch cubes, or search by cube or
    column name.
 3. Inspect the sample rows. Dipper loads 50 rows at a time — never the whole

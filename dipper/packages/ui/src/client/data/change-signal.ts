@@ -31,6 +31,9 @@ export const { report: reportDraftChanged, useChanges: useDraftChanges } = chang
 /** A command ran that may have changed a hub or its draft. */
 export const { report: reportHubChanged, useChanges: useHubChanges } = changeSignal();
 
+/** An agent opened a page, even if the address stayed the same. Restore the chat popup. */
+export const { report: reportPageOpened, useChanges: usePageOpens } = changeSignal();
+
 /** An inbox item changed, including the badge in the top bar. */
 export const { report: reportInboxChanged, useChanges: useInboxChanges } = changeSignal();
 

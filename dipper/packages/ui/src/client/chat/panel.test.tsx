@@ -4,6 +4,7 @@ import { expect, it } from "bun:test";
 import { sampleChatController } from "../../../test/client/chat/sample-chat.ts";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
 import { fakeApi } from "../../../test/client/fake-api.ts";
+import { reportPageOpened } from "../data/change-signal.ts";
 import type { ChatController } from "./chat-controller.ts";
 import { ChatPanel, InboxConversation } from "./panel.tsx";
 import { EMPTY_VIEW } from "./state.ts";
@@ -43,6 +44,15 @@ const SANDBOX = fakeApi({
       scriptHash: "sha256-test",
       html: "<!doctype html><html><body></body></html>",
     }),
+});
+
+it("restores the popup when the agent opens the current page again", () => {
+  render(<ChatPanel api={fakeChatApi()} chat={CHAT} onClose={none} sandboxApi={SANDBOX} />);
+  const expand = () => screen.getByRole("button", { name: "Expand chat" });
+  fireEvent.click(expand());
+  expect(screen.queryByRole("separator", { name: "Chat width" })).toBeNull();
+  act(reportPageOpened);
+  expect(expand()).toBeTruthy();
 });
 
 it.each(["dock", "full page"])(

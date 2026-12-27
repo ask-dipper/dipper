@@ -1,8 +1,7 @@
 // The shortcuts that work on every page: ⌘K (Ctrl+K off a Mac) opens search, ⌘J (Ctrl+J) opens
 // and closes the chat, ⌘⇧J (Ctrl+Shift+J) starts a new conversation in it, ? lists the shortcuts
-// (concept/interface.md, "Search"), and G then a key goes somewhere (go-keys.ts).
+// (concept/interface.md, "Search").
 import { useEffect } from "react";
-import { GO_MS, goKeys, type GoTo, type Waiting } from "./go-keys.ts";
 import { isTyping } from "./typing.ts";
 
 /** Whether this is an Apple computer, where the shortcut key is ⌘ instead of Ctrl. */
@@ -48,19 +47,13 @@ interface GlobalKeys {
   readonly onChat?: (() => void) | undefined;
   /** Starts a new conversation. Left out where there is no chat. */
   readonly onNewChat?: (() => void) | undefined;
-  readonly onGo: (to: GoTo) => void;
-  /** Hears what the keys wait for after each press, and nothing once the moment has passed. */
-  readonly onWaiting?: ((waiting: Waiting | undefined) => void) | undefined;
 }
 
 /**
  * What the key press does, if it is a shortcut. Browsers use ⌘K and ⌘J for their own address bar
  * search and downloads, and Ctrl+Shift+J for their console, so the page takes them first.
  */
-function shortcutOf(
-  event: KeyboardEvent,
-  keys: Omit<GlobalKeys, "onGo">,
-): (() => void) | undefined {
+function shortcutOf(event: KeyboardEvent, keys: GlobalKeys): (() => void) | undefined {
   if (isShortcut(event, "k")) {
     return keys.onSearch;
   }
@@ -74,56 +67,18 @@ function shortcutOf(
 }
 
 /** Listens for the shortcuts while the component is on the page. */
-export function useGlobalKeys({
-  onSearch,
-  onHelp,
-  onChat,
-  onNewChat,
-  onGo,
-  onWaiting,
-}: GlobalKeys): void {
+export function useGlobalKeys({ onSearch, onHelp, onChat, onNewChat }: GlobalKeys): void {
   useEffect(() => {
-    let goes = goKeys();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let armed = false;
-    const wait = (waiting: Waiting | undefined): void => {
-      clearTimeout(timer);
-      armed = waiting !== undefined;
-      onWaiting?.(waiting);
-      if (waiting !== undefined) {
-        timer = setTimeout(() => {
-          wait(undefined);
-        }, GO_MS);
-      }
-    };
     const onKey = (event: KeyboardEvent): void => {
-      const { go, waiting } = goes(event);
-      wait(waiting);
-      if (go !== undefined) {
-        event.preventDefault();
-        onGo(go);
-        return;
-      }
       const run = shortcutOf(event, { onSearch, onHelp, onChat, onNewChat });
       if (run !== undefined) {
         event.preventDefault();
         run();
       }
     };
-    const onFocus = (event: FocusEvent): void => {
-      if (armed && isTyping(event.target)) {
-        goes = goKeys();
-        wait(undefined);
-      }
-    };
     window.addEventListener("keydown", onKey);
-    window.addEventListener("focusin", onFocus);
     return () => {
-      if (armed) {
-        wait(undefined);
-      }
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("focusin", onFocus);
     };
-  }, [onSearch, onHelp, onChat, onNewChat, onGo, onWaiting]);
+  }, [onSearch, onHelp, onChat, onNewChat]);
 }
