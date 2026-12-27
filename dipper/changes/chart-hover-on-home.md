@@ -1,0 +1,1 @@
+- Hovering a scatter plot in a window on Home shows the point under the pointer, not one up and to its left. Upgrade step: none.
