@@ -16,6 +16,8 @@ from analytics_client_config.run_tags import (
     WEEKLY_AUDIT_ROLE,
 )
 
+from analytics_ingestion.client import client_config
+from analytics_ingestion.defs.sources import source_options
 from analytics_ingestion.registry import default_registry
 from tests.test_contract import CONNECTIONS
 from tests.test_definitions import load_all_definitions
@@ -45,6 +47,18 @@ def _check_refresh_schedules(refreshes: list[dg.ScheduleDefinition]) -> None:
         assert tags[TIME_SETTING] == tags[CADENCE_SETTING].replace(".refresh", ".at")
         found[tags[CADENCE_SETTING]] = tags[CADENCES_ALLOWED]
     assert found == expected
+
+
+def _expected_weekly() -> set[str]:
+    config = client_config()
+    weekly: set[str] = set()
+    for name, declaration in default_registry().declarations.items():
+        rules = declaration.reads
+        if callable(rules):
+            rules = rules(source_options(config, name, CONNECTIONS.get(name)))
+        if any(rule.fastest == "weekly" or rule.weekly_days for rule in rules):
+            weekly.add(name)
+    return weekly
 
 
 def _check_audit_schedules(
@@ -86,12 +100,7 @@ def _check_audit_schedules(
         )
     }
     assert daily_sources == expected_daily
-    expected_weekly = {
-        d.name
-        for d in default_registry().declarations.values()
-        if any(rule.fastest == "weekly" or rule.weekly_days for rule in d.reads)
-    }
-    assert expected_weekly == WEEKLY_AUDIT_SOURCES
+    assert _expected_weekly() == WEEKLY_AUDIT_SOURCES
     assert weekly_sources == WEEKLY_AUDIT_SOURCES
 
 
