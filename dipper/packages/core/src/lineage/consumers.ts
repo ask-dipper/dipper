@@ -11,7 +11,7 @@ import type { Context } from "../command.ts";
 import { personKey } from "../access/person.ts";
 import type { Meta } from "../cube/client.ts";
 import { membersOf, type Located, type ModelMember } from "../model/model.ts";
-import { allMembersOf, cubeRefs, sqlUses, textUses, type Refs } from "../model/refs.ts";
+import { allMembersOf, cubeRefs, textUses, type Refs } from "../model/refs.ts";
 import { pathOf } from "../web/view.ts";
 import type { LineageEdge, LineageNode } from "./schema.ts";
 
@@ -100,8 +100,9 @@ async function alertConsumers(
 
   for (const alert of alerts) {
     const queryText = JSON.stringify(alert.query);
+    // A flat SQL name like orders_count can only refer to a member the query already names.
     const matched = targets.filter(
-      ({ refs }) => textUses(queryText, refs) || sqlUses(alert.sql, refs, { source: queryText }),
+      ({ refs }) => textUses(queryText, refs) || textUses(alert.sql, refs),
     );
     if (matched.length === 0) {
       continue;
