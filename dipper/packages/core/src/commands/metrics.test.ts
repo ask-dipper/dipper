@@ -9,6 +9,7 @@ const fake = fakeCube((cube) => {
   cube.members.set("everyone", [
     { name: "orders.count", kind: "measure", shortTitle: "Orders", aggType: "count" },
   ]);
+  cube.cubeMeta.clear();
   cube.cubeMeta.set("orders", { sources: ["shopify_orders"] });
 });
 
@@ -61,6 +62,102 @@ it("keeps an unlisted date but never offers a hidden column as the Data page dat
     },
   });
   expect(filtered).not.toHaveProperty("result.cubes.0.date");
+});
+
+it("offers only compatible dimensions and dates across a multi-fact view's catalogs", async () => {
+  const repo = await clientRepo(false);
+  await mkdir(join(repo, "model/cubes"), { recursive: true });
+  await mkdir(join(repo, "model/views"), { recursive: true });
+  await writeFile(
+    join(repo, "model/cubes/shop.yml"),
+    `cubes:
+  - name: orders
+    measures: [{ name: sales }]
+    dimensions: [{ name: placed, type: time }]
+    joins: [{ name: calendar, relationship: many_to_one }]
+  - name: ads
+    measures: [{ name: spend }]
+    dimensions: [{ name: network }, { name: internal }]
+    joins: [{ name: calendar, relationship: many_to_one }]
+  - name: calendar
+    dimensions: [{ name: day, type: time }]
+`,
+  );
+  await writeFile(
+    join(repo, "model/views/shop.yml"),
+    `views:
+  - name: shop
+    cubes:
+      - { join_path: orders, includes: "*" }
+      - { join_path: ads, includes: "*" }
+      - { join_path: calendar, includes: "*" }
+    measures:
+      - { name: ratio, sql: "{sales} / {spend}" }
+`,
+  );
+  const who = fake.as("omar@acme.com", repo);
+  fake.cubeMeta.set("shop", { date: "placed" });
+  fake.members.set("everyone", [
+    { name: "shop.sales", kind: "measure" },
+    { name: "shop.spend", kind: "measure" },
+    { name: "shop.ratio", kind: "measure" },
+    { name: "shop.placed", kind: "dimension", type: "time" },
+    { name: "shop.network", kind: "dimension", meta: { nuance: "Where the ad ran" } },
+    { name: "shop.internal", kind: "dimension", meta: { unlisted: true } },
+    { name: "shop.day", kind: "dimension", type: "time" },
+  ]);
+  const day = { name: "shop.day" };
+  const placed = { name: "shop.placed", splitsOnly: ["shop.sales"] };
+  const network = { name: "shop.network", splitsOnly: ["shop.spend"] };
+  const metrics = await runCommand("metric.list", {}, who);
+  expect(metrics).toMatchObject({
+    ok: true,
+    result: {
+      metrics: [
+        { name: "shop.sales", date: "shop.placed", splitBy: [{ name: "shop.placed" }, day] },
+        {
+          name: "shop.spend",
+          splitBy: [{ name: "shop.network", nuance: "Where the ad ran" }, day],
+        },
+        { name: "shop.ratio", splitBy: [day] },
+      ],
+    },
+  });
+  expect(metrics).not.toHaveProperty("result.metrics.1.date");
+  expect(metrics).not.toHaveProperty("result.metrics.2.date");
+  const cubes = await runCommand("cube.list", {}, who);
+  expect(cubes).toMatchObject({
+    ok: true,
+    result: {
+      cubes: [
+        {
+          columns: [
+            placed,
+            network,
+            { name: "shop.internal", splitsOnly: ["shop.spend"] },
+            day,
+            { name: "shop.sales" },
+            { name: "shop.spend" },
+            { name: "shop.ratio" },
+          ],
+        },
+      ],
+    },
+  });
+  expect(cubes).not.toHaveProperty("result.cubes.0.date");
+  expect(await runCommand("discover", { text: "" }, who)).toMatchObject({
+    ok: true,
+    result: {
+      definitions: [
+        day,
+        network,
+        placed,
+        { name: "shop.ratio" },
+        { name: "shop.sales" },
+        { name: "shop.spend" },
+      ],
+    },
+  });
 });
 
 describe("metric.list include_calculation", () => {

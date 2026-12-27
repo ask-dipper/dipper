@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { failure } from "../test/command-error.ts";
 import { readModel } from "./model.ts";
-import { readModelReach, readModelWithReach } from "./view-reach.ts";
+import { buildModelReach, readModelReach, readModelWithReach } from "./view-reach.ts";
 
 const ORDERS = "model/cubes/orders.yml";
 const cube = (name: string, rest = ""): string =>
@@ -100,6 +100,23 @@ test("nobody can change a cube that other requests share", async () => {
       orders.name = "renamed";
     }
   }).toThrow(TypeError);
+});
+
+test("indirect reach follows the join direction, including around cycles", () => {
+  const joins = (name: string) => [{ name, relationship: "many_to_one" }];
+  const model = buildModelReach(
+    [
+      { name: "sales", joins: joins("products") },
+      { name: "products", joins: joins("brands") },
+      { name: "brands", joins: joins("products") },
+      { name: "spend", joins: joins("brands") },
+    ],
+    [],
+  );
+  expect(model.canReach("sales", "spend")).toBe(false);
+  expect(model.canReach("sales", "brands")).toBe(true);
+  expect(model.canReach("brands", "sales")).toBe(false);
+  expect(model.sharedDimensionCubes(["sales", "spend"])).toEqual(["products", "brands"]);
 });
 
 test("the model's reach is worked out again only after a cube or view changes", async () => {

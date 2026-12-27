@@ -17,7 +17,7 @@ import { lookupsIn } from "../model/lookups.ts";
 import { CubeList, DEFAULT_CUBE_ICON, type CubeColumn, type ListedCube } from "../cubes/listed.ts";
 import type { Located } from "../model/model.ts";
 import { readModelWithReach, type ModelReach } from "../model/view-reach.ts";
-import { splitsOnly, type ViewReach } from "../cube/view-reach.ts";
+import { withSplitLimits } from "../cube/view-reach.ts";
 import { NOTHING } from "../strict.ts";
 
 export const cubeList = defineCommand({
@@ -58,16 +58,8 @@ export const cubeList = defineCommand({
 
 type MetaCube = Meta["cubes"][number];
 
-function viewColumns(columns: readonly CubeColumn[], view: ViewReach | undefined): CubeColumn[] {
-  const metrics = columns.flatMap((column) => (column.kind === "metric" ? [column.name] : []));
-  return columns.map((column) => {
-    const only = column.kind === "dimension" ? splitsOnly(view, metrics, column.name) : undefined;
-    return only === undefined ? column : { ...column, splitsOnly: only };
-  });
-}
-
 function withViewSplitLimits(cube: ListedCube, reach: ModelReach): ListedCube {
-  const columns = viewColumns(cube.columns, reach.views.get(cube.name));
+  const columns = withSplitLimits(reach.views.get(cube.name), cube.columns);
   const splitDate =
     cube.date !== undefined &&
     columns.some((column) => column.name === cube.date && column.splitsOnly !== undefined);
