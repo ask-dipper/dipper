@@ -10,7 +10,7 @@ const Attribution = {
   author: Type.String(),
   publishedAt: Type.String(),
 };
-const Named = Type.Object({ ...Attribution, text: Type.String() });
+const Named = Type.Object({ ...Attribution, state: Type.String(), text: Type.String() });
 const Shown = Type.Object({
   corrects: Type.Optional(
     Type.Object({
@@ -162,5 +162,27 @@ export async function replacementShown(as: Context, input: unknown): Promise<Pre
     summary: `Old note: ${original.told}\n\nReplaced by: ${replacement.told}`,
     // The words of a version never change, so the two versions are all there is to compare.
     noteEvidence: `${original.revision} ${replacement.revision}`,
+  };
+}
+
+/** The published note in full, so the person confirms which note they are withdrawing. */
+export async function withdrawalShown(as: Context, input: unknown): Promise<Preview> {
+  const fields = fieldsOf(input);
+  const [id, revision] = [fields.get("id"), fields.get("revision")];
+  if (typeof revision !== "string") {
+    return { summary: undefined };
+  }
+  const reply = await runCommand("note.get", { id, revision }, as);
+  if (
+    !reply.ok ||
+    !Value.Check(Named, reply.result) ||
+    reply.result.revision !== revision ||
+    reply.result.state !== "published"
+  ) {
+    return { summary: undefined };
+  }
+  return {
+    summary: `${reply.result.author}, ${reply.result.publishedAt}\n${reply.result.text}`,
+    noteEvidence: revision,
   };
 }

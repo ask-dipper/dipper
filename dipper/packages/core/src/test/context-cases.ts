@@ -512,4 +512,18 @@ export const CONTEXT_CASES: readonly Case[] = [
       }
     },
   ],
+  [
+    "leaves out a withdrawn note now, and keeps it for an earlier knownAt",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const note = await publish(sam, { text: "March forecast was revised." });
+      expect(idsOf(await assemble(sam, { task: "March forecast" }))).toEqual([note.id]);
+      await view(sam, "note.withdraw", { id: note.id, revision: note.revision });
+      expect(idsOf(await assemble(sam, { task: "March forecast" }))).toEqual([]);
+      expect(
+        idsOf(await assemble(sam, { task: "March forecast", knownAt: note.publishedAt })),
+      ).toEqual([note.id]);
+    },
+  ],
 ];

@@ -42,6 +42,7 @@ function notesInMemory(): NoteStore {
       return Promise.resolve(true);
     },
     supersede: async () => Promise.reject(new Error("No test here replaces a note.")),
+    withdraw: async () => Promise.reject(new Error("No test here withdraws a note.")),
   };
 }
 
@@ -169,6 +170,33 @@ it("shows both notes before one is marked as replaced, and asks nothing when one
     input: each,
   }));
   expect(batchProblem(author, calls)).toContain("on its own");
+});
+
+it("shows the published note before withdrawing it, and asks nothing for a draft", async () => {
+  const { as, author, run } = await setup();
+  const draft = await run("note.create", { text: "Call jo@outside.example." });
+  expect((await writePreview(author, "note.withdraw", draft)).summary).toBeUndefined();
+  await run("note.publish", draft);
+  const shown = await writePreview(author, "note.withdraw", draft);
+  expect(shown.summary).toContain("Call [email].");
+  expect(shown.noteEvidence).toBe(draft.revision);
+  const card = writeQuestion("note.withdraw", draft, shown);
+  expect(card.question).toBe("Withdraw this note?");
+  expect(JSON.stringify(card)).not.toContain("Call [email].");
+  const read = noteQuestionFor(hostedBackend(as, {}), "sam@acme.com");
+  const { noteEvidence = "" } = shown;
+  const call = {
+    command: "note.withdraw",
+    input: JSON.stringify(draft),
+    noteEvidence,
+  };
+  expect((await read(call)).notePreview).toBe(shown.summary);
+  expect(
+    batchProblem(
+      author,
+      [draft, draft].map((input) => ({ command: "note.withdraw", input })),
+    ),
+  ).toContain("on its own");
 });
 
 it("previews the cited revision, not a copy of the evidence", async () => {

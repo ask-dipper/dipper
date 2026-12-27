@@ -7,24 +7,33 @@ export function knownBy(note: NoteRecord, at: string | undefined): NoteRecord {
   if (at === undefined) {
     return note;
   }
-  const { superseded, ...rest } = note;
+  const { superseded, withdrawn, ...rest } = note;
   return {
     ...rest,
     revisions: note.revisions.filter((revision) => revision.at <= at),
     actions: note.actions.filter((action) => action.at <= at),
     ...(superseded && superseded.at <= at && { superseded }),
+    ...(withdrawn && withdrawn.at <= at && { withdrawn }),
   };
 }
 
 export const publicationOf = (note: NoteRecord, revision: string): NoteAction | undefined =>
   note.actions.findLast((action) => action.revision === revision);
 
-/** The version everyone who may open the note reads. */
-export const liveRevision = (note: NoteRecord): string | undefined => note.actions.at(-1)?.revision;
+/** The last version that was published, even if the note was later withdrawn. */
+export const lastPublished = (note: NoteRecord): string | undefined =>
+  note.actions.at(-1)?.revision;
+
+/** The version everyone who may open the note reads now. Undefined once withdrawn. */
+export const liveRevision = (note: NoteRecord): string | undefined =>
+  note.withdrawn === undefined ? lastPublished(note) : undefined;
 
 export function stateOf(note: NoteRecord, revision: NoteRevision): NoteView["state"] {
   if (publicationOf(note, revision.id) === undefined) {
     return "draft";
+  }
+  if (note.withdrawn?.revision === revision.id) {
+    return "withdrawn";
   }
   return liveRevision(note) === revision.id ? "published" : "replaced";
 }

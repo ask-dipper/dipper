@@ -1,7 +1,7 @@
 // A correction is a note of its own. Only follow one hop, never the words or
 // evidence of a whole chain. Required subjects are identical at both ends.
 import { CommandError } from "../errors.ts";
-import { knownBy, liveRevision, publicationOf } from "../notes/history.ts";
+import { knownBy, lastPublished, liveRevision, publicationOf } from "../notes/history.ts";
 import type { ExactVersion, NoteView } from "../notes/schema.ts";
 import type { NoteRecord, NoteFilter } from "../notes/store.ts";
 import type { EvidenceReader } from "./note-evidence.ts";
@@ -34,10 +34,15 @@ export async function checkedInTime<T>(work: Promise<T>, ms: number): Promise<T>
 
 const missing = () => new CommandError("not_found", "No accessible note has that ID.");
 
-function detail(desk: CorrectionReader, original: NoteRecord, target: ExactVersion) {
+function detail(
+  desk: CorrectionReader,
+  original: NoteRecord,
+  target: ExactVersion,
+  historical = false,
+) {
   const action = publicationOf(original, target.revision);
   const version = original.revisions.find((each) => each.id === target.revision);
-  const live = liveRevision(original);
+  const live = historical ? lastPublished(original) : liveRevision(original);
   if (!action || !version || live === undefined) {
     throw missing();
   }
@@ -108,7 +113,9 @@ async function incoming(
   await Promise.all(
     records.map(async (record) => {
       const { id, corrects } = record;
-      const action = knownBy(record, time).actions.at(-1);
+      const cut = knownBy(record, time);
+      const live = liveRevision(cut);
+      const action = live === undefined ? undefined : publicationOf(cut, live);
       if (!corrects || !action || !(await desk.canOpen(record))) {
         return;
       }
@@ -149,7 +156,7 @@ async function outgoing(
     targets.map(async (target) => {
       const original = originals.get(target.id);
       if (original && publicationOf(original, target.revision) && (await desk.canOpen(original))) {
-        byTarget.set(key(target), detail(desk, original, target).link);
+        byTarget.set(key(target), detail(desk, original, target, true).link);
       }
     }),
   );

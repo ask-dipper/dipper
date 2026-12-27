@@ -1,0 +1,1 @@
+- Authors and admins can withdraw a published note from current answers while keeping its permitted history. Upgrade step: run `stack.migrate` or restart the web server.

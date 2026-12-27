@@ -181,6 +181,7 @@ const WORDS: Readonly<Record<string, Words>> = {
   "note.revise": ["Revised a note's draft", "Revising a note's draft"],
   "note.publish": ["Published a note", "Publishing a note"],
   "note.supersede": ["Marked a note as replaced", "Marking a note as replaced"],
+  "note.withdraw": ["Withdrew a note", "Withdrawing a note"],
   "note.get": ["Read a note", "Reading a note"],
   "note.list": ["Read the notes", "Reading the notes"],
   "note.history": ["Read a note's history", "Reading a note's history"],
