@@ -4,7 +4,7 @@
 import Type, { type Static } from "typebox";
 import { SubjectId, type SubjectRef } from "../repo/subject.ts";
 import { strict } from "../strict.ts";
-import { Effective } from "./schema.ts";
+import { Effective, Evidence } from "./schema.ts";
 
 /** Who did it: the stable ID decides access, the email is the one they had then. */
 const By = { person: SubjectId, email: Type.String(), at: Type.String() };
@@ -15,6 +15,7 @@ export const NoteRevision = Type.Object(
     ...By,
     /** The published revision this one was written to replace. Null when there was none. */
     base: Type.Union([SubjectId, Type.Null()]),
+    evidence: Type.Optional(Evidence),
     body: Type.Object({ text: Type.String(), effective: Type.Optional(Effective) }, strict),
   },
   strict,

@@ -504,4 +504,9 @@ export const CHANGES: readonly (readonly Step[])[] = [
   ],
   // Content-free details of guarded actions. Older actions have none.
   ["ALTER TABLE audit_action ADD COLUMN IF NOT EXISTS metadata jsonb"],
+  // Optional citations are covered by the same no-rewrite trigger as the text.
+  [
+    `ALTER TABLE note_revision ADD COLUMN IF NOT EXISTS evidence jsonb
+    CHECK (evidence IS NULL OR (jsonb_typeof(evidence) = 'array' AND jsonb_array_length(evidence) <= 20))`,
+  ],
 ];

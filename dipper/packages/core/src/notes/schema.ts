@@ -29,6 +29,50 @@ export const Effective = Type.Object(
 );
 export type Effective = Static<typeof Effective>;
 
+const Citation = { relation: Type.Enum(["supports", "contradicts"]), id: SubjectId };
+const SubjectLink = Type.Object(
+  { ...Citation, kind: Type.Exclude(SubjectKind, Type.Literal("analysis")) },
+  strict,
+);
+const NoteLink = Type.Object(
+  { ...Citation, kind: Type.Literal("note"), revision: RevisionId },
+  strict,
+);
+const AnalysisLink = Type.Object(
+  {
+    ...Citation,
+    kind: Type.Literal("analysis"),
+    revision: Type.String({ pattern: "^[0-9a-f]{64}$" }),
+  },
+  strict,
+);
+export const EvidenceLink = Type.Union([SubjectLink, NoteLink, AnalysisLink]);
+export type EvidenceLink = Static<typeof EvidenceLink>;
+export const Evidence = Type.Array(EvidenceLink, {
+  maxItems: 20,
+});
+const VisibleEvidence = Type.Array(
+  Type.Union([
+    SubjectLink,
+    NoteLink,
+    Type.Object(
+      {
+        ...AnalysisLink.properties,
+        changed: Type.Optional(
+          Type.Literal(true, { description: "The analysis has changed since the cited revision." }),
+        ),
+      },
+      strict,
+    ),
+  ]),
+);
+
+export const EvidenceInput = Type.Array(VisibleEvidence.items, {
+  maxItems: 20,
+  description:
+    "What supports or contradicts this version. Use subject.resolve IDs (and the revision for an analysis), or a published note's ID and revision. On revision, omit to keep links you can still open, or give [] to clear them. A returned changed flag is ignored.",
+});
+
 /** One version of a note, as this reader may see it now. */
 export const NoteView = Type.Object(
   {
@@ -45,6 +89,13 @@ export const NoteView = Type.Object(
     author: Type.String({ description: "The email of who wrote this version, at the time." }),
     recordedAt: Type.String({ description: "When this version was written." }),
     effective: Type.Optional(Effective),
+    evidence: Type.Optional(VisibleEvidence),
+    evidenceLabels: Type.Optional(
+      Type.Array(Type.String(), {
+        description:
+          "Current labels for visible evidence, in the same order. Never stored with the note.",
+      }),
+    ),
     publishedAt: Type.Optional(Type.String()),
   },
   strict,

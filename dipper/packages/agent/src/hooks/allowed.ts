@@ -30,6 +30,9 @@ async function changedSince(
   call: CommandCall,
   input: unknown,
 ): Promise<string | undefined> {
+  if (call.command === "note.publish" && call.noteEvidence === undefined) {
+    return "This approval didn't check the note's evidence. Ask again for approval before publishing.";
+  }
   if (call.command === "feedback.file") {
     const { summary } = await as.preview(call.command, input);
     return matchesFeedback(call, summary)
@@ -78,6 +81,7 @@ async function ran(
   const as = {
     ...allower,
     activity: options.activity,
+    ...(call.noteEvidence === undefined ? {} : { approvedEvidence: call.noteEvidence }),
     // mcp.call sends nothing when the server isn't what the person saw any more.
     ...(call.server === undefined ? {} : { confirmed: call.server }),
   };

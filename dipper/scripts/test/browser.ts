@@ -63,6 +63,7 @@ export interface BrowserOptions {
   readonly email: string;
   /** Share the same personal data with the scripted agent and the real server. */
   readonly stores?: OpenStores;
+  readonly auth?: Config["auth"];
   /** Scripted chat replies. When set, chat is enabled on the real server. */
   readonly replies?: readonly (ScriptedReply | (() => ScriptedReply))[];
   /** Custom repo copy for tests that mutate files, instead of the shared stack repo. */
@@ -159,7 +160,7 @@ export async function givePriyaWarehouse(repoDir: string): Promise<void> {
  * Chromium page signed in as `options.email`. Cleaned up automatically when the test ends.
  */
 export async function openBrowser(options: BrowserOptions): Promise<BrowserSession> {
-  const stack = readTestStack();
+  const stack = { ...readTestStack(), ...(options.auth && { auth: options.auth }) };
   const repoDir = options.repoDir ?? stack.repoDir;
   const dataDir = (options.cubeDrafts === true ? stack.dataDir : undefined) ?? (await tempFolder());
 

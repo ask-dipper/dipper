@@ -30,6 +30,7 @@ export interface WritePreview {
   readonly refusal?: string;
   /** For a call to an MCP server, where it goes and as whom, in full. */
   readonly server?: string;
+  readonly noteEvidence?: string;
 }
 
 /** What happens before an mcp.call: it runs as it is, asks the person, or is sent back. */
@@ -54,6 +55,7 @@ type CallContext = Pick<
   | "chartResult"
   | "onCodeAsks"
   | "onScriptCall"
+  | "approvedEvidence"
   | "confirmed"
 >;
 

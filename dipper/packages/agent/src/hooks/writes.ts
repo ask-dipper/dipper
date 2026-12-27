@@ -158,6 +158,9 @@ function writeOpenSpec(
     key.command === "inbox.request" ? JSON.parse(key.input) : input,
     shown,
   );
+  if (shown.noteEvidence !== undefined) {
+    return { call: { ...key, noteEvidence: shown.noteEvidence }, question: base };
+  }
   if (key.command === "feedback.file") {
     return shown.summary === undefined
       ? { block: "Use hosted Dipper chat with a configured private inbox to send feedback." }

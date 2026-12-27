@@ -41,7 +41,7 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 |---|---|---|
 | Inbox notices, approval items, receipts and each person's read and Done state | The contract term | Marking Done changes only the reader's view |
 | Conversations, drafts | The contract term | A person can delete their own conversations at any time. Deleting hides the conversation ([below](#deleted-conversations)) |
-| [Notes](business-context.md#notes), including private drafts and every published version | The contract term | There's no way yet to discard a draft, withdraw a published note or erase a version. Removing a subject hides the note and its history; it doesn't delete them |
+| [Notes](business-context.md#notes), including private drafts, every published version and their evidence links | The contract term | There's no way yet to discard a draft, withdraw a published note or erase a version. Removing a subject the note describes hides the note and its history; removing evidence hides just that link. Neither deletes the record |
 | Each person's [Home](interface.md#home) layout, with its pins, metrics, private notes, links, and filter values, and the last day the bird greeted them | The contract term | A person can remove any item, or start over from the team's layout, at any time. That takes it out of the saved layout. The layout itself stays |
 | Alerts | The contract term | A person can delete their own at any time, which deletes its runs too ([alerts](alerts.md)) |
 | An alert's runs, with each check's row | 90 days | Deleted by the [retention pass](hosting.md#work-that-starts-by-itself) |

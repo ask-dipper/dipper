@@ -9,17 +9,24 @@ import { writeQuestion } from "../hooks/wordings.ts";
 export type ReadNoteQuestion = (call: CommandCall) => Promise<Question>;
 
 export function noteQuestionFor(backend: ChatBackend, email: string): ReadNoteQuestion {
-  return async ({ command, input }) => {
+  return async ({ command, input, noteEvidence }) => {
     const as = await backend.contextOf(email);
     const args: unknown = JSON.parse(input);
     const shown = await as.preview(command, args);
     // Build from scratch: an older card may have saved the words or a summary.
     const question = writeQuestion(command, args, shown);
-    if (shown.summary === undefined || shown.refusal !== undefined) {
+    const refusal =
+      noteEvidence === undefined
+        ? "This approval didn't check the note's evidence. Ask again for approval before publishing."
+        : (shown.refusal ??
+          (shown.summary !== undefined && shown.noteEvidence !== noteEvidence
+            ? "The note's evidence changed. Ask again for approval before publishing."
+            : undefined));
+    if (shown.summary === undefined || refusal !== undefined) {
       return {
         header: question.header,
         question: "This note can’t be published.",
-        effect: shown.refusal ?? "This version is no longer available to you.",
+        effect: refusal ?? "This version is no longer available to you.",
         options: question.options.filter(({ label }) => label === "Don't allow"),
       };
     }

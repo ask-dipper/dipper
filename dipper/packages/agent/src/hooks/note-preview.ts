@@ -8,16 +8,23 @@ const Shown = Type.Object({
   revision: Type.String(),
   state: Type.String(),
   text: Type.String(),
+  evidenceLabels: Type.Optional(Type.Array(Type.String())),
+  evidence: Type.Optional(
+    Type.Array(
+      Type.Object({
+        relation: Type.String(),
+        kind: Type.String(),
+        id: Type.String(),
+        revision: Type.Optional(Type.String()),
+        changed: Type.Optional(Type.Boolean()),
+      }),
+    ),
+  ),
   subjects: Type.Array(Type.Object({ kind: Type.String(), name: Type.String() })),
   effective: Type.Optional(
     Type.Object({ from: Type.Optional(Type.String()), to: Type.Optional(Type.String()) }),
   ),
 });
-
-async function read(as: Context, input: object) {
-  const reply = await runCommand("note.get", input, as);
-  return reply.ok && Value.Check(Shown, reply.result) ? reply.result : undefined;
-}
 
 function days({ from, to }: { readonly from?: string; readonly to?: string }): string {
   const said = [
@@ -39,15 +46,34 @@ function replacing(state: string, published: boolean): string {
 export async function noteShown(
   as: Context,
   input: unknown,
-): Promise<{ summary: string | undefined; refusal?: string }> {
+): Promise<{ summary: string | undefined; refusal?: string; noteEvidence?: string }> {
   const fields = fieldsOf(input);
   const id = fields.get("id");
   const revision = fields.get("revision");
   if (typeof revision !== "string") {
     return { summary: undefined };
   }
-  const note = await read(as, { id, revision });
-  if (note?.revision !== revision) {
+  let noteEvidence: string | undefined;
+  let published = false;
+  const reply = await runCommand(
+    "note.get",
+    { id, revision, evidenceLabels: true },
+    {
+      ...as,
+      previewEvidence: (digest, live) => {
+        noteEvidence = digest;
+        published = live;
+      },
+    },
+  );
+  if (!reply.ok) {
+    return {
+      summary: undefined,
+      ...(reply.error.code === "upstream" && { refusal: reply.error.message }),
+    };
+  }
+  const note = reply.result;
+  if (!Value.Check(Shown, note) || note.revision !== revision) {
     return { summary: undefined };
   }
   if (note.state === "replaced") {
@@ -56,15 +82,22 @@ export async function noteShown(
       refusal: "This version was replaced. Revise the current version before publishing.",
     };
   }
-  const live = await read(as, { id });
-  if (live === undefined) {
+  if (noteEvidence === undefined) {
     return { summary: undefined };
   }
   return {
+    noteEvidence,
     summary: [
       `About: ${note.subjects.map(({ kind, name }) => `${name} (${kind})`).join(", ")}`,
       `Days: ${days(note.effective ?? {})}`,
-      replacing(note.state, live.state !== "draft"),
+      ...(note.evidence ?? []).map(
+        ({ relation, kind, id: target, revision: cited, changed }, index) => {
+          const label = note.evidenceLabels?.[index] ?? "name unavailable";
+          const version = cited !== undefined ? ` revision ${cited}` : "";
+          return `Evidence (${relation}): ${label} (${kind}) ${target}${version}${changed === true ? " (changed since cited)" : ""}`;
+        },
+      ),
+      replacing(note.state, published),
       "",
       note.text,
     ].join("\n"),
