@@ -3,7 +3,13 @@
 import { openWorkspace } from "../test/fixtures.ts";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai/models";
-import { createRegistry, Harness, MemoryStorage } from "@earendil-works/pi-durable";
+import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
+import {
+  createRegistry,
+  Harness,
+  MemoryStorage,
+  type EntryRecord,
+} from "@earendil-works/pi-durable";
 import { expect, it, onTestFinished, vi } from "bun:test";
 import { Value } from "typebox/value";
 import { approvalConversations } from "../conversations/approval-mode.ts";
@@ -11,6 +17,8 @@ import { createConversation, ownConversation, type Store } from "../conversation
 import { InfoDoc, Unasked } from "../conversations/docs.ts";
 import { questionSnapshot, recordUnasked } from "../conversations/questions-state.ts";
 import type { ApprovalMode } from "../browser.ts";
+import { instructionIdFor } from "../conversations/turn-instruction.ts";
+import { saidIn } from "./judged-context.ts";
 import { runsUnasked } from "./auto-allow.ts";
 import type { Judge } from "./judge.ts";
 
@@ -58,8 +66,109 @@ async function saved(approval?: ApprovalMode) {
     );
   const kept = async () =>
     (await questionSnapshot(harness, conversation.id, context))?.recentUnasked ?? [];
-  return { store, harness, conversation, judge, runs, kept };
+  const append = async (entry: Pick<EntryRecord, "kind" | "data" | "model">) =>
+    conversation.commit(async (tx) => tx.appendEntry(conversation.id, entry), context);
+  return { store, harness, conversation, judge, runs, kept, append };
 }
+
+const typed = (text: string) => ({ kind: "dipper.message", data: { text } });
+const shown = (text: string) => ({ kind: "reply", model: [fauxAssistantMessage(text)] });
+
+it("pairs the last eight typed messages in one backward walk, ignoring later agent words", async () => {
+  const { conversation, append } = await saved("auto");
+  await append(shown("Which sales?"));
+  for (let i = 1; i <= 8; i++) {
+    if (i === 5) {
+      await append(shown("And which region?"));
+    }
+    await append(typed(`  message ${String(i)} `));
+  }
+  await append(shown("These later words cannot grant permission."));
+  const entries = vi.fn(conversation.entries.bind(conversation));
+  const said = await saidIn({ entries });
+  expect(said).toEqual({
+    person: "message 8",
+    agentBefore: "And which region?",
+    earlier: Array.from({ length: 7 }, (_, i) => ({
+      person: `message ${String(i + 1)}`,
+      agentBefore: i < 4 ? "Which sales?" : "And which region?",
+    })),
+  });
+  expect(entries).toHaveBeenCalledTimes(1);
+});
+
+it("keeps whole messages up to the character limits and does not skip over a long one", async () => {
+  const { conversation, append } = await saved("auto");
+  const full = "x".repeat(4000);
+  await append(typed(`${full}!`));
+  await append(typed("a"));
+  expect((await saidIn(conversation))?.earlier).toEqual([]);
+  await append(shown(full));
+  await append(typed(full));
+  await append(typed(full));
+  expect((await saidIn(conversation))?.earlier).toEqual([{ person: full, agentBefore: full }]);
+  await append(typed("b"));
+  expect((await saidIn(conversation))?.earlier).toEqual([{ person: full, agentBefore: full }]);
+});
+
+it("carries a pending message across pages to the preceding reply", async () => {
+  const { conversation, append } = await saved("auto");
+  await append(shown("Keep this?"));
+  await conversation.commit(async (tx) => {
+    for (let i = 0; i < 105; i++) {
+      await tx.appendEntry(conversation.id, { kind: "note" });
+    }
+  }, context);
+  await append(typed("Yes"));
+  const entries = vi.fn(conversation.entries.bind(conversation));
+  expect(await saidIn({ entries })).toMatchObject({ person: "Yes", agentBefore: "Keep this?" });
+  expect(entries).toHaveBeenCalledTimes(2);
+});
+
+it("stops at card answers and empty messages, even when looking for the preceding agent words", async () => {
+  const { conversation, append } = await saved("auto");
+  for (const data of [{ text: "Don't allow", answered: 0 }, { text: " " }]) {
+    await append(shown("Older request"));
+    await append({ kind: "dipper.message", data });
+    expect(await saidIn(conversation)).toBeUndefined();
+    await append(typed("New request"));
+    expect(await saidIn(conversation)).toEqual({
+      person: "New request",
+      agentBefore: "",
+      earlier: [],
+    });
+  }
+});
+
+it("reads only the original instruction for a followed run or one-off routine", async () => {
+  const { conversation, harness, append } = await saved("auto");
+  await append(shown("The saved app?"));
+  const message = await append(typed("Yes, that one"));
+  await append(shown("A later answer"));
+  await append(typed("Unrelated"));
+  await append({
+    kind: "dipper.followed",
+    data: { line: "Done", carried: true, said: message.id },
+  });
+  expect(await instructionIdFor(harness, String(conversation.id))).toBe(message.id);
+  expect(await saidIn(conversation)).toEqual({
+    person: "Yes, that one",
+    agentBefore: "The saved app?",
+    earlier: [],
+  });
+  const routine = { routineId: "r", routineName: "Review", line: "Run", ran: true, at: "now" };
+  await append({
+    kind: "dipper.routine",
+    data: { ...routine, kind: "one_off", prompt: "Do it once" },
+  });
+  expect(await saidIn(conversation)).toEqual({
+    person: "Do it once",
+    agentBefore: "",
+    earlier: [],
+  });
+  await append({ kind: "dipper.routine", data: { ...routine, kind: "recurring" } });
+  expect(await saidIn(conversation)).toBeUndefined();
+});
 
 it("treats old blanket approval as Manual even with a judge and keeps the audit trail", async () => {
   const t = await saved();
