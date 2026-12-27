@@ -1,7 +1,7 @@
 // client.yaml in the client repo, where Dipper Connectors reads how often each source's load runs
 // (concept/data-stack.md#changing-how-often-a-load-runs). Dipper changes one value and leaves
 // every other character, comments included, as it was.
-import { isMap, isNode, isScalar, type Pair, parseDocument, Scalar, type YAMLMap } from "yaml";
+import { type Document, isMap, isNode, isScalar, type Pair, Scalar, type YAMLMap } from "yaml";
 import { canonical } from "../json.ts";
 import { CommandError } from "../errors.ts";
 import { clientBlocks, parseClientYaml, type ClientBlocks } from "../toolkit/client-yaml.ts";
@@ -20,6 +20,27 @@ function fallbackSetting(setting: string): string | undefined {
   return conn !== undefined && field !== undefined ? `${conn}.${field}` : undefined;
 }
 
+/** The YAML ranges belong to this exact text. A splice makes a new file, parsed only if read. */
+export interface ScheduleFile {
+  readonly text: string;
+  readonly doc: Document;
+  readonly settings: ScheduleSettings;
+}
+
+export function scheduleFile(text: string): ScheduleFile {
+  let doc: Document | undefined;
+  let settings: ScheduleSettings | undefined;
+  return {
+    text,
+    get doc() {
+      return (doc ??= parseClientYaml(text));
+    },
+    get settings() {
+      return (settings ??= scheduleSettings(this.doc));
+    },
+  };
+}
+
 export interface ScheduleSettings {
   readonly blocks: ClientBlocks;
   readonly writable: (job: string, setting: string) => string;
@@ -28,8 +49,8 @@ export interface ScheduleSettings {
 }
 
 /** Each lookup, including per-tab fallbacks, reads the same copy of client.yaml. */
-export function scheduleSettings(text: string | undefined): ScheduleSettings {
-  const doc = text === undefined ? undefined : parseClientYaml(text);
+export function scheduleSettings(yaml: string | Document | undefined): ScheduleSettings {
+  const doc = typeof yaml === "string" ? parseClientYaml(yaml) : yaml;
   const blocks = clientBlocks(doc);
   const tablesByJob = new Map<string, Map<string, string>>();
 
@@ -100,10 +121,9 @@ function written(node: unknown, value: unknown): string {
 
 /** The pair at a dotted setting, with the mapping that holds it. */
 function pairAt(
-  text: string,
+  { doc }: ScheduleFile,
   setting: string,
-): { readonly map: YAMLMap; readonly pair: Pair | undefined } | undefined {
-  const doc = parseClientYaml(text);
+): { readonly key: string; readonly map: YAMLMap; readonly pair: Pair | undefined } | undefined {
   const path = setting.split(".");
   const key = path.pop();
   const map: unknown = doc.getIn(path, true);
@@ -111,7 +131,7 @@ function pairAt(
     return undefined;
   }
   const pair = map.items.find((each) => isScalar(each.key) && each.key.value === key);
-  return { map, pair };
+  return { key, map, pair };
 }
 
 /** Where a node's text begins and ends, when the parser kept it. */
@@ -129,90 +149,16 @@ function lineAround(text: string, at: number): { readonly start: number; readonl
   return { start, end: newline === -1 ? text.length : newline };
 }
 
-/** The spans of a pair's key and value, and whether its mapping is written inline. */
-interface Placed {
-  readonly flow: boolean;
-  readonly key: readonly [number, number];
-  readonly value: readonly [number, number];
-}
-
-/** A pair where it sits, with the mapping that holds it. */
-type Found = Placed & { readonly pair: Pair; readonly map: YAMLMap };
-
-/** Where the setting's pair sits in the file, when the file has it. */
-function placed(text: string, setting: string): Found | undefined {
-  const found = pairAt(text, setting);
-  const key = spanOf(found?.pair?.key);
-  const value = spanOf(found?.pair?.value);
-  if (found?.pair === undefined || key === undefined || value === undefined) {
-    return undefined;
-  }
-  return { flow: found.map.flow === true, key, value, pair: found.pair, map: found.map };
-}
-
 const AUDIT_FIELD = /^(.+\.schedule)\.audits\.(daily|weekly)\.(?:at|calendar)$/u;
 
 /** Whether client.yaml holds an empty mapping or null value at a dotted path. */
-function isEmptyContainer(text: string, path: string): boolean {
-  const doc = parseDocument(text);
+function isEmptyContainer({ doc }: ScheduleFile, path: string): boolean {
   const node: unknown = doc.getIn(path.split("."), true);
   return (
     node === null ||
     (isScalar(node) && node.value === null) ||
     (isMap(node) && node.items.length === 0)
   );
-}
-
-/** Where an entry goes in a mapping: its style, the span to write at, and its indent when a block. */
-interface MapTarget {
-  readonly flow: boolean;
-  readonly span: readonly [number, number];
-  readonly after?: string;
-}
-
-function emptyMapInsertion(
-  text: string,
-  mapPath: string,
-  flow: boolean,
-  span: readonly [number, number],
-): MapTarget | undefined {
-  const parent = pairAt(text, mapPath);
-  const keySpan = spanOf(parent?.pair?.key);
-  if (keySpan === undefined) {
-    return undefined;
-  }
-  return flow ? { flow: true, span } : { flow: false, span, after: indentOf(text, keySpan[0]) };
-}
-
-function nonEmptyMapInsertion(text: string, last: Pair, flow: boolean): MapTarget | undefined {
-  const keySpan = spanOf(last.key);
-  if (keySpan === undefined) {
-    return undefined;
-  }
-  const valueSpan = spanOf(last.value) ?? [keySpan[1], keySpan[1]];
-  if (flow) {
-    return { flow: true, span: [valueSpan[1], valueSpan[1]] };
-  }
-  const line = lineAround(text, trimNewlineEnd(text, keySpan[0], valueSpan[1]));
-  return { flow: false, span: [line.end, line.end], after: indentOf(text, keySpan[0]) };
-}
-
-function mapInsertion(text: string, mapPath: string): MapTarget | undefined {
-  const doc = parseDocument(text);
-  const node: unknown = doc.getIn(mapPath.split("."), true);
-  const span = spanOf(node);
-  if (!isMap(node) || span === undefined) {
-    return undefined;
-  }
-  const last = node.items.at(-1);
-  return last === undefined
-    ? emptyMapInsertion(text, mapPath, node.flow === true, span)
-    : nonEmptyMapInsertion(text, last, node.flow === true);
-}
-
-function indentOf(text: string, keyStart: number): string {
-  const line = lineAround(text, keyStart);
-  return text.slice(line.start, keyStart);
 }
 
 function trimNewlineEnd(text: string, minOffset: number, endOffset: number): number {
@@ -223,103 +169,112 @@ function trimNewlineEnd(text: string, minOffset: number, endOffset: number): num
   return out;
 }
 
-function insertInMap(text: string, target: MapTarget, entry: string, mapPath: string): string {
-  if (target.flow) {
-    if (/^\{\s*\}$/u.test(text.slice(target.span[0], target.span[1]))) {
-      return `${text.slice(0, target.span[0])}{${entry}}${text.slice(target.span[1])}`;
+/** Put a new key after the last pair, preserving the enclosing map's style and indent. */
+function inserted(text: string, map: YAMLMap, entry: string): string | undefined {
+  const last = map.items.at(-1);
+  if (last === undefined) {
+    // An empty mapping is written as {}. A bare key would be a null scalar.
+    const span = spanOf(map);
+    if (span === undefined) {
+      return undefined;
     }
-    return `${text.slice(0, target.span[1])}, ${entry}${text.slice(target.span[1])}`;
+    const [start, end] = span;
+    // Keep comments inside the braces. For a plain {}, undo must replay the old spelling.
+    return /^\{\s*\}$/u.test(text.slice(start, end))
+      ? `${text.slice(0, start)}{${entry}}${text.slice(end)}`
+      : text.slice(0, start + 1) + entry + text.slice(start + 1);
   }
-  const baseIndent = target.after ?? "";
-  const isEmptyBlock = target.span[0] === target.span[1] && isEmptyContainer(text, mapPath);
-  if (isEmptyBlock) {
-    const keyLine = lineAround(text, placedOrKeyEnd(text, mapPath));
-    return `${text.slice(0, keyLine.end)}\n${baseIndent}  ${entry}${text.slice(keyLine.end)}`;
+  const key = spanOf(last.key);
+  if (key === undefined) {
+    return undefined;
   }
-  return `${text.slice(0, target.span[1])}\n${baseIndent}${entry}${text.slice(target.span[1])}`;
-}
-
-function placedOrKeyEnd(text: string, setting: string): number {
-  const found = pairAt(text, setting);
-  const keySpan = spanOf(found?.pair?.key);
-  return keySpan?.[1] ?? 0;
-}
-
-/** The file without an inline mapping's pair, and the comma beside it. */
-function flowRemoved(text: string, gone: Found): string {
-  const { map } = gone;
-  const index = map.items.indexOf(gone.pair);
-  const before = spanOf(map.items[index - 1]?.value);
-  if (before !== undefined) {
-    return `${text.slice(0, before[1])}${text.slice(gone.value[1])}`;
+  const end = spanOf(last.value)?.[1] ?? key[1];
+  if (map.flow === true) {
+    return `${text.slice(0, end)}, ${entry}${text.slice(end)}`;
   }
-  const after = spanOf(map.items[index + 1]?.key);
-  return `${text.slice(0, gone.key[0])}${text.slice(after?.[0] ?? gone.value[1])}`;
+  const indent = text.slice(lineAround(text, key[0]).start, key[0]);
+  const at = lineAround(text, trimNewlineEnd(text, key[0], end)).end;
+  return `${text.slice(0, at)}\n${indent}${entry}${text.slice(at)}`;
 }
 
 /** Write just one value, leaving surrounding comments, quoting and map styles alone.
  * A JSON value is also a YAML flow value, with clock times and dates safely quoted. */
-export function withScheduleValue(text: string, setting: string, value: unknown): string {
+export function withScheduleValue(
+  file: ScheduleFile,
+  setting: string,
+  value: unknown,
+): ScheduleFile {
   if (value === undefined) {
-    return withoutField(text, setting);
+    return withoutField(file, setting);
   }
-  const existing = placed(text, setting);
-  if (existing) {
-    const [start, end] = existing.value;
-    return (
+  const { text } = file;
+  const found = pairAt(file, setting);
+  const span = spanOf(found?.pair?.value);
+  if (found?.pair !== undefined && span !== undefined) {
+    const [start, end] = span;
+    return scheduleFile(
       text.slice(0, start) +
-      written(existing.pair.value, value) +
-      text.slice(trimNewlineEnd(text, start, end))
+        written(found.pair.value, value) +
+        text.slice(trimNewlineEnd(text, start, end)),
     );
   }
-  const parts = setting.split(".");
-  const key = parts.pop();
-  const path = parts.join(".");
-  const target = mapInsertion(text, path);
-  if (key === undefined || !target) {
+  const next =
+    found === undefined
+      ? undefined
+      : inserted(text, found.map, `${found.key}: ${canonical(value)}`);
+  if (next === undefined) {
     throw new CommandError("not_found", `No mapping for ${setting} in client.yaml.`);
   }
-  return insertInMap(text, target, `${key}: ${canonical(value)}`, path);
+  return scheduleFile(next);
 }
 
-function stripPair(text: string, setting: string): string {
-  const found = pairAt(text, setting);
+/** In a flow map, take the preceding comma if there is one, otherwise the following comma. */
+function withoutInline(text: string, map: YAMLMap, pair: Pair, start: number, end: number): string {
+  const index = map.items.indexOf(pair);
+  const before = spanOf(map.items[index - 1]?.value);
+  if (before !== undefined) {
+    return text.slice(0, before[1]) + text.slice(end);
+  }
+  const after = spanOf(map.items[index + 1]?.key);
+  return text.slice(0, start) + text.slice(after?.[0] ?? end);
+}
+
+/** Take the adjacent comma in a flow map, or the whole lines in a block map. */
+function stripPair(file: ScheduleFile, setting: string): ScheduleFile {
+  const found = pairAt(file, setting);
   const key = spanOf(found?.pair?.key);
   if (found?.pair === undefined || key === undefined) {
-    return text;
+    return file;
   }
-  const fallbackValue: readonly [number, number] = [key[1], key[1]];
-  const value = spanOf(found.pair.value) ?? fallbackValue;
-  const gone: Found = {
-    flow: found.map.flow === true,
-    key,
-    value,
-    pair: found.pair,
-    map: found.map,
-  };
-  if (gone.flow) {
-    return flowRemoved(text, gone);
+  const { map, pair } = found;
+  const { text } = file;
+  const end = spanOf(pair.value)?.[1] ?? key[1];
+  if (map.flow === true) {
+    return scheduleFile(withoutInline(text, map, pair, key[0], end));
   }
-  const endOffset = trimNewlineEnd(text, gone.key[0], gone.value[1]);
-  const { start } = lineAround(text, gone.key[0]);
-  const { end } = lineAround(text, endOffset);
-  return `${text.slice(0, start)}${text.slice(Math.min(end + 1, text.length))}`;
+  const { start } = lineAround(text, key[0]);
+  const line = lineAround(text, trimNewlineEnd(text, key[0], end));
+  return scheduleFile(text.slice(0, start) + text.slice(line.end + 1));
 }
 
 /** Removes an audit slot mapping (such as daily under schedule.audits) and prunes empty audits. */
-export function withoutAuditSlot(text: string, schedulePath: string, slot: string): string {
+export function withoutAuditSlot(
+  file: ScheduleFile,
+  schedulePath: string,
+  slot: string,
+): ScheduleFile {
   const auditsPath = `${schedulePath}.audits`;
-  const updated = stripPair(text, `${auditsPath}.${slot}`);
-  if (updated === text) {
-    return text;
+  const updated = stripPair(file, `${auditsPath}.${slot}`);
+  if (updated === file) {
+    return file;
   }
   return isEmptyContainer(updated, auditsPath) ? stripPair(updated, auditsPath) : updated;
 }
 
-function withoutField(text: string, setting: string): string {
-  const updated = stripPair(text, setting);
-  if (updated === text) {
-    return text;
+function withoutField(file: ScheduleFile, setting: string): ScheduleFile {
+  const updated = stripPair(file, setting);
+  if (updated === file) {
+    return file;
   }
   const match = AUDIT_FIELD.exec(setting);
   if (match?.[1] === undefined || match[2] === undefined) {

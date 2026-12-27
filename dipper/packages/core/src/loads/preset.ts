@@ -9,6 +9,7 @@ import {
   type CalendarTiming,
   type PresetEdit,
 } from "./calendar.ts";
+import type { ScheduleFile } from "./client-yaml.ts";
 import { dailyAuditPath, readSetting, type ScheduleSetting } from "./calendar-file.ts";
 import type { Load, LoadSchedule } from "./runner.ts";
 
@@ -87,12 +88,12 @@ const dropsDailyAudit = ({ from, to }: Change): boolean =>
   to.cadence !== undefined && to.cadence !== from.cadence && isTimed(to.cadence);
 
 /** Refuses to lose a daily audit's calendar, or an edit to it, with the refresh's new cadence. */
-export function checkDailyAudits(plans: readonly Change[], text: string, now: Date): void {
+export function checkDailyAudits(plans: readonly Change[], file: ScheduleFile, now: Date): void {
   for (const { path } of plans.filter(dropsDailyAudit)) {
     const audit = dailyAuditPath(path);
     if (
       plans.some((plan) => plan.path === audit) ||
-      hasCustomTiming(readSetting(text, audit).calendar, now.getTime())
+      hasCustomTiming(readSetting(file, audit).calendar, now.getTime())
     ) {
       throw invalid(
         "Running daily or weekly removes the daily audit and its custom settings. Change the refresh's calendar instead, or reset the daily audit first.",
