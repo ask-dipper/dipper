@@ -352,6 +352,7 @@ function OpenQuestionsList({ chat }: Pick<TranscriptProps, "chat">): ReactNode {
       <QuestionsForm
         key={open.id}
         open={open}
+        onRetryNote={chat.readAgain}
         onAnswer={async (answers) => chat.answer(open.id, answers)}
       />
     ) : (

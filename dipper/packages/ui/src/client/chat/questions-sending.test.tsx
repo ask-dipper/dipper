@@ -58,3 +58,26 @@ it("brings the form back when the answer didn't reach the server", async () => {
   expect(screen.getByRole("alert").textContent).toContain("Couldn’t send your choice.");
   expect(screen.queryByRole("status")).toBeNull();
 });
+
+it("retries the preview without answering the publication", () => {
+  let reads = 0;
+  const open = {
+    ...OPEN,
+    questions: OPEN.questions.map((question) => ({
+      ...question,
+      retryNote: true,
+      options: question.options.slice(1),
+    })),
+  };
+  render(
+    <QuestionsForm
+      open={open}
+      onRetryNote={() => {
+        reads += 1;
+      }}
+      onAnswer={async () => Promise.reject(new Error("Not an answer"))}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(reads).toBe(1);
+});

@@ -341,6 +341,7 @@ function HeaderTabs({ questions, shown, answered, onShow }: TabsProps): ReactNod
 interface QuestionsFormProps {
   readonly open: OpenQuestions;
   /** Rejects when the answer didn't reach the server. */
+  readonly onRetryNote?: () => void;
   readonly onAnswer: (answers: Answer[]) => Promise<void>;
 }
 
@@ -467,7 +468,7 @@ export function OthersQuestions({
   );
 }
 
-export function QuestionsForm({ open, onAnswer }: QuestionsFormProps): ReactNode {
+export function QuestionsForm({ open, onAnswer, onRetryNote }: QuestionsFormProps): ReactNode {
   const { questions } = open;
   const [choices, setChoices] = useState<Choice[]>(() => questions.map(() => NONE));
   const [shown, setShown] = useState(0);
@@ -519,10 +520,19 @@ export function QuestionsForm({ open, onAnswer }: QuestionsFormProps): ReactNode
         onChange={change}
         onNext={next}
       />
+      {retryButton(question, onRetryNote)}
       <ChoiceProblem problem={problem} />
       {oneClick && choices[shown]?.other === undefined ? null : (
         <StepButton onNext={next} disabled={next === undefined && answers.length === 0} />
       )}
     </form>
   );
+}
+
+function retryButton(question: Question, retry: (() => void) | undefined): ReactNode {
+  return question.retryNote === true && retry ? (
+    <Button type="button" onClick={retry}>
+      Try again
+    </Button>
+  ) : null;
 }

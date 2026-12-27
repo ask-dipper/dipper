@@ -2,7 +2,7 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { testAgent } from "../test/fixtures.ts";
-import { expect, it } from "bun:test";
+import { expect, it, vi } from "bun:test";
 import {
   contextFor,
   fieldsOf,
@@ -12,7 +12,7 @@ import {
   startFakeCube,
 } from "@dipper/core";
 import { hostedBackend } from "../hosted.ts";
-import { noteQuestionFor } from "../chat/note-questions.ts";
+import { displayedQuestions, noteQuestionFor } from "../chat/note-questions.ts";
 import { writePreview } from "../write-preview.ts";
 import { batchProblem } from "./write-checks.ts";
 import { writeQuestion } from "./wordings.ts";
@@ -224,6 +224,13 @@ it("rechecks a pending publication on reload, reconnect and approval", async () 
   });
   try {
     const { id } = await agent.create(email);
+    const call = { command: "note.publish", input: JSON.stringify(input) };
+    const missing = await agent.work.run(email, id, call);
+    expect(missing.ok).toBe(false);
+    expect(missing.result).toContain("didn't check");
+    const wrong = await agent.work.run(email, id, { ...call, noteEvidence: "wrong" });
+    expect(wrong.ok).toBe(false);
+    expect(wrong.result).toContain("evidence changed");
     await agent.send(email, id, { text: "Publish my note." });
     await agent.idle(email, id);
     const pending = async () => {
@@ -243,7 +250,21 @@ it("rechecks a pending publication on reload, reconnect and approval", async () 
       ok: false,
       message: "Dipper can't check this note's evidence right now. Try again.",
     });
-    expect((await pending()).questions[0]?.notePreview).toBeUndefined();
+    const retry = (await pending()).questions[0];
+    expect(retry?.notePreview).toBeUndefined();
+    expect(retry?.retryNote).toBe(true);
+    vi.useFakeTimers();
+    try {
+      const hung = Promise.withResolvers<NonNullable<typeof retry>>();
+      const slow = displayedQuestions(
+        { ...open, call: { ...call, noteEvidence: "bound" } },
+        async () => hung.promise,
+      );
+      vi.advanceTimersByTime(2000);
+      expect((await slow).questions[0]?.retryNote).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
     down = false;
     visible = false;
     const unavailable = await pending();

@@ -30,6 +30,7 @@ export interface WritePreview {
   readonly refusal?: string;
   /** For a call to an MCP server, where it goes and as whom, in full. */
   readonly server?: string;
+  readonly retryNote?: boolean;
   readonly noteEvidence?: string;
 }
 

@@ -42,11 +42,15 @@ function replacing(state: string, published: boolean): string {
   return published ? "Replaces the published version." : "This is its first published version.";
 }
 
+interface Preview {
+  summary: string | undefined;
+  refusal?: string;
+  retryNote?: boolean;
+  noteEvidence?: string;
+}
+
 /** Only a readable revision can supply a preview. */
-export async function noteShown(
-  as: Context,
-  input: unknown,
-): Promise<{ summary: string | undefined; refusal?: string; noteEvidence?: string }> {
+export async function noteShown(as: Context, input: unknown): Promise<Preview> {
   const fields = fieldsOf(input);
   const id = fields.get("id");
   const revision = fields.get("revision");
@@ -69,7 +73,7 @@ export async function noteShown(
   if (!reply.ok) {
     return {
       summary: undefined,
-      ...(reply.error.code === "upstream" && { refusal: reply.error.message }),
+      ...(reply.error.code === "upstream" && { refusal: reply.error.message, retryNote: true }),
     };
   }
   const note = reply.result;

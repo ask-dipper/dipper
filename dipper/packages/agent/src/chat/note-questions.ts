@@ -24,6 +24,7 @@ export function noteQuestionFor(backend: ChatBackend, email: string): ReadNoteQu
             : undefined));
     if (shown.summary === undefined || refusal !== undefined) {
       return {
+        ...(shown.retryNote === true && noteEvidence !== undefined && { retryNote: true }),
         header: question.header,
         question: "This note can’t be published.",
         effect: refusal ?? "This version is no longer available to you.",
@@ -32,6 +33,27 @@ export function noteQuestionFor(backend: ChatBackend, email: string): ReadNoteQu
     }
     return { ...question, notePreview: shown.summary };
   };
+}
+
+// A snapshot or reconnect should not wait on the full approval check. Allow still
+// uses the unabridged read and never treats a timeout as permission.
+async function snapshot(call: CommandCall, read: ReadNoteQuestion): Promise<Question> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<Question>((finish) => {
+    timer = setTimeout(() => {
+      finish({
+        header: "Permission",
+        question: "Dipper can’t check this note right now.",
+        retryNote: true,
+        options: [{ label: "Don't allow", description: "Don't publish the note." }],
+      });
+    }, 2000);
+  });
+  try {
+    return await Promise.race([read(call), deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function displayedQuestions(
@@ -43,7 +65,7 @@ export async function displayedQuestions(
   return {
     id,
     kind,
-    questions: call?.command === "note.publish" ? [await read(call)] : questions,
+    questions: call?.command === "note.publish" ? [await snapshot(call, read)] : questions,
     ...(owner === undefined ? {} : { by: by ?? owner }),
   };
 }

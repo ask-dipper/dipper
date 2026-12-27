@@ -216,6 +216,18 @@ it("gives slow Cube evidence 2 seconds to read and 30 to save, preview or publis
     expect(
       await view({ ...as, approvedEvidence: approved }, "note.publish", { id, revision }),
     ).toMatchObject({ evidence });
+    delay = 30_000;
+    const other = await workspace.as("maya@acme.com");
+    let signaled = false;
+    const reader = {
+      ...other,
+      cube: slow.cube,
+      previewEvidence: () => {
+        signaled = true;
+      },
+    };
+    expect((await view(reader, "note.get", { id, revision })).state).toBe("published");
+    expect(signaled).toBe(false);
   } finally {
     hung.resolve(undefined);
     vi.useRealTimers();
