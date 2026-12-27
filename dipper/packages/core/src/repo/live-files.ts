@@ -89,14 +89,19 @@ export async function liveFiles(repoDir: string, files: readonly string[]): Prom
 }
 
 /**
- * Every path under a folder, relative to it. Repo paths use / for both cache keys and draft
- * overlays, even when the file system doesn't. Forget the files that are gone from the folder.
+ * Every path under a folder, relative to it. Use the caller's separator for both cache keys
+ * and returned names, so listing a parent folder finds the same files as listing a child.
  */
-export async function namesUnder(repoDir: string, folder: string): Promise<string[]> {
+export async function namesUnder(
+  repoDir: string,
+  folder: string,
+  separator: string = sep,
+): Promise<string[]> {
   const entries = await readdir(join(repoDir, folder), { recursive: true }).catch(
     ifMissing<string[]>([]),
   );
-  const names = sep === "/" ? entries : entries.map((name) => name.replaceAll(sep, "/"));
+  const names =
+    sep === separator ? entries : entries.map((name) => name.replaceAll(sep, separator));
   const there = new Set(names.map((name) => `${folder}/${name}`));
   const kept = repos.get(repoDir);
   for (const file of kept?.keys() ?? []) {

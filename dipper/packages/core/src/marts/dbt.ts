@@ -3,7 +3,7 @@
 // these files are all it knows of a table no cube is on yet: its columns, and from dbt's tests,
 // which column is its key and which point to another mart.
 import { readdir } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, join, sep } from "node:path";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { checkDbtFile } from "./declarations.ts";
@@ -390,7 +390,7 @@ export async function readSchemas(repoDir: string): Promise<Map<string, string>>
   const files = await filesUnder(repoDir, foldersNamed(project, "model"));
   const sql = files.filter(({ file }) => file.endsWith(".sql"));
   const named = (await withText(repoDir, sql)).map(({ inFolder, entry }) => {
-    const path = inFolder.replace(/\.sql$/, "").split("/");
+    const path = inFolder.replace(/\.sql$/, "").split(sep);
     const schema = schemaOf(project, path, entry.text);
     return schema === undefined ? [] : [{ name: path.at(-1) ?? "", schema }];
   });

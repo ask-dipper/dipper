@@ -4,6 +4,7 @@
 // (models/staging, models/intermediate, models/marts), so it works for any dbt project, with or
 // without Dipper Connectors. A model in none of those folders falls back to its name's prefix, stg_ or
 // int_, and anything else is a mart.
+import { sep } from "node:path";
 import Type from "typebox";
 import { liveFiles, perFile } from "../repo/live-files.ts";
 import { parseYaml } from "../parse.ts";
@@ -78,7 +79,7 @@ const within = (folders: readonly string[], folder: readonly string[]): boolean 
  * staging/shopify/stg_shopify__orders.sql. The deepest folder that holds it decides.
  */
 export function layerOf(inFolder: string, folders: LayerFolders): Layer {
-  const steps = inFolder.split("/");
+  const steps = inFolder.split(sep);
   const holding = LAYERS.flatMap((layer) =>
     folders[layer].map((folder) => ({ layer, depth: folder.length, folder })),
   )

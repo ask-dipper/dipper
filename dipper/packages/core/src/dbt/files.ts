@@ -5,7 +5,7 @@
 // the other models a YAML file describes stay as they were. Within the entry, what the draft has
 // no field for stays too (kept.ts).
 import { readFile } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, sep } from "node:path";
 import { parseDocument, YAMLMap, YAMLSeq, type Document } from "yaml";
 import { CommandError } from "../errors.ts";
 import { projectFiles, readMarts, YAML } from "../marts/dbt.ts";
@@ -264,7 +264,7 @@ export async function layerFor(
   ]);
   return {
     section: section === undefined ? [] : [section],
-    mart: layerOf(inFolder, layers) === "mart",
+    mart: layerOf(path.join(sep), layers) === "mart",
     path,
   };
 }
