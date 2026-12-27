@@ -60,6 +60,7 @@ export const LAYERS: readonly Layer[] = [
       "brand-context.ts",
       "calls/",
       "db/",
+      "discovery/",
       "drafts/",
       "email.ts",
       "kernel/",

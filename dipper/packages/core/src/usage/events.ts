@@ -74,6 +74,12 @@ export interface UsageLog {
   ) => Promise<Opening[]>;
   /** The daily totals from one UTC day up to, but not including, another. */
   readonly totals: (from: string, before: string) => Promise<DailyTotal[]>;
+  /** Successful analysis.run events for this person since the instant, for private pattern discovery. */
+  readonly recentRefreshes?: (
+    person: string,
+    since: string,
+    principalId?: string,
+  ) => Promise<UsageEvent[]>;
 }
 
 /** The command that opens an app. Recently opened apps are its rows. */

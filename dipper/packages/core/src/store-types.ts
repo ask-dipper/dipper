@@ -1,6 +1,7 @@
 // Store interfaces shared across commands, context wiring, and database adapters, kept free of
 // database driver imports so command.ts and context.ts never depend on pg.
 import type { FluencyStore } from "./access/fluency.ts";
+import type { DiscoveryStore } from "./discovery/store.ts";
 import type { EventStore } from "./events/store.ts";
 import type { InboxStore } from "./inbox/store.ts";
 import type { NoteStore } from "./notes/store.ts";
@@ -45,6 +46,8 @@ export interface CommandStores {
   readonly notes?: NoteStore | undefined;
   /** Structured business events and authority markers. Unset without the sign-in database. */
   readonly events?: EventStore | undefined;
+  /** Independent personal consent switches and 90-day routine suggestions (#1155, #1154). */
+  readonly discovery?: DiscoveryStore | undefined;
   /** How technical Dipper's words are with each person (concept/chat.md#how-technical-it-talks). */
   readonly fluency: FluencyStore;
   /** Each person's own settings for MCP servers' tools (concept/mcp-servers.md). */

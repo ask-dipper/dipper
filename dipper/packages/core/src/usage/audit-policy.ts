@@ -65,6 +65,8 @@ const PRIVATE = new Set([
   "home.greeting.mark",
   "home.set",
   "person.fluency.set",
+  "discovery.consent.set",
+  "discovery.dismiss",
   "conversation.create",
   "conversation.send",
   "conversation.withdraw",

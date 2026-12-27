@@ -6,6 +6,7 @@ const BY_OWNER: Readonly<Record<string, readonly string[]>> = {
   AccountStore: ["profile"],
   AlertStore: ["get", "list", "runs"],
   CustomAppStateStore: ["findRecords", "getPreference", "getRecord"],
+  DiscoveryStore: ["consent", "suggestions"],
   EventStore: ["authority", "list"],
   FeedbackStore: ["rated", "review"],
   FluencyStore: ["get"],
@@ -19,7 +20,7 @@ const BY_OWNER: Readonly<Record<string, readonly string[]>> = {
   TokenStore: ["list"],
   WorkStore: ["newest", "total"],
   UsageLedger: ["conversation", "hostSpend", "spend"],
-  UsageLog: ["opened", "totals"],
+  UsageLog: ["opened", "recentRefreshes", "totals"],
   // Kept in files.
   AiKeys: ["hasServerKey", "open", "openFrom", "status"],
   AttachedFiles: ["read"],

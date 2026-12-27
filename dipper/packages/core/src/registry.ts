@@ -284,6 +284,12 @@ import {
   notePublish,
   noteRevise,
 } from "./commands/notes.ts";
+import {
+  discoveryConsentGet,
+  discoveryConsentSet,
+  discoveryDismiss,
+  discoverySuggestions,
+} from "./commands/discovery.ts";
 import { noteErase } from "./commands/note-erase.ts";
 import { noteSupersede } from "./commands/note-supersede.ts";
 import { noteWithdraw } from "./commands/note-withdraw.ts";
@@ -604,6 +610,10 @@ export const commands: readonly Command[] = [
   noteWithdraw,
   noteErase,
   noteRevise,
+  discoveryConsentGet,
+  discoveryConsentSet,
+  discoverySuggestions,
+  discoveryDismiss,
   usageStatus,
   usageTotals,
   usageAudit,

@@ -273,6 +273,7 @@ const NEVER_GROUPS: readonly string[] = [
   "ai.provider.",
   "answer.",
   "connected_app.",
+  "discovery.",
   "export.",
   "mcp.",
   "pin.add",
