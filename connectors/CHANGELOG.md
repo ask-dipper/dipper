@@ -14,6 +14,15 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- The Shopify discounts source now loads code and automatic discounts limited
+  to markets. The discount's buyer rows hold the eligible market IDs. Grant
+  `read_markets` alongside `read_discounts` for these discounts. Without it
+  the load fails and keeps the stored rows. Other shops need no new permission.
+  Upgrade step: none.
+
+- Fix: Shopify GraphQL reads now retry the same page through a short outage,
+  up to six attempts in all, within the load's existing limits. Upgrade step: none.
+
 - [BILL](packages/ingestion/docs/sources/bill.md) can now load selected vendors,
   bills and document metadata by bill update day. Raw worksheet rows require
   explicit opt-in.

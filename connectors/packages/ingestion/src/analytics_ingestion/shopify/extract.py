@@ -49,11 +49,16 @@ CREATED_AT = {
 }
 
 
-def shop_identity(
-    client: ShopifyClient, required: frozenset[str] = REQUIRED_SCOPES
-) -> str:
-    """Shop ID after checking the credential reaches the configured shop and
-    holds the ``required`` scopes."""
+@dataclass(frozen=True)
+class Identity:
+    """One installation check, including grants needed only for some rows."""
+
+    shop_id: str
+    granted: frozenset[str]
+
+
+def shop_identity(client: ShopifyClient, required: frozenset[str]) -> Identity:
+    """Check the credential reaches the configured shop with the required grants."""
     data = client.query(SHOP_IDENTITY, path="identity")
     shop = as_object(data.get("shop"), "shop")
     installation = as_object(data.get("currentAppInstallation"), "installation")
@@ -67,7 +72,7 @@ def shop_identity(
     missing = required - scopes
     if missing:
         raise SourceError(f"Missing required scopes: {', '.join(sorted(missing))}")
-    return gid(shop.get("id"), "Shop", "shop.id")
+    return Identity(gid(shop.get("id"), "Shop", "shop.id"), scopes)
 
 
 @dataclass
@@ -91,8 +96,12 @@ class Shop:
         )
 
     @cached_property
-    def shop_id(self) -> str:
+    def identity(self) -> Identity:
         return shop_identity(self.client, self.scopes)
+
+    @property
+    def shop_id(self) -> str:
+        return self.identity.shop_id
 
 
 def next_cursor(page: JsonObject, seen: set[str], label: str) -> str | None:

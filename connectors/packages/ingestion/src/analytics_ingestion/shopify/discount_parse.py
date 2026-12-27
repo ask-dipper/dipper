@@ -54,6 +54,7 @@ _BUYERS = {
     "DiscountBuyerSelectionAll": None,
     "DiscountCustomers": ("customers", "Customer"),
     "DiscountCustomerSegments": ("segments", "Segment"),
+    "DiscountMarkets": ("markets", "Market"),
 }
 
 

@@ -3,7 +3,9 @@
 ([ADR 0058](../../../../docs/adrs/0058-sources-are-orchestrator-agnostic.md))
 that lets an order's discount code be joined to the deal it stood for. The
 code location registers it when `client.yaml` lists `shopify_discounts`. The
-credential needs the `read_discounts` scope.
+credential needs the `read_discounts` scope. If the shop limits discounts to
+[markets](https://shopify.dev/docs/api/admin-graphql/2026-10/objects/Market),
+also grant `read_markets` so the load can read the market IDs.
 
 ## What it loads
 
@@ -22,6 +24,13 @@ child row carries its discount's keys, so no reader needs dlt's `_dlt_*`
 keys. A nested table no row has needed yet is created empty, so a reader
 finds it. Metafield values are collected unless the namespace can hold
 credentials (`secret`, `$app:`, `multipass`, `password`, `token`).
+
+For a code or automatic discount limited to markets, `buyer_selection` is
+`DiscountMarkets`. Each `discounts__buyers.buyer_id` is then a Shopify Market
+ID, not a customer ID or a shipping country. Only these discounts need extra
+requests. The load checks the app's `read_markets` grant, follows every page
+and checks the number of distinct market IDs against Shopify's count before
+replacing the old list.
 
 `discount_ids` lists every discount Shopify has now, which is how deletions
 are found: Shopify does not list deleted discounts. When a load replaces
@@ -75,7 +84,8 @@ by ID, which for codes is numeric, and each page is a new search past the last
 ID read (`id:>N`, or `id:<N` newest first). So no read relies on a cursor past
 Shopify's 25,000-node limit. The source reads GraphQL with the Shopify client every
 Shopify source shares (`shopify.client`), which spends Shopify's query cost
-and retries throttled and failed requests, rather than with dlt's
+and [retries transient errors on the same page](shopify-orders.md#how-it-reads),
+rather than with dlt's
 `rest_api`: a discount's item lists and metafields are nested connections
 that each need their own pages.
 
@@ -117,6 +127,9 @@ often use codes of discounts last changed long ago.
 
 ## Known limits
 
+- If a discount's update time, restriction type or market count changes
+  while reading its markets, the load fails and keeps the stored rows.
+  Rerun the load for the new update time to read the edited discount.
 - A deleted discount's codes stay in raw `discount_codes`; staging leaves
   them out once the discount is pruned.
 - The codes model reads `discount_ids`, so staging has no codes until the
