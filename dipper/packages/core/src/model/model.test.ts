@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { failure } from "../test/command-error.ts";
-import { readModel } from "./model.ts";
+import { allMembersOf, cubesByName, cubesIn, findCube, readModel } from "./model.ts";
 import { buildModelReach, readModelReach, readModelWithReach } from "./view-reach.ts";
 
 const ORDERS = "model/cubes/orders.yml";
@@ -22,6 +22,34 @@ const VIEW = `views:
       - { join_path: orders, includes: [count] }
       - { join_path: orders.products, includes: [category] }
 `;
+
+test("inherits members from the same model, with the nearest definition first", () => {
+  const model = cubesIn(
+    ORDERS,
+    `cubes:
+  - name: root
+    dimensions: [{ name: day, type: time }, { name: region, type: string }]
+  - name: parent
+    extends: root
+    measures: [{ name: count, type: count }]
+  - name: child
+    extends: parent
+    dimensions: [{ name: day, type: string }]
+  - { name: broken, extends: missing }
+  - { name: a, extends: b }
+  - { name: b, extends: a }
+`,
+  );
+  const byName = cubesByName(model);
+  const inherited = (name: string) => allMembersOf(byName, findCube(model, name).cube);
+  expect(inherited("child")).toEqual([
+    { name: "day", type: "string" },
+    { name: "count", type: "count" },
+    { name: "region", type: "string" },
+  ]);
+  expect(inherited("broken")).toBeUndefined();
+  expect(inherited("a")).toBeUndefined();
+});
 
 async function write(repoDir: string, file: string, text: string): Promise<void> {
   await mkdir(dirname(join(repoDir, file)), { recursive: true });

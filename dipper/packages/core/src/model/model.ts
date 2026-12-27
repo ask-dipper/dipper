@@ -194,6 +194,11 @@ export function cubesOf(file: string, read: Checked<unknown>): ModelCube[] {
   return checked.value.cubes ?? [];
 }
 
+/** Look up source cubes and their parents within one read of the model. */
+export function cubesByName(model: readonly Located[]): ReadonlyMap<string, ModelCube> {
+  return new Map(model.map(({ cube }) => [cube.name, cube]));
+}
+
 /** The cube with this name. Throws not_found when no YAML file defines it. */
 export function findCube(model: readonly Located[], name: string): Located {
   const found = model.find(({ cube }) => cube.name === name);
@@ -210,6 +215,32 @@ export function findCube(model: readonly Located[], name: string): Located {
 /** Every measure, dimension, and segment of a cube. */
 export function membersOf(cube: ModelCube): ModelMember[] {
   return [...(cube.measures ?? []), ...(cube.dimensions ?? []), ...(cube.segments ?? [])];
+}
+
+/**
+ * Every member of a cube, including any inherited through `extends`. Returns `undefined` when an
+ * `extends` chain is incomplete or circular. The caller decides how to handle an unknown set.
+ */
+export function allMembersOf(
+  byName: ReadonlyMap<string, ModelCube>,
+  cube: ModelCube,
+): ModelMember[] | undefined {
+  const seen = new Set<string>();
+  const members = new Map<string, ModelMember>();
+  let current: ModelCube | undefined = cube;
+  while (current !== undefined && !seen.has(current.name)) {
+    seen.add(current.name);
+    for (const member of membersOf(current)) {
+      if (!members.has(member.name)) {
+        members.set(member.name, member);
+      }
+    }
+    if (current.extends === undefined) {
+      return [...members.values()];
+    }
+    current = byName.get(current.extends);
+  }
+  return undefined;
 }
 
 /** The SQL a member is calculated by: its own, then its filters'. */

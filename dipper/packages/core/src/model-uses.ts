@@ -23,9 +23,8 @@ import type { DraftBody } from "./apps/drafts/schema.ts";
 import type { Context } from "./command.ts";
 import { CommandError, ifMissing } from "./errors.ts";
 import { isRecord } from "./json.ts";
-import { membersOf, sqlOf, type Located } from "./model/model.ts";
+import { allMembersOf, cubesByName, membersOf, sqlOf, type Located } from "./model/model.ts";
 import {
-  allMembersOf,
   cubePrefixPattern,
   datasetNamesInYaml,
   cubeRefs,
@@ -383,15 +382,6 @@ function joinsNaming(target: MemberTarget, searched: readonly Located[]): string
   );
 }
 
-function memberTargetOf(model: readonly Located[], name: string): MemberTarget {
-  const [cube = "", member = ""] = name.split(".");
-  const found = model.find((each) => each.cube.name === cube);
-  const members =
-    found === undefined ? [] : (allMembersOf(model, found.cube) ?? membersOf(found.cube));
-  const modelMember = members.find((each) => each.name === member);
-  return { cube, member, granularities: granularitiesOf(modelMember) };
-}
-
 export interface ModelUses {
   /** For a removal, check SQL and joins in the model that would remain. */
   readonly member: (
@@ -404,8 +394,18 @@ export interface ModelUses {
 
 /** Uses for one edit, read on the first lookup and shared across its members and cubes. */
 export function modelUses(context: Context, model: readonly Located[]): ModelUses {
+  const byName = cubesByName(model);
   const nameFiles = fileNames(context);
   let loading: Promise<Sources> | undefined;
+
+  function memberTargetOf(name: string): MemberTarget {
+    const [cube = "", member = ""] = name.split(".");
+    const found = model.find((each) => each.cube.name === cube);
+    const members =
+      found === undefined ? [] : (allMembersOf(byName, found.cube) ?? membersOf(found.cube));
+    const modelMember = members.find((each) => each.name === member);
+    return { cube, member, granularities: granularitiesOf(modelMember) };
+  }
 
   async function find(refs: Refs, built: Use[]): Promise<string[]> {
     const sources = await (loading ??= sourcesOf(context));
@@ -419,13 +419,13 @@ export function modelUses(context: Context, model: readonly Located[]): ModelUse
   return {
     member: async (name, options) => {
       const remaining = options?.afterRemoval;
-      const target = memberTargetOf(model, name);
+      const target = memberTargetOf(name);
       const uses = await find(memberRefs(target), inModel(remaining ?? model, target));
       return remaining === undefined ? uses : [...uses, ...joinsNaming(target, remaining)];
     },
     cube: async (cubeName) => {
       const found = model.find(({ cube }) => cube.name === cubeName);
-      const members = found === undefined ? undefined : allMembersOf(model, found.cube);
+      const members = found === undefined ? undefined : allMembersOf(byName, found.cube);
       const refs = cubeRefs({ cube: cubeName, ...(members === undefined ? {} : { members }) });
       const built = model.flatMap(({ cube }) =>
         cube.name === cubeName

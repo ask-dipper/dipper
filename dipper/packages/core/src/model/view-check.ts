@@ -6,7 +6,14 @@ import { CommandError } from "../errors.ts";
 import { repoText, type FileReport } from "../repo/files.ts";
 import { checkYaml } from "../parse.ts";
 import { describeErrors } from "../schema/describe.ts";
-import { modelFiles, readModel, VIEWS_DIR, type ModelCube, type ModelEdits } from "./model.ts";
+import {
+  cubesByName,
+  modelFiles,
+  readModel,
+  VIEWS_DIR,
+  type ModelCube,
+  type ModelEdits,
+} from "./model.ts";
 import { isPersonal, sees } from "./policy.ts";
 import { relationshipOf } from "./relationship.ts";
 
@@ -385,7 +392,7 @@ export async function viewReports(repoDir: string, edits?: ModelEdits): Promise<
       ? edits.get("access.yaml")
       : repoText(repoDir, "access.yaml"),
   ]);
-  const model = new Map(cubes.map(({ cube }) => [cube.name, cube]));
+  const model = cubesByName(cubes);
   const groups = new Set(access === undefined ? [] : accessNames(access).carried.keys());
   return files.map(({ file, views, problems }) => ({
     file,

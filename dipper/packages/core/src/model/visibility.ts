@@ -2,7 +2,14 @@
 // everything it is built from, so a metric can't show a group data its cube's access policy hides.
 import { CommandError } from "../errors.ts";
 import { recordedFacts, sameColumn, unreviewed, type ReadFacts } from "./column-facts.ts";
-import { membersOf, sqlOf, type Located, type ModelCube, type PolicyEntry } from "./model.ts";
+import {
+  cubesByName,
+  membersOf,
+  sqlOf,
+  type Located,
+  type ModelCube,
+  type PolicyEntry,
+} from "./model.ts";
 import { EVERYONE, isPersonal, sees } from "./policy.ts";
 import { warehouseMarts } from "./warehouse.ts";
 
@@ -245,7 +252,7 @@ function ableGroups(asked: Asked): string[] {
   if (dimension !== true) {
     refusePersonal(asked);
   }
-  const cubes = new Map(model.map(({ cube }) => [cube.name, cube]));
+  const cubes = cubesByName(model);
   refuseUnread(home, sources.members, cubes, dimension !== undefined);
   const canSee = (group: string): boolean =>
     sources.columns.every(

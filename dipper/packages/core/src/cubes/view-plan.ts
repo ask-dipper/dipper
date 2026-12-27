@@ -4,7 +4,7 @@ import type { Context } from "../command.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { repoText } from "../repo/files.ts";
-import { readModel, viewFile, type Located } from "../model/model.ts";
+import { cubesByName, readModel, viewFile, type Located } from "../model/model.ts";
 import { modelUses } from "../model-uses.ts";
 import {
   managedViewIn,
@@ -120,7 +120,7 @@ export interface ViewPlan extends ViewDraft {
 
 /** The query that checks every selected measure and dimension together. */
 function viewQuery(view: ManagedView, model: readonly Located[]): CubeQuery {
-  const sources = new Map(model.map(({ cube }) => [cube.name, cube]));
+  const sources = cubesByName(model);
   const measures = new Set([
     ...viewMeasureOrigins(view, sources).keys(),
     ...(view.measures ?? []).map(({ name }) => name),
