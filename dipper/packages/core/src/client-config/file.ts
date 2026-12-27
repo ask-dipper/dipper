@@ -12,6 +12,7 @@ import {
   type ClientModels,
 } from "../ai/settings-file.ts";
 import { Weekday } from "../dates/calendar.ts";
+import { discoveryOf, DiscoverySettingsFile, type DiscoveryConfig } from "../discovery/settings.ts";
 import { CommandError } from "../errors.ts";
 import { DbtLayersSettings } from "../marts/layer.ts";
 import { HOME_METRICS } from "../model/metric-result.ts";
@@ -120,6 +121,7 @@ export const ClientConfigFile = Type.Object({
     ),
   ),
   usage: Type.Optional(UsageSettings),
+  discovery: Type.Optional(DiscoverySettingsFile),
 });
 
 /** The only part of Dipper Connectors' client.yaml that the client settings need. */
@@ -149,6 +151,8 @@ export interface ClientConfig {
   readonly alertSettings: AlertSettings;
   /** Whether people can invite coworkers into their chats, from `chat.sharing` in the file. */
   readonly sharedChats: boolean;
+  /** Workspace-level pattern discovery thresholds and switches, from `discovery` in the file. */
+  readonly discoverySettings: DiscoveryConfig;
 }
 
 /** How many failed runs in a row the owner hears about, and when failing pauses an alert. */
@@ -219,6 +223,7 @@ export function clientSettingsOf(text: string, clientYaml?: string): ClientConfi
     homeRefresh: homeRefreshOf(file.home?.refresh),
     alertSettings: alertSettingsOf(file.alerts),
     sharedChats: file.chat?.sharing ?? true,
+    discoverySettings: discoveryOf(file.discovery),
   };
 }
 

@@ -1,51 +1,77 @@
-// Pure detection of repeated saved-analysis refreshes on 5 consecutive local Monday mornings
-// (#1155). Handles DST cleanly via Intl.DateTimeFormat, deduplicates retries by rootId, and
-// excludes drafts, single steps, schedules, renders, incidental calls, and pre-consent events.
-import { addDays } from "../dates/calendar.ts";
+// Repetition-first, wholly configurable pattern detection over post-consent usage events.
+// Detects repeated published analysis refreshes and repeated command+subject workflow fingerprints,
+// deduplicating retries by rootId, excluding schedules/drafts/steps, and inferring cadence from data.
+import { createHash } from "node:crypto";
+import type { SubjectRef } from "../repo/subject.ts";
 import type { UsageEvent } from "../usage/events.ts";
+import { classifyPattern, inferCadence, localPartsOf } from "./cadence.ts";
+import type { DiscoveryConfig, SuggestionKind } from "./settings.ts";
 
-/** Five consecutive local Monday mornings (05:00-11:59 local time). */
-const REQUIRED_MONDAYS = 5;
-const MORNING_START_HOUR = 5;
-const MORNING_END_HOUR = 11;
+export interface DetectOptions {
+  readonly consentedAt: string;
+  readonly principalId: string;
+  readonly timezone: string;
+  readonly now: string;
+  readonly config: DiscoveryConfig;
+}
 
-export interface RefreshCandidate {
-  readonly subjectId: string;
-  readonly revision: string;
+export interface PatternCandidate {
+  readonly patternKey: string;
+  readonly kind: SuggestionKind;
+  readonly source: "analysis" | "workflow";
+  readonly count: number;
   readonly dates: readonly string[];
+  readonly schedule?: string;
+  readonly subjectId?: string;
+  readonly revision?: string;
+  readonly commands: readonly string[];
+  readonly subjects: readonly SubjectRef[];
 }
 
-interface LocalParts {
-  readonly day: string;
-  readonly weekday: string;
-  readonly hour: number;
+/** One deduplicated root workflow occurrence (for deterministic grouping or optional AI clustering). */
+export interface WorkflowOccurrence {
+  readonly rootId: string;
+  readonly at: string;
+  readonly commands: readonly string[];
+  readonly subjects: readonly SubjectRef[];
+  readonly app?: string;
 }
 
-function localPartsOf(iso: string, timezone: string): LocalParts {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    weekday: "short",
-    hour: "2-digit",
-    hour12: false,
-  }).formatToParts(new Date(iso));
-  const get = (type: string): string => parts.find((p) => p.type === type)?.value ?? "";
-  const rawHour = Number(get("hour"));
-  return {
-    day: `${get("year")}-${get("month")}-${get("day")}`,
-    weekday: get("weekday"),
-    hour: rawHour === 24 ? 0 : rawHour,
-  };
+export interface DetectionResult {
+  readonly candidates: readonly PatternCandidate[];
+  readonly unclustered: readonly WorkflowOccurrence[];
 }
 
-function isEligibleEvent(event: UsageEvent, consentedAt: string): boolean {
+const IGNORED_COMMANDS = new Set([
+  "app.get",
+  "hub.get",
+  "home.get",
+  "person.list",
+  "access.get",
+  "subject.resolve",
+  "settings.list",
+]);
+
+function isIgnoredCommand(command: string): boolean {
+  return (
+    IGNORED_COMMANDS.has(command) ||
+    command.startsWith("discovery.") ||
+    command.startsWith("memory.") ||
+    command.startsWith("conversation.")
+  );
+}
+
+function effectiveSinceOf(consentedAt: string, now: string, windowDays: number): string {
+  const windowStart = new Date(Date.parse(now) - windowDays * 86_400_000).toISOString();
+  return consentedAt > windowStart ? consentedAt : windowStart;
+}
+
+function isEligibleAnalysisEvent(event: UsageEvent, since: string): boolean {
   return (
     event.ok &&
     event.command === "analysis.run" &&
     event.surface !== "schedule" &&
-    event.at >= consentedAt
+    event.at >= since
   );
 }
 
@@ -62,15 +88,14 @@ function isHumanPublishedRun(
   );
 }
 
-/** Whether a usage event qualifies as an explicit human whole published analysis refresh. */
-function qualifies(
+function isHumanPublishedAnalysis(
   event: UsageEvent,
-  consentedAt: string,
+  since: string,
   principalId: string,
 ): { readonly subjectId: string; readonly revision: string; readonly rootId: string } | undefined {
   const { activity } = event;
   if (
-    !isEligibleEvent(event, consentedAt) ||
+    !isEligibleAnalysisEvent(event, since) ||
     activity === undefined ||
     !isHumanPublishedRun(activity, principalId) ||
     activity.subject?.kind !== "analysis" ||
@@ -85,94 +110,217 @@ function qualifies(
   };
 }
 
-/** Finds the newest run of REQUIRED_MONDAYS consecutive Monday YYYY-MM-DD dates (7 days apart). */
-function consecutiveMondays(days: readonly string[]): string[] | undefined {
-  const unique = [...new Set(days)].toSorted();
-  if (unique.length < REQUIRED_MONDAYS) {
-    return undefined;
-  }
-  let run: string[] = [];
-  let best: string[] | undefined;
-  for (const day of unique) {
-    const prev = run.at(-1);
-    run = prev !== undefined && addDays(prev, 7) === day ? [...run, day] : [day];
-    if (run.length >= REQUIRED_MONDAYS) {
-      best = run.slice(-REQUIRED_MONDAYS);
-    }
-  }
-  return best;
-}
-
-function deduplicateByRoot(
+function deduplicateAnalysisRuns(
   events: readonly UsageEvent[],
-  consentedAt: string,
+  since: string,
   principalId: string,
-) {
-  const byRoot = new Map<
-    string,
-    { readonly subjectId: string; readonly revision: string; readonly at: string }
-  >();
+): {
+  readonly entries: readonly { subjectId: string; revision: string; at: string }[];
+  readonly matchedRoots: ReadonlySet<string>;
+} {
+  const byRoot = new Map<string, { subjectId: string; revision: string; at: string }>();
+  const matchedRoots = new Set<string>();
   for (const event of events) {
-    const match = qualifies(event, consentedAt, principalId);
+    const match = isHumanPublishedAnalysis(event, since, principalId);
     if (match === undefined) {
       continue;
     }
+    matchedRoots.add(match.rootId);
     const key = `${match.subjectId}:${match.revision}:${match.rootId}`;
     const prev = byRoot.get(key);
     if (prev === undefined || event.at < prev.at) {
       byRoot.set(key, { subjectId: match.subjectId, revision: match.revision, at: event.at });
     }
   }
-  return [...byRoot.values()];
+  return { entries: [...byRoot.values()], matchedRoots };
 }
 
-function isMondayMorning(local: LocalParts): boolean {
+function detectAnalysisPatterns(
+  events: readonly UsageEvent[],
+  since: string,
+  opts: DetectOptions,
+): { readonly candidates: PatternCandidate[]; readonly matchedRoots: ReadonlySet<string> } {
+  const { entries, matchedRoots } = deduplicateAnalysisRuns(events, since, opts.principalId);
+  const grouped = new Map<string, { subjectId: string; revision: string; instants: string[] }>();
+  for (const entry of entries) {
+    const key = `${entry.subjectId}:${entry.revision}`;
+    const group = grouped.get(key) ?? {
+      subjectId: entry.subjectId,
+      revision: entry.revision,
+      instants: [],
+    };
+    group.instants.push(entry.at);
+    grouped.set(key, group);
+  }
+  const candidates: PatternCandidate[] = [];
+  for (const group of grouped.values()) {
+    if (group.instants.length < opts.config.minCount) {
+      continue;
+    }
+    const cadence = inferCadence(group.instants, opts.timezone, opts.config);
+    const classified = classifyPattern(cadence, opts.config);
+    if (classified === undefined) {
+      continue;
+    }
+    const dates = [
+      ...new Set(group.instants.map((iso) => localPartsOf(iso, opts.timezone).day)),
+    ].toSorted();
+    candidates.push({
+      patternKey: `analysis:${group.subjectId}:${group.revision}`,
+      kind: classified.kind,
+      source: "analysis",
+      count: group.instants.length,
+      dates,
+      ...(classified.schedule === undefined ? {} : { schedule: classified.schedule }),
+      subjectId: group.subjectId,
+      revision: group.revision,
+      commands: ["analysis.run"],
+      subjects: [{ kind: "analysis", id: group.subjectId }],
+    });
+  }
+  return { candidates, matchedRoots };
+}
+
+function isEligibleWorkflowEvent(event: UsageEvent, since: string, principalId: string): boolean {
+  const { activity } = event;
   return (
-    local.weekday === "Mon" && local.hour >= MORNING_START_HOUR && local.hour <= MORNING_END_HOUR
+    event.ok &&
+    event.surface !== "schedule" &&
+    event.at >= since &&
+    !isIgnoredCommand(event.command) &&
+    activity !== undefined &&
+    activity.principalId === principalId &&
+    activity.trigger === "human" &&
+    activity.variant !== "draft" &&
+    activity.variant !== "draftStep"
   );
 }
 
-/**
- * Detects saved analyses refreshed by the person on 5 consecutive local Monday mornings after
- * consent, deduplicating retries by rootId and re-evaluating across material definition changes
- * (distinct revision hashes).
- */
-export function detectMondayRefreshes(
+function collectWorkflowOccurrences(
   events: readonly UsageEvent[],
-  {
-    consentedAt,
-    principalId,
-    timezone,
-  }: {
-    readonly consentedAt: string;
-    readonly principalId: string;
-    readonly timezone: string;
-  },
-): RefreshCandidate[] {
-  const bySubjectRevision = new Map<
+  since: string,
+  principalId: string,
+  excludedRoots: ReadonlySet<string>,
+): WorkflowOccurrence[] {
+  const byRoot = new Map<
     string,
-    { subjectId: string; revision: string; days: string[] }
+    { at: string; commands: Set<string>; subjects: Map<string, SubjectRef>; app?: string }
   >();
-  for (const entry of deduplicateByRoot(events, consentedAt, principalId)) {
-    const local = localPartsOf(entry.at, timezone);
-    if (!isMondayMorning(local)) {
+  for (const event of events) {
+    if (!isEligibleWorkflowEvent(event, since, principalId) || event.activity === undefined) {
       continue;
     }
-    const key = `${entry.subjectId}:${entry.revision}`;
-    const group = bySubjectRevision.get(key) ?? {
-      subjectId: entry.subjectId,
-      revision: entry.revision,
-      days: [],
-    };
-    group.days.push(local.day);
-    bySubjectRevision.set(key, group);
-  }
-  const found: RefreshCandidate[] = [];
-  for (const group of bySubjectRevision.values()) {
-    const dates = consecutiveMondays(group.days);
-    if (dates !== undefined) {
-      found.push({ subjectId: group.subjectId, revision: group.revision, dates });
+    const { rootId, subject } = event.activity;
+    if (excludedRoots.has(rootId)) {
+      continue;
     }
+    const group = byRoot.get(rootId) ?? {
+      at: event.at,
+      commands: new Set<string>(),
+      subjects: new Map<string, SubjectRef>(),
+      ...(event.app === null ? {} : { app: event.app }),
+    };
+    if (event.at < group.at) {
+      group.at = event.at;
+    }
+    group.commands.add(event.command);
+    if (subject !== undefined) {
+      group.subjects.set(`${subject.kind}:${subject.id}`, subject);
+    }
+    byRoot.set(rootId, group);
   }
-  return found;
+  return [...byRoot.entries()].map(([rootId, group]) => ({
+    rootId,
+    at: group.at,
+    commands: [...group.commands].toSorted(),
+    subjects: [...group.subjects.entries()]
+      .toSorted(([a], [b]) => a.localeCompare(b))
+      .map(([, ref]) => ref),
+    ...(group.app === undefined ? {} : { app: group.app }),
+  }));
+}
+
+function fingerprintOf(occurrence: WorkflowOccurrence): string {
+  const parts = [
+    ...occurrence.commands,
+    "|",
+    ...occurrence.subjects.map((s) => `${s.kind}:${s.id}`),
+    ...(occurrence.subjects.length === 0 && occurrence.app !== undefined
+      ? [`app:${occurrence.app}`]
+      : []),
+  ];
+  return createHash("sha256").update(parts.join(",")).digest("hex").slice(0, 16);
+}
+
+function detectWorkflowPatterns(
+  occurrences: readonly WorkflowOccurrence[],
+  opts: DetectOptions,
+): { readonly candidates: PatternCandidate[]; readonly unclustered: WorkflowOccurrence[] } {
+  const grouped = new Map<string, WorkflowOccurrence[]>();
+  for (const occ of occurrences) {
+    const hash = fingerprintOf(occ);
+    const list = grouped.get(hash) ?? [];
+    list.push(occ);
+    grouped.set(hash, list);
+  }
+  const candidates: PatternCandidate[] = [];
+  const unclustered: WorkflowOccurrence[] = [];
+  for (const [hash, group] of grouped.entries()) {
+    if (group.length < opts.config.minCount) {
+      unclustered.push(...group);
+      continue;
+    }
+    const instants = group.map((item) => item.at);
+    const cadence = inferCadence(instants, opts.timezone, opts.config);
+    const classified = classifyPattern(cadence, opts.config);
+    if (classified === undefined) {
+      unclustered.push(...group);
+      continue;
+    }
+    const first = group[0];
+    if (first === undefined) {
+      continue;
+    }
+    const dates = [
+      ...new Set(instants.map((iso) => localPartsOf(iso, opts.timezone).day)),
+    ].toSorted();
+    candidates.push({
+      patternKey: `workflow:${hash}`,
+      kind: classified.kind,
+      source: "workflow",
+      count: group.length,
+      dates,
+      ...(classified.schedule === undefined ? {} : { schedule: classified.schedule }),
+      commands: first.commands,
+      subjects: first.subjects,
+    });
+  }
+  return { candidates, unclustered };
+}
+
+/**
+ * Detects repeated work (published analysis refreshes and command+subject workflows) inside the
+ * configured rolling window after consent, classifying ad-hoc repetition as skills and regular
+ * cadences as routines. Returns unclustered occurrences for optional AI clustering.
+ */
+export function detectPatterns(
+  events: readonly UsageEvent[],
+  opts: DetectOptions,
+): DetectionResult {
+  if (!opts.config.enabled) {
+    return { candidates: [], unclustered: [] };
+  }
+  const since = effectiveSinceOf(opts.consentedAt, opts.now, opts.config.windowDays);
+  const analysis = detectAnalysisPatterns(events, since, opts);
+  const occurrences = collectWorkflowOccurrences(
+    events,
+    since,
+    opts.principalId,
+    analysis.matchedRoots,
+  );
+  const workflows = detectWorkflowPatterns(occurrences, opts);
+  return {
+    candidates: [...analysis.candidates, ...workflows.candidates],
+    unclustered: workflows.unclustered,
+  };
 }

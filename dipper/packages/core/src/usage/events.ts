@@ -80,6 +80,12 @@ export interface UsageLog {
     since: string,
     principalId?: string,
   ) => Promise<UsageEvent[]>;
+  /** All successful usage events for this person since the instant, for private pattern discovery. */
+  readonly recentActivity?: (
+    person: string,
+    since: string,
+    principalId?: string,
+  ) => Promise<UsageEvent[]>;
 }
 
 /** The command that opens an app. Recently opened apps are its rows. */

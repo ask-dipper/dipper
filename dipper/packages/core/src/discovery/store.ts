@@ -1,8 +1,9 @@
-// Private opt-in consent switches (memory and routine suggestions, completely independent)
-// and 90-day-retained routine suggestions (#1155, #1154).
+// Private opt-in consent switches (memory and pattern suggestions, completely independent)
+// and 90-day-retained pattern suggestions (#1155, #1154).
 import Type, { type Static } from "typebox";
 import { strict } from "../strict.ts";
 import { dayOf, firstNamedDay } from "../usage/rollup.ts";
+import { SuggestionKind } from "./settings.ts";
 
 export const ConsentState = Type.Object(
   {
@@ -17,8 +18,8 @@ export type ConsentState = Static<typeof ConsentState>;
 
 export const StoredSuggestion = Type.Object(
   {
-    subjectId: Type.String(),
-    revision: Type.String(),
+    patternKey: Type.String(),
+    kind: SuggestionKind,
     dates: Type.Array(Type.String()),
     detectedAt: Type.String(),
     dismissedAt: Type.Union([Type.String(), Type.Null()]),
@@ -44,8 +45,7 @@ export interface DiscoveryStore {
   readonly dismiss: (
     workspace: string,
     person: string,
-    subjectId: string,
-    revision: string,
+    patternKey: string,
     at: string,
   ) => Promise<void>;
 }
@@ -100,17 +100,16 @@ export function memoryDiscovery(): DiscoveryTable {
       Promise.resolve([...tableOf(workspace, person).values()]),
     saveSuggestion: async (workspace, person, suggestion) => {
       const map = tableOf(workspace, person);
-      const prev = map.get(suggestion.subjectId);
-      const dismissedAt = prev?.revision === suggestion.revision ? prev.dismissedAt : null;
-      map.set(suggestion.subjectId, { ...suggestion, dismissedAt });
+      const prev = map.get(suggestion.patternKey);
+      map.set(suggestion.patternKey, { ...suggestion, dismissedAt: prev?.dismissedAt ?? null });
       return Promise.resolve();
     },
-    dismiss: async (workspace, person, subjectId, revision, at) => {
+    dismiss: async (workspace, person, patternKey, at) => {
       const map = tableOf(workspace, person);
-      const prev = map.get(subjectId);
-      map.set(subjectId, {
-        subjectId,
-        revision,
+      const prev = map.get(patternKey);
+      map.set(patternKey, {
+        patternKey,
+        kind: prev?.kind ?? "routine",
         dates: prev?.dates ?? [],
         detectedAt: prev?.detectedAt ?? at,
         dismissedAt: at,

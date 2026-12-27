@@ -1,7 +1,8 @@
-// Postgres storage for independent personal consent switches and 90-day routine suggestions.
+// Postgres storage for independent personal consent switches and 90-day pattern suggestions.
 import Type from "typebox";
 import { instant, rowsOf, type Sql } from "../db/sql.ts";
 import { firstNamedDay, startOf } from "../usage/rollup.ts";
+import { SuggestionKind } from "./settings.ts";
 import {
   applyConsentPatch,
   type ConsentState,
@@ -32,6 +33,25 @@ export const DISCOVERY_TABLES: string[] = [
   `CREATE INDEX IF NOT EXISTS routine_suggestion_detected ON routine_suggestion (detected_at)`,
 ];
 
+export const PATTERN_SUGGESTION_TABLES: string[] = [
+  `CREATE TABLE IF NOT EXISTS pattern_suggestion (
+    workspace uuid NOT NULL,
+    person uuid NOT NULL,
+    pattern_key text NOT NULL,
+    kind text NOT NULL,
+    dates jsonb NOT NULL,
+    detected_at timestamptz NOT NULL,
+    dismissed_at timestamptz,
+    PRIMARY KEY (workspace, person, pattern_key)
+  )`,
+  `CREATE INDEX IF NOT EXISTS pattern_suggestion_detected ON pattern_suggestion (detected_at)`,
+  `INSERT INTO pattern_suggestion (workspace, person, pattern_key, kind, dates, detected_at, dismissed_at)
+   SELECT workspace, person, 'analysis:' || subject_id::text || ':' || revision, 'routine',
+          dates, detected_at, dismissed_at
+   FROM routine_suggestion
+   ON CONFLICT (workspace, person, pattern_key) DO NOTHING`,
+];
+
 const ConsentRow = Type.Object({
   memoryEnabled: Type.Boolean(),
   memoryDecidedAt: Type.Union([Type.String(), Type.Null()]),
@@ -40,8 +60,8 @@ const ConsentRow = Type.Object({
 });
 
 const SuggestionRow = Type.Object({
-  subjectId: Type.String(),
-  revision: Type.String(),
+  patternKey: Type.String(),
+  kind: SuggestionKind,
   dates: Type.Array(Type.String()),
   detectedAt: Type.String(),
   dismissedAt: Type.Union([Type.String(), Type.Null()]),
@@ -102,39 +122,39 @@ export function sqlDiscovery(sql: Sql): DiscoveryTable {
       writeConsent(sql, workspace, person, patch, at),
     suggestions: async (workspace, person) => {
       const { rows } = await sql.query(
-        `SELECT subject_id AS "subjectId", revision, dates,
+        `SELECT pattern_key AS "patternKey", kind, dates,
                 ${instant("detected_at")} AS "detectedAt",
                 CASE WHEN dismissed_at IS NULL THEN NULL ELSE ${instant("dismissed_at")} END AS "dismissedAt"
-         FROM routine_suggestion WHERE workspace = $1 AND person = $2`,
+         FROM pattern_suggestion WHERE workspace = $1 AND person = $2`,
         [workspace, person],
       );
       return rowsOf(SuggestionRow, rows).map((r): StoredSuggestion => r);
     },
-    saveSuggestion: async (workspace, person, { subjectId, revision, dates, detectedAt }) => {
+    saveSuggestion: async (workspace, person, { patternKey, kind, dates, detectedAt }) => {
       await sql.query(
-        `INSERT INTO routine_suggestion (workspace, person, subject_id, revision, dates, detected_at, dismissed_at)
+        `INSERT INTO pattern_suggestion (workspace, person, pattern_key, kind, dates, detected_at, dismissed_at)
          VALUES ($1, $2, $3, $4, $5::jsonb, $6::timestamptz, NULL)
-         ON CONFLICT (workspace, person, subject_id) DO UPDATE SET
-           revision = EXCLUDED.revision,
+         ON CONFLICT (workspace, person, pattern_key) DO UPDATE SET
+           kind = EXCLUDED.kind,
            dates = EXCLUDED.dates,
-           detected_at = EXCLUDED.detected_at,
-           dismissed_at = CASE WHEN routine_suggestion.revision = EXCLUDED.revision
-             THEN routine_suggestion.dismissed_at ELSE NULL END`,
-        [workspace, person, subjectId, revision, JSON.stringify(dates), detectedAt],
+           detected_at = EXCLUDED.detected_at`,
+        [workspace, person, patternKey, kind, JSON.stringify(dates), detectedAt],
       );
     },
-    dismiss: async (workspace, person, subjectId, revision, at) => {
+    dismiss: async (workspace, person, patternKey, at) => {
       await sql.query(
-        `INSERT INTO routine_suggestion (workspace, person, subject_id, revision, dates, detected_at, dismissed_at)
-         VALUES ($1, $2, $3, $4, '[]'::jsonb, $5::timestamptz, $5::timestamptz)
-         ON CONFLICT (workspace, person, subject_id) DO UPDATE SET
-           revision = EXCLUDED.revision,
+        `INSERT INTO pattern_suggestion (workspace, person, pattern_key, kind, dates, detected_at, dismissed_at)
+         VALUES ($1, $2, $3, 'routine', '[]'::jsonb, $4::timestamptz, $4::timestamptz)
+         ON CONFLICT (workspace, person, pattern_key) DO UPDATE SET
            dismissed_at = EXCLUDED.dismissed_at`,
-        [workspace, person, subjectId, revision, at],
+        [workspace, person, patternKey, at],
       );
     },
     rollUp: async (today) => {
       const cutoff = startOf(firstNamedDay(today));
+      await sql.query("DELETE FROM pattern_suggestion WHERE detected_at < $1::timestamptz", [
+        cutoff,
+      ]);
       await sql.query("DELETE FROM routine_suggestion WHERE detected_at < $1::timestamptz", [
         cutoff,
       ]);
