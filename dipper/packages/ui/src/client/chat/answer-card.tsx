@@ -23,7 +23,7 @@ import { AsOfTime } from "../components/as-of-time.tsx";
 import { PageProvider, type Page } from "../page.ts";
 import { Link } from "../navigation/router.tsx";
 import { useDark } from "../theme/mode.ts";
-import { AnswerMenu, PngStatus } from "./answer-menu.tsx";
+import { AnswerMenu, DownloadStatus } from "./answer-menu.tsx";
 import { useAnswerTools, type AnswerTools, type Look } from "./answer-tools.ts";
 import type { ShownAnswer } from "@dipper/agent/browser";
 
@@ -77,12 +77,29 @@ export function AnswerCard({ answer, callId }: AnswerCardProps): ReactNode {
   );
 }
 
+function useCards(theme: Look["theme"], callId: string) {
+  const { conversation } = useAnswerTools();
+  // The series colors, which CSS can't pick by mode since theme.get sends them.
+  const dark = useDark();
+  const chart = dark ? theme.chart.dark : theme.chart.light;
+  const colors: CSSProperties = chart;
+  const cards = useMemo(
+    () => ({
+      change: noChange,
+      chart,
+      answer: conversation === undefined ? undefined : { conversation, call: callId },
+    }),
+    [chart, conversation, callId],
+  );
+  return { colors, cards };
+}
+
 function Drawn({ answer, callId, look }: AnswerCardProps & { look: Look }): ReactNode {
   const { theme, weekStart, timezone } = look;
   const { bundleShared } = useAnswerTools();
   const component = useMemo(() => componentOf(answer), [answer]);
   const [table, setTable] = useState(false);
-  const png = useAction({ again: true });
+  const file = useAction({ again: true });
   const page = useMemo<Page>(
     () => ({
       app: answer.app,
@@ -96,11 +113,7 @@ function Drawn({ answer, callId, look }: AnswerCardProps & { look: Look }): Reac
     }),
     [answer, component, bundleShared, theme.colors, weekStart, timezone],
   );
-  // The series colors, which CSS can't pick by mode since theme.get sends them.
-  const dark = useDark();
-  const chart = dark ? theme.chart.dark : theme.chart.light;
-  const colors: CSSProperties = chart;
-  const cards = useMemo(() => ({ change: noChange, chart }), [chart]);
+  const { colors, cards } = useCards(theme, callId);
   if (component === undefined) {
     return null;
   }
@@ -119,25 +132,25 @@ function Drawn({ answer, callId, look }: AnswerCardProps & { look: Look }): Reac
             </div>
           </CustomCardsProvider>
         </PageProvider>
-        <div className={corner(png.busy)}>
+        <div className={corner(file.busy)}>
           <AnswerMenu
             answer={answer}
             callId={callId}
             table={component.type === "table" ? undefined : table}
             onTable={setTable}
             custom={custom.is(component)}
-            png={png}
+            file={file}
           />
         </div>
       </div>
-      <Below answer={answer} timezone={timezone} png={png} />
+      <Below answer={answer} timezone={timezone} file={file} />
     </section>
   );
 }
 
 /**
  * Where the menu sits: the card's top-right corner, level with its title. With a mouse it shows on
- * hover, on focus, while open, and while a PNG is drawn. A touch screen always shows it.
+ * hover, on focus, while open, and while a download runs. A touch screen always shows it.
  */
 const corner = (busy: boolean): string =>
   `absolute top-4 right-4 transition-opacity group-hover/answer:opacity-100 focus-within:opacity-100 has-[[data-state=open]]:opacity-100 ${busy ? "" : "[@media(hover:hover)]:opacity-0"}`;
@@ -145,13 +158,13 @@ const corner = (busy: boolean): string =>
 interface BelowProps {
   readonly answer: ShownAnswer;
   readonly timezone: string;
-  readonly png: Action;
+  readonly file: Action;
 }
 
-/** The line under the card: the "as of" time, the app it is from, and what the PNG is doing. */
-function Below({ answer, timezone, png }: BelowProps): ReactNode {
+/** The line under the card: the "as of" time, the app it is from, and the status of a download. */
+function Below({ answer, timezone, file }: BelowProps): ReactNode {
   const { asOf, source } = answer;
-  if (asOf === null && source === undefined && !png.busy && png.problem === undefined) {
+  if (asOf === null && source === undefined && !file.busy && file.problem === undefined) {
     return null;
   }
   return (
@@ -167,7 +180,7 @@ function Below({ answer, timezone, png }: BelowProps): ReactNode {
           </>
         )}
       </p>
-      <PngStatus png={png} />
+      <DownloadStatus file={file} />
     </div>
   );
 }

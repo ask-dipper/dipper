@@ -2,6 +2,9 @@
 // (concept/custom-components.md#editing-and-publishing).
 import { expect, it } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+import { memoryUsage } from "../usage/memory.ts";
+import { usageLog } from "../usage/store.ts";
 import { join } from "node:path";
 import Type, { type Static, type TSchema } from "typebox";
 import { AppCheck } from "../apps/check-result.ts";
@@ -11,6 +14,7 @@ import { DraftView, EditedApp, PublishedVersion } from "../apps/drafts/schema.ts
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { runCommand } from "../registry.ts";
+import { localAudit } from "../usage/audit-local.ts";
 import { git } from "../repo/git.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 import { answer } from "../test/result.ts";
@@ -278,4 +282,116 @@ it("checks the code with app.check, and gives its frame the options it declares"
       })
     ).ok,
   ).toBe(false);
+});
+
+it("reserves a browser CSV once for a viewer without retaining restricted names", async () => {
+  const repo = await draftsRepo(fake.cube);
+  await edit(repo, [code({ "index.tsx": V1 }), card()]);
+  await publish(repo);
+  const viewer = repo.as("sam@acme.com");
+  const input = { app: "sales", component: "ring", revision: "a".repeat(64), rows: 4 };
+  const command = "export.browser";
+  const session = {
+    ...viewer,
+    surface: { name: "web", via: "session" } as const,
+    operationId: "one",
+  };
+  expect(await runCommand(command, input, repo.as("ana@acme.com"))).toMatchObject({ ok: false });
+  for (const invalid of [
+    { person: LI },
+    { rows: 10001 },
+    { rows: -1 },
+    { inputs: {} },
+    { component: "orders" },
+  ]) {
+    expect(await runCommand(command, { ...input, ...invalid }, session)).toMatchObject({
+      ok: false,
+    });
+  }
+  expect(await viewer.audit?.list({})).toEqual([]);
+  expect(await runCommand(command, input, { ...session, audit: undefined })).toMatchObject({
+    ok: false,
+  });
+  expect(await runCommand(command, input, session)).toMatchObject({ ok: true });
+  expect(await runCommand(command, input, session)).toMatchObject({
+    ok: false,
+    error: { code: "conflict" },
+  });
+  const actions = await viewer.audit?.list({});
+  expect(actions).toMatchObject([
+    {
+      command,
+      person: "sam@acme.com",
+      outcome: "succeeded",
+      metadata: {
+        format: "csv",
+        verifiedSession: true,
+        part: "card",
+        subject: null,
+        reportedRows: 4,
+        reportedRevision: input.revision,
+      },
+    },
+  ]);
+  for (const word of ["sales", "ring", "Orders"]) {
+    expect(JSON.stringify(actions)).not.toContain(word);
+  }
+  await repo.run("maya@acme.com", "subject.initialize", {});
+  const picker = {
+    ...repo.as("sam@acme.com"),
+    audit: localAudit(repo.repoDir),
+    surface: { name: "web", via: "picker" } as const,
+  };
+  expect(await runCommand(command, input, picker)).toMatchObject({ ok: true });
+  expect(await localAudit(repo.repoDir).list({})).toMatchObject([
+    {
+      metadata: {
+        verifiedSession: false,
+        subject: { kind: "app", id: readFileSync(saved(repo, "subject.id"), "utf8").trim() },
+      },
+    },
+  ]);
+});
+
+it("records only checked card identities and variants in activity, never the reported revision or names", async () => {
+  const repo = await draftsRepo(fake.cube);
+  await edit(repo, [code({ "index.tsx": V1 }), card()]);
+  const store = memoryUsage();
+  const usage = usageLog(store, (error) => {
+    throw error;
+  });
+  const input = { app: "sales", component: "ring", revision: "b".repeat(64), rows: 1234 };
+  const report = async (email: string, draft = false) =>
+    runCommand("export.browser", { ...input, draft }, { ...repo.as(email), usage });
+  expect(await report(LI, true)).toMatchObject({ ok: true });
+  await publish(repo);
+  expect(await report(LI)).toMatchObject({ ok: true });
+  await repo.run("maya@acme.com", "subject.initialize", {});
+  expect(await report(LI)).toMatchObject({ ok: true });
+  expect(await report("ana@acme.com")).toMatchObject({ ok: false });
+  await usage.settled();
+  const events = store.events();
+  const id = readFileSync(saved(repo, "subject.id"), "utf8").trim();
+  expect(events.map(({ app, activity }) => [app, activity?.variant, activity?.subject])).toEqual([
+    [null, "draft", undefined],
+    [null, "published", undefined],
+    [null, "published", { kind: "app", id }],
+    [null, undefined, undefined],
+  ]);
+  for (const text of [input.app, input.component, input.revision, '"rows"', '"revision"']) {
+    expect(JSON.stringify(events)).not.toContain(text);
+  }
+});
+
+it("permits a checked download even if an unrelated identity file is unreadable", async () => {
+  const repo = await draftsRepo(fake.cube);
+  await edit(repo, [code({ "index.tsx": V1 }), card()]);
+  await publish(repo);
+  await repo.run("maya@acme.com", "subject.initialize", {});
+  await mkdir(saved(repo, "subject.id", "broken"), { recursive: true });
+  await writeFile(saved(repo, "app.yaml", "broken"), "id: broken");
+  const viewer = repo.as("sam@acme.com");
+  const input = { app: "sales", component: "ring", revision: "c".repeat(64), rows: 4 };
+  expect(await runCommand("export.browser", input, viewer)).toMatchObject({ ok: true });
+  expect(await viewer.audit?.list({})).toMatchObject([{ metadata: { subject: null } }]);
 });

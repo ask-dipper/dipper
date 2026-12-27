@@ -8,6 +8,8 @@ import type { Agent } from "@dipper/agent";
 import { scriptedAgent, type ScriptedReply } from "@dipper/agent/testing";
 import {
   askDipper,
+  memoryStores,
+  type UsageEvent,
   RENDER_COOKIE,
   signOperatorToken,
   type CallCommand,
@@ -48,8 +50,20 @@ async function chat(replies: readonly ScriptedReply[], config = testConfig()) {
   onTestFinished(async () => rm(dataDir, { recursive: true, force: true }));
   const apiUrl = "http://127.0.0.1:1";
   const agent: Agent = await scriptedAgent({ repoDir, apiUrl, replies, dataDir });
+  const events: UsageEvent[] = [];
+  const stores = memoryStores(() => undefined, { testAudit: true });
   const { port } = await startTestServer(
     {
+      stores: {
+        ...stores,
+        usage: {
+          ...stores.usage,
+          record: (event) => {
+            events.push(event);
+            stores.usage.record(event);
+          },
+        },
+      },
       agent,
       capture: async (capture) => {
         captured.push(capture);
@@ -65,7 +79,7 @@ async function chat(replies: readonly ScriptedReply[], config = testConfig()) {
       const isJson = String(reply.headers["content-type"]).includes("json");
       return { ...reply, json: isJson ? Value.Parse(Reply, JSON.parse(reply.body)) : undefined };
     };
-  return { agent, port, captured, maya: as("maya@acme.com"), sam: as("sam@acme.com") };
+  return { agent, port, captured, events, maya: as("maya@acme.com"), sam: as("sam@acme.com") };
 }
 
 /** Opens an event stream, and closes it once its first event came. */
@@ -273,4 +287,61 @@ it("says chat is off without an agent, and still answers the status", async () =
     result: { available: false, reason: "not_set_up", images: false },
   });
   expect((await call(port, `${BASE}?as=maya@acme.com`)).status).toBe(503);
+});
+
+function checkAnswerUsage(events: UsageEvent[]) {
+  const attempts = events.filter((event) => event.command === "export.browser");
+  expect(attempts.map((event) => event.ok)).toEqual([false, false, false, true]);
+  for (const event of attempts) {
+    expect(event.app).toBeNull();
+    expect(event.activity?.subject).toBeUndefined();
+  }
+  for (const text of [
+    '"rows"',
+    '"call"',
+    '"conversation"',
+    '"revision"',
+    '"component"',
+    "Orders by day",
+    "Chart it",
+  ]) {
+    expect(JSON.stringify(attempts)).not.toContain(text);
+  }
+}
+
+it("checks the saved answer and records just its identifiers and count for a local browser CSV", async () => {
+  const { id, call: shown, maya, sam, events } = await charted();
+  const path = "/api/commands/export.browser";
+  const body = { conversation: id, call: shown, rows: 2 };
+  expect((await sam(path, { body })).json?.error?.code).toBe("not_found");
+  expect((await maya(path, { body: { ...body, call: "unknown" } })).json?.error?.code).toBe(
+    "not_found",
+  );
+  expect((await maya(path, { body: { ...body, person: "sam@acme.com" } })).json?.error?.code).toBe(
+    "invalid_input",
+  );
+  expect((await maya(path, { body })).json?.result).toEqual({ recorded: true });
+  checkAnswerUsage(events);
+  const audit = await maya("/api/commands/usage.audit", { body: {} });
+  expect(audit.json?.result).toMatchObject({
+    actions: [
+      expect.objectContaining({
+        command: "export.browser",
+        person: "maya@acme.com",
+        surface: "web",
+        outcome: "succeeded",
+        metadata: {
+          format: "csv",
+          verifiedSession: false,
+          part: "answer",
+          conversation: id,
+          call: shown,
+          reportedRows: 2,
+        },
+      }),
+    ],
+  });
+  for (const text of ["Orders by day", "2026-11-01", "Chart it", "unknown"]) {
+    expect(audit.body).not.toContain(text);
+  }
 });

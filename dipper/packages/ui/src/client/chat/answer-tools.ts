@@ -28,6 +28,7 @@ export interface AddToApp {
 }
 
 export interface AnswerTools {
+  readonly conversation?: string;
   readonly look: Load<Look>;
   /** Compiles the shared component an answer is drawn by. Left out, the card says to open Dipper. */
   readonly bundleShared?: Api["bundleShared"] | undefined;
