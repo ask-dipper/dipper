@@ -65,3 +65,42 @@ test("a rounded-away change still reaches a linked output through a long chain o
   expect(dependencies.slice(-3)).toEqual(["Plan!A600", "plan_total", "Budget"]);
   expect(dependencies).toHaveLength(603);
 });
+
+test("reports overlapping changed inputs once in first-use order without skipping other consumers", () => {
+  const snapshot = rollingTotal(1);
+  const plan = snapshot.book.sheets.find((tab) => tab.id === "plan");
+  if (!plan) {
+    throw new Error("Missing Plan sheet");
+  }
+  plan.cells["D1"] = { formula: "=SUM(Sales!B1:D12)" };
+  snapshot.result.dependencies.push({
+    sheetId: "plan",
+    address: "D1",
+    sources: [{ sheetId: "sales", firstRow: 0, lastRow: 11, firstColumn: 1, lastColumn: 3 }],
+  });
+  snapshot.book.ranges?.push({
+    id: "inputs",
+    name: "sales_inputs",
+    sheetId: "sales",
+    range: "B1:E12",
+    protected: true,
+  });
+  const changed = ["D1", "B2", "B1", "E1", "F1"];
+  const links = new Map([["inputs", ["Planning"]]]);
+  const found = referencesTo(snapshot, "sales", changed, links);
+  expect(found.slice(0, 3)).toEqual(["Plan!A1", "Sales!B2", "Sales!B1"]);
+  expect(found.slice(-6)).toEqual([
+    "Plan!D1",
+    "Sales!D1",
+    "plan_total",
+    "sales_inputs",
+    "Sales!E1",
+    "Planning",
+  ]);
+  expect(found.filter((label) => label.startsWith("Sales!"))).toEqual([
+    "Sales!B2",
+    "Sales!B1",
+    "Sales!D1",
+    "Sales!E1",
+  ]);
+});

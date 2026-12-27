@@ -1,0 +1,1 @@
+- Refreshing a spreadsheet is faster when many formulas read the same warehouse cells. Upgrade step: none.

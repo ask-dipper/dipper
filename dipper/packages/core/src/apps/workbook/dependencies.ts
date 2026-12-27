@@ -1,6 +1,8 @@
 import {
   position,
   rectangle,
+  SHEET_COLUMNS,
+  SHEET_ROWS,
   type Workbook,
   type NamedRange,
   type WorkbookSheet,
@@ -58,7 +60,15 @@ export function sameContent(a: WorkbookCell | undefined, b: WorkbookCell | undef
 function changesIn(before: WorkbookSheet | undefined, after: WorkbookSheet | undefined) {
   const id = before?.id ?? after?.id ?? "";
   if (!before || !after || before.name !== after.name || before.kind !== after.kind) {
-    return [{ sheetId: id, firstRow: 0, lastRow: 999, firstColumn: 0, lastColumn: 51 }];
+    return [
+      {
+        sheetId: id,
+        firstRow: 0,
+        lastRow: SHEET_ROWS - 1,
+        firstColumn: 0,
+        lastColumn: SHEET_COLUMNS - 1,
+      },
+    ];
   }
   const addresses = new Set([...Object.keys(before.cells), ...Object.keys(after.cells)]);
   return [...addresses]
@@ -160,6 +170,9 @@ function affected(cells: Formulas, initial: Reference[], names: NamedRange[]) {
 
 function follow(touched: Reference[], pending: Set<Formulas[number]>) {
   for (const [index, part] of touched.entries()) {
+    if (pending.size === 0) {
+      break;
+    }
     // A single pass often reaches every dependent or none. Only build a
     // reverse index when many formulas remain after several such passes.
     if (index === 8 && pending.size >= 256) {
@@ -186,21 +199,24 @@ export function referencesTo(
   locations: string[],
   links: Links,
 ): string[] {
-  const changes = locations.map((address) => point(source, address));
+  const changes = locations.map((address) => ({ ...point(source, address), address }));
   const cells = formulas(snapshot);
   const reaches = affected(cells, changes, []);
+  const unreported = new Set(changes);
   // Every reached location outside the source belongs to one of these formulas.
   const reached = new Set(reaches);
   const used = (area: Reference) => reaches.some((cell) => overlaps(cell, area));
   const found = new Set<string>();
   const sheet = snapshot.book.sheets.find((s) => s.id === source);
   function report(area: Reference) {
-    if (area.sheetId !== source) {
+    if (area.sheetId !== source || unreported.size === 0) {
       return;
     }
-    for (const [index, cell] of changes.entries()) {
+    // A changed cell is reported once, beside the first formula or range that reads it.
+    for (const cell of unreported) {
       if (overlaps(area, cell)) {
-        found.add(`${sheet?.name ?? source}!${locations[index] ?? ""}`);
+        found.add(`${sheet?.name ?? source}!${cell.address}`);
+        unreported.delete(cell);
       }
     }
   }
