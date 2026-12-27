@@ -25,7 +25,7 @@ import { DBT_BUILD_JOB, NON_LOAD_JOBS } from "../toolkit/connector-jobs.ts";
 import { ScheduleRole } from "../loads/runner.ts";
 import { checkDataset, PIPE_CHECK_JOB } from "../loads/pipe-checks.ts";
 import { pipeLoad } from "../pipes/turn-on.ts";
-import { readLibrary, trimWarnings } from "../toolkit/library.ts";
+import { readHistoryLibrary, readLibrary } from "../toolkit/library.ts";
 import type { SourceSetup } from "../config.ts";
 import { KEY_CHECKS, keyCheckSettings } from "../sources/key-check.ts";
 import { sheetTabs } from "../sources/sheet-tabs.ts";
@@ -274,7 +274,7 @@ async function missingParts(setup: SourceSetup): Promise<string[]> {
     ],
     [
       "the trim of Shopify's orders",
-      (await trimWarnings(setup, TRIM_JOB, "shopify_orders")) !== undefined,
+      (await readHistoryLibrary(setup)).trimWarnings(TRIM_JOB, "shopify_orders") !== undefined,
     ],
   ];
   return read.flatMap(([part, found]) => (found ? [] : [part]));

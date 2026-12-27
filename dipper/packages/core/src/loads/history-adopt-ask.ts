@@ -7,7 +7,12 @@ import { hashOf } from "../drafts/text-edit.ts";
 import { CommandError, required } from "../errors.ts";
 import { clientBlocks, type ClientBlocks } from "../toolkit/client-yaml.ts";
 import { ADOPT_JOB, adoptionProblems, type AdoptSettings } from "../toolkit/connector-jobs.ts";
-import { presetOfLoad, readHistoryAdoption, readLibrary } from "../toolkit/library.ts";
+import {
+  presetOfLoad,
+  readHistoryLibrary,
+  readLibrary,
+  type HistoryReader,
+} from "../toolkit/library.ts";
 import {
   hasPerTableLoads,
   loadNameForTable,
@@ -24,8 +29,7 @@ import { connectionsIn } from "./load-owner.ts";
 const invalid = (message: string): CommandError => new CommandError("invalid_input", message);
 
 /** Refuses where the workspace's Dipper Connectors has no such job, or one Dipper can't use. */
-async function mustSupport(setup: SourceSetup): Promise<void> {
-  const published = await readHistoryAdoption(setup);
+function mustSupport(published: unknown): void {
   if (published === undefined) {
     throw new CommandError(
       "not_set_up",
@@ -42,17 +46,17 @@ async function mustSupport(setup: SourceSetup): Promise<void> {
 }
 
 /** Whether load.history can offer to record copied days: the load is kept by day and the job is there. */
-export async function canAdopt(context: Context, history: LoadHistory): Promise<boolean> {
-  if (
-    history.days === undefined ||
-    context.adoptions === undefined ||
-    context.sources === undefined
-  ) {
+export async function canAdopt(
+  context: Context,
+  history: LoadHistory,
+  read: HistoryReader | undefined,
+): Promise<boolean> {
+  if (history.days === undefined || context.adoptions === undefined || read === undefined) {
     return false;
   }
   try {
-    await mustSupport(context.sources);
-    const presets = await readLibrary(context.sources);
+    const { adoption, presets } = await read();
+    mustSupport(adoption);
     return presetOfLoad(presets, history.load) !== undefined;
   } catch (error) {
     if (error instanceof CommandError) {
@@ -174,7 +178,7 @@ export async function adoptionFor(context: Context, ask: AdoptAsk): Promise<Adop
     context.sources,
     "This Dipper has no Dipper Connectors contract to read, so it can't record copied history.",
   );
-  await mustSupport(setup);
+  mustSupport((await readHistoryLibrary(setup)).adoption);
   const { name } = await namedLoad(context, ask.load);
   const { label, only } = await sourceOf(context, setup, name);
   const history = await historiesOf(context).read(name, context.signal);

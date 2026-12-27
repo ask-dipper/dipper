@@ -37,7 +37,7 @@ async function trimOf(context: Context, load: string) {
   const found = await namedLoad(context, load);
   const history = await historiesOf(context).read(load, context.signal);
   const setting = await historySetting(context, history);
-  const support = await trimSupport(context, history, setting?.source.label);
+  const support = trimSupport(history, setting);
   if (support.warnings === undefined || setting === undefined) {
     throw new CommandError("invalid_input", support.reason ?? "This load has no source settings.");
   }

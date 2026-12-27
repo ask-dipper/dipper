@@ -1,26 +1,23 @@
 // Which source settings allow trimming, and how to save the confirmed cutoff.
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { trimWarnings } from "../toolkit/library.ts";
 import { changeLoadConfiguration } from "./configuration.ts";
-import { TRIM_JOB } from "./drop-runner.ts";
 import type { Load } from "./runner.ts";
 import { historyReload } from "./history-reload.ts";
 import type { LoadHistory } from "./history.ts";
-import type { TrimEdit } from "./history-settings.ts";
+import type { HistorySetting, TrimEdit } from "./history-settings.ts";
 
-export async function trimSupport(
-  context: Context,
+export function trimSupport(
   history: LoadHistory,
-  source?: string,
-): Promise<{ reason: string; warnings?: never } | { warnings: readonly string[]; reason?: never }> {
+  setting: HistorySetting | undefined,
+): { reason: string; warnings?: never } | { warnings: readonly string[]; reason?: never } {
   if (history.days === undefined) {
     return { reason: "A load that reads the whole source has no day-by-day history to trim." };
   }
-  if (source === undefined || context.sources === undefined) {
+  if (setting === undefined) {
     return { reason: "This load has no matching source settings for its history days." };
   }
-  const warnings = await trimWarnings(context.sources, TRIM_JOB, source);
+  const warnings = setting.trimWarnings;
   return warnings === undefined
     ? { reason: "This Dipper Connectors release has no date-cutoff rule for this source." }
     : { warnings };
