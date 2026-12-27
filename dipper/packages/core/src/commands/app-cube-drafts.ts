@@ -10,7 +10,7 @@ import { cubeCouldNotRun } from "../cube/client.ts";
 import { visibleMeta } from "../cube/request.ts";
 import { hashOf } from "../drafts/text-edit.ts";
 import { CommandError } from "../errors.ts";
-import { withSavedDraft } from "../model/cube-draft.ts";
+import { overlaidModel } from "../model/cube-draft.ts";
 import { modelFiles } from "../model/model.ts";
 import { perFiles } from "../repo/live-files.ts";
 import { offers } from "../surface.ts";
@@ -71,12 +71,9 @@ async function compiled(
   edits: ReadonlyMap<string, string>,
   version: string,
 ): Promise<Context> {
-  const files = [...edits].map(([file, text]) => ({ file, text }));
-  return withSavedDraft(context, files, async (cube) => {
-    const over = { ...context, cube, modelEdits: edits };
-    await checkModel(over, version);
-    return over;
-  });
+  const over = await overlaidModel(context, edits);
+  await checkModel(over, version);
+  return over;
 }
 
 /** Normally one compile suffices. Only on failure, try adding each draft separately so that

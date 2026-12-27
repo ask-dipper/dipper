@@ -1,15 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Context } from "../command.ts";
+import { coverageReply } from "../cube/fake.ts";
 import { hashOf } from "../drafts/text-edit.ts";
 import { CUBE_EDIT_DRAFTS } from "../cubes/stored.ts";
 import { saveDraft } from "../drafts/versioned.ts";
 import { runCommand } from "../registry.ts";
-import { fakeCube } from "../test/fake-cube.ts";
-import { authorIn, BIG, repoWithModel, resetCube } from "../test/metric-repo.ts";
+import { cubeReply, fakeCube } from "../test/fake-cube.ts";
+import { authorIn, BIG, ORDERS, repoWithModel, resetCube } from "../test/metric-repo.ts";
 
 const fake = fakeCube(resetCube);
 
@@ -197,6 +198,45 @@ describe("draft.query", () => {
     expect(view).toContain("Order overview");
     expect(orders).toContain("- group: finance");
     expect(orders).not.toContain("- group: everyone");
+  });
+
+  it("dates a new view from the sources in its draft without publishing it", async () => {
+    await writeFile(
+      join(who.repoDir, "model/cubes/orders.yml"),
+      ORDERS.replace("    joins:", "    meta: { sources: [shopify.orders] }\n    joins:"),
+    );
+    const view = {
+      name: "daily_orders",
+      title: "Daily orders",
+      description: "Orders by day.",
+      groups: ["everyone"],
+      paths: [{ path: "orders", fields: [{ name: "count" }] }],
+    };
+    expect(await runCommand("cube.view.draft", view, who)).toMatchObject({ ok: true });
+    fake.draftMembers.set("everyone", [{ name: "daily_orders.count", kind: "measure" }]);
+    fake.draftMembers.set("dipper", fake.members.get("dipper") ?? []);
+    fake.cubeDetails.set("daily_orders", { type: "view" });
+    fake.cubeMeta.set("daily_orders", { made_in_dipper: true });
+    const until = "2026-11-15T07:00:00Z";
+    const rows = cubeReply([{ "daily_orders.count": "9" }], {
+      measures: { "daily_orders.count": "Orders" },
+    });
+    fake.replies.push(
+      (query) =>
+        JSON.stringify(query).includes("coverage.source")
+          ? coverageReply({ "shopify.orders": until })
+          : rows,
+      rows,
+    );
+    expect(
+      await runCommand("draft.query", { measures: ["daily_orders.count"] }, who),
+    ).toMatchObject({
+      ok: true,
+      asOf: until,
+      result: { rows: [{ "daily_orders.count": 9 }] },
+    });
+    expect(fake.queries).toHaveLength(2);
+    expect(existsSync(join(who.repoDir, "model/views/daily_orders.yml"))).toBe(false);
   });
 
   it("rejects viewers without developer access", async () => {

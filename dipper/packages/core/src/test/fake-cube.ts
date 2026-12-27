@@ -49,8 +49,8 @@ export function fakeCube(setup?: (cube: FakeCube) => void): StartedCube {
     get cubeMeta() {
       return fake().cubeMeta;
     },
-    get cubeWording() {
-      return fake().cubeWording;
+    get cubeDetails() {
+      return fake().cubeDetails;
     },
     get replies() {
       return fake().replies;

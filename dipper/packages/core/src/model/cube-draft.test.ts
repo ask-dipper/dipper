@@ -7,7 +7,7 @@ import type { Context } from "../command.ts";
 import type { CubeConnection } from "../cube/client.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { authorIn, repoWithModel, resetCube } from "../test/metric-repo.ts";
-import { withCubeDraft, withSavedDraft, withStandaloneCube } from "./cube-draft.ts";
+import { overlaidModel, withCubeDraft, withSavedDraft, withStandaloneCube } from "./cube-draft.ts";
 
 const fake = fakeCube(resetCube);
 const FILE = "model/cubes/orders.yml";
@@ -47,6 +47,24 @@ describe("a draft Cube runs", () => {
     // Cube compiles again when a file's time changes.
     expect((await stat(file)).mtimeMs).toBe(written);
     expect(await saved("cubes: [] # two")).not.toBe(first);
+  });
+
+  it("reads the same model locally and in Cube when one draft overlays another", async () => {
+    const edits = new Map([
+      [FILE, "before"],
+      ["model/cubes/orders_extra.yml", "extra"],
+    ]);
+    const over = await overlaidModel({ ...context, modelEdits: edits }, new Map([[FILE, "after"]]));
+    const { draft = "" } = over.cube;
+    for (const [file, text] of [
+      ["orders", "after"],
+      ["orders_extra", "extra"],
+    ] as const) {
+      const path = `cubes/${file}.yml`;
+      expect(over.modelEdits?.get(`model/${path}`)).toBe(text);
+      expect(await readFile(join(context.cubeDrafts, draft, path), "utf8")).toBe(text);
+    }
+    expect(edits.get(FILE)).toBe("before");
   });
 
   it("runs the same draft for several callers at once", async () => {

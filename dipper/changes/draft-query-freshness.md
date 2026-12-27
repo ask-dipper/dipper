@@ -1,0 +1,1 @@
+- Draft queries now use the draft’s own sources to tell you how current the numbers are, including when you query a view you haven’t published yet. Upgrade step: none.

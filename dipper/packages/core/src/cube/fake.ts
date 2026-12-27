@@ -30,8 +30,11 @@ export interface FakeCube {
   readonly draftMembers: Map<string, FakeMember[]>;
   /** Each cube's meta, by cube name, such as the sources it reads. */
   readonly cubeMeta: Map<string, Record<string, unknown>>;
-  /** Each cube's own title and description, by cube name. */
-  readonly cubeWording: Map<string, { title?: string; description?: string }>;
+  /** Each cube or view's kind, title and description, by name. */
+  readonly cubeDetails: Map<
+    string,
+    { type?: "view" | "cube"; title?: string; description?: string }
+  >;
   /**
    * Replies to /load, in order: Cube's `annotation` and `data`, or a function of the query for
    * loads that run at once and arrive in either order. A query that asks for its total gets the
@@ -82,8 +85,8 @@ export async function startFakeCube(options: FakeCubeOptions = {}): Promise<Fake
   ]);
   const draftMembers: FakeCube["draftMembers"] = new Map();
   const cubeMeta = new Map<string, Record<string, unknown>>();
-  const cubeWording: FakeCube["cubeWording"] = new Map();
-  const model = { members, draftMembers, cubeMeta, cubeWording, metaReads: [] };
+  const cubeDetails: FakeCube["cubeDetails"] = new Map();
+  const model = { members, draftMembers, cubeMeta, cubeDetails, metaReads: [] };
   const replies: FakeCube["replies"] = [];
   const queries: unknown[] = [];
   const server: Server = createServer((request, response) => {
@@ -133,7 +136,7 @@ export async function startFakeCube(options: FakeCubeOptions = {}): Promise<Fake
 async function sendMeta(
   response: ServerResponse,
   options: FakeCubeOptions,
-  model: Pick<FakeCube, "members" | "draftMembers" | "cubeMeta" | "cubeWording" | "metaReads">,
+  model: Pick<FakeCube, "members" | "draftMembers" | "cubeMeta" | "cubeDetails" | "metaReads">,
   groups: string[],
   draft: string | undefined,
 ): Promise<void> {
@@ -204,17 +207,17 @@ export function coverageReply(
 
 /** The member list the groups see, noted among the fake's /meta reads. */
 function meta(
-  model: Pick<FakeCube, "members" | "cubeMeta" | "cubeWording" | "metaReads">,
+  model: Pick<FakeCube, "members" | "cubeMeta" | "cubeDetails" | "metaReads">,
   groups: string[],
 ): object {
-  const { members, cubeMeta, cubeWording, metaReads } = model;
+  const { members, cubeMeta, cubeDetails, metaReads } = model;
   metaReads.push(groups);
   const visible = groups.flatMap((group) => members.get(group) ?? []);
   const cubeOf = (member: FakeMember) => member.name.split(".", 1)[0] ?? member.name;
   return {
     cubes: [...new Set(visible.map(cubeOf))].map((name) => ({
       name,
-      ...cubeWording.get(name),
+      ...cubeDetails.get(name),
       meta:
         cubeMeta.get(name) ??
         (name === "coverage" || name === "landing_page_coverage"
