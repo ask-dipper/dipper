@@ -10,7 +10,7 @@ import { readAccessFile } from "./access/file.ts";
 import { featuresOf } from "./features.ts";
 import { folderFiles } from "./chat/attached-files.ts";
 import type { Connections } from "./connections/service.ts";
-import type { Conversations } from "./chat/conversations.ts";
+import { chatFileIn, type Conversations } from "./chat/conversations.ts";
 import type { Context } from "./command.ts";
 import { standaloneAudit } from "./usage/audit-local.ts";
 import type { Surface } from "./calls/caller.ts";
@@ -256,6 +256,7 @@ export async function contextFor(
     inboxMail: mailOf(config),
     now,
     ...draftsOf(config.dataDir, options.report),
+    ...(config.dataDir === undefined ? {} : { chatFile: chatFileIn(config.dataDir) }),
     reportNoteAccess: once(options.reportNoteAccess),
     reportAuditLoss: options.reportAuditLoss,
     ...(config.auth === undefined && config.dataDir !== undefined

@@ -231,12 +231,12 @@ it("closes notes about a person once they leave, and to whoever gets their addre
   expect(await reads("samuel@acme.com", note)).toBe(true);
   const draft = { id: own.id, revision: own.revision, text: "Mine still." };
   await must("samuel@acme.com", "note.revise", draft);
-  await must(MAYA, "access.edit", {
-    ops: [
-      { op: "person.remove", email: "samuel@acme.com" },
-      { op: "person.add", email: "samuel@acme.com", role: "viewer", groups: ["finance"] },
-    ],
-  });
+  for (const op of [
+    { op: "person.remove", email: "samuel@acme.com" },
+    { op: "person.add", email: "samuel@acme.com", role: "viewer", groups: ["finance"] },
+  ]) {
+    await must(MAYA, "access.edit", { ops: [op] });
+  }
   expect([await reads("samuel@acme.com", note), await reads(MAYA, note)]).toEqual([false, false]);
   const again: Context = await as("samuel@acme.com");
   expect(await runCommand("note.revise", draft, again)).toMatchObject({ ok: false });

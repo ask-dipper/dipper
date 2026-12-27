@@ -97,7 +97,7 @@ import {
   SettingsChanged,
 } from "@dipper/core/browser";
 import Type, { type Static, type TSchema } from "typebox";
-import { parsed } from "./response.ts";
+import { ApiError, parsed } from "./response.ts";
 
 /** Runs a command and returns its result, checked against the schema. */
 export type Run = <T extends TSchema>(
@@ -439,8 +439,14 @@ function peopleCommands(run: Run) {
       const ops = people.map((email) => ({ op: "person.change", email, role }));
       await run("access.edit", { ops }, AccessEdited);
     },
-    removePerson: async (email: string): Promise<PersonInfo> =>
-      edit("person.remove", { email }, PersonInfo),
+    /** Throws after the removal too, when it left something undone that the admin should know. */
+    removePerson: async (email: string): Promise<void> => {
+      const ops = [{ op: "person.remove", email }];
+      const { sharedChats } = await run("access.edit", { ops }, AccessEdited);
+      if (sharedChats !== undefined) {
+        throw new ApiError(`${email} was removed. ${sharedChats}`);
+      }
+    },
     /** Emails a listed person that they can sign in. At most one an hour goes to each. */
     invitePerson: async (email: string): Promise<unknown> =>
       run("access.person.invite", { email }, Type.Unknown()),

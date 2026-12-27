@@ -92,6 +92,9 @@ Choose the faces at the top to see who is in the chat, remove someone or leave. 
 chat holds up to 20 people. If you don’t see the icon, an admin turned shared
 chats off.
 
+Someone removed from Dipper loses the chats others invited them to. If they, or
+someone new with their email address, are added later, invite them again.
+
 ## Ask from a terminal
 
 If you use the `dipper` command, you can hold the same conversations there:

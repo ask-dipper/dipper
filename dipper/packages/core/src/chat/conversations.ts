@@ -7,9 +7,13 @@ import type {
   ConversationSummary,
   NewMessage,
 } from "./conversation-schema.ts";
+import { join } from "node:path";
 import type { Static } from "typebox";
 import type { ChatOffReason } from "../ai/schemas.ts";
 import type { Approvals, ChatWork } from "./approvals.ts";
+
+/** Where the web server keeps people's chats, in the stack's data folder. */
+export const chatFileIn = (dataDir: string): string => join(dataDir, "agent", "pi.sqlite");
 
 /** What a new conversation starts with. Left out, the workspace's defaults. */
 export interface NewConversation {
@@ -141,6 +145,11 @@ export interface Conversations {
     person: string,
     before: BeforeAccess,
   ) => Promise<void>;
+  /**
+   * Takes someone who left the workspace out of every chat they were invited to, whether or not
+   * shared chats are on. Their own chats stay.
+   */
+  readonly leaveAll: (email: string) => Promise<void>;
   /** Whether the workspace allows inviting people. */
   readonly sharing: () => Promise<boolean>;
   /** Acts on the workspace turning shared chats on or off. */

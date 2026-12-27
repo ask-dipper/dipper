@@ -137,6 +137,7 @@ function conversations(): NonNullable<Context["conversations"]> {
     remove: use,
     invite: use,
     removeMember: use,
+    leaveAll: use,
     sharing: use,
     sharingChanged: use,
     setApproval: use,

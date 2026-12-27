@@ -1,6 +1,7 @@
 // The open agent: one Harness over one storage, with the dipper extension installed, and the calls
 // a chat server makes. One process owns the storage at a time (concept/agent-runtime.md).
 import {
+  inTurn,
   mayRaiseWorkspace,
   personKey,
   readClientConfig,
@@ -87,7 +88,14 @@ import { ReadOnly, type Workspace } from "./conversations/access.ts";
 import { ConversationNotFound } from "./errors.ts";
 import { againId, submitLeft } from "./conversations/left-message.ts";
 import { floorOf, type Floor } from "./conversations/floor.ts";
-import { invite, noteAdded, noteGone, removeMember, stopRun } from "./conversations/members.ts";
+import {
+  invite,
+  leaveAll,
+  noteAdded,
+  noteGone,
+  removeMember,
+  stopRun,
+} from "./conversations/members.ts";
 import { sharedChats, type SharedChats } from "./conversations/shared-chats.ts";
 import { sharingOf } from "./conversations/sharing.ts";
 import { alreadySent, withdrawMessage } from "./conversations/messages.ts";
@@ -706,7 +714,7 @@ function memberCalls(
   store: Store,
   sharing: SharedChats,
   report: (error: unknown) => void,
-): Pick<Agent, "invite" | "removeMember" | "sharing" | "sharingChanged"> {
+): Pick<Agent, "invite" | "removeMember" | "leaveAll" | "sharing" | "sharingChanged"> {
   return {
     invite: async (email, id, people, before) => {
       const added = await invite(store, { email, id, before }, people);
@@ -720,6 +728,19 @@ function memberCalls(
       await sharing.check();
       await noteGone(store, { email, id, report }, person);
     },
+    // One at a time for each person. The caller can stop waiting, and an old one still going must
+    // not reach the chats someone new at the address is invited to.
+    leaveAll: async (email) =>
+      inTurn(`leave-chats:${personKey(email)}`, undefined, async () => {
+        try {
+          await leaveAll(store, email, async (id) => noteGone(store, { email, id, report }, email));
+        } catch (error) {
+          report(error);
+          throw error;
+        } finally {
+          await sharing.check();
+        }
+      }),
     sharing: store.workspace.sharing,
     sharingChanged: sharing.changed,
   };

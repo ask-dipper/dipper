@@ -2,7 +2,7 @@
 // (concept/models-and-usage.md#ai-models).
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { recoverStreams } from "./recover-stream.ts";
-import { preparePrivateSqlite } from "@dipper/core";
+import { chatFileIn, preparePrivateSqlite } from "@dipper/core";
 import { dirname, join } from "node:path";
 import type { Api, Model, Models } from "@earendil-works/pi-ai";
 import type { Provider } from "@earendil-works/pi-ai/models";
@@ -18,7 +18,7 @@ export async function openStorage(dataDir: string | undefined): Promise<Storage>
   if (dataDir === undefined) {
     return new MemoryStorage();
   }
-  const file = join(dataDir, "agent", "pi.sqlite");
+  const file = chatFileIn(dataDir);
   preparePrivateSqlite(file);
   const storage = await openNodeSqliteStorage(file);
   try {
