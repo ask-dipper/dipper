@@ -115,6 +115,7 @@ import { calendarGet } from "./commands/calendar.ts";
 import { type CatalogContext, availableCommands, catalogCommands } from "./commands/catalog.ts";
 import { codeCommands } from "./commands/code.ts";
 import { contextGet, contextPublish } from "./commands/context.ts";
+import { contextAssemble } from "./commands/context-assemble.ts";
 import { workspaceValidate } from "./commands/workspace-validate.ts";
 import {
   datasetDimensions,
@@ -343,6 +344,7 @@ export const commands: readonly Command[] = [
   eventPreview,
   eventPublish,
   eventRemove,
+  contextAssemble,
   contextGet,
   contextPublish,
   workspaceValidate,

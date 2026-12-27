@@ -45,6 +45,7 @@ const ANALYST: readonly string[] = [
   "code.run",
   "command.describe",
   "command.list",
+  "context.assemble",
   "context.get",
   "context.publish",
   "cube.list",

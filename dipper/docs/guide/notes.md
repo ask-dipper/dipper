@@ -1,7 +1,7 @@
 ---
 title: Write down what you learned in a note
 for: everyone
-commands: [note.create, note.revise, note.publish, note.get, note.list, note.history, subject.initialize]
+commands: [note.create, note.revise, note.publish, note.get, note.list, note.history, context.assemble, subject.initialize]
 ---
 
 # Write down what you learned in a note
@@ -93,6 +93,14 @@ be kept.
 Dipper doesn’t bring notes into a chat on its own, so ask for them:
 
 > What notes do we have about the Weekly sales app?
+
+To see notes beside the events, business terms and brand context for the same
+question, ask:
+
+> Gather what we’ve written about why wholesale orders fell in March.
+
+You get only what you can open, with each note’s author and date. A corrected note
+comes with its correction. If there’s too much to show, Dipper lists what it left out.
 
 You can also ask for your own drafts, for notes about a certain day, or for a note’s
 earlier versions.

@@ -1,0 +1,1 @@
+- `context.assemble` gathers what people wrote that bears on a question: published notes with their evidence and corrections, events, business terms and the brand context. Give it the question and any metrics, apps or terms involved. It returns only what you can open, up to a fixed size, with each item's source, and says when something couldn't be read. Upgrade step: none.
