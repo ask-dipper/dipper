@@ -6,10 +6,47 @@ import Type, { type Static } from "typebox";
 import { personOf } from "../access/person.ts";
 import type { CallContext } from "../calls/caller.ts";
 import { CommandError, required } from "../errors.ts";
+import { SubjectId } from "../repo/subject.ts";
 import { strict } from "../strict.ts";
+
+// Only the command constructs metadata, after checking access. Never persist its raw input.
+export const BundleRevision = Type.String({ pattern: "^[0-9a-f]{64}$" });
+const Report = {
+  format: Type.Literal("csv"),
+  verifiedSession: Type.Boolean(),
+  reportedRows: Type.Integer({ minimum: 0, maximum: 20_000 }),
+};
+const Reference = Type.String({ minLength: 1, maxLength: 200 });
+const AuditMetadata = Type.Union([
+  Type.Object(
+    {
+      ...Report,
+      part: Type.Literal("card"),
+      subject: Type.Union([
+        Type.Object({ kind: Type.Enum(["app", "analysis"]), id: SubjectId }, strict),
+        Type.Null(),
+      ]),
+      variant: Type.Enum(["draft", "published"]),
+      reportedRevision: BundleRevision,
+    },
+    strict,
+  ),
+  Type.Object(
+    {
+      ...Report,
+      part: Type.Literal("answer"),
+      conversation: Reference,
+      call: Reference,
+      reportedRevision: Type.Optional(BundleRevision),
+    },
+    strict,
+  ),
+]);
+export type AuditMetadata = Static<typeof AuditMetadata>;
 
 export const AuditAction = Type.Object(
   {
+    metadata: Type.Optional(AuditMetadata),
     operation: Type.String(),
     command: Type.String(),
     person: Type.String(),
@@ -66,7 +103,11 @@ export function auditOf({ audit }: Pick<Place, "audit">): AuditStore {
 
 /** Only the host can supply a retry key. Don't retain its raw value or derive it from content:
  * two intentional, identical requests are two actions. Never substitute usage correlation IDs. */
-export async function authorize(command: string, context: Place): Promise<Authorized> {
+export async function authorize(
+  command: string,
+  context: Place,
+  metadata?: AuditMetadata,
+): Promise<Authorized> {
   const store = auditOf(context);
   const person = personOf(context);
   const operation = createHash("sha256")
@@ -78,6 +119,7 @@ export async function authorize(command: string, context: Place): Promise<Author
     person,
     surface: context.surface.name,
     at: context.now().toISOString(),
+    ...(metadata === undefined ? {} : { metadata }),
   };
   let fresh: boolean;
   try {

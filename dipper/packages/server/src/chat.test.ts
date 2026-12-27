@@ -274,3 +274,39 @@ it("says chat is off without an agent, and still answers the status", async () =
   });
   expect((await call(port, `${BASE}?as=maya@acme.com`)).status).toBe(503);
 });
+
+it("checks the saved answer and records just its identifiers and count for a local browser CSV", async () => {
+  const { id, call: shown, maya, sam } = await charted();
+  const path = "/api/commands/export.browser";
+  const body = { conversation: id, call: shown, rows: 2 };
+  expect((await sam(path, { body })).json?.error?.code).toBe("not_found");
+  expect((await maya(path, { body: { ...body, call: "unknown" } })).json?.error?.code).toBe(
+    "not_found",
+  );
+  expect((await maya(path, { body: { ...body, person: "sam@acme.com" } })).json?.error?.code).toBe(
+    "invalid_input",
+  );
+  expect((await maya(path, { body })).json?.result).toEqual({ recorded: true });
+  const audit = await maya("/api/commands/usage.audit", { body: {} });
+  expect(audit.json?.result).toMatchObject({
+    actions: [
+      expect.objectContaining({
+        command: "export.browser",
+        person: "maya@acme.com",
+        surface: "web",
+        outcome: "succeeded",
+        metadata: {
+          format: "csv",
+          verifiedSession: false,
+          part: "answer",
+          conversation: id,
+          call: shown,
+          reportedRows: 2,
+        },
+      }),
+    ],
+  });
+  for (const text of ["Orders by day", "2026-11-01", "Chart it", "unknown"]) {
+    expect(audit.body).not.toContain(text);
+  }
+});

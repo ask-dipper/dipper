@@ -1,0 +1,1 @@
+- The action audit now includes CSV downloads made in the browser from chat answers and custom cards. These downloads need a working audit log. Upgrade step: restart the web server or run `stack.migrate` to update the database.

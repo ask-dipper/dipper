@@ -2,7 +2,7 @@
 // the code can't start a download or choose anything but the name, columns and rows.
 import { csvHeader, csvRows } from "@dipper/core/browser";
 import type { Download } from "../../exports.tsx";
-import { download } from "../../../download.ts";
+import { browserCsv } from "../../../browser-csv.ts";
 import type { Offer } from "./messages.ts";
 
 /** A file name with nothing a file system or browser reads as more than a name. */
@@ -24,15 +24,16 @@ export function offerCsv({ columns, rows }: Offer): string {
 }
 
 /** The menu's item for the rows, or undefined while the component offers none. */
-export function offerDownload(offer: Offer | null): Download | undefined {
+export function offerDownload(
+  offer: Offer | null,
+  source: Parameters<typeof browserCsv>[0],
+): Download | undefined {
   return offer === null
     ? undefined
     : {
         label: "what’s shown",
         working: "Preparing the CSV.",
-        run: async () => {
-          download(offerFilename(offer.name), "text/csv", new Blob([offerCsv(offer)]));
-          return Promise.resolve();
-        },
+        run: async () =>
+          browserCsv(source, offer.rows.length, offerFilename(offer.name), () => offerCsv(offer)),
       };
 }

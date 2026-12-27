@@ -25,7 +25,7 @@ const call = Type.String({
   description: "The callId of the step that showed the answer, from conversation.get.",
 });
 
-async function shownAnswer(
+export async function shownAnswer(
   context: Context,
   from: { readonly conversation: string; readonly call: string },
   options?: { readonly render?: boolean },

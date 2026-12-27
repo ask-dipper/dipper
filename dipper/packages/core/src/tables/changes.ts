@@ -502,4 +502,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
       DROP CONSTRAINT IF EXISTS note_action_requires_operation,
       ADD CONSTRAINT note_action_requires_operation CHECK (operation IS NOT NULL) NOT VALID`,
   ],
+  // Content-free details of guarded actions. Older actions have none.
+  ["ALTER TABLE audit_action ADD COLUMN IF NOT EXISTS metadata jsonb"],
 ];

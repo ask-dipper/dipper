@@ -1,18 +1,26 @@
 import type { Command, Envelope } from "../calls/command.ts";
-import { attempt, authorize, type Authorized, type FinishAudit } from "./audit.ts";
+import {
+  attempt,
+  authorize,
+  type AuditMetadata,
+  type Authorized,
+  type FinishAudit,
+} from "./audit.ts";
 
 // Effects, not roles or name suffixes, are the default. All external actions and all
 // writes (including access, approvals and new commands) need audit unless listed here.
 // Exports are reads for access and replay policy, but not for audit.
 const EXPORTS = new Set([
   "export.app",
+  "export.browser",
   "export.dataset",
   "answer.export",
   "conversation.answer.export",
 ]);
-// Only the owner knows if a draft is shared or an answer is a permission decision.
-// It calls beforeEffect with the relevant draft locked or the question checked.
+// Defer until the command has checked the export reference, locked the relevant
+// draft or established that an answer is a permission decision.
 const DEFERRED = new Set([
+  "export.browser",
   "conversation.answer",
   "function.draft",
   "app.component.share",
@@ -95,7 +103,7 @@ function deferredFor(name: string, input: unknown): boolean {
 }
 
 interface Guard {
-  readonly beforeEffect: (() => Promise<void>) | undefined;
+  readonly beforeEffect: ((metadata?: AuditMetadata) => Promise<void>) | undefined;
   /** The reserved operation, once there is one. */
   readonly operation: () => string | undefined;
   readonly execute: (run: () => Promise<Envelope>) => Promise<Envelope>;
@@ -112,8 +120,8 @@ export function auditGuard(command: Effect, input: unknown, context: Place): Gua
     deferredFor(command.name, input) ||
     (command.name === "inbox.answer" && context.audit?.includesWorkDecisions === true);
   let finish: Authorized | undefined;
-  const start = async (): Promise<void> => {
-    finish ??= await authorize(command.name, context);
+  const start = async (metadata?: AuditMetadata): Promise<void> => {
+    finish ??= await authorize(command.name, context, metadata);
   };
   const close: FinishAudit = async (outcome) => finish?.(outcome);
   return {

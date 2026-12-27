@@ -8,6 +8,7 @@ import {
   type CommandSpec,
 } from "./calls/command.ts";
 import type { SendMail } from "./email.ts";
+import type { AuditMetadata } from "./usage/audit.ts";
 import type { Caps } from "./usage/caps.ts";
 import type { ActivityOrigin, ActivityTarget, PendingOrigin } from "./usage/activity.ts";
 import type { ChartResult } from "./apps/answer.ts";
@@ -60,8 +61,8 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
   readonly activityTarget?: ((target: ActivityTarget) => void) | undefined;
   /** An owner recognized a previously admitted request after checking the caller. */
   readonly activityRetry?: ((original: ActivityOrigin) => void) | undefined;
-  /** Mixed commands reserve only once their owner identifies a shared change or a decision. */
-  readonly beforeEffect?: (() => Promise<void>) | undefined;
+  /** Deferred commands reserve once the owner checks the subject or identifies the effect. */
+  readonly beforeEffect?: ((metadata?: AuditMetadata) => Promise<void>) | undefined;
   /** The audit log's name for this call, which the registry reserves before the effect. */
   readonly auditOperation?: (() => string | undefined) | undefined;
   /** A single logical effect across retries. Nested calls must not inherit this key. */
