@@ -1,4 +1,9 @@
 import { expect, it } from "bun:test";
+import { Value } from "typebox/value";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
+import { NoteView } from "../notes/schema.ts";
+import { subjectResolver } from "./subjects.ts";
+import { newSubjectId } from "../repo/subject.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { fail } from "../test/databases.ts";
 import { memoryNotes } from "../test/memory-notes.ts";
@@ -46,4 +51,61 @@ it("keeps nothing in memory for a workspace without sign-in, and says what it ne
   const reply = await runCommand("note.list", {}, context);
   expect(reply).toMatchObject({ ok: false, error: { code: "not_set_up" } });
   expect(JSON.stringify(reply)).toContain("sign-in");
+});
+
+/** Publishes one note through a store that loses the reply, once it has or hasn't kept the save. */
+async function lost(keeps: boolean) {
+  const notes = memoryNotes();
+  let lose = false;
+  const stores = {
+    ...memoryStores(fail, { testAudit: true }),
+    notes: {
+      ...notes,
+      save: async (...save: Parameters<typeof notes.save>) => {
+        if (!lose) {
+          return notes.save(...save);
+        }
+        if (keeps) {
+          await notes.save(...save);
+        }
+        throw new Error("lost");
+      },
+    },
+  };
+  const workspace = workspaceOf(await noteRepo(), fake, { stores });
+  const maya = await workspace.as("maya@acme.com");
+  expect(await runCommand("subject.initialize", {}, maya)).toMatchObject({ ok: true });
+  const sam = await workspace.as(SAM);
+  const reply = await runCommand("note.create", { text: "Kept?" }, sam);
+  const { id, revision } = Value.Parse(NoteView, reply.ok ? reply.result : reply);
+  lose = true;
+  await rejectionOf(runCommand("note.publish", { id, revision }, sam));
+  const workspaceId = (await (await subjectResolver(sam))({ kind: "workspace", name: "workspace" }))
+    ?.id;
+  const found = await notes.find(workspaceId ?? "", { ids: [id] });
+  const listed = (await stores.audit?.list({})) ?? [];
+  const audit = listed.filter(({ command }) => command === "note.publish");
+  return { actions: found[0]?.actions ?? [], audit };
+}
+
+it("names the audit operation on a publication, so a lost reply can be checked", async () => {
+  const kept = await lost(true);
+  expect(kept.audit).toMatchObject([{ command: "note.publish", outcome: "unknown" }]);
+  expect(kept.actions.map(({ operation }) => operation)).toEqual(
+    kept.audit.map(({ operation }) => operation),
+  );
+  expect((await lost(false)).actions).toEqual([]);
+});
+
+it("keeps save order when a later save comes from a clock that is behind", async () => {
+  const clock = ["2026-06-10T12:00:00.000Z", "2026-06-10T11:00:00.000Z"];
+  const notes = memoryNotes(() => new Date(clock.shift() ?? ""));
+  const by = { person: newSubjectId(), email: SAM };
+  const note = { id: newSubjectId(), subjects: [], version: 0 };
+  const revision = { id: newSubjectId(), ...by, base: null, body: { text: "One." } };
+  await notes.save("w", { note, revision });
+  const action = { what: "published" as const, ...by, revision: revision.id, operation: "op" };
+  await notes.save("w", { note: { ...note, version: 1 }, action });
+  const [found] = await notes.find("w", {});
+  expect(found?.actions[0]?.at).toBe(found?.revisions[0]?.at);
 });

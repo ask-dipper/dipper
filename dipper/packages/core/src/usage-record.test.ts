@@ -7,6 +7,7 @@ import { contextFor } from "./context.ts";
 import { runCommand } from "./registry.ts";
 import { clientRepo, SALES } from "./test/client-repo.ts";
 import { fakeCube } from "./test/fake-cube.ts";
+import { memoryNotes } from "./test/memory-notes.ts";
 import { activityOrigin } from "./usage/activity.ts";
 import { memoryUsage } from "./usage/memory.ts";
 import { usageLog } from "./usage/store.ts";
@@ -130,6 +131,29 @@ it("links only an authorized target to the same ID returned by the resolver", as
   expect(denied).toMatchObject({ app: null, ok: false });
   expect(denied?.activity).not.toHaveProperty("subject");
   expect(JSON.stringify(store.events())).not.toContain("Weekly sales");
+});
+
+it("links notes and activity to the same subjects without recording the note's words", async () => {
+  const { context, store, usage } = await recording();
+  expect(await runCommand("subject.initialize", {}, context)).toMatchObject({ ok: true });
+  const author = { ...context, signsIn: true, notes: memoryNotes() };
+  const subjects = [
+    { kind: "app", name: "sales" },
+    { kind: "workspace", name: "workspace" },
+  ];
+  for (const subject of subjects) {
+    expect(await runCommand("subject.resolve", subject, author)).toMatchObject({ ok: true });
+  }
+  const text = "This dashboard was kept small on purpose.";
+  const note = await runCommand("note.create", { text, subjects }, author);
+  await usage.settled();
+  const refs = store
+    .events()
+    .filter((event) => event.command === "subject.resolve")
+    .map((event) => event.activity?.subject);
+  expect(refs).toMatchObject([{ kind: "app" }, { kind: "workspace" }]);
+  expect(note).toMatchObject({ ok: true, result: { subjects: refs } });
+  expect(JSON.stringify(store.events())).not.toContain(text);
 });
 
 it("a recent app follows its identity through a rename, never a replacement with the old name", async () => {

@@ -104,6 +104,7 @@ function DeveloperDisclosure(): ReactNode {
             Change workspace settings, update Dipper’s database tables and run scheduled work,
             including sending alerts and starting builds.
           </li>
+          <li>Create and revise private note drafts, and publish notes as you.</li>
           <li>If you’re an admin, choose the workspace’s AI models and set its spending limits.</li>
         </ul>
       </div>
@@ -120,7 +121,8 @@ function Permissions({ choices }: { readonly choices: ConsentChoices }): ReactNo
           <h2 className="font-semibold text-foreground">What it can read</h2>
           <p>
             The app can read the data you can see in Dipper, including customer names and emails if
-            you have permission to see them.
+            you have permission to see them. It can also read the notes you can see, including your
+            private drafts.
           </p>
           {choices.writes ? <p>With reading only, it can’t change anything.</p> : null}
         </div>
@@ -138,6 +140,10 @@ function Permissions({ choices }: { readonly choices: ConsentChoices }): ReactNo
               <li>
                 Create spreadsheets, refresh warehouse tabs and save independent edits immediately.
                 Changes that affect protected cells go into a draft the app can publish.
+              </li>
+              <li>
+                Write and revise private note drafts, and publish notes to the workspace under your
+                name.
               </li>
               <li>Manage events and terms, edit the brand description and start data loads.</li>
               <li>

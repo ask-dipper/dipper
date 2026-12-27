@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { isMap, isScalar, parseDocument, type YAMLMap } from "yaml";
+import { isMap, isScalar, isSeq, parseDocument, type YAMLMap } from "yaml";
 import { isRecord } from "../json.ts";
 import { newSubjectId, subjectIdOf } from "../repo/subject.ts";
 import { metaSplices, setMeta, startOf } from "./key-splices.ts";
@@ -11,6 +11,47 @@ const lists: MemberList[] = ["measures", "dimensions", "segments"];
 
 function stored({ meta }: ModelMember): unknown {
   return isRecord(meta) ? meta[KEY] : undefined;
+}
+
+/** Compare installed references to their shipped text. Only ignore IDs on actual members,
+ * never matching lines inside a SQL block, nor any other metadata. */
+export function withoutAddedIds(text: string): string {
+  if (!text.includes(KEY)) {
+    return text;
+  }
+  const doc = parseDocument(text);
+  const cubes = doc.get("cubes", true);
+  if (doc.errors.length || !isSeq(cubes)) {
+    return text;
+  }
+  const splices: Splice[] = [];
+  for (const cube of cubes.items) {
+    if (isMap(cube)) {
+      for (const list of lists) {
+        const members = cube.get(list, true);
+        if (isSeq(members)) {
+          splices.push(...members.items.flatMap((member) => idBlock(text, member)));
+        }
+      }
+    }
+  }
+  return applySplices(text, splices);
+}
+
+function idBlock(text: string, member: unknown): Splice[] {
+  if (!isMap(member) || member.flow === true) {
+    return [];
+  }
+  const meta = member.get("meta", true);
+  if (
+    !isMap(meta) ||
+    meta.flow === true ||
+    meta.items.length !== 1 ||
+    subjectIdOf(meta.get(KEY)) === undefined
+  ) {
+    return [];
+  }
+  return metaSplices(text, member, { [KEY]: undefined });
 }
 
 export function memberId(member: ModelMember): string | undefined {

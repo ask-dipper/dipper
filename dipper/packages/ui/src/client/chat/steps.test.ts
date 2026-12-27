@@ -13,3 +13,9 @@ it("names the MCP server's tool a step called, and counts each tool by itself", 
     "Used an MCP server's tool · didn't work",
   ]);
 });
+
+it("says a name lookup in plain words", () => {
+  const step = { tool: "subject.resolve", ok: true };
+  expect(activityLines([step])).toEqual(["Looked up what a name refers to"]);
+  expect(workingText(step)).toBe("Looking up what a name refers to…");
+});

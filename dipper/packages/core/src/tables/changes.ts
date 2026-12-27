@@ -9,7 +9,7 @@ import { filterHomeDates, importHome, type HomeDefaults } from "./home-upgrade.t
 import type { SealedRow } from "../ai/saved-files.ts";
 import type { Queries } from "../db/sql.ts";
 import { ORIGIN_TABLES } from "../tasks/activity.ts";
-import { NOTE_TABLES } from "../notes/sql.ts";
+import { NOTE_OPERATIONS, NOTE_TABLES } from "../notes/sql.ts";
 import { AUDIT_TABLES } from "../usage/audit-sql.ts";
 
 /** What an update brings into the tables from the workspace's files. */
@@ -494,4 +494,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
   ],
   // Durable notes and their history (concept/business-context.md#notes).
   NOTE_TABLES,
+  // Which audit operation published each note.
+  NOTE_OPERATIONS,
 ];

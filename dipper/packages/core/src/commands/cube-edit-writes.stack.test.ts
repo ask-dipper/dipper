@@ -10,6 +10,7 @@ import { contextFor } from "../context.ts";
 import { hashOf } from "../drafts/text-edit.ts";
 import { planCubeEdit } from "../cubes/edit-plan.ts";
 import { withCubeDraft } from "../model/cube-draft.ts";
+import { withoutAddedIds } from "../model/subject-ids.ts";
 import { runInCube } from "../model/publish.ts";
 import { commitFiles, git } from "../repo/git.ts";
 import { removeCommitted, runAs, stackConfig } from "../test/stack.ts";
@@ -229,7 +230,9 @@ it("compiles a retitled key no query may name, and runs a segment with a key tha
   expect(await run("draft.publish", { ...KIND, version: second })).toMatchObject({
     ok: true,
   });
-  expect(await published()).toBe(closed.replace(TAIL, `${segment}${TAIL}`));
+  const segmented = await published();
+  expect(segmented).toContain("subject_id");
+  expect(withoutAddedIds(segmented)).toBe(closed.replace(TAIL, `${segment}${TAIL}`));
 });
 
 const JOIN = `    joins:
@@ -376,7 +379,9 @@ it("publishes a change to another cube of the file and a view beside them, which
   expect(await run("draft.publish", { ...KIND, version: version + 1 })).toMatchObject({
     ok: true,
   });
-  expect(await published()).toBe(drafted);
+  const committed = await published();
+  expect(committed).toContain("subject_id");
+  expect(withoutAddedIds(committed)).toBe(drafted);
   for (const measure of [`${NAME}_reader.sized`, `${NAME}_view.first`]) {
     expect(await run("query.run", { measures: [measure] })).toMatchObject({ ok: true });
   }

@@ -36,6 +36,8 @@ import { pipelineJobs } from "./toolkit/library.ts";
 export interface ContextOptions extends SignInServices {
   /** Told of a draft file that couldn't be read, which the draft list leaves out. */
   readonly report?: Report | undefined;
+  /** Told, once a context, that a note was left out because access to it couldn't be checked. */
+  readonly reportNoteAccess?: Context["reportNoteAccess"];
   /** Where commands record usage, pins, Home's metrics and the ledger. Unset, they keep none. */
   readonly stores?: (CommandStores & Partial<Pick<Stores, "keychain">>) | undefined;
   /** A server with only temporary stores can show Home but cannot keep personal choices. */
@@ -73,6 +75,19 @@ export interface ContextOptions extends SignInServices {
   readonly summaryWriter?: Context["summaryWriter"];
   /** True when the web server builds the context. */
   readonly served?: boolean | undefined;
+}
+
+function once(tell: (() => void) | undefined): Context["reportNoteAccess"] {
+  if (tell === undefined) {
+    return undefined;
+  }
+  let told = false;
+  return () => {
+    if (!told) {
+      told = true;
+      tell();
+    }
+  };
 }
 
 /** What the load, run, and check commands reach Dagster through, where the stack has one. */
@@ -239,6 +254,7 @@ export async function contextFor(
     inboxMail: mailOf(config),
     now,
     ...draftsOf(config.dataDir, options.report),
+    reportNoteAccess: once(options.reportNoteAccess),
     ...(config.auth === undefined && config.dataDir !== undefined
       ? { audit: standaloneAudit(config.repoDir, config.dataDir) }
       : {}),

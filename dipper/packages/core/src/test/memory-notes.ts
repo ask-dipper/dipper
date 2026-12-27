@@ -12,7 +12,13 @@ function matches(note: NoteRecord, { ids, subjects }: NoteFilter): boolean {
   );
 }
 
-export function memoryNotes(): NoteStore {
+/** Never earlier than what the note already records, as Postgres has it. */
+function timeOf({ revisions, actions }: NoteRecord, clock: () => Date): string {
+  const times = [...revisions, ...actions].map(({ at }) => at);
+  return [clock().toISOString(), ...times].toSorted().at(-1) ?? "";
+}
+
+export function memoryNotes(clock: () => Date = () => new Date()): NoteStore {
   const workspaces = new Map<string, Map<string, NoteRecord>>();
   const notesOf = (workspace: string): Map<string, NoteRecord> => {
     const notes = workspaces.get(workspace) ?? new Map<string, NoteRecord>();
@@ -28,11 +34,12 @@ export function memoryNotes(): NoteStore {
       if (before.version !== note.version) {
         return Promise.resolve(false);
       }
+      const at = timeOf(before, clock);
       notes.set(note.id, {
         ...before,
         version: note.version + 1,
-        revisions: before.revisions.concat(revision ?? []),
-        actions: before.actions.concat(action ?? []),
+        revisions: before.revisions.concat(revision ? { ...revision, at } : []),
+        actions: before.actions.concat(action ? { ...action, at } : []),
       });
       return Promise.resolve(true);
     },

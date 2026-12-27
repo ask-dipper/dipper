@@ -126,6 +126,15 @@ type WriteSpec = Pick<OpenSet, "call" | "calls" | "routineGrant" | "testRun"> & 
   readonly question: Question;
 };
 
+/** Writes that are never asked about blind, with what to say when there is nothing to show. */
+const UNSHOWN = new Map([
+  [
+    "load.schedule.apply",
+    "Run load.schedule.preview again. The version is out of date or the schedules could not be verified. Review the current proposal before asking again.",
+  ],
+  ["note.publish", "No note you can read has that ID and revision, so there is nothing to ask."],
+]);
+
 function writeOpenSpec(
   key: CommandCall,
   input: unknown,
@@ -135,11 +144,9 @@ function writeOpenSpec(
   if (shown.refusal !== undefined) {
     return { block: shown.refusal };
   }
-  if (key.command === "load.schedule.apply" && shown.summary === undefined) {
-    return {
-      block:
-        "Run load.schedule.preview again. The version is out of date or the schedules could not be verified. Review the current proposal before asking again.",
-    };
+  const unshown = shown.summary === undefined ? UNSHOWN.get(key.command) : undefined;
+  if (unshown !== undefined) {
+    return { block: unshown };
   }
   if (isRecurringRoutineCreate(key.command, input)) {
     return { call: key, question: routineCreateQuestion(key.command, input), testRun: true };

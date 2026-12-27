@@ -62,7 +62,7 @@ function extendedAndStarted(asks: readonly RunAsk[]): string | undefined {
 
 /** Why the call can't be asked about with the others, if it can't. */
 function refusal(
-  as: AgentContext,
+  as: Pick<AgentContext, "person">,
   { command: name, input }: RunAsk,
   together: boolean,
 ): string | undefined {
@@ -82,10 +82,17 @@ function refusal(
   if (!together) {
     return asksFirst(command, input) ? unreadVersion(name, input) : `${name} needs no permission.`;
   }
+  // One question each, so its words are never cut to a line of a list.
+  if (name === "note.publish") {
+    return "note.publish shows the note's words for approval, so ask about each one on its own.";
+  }
   return batchRefusal(command, input) ?? unreadVersion(name, input);
 }
 
-export function batchProblem(as: AgentContext, asks: readonly RunAsk[]): string | undefined {
+export function batchProblem(
+  as: Pick<AgentContext, "person">,
+  asks: readonly RunAsk[],
+): string | undefined {
   if (asks.length > 50) {
     return "Ask about at most 50 changes at a time.";
   }

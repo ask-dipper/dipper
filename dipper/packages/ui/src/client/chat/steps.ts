@@ -172,6 +172,7 @@ const WORDS: Readonly<Record<string, Words>> = {
   "calendar.get": ["Checked the brand's calendar", "Checking the brand's calendar"],
   "context.get": ["Read the brand context", "Reading the brand context"],
   "context.publish": ["Saved the brand context", "Saving the brand context"],
+  "subject.resolve": ["Looked up what a name refers to", "Looking up what a name refers to"],
   "note.create": ["Drafted a note", "Drafting a note"],
   "note.revise": ["Revised a note's draft", "Revising a note's draft"],
   "note.publish": ["Published a note", "Publishing a note"],

@@ -15,10 +15,10 @@ import { subjectResolver, type SubjectResolver } from "./subjects.ts";
 /** One call's caller, as access.yaml has them now, and their workspace's notes. */
 export interface Desk {
   readonly me: { readonly person: string; readonly email: string };
-  readonly now: () => string;
   readonly find: (filter: NoteFilter) => Promise<NoteRecord[]>;
   readonly save: (save: NoteSave) => Promise<void>;
   readonly resolve: SubjectResolver;
+  readonly unchecked: Context["reportNoteAccess"];
   /** Hides contact details this surface may not show the person. */
   readonly mask: <T>(value: T) => T;
 }
@@ -62,7 +62,6 @@ export async function openDesk(context: Context): Promise<Desk> {
   const mask = await maskFor({ ...context, person: who });
   return {
     me: { person, email: who.email.toLowerCase() },
-    now: () => context.now().toISOString(),
     find: async (filter) => store.find(id, filter),
     save: async (save) => {
       if (!(await store.save(id, save))) {
@@ -70,6 +69,7 @@ export async function openDesk(context: Context): Promise<Desk> {
       }
     },
     resolve,
+    unchecked: context.reportNoteAccess,
     mask,
   };
 }
@@ -83,9 +83,19 @@ interface Opened {
   readonly subjects: NoteView["subjects"];
 }
 
-/** Opens the note only when every one of its subjects opens. */
-async function opened({ resolve }: Desk, note: NoteRecord): Promise<Opened | undefined> {
-  const found = await Promise.all(note.subjects.map(resolve));
+/**
+ * Opens the note only when every one of its subjects opens. One whose access can't be checked, as
+ * a metric's can't while Cube is down, stays closed: failing the call would tell the reader that a
+ * note they may not see exists.
+ */
+async function opened({ resolve, unchecked }: Desk, note: NoteRecord): Promise<Opened | undefined> {
+  let found: Awaited<ReturnType<SubjectResolver>>[];
+  try {
+    found = await Promise.all(note.subjects.map(resolve));
+  } catch {
+    unchecked?.();
+    return undefined;
+  }
   const subjects = found.flatMap((each) =>
     each === undefined ? [] : [{ kind: each.kind, id: each.id, name: each.name }],
   );

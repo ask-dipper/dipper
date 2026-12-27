@@ -28,6 +28,8 @@ it("leads with the client's host and separates reading from optional changes", a
   expect(screen.getByRole("heading", { name: "What it can read" })).toBeDefined();
   expect(screen.getByRole("heading", { name: "If you allow changes" })).toBeDefined();
   expect(screen.getByText(/run your alerts and send you email/i)).toBeDefined();
+  expect(screen.getByText(/notes you can see, including your private drafts/)).toBeDefined();
+  expect(screen.getByText(/publish notes to the workspace under your name/)).toBeDefined();
   expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
     "Allow reading and changes",
     "Allow reading only",
@@ -54,6 +56,8 @@ it("offers no changes for a read request and can decline it", async () => {
   expect(screen.getByRole("button", { name: "Allow" })).toBeDefined();
   expect(screen.getAllByRole("button")).toHaveLength(2);
   expect(screen.queryByText("If you allow changes")).toBeNull();
+  expect(screen.getByText(/notes you can see, including your private drafts/)).toBeDefined();
+  expect(screen.queryByText(/publish notes/)).toBeNull();
   fireEvent.click(decline);
   await screen.findByRole("alert");
   expect(answerApp).toHaveBeenCalledWith(request, false);

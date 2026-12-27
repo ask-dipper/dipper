@@ -54,6 +54,9 @@ interface Place extends CallContext {
 
 export type FinishAudit = (outcome: Outcome) => Promise<void>;
 
+/** Finishes one reserved action, and names it so a record of its effect can point back to it. */
+export type Authorized = FinishAudit & { readonly operation: string };
+
 export function auditOf({ audit }: Pick<Place, "audit">): AuditStore {
   return required(
     audit,
@@ -63,7 +66,7 @@ export function auditOf({ audit }: Pick<Place, "audit">): AuditStore {
 
 /** Only the host can supply a retry key. Don't retain its raw value or derive it from content:
  * two intentional, identical requests are two actions. Never substitute usage correlation IDs. */
-export async function authorize(command: string, context: Place): Promise<FinishAudit> {
+export async function authorize(command: string, context: Place): Promise<Authorized> {
   const store = auditOf(context);
   const person = personOf(context);
   const operation = createHash("sha256")
@@ -88,7 +91,7 @@ export async function authorize(command: string, context: Place): Promise<Finish
       "This operation was already authorized. Check its outcome before doing anything else.",
     );
   }
-  return async (outcome) => {
+  const finish: FinishAudit = async (outcome) => {
     try {
       await store.finish(operation, outcome, context.now().toISOString());
     } catch {
@@ -98,6 +101,7 @@ export async function authorize(command: string, context: Place): Promise<Finish
       );
     }
   };
+  return Object.assign(finish, { operation });
 }
 
 /** A failure describes the command, never a promise that its effects were rolled back. */

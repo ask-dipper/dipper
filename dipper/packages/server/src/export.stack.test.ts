@@ -7,12 +7,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   contextFor,
+  memoryAudit,
   memoryLedger,
   Screenshot,
   readTestStack,
   runCommand,
   type Config,
+  type Context,
   type SummaryWriter,
+  type Surface,
 } from "@dipper/core";
 import { ExportedFile } from "@dipper/core/browser";
 import Type from "typebox";
@@ -343,6 +346,12 @@ describe("hosted mode (render tokens)", () => {
   let hostedServer: Server | undefined;
   let hostedConfig: Config;
 
+  // Writes need an audit log, which a signed-in workspace gets from its stores, not its config.
+  async function hostedContext(email: string, surface: Surface): Promise<Context> {
+    const context = await contextFor(hostedConfig, email, surface);
+    return { ...context, audit: memoryAudit() };
+  }
+
   beforeAll(async () => {
     const auth = {
       secret: "hosted-stack-test-secret-with-32-plus-chars",
@@ -371,7 +380,7 @@ describe("hosted mode (render tokens)", () => {
   });
 
   it("draws the current custom draft in its sandbox rather than a blank frame", async () => {
-    const context = await contextFor(hostedConfig, "maya@acme.com", { name: "chat" });
+    const context = await hostedContext("maya@acme.com", { name: "chat" });
     const app = "preview-lab";
     const pictures = new Set<string>();
     for (const color of ["red", "blue"]) {
@@ -390,7 +399,7 @@ describe("hosted mode (render tokens)", () => {
   }, 120_000);
 
   it("replays the same saved check on a dead button, a stale result and the repaired draft", async () => {
-    const context = await contextFor(hostedConfig, "maya@acme.com", { name: "chat" });
+    const context = await hostedContext("maya@acme.com", { name: "chat" });
     const app = "filter-lab";
     const test = "tests/period.interaction.json";
     const time = { dimension: "orders.ordered_at", dateRange: ["2025-03-03", "2025-03-09"] };
@@ -511,7 +520,7 @@ export default function App() {
   }, 120_000);
 
   it("distinguishes inspection and delayed field reads from a working button in a published app", async () => {
-    const context = await contextFor(hostedConfig, "maya@acme.com", { name: "chat" });
+    const context = await hostedContext("maya@acme.com", { name: "chat" });
     const app = "lookup-lab";
     const source = `
 import { useState } from "react";
@@ -586,7 +595,7 @@ export default function App() {
   }, 120_000);
 
   it("keeps completed steps when one step exceeds the read limit, even after the trace rolls over", async () => {
-    const context = await contextFor(hostedConfig, "maya@acme.com", { name: "chat" });
+    const context = await hostedContext("maya@acme.com", { name: "chat" });
     const app = "many-reads";
     const source = `
 import { dipper } from "@dipper/app-sdk";
@@ -625,7 +634,7 @@ export default function App() {
   }, 120_000);
 
   it("refuses evidence if the published package changed after loading a saved check", async () => {
-    const context = await contextFor(hostedConfig, "maya@acme.com", { name: "chat" });
+    const context = await hostedContext("maya@acme.com", { name: "chat" });
     const sign = context.renderToken;
     if (sign === undefined) {
       throw new Error("Expected a hosted render token.");
@@ -667,7 +676,7 @@ export default function App() {
   }, 120_000);
 
   it("does not accept hidden option text or a failed query as evidence for a saved check", async () => {
-    const context = await contextFor(hostedConfig, "maya@acme.com", { name: "chat" });
+    const context = await hostedContext("maya@acme.com", { name: "chat" });
     const app = "message-lab";
     const test = "tests/message.interaction.json";
     const steps = [{ click: "Refresh", expect: { text: "Complete" } }];
@@ -721,7 +730,7 @@ export default function App() {
     const pdf = await runCommand(
       "export.app",
       { app: "weekly-sales", inputs, format: "pdf" },
-      await contextFor(hostedConfig, "sam@acme.com", { name: "web", via: "session" }),
+      await hostedContext("sam@acme.com", { name: "web", via: "session" }),
     );
     const { base64 } = resultOf(ExportedFile, pdf);
     expect(Buffer.from(base64, "base64").subarray(0, 5).toString()).toBe("%PDF-");
@@ -729,7 +738,7 @@ export default function App() {
     const shot = await runCommand(
       "view.screenshot",
       { app: "weekly-sales", inputs, component: "rev" },
-      await contextFor(hostedConfig, "sam@acme.com", { name: "chat" }),
+      await hostedContext("sam@acme.com", { name: "chat" }),
     );
     const picture = Buffer.from(resultOf(Screenshot, shot).base64, "base64");
     expect(picture.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));

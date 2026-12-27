@@ -62,8 +62,15 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
   readonly activityRetry?: ((original: ActivityOrigin) => void) | undefined;
   /** Mixed commands reserve only once their owner identifies a shared change or a decision. */
   readonly beforeEffect?: (() => Promise<void>) | undefined;
+  /** The audit log's name for this call, which the registry reserves before the effect. */
+  readonly auditOperation?: (() => string | undefined) | undefined;
   /** A single logical effect across retries. Nested calls must not inherit this key. */
   readonly operationId?: string | undefined;
+  /**
+   * Told that a note was left out because access to it couldn't be checked. It takes nothing, so no
+   * log can name the note, and one context passes it on only once.
+   */
+  readonly reportNoteAccess?: (() => void) | undefined;
   readonly cube: CubeConnection;
   /**
    * The folder Dipper writes Cube drafts to, which the stack's Cube mounts (model/cube-draft.ts).

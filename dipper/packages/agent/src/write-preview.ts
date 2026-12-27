@@ -16,6 +16,7 @@ import { CalendarPreview, LoadList, WorkbookOps } from "@dipper/core/browser";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { workbookSummary } from "./hooks/workbook-wording.ts";
+import { noteShown } from "./hooks/note-preview.ts";
 import { mcpPreview } from "./mcp-servers.ts";
 import { compactEdit } from "./hooks/workbook-impact.ts";
 import { writeTarget } from "./conversations/write-input.ts";
@@ -110,6 +111,12 @@ async function schedulesShown(
   return { title: listed(changes.map(({ title }) => title)), summary };
 }
 
+/** The questions whose whole summary is read again for the person. */
+const REBUILT = new Map<string, typeof schedulesShown>([
+  ["load.schedule.apply", schedulesShown],
+  ["note.publish", async (as, input) => ({ summary: await noteShown(as, input) })],
+]);
+
 /**
  * Who receives a request, what a draft changes at the named version, or what a remove
  * deletes, when its question says so, such as a dbt snapshot's history. A draft that moved past
@@ -120,8 +127,9 @@ async function publishSummary(
   name: string,
   input: unknown,
 ): Promise<Pick<WritePreview, "summary" | "details"> & Partial<Pick<WritePreview, "title">>> {
-  if (name === "load.schedule.apply") {
-    return schedulesShown(as, input);
+  const rebuilt = REBUILT.get(name);
+  if (rebuilt !== undefined) {
+    return rebuilt(as, input);
   }
   if (name === "ai.models.set") {
     // The model the server was started with, which answers whatever is chosen.

@@ -52,6 +52,12 @@ export const NOTE_TABLES: string[] = [
   ),
 ];
 
+/** Ties each publication to its audit row. Added after the tables, so earlier rows have none. */
+export const NOTE_OPERATIONS: string[] = [
+  "ALTER TABLE note_action ADD COLUMN IF NOT EXISTS operation text",
+  "CREATE UNIQUE INDEX IF NOT EXISTS note_action_operation ON note_action (workspace, operation)",
+];
+
 // One statement, so a note is never read half-way through a save.
 const FIND = `SELECT n.id, n.version,
     (SELECT jsonb_agg(jsonb_build_object('kind', s.kind, 'id', s.id) ORDER BY s.place)
@@ -60,7 +66,8 @@ const FIND = `SELECT n.id, n.version,
         'at', ${instant("r.at")}, 'base', r.base, 'body', r.body) ORDER BY r.seq)
       FROM note_revision r WHERE r.workspace = n.workspace AND r.note = n.id) AS revisions,
     (SELECT coalesce(jsonb_agg(jsonb_build_object('what', a.what, 'person', a.person,
-        'email', a.email, 'at', ${instant("a.at")}, 'revision', a.revision)
+        'email', a.email, 'at', ${instant("a.at")}, 'revision', a.revision,
+        'operation', a.operation)
         ORDER BY a.seq), '[]'::jsonb)
       FROM note_action a WHERE a.workspace = n.workspace AND a.note = n.id) AS actions
   FROM note n
@@ -97,8 +104,22 @@ const BUMP = `UPDATE note SET version = version + 1
   WHERE workspace = $1 AND id = $2 AND version = $3 RETURNING id`;
 const REVISION = `INSERT INTO note_revision (workspace, note, id, person, email, at, base, body)
   VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)`;
-const ACTION = `INSERT INTO note_action (workspace, note, what, person, email, at, revision)
-  VALUES ($1, $2, $3, $4, $5, $6, $7)`;
+const ACTION = `INSERT INTO note_action
+  (workspace, note, what, person, email, at, revision, operation)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`;
+// Asked while the note's row is held. GREATEST skips the nulls of a note with no rows yet.
+const NOW = `SELECT ${instant(`GREATEST(date_trunc('milliseconds', clock_timestamp()),
+    (SELECT max(at) FROM note_revision WHERE workspace = $1 AND note = $2),
+    (SELECT max(at) FROM note_action WHERE workspace = $1 AND note = $2))`)} AS at`;
+const Now = Type.Object({ at: Type.String() });
+
+async function timeOf(tx: Queries, workspace: string, note: string): Promise<string> {
+  const [now] = rowsOf(Now, (await tx.query(NOW, [workspace, note])).rows);
+  if (now === undefined) {
+    throw new Error("Postgres gave no time for a note.");
+  }
+  return now.at;
+}
 
 /** Takes the note's row, so two saves of one note follow each other. */
 async function claim(tx: Queries, workspace: string, { note }: NoteSave): Promise<boolean> {
@@ -114,26 +135,28 @@ async function claim(tx: Queries, workspace: string, { note }: NoteSave): Promis
   return true;
 }
 
+async function add(tx: Queries, workspace: string, save: NoteSave): Promise<boolean> {
+  if (!(await claim(tx, workspace, save))) {
+    return false;
+  }
+  const { note, revision, action } = save;
+  const at = await timeOf(tx, workspace, note.id);
+  if (revision) {
+    const { id, person, email, base, body } = revision;
+    const values = [workspace, note.id, id, person, email, at, base, JSON.stringify(body)];
+    await tx.query(REVISION, values);
+  }
+  if (action) {
+    const { what, person, email, operation } = action;
+    const values = [workspace, note.id, what, person, email, at, action.revision, operation];
+    await tx.query(ACTION, values);
+  }
+  return true;
+}
+
 export function sqlNotes(sql: Sql): NoteStore {
   return {
     find: async (workspace, filter) => find(sql, workspace, filter),
-    save: async (workspace, save) =>
-      sql.transaction(async (tx) => {
-        if (!(await claim(tx, workspace, save))) {
-          return false;
-        }
-        const { note, revision, action } = save;
-        if (revision) {
-          const { id, person, email, at, base, body } = revision;
-          const values = [workspace, note.id, id, person, email, at, base, JSON.stringify(body)];
-          await tx.query(REVISION, values);
-        }
-        if (action) {
-          const { what, person, email, at } = action;
-          const values = [workspace, note.id, what, person, email, at, action.revision];
-          await tx.query(ACTION, values);
-        }
-        return true;
-      }),
+    save: async (workspace, save) => sql.transaction(async (tx) => add(tx, workspace, save)),
   };
 }
