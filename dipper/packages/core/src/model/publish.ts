@@ -7,7 +7,15 @@ import { loadQuery, type CubeConnection } from "../cube/client.ts";
 import { modelGroups } from "../cube/request.ts";
 import type { CubeQuery, QueryResult } from "../cube/schema.ts";
 import { isVersion, stale, storeOf } from "../drafts/store.ts";
-import { clearPublished, mustBeVersion, readDraft, type Drafts } from "../drafts/versioned.ts";
+import {
+  clearPublished,
+  mustBeVersion,
+  readDraft,
+  type Drafts,
+  type Kept,
+} from "../drafts/versioned.ts";
+import type { RepoChange } from "../repo/files.ts";
+import type { Held } from "../repo/lock.ts";
 import { CommandError } from "../errors.ts";
 import { changeRepoFile, type Edited } from "./change-repo.ts";
 import { refuseBrokenViews } from "./view-check.ts";
@@ -23,13 +31,12 @@ interface Checking {
 }
 
 /** The file to write or remove, plus any files the change needs to check and commit with it. */
-interface FileChange {
-  readonly file: string;
-  readonly text: string | undefined;
+interface FileChange extends RepoChange {
   /** The draft's placeholder for a removed file, so Cube does not read the live copy. */
   readonly draftText?: string;
   readonly beside?: readonly DraftFile[];
-  readonly also?: readonly DraftFile[];
+  /** Files written alongside it, including non-model files such as terms.yml. */
+  readonly also?: readonly RepoChange[];
   /** Other inputs that must still match when Cube checked the file. */
   readonly checkedInputs?: string;
 }
@@ -58,6 +65,31 @@ interface DraftPublish<D, P extends FileChange, T> {
   readonly commit: (planned: P, definition: D) => ReturnType<Checked<P, T>["commit"]>;
 }
 
+/** A publish starts with a version we can verify and clear under the write lock. */
+export interface ModelDraft<D> {
+  readonly kept: Kept<D>;
+  readonly verify: () => Promise<void>;
+  readonly clear: (held: Held) => Promise<boolean>;
+}
+
+export async function loadForPublish<D extends object>(
+  context: Context,
+  drafts: Drafts<D>,
+  { name, version }: { readonly name: string; readonly version?: number | undefined },
+): Promise<ModelDraft<D>> {
+  const kept = await readDraft(drafts, context, name);
+  mustBeVersion(kept, version);
+  return {
+    kept,
+    verify: async () => {
+      if (!isVersion(await storeOf(drafts.store(context)).get(name), kept.version)) {
+        throw stale(name);
+      }
+    },
+    clear: async (held) => clearPublished(drafts, context, kept, held),
+  };
+}
+
 /** Cube checks the starting draft outside the lock. The commit and cleanup hold it together. */
 export async function publishChecked<D extends object, P extends FileChange, T>(
   context: Context,
@@ -65,29 +97,46 @@ export async function publishChecked<D extends object, P extends FileChange, T>(
   { name, version }: { readonly name: string; readonly version: number | undefined },
   { plan, first, check, commit }: DraftPublish<D, P, T>,
 ): Promise<T> {
-  const kept = await readDraft(drafts, context, name);
-  mustBeVersion(kept, version);
-  const { definition } = kept;
-  const checked = await checkedFile(context, {
-    done: "published",
-    plan: async () => plan(context, definition),
-    ...(first && { first: async (planned: P) => first(planned, definition) }),
-    check,
-    commit: async (planned) => commit(planned, definition),
-  });
-  return changeRepoFile(
+  const draft = await loadForPublish(context, drafts, { name, version });
+  const { definition } = draft.kept;
+  return writeChecked(
     context,
-    checked.file,
-    async () => {
-      const current = await storeOf(drafts.store(context)).get(name);
-      if (!isVersion(current, kept.version)) {
-        throw stale(name);
+    {
+      done: "published",
+      plan: async () => plan(context, definition),
+      ...(first && { first: async (planned: P) => first(planned, definition) }),
+      check,
+      commit: async (planned) => commit(planned, definition),
+    },
+    [draft],
+  );
+}
+
+/** Only model files belong in Cube's draft. Non-model edits still have to match at commit. */
+function filesForCube(planned: FileChange): DraftFile[] {
+  const text = planned.text ?? planned.draftText;
+  if (text === undefined) {
+    throw new Error("A removed model file needs a placeholder for Cube to check.");
+  }
+  const files: DraftFile[] = [{ file: planned.file, text }, ...(planned.beside ?? [])];
+  for (const other of planned.also ?? []) {
+    if (other.file.startsWith("model/")) {
+      if (other.text === undefined) {
+        throw new Error("A companion model file must have text for Cube to check.");
       }
-      return checked.edit();
-    },
-    async (held) => {
-      await clearPublished(drafts, context, kept, held);
-    },
+      files.push({ ...other, text: other.text });
+    }
+  }
+  return files;
+}
+
+function sameChange(checked: FileChange, again: FileChange): boolean {
+  return (
+    again.file === checked.file &&
+    again.text === checked.text &&
+    again.checkedInputs === checked.checkedInputs &&
+    isDeepStrictEqual(again.beside, checked.beside) &&
+    isDeepStrictEqual(again.also, checked.also)
   );
 }
 
@@ -99,17 +148,9 @@ export async function publishChecked<D extends object, P extends FileChange, T>(
  */
 export async function writeChecked<P extends FileChange, T>(
   context: Context,
-  change: Checked<P, T>,
-): Promise<T> {
-  const checked = await checkedFile(context, change);
-  return changeRepoFile(context, checked.file, checked.edit);
-}
-
-/** Validates the plan and returns the file edit to run under the repo lock. */
-async function checkedFile<P extends FileChange, T>(
-  context: Context,
   { done, plan, first, check, conflict, commit }: Checked<P, T>,
-) {
+  drafts: readonly ModelDraft<object>[] = [],
+): Promise<T> {
   const planned = await plan();
   await refuseBrokenViews(
     context.repoDir,
@@ -121,46 +162,42 @@ async function checkedFile<P extends FileChange, T>(
   await first?.(planned);
   const checking = check(planned);
   if (checking !== undefined) {
-    const text = planned.text ?? planned.draftText;
-    if (text === undefined) {
-      throw new Error("A removed model file needs a placeholder for Cube to check.");
-    }
-    const otherModelFiles = (planned.also ?? []).filter(({ file }) => file.startsWith("model/"));
-    await withSavedDraft(
-      context,
-      [{ file: planned.file, text }, ...(planned.beside ?? []), ...otherModelFiles],
-      async (cube) => {
-        if (typeof checking === "function") {
-          await checking(cube);
-        } else {
-          await runInCube(context, cube, { ...checking, done });
-        }
-      },
-    );
+    await withSavedDraft(context, filesForCube(planned), async (cube) => {
+      if (typeof checking === "function") {
+        await checking(cube);
+      } else {
+        await runInCube(context, cube, { ...checking, done });
+      }
+    });
   }
-  const edit = async (): Promise<Edited<T>> => {
-    const again = await plan();
-    if (
-      again.file !== planned.file ||
-      again.text !== planned.text ||
-      again.checkedInputs !== planned.checkedInputs ||
-      !isDeepStrictEqual(again.beside, planned.beside) ||
-      !isDeepStrictEqual(again.also, planned.also)
-    ) {
-      throw new CommandError(
-        "conflict",
-        conflict?.(planned) ??
-          `The model changed while Cube was checking it, so nothing was ${done}. Try again.`,
-      );
-    }
-    return {
-      text: again.text,
-      ...(done === "renamed" && { preserveMemberIds: true }),
-      ...(again.also === undefined ? {} : { also: again.also }),
-      ...(await commit(again)),
-    };
-  };
-  return { file: planned.file, edit };
+  return changeRepoFile(
+    context,
+    planned.file,
+    async (): Promise<Edited<T>> => {
+      for (const draft of drafts) {
+        await draft.verify();
+      }
+      const again = await plan();
+      if (!sameChange(planned, again)) {
+        throw new CommandError(
+          "conflict",
+          conflict?.(planned) ??
+            `The model changed while Cube was checking it, so nothing was ${done}. Try again.`,
+        );
+      }
+      return {
+        text: again.text,
+        ...(done === "renamed" && { preserveMemberIds: true }),
+        ...(again.also === undefined ? {} : { also: again.also }),
+        ...(await commit(again)),
+      };
+    },
+    async (held) => {
+      for (const draft of drafts) {
+        await draft.clear(held);
+      }
+    },
+  );
 }
 
 /**
