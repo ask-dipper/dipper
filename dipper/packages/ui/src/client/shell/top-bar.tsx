@@ -1,5 +1,5 @@
 // The top bar (concept/interface.md, "Top bar"): 56 px tall with 32 px controls, and always the
-// card color, never a filled bar. Left: the bird, which links to Home, then Inbox, Home, Apps, and the
+// card color, never a filled bar. Left: the bird, which links to Home, then Home, Inbox, Apps, and the
 // page's own title and "⋯" menu (slot.tsx). Center: the search box, only its icon on narrow
 // screens. Right: Ask, which opens the chat or says why there is none, and the avatar.
 import { topPage } from "@dipper/core/browser";
@@ -21,7 +21,7 @@ import { PAGE_ICONS } from "../navigation/pages.ts";
 import { Link, type Route } from "../navigation/router.tsx";
 import { ASK_PROMPT, SEARCH_PROMPT } from "./search/palette.tsx";
 
-const TOP_BAR_PAGES = ["inbox", "home", "apps"] as const;
+const TOP_BAR_PAGES = ["home", "inbox", "apps"] as const;
 
 interface PageLinkProps {
   readonly href: string;
