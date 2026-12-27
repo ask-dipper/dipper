@@ -145,6 +145,22 @@ type Case = readonly [
   run: (started: () => Promise<Started>, bare: () => Promise<Bare>) => Promise<void>,
 ];
 
+async function approvalOf(context: Context, exact: object): Promise<string> {
+  let approved = "";
+  await view(
+    {
+      ...context,
+      previewEvidence: (digest) => {
+        approved = digest;
+      },
+    },
+    "note.get",
+    exact,
+  );
+  expect(approved).not.toBe("");
+  return approved;
+}
+
 const CASES: readonly Case[] = [
   [
     "won't silently drop metric evidence when Cube is down, even through a cited note",
@@ -239,7 +255,7 @@ const CASES: readonly Case[] = [
       expect((await view(down, "note.get", publishInput)).evidence).toBeUndefined();
       expect(await runCommand("note.revise", change, down)).toMatchObject(UNCHECKED);
       expect(await runCommand("note.publish", publishInput, down)).toMatchObject(UNCHECKED);
-      expect(await runCommand("note.create", input, down)).toMatchObject(MISSING);
+      expect(await runCommand("note.create", input, down)).toMatchObject(UNCHECKED);
       expect(await runCommand("note.list", { show: "mine" }, sam)).toEqual(before);
       expect(await view(sam, "note.get", { id: live.id })).toEqual(live);
       expect(await view(sam, "note.publish", publishInput)).toMatchObject({ evidence });
@@ -267,7 +283,11 @@ const CASES: readonly Case[] = [
       const { id, revision } = await view(sam, "note.create", input);
       const read = async () => (await view(sam, "note.get", { id })).evidence;
       expect(await read()).toEqual([link]);
+      const approved = await approvalOf(sam, { id, revision });
       await edit(repoDir, file, /Weekly sales/u, "Monthly sales");
+      expect(
+        await runCommand("note.publish", { id, revision }, { ...sam, approvedEvidence: approved }),
+      ).toMatchObject({ ok: false, error: { code: "conflict" } });
       const changed = [{ ...link, changed: true as const }];
       expect((await view(sam, "note.publish", { id, revision })).evidence).toEqual(changed);
       expect((await view(await workspace.as(ANA), "note.get", { id })).evidence).toBeUndefined();

@@ -1,4 +1,5 @@
-import { expect, it } from "bun:test";
+import { startFakeCube } from "../cube/fake.ts";
+import { expect, it, vi } from "bun:test";
 import { Value } from "typebox/value";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { NoteView } from "../notes/schema.ts";
@@ -159,3 +160,65 @@ it("bounds evidence checks for the whole list and keeps the fast links", async (
     result: { notes: [target, { evidence: [fast] }, { evidence: [fast] }] },
   });
 }, 6000);
+
+it("gives slow Cube evidence 2 seconds to read and 30 to save, preview or publish", async () => {
+  const stores = { ...memoryStores(fail, { testAudit: true }), notes: memoryNotes() };
+  const workspace = workspaceOf(await noteRepo(), fake, { stores });
+  await runCommand("subject.initialize", {}, await workspace.as("maya@acme.com"));
+  const sam = await workspace.as(SAM);
+  const metric = await (await subjectResolver(sam))({ kind: "member", name: "orders.cogs" });
+  const evidence = [{ kind: "member", relation: "supports", id: metric?.id }];
+  const hung = Promise.withResolvers<undefined>();
+  let delay = 3000;
+  const slow = await startFakeCube({
+    beforeMeta: async () => {
+      vi.advanceTimersByTime(delay);
+      if (delay === 30_000) {
+        await hung.promise;
+      }
+    },
+  });
+  resetCube(slow);
+  const as = { ...sam, cube: slow.cube };
+  vi.useFakeTimers();
+  try {
+    const first = await view(as, "note.create", { text: "Cost", evidence });
+    const { id, revision } = await view(as, "note.revise", {
+      id: first.id,
+      revision: first.revision,
+      text: "New",
+    });
+    expect((await view(as, "note.get", { id, revision })).evidence).toBeUndefined();
+    let approved = "";
+    const preview = {
+      ...as,
+      previewEvidence: (digest: string) => {
+        approved = digest;
+      },
+    };
+    expect(await view(preview, "note.get", { id, revision })).toMatchObject({ evidence });
+    expect(approved).not.toBe("");
+    delay = 30_000;
+    for (const [command, input] of [
+      ["note.create", { text: "Cost", evidence }],
+      ["note.revise", { id, revision, text: "Another" }],
+      ["note.get", { id, revision }],
+      ["note.publish", { id, revision }],
+    ] as const) {
+      expect(await runCommand(command, input, preview)).toMatchObject({
+        ok: false,
+        error: { code: "upstream" },
+      });
+    }
+    // Start a fresh request instead of joining the one Cube has yet to answer.
+    vi.advanceTimersByTime(6000);
+    delay = 3000;
+    expect(
+      await view({ ...as, approvedEvidence: approved }, "note.publish", { id, revision }),
+    ).toMatchObject({ evidence });
+  } finally {
+    hung.resolve(undefined);
+    vi.useRealTimers();
+    slow.close();
+  }
+});

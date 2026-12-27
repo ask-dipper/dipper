@@ -3,7 +3,16 @@ import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { testAgent } from "../test/fixtures.ts";
 import { expect, it } from "bun:test";
-import { contextFor, fieldsOf, fixtureRepo, memoryStores, runCommand } from "@dipper/core";
+import {
+  contextFor,
+  fieldsOf,
+  fixtureRepo,
+  memoryStores,
+  runCommand,
+  startFakeCube,
+} from "@dipper/core";
+import { hostedBackend } from "../hosted.ts";
+import { noteQuestionFor } from "../chat/note-questions.ts";
 import { writePreview } from "../write-preview.ts";
 import { batchProblem } from "./write-checks.ts";
 import { writeQuestion } from "./wordings.ts";
@@ -56,8 +65,8 @@ async function setup() {
   // An admin adds the stable IDs from a terminal: chat doesn't offer it.
   const terminal = await as("maya@acme.com", { name: "cli", via: "process", scope: "write" });
   expect(await runCommand("subject.initialize", {}, terminal)).toMatchObject({ ok: true });
-  const run = async (name: string, input: unknown) => {
-    const reply = await runCommand(name, input, author);
+  const run = async (name: string, input: unknown, caller = author) => {
+    const reply = await runCommand(name, input, caller);
     expect(reply).toMatchObject({ ok: true });
     const result = fieldsOf(reply.ok ? reply.result : {});
     const id = result.get("id");
@@ -119,7 +128,7 @@ it("shows the exact words of a note before publishing, and nothing of one it can
 });
 
 it("previews the cited revision, not a copy of the evidence", async () => {
-  const { author, run, repoDir } = await setup();
+  const { as, author, run, repoDir } = await setup();
   const target = await run("note.create", {
     text: "Do not copy this.",
     subjects: [{ kind: "app", name: "weekly-sales" }],
@@ -137,28 +146,67 @@ it("previews the cited revision, not a copy of the evidence", async () => {
   const preview = await writePreview(author, "note.publish", draft);
   expect(preview.summary).toContain("Evidence (supports): weekly-sales (app)");
   expect(preview.summary).toMatch(
-    /Evidence \(contradicts\): \[email\], \d{4}-\d{2}-\d{2} \(note\)/u,
+    /Evidence \(contradicts\): Your note, \d{4}-\d{2}-\d{2} \(note\)/u,
   );
   expect(preview.summary).toContain(`${target.id} revision ${target.revision}`);
   expect(preview.summary).not.toContain("Do not copy this.");
+  const other = await as("priya@acme.com");
+  const citation = await run(
+    "note.create",
+    { text: "See also", evidence: [{ kind: "note", ...target, relation: "supports" }] },
+    other,
+  );
+  const otherCard = await writePreview(other, "note.publish", citation);
+  expect(otherCard.summary).toContain("Evidence (supports): [email], ");
   await rm(join(repoDir, "apps/weekly-sales/subject.id"));
   const unseen = await writePreview(author, "note.publish", draft);
-  expect(unseen.summary).toContain("New account.");
-  expect(unseen.summary).not.toContain("Evidence");
+  expect(unseen.summary).toBeUndefined();
   expect(JSON.stringify(unseen)).not.toContain(target.id);
+});
+
+it("requires fresh approval for older cards and mismatched evidence", async () => {
+  const { as, run } = await setup();
+  const read = noteQuestionFor(hostedBackend(as, {}), "sam@acme.com");
+  const draft = await run("note.create", { text: "Review this again." });
+  const call = { command: "note.publish", input: JSON.stringify(draft) };
+  for (const kept of [call, { ...call, noteEvidence: "different" }]) {
+    const card = await read(kept);
+    expect(card.notePreview).toBeUndefined();
+    expect(card.options.map((option) => option.label)).toEqual(["Don't allow"]);
+    expect(card.effect).toContain("Ask again for approval");
+  }
 });
 
 it("rechecks a pending publication on reload, reconnect and approval", async () => {
   const { repoDir, as, run } = await setup();
   const email = "sam@acme.com";
-  const input = await run("note.create", { text: "Only the author can read." });
+  const fake = await startFakeCube();
+  fake.members.set("everyone", [{ name: "orders.count", kind: "measure" }]);
+  const working = { ...(await as(email)), cube: fake.cube };
+  const found = await runCommand(
+    "subject.resolve",
+    { kind: "member", name: "orders.count" },
+    working,
+  );
+  const metric = fieldsOf(found.ok ? found.result : {}).get("id");
+  const input = await run(
+    "note.create",
+    {
+      text: "Only the author can read.",
+      evidence: [{ kind: "member", id: metric, relation: "contradicts" }],
+    },
+    working,
+  );
+  let down = false;
   let visible = true;
   const { agent } = await testAgent({
     repoDir,
     apiUrl: "http://localhost:1",
     captureContext: async () => {
       const context = await as(email);
-      return visible ? context : { ...context, signsIn: false };
+      return visible
+        ? { ...context, cube: down ? context.cube : fake.cube }
+        : { ...context, signsIn: false };
     },
     responses: [
       fauxAssistantMessage(
@@ -188,6 +236,15 @@ it("rechecks a pending publication on reload, reconnect and approval", async () 
     const open = await pending();
     expect(open.questions[0]?.notePreview).toContain("Only the author");
     expect(open.questions[0]?.summary).toBeUndefined();
+    expect(open.questions[0]?.notePreview).toContain("Evidence (contradicts): orders.count");
+    down = true;
+    const failed = await agent.answer(email, id, open.id, [{ question: 0, picked: ["Allow"] }]);
+    expect(failed).toMatchObject({
+      ok: false,
+      message: "Dipper can't check this note's evidence right now. Try again.",
+    });
+    expect((await pending()).questions[0]?.notePreview).toBeUndefined();
+    down = false;
     visible = false;
     const unavailable = await pending();
     expect(JSON.stringify(unavailable)).not.toContain("Only the author");
@@ -205,8 +262,18 @@ it("rechecks a pending publication on reload, reconnect and approval", async () 
     const denied = await agent.answer(email, id, open.id, [{ question: 0, picked: ["Allow"] }]);
     expect(denied.ok).toBe(false);
     visible = true;
-    expect((await pending()).questions[0]?.notePreview).toContain("Only the author");
+    expect((await pending()).questions[0]?.notePreview).toContain(
+      "Evidence (contradicts): orders.count",
+    );
+    expect((await agent.answer(email, id, open.id, [{ question: 0, picked: ["Allow"] }])).ok).toBe(
+      true,
+    );
+    await agent.idle(email, id);
+    expect(await runCommand("note.get", input, working)).toMatchObject({
+      result: { state: "published" },
+    });
   } finally {
+    fake.close();
     await agent.close();
   }
 });

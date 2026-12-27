@@ -53,7 +53,9 @@ Don’t treat today’s analysis as the one you saw then.
 
 A new draft keeps the links you can still open unless you ask to replace or
 remove them. If you lose access before publishing, ask for a new draft and
-check its links again.
+check its links again. If Dipper can’t check all the links in the preview, it
+won’t publish. Try again later on the same card. If the links or a change marker
+differ from what you reviewed, ask for a fresh preview.
 
 If Dipper can’t check evidence right now, some links may be missing when you read
 the note. Try again later. Dipper won’t silently drop those links when you revise

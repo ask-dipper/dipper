@@ -28,7 +28,7 @@ import {
   viewOf,
   viewsOf,
 } from "./note-access.ts";
-import { checkedEvidence } from "./note-evidence.ts";
+import { checkedEvidence, publicationEvidence } from "./note-evidence.ts";
 import { SubjectName } from "./subjects.ts";
 
 const Text = Type.String({
@@ -214,7 +214,13 @@ export const notePublish = defineCommand({
     if (liveRevision(note) !== revision) {
       current(note, stateOf(note, version) === "draft" ? version.base : revision);
       // Keep the pinned revision even if a cited analysis has since changed.
-      await checkedEvidence(desk, version.evidence, version.evidence);
+      const digest = await publicationEvidence(desk, version);
+      if (context.approvedEvidence !== undefined && context.approvedEvidence !== digest) {
+        throw new CommandError(
+          "conflict",
+          "The note's evidence changed. Ask again for approval before publishing.",
+        );
+      }
       const operation = required(
         context.auditOperation?.(),
         "Publishing a note needs the audit log to have recorded it first.",
@@ -252,6 +258,16 @@ export const noteGet = defineCommand({
     const { note: whole, subjects } = await openNote(desk, id);
     const note = knownBy(whole, instantOf(knownAt));
     const version = versionOf(desk, note, revision ?? liveRevision(note) ?? draftIn(desk, note));
+    if (
+      context.previewEvidence &&
+      version.person === desk.me.person &&
+      stateOf(note, version) !== "replaced"
+    ) {
+      context.previewEvidence(
+        await publicationEvidence(desk, version),
+        liveRevision(note) !== undefined,
+      );
+    }
     return { result: await viewOf(desk, { note, subjects }, version, evidenceLabels) };
   },
 });
