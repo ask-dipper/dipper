@@ -23,7 +23,13 @@ export type NoteRevision = Static<typeof NoteRevision>;
 
 /** Something done to one exact revision. */
 export const NoteAction = Type.Object(
-  { what: Type.Enum(["published"]), ...By, revision: SubjectId },
+  {
+    what: Type.Enum(["published"]),
+    ...By,
+    revision: SubjectId,
+    /** The audit log's operation that did it. Null for what was recorded before notes kept it. */
+    operation: Type.Union([Type.String(), Type.Null()]),
+  },
   strict,
 );
 export type NoteAction = Static<typeof NoteAction>;
@@ -41,8 +47,8 @@ export interface NoteRecord {
 /** One save: a new note where `version` is 0, or an addition to the note at that version. */
 export interface NoteSave {
   readonly note: Pick<NoteRecord, "id" | "subjects" | "version">;
-  readonly revision?: NoteRevision;
-  readonly action?: NoteAction;
+  readonly revision?: Omit<NoteRevision, "at">;
+  readonly action?: Omit<NoteAction, "at" | "operation"> & { readonly operation: string };
 }
 
 /** Notes that meet every condition given. */
@@ -55,6 +61,10 @@ export interface NoteFilter {
 export interface NoteStore {
   /** The caller checks who may read each one. */
   readonly find: (workspace: string, filter: NoteFilter) => Promise<NoteRecord[]>;
-  /** All of it in one transaction. False when the note changed since it was read. */
+  /**
+   * All of it in one transaction. False when the note changed since it was read. The store says
+   * when, strictly after everything the note already records, so `knownAt` follows the order of
+   * saves whatever each host's clock says.
+   */
   readonly save: (workspace: string, save: NoteSave) => Promise<boolean>;
 }

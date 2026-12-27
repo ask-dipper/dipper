@@ -199,7 +199,7 @@ function questionText({ id, questions }: OpenSet, conversation: string, run: str
   const [only, ...more] = questions;
   const single = only !== undefined && more.length === 0;
   const asked = questions.map(
-    ({ question, options, multiSelect, sends, warehouse = [], ...words }, place) => {
+    ({ question, options, multiSelect, sends, notePreview, warehouse = [], ...words }, place) => {
       // The page shows these rows before anyone can allow them.
       const previews = warehouse.flatMap(({ app, revision, source }) => [
         "  See the warehouse rows it would add first:",
@@ -219,6 +219,9 @@ function questionText({ id, questions }: OpenSet, conversation: string, run: str
         `Dipper asks: ${question}${several}`,
         ...approvalLines(words),
         ...sending,
+        ...(notePreview === undefined
+          ? []
+          : ["  Note preview:", ...notePreview.split("\n").map((line) => `    ${line}`)]),
         ...previews,
         ...choices,
       ].join("\n");

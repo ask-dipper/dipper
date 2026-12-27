@@ -68,6 +68,32 @@ it("offers a read-only Home without a database even while the server has tempora
   await stores.close();
 });
 
+it("logs a note it couldn't check once a request, with nothing about the note", async () => {
+  const config = { ...testConfig(), repoDir: await fixtureRepo() };
+  const stores = memoryStores(() => undefined);
+  const services = servicesFor(
+    {},
+    {
+      stores,
+      mcp: openMcpServers(config, stores.keychain),
+      agent: async () => Promise.resolve({}),
+    },
+  );
+  const context = await contextFor(config, "maya@acme.com", { name: "chat" }, await services());
+  const lines: string[] = [];
+  const written = vi.spyOn(process.stderr, "write").mockImplementation((line) => {
+    lines.push(String(line));
+    return true;
+  });
+  context.reportNoteAccess?.();
+  context.reportNoteAccess?.();
+  written.mockRestore();
+  const logged: unknown[] = lines.map((line): unknown => JSON.parse(line));
+  const time: unknown = expect.any(String);
+  expect(logged).toEqual([{ time, level: "warn", event: "note_access_unchecked" }]);
+  await stores.close();
+});
+
 it("never lets chat on a picker stack rename the picked account", async () => {
   const config = testConfig();
   const { signIn } = await start();

@@ -1,0 +1,180 @@
+import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
+import { testAgent } from "../test/fixtures.ts";
+import { expect, it } from "bun:test";
+import { contextFor, fieldsOf, fixtureRepo, memoryStores, runCommand } from "@dipper/core";
+import { writePreview } from "../write-preview.ts";
+import { batchProblem } from "./write-checks.ts";
+import { writeQuestion } from "./wordings.ts";
+
+const AUTH = { secret: "s".repeat(32), databaseUrl: "postgres://unused" };
+
+type Stores = NonNullable<NonNullable<Parameters<typeof contextFor>[3]>["stores"]>;
+type NoteStore = NonNullable<Stores["notes"]>;
+type NoteRecord = Awaited<ReturnType<NoteStore["find"]>>[number];
+
+function notesInMemory(): NoteStore {
+  const notes = new Map<string, NoteRecord>();
+  return {
+    find: async (_workspace, { ids }) =>
+      Promise.resolve([...notes.values()].filter((note) => ids?.includes(note.id) ?? true)),
+    save: async (_workspace, { note, revision, action }) => {
+      const at = new Date().toISOString();
+      const before = notes.get(note.id) ?? { ...note, revisions: [], actions: [] };
+      notes.set(note.id, {
+        ...before,
+        version: note.version + 1,
+        revisions: before.revisions.concat(revision ? { ...revision, at } : []),
+        actions: before.actions.concat(action ? { ...action, at } : []),
+      });
+      return Promise.resolve(true);
+    },
+  };
+}
+
+async function setup() {
+  const repoDir = await fixtureRepo();
+  const stores: Stores = {
+    ...memoryStores(
+      (error) => {
+        throw error;
+      },
+      { testAudit: true },
+    ),
+    notes: notesInMemory(),
+  };
+  const as = async (email: string, surface: Parameters<typeof contextFor>[2] = { name: "chat" }) =>
+    contextFor(
+      { repoDir, cube: { apiUrl: "http://localhost", secret: "test" }, auth: AUTH },
+      email,
+      surface,
+      { stores },
+    );
+  // A viewer without the pii scope, so contact details are masked.
+  const author = await as("sam@acme.com");
+  // An admin adds the stable IDs from a terminal: chat doesn't offer it.
+  const terminal = await as("maya@acme.com", { name: "cli", via: "process", scope: "write" });
+  expect(await runCommand("subject.initialize", {}, terminal)).toMatchObject({ ok: true });
+  const run = async (name: string, input: unknown) => {
+    const reply = await runCommand(name, input, author);
+    expect(reply).toMatchObject({ ok: true });
+    const result = fieldsOf(reply.ok ? reply.result : {});
+    const id = result.get("id");
+    const revision = result.get("revision");
+    if (typeof id !== "string" || typeof revision !== "string") {
+      throw new Error("Expected a revision.");
+    }
+    return { id, revision };
+  };
+  return { as, author, run, repoDir };
+}
+
+it("shows the exact words of a note before publishing, and nothing of one it can't read", async () => {
+  const { as, author, run } = await setup();
+  const first = await run("note.create", {
+    text: "Keep it small.\n\n**Ask** jo@outside.example first.",
+    effective: { from: "2026-06-01" },
+  });
+  const preview = await writePreview(author, "note.publish", first);
+  const card = writeQuestion("note.publish", first, preview);
+  expect(card.question).toBe("Publish this note?");
+  expect(preview.summary).toContain("About: workspace (workspace)");
+  expect(preview.summary).toContain("Days: from 2026-06-01");
+  expect(preview.summary).toContain("This is its first published version.");
+  expect(preview.summary).toContain("Keep it small.\n\n**Ask** ");
+  expect(preview.summary).not.toContain("jo@outside.example");
+
+  expect(card.sends).toBeUndefined();
+  expect(card.effect).toContain("original contact details");
+  expect(card.effect).toContain("masked");
+  expect(JSON.stringify(card)).not.toContain("Keep it small.");
+
+  await run("note.publish", first);
+  const next = await run("note.revise", { ...first, text: "Keep it smaller.", effective: null });
+  const second = await writePreview(author, "note.publish", next);
+  expect(second.summary).toContain("Replaces the published version.");
+  expect(second.summary).toContain("Days: none given");
+  expect(second.summary).toEndWith("Keep it smaller.");
+
+  // Don't substitute the current publication for a missing revision.
+  const missing = await writePreview(author, "note.publish", { id: first.id });
+  expect(missing.summary).toBeUndefined();
+
+  // A draft is its author's alone, even from an admin.
+  const other = await as("maya@acme.com");
+  const hidden = await writePreview(other, "note.publish", next);
+  expect(hidden.summary).toBeUndefined();
+
+  // Several together would hide the words, so each is asked on its own.
+  const calls = [first, next].map((input) => ({
+    command: "note.publish",
+    input,
+  }));
+  expect(batchProblem(author, calls)).toContain("on its own");
+  await run("note.publish", next);
+  const replaced = await writePreview(author, "note.publish", first);
+  expect(replaced.refusal).toContain("Revise the current version");
+  expect(replaced.summary).toBeUndefined();
+});
+
+it("rechecks a pending publication on reload, reconnect and approval", async () => {
+  const { repoDir, as, run } = await setup();
+  const email = "sam@acme.com";
+  const input = await run("note.create", { text: "Only the author can read." });
+  let visible = true;
+  const { agent } = await testAgent({
+    repoDir,
+    apiUrl: "http://localhost:1",
+    captureContext: async () => {
+      const context = await as(email);
+      return visible ? context : { ...context, signsIn: false };
+    },
+    responses: [
+      fauxAssistantMessage(
+        fauxToolCall("run_command", {
+          command: "command.describe",
+          input: { name: "note.publish" },
+        }),
+        { stopReason: "toolUse" },
+      ),
+      fauxAssistantMessage(fauxToolCall("run_command", { command: "note.publish", input }), {
+        stopReason: "toolUse",
+      }),
+      fauxAssistantMessage("Done."),
+    ],
+  });
+  try {
+    const { id } = await agent.create(email);
+    await agent.send(email, id, { text: "Publish my note." });
+    await agent.idle(email, id);
+    const pending = async () => {
+      const open = (await agent.get(email, id))?.questions[0];
+      if (!open) {
+        throw new Error("Expected a pending publication");
+      }
+      return open;
+    };
+    const open = await pending();
+    expect(open.questions[0]?.notePreview).toContain("Only the author");
+    expect(open.questions[0]?.summary).toBeUndefined();
+    visible = false;
+    const unavailable = await pending();
+    expect(JSON.stringify(unavailable)).not.toContain("Only the author");
+    expect(unavailable.questions[0]?.options.map((option) => option.label)).toEqual([
+      "Don't allow",
+    ]);
+    const events: unknown[] = [];
+    const stop = await agent.watch(email, id, (event) => {
+      if (event.type === "questions") {
+        events.push(event.questions);
+      }
+    });
+    await stop();
+    expect(events).toEqual([unavailable.questions]);
+    const denied = await agent.answer(email, id, open.id, [{ question: 0, picked: ["Allow"] }]);
+    expect(denied.ok).toBe(false);
+    visible = true;
+    expect((await pending()).questions[0]?.notePreview).toContain("Only the author");
+  } finally {
+    await agent.close();
+  }
+});

@@ -20,8 +20,7 @@ import { addMember, dropDimension } from "../model/write.ts";
 import { requestFor } from "../query/request.ts";
 import {
   checkGeoAccess,
-  geoCubeText,
-  isBuiltinMetro,
+  isBuiltinReference,
   isGeography,
   matchLevel,
   readsPlainly,
@@ -227,10 +226,7 @@ function matching(cube: ModelCube) {
 
 function checkReference(other: Located) {
   const target = other.cube.name;
-  if (
-    !isGeography(target) ||
-    !(target === "geo" ? isBuiltinMetro(other.text) : other.text === geoCubeText(target))
-  ) {
+  if (!isGeography(target) || !isBuiltinReference(target, other.text)) {
     throw invalidInput(
       "Automatic matching requires Dipper's built-in geo reference. Keep custom geo joins explicit.",
     );

@@ -1,21 +1,28 @@
 // Notes in the real Postgres, opened as the web server and the CLI open it.
 import { expect, it, onTestFinished } from "bun:test";
+import { Value } from "typebox/value";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import type { OpenStores } from "../store-types.ts";
 import { postgresStores, storeMigration } from "../stores.ts";
 import { CHANGES } from "../tables/changes.ts";
+import { runCommand } from "../registry.ts";
 import { updateSchema } from "../tables/update.ts";
-import { sqlNotes } from "../notes/sql.ts";
+import { knownBy, liveRevision } from "../notes/history.ts";
+import { NoteView } from "../notes/schema.ts";
+import { NOTE_OPERATIONS, NOTE_TABLES, sqlNotes } from "../notes/sql.ts";
 import { newSubjectId } from "../repo/subject.ts";
 import { fail, testDatabases } from "../test/databases.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { resetCube } from "../test/metric-repo.ts";
-import { noteCases } from "../test/note-cases.ts";
+import { noteCases, noteRepo, SAM, workspaceOf } from "../test/note-cases.ts";
 
 const CASES = "note_cases";
 const OLDER = "note_older";
 const KEEPS = "note_keeps";
-const databases = testDatabases(CASES, OLDER, KEEPS);
+const UNNAMED = "note_unnamed";
+const TIMES = "note_times";
+const MATCHES = "note_matches";
+const databases = testDatabases(CASES, OLDER, KEEPS, UNNAMED, TIMES, MATCHES);
 const fake = fakeCube(resetCube);
 
 /** Every case has its own workspace in one database, which is also what keeps them apart. */
@@ -29,13 +36,13 @@ async function open(): Promise<OpenStores> {
 noteCases(fake, open);
 
 /** The schema stage 1 of the kernel shipped with. */
-const STAGE_ONE = CHANGES.findIndex((change) =>
-  change.some((step) => typeof step === "string" && step.includes("TABLE IF NOT EXISTS note ")),
-);
+const STAGE_ONE = CHANGES.indexOf(NOTE_TABLES);
+const BEFORE_OPERATIONS = CHANGES.indexOf(NOTE_OPERATIONS);
 
 it("adds its tables to a database stage 1 made, keeping what it holds", async () => {
   const sql = databases.connect(OLDER);
-  expect(STAGE_ONE).toBe(CHANGES.length - 1);
+  expect(STAGE_ONE).toBeGreaterThan(0);
+  expect(BEFORE_OPERATIONS).toBeGreaterThan(STAGE_ONE);
   await updateSchema(sql, CHANGES.slice(0, STAGE_ONE));
   const kept = ["op", "app.publish", "sam@acme.com", "cli", "2026-11-18T14:00:00.000Z"];
   await sql.query(
@@ -58,7 +65,7 @@ it("lets one of two saves through, all of it or none, and never rewrites a revis
   const [one, two] = [databases.connect(KEEPS), databases.connect(KEEPS)];
   const [left, right] = [sqlNotes(one), sqlNotes(two)];
   const workspace = newSubjectId();
-  const by = { person: newSubjectId(), email: "sam@acme.com", at: "2026-11-18T14:00:00.000Z" };
+  const by = { person: newSubjectId(), email: "sam@acme.com" };
   const revision = (text: string) => ({ id: newSubjectId(), ...by, base: null, body: { text } });
   const subjects = [{ kind: "workspace" as const, id: workspace }];
   const note = { id: newSubjectId(), subjects, version: 0 };
@@ -95,4 +102,146 @@ it("lets one of two saves through, all of it or none, and never rewrites a revis
     expect((await rejectionOf(one.query(change))).message).toContain("never changed");
   }
   expect(await left.find(workspace, { ids: [note.id] })).toEqual(found ? [found] : []);
+});
+
+const AUTHOR = { email: "sam@acme.com" };
+
+async function seed(database: string, at: string, version: number, changes = CHANGES) {
+  const sql = databases.connect(database);
+  await updateSchema(sql, changes);
+  const workspace = newSubjectId();
+  const by = { person: newSubjectId(), ...AUTHOR };
+  const subjects = [{ kind: "workspace" as const, id: workspace }];
+  const note = { id: newSubjectId(), subjects, version };
+  const revision = { id: newSubjectId(), ...by, base: null, body: { text: "One." } };
+  await sql.query("INSERT INTO note VALUES ($1, $2, $3)", [workspace, note.id, version]);
+  await sql.query(
+    "INSERT INTO note_subject (workspace, note, kind, id, place) VALUES ($1, $2, 'workspace', $1, 0)",
+    [workspace, note.id],
+  );
+  await sql.query(
+    `INSERT INTO note_revision (workspace, note, id, person, email, at, body)
+      VALUES ($1, $2, $3, $4, $5, $6, '{"text":"One."}')`,
+    [workspace, note.id, revision.id, by.person, by.email, at],
+  );
+  return { sql, workspace, by, note, revision };
+}
+
+it("keeps legacy publications but refuses new ones without an audit operation", async () => {
+  const at = "2026-11-18T14:00:00.000Z";
+  const { sql, workspace, by, note, revision } = await seed(
+    UNNAMED,
+    at,
+    2,
+    CHANGES.slice(0, BEFORE_OPERATIONS),
+  );
+  const legacyPublish = async (id: string) =>
+    sql.query(
+      `INSERT INTO note_action (workspace, note, what, person, email, at, revision)
+        VALUES ($1, $2, 'published', $3, $4, $5, $6)`,
+      [workspace, note.id, by.person, by.email, at, id],
+    );
+  await legacyPublish(revision.id);
+  await updateSchema(sql);
+  const store = sqlNotes(sql);
+  const [found] = await store.find(workspace, { ids: [note.id] });
+  expect(found).toMatchObject({
+    subjects: note.subjects,
+    revisions: [{ id: revision.id, body: revision.body }],
+    actions: [{ revision: revision.id, at, operation: null }],
+  });
+  const next = { ...revision, id: newSubjectId(), base: revision.id, body: { text: "Two." } };
+  expect(await store.save(workspace, { note, revision: next })).toBe(true);
+  expect(await rejectionOf(legacyPublish(next.id))).toMatchObject({
+    code: "23514",
+    constraint: "note_action_requires_operation",
+  });
+  const action = { what: "published" as const, ...by, revision: next.id, operation: "op" };
+  expect(await store.save(workspace, { note: { ...note, version: 3 }, action })).toBe(true);
+  expect(await store.find(workspace, { ids: [note.id] })).toMatchObject([
+    {
+      actions: [
+        { revision: revision.id, operation: null },
+        { revision: next.id, operation: "op" },
+      ],
+    },
+  ]);
+});
+
+it("keeps the first publication at its knownAt boundary when Postgres is behind", async () => {
+  // As a host or database whose clock ran ahead would have left it.
+  const { sql, workspace, by, note, revision } = await seed(TIMES, "2100-01-01T00:00:00.000Z", 1);
+  const store = sqlNotes(sql);
+  const action = { what: "published" as const, ...by, revision: revision.id, operation: "op" };
+  expect(await store.save(workspace, { note, action })).toBe(true);
+  const next = { ...revision, id: newSubjectId(), base: revision.id, body: { text: "Two." } };
+  expect(await store.save(workspace, { note: { ...note, version: 2 }, revision: next })).toBe(true);
+  const second = { ...action, revision: next.id, operation: "next" };
+  expect(await store.save(workspace, { note: { ...note, version: 3 }, action: second })).toBe(true);
+  const [found] = await store.find(workspace, { ids: [note.id] });
+  if (!found) {
+    throw new Error("Missing note");
+  }
+  const first = "2100-01-01T00:00:00.001Z";
+  expect(found.actions).toMatchObject([{ at: first }, { at: "2100-01-01T00:00:00.003Z" }]);
+  expect(found.revisions[1]?.at).toBe("2100-01-01T00:00:00.002Z");
+  expect(liveRevision(knownBy(found, first))).toBe(revision.id);
+  expect(liveRevision(found)).toBe(next.id);
+});
+
+it("matches each publication to one audit row, even when the reply is lost", async () => {
+  const stores = await postgresStores(databases.urlOf(MATCHES), fail, { makeTables: true });
+  onTestFinished(stores.close);
+  const sql = databases.connect(MATCHES);
+  /** `before` fails inside the transaction, so it rolls back. `after` loses the reply. */
+  let lose: "before" | "after" | undefined;
+  const notes = sqlNotes({
+    query: sql.query,
+    transaction: async (work) => {
+      const result = await sql.transaction(async (tx) => {
+        const done = await work(tx);
+        if (lose === "before") {
+          throw new Error("lost before COMMIT");
+        }
+        return done;
+      });
+      if (lose === "after") {
+        throw new Error("lost after COMMIT");
+      }
+      return result;
+    },
+  });
+  const workspace = workspaceOf(await noteRepo(), fake, { stores: { ...stores, notes } });
+  const maya = await workspace.as("maya@acme.com");
+  expect(await runCommand("subject.initialize", {}, maya)).toMatchObject({ ok: true });
+  const sam = await workspace.as(SAM);
+  const draft = async (text: string) => {
+    const reply = await runCommand("note.create", { text }, sam);
+    return Value.Parse(NoteView, reply.ok ? reply.result : reply);
+  };
+  const publish = async ({ id, revision }: NoteView) =>
+    runCommand("note.publish", { id, revision }, sam);
+  const actionsOf = async ({ id }: NoteView) =>
+    (
+      await sql.query(
+        `SELECT a.outcome FROM note_action n JOIN audit_action a USING (operation)
+          WHERE n.note = $1 AND a.command = 'note.publish'`,
+        [id],
+      )
+    ).rows;
+  const [first, second, committed, rolledBack] = [
+    await draft("First."),
+    await draft("Second."),
+    await draft("Committed."),
+    await draft("Rolled back."),
+  ];
+  await Promise.all([publish(first), publish(second)]);
+  expect(await actionsOf(first)).toEqual([{ outcome: "succeeded" }]);
+  expect(await actionsOf(second)).toEqual([{ outcome: "succeeded" }]);
+  lose = "after";
+  await rejectionOf(publish(committed));
+  expect(await actionsOf(committed)).toEqual([{ outcome: "unknown" }]);
+  lose = "before";
+  await rejectionOf(publish(rolledBack));
+  expect(await actionsOf(rolledBack)).toEqual([]);
 });

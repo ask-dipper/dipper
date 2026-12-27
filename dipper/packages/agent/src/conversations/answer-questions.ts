@@ -22,6 +22,7 @@ import {
   writeAnswered,
 } from "./questions-state.ts";
 import { whileRunning } from "./running.ts";
+import type { ReadNoteQuestion } from "../chat/note-questions.ts";
 import { originOfEntry } from "./activity.ts";
 
 const context = BACKGROUND_CONTEXT;
@@ -31,6 +32,7 @@ interface Answering {
   readonly questionsId: string;
   readonly answers: unknown;
   readonly approvals: Approvals;
+  readonly readNote: ReadNoteQuestion;
   readonly beforeDecision?: BeforeDecision | undefined;
   readonly onGrant?: ((grant: PendingGrant) => Promise<void>) | undefined;
 }
@@ -138,6 +140,13 @@ export async function answerQuestions(
   }
   if ("problem" in write) {
     return { ok: false, message: write.problem };
+  }
+  const call = write.write.calls.find((item) => item.command === "note.publish");
+  if (write.allowed && call !== undefined) {
+    const question = await answering.readNote(call);
+    if (question.notePreview === undefined) {
+      return { ok: false, message: question.effect ?? question.question };
+    }
   }
   const at = { harness: store.harness, conversation: conversation.id };
   try {

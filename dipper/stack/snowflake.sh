@@ -56,7 +56,7 @@ setup() {
 preflight="SELECT IFF(UPPER(CURRENT_ORGANIZATION_NAME() || '-' || CURRENT_ACCOUNT_NAME()) = '$account'
   AND CURRENT_DATABASE() = '$database' AND UPPER(CURRENT_ROLE()) <> '$role'
   AND UPPER(CURRENT_USER()) <> '$user', 'OK', 'STOP') AS DIPPER_PREFLIGHT;"
-if ! setup <<<"$preflight" | grep -Eq '"DIPPER_PREFLIGHT"[[:space:]]*:[[:space:]]*"OK"'; then
+if ! setup <<<"$preflight" | grep -E '"DIPPER_PREFLIGHT"[[:space:]]*:[[:space:]]*"OK"' >/dev/null; then
   fail "Check the Snowflake CLI, development account, database and separate setup user and role."
 fi
 

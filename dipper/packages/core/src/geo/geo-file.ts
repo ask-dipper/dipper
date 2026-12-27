@@ -8,6 +8,7 @@ import { EVERYONE, isPersonal, sees } from "../model/policy.ts";
 import { isKnown, peersAround } from "../model/reads.ts";
 import { peersFlag, peersShow, readersOf } from "../model/visibility.ts";
 import type { DraftFile } from "../model/cube-draft.ts";
+import { withoutAddedIds } from "../model/subject-ids.ts";
 import { repoText } from "../repo/files.ts";
 
 const GEOGRAPHIES = {
@@ -50,8 +51,10 @@ export function geoCubeText(name: Geography = "geo"): string {
 // The original untagged 2024 release remains usable without rewriting client files.
 // Check the actual content, never just the metadata a client can edit.
 const ORIGINAL_METROS = "a8af63930bea453f5aba5f0ef8b80ab74b986a4856813d65de20efe7823fdeb4";
-export function isBuiltinMetro(text: string): boolean {
-  return text === geoCubeText() || hashOf(text) === ORIGINAL_METROS;
+/** Whether the file is the shipped reference. Installing it adds member IDs, which don't count. */
+export function isBuiltinReference(name: Geography, text: string): boolean {
+  const shipped = withoutAddedIds(text);
+  return shipped === geoCubeText(name) || (name === "geo" && hashOf(shipped) === ORIGINAL_METROS);
 }
 
 // app.check uses the same release as the map, even for datasets on a client's own model.

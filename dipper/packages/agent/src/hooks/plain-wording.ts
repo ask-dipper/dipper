@@ -52,7 +52,7 @@ export const PLAIN_WORDINGS: Readonly<Record<string, Worded>> = {
   ),
   "note.publish": always(
     () => "Publish this note?",
-    `Everyone with access to everything it is about can read it, with your name on it. The workspace then keeps it. ${NOW}`,
+    `The workspace keeps this version under your name. Everyone with access to all its subjects can read it. Contact details may be masked in this preview. Publishing keeps the original contact details for readers allowed to see them. ${NOW}`,
   ),
   "skill.switch": always(
     (fields) =>

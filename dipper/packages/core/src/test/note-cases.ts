@@ -37,10 +37,7 @@ const MISSING = { ok: false, error: { code: "not_found" } };
 
 export interface Workspace {
   readonly repoDir: string;
-  readonly as: (
-    email: string,
-    options?: { readonly surface?: Surface; readonly day?: string },
-  ) => Promise<Context>;
+  readonly as: (email: string, options?: { readonly surface?: Surface }) => Promise<Context>;
 }
 
 const NotePage = Type.Object({ notes: Type.Array(NoteView), more: Type.Boolean() });
@@ -58,15 +55,13 @@ export function workspaceOf(
 ): Workspace {
   return {
     repoDir,
-    as: async (email, { surface = SESSION, day } = {}) => {
-      const context = await contextFor(
+    as: async (email, { surface = SESSION } = {}) =>
+      contextFor(
         { repoDir, cube: fake.cube, ...(signIn && { auth: AUTH }), ...config },
         email,
         surface,
         { stores },
-      );
-      return day === undefined ? context : { ...context, now: () => new Date(`${day}T12:00:00Z`) };
-    },
+      ),
   };
 }
 
@@ -85,7 +80,7 @@ async function initialized(fake: StartedCube, stores: Stores): Promise<Workspace
   return workspace;
 }
 
-async function view(context: Context, name: string, input: object): Promise<NoteView> {
+export async function view(context: Context, name: string, input: object): Promise<NoteView> {
   const reply = await runCommand(name, input, context);
   if (!reply.ok) {
     throw new Error(`${name}: ${reply.error.message}`);
@@ -337,13 +332,76 @@ const CASES: readonly Case[] = [
         );
       }
       expect(await view(sam, "note.get", { id })).toMatchObject({ text: "Two, from there." });
-      const both = ["Three.", "Trois."].map(async (text) => {
-        const next = { id, revision: right.revision, text };
-        const draft = await view(sam, "note.revise", next).catch(() => undefined);
-        return draft && runCommand("note.publish", { id, revision: draft.revision }, sam);
+      const drafts = [];
+      for (const text of ["Three.", "Trois."]) {
+        drafts.push(await view(sam, "note.revise", { id, revision: right.revision, text }));
+      }
+      const replies = await Promise.all(
+        drafts.map(async (draft) =>
+          runCommand("note.publish", { id, revision: draft.revision }, sam),
+        ),
+      );
+      const won = replies.findIndex((reply) => reply.ok);
+      expect(replies.filter((reply) => reply.ok)).toHaveLength(1);
+      expect(replies.filter((reply) => !reply.ok)).toMatchObject([conflict]);
+      expect(await view(sam, "note.get", { id })).toMatchObject({
+        revision: drafts[won]?.revision,
       });
-      const live = (await Promise.all(both)).filter((reply) => reply?.ok === true);
-      expect(live.length).toBeLessThanOrEqual(1);
+    },
+  ],
+
+  [
+    "keeps a note it can't check during a Cube outage from affecting any other",
+    async (started) => {
+      const { stores, workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const plain = await publish(sam, { text: "The drop is on Thursdays." });
+      const live = await workspace.as(ANA);
+      // Nothing listens on port 1, so every question this context asks Cube fails.
+      const cube = { ...live.cube, apiUrl: "http://127.0.0.1:1/cubejs-api/v1", metas: new Map() };
+      const told: unknown[][] = [];
+      // The server's context says it once however often it is told, so wrap the same way here.
+      const watched = async () =>
+        contextFor({ repoDir: workspace.repoDir, cube, auth: AUTH }, ANA, SESSION, {
+          stores,
+          reportNoteAccess: (...said: unknown[]) => told.push(said),
+        });
+      const ana = await watched();
+      const before = await runCommand("note.list", {}, ana);
+      expect(before).toMatchObject({ ok: true, result: { notes: [{ id: plain.id }] } });
+      const hidden = await publish(sam, { text: "Costs rose.", subjects: [COGS] });
+      expect(told).toEqual([]);
+      await publish(sam, { text: "Costs fell.", subjects: [COGS] });
+      expect(await runCommand("note.list", {}, ana)).toEqual(before);
+      expect(await runCommand("note.list", {}, ana)).toEqual(before);
+      // Once for the request, with nothing about which note or why.
+      expect(told).toEqual([[]]);
+      expect(await runCommand("note.list", {}, await watched())).toEqual(before);
+      expect(told).toEqual([[], []]);
+      for (const name of ["note.get", "note.history"]) {
+        const unknown = await runCommand(name, { id: newSubjectId() }, ana);
+        expect(unknown).toMatchObject(MISSING);
+        expect(await runCommand(name, { id: hidden.id }, ana)).toEqual(unknown);
+      }
+    },
+  ],
+
+  [
+    "refuses text no database can keep as written, and saves none of it",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const whole = "Tide \u{1F30A} turns.";
+      const { id, revision } = await view(sam, "note.create", { text: whole });
+      const listed = await runCommand("note.list", { show: "mine" }, sam);
+      const invalid = { ok: false, error: { code: "invalid_input" } };
+      for (const text of ["a\u0000b", "a\uD800b", "a\uDC00"]) {
+        expect(await runCommand("note.create", { text }, sam)).toMatchObject(invalid);
+        const change = { id, revision, text };
+        expect(await runCommand("note.revise", change, sam)).toMatchObject(invalid);
+      }
+      expect(await runCommand("note.list", { show: "mine" }, sam)).toEqual(listed);
+      expect(await view(sam, "note.get", { id })).toMatchObject({ text: whole, revision });
     },
   ],
 
@@ -379,37 +437,38 @@ const CASES: readonly Case[] = [
     "tells what a note is about apart from when it was written",
     async (started) => {
       const { workspace } = await started();
-      const june = await workspace.as(SAM, { day: "2026-06-10" });
-      const july = await workspace.as(SAM, { day: "2026-07-10" });
+      const sam = await workspace.as(SAM);
       const effective = { from: "2026-03-03", to: "2026-03-07" };
       const text = "We think the March sale pulled orders forward.";
-      const { id, revision } = await publish(june, { text, effective });
-      const revised = await view(july, "note.revise", { id, revision, text: "It did.", effective });
-      await view(july, "note.publish", { id, revision: revised.revision });
+      const first = await publish(sam, { text, effective });
+      const { id, revision } = first;
+      const revised = await view(sam, "note.revise", { id, revision, text: "It did.", effective });
+      await view(sam, "note.publish", { id, revision: revised.revision });
       const found = async (query: object) => {
-        const reply = await runCommand("note.list", query, july);
+        const reply = await runCommand("note.list", query, sam);
         return reply.ok ? reply.result : reply;
       };
       const none = { notes: [], more: false };
       expect(await found({ at: "2026-03-07" })).toMatchObject({ notes: [{ text: "It did." }] });
       expect(await found({ at: "2026-03-08" })).toEqual(none);
-      expect(await found({ at: "2026-03-07", knownAt: "2026-04-30T00:00:00Z" })).toEqual(none);
-      const then = "2026-06-10T12:00:00Z";
+      expect(await found({ at: "2026-03-07", knownAt: "2000-01-01T00:00:00Z" })).toEqual(none);
+      const then = first.publishedAt ?? "";
       expect(await found({ at: "2026-03-03", knownAt: then })).toMatchObject({
-        notes: [{ text, state: "published", recordedAt: "2026-06-10T12:00:00.000Z" }],
+        notes: [{ text, state: "published", recordedAt: first.recordedAt }],
       });
-      expect(await view(july, "note.get", { id, knownAt: then })).toMatchObject({ text });
-      expect(await runCommand("note.get", { id, knownAt: "2026-06-10T11:59:59Z" }, july)).toEqual(
-        await runCommand("note.get", { id: newSubjectId() }, july),
+      expect(await view(sam, "note.get", { id, knownAt: then })).toMatchObject({ text });
+      const before = new Date(Date.parse(first.recordedAt) - 1).toISOString();
+      expect(await runCommand("note.get", { id, knownAt: before }, sam)).toEqual(
+        await runCommand("note.get", { id: newSubjectId() }, sam),
       );
       for (const wrong of [{ at: "2026-02-30" }, { knownAt: "2026-06-10T99:00:00Z" }]) {
-        expect(await runCommand("note.list", wrong, july)).toMatchObject({
+        expect(await runCommand("note.list", wrong, sam)).toMatchObject({
           ok: false,
           error: { code: "invalid_input" },
         });
       }
       const backwards = { text, effective: { from: "2026-03-07", to: "2026-03-03" } };
-      expect(await runCommand("note.create", backwards, july)).toMatchObject({
+      expect(await runCommand("note.create", backwards, sam)).toMatchObject({
         ok: false,
         error: { code: "invalid_input" },
       });

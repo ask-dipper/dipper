@@ -2,7 +2,7 @@
 // note-access.ts decides who sees what.
 import Type, { type Static } from "typebox";
 import { defineCommand } from "../command.ts";
-import { CommandError, invalidInput } from "../errors.ts";
+import { CommandError, invalidInput, required } from "../errors.ts";
 import { knownBy, liveRevision, stateOf } from "../notes/history.ts";
 import { Effective, NoteId, NotesQuery, NoteView, RevisionId } from "../notes/schema.ts";
 import type { NoteRecord, NoteRevision } from "../notes/store.ts";
@@ -42,11 +42,17 @@ function checkedDays(effective: Effective | null | undefined): { effective?: Eff
   return { effective };
 }
 
-const written = (
-  { me, now }: Desk,
+function written(
+  { me }: Desk,
   base: string | null,
   body: NoteRevision["body"],
-): NoteRevision => ({ id: newSubjectId(), ...me, at: now(), base, body });
+): Omit<NoteRevision, "at"> {
+  // Postgres keeps no zero byte and no half of a character, and nobody's words are changed for them.
+  if (body.text.includes("\0") || !body.text.isWellFormed()) {
+    throw invalidInput("The note has a zero byte or half of a character. Remove it and try again.");
+  }
+  return { id: newSubjectId(), ...me, base, body };
+}
 
 async function shown(desk: Desk, id: string, revision: string): Promise<NoteView> {
   const open = await openNote(desk, id);
@@ -189,7 +195,11 @@ export const notePublish = defineCommand({
     own(desk, version);
     if (liveRevision(note) !== revision) {
       current(note, stateOf(note, version) === "draft" ? version.base : revision);
-      const action = { what: "published" as const, ...desk.me, at: desk.now(), revision };
+      const operation = required(
+        context.auditOperation?.(),
+        "Publishing a note needs the audit log to have recorded it first.",
+      );
+      const action = { what: "published" as const, ...desk.me, revision, operation };
       await desk.save({ note, action });
     }
     return { result: await shown(desk, id, revision) };

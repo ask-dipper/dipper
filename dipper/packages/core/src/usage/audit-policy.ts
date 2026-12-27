@@ -1,5 +1,5 @@
 import type { Command, Envelope } from "../calls/command.ts";
-import { attempt, authorize, type FinishAudit } from "./audit.ts";
+import { attempt, authorize, type Authorized, type FinishAudit } from "./audit.ts";
 
 // Effects, not roles or name suffixes, are the default. All external actions and all
 // writes (including access, approvals and new commands) need audit unless listed here.
@@ -96,6 +96,8 @@ function deferredFor(name: string, input: unknown): boolean {
 
 interface Guard {
   readonly beforeEffect: (() => Promise<void>) | undefined;
+  /** The reserved operation, once there is one. */
+  readonly operation: () => string | undefined;
   readonly execute: (run: () => Promise<Envelope>) => Promise<Envelope>;
 }
 
@@ -109,13 +111,14 @@ export function auditGuard(command: Effect, input: unknown, context: Place): Gua
   const deferred =
     deferredFor(command.name, input) ||
     (command.name === "inbox.answer" && context.audit?.includesWorkDecisions === true);
-  let finish: FinishAudit | undefined;
+  let finish: Authorized | undefined;
   const start = async (): Promise<void> => {
     finish ??= await authorize(command.name, context);
   };
   const close: FinishAudit = async (outcome) => finish?.(outcome);
   return {
     beforeEffect: deferred ? start : undefined,
+    operation: () => finish?.operation,
     execute: async (run: () => Promise<Envelope>) => {
       if (!deferred) {
         await start();

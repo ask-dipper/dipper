@@ -222,12 +222,18 @@ const TALL = 12;
  * All that a call to an outside service would send. It stays out of the options, so reading or
  * selecting it answers nothing, and says so when there is more than it shows.
  */
-function Sends({ text }: { readonly text: string }): ReactNode {
+function Sends({
+  text,
+  note = false,
+}: {
+  readonly text: string;
+  readonly note?: boolean;
+}): ReactNode {
   const [all, setAll] = useState(false);
   const cut = !all && (text.length > LONG || text.split("\n").length > TALL);
   return (
     <div className="flex min-w-0 flex-col items-start gap-1">
-      <p className="text-caption font-medium">What it sends</p>
+      <p className="text-caption font-medium">{note ? "Note preview" : "What it sends"}</p>
       <pre
         className={cn(
           "w-full rounded-control bg-sunken px-3 py-2 font-mono text-caption wrap-anywhere whitespace-pre-wrap text-foreground",
@@ -245,7 +251,7 @@ function Sends({ text }: { readonly text: string }): ReactNode {
             setAll(true);
           }}
         >
-          Show all {text.length.toLocaleString("en-US")} characters it sends
+          Show all {text.length.toLocaleString("en-US")} characters{note ? "" : " it sends"}
         </Button>
       ) : null}
     </div>
@@ -277,6 +283,7 @@ function QuestionFields(props: QuestionProps): ReactNode {
       {preview.card}
       <Allowing question={question} />
       {question.sends === undefined ? null : <Sends text={question.sends} />}
+      {question.notePreview === undefined ? null : <Sends text={question.notePreview} note />}
       <Choices question={question} choice={choice} onChange={onChange} blocked={preview.blocked} />
       {choice.other === undefined ? null : (
         <Input

@@ -1,9 +1,13 @@
 import { expect, it } from "bun:test";
+import { Value } from "typebox/value";
+import { rejectionOf } from "../../../../scripts/test/rejection.ts";
+import { NoteView } from "../notes/schema.ts";
+import { subjectResolver } from "./subjects.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { fail } from "../test/databases.ts";
 import { memoryNotes } from "../test/memory-notes.ts";
 import { resetCube } from "../test/metric-repo.ts";
-import { noteCases, noteRepo, SAM, workspaceOf } from "../test/note-cases.ts";
+import { noteCases, noteRepo, SAM, view, workspaceOf } from "../test/note-cases.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
 
@@ -46,4 +50,68 @@ it("keeps nothing in memory for a workspace without sign-in, and says what it ne
   const reply = await runCommand("note.list", {}, context);
   expect(reply).toMatchObject({ ok: false, error: { code: "not_set_up" } });
   expect(JSON.stringify(reply)).toContain("sign-in");
+});
+
+/** Publishes one note through a store that loses the reply, once it has or hasn't kept the save. */
+async function lost(keeps: boolean) {
+  const notes = memoryNotes();
+  let lose = false;
+  const stores = {
+    ...memoryStores(fail, { testAudit: true }),
+    notes: {
+      ...notes,
+      save: async (...save: Parameters<typeof notes.save>) => {
+        if (!lose) {
+          return notes.save(...save);
+        }
+        if (keeps) {
+          await notes.save(...save);
+        }
+        throw new Error("lost");
+      },
+    },
+  };
+  const workspace = workspaceOf(await noteRepo(), fake, { stores });
+  const maya = await workspace.as("maya@acme.com");
+  expect(await runCommand("subject.initialize", {}, maya)).toMatchObject({ ok: true });
+  const sam = await workspace.as(SAM);
+  const reply = await runCommand("note.create", { text: "Kept?" }, sam);
+  const { id, revision } = Value.Parse(NoteView, reply.ok ? reply.result : reply);
+  lose = true;
+  await rejectionOf(runCommand("note.publish", { id, revision }, sam));
+  const workspaceId = (await (await subjectResolver(sam))({ kind: "workspace", name: "workspace" }))
+    ?.id;
+  const found = await notes.find(workspaceId ?? "", { ids: [id] });
+  const listed = (await stores.audit?.list({})) ?? [];
+  const audit = listed.filter(({ command }) => command === "note.publish");
+  return { actions: found[0]?.actions ?? [], audit };
+}
+
+it("names the audit operation on a publication, so a lost reply can be checked", async () => {
+  const kept = await lost(true);
+  expect(kept.audit).toMatchObject([{ command: "note.publish", outcome: "unknown" }]);
+  expect(kept.actions.map(({ operation }) => operation)).toEqual(
+    kept.audit.map(({ operation }) => operation),
+  );
+  expect((await lost(false)).actions).toEqual([]);
+});
+
+it("keeps the first publication at its knownAt boundary when the clock goes back", async () => {
+  let now = "2026-06-10T12:00:00.000Z";
+  const notes = memoryNotes(() => new Date(now));
+  const stores = { ...memoryStores(fail, { testAudit: true }), notes };
+  const workspace = workspaceOf(await noteRepo(), fake, { stores });
+  const maya = await workspace.as("maya@acme.com");
+  expect(await runCommand("subject.initialize", {}, maya)).toMatchObject({ ok: true });
+  const sam = await workspace.as(SAM);
+  const { id, revision } = await view(sam, "note.create", { text: "One." });
+  const first = await view(sam, "note.publish", { id, revision });
+  now = "2026-06-10T11:00:00.000Z";
+  const next = await view(sam, "note.revise", { id, revision, text: "Two." });
+  const second = await view(sam, "note.publish", { id, revision: next.revision });
+  expect(await view(sam, "note.get", { id, knownAt: first.publishedAt })).toEqual(first);
+  expect(await view(sam, "note.get", { id })).toEqual(second);
+  expect(first.publishedAt).toBe("2026-06-10T12:00:00.001Z");
+  expect(second.recordedAt).toBe("2026-06-10T12:00:00.002Z");
+  expect(second.publishedAt).toBe("2026-06-10T12:00:00.003Z");
 });
