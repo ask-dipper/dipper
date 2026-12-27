@@ -28,6 +28,8 @@ create an access key for you in that tool.
 
 2. Read the draft Dipper comes back with. It lists the web addresses the
    connector will contact, how it signs in and which lists of data it reads.
+   Dipper may ask to read a page on GitHub too, to see how the open source
+   connectors from Airbyte and dlt handle the same tool.
    Most tools need only settings. For an awkward one, Dipper may write a small
    piece of Python and test it without contacting the tool.
 3. Open the key form, check the addresses your key will be sent to and enter

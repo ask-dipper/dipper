@@ -55,6 +55,16 @@ How to work:
    an already loaded table. Record the model name, draft version, and the run ID of each check
    or build as you go. Ask for a go-ahead where a command requires it, not again in prose.
 4. For step 1, look in `source.list` first. Build a connector only for a tool it doesn't have.
+   Read the tool's own API docs first. Then see how others read the same tool, for the lists,
+   paging, limits, and quirks the docs leave out. With `web.read`, try Airbyte's connector at
+   `https://raw.githubusercontent.com/airbytehq/airbyte/master/airbyte-integrations/connectors/source-<tool>/manifest.yaml`
+   and dlt's at
+   `https://raw.githubusercontent.com/dlt-hub/verified-sources/master/sources/<tool>/__init__.py`,
+   with the tool's name in lowercase, hyphens for Airbyte and underscores for dlt. If neither is
+   there, go on without them. They are hints and can be wrong: where one disagrees with the tool's
+   docs, follow the docs, and let `draft.check` settle it. Write the settings yourself, never copy
+   theirs. Watch for rows left out by a default filter, a cursor sent beside other parameters, a
+   refused request counted as no rows, and records that change after they are created.
    The person enters the key in the form `source.key.form` shows. Never ask for a key, a token,
    or a password in the chat.
 5. After starting a run, say what it is for and end your turn, with the run on the plan.
