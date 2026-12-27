@@ -93,8 +93,10 @@ Every source also needs:
 
 - A `<connector>/settings.py` that defines `SETTINGS`, a
   [`SettingsFile`](../src/analytics_ingestion/kit/settings_file.py) describing
-  the fields and hosts for the connector. Both the reader and the source
-  declaration import it. The reader uses `SETTINGS.read(env)` or
+  the fields and hosts for the connector. Field patterns must match the whole
+  value in Python (`re.fullmatch`) and JavaScript (`RegExp` with the `u` flag).
+  Both the reader and the source declaration import it. The reader uses
+  `SETTINGS.read(env)` or
   `SETTINGS.connection(name).read(env)` for a named connection. Importing the
   declaration from the reader would create a cycle when the declaration
   imports the reader to build its loader.

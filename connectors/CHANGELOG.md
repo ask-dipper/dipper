@@ -14,6 +14,10 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Dipper can now save Extensiv client secrets and Snowflake source private
+  keys. Their validation rules now work in both JavaScript and Python.
+  Upgrade step: none.
+
 ## 11.1.0
 
 - BigQuery and Snowflake replacement snapshots can [select columns and match a text

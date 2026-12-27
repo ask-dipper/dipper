@@ -6571,7 +6571,7 @@
             "secret": true,
             "kind": "text",
             "required": true,
-            "pattern": "[^\\s\\\"']+",
+            "pattern": "[^\\s\"']+",
             "rule": "the secret without spaces or quotes"
           },
           {
@@ -7225,7 +7225,7 @@
             "secret": true,
             "kind": "text",
             "required": true,
-            "pattern": "(?s)\\s*-----BEGIN [A-Z ]*PRIVATE KEY-----.+-----END [A-Z ]*PRIVATE KEY-----\\s*",
+            "pattern": "\\s*-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]+-----END [A-Z ]*PRIVATE KEY-----\\s*",
             "rule": "a PEM private key"
           },
           {

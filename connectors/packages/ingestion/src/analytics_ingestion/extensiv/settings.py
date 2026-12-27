@@ -18,7 +18,7 @@ SETTINGS = SettingsFile(
             "client_secret",
             "Client secret",
             "The REST API client secret that goes with the client ID.",
-            pattern=r"[^\s\"']+",
+            pattern=r"""[^\s"']+""",
             rule="the secret without spaces or quotes",
         ),
         Field(
