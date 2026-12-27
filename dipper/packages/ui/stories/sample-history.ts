@@ -4,14 +4,13 @@
 import {
   historyDaysIn,
   historyPlan,
-  type AdoptReport,
   type HistoryLoad,
   type HistorySpan,
   type LoadHistory,
   type RunHistory,
 } from "@dipper/core/browser";
 import { ApiError } from "../src/client/api.ts";
-import type { AdoptHistoryCommands, HealthCommands } from "../src/client/stack-api.ts";
+import type { HealthCommands } from "../src/client/stack-api.ts";
 import { ACME_RUNS } from "./sample-runs.ts";
 
 const TODAY = "2026-11-18";
@@ -114,57 +113,6 @@ export const RUNS_WITH_HISTORY: RunHistory = {
     ...ACME_RUNS.runs,
   ],
 };
-
-/** A check of copied history that found empty days and a table it couldn't check. */
-const COPIED: AdoptReport = {
-  source: "shopify_orders",
-  mode: "preview",
-  days: 1298,
-  tables: ["orders", "refunds"],
-  rows: { orders: 48_210, orders__line_items: 91_044, refunds: 2310 },
-  total: 141_564,
-  emptyDays: {
-    orders: {
-      count: 4,
-      spans: [
-        { from: "2024-03-03", to: "2024-03-05" },
-        { from: "2025-08-14", to: "2025-08-14" },
-      ],
-    },
-  },
-  emptyTotal: 4,
-  unchecked: { refunds: ["days"] },
-  absentTables: ["orders__discount_codes"],
-  recorded: {},
-};
-
-/** Each run it starts has succeeded by the first read. */
-export function sampleAdoption(): AdoptHistoryCommands {
-  const started = async (id: string) =>
-    Promise.resolve({
-      run: { id, status: "queued" as const },
-      source: COPIED.source,
-      days: COPIED.days,
-      next: "Read the check.",
-    });
-  return {
-    preview: async () => started("adopt-preview"),
-    apply: async () => started("adopt-apply"),
-    status: async (id) =>
-      Promise.resolve({
-        run: {
-          id,
-          job: "source_history_adopt",
-          status: "succeeded",
-          queuedAt: "2026-11-18T14:20:00.000Z",
-        },
-        report:
-          id === "adopt-apply"
-            ? { ...COPIED, mode: "apply", recorded: { orders: 1298, refunds: 1298 } }
-            : COPIED,
-      }),
-  };
-}
 
 type HistoryCommands = Pick<HealthCommands, "loadHistory" | "startHistory" | "cancelHistory">;
 

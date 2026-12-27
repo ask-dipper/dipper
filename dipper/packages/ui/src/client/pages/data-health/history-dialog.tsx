@@ -26,7 +26,6 @@ import type { HealthCommands } from "../../stack-api.ts";
 import { Block } from "../../states/skeleton.tsx";
 import { TileError } from "../../states/tile-states.tsx";
 import { ExtendHistory } from "./extend-history.tsx";
-import { HistoryAdopt } from "./history-adopt.tsx";
 import { HistoryForm } from "./history-form.tsx";
 import { counted, formatDay } from "../../data/format.ts";
 import { HistoryEnded, HistoryRunning } from "./history-run.tsx";
@@ -39,7 +38,7 @@ import type { Clock } from "../../data/clock.ts";
 export interface HistoryChanges {
   readonly api: Pick<
     HealthCommands,
-    "extendHistory" | "startHistory" | "cancelHistory" | "trimHistory" | "adoptHistory"
+    "extendHistory" | "startHistory" | "cancelHistory" | "trimHistory"
   >;
   /** Reads the runs again, once a history load starts or is canceled. */
   readonly started: () => void;
@@ -112,42 +111,7 @@ function TrimControl({ reading, load, changes, clock }: TrimControlProps): React
   );
 }
 
-interface AdoptControlProps extends Omit<TrimControlProps, "clock"> {
-  readonly onGoing: (going: boolean) => void;
-}
-
-/** Stays while Dagster checks an earlier start date, so the form keeps what it says. */
-function AdoptControl({ reading, load, changes, onGoing }: AdoptControlProps): ReactNode {
-  const { history, refresh, extending } = reading;
-  if (changes === undefined || history.state !== "loaded") {
-    return null;
-  }
-  const { canAdopt, days } = history.value;
-  if (canAdopt !== true || days === undefined) {
-    return null;
-  }
-  return (
-    <HistoryAdopt
-      api={changes.api.adoptHistory}
-      load={load}
-      first={days.first}
-      today={days.last}
-      waiting={extending}
-      onGoing={onGoing}
-      changed={() => {
-        changes.started();
-        refresh();
-      }}
-    />
-  );
-}
-
-interface ExtensionProps {
-  readonly reading: OpenHistory;
-  readonly locked: boolean;
-}
-
-function HistoryExtension({ reading, locked }: ExtensionProps): ReactNode {
+function HistoryExtension({ reading }: Pick<DialogProps, "reading">): ReactNode {
   const { history, extending, extend } = reading;
   const shown = history.state === "loaded" ? history.value : undefined;
 
@@ -160,9 +124,7 @@ function HistoryExtension({ reading, locked }: ExtensionProps): ReactNode {
   ) {
     return null;
   }
-  return (
-    <ExtendHistory first={shown.days.first} checking={extending} locked={locked} save={extend} />
-  );
+  return <ExtendHistory first={shown.days.first} checking={extending} save={extend} />;
 }
 
 /** Everything about the load's days in one dialog: the strip, the words, and loading them. */
@@ -170,7 +132,6 @@ export function HistoryDialog({ load, reading, changes, clock, close }: DialogPr
   const { history, refresh } = reading;
   const shown = history.state === "loaded" ? history.value : undefined;
   const { problem, acts, after } = useActs(load.name, refresh, changes);
-  const [adopting, setAdopting] = useState(false);
   const days = shown?.days;
   return (
     <Dialog
@@ -191,7 +152,7 @@ export function HistoryDialog({ load, reading, changes, clock, close }: DialogPr
           </DialogDescription>
         </DialogHeader>
         <RetentionNote history={shown} />
-        <HistoryExtension reading={reading} locked={adopting} />
+        <HistoryExtension reading={reading} />
         <Problem text={problem ?? reading.refused} className="text-label text-bad" />
         {history.state === "loading" ? (
           <div role="status" aria-label="Reading the load’s days" className="flex flex-col gap-3">
@@ -215,7 +176,6 @@ export function HistoryDialog({ load, reading, changes, clock, close }: DialogPr
             close={close}
           />
         )}
-        <AdoptControl reading={reading} load={load.name} changes={changes} onGoing={setAdopting} />
         <TrimControl reading={reading} load={load.name} changes={changes} clock={clock} />
       </DialogContent>
     </Dialog>
