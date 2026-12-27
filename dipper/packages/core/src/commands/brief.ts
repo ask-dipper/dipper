@@ -2,8 +2,7 @@
 // (concept/business-context.md#brand-context). Foundational workspace notes replace context.md
 // once imported. Only admins or developers can publish an exact revision to the live brief.
 import Type from "typebox";
-import { checkedAccess, hasRole } from "../access/access.ts";
-import { readAccessFile } from "../access/file.ts";
+import { hasRole } from "../access/access.ts";
 import { currentViewer } from "../access/subjects.ts";
 import { CONTEXT_FILE } from "../brand-context.ts";
 import { defineCommand, type Context } from "../command.ts";
@@ -24,8 +23,7 @@ const countWords = (text: string): number =>
 
 async function briefContext(context: Context) {
   const desk = await openDesk(context);
-  const { person } = await currentViewer(context);
-  const { workspaceId } = checkedAccess(await readAccessFile(context.repoDir)).file;
+  const { person, workspaceId } = await currentViewer(context);
   const workspace = required(workspaceId, "Run subject.initialize before managing the brief.");
   const store = required(context.notes, "Notes store is not available.");
   return { desk, person, workspace, store };

@@ -3,9 +3,7 @@ import { createHash } from "node:crypto";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import Type, { type Static, type TSchema } from "typebox";
-import { checkedAccess } from "../access/access.ts";
-import { readAccessFile } from "../access/file.ts";
-import { currentViewer } from "../access/subjects.ts";
+import { workspaceActor } from "../access/subjects.ts";
 import { defineCommand, type Command, type Context } from "../command.ts";
 import { CommandError, ifMissing, required } from "../errors.ts";
 import type { AuthorityKind, EventStore } from "../events/store.ts";
@@ -56,16 +54,8 @@ async function migrationAdmin(context: Context, what: string): Promise<Migration
     );
   }
   const events = required(context.events, "Database is not available. Run stack.migrate first.");
-  const { person, principalId } = await currentViewer(context);
-  const { workspaceId } = checkedAccess(await readAccessFile(context.repoDir)).file;
-  return {
-    events,
-    workspace: required(workspaceId, `Run subject.initialize before migrating ${what}.`),
-    actor: {
-      person: required(principalId, `Run subject.initialize before migrating ${what}.`),
-      email: person.email.toLowerCase(),
-    },
-  };
+  const { workspace, ...actor } = await workspaceActor(context, `migrating ${what}`);
+  return { events, workspace, actor };
 }
 
 async function runContentImport<T, R>(

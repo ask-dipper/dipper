@@ -2,9 +2,7 @@
 // (#1155, #1154): independent opt-in switches and wholly configurable, repetition-first
 // pattern discovery (skills & routines, activity fingerprints + opt-in AI clustering).
 import Type, { type Static } from "typebox";
-import { checkedAccess } from "../access/access.ts";
-import { readAccessFile } from "../access/file.ts";
-import { currentViewer } from "../access/subjects.ts";
+import { workspaceActor } from "../access/subjects.ts";
 import { clusterWorkflows, type ClusterableWorkflow } from "../ai-calls/discovery-cluster.ts";
 import { readClientConfig } from "../client-config/file.ts";
 import { defineCommand, type Context } from "../command.ts";
@@ -22,14 +20,7 @@ import { subjectResolver } from "./subjects.ts";
 
 async function viewerIds(context: Context) {
   const store = required(context.discovery, "Discovery store is not available.");
-  const { person, principalId } = await currentViewer(context);
-  const { workspaceId } = checkedAccess(await readAccessFile(context.repoDir)).file;
-  return {
-    store,
-    workspace: required(workspaceId, "Run subject.initialize before using discovery."),
-    person: required(principalId, "Run subject.initialize before using discovery."),
-    email: person.email.toLowerCase(),
-  };
+  return { store, ...(await workspaceActor(context, "using discovery")) };
 }
 
 export const discoveryConsentGet = defineCommand({

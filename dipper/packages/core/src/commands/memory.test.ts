@@ -1,4 +1,8 @@
 import { describe, expect, it } from "bun:test";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { checkedAccess } from "../access/access.ts";
+import { newSubjectId } from "../repo/subject.ts";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { contextFor } from "../context.ts";
@@ -43,6 +47,24 @@ function parseLearn(reply: Awaited<ReturnType<typeof runCommand>>) {
 }
 
 describe("private, correctable, forgettable personal preferences (#1154)", () => {
+  it("reads the current workspace each time and refuses a replaced account", async () => {
+    const { repoDir, as } = await setup();
+    const maya = await as("maya@acme.com");
+    const path = join(repoDir, "access.yaml");
+    const text = await readFile(path, "utf8");
+    const { workspaceId } = checkedAccess(text).file;
+    if (workspaceId === undefined || typeof maya.principalId !== "string") {
+      throw new Error("Missing subject IDs.");
+    }
+    const list = async () => runCommand("memory.list", {}, maya);
+    await runCommand("discovery.consent.set", { memory: true }, maya);
+    expect(await list()).toMatchObject({ ok: true, result: { enabled: true } });
+    await writeFile(path, text.replace(workspaceId, newSubjectId()));
+    expect(await list()).toMatchObject({ ok: true, result: { enabled: false } });
+    await writeFile(path, text.replace(maya.principalId, newSubjectId()));
+    expect(await list()).toMatchObject({ ok: false, error: { code: "forbidden" } });
+  });
+
   it("learns nothing before opt-in or while disabled, independent of routine suggestions", async () => {
     const { as } = await setup();
     const maya = await as("maya@acme.com");

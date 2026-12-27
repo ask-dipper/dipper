@@ -1,6 +1,6 @@
 import type { Context } from "../command.ts";
-import { CommandError } from "../errors.ts";
-import { checkedAccess, EVERYONE, findPerson, principalIdOf, type Person } from "./access.ts";
+import { CommandError, required } from "../errors.ts";
+import { checkedAccess, EVERYONE, identityIn, type Person } from "./access.ts";
 import { withAccessIds } from "./edit.ts";
 import { readAccessFile } from "./file.ts";
 import type { RepoChange } from "../repo/files.ts";
@@ -10,10 +10,11 @@ import type { StoredId } from "../repo/subject-check.ts";
 /** A historical lookup can outlive the rights under which it was requested. */
 export async function currentViewer(
   context: Context,
-): Promise<Context & { readonly principalId: string | undefined }> {
+): Promise<
+  Context & { readonly principalId: string | undefined; readonly workspaceId: string | undefined }
+> {
   const text = await readAccessFile(context.repoDir);
-  const person = findPerson(text, context.person.email);
-  const principalId = principalIdOf(text, person);
+  const { person, principalId, workspaceId } = identityIn(text, context.person.email);
   if (
     principalId === null ||
     context.principalId === null ||
@@ -21,7 +22,25 @@ export async function currentViewer(
   ) {
     throw new CommandError("forbidden", "The account changed. Try again with current access.");
   }
-  return { ...context, person, principalId };
+  return { ...context, person, principalId, workspaceId };
+}
+
+/** A database operation that needs both the workspace and the caller to have durable IDs. */
+export async function workspaceActor(
+  context: Context,
+  action: string,
+): Promise<{
+  readonly workspace: string;
+  readonly person: string;
+  readonly email: string;
+}> {
+  const { person, principalId, workspaceId } = await currentViewer(context);
+  const message = `Run subject.initialize before ${action}.`;
+  return {
+    workspace: required(workspaceId, message),
+    person: required(principalId, message),
+    email: person.email.toLowerCase(),
+  };
 }
 
 interface AccessContext {
