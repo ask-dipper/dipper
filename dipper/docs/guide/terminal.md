@@ -1,7 +1,7 @@
 ---
 title: Use Dipper from your terminal or an agent
 for: everyone
-commands: [command.list, command.describe, query.run, app.list, export.dataset, view.screenshot, source.key.set, ai.key.set, mcp.secret.set, mcp.call]
+commands: [command.list, command.describe, query.run, app.list, app.publish, export.dataset, view.screenshot, source.key.set, ai.key.set, mcp.secret.set, mcp.call]
 ---
 
 # Use Dipper from your terminal or an agent

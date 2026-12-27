@@ -35,7 +35,7 @@ export const navigation = [
   },
   {
     title: "Notes and lineage",
-    names: ["events", "sources"],
+    names: ["events", "notes", "sources"],
   },
   {
     title: "Your workspace",
