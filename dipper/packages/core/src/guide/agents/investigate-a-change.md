@@ -1,7 +1,7 @@
 ---
 description: Explain a change by checking events, contributions and mix.
 for: everyone
-commands: [function.list, function.run]
+commands: [context.assemble, function.list, function.run]
 ---
 
 ## Establish the change
@@ -21,7 +21,9 @@ means no verdict. An ordinary variation can still matter to a target.
 
 ## Account for the difference
 
-1. Check `event.list` for visible events over both periods. A matching date is a lead,
+1. Use `context.assemble` with the question for what people wrote about it, unless you
+   already have. It returns events near today and those the question names, so also
+   check `event.list` for visible events over both periods. A matching date is a lead,
    not a cause. If a promotion affected one region, check that region against its
    own baseline and look for the same movement elsewhere.
 2. Choose two or three relevant splits from `discover`, one at a time. Use

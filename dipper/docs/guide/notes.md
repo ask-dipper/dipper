@@ -90,12 +90,13 @@ be kept.
 
 ## Find a note
 
-Dipper doesn’t bring notes into a chat on its own, so ask for them:
+When you ask why something changed, what happened or what was decided, Dipper looks
+for notes about it and says who wrote the ones it uses. It doesn’t look for them when
+you only want a number. You can always ask:
 
 > What notes do we have about the Weekly sales app?
 
-To see notes beside the events, business terms and brand context for the same
-question, ask:
+To see notes beside the events and business terms for the same question, ask:
 
 > Gather what we’ve written about why wholesale orders fell in March.
 
@@ -111,11 +112,14 @@ Everyone who has access to **everything** the note is about can read it once it�
 published. If you lose access to one of those things, you can’t open the note
 either, even if you wrote it. Being an admin doesn’t change that.
 
+A shared chat is different. Everyone in it sees what Dipper used to answer, even a note
+they couldn’t open themselves.
+
 ## Notes, events and brand context
 
 - An [event](events.md) marks a date on your charts, such as a sale or an outage.
 - [Brand context](events.md) is the short summary Dipper reads in every chat.
-- A **note** explains one thing, and Dipper reads it when you ask.
+- A **note** explains one thing. Dipper reads it when it bears on your question.
 
 The notes you place on [Home](home.md) are separate. They’re only for you.
 
