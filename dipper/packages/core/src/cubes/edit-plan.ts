@@ -16,7 +16,7 @@ import { CommandError } from "../errors.ts";
 import type { FilePlan } from "../model/file-edit.ts";
 import { phraseOf } from "../model/match-names.ts";
 import { dateOf } from "../metrics/preview.ts";
-import { joinsNaming, usesOf } from "../model-uses.ts";
+import { modelUses, type ModelUses } from "../model-uses.ts";
 import { readModel, type Located, type ModelCube, type ModelMember } from "../model/model.ts";
 import { EVERYONE, isPersonal, sees } from "../model/policy.ts";
 import { refuseBrokenViews } from "../model/view-check.ts";
@@ -83,7 +83,7 @@ function keysOf(model: readonly Located[], cube: ModelCube): string[] {
  * drafted while something names it: of Dipper's, or the SQL of a member or a join left in the model.
  */
 async function refuseUsed(
-  context: Context,
+  readers: ModelUses,
   model: readonly Located[],
   next: readonly Located[],
 ): Promise<void> {
@@ -98,7 +98,7 @@ async function refuseUsed(
     // Cube reads a join's SQL only when a query crosses it, so the model as drafted is searched too.
     gone.map(async (name) => ({
       name,
-      uses: [...(await usesOf(context, model, name, next)), ...joinsNaming(model, name, next)],
+      uses: await readers.member(name, { afterRemoval: next }),
     })),
   );
   refuseInUse(
@@ -429,15 +429,14 @@ function checksOf(after: ModelCube, diffs: readonly Diff[]): CubeEditPlan["check
 
 /** What of Dipper's uses each member the draft changes and keeps, so the person knows what will show it. */
 async function usesOfChanged(
-  context: Context,
-  model: readonly Located[],
+  readers: ModelUses,
   cube: string,
   diffs: readonly Diff[],
 ): Promise<string[]> {
   const kept = diffs.flatMap(({ retitled, changed, moved }) => [...retitled, ...changed, ...moved]);
   const found = await Promise.all(
     [...new Set(kept)].map(async (name) => {
-      const uses = await usesOf(context, model, `${cube}.${name}`);
+      const uses = await readers.member(`${cube}.${name}`);
       return uses.length === 0 ? [] : [`${cube}.${name} is used by ${uses.join(", ")}.`];
     }),
   );
@@ -500,6 +499,7 @@ async function titlesOfNewViews(models: Models, added: ReadonlySet<string>): Pro
 
 interface Models {
   readonly now: readonly Located[];
+  readonly readers: ModelUses;
   readonly next: readonly ModelCube[];
   readonly elsewhere: () => Promise<Titled[] | string>;
 }
@@ -523,7 +523,7 @@ async function partOf(
     pair: { before, after, diffs },
     changes:
       beside && before !== undefined ? changes.map((each) => `In ${name}: ${each}`) : changes,
-    uses: await usesOfChanged(context, models.now, name, diffs),
+    uses: await usesOfChanged(models.readers, name, diffs),
     warnings: [
       ...shapeWarnings(was, after),
       ...(await titlesOf(models, diffs, was.cube, after.cube)),
@@ -590,7 +590,8 @@ export async function planCubeEdit(context: Context, draft: CubeEditDraft): Prom
     ...model.filter((each) => each.file !== file),
     ...drafted.cubes.map((cube) => ({ file, text, cube })),
   ];
-  await refuseUsed(context, model, next);
+  const readers = modelUses(context, model);
+  await refuseUsed(readers, model, next);
   // A preview refuses what a publish would, so a view Dipper manages is checked here too.
   await refuseBrokenViews(context.repoDir, new Map([[file, text]]));
   const after = drafted.drafted();
@@ -599,6 +600,7 @@ export async function planCubeEdit(context: Context, draft: CubeEditDraft): Prom
   let asked: Promise<Titled[] | string> | undefined;
   const models = {
     now: model,
+    readers,
     next: cubes,
     elsewhere: async () => (asked ??= listedElsewhere(context, draft, cubes)),
   };

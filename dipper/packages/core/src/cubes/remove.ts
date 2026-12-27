@@ -8,7 +8,7 @@ import { CommandError } from "../errors.ts";
 import { findCube, readModel, type Located } from "../model/model.ts";
 import { draftedOn } from "../model/open-drafts.ts";
 import { writeChecked } from "../model/publish.ts";
-import { usesOfCube } from "../model-uses.ts";
+import { modelUses } from "../model-uses.ts";
 import { dropCube } from "../model/write.ts";
 
 /** What a removal tells whoever made it. */
@@ -51,7 +51,7 @@ async function planRemoval(context: Context, name: string): Promise<Removal> {
   const model = await readModel(context.repoDir);
   const home = findCube(model, name);
   const uses = [
-    ...(await usesOfCube(context, model, name)),
+    ...(await modelUses(context, model).cube(name)),
     ...builtOn(model, name),
     ...(await draftedOn(context, name)),
   ];

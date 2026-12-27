@@ -1,4 +1,4 @@
-import { renameInStores, usesOf } from "../model-uses.ts";
+import { modelUses, renameInStores } from "../model-uses.ts";
 import { playDesks } from "../test/store-scenarios.ts";
 import { beforeEach, expect, it } from "bun:test";
 import type { Context } from "../command.ts";
@@ -229,9 +229,9 @@ it("refuses a shortcut to a metric, alone or in a folder", async () => {
 
 it("counts the numbers on Home as uses of a metric and leaves notes alone", async () => {
   await edit([{ op: "add", item: { id: "text", kind: "note", text: "orders.count" } }]);
-  expect(await usesOf(as(sam), [], "orders.count")).toContain("one person's Home");
+  expect(await modelUses(as(sam), []).member("orders.count")).toContain("one person's Home");
   await as(sam).homeDesks?.rename(new Map([["orders.count", "orders.placed"]]));
-  expect(await usesOf(as(sam), [], "orders.count")).not.toContain("one person's Home");
+  expect(await modelUses(as(sam), []).member("orders.count")).not.toContain("one person's Home");
   expect(JSON.stringify(await as(sam).homeDesks?.get(sam))).toContain('"text":"orders.count"');
 });
 

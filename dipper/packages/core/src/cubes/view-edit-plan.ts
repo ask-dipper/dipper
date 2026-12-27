@@ -14,10 +14,10 @@ import { modelGroups } from "../cube/request.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { hashOf, mustStillBe } from "../drafts/text-edit.ts";
 import { CommandError } from "../errors.ts";
-import { usesOf, usesOfCube } from "../model-uses.ts";
+import { modelUses, type ModelUses } from "../model-uses.ts";
 import { withSavedDraft } from "../model/cube-draft.ts";
 import type { FilePlan } from "../model/file-edit.ts";
-import { modelFiles, readModel, type Located } from "../model/model.ts";
+import { modelFiles, readModel } from "../model/model.ts";
 import { EVERYONE } from "../model/policy.ts";
 import { refuseBrokenViews } from "../model/view-check.ts";
 import { checkYaml } from "../parse.ts";
@@ -162,9 +162,9 @@ const lacking = (from: Seen, to: Seen): string[] =>
   [...from].filter(([name, kind]) => to.get(name) !== kind).map(([name]) => name);
 
 /** Throws when a field would disappear while something of Dipper's names it. */
-async function refuseUsed(context: Context, model: readonly Located[], gone: readonly string[]) {
+async function refuseUsed(readers: ModelUses, gone: readonly string[]) {
   const used = await Promise.all(
-    gone.map(async (name) => ({ name, uses: await usesOf(context, model, name) })),
+    gone.map(async (name) => ({ name, uses: await readers.member(name) })),
   );
   refuseInUse(used, "Change what uses it first.");
 }
@@ -253,15 +253,14 @@ function changesOf(view: string, { before, after }: Sides, was: Seen, now: Seen)
 type Part = Pick<ViewEditPlan, "changes" | "uses" | "warnings" | "checks">;
 
 interface Reading {
-  readonly model: readonly Located[];
+  readonly readers: ModelUses;
   readonly before: SeenBy;
   readonly after: SeenBy;
 }
 
 /** What the draft does to one view of the file. Nothing when it leaves the view as it was. */
 async function partOf(
-  context: Context,
-  { model, before, after }: Reading,
+  { readers, before, after }: Reading,
   view: string,
   sides: Sides,
   beside: boolean,
@@ -272,7 +271,7 @@ async function partOf(
     return { changes, uses: [], warnings: [], checks: [] };
   }
   const kept = sides.before !== undefined && sides.after !== undefined;
-  const uses = kept ? await usesOfCube(context, model, view) : [];
+  const uses = kept ? await readers.cube(view) : [];
   const checks = sides.after === undefined ? [] : checksOf(view, now);
   const unseen =
     sides.after !== undefined && checks.length === 0
@@ -318,13 +317,13 @@ export async function planViewEdit(context: Context, draft: ViewEditDraft): Prom
   const named = new Set(views);
   const before = await seenBy(context, context.cube, groups, named);
   const after = await seenDrafted(context, draft, groups, named);
-  await refuseUsed(context, model, lacking(allOf(before), allOf(after)));
+  const readers = modelUses(context, model);
+  await refuseUsed(readers, lacking(allOf(before), allOf(after)));
   const parts = await Promise.all(
     // The drafted view is said first.
     [name, ...views.filter((each) => each !== name)].map(async (view) =>
       partOf(
-        context,
-        { model, before, after },
+        { readers, before, after },
         view,
         { before: published.views.get(view), after: drafted.views.get(view) },
         view !== name,

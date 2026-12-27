@@ -5,7 +5,7 @@ import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { repoText } from "../repo/files.ts";
 import { readModel, viewFile, type Located } from "../model/model.ts";
-import { usesOf, usesOfCube } from "../model-uses.ts";
+import { modelUses } from "../model-uses.ts";
 import {
   managedViewIn,
   otherViewFile,
@@ -144,8 +144,9 @@ async function viewUses(
   const removed = (["measures", "dimensions"] as const).flatMap((kind) =>
     (previous[kind] ?? []).filter((member) => after[kind]?.includes(member) !== true),
   );
+  const readers = modelUses(context, model);
   for (const member of removed) {
-    const uses = await usesOf(context, model, member);
+    const uses = await readers.member(member);
     if (uses.length > 0) {
       throw new CommandError(
         "conflict",
@@ -153,7 +154,7 @@ async function viewUses(
       );
     }
   }
-  return usesOfCube(context, model, before.name);
+  return readers.cube(before.name);
 }
 
 export async function planView(context: Context, draft: ViewDraft): Promise<ViewPlan> {

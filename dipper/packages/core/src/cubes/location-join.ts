@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { hashOf } from "../drafts/text-edit.ts";
-import { usesOf, joinsNaming } from "../model-uses.ts";
+import { modelUses } from "../model-uses.ts";
 import type { Context } from "../command.ts";
 import { loadQuery, type CubeConnection } from "../cube/client.ts";
 import type { Warehouse } from "../warehouse-settings.ts";
@@ -402,7 +402,7 @@ export async function removeMatching(
     );
   }
   const name = `${cube.name}.${status}`;
-  const uses = [...(await usesOf(context, model, name)), ...joinsNaming(model, name, model)];
+  const uses = await modelUses(context, model).member(name, { afterRemoval: model });
   if (uses.length > 0) {
     throw new CommandError(
       "conflict",
