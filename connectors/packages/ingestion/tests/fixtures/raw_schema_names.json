@@ -62,6 +62,9 @@
   "postscript": [
     "raw_postscript"
   ],
+  "postscript_prequel": [
+    "raw_postscript_prequel"
+  ],
   "retailnext": [
     "raw_retailnext"
   ],

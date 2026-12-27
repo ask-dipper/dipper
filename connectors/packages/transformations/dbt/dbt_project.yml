@@ -61,6 +61,8 @@ models:
         +enabled: "{{ 'paypal_pos' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       postscript:
         +enabled: "{{ 'postscript' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      postscript_prequel:
+        +enabled: "{{ 'postscript_prequel' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       retailnext:
         +enabled: "{{ 'retailnext' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       rivo:
@@ -161,6 +163,8 @@ sources:
         +enabled: "{{ 'paypal_pos' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       postscript:
         +enabled: "{{ 'postscript' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      postscript_prequel:
+        +enabled: "{{ 'postscript_prequel' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       retailnext:
         +enabled: "{{ 'retailnext' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       rivo:

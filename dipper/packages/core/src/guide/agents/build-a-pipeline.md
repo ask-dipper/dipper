@@ -8,6 +8,10 @@ Work through the pipeline in this order. Scheduling is optional: a successful fi
 you shape the data even if the person wants to refresh it by hand.
 
 1. Connect the tool, or build a connector for it.
+   For Postscript, check `source.list` for the API (`postscript`) and Prequel Parquet
+   exports to GCS (`postscript_prequel`). Offer only the ones listed. Use UTC delivery
+   dates for export history, not row update dates. Default to omitting private fields.
+   A missing subscriber or an ambiguous version is never permission to send.
 2. Load its data once. A load that `load.list` marks byDay starts with `load.history.start` from
    its first day, then `load.start`. After that, a byDay load's `load.start` reads its snapshot
    tables and catches its days up from the last one loaded. A byDay load that has never loaded
