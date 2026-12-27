@@ -46,7 +46,6 @@ export interface Diff {
 const listOf = (value: unknown): Fields[] => (Value.Check(FieldList, value) ? value : []);
 export const nameOf = (fields: Fields): string =>
   typeof fields["name"] === "string" ? fields["name"] : "";
-const namesIn = (fields: readonly Fields[]): string[] => fields.map(nameOf);
 export const memberIn = (cube: ModelCube, name: string): ModelMember | undefined =>
   membersOf(cube).find((member) => member.name === name);
 
@@ -101,25 +100,48 @@ export function sideOf(file: string, text: string, name: string): FileSide {
   };
 }
 
+/** A member in the draft and the rest of a run still in the published order. */
+interface Run {
+  readonly index: number;
+  readonly place: number;
+  readonly rest: Run | undefined;
+}
+
 /**
- * The names that changed place among those in both lists: the fewest whose move explains the new
- * order, so a member added above the rest moves none of them.
+ * A longest increasing subsequence of published positions stays put. Work backwards
+ * so equally long runs keep the earlier draft member, as the preview always has.
  */
 function movedIn(before: readonly string[], after: readonly string[]): string[] {
-  const kept = after.filter((name) => before.includes(name));
-  const at = kept.map((name) => before.indexOf(name));
-  // The longest run that keeps its order stays put, and the rest moved.
-  const runs: number[][] = [];
-  at.forEach((place, index) => {
-    const longest = runs
-      .filter((_, earlier) => (at[earlier] ?? 0) < place)
-      .reduce<number[]>((best, run) => (run.length > best.length ? run : best), []);
-    runs.push([...longest, index]);
-  });
-  const stay = new Set(
-    runs.reduce<number[]>((best, run) => (run.length > best.length ? run : best), []),
-  );
-  return kept.filter((_, index) => !stay.has(index));
+  if (isDeepStrictEqual(before, after)) {
+    return [];
+  }
+  const places = new Map(before.map((name, index) => [name, index]));
+  // For each length, keep the run whose first member was furthest down the old list.
+  // These first positions decrease with length. Find the longest run we can prepend to.
+  const runs: Run[] = [];
+  for (let index = after.length - 1; index >= 0; index -= 1) {
+    const name = after[index];
+    const place = name === undefined ? undefined : places.get(name);
+    if (place === undefined) {
+      continue;
+    }
+    let low = 0;
+    let high = runs.length;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if ((runs[mid]?.place ?? -1) > place) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    runs[low] = { index, place, rest: runs[low - 1] };
+  }
+  const stay = new Set<number>();
+  for (let run = runs.at(-1); run !== undefined; run = run.rest) {
+    stay.add(run.index);
+  }
+  return after.filter((name, index) => places.has(name) && !stay.has(index));
 }
 
 /** Keep unfamiliar Cube keys: they may affect the result, even if Dipper doesn't read them. */
@@ -137,27 +159,37 @@ function calculation({
 function diffOf([list, noun]: (typeof LISTS)[number], before: ModelCube, after: ModelCube): Diff {
   const was = new Map((before[list] ?? []).map((each) => [each.name, each]));
   const now = after[list] ?? [];
-  const differs = now.filter((each) => {
-    const old = was.get(each.name);
-    return old !== undefined && !isDeepStrictEqual(old, each);
-  });
-  const untitled = ({ title: _title, ...rest }: Fields): Fields => rest;
-  const sameBut = (each: ModelMember): boolean =>
-    isDeepStrictEqual(untitled(was.get(each.name) ?? {}), untitled(each));
-  return {
+  const names = now.map(({ name }) => name);
+  const present = new Set(names);
+  const prior = [...was.keys()];
+  const diff: Diff = {
     list,
     noun,
-    added: namesIn(now.filter((each) => !was.has(each.name))),
-    removed: [...was.keys()].filter((name) => !namesIn(now).includes(name)),
-    retitled: namesIn(differs.filter((each) => was.get(each.name)?.title !== each.title)),
-    changed: namesIn(differs.filter((each) => !sameBut(each))),
-    recalculated: namesIn(
-      differs.filter(
-        (each) => !isDeepStrictEqual(calculation(was.get(each.name) ?? {}), calculation(each)),
-      ),
-    ),
-    moved: movedIn([...was.keys()], namesIn(now)),
+    added: names.filter((name) => !was.has(name)),
+    removed: prior.filter((name) => !present.has(name)),
+    retitled: [],
+    changed: [],
+    recalculated: [],
+    moved: movedIn(prior, names),
   };
+  for (const member of now) {
+    const old = was.get(member.name);
+    if (old === undefined || isDeepStrictEqual(old, member)) {
+      continue;
+    }
+    const { name, title, ...body } = member;
+    const { name: _name, title: previous, ...priorBody } = old;
+    if (previous !== title) {
+      diff.retitled.push(name);
+    }
+    if (!isDeepStrictEqual(priorBody, body)) {
+      diff.changed.push(name);
+    }
+    if (!isDeepStrictEqual(calculation(old), calculation(member))) {
+      diff.recalculated.push(name);
+    }
+  }
+  return diff;
 }
 
 /** A reorder alone matters to the preview, but doesn't change what the cube reads. */

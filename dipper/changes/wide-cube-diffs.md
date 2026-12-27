@@ -1,0 +1,1 @@
+- Dipper compares drafts of cubes with long lists of columns or metrics faster and uses less memory. Upgrade step: none.
