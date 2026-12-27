@@ -37,7 +37,7 @@ Data, Metrics, Data health, Alerts, Settings, [Help](#help), Light/Dark/System, 
 
 Each person's own desktop, and the page they land on: the numbers, charts, apps, and notes they check most, arranged as they like. It works like a computer's desktop, with a wallpaper, shortcuts, folders, widgets, and windows. The guide explains how to use it ([Arrange your Home](../docs/guide/home.md)).
 
-- **The grid.** 12 columns by 6 rows, centered on a wide screen. Below 900 pixels the same items fold into a scrolling page, and their saved places don't change.
+- **The grid.** 12 columns by 6 rows, centered on a big screen inside a faint outline that shows where items can go. Below 900 pixels the same items fold into a scrolling page, and their saved places don't change.
 - **Shortcuts** open an app, a hub, a conversation, a skill, or an HTTPS link, and folders hold them. A shortcut to an app or a hub is a pin: pinning adds one, and removing the last copy unpins it.
 - **Widgets** are number tiles, one component of a published app, a private note, the ask box, the bird, recent conversations, recently opened apps and hubs, the [first steps and news](#first-steps-and-news), and how fresh the numbers are. Each kind has its own smallest and largest size, and the bird always takes one cell.
 - **Windows.** An app or a hub opens in a window over the desktop, which remembers its size and place. **Full screen** opens its page with the same filters.

@@ -14,6 +14,23 @@
   transform: scale(0.62);
 }
 
+/* The grid stops growing at 1488 by 792 (PANE in home.tsx). Once the wallpaper shows well past it,
+   a faint pane marks where things can go. */
+.desk-room {
+  container: desk-room / size;
+}
+@container desk-room (width >= 1568px) or (height >= 872px) {
+  .desk-pane::before {
+    content: "";
+    position: absolute;
+    inset: -0.25rem;
+    border: 1px solid var(--theme-desk-edge);
+    border-radius: var(--theme-radius-card);
+    background: var(--theme-desk-pane);
+    pointer-events: none;
+  }
+}
+
 /* On a short screen a cell has room for one line of name. */
 .desk-face {
   container-type: size;

@@ -339,6 +339,8 @@
   --theme-desk-back: #d6e8d2;
   --theme-desk-hill: #c5ddbe;
   --theme-desk-water: #c6dff5;
+  --theme-desk-pane: rgb(255 255 255 / 0.22);
+  --theme-desk-edge: rgb(255 255 255 / 0.75);
   --theme-text-3: var(--theme-text-2);
 }
 .dark [data-desk-scene] {
@@ -347,6 +349,8 @@
   --theme-desk-back: #1b3130;
   --theme-desk-hill: #1d3a33;
   --theme-desk-water: #182a45;
+  --theme-desk-pane: rgb(255 255 255 / 0.03);
+  --theme-desk-edge: rgb(255 255 255 / 0.12);
 }
 
 /* Home's sky follows the viewer's local hour in light mode. Dark mode stays a night sky. */
