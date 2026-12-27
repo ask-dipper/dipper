@@ -11,6 +11,7 @@ import { bytesOf } from "./csv-files.ts";
 import { dataUrl, imagePath } from "./images.ts";
 import type { Message } from "../page-chat.ts";
 import type { Segment, ChatView } from "./state.ts";
+import { nameIn, shownInLine } from "./sharing.ts";
 import { workingText } from "./steps.ts";
 import type {
   AnsweredSet,
@@ -73,6 +74,12 @@ export type Row =
       readonly node?: DriverNodeSelection;
       readonly waiting?: string;
       readonly requestId?: string;
+      /** Who wrote it, in a shared chat. None for one the page still has, which is the person's. */
+      readonly by?: string;
+      /** Its place in a shared chat's line, from 0, while others' messages go first. */
+      readonly place?: number;
+      /** How many images it has, while it waits and they can't be drawn. */
+      readonly unseenImages?: number;
     }
   | {
       readonly kind: "answer";
@@ -91,7 +98,12 @@ export type Row =
       /** The code runs among the steps: each script and what it returned. */
       readonly scripts?: readonly Script[];
     }
-  | { readonly kind: "answers"; readonly sets: readonly AnsweredSet[] }
+  | {
+      readonly kind: "answers";
+      readonly sets: readonly AnsweredSet[];
+      /** Who answered, in a shared chat. */
+      readonly by?: string;
+    }
   /** The agent's plan for a job of several steps (concept/chat.md#plans), as its last call left it. */
   | { readonly kind: "plan"; readonly callId: string; readonly plan: Plan }
   | { readonly kind: "progress"; readonly text: string }
@@ -229,10 +241,11 @@ interface PersonParts {
   readonly bar: BarSelection | undefined;
   readonly node: DriverNodeSelection | undefined;
   readonly requestId: string | undefined;
+  readonly by?: string | undefined;
 }
 
 /** A person's row, with its images and files when it has any. */
-function personRow({ text, images, files, bar, node, requestId }: PersonParts): PersonRow {
+function personRow({ text, images, files, bar, node, requestId, by }: PersonParts): PersonRow {
   return {
     kind: "person",
     text,
@@ -241,6 +254,7 @@ function personRow({ text, images, files, bar, node, requestId }: PersonParts): 
     ...(bar === undefined ? {} : { bar }),
     ...(node === undefined ? {} : { node }),
     ...(requestId === undefined ? {} : { requestId }),
+    ...(by === undefined ? {} : { by }),
   };
 }
 
@@ -288,6 +302,12 @@ function dipperRow(item: Extract<HistoryItem, { readonly type: "dipper" }>): Row
       };
 }
 
+const answersRow = ({ sets, by }: Extract<HistoryItem, { type: "answers" }>): Row => ({
+  kind: "answers",
+  sets,
+  ...(by === undefined ? {} : { by }),
+});
+
 export function historyRows(history: readonly HistoryItem[], conversation: string): Row[] {
   const transcript = new TranscriptRows();
   const { rows } = transcript;
@@ -303,6 +323,7 @@ export function historyRows(history: readonly HistoryItem[], conversation: strin
             bar: item.bar,
             node: item.node,
             requestId: item.requestId,
+            by: item.by,
           }),
         );
         break;
@@ -323,7 +344,7 @@ export function historyRows(history: readonly HistoryItem[], conversation: strin
         transcript.result(item, conversation, item.ok);
         break;
       case "answers":
-        rows.push({ kind: "answers", sets: item.sets });
+        rows.push(answersRow(item));
         break;
       case "dipper":
         rows.push(dipperRow(item));
@@ -341,6 +362,8 @@ function liveRows(live: readonly Segment[], running: boolean, conversation: stri
       rows.push({ kind: "answer", text: segment.text, streaming: running });
     } else if (segment.kind === "person") {
       rows.push(sentRow(segment.message, segment.requestId));
+    } else if (segment.kind === "item") {
+      rows.push(...historyRows([segment.item], conversation));
     } else if (segment.kind === "dipper") {
       rows.push({ kind: "dipper", text: segment.text });
     } else {
@@ -359,7 +382,7 @@ function liveRows(live: readonly Segment[], running: boolean, conversation: stri
 }
 
 /** What the agent is doing now: the command it runs, or thinking before it writes. */
-function progressOf(rows: readonly Row[]): Row | undefined {
+function progressOf(rows: readonly Row[], idle: string): Row | undefined {
   const last = rows.at(-1);
   if (last?.kind === "answer") {
     return undefined;
@@ -368,7 +391,7 @@ function progressOf(rows: readonly Row[]): Row | undefined {
     last?.kind === "steps" ? last.steps.find((step) => step.ok === undefined) : undefined;
   return {
     kind: "progress",
-    text: running === undefined ? "Thinking…" : workingText(running),
+    text: running === undefined ? idle : workingText(running),
   };
 }
 
@@ -567,12 +590,48 @@ export function rowsOf(
     withConnectionFormsOnce(withActivityOnce(withPlansOnce(rows))),
     view,
   );
-  const waiting = view.waiting.map(({ message, requestId }): PersonRow => ({
+  const last = lastLine(view, live);
+  return [...settled, ...(last === undefined ? [] : [last]), ...waitingRows(view)];
+}
+
+/** The messages Dipper hasn't read: those that join its reply, then a shared chat's line. */
+function waitingRows({ waiting, sharing }: ChatView): Row[] {
+  const own = new Map(waiting.map((each) => [each.requestId, each]));
+  const line = sharing === undefined ? [] : shownInLine(sharing);
+  const queued = line.map((each): PersonRow => {
+    const { message: id, by, text, images, files } = each;
+    const kept = own.get(id);
+    own.delete(id);
+    const row =
+      kept === undefined
+        ? {
+            ...personRow({
+              text,
+              files,
+              by,
+              images: [],
+              bar: undefined,
+              node: undefined,
+              requestId: id,
+            }),
+            ...(images === 0 ? {} : { unseenImages: images }),
+          }
+        : sentRow(kept.message, id);
+    return { ...row, waiting: id, place: sharing?.queue.indexOf(each) ?? 0 };
+  });
+  const joining = [...own.values()].map(({ message, requestId }): PersonRow => ({
     ...sentRow(message, requestId),
     waiting: requestId,
   }));
-  const last = lastLine(view, live);
-  return [...settled, ...(last === undefined ? [] : [last]), ...waiting];
+  return [...joining, ...queued];
+}
+
+/** What the agent does between steps: in a shared chat, whose message it is on. */
+function thinking(sharing: ChatView["sharing"]): string {
+  const { answering, you } = sharing ?? {};
+  return sharing === undefined || answering === undefined || answering === you
+    ? "Thinking…"
+    : `Answering ${nameIn(sharing, answering)}…`;
 }
 
 /**
@@ -584,7 +643,7 @@ function lastLine(view: ChatView, live: readonly Row[]): Row | undefined {
     return { kind: "progress", text: view.retrying };
   }
   if (view.running) {
-    return progressOf(live);
+    return progressOf(live, thinking(view.sharing));
   }
   const following = view.following ?? [];
   return following.length === 0 ? undefined : { kind: "waiting", runs: following };

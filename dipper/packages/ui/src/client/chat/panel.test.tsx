@@ -1,6 +1,7 @@
 import type { HistoryItem } from "@dipper/agent/browser";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it } from "bun:test";
+import { sampleChatController } from "../../../test/client/chat/sample-chat.ts";
 import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
 import { fakeApi } from "../../../test/client/fake-api.ts";
 import type { ChatController } from "./chat-controller.ts";
@@ -26,22 +27,11 @@ const HISTORY: HistoryItem[] = [
   },
 ];
 
-const CHAT: ChatController = {
-  conversations: [],
+const CHAT: ChatController = sampleChatController({
   current: "c1",
   view: { ...EMPTY_VIEW, conversation: "c1", history: HISTORY },
-  send: none,
-  answer: async () => Promise.resolve(),
-  stop: none,
-  withdraw: none,
-  retry: none,
-  select: none,
-  readAhead: none,
-  startNew: none,
-  remove: async () => Promise.resolve(),
-  refresh: none,
-  readAgain: none,
-};
+  retry: () => undefined,
+});
 
 const SANDBOX = fakeApi({
   bundleCustomApp: async () =>

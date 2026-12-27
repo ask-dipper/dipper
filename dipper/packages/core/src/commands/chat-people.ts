@@ -5,20 +5,13 @@ import { DIPPER_GROUP, EVERYONE, parseAccess, type Access } from "../access/acce
 import { readAccessFile } from "../access/file.ts";
 import { personKey } from "../access/person.ts";
 import { listedPerson } from "../access/rules.ts";
-import { ChatPerson } from "../chat/conversation-schema.ts";
+import { ChatPerson, Coworker } from "../chat/conversation-schema.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { deliverNotice } from "../inbox/deliver.ts";
 import { strict } from "../strict.ts";
 import { Email, GroupName } from "./access-change.ts";
 import { conversationId, conversationsOf, ownConversation, peopleOnly } from "./conversations.ts";
-
-/** A coworker as anyone in the workspace may know them: no role and no scopes. */
-const Coworker = Type.Object({
-  email: Type.String(),
-  name: Type.Optional(Type.String()),
-  teams: Type.Array(Type.String(), { description: "The groups in access.yaml they are in." }),
-});
 
 const teamsOf = (groups: readonly string[]): string[] =>
   groups.filter((group) => group !== EVERYONE && group !== DIPPER_GROUP);
@@ -39,7 +32,12 @@ export const personList = defineCommand({
       result: await Promise.all(
         listed.map(async ({ email, groups }) => {
           const name = (await context.accounts?.profile(email))?.name;
-          return { email, ...(name === undefined ? {} : { name }), teams: teamsOf(groups) };
+          return {
+            email,
+            ...(name === undefined ? {} : { name }),
+            teams: teamsOf(groups),
+            ...(personKey(email) === personKey(context.person.email) ? { you: true as const } : {}),
+          };
         }),
       ),
     };

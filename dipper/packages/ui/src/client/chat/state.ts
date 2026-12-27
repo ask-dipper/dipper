@@ -16,7 +16,9 @@ import {
   type ApprovalMode,
   type ToolDisplay,
 } from "@dipper/agent/browser";
+import type { Sharing } from "@dipper/core/browser";
 import { Value } from "typebox/value";
+import { isSaved, isSharedEvent, withSharedEvent } from "./shared-state.ts";
 
 /**
  * A piece of the run in progress: text the agent is writing, a command it runs, or a message the
@@ -27,6 +29,8 @@ export type Segment =
   | ({ readonly kind: "person" } & Submitted)
   /** Dipper's own line, such as when a run the agent started ended. It is saved once it shows. */
   | { readonly kind: "dipper"; readonly text: string }
+  /** What someone else in a shared chat wrote or answered. */
+  | { readonly kind: "item"; readonly item: HistoryItem }
   | (Readonly<ToolDisplay> & {
       readonly kind: "tool";
       readonly callId: string;
@@ -52,6 +56,12 @@ export interface ChatView {
   /** How the conversation's writes are approved, and the modes it can have. */
   readonly approval?: ApprovalMode | undefined;
   readonly approvals?: readonly ApprovalMode[] | undefined;
+  /** Who is in the chat and who waits, once it was shared (concept/chat.md#shared-chats). */
+  readonly sharing?: Sharing | undefined;
+  /** Whose turn Dipper is on in a shared chat, or was last. */
+  readonly turn?: string | undefined;
+  /** Set once the person lost the chat, such as when its owner removed them. */
+  readonly closed?: boolean | undefined;
   readonly history: readonly HistoryItem[];
   /** The runs Dipper waits on for this conversation (concept/chat.md#a-followed-run). */
   readonly following?: readonly FollowedRun[] | undefined;
@@ -86,7 +96,7 @@ export interface ChatView {
 /** What the view keeps of a conversation the server sent. */
 export type Detail = Pick<
   ConversationDetail,
-  "history" | "questions" | "approval" | "approvals" | "following"
+  "history" | "questions" | "approval" | "approvals" | "following" | "sharing"
 >;
 
 export type ChatAction =
@@ -255,7 +265,15 @@ function questionsAfter(view: ChatView, event: StreamEvent): readonly OpenQuesti
     const known = view.questions.some(({ id }) => id === event.id);
     return known
       ? view.questions
-      : [...view.questions, { id: event.id, kind: event.kind, questions: event.questions }];
+      : [
+          ...view.questions,
+          {
+            id: event.id,
+            kind: event.kind,
+            questions: event.questions,
+            ...(event.by === undefined ? {} : { by: event.by }),
+          },
+        ];
   }
   if (event.type === "question_summary") {
     return view.questions.map((open) => (open.id === event.id ? summarized(open, event) : open));
@@ -298,6 +316,9 @@ function runAfter(event: StreamEvent): Partial<ChatView> {
 }
 
 function withEvent(view: ChatView, event: StreamEvent): ChatView {
+  if (isSharedEvent(event)) {
+    return withSharedEvent(view, event);
+  }
   return {
     ...view,
     ...runAfter(event),
@@ -315,18 +336,41 @@ function withEvent(view: ChatView, event: StreamEvent): ChatView {
   };
 }
 
+/** The last of the run's pieces that the history covers, by its place. */
+function coveredBy(
+  live: readonly Segment[],
+  history: readonly HistoryItem[],
+  saved: ReadonlySet<string>,
+  results: ReadonlySet<string>,
+): number {
+  // The history covers the live prefix through its last saved follow-up or Dipper line.
+  let through = live.findLastIndex(
+    (segment) =>
+      (segment.kind === "person" && saved.has(segment.requestId)) ||
+      (segment.kind === "item" && isSaved(history, saved, segment.item)) ||
+      segment.kind === "dipper",
+  );
+  // A saved result also covers the text before its call. Stop at the first call without a saved
+  // result so an overlapping call's later result does not hide unfinished work.
+  for (let index = through + 1; index < live.length; index++) {
+    const segment = live[index];
+    if (segment?.kind === "tool") {
+      if (!results.has(segment.callId)) {
+        break;
+      }
+      through = index;
+    }
+  }
+  return through;
+}
+
 function withDetail(view: ChatView, detail: Detail) {
-  const { history, questions, following } = detail;
+  const { history, questions, following, sharing } = detail;
   const { approval, approvals } = detail;
   const saved = new Set(
     history.flatMap((item) =>
       item.type === "person" && item.requestId !== undefined ? [item.requestId] : [],
     ),
-  );
-  // The history covers the live prefix through its last saved follow-up or Dipper line.
-  let through = view.live.findLastIndex(
-    (segment) =>
-      (segment.kind === "person" && saved.has(segment.requestId)) || segment.kind === "dipper",
   );
   const results = new Set(
     history.flatMap((item) => (item.type === "tool_result" ? [item.callId] : [])),
@@ -336,17 +380,7 @@ function withDetail(view: ChatView, detail: Detail) {
       item.type === "agent" && item.entryId !== undefined ? [item.entryId] : [],
     ),
   );
-  // A saved result also covers the text before its call. Stop at the first call without a saved
-  // result so an overlapping call's later result does not hide unfinished work.
-  for (let index = through + 1; index < view.live.length; index++) {
-    const segment = view.live[index];
-    if (segment?.kind === "tool") {
-      if (!results.has(segment.callId)) {
-        break;
-      }
-      through = index;
-    }
-  }
+  const through = coveredBy(view.live, history, saved, results);
   return {
     ...view,
     opening: undefined,
@@ -356,6 +390,8 @@ function withDetail(view: ChatView, detail: Detail) {
     approval,
     approvals,
     following,
+    sharing,
+    turn: sharing?.answering ?? view.turn,
     asked: view.asked === true || questions.length > 0,
     settled: [],
     live: view.running
@@ -378,7 +414,7 @@ function withDetail(view: ChatView, detail: Detail) {
 /** What to keep of the view's conversation to show it again at once. None before it loads. */
 export function detailOf(view: ChatView): Detail | undefined {
   const { history, questions } = view;
-  const { approval, approvals, following } = view;
+  const { approval, approvals, following, sharing } = view;
   // A run in progress, and what the person just sent, come back with the stream and a fresh read.
   return history.length === 0
     ? undefined
@@ -388,6 +424,7 @@ export function detailOf(view: ChatView): Detail | undefined {
         ...(approval === undefined ? {} : { approval }),
         ...(approvals === undefined ? {} : { approvals: [...approvals] }),
         ...(following === undefined ? {} : { following: [...following] }),
+        ...(sharing === undefined ? {} : { sharing }),
       };
 }
 

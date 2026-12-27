@@ -264,6 +264,15 @@ export const ChatPerson = Type.Object({
 });
 export type ChatPerson = Static<typeof ChatPerson>;
 
+/** A coworker as anyone in the workspace may know them: no role and no scopes. */
+export const Coworker = Type.Object({
+  email: Type.String(),
+  name: Type.Optional(Type.String()),
+  teams: Type.Array(Type.String(), { description: "The groups in access.yaml they are in." }),
+  you: Type.Optional(Type.Literal(true, { description: "Set on the person asking." })),
+});
+export type Coworker = Static<typeof Coworker>;
+
 /** What a chat that was ever shared has beside its history. */
 export const Sharing = Type.Object({
   /** Who is reading, as the emails here have it. */

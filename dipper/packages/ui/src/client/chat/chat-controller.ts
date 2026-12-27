@@ -1,3 +1,4 @@
+import type { Coworker } from "@dipper/core/browser";
 import type { Answer, ApprovalMode, ConversationSummary } from "@dipper/agent/browser";
 import type { RoutineView } from "@dipper/core/browser";
 import type { Message } from "../page-chat.ts";
@@ -64,6 +65,13 @@ export interface ChatController {
   readonly readAhead: (id: string) => void;
   readonly startNew: () => void;
   readonly remove: (id: string) => Promise<void>;
+  /** Whether the workspace lets people share chats. */
+  readonly sharingOn: boolean;
+  /** The people of the workspace, to invite them. */
+  readonly people: () => Promise<readonly Coworker[]>;
+  readonly invite: (id: string, people: readonly string[]) => Promise<void>;
+  readonly removePerson: (id: string, person: string) => Promise<void>;
+  readonly leave: (id: string) => Promise<void>;
 }
 
 export const settingDisabled = (chat: ChatController): boolean => chat.approval?.disabled === true;

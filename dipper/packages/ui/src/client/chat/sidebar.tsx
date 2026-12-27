@@ -2,7 +2,7 @@
 // (concept/chat.md): searchable, filterable by routines, grouped by day, with row actions.
 import type { ConversationSummary } from "@dipper/agent/browser";
 import { daysBetween, todayIn, type RoutineView } from "@dipper/core/browser";
-import { HashIcon, MoreHorizontalIcon, RepeatIcon, Trash2Icon } from "lucide-react";
+import { HashIcon, MoreHorizontalIcon, RepeatIcon } from "lucide-react";
 import { memo, useMemo, useState, type ReactNode } from "react";
 import {
   DropdownMenu,
@@ -17,6 +17,8 @@ import { StatusChip } from "../components/status-chip.tsx";
 import { sinceText } from "../data/when.ts";
 import { PLAIN_LOOK, useAnswerTools } from "./answer-tools.ts";
 import type { ChatController } from "./chat-controller.ts";
+import { RemoveWords, SharedMark } from "./header.tsx";
+import { isGuest } from "./sharing.ts";
 import { UnreadDot } from "./unread.tsx";
 import { WaitingMark } from "./waiting.tsx";
 
@@ -45,11 +47,13 @@ function RowMenu({
   id,
   title,
   onCopyId,
+  guest,
   onRemove,
 }: {
   readonly id: string;
   readonly title: string;
   readonly onCopyId: ((id: string) => void) | undefined;
+  readonly guest: boolean;
   readonly onRemove: (id: string) => void;
 }): ReactNode {
   return (
@@ -80,7 +84,7 @@ function RowMenu({
             onRemove(id);
           }}
         >
-          <Trash2Icon /> Remove from history…
+          <RemoveWords guest={guest} />
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -172,11 +176,17 @@ const SidebarRow = memo(function SidebarRow({
           </div>
         </div>
         <div className="mt-1 flex shrink-0 items-center gap-1.5">
+          <SharedMark conversation={conversation} />
           {waiting === true ? <WaitingMark /> : null}
           {showUnread ? <UnreadDot /> : null}
         </div>
       </button>
-      <RowMenu id={id} title={title} onCopyId={onCopyId} onRemove={onRemove} />
+      <RowMenu
+        {...{ id, title }}
+        guest={isGuest(conversation)}
+        onCopyId={onCopyId}
+        onRemove={onRemove}
+      />
     </div>
   );
 });

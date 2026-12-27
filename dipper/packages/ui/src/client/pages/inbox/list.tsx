@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { InboxRow } from "@dipper/core/browser";
-import { BellIcon, Clock3Icon, MailIcon } from "lucide-react";
+import { BellIcon, Clock3Icon, MailIcon, UsersIcon, type LucideIcon } from "lucide-react";
 import type { KeyboardEvent } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { When } from "../../components/as-of-time.tsx";
@@ -32,8 +32,14 @@ function source(row: InboxRow, me: string) {
   return row.starter === me ? "Requested by you" : `Requested by ${who(row.starter, me)}`;
 }
 
+const ICONS: Readonly<Partial<Record<InboxRow["source"], LucideIcon>>> = {
+  routine: Clock3Icon,
+  alert: BellIcon,
+  chat: UsersIcon,
+};
+
 function Source({ row }: { readonly row: InboxRow }) {
-  const Icon = row.source === "routine" ? Clock3Icon : row.source === "alert" ? BellIcon : MailIcon;
+  const Icon = ICONS[row.source] ?? MailIcon;
   return (
     <span
       aria-hidden

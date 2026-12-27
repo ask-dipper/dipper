@@ -362,6 +362,7 @@ export {
   ChatStatus,
   ConversationDetail,
   ConversationSummary,
+  Coworker,
   CsvFile,
   CustomAppPreview,
   FileRef,

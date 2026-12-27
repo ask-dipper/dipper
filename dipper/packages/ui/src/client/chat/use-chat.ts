@@ -105,11 +105,13 @@ function follow(
 function browserChatHost(store: OpenAppStore): ChatHost {
   return {
     pageContext: (text) => pageOf(store, text),
-    watch: () => {
+    watch: (isOwnTurn) => {
       const point = pointer(store);
       return {
         onEvent: (event) => {
-          point(event);
+          if (isOwnTurn()) {
+            point(event);
+          }
           if (event.type === "open") {
             askPanel("docked");
             follow(event, store.get());
@@ -152,8 +154,20 @@ export function useChat(api: ChatApi, session: ChatSession, list: Listing): Chat
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const routines = useRoutines(api, snapshot.current, session.readAgain);
   return useMemo(() => {
-    const { send, answer, stop, withdraw, select, readAhead, startNew, remove, readAgain } =
-      session;
+    const {
+      send,
+      answer,
+      stop,
+      withdraw,
+      select,
+      readAhead,
+      startNew,
+      remove,
+      readAgain,
+      invite,
+      removePerson,
+      leave,
+    } = session;
     const actions = {
       send,
       answer,
@@ -164,9 +178,13 @@ export function useChat(api: ChatApi, session: ChatSession, list: Listing): Chat
       startNew,
       remove,
       readAgain,
+      invite,
+      removePerson,
+      leave,
+      people: api.people,
     };
     return { conversations, refresh, ...snapshot, routines, ...actions };
-  }, [conversations, refresh, session, snapshot, routines]);
+  }, [api, conversations, refresh, session, snapshot, routines]);
 }
 
 function selectedComponent(open: OpenApp, text: string) {
