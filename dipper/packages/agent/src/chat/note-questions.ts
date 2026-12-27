@@ -47,11 +47,23 @@ export function noteChecks(
     if (existing) {
       return existing;
     }
-    const result = noteQuestionFor(backend, email)(call);
+    // Bound the entire read, including context and store calls outside Cube.
+    const expired = Promise.withResolvers<Question>();
+    const timer = setTimeout(() => {
+      expired.resolve({
+        header: "Permission",
+        question: "This note can’t be published.",
+        effect: "Dipper can’t check this note right now.",
+        retryNote: true,
+        options: [{ label: "Don't allow", description: "" }],
+      });
+    }, 30_000);
+    const result = Promise.race([noteQuestionFor(backend, email)(call), expired.promise]);
     pending.set(key, result);
     try {
       return await result;
     } finally {
+      clearTimeout(timer);
       pending.delete(key);
     }
   };

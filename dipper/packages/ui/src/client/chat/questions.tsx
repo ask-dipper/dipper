@@ -152,9 +152,13 @@ const toggleOther = (multi: boolean, choice: Choice): Choice => ({
 /** Allow, Don't allow and Other, as the buttons they are: a click on either of the first answers. */
 function Decision({ question, choice, onChange, blocked }: ChoicesProps): ReactNode {
   const ownWords = choice.other !== undefined;
+  // Reserve Allow's position while checking and on retry. A click aimed at
+  // Don't allow must never land on Allow as the preview arrives.
+  const checking = question.checkingNote === true;
+  const options = checking ? [{ label: "Allow" }, ...question.options] : question.options;
   return (
     <div className="flex min-w-0 flex-wrap gap-2 pt-1">
-      {question.options.map(({ label }, index) => (
+      {options.map(({ label }, index) => (
         <Button
           key={label}
           type="button"
@@ -162,7 +166,7 @@ function Decision({ question, choice, onChange, blocked }: ChoicesProps): ReactN
           data-choice
           // Submit is the filled button while the person types their own answer.
           variant={index === 0 && !ownWords ? "default" : "outline"}
-          disabled={blocked && label === "Allow"}
+          disabled={(checking || blocked) && label === "Allow"}
           onClick={() => {
             onChange(pick(question, choice, label));
           }}

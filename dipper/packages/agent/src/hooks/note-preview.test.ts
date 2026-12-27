@@ -252,10 +252,12 @@ it("rechecks a pending publication on reload, reconnect and approval", async () 
   );
   let down = false;
   let visible = true;
+  const previews: string[] = [];
   const { agent } = await testAgent({
     repoDir,
     apiUrl: "http://localhost:1",
     captureContext: async (viewer) => {
+      previews.push(viewer);
       if (holdNext) {
         holdNext = false;
         started.resolve(undefined);
@@ -305,7 +307,11 @@ it("rechecks a pending publication on reload, reconnect and approval", async () 
     const visitor = "maya@acme.com";
     await agent.invite(email, id, [visitor], async () => Promise.resolve());
     const placeholder = await pending(false);
+    previews.length = 0;
     await checkSharing(placeholder, pending, visitor);
+    expect(previews).toEqual([]);
+    expect(await pending("another-set")).toEqual(placeholder);
+    expect(previews).toEqual([]);
     await slowChecks(
       open,
       pending,
@@ -419,10 +425,38 @@ it("joins overlapping checks of the same card but never reuses a finished previe
     reads += 1;
     return as(email);
   }, {});
+  const checks = noteChecks(backend);
+  const check = checks("sam@acme.com", "chat", "set");
+  const call = { command: "note.publish", input: JSON.stringify(draft) };
+  const visitor = checks("maya@acme.com", "chat", "set");
+  await Promise.all([check(call), check(call), visitor(call)]);
+  expect(reads).toBe(2);
+  await check(call);
+  expect(reads).toBe(3);
+});
+
+it("expires a stuck shared check and lets the same viewer retry", async () => {
+  const { as, run } = await setup();
+  const draft = await run("note.create", { text: "One" });
+  const held = Promise.withResolvers<undefined>();
+  let reads = 0;
+  const backend = hostedBackend(async (email) => {
+    if (++reads === 1) {
+      await held.promise;
+    }
+    return as(email);
+  }, {});
   const check = noteChecks(backend)("sam@acme.com", "chat", "set");
   const call = { command: "note.publish", input: JSON.stringify(draft) };
-  await Promise.all([check(call), check(call)]);
-  expect(reads).toBe(1);
-  await check(call);
-  expect(reads).toBe(2);
+  vi.useFakeTimers();
+  try {
+    const first = check(call);
+    vi.advanceTimersByTime(30000);
+    expect(await first).toMatchObject({ retryNote: true });
+    await check(call);
+    expect(reads).toBe(2);
+  } finally {
+    held.resolve(undefined);
+    vi.useRealTimers();
+  }
 });

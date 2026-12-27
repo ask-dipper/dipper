@@ -83,56 +83,63 @@ it("retries the preview without answering the publication", () => {
   expect(reads).toBe(1);
 });
 
+const ready: OpenQuestions = {
+  ...OPEN,
+  questions: OPEN.questions.map((q) => ({
+    ...q,
+    effect: "Publish",
+    options: q.options.map(({ label }) => ({ label, description: "" })),
+  })),
+};
+const checking: OpenQuestions = {
+  ...ready,
+  questions: ready.questions.map((q) => ({
+    ...q,
+    checkingNote: true,
+    options: q.options.slice(1),
+  })),
+};
+function expectDecision(blocked: boolean) {
+  const buttons = screen.getAllByRole("button");
+  expect(buttons.slice(0, 3).map((b) => b.textContent)).toEqual(["Allow", "Don't allow", "Other"]);
+  expect(buttons[0]?.hasAttribute("disabled")).toBe(blocked);
+  expect(buttons[1]?.hasAttribute("disabled")).toBe(false);
+}
+
 it("keeps Don't allow available while checking and ignores late previews of a replaced or closed card", async () => {
-  const open = {
-    ...OPEN,
-    questions: OPEN.questions.map((q) => ({
-      ...q,
-      checkingNote: true as const,
-      options: q.options.slice(1),
-    })),
-  };
   const requests: AbortSignal[] = [];
   const first = Promise.withResolvers<OpenQuestions>();
   const second = Promise.withResolvers<OpenQuestions>();
   const read = async (_id: string, set: string, signal: AbortSignal) => {
     requests.push(signal);
-    return set === open.id ? first.promise : second.promise;
+    return set === checking.id ? first.promise : second.promise;
   };
   const card = (id: string) => (
     <QuestionCard
-      open={{ ...open, id }}
+      open={{ ...checking, id }}
       conversation="conversation"
       onAnswer={async () => Promise.resolve()}
       read={read}
     />
   );
-  const { rerender, unmount } = render(card(open.id));
-  rerender(card(open.id));
+  const { rerender, unmount } = render(card(checking.id));
+  rerender(card(checking.id));
   expect(requests).toHaveLength(1);
-  expect(screen.getByRole("radio", { name: /^Don't allow/u })).toBeDefined();
-  expect(screen.queryByRole("radio", { name: /^Allow/u })).toBeNull();
+
+  expectDecision(true);
   rerender(card("other"));
   expect(requests[0]?.aborted).toBe(true);
   await act(async () => {
     first.resolve(OPEN);
     await first.promise;
   });
-  expect(screen.queryByRole("radio", { name: /^Allow/u })).toBeNull();
+  expectDecision(true);
   unmount();
   expect(requests[1]?.aborted).toBe(true);
   second.resolve(OPEN);
 });
 
 it("retries a failed check once and offers Allow only after it succeeds", async () => {
-  const open = {
-    ...OPEN,
-    questions: OPEN.questions.map((q) => ({
-      ...q,
-      checkingNote: true as const,
-      options: q.options.slice(1),
-    })),
-  };
   const retry = {
     ...OPEN,
     questions: OPEN.questions.map((q) => ({ ...q, options: q.options.slice(1), retryNote: true })),
@@ -141,20 +148,21 @@ it("retries a failed check once and offers Allow only after it succeeds", async 
   let reads = 0;
   render(
     <QuestionCard
-      open={open}
+      open={checking}
       conversation="chat"
       onAnswer={async () => Promise.reject(new Error("Not an answer"))}
       read={async () => (++reads === 1 ? retry : recovery.promise)}
     />,
   );
   const button = await screen.findByRole("button", { name: "Try again" });
+  expectDecision(true);
   fireEvent.click(button);
   fireEvent.click(button);
-  expect(screen.queryByRole("radio", { name: /^Allow/u })).toBeNull();
+  expectDecision(true);
   expect(reads).toBe(2);
   await act(async () => {
-    recovery.resolve(OPEN);
+    recovery.resolve(ready);
     await recovery.promise;
   });
-  expect(screen.getByRole("radio", { name: /^Allow/u })).toBeDefined();
+  expectDecision(false);
 });
