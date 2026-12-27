@@ -441,15 +441,24 @@ function sortNodes(nodes: Iterable<LineageNode>): LineageNode[] {
   });
 }
 
+/** Derive edges, consumers and freshness from one reading of the caller's catalog. */
+async function cubeLineage(context: Context) {
+  const meta = await visibleMeta(context);
+  const { model, reach } = await readModelWithReach(context.repoDir);
+  const [consumers, freshness] = await Promise.all([
+    buildConsumers(context, meta, model),
+    freshnessOf(context, { meta, model }).catch(() => []),
+  ]);
+  return { meta, model, reach, consumers, coverage: coverageByCube(freshness) };
+}
+
 /** Builds the caller-scoped end-to-end workspace lineage graph. */
 export async function buildLineage(context: Context): Promise<LineageGraph> {
   const [
     { relations, feeds },
     connectors,
     clientYaml,
-    meta,
-    { model: located, reach },
-    freshness,
+    { meta, model, reach, consumers, coverage },
     dagster,
     drafts,
   ] = await Promise.all([
@@ -458,14 +467,11 @@ export async function buildLineage(context: Context): Promise<LineageGraph> {
     ),
     readConnectorStaging(context),
     readClientYaml(context),
-    visibleMeta(context),
-    readModelWithReach(context.repoDir),
-    freshnessOf(context).catch(() => []),
+    cubeLineage(context),
     readDagsterSnapshot(context),
     readDraftMarks(context),
   ]);
 
-  const consumers = await buildConsumers(context, meta, located);
   const consumerCubes = new Set(consumers.edges.map((edge) => edge.from.slice("cube:".length)));
   const nodes = new Map<string, LineageNode>();
   const edges = new Map<string, LineageEdge>();
@@ -477,7 +483,7 @@ export async function buildLineage(context: Context): Promise<LineageGraph> {
     meta,
     reach,
     drafts,
-    coverage: coverageByCube(freshness),
+    coverage,
     consumerCubes,
   });
   for (const node of consumers.nodes) {
@@ -486,7 +492,7 @@ export async function buildLineage(context: Context): Promise<LineageGraph> {
 
   addDagsterEdges(edges, nodes, dagster, rawKeys);
   addDbtEdges(edges, nodes, feeds);
-  addCubeEdges(edges, nodes, located, reach);
+  addCubeEdges(edges, nodes, model, reach);
   for (const edge of consumers.edges) {
     addEdge(edges, nodes, { from: edge.from, to: edge.to, origin: edge.origin });
   }

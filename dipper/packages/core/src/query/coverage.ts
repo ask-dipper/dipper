@@ -5,7 +5,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { DIPPER_GROUP } from "../access/access.ts";
 import type { Context } from "../command.ts";
-import { cubeCouldNotRun, loadMeta, loadQuery } from "../cube/client.ts";
+import { cubeCouldNotRun, loadMeta, loadQuery, type Meta } from "../cube/client.ts";
 import { modelGroups, visibleMeta } from "../cube/request.ts";
 import { sharedReads } from "../cube/shared-reads.ts";
 import { COVERAGE_RELATION } from "../cube/built-in.ts";
@@ -272,18 +272,11 @@ export interface SourceCoverage {
   readonly cubes: string[];
 }
 
-/**
- * Every source the cubes the person's groups see read, by name. A cube the person can't see adds
- * nothing, so its sources stay unnamed. Each coverage cube is read once.
- */
-export async function freshnessOf(context: Context): Promise<SourceCoverage[]> {
-  const meta = await visibleMeta(context);
+/** Which visible cubes read each source and where to find its latest load. */
+function sourceReaders(meta: Meta, model: readonly Located[] | undefined) {
   // Keep using the generated source cube even when every visible report
   // has opted into a separate, potentially older publication.
-  const live =
-    (await coverageModel(context))?.some(
-      ({ cube }) => cube.name === COVERAGE && readsRawCoverage(cube),
-    ) === true;
+  const live = model?.some(({ cube }) => cube.name === COVERAGE && readsRawCoverage(cube)) === true;
   const readers = new Map<string, { coverage: string; cubes: string[] }>();
   for (const { name, meta: { sources = [], coverage = COVERAGE } = {} } of meta.cubes) {
     for (const source of sources) {
@@ -292,6 +285,24 @@ export async function freshnessOf(context: Context): Promise<SourceCoverage[]> {
       readers.set(source, { coverage: live ? COVERAGE : coverage, cubes });
     }
   }
+  return readers;
+}
+
+/**
+ * Every source the cubes the person's groups see read, by name. A cube the person can't see adds
+ * nothing, so its sources stay unnamed. Each coverage cube is read once.
+ */
+export async function freshnessOf(
+  context: Context,
+  published?: { readonly meta: Meta; readonly model: readonly Located[] },
+): Promise<SourceCoverage[]> {
+  const meta = published?.meta ?? (await visibleMeta(context));
+  // Lineage already read the published files. Drafts need their own overlaid model.
+  const model =
+    published !== undefined && context.modelEdits === undefined
+      ? published.model
+      : await coverageModel(context);
+  const readers = sourceReaders(meta, model);
   const times = await coverageTimes(
     context,
     [...readers.values()].map((reader) => reader.coverage),
