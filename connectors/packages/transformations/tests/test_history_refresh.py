@@ -10,6 +10,7 @@ from analytics_client_config.run_tags import (
     AFTER_LOADS,
     HISTORY_RECOVERY,
     HISTORY_REFRESH,
+    HISTORY_WRITTEN,
 )
 
 from analytics_transformations.dbt_runs import Unloaded
@@ -79,6 +80,25 @@ def test_the_next_default_build_recovers_a_failed_refresh_once(
     assert calls == [(None, False), ("true", False), (None, True)]
 
 
+@pytest.mark.parametrize("receipt", ["same", "inherited"])
+def test_only_the_build_that_wrote_every_relation_settles_a_test_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, receipt: str
+) -> None:
+    calls = _record(tmp_path, monkeypatch)
+    job = jobs.build_definitions(True).resolve_job_def(jobs.JOB_NAME)
+    with dg.instance_for_test() as instance:
+        _ = instance.add_run(
+            dg.DagsterRun(
+                job_name=jobs.JOB_NAME,
+                run_id="same",
+                tags={**REQUEST, HISTORY_WRITTEN: receipt},
+                status=dg.DagsterRunStatus.FAILURE,
+            )
+        )
+        assert job.execute_in_process(instance=instance, tags=ORDINARY).success
+    assert calls == ([(None, True)] if receipt == "same" else [("true", False)])
+
+
 def test_the_second_failure_needs_a_manual_recovery(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -101,10 +121,56 @@ def test_the_second_failure_needs_a_manual_recovery(
     assert calls == [("true", False), (None, True)]
 
 
-def test_a_run_tag_cannot_turn_on_full_refresh_by_itself(
+def test_host_flag_cannot_refresh_ordinary_or_pinned_builds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = _record(tmp_path, monkeypatch)
+    monkeypatch.setenv("DBT_FULL_REFRESH", "true")
+    job = jobs.build_definitions(True).resolve_job_def(jobs.JOB_NAME)
+    ref = {"ops": {"build_dbt_project": {"config": {"ref": "published"}}}}
+    assert job.execute_in_process(tags=ORDINARY).success
+    assert job.execute_in_process(run_config=ref).success
+    assert not job.execute_in_process(
+        run_config=ref, tags=REQUEST, raise_on_error=False
+    ).success
+    assert calls == [(None, True), (None, False)]
+
+
+def test_a_later_canceled_request_is_not_hidden_by_a_running_refresh(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = _record(tmp_path, monkeypatch)
+    job = jobs.build_definitions(True).resolve_job_def(jobs.JOB_NAME)
+    with dg.instance_for_test() as instance:
+
+        def during_refresh(
+            env: Mapping[str, str], ref: str | None = None, *, by_sensor: bool = False
+        ) -> jobs.Built:
+            assert env.get("DBT_FULL_REFRESH") == "true" and not by_sensor
+            queued = instance.add_run(
+                dg.DagsterRun(job_name=jobs.JOB_NAME, tags=REQUEST)
+            )
+            instance.report_run_canceled(queued)
+            return jobs.Built(ref, Unloaded())
+
+        with monkeypatch.context() as mp:
+            mp.setattr(jobs, "build", during_refresh)
+            assert job.execute_in_process(instance=instance, tags=REQUEST).success
+        assert job.execute_in_process(instance=instance, tags=ORDINARY).success
+        assert job.execute_in_process(instance=instance, tags=ORDINARY).success
+    assert calls == [("true", False), (None, True)]
+
+
+def test_turning_the_setting_off_while_queued_still_builds(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls = _record(tmp_path, monkeypatch, enabled=False)
     job = jobs.build_definitions(True).resolve_job_def(jobs.JOB_NAME)
-    assert not job.execute_in_process(tags=REQUEST, raise_on_error=False).success
-    assert calls == []
+    with dg.instance_for_test() as instance:
+        attempt = job.execute_in_process(
+            instance=instance, tags={**REQUEST, **ORDINARY}
+        )
+        assert attempt.success
+        run = instance.get_run_by_id(attempt.run_id)
+        assert run and not REQUEST.items() <= run.tags.items()
+    assert calls == [(None, True)]

@@ -2,9 +2,14 @@
 
 from pathlib import Path
 
+import dagster as dg
 import duckdb
 import pytest
-from analytics_client_config.run_tags import AFTER_LOADS, HISTORY_REFRESH
+from analytics_client_config.run_tags import (
+    AFTER_LOADS,
+    HISTORY_REFRESH,
+    HISTORY_WRITTEN,
+)
 
 from analytics_transformations.defs import dbt_build
 from tests.client_files import CHECK_CLIENT
@@ -65,3 +70,32 @@ def test_history_reaches_old_rows_without_erasing_protected_history(
         (2,),
         (3,),
     ]
+
+    # A data test can fail after every relation has been written. This is
+    # still a failed run, but it does not need another full refresh.
+    _ = commit_file(
+        repo,
+        "transform/tests/reject_sales.sql",
+        "select * from {{ ref('sales') }} where n = 1\n",
+    )
+    with dg.instance_for_test() as instance:
+        failed = job.execute_in_process(
+            instance=instance, tags=tags, raise_on_error=False
+        )
+        assert not failed.success
+        run = instance.get_run_by_id(failed.run_id)
+        assert run and run.tags.get(HISTORY_WRITTEN) == failed.run_id
+
+        # The same test blocks a downstream relation on the next refresh.
+        # A partial rewrite must still require recovery.
+        _ = commit_file(
+            repo,
+            "transform/models/staging/downstream.sql",
+            "select * from {{ ref('sales') }}\n",
+        )
+        partial = job.execute_in_process(
+            instance=instance, tags=tags, raise_on_error=False
+        )
+        assert not partial.success
+        run = instance.get_run_by_id(partial.run_id)
+        assert run and HISTORY_WRITTEN not in run.tags

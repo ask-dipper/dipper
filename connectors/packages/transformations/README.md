@@ -652,16 +652,20 @@ load on the same tick shares it.
 Before enabling it, check the cost and protect models whose history cannot be
 recreated with `full_refresh: false`. The job sets `DBT_FULL_REFRESH=true` only
 for that run. Each model's own dbt override wins. The normal selector and
-missing-source exclusions still apply. The changed dbt flags prevent reuse of
-the ordinary build state and vice versa.
+missing-source exclusions still apply. The refresh skips no work based on
+a previous build. A later build or draft check can reuse a completed refresh
+under the usual rules, unless the project reads the refresh flag itself.
 
-If a marked refresh fails or is canceled, the next build of the default
-project refreshes history again. After a failed recovery, ordinary automatic
+If a marked refresh fails or is canceled before writing all required relations,
+the next build of the default project refreshes history again. A data test
+failure still fails the run. It requires another refresh only if it prevented a
+relation from being built. After a failed recovery, ordinary automatic
 builds fail without running dbt. Correct the cause and start `dbt_build` without
 a ref. A successful new history refresh also clears the failure. Keep the
 Dagster run records until the refresh succeeds. A pinned build cannot repair
-the default project's history. Turning off the setting stops this recovery;
-turning it back on checks the last marked result again.
+the default project's history. Turning off the setting stops this recovery.
+A waiting request then runs an ordinary build. Turning the setting back on
+checks the last marked result again.
 
 On DuckLake, the `ducklake` profile has dbt retry a commit that lost the race
 for the next snapshot up to 100 times, starting at 100 ms and waiting 1.05

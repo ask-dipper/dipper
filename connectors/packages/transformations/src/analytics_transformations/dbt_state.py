@@ -47,6 +47,7 @@ from analytics_transformations.dbt_runs import (
     PARSED_MANIFEST,
     Unloaded,
     Where,
+    results,
 )
 from analytics_transformations.dbt_settings import comparable, settings
 from analytics_transformations.manifest_values import (
@@ -145,23 +146,23 @@ def keep(
     where: Where,
     skipped: Unloaded,
     finished: Finished,
-) -> None:
-    """Keep the build in ``where.target`` as ``where.namespace``'s last
-    successful one, unless a default selector chose what it built or a
-    relation is neither one it ``finished`` nor in
-    ``skipped``, as when a dbt setting left it out. Its manifest is the one
-    ``parse_build`` kept, without the SQL dbt compiled, which can hold what a
-    query returned."""
+) -> bool:
+    """Return whether every required relation was built, even without a cache.
+
+    Keep a complete build for reuse unless a default selector chose what
+    it built. Use the manifest from ``parse_build``, without the SQL dbt
+    compiled, which can hold what a query returned.
+    """
     folder = _folder(env, where.namespace)
     parsed = where.target / PARSED_MANIFEST
     manifest = read_json(parsed)
-    if folder is None or not narrowable(manifest):
-        return
     if _unbuilt(manifest, {*finished.done, *skipped.models}):
-        return
+        return False
+    if folder is None or not narrowable(manifest):
+        return True
     folder.mkdir(parents=True, exist_ok=True)
     built = {
-        "invocation": _invocation(read_json(parsed)),
+        "invocation": _invocation(manifest),
         "settings": settings(env, where),
         "skipped_models": list(skipped.models),
         "loads": dict(skipped.loads),
@@ -174,6 +175,27 @@ def keep(
     record = where.target / BUILD
     _ = record.write_text(json.dumps(built))
     _replace(record, folder / BUILD)
+    return True
+
+
+def keep_for_checks(
+    env: Mapping[str, str],
+    where: Where,
+    skipped: Unloaded,
+    reused: Iterable[str],
+) -> bool:
+    """Report and keep builds that wrote all relations but failed tests (ADR 0111).
+
+    A failed test can prevent downstream models from running. Those builds
+    must neither be reused by checks nor count as having refreshed history.
+    """
+    nodes = results(where.target)
+    failed = [node.node for node in nodes if node.status in ("error", "fail")]
+    if not failed or not all(node.startswith("test.") for node in failed):
+        return False
+    done = {node.node for node in nodes if node.status == "success"}
+    done.update(reused)
+    return keep(env, where, skipped, Finished(done, failed))
 
 
 def forget(env: Mapping[str, str], namespace: str) -> None:

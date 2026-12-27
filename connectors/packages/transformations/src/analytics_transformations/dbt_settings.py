@@ -34,10 +34,13 @@ RENDERED_FILES = (".sql", ".yml", ".yaml", ".py")
 # dbt keeps variables with this prefix out of everything but the profile.
 SECRET_PREFIX = "DBT_ENV_SECRET_"
 NAMESPACE = "DBT_NAMESPACE"
-# Where a run's files are: the profile is compared by its contents.
+# The profile is compared by its contents. A history refresh changes how
+# dbt writes incremental tables, not the state a later build reads. Compare
+# its flag separately if the project's SQL branches on it (see _names).
 PER_RUN = frozenset(
     {
         NAMESPACE,
+        "DBT_FULL_REFRESH",
         "DBT_PROJECT_DIR",
         "DBT_PROFILES_DIR",
         "DBT_TARGET_PATH",
@@ -155,7 +158,10 @@ def _names(path: Path) -> set[str] | None:
     """The variables ``path`` reads with ``env_var``; None when a call names
     one other than literally."""
     names: set[str] = set()
-    for match in ENV_VAR.finditer(path.read_text(errors="replace")):
+    source = path.read_text(errors="replace")
+    if re.search(r"\b(?:flags(?!\s*:)|should_full_refresh)\b", source):
+        names.add("DBT_FULL_REFRESH")
+    for match in ENV_VAR.finditer(source):
         if match.group(2) is None:
             return None
         names.add(match.group(2))
@@ -165,7 +171,7 @@ def _names(path: Path) -> set[str] | None:
 def _dbt_variables(env: Mapping[str, str]) -> str:
     """A digest of the run's ``DBT_`` variables, which can set any dbt flag,
     such as one that builds every model empty; secrets and the ones that name
-    where a run's files are, or its namespace, aside."""
+    where a run's files are, its namespace and a history refresh aside."""
     found = sorted(
         (name, value)
         for name, value in env.items()

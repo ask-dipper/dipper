@@ -52,6 +52,7 @@ from analytics_transformations.dbt_state import (
     Finished,
     forget,
     keep,
+    keep_for_checks,
     last_build,
     narrowable,
     same_macros,
@@ -138,6 +139,12 @@ class Backfills:
     running: frozenset[str]
     ended: tuple[EndedBackfill, ...]
     read: datetime
+
+    def at_read(self) -> "Backfills":
+        """Leave an end observed after the read to the next tick, including its runs."""
+        later = {b.backfill_id for b in self.ended if b.ended > self.read}
+        ends = tuple(b for b in self.ended if b.ended <= self.read)
+        return Backfills(self.running.union(later), ends, self.read)
 
 
 @dataclass(frozen=True)
@@ -245,18 +252,6 @@ def _after_loads(env: Mapping[str, str], read: Read, by_sensor: bool) -> AfterLo
     return unchanged_views(manifest, kept, read.skipped)
 
 
-def _keep_for_checks(env: Mapping[str, str], read: Read, plan: AfterLoads) -> None:
-    """Keep a build that wrote every relation and failed only data tests, so a
-    check of a draft that reads none of what they tested can pass (ADR 0111)."""
-    nodes = results(read.where.target)
-    failed = [node.node for node in nodes if node.status in ("error", "fail")]
-    if not failed or not all(node.startswith("test.") for node in failed):
-        return
-    done = {node.node for node in nodes if node.status == "success"}
-    done |= {*plan.views, *plan.tables}
-    keep(env, read.where, read.skipped, Finished(done, failed))
-
-
 def build(
     env: Mapping[str, str], ref: str | None = None, *, by_sensor: bool = False
 ) -> Built:
@@ -285,8 +280,11 @@ def build(
             forget(dbt_env, where.namespace)
             try:
                 dbt_build(dbt_env, where, skipped, plan.narrowing)
-            except RuntimeError:
-                _keep_for_checks(dbt_env, Read(where, skipped, manifest), plan)
+            except RuntimeError as error:
+                reused = (*plan.views, *plan.tables)
+                if keep_for_checks(dbt_env, where, skipped, reused):
+                    reason = failure_reason(str(error), results(where.target))
+                    raise history_refresh.FailedTests(reason) from None
                 raise
         except RuntimeError as error:
             reason = failure_reason(str(error), results(where.target))
@@ -295,7 +293,7 @@ def build(
         built = {node.node for node in nodes}
         succeeded = {node.node for node in nodes if node.status == "success"}
         done = {*succeeded, *plan.views, *plan.tables}
-        keep(dbt_env, where, skipped, Finished(done))
+        _ = keep(dbt_env, where, skipped, Finished(done))
     views = [view for view in plan.views if view not in built]
     tables = [table for table in plan.tables if table not in built]
     return Built(project.commit, skipped, len(views), len(tables))
@@ -303,11 +301,9 @@ def build(
 
 @dg.op(description="Run dbt build on the client's project.")
 def build_dbt_project(context: dg.OpExecutionContext, config: BuildConfig) -> None:
-    env = history_refresh.environment(context, config.ref)
-    by_sensor = (
-        AFTER_LOADS in context.run.tags and env.get("DBT_FULL_REFRESH") != "true"
-    )
-    built = build(env, config.ref, by_sensor=by_sensor)
+    with history_refresh.environment(context, config.ref) as env:
+        by_sensor = AFTER_LOADS in context.run.tags and "DBT_FULL_REFRESH" not in env
+        built = build(env, config.ref, by_sensor=by_sensor)
     commit, skipped = built.commit, built.skipped
     log_skipped(context.log, skipped)
     context.log.info(
@@ -403,6 +399,10 @@ def _tick(
         )
     )
     runs = list(map(_finished, records))
+    if full_refresh:
+        # Don't spend a history key on a load the cursor will see again.
+        backfills = backfills.at_read()
+        runs = [run for run in runs if run.updated <= backfills.read]
     key = _history_key(backfills, runs) if full_refresh else None
     waiting = instance.get_run_records(
         filters=dg.RunsFilter(

@@ -314,6 +314,37 @@ def test_ordinary_loads_do_not_refresh_unfinished_history() -> None:
         assert HISTORY_REFRESH.items() <= refresh.tags.items()
 
 
+def test_history_seen_after_the_read_shares_the_next_tick_with_new_loads(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A run that succeeds between the backfill and run queries is also
+    # visible to the next tick. Don't spend the history run key early.
+    with dg.instance_for_test() as instance:
+        cursor = _cursor()
+        _add_load(instance, "retry", "ended")
+        sensor = module.build_definitions(
+            True, full_refresh_after_history=True
+        ).resolve_sensor_def(module.SENSOR_NAME)
+        read = datetime.fromisoformat(cursor) + timedelta(seconds=1)
+
+        def earlier_read(*_: object) -> module.Backfills:
+            return module.Backfills(frozenset(), (), read)
+
+        with monkeypatch.context() as mp:
+            mp.setattr(module, "_backfills", earlier_read)
+            first = sensor.evaluate_tick(
+                dg.build_sensor_context(instance=instance, cursor=cursor)
+            )
+        assert not first.run_requests
+        _add_load(instance, "new", None, "other_load")
+        next_tick = sensor.evaluate_tick(
+            dg.build_sensor_context(instance=instance, cursor=first.cursor)
+        )
+        [request] = next_tick.run_requests or []
+        assert HISTORY_REFRESH.items() <= request.tags.items()
+        assert "other_load" in request.tags["analytics/after-loads"]
+
+
 def test_a_tick_builds_a_regular_load() -> None:
     with dg.instance_for_test() as instance:
         _add_load(instance, "plain", None)

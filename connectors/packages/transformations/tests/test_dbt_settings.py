@@ -73,6 +73,22 @@ def test_settings_cannot_compare_a_client_model_that_reads_the_namespace(
     assert settings(env, where)["env_var"] == UNCOMPARABLE
 
 
+def test_refresh_does_not_invalidate_the_next_build_unless_sql_reads_the_flag(
+    tmp_path: Path,
+) -> None:
+    env, where = _project(tmp_path)
+    refresh = {**env, "DBT_FULL_REFRESH": "true"}
+    assert settings(refresh, where) == settings(env, where)
+
+    path = where.project / "models/cutoff.sql"
+    _write(path, "select '{{ env_var('DBT_FULL_REFRESH', 'false') }}' as cutoff")
+    assert settings(refresh, where) != settings(env, where)
+
+    for flag in ("flags.FULL_REFRESH", "should_full_refresh()"):
+        _write(path, "select {{ " + flag + " }} as cutoff")
+        assert settings(refresh, where) != settings(env, where)
+
+
 def test_settings_change_with_the_profile(tmp_path: Path) -> None:
     env, where = _project(tmp_path)
     profiles = tmp_path / "profiles"

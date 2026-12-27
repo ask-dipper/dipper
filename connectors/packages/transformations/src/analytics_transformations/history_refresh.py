@@ -5,7 +5,8 @@ the same tick. A queued ordinary build may ignore all the historic rows.
 """
 
 import os
-from collections.abc import Iterable, Mapping
+from collections.abc import Generator, Iterable, Mapping
+from contextlib import contextmanager
 from datetime import datetime
 
 import dagster as dg
@@ -14,6 +15,7 @@ from analytics_client_config.run_tags import (
     AFTER_LOADS,
     HISTORY_RECOVERY,
     HISTORY_REFRESH,
+    HISTORY_WRITTEN,
 )
 
 TERMINAL = [
@@ -36,35 +38,58 @@ def request_key(
     return max(events)[1] if events else None
 
 
+class FailedTests(dg.Failure):
+    """Every selected relation was written. The test failure still fails the run."""
+
+
+def _written(record: dg.RunRecord) -> bool:
+    run = record.dagster_run
+    # Re-execution can inherit tags. A receipt names only its own run.
+    return (
+        run.status == dg.DagsterRunStatus.SUCCESS
+        or run.tags.get(HISTORY_WRITTEN) == run.run_id
+    )
+
+
 def _failed_refresh(context: dg.OpExecutionContext) -> dg.DagsterRun | None:
-    # The dbt project has one writer. A build created earlier can finish
-    # later, so creation order and mutable tag timestamps cannot settle this.
+    # The project has one writer, but a later request can be canceled in
+    # the queue while that writer is already reading. End order alone
+    # would let an earlier build hide that cancellation.
     records = context.instance.get_run_records(
         filters=dg.RunsFilter(
             job_name=context.run.job_name, tags=HISTORY_REFRESH, statuses=TERMINAL
         ),
         order_by="end_time",
-        limit=1,
+        limit=2,
     )
-    if not records or records[0].dagster_run.status == dg.DagsterRunStatus.SUCCESS:
+    if not records:
         return None
-    return records[0].dagster_run
+    latest = records[0]
+    if not _written(latest):
+        return latest.dagster_run
+    if len(records) == 2 and not _written(records[1]):
+        previous = records[1]
+        # Some stores round creation timestamps to seconds. Require
+        # evidence the refresh started after the cancellation instead.
+        failed_at = previous.end_time or previous.create_timestamp.timestamp()
+        if latest.start_time is None or failed_at > latest.start_time:
+            return previous.dagster_run
+    return None
 
 
 def required(context: dg.OpExecutionContext, ref: str | None) -> bool:
-    """Use the current setting and the last finished refresh of the default project.
-
-    This never starts another run. The next build can make one recovery
-    attempt. After that a person must fix the problem and start a build.
-    """
+    """Recover once on the next default build, never by launching another run."""
     tags = context.run.tags
     requested = HISTORY_REFRESH.items() <= tags.items()
     if ref is not None or not load(os.environ).dbt.full_refresh_after_history:
         if requested:
-            raise dg.Failure(
-                "Refreshing history requires the default project with "
-                "dbt.full_refresh_after_history enabled."
+            # A queued request still covers ordinary loads. If the developer
+            # turned refresh off, build them without claiming a refresh.
+            context.instance.add_run_tags(
+                context.run_id, dict.fromkeys(HISTORY_REFRESH, "false")
             )
+            if ref is not None:
+                raise dg.Failure("Refreshing history requires the default project.")
         return False
     if requested:
         return True
@@ -82,8 +107,17 @@ def required(context: dg.OpExecutionContext, ref: str | None) -> bool:
     return True
 
 
-def environment(context: dg.OpExecutionContext, ref: str | None) -> Mapping[str, str]:
+@contextmanager
+def environment(
+    context: dg.OpExecutionContext, ref: str | None
+) -> Generator[Mapping[str, str]]:
+    """Give only an opted-in default build the flag and record test-only failures."""
     if not required(context, ref):
-        return os.environ
+        yield {k: v for k, v in os.environ.items() if k != "DBT_FULL_REFRESH"}
+        return
     context.log.info("Refreshing incremental models after a history load.")
-    return {**os.environ, "DBT_FULL_REFRESH": "true"}
+    try:
+        yield {**os.environ, "DBT_FULL_REFRESH": "true"}
+    except FailedTests:
+        context.instance.add_run_tags(context.run_id, {HISTORY_WRITTEN: context.run_id})
+        raise
