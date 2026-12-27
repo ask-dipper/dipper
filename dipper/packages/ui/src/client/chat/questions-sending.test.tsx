@@ -100,7 +100,9 @@ const checking: OpenQuestions = {
   })),
 };
 function expectDecision(blocked: boolean) {
-  const buttons = screen.getAllByRole("button");
+  const buttons = screen
+    .getAllByRole("button")
+    .filter((button) => button.textContent !== "Try again");
   expect(buttons.slice(0, 3).map((b) => b.textContent)).toEqual(["Allow", "Don't allow", "Other"]);
   expect(buttons[0]?.hasAttribute("disabled")).toBe(blocked);
   expect(buttons[1]?.hasAttribute("disabled")).toBe(false);
@@ -165,4 +167,45 @@ it("retries a failed check once and offers Allow only after it succeeds", async 
     await recovery.promise;
   });
   expectDecision(false);
+});
+
+it("focuses Don't allow and keeps focus there when Allow becomes available", async () => {
+  const result = Promise.withResolvers<OpenQuestions>();
+  render(
+    <QuestionCard
+      open={checking}
+      conversation="chat"
+      read={async () => result.promise}
+      onAnswer={async () => Promise.resolve()}
+    />,
+  );
+  const decline = screen.getByRole("button", { name: "Don't allow" });
+  expect(document.activeElement).toBe(decline);
+  await act(async () => {
+    result.resolve(ready);
+    await result.promise;
+  });
+  expectDecision(false);
+  expect(document.activeElement).toBe(decline);
+});
+
+it("keeps Don't allow in place when the preview can no longer be approved", async () => {
+  const refused = {
+    ...ready,
+    questions: ready.questions.map((q) => ({
+      ...q,
+      effect: "Changed evidence",
+      options: q.options.slice(1),
+    })),
+  };
+  render(
+    <QuestionCard
+      open={checking}
+      conversation="chat"
+      read={async () => Promise.resolve(refused)}
+      onAnswer={async () => Promise.resolve()}
+    />,
+  );
+  expect(await screen.findByText("Changed evidence")).toBeDefined();
+  expectDecision(true);
 });

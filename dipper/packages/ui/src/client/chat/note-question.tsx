@@ -37,7 +37,9 @@ export function QuestionCard({
   }, [checking, conversation, id, read]);
   const preview = useLoad(request, { followWrites: false });
   if (preview.state === "loaded") {
-    return preview.value ? <QuestionsForm open={preview.value} onAnswer={onAnswer} /> : null;
+    return preview.value ? (
+      <QuestionsForm note={checking} open={preview.value} onAnswer={onAnswer} />
+    ) : null;
   }
   if (preview.state === "failed") {
     const questions = open.questions.map((q) => ({
@@ -47,11 +49,12 @@ export function QuestionCard({
     }));
     return (
       <QuestionsForm
+        note={checking}
         open={{ ...open, questions }}
         onAnswer={onAnswer}
         onRetryNote={preview.retry}
       />
     );
   }
-  return <QuestionsForm open={open} onAnswer={onAnswer} />;
+  return <QuestionsForm note={checking} open={open} onAnswer={onAnswer} />;
 }
