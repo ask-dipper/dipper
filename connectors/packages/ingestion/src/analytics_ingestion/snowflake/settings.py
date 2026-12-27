@@ -25,7 +25,7 @@ SETTINGS = SettingsFile(
             "private_key",
             "Private key",
             "The user's private key in PEM, from -----BEGIN to -----END.",
-            pattern=r"(?s)\s*-----BEGIN [A-Z ]*PRIVATE KEY-----.+"
+            pattern=r"\s*-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]+"
             r"-----END [A-Z ]*PRIVATE KEY-----\s*",
             rule="a PEM private key",
         ),
