@@ -4,7 +4,7 @@
 import Type, { type Static } from "typebox";
 import { SubjectId, type SubjectRef } from "../repo/subject.ts";
 import { strict } from "../strict.ts";
-import { Effective, Evidence, type ExactVersion } from "./schema.ts";
+import { Effective, Evidence, ExactVersion } from "./schema.ts";
 
 /** Who did it: the stable ID decides access, the email is the one they had then. */
 const By = { person: SubjectId, email: Type.String(), at: Type.String() };
@@ -35,6 +35,19 @@ export const NoteAction = Type.Object(
 );
 export type NoteAction = Static<typeof NoteAction>;
 
+/** That another note replaced this one, for good. Neither note's own record says it. */
+export const Supersession = Type.Object(
+  {
+    /** The version that was replaced, which was the published one. */
+    revision: SubjectId,
+    by: ExactVersion,
+    ...By,
+    operation: Type.String(),
+  },
+  strict,
+);
+export type Supersession = Static<typeof Supersession>;
+
 /** A note's subjects never change, so removing one can't widen who reads it. */
 export interface NoteRecord {
   readonly corrects?: ExactVersion;
@@ -44,6 +57,7 @@ export interface NoteRecord {
   readonly version: number;
   readonly revisions: readonly NoteRevision[];
   readonly actions: readonly NoteAction[];
+  readonly superseded?: Supersession;
 }
 
 /** One save: a new note where `version` is 0, or an addition to the note at that version. */
@@ -53,6 +67,12 @@ export interface NoteSave {
   readonly originalLive?: string;
   readonly revision?: Omit<NoteRevision, "at">;
   readonly action?: Omit<NoteAction, "at" | "operation"> & { readonly operation: string };
+}
+
+/** One note replaced by another, each at the version it was read at. */
+export interface SupersessionSave extends Pick<Supersession, "person" | "email" | "operation"> {
+  readonly original: ExactVersion & { readonly version: number };
+  readonly replacement: ExactVersion & { readonly version: number };
 }
 
 /** Notes that meet every condition given. */
@@ -73,4 +93,9 @@ export interface NoteStore {
    * saves whatever each host's clock says.
    */
   readonly save: (workspace: string, save: NoteSave) => Promise<boolean>;
+  /**
+   * Counts as a save of both notes, so it is false when either changed since it was read. That alone
+   * keeps two people from replacing one note twice, or two notes from replacing each other.
+   */
+  readonly supersede: (workspace: string, save: SupersessionSave) => Promise<boolean>;
 }

@@ -12,6 +12,8 @@ import {
   type NoteRecord,
   type NoteSave,
   type NoteStore,
+  Supersession,
+  type SupersessionSave,
 } from "./store.ts";
 
 const OF_NOTE = "FOREIGN KEY (workspace, note) REFERENCES note (workspace, id)";
@@ -60,6 +62,21 @@ export const NOTE_OPERATIONS: string[] = [
   "CREATE UNIQUE INDEX IF NOT EXISTS note_action_operation ON note_action (workspace, operation)",
 ];
 
+/** That one note replaced another. A note is replaced once, and note_keeps refuses any change. */
+export const NOTE_SUPERSESSIONS: string[] = [
+  `CREATE TABLE IF NOT EXISTS note_supersession (
+    workspace uuid NOT NULL, note uuid NOT NULL, revision uuid NOT NULL,
+    by_note uuid NOT NULL CHECK (by_note <> note), by_revision uuid NOT NULL,
+    person uuid NOT NULL, email text NOT NULL, at timestamptz NOT NULL, operation text NOT NULL,
+    PRIMARY KEY (workspace, note), UNIQUE (workspace, operation),
+    FOREIGN KEY (workspace, note, revision) REFERENCES note_revision (workspace, note, id),
+    FOREIGN KEY (workspace, by_note, by_revision) REFERENCES note_revision (workspace, note, id)
+  )`,
+  "CREATE INDEX IF NOT EXISTS note_supersession_by ON note_supersession (workspace, by_note)",
+  `CREATE OR REPLACE TRIGGER note_supersession_keeps BEFORE UPDATE OR DELETE ON note_supersession
+    FOR EACH ROW EXECUTE FUNCTION note_keeps()`,
+];
+
 // One statement, so a note is never read half-way through a save.
 const FIND = `SELECT n.id, n.version, n.corrects_id, n.corrects_revision,
     (SELECT jsonb_agg(jsonb_build_object('kind', s.kind, 'id', s.id) ORDER BY s.place)
@@ -72,7 +89,11 @@ const FIND = `SELECT n.id, n.version, n.corrects_id, n.corrects_revision,
         'email', a.email, 'at', ${instant("a.at")}, 'revision', a.revision,
         'operation', a.operation)
         ORDER BY a.seq), '[]'::jsonb)
-      FROM note_action a WHERE a.workspace = n.workspace AND a.note = n.id) AS actions
+      FROM note_action a WHERE a.workspace = n.workspace AND a.note = n.id) AS actions,
+    (SELECT jsonb_build_object('revision', x.revision, 'person', x.person, 'email', x.email,
+        'by', jsonb_build_object('id', x.by_note, 'revision', x.by_revision),
+        'at', ${instant("x.at")}, 'operation', x.operation)
+      FROM note_supersession x WHERE x.workspace = n.workspace AND x.note = n.id) AS superseded
   FROM note n
   WHERE n.workspace = $1
     AND ($4::uuid[] IS NULL OR (n.corrects_id = ANY($4) AND EXISTS
@@ -91,6 +112,7 @@ const Row = Type.Object({
   subjects: Type.Array(SubjectRef),
   revisions: Type.Array(Type.Object({ ...NoteRevision.properties, evidence: Type.Unknown() })),
   actions: Type.Array(NoteAction),
+  superseded: Type.Union([Supersession, Type.Null()]),
 });
 
 async function find(
@@ -101,10 +123,11 @@ async function find(
   const about = subjects === undefined ? null : JSON.stringify(subjects);
   const { rows } = await sql.query(FIND, [workspace, ids ?? null, about, correcting ?? null]);
   // Check links separately. A damaged or unrecognized link can't close the note or its siblings.
-  return rowsOf(Row, rows).map(({ corrects_id, corrects_revision, ...row }) => ({
+  return rowsOf(Row, rows).map(({ corrects_id, corrects_revision, superseded, ...row }) => ({
     ...(corrects_id !== null &&
       corrects_revision !== null && { corrects: { id: corrects_id, revision: corrects_revision } }),
     ...row,
+    ...(superseded && { superseded }),
     revisions: row.revisions.map(({ evidence, ...revision }) => {
       const links = Value.Check(Type.Array(Type.Unknown()), evidence)
         ? evidence
@@ -128,17 +151,19 @@ const REVISION = `INSERT INTO note_revision (workspace, note, id, person, email,
 const ACTION = `INSERT INTO note_action
   (workspace, note, what, person, email, at, revision, operation)
   VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`;
-// The row is held. Even if the clock goes back, each save needs its own millisecond for knownAt.
+// Each row is held. Even if the clock goes back, each save needs its own millisecond for knownAt.
 const NOW = `SELECT ${instant(`GREATEST(date_trunc('milliseconds', clock_timestamp()),
     GREATEST(
-      (SELECT max(at) FROM note_revision WHERE workspace = $1 AND note = $2),
-      (SELECT max(at) FROM note_action WHERE workspace = $1 AND note IN
-        ($2, (SELECT corrects_id FROM note WHERE workspace = $1 AND id = $2)))
+      (SELECT max(at) FROM note_revision WHERE workspace = $1 AND note = ANY ($2::uuid[])),
+      (SELECT max(at) FROM note_action WHERE workspace = $1 AND (note = ANY ($2::uuid[]) OR note IN
+        (SELECT corrects_id FROM note WHERE workspace = $1 AND id = ANY ($2::uuid[])))),
+      (SELECT max(at) FROM note_supersession
+        WHERE workspace = $1 AND (note = ANY ($2::uuid[]) OR by_note = ANY ($2::uuid[])))
     ) + interval '1 millisecond')`)} AS at`;
 const Now = Type.Object({ at: Type.String() });
 
-async function timeOf(tx: Queries, workspace: string, note: string): Promise<string> {
-  const [now] = rowsOf(Now, (await tx.query(NOW, [workspace, note])).rows);
+async function timeOf(tx: Queries, workspace: string, ...notes: string[]): Promise<string> {
+  const [now] = rowsOf(Now, (await tx.query(NOW, [workspace, notes])).rows);
   if (now === undefined) {
     throw new Error("Postgres gave no time for a note.");
   }
@@ -212,9 +237,41 @@ async function add(tx: Queries, workspace: string, save: NoteSave): Promise<bool
   return true;
 }
 
+const SUPERSEDE = `INSERT INTO note_supersession
+  (workspace, note, revision, by_note, by_revision, person, email, at, operation)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`;
+
+/** False when either note changed, with nothing kept of the attempt. */
+async function supersede(sql: Sql, workspace: string, save: SupersessionSave): Promise<boolean> {
+  const { original, replacement, person, email, operation } = save;
+  const changed = new Error("A note changed.");
+  try {
+    await sql.transaction(async (tx) => {
+      // In one order, so two people replacing each other's notes wait and don't lock each other out.
+      for (const { id, version } of [original, replacement].toSorted((a, b) =>
+        a.id < b.id ? -1 : 1,
+      )) {
+        if ((await tx.query(BUMP, [workspace, id, version])).rows.length === 0) {
+          throw changed;
+        }
+      }
+      const at = await timeOf(tx, workspace, original.id, replacement.id);
+      const by = [replacement.id, replacement.revision, person, email];
+      await tx.query(SUPERSEDE, [workspace, original.id, original.revision, ...by, at, operation]);
+    });
+    return true;
+  } catch (error) {
+    if (error === changed) {
+      return false;
+    }
+    throw error;
+  }
+}
+
 export function sqlNotes(sql: Sql): NoteStore {
   return {
     find: async (workspace, filter) => find(sql, workspace, filter),
     save: async (workspace, save) => sql.transaction(async (tx) => add(tx, workspace, save)),
+    supersede: async (workspace, save) => supersede(sql, workspace, save),
   };
 }

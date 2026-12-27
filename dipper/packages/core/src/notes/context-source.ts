@@ -23,6 +23,11 @@ export const Source = Type.Object(
         { ...strict, description: "The exact note version this note corrects." },
       ),
     ),
+    replaced: Type.Optional(
+      Type.Literal(true, {
+        description: "Another note took this one's place. note.get names it.",
+      }),
+    ),
     corrected: Type.Optional(
       Type.Literal(true, {
         description: "Someone corrected this note version. note.get names the corrections.",

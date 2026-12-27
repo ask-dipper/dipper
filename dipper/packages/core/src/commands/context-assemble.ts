@@ -45,6 +45,7 @@ import {
   viewsOf,
 } from "./note-access.ts";
 import { checkedInTime } from "./note-corrections.ts";
+import { replacementsFor } from "./note-supersession.ts";
 import { SubjectName, subjectResolver, type SubjectResolver } from "./subjects.ts";
 
 /** How long one source has to answer before the rest go on without it. */
@@ -422,7 +423,15 @@ function withCorrections(
 
 /** What a note is without its words, which appear only in their own block. */
 function noteSource(note: NoteView): Source {
-  const { id, revision, author, publishedAt: date, corrects, correctedBy = [] } = note;
+  const {
+    id,
+    revision,
+    author,
+    publishedAt: date,
+    corrects,
+    correctedBy = [],
+    supersededBy,
+  } = note;
   return {
     kind: "note",
     id,
@@ -430,12 +439,17 @@ function noteSource(note: NoteView): Source {
     author,
     ...(date !== undefined && { date }),
     ...(corrects && { corrects: { id: corrects.id, revision: corrects.revision } }),
+    ...(supersededBy && { replaced: true }),
     ...(correctedBy.length > 0 && { corrected: true }),
   };
 }
 
 /** Notes left out, from what was read already. `open` holds every correction the person may open. */
-function cutSources(cut: readonly Selection[], open: readonly Selection[]): Source[] {
+function cutSources(
+  cut: readonly Selection[],
+  open: readonly Selection[],
+  replaced: ReadonlyMap<string, unknown>,
+): Source[] {
   const corrected = new Set(open.flatMap(({ note }) => note.corrects ?? []).map(keyOf));
   return cut.map((version) => ({
     kind: "note",
@@ -443,6 +457,7 @@ function cutSources(cut: readonly Selection[], open: readonly Selection[]): Sour
     revision: version.revision.id,
     author: version.revision.email,
     date: publishedAt(version),
+    ...(replaced.has(version.note.id) && { replaced: true }),
     ...(corrected.has(versionKey(version)) && { corrected: true }),
   }));
 }
@@ -490,7 +505,14 @@ async function notesPart(asked: Asked, involved: Involved): Promise<Part> {
   );
   // Access is checked as it is today, but today's names and changes aren't what was known then.
   const past = knownAt !== undefined;
-  const views = await viewsOf(desk, taken.flat(), !past, knownAt, loaded);
+  const [views, replaced] = await Promise.all([
+    viewsOf(desk, taken.flat(), !past, knownAt, loaded),
+    replacementsFor(
+      desk,
+      cut.map(({ note }) => note),
+      loaded,
+    ),
+  ]);
   const most = asked.size.evidence;
   const items = views.map((view) => ({
     text: noteText(view, past, most),
@@ -501,7 +523,7 @@ async function notesPart(asked: Asked, involved: Involved): Promise<Part> {
       const from = taken.slice(0, index).flat().length;
       return items.slice(from, from + group.length);
     }),
-    cut: desk.mask(cutSources(cut, open)),
+    cut: desk.mask(cutSources(cut, open, replaced)),
     shortened: views.some(({ evidence = [] }) => evidence.length > most),
   };
 }
@@ -522,10 +544,11 @@ async function fileParts(asked: Asked, terms: readonly string[], brief: boolean)
   ]);
 }
 
-const leftOutLine = ({ kind, id, author, date, corrected }: Source): string =>
+const leftOutLine = ({ kind, id, author, date, replaced, corrected }: Source): string =>
   [
     `- ${kind} ${id}${author === undefined ? "" : ` by ${author}`}`,
     ...(date === undefined ? [] : [date]),
+    ...(replaced === true ? ["was replaced by a note that note.get names"] : []),
     ...(corrected === true ? ["has corrections, which note.get names"] : []),
   ].join(", ");
 
@@ -632,7 +655,7 @@ export const contextAssemble = defineCommand({
     subjects: [{ kind: "app", name: "weekly-sales" }],
   },
   guidance:
-    "Use it when an answer depends on what people here know: why something changed, what happened, what was decided, or whether a number has a caveat. Skip it for lookups, plain numbers and edits. Pass the person's question as task, and the app or metric they are looking at as subjects. Call it once for a question. Say who wrote the note you rely on, when the reply shows it. Read unavailable before saying nothing is known. note.get reads a note that was left out, and event.list a longer period.",
+    "Use it when an answer depends on what people here know: why something changed, what happened, what was decided, or whether a number has a caveat. Skip it for lookups, plain numbers and edits. Pass the person's question as task, and the app or metric they are looking at as subjects. Call it once for a question. Say who wrote the note you rely on, when the reply shows it. Read unavailable before saying nothing is known. If a note was replaced, rely on the note that replaced it. note.get reads that one, or a note that was left out, and event.list a longer period.",
   input: Type.Object(
     {
       task: Type.Optional(

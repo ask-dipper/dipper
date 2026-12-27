@@ -4,13 +4,16 @@ import type { NoteAction, NoteRecord, NoteRevision } from "./store.ts";
 
 /** The note as it was recorded by the time, or as it is now without one. */
 export function knownBy(note: NoteRecord, at: string | undefined): NoteRecord {
-  return at === undefined
-    ? note
-    : {
-        ...note,
-        revisions: note.revisions.filter((revision) => revision.at <= at),
-        actions: note.actions.filter((action) => action.at <= at),
-      };
+  if (at === undefined) {
+    return note;
+  }
+  const { superseded, ...rest } = note;
+  return {
+    ...rest,
+    revisions: note.revisions.filter((revision) => revision.at <= at),
+    actions: note.actions.filter((action) => action.at <= at),
+    ...(superseded && superseded.at <= at && { superseded }),
+  };
 }
 
 export const publicationOf = (note: NoteRecord, revision: string): NoteAction | undefined =>

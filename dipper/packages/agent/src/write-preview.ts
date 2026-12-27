@@ -16,7 +16,7 @@ import { CalendarPreview, LoadList, WorkbookOps } from "@dipper/core/browser";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { workbookSummary } from "./hooks/workbook-wording.ts";
-import { noteShown } from "./hooks/note-preview.ts";
+import { noteShown, replacementShown } from "./hooks/note-preview.ts";
 import { mcpPreview } from "./mcp-servers.ts";
 import { compactEdit } from "./hooks/workbook-impact.ts";
 import { writeTarget } from "./conversations/write-input.ts";
@@ -118,6 +118,7 @@ const REBUILT = new Map<
 >([
   ["load.schedule.apply", schedulesShown],
   ["note.publish", noteShown],
+  ["note.supersede", replacementShown],
 ]);
 
 /**

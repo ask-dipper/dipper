@@ -25,7 +25,9 @@ const TIMES = "note_times";
 const MATCHES = "note_matches";
 const EVIDENCE = "note_evidence";
 const CORRECTIONS = "note_corrections";
+const REPLACES = "note_replaces";
 const databases = testDatabases(
+  REPLACES,
   CORRECTIONS,
   EVIDENCE,
   CASES,
@@ -115,6 +117,45 @@ it("lets one of two saves through, all of it or none, and never rewrites a revis
     expect((await rejectionOf(one.query(change))).message).toContain("never changed");
   }
   expect(await left.find(workspace, { ids: [note.id] })).toEqual(found ? [found] : []);
+});
+
+it("replaces a note once, whole or not at all, and never changes that record", async () => {
+  await updateSchema(databases.connect(REPLACES));
+  const [one, two] = [databases.connect(REPLACES), databases.connect(REPLACES)];
+  const store = sqlNotes(one);
+  const workspace = newSubjectId();
+  const by = { person: newSubjectId(), email: "sam@acme.com" };
+  const written = async () => {
+    const note = { id: newSubjectId(), subjects: [{ kind: "workspace" as const, id: workspace }] };
+    const revision = { id: newSubjectId(), ...by, base: null, body: { text: "Words." } };
+    expect(await store.save(workspace, { note: { ...note, version: 0 }, revision })).toBe(true);
+    return { id: note.id, revision: revision.id, version: 1 };
+  };
+  const [a, b] = [await written(), await written()];
+  const crossed = await Promise.all([
+    store.supersede(workspace, { original: a, replacement: b, ...by, operation: "ab" }),
+    sqlNotes(two).supersede(workspace, { original: b, replacement: a, ...by, operation: "ba" }),
+  ]);
+  expect(crossed.filter((saved) => saved)).toHaveLength(1);
+  const kept = await store.find(workspace, {});
+  expect(kept.map(({ version }) => version)).toEqual([2, 2]);
+  expect(kept.filter(({ superseded }) => superseded !== undefined)).toHaveLength(1);
+  // The first note's counter goes back when the second changed.
+  const [fresh, stale] = [await written(), { ...a, version: 1 }];
+  for (const [original, replacement] of [
+    [fresh, stale],
+    [stale, fresh],
+  ] as const) {
+    const save = { original, replacement, ...by, operation: newSubjectId() };
+    expect(await store.supersede(workspace, save)).toBe(false);
+  }
+  expect(await store.find(workspace, { ids: [fresh.id] })).toMatchObject([{ version: 1 }]);
+  for (const change of [
+    "UPDATE note_supersession SET email = 'li@acme.com'",
+    "DELETE FROM note_supersession",
+  ]) {
+    expect((await rejectionOf(one.query(change))).message).toContain("never changed");
+  }
 });
 
 const AUTHOR = { email: "sam@acme.com" };

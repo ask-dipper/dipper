@@ -41,6 +41,7 @@ function notesInMemory(): NoteStore {
       });
       return Promise.resolve(true);
     },
+    supersede: async () => Promise.reject(new Error("No test here replaces a note.")),
   };
 }
 
@@ -127,6 +128,47 @@ it("shows the exact words of a note before publishing, and nothing of one it can
   const replaced = await writePreview(author, "note.publish", first);
   expect(replaced.refusal).toContain("Revise the current version");
   expect(replaced.summary).toBeUndefined();
+});
+
+it("shows both notes before one is marked as replaced, and asks nothing when one is hidden", async () => {
+  const { as, author, run } = await setup();
+  const note = async (text: string) => {
+    const draft = await run("note.create", { text });
+    await run("note.publish", draft);
+    return draft;
+  };
+  const [original, replacement] = [
+    await note("Old words."),
+    await note("Call jo@outside.example."),
+  ];
+  const input = { original, replacement };
+  const shown = await writePreview(author, "note.supersede", input);
+  expect(shown.summary).toContain("Old words.");
+  expect(shown.summary).toContain("Call [email].");
+  const card = writeQuestion("note.supersede", input, shown);
+  expect(card.question).toBe("Mark this note as replaced?");
+  // The words are read again for whoever opens the card, and never kept with the question.
+  expect(JSON.stringify(card)).not.toContain("Old words.");
+  const { noteEvidence = "" } = shown;
+  const call = { command: "note.supersede", input: JSON.stringify(input), noteEvidence };
+  const read = noteQuestionFor(hostedBackend(as, {}), "sam@acme.com");
+  expect((await read(call)).notePreview).toBe(shown.summary);
+  const { noteEvidence: _checked, ...unchecked } = call;
+  expect(await read(unchecked)).toMatchObject({
+    question: "This note can’t be marked as replaced.",
+    options: [{ label: "Don't allow" }],
+  });
+  const draft = await run("note.create", { text: "Private." });
+  const hidden = await writePreview(await as("maya@acme.com"), "note.supersede", {
+    original,
+    replacement: draft,
+  });
+  expect(hidden.summary).toBeUndefined();
+  const calls = [input, { original: replacement, replacement: original }].map((each) => ({
+    command: "note.supersede",
+    input: each,
+  }));
+  expect(batchProblem(author, calls)).toContain("on its own");
 });
 
 it("previews the cited revision, not a copy of the evidence", async () => {

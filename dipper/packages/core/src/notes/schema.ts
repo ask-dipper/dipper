@@ -107,6 +107,16 @@ export const NoteView = Type.Object(
         description: "The latest published corrections of this exact version, newest first.",
       }),
     ),
+    supersededBy: Type.Optional(
+      Type.Object(
+        { ...ExactVersion.properties, markedBy: Type.String(), markedAt: Type.String() },
+        {
+          ...strict,
+          description:
+            "Another note took this one's place. Read that note with note.get for what holds now.",
+        },
+      ),
+    ),
     state: Type.Enum(["draft", "published", "replaced"], {
       description:
         "This version's state: a draft only its author reads, published, or replaced by a later version.",

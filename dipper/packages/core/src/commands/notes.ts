@@ -31,6 +31,7 @@ import {
 } from "./note-access.ts";
 import { checkedEvidence, publicationEvidence } from "./note-evidence.ts";
 import { originalFor } from "./note-corrections.ts";
+import { notReplaced, outdated } from "./note-supersession.ts";
 import { SubjectName } from "./subjects.ts";
 
 const Text = Type.String({
@@ -168,13 +169,15 @@ function own({ me }: Desk, revision: NoteRevision): void {
 }
 
 /** Refuses to build on, or publish over, anything but what is published now. */
-function current(note: NoteRecord, base: string | null): void {
+async function current(desk: Desk, note: NoteRecord, base: string | null): Promise<void> {
   if (base !== (liveRevision(note) ?? null)) {
-    throw new CommandError(
-      "conflict",
-      "The published note changed since this was written. Revise the published version.",
-    );
+    throw outdated();
   }
+  await notReplaced(
+    desk,
+    note,
+    "Another note replaced this one, so it takes no new version. Revise that note, or write a new one.",
+  );
 }
 
 export const noteRevise = defineCommand({
@@ -208,7 +211,7 @@ export const noteRevise = defineCommand({
       await correction(desk, note.corrects, context.surface, text);
     }
     const base = stateOf(note, from) === "draft" ? from.base : from.id;
-    current(note, base);
+    await current(desk, note, base);
     // A draft may have removed details that are still in the published note it replaces.
     const published =
       base === from.id ? undefined : note.revisions.find((each) => each.id === base)?.body.text;
@@ -246,7 +249,7 @@ export const notePublish = defineCommand({
     const version = versionOf(desk, note, revision);
     own(desk, version);
     if (liveRevision(note) !== revision) {
-      current(note, stateOf(note, version) === "draft" ? version.base : revision);
+      await current(desk, note, stateOf(note, version) === "draft" ? version.base : revision);
       // Keep the pinned revision even if a cited analysis has since changed.
       const original = note.corrects && (await originalFor(desk, note.corrects));
       const digest = await publicationEvidence(desk, version, original?.preview);

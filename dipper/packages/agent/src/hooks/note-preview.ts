@@ -10,6 +10,7 @@ const Attribution = {
   author: Type.String(),
   publishedAt: Type.String(),
 };
+const Named = Type.Object({ ...Attribution, text: Type.String() });
 const Shown = Type.Object({
   corrects: Type.Optional(
     Type.Object({
@@ -136,5 +137,30 @@ export async function noteShown(as: Context, input: unknown): Promise<Preview> {
       "",
       note.text,
     ].join("\n"),
+  };
+}
+
+/** Both notes in full, since the person says that one takes the other's place. */
+export async function replacementShown(as: Context, input: unknown): Promise<Preview> {
+  const fields = fieldsOf(input);
+  const read = async (side: string) => {
+    const exact = fieldsOf(fields.get(side));
+    const [id, revision] = [exact.get("id"), exact.get("revision")];
+    const reply = await runCommand("note.get", { id, revision }, as);
+    return typeof revision === "string" && reply.ok && Value.Check(Named, reply.result)
+      ? {
+          revision,
+          told: `${reply.result.author}, ${reply.result.publishedAt}\n${reply.result.text}`,
+        }
+      : undefined;
+  };
+  const [original, replacement] = await Promise.all([read("original"), read("replacement")]);
+  if (original === undefined || replacement === undefined) {
+    return { summary: undefined };
+  }
+  return {
+    summary: `Old note: ${original.told}\n\nReplaced by: ${replacement.told}`,
+    // The words of a version never change, so the two versions are all there is to compare.
+    noteEvidence: `${original.revision} ${replacement.revision}`,
   };
 }

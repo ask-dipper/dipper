@@ -140,7 +140,17 @@ function daysOf({ from, to }: NonNullable<NoteView["effective"]>): string {
 
 /** One note. With `past`, what it is about and cites go by ID, since names are only today's. */
 export function noteText(note: NoteView, past: boolean, mostEvidence: number): string {
-  const { id, revision, author, publishedAt, subjects, effective, corrects, correctedBy } = note;
+  const {
+    id,
+    revision,
+    author,
+    publishedAt,
+    subjects,
+    effective,
+    corrects,
+    correctedBy,
+    supersededBy,
+  } = note;
   const about = subjects.map(({ kind, id: subject, name }) =>
     kind === name ? kind : `${kind} ${past ? subject : name}`,
   );
@@ -154,6 +164,7 @@ export function noteText(note: NoteView, past: boolean, mostEvidence: number): s
     corrects:
       corrects &&
       `note ${corrects.id} revision ${corrects.revision}${corrects.newer ? ", which has a newer version" : ""}`,
+    "replaced-by": supersededBy && `note ${supersededBy.id}, so this one no longer holds`,
     "corrected-by": correctedBy?.map((each) => `note ${each.id}`).join(", "),
   };
   return [block("note", attributes, note.text), ...evidenceText(note, past, mostEvidence)].join(

@@ -308,6 +308,29 @@ export const CONTEXT_CASES: readonly Case[] = [
     },
   ],
   [
+    "says a note was replaced, shown or left out, only to who can open the replacement",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const old = await publish(sam, { text: "Orders exclude returns.", subjects: [COUNT, COGS] });
+      const long = await publish(sam, { text: `Old ${"x".repeat(9000)}`, subjects: [COUNT, COGS] });
+      const next = await publish(sam, { text: "Orders include returns.", subjects: [COUNT] });
+      const exact = ({ id, revision }: { id: string; revision: string }) => ({ id, revision });
+      for (const original of [old, long]) {
+        const input = { original: exact(original), replacement: exact(next) };
+        expect(await runCommand("note.supersede", input, sam)).toMatchObject({ ok: true });
+      }
+      const short = await assembled(sam, { subjects: [COGS] });
+      expect(short.text).toContain(`replaced-by="note ${next.id}`);
+      expect(short.sources).toMatchObject([{ id: old.id, replaced: true }]);
+      expect(short.leftOut).toMatchObject([{ id: long.id, replaced: true }]);
+      const knownAt = next.publishedAt;
+      expect(JSON.stringify(await assembled(sam, { subjects: [COGS], knownAt }))).not.toContain(
+        "replaced",
+      );
+    },
+  ],
+  [
     "keeps smaller notes when the best match is too long for the reply",
     async (started) => {
       const { workspace } = await started();

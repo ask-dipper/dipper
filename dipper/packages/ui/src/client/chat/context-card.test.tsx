@@ -25,6 +25,7 @@ const CONTEXT = {
       revision: "r1",
       author: "sam@acme.com",
       date: "2026-06-12T15:04:00.000Z",
+      replaced: true as const,
       corrected: true as const,
     },
     { kind: "note" as const, id: "n2", revision: "r2", author: "[email]", date: "2026-06-15" },
@@ -36,7 +37,7 @@ it("lists what the agent read, and opens to its words", () => {
   expect(screen.getAllByRole("listitem").map(({ textContent }) => textContent)).toEqual([
     "Event: Outage · added by maya@acme.com, Jun 11, 2026",
     "Event: Sale · added Jun 9, 2026",
-    "Note by sam@acme.com · Jun 12, 2026 · corrected since",
+    "Note by sam@acme.com · Jun 12, 2026 · replaced since · corrected since",
     "Note · Jun 15, 2026",
   ]);
   expect(screen.getByText(/left out or shortened/u)).toBeDefined();

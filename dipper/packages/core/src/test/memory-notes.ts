@@ -17,7 +17,10 @@ function matches(note: NoteRecord, { ids, subjects, correcting }: NoteFilter): b
 }
 
 /** At least one millisecond after the previous save, as in Postgres. */
-function timeOf({ revisions, actions }: NoteRecord, clock: () => Date): string {
+function timeOf(
+  { revisions, actions }: Pick<NoteRecord, "revisions" | "actions">,
+  clock: () => Date,
+): string {
   let time = clock().getTime();
   for (const { at } of [...revisions, ...actions]) {
     time = Math.max(time, Date.parse(at) + 1);
@@ -56,6 +59,25 @@ export function memoryNotes(clock: () => Date = () => new Date()): NoteStore {
         revisions: before.revisions.concat(revision ? { ...revision, at } : []),
         actions: before.actions.concat(action ? { ...action, at } : []),
       });
+      return Promise.resolve(true);
+    },
+    supersede: async (workspace, { original, replacement, ...by }) => {
+      const notes = notesOf(workspace);
+      const [before, next] = [notes.get(original.id), notes.get(replacement.id)];
+      if (before?.version !== original.version || next?.version !== replacement.version) {
+        return Promise.resolve(false);
+      }
+      const at = timeOf(
+        {
+          revisions: [...before.revisions, ...next.revisions],
+          actions: [...before.actions, ...next.actions],
+        },
+        clock,
+      );
+      const { id, revision } = replacement;
+      const superseded = { ...by, at, revision: original.revision, by: { id, revision } };
+      notes.set(original.id, { ...before, version: before.version + 1, superseded });
+      notes.set(id, { ...next, version: next.version + 1 });
       return Promise.resolve(true);
     },
   };

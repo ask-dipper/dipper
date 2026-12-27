@@ -1,7 +1,7 @@
 ---
 title: Write down what you learned in a note
 for: everyone
-commands: [note.create, note.revise, note.publish, note.get, note.list, note.history, context.assemble, subject.initialize]
+commands: [note.create, note.revise, note.publish, note.supersede, note.get, note.list, note.history, context.assemble, subject.initialize]
 ---
 
 # Write down what you learned in a note
@@ -58,6 +58,23 @@ The chat opens while Dipper checks the preview. You can choose **Don’t allow**
 while it checks. If the preview can’t load, choose **Try again**. This only checks the preview;
 choose **Allow** separately to publish. If a link is missing during an outage,
 ask again later.
+
+## Replace an outdated note
+
+When a newer note takes the place of an old one, say so:
+
+> Mark my old note about returns as replaced by the one I published today.
+
+You can do this for your own notes. Editors, developers and admins can do it for
+anyone’s, if they can read both. The newer note must be about the same things as the
+old one, or fewer of them, so everyone who reads the old note can read the new one.
+
+Everyone who reads the old note then sees which note replaced it. The old words stay
+as written, but nobody can publish a new version of them. You can’t undo this. To fix
+only part of a note, write a correction instead.
+
+If you later lose access to the newer note, Dipper shows the old one without the
+notice. You may then read an outdated note without knowing it.
 
 ## Link the evidence
 
