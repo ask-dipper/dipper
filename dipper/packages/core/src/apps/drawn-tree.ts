@@ -25,7 +25,7 @@ import {
   type DriverNodeSplitState,
 } from "./kinds/driver-tree-split.ts";
 import { driverNodeTitle, waterfallSteps } from "./kinds/driver-tree-waterfall.ts";
-import { runSparkline, runSplit } from "./run.ts";
+import { runSplit } from "./run.ts";
 import { listSplitDimensions } from "./split.ts";
 import { treeValues } from "./verify.ts";
 
@@ -170,15 +170,14 @@ async function openTree(
 async function sparklineProblem(
   visible: readonly ResolvedDriverNode[],
   origins: Tree["origins"],
-  { context, app, inputs }: DrawReads,
+  { load }: DrawReads,
 ): Promise<string | undefined> {
   for (const { id, node, isSynthetic } of visible) {
     if (isSynthetic === true || node.sparkline !== true) {
       continue;
     }
     const { dataset = node.dataset, slice = [] } = origins.get(id) ?? {};
-    const request = { app, dataset, inputs, ...(slice.length === 0 ? {} : { slice }) };
-    const loaded = await problemOr(async () => ({ result: await runSparkline(context, request) }));
+    const loaded = await load({ dataset, split: true, slice });
     if ("problem" in loaded) {
       return `Node ${id}'s sparkline can't be drawn: ${loaded.problem}`;
     }

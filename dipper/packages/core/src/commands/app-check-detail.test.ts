@@ -2,6 +2,9 @@
 // change, a driver tree's drivers and waterfall, a chart's lines, a trendline, and highlights.
 import { beforeEach, expect, it } from "bun:test";
 import { driverSliceId } from "../apps/kinds/driver-tree-split.ts";
+import { summaryData } from "../apps/summary-evidence.ts";
+import { summaryView } from "../apps/summary-view.ts";
+import { parsedJson } from "../json.ts";
 import { DRIVER_APP } from "../test/driver-app.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 
@@ -81,6 +84,60 @@ it("gives a KPI's change in points for a percent, and whether it is good", async
   });
 });
 
+const WITH_LINES = `${DRIVER_APP.replace("better: higher", "sparkline: true").replace(
+  "id: revenue",
+  "id: revenue\n      sparkline: true",
+)}  - { id: orders, type: kpi, dataset: totals, field: orders.count, sparkline: true, at: { x: 0, y: 70, w: 6, h: 11 } }
+  - { id: brief, type: dynamic_summary, prompt: Compare orders and margin., context: [orders, margin], at: { x: 6, y: 70, w: 6, h: 11 } }
+`;
+
+it("reads each period once for the totals and once for the lines across KPIs and a tree", async () => {
+  repo = await draftsRepo(fake.cube, WITH_LINES);
+  fake.replies.push(weeks, weeks, weeks, weeks);
+  const reply = await check(["margin", "orders", "tree"]);
+  expect(reply).toMatchObject({
+    ok: true,
+    result: { components: [{ state: "drawn" }, { state: "drawn" }, { state: "drawn" }] },
+  });
+  expect(fake.queries).toHaveLength(4);
+  expect(
+    fake.queries.filter((query) => JSON.stringify(query).includes('"granularity"')),
+  ).toHaveLength(2);
+});
+
+it("shares a line across a summary's cards but reads it again for a new summary", async () => {
+  repo = await draftsRepo(fake.cube, WITH_LINES);
+  const context = repo.as("sam@acme.com");
+  const view = await summaryView(context, { app: "sales", component: "brief" });
+  for (const count of [4, 8]) {
+    fake.replies.push(weeks, weeks, weeks, weeks);
+    const { data } = await summaryData(context, view, null);
+    expect(parsedJson(data)).toMatchObject({
+      cards: [
+        { id: "margin", trend: { fields: ["orders.margin"] } },
+        { id: "orders", trend: { fields: ["orders.count"] } },
+      ],
+    });
+    expect(fake.queries).toHaveLength(count);
+  }
+});
+
+it("reports a shared line's failure on both cards", async () => {
+  repo = await draftsRepo(fake.cube, WITH_LINES.replace(", compare: previous_period", ""));
+  const answer = (query: unknown) =>
+    JSON.stringify(query).includes('"granularity"') ? undefined : weeks(query);
+  fake.replies.push(answer, answer);
+  const failed = {
+    state: "failed",
+    problem: "Its sparkline can't be drawn: Cube failed (500): No reply queued.",
+  };
+  expect(await check(["orders", "margin"])).toMatchObject({
+    ok: true,
+    result: { components: [failed, failed] },
+  });
+  expect(fake.queries).toHaveLength(2);
+});
+
 it("leaves a driver tree's detail out unless asked", async () => {
   fake.replies.push(weeks, weeks);
   const reply = await check(["tree"]);
@@ -152,6 +209,19 @@ const split = (query: unknown) =>
           ["Web", 500, 5],
         ],
   );
+
+it("keeps the parent line and both channel lines separate after splitting a tree", async () => {
+  repo = await draftsRepo(fake.cube, WITH_LINES);
+  fake.replies.push(weeks, weeks, split, split);
+  const line = [weeks, weeks];
+  fake.replies.push(...line, ...line, ...line);
+  const splits = [{ component: "tree", node: "revenue", dimension: "orders.channel" }];
+  expect(await check(["tree"], { splits })).toMatchObject({
+    ok: true,
+    result: { components: [{ state: "drawn", rows: 3 }] },
+  });
+  expect(fake.queries).toHaveLength(10);
+});
 
 it("splits a node by a dimension, ranked, and refuses one it can't split", async () => {
   const asked = { component: "tree", node: "count", dimension: "orders.channel" };

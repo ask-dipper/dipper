@@ -13,6 +13,7 @@ import {
   type Resolved,
   type DatasetResult,
   type DatasetSlice,
+  type SparklineSource,
   compares,
   isDateInputRef,
   isDerived,
@@ -147,9 +148,9 @@ export async function runDataset(
 }
 
 /** Work shared by everyone who asks for it under the same key, even at the same time. */
-function sharedRuns() {
-  const runs = new Map<string, Promise<Ran>>();
-  return async (key: string, start: () => Promise<Ran>): Promise<Ran> => {
+function sharedRuns<T>() {
+  const runs = new Map<string, Promise<T>>();
+  return async (key: string, start: () => Promise<T>): Promise<T> => {
     const running = runs.get(key) ?? start();
     runs.set(key, running);
     return running;
@@ -202,7 +203,7 @@ function stepReader(
  * each read, keeping the current period alone separate from a read with a comparison. An analysis's
  * aren't run here: each gives what its last run returned (analysis/run.ts).
  */
-export function datasetRunner(
+function datasetRunner(
   context: Context,
   request: Omit<DatasetRequest, "dataset">,
 ): (dataset: string) => Promise<DatasetResult> {
@@ -210,7 +211,7 @@ export function datasetRunner(
   if (app.analysis === true) {
     return stepReader(context, request);
   }
-  const once = sharedRuns();
+  const once = sharedRuns<Ran>();
   const derived = derivedRunner(context, request);
 
   async function page(name: string, compare: boolean): Promise<Ran> {
@@ -268,6 +269,29 @@ export function datasetRunner(
       page(name, compares(app.datasets ?? {}, name)),
     );
     return loaded.result;
+  };
+}
+
+/** A named dataset, or the line under a KPI or driver tree node. */
+export type ComponentRead = string | (SparklineSource & Pick<DatasetRequest, "slice">);
+
+/** One check or summary shares both the numbers and the lines, never across driver slices. */
+export function componentReader(
+  context: Context,
+  request: Pick<DatasetRequest, "app" | "inputs" | "draft">,
+): (read: ComponentRead) => Promise<DatasetResult> {
+  const run = datasetRunner(context, request);
+  const once = sharedRuns<DatasetResult>();
+  return async (read) => {
+    if (typeof read === "string") {
+      return run(read);
+    }
+    const { dataset, slice = [] } = read;
+    return read.split
+      ? once(JSON.stringify([dataset, slice]), async () =>
+          runSparkline(context, { ...request, dataset, slice }),
+        )
+      : run(dataset);
   };
 }
 

@@ -14,12 +14,13 @@ import {
 } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import type { ComponentRead } from "./run.ts";
 import { loadedLayers, type LayerRead, type LoadedLayer } from "./charts/layers.ts";
 
 export type Loaded = { readonly result: DatasetResult } | { readonly problem: string };
 
 export interface DrawReads {
-  readonly load: (dataset: string) => Promise<Loaded>;
+  readonly load: (read: ComponentRead) => Promise<Loaded>;
   readonly context: Context;
   readonly app: App;
   readonly inputs: Readonly<Record<string, unknown>>;
