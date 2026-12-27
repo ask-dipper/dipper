@@ -1,29 +1,17 @@
 // Open-draft resolution and atomic multi-draft publish for interdependent metric, segment, and
 // dimension drafts.
-import { isDeepStrictEqual } from "node:util";
 import type { Context } from "../command.ts";
-import { withRepoChange } from "../model/change-repo.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { planDimension } from "../dimensions/plan.ts";
 import { DIMENSION_DRAFTS } from "../dimensions/stored.ts";
-import { isVersion, stale, storeOf } from "../drafts/store.ts";
-import {
-  clearPublished,
-  mustBeVersion,
-  readDraft,
-  type Drafts,
-  type Kept,
-} from "../drafts/versioned.ts";
+import type { Drafts } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import type { DraftRef, DraftResolver, PlanOptions } from "../metrics/draft-deps.ts";
 import { planMetric, planSegment, type Plan } from "../metrics/plan.ts";
 import { plannedOf, type Planned, type Publishing } from "../metrics/publish.ts";
 import { withoutTerms } from "../metrics/retire.ts";
 import { METRIC_DRAFTS, SEGMENT_DRAFTS } from "../metrics/stored.ts";
-import { withSavedDraft } from "../model/cube-draft.ts";
-import { runInCube } from "../model/publish.ts";
-import { refuseBrokenViews } from "../model/view-check.ts";
-import type { Held } from "../repo/lock.ts";
+import { loadForPublish, runInCube, writeChecked, type ModelDraft } from "../model/publish.ts";
 import type { Term } from "../terms/term.ts";
 
 type BatchDraftKind = "metric" | "segment" | "dimension";
@@ -35,15 +23,11 @@ export interface BatchDraftItem {
 }
 
 /** A draft read for a publish, which knows its own kind's store, plan, and check. */
-export interface LoadedDraft {
+export interface LoadedDraft extends ModelDraft<{ readonly title: string }> {
   readonly kind: BatchDraftKind;
   readonly name: string;
-  readonly kept: Kept<{ readonly title: string }>;
   readonly plan: (options?: PlanOptions) => Promise<Plan>;
   readonly check: (plan: Plan) => CubeQuery;
-  /** Throws when the stored draft is no longer the version read. */
-  readonly verify: () => Promise<void>;
-  readonly clear: (held: Held) => Promise<boolean>;
 }
 
 /** What one kind of member draft brings to a publish, alone or with others. */
@@ -70,21 +54,14 @@ function member<D extends { readonly cube: string; readonly title: string }>(
       plan: async (context, draft) => plan(context, draft, planOptionsWithDrafts(context)),
       check,
     },
-    load: async (context, { name, version }) => {
-      const kept = await readDraft(drafts, context, name);
-      mustBeVersion(kept, version);
+    load: async (context, item) => {
+      const draft = await loadForPublish(context, drafts, item);
       return {
+        ...draft,
         kind,
-        name,
-        kept,
-        plan: async (options) => plan(context, kept.definition, options),
+        name: item.name,
+        plan: async (options) => plan(context, draft.kept.definition, options),
         check,
-        verify: async () => {
-          if (!isVersion(await storeOf(drafts.store(context)).get(name), kept.version)) {
-            throw stale(name);
-          }
-        },
-        clear: async (held) => clearPublished(drafts, context, kept, held),
       };
     },
     planOpen: async (context, name, options) => {
@@ -263,47 +240,14 @@ function batchCommitMessage(entries: readonly { loaded: LoadedDraft; plan: Plan 
     : `Publish ${String(parts.length)} drafts: ${parts.slice(0, 2).join(", ")} and ${String(parts.length - 2)} more`;
 }
 
-async function commitBatch(
-  context: Context,
-  ordered: readonly LoadedDraft[],
-  initial: BatchPlan,
-  alsoTerms: Awaited<ReturnType<typeof withoutTerms>>,
-): Promise<{ published: Planned[] }> {
-  const [firstFile, firstText] = [...initial.edits.entries()][0] ?? [];
-  if (firstFile === undefined || firstText === undefined) {
+/** The first cube file, with every other changed cube and any term removals beside it. */
+async function batchFiles(context: Context, ordered: readonly LoadedDraft[]) {
+  const { edits, entries, retires } = await planOrderedBatch(ordered);
+  const [first, ...rest] = [...edits].map(([file, text]) => ({ file, text }));
+  if (first === undefined) {
     throw new CommandError("invalid_input", "No drafts to publish.");
   }
-  return withRepoChange(context, async (change, held) => {
-    const result = await change(firstFile, async () => {
-      for (const item of ordered) {
-        await item.verify();
-      }
-      const again = await planOrderedBatch(ordered);
-      const againTerms = await withoutTerms(context, again.retires);
-      if (
-        !isDeepStrictEqual([...again.edits.entries()], [...initial.edits.entries()]) ||
-        !isDeepStrictEqual(againTerms, alsoTerms)
-      ) {
-        throw new CommandError(
-          "conflict",
-          "The model changed while Cube was checking it, so nothing was published. Try again.",
-        );
-      }
-      const restModelFiles = [...again.edits.entries()]
-        .slice(1)
-        .map(([file, text]) => ({ file, text }));
-      return {
-        text: again.edits.get(firstFile),
-        also: [...restModelFiles, ...againTerms],
-        message: batchCommitMessage(again.entries),
-        result: { published: again.entries.map(({ plan }) => plannedOf(plan)) },
-      };
-    });
-    for (const item of ordered) {
-      await item.clear(held);
-    }
-    return result;
-  });
+  return { ...first, entries, also: [...rest, ...(await withoutTerms(context, retires))] };
 }
 
 /**
@@ -328,24 +272,27 @@ export async function publishDraftBatch(
 
   const loaded = await Promise.all(items.map(async (item) => loadItem(context, item)));
   const ordered = await orderByDeps(context, loaded);
-  const initial = await planOrderedBatch(ordered);
-  const alsoTerms = await withoutTerms(context, initial.retires);
-
-  await refuseBrokenViews(
-    context.repoDir,
-    new Map([...initial.edits, ...alsoTerms.map(({ file, text }) => [file, text] as const)]),
+  return writeChecked(
+    context,
+    {
+      done: "published",
+      plan: async () => batchFiles(context, ordered),
+      check:
+        ({ entries }) =>
+        async (cube) => {
+          for (const { loaded: item, plan } of entries) {
+            await runInCube(context, cube, {
+              what: plan.name,
+              query: item.check(plan),
+              done: "published",
+            });
+          }
+        },
+      commit: ({ entries }) => ({
+        message: batchCommitMessage(entries),
+        result: { published: entries.map(({ plan }) => plannedOf(plan)) },
+      }),
+    },
+    ordered,
   );
-
-  const draftFiles = [...initial.edits.entries()].map(([file, text]) => ({ file, text }));
-  await withSavedDraft(context, draftFiles, async (cube) => {
-    for (const { loaded: item, plan } of initial.entries) {
-      await runInCube(context, cube, {
-        what: plan.name,
-        query: item.check(plan),
-        done: "published",
-      });
-    }
-  });
-
-  return commitBatch(context, ordered, initial, alsoTerms);
 }

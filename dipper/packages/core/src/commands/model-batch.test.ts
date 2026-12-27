@@ -1,5 +1,8 @@
 // Publishing drafts that rely on each other in one commit, over a made-up client repo and a fake
 // Cube.
+import { existsSync, writeFileSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { resultOf } from "../calls/command.ts";
@@ -17,7 +20,7 @@ import {
   resetCube,
   reviewed,
 } from "../test/metric-repo.ts";
-import { logOf } from "../test/client-repo.ts";
+import { commitAll, logOf } from "../test/client-repo.ts";
 import { planOptionsWithDrafts } from "./model-batch.ts";
 
 const fake = fakeCube(resetCube);
@@ -91,6 +94,91 @@ it("runs each draft in Cube, then publishes them in one commit and removes them"
     expect(text).toContain(`name: ${name}`);
   }
   expect(resultOf(await runCommand("draft.list", {}, who))).toEqual([]);
+});
+
+const TERM = "big:\n  title: Big orders\n  description: Large orders.\n";
+const BIG_ITEM = { kind: "metric", name: "orders.big_orders", version: 1 };
+
+async function draftedWithTerm() {
+  const who = await drafted();
+  const terms = join(who.repoDir, "terms.yml");
+  await writeFile(terms, TERM);
+  await commitAll(who.repoDir, "Add terms");
+  return { who, terms, before: await logOf(who.repoDir) };
+}
+
+it("keeps a single publish's message and removes its last term in the same commit", async () => {
+  const { who, terms, before } = await draftedWithTerm();
+  fake.replies.push(cubeReply([]));
+  expect(resultOf(await runCommand("draft.publish", BIG_ITEM, who))).toMatchObject({
+    name: BIG_ITEM.name,
+    retires: [{ id: "big", title: BIG.title }],
+  });
+  expect(existsSync(terms)).toBe(false);
+  expect(await logOf(who.repoDir)).toEqual([
+    'omar@acme.com: Add metric "Big orders", in place of the term "Big orders"',
+    ...before,
+  ]);
+  expect(await runCommand("draft.get", { kind: "metric", name: BIG_ITEM.name }, who)).toMatchObject(
+    { ok: false, error: { code: "not_found" } },
+  );
+});
+
+it("publishes all affected cubes and removes the last term together", async () => {
+  const { who, terms, before } = await draftedWithTerm();
+  resultOf(
+    await runCommand(
+      "dimension.draft",
+      {
+        cube: "products",
+        name: "value",
+        title: "Order value",
+        column: "order_value",
+        type: "number",
+      },
+      who,
+    ),
+  );
+  fake.draftMembers.get("everyone")?.push({ name: "products.value", kind: "dimension" });
+  const drafts = [...DRAFTS, { kind: "dimension", name: "products.value", version: 1 }];
+  fake.replies.push(...drafts.map(() => cubeReply([])));
+  const result = resultOf(await runCommand("draft.publish", { drafts }, who));
+  expect(result).toMatchObject({
+    published: [
+      { name: BIG_ITEM.name, retires: [{ id: "big" }] },
+      { name: "orders.big_share" },
+      { name: "orders.large" },
+      { name: "products.value" },
+    ],
+  });
+  expect(await ordersIn(who.repoDir)).toContain("name: big_orders");
+  expect(await readFile(join(who.repoDir, "model/cubes/products.yml"), "utf8")).toContain(
+    "name: value",
+  );
+  expect(existsSync(terms)).toBe(false);
+  expect(await logOf(who.repoDir)).toEqual([
+    'omar@acme.com: Publish 4 drafts: Add metric "Big orders", Add metric "Big share" and 2 more',
+    ...before,
+  ]);
+  expect(resultOf(await runCommand("draft.list", {}, who))).toEqual([]);
+});
+
+it("retains drafts if the proposed terms edit changes while Cube checks them", async () => {
+  const { who, terms, before } = await draftedWithTerm();
+  const model = await ordersIn(who.repoDir);
+  const changed = `${TERM}new_term:\n  title: New term\n  description: Added meanwhile.\n`;
+  fake.replies.push(cubeReply([]), cubeReply([]), () => {
+    writeFileSync(terms, changed);
+    return cubeReply([]);
+  });
+  expect(await runCommand("draft.publish", { drafts: DRAFTS }, who)).toMatchObject({
+    ok: false,
+    error: { code: "conflict" },
+  });
+  expect(await ordersIn(who.repoDir)).toBe(model);
+  expect(await readFile(terms, "utf8")).toBe(changed);
+  expect(await logOf(who.repoDir)).toEqual(before);
+  expect(resultOf(await runCommand("draft.list", {}, who))).toHaveLength(3);
 });
 
 it("publishes nothing when a draft is discarded while Cube checks them", async () => {
