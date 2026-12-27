@@ -1,0 +1,1 @@
+- Removing the last note from an imported company brief now leaves the brief in notes. Use `context.export` to switch back to `context.md` before publishing there. Upgrade step: none.
