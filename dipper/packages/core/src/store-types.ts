@@ -4,6 +4,7 @@ import type { FluencyStore } from "./access/fluency.ts";
 import type { DiscoveryStore } from "./discovery/store.ts";
 import type { EventStore } from "./events/store.ts";
 import type { InboxStore } from "./inbox/store.ts";
+import type { MemoryStore } from "./memory/store.ts";
 import type { NoteStore } from "./notes/store.ts";
 import type { AlertStore } from "./alerts/store.ts";
 import type { ChangeStore } from "./connections/changes.ts";
@@ -48,6 +49,8 @@ export interface CommandStores {
   readonly events?: EventStore | undefined;
   /** Independent personal consent switches and 90-day routine suggestions (#1155, #1154). */
   readonly discovery?: DiscoveryStore | undefined;
+  /** Private, correctable, forgettable personal preferences (#1154). */
+  readonly memory?: MemoryStore | undefined;
   /** How technical Dipper's words are with each person (concept/chat.md#how-technical-it-talks). */
   readonly fluency: FluencyStore;
   /** Each person's own settings for MCP servers' tools (concept/mcp-servers.md). */

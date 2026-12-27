@@ -1,6 +1,6 @@
 # Business context
 
-The agent knows a brand through four kinds of written context. Definitions, events and brand context are files in the client repo. Notes are kept in the workspace's database. All of it can be read, and every change is recorded. The shipped agent has no automatic memory: the agent never stores what it learns in a conversation on its own.
+The agent knows a brand through four kinds of written context. Definitions, events and brand context are files in the client repo. Notes are kept in the workspace's database. All of it can be read, and every change is recorded. Personal preferences are separate: off by default, opt-in per person, private to that person, and never shared workspace knowledge or executable personal skills.
 
 | Kind | What it says | Where it lives |
 |---|---|---|
@@ -126,7 +126,16 @@ The company brief stays in `context.md` until an admin imports it into foundatio
 
 When a person corrects the agent ("when I say sales, I mean net revenue"), the agent doesn't remember it quietly. It proposes a change to the right file: a term, an event, or `context.md`. The proposal follows that file's rules ([metrics](metrics.md#who-changes-what)), so every lasting change is a commit someone can see.
 
+## Personal preferences
+
+Personal preferences (such as "I usually look at the US store") are private to one person and off by default for both new and existing users.
+
+- **One-time opt-in, separate from routine suggestions.** Dipper asks before the first save and learns nothing before opt-in or while the switch is off. Turning personal memory on or off never turns routine suggestions on or off.
+- **Quiet saves with an inline receipt.** Once opted in, Dipper saves preferences in the background without a confirmation prompt for each save and shows a small **Added to memory** or **Updated memory** receipt under the reply. Expanding the receipt shows what was saved or changed, with **Edit** and **Undo** (Undo removes a newly added preference or restores the previous value of an updated one).
+- **Inspect, correct and forget.** Each person can list, edit and forget only their own preferences (`memory.list`, `memory.edit`, `memory.undo`, `memory.forget`). A preference is never shared with teammates, never becomes workspace knowledge, and never acts as an executable personal skill.
+- **Forgetting.** Forgetting a preference removes its value from current memory, revisions, previews, receipts, logs and derived work copies, and keeps only a visible, removable do-not-learn setting for the category without the forgotten value. Neither old evidence nor a new mention silently recreates a forgotten preference; only the person's explicit request permits learning it again. Original words may still remain in append-only conversations ([privacy and retention](privacy-and-retention.md#personal-preferences)).
+
 ## Not memory
 
-- **Past conversations:** nothing from them enters a new conversation unless the person brings it in.
-- **Personal preferences**, such as "I only look at the US store," aren't kept. The one exception is [how technical Dipper talks](chat.md#how-technical-it-talks), which the person sets themselves.
+- **Past conversations:** nothing from them enters a new conversation unless the person brings it in, and Dipper never rebuilds forgotten preferences by reading old transcripts.
+- **Routine summaries:** stay inside that routine's own history and never cross into other conversations.

@@ -16,6 +16,8 @@ import { savedAiKeys } from "./ai/saved-files.ts";
 import { memoryKeychain, sqlKeychain } from "./keychain/store.ts";
 import { sqlDiscovery } from "./discovery/sql.ts";
 import { memoryDiscovery, type DiscoveryTable } from "./discovery/store.ts";
+import { sqlPreferences } from "./memory/sql.ts";
+import { memoryPreferences } from "./memory/store.ts";
 import { sqlEvents } from "./events/sql.ts";
 import { memoryEvents } from "./events/store.ts";
 import { sqlNotes } from "./notes/sql.ts";
@@ -94,6 +96,7 @@ export function memoryStores(
       homeDesks: memoryHomeDesks(),
       events: memoryEvents(),
       discovery: memoryDiscovery(),
+      memory: memoryPreferences(),
       ledger: memoryLedger(),
       feedback: memoryFeedback(),
       alerts: memoryAlerts(),
@@ -162,6 +165,7 @@ async function sqlStores(
       notes: sqlNotes(sql),
       events: sqlEvents(sql),
       discovery: sqlDiscovery(sql),
+      memory: sqlPreferences(sql),
       homeDesks: sqlHomeDesks(sql),
       ledger: sqlLedger(sql),
       feedback: sqlFeedback(sql),
