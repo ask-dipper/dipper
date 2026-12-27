@@ -59,6 +59,7 @@ flowchart TB
   wh[("Warehouse<br/>DuckLake, MotherDuck<br/>or Snowflake")]
   ai(["AI model"])
   sources(["Shopify, Klaviyo,<br/>ad platforms, sheets"])
+  tools(["Other tools<br/>APIs with a saved key,<br/>MCP servers, web pages"])
 
   staff --> client --> server
   client --> charts
@@ -83,6 +84,7 @@ flowchart TB
   work -- runs code --> box
   box -. calls commands back .-> door
   work --> pg
+  work -- "reads and changes,<br/>through the outbound proxy" --> tools
 
   cube -- reads --> wh
   dagster -- loads and builds --> wh
@@ -93,7 +95,7 @@ flowchart TB
   classDef door fill:#1f2a44,stroke:#1f2a44,color:#ffffff
   classDef work fill:#eaf7ee,stroke:#2f8f4e,color:#0f3d1f
   classDef out fill:#f4ecfb,stroke:#7b4bb7,color:#2e1452
-  class staff,dev,host,ai,sources person
+  class staff,dev,host,ai,sources,tools person
   class client,charts,server,agent,mcp,cli way
   class door,gate door
   class wquery,wapps,wmodel,wdata,wpeople,drafts,contracts work
@@ -111,6 +113,10 @@ What to notice:
   `@dipper/core`.
 - **Dipper holds no warehouse login.** Rows come only through Cube, and the warehouse changes only
   when Dipper asks Dagster to start a Dipper Connectors job by name.
+- **Dipper also reaches other tools itself.** A saved function can read or change something through
+  an [outside API's saved key](concept/connections.md), a command can use a tool on an
+  [outside MCP server](concept/mcp-servers.md), and `web.read` reads a web page. Core makes these
+  requests, never the sandbox, and sends them through Smokescreen, the outbound proxy the stack runs.
 
 ## One command call
 
