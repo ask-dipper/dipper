@@ -8,7 +8,12 @@ import { runCommand } from "../registry.ts";
 import { git } from "../repo/git.ts";
 import { runsWith } from "../test/active-runs.ts";
 import { fakeCube } from "../test/fake-cube.ts";
-import { contractWithQueryLimit, contractWithSheets, setUp } from "../test/sources.ts";
+import {
+  contractWithBill,
+  contractWithQueryLimit,
+  contractWithSheets,
+  setUp,
+} from "../test/sources.ts";
 import { contextIn, logOf } from "../test/client-repo.ts";
 
 const COLUMNS = [
@@ -64,6 +69,7 @@ async function setup({ email = "omar@acme.com", yaml = YAML } = {}) {
     .mockReset()
     .mockResolvedValue([
       loadOf("bigquery_vendor_load", "raw_vendor"),
+      loadOf("bill_load", "raw_bill"),
       loadOf("loop_returns_dlt_snapshot", "loop_returns"),
       loadOf("google_sheets_catalog_load", "raw_catalog"),
     ]);
@@ -101,6 +107,25 @@ const containing = (text: string): unknown => expect.stringContaining(text);
 const refusal = (message: string, code: ErrorCode = "invalid_input") => ({
   ok: false,
   error: { code, message: containing(message) },
+});
+
+test("BILL worksheet opt-in cannot mix previously loaded rows with another selection.", async () => {
+  const { context, clientYaml } = await setup({
+    yaml: 'version: 1\nsources:\n  bill:\n    vendor_scope: 009Alpha\n    history_start: "2026-01-01"\n',
+  });
+  if (!context.sources) {
+    throw new Error("No sources fixture");
+  }
+  await copyFile(await contractWithBill(), context.sources.contract);
+  const input = { source: "bill", settings: { xlsx_worksheet: "Summary" } };
+  holds("bills");
+  expect(await runCommand("source.set", input, context)).toMatchObject(
+    refusal("New rows would mix", "conflict"),
+  );
+  expect(await clientYaml()).not.toContain("xlsx_worksheet");
+  holds();
+  expect(await runCommand("source.set", input, context)).toMatchObject({ ok: true });
+  expect(await clientYaml()).toContain("xlsx_worksheet: Summary");
 });
 
 test("source.set changes a setting of a source that is on, and nothing else in the file.", async () => {

@@ -454,6 +454,43 @@ export async function contractWithTouchpoints(): Promise<string> {
   ).file;
 }
 
+/** The AP preset is absent from older contracts. */
+export async function contractWithBill(): Promise<string> {
+  const { client_yaml: yaml, startable_jobs: jobs, secrets_folder: secrets } = CONTRACT;
+  const block = {
+    type: "object",
+    additionalProperties: false,
+    required: ["vendor_scope", "history_start"],
+    properties: {
+      history_start: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
+      vendor_scope: {
+        type: "string",
+        pattern: "^(ALL|009[A-Za-z0-9]+)$",
+        description: "Choose vendors.",
+      },
+      xlsx_worksheet: { type: "string", minLength: 1, description: "Opt in to personal data." },
+      schedule: SCHEDULE,
+    },
+  };
+  const { file } = await contractFile({
+    ...CONTRACT,
+    client_yaml: {
+      ...yaml,
+      connectors: { ...yaml.connectors, bill: "bill" },
+      settings: {
+        ...yaml.settings,
+        sources: [...yaml.settings.sources, "bill"],
+        "sources.bill": Object.keys(block.properties),
+        "sources.bill.schedule": ["refresh"],
+      },
+      blocks: { ...BLOCKS, "sources.bill": block },
+    },
+    startable_jobs: { ...jobs, by_source: { ...jobs.by_source, bill: { bill_load: {} } } },
+    secrets_folder: { ...secrets, files: { ...secrets.files, bill: "bill.json" } },
+  });
+  return file;
+}
+
 /** The contract with the first day of Shopify orders as a date, as Dipper Connectors takes it now. */
 export async function contractWithDays(): Promise<string> {
   const orders = BLOCKS["sources.shopify_orders"];

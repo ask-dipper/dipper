@@ -14,6 +14,11 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- [BILL](packages/ingestion/docs/sources/bill.md) can now load selected vendors,
+  bills and document metadata by bill update day. Raw worksheet rows require
+  explicit opt-in.
+  Upgrade step: none.
+
 - Connect [Postscript exports](packages/ingestion/docs/sources/postscript-prequel.md)
   from Prequel in Google Cloud Storage. Replay UTC deliveries without replacing
   newer subscriber, message or action versions. Downloads must match the

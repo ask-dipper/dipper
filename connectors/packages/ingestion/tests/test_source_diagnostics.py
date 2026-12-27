@@ -381,6 +381,7 @@ def test_every_connector_accounts_for_provider_diagnostics() -> None:
     # Exemptions cover error bodies only. A default dlt/requests HTTP error
     # quotes the reason phrase, which test_http_reasons.py covers, and the URL.
     without_diagnostics = {
+        "bill",
         # SQL drivers, not HTTP responses.
         "bigquery",
         "snowflake",
