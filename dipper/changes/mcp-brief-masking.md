@@ -1,0 +1,1 @@
+- Dipper now masks email addresses and phone numbers in the company brief it sends to connected apps for people without personal data access. Local MCP instructions always hide these details. Upgrade step: none.

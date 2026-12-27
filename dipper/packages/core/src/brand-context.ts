@@ -22,13 +22,13 @@ export async function readBrandContext(repoDir: string): Promise<string | undefi
   return text === undefined || text.trim() === "" ? undefined : text;
 }
 
-/** Reads the brand's background for an AI model using the same contact rule as commands. */
+/** Only a known reader with current pii access may see contacts in model instructions. */
 export async function readBrandContextForModel(
   repoDir: string,
-  person: Person,
+  person: Person | undefined,
 ): Promise<string | undefined> {
   const file = await readBrandContext(repoDir);
-  return file === undefined || seesContacts(person.scopes) ? file : maskContacts(file);
+  return file === undefined || seesContacts(person?.scopes) ? file : maskContacts(file);
 }
 
 /**

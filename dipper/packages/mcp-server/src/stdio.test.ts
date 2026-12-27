@@ -14,23 +14,26 @@ afterEach(async () => {
   await Promise.all(open.splice(0).map(async (mcp) => mcp.close()));
 });
 
-/** Neither test makes the server report a failure of its own. */
+/** No test makes the server report a failure of its own. */
 function fail(error: unknown): never {
   throw error;
 }
 
 const Reply = Type.Object({ id: Type.Number() });
 
-/** Connects as sam, a viewer, on the developer profile. */
-async function connect() {
+const CONTACT = "jules@example.org or +1 202-555-0142";
+
+/** Connects on the developer profile, by default as Sam, a viewer. */
+async function connect(email = "sam@acme.com") {
   const repoDir = await fixtureRepo();
+  await writeFile(join(repoDir, "context.md"), `Contact ${CONTACT}.`);
   const input = new PassThrough();
   const output = new PassThrough();
   const cube = { apiUrl: "http://127.0.0.1:1", secret: "test" };
   open.push(
     localMcp(
       { repoDir, dataDir: repoDir, cube },
-      { email: "sam@acme.com", scope: "write", profile: "developer" },
+      { email, scope: "write", profile: "developer" },
       { input, output, report: fail, logError: fail },
     ),
   );
@@ -55,7 +58,7 @@ async function connect() {
     send({ id, method, params });
     return reply;
   };
-  await request("initialize", {
+  const started = await request("initialize", {
     protocolVersion: "2025-06-18",
     capabilities: {},
     clientInfo: { name: "test", version: "1" },
@@ -67,7 +70,7 @@ async function connect() {
     );
   const setAccess = async (people: string) =>
     writeFile(join(repoDir, "access.yaml"), `people: [${people}]\n`);
-  return { request, read, setAccess };
+  return { request, read, setAccess, started };
 }
 
 it("still refuses a write through the read tool after the person becomes a developer", async () => {
@@ -88,4 +91,16 @@ it("refuses every tool and skill prompt once the person is removed", async () =>
   await setAccess("{ email: dev@acme.com, role: developer }");
   expect(await read("calendar.get")).toContain("forbidden");
   expect(await recap()).not.toContain("<skill ");
+});
+
+it("keeps contacts out of lasting instructions and checks pii on each context.get", async () => {
+  const { started, read, setAccess } = await connect("dev@acme.com");
+  const masked = "Contact [email] or [phone]";
+  expect(JSON.stringify(started)).toContain(masked);
+  expect(JSON.stringify(started)).not.toContain(CONTACT);
+  expect(await read("context.get")).toContain(CONTACT);
+  await setAccess("{ email: dev@acme.com, role: developer }");
+  const after = await read("context.get");
+  expect(after).toContain(masked);
+  expect(after).not.toContain(CONTACT);
 });

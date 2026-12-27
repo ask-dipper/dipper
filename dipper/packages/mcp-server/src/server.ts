@@ -5,7 +5,7 @@ import {
   commandsFor,
   compactCommandIndex,
   contextFor,
-  readBrandContext,
+  readBrandContextForModel,
   version,
   type Config,
   type ContextOptions,
@@ -42,8 +42,12 @@ async function buildServer(
   { config, person, viewHtml }: ServerSetup,
   context: () => Promise<ContextResult>,
 ): Promise<McpServer> {
-  const [brandContext, opened] = await Promise.all([readBrandContext(config.repoDir), context()]);
+  const opened = await context();
   const ready = "error" in opened ? undefined : opened.context;
+  // Local stdio keeps these instructions even if access changes. Only context.get can
+  // check the person's current access on that connection.
+  const reader = person?.via === "local" ? undefined : ready?.person;
+  const brandContext = await readBrandContextForModel(config.repoDir, reader);
   const commandIndex =
     ready && compactCommandIndex(commandsFor(ready), DIRECT_COMMANDS, INDEX_LIMIT);
   const scripts = ready?.sandbox !== undefined;

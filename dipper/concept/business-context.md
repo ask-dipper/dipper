@@ -58,7 +58,7 @@ limited release on the first Thursday. The team says "DTC" for the online store.
 - **Who.** Admins edit it by asking the agent, which drafts the change for them to publish. Each change commits like a publish.
 - **No numbers Dipper can calculate.** A share of revenue or an average order value written here goes stale and competes with queries. Validation warns about percentages and amounts, and the agent's instructions say queries win when they disagree with the file.
 - **Size.** At most about 1,000 words, so it stays cheap to send with every turn and stays readable. It changes rarely, so the AI model provider's prompt cache keeps most of its cost away.
-- **Everywhere.** The in-app agent and the external MCP's instructions all include it, so Claude and ChatGPT start from the same premise.
+- **Everywhere.** The in-app agent and the external MCP's instructions all include it, so Claude and ChatGPT start from the same premise. Chat and each HTTP request mask email addresses and phone numbers in this text unless the person has the `pii` scope. Local MCP over stdio always masks them in the instructions because the connection can outlast a change in access. `context.get` checks the person's current access on each call.
 - **Untrusted content rules** still apply: the file comes from the brand's admins, but it never overrides Dipper's own instructions ([agent runtime](agent-runtime.md#untrusted-content)).
 
 ## Notes
