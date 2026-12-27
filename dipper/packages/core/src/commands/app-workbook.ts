@@ -16,6 +16,7 @@ import {
 } from "@dipper/contracts";
 import { saveWorkbook } from "../apps/workbook/save.ts";
 import { appFile, openApp } from "../apps/files.ts";
+import { firstPublication } from "../apps/subjects.ts";
 import { refresh } from "../apps/workbook/warehouse/refresh.ts";
 import { previewOf } from "../apps/workbook/warehouse/results.ts";
 import { stateOf, editState } from "../apps/workbook/state.ts";
@@ -58,6 +59,7 @@ export const appWorkbookCreate = defineCommand({
       }
       return {
         text: stringify(app),
+        also: await firstPublication(context, id, before),
         message: `Create spreadsheet "${title}"`,
         result: { app: id, title, revision: 1, sheetId, path: pathOf({ page: "app", app: id }) },
       };

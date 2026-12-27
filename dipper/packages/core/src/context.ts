@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { mailOf } from "./email.ts";
-import { findPerson } from "./access/access.ts";
+import { findPerson, principalIdOf } from "./access/access.ts";
 import type { AiCatalog } from "./ai/ai-catalog.ts";
 import { aiHostOf } from "./ai/host.ts";
 import { aiKeysOf } from "./ai/keys.ts";
@@ -12,6 +12,7 @@ import { folderFiles } from "./chat/attached-files.ts";
 import type { Connections } from "./connections/service.ts";
 import type { Conversations } from "./chat/conversations.ts";
 import type { Context } from "./command.ts";
+import { standaloneAudit } from "./usage/audit-local.ts";
 import type { Surface } from "./calls/caller.ts";
 import { aiNetworkOf, pagesUrlOf, pickerIsOn, type Config } from "./config.ts";
 import { cubeForRequest } from "./cube/request.ts";
@@ -215,6 +216,7 @@ export async function contextFor(
   const pagesUrl = pagesUrlOf(config);
   return {
     person,
+    principalId: principalIdOf(access, person),
     surface,
     cube: { ...cubeForRequest(config.cube), owner: person.email },
     // Code runs and functions each start a container (concept/sandbox.md).
@@ -237,6 +239,9 @@ export async function contextFor(
     inboxMail: mailOf(config),
     now,
     ...draftsOf(config.dataDir, options.report),
+    ...(config.auth === undefined && config.dataDir !== undefined
+      ? { audit: standaloneAudit(config.repoDir, config.dataDir) }
+      : {}),
     ...servicesOf(config, options),
     pickerEnabled: pickerIsOn(config),
     ...issuesOf(config),

@@ -1,6 +1,7 @@
 // What the chat and the kernel pass each other about a write that the person answered
 // (chat/allowed.ts): the write itself, how each of its calls ended, and who keeps the answer.
 import Type, { type Static } from "typebox";
+import type { ActivityOrigin, PendingOrigin } from "../usage/activity.ts";
 import { Question, QuestionAnswer } from "./turn-schema.ts";
 
 export const CommandCall = Type.Object({
@@ -68,7 +69,11 @@ export interface ChatWork {
   readonly run: (
     conversation: string,
     call: CommandCall,
-    options?: { readonly testRun?: boolean | undefined },
+    options?: {
+      readonly testRun?: boolean | undefined;
+      readonly activity?: ActivityOrigin | undefined;
+      readonly operationId?: string | undefined;
+    },
   ) => Promise<Ran>;
   /** Gives the chat how it all went. Doing it again changes nothing. */
   readonly tell: (person: string, write: AllowedWrite, ended: readonly Ended[]) => Promise<void>;
@@ -84,7 +89,7 @@ export interface Decided {
 /** What keeps the person's answers about writes, and sees through what they allow. */
 export interface Approvals {
   /** Keeps the answer. The first one counts. */
-  readonly decide: (write: AllowedWrite, yes: boolean) => Promise<Decided>;
+  readonly decide: (write: AllowedWrite, yes: boolean, request?: PendingOrigin) => Promise<Decided>;
   /** Sees an allowed write through to the chat being told. */
   readonly carryOut: (write: AllowedWrite) => Promise<void>;
   /** Those of these sets, which the chat still waits for, that nothing will finish. */

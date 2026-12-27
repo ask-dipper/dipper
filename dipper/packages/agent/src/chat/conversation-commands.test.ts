@@ -83,7 +83,7 @@ it("answers a multiple-choice question once, by its exact label", async () => {
     ],
     multiSelect: false,
   };
-  const { run, codeOf } = await open({
+  const { run, codeOf, context, stores } = await open({
     responses: [
       fauxAssistantMessage(fauxToolCall("ask", { questions: [question] }), {
         stopReason: "toolUse",
@@ -103,8 +103,11 @@ it("answers a multiple-choice question once, by its exact label", async () => {
     answers: [{ question: 0, picked: [label] }],
   });
   expect(await codeOf("conversation.answer", pick("Lunar"))).toBe("invalid_input");
-  expect(await codeOf("conversation.answer", pick("Fiscal"))).toBe("ok");
+  expect(
+    await codeOf("conversation.answer", pick("Fiscal"), { ...context, audit: undefined }),
+  ).toBe("ok");
   expect(await codeOf("conversation.answer", pick("Calendar"))).toBe("conflict");
+  expect(await stores.audit?.list({})).toEqual([]);
   const reply = await run("conversation.wait", { conversation }, Waited);
   expect(said(reply.messages)).toEqual(["Fiscal it is."]);
   expect(reply.questions).toEqual([]);
@@ -199,14 +202,22 @@ it("allows what a routine asked for, and always, from the command line", async (
   const { conversation } = routine;
   expect(await runCommand("routine.run", { id: routine.id }, context)).toMatchObject({ ok: true });
   const { questions } = await run("conversation.wait", { conversation }, Waited);
-  const labels = questions[0]?.questions[0]?.options.map(({ label }) => label) ?? [];
-  expect(labels).toContain("Allow always for this routine");
-  const answers = [{ question: 0, picked: ["Allow always for this routine"] }];
-  await run(
-    "conversation.answer",
-    { conversation, questionsId: questions[0]?.id ?? "", answers },
-    Type.Object({ cursor: Type.Integer() }),
-  );
+  const [permission] = questions;
+  if (!permission) {
+    throw new Error("Expected a request to read a new web host.");
+  }
+  const label = "Allow always for this routine";
+  expect(permission.questions[0]?.options.map((option) => option.label)).toContain(label);
+  const answers = [{ question: 0, picked: [label] }];
+  const input = { conversation, questionsId: permission.id, answers };
+  expect(
+    await runCommand("conversation.answer", input, { ...context, audit: undefined }),
+  ).toMatchObject({ ok: false, error: { code: "not_set_up" } });
+  expect((await stores.routines.get(routine.id))?.grants ?? []).toEqual([]);
+  await run("conversation.answer", input, Type.Object({ cursor: Type.Integer() }));
+  expect(
+    (await stores.audit?.list({}))?.filter((row) => row.command === "conversation.answer"),
+  ).toMatchObject([{ outcome: "succeeded", person: MAYA }]);
   expect((await stores.routines.get(routine.id))?.grants).toMatchObject([
     { command: "web.read", target: url },
   ]);

@@ -190,6 +190,8 @@ import {
 import { mcpCall, mcpToolFind, mcpToolGet, mcpToolList } from "./commands/mcp-tools.ts";
 import { tokenCreate, tokenList, tokenRevoke } from "./commands/tokens.ts";
 import { usageLimitsSet, usageStatus } from "./commands/usage.ts";
+import { usageAudit } from "./commands/usage-audit.ts";
+import { auditGuard } from "./usage/audit-policy.ts";
 import { usageTotals } from "./commands/usage-totals.ts";
 import { alertRun } from "./commands/alert-run.ts";
 import { scheduleRun, scheduleStatus } from "./commands/schedule.ts";
@@ -251,6 +253,7 @@ import { docsCommands } from "./commands/docs.ts";
 import { guideGet, guideList } from "./commands/guides.ts";
 import { runCommands } from "./commands/runs.ts";
 import { stackGet } from "./commands/stack.ts";
+import { subjectInitialize, subjectResolve } from "./commands/subjects.ts";
 import { toolkitGet } from "./commands/toolkit.ts";
 import { workCommands } from "./commands/work.ts";
 import { warehouseCatalog } from "./commands/warehouse-catalog.ts";
@@ -536,8 +539,11 @@ export const commands: readonly Command[] = [
   sourcePipeDiagnose,
   sourcePipeDiagnoseGet,
   sourcePipeRemove,
+  subjectInitialize,
+  subjectResolve,
   usageStatus,
   usageTotals,
+  usageAudit,
   usageLimitsSet,
   aiSettingsGet,
   aiModelList,
@@ -592,9 +598,13 @@ export async function runCommand(
   input: unknown,
   context: Context,
 ): Promise<Envelope> {
-  return call({ name, input, context }, async (command) =>
-    forPerson(await command.execute(input, context), context),
-  );
+  return call({ name, input, context }, async (command, current) => {
+    // The trusted operation key belongs to this call alone, never a nested command.
+    const { operationId, ...child } = current;
+    const guard = auditGuard(command, input, current);
+    const as = { ...child, beforeEffect: guard?.beforeEffect };
+    return forPerson(await command.execute(input, as, guard?.execute), current);
+  });
 }
 
 /**
@@ -604,9 +614,10 @@ export async function runCommand(
 export async function downloadDataset(
   input: unknown,
   context: Context,
+  delivery?: "response",
 ): Promise<{ readonly ok: true; readonly download: DatasetDownload } | Failure> {
-  return call({ name: exportDataset.name, input, context }, async () =>
-    openDatasetDownload(input, context),
+  return call({ name: exportDataset.name, input, context }, async (_command, current) =>
+    openDatasetDownload(input, current, delivery),
   );
 }
 
@@ -618,7 +629,7 @@ export async function downloadDataset(
  */
 async function call<T extends { readonly ok: boolean }>(
   { name, input, context }: { name: string; input: unknown; context: Context },
-  run: (command: Command) => Promise<T>,
+  run: (command: Command, current: Context) => Promise<T>,
 ): Promise<T | Failure> {
   const command = byName.get(name);
   if (command === undefined) {
@@ -626,6 +637,6 @@ async function call<T extends { readonly ok: boolean }>(
   }
   return recorded<T | Failure>(
     { command: name, input, context },
-    async () => refusal(command, context.surface, input) ?? run(command),
+    async (current) => refusal(command, current.surface, input) ?? run(command, current),
   );
 }

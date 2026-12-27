@@ -160,6 +160,8 @@ const Open = Type.Object({
   /** An `ask` was checked as it was asked. Dipper's own questions say more than one may. */
   questions: OpenQuestions.properties.questions,
   host: Type.Optional(Type.String()),
+  /** Native transcript entry the write answers, scoped to this chat and only while open. */
+  said: Type.Optional(Type.Integer({ minimum: 1 })),
   /** The write a "write" set asks about. */
   call: Type.Optional(CommandCall),
   /** The writes a "write" set asks about together, as for a code run's changes, in order. */

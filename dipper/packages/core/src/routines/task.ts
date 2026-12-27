@@ -47,7 +47,12 @@ async function begin(turn: Turn): Promise<Answer> {
     return late;
   }
   const previousRun = await lastSummaryOf(store, routine);
-  const start = await runner.start(routine, { requestId, at, previousRun });
+  const start = await runner.start(routine, {
+    requestId,
+    at,
+    previousRun,
+    manual: turn.work.manual,
+  });
   if (routine.conversation === null && start.conversation !== null) {
     await store.setConversation(routine.id, start.conversation);
   }

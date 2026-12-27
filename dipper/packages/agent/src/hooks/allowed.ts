@@ -46,7 +46,7 @@ async function ran(
   runtime: Runtime,
   conversationId: ConversationId,
   call: CommandCall,
-  options?: { readonly testRun?: boolean | undefined },
+  options: NonNullable<Parameters<ChatWork["run"]>[2]>,
 ): Promise<Ran> {
   const input: unknown = JSON.parse(call.input);
   // Questions kept before a publish or a discard required a version can still be open.
@@ -61,14 +61,21 @@ async function ran(
   }
   const as = {
     ...owner,
+    activity: options.activity,
     // mcp.call sends nothing when the server isn't what the person saw any more.
     ...(call.server === undefined ? {} : { confirmed: call.server }),
   };
-  const allowed = { name: call.command, input, as, answered: true };
+  const allowed = {
+    name: call.command,
+    input,
+    as,
+    answered: true,
+    operationId: options.operationId,
+  };
   const { envelope, result } = await ranCommand(runtime, allowed);
   const text = textBlocks(result.output ?? []).join("\n");
   const testRun =
-    options?.testRun === true && call.command === "routine.create" && envelope.ok
+    options.testRun === true && call.command === "routine.create" && envelope.ok
       ? await startCreatedTestRun(as, envelope.result)
       : undefined;
   return {
@@ -109,7 +116,7 @@ export function allowedRunner(
       throw new Refused("The chat was removed.");
     }
     try {
-      return await ran(runtime, id, call, options);
+      return await ran(runtime, id, call, options ?? {});
     } catch (error) {
       report(error);
       throw error;

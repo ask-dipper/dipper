@@ -2,7 +2,7 @@
 // runner for everything else, which works like the CLI. The tool list never changes, so the AI
 // model provider's prompt cache stays warm. Every call runs as the conversation's owner, through the
 // registry, so role checks, groups, masking, and usage events apply as on any surface.
-import { commandDefinition, failure, QueryInput } from "@dipper/core";
+import { commandDefinition, failure, QueryInput, workUuid } from "@dipper/core";
 import { Value } from "typebox/value";
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import { Type } from "@earendil-works/pi-ai";
@@ -126,7 +126,16 @@ export function typedTools(runtime: Runtime): ToolRegistration[] {
       execute: async (args, api, context) => {
         const run = async () => {
           const as = await callContext(runtime, api, context);
-          return traced(runtime, { name, input: args, as }, context);
+          return traced(
+            runtime,
+            {
+              name,
+              input: args,
+              as,
+              operationId: workUuid("tool", String(api.conversationId), String(api.taskId)),
+            },
+            context,
+          );
         };
         return name === QUERY ? query(String(api.conversationId), args, run) : run();
       },
@@ -167,6 +176,7 @@ export function runCommandTool(runtime: Runtime): ToolRegistration {
         runtime,
         {
           name: command,
+          operationId: workUuid("tool", String(api.conversationId), String(api.taskId)),
           input,
           as: { ...as, chartResult },
         },

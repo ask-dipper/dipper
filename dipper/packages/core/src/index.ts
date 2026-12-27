@@ -33,6 +33,8 @@ export { signOperatorToken, verifyOperatorToken } from "./access/operator-token.
 export { starterMetroJoin } from "./cubes/join.ts";
 export { geoCubeText } from "./geo/geo-file.ts";
 export { calendarCubeText } from "./cubes/calendar-file.ts";
+export { withMemberIds } from "./model/subject-ids.ts";
+export { newSubjectId } from "./repo/subject.ts";
 export { coverageCubeText } from "./cubes/coverage-file.ts";
 export {
   toolEnv,
@@ -234,6 +236,9 @@ export { memoryKeychain, type Keychain } from "./keychain/store.ts";
 export { memoryStores, postgresStores, storeMigration } from "./stores.ts";
 export type { LostEvents } from "./usage/store.ts";
 export type { UsageEvent, UsageLog } from "./usage/events.ts";
+export { Activity, type PendingOrigin, activityOrigin } from "./usage/activity.ts";
+export { workUuid, workKey } from "./tasks/activity.ts";
+export { memoryAudit } from "./usage/audit.ts";
 export { readBrandContext, readBrandContextForModel } from "./brand-context.ts";
 // For other packages' tests: a copy of fixtures/client, a fake Cube and a start-only
 // Dagster on this machine, and a fake code run. These helpers import nothing from the test runner.
@@ -274,9 +279,11 @@ export type { ErrorCode } from "./errors.ts";
 export type { FeedbackStore } from "./feedback/feedback.ts";
 export type {
   AnswerOutcome,
+  BeforeDecision,
   Conversations,
   NewConversation,
   StoredImage,
+  SubmissionLink,
   TurnState,
   WithdrawOutcome,
 } from "./chat/conversations.ts";

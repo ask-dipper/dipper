@@ -1,0 +1,58 @@
+// Only for a standalone workspace with no configured Postgres. Never switch stores on an
+// outage: that would give a retry a second chance to claim the same operation.
+import { join, relative, sep } from "node:path";
+import type { DatabaseSync } from "node:sqlite";
+import { rowsOf } from "../db/sql.ts";
+import { preparePrivateSqlite } from "../private-files.ts";
+import { AuditAction, type AuditStore } from "./audit.ts";
+import { AUDIT_TABLES, INSERT_ACTION, FINISH_ACTION, PAGE } from "./audit-sql.ts";
+
+async function connected<T>(path: string, work: (db: DatabaseSync) => T): Promise<T> {
+  const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
+  preparePrivateSqlite(path);
+  const db = new DatabaseSync(path, { timeout: 5000 });
+  try {
+    db.exec("PRAGMA synchronous=FULL");
+    for (const statement of AUDIT_TABLES) {
+      db.exec(statement);
+    }
+    return await Promise.resolve(work(db));
+  } finally {
+    db.close();
+  }
+}
+
+// SQLite treats $1 as a named parameter, not a positional one.
+const positional = (sql: string) => sql.replaceAll(/\$\d+/gu, "?");
+
+/** Audit names must not be committed alongside the client repo. Stack dataDir can be its parent. */
+export function standaloneAudit(repoDir: string, dataDir: string): AuditStore | undefined {
+  const fromRepo = relative(repoDir, join(dataDir, "audit"));
+  return fromRepo.startsWith(`..${sep}`) ? localAudit(dataDir) : undefined;
+}
+
+export function localAudit(dataDir: string): AuditStore {
+  const path = join(dataDir, "audit", "actions.sqlite");
+  return {
+    authorize: async ({ operation, command, person, surface, at }) =>
+      connected(
+        path,
+        (db) =>
+          db.prepare(positional(INSERT_ACTION)).get(operation, command, person, surface, at) !==
+          undefined,
+      ),
+    finish: async (operation, outcome, finished) =>
+      connected(path, (db) => {
+        db.prepare(positional(FINISH_ACTION)).run(outcome, finished, operation);
+      }),
+    list: async ({ before }) =>
+      connected(path, (db) =>
+        rowsOf(
+          AuditAction,
+          db
+            .prepare(`SELECT * FROM audit_action ${positional(PAGE)}`)
+            .all(before?.at ?? "9999-12-31T23:59:59.999Z", before?.operation ?? "~"),
+        ),
+      ),
+  };
+}

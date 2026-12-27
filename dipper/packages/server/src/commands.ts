@@ -259,15 +259,20 @@ const sendDataset: PersonHandler = async ({ person, context }, request, response
     return;
   }
   const input: unknown = request.body ?? {};
-  const opened = await downloadDataset(input, stopOnClose(context, response));
+  const opened = await downloadDataset(input, stopOnClose(context, response), "response");
   if (!opened.ok) {
     response.json(opened);
     return;
   }
-  const { filename, pieces } = opened.download;
-  response.setHeader("content-type", "text/csv; charset=utf-8");
-  response.setHeader("content-disposition", `attachment; filename="${filename}"`);
-  await sendData(request, response, pieces);
+  const { filename, pieces, finish } = opened.download;
+  try {
+    response.setHeader("content-type", "text/csv; charset=utf-8");
+    response.setHeader("content-disposition", `attachment; filename="${filename}"`);
+    await sendData(request, response, pieces);
+  } finally {
+    // sendData destroys a broken pipeline rather than throwing. Source EOF alone is not delivery.
+    await finish(response.writableFinished);
+  }
 };
 
 function frameErrorStatus(code: string): number {

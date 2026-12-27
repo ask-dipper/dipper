@@ -2,6 +2,7 @@
 // never what was said. The stack's Postgres keeps them, and whoever starts a surface hands its
 // log to commands, as with tokens.
 import Type, { type Static } from "typebox";
+import type { Activity } from "./activity.ts";
 
 /**
  * One command call. These fields are all a log ever receives, so it can't hold a command's
@@ -21,6 +22,8 @@ export interface UsageEvent {
   readonly ms: number;
   /** Whether the command worked. */
   readonly ok: boolean;
+  /** Missing on legacy rows. Never infer a trigger from the surface. */
+  readonly activity?: Activity;
 }
 
 /** An app the person opened, with the last time they did. */
@@ -32,6 +35,9 @@ export const RecentApp = Type.Object({
 });
 export type RecentApp = Static<typeof RecentApp>;
 
+/** Internal only. The person sees a slug only after resolving this reference again. */
+export type Opening = RecentApp & { readonly subject?: Activity["subject"] };
+
 /** One day's calls of one command, from one surface, on one app. It names nobody. */
 export const DailyTotal = Type.Object({
   day: Type.String({ description: "The UTC day, such as 2026-11-18." }),
@@ -40,7 +46,11 @@ export const DailyTotal = Type.Object({
     description: "Where the calls came from. schedule is Dipper's own work.",
   }),
   app: Type.String({ description: "The app, or empty for calls that touched none." }),
-  calls: Type.Integer(),
+  calls: Type.Integer({ description: "Individual attempts, including retries." }),
+  requests: Type.Union([Type.Integer(), Type.Null()], {
+    description:
+      "Distinct root requests in this row. Null when an attempt predates attribution. Roots can repeat across rows.",
+  }),
   failures: Type.Integer({ description: "How many of the calls failed." }),
   people: Type.Integer({
     description: "How many different people called. Don't add it up: people repeat across rows.",
@@ -60,7 +70,8 @@ export interface UsageLog {
     person: string,
     since: string,
     command?: "app.get" | "hub.get",
-  ) => Promise<RecentApp[]>;
+    principalId?: string,
+  ) => Promise<Opening[]>;
   /** The daily totals from one UTC day up to, but not including, another. */
   readonly totals: (from: string, before: string) => Promise<DailyTotal[]>;
 }

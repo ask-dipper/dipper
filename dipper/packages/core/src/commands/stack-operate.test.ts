@@ -67,6 +67,7 @@ const total = (day: string, rest: Partial<DailyTotal> = {}): DailyTotal => ({
   surface: "web",
   app: "sales",
   calls: 4,
+  requests: 3,
   failures: 0,
   people: 2,
   ...rest,

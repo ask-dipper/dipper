@@ -21,6 +21,9 @@ import { sqlWork } from "./kernel/sql.ts";
 import { memoryWork } from "./kernel/store.ts";
 import { memoryPasses } from "./schedule/pass-store.ts";
 import { sqlPasses } from "./schedule/pass-sql.ts";
+import { memoryAudit } from "./usage/audit.ts";
+import { sqlAudit } from "./usage/audit-sql.ts";
+import { memoryOrigins, sqlOrigins, type OriginTable } from "./tasks/activity.ts";
 import { memoryLedger, memoryUsage } from "./usage/memory.ts";
 import { sqlLedger, sqlUsage } from "./usage/sql.ts";
 import { usageLog, type LostEvents, type UsageStore } from "./usage/store.ts";
@@ -36,7 +39,8 @@ import type { OpenStores, Stores } from "./store-types.ts";
 type Report = (error: unknown, lost?: LostEvents) => void;
 
 /** The tables behind a surface's stores. */
-type DomainStores = Omit<Stores, "usage" | "homeMirror" | "alerts" | "routines"> & {
+type DomainStores = Omit<Stores, "usage" | "origins" | "homeMirror" | "alerts" | "routines"> & {
+  readonly origins: OriginTable;
   readonly alerts: AlertTable;
   readonly usage: UsageStore;
   readonly routines: RoutineTable;
@@ -52,7 +56,9 @@ function opened(
     ...rest,
     alerts: withAlertRuns(rest.alerts, rest.work),
     routines: { ...withRuns(rest.routines, rest.work), inbox: rest.inbox },
-    rollUp: usage.rollUp,
+    rollUp: async (today) => {
+      await Promise.all([usage.rollUp(today), rest.origins.rollUp(today)]);
+    },
     settled: log.settled,
     close: async () => {
       await log.settled();
@@ -61,12 +67,17 @@ function opened(
   };
 }
 
-/** Stores that last as long as the process, for a web server with no database, and for tests. */
-export function memoryStores(report: Report): OpenStores {
+/** Process stores. Only tests may authorize actions against memory. */
+export function memoryStores(
+  report: Report,
+  options: { readonly testAudit?: boolean } = {},
+): OpenStores {
   const inbox = memoryInbox();
   return opened(
     {
       usage: memoryUsage(),
+      origins: memoryOrigins(),
+      ...(options.testAudit === true ? { audit: memoryAudit() } : {}),
       homeDesks: memoryHomeDesks(),
       ledger: memoryLedger(),
       feedback: memoryFeedback(),
@@ -131,6 +142,8 @@ async function sqlStores(
   return opened(
     {
       usage: sqlUsage(sql),
+      origins: sqlOrigins(sql, report),
+      audit: sqlAudit(sql),
       homeDesks: sqlHomeDesks(sql),
       ledger: sqlLedger(sql),
       feedback: sqlFeedback(sql),

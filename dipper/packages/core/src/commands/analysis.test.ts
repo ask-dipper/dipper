@@ -10,6 +10,8 @@ import { functionSandbox, returnedFixture, type Start } from "../functions/fixtu
 import { runCommand } from "../registry.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 import { matching } from "../test/matching.ts";
+import { memoryUsage } from "../usage/memory.ts";
+import { usageLog } from "../usage/store.ts";
 
 const DEV = "omar@acme.com";
 const EDITOR = "li@acme.com";
@@ -302,6 +304,40 @@ describe("a published analysis", () => {
     await call("app.draft.undo", { app: APP });
     await edit({ op: "dataset.update", name: "late", set: { shared: ["total"] } });
     expect(await publish()).toMatchObject({ ok: true });
+  });
+
+  it("attributes a published step and its reads to one revision, keeping the private draft separate", async () => {
+    const store = memoryUsage();
+    const usage = usageLog(store, (error) => {
+      throw error;
+    });
+    warehouseReturns({ status: "late", n: 4, contact: EMAIL });
+    expect(await run("refunds", { usage })).toMatchObject({ ok: true });
+    await run("late");
+    expect(await publish()).toMatchObject({ ok: true });
+    const ref = { kind: "analysis", name: APP };
+    expect(await call("subject.resolve", ref, { usage })).toMatchObject({ ok: true });
+    warehouseReturns({ status: "ok", n: 7, contact: EMAIL });
+    expect(await call("analysis.run", { app: APP, step: "refunds" }, { usage })).toMatchObject({
+      ok: true,
+    });
+    expect(await call("dataset.run", { app: APP, dataset: "refunds" }, { usage })).toMatchObject({
+      ok: true,
+    });
+    await usage.settled();
+    const [draft, lookup, step, rows] = store.events().map((event) => event.activity);
+    expect(draft).toMatchObject({ variant: "draftStep" });
+    expect(draft).not.toHaveProperty("subject");
+    if (!lookup?.subject || lookup.revision === undefined) {
+      throw new Error("Analysis revision missing");
+    }
+    expect(lookup.subject.kind).toBe("analysis");
+    const identity = { subject: lookup.subject, revision: lookup.revision };
+    expect(step).toMatchObject({ ...identity, variant: "step" });
+    expect(rows).toMatchObject({ ...identity, variant: "published" });
+    expect(JSON.stringify(store.events())).not.toMatch(
+      /ana@example|refunds|select |dipper_warehouse/iu,
+    );
   });
 
   it("shows others the shared columns of the author's rows, and runs nothing", async () => {

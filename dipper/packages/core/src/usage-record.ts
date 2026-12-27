@@ -1,10 +1,14 @@
 // Records each command call as a usage event (concept/measurement.md#usage-events). The registry
 // runs every call on every surface through here, so no surface keeps a list of events.
+import { randomUUID } from "node:crypto";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { AppId } from "@dipper/contracts";
 import { HubId } from "./hubs/schema.ts";
 import type { Context } from "./command.ts";
+import { CommandError, type ErrorCode } from "./errors.ts";
+import { resolveOrigin } from "./tasks/activity.ts";
+import { activityOrigin, type ActivityOrigin, type ActivityTarget } from "./usage/activity.ts";
 
 /**
  * The commands a page runs to draw an app once it has opened it: each dataset, each input's
@@ -34,14 +38,36 @@ const CHAT_READS: ReadonlySet<string> = new Set([
   "conversation.list",
   "conversation.get",
   "conversation.read",
+  "conversation.wait",
   "conversation.image.get",
   "conversation.answer.get",
   "conversation.ratings",
 ]);
 
+// The signed-in UI refreshes these even when the person has done nothing. Its foreground
+// checks are indistinguishable. Direct CLI, token, agent and MCP requests still count.
+const PAGE_POLLS = new Set([
+  "run.get",
+  "run.list",
+  "run.wait",
+  "load.list",
+  "load.history",
+  "load.history.trim.status",
+  "source.table.empty.status",
+  "draft.check.get",
+  "source.pipe.diagnose.get",
+]);
+
 /** Whether a call of the command from the surface gets a usage event of its own. */
 function isRecorded(command: string, surface: Context["surface"]): boolean {
-  const draws = surface.name === "mcp" || (surface.name === "web" && surface.via !== "token");
+  if (surface.name === "web" && surface.via === "render") {
+    return false;
+  }
+  const page = surface.name === "web" && surface.via !== "token";
+  if (page && PAGE_POLLS.has(command)) {
+    return false;
+  }
+  const draws = surface.name === "mcp" || page;
   return !draws || !(DRAW_COMMANDS.has(command) || CHAT_READS.has(command));
 }
 
@@ -69,38 +95,101 @@ interface Call {
   readonly context: Context;
 }
 
-/**
- * Runs the call and records that it ran: the command, who called and from where, the app when
- * the call worked, how long it took, and whether it worked. A call that throws is recorded as one
- * that didn't work. Without a usage log in the context, nothing is recorded.
- */
-export async function recorded<T extends { readonly ok: boolean }>(
-  { command, input, context }: Call,
-  run: () => Promise<T>,
+/** Only the authenticated send action starts a human request here. A chat tool call,
+ * token, generic web request or CLI invocation alone proves nothing about its trigger. */
+async function originFor({ context, command }: Call): Promise<ActivityOrigin> {
+  const { activity, person, surface } = context;
+  if (activity !== undefined) {
+    return resolveOrigin(
+      context,
+      surface.name === "sandbox" ? { ...activity, executor: "sandbox" } : activity,
+    );
+  }
+  if (command === "conversation.send" && surface.name === "web" && surface.via === "session") {
+    return activityOrigin({
+      trigger: "human",
+      executor: "caller",
+      initiator: person.email.toLowerCase(),
+    });
+  }
+  const executor = surface.name === "chat" ? "agent" : "caller";
+  return activityOrigin({
+    trigger: "unknown",
+    initiator: null,
+    executor: surface.name === "sandbox" ? "sandbox" : executor,
+  });
+}
+
+/** Project only owner-validated fields, even if a richer object reaches this function. */
+function targetOf({ subject, revision, variant }: ActivityTarget) {
+  return {
+    ...(subject && { subject: { kind: subject.kind, id: subject.id } }),
+    ...(subject && revision !== undefined && { revision }),
+    ...(variant && { variant }),
+  };
+}
+
+interface Result {
+  readonly ok: boolean;
+  readonly error?: { readonly code: ErrorCode };
+}
+
+/** Each attempt gets a fresh ID. A nested call sees the same root and its immediate
+ * parent; concurrent or later calls using the original context cannot inherit either. */
+export async function recorded<T extends Result>(
+  call: Call,
+  run: (current: Context) => Promise<T>,
 ): Promise<T> {
+  const { context, input, command } = call;
   const { usage, now, person, surface } = context;
   if (usage === undefined || !isRecorded(command, surface)) {
-    return run();
+    return run({ ...context, activityTarget: undefined, activityRetry: undefined });
   }
+  let origin = await originFor(call);
+  const attemptId = randomUUID();
   const started = now();
-  const record = (ok: boolean): void => {
-    usage.record({
-      at: started.toISOString(),
-      command,
-      person: person.email.toLowerCase(),
-      surface: surface.name,
-      app: touchedApp(command, input, ok),
-      ms: Math.max(0, now().getTime() - started.getTime()),
-      ok,
-    });
+  let target: ActivityTarget = {};
+  const current: Context = {
+    ...context,
+    activity: { ...origin, parentId: attemptId },
+    activityRetry: ({ rootId, trigger, initiator }) => {
+      origin = { ...origin, rootId, trigger, initiator };
+    },
+    activityTarget: (checked) => {
+      target = checked;
+    },
+  };
+  const record = (ok: boolean, reason?: ErrorCode | "unexpected"): void => {
+    try {
+      usage.record({
+        at: started.toISOString(),
+        command,
+        person: person.email.toLowerCase(),
+        surface: surface.name,
+        app: touchedApp(command, input, ok),
+        ms: Math.max(0, now().getTime() - started.getTime()),
+        ok,
+        activity: {
+          ...origin,
+          attemptId,
+          ...(typeof context.principalId === "string" && { principalId: context.principalId }),
+          ...(ok && targetOf(target)),
+          ...(reason && { reason }),
+        },
+      });
+    } catch {
+      // The normal log reports lost writes itself. If a surface's sink throws synchronously,
+      // drop the attempt rather than retrying an effect or changing its answer.
+      return;
+    }
   };
   let answer;
   try {
-    answer = await run();
+    answer = await run(current);
   } catch (error) {
-    record(false);
+    record(false, error instanceof CommandError ? error.code : "unexpected");
     throw error;
   }
-  record(answer.ok);
+  record(answer.ok, answer.error?.code);
   return answer;
 }

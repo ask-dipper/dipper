@@ -10,6 +10,8 @@ export const EXPORT_DATASET = "export.dataset";
 export interface Download {
   readonly ok: true;
   readonly filename: string;
+  /** A local stream's outcome waits for the final file write. HTTP is accounted for by the server. */
+  readonly finish?: (delivered: boolean) => Promise<void>;
   /** Throws for a failure after the first piece. */
   readonly pieces: AsyncIterable<Uint8Array | string>;
 }

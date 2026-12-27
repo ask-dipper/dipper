@@ -43,6 +43,12 @@ export interface TurnState {
   readonly problem?: string;
 }
 
+/** Called after validating an open permission question, before changing any permissions. */
+export type BeforeDecision = (kind: "write" | "grant" | "host") => Promise<void>;
+
+/** The agent identifies the admitted message. Retries can consult, never replace, its link. */
+export type SubmissionLink = (key: string, mode: "new" | "retry") => Promise<void>;
+
 /**
  * The calls the commands make. Each throws a CommandError for what the person can't have, such as
  * not_found for a conversation that isn't theirs.
@@ -74,6 +80,7 @@ export interface Conversations {
     id: string,
     message: Static<typeof NewMessage>,
     approvals?: Approvals,
+    onSubmit?: SubmissionLink,
   ) => Promise<void>;
   /**
    * Waits until the agent stops working on the conversation, a question opens, the time is up, or
@@ -92,6 +99,7 @@ export interface Conversations {
     answers: unknown,
     /** What keeps an answer about a write. Left out, the chat's own process does. */
     approvals?: Approvals,
+    beforeDecision?: BeforeDecision,
   ) => Promise<AnswerOutcome>;
   /** What the kernel has the chat do of a write that the person allowed. */
   readonly work?: ChatWork | undefined;

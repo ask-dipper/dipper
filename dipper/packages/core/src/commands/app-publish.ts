@@ -3,14 +3,11 @@
 // an earlier version into the draft, where it goes through Review and publish like any change.
 import { strict } from "../strict.ts";
 import { randomUUID } from "node:crypto";
-import { join } from "node:path";
+import { withWriteLock } from "../repo/lock.ts";
+import { currentViewer } from "../access/subjects.ts";
+import { restoreCommit, subjectHistory } from "../apps/subject-history.ts";
 import Type from "typebox";
-import {
-  changeAppDraft,
-  openAppDraft,
-  publishAppDraft,
-  withEntries,
-} from "../apps/drafts/draft.ts";
+import { changeAppDraft, publishAppDraft, withEntries } from "../apps/drafts/draft.ts";
 import { publishWorkbook } from "../apps/workbook/review.ts";
 import { isWorkbookApp } from "../apps/workbook/state.ts";
 import { isCustomApp, publishCustomDraft, restoreCustomVersion } from "../apps/custom/draft.ts";
@@ -24,7 +21,7 @@ import {
 } from "../apps/drafts/schema.ts";
 import { appFile, findApp } from "../apps/files.ts";
 import { mustRestore } from "../apps/permissions.ts";
-import { fileAt, fileLog, isGitRoot } from "../repo/git.ts";
+import { fileAt } from "../repo/git.ts";
 import { AppId, CustomSavedPath } from "@dipper/contracts";
 import { summarize } from "../apps/summary.ts";
 import { defineCommand } from "../command.ts";
@@ -96,14 +93,21 @@ export const appHistory = defineCommand({
   thread: true,
   role: "viewer",
   run: async ({ app: id }, context) => {
-    await findApp(context, id);
-    return { result: await fileLog(context.repoDir, join("apps", id)) };
+    return withWriteLock(
+      context.repoDir,
+      async () => {
+        const viewer = await currentViewer(context);
+        const app = await findApp(viewer, id);
+        return { result: await subjectHistory(viewer, app) };
+      },
+      { signal: context.signal },
+    );
   },
 });
 
 /** The app file at the commit, for an app the person can see. */
 async function versionAt(repoDir: string, id: string, commit: string): Promise<string> {
-  const text = (await isGitRoot(repoDir)) ? await fileAt(repoDir, commit, appFile(id)) : undefined;
+  const text = await fileAt(repoDir, commit, appFile(id));
   if (text === undefined) {
     throw new CommandError("not_found", `The app ${id} has no version at ${commit}.`);
   }
@@ -133,38 +137,39 @@ export const appRestoreVersion = defineCommand({
   mcp: "analyst",
   draft: true,
   role: "editor",
-  run: async ({ app: id, commit, replace = false, version }, context) => {
+  run: async ({ app: id, commit: requested, replace = false, version }, context) => {
     if (await isCustomApp(context, id)) {
-      return { result: await restoreCustomVersion(context, id, commit, replace, version) };
+      return { result: await restoreCustomVersion(context, id, requested, replace, version) };
     }
-    // Who may edit the app comes first, so a locked app says so before any version is read.
-    const { app } = await openAppDraft(context, id, { change: true });
-    const text = await versionAt(context.repoDir, id, commit);
-    mustRestore(app, text, context.person);
-    const files = await codeAt(context.repoDir, id, commit);
-    const entry: DraftEntry = {
-      kind: "restore",
-      id: randomUUID(),
-      by: context.person.email,
-      at: context.now().toISOString(),
-      commit,
-      text,
-      files,
-    };
     await changeAppDraft(
       context,
       id,
-      (draft, { text: now, code }) => {
+      async (draft, { app, text: now, code }) => {
+        if (now === undefined) {
+          throw new CommandError("not_found", `There is no app ${id}.`);
+        }
+        const commit = await restoreCommit(context, app, requested);
+        const text = await versionAt(context.repoDir, id, commit);
+        mustRestore(app, text, context.person);
+        const files = await codeAt(context.repoDir, id, commit);
+        const entry: DraftEntry = {
+          kind: "restore",
+          id: randomUUID(),
+          by: context.person.email,
+          at: context.now().toISOString(),
+          commit,
+          text,
+          files,
+        };
         if (draft.entries.length > 0 && !replace) {
           throw new CommandError(
             "conflict",
             `The draft already has ${String(draft.entries.length)} changes. Restore with replace: true to discard them.`,
           );
         }
-        const from =
-          replace && now !== undefined
-            ? { ...draft, base: { text: now, hash: hashOf(now) }, entries: [] }
-            : draft;
+        const from = replace
+          ? { ...draft, base: { text: now, hash: hashOf(now) }, entries: [] }
+          : draft;
         return withEntries(context, from, [entry], code);
       },
       version,

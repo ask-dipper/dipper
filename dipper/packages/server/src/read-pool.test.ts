@@ -2,7 +2,7 @@
 // ends or talks nonsense. Stand-ins play the threads and the clock.
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { rejectionOf } from "../../../scripts/test/rejection.ts";
-import { contextFor, fixtureRepo, runCommand, type UsageEvent } from "@dipper/core";
+import { contextFor, fixtureRepo, memoryAudit, runCommand, type UsageEvent } from "@dipper/core";
 import { testConfig } from "../test/server-harness.ts";
 import { createReadPool } from "./read-pool.ts";
 import type { ReadJob, ToReader } from "./read-protocol.ts";
@@ -246,7 +246,9 @@ describe("sharing the work", () => {
       via: "process",
       scope: "write",
     });
-    expect(await runCommand("hub.remove", { hub: "sales" }, context)).toMatchObject({ ok: true });
+    expect(
+      await runCommand("hub.remove", { hub: "sales" }, { ...context, audit: memoryAudit() }),
+    ).toMatchObject({ ok: true });
     expect(thread(0).types()).toEqual(["repo-changed"]);
     expect(thread(1).types()).toEqual(["repo-changed"]);
   });

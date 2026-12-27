@@ -1,4 +1,4 @@
-import type { Approvals } from "@dipper/core";
+import type { Approvals, SubmissionLink } from "@dipper/core";
 import type { Models } from "@earendil-works/pi-ai";
 import type { Conversation, ModelRef } from "@earendil-works/pi-durable";
 import { checkFiles, type CheckedFile } from "../attachments/csv-files.ts";
@@ -25,6 +25,7 @@ export type Send = (
   id: string,
   message: Message,
   approvals?: Approvals,
+  onSubmit?: SubmissionLink,
 ) => Promise<void>;
 
 export interface ChatModels {
@@ -125,17 +126,25 @@ async function outgoing(
 
 /** Share an in-flight send until Pi can recognize its request ID durably. */
 function shareRetries(send: Send): Send {
-  const sending = new Map<string, Promise<void>>();
-  return async (email, id, message, approvals) => {
+  const sending = new Map<string, Promise<string | undefined>>();
+  return async (email, id, message, approvals, onSubmit) => {
     if (message.requestId === undefined) {
-      return send(email, id, message, approvals);
+      return send(email, id, message, approvals, onSubmit);
     }
     const key = JSON.stringify([email, id, message.requestId]);
     const pending = sending.get(key);
     if (pending !== undefined) {
-      return pending;
+      const earlier = await pending;
+      if (earlier !== undefined) {
+        await onSubmit?.(earlier, "retry");
+      }
+      return;
     }
-    const sent = send(email, id, message, approvals);
+    let admitted: string | undefined;
+    const sent = send(email, id, message, approvals, async (submission, mode) => {
+      admitted = submission;
+      await onSubmit?.(submission, mode);
+    }).then(() => admitted);
     sending.set(key, sent);
     try {
       await sent;
@@ -147,9 +156,12 @@ function shareRetries(send: Send): Send {
 
 export function chatSender(sender: Sender): Send {
   const { store, accounts, beforeRun, afterRun } = sender;
-  return shareRetries(async (email, id, message, approvals) => {
+  return shareRetries(async (email, id, message, approvals, onSubmit) => {
     const conversation = await ownConversation(store, email, id);
-    if (message.requestId !== undefined && (await alreadySent(conversation, message.requestId))) {
+    if (
+      message.requestId !== undefined &&
+      (await alreadySent(conversation, message.requestId, onSubmit))
+    ) {
       return;
     }
     const { model, onlyFast } = await modelForMessage(sender, conversation, message);
@@ -160,7 +172,7 @@ export function chatSender(sender: Sender): Send {
     const incoming = { email, id, message };
     const sending = await outgoing(sender, incoming, files);
     await prepareTurn(sender, incoming, onlyFast);
-    await sendMessage(store, email, id, sending, approvals);
+    await sendMessage(store, email, id, sending, approvals, onSubmit);
     await afterRun(email, id);
   });
 }

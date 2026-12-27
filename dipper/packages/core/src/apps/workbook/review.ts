@@ -8,6 +8,7 @@ import type { PublishedApp } from "../drafts/draft.ts";
 import type { DraftBody, DraftView } from "../drafts/schema.ts";
 import { editYaml } from "../edit.ts";
 import { appFile, openApp } from "../files.ts";
+import { linkOpenedApp } from "../subjects.ts";
 import { appCan, mustEdit } from "../permissions.ts";
 import { workbookProblems } from "../workbook.ts";
 import { assess, evaluate, outputsOf } from "./dependencies.ts";
@@ -80,6 +81,7 @@ export async function publishWorkbook(
   expected: number | undefined,
 ): Promise<PublishedApp> {
   let marked = 0;
+  let published: App | undefined;
   let warning: string | undefined;
   const result = await changeRepoFile(
     context,
@@ -106,9 +108,13 @@ export async function publishWorkbook(
         .join(", ")}`;
       const sent = { hash: hashOf(text), entries: [] };
       marked = await update(context, id, state.version, { ...state.draft, sent });
-      return { text, message, result: { app: { ...state.app, workbook }, message } };
+      published = { ...state.app, workbook };
+      return { text, message, result: { app: published, message } };
     },
     async () => {
+      if (published !== undefined) {
+        await linkOpenedApp(context, published, "published");
+      }
       try {
         await update(context, id, marked, null);
       } catch (error) {
@@ -151,6 +157,7 @@ export async function discardWorkbook(
       const app = await openApp(context, id);
       mustEdit(app, context.person);
       const version = assertDiscardable(id, app, await context.drafts?.get(id), expected);
+      await context.beforeEffect?.();
       await update(context, id, version, null);
     },
     { signal: context.signal },

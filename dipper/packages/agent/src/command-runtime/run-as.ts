@@ -13,6 +13,8 @@ export async function runAs(
     name,
     input,
     {
+      activity: as.activity,
+      operationId: as.operationId,
       ...(onCodeAsks === undefined ? {} : { onCodeAsks }),
       ...(onScriptCall === undefined ? {} : { onScriptCall }),
       ...(origin === undefined ? {} : { origin }),

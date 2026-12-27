@@ -1,17 +1,13 @@
 // Where usage events and their daily totals live, and the log commands record through.
 import { refusedValue } from "../db/sql.ts";
-import type { DailyTotal, RecentApp, UsageEvent, UsageLog } from "./events.ts";
+import type { DailyTotal, UsageEvent, UsageLog } from "./events.ts";
 
 /** The usage tables: Postgres on a stack (sql.ts), or memory where there is none (memory.ts). */
 export interface UsageStore {
   /** Writes the events in one statement: all of them, or none when it rejects. */
   readonly insert: (events: readonly UsageEvent[]) => Promise<void>;
   /** The apps the person opened since the instant, most recently opened first. */
-  readonly opened: (
-    person: string,
-    since: string,
-    command?: "app.get" | "hub.get",
-  ) => Promise<RecentApp[]>;
+  readonly opened: UsageLog["opened"];
   /** The daily totals from one UTC day up to, but not including, another. */
   readonly totals: (from: string, before: string) => Promise<DailyTotal[]>;
   /**

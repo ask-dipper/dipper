@@ -42,7 +42,7 @@ export async function localConfig(io: Io): Promise<{
 /**
  * The stack's usage events and pins, when its database is set. They open without changing its
  * tables, which the web server updates on start, or stack.migrate updates on request. A database that can't be reached, or is
- * behind the code, is a warning: the command still runs, unrecorded.
+ * behind the code, is a warning: ordinary reads still run, but audited actions fail closed.
  */
 export async function openStores(
   config: Config,
@@ -112,7 +112,7 @@ function processCaller(config: Config, email: string, io: Output): OpenCaller {
   return {
     call: async (name, input) => runCommand(name, input, await context(name)),
     download: async (input) => {
-      const answer = await downloadDataset(input, await context());
+      const answer = await downloadDataset(input, await context(), "response");
       return answer.ok ? { ok: true, ...answer.download } : answer;
     },
     close: async () => {

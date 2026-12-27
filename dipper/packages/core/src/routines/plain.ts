@@ -4,6 +4,7 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Commands, Context } from "../command.ts";
+import { effectId, forWork } from "../tasks/activity.ts";
 import { oneTask, ONE_TASK, OneResult } from "../tasks/one.ts";
 import { isOver } from "../kernel/schema.ts";
 import { defineTask, Refused, type Answer, type Call, type Task } from "../kernel/types.ts";
@@ -88,4 +89,18 @@ export const plainTasks = (
   store: RoutineStore,
   commands: Commands,
   contextOf: (person: string) => Promise<Context>,
-): Task[] => [plainTask(store), oneTask({ commands, contextOf, report: reportOf })];
+): Task[] => [
+  plainTask(store),
+  oneTask({
+    commands,
+    report: reportOf,
+    contextOf: async (person, id) => {
+      const context = await contextOf(person);
+      return {
+        ...context,
+        activity: await forWork(context, id),
+        operationId: await effectId(context.work, id),
+      };
+    },
+  }),
+];

@@ -1,7 +1,7 @@
 // A change the person allows in chat, from their answer to what the chat is told, as Dipper is
 // stopped at each point in between.
-import { chatTasks, memoryWork, openSchedule, runCommand } from "@dipper/core";
-import { afterEach, expect, it, setSystemTime } from "bun:test";
+import { chatTasks, memoryWork, openSchedule, runCommand, type UsageEvent } from "@dipper/core";
+import { afterEach, expect, it, setSystemTime, spyOn } from "bun:test";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import Type from "typebox";
 import { CONFIG, MAYA, open, Started, Sent, Waited } from "../test/conversation.ts";
@@ -36,10 +36,15 @@ async function asked({ pinning }: { readonly pinning?: () => Promise<void> } = {
     ...(pinning === undefined ? {} : { pinning }),
   });
   const { run, stores, agent, context } = session;
+  const effects = spyOn(agent.work, "run");
+  const events: UsageEvent[] = [];
+  spyOn(stores.usage, "record").mockImplementation((event) => {
+    events.push(event);
+  });
   const { id: conversation } = await run("conversation.create", { approval: "manual" }, Started);
   await run("conversation.send", { conversation, text: "Pin weekly sales." }, Sent);
   const { questions } = await run("conversation.wait", { conversation }, Waited);
-  const answer = async (picked: string) =>
+  const answer = async (picked: string, by = context) =>
     runCommand(
       "conversation.answer",
       {
@@ -47,7 +52,7 @@ async function asked({ pinning }: { readonly pinning?: () => Promise<void> } = {
         questionsId: questions[0]?.id ?? "",
         answers: [{ question: 0, picked: [picked] }],
       },
-      context,
+      by,
     );
   /** The server's next look, after a restart. */
   const nextPass = async (): Promise<void> => {
@@ -72,14 +77,35 @@ async function asked({ pinning }: { readonly pinning?: () => Promise<void> } = {
   };
   const runs = async () => work.from(`chat:${conversation}`);
   const pins = async () => (await run("pin.list", {}, Pins)).length;
-  return { ...session, work, process, conversation, answer, nextPass, told, runs, pins };
+  return {
+    ...session,
+    effects,
+    events,
+    work,
+    process,
+    conversation,
+    answer,
+    nextPass,
+    told,
+    runs,
+    pins,
+  };
 }
 
 it("runs what the person allowed once, tells the chat, and keeps who said yes to what", async () => {
-  const { answer, told, runs, pins, work } = await asked();
+  const { answer, told, runs, pins, work, events } = await asked();
   expect(await runs()).toEqual([]);
   expect(await answer("Allow")).toMatchObject({ ok: true });
   expect([await pins(), await told()]).toEqual([1, ["Allow", "Noted."]]);
+  const opaque: unknown = expect.any(String);
+  const request = events.find((event) => event.command === "conversation.send")?.activity;
+  expect(events.find((event) => event.command === "pin.add")?.activity).toMatchObject({
+    trigger: "unknown",
+    executor: "worker",
+    rootId: request?.rootId,
+    parentId: request?.attemptId,
+    workId: opaque,
+  });
   const [write, call] = await runs();
   expect([write, call]).toMatchObject([
     { state: "done", person: MAYA, askedBy: MAYA },
@@ -91,6 +117,21 @@ it("runs what the person allowed once, tells the chat, and keeps who said yes to
   expect(lines.at(-1)).toMatchObject({ what: "done", outcome: "1 of 1 worked." });
   expect(await answer("Allow")).toMatchObject({ ok: false });
   expect(await pins()).toBe(1);
+});
+
+it("guards a write decision before the kernel or the effect when there is no durable work log", async () => {
+  const { answer, context, runs, pins } = await asked();
+  expect(await answer("Allow", { ...context, audit: undefined })).toMatchObject({
+    ok: false,
+    error: { code: "not_set_up" },
+  });
+  expect(await runs()).toEqual([]);
+  expect(await pins()).toBe(0);
+  expect(await answer("Allow")).toMatchObject({ ok: true });
+  expect(await pins()).toBe(1);
+  expect(await context.audit?.list({})).toMatchObject([
+    { command: "conversation.answer", outcome: "succeeded" },
+  ]);
 });
 
 it("runs it once when two answers come together", async () => {
@@ -155,7 +196,7 @@ it("never repeats one that Dipper stopped partway through, and says it may have 
 });
 
 it("tries a cut-off one again only when its own person asks and says yes", async () => {
-  const { pin, call, work, agent, run, nextPass, pins } = await cutOff();
+  const { pin, call, work, agent, run, nextPass, pins, effects } = await cutOff();
   const { id, task, input } = call;
   const theirs = chatTasks(agent.work).find(({ name }) => name === task);
   expect(await theirs?.barred(input, "li@acme.com")).toMatch(/only as the chat's owner/u);
@@ -168,16 +209,29 @@ it("tries a cut-off one again only when its own person asks and says yes", async
   await run("run.answer", { run: id, seen: question?.seen, yes: true }, Id);
   await nextPass();
   expect([(await work.read(id))?.state, pin.tries, await pins()]).toEqual(["done", 2, 1]);
+  const [first, again] = effects.mock.calls.map(([, , options]) => options);
+  if (!first || !again) {
+    throw new Error("Expected both approved attempts.");
+  }
+  expect(first.operationId).toBeDefined();
+  expect(again.operationId).toBeDefined();
+  expect(again.operationId).not.toBe(first.operationId);
+  expect(again.activity).toEqual(first.activity);
 });
 
 it("leaves an allowed change alone when the person writes before it is over", async () => {
-  const { answer, conversation, run, told, pins, process, nextPass } = await asked();
+  const { answer, conversation, run, told, pins, process, nextPass, events } = await asked();
   process.stopped = true;
   await answer("Allow").catch(() => undefined);
   await run("conversation.send", { conversation, text: "Any news?" }, Sent);
   process.stopped = false;
   await nextPass();
   expect([await pins(), await told()]).toEqual([1, ["Noted.", "Allow", "Noted again."]]);
+  const [original, news] = events.filter((event) => event.command === "conversation.send");
+  expect(original?.activity?.rootId).not.toBe(news?.activity?.rootId);
+  expect(events.find((event) => event.command === "pin.add")?.activity?.rootId).toBe(
+    original?.activity?.rootId,
+  );
 });
 
 it("clears its words when the chat is deleted", async () => {

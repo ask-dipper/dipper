@@ -13,12 +13,17 @@ import type { Keychain } from "./keychain/store.ts";
 import type { RoutineStore } from "./routines/store.ts";
 import type { PassStore } from "./schedule/pass-store.ts";
 import type { WorkStore } from "./kernel/store.ts";
+import type { OriginStore } from "./tasks/activity.ts";
+import type { AuditStore } from "./usage/audit.ts";
 import type { UsageLog } from "./usage/events.ts";
 import type { UsageLedger } from "./usage/ledger.ts";
 
 /** The stores commands reach through Context. */
 export interface CommandStores {
+  readonly audit?: AuditStore | undefined;
   readonly usage: UsageLog;
+  /** Short-lived links to the request that started a chat turn or piece of work. */
+  readonly origins: OriginStore;
   /** A person's Home layout, including their pins, metrics and date choices. */
   readonly homeDesks: HomeDeskStore;
   /** Home's number tiles as Cube last answered them. Unset where the process keeps none. */

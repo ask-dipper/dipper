@@ -86,6 +86,7 @@ it("makes its tables as the web server starts, and opens again over the same tab
       ["usage_daily", "calls"],
       ["usage_daily", "failures"],
       ["usage_daily", "people"],
+      ["usage_daily", "requests"],
       // An event has no column for arguments, results, or text.
       ["usage_event", "id"],
       ["usage_event", "at"],
@@ -95,6 +96,7 @@ it("makes its tables as the web server starts, and opens again over the same tab
       ["usage_event", "app"],
       ["usage_event", "ms"],
       ["usage_event", "ok"],
+      ["usage_event", "activity"],
     ].map(([table_name, column_name]) => ({ table_name, column_name })),
   );
 });

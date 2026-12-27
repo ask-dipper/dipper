@@ -133,7 +133,7 @@ export const LOAD_WORDINGS: Readonly<Record<string, Worded>> = {
   ),
   "source.remove": always(
     (fields) => `Turn off ${sourceNamed(fields)}?`,
-    "It stops loading new data, and its cleaned tables stop updating. The data it loaded stays, and so does its key.",
+    "It stops loading new data, and its cleaned tables stop updating. The data it loaded stays, and so does its key. Turning it back on creates a new installation without the old links.",
     "Dipper takes it out of client.yaml as you, then Dagster reads that file again.",
   ),
   "source.data.remove": always(
@@ -148,7 +148,7 @@ export const LOAD_WORDINGS: Readonly<Record<string, Worded>> = {
   ),
   "source.pipe.remove": always(
     (fields) => `Unpublish the pipe ${String(fields.get("pipe"))}?`,
-    "It stops loading new data. The data it loaded stays, and so does its key.",
+    "It stops loading new data. The data it loaded stays, and so does its key. Publishing it again creates a new installation without the old links.",
     "Dipper deletes its file, its Python, and its note of tables for dbt, and takes it out of client.yaml, in one commit as you. Then Dagster reads that file again.",
   ),
   "source.declare": declareWording,

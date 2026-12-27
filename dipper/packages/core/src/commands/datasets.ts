@@ -20,7 +20,9 @@ import { afterCoverage, coverageOf } from "../query/coverage.ts";
 import { Member } from "../cube/schema.ts";
 import { InHub, inputsIn } from "../hubs/app-inputs.ts";
 import { appToRead, FromDraft, PublishedCubes } from "../apps/drafts/draft.ts";
+import { linkOpenedApp } from "../apps/subjects.ts";
 import { CommandError } from "../errors.ts";
+import { attempt, authorize, type FinishAudit } from "../usage/audit.ts";
 import { contextToRead } from "./app-cube-drafts.ts";
 
 const DatasetRequest = Type.Object(
@@ -66,6 +68,15 @@ const RunInput = Type.Object(
   { additionalProperties: false },
 );
 
+async function datasetApp(
+  context: Context,
+  { app: id, draft }: Pick<Static<typeof DatasetRequest>, "app" | "draft">,
+) {
+  const app = await appToRead(context, id, draft);
+  await linkOpenedApp(context, app, draft === true ? "draft" : "published");
+  return app;
+}
+
 export const datasetRun = defineCommand({
   name: "dataset.run",
   description:
@@ -82,7 +93,7 @@ export const datasetRun = defineCommand({
     if (input.sparkline === true && input.splitBy !== undefined) {
       throw new CommandError("invalid_input", "Choose either sparkline or splitBy, not both.");
     }
-    const app = await appToRead(live, input.app, input.draft);
+    const app = await datasetApp(live, input);
     if (app.analysis === true) {
       return { result: await stepResult(live, app, input), asOf: null };
     }
@@ -140,7 +151,7 @@ export const datasetDimensions = defineCommand({
   mcp: false,
   agent: false,
   run: async (input, live) => {
-    const app = await appToRead(live, input.app, input.draft);
+    const app = await datasetApp(live, input);
     const context = await contextToRead(live, app, input);
     return { result: await listSplitDimensions(context, { app, dataset: input.dataset }) };
   },
@@ -172,11 +183,26 @@ export const exportDataset = defineCommand({
 });
 
 /** A dataset's CSV, sent in pieces as it is written. */
-export interface DatasetDownload {
+interface Csv {
   readonly filename: string;
   /** Throw a CommandError for a failure after the first piece. */
   readonly pieces: AsyncIterable<string>;
   readonly asOf: string | null;
+}
+
+export interface DatasetDownload extends Csv {
+  /** For a surface that owns the final write, even if the stream never started. */
+  readonly finish: (delivered: boolean) => Promise<void>;
+}
+
+async function* auditedPieces(source: AsyncIterable<string>, finish: FinishAudit) {
+  let complete = false;
+  try {
+    yield* source;
+    complete = true;
+  } finally {
+    await finish(complete ? "succeeded" : "aborted");
+  }
 }
 
 /**
@@ -186,18 +212,26 @@ export interface DatasetDownload {
 export async function openDatasetDownload(
   input: unknown,
   context: Context,
+  delivery?: "response",
 ): Promise<{ readonly ok: true; readonly download: DatasetDownload } | Failure> {
-  return checkedCall(EXPORT, { input, context }, async (checked) => ({
-    ok: true,
-    download: await openExport(checked, context),
-  }));
+  return checkedCall(EXPORT, { input, context }, async (checked) => {
+    const finish = await authorize(EXPORT.name, context);
+    const { operationId, ...child } = context;
+    const csv = await attempt(finish, async () => openExport(checked, child));
+    const download: DatasetDownload = {
+      filename: csv.filename,
+      get asOf() {
+        return csv.asOf;
+      },
+      pieces: delivery === "response" ? csv.pieces : auditedPieces(csv.pieces, finish),
+      finish: async (delivered) => finish(delivered ? "succeeded" : "aborted"),
+    };
+    return { ok: true, download };
+  });
 }
 
-async function openExport(
-  input: Static<typeof DatasetRequest>,
-  live: Context,
-): Promise<DatasetDownload> {
-  const app = await appToRead(live, input.app, input.draft);
+async function openExport(input: Static<typeof DatasetRequest>, live: Context): Promise<Csv> {
+  const app = await datasetApp(live, input);
   const context = await contextToRead(live, app, input);
   const asOf = app.analysis === true ? null : await datasetCoverage(context, app, input.dataset);
   const inputs = await inputsIn(context, app, input);

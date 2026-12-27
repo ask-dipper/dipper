@@ -23,6 +23,7 @@ import {
   type AllowedWrite,
   type AnswerOutcome,
   type Approvals,
+  type BeforeDecision,
   type CommandCall,
   type PendingGrant,
   type Ran,
@@ -238,7 +239,8 @@ function settle(
 ): PendingGrant | undefined {
   close(doc, open.id, by);
   const permission = permissionAnswer(answers);
-  const grant = grantChosen(open.routineGrant, permission.alwaysForRoutine);
+  const grant =
+    open.kind === "host" ? grantChosen(open.routineGrant, permission.alwaysForRoutine) : undefined;
   recordOneShotHost(doc, open, permission, grant);
   keepAnswer(doc, answerText(open.questions, answers), open, answers);
   return grant;
@@ -256,7 +258,11 @@ export async function writeAnswered(
   read: DocumentReader,
   id: ConversationId,
   { set, answers, by }: { readonly set: string; readonly answers: unknown; readonly by: string },
-): Promise<{ problem: string } | { write: AllowedWrite; allowed: boolean } | undefined> {
+): Promise<
+  | { problem: string }
+  | { write: AllowedWrite; allowed: boolean; said: number | undefined }
+  | undefined
+> {
   const doc = await questionSnapshot(read, id, context);
   const open = structuredClone(doc?.open.find((each) => each.id === set));
   const calls = open === undefined ? [] : callsOf(open);
@@ -275,7 +281,7 @@ export async function writeAnswered(
     ...(open.testRun === true && permission.wantsTestRun ? { testRun: true } : {}),
     ...(grant === undefined ? {} : { grant }),
   };
-  return { write, allowed: permission.allowed };
+  return { write, allowed: permission.allowed, said: open.said };
 }
 
 /**
@@ -448,6 +454,7 @@ export async function settleQuestions(
     readonly questionsId: string;
     readonly answers: unknown;
     readonly lost: readonly string[];
+    readonly beforeDecision?: BeforeDecision | undefined;
     readonly onGrant?: ((grant: PendingGrant) => Promise<void>) | undefined;
   },
 ): Promise<Settled> {
@@ -460,6 +467,9 @@ export async function settleQuestions(
   const checked = checkAnswers(open.questions, answers);
   if ("problem" in checked) {
     return { ok: false, message: checked.problem };
+  }
+  if (open.kind === "host") {
+    await answer.beforeDecision?.("host");
   }
   const cutOff = settleLost(doc, lost);
   // Saving a standing grant is idempotent. Failure aborts this commit, leaving the card open.

@@ -10,6 +10,7 @@ import type { Commands, Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { fieldsOf } from "../json.ts";
 import { strict } from "../strict.ts";
+import { effectId, forWork } from "../tasks/activity.ts";
 import { openWork, refusing } from "../tasks/open.ts";
 import { start } from "../kernel/runs.ts";
 import { defineTask, Later, Refused, type Kernel, type Shown, type Task } from "../kernel/types.ts";
@@ -81,9 +82,14 @@ async function live(
   { commands, contextOf }: Parts,
   calls: InboxCall[],
   person: string,
+  workId?: string,
 ): Promise<{ context: Context; shown: Shown }> {
   try {
-    const context = await contextOf(person);
+    const owner = await contextOf(person);
+    const context =
+      workId === undefined
+        ? owner
+        : { ...owner, activity: await forWork(owner, workId), operationId: undefined };
     const proposal = { to: person, commands: calls };
     return { context, shown: shownOf(await review(context, commands, proposal, context.person)) };
   } catch (error) {
@@ -97,14 +103,26 @@ async function live(
   }
 }
 
-async function runOne(parts: Parts, call: InboxCall, person: string, target: string | undefined) {
-  const { context, shown } = await live(parts, [call], person);
+async function runOne(
+  parts: Parts,
+  call: InboxCall,
+  {
+    id,
+    person,
+    target,
+    index,
+  }: { id: string; person: string; target: string | undefined; index: number },
+) {
+  const { context, shown } = await live(parts, [call], person, id);
   if (target !== shown.target) {
     throw new Refused(
       `The target for ${call.command} changed. This and later commands did not run. Send a new request for the remaining work.`,
     );
   }
-  const reply = await parts.commands.run(call.command, call.input, context);
+  const reply = await parts.commands.run(call.command, call.input, {
+    ...context,
+    operationId: await effectId(context.work, id, String(index)),
+  });
   if (!reply.ok) {
     throw new Refused(
       `Approved, but ${call.command} failed (${reply.error.code}). No later commands ran.`,
@@ -128,11 +146,18 @@ function requestTask(parts: Parts): Task {
         ? undefined
         : "The person named can't run every command. Choose someone with access.",
     look: async ({ commands: calls }, person) => (await live(parts, calls, person)).shown,
-    run: async ({ commands: calls }, { memo, person, target, now }) => {
+    run: async ({ commands: calls }, { id, memo, person, target, now }) => {
       const done = receiptsOf(memo);
       const call = calls[done.length];
       if (call !== undefined) {
-        done.push(await runOne(parts, call, person, target?.split(".")[done.length]));
+        done.push(
+          await runOne(parts, call, {
+            id,
+            person,
+            target: target?.split(".")[done.length],
+            index: done.length,
+          }),
+        );
       }
       if (done.length < calls.length) {
         return { wait: { until: now }, memo: done };

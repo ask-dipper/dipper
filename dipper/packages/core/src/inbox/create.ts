@@ -8,6 +8,7 @@ import { inboxAction, type Proposal } from "./content.ts";
 import { notifyRecipient } from "./notify.ts";
 import { explainChange } from "../ai-calls/explain.ts";
 import { review } from "./requests.ts";
+import { linkWork } from "../tasks/activity.ts";
 import { runId } from "../kernel/runs.ts";
 import { openRun, requestKernel } from "./task.ts";
 
@@ -61,6 +62,7 @@ export async function createRequest(
   ) {
     throw changed();
   }
+  await linkWork(context, runId(id));
   await openRun(requestKernel(context, commands), id, starter, request);
   return notifyRecipient(context, await mine(context, id), id, to);
 }

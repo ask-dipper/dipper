@@ -80,7 +80,7 @@ function removeWording(input: unknown): Wording {
   return {
     question: `Remove the group ${group}?`,
     effect: sentences(
-      `Everyone in it leaves it. Apps, hubs, events, and skills stop naming it. People who saw something only through ${group} no longer see it.`,
+      `Everyone in it leaves it. Apps, hubs, events, and skills stop naming it. People who saw something only through ${group} no longer see it. A new group with that name won't inherit this group's links.`,
     ),
   };
 }
@@ -163,7 +163,9 @@ const WORDINGS: Readonly<Record<string, Worded>> = {
   "person.change": personChangeWording,
   "person.remove": always(
     (fields) => `Remove ${String(fields.get("email"))} from Dipper?`,
-    sentences("They can't sign in any more, and their API tokens stop working."),
+    sentences(
+      "They can't sign in any more, and their API tokens stop working. A new account at that address won't inherit this person's links.",
+    ),
   ),
 };
 

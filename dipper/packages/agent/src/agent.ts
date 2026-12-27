@@ -571,7 +571,14 @@ function answerer(
   const run = allowedRunner(runtime, store.ids, accounts.onError);
   const tell = teller(store, accounts, afterRun);
   const here = approvalsHere(run, tell);
-  const answer: Agent["answer"] = async (email, id, questionsId, answers, approvals = here) => {
+  const answer: Agent["answer"] = async (
+    email,
+    id,
+    questionsId,
+    answers,
+    approvals = here,
+    beforeDecision,
+  ) => {
     const model = await accounts.keeper.next(await ownConversation(store, email, id));
     await checkLimits(accounts.spending, email, model);
     await accounts.beforeRun(id);
@@ -579,6 +586,7 @@ function answerer(
       questionsId,
       answers,
       approvals,
+      beforeDecision,
       onGrant: async (grant) => grantOn(accounts.routines, email, grant, store.now()),
     });
     if (outcome.ok) {

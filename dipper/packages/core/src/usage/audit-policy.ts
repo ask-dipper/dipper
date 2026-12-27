@@ -1,0 +1,107 @@
+import type { Command, Envelope } from "../calls/command.ts";
+import { attempt, authorize, type FinishAudit } from "./audit.ts";
+
+// Effects, not roles or name suffixes, are the default. All external actions and all
+// writes (including access, approvals and new commands) need audit unless listed here.
+// Exports are reads for access and replay policy, but not for audit.
+const EXPORTS = new Set([
+  "export.app",
+  "export.dataset",
+  "answer.export",
+  "conversation.answer.export",
+]);
+// Only the owner knows if a draft is shared or an answer is a permission decision.
+// It calls beforeEffect with the relevant draft locked or the question checked.
+const DEFERRED = new Set([
+  "conversation.answer",
+  "app.edit",
+  "app.custom.edit",
+  "app.draft.undo",
+  "app.add_answer",
+  "app.discard",
+]);
+const PRIVATE = new Set([
+  // Creating a private draft, offline checks and sandbox calls (children pass through
+  // the registry). The command's draft flag alone does not guarantee privacy.
+  "app.create",
+  "app.copy",
+  "app.custom.create",
+  "function.draft",
+  "source.pipe.test",
+  "skill.create",
+  "skill.copy",
+  "code.run",
+  // Personal state and private conversations. Changes to approval settings still need audit.
+  "app.custom.pref.set",
+  "pin.add",
+  "pin.remove",
+  "inbox.mark",
+  "inbox.discuss",
+  "home.layout.edit",
+  "home.greeting.mark",
+  "home.set",
+  "person.fluency.set",
+  "conversation.create",
+  "conversation.send",
+  "conversation.withdraw",
+  "conversation.stop",
+  "conversation.read",
+  "conversation.remove",
+  // Generation and refresh while reading. Never make inspection a feed of page draws.
+  "app.summary",
+  "home.mirror.refresh",
+  // Database bootstrap has to be runnable before the audit table exists.
+  "stack.migrate",
+]);
+
+type Place = Parameters<typeof authorize>[1];
+type Effect = Pick<Command, "name" | "effects">;
+
+function analysisDraft(input: unknown): boolean {
+  return typeof input === "object" && input !== null && "draft" in input && input.draft === true;
+}
+
+function needsAudit({ name, effects }: Effect, input: unknown, context: Place): boolean {
+  if (effects === "external") {
+    return true;
+  }
+  if (effects === "read") {
+    return EXPORTS.has(name);
+  }
+  if (context.audit?.includesWorkDecisions && (name === "run.answer" || name === "run.settle")) {
+    return false;
+  }
+  if (name === "analysis.run") {
+    return !analysisDraft(input);
+  }
+  return !PRIVATE.has(name);
+}
+
+interface Guard {
+  readonly beforeEffect: (() => Promise<void>) | undefined;
+  readonly execute: (run: () => Promise<Envelope>) => Promise<Envelope>;
+}
+
+/** Reserve once, even if a commit is retried. Report the outcome of the whole command. */
+export function auditGuard(command: Effect, input: unknown, context: Place): Guard | undefined {
+  if (!needsAudit(command, input, context)) {
+    return undefined;
+  }
+  const deferred = DEFERRED.has(command.name);
+  let finish: FinishAudit | undefined;
+  const start = async (): Promise<void> => {
+    finish ??= await authorize(command.name, context);
+  };
+  const close: FinishAudit = async (outcome) => finish?.(outcome);
+  return {
+    beforeEffect: deferred ? start : undefined,
+    execute: async (run: () => Promise<Envelope>) => {
+      if (!deferred) {
+        await start();
+      }
+      const result = await attempt(close, run);
+      await close(result.ok ? "succeeded" : "failed");
+      return result;
+    },
+  };
+}

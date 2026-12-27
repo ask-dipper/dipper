@@ -1,6 +1,8 @@
 // `dipper` on a Dagster that allows only starts (docs/dagster-conventions.md#a-start-only-connection).
 import { afterEach, beforeEach, expect, it } from "bun:test";
-import { rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fixtureRepo, REFRESH, startOnlyDagster } from "@dipper/core";
 import { main } from "./cli.ts";
 
@@ -8,13 +10,16 @@ type Service = Awaited<ReturnType<typeof startOnlyDagster>>;
 
 let service: Service;
 let repoDir: string;
+let dataDir: string;
 
 beforeEach(async () => {
   service = await startOnlyDagster();
   repoDir = await fixtureRepo();
+  dataDir = await mkdtemp(join(tmpdir(), "start-only-"));
 });
 afterEach(async () => {
   service.close();
+  await rm(dataDir, { recursive: true, force: true });
   await rm(repoDir, { recursive: true, force: true });
 });
 
@@ -26,6 +31,7 @@ async function dipper(command: string, input: unknown) {
   };
   const env = {
     DIPPER_REPO: repoDir,
+    DIPPER_DATA_DIR: dataDir,
     DIPPER_CUBE_URL: "http://127.0.0.1:1/cubejs-api/v1",
     DIPPER_CUBE_SECRET: "test",
     DIPPER_DAGSTER_URL: service.url,

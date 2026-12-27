@@ -1,6 +1,7 @@
 // For this package's tests: the agent on pi-ai's faux AI model, which plays a script.
 import {
   contextFor,
+  memoryAudit,
   readClientConfig,
   type Capture,
   type Caps,
@@ -79,20 +80,23 @@ export async function testAgent({
   models.setProvider(faux.provider);
   const config = { repoDir, cube, ...(dataDir === undefined ? {} : { dataDir }) };
   const monthly = caps === undefined ? {} : { caps };
+  const audit = memoryAudit();
   const agent = await startAgent({
     ...setup,
     storage: file === undefined ? new MemoryStorage() : await openNodeSqliteStorage(file),
     models,
     model: "faux/faux-1",
     summaryModel: "faux/faux-1",
-    contextOf:
-      captureContext ??
-      (async (email) => ({
-        ...(await contextFor(config, email, { name: "chat" })),
-        ...monthly,
-        ...(issues === undefined ? {} : { issues }),
-        ...(capture === undefined ? {} : { capture, webUrl: "http://127.0.0.1:5173" }),
-      })),
+    contextOf: async (email) =>
+      captureContext === undefined
+        ? {
+            audit,
+            ...(await contextFor(config, email, { name: "chat" })),
+            ...monthly,
+            ...(issues === undefined ? {} : { issues }),
+            ...(capture === undefined ? {} : { capture, webUrl: "http://127.0.0.1:5173" }),
+          }
+        : { audit, ...(await captureContext(email)) },
     clientOf: async () => ({ ...(await readClientConfig(repoDir)), ...monthly }),
     // 9 a.m. in New York.
     now: () => new Date("2026-11-18T14:00:00.000Z"),
