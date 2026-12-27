@@ -3,7 +3,14 @@
 // events.yaml, mcp.yaml, context.md, skills, functions, shared components, and the Cube model's dates.
 import { accessNames, DIPPER_GROUP } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
+import { storedAccessIds } from "./access/subjects.ts";
+import { storedAppIds } from "./apps/subjects.ts";
 import { validateApps } from "./apps/validate.ts";
+import { ifRefused } from "./errors.ts";
+import { readClientYaml } from "./loads/current.ts";
+import { storedMemberIds } from "./model/subjects.ts";
+import { identityReports } from "./repo/subject-check.ts";
+import { storedSourceIds } from "./sources/subjects.ts";
 import { validateHubs } from "./hubs/validate.ts";
 import { dateWarnings } from "./cubes/date-check.ts";
 import { preAggregationReports } from "./cubes/pre-aggregations.ts";
@@ -58,9 +65,22 @@ export async function validateRepo(
     dateWarnings(config.repoDir, zone),
     preAggregationReports(config.repoDir),
     viewReports(config.repoDir),
+    validateIdentities(config.repoDir, access),
   ]);
   const home = await validateHome(repo, client.homeMetrics);
   return [...reports.flat(), ...home];
+}
+
+/** Each file that holds a damaged permanent ID, or one another file or definition also has. */
+async function validateIdentities(repoDir: string, access: string): Promise<FileReport[]> {
+  const [apps, members, clientYaml] = await Promise.all([
+    storedAppIds(repoDir),
+    // A model Dipper can't read has its own problems to report first.
+    storedMemberIds(repoDir).catch(ifRefused([], "invalid_file")),
+    readClientYaml({ repoDir }),
+  ]);
+  const sources = clientYaml === undefined ? [] : storedSourceIds(clientYaml);
+  return identityReports([...storedAccessIds(access), ...apps, ...members, ...sources]);
 }
 
 /**

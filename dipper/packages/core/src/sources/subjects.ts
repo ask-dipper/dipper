@@ -2,11 +2,12 @@
 // key, not its value (which can be null or replaced wholesale). YAML readers see
 // exactly the original settings. A rewrite that drops anchors loses the link;
 // only an explicit backfill can give that installation another ID.
-import { isMap, isScalar, type Document, type Scalar } from "yaml";
+import { isMap, isScalar, parseDocument, type Document, type Scalar } from "yaml";
 import { CommandError } from "../errors.ts";
 import { CLIENT_YAML } from "../loads/client-yaml.ts";
 import type { RepoChange } from "../repo/files.ts";
 import { newSubjectId, subjectIdOf, type SubjectEntry } from "../repo/subject.ts";
+import type { StoredId } from "../repo/subject-check.ts";
 import { parseClientYaml, withSource } from "../toolkit/client-yaml.ts";
 
 const PREFIX = "dipper_source_";
@@ -82,6 +83,37 @@ export function installationSubject({ name, key, visible }: Installation): Subje
         ? subjectIdOf(key.anchor.slice(PREFIX.length))
         : undefined,
   };
+}
+
+/** Every ID client.yaml holds, for the repo check. Needs no contract: only Dipper writes these
+ * anchors, so one marks an installation. */
+export function storedSourceIds(text: string): StoredId[] {
+  const doc = parseDocument(text);
+  if (doc.errors.length > 0) {
+    return [];
+  }
+  const under = (path: readonly string[], deeper: boolean): StoredId[] => {
+    const map: unknown = doc.getIn(path, true);
+    return (isMap(map) ? map.items : []).flatMap(({ key }) => {
+      if (!isScalar(key)) {
+        return [];
+      }
+      const at = [...path, String(key.value)];
+      const held: StoredId[] =
+        key.anchor?.startsWith(PREFIX) === true
+          ? [
+              {
+                kind: "source",
+                file: CLIENT_YAML,
+                holder: at.join("."),
+                value: key.anchor.slice(PREFIX.length),
+              },
+            ]
+          : [];
+      return deeper ? [...held, ...under(at, false)] : held;
+    });
+  };
+  return [...under(["sources"], true), ...under(["pipes"], false)];
 }
 
 export function prepareInstallations(text: string, entries: readonly Installation[]): RepoChange[] {

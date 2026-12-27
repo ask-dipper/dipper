@@ -1,0 +1,2 @@
+- Dipper no longer replaces a damaged permanent ID, such as one left by a Git merge conflict, which would have cut off its notes and activity. `subject.initialize` says which file to repair, a damaged ID no longer affects other apps, and `workspace.validate` and `dipper validate` warn about damaged and repeated IDs. Upgrade step: none.
+- `cube.edit` warns when notes and other links to a metric or dimension will stop opening, and never passes them to a different one. Use `model.rename` to rename one and keep them. Upgrade step: none.

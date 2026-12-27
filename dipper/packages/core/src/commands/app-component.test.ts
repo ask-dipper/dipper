@@ -2,7 +2,7 @@
 // (concept/custom-components.md#editing-and-publishing).
 import { expect, it } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { cp, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { memoryUsage } from "../usage/memory.ts";
 import { usageLog } from "../usage/store.ts";
 import { join } from "node:path";
@@ -16,6 +16,7 @@ import { CommandError } from "../errors.ts";
 import { runCommand } from "../registry.ts";
 import { localAudit } from "../usage/audit-local.ts";
 import { git } from "../repo/git.ts";
+import { commitAll } from "../test/client-repo.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 import { answer } from "../test/result.ts";
 
@@ -383,7 +384,7 @@ it("records only checked card identities and variants in activity, never the rep
   }
 });
 
-it("permits a checked download even if an unrelated identity file is unreadable", async () => {
+it("permits a checked download, and records its app, beside an unreadable identity file", async () => {
   const repo = await draftsRepo(fake.cube);
   await edit(repo, [code({ "index.tsx": V1 }), card()]);
   await publish(repo);
@@ -393,5 +394,40 @@ it("permits a checked download even if an unrelated identity file is unreadable"
   const viewer = repo.as("sam@acme.com");
   const input = { app: "sales", component: "ring", revision: "c".repeat(64), rows: 4 };
   expect(await runCommand("export.browser", input, viewer)).toMatchObject({ ok: true });
-  expect(await viewer.audit?.list({})).toMatchObject([{ metadata: { subject: null } }]);
+  // Only the damaged app loses its reference.
+  const id = readFileSync(saved(repo, "subject.id"), "utf8").trim();
+  const subject = { kind: "app", id };
+  expect(await viewer.audit?.list({})).toMatchObject([{ metadata: { subject } }]);
+});
+
+it("audits a download under the app's own identity through a rename and a reused name", async () => {
+  const repo = await draftsRepo(fake.cube);
+  await edit(repo, [code({ "index.tsx": V1 }), card()]);
+  await publish(repo);
+  const initialize = async () => {
+    expect(await repo.run("maya@acme.com", "subject.initialize", {})).toMatchObject({ ok: true });
+  };
+  await initialize();
+  const viewer = repo.as("sam@acme.com");
+  const download = async (app: string) => {
+    const input = { app, component: "ring", revision: "c".repeat(64), rows: 4 };
+    expect(await runCommand("export.browser", input, viewer)).toMatchObject({ ok: true });
+  };
+  await download("sales");
+  const id = readFileSync(saved(repo, "subject.id"), "utf8").trim();
+  await rename(saved(repo, ""), saved(repo, "", "orders"));
+  await cp(saved(repo, "", "orders"), saved(repo, ""), { recursive: true });
+  await rm(saved(repo, "subject.id"));
+  const yaml = readFileSync(saved(repo, "app.yaml", "orders"), "utf8");
+  await writeFile(saved(repo, "app.yaml", "orders"), yaml.replace("id: sales", "id: orders"));
+  await commitAll(repo.repoDir, "Rename sales, and make another");
+  await initialize();
+  await download("orders");
+  await download("sales");
+  const replacement = readFileSync(saved(repo, "subject.id"), "utf8").trim();
+  expect(replacement).not.toBe(id);
+  const recorded = (await viewer.audit?.list({})) ?? [];
+  const ids = recorded.map(({ metadata }) => JSON.stringify(metadata));
+  expect(ids.filter((each) => each.includes(id))).toHaveLength(2);
+  expect(ids.filter((each) => each.includes(replacement))).toHaveLength(1);
 });

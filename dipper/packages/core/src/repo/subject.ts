@@ -42,9 +42,12 @@ export interface SubjectEntry {
   readonly visible: boolean;
   readonly revision?: string;
   readonly archived?: boolean;
+  /** The file holds something that isn't an ID. This is never a definition without one yet. */
+  readonly damaged?: boolean;
 }
 
-function namespace(kind: SubjectKind): SubjectKind {
+/** Kinds in one namespace can't share an ID. */
+export function namespace(kind: SubjectKind): SubjectKind {
   return kind === "analysis" ? "app" : kind;
 }
 

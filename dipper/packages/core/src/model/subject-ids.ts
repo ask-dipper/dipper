@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { isMap, isScalar, isSeq, parseDocument, type YAMLMap } from "yaml";
 import { isRecord } from "../json.ts";
+import { listed } from "../listed.ts";
 import { newSubjectId, subjectIdOf } from "../repo/subject.ts";
 import { metaSplices, setMeta, startOf } from "./key-splices.ts";
 import { cubesIn, type ModelCube, type ModelMember } from "./model.ts";
@@ -9,7 +10,8 @@ import { applySplices, unreadable, type MemberList, type Splice } from "./write.
 const KEY = "subject_id";
 const lists: MemberList[] = ["measures", "dimensions", "segments"];
 
-function stored({ meta }: ModelMember): unknown {
+/** Whatever a member holds in place of its ID, valid or not. */
+export function stored({ meta }: ModelMember): unknown {
   return isRecord(meta) ? meta[KEY] : undefined;
 }
 
@@ -99,8 +101,67 @@ function writeId(text: string, item: unknown, id: string): Splice[] {
   return [{ at, drop: end - at, text: id }];
 }
 
+interface Held {
+  readonly name: string;
+  readonly id: unknown;
+}
+
+/** What each member holds as its ID, valid or not, by the cube, list and name that hold it. */
+function idsByPlace(file: string, text: string): Map<string, Held> {
+  const places = new Map<string, Held>();
+  for (const { cube } of cubesIn(file, text)) {
+    for (const list of lists) {
+      for (const member of cube[list] ?? []) {
+        const id = stored(member);
+        if (id !== undefined) {
+          const name = `${cube.name}.${member.name}`;
+          places.set(`${list} ${name}`, { name, id });
+        }
+      }
+    }
+  }
+  return places;
+}
+
+/** IDs an edit takes from one member and gives to another. A copy leaves its original in place,
+ * so it moves nothing. */
+function movedIds(file: string, before: string, text: string): Set<unknown> {
+  const prior = idsByPlace(file, before);
+  const next = idsByPlace(file, text);
+  const given = new Set(
+    [...next].filter(([place, { id }]) => prior.get(place)?.id !== id).map(([, { id }]) => id),
+  );
+  const taken = [...prior].filter(([place, { id }]) => next.get(place)?.id !== id);
+  return new Set(taken.map(([, { id }]) => id).filter((id) => given.has(id)));
+}
+
+/** Warns when an edit ends a member's identity, since its notes and activity stay with the ID. */
+export function identityWarnings(file: string, before: string, text: string): string[] {
+  if (!isCubeFile(file)) {
+    return [];
+  }
+  const prior = idsByPlace(file, before);
+  const next = idsByPlace(file, withMemberIds(file, text, before));
+  const lost = [...prior].filter(([place, { id }]) => next.get(place)?.id !== id);
+  if (lost.length === 0) {
+    return [];
+  }
+  const known = new Set([...prior.values()].map(({ id }) => id));
+  const fresh = [...next.values()].filter(({ id }) => !known.has(id)).map(({ name }) => name);
+  const given =
+    fresh.length === 0
+      ? ""
+      : ` ${listed(fresh)} ${fresh.length === 1 ? "gets a new identity" : "get new identities"}.`;
+  return [
+    `Existing links to ${listed(lost.map(([, { name }]) => name))}, such as notes and activity, won't open after this change.${given} To rename a member and keep its links, use model.rename instead.`,
+  ];
+}
+
+export const isCubeFile = (file: string): boolean => /^model\/cubes\/.*\.ya?ml$/.test(file);
+
 /** Only the explicit backfill supplies no baseline. Ordinary edits leave legacy members alone,
- * carry the live ID through a metadata rewrite, and never accept a copied ID on an addition. */
+ * carry the live ID through a metadata rewrite, and never accept a copied ID on an addition.
+ * When an edit moves an ID between members, neither keeps it: the name and the ID disagree. */
 export function withMemberIds(file: string, text: string, before?: string): string {
   const prior =
     before === undefined
@@ -108,8 +169,9 @@ export function withMemberIds(file: string, text: string, before?: string): stri
       : new Map(cubesIn(file, before).map(({ cube }) => [cube.name, cube]));
   const doc = parseDocument(text);
   const splices: Splice[] = [];
+  const moved = before === undefined ? new Set() : movedIds(file, before, text);
   for (const [index, { cube }] of cubesIn(file, text).entries()) {
-    for (const { list, position, id } of assignments(cube, prior)) {
+    for (const { list, position, id } of assignments(cube, prior, moved)) {
       splices.push(...writeId(text, doc.getIn(["cubes", index, list, position], true), id));
     }
   }
@@ -124,13 +186,19 @@ export function withMemberIds(file: string, text: string, before?: string): stri
   return changed;
 }
 
-function* assignments(cube: ModelCube, prior: ReadonlyMap<string, ModelCube> | undefined) {
+function* assignments(
+  cube: ModelCube,
+  prior: ReadonlyMap<string, ModelCube> | undefined,
+  moved: ReadonlySet<unknown>,
+) {
   const original = prior?.get(cube.name);
   for (const list of lists) {
     const previous = new Map(original?.[list]?.map((member) => [member.name, member]));
     for (const [position, member] of (cube[list] ?? []).entries()) {
       const id =
-        prior === undefined ? missingId(member) : idAfterEdit(previous.get(member.name), member);
+        prior === undefined
+          ? missingId(member)
+          : idAfterEdit(previous.get(member.name), member, moved);
       if (id !== undefined) {
         yield { list, position, id };
       }
@@ -138,16 +206,23 @@ function* assignments(cube: ModelCube, prior: ReadonlyMap<string, ModelCube> | u
   }
 }
 
+/** A damaged ID isn't missing. Replacing it would end links that a repair could bring back. */
 function missingId(member: ModelMember): string | undefined {
-  return memberId(member) === undefined ? newSubjectId() : undefined;
+  return stored(member) === undefined ? newSubjectId() : undefined;
 }
 
-function idAfterEdit(old: ModelMember | undefined, member: ModelMember): string | undefined {
+function idAfterEdit(
+  old: ModelMember | undefined,
+  member: ModelMember,
+  moved: ReadonlySet<unknown>,
+): string | undefined {
   if (!old) {
     return newSubjectId();
   }
   if (stored(old) === stored(member)) {
     return undefined;
   }
-  return memberId(old) ?? newSubjectId();
+  const live = memberId(old);
+  const conflicts = [live, memberId(member)].some((id) => id !== undefined && moved.has(id));
+  return live === undefined || conflicts ? newSubjectId() : live;
 }

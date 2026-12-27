@@ -3,9 +3,10 @@ import type { Context } from "../command.ts";
 import { loadMembers } from "../cube/client.ts";
 import type { RepoChange } from "../repo/files.ts";
 import type { SubjectEntry } from "../repo/subject.ts";
+import type { StoredId } from "../repo/subject-check.ts";
 import { membersOf, readModel } from "./model.ts";
 import { sees } from "./policy.ts";
-import { memberId, withMemberIds } from "./subject-ids.ts";
+import { memberId, stored, withMemberIds } from "./subject-ids.ts";
 
 /** Cube decides what can be queried. Also honor restrictions in the live file while Cube reloads. */
 export async function memberSubjects(context: Context): Promise<SubjectEntry[]> {
@@ -28,6 +29,17 @@ export async function memberSubjects(context: Context): Promise<SubjectEntry[]> 
           allowed.has(name) &&
           groups.some((group) => sees(cube, group, member.name)),
       };
+    }),
+  );
+}
+
+/** Every member's ID as the model holds it, for the repo check. */
+export async function storedMemberIds(repoDir: string): Promise<StoredId[]> {
+  return (await readModel(repoDir)).flatMap(({ file, cube }) =>
+    membersOf(cube).flatMap((member): StoredId[] => {
+      const value = stored(member);
+      const holder = `${cube.name}.${member.name}`;
+      return value === undefined ? [] : [{ kind: "member", file, holder, value }];
     }),
   );
 }

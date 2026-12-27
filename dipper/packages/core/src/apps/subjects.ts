@@ -7,12 +7,41 @@ import { hashOf } from "../drafts/text-edit.ts";
 import type { FileChange } from "../repo/change.ts";
 import { repoText, type RepoChange } from "../repo/files.ts";
 import { newSubjectId, subjectIdOf, type SubjectEntry } from "../repo/subject.ts";
+import type { StoredId } from "../repo/subject-check.ts";
 import { listAppIds, readApp } from "./files.ts";
 import { canSee } from "./permissions.ts";
 
 // Identity belongs to the published folder, never to editable, copied or restored YAML.
 export const subjectFile = (name: string): string => join("apps", name, "subject.id");
 const newSubject = (name: string) => ({ file: subjectFile(name), text: `${newSubjectId()}\n` });
+
+/** The ID file's text, or none when there is no file. One nobody can read is damaged, not missing,
+ * and must not stop any other app. */
+export async function storedId(repoDir: string, name: string): Promise<string | undefined> {
+  try {
+    const [entry] = await liveFiles(repoDir, [subjectFile(name)]);
+    return entry?.text.trim();
+  } catch (error) {
+    if (error instanceof Error && "code" in error) {
+      return "";
+    }
+    throw error;
+  }
+}
+
+/** Every published app's ID as its file holds it, for the repo check. */
+export async function storedAppIds(repoDir: string): Promise<StoredId[]> {
+  const names = await listAppIds(repoDir);
+  const stored = await Promise.all(
+    names.map(async (name) => ({
+      kind: "app" as const,
+      file: subjectFile(name),
+      holder: "The app",
+      value: await storedId(repoDir, name),
+    })),
+  );
+  return stored.filter(({ value }) => value !== undefined);
+}
 
 /** Under the publish lock. Replace even a leftover ID if there was no published app. */
 export async function firstPublication(
@@ -33,12 +62,13 @@ async function publishedApps({ repoDir, weekStart }: Context) {
     names.map(async (name) => {
       const [checked, text] = await Promise.all([
         readApp(repoDir, name, weekStart),
-        repoText(repoDir, subjectFile(name)),
+        storedId(repoDir, name),
       ]);
       return {
         name,
         app: checked?.ok === true ? checked.app : undefined,
-        id: subjectIdOf(text?.trim()),
+        stored: text,
+        id: subjectIdOf(text),
       };
     }),
   );
@@ -47,9 +77,10 @@ async function publishedApps({ repoDir, weekStart }: Context) {
 /** Keep even unreadable folders in the shared app/analysis identity namespace. */
 export async function appSubjects(context: Context): Promise<SubjectEntry[]> {
   const apps = await publishedApps(context);
-  return apps.map(({ name, app, id }) => ({
+  return apps.map(({ name, app, id, stored }) => ({
     name,
     id,
+    ...(stored !== undefined && id === undefined && { damaged: true }),
     visible: app !== undefined && canSee(app, context.person),
     ...(app?.archived !== undefined && { archived: true }),
     ...(app?.analysis === true
@@ -61,15 +92,14 @@ export async function appSubjects(context: Context): Promise<SubjectEntry[]> {
 /** The command already opened this app for the caller. Check only identity files for
  * copies, not the contents of every other app. Nothing here can fail the original read. */
 export async function openedId(repoDir: string, name: string): Promise<string | undefined> {
-  const file = subjectFile(name);
-  const id = subjectIdOf((await repoText(repoDir, file))?.trim());
+  const id = subjectIdOf(await storedId(repoDir, name));
   if (id === undefined) {
     return undefined;
   }
-  const paths = (await listAppIds(repoDir)).map(subjectFile);
-  const files = await liveFiles(repoDir, paths);
-  const matches = files.filter((entry) => entry.text.trim() === id);
-  return matches.length === 1 && matches[0]?.file === file ? id : undefined;
+  const names = await listAppIds(repoDir);
+  const ids = await Promise.all(names.map(async (each) => storedId(repoDir, each)));
+  const holders = names.filter((_, at) => ids[at] === id);
+  return holders.length === 1 && holders[0] === name ? id : undefined;
 }
 
 export async function linkOpenedApp(
@@ -96,7 +126,7 @@ export async function linkOpenedApp(
 
 export async function prepareAppSubjects(context: Context): Promise<RepoChange[]> {
   const apps = await publishedApps(context);
-  return apps.flatMap(({ name, app, id }) =>
-    app !== undefined && id === undefined ? [newSubject(name)] : [],
+  return apps.flatMap(({ name, app, stored }) =>
+    app !== undefined && stored === undefined ? [newSubject(name)] : [],
   );
 }

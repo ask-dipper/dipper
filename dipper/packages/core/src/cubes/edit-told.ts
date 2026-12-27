@@ -25,7 +25,7 @@ export const CubeEditTold = toldSchema({
     "What the draft changes, against the published file: the metrics, dimensions, and segments it adds, removes, retitles, changes, and moves, and the cube's own keys.",
   uses: "What uses each member the draft changes: apps, hubs, skills, functions, settings, other members, drafts, alerts, and people's Home. Publishing changes what each shows, so tell the person first.",
   warnings:
-    "What the draft changes that Dipper doesn't block and the person should decide on: who can see something, what the cube reads or joins, the rest of its file, a metric's title another metric has, and personal data read without the pii flag. Tell the person each one before publishing.",
+    "What the draft changes that Dipper doesn't block and the person should decide on: who can see something, what the cube reads or joins, the rest of its file, a metric's title another metric has, personal data read without the pii flag, and members whose existing links, such as notes, will stop opening. Tell the person each one before publishing.",
 });
 
 /** What cube.edit returns: what the draft tells, and the draft's version. */

@@ -4,7 +4,7 @@ import type { Person } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { compileAhead } from "../cube/compile-ahead.ts";
 import { CommandError } from "../errors.ts";
-import { withMemberIds } from "./subject-ids.ts";
+import { isCubeFile, withMemberIds } from "./subject-ids.ts";
 import { refuseBrokenViews } from "./view-check.ts";
 import { applyRepoChanges, type FileChange } from "../repo/change.ts";
 import { repoText, type RepoChange } from "../repo/files.ts";
@@ -57,7 +57,7 @@ export type ChangeFile = <T>(
 
 function identifyAdditions(change: FileChange): FileChange {
   const { file, text, before } = change;
-  if (text === undefined || text === before || !/^model\/cubes\/.*\.ya?ml$/.test(file)) {
+  if (text === undefined || text === before || !isCubeFile(file)) {
     return change;
   }
   return { ...change, text: withMemberIds(file, text, before ?? "") };

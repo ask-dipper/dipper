@@ -6,22 +6,20 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { currentViewer } from "../access/subjects.ts";
 import { canSee, mustEdit } from "./permissions.ts";
-import { repoText } from "../repo/files.ts";
 import { fileAt, git, revParseAtRoot, type FileCommit } from "../repo/git.ts";
 import { appFile } from "./files.ts";
-import { linkOpenedApp, openedId, subjectFile } from "./subjects.ts";
+import { linkOpenedApp, openedId, storedId, subjectFile } from "./subjects.ts";
 
 /** A missing sidecar is legacy only if Git agrees. A present one must be valid and unique. */
 async function matchesHead(repoDir: string, name: string, head: string): Promise<boolean> {
-  const file = subjectFile(name);
   const [live, committed] = await Promise.all([
-    repoText(repoDir, file),
-    fileAt(repoDir, head, file),
+    storedId(repoDir, name),
+    fileAt(repoDir, head, subjectFile(name)),
   ]);
   if (live === undefined) {
     return committed === undefined;
   }
-  return live === committed && (await openedId(repoDir, name)) !== undefined;
+  return live === committed?.trim() && (await openedId(repoDir, name)) !== undefined;
 }
 
 /** Git quotes unusual paths in --name-status, so each change occupies one line. */

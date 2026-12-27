@@ -25,7 +25,7 @@ const NIA = "nia@acme.com";
 /** Viewers' and editors' access differs only by group: sam and li finance, ana marketing. */
 export const SAM = "sam@acme.com";
 const LI = "li@acme.com";
-const ANA = "ana@acme.com";
+export const ANA = "ana@acme.com";
 
 const SESSION: Surface = { name: "web", via: "session" };
 const CHAT: Surface = { name: "chat" };
