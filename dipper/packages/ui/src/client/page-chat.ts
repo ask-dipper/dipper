@@ -34,12 +34,8 @@ export interface Mentionable {
 /** What someone asks about: a component of the open app, or data drawn in one. */
 export type ChatSelection =
   | { readonly component: Mentionable }
-  /** A bar, line point or metro. */
-  | {
-      readonly bar: BarSelection;
-      /** A question to draft beside the selection, for the person to edit and send. */
-      readonly question?: string | undefined;
-    }
+  /** A map selection, stored in the same format as historical chart questions. */
+  | { readonly bar: BarSelection }
   /** A driver tree's node. */
   | { readonly node: DriverNodeSelection };
 
@@ -47,9 +43,6 @@ export interface ListFailure {
   readonly message: string;
   readonly retry: () => void;
 }
-
-/** Asks about a bar or line point, with the question to draft beside it, if any. */
-export type AskAboutSelection = (selection: BarSelection, question?: string) => void;
 
 export interface PageChat {
   /** The person's conversations. Undefined until they load. */

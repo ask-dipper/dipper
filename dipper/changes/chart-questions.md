@@ -1,0 +1,1 @@
+- Use **Ask about this** on a chart and name the value in your question. Selecting a bar or line point no longer opens a question menu. Hover or use the arrow keys to inspect values. Upgrade step: none.

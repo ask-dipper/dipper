@@ -151,15 +151,6 @@ function metroStarter(metro: NonNullable<BarSelection["metro"]>): string {
     : `Why is this ${level} below the mapped average?`;
 }
 
-/** The question to draft beside a selection: the one the person picked, or a metro's own. */
-function starterFor(about: About): string | undefined {
-  if (!("bar" in about)) {
-    return undefined;
-  }
-  const { metro } = about.bar;
-  return about.question ?? (metro === undefined ? undefined : metroStarter(metro));
-}
-
 // Only retract text we supplied. A person's edits belong to them even if they change the chip.
 function useSuggestedQuestion(editor: Editor) {
   const starter = useRef<string | undefined>(undefined);
@@ -171,7 +162,8 @@ function useSuggestedQuestion(editor: Editor) {
   }
   function replace(about: About) {
     retract();
-    const question = starterFor(about);
+    const metro = "bar" in about ? about.bar.metro : undefined;
+    const question = metro === undefined ? undefined : metroStarter(metro);
     if (question !== undefined && typedIn(editor.state.doc) === "") {
       starter.current = question;
       editor.chain().focus("end").insertContent(question).run();
@@ -185,7 +177,7 @@ function useSuggestedQuestion(editor: Editor) {
 /**
  * Component mentions go in the editor; chart or driver-node data stays with the unsent question as
  * an attachment. A component asked about after a data selection leaves the chip intact, while a
- * new bar or node replaces the previous one.
+ * new map selection or node replaces the previous one.
  */
 function useAbout(editor: Editor, about: About | undefined) {
   const [selection, setSelection] = useState<DataSelection>();

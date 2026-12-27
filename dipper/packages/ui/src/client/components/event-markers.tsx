@@ -26,7 +26,6 @@ import {
   markersNear,
   MarkerButtons,
   MarkerGroup,
-  MarkerList,
   MarkerTooltipContent,
   useChartStable,
   useTooltipData,
@@ -50,12 +49,10 @@ interface Mark extends MarkedRow {
   readonly date: Date;
 }
 
-/** A chart's events: their icons, and what the tooltip and a selected point say of them. */
+/** A chart's events: their icons and tooltip content. */
 interface EventMarks {
   readonly icons: ReactNode;
   readonly tooltip: ReactNode;
-  /** Every event on this row and close by, with its link. */
-  readonly at: (index: number) => ReactNode;
 }
 
 /** The icons and the tooltip describe the same events on the chart's own dates. */
@@ -83,7 +80,6 @@ export function useEventMarks(
     return {
       icons: <EventMarkers key="events" marks={marks} />,
       tooltip: <MarkerTooltipContent marks={marks} />,
-      at: (index) => <MarkerList index={index} links marks={marks} />,
     };
   }, [events, data, dates, off]);
 }

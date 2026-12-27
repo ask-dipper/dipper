@@ -17,26 +17,13 @@ When the workspace [routes the first message](models-and-usage.md#routing-the-fi
 
 The agent can use `set_thinking` to raise or lower reasoning for the rest of a turn. The next user message that reaches the model restores the default. Routine runs leave the level alone.
 
-## Ask about a bar or a line point
+## Ask about a chart
 
-On a published app, select a bar or a dated point on a line. Choose what to ask to open chat with a removable chip in the ask box:
-
-- **Explain this** drafts a question about the difference from the comparison period when the value has one, and otherwise about the dates around it or the chart's other bars.
-- **Break this down** drafts a request to split the value by its most telling dimensions. A derived dataset doesn't offer it, since its rows may have no dimension left to split by.
-- **Ask a question** leaves the words to the person.
-
-The draft is plain text to edit, and nothing is sent. Choosing again replaces a draft the person hasn't touched and never replaces their own words. The words come from the chart's own data, with no setting on the chart and no AI model call. When several lines have values at the selected date, the one nearest the pointer is picked, and the others are listed to pick instead. The app's filters stay as they were, and a selection closes when the chart's data or filters change under it. **Ask about this** still adds the whole component. A question can carry both chips.
-
-- **Bars.** Select one metric and a category or date bucket. With a keyboard, focus the chart, move between bars with the arrow keys, which shows each one's tooltip, and press Enter. The chip names the selection and its period, and the question carries the bar's value and its comparison. Bars that overlap under one label can't be selected.
-- **Lines.** Select a visible numeric point in a date bucket on the current or comparison line. With a keyboard, use Left and Right to inspect dates, Home and End for the first and last, and Escape to return to the chart. The chip names the metric, any split, the date and the displayed value. The question carries that point's bucket and period, and the matching value, bucket and dates on the other line when present. Use the selected bucket for the question. Verify displayed values with a query before explaining a change.
-
-The question keeps the app, component, dataset, metric, categories, inputs and resolved dates behind the selection. An April Paid Search bar stays about April Paid Search after the app moves to May. Queries run with the person's current data access. A selection grants no access to underlying records.
-
-Bars and dated line charts qualify on both Cube-backed and derived datasets. For a derived dataset, match the selected result period, raw categories and exact date value to one output row and verify the selected column there. Do not treat output columns as Cube members. The action is unavailable in draft previews and edit mode, on area charts, undated lines and table cells, or where a filter uses a date input bound without reporting its resolved date. Skip missing, clipped and ambiguous points.
+Use **Ask about this** to add the chart to the question, then name the series, date or category in the message. Hover over bars or lines or use the arrow keys to inspect values without opening chat.
 
 ## Ask about a driver-tree node
 
-Hover or select a ready, authored node on a published app's driver tree to reveal **Ask about this** in the card header. Choosing it opens the chat and adds a removable chip to the ask box naming the node, any subtitle, and its resolved period—without sending a message or changing the app's filters. As with bars, the ask box can hold a node's chip alongside a component's chip, and the selection stays frozen to the node's dataset, measure, tree path, parent relation, period dates, and inputs even if the person changes the app before sending. Queries still run with the person's current data access.
+Hover or select a ready, authored node on a published app's driver tree to reveal **Ask about this** in the card header. Choosing it opens the chat and adds a removable chip to the ask box naming the node, any subtitle, and its resolved period—without sending a message or changing the app's filters. The ask box can hold a node's chip alongside a component's chip, and the selection stays frozen to the node's dataset, measure, tree path, parent relation, period dates, and inputs even if the person changes the app before sending. Queries still run with the person's current data access.
 
 Both Cube-backed and derived datasets are supported on authored nodes, subject to the same resolved-date check as bars when a Cube dataset uses date input bounds in filters. The action is unavailable on draft previews, failed or restricted nodes, synthetic `Other` rollups, and ad-hoc dimension split slices.
 

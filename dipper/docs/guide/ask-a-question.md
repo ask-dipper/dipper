@@ -54,13 +54,9 @@ may be told a number is restricted.
 ## Ask about a chart you’re already viewing
 
 You don’t have to start from a blank chat. On any dashboard, hover over a chart
-and choose **Ask about this** to ask about the whole chart. To ask about a
-specific value, click a bar or a date on a line chart, then choose **Explain
-this**, **Break this down** or **Ask a question**. Dipper drafts the question for
-you to edit, and sends nothing until you do. If several lines share that date,
-pick the series you want first. This also works on charts that calculate values from
-other datasets. The message box keeps your selection, dates and filters even if
-you change the dashboard before sending.
+and choose **Ask about this**. To ask about a specific value, hover over the
+bar or line to see its tooltip, then name the series and date or category in
+your question. For example, “Why did online sales drop in March?”
 
 ## Keeping or sharing an answer
 

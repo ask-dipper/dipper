@@ -3,7 +3,7 @@ import { mapChart, formatCell, type DatasetResult, type MapComponent } from "@di
 import type { Page } from "../../page.ts";
 import type { PageChat } from "../../page-chat.ts";
 import { datesLabel } from "../../data/periods.ts";
-import { chartCanSelect, derivedInputs, periodFields } from "./bar-selection.ts";
+import { chartCanSelect, derivedInputs, periodFields } from "./selection-period.ts";
 import type { Linked, Metro } from "./metro-data.ts";
 
 export type MetroQuestion = (metro: Metro, link: Linked) => { ask: () => void; average: string };
