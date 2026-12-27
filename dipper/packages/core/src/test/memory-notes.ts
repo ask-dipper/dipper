@@ -23,7 +23,8 @@ function timeOf(
     actions,
     superseded,
     withdrawn,
-  }: Pick<NoteRecord, "revisions" | "actions" | "superseded" | "withdrawn">,
+    erased,
+  }: Pick<NoteRecord, "revisions" | "actions" | "superseded" | "withdrawn" | "erased">,
   clock: () => Date,
 ): string {
   let time = clock().getTime();
@@ -32,6 +33,7 @@ function timeOf(
     ...actions,
     ...(superseded ? [superseded] : []),
     ...(withdrawn ? [withdrawn] : []),
+    ...(erased ? [erased] : []),
   ]) {
     time = Math.max(time, Date.parse(at) + 1);
   }
@@ -48,7 +50,11 @@ function originalChanged(notes: Map<string, NoteRecord>, save: NoteSave): boolea
   }
   const target = save.note.corrects ? notes.get(save.note.corrects.id) : undefined;
   const prior = publications(notes, save.note);
-  return target?.withdrawn !== undefined || prior.at(-1)?.revision !== save.originalLive;
+  return (
+    target?.withdrawn !== undefined ||
+    target?.erased !== undefined ||
+    prior.at(-1)?.revision !== save.originalLive
+  );
 }
 
 function saveNote(notes: Map<string, NoteRecord>, save: NoteSave, clock: () => Date): boolean {
@@ -66,6 +72,28 @@ function saveNote(notes: Map<string, NoteRecord>, save: NoteSave, clock: () => D
     actions: before.actions.concat(action ? { ...action, at } : []),
   });
   return true;
+}
+
+function eraseNote(
+  notes: Map<string, NoteRecord>,
+  id: string,
+  by: Pick<NonNullable<NoteRecord["erased"]>, "person" | "email" | "operation">,
+  clock: () => Date,
+): void {
+  const before = notes.get(id);
+  if (before === undefined || before.erased !== undefined) {
+    return;
+  }
+  const at = timeOf(before, clock);
+  notes.set(id, {
+    ...before,
+    version: before.version + 1,
+    erased: { ...by, at },
+    revisions: before.revisions.map(({ evidence: _dropped, ...revision }) => ({
+      ...revision,
+      body: { text: "" },
+    })),
+  });
 }
 
 export function memoryNotes(clock: () => Date = () => new Date()): NoteStore {
@@ -111,6 +139,10 @@ export function memoryNotes(clock: () => Date = () => new Date()): NoteStore {
         withdrawn: { ...by, at, revision: note.revision },
       });
       return Promise.resolve(true);
+    },
+    erase: async (workspace, { id, ...by }) => {
+      eraseNote(notesOf(workspace), id, by, clock);
+      return Promise.resolve();
     },
   };
 }

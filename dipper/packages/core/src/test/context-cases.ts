@@ -526,4 +526,25 @@ export const CONTEXT_CASES: readonly Case[] = [
       ).toEqual([note.id]);
     },
   ],
+  [
+    "leaves out an erased note now and at earlier knownAt times",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const maya = await workspace.as("maya@acme.com");
+      const note = await publish(sam, { text: "Secret quarterly margin detail." });
+      expect(idsOf(await assemble(sam, { task: "quarterly margin" }))).toEqual([note.id]);
+      expect(await runCommand("note.erase", { id: note.id, confirm: true }, maya)).toMatchObject({
+        ok: true,
+      });
+      for (const query of [
+        { task: "quarterly margin" },
+        { task: "quarterly margin", knownAt: note.publishedAt },
+      ]) {
+        const read = await assemble(sam, query);
+        expect(idsOf(read)).toEqual([]);
+        expect(JSON.stringify(read)).not.toContain("Secret quarterly margin detail.");
+      }
+    },
+  ],
 ];

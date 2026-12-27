@@ -139,7 +139,7 @@ type ReadRuns = (text: string, values: readonly unknown[]) => Promise<Run[]>;
 function sqlHistory(
   sql: Sql,
   runs: ReadRuns,
-): Pick<WorkStore, "from" | "newest" | "needing" | "total"> {
+): Pick<WorkStore, "from" | "newest" | "needing" | "total" | "clearContaining"> {
   return {
     from: async (origin) =>
       runs(`SELECT ${RUN_ROW} FROM run WHERE origin = $1 ORDER BY seq`, [origin]),
@@ -152,8 +152,19 @@ function sqlHistory(
           row.total ?? 0,
         ]),
       ),
+    clearContaining: async (needle, tasks) => {
+      await sql.query(CLEAR_CONTAINING, [tasks, needle]);
+    },
   };
 }
+
+const CLEAR_CONTAINING = `UPDATE run SET input = 'null', memo = NULL, result = NULL, question = NULL, error = NULL
+  WHERE task = ANY($1)
+    AND (
+      strpos(coalesce(input::text, ''), $2) > 0
+      OR strpos(coalesce(result::text, ''), $2) > 0
+      OR strpos(coalesce(memo::text, ''), $2) > 0
+    )`;
 
 export function sqlWork(sql: Sql): WorkStore {
   const runs: ReadRuns = async (text, values) => rowsOf(Run, (await sql.query(text, values)).rows);

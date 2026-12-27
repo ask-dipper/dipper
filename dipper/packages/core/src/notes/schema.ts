@@ -127,9 +127,19 @@ export const NoteView = Type.Object(
         },
       ),
     ),
-    state: Type.Enum(["draft", "published", "replaced", "withdrawn"], {
+    erased: Type.Optional(
+      Type.Object(
+        { by: Type.String(), at: Type.String() },
+        {
+          ...strict,
+          description:
+            "An admin erased this note's text from every version and derived work copy, leaving this content-free record.",
+        },
+      ),
+    ),
+    state: Type.Enum(["draft", "published", "replaced", "withdrawn", "erased"], {
       description:
-        "This version's state: a draft only its author reads, published, replaced by a later version, or withdrawn.",
+        "This version's state: a draft only its author reads, published, replaced by a later version, withdrawn, or erased.",
     }),
     text: Type.String(),
     subjects: Type.Array(

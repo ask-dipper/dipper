@@ -3,7 +3,7 @@
 import Type, { type Static } from "typebox";
 import { defineCommand } from "../command.ts";
 import { CommandError, invalidInput, required } from "../errors.ts";
-import { knownBy, liveRevision, stateOf } from "../notes/history.ts";
+import { knownBy, lastPublished, liveRevision, stateOf } from "../notes/history.ts";
 import {
   Effective,
   ExactVersion,
@@ -170,6 +170,12 @@ function own({ me }: Desk, revision: NoteRevision): void {
 
 /** Refuses to build on, or publish over, anything but what is published now. */
 async function current(desk: Desk, note: NoteRecord, base: string | null): Promise<void> {
+  if (note.erased !== undefined) {
+    throw new CommandError(
+      "conflict",
+      "This note was erased, so it takes no new version. Write a new note instead.",
+    );
+  }
   if (note.withdrawn !== undefined) {
     throw new CommandError(
       "conflict",
@@ -277,7 +283,11 @@ export const notePublish = defineCommand({
 });
 
 const defaultRevision = (desk: Desk, note: NoteRecord): string | undefined =>
-  liveRevision(note) ?? note.withdrawn?.revision ?? draftIn(desk, note);
+  liveRevision(note) ??
+  note.withdrawn?.revision ??
+  (note.erased === undefined
+    ? draftIn(desk, note)
+    : (lastPublished(note) ?? note.revisions.at(-1)?.id));
 
 export const noteGet = defineCommand({
   name: "note.get",

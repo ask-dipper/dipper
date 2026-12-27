@@ -275,6 +275,7 @@ import {
   notePublish,
   noteRevise,
 } from "./commands/notes.ts";
+import { noteErase } from "./commands/note-erase.ts";
 import { noteSupersede } from "./commands/note-supersede.ts";
 import { noteWithdraw } from "./commands/note-withdraw.ts";
 import { subjectInitialize, subjectResolve } from "./commands/subjects.ts";
@@ -582,6 +583,7 @@ export const commands: readonly Command[] = [
   notePublish,
   noteSupersede,
   noteWithdraw,
+  noteErase,
   noteRevise,
   usageStatus,
   usageTotals,

@@ -10,6 +10,7 @@ import type { SealedRow } from "../ai/saved-files.ts";
 import type { Queries } from "../db/sql.ts";
 import { ORIGIN_TABLES } from "../tasks/activity.ts";
 import {
+  NOTE_ERASURES,
   NOTE_OPERATIONS,
   NOTE_SUPERSESSIONS,
   NOTE_TABLES,
@@ -530,4 +531,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
   NOTE_SUPERSESSIONS,
   // Notes withdrawn from current answers while keeping permitted history.
   NOTE_WITHDRAWALS,
+  // Admin erasure of note text across revisions, leaving a content-free record.
+  NOTE_ERASURES,
 ];

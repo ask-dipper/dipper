@@ -41,7 +41,7 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 |---|---|---|
 | Inbox notices, approval items, receipts and each person's read and Done state | The contract term | Marking Done changes only the reader's view |
 | Conversations, drafts | The contract term | A person can delete their own conversations at any time. Deleting hides the conversation ([below](#deleted-conversations)) |
-| [Notes](business-context.md#notes), including private drafts, every published version, corrections and evidence links | The contract term | An author or admin with access can withdraw a published note from current answers while keeping its permitted history. There's no way yet to discard a draft or erase a version. Removing a subject the note describes hides the note, its corrections and their histories; removing evidence hides just that link. Neither deletes the record |
+| [Notes](business-context.md#notes), including private drafts, every published version, corrections and evidence links | The contract term | An author or admin with access can withdraw a published note from current answers while keeping its permitted history. An admin can irreversibly erase a note's text, effective days, evidence links and stored work copies across every version, leaving a content-free record ([below](#note-erasure)). Removing a subject the note describes hides the note, its corrections and their histories; removing evidence hides just that link. Neither deletes the record |
 | Each person's [Home](interface.md#home) layout, with its pins, metrics, Home notes, links, and filter values, and the last day the bird greeted them | The contract term | A person can remove any item, or start over from the team's layout, at any time. That takes it out of the saved layout. The layout itself stays |
 | Alerts | The contract term | A person can delete their own at any time, which deletes its runs too ([alerts](alerts.md)) |
 | An alert's runs, with each check's row | 90 days | Deleted by the [retention pass](hosting.md#work-that-starts-by-itself) |
@@ -61,6 +61,18 @@ Aggregated business data, such as revenue by week or return rate by product, goe
 | Keys admins enter for AI providers and TypeSafe | Until an admin replaces or removes them ([below](#keys)) | Deleted |
 | Decision requests to TypeSafe, only with its key set. For a write in a conversation in Auto: up to 8 of the person's recent typed messages, the agent's message before each, and the proposed call ([commands](commands.md)); Manual sends nothing about a write. Separately, in any approval mode, when the client has turned on first-message model routing: the conversation's opening message and the person's role | No fixed period: TypeSafe keeps them as long as it needs to provide the service, and deletes them as soon as it answers once zero data retention is on for the account. It doesn't train on them | Deleted by TypeSafe, or on request |
 | Emails and attachments at Postmark | 7 days, set below Postmark's 45-day default | Deleted by Postmark |
+
+### Note erasure
+
+An admin can run `note.erase` from the CLI or a signed-in web session (never from chat, MCP or a
+routine) with `confirm: true` to irreversibly erase a note's text, effective days, evidence links
+and stored chat-work copies across every version, including private drafts. The database keeps a
+content-free record of the note's IDs, timestamps, attribution and erasure action so history stays
+auditable without the sensitive words. Direct edits or deletes on note history remain blocked by
+the database trigger.
+
+Erasure does not rewrite append-only chat transcripts, routine run summaries, Inbox messages,
+other notes that quoted the text, database backups or outside AI providers' retention windows.
 
 ### Trimmed source history
 

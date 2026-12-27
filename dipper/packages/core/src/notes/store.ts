@@ -61,6 +61,10 @@ export const Withdrawal = Type.Object(
 );
 export type Withdrawal = Static<typeof Withdrawal>;
 
+/** That an admin erased this note's text from every revision, leaving a content-free record. */
+export const Erasure = Type.Object({ ...By, operation: Type.String() }, strict);
+export type Erasure = Static<typeof Erasure>;
+
 /** A note's subjects never change, so removing one can't widen who reads it. */
 export interface NoteRecord {
   readonly corrects?: ExactVersion;
@@ -72,6 +76,7 @@ export interface NoteRecord {
   readonly actions: readonly NoteAction[];
   readonly superseded?: Supersession;
   readonly withdrawn?: Withdrawal;
+  readonly erased?: Erasure;
 }
 
 /** One save: a new note where `version` is 0, or an addition to the note at that version. */
@@ -92,6 +97,11 @@ export interface SupersessionSave extends Pick<Supersession, "person" | "email" 
 /** One note withdrawn at the version it was read at. */
 export interface WithdrawalSave extends Pick<Withdrawal, "person" | "email" | "operation"> {
   readonly note: ExactVersion & { readonly version: number };
+}
+
+/** Admin erasure of a note's text across all revisions. */
+export interface ErasureSave extends Pick<Erasure, "person" | "email" | "operation"> {
+  readonly id: string;
 }
 
 /** Notes that meet every condition given. */
@@ -119,4 +129,6 @@ export interface NoteStore {
   readonly supersede: (workspace: string, save: SupersessionSave) => Promise<boolean>;
   /** Counts as a save of the note, so it is false when the note changed since it was read. */
   readonly withdraw: (workspace: string, save: WithdrawalSave) => Promise<boolean>;
+  /** Redacts every revision's text, days and evidence in place. No-op when absent or already erased. */
+  readonly erase: (workspace: string, save: ErasureSave) => Promise<void>;
 }
