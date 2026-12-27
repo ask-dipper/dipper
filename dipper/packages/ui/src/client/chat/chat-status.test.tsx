@@ -40,8 +40,6 @@ afterEach(() => {
 const PERSON = {
   editor: false,
   copyId: false,
-  writesSkills: false,
-  makesAnalyses: false,
   pins: { pinned: [], recent: [] },
 };
 

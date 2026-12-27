@@ -15,8 +15,6 @@ import { PlanCard } from "./plan.tsx";
 import { MetricPreviewCard } from "./metric-preview.tsx";
 import { SegmentPreviewCard } from "./segment-preview.tsx";
 import { AnswerFeedback } from "./feedback.tsx";
-import { NextSteps, nextStepsOf, type NextStep } from "./next-steps.tsx";
-import { useAnswerTools } from "./answer-tools.ts";
 import { DateDivider, RoutineTranscriptBlocks } from "./routine-transcript.tsx";
 import {
   AgentAnswer,
@@ -287,8 +285,6 @@ interface EntryRenderProps extends Omit<RowViewProps, "onSay"> {
   readonly send: ChatController["send"];
   readonly revealOnHover: boolean;
   readonly answer: number | undefined;
-  /** What the person can do next with the newest reply. None under any other row. */
-  readonly steps: readonly NextStep[];
 }
 
 // Pass only this row and its controls. The chat changes on every word, but saved rows keep
@@ -298,7 +294,6 @@ const EntryRow = memo(function EntryRow({
   send,
   revealOnHover,
   answer,
-  steps,
   ...props
 }: EntryRenderProps): ReactNode {
   const { row, newest } = props;
@@ -319,12 +314,9 @@ const EntryRow = memo(function EntryRow({
           revealOnHover={revealOnHover}
         />
       )}
-      {steps.length === 0 ? null : <NextSteps steps={steps} onSend={say} />}
     </>
   );
 });
-
-const NO_STEPS: readonly NextStep[] = [];
 
 /** How many rows a conversation opens with, enough to fill a tall window. */
 const FIRST_ROWS = 12;
@@ -368,11 +360,6 @@ export function Transcript({ api, chat, rows }: TranscriptProps): ReactNode {
     const answers = ratedRows(rows, view.running);
     return { rated: answers, latest: [...answers.keys()].at(-1), places: replyPlaces(rows) };
   }, [rows, view.running]);
-  const { writesSkills = false, makesAnalyses = false } = useAnswerTools();
-  const steps = useMemo(
-    () => nextStepsOf(rows, { running: view.running, writesSkills, makesAnalyses }),
-    [rows, view.running, writesSkills, makesAnalyses],
-  );
   const entries = useMemo(() => keyedRows(rows, current), [rows, current]);
   const [initial] = useState(() => new Set(entries.map((entry) => entry.key)));
   const drawn = useLatestFirst(entries);
@@ -390,7 +377,6 @@ export function Transcript({ api, chat, rows }: TranscriptProps): ReactNode {
         revealOnHover={quiet || entry.index !== latest}
         answer={rated.get(entry.index)}
         place={places.get(entry.index)}
-        steps={newest ? steps : NO_STEPS}
       />
     );
   };

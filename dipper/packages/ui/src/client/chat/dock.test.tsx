@@ -13,8 +13,6 @@ import { useChatDock, WithChat, type DockPerson } from "./dock.tsx";
 const PERSON: DockPerson = {
   editor: false,
   copyId: false,
-  writesSkills: false,
-  makesAnalyses: false,
   pins: { pinned: [], recent: [] },
 };
 

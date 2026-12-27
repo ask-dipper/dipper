@@ -99,15 +99,14 @@ export const TurnedOff: Story = {
   args: { chat: sampleChat({ history: EARLIER }), off: "off" },
 };
 
-/** What to do next with an answer, under a reply that showed a number (concept/chat.md#next-steps). */
-export const NextSteps: Story = {
+export const NumberAnswer: Story = {
   args: {
     chat: sampleChat({
       history: [
         { type: "person", text: "How many new customers last week?" },
         { type: "tool", callId: "a", tool: "query.run" },
         { type: "tool_result", callId: "a", ok: true, answer: NEW_CUSTOMERS },
-        { type: "agent", text: "There were **21,824** new customers last week." },
+        { type: "agent", text: "There were **18,999** new customers last week." },
       ],
     }),
   },
