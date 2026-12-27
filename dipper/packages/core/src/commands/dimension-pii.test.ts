@@ -30,6 +30,37 @@ const EMAIL = {
   type: "string",
 };
 
+it("only reads Cube wording when a dimension has aliases, preserving the order of warnings", async () => {
+  const { repoDir, who } = await omar();
+  await writeFile(
+    join(repoDir, "terms.yml"),
+    "email:\n  title: Customer email\n  description: Email used for customer contact.\n",
+  );
+  const first = await runCommand("dimension.draft", EMAIL, who);
+  expect(first).toMatchObject({ ok: true, result: { retires: [{ id: "email" }] } });
+  expect(fake.metaReads).toHaveLength(0);
+  const second = await runCommand(
+    "dimension.draft",
+    { ...EMAIL, aliases: ["order count"], pii: false },
+    who,
+  );
+  expect(second).toMatchObject({
+    ok: true,
+    result: {
+      changes: true,
+      name: "orders.email",
+      visibleTo: ["everyone"],
+      warnings: [
+        expect.stringContaining("written in the model by hand"),
+        expect.stringContaining("takes the pii flag off"),
+        expect.stringContaining("also names orders.count"),
+        expect.stringContaining('removes the term "Customer email"'),
+      ],
+    },
+  });
+  expect(fake.metaReads).toHaveLength(1);
+});
+
 describe("a dimension's pii flag", () => {
   it("comes off when the draft says pii false, and the draft says who will then read it", async () => {
     const { repoDir, who } = await omar();

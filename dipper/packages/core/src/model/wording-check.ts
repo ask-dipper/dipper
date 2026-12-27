@@ -56,13 +56,23 @@ function checkNames(
   });
 }
 
-/** Warnings for a draft's metrics or segments, in draft order. */
+/** Warnings in draft order. Dimensions can share a title, so only their aliases need checking. */
 export async function wordingWarnings(
   context: Context,
   members: readonly Worded[],
-  kind: Kind = "measure",
+  noun: "metric" | "segment" | "dimension" = "metric",
 ): Promise<string[]> {
-  return members.length === 0 ? [] : checkNames(await allMembers(context), members, kind);
+  if (noun === "dimension") {
+    const named = members.filter(({ aliases }) => (aliases?.length ?? 0) > 0);
+    if (named.length === 0) {
+      return [];
+    }
+    const byPhrase = namesByPhrase(await allMembers(context));
+    return named.flatMap(({ name, aliases }) => sharedNames(byPhrase, name, aliases ?? []));
+  }
+  return members.length === 0
+    ? []
+    : checkNames(await allMembers(context), members, noun === "metric" ? "measure" : noun);
 }
 
 function checkAliases(
@@ -70,14 +80,6 @@ function checkAliases(
   { name, aliases = [] }: Pick<Worded, "name" | "aliases">,
 ): string[] {
   return aliases.length === 0 ? [] : sharedNames(namesByPhrase(model), name, aliases);
-}
-
-/** Dimensions can share a title across cubes, so only their aliases need checking. */
-export async function aliasWarnings(
-  context: Context,
-  dimension: { readonly name: string; readonly aliases: readonly string[] },
-): Promise<string[]> {
-  return checkAliases(await allMembers(context), dimension);
 }
 
 /** A metric that already shares its title can still be unlisted if the title stays as it was. */

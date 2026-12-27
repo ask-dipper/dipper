@@ -45,7 +45,7 @@ interface OverlayInput {
   readonly options?: PlanOptions | undefined;
 }
 
-interface Overlaid {
+export interface Overlaid {
   readonly model: Located[];
   readonly home: Located;
   readonly reliesOn: DraftRef[];

@@ -1,5 +1,5 @@
-// Checks a drafted metric against the client's Cube model and works out the change that adds it
-// (concept/metrics.md#adding-a-metric): the cube file's new text, who will see the metric, and
+// Plans a metric, segment or dimension against the Cube model (concept/metrics.md):
+// the cube file's new text, who will see the member, and
 // what to warn about. Nothing is written here.
 import { listGroups } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
@@ -8,32 +8,41 @@ import type { Term } from "../terms/term.ts";
 import { CommandError } from "../errors.ts";
 import { measureOf, nameOf, type MetricDraft } from "./draft.ts";
 import { readExpression, type Expression } from "./expression.ts";
-import { changeable, madeInDipper, usesNote, type Existing, type Named } from "./change.ts";
+import { changeable, changeNotes, type Existing, type Named } from "./change.ts";
 import { mustKnowGroups, planMember } from "../model/member-plan.ts";
+import type { Asked } from "../model/visibility.ts";
 import { findCube, type Located, type ModelCube } from "../model/model.ts";
 import type { DraftFile } from "../model/cube-draft.ts";
-import { overlayModel, targetIn, type DraftRef, type PlanOptions } from "./draft-deps.ts";
+import {
+  overlayModel,
+  targetIn,
+  type DraftRef,
+  type Overlaid,
+  type PlanOptions,
+} from "./draft-deps.ts";
 import { retireNotes, termsReplacedBy } from "./retire.ts";
 import { wordingWarnings } from "../model/wording-check.ts";
 import { segmentOf, type SegmentDraft } from "./segment-draft.ts";
-import { printMeasure, type Measure, type MemberList } from "../model/write.ts";
+import { printMeasure, type Measure } from "../model/write.ts";
 import { factsIn, peersAround } from "../model/reads.ts";
 import { isColumnName, isModelName } from "../model/names.ts";
 import type { Warehouse } from "../warehouse-settings.ts";
 
 export interface Plan {
-  /** The metric's name in queries, such as orders.big_orders. */
+  /** The member's name in queries, such as orders.big_orders. */
   readonly name: string;
-  /** The cube file the metric is added to, such as model/cubes/orders.yml. */
+  /** Its cube file, such as model/cubes/orders.yml. */
   readonly file: string;
-  /** The file's text with the metric in it. */
+  /** The file's text with this change. */
   readonly text: string;
-  /** The measure as it is written in the file. */
+  /** The member as it is written in the file. */
   readonly definition: string;
-  /** The groups that will see the metric. `everyone` alone when everyone will. */
+  /** The groups that will see it. `everyone` alone when everyone will. */
   readonly visibleTo: string[];
   readonly warnings: string[];
-  /** The terms that go by one of the metric's names, which publishing removes. */
+  /** Warnings the person approving this draft must hear, including changes to a date or pii. */
+  readonly cautions: string[];
+  /** The terms replaced by this member's names. */
   readonly retires: Term[];
   /** Whether the model already has it, so this changes it in place. */
   readonly changes: boolean;
@@ -51,14 +60,9 @@ export interface Plan {
 
 const NOTHING: Expression = { columns: [], refs: [] };
 
-/** What tells a new metric from a new segment, wherever the two are placed alike. */
-interface Kind {
-  readonly noun: "metric" | "segment";
-  readonly list: MemberList;
-  readonly definition: "measure" | "segment";
-}
-const METRIC: Kind = { noun: "metric", list: "measures", definition: "measure" };
-const SEGMENT: Kind = { noun: "segment", list: "segments", definition: "segment" };
+const METRIC = { noun: "metric", list: "measures" } as const;
+const SEGMENT = { noun: "segment", list: "segments" } as const;
+type Kind = typeof METRIC | typeof SEGMENT;
 
 /** What every draft says about where it goes and what it is called. */
 type Drafted = Pick<MetricDraft, "cube" | "name" | "title" | "aliases" | "groups">;
@@ -128,7 +132,7 @@ async function place(context: Context, placing: Placing, options?: PlanOptions):
   const { draft, kind, member, reads } = placing;
   const short = nameIn(draft, kind);
   const name = `${draft.cube}.${short}`;
-  const { model, home, reliesOn, beside } = await overlayModel({
+  const overlay = await overlayModel({
     context,
     cubeName: draft.cube,
     self: name,
@@ -136,27 +140,54 @@ async function place(context: Context, placing: Placing, options?: PlanOptions):
     copyOf: placing.copyOf,
     options,
   });
+  const { model, home } = overlay;
   mustBeDimensions(model, home, placing.dimensions);
   mustCopyAnother(model, name, placing.copyOf);
-  const named = { noun: kind.noun, list: kind.list, short };
+  const named = { ...kind, short };
   const was = await changeable(context, model, home, named);
-  const changes = was !== undefined;
   const everyGroup = listGroups(await readAccessFile(context.repoDir));
   mustKnowGroups(everyGroup, draft.groups);
   const members = membersRead(model, home, reads.refs);
-  const planned = planMember({
-    home,
-    target: named,
+  return planChange(context, draft, {
+    overlay,
+    named,
+    was,
     member,
-    changes,
-    model,
     sources: { columns: reads.columns, members },
     everyGroup,
-    narrowed: draft.groups,
     peers: peersAround(model, home.cube),
     facts: await factsIn(context.repoDir, home.cube, reads.columns),
   });
+}
+
+interface Change extends Pick<Asked, "sources" | "everyGroup" | "peers" | "facts"> {
+  readonly overlay: Overlaid;
+  readonly named: Named;
+  readonly was: Existing | undefined;
+  readonly member: Measure;
+  readonly cautions?: (visibleTo: string[]) => string[];
+}
+
+/** Once the sources are known, all three kinds use the same placement, access and review rules. */
+export async function planChange(context: Context, draft: Drafted, change: Change): Promise<Plan> {
+  const { overlay, named, was, member, cautions: warn, ...audience } = change;
+  const { model, home, reliesOn, beside } = overlay;
+  const name = `${home.cube.name}.${named.short}`;
+  const changes = was !== undefined;
+  const dimension = named.noun === "dimension";
+  const planned = planMember({
+    home,
+    model,
+    target: named,
+    member,
+    changes,
+    ...audience,
+    narrowed: draft.groups,
+    ...(dimension ? { dimension: true } : {}),
+  });
+  const cautions = warn?.(planned.visibleTo) ?? [];
   const retires = await termsReplacedBy(context, draft);
+  const wording = await wordingWarnings(context, [{ ...draft, name }], named.noun);
   return {
     name,
     file: home.file,
@@ -164,34 +195,19 @@ async function place(context: Context, placing: Placing, options?: PlanOptions):
     definition: printMeasure(member),
     warnings: [
       ...changeNotes(home.cube, named, was),
-      ...(await wordingWarnings(context, [{ ...draft, name }], kind.definition)),
-      ...retireNotes(retires, draft, kind.noun),
+      ...cautions,
+      ...wording,
+      ...retireNotes(retires, draft, named.noun),
     ],
     retires,
     changes,
     uses: was?.uses ?? [],
     home: home.cube,
-    reads: members.filter((each) => isMetric(model, each)),
+    cautions,
+    reads: dimension ? [] : audience.sources.members.filter((each) => isMetric(model, each)),
     reliesOn,
     ...(beside.length > 0 ? { beside } : {}),
   };
-}
-
-/**
- * What a draft says when it would change a member the model has: that a person wrote it there,
- * not Dipper, and what uses it.
- */
-export function changeNotes(cube: ModelCube, named: Named, was: Existing | undefined): string[] {
-  if (was === undefined) {
-    return [];
-  }
-  const name = `${cube.name}.${named.short}`;
-  const byHand = madeInDipper(cube, named.list, was.member)
-    ? []
-    : [
-        `${name} is already in the model, written in the model by hand. Publishing changes that ${named.noun} where it stands and keeps its lines this draft says nothing of.`,
-      ];
-  return [...byHand, ...usesNote(name, was.uses)];
 }
 
 /** The member's short name. Throws when it isn't a name. */
