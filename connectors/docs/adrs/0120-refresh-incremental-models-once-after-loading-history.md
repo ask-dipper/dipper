@@ -31,12 +31,13 @@ only and skip the normal selection shortcuts. Leave each model's own
 `full_refresh` override in force. A project that keeps unrecoverable rows
 must protect them before opting in.
 
-A failed check or model still fails the build. If dbt's results show that
-every selected incremental or custom model succeeded, record the run's own
-ID on it so only that run counts as having refreshed them. A skipped or
-failed incremental model needs another refresh. A plain table or view can
-be rebuilt normally. This rule does not relax the separate requirement
-that all relations be present before a draft can reuse the build.
+A failed check or model still fails the build. Count a refresh as written
+only if every selected model that needs it succeeded without a failed or
+skipped input, even through a view. With `on_error: continue`, dbt can build
+a model from stale inputs. Plain tables, views and protected incremental
+models can be repaired normally unless they feed a model that needs the
+refresh. Assume custom materializations need it. Record the run's own ID so
+only that run counts. Draft reuse still requires every relation.
 
 If the latest marked build left history incomplete or was canceled,
 the next build of the default project takes over. Also check for a request

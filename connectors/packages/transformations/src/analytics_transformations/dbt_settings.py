@@ -26,7 +26,7 @@ from analytics_transformations.client_dbt import (
     dbt_env,
 )
 from analytics_transformations.dbt_runs import Where
-from analytics_transformations.jinja_macros import parse_jinja
+from analytics_transformations.jinja_macros import constant, parse_jinja
 
 # The files that hold a project's vars, which dbt does not compare.
 PROJECT_FILES = ("dbt_project.yml", "vars.yml")
@@ -158,35 +158,47 @@ def _secret(name: str) -> bool:
     return name.startswith(SECRET_PREFIX)
 
 
-def _reads_flags(node: nodes.Node) -> bool:
-    """A reference to dbt's flags, including aliasing or dynamic indexing.
+def _unrelated(node: nodes.Node, name: str) -> bool:
+    """A literal lookup of another argument, not a method or dynamic key."""
+    if not isinstance(node, (nodes.Getattr, nodes.Getitem)):
+        return False
+    if not isinstance(node.node, nodes.Name) or node.node.name != name:
+        return False
+    if isinstance(node, nodes.Getattr):
+        key = node.attr
+    elif isinstance(node.arg, nodes.Const):
+        key = constant(node.arg)
+    else:
+        return False
+    if name == "flags":
+        return key in ("WHICH", "EMPTY")
+    return isinstance(key, str) and key != "full_refresh" and not hasattr(dict, key)
 
-    Reading the command name or empty mode cannot depend on a refresh.
-    A macro argument named flags shadows dbt's object inside its body.
+
+def _reads_flags(node: nodes.Node, name: str) -> bool:
+    """A reference to dbt's flags, including aliasing or dynamic indexing.
+    A macro argument shadows only its own name inside the macro body.
     """
     if isinstance(node, nodes.Name):
-        return node.name == "flags" and node.ctx == "load"
-    if (
-        isinstance(node, nodes.Getattr)
-        and isinstance(node.node, nodes.Name)
-        and node.node.name == "flags"
-        and node.attr in ("WHICH", "EMPTY")
-    ):
+        return node.name == name and node.ctx == "load"
+    if _unrelated(node, name):
         return False
-    if isinstance(node, nodes.Macro) and any(arg.name == "flags" for arg in node.args):
-        return any(map(_reads_flags, node.defaults))
-    return any(map(_reads_flags, node.iter_child_nodes()))
+    if isinstance(node, nodes.Macro) and any(arg.name == name for arg in node.args):
+        return any(_reads_flags(default, name) for default in node.defaults)
+    return any(_reads_flags(child, name) for child in node.iter_child_nodes())
 
 
 def _reads_refresh(source: str) -> bool:
     if "should_full_refresh" in source or "FULL_REFRESH" in source:
         return True
-    if "flags" not in source:
+    names = [key for key in ("flags", "invocation_args_dict") if key in source]
+    if not names:
         return False
     try:
-        return _reads_flags(parse_jinja(source))
+        tree = parse_jinja(source)
     except TemplateSyntaxError:
         return True
+    return any(_reads_flags(tree, key) for key in names)
 
 
 def _names(path: Path) -> set[str] | None:

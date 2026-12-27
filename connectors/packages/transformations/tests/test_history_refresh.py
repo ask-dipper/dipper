@@ -67,6 +67,54 @@ def test_selected_models_that_need_a_refresh_must_have_succeeded(
     assert history_refresh.refreshed({"nodes": nodes}, results) is settled
 
 
+@pytest.mark.parametrize("status", ["error", "skipped"])
+@pytest.mark.parametrize("parent", ["view", "table", "incremental"])
+def test_continuing_on_stale_inputs_does_not_finish_history(
+    parent: str, status: str
+) -> None:
+    # on_error: continue can leave an older relation in place while dbt
+    # successfully rebuilds its descendants from that stale version.
+    graph = {
+        "nodes": {
+            "model.p.input": {
+                "config": {
+                    "materialized": parent,
+                    "full_refresh": False,
+                    "on_error": "continue",
+                }
+            },
+            "model.p.middle": {"config": {"materialized": "view"}},
+            "model.p.sales": {"config": {"materialized": "incremental"}},
+        },
+        "child_map": {
+            "model.p.input": ["model.p.middle"],
+            "model.p.middle": ["model.p.sales"],
+        },
+    }
+    results = [
+        NodeResult("test.p.valid", "fail", None, 1),
+        NodeResult("model.p.input", status, None, None),
+        NodeResult("model.p.middle", "success", None, None),
+    ]
+    # An excluded descendant is not a reason to retry. The input can
+    # itself be fixed on an ordinary build, even a protected incremental.
+    assert history_refresh.refreshed(graph, results)
+    results.append(NodeResult("model.p.sales", "success", None, None))
+    assert not history_refresh.refreshed(graph, results)
+
+
+def test_custom_materialization_may_ignore_the_protection_flag() -> None:
+    graph = {
+        "nodes": {
+            "model.p.custom": {
+                "config": {"materialized": "special", "full_refresh": False}
+            }
+        }
+    }
+    failed = NodeResult("model.p.custom", "error", None, None)
+    assert not history_refresh.refreshed(graph, [failed])
+
+
 def test_missing_results_do_not_settle_a_refresh() -> None:
     assert not history_refresh.refreshed({"nodes": {}}, [])
 

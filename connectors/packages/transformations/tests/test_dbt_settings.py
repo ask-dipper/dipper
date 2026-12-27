@@ -97,6 +97,41 @@ def test_refresh_does_not_invalidate_the_next_build_unless_sql_reads_the_flag(
         assert settings(refresh, where) != settings(env, where)
 
 
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "invocation_args_dict.full_refresh",
+        "invocation_args_dict['full_refresh']",
+        "invocation_args_dict.get('full_refresh', false)",
+        "invocation_args_dict[key]",
+        "invocation_args_dict.items()",
+        "invocation_args_dict",
+    ],
+)
+def test_refresh_also_compares_reads_of_dbt_arguments(
+    tmp_path: Path, expression: str
+) -> None:
+    env, where = _project(tmp_path)
+    refresh = {**env, "DBT_FULL_REFRESH": "true"}
+    path = where.project / "macros/describe.sql"
+    _write(
+        path,
+        "{% macro describe(flags='') %}"
+        "{% set args = " + expression + " %}{{ args }}{% endmacro %}",
+    )
+    assert settings(refresh, where) != settings(env, where)
+
+
+def test_unrelated_dbt_arguments_do_not_invalidate_the_refresh(tmp_path: Path) -> None:
+    env, where = _project(tmp_path)
+    _write(
+        where.project / "models/command.sql",
+        "select '{{ invocation_args_dict.which }}', "
+        "'{{ invocation_args_dict[\"threads\"] }}'",
+    )
+    assert settings({**env, "DBT_FULL_REFRESH": "true"}, where) == settings(env, where)
+
+
 def test_settings_change_with_the_profile(tmp_path: Path) -> None:
     env, where = _project(tmp_path)
     profiles = tmp_path / "profiles"

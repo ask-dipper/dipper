@@ -657,11 +657,13 @@ dbt ignores the project's default selector. The refresh skips no work based
 on a previous build. A later build or draft check can reuse a completed refresh
 under the usual rules, unless the project reads the refresh flag itself.
 
-If a refresh is canceled or fails to write a selected incremental model, the
-next build of the default project refreshes history again. A failed test or a
-broken view still fails the run, but does not repeat the refresh if all selected
-incremental and custom models succeeded. Plain tables and views can be rebuilt
-normally. Without results from dbt, assume the refresh is incomplete.
+If a refresh is canceled or incomplete, the next build of the default project
+refreshes history again. Check that every selected incremental model subject
+to refresh, every selected custom model and their inputs succeeded. With
+`on_error: continue`, even a successful model can have read stale inputs.
+A failed test, broken view or failed incremental model with `full_refresh: false`
+still fails the run, but does not repeat a refresh it did not affect.
+Without results from dbt, assume the refresh is incomplete.
 After a failed recovery, ordinary automatic builds fail without running dbt.
 Correct the cause and start `dbt_build` without
 a ref. A successful new history refresh also clears the failure. Keep the

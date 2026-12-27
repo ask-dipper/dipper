@@ -19,6 +19,7 @@ from analytics_client_config.run_tags import (
 )
 
 from analytics_transformations.dbt_runs import NodeResult
+from analytics_transformations.dbt_state import descendants, manifest_nodes
 from analytics_transformations.manifest_values import mapping
 
 TERMINAL = [
@@ -45,25 +46,36 @@ class RefreshedWithErrors(dg.Failure):
     """The build failed, but an ordinary build can finish the remaining work."""
 
 
+def _needs_refresh(node: object) -> bool:
+    """Plain tables and views read all their inputs on an ordinary build.
+    Only the standard incremental materialization can promise to ignore
+    the flag. Assume a custom materialization needs a refresh.
+    """
+    config = mapping(mapping(node).get("config", {}))
+    kind = config.get("materialized")
+    if kind == "incremental":
+        return config.get("full_refresh") is not False
+    return kind not in ("table", "view", "ephemeral")
+
+
 def refreshed(manifest: object, results: Sequence[NodeResult]) -> bool:
     """Did a failed build finish the work only a full refresh can do?
 
-    dbt's results list selected nodes, including skips, but not models outside
-    the project's selector. Plain tables and views read all their input on the
-    next build. Require success for incremental and unknown materializations.
-    Without results from the failed invocation, assume the refresh is incomplete.
+    dbt lists selected nodes, including skips, but not excluded models.
+    With on_error: continue even a successful model can have read a stale
+    table. Follow all dependencies before checking the selected models.
+    Without results from the failed invocation, assume it is incomplete.
     """
     if not any(result.status in ("error", "fail") for result in results):
         return False
-    models = mapping(mapping(manifest)["nodes"])
-    for result in results:
-        if result.status == "success" or not result.node.startswith("model."):
-            continue
-        node = mapping(models.get(result.node, {}))
-        kind = mapping(node.get("config", {})).get("materialized")
-        if kind not in ("table", "view", "ephemeral"):
-            return False
-    return True
+    missing = (result.node for result in results if result.status != "success")
+    stale = descendants(manifest, missing)
+    models = manifest_nodes(manifest)
+    return not any(
+        _needs_refresh(models.get(result.node, {}))
+        for result in results
+        if result.node in stale and result.node.startswith("model.")
+    )
 
 
 def _written(record: dg.RunRecord) -> bool:
