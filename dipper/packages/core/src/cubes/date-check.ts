@@ -1,8 +1,7 @@
 // `dipper validate` checks two ways a cube can put a row on the wrong day. A time dimension
 // can read a plain date as midnight UTC, or the calendar join can use the wrong time zone
 // (docs/cube-conventions.md#connection and #calendar).
-import Type from "typebox";
-import { Value } from "typebox/value";
+import { declaredDate } from "../model/primary-date.ts";
 import { CommandError } from "../errors.ts";
 import type { Mart } from "../marts/dbt.ts";
 import type { FileReport } from "../repo/files.ts";
@@ -41,14 +40,12 @@ function dayShiftWarnings(cube: ModelCube, marts: readonly Mart[], zone: DayZone
   });
 }
 
-const Dated = Type.Object({ date: Type.String() });
-
 /** Warn only when Dipper can write the missing or stale calendar join itself. */
 function calendarJoinWarnings(cube: ModelCube, setting: JoinSetting): string[] {
-  if (!Value.Check(Dated, cube.meta)) {
+  const date = declaredDate(cube);
+  if (date === undefined) {
     return [];
   }
-  const { date } = cube.meta;
   const { sql } = calendarJoinOf(cube, date, setting);
   if (sql === undefined || joinsAs(cube, sql)) {
     return [];

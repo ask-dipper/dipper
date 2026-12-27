@@ -12,6 +12,7 @@ import { maskedMembers } from "../cube/personal.ts";
 import { titledMember, titleOf, wordingOf, type MetaMember } from "../cube/wording.ts";
 import { calculationsOf } from "../cubes/calculation.ts";
 import { joinsOf } from "../cubes/joins.ts";
+import { visibleDate } from "../model/primary-date.ts";
 import { lookupsIn } from "../model/lookups.ts";
 import { CubeList, DEFAULT_CUBE_ICON, type CubeColumn, type ListedCube } from "../cubes/listed.ts";
 import type { Located } from "../model/model.ts";
@@ -124,10 +125,10 @@ function cubesOf(own: Meta, whole: Meta, personal: ReadonlySet<string>): CubeLis
   return {
     cubes: seen.map((cube): ListedCube => {
       const { name, title = name, description } = cube;
-      const date = dateOf(cube);
       // Personal data the groups can't see is left out, and counted with the other groups' columns.
       const shown = (member: MetaMember): boolean => !personal.has(member.name);
       const dimensions = cube.dimensions.filter(shown);
+      const date = visibleDate(cube, dimensions);
       const measures = cube.measures.filter(shown);
       return {
         name,
@@ -150,14 +151,6 @@ function cubesOf(own: Meta, whole: Meta, personal: ReadonlySet<string>): CubeLis
     restrictedCubes: whole.cubes.filter((cube) => columnCount(cube) > 0 && !names.has(cube.name))
       .length,
   };
-}
-
-/** The time dimension the cube's meta names as its date, when the groups can see it. */
-function dateOf(cube: MetaCube): string | undefined {
-  const name = `${cube.name}.${cube.meta?.date ?? ""}`;
-  return cube.dimensions.some((dimension) => dimension.name === name && dimension.type === "time")
-    ? name
-    : undefined;
 }
 
 function toColumn(member: MetaMember, kind: CubeColumn["kind"]): CubeColumn {

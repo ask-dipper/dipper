@@ -3,8 +3,7 @@
 // the cube's own meta, beside what dbt says, and can never lift a flag dbt sets. Cube counts each
 // column first, so a column the cube lacks or a unique claim that is false is never recorded.
 import { isDeepStrictEqual } from "node:util";
-import Type from "typebox";
-import { Value } from "typebox/value";
+import { declaredDate } from "../model/primary-date.ts";
 import type { Context } from "../command.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError, invalidInput } from "../errors.ts";
@@ -38,8 +37,6 @@ export interface ReviewPlan extends ReviewChange {
   /** A query that makes Cube compile and run the cube, when it has something to run. */
   readonly check: CubeQuery | undefined;
 }
-
-const Dated = Type.Object({ date: Type.String() });
 
 type Asked = ReviewDraft["columns"][number];
 
@@ -174,7 +171,7 @@ function calendarNotes(
   marts: readonly Mart[],
   after: Located["cube"],
 ): string[] {
-  const date = Value.Check(Dated, after.meta) ? after.meta.date : undefined;
+  const date = declaredDate(after);
   if (date === undefined || !joinsCalendar(after)) {
     return [];
   }

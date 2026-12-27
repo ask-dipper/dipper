@@ -35,6 +35,34 @@ async function listed(input: unknown) {
   });
 }
 
+it("keeps an unlisted date but never offers a hidden column as the Data page date", async () => {
+  const repo = await clientRepo(false);
+  const who = fake.as("omar@acme.com", repo);
+  fake.cubeMeta.set("orders", { date: "placed" });
+  fake.members.set("everyone", [
+    { name: "orders.count", kind: "measure" },
+    { name: "orders.placed", kind: "dimension", type: "time", meta: { unlisted: true, pii: true } },
+  ]);
+  const full = { ...who, person: { ...who.person, scopes: ["pii"] } };
+  expect(await runCommand("cube.list", {}, full)).toMatchObject({
+    ok: true,
+    result: { cubes: [{ name: "orders", date: "orders.placed" }] },
+  });
+  expect(await runCommand("metric.list", {}, full)).toMatchObject({
+    ok: true,
+    result: { metrics: [{ name: "orders.count", date: "orders.placed", splitBy: [] }] },
+  });
+  const person = { ...who.person, scopes: [] };
+  const filtered = await runCommand("cube.list", {}, { ...who, person });
+  expect(filtered).toMatchObject({
+    ok: true,
+    result: {
+      cubes: [{ name: "orders", columns: [{ name: "orders.count" }], restrictedColumns: 1 }],
+    },
+  });
+  expect(filtered).not.toHaveProperty("result.cubes.0.date");
+});
+
 describe("metric.list include_calculation", () => {
   it("omits calculation and sources by default", async () => {
     const reply = await listed({});

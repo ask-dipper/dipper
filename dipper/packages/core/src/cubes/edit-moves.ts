@@ -2,7 +2,7 @@
 // (concept/metrics.md#changing-the-model), read from the model's files alone. Cube then runs what
 // this names, now and as drafted (edit-numbers.ts).
 import { isDeepStrictEqual } from "node:util";
-import { dateOf } from "../metrics/preview.ts";
+import { modelDate } from "../model/primary-date.ts";
 import { sqlOf, type Located, type ModelCube, type ModelMember } from "../model/model.ts";
 import { cubePrefixPattern, granularitiesOf, usesMemberInModelSql } from "../model/refs.ts";
 import { listOf, LISTS, type Diff, type Side } from "./edit-diff.ts";
@@ -73,7 +73,7 @@ function whole(pair: CubePair): boolean {
     [before, after].some(({ raw }) =>
       listOf(raw["access_policy"]).some((policy) => "row_level" in policy || "rowLevel" in policy),
     );
-  return read || rows || dateOf(before.cube) !== dateOf(after.cube);
+  return read || rows || modelDate(before.cube) !== modelDate(after.cube);
 }
 
 /** What a draft changes itself, before what reads it is followed. */
@@ -117,7 +117,7 @@ function reachedFrom(model: readonly ModelCube[], { cubes, members }: Seeds): Se
           cube.name === target.cube.name,
         ),
     );
-  const isDate = ({ cube, name }: Named): boolean => dateOf(cube) === name;
+  const isDate = ({ cube, name }: Named): boolean => modelDate(cube) === name;
   let targets = all.filter(({ name }) => reached.has(name));
   for (;;) {
     for (const { cube } of targets.filter(isDate)) {
@@ -164,8 +164,8 @@ function throughJoins({ before, after }: CubePair): string[] {
 }
 
 const datesOf = ({ before, after }: Sides): Move["dates"] => {
-  const was = before && dateOf(before.cube);
-  const now = after && dateOf(after.cube);
+  const was = before && modelDate(before.cube);
+  const now = after && modelDate(after.cube);
   // A cube that counts by a date on one side only is compared over all time, the same on both.
   const both =
     before === undefined || after === undefined || (was === undefined) === (now === undefined);

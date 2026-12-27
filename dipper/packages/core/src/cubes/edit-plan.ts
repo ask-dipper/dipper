@@ -15,7 +15,7 @@ import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import type { FilePlan } from "../model/file-edit.ts";
 import { phraseOf } from "../model/match-names.ts";
-import { dateOf } from "../metrics/preview.ts";
+import { declaredDate, modelDate } from "../model/primary-date.ts";
 import { modelUses, type ModelUses } from "../model-uses.ts";
 import { readModel, type Located, type ModelCube, type ModelMember } from "../model/model.ts";
 import { EVERYONE, isPersonal, sees } from "../model/policy.ts";
@@ -116,13 +116,13 @@ const keyOf = (raw: Fields): unknown =>
 
 /** A warning when the draft leaves the cube without a date its metrics are counted by. */
 function undated(before: Side, after: Side): string[] {
-  if (dateOf(after.cube) !== undefined) {
+  if (modelDate(after.cube) !== undefined) {
     return [];
   }
   const name = after.cube.name;
-  const date = Value.Check(Fields, after.raw["meta"]) ? after.raw["meta"]["date"] : undefined;
-  if (typeof date !== "string") {
-    return dateOf(before.cube) === undefined
+  const date = declaredDate(after.cube);
+  if (date === undefined) {
+    return modelDate(before.cube) === undefined
       ? []
       : [`${name} no longer says which date its metrics are counted by. Name one in meta.date.`];
   }

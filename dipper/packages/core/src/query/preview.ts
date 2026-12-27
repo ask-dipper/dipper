@@ -1,10 +1,28 @@
 // The periods and queries shared by metric, segment and cube previews (concept/metrics.md).
+import { policyNamesOf } from "../access/access.ts";
+import type { Noun } from "../drafts/versioned.ts";
 import type { Context } from "../command.ts";
 import { loadQuery, type CubeConnection } from "../cube/client.ts";
 import type { CubeQuery, QueryResult } from "../cube/schema.ts";
 import { addDays, addUnits, startOf, todayIn } from "../dates/calendar.ts";
 import type { Span } from "../model/metric-preview-result.ts";
 import { requestFor } from "./request.ts";
+
+/**
+ * Why the person gets no numbers, when their groups wouldn't see what the draft adds: a preview
+ * runs with the person's own groups, so drafting is never a way to read data.
+ */
+export function hiddenFrom(
+  context: Pick<Context, "person">,
+  visibleTo: readonly string[],
+  noun: Noun,
+): string | undefined {
+  if (policyNamesOf(context.person).some((name) => visibleTo.includes(name))) {
+    return undefined;
+  }
+  const those = visibleTo.length === 1 ? "that group" : "one of those groups";
+  return `You can't see this ${noun}'s numbers. It would be for ${visibleTo.join(", ")}, and you aren't in ${those}.`;
+}
 
 interface Counted {
   readonly metrics: string[];

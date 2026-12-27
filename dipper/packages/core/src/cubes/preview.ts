@@ -5,8 +5,7 @@
 import { policyNamesOf } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { withSavedDraft } from "../model/cube-draft.ts";
-import { hiddenFrom } from "../metrics/preview.ts";
-import { previewQueries } from "../query/preview.ts";
+import { hiddenFrom, previewQueries } from "../query/preview.ts";
 import type { CubeDraft } from "./draft.ts";
 import { planCube, type CubePlan } from "./plan.ts";
 import type { CubePreview } from "../model/cube-preview-result.ts";

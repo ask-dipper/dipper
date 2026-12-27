@@ -5,21 +5,17 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { declaredDate } from "../model/primary-date.ts";
 import { membersOf, type Located, type ModelCube, type ModelMember } from "../model/model.ts";
 import type { MemberList } from "../model/write.ts";
 import { modelUses } from "../model-uses.ts";
 
 const Made = Type.Object({ made_in_dipper: Type.Literal(true) });
-const Dated = Type.Object({ date: Type.String() });
 
 /** Whether the member carries the mark of one added from Dipper, or is a dimension of a cube that does. */
 function madeInDipper(cube: ModelCube, list: MemberList, member: ModelMember): boolean {
   return Value.Check(Made, member.meta) || (list === "dimensions" && Value.Check(Made, cube.meta));
 }
-
-/** Whether the dimension is the date the cube's metrics are counted by. */
-const isDateOf = (cube: ModelCube, member: ModelMember): boolean =>
-  Value.Check(Dated, cube.meta) && cube.meta.date === member.name;
 
 /** Throws when the dimension is the cube's key, which Dipper counts only when a cube is added. */
 function mustBeFree(cube: ModelCube, member: ModelMember): void {
@@ -75,7 +71,7 @@ export async function changeable(
   return {
     member: own,
     uses: await modelUses(context, model).member(full),
-    date: list === "dimensions" && isDateOf(cube, own),
+    date: list === "dimensions" && declaredDate(cube) === own.name,
   };
 }
 
