@@ -605,6 +605,44 @@ export async function withEncryption(encryption: unknown): Promise<string> {
   return (await contractFile({ ...CONTRACT, secrets_folder: secrets })).file;
 }
 
+/** A newer contract adds an independent daily source on the saved Klaviyo key. */
+export async function contractWithAudience(): Promise<string> {
+  const { client_yaml: yaml, startable_jobs: jobs, secrets_folder: secrets } = CONTRACT;
+  const { file } = await contractFile({
+    ...CONTRACT,
+    client_yaml: {
+      ...yaml,
+      connectors: { ...yaml.connectors, klaviyo_audience: "klaviyo" },
+      settings: {
+        ...yaml.settings,
+        sources: [...yaml.settings.sources, "klaviyo_audience"],
+        "sources.klaviyo_audience": ["schedule", "history_start"],
+        "sources.klaviyo_audience.schedule": ["refresh"],
+      },
+      blocks: {
+        ...BLOCKS,
+        "sources.klaviyo_audience": {
+          type: "object",
+          required: ["history_start"],
+          properties: {
+            schedule: SCHEDULE,
+            history_start: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
+          },
+        },
+      },
+    },
+    startable_jobs: {
+      ...jobs,
+      by_source: { ...jobs.by_source, klaviyo_audience: { klaviyo_audience_load: {} } },
+    },
+    secrets_folder: {
+      ...secrets,
+      files: { ...secrets.files, klaviyo_audience: "klaviyo.json" },
+    },
+  });
+  return file;
+}
+
 export async function setUp(): Promise<SourcesSetUp> {
   const repoDir = await clientRepoWith("client.yaml", CLIENT_YAML, true);
   const { folder, file: contract } = await contractFile(CONTRACT);

@@ -1,0 +1,14 @@
+sources:
+- name: klaviyo_audience
+  description: Klaviyo form and segment series and current observations, without profile data.
+  database: '{{ ''raw_klaviyo_audience'' if target.name == ''local'' and env_var(''DBT_RAW_ROOT'', '''') else target.database }}'
+  schema: raw_klaviyo_audience
+  tables:
+  - name: forms
+    description: One row per current form.
+  - name: form_daily
+    description: One row per form and account day.
+  - name: segment_daily
+    description: One row per segment and account day.
+  - name: list_counts_daily
+    description: One row per list and observed UTC day.
