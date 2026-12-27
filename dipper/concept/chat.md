@@ -261,9 +261,23 @@ A developer, admin or [support account](access.md#roles) can ask in chat to send
 
 [Home](interface.md#home) starts with an ask box and recent conversations, and each person can move or remove either. A conversation or a skill can also have a shortcut there. Asking on Home always starts a new conversation.
 
+## Shared chats
+
+An owner can invite coworkers into a conversation with Dipper. Everyone in it reads the same chat, and each turn runs as whoever sent the message. Sharing shows what was said. It never lends anyone the owner's access.
+
+- **Who sees what.** Everyone in the chat sees all of it, past and future, including numbers and personal data their own access wouldn't show them. That covers the `pii` scope too. The invitation says so before it is sent, and that the owner is responsible for what they share.
+- **Whose access.** Each turn has the role, groups, scopes and spending limit of the person who sent it. Someone without `pii` who asks for customer emails gets them masked, whoever owns the chat. A [followed run](#a-followed-run) and a scheduled follow-up keep the access of the person who started them, and everyone sees the result. The AI model reads the whole chat on every turn, so a reply can repeat what is already in it.
+- **Inviting.** Only the owner invites, and only people in the workspace, by name, email or team. Inviting a team adds the people in it that day. Someone who joins the team later isn't added. A chat holds at most 20 people, the owner included. The invited person gets an [Inbox](inbox.md) item, and the chat shows unread in their Recent menu. Dipper records who invited whom, and when.
+- **Whose turn.** Dipper answers one person at a time. A message the same person sends during their turn joins it, as in [any run](#a-run-in-progress), unless an earlier one of theirs still waits. Anyone else's waits in line and then starts its own turn. The chat shows who Dipper is answering and the place of each waiting message, which its sender can take back. One person can have five messages waiting. Only the person whose turn it is, or the owner, can stop a turn.
+- **Changes and questions.** Only the person whose message led to a question or a write can answer it. Others see what was asked and whom it waits on. An unanswered one doesn't hold up others' messages. Auto is off from the first invitation on, even after everyone leaves. Dipper opens a page only for the person who asked for it, and reads only that person's page.
+- **Leaving.** The owner can remove anyone, and anyone else can leave. Access ends at once: open windows close the chat, what the person asked for stops, their waiting messages go, and their open questions end. Their messages stay under their name. Only the owner can remove the conversation from history, and then everyone loses it.
+- **Leaving the workspace.** Someone who leaves the workspace loses its shared chats the same way, within seconds. When it is the owner, the chat becomes read-only for the others.
+- **Turning it off.** An admin can turn shared chats off in [Settings](settings.md#workspace), or with the `chat.sharing` setting. Everyone but the owners loses the chats at once, and no one can invite. Turning it on again gives people their chats back.
+- **From the command line.** `conversation.invite`, `conversation.people`, `conversation.person.remove` and `conversation.leave` do the same, and `person.list` finds people. It gives any member names, emails and teams, never roles or scopes. An AI model is never offered these commands.
+
 ## Conversations
 
-- Each conversation belongs to one person, and no one else can open or find it. Sharing a conversation is not built.
+- Each conversation belongs to one person, its owner. No one else can open or find it unless the owner [invites them](#shared-chats).
 - A conversation is named after its first message, and the panel's Recent menu lists the person's conversations, newest activity first, with New chat beside it. For a developer, an admin, and the [support account](access.md#roles), the menu also has **Copy conversation ID**, which copies the open conversation's id so they can hand it to whoever looks into a problem. The id opens the conversation for no one else. **Remove from history** asks before hiding the open conversation. It says the conversation cannot be reopened and that its messages and images stay stored ([privacy](privacy-and-retention.md#deleted-conversations)). A new chat starts with no conversation.
 - Routine reports, questions and failures arrive in [Inbox](inbox.md#reading-and-answering). Open one to resume its original chat. Each reader of an approval can discuss it privately with Dipper.
 - Leaving a page doesn't stop a chat. A dot marks a reply the person hasn't read, on the chat button, in Recent, and on Home's recent conversations, until they open that conversation or write in it.

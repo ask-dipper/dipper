@@ -1,6 +1,6 @@
 // The conversation commands (concept/chat.md#from-the-command-line): what the chat panel does, for
-// a person at a terminal or a program of theirs. Conversations are private, so each reaches only
-// the caller's own, and someone else's answers as if it didn't exist. The running web server holds
+// a person at a terminal or a program of theirs. Each reaches only the
+// conversations the caller is in, and any other answers as if it didn't exist. The running web server holds
 // them (chat/conversations.ts). No AI model is offered any of these: one that could send, answer,
 // or change the approval mode could approve its own changes.
 import { randomUUID } from "node:crypto";
@@ -31,14 +31,14 @@ const NO_TOKENS = "The chat needs a signed-in person, not an API token.";
 const NO_RENDER = "A render token can only read the chat answer it was minted to draw.";
 
 /** What no AI model is offered, in Dipper's chat, a code run, or over MCP. */
-const peopleOnly = { agent: false, mcp: false } as const;
+export const peopleOnly = { agent: false, mcp: false } as const;
 
-const id = Type.String({
+export const conversationId = Type.String({
   minLength: 1,
   maxLength: 200,
   description: "The conversation's ID, from conversation.list.",
 });
-const One = Type.Object({ conversation: id }, strict);
+const One = Type.Object({ conversation: conversationId }, strict);
 
 /** How long one conversation.wait holds on. A caller that wants longer asks again. */
 const WAIT_SECONDS = { default: 25, most: 50 };
@@ -57,7 +57,7 @@ function checkCaller(surface: Context["surface"], render: boolean): void {
  * surface sends one. `render` lets in the token minted to draw one answer, whose scope the web
  * server has checked.
  */
-function conversationsOf(
+export function conversationsOf(
   context: Context,
   { render = false, evenOff = false } = {},
 ): Conversations {
@@ -106,9 +106,14 @@ export const conversationOptions = defineCommand({
     const reason = chat.offReason();
     const result: ChatStatus =
       reason === undefined
-        ? { available: true, images: chat.seesImages(), approvals: chat.approvals() }
+        ? {
+            available: true,
+            images: chat.seesImages(),
+            approvals: chat.approvals(),
+            sharing: await chat.sharing(),
+          }
         : { available: false, images: false, reason };
-    return Promise.resolve({ result });
+    return { result };
   },
 });
 
@@ -132,7 +137,7 @@ export const conversationGet = defineCommand({
     "Reads one of your conversations: its messages, steps, and shown answers, its settings, and the questions waiting for you.",
   input: Type.Object(
     {
-      conversation: id,
+      conversation: conversationId,
       quoted_rows: Type.Optional(
         Type.Boolean({
           description:
@@ -202,9 +207,12 @@ function submissionLink({
 export const conversationSend = defineCommand({
   name: "conversation.send",
   description:
-    "Sends a message to one of your conversations, with up to four images and two CSV files as base64. Dipper works on it in the background: read the reply with conversation.wait, giving it the cursor this returns. A new message closes any question still open.",
+    "Sends a message to one of your conversations, with up to four images and two CSV files as base64. Dipper works on it in the background: read the reply with conversation.wait, giving it the cursor this returns. A new message closes any question still open for you. In a shared chat it waits its turn while Dipper answers someone else.",
   example: { conversation: "12", text: "What was net revenue last week?" },
-  input: Type.Object({ conversation: id, text: Type.Optional(text), ...attached }, strict),
+  input: Type.Object(
+    { conversation: conversationId, text: Type.Optional(text), ...attached },
+    strict,
+  ),
   output: Sent,
   effects: "write",
   role: "viewer",
@@ -244,7 +252,7 @@ export const conversationWait = defineCommand({
     "Waits until Dipper finishes its reply in one of your conversations or asks you something, then returns what is new and the questions to answer. While working is true, Dipper is still going when the time ran out: call it again with the cursor it returned.",
   input: Type.Object(
     {
-      conversation: id,
+      conversation: conversationId,
       after: Type.Optional(
         Type.Integer({
           minimum: 0,
@@ -299,7 +307,7 @@ export const conversationAnswer = defineCommand({
   },
   input: Type.Object(
     {
-      conversation: id,
+      conversation: conversationId,
       questionsId: Type.String({
         minLength: 1,
         description: "The set's ID, from conversation.wait or conversation.get.",
@@ -349,7 +357,7 @@ export const conversationWithdraw = defineCommand({
   description: "Takes back a message Dipper hasn't read yet.",
   input: Type.Object(
     {
-      conversation: id,
+      conversation: conversationId,
       message: Type.String({
         minLength: 1,
         maxLength: 200,
@@ -431,7 +439,7 @@ export const conversationRemove = defineCommand({
 
 const Settings = Type.Object(
   {
-    conversation: id,
+    conversation: conversationId,
     approval: ApprovalMode,
   },
   strict,
@@ -461,7 +469,7 @@ export const conversationImageGet = defineCommand({
   name: "conversation.image.get",
   description:
     "Reads an image from one of your conversations, by its reference in the history, as base64.",
-  input: Type.Object({ conversation: id, ref: Type.String({ minLength: 1 }) }, strict),
+  input: Type.Object({ conversation: conversationId, ref: Type.String({ minLength: 1 }) }, strict),
   output: Type.Object({ mimeType: Type.String(), base64: Type.String() }),
   effects: "read",
   role: "viewer",

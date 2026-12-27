@@ -1,6 +1,6 @@
 // Port between core's conversation.* commands and @dipper/agent, so core stays Pi-free. One process
 // owns a stack's conversations at a time, the web server, which hands its agent in here. Every call
-// names the person, whose conversations alone it reaches.
+// names the person, and reaches only the conversations they are in.
 import type {
   ApprovalMode,
   ConversationDetail,
@@ -111,6 +111,14 @@ export interface Conversations {
   readonly read: (email: string, id: string) => Promise<boolean>;
   /** Deletes the conversation. False when the person has none with this ID. */
   readonly remove: (email: string, id: string) => Promise<boolean>;
+  /** Adds people to the person's own conversation, and gives those who weren't in it yet. */
+  readonly invite: (email: string, id: string, people: readonly string[]) => Promise<string[]>;
+  /** Takes someone out of the conversation: its owner anyone else, and anyone themselves. */
+  readonly removeMember: (email: string, id: string, person: string) => Promise<void>;
+  /** Whether the workspace allows inviting people. */
+  readonly sharing: () => Promise<boolean>;
+  /** Acts on the workspace turning shared chats on or off. */
+  readonly sharingChanged: () => Promise<void>;
   readonly setApproval: (email: string, id: string, mode: ApprovalMode) => Promise<void>;
   /** An image by its reference in the history, or undefined when the conversation has none. */
   readonly image: (email: string, id: string, ref: string) => Promise<StoredImage | undefined>;

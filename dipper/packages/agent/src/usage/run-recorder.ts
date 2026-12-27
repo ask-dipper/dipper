@@ -35,6 +35,8 @@ export interface RunRecorder {
    * last process left, in the month of `at`, its last message. Returns at once.
    */
   readonly record: (conversation: Conversation, person: string, at?: Date) => void;
+  /** Resolves once every record asked for so far of this conversation is written. */
+  readonly booked: (id: string) => Promise<void>;
   /** What each conversation still waiting to be recorded used since its last record. */
   readonly unbooked: () => Promise<Unbooked[]>;
   /** Stops reporting failures, as the Harness closes under any record still waiting. */
@@ -215,6 +217,7 @@ export function runRecorder(parts: RecorderParts): RunRecorder {
   };
   return {
     record: queue,
+    booked: async (id) => chains.get(id)?.done,
     unbooked: async () =>
       spending === undefined
         ? []

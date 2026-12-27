@@ -39,6 +39,8 @@ import { ActiveRoutineHeader } from "./routine-header.tsx";
 import { QueriesProvider } from "./number-tag.tsx";
 import { queriesOf } from "./numbers.ts";
 import { historyRows, rowsOf, splitActivePlan, type ActivePlan, type Row } from "./rows.ts";
+import { mayStop } from "./shared-state.ts";
+import { fullName, nameIn, SharingProvider } from "./sharing.ts";
 import { settingDisabled, type ChatController } from "./chat-controller.ts";
 import { Transcript, type TranscriptApi } from "./transcript.tsx";
 import { useDocks, useWidth } from "./width.tsx";
@@ -116,7 +118,17 @@ interface ComposerProps {
   readonly onEscape: () => void;
 }
 
-function composerPlaceholder(running: boolean, empty: boolean, hasRoutine: boolean): string {
+function composerPlaceholder(
+  { running, sharing }: ChatController["view"],
+  empty: boolean,
+  hasRoutine: boolean,
+): string {
+  const answering = sharing?.answering;
+  if (running && sharing !== undefined && answering !== undefined && answering !== sharing.you) {
+    return sharing.queue.length === 0
+      ? `Ask next, after ${nameIn(sharing, answering)}…`
+      : `Ask Dipper, ${String(sharing.queue.length + 1)} messages ahead…`;
+  }
   if (running) {
     return "Add to your question…";
   }
@@ -208,7 +220,7 @@ function Composer({
     ],
     [history, sent, waiting],
   );
-  const placeholder = composerPlaceholder(running, empty, chat.routines?.current !== undefined);
+  const placeholder = composerPlaceholder(chat.view, empty, chat.routines?.current !== undefined);
   return (
     <div className={cn("min-w-0 shrink-0 px-4 pb-5", context !== null ? "pt-3" : "pt-1")}>
       <ComposerDock
@@ -230,10 +242,36 @@ function Composer({
         // so does opening or closing a preview, and each ask for a new conversation.
         focusOn={chord ? undefined : [expanded, hasPreview, fresh].join(" ")}
         onEscape={onEscape}
-        {...(running ? { onStop: chat.stop } : {})}
+        {...(running && mayStop(chat.view) ? { onStop: chat.stop } : {})}
       />
       <ComposerNote starting={starting === true} off={off} inInbox={inInbox} />
     </div>
+  );
+}
+
+/** The ask box, or why the person can't write in a shared chat. */
+function ComposerOrWhy(props: ComposerProps): ReactNode {
+  const { sharing, closed } = props.chat.view;
+  if (closed === true) {
+    return <ClosedNote>You can’t open this chat any more.</ClosedNote>;
+  }
+  if (sharing?.readOnly === true) {
+    const owner = sharing.people.find((each) => each.owner === true);
+    return (
+      <ClosedNote>
+        {owner === undefined ? "Its owner" : fullName(owner)} left the workspace, so this chat is
+        read-only.
+      </ClosedNote>
+    );
+  }
+  return <Composer {...props} />;
+}
+
+function ClosedNote({ children }: { readonly children: ReactNode }): ReactNode {
+  return (
+    <p role="status" className="border-t px-4 py-4 text-label text-fg-2">
+      {children}
+    </p>
   );
 }
 
@@ -337,6 +375,9 @@ function Greeting({
 }: Pick<ChatPanelProps, "workbook" | "chat" | "starters">) {
   if (chat.view.opening === true) {
     return <Opening />;
+  }
+  if (chat.view.closed === true) {
+    return <div className="min-h-0 flex-1" />;
   }
   if (workbook) {
     return <SheetWelcome />;
@@ -489,10 +530,12 @@ function ConversationColumn(props: ColumnProps): ReactNode {
         <Greeting workbook={workbook} chat={chat} starters={starters} />
       ) : (
         <QueriesProvider value={queries}>
-          <Transcript key={chat.current} api={api} chat={chat} rows={transcriptRows} />
+          <SharingProvider value={chat.view.sharing}>
+            <Transcript key={chat.current} api={api} chat={chat} rows={transcriptRows} />
+          </SharingProvider>
         </QueriesProvider>
       )}
-      <Composer
+      <ComposerOrWhy
         context={workbook ? <SheetContext workbook={workbook} /> : null}
         chat={chat}
         activePlan={dockedPlan}

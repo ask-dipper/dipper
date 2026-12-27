@@ -442,9 +442,15 @@ function withProvider(settings: AiSettings, input: AiProviderInput): AiSettings 
 
 function aiReplies(first: AiSettings): Partial<Api> {
   let settings = first;
+  let sharing = true;
   let entered: readonly Choice[] = [];
   return {
     getAiSettings: async () => Promise.resolve(settings),
+    getChatSharing: async () => Promise.resolve(sharing),
+    setChatSharing: async (on) => {
+      sharing = on;
+      return Promise.resolve();
+    },
     listAiModels: async (id) => {
       const problem = "It gives no list of its models.";
       const list = LISTS[id] ?? { provider: id, from: "dipper", problem, models: [] };

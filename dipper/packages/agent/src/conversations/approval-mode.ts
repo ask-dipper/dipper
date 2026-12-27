@@ -4,10 +4,11 @@
 // Auto needs the decision model, so a workspace without one doesn't offer it.
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
+import { CommandError } from "@dipper/core";
 import type { ApprovalMode } from "../browser.ts";
 import { ApprovalRefused } from "../errors.ts";
 import { changeOwn, ownConversation, type Store } from "./conversations.ts";
-import { InfoDoc } from "./docs.ts";
+import { InfoDoc, type ConversationInfo } from "./docs.ts";
 
 const context = BACKGROUND_CONTEXT;
 
@@ -26,7 +27,7 @@ export function defaultApproval(hasJudge: boolean): ApprovalMode {
  * with a decision model, Manual without. A saved Auto is Manual while there is no decision model,
  * and Auto again once there is one.
  */
-export function effectiveApproval(
+function effectiveApproval(
   saved: ApprovalMode | "all" | undefined,
   hasJudge: boolean,
 ): ApprovalMode {
@@ -36,6 +37,12 @@ export function effectiveApproval(
   // Old "all" chats never sent writes to Jev. Keep them private until the owner opts in.
   return saved === "auto" && hasJudge ? "auto" : "manual";
 }
+
+/** Whether Auto can ever be on: one person's words could otherwise decide what runs as another. */
+export const modeOf = (
+  info: Pick<ConversationInfo, "approval" | "shared"> | undefined,
+  hasJudge: boolean,
+): ApprovalMode => (info?.shared === true ? "manual" : effectiveApproval(info?.approval, hasJudge));
 
 /** Refuses a mode the workspace doesn't offer. */
 function checkApproval(mode: ApprovalMode, hasJudge: boolean): void {
@@ -71,6 +78,12 @@ export function approvalConversations(
       const conversation = await ownConversation(store, email, id);
       checkApproval(mode, hasJudge());
       await changeOwn(conversation, email, (info) => {
+        if (info.shared === true && mode !== "manual") {
+          throw new CommandError(
+            "forbidden",
+            "Auto stays off in a chat that was shared, so one person’s words can’t approve what runs as another.",
+          );
+        }
         info.approval = mode;
       });
     },
@@ -83,8 +96,8 @@ export function approvalConversations(
     setting: async (conversation) => {
       const info = await store.harness.snapshot(InfoDoc, conversation.id, context);
       return {
-        approval: effectiveApproval(info?.approval, hasJudge()),
-        approvals: [...offeredApprovals(hasJudge())],
+        approval: modeOf(info, hasJudge()),
+        approvals: [...offeredApprovals(hasJudge() && info?.shared !== true)],
       };
     },
   };

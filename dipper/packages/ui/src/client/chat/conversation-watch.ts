@@ -27,6 +27,8 @@ interface WatchCallbacks {
   readonly onLost: () => void;
   /** A read of the conversation that began before the watch, or with it. None for a new one. */
   readonly first: Promise<Detail> | undefined;
+  /** The person lost the conversation while it was open, as when its owner removed them. */
+  readonly onClosed: () => void;
   readonly effects: ConversationEffects | undefined;
   /** Whether the view was kept from an earlier watch, which may have missed the end of a run. */
   readonly kept: boolean;
@@ -124,6 +126,12 @@ function createHistoryLoader(
   };
 }
 
+/** What the saved conversation says more of than the event does. */
+const isNews = (event: StreamEvent): boolean =>
+  event.type === "run_end" ||
+  event.type === "dipper" ||
+  (event.type === "item" && event.item.type === "dipper");
+
 export function watchConversation(
   conversation: string,
   api: ChatApi,
@@ -162,7 +170,10 @@ export function watchConversation(
       }
       callbacks.dispatch({ type: "event", event });
       effects?.onEvent(event);
-      if (event.type === "run_end" || event.type === "dipper") {
+      if (event.type === "closed") {
+        stream.stop();
+        callbacks.onClosed();
+      } else if (isNews(event)) {
         history.load();
         callbacks.onRunEnd();
       }

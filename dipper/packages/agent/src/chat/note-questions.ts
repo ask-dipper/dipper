@@ -28,8 +28,15 @@ export function noteQuestionFor(backend: ChatBackend, email: string): ReadNoteQu
 }
 
 export async function displayedQuestions(
-  { id, kind, questions, call }: OpenSet,
+  { id, kind, questions, call, by }: OpenSet,
   read: ReadNoteQuestion,
+  /** In a shared chat its owner, whose questions don't say so. */
+  owner?: string,
 ): Promise<OpenQuestions> {
-  return { id, kind, questions: call?.command === "note.publish" ? [await read(call)] : questions };
+  return {
+    id,
+    kind,
+    questions: call?.command === "note.publish" ? [await read(call)] : questions,
+    ...(owner === undefined ? {} : { by: by ?? owner }),
+  };
 }

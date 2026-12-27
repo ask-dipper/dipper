@@ -6,12 +6,16 @@ import type { TurnState } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation, Harness } from "@earendil-works/pi-durable";
 import { newestFirst } from "../content/transcript.ts";
+import { waitingIn } from "../conversations/floor.ts";
 import { runningOver } from "../conversations/running.ts";
 import { stoppedAtLimit } from "../hooks/run-limits.ts";
 import { failureLine } from "./events.ts";
 
 const STOPPED =
   "Dipper stopped after many steps without an answer. Ask again, or narrow the question.";
+
+/** How long until another look, between one person's turn in a shared chat and the next. */
+const NEXT_TURN_MS = 50;
 
 interface Limit {
   readonly ms: number;
@@ -54,10 +58,24 @@ async function problemOf(conversation: Conversation): Promise<string | undefined
  * Resolves once nothing is going on. While a write the person allowed runs, the AI model is idle,
  * and its reply follows once the write is over.
  */
-async function quiet(harness: Harness, conversation: Conversation): Promise<false> {
+async function quiet(
+  harness: Harness,
+  conversation: Conversation,
+  person: string,
+  stop: AbortSignal,
+): Promise<false> {
   const at = { harness, conversation: conversation.id };
+  const waits = async (): Promise<boolean> => {
+    const line = await waitingIn({ harness }, conversation);
+    return !stop.aborted && line.some(({ by }) => by === person);
+  };
   do {
     await conversation.waitForIdle(BACKGROUND_CONTEXT);
+    // In a shared chat, the person's own message may come after others'.
+    while (await waits()) {
+      await after(NEXT_TURN_MS);
+      await conversation.waitForIdle(BACKGROUND_CONTEXT);
+    }
   } while (await runningOver(at));
   return false;
 }
@@ -66,11 +84,13 @@ async function quiet(harness: Harness, conversation: Conversation): Promise<fals
 export async function settledWithin(
   harness: Harness,
   conversation: Conversation,
+  /** Whose reply it is, by personKey. */
+  person: string,
   limit: Limit,
 ): Promise<TurnState> {
   const stop = new AbortController();
   const working = await Promise.race([
-    quiet(harness, conversation),
+    quiet(harness, conversation, person, stop.signal),
     timeUp(limit, stop.signal),
   ]).finally(() => {
     stop.abort();

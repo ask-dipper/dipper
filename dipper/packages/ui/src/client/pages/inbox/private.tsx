@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { chatApi } from "../../chat/chat-api.ts";
 import { InboxConversation } from "../../chat/panel.tsx";
+import { peopleNow } from "../../chat/sharing.ts";
 import { useChat, useChatSession } from "../../chat/use-chat.ts";
 import { useConversations } from "../../chat/use-conversations.ts";
 import { openAppStore } from "../../data/open-app.ts";
@@ -30,11 +31,16 @@ export function PrivateConversation({
   if (chat.current !== id) {
     return null;
   }
+  const { sharing } = chat.view;
+  const together = sharing === undefined ? 1 : peopleNow(sharing).length;
   const disabled = status.state === "loaded" && !status.value.available;
   return (
-    <section aria-label="Private conversation" className="flex min-h-0 flex-1 flex-col">
+    <section
+      aria-label={together > 1 ? "Shared chat" : "Private conversation"}
+      className="flex min-h-0 flex-1 flex-col"
+    >
       <div className="flex items-center justify-between px-5 pb-2 text-caption text-fg-2">
-        Only you and Dipper
+        {together > 1 ? `${String(together)} people and Dipper` : "Only you and Dipper"}
         {dock ? (
           <Button
             variant="ghost"

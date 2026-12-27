@@ -11,6 +11,8 @@ export const ROUTINE_ENTRY = "dipper.routine";
 export const RoutineEntryData = Type.Object({
   routineId: Type.String(),
   routineName: Type.String(),
+  /** Whose routine it is, whose access its turn has. Older entries lack it: the chat's owner. */
+  by: Type.Optional(Type.String()),
   inbox: Type.Optional(Type.String()),
   message: Type.Optional(Type.String()),
   kind: Type.Optional(Type.Union([Type.Literal("recurring"), Type.Literal("one_off")])),

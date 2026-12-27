@@ -2,7 +2,14 @@
 // reply and event against. A conversation's own shapes are core's, which its commands use too
 // (packages/core/src/chat/conversation-schema.ts). The events are the agent's, here. Browser code
 // imports this entry, so it reaches nothing but @dipper/core/browser and TypeBox: no Pi and no Node.
-import { McpToolUsed, OpenQuestions, ToolDisplay, ViewOpened } from "@dipper/core/browser";
+import {
+  HistoryItem,
+  McpToolUsed,
+  OpenQuestions,
+  Sharing,
+  ToolDisplay,
+  ViewOpened,
+} from "@dipper/core/browser";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 
@@ -98,6 +105,12 @@ export const AgentEvent = Type.Union([
   Type.Object({ type: Type.Literal("unasked"), callId: Type.String(), text: Type.String() }),
   /** Dipper added its own line, such as when a run the agent started ended. */
   Type.Object({ type: Type.Literal("dipper"), text: Type.String() }),
+  /** In a shared chat, a message or answers someone sent, or Dipper's line of who came and went. */
+  Type.Object({ type: Type.Literal("item"), item: HistoryItem }),
+  /** Who is in a shared chat, whom Dipper answers, and who waits, whenever it changes. */
+  Type.Object({ type: Type.Literal("sharing"), sharing: Sharing }),
+  /** The person can no longer read the chat. Nothing follows. */
+  Type.Object({ type: Type.Literal("closed") }),
   /** The AI model failed after Pi Durable's retries. */
   Type.Object({ type: Type.Literal("error"), message: Type.String() }),
   /**

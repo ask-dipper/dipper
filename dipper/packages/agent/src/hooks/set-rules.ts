@@ -9,7 +9,7 @@ import { Value } from "typebox/value";
 import { CodeResult, mayRun, type RunAsk, fieldsOf } from "@dipper/core";
 import { fits, resultIn, withText } from "../content/blocks.ts";
 import { SetRulesDoc } from "../conversations/docs.ts";
-import { ownerContext, type Runtime } from "../runtime.ts";
+import { senderContext, type Runtime } from "../runtime.ts";
 import { setOf, setRules } from "../sections/sets.ts";
 import { ASK_TOGETHER, CODE_RUN, inputOf, sourceOf, type Call } from "../content/command-names.ts";
 import { isPipeDraft } from "../conversations/write-input.ts";
@@ -133,11 +133,11 @@ async function setsWritten(
     const set = setOfCommand(name, input);
     return command === undefined || set === undefined ? [] : [{ command, set }];
   });
-  // This runs before every tool call, so a read never loads the owner.
+  // This runs before every tool call, so a read never loads the person.
   if (writes.length === 0) {
     return [];
   }
-  const { person } = await ownerContext(runtime, api, api.conversationId, context);
+  const { person } = await senderContext(runtime, api, api.conversationId, context);
   return writes.flatMap(({ command, set }) => (mayRun(person, command) ? [set] : []));
 }
 

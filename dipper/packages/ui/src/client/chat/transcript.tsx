@@ -1,6 +1,7 @@
 // The messages, results and controls shared by Ask Dipper and Inbox.
 import { memo, useDeferredValue, useMemo, useState, type ReactNode } from "react";
-import type { DraftPreview } from "@dipper/core/browser";
+import type { DraftPreview, Sharing } from "@dipper/core/browser";
+import { Avatar } from "../components/avatar.tsx";
 import { useFollowReplies } from "../components/use-follow-replies.ts";
 import { onDemand } from "../states/on-demand.ts";
 import { LoadingLine } from "../states/skeleton.tsx";
@@ -26,8 +27,9 @@ import {
   ProblemLine,
   ProgressLine,
 } from "./messages.tsx";
-import { QuestionsForm } from "./questions.tsx";
+import { OthersQuestions, QuestionsForm } from "./questions.tsx";
 import { keyedRows, ratedRows, replyPlaces, type Row, type TranscriptEntry } from "./rows.ts";
+import { nameIn, shownInLine, useSharing, waitsFor } from "./sharing.ts";
 import { WaitingLine } from "./waiting.tsx";
 
 // Keep the chart renderers out of the shell until the conversation shows a visual answer.
@@ -107,6 +109,53 @@ function CardView({ row, api, onSay }: CardViewProps): ReactNode {
 
 type PersonRow = Extract<Row, { kind: "person" }>;
 
+/** Over a message or answers in a shared chat: whose they are. */
+function Author({ sharing, by }: { readonly sharing: Sharing; readonly by: string }): ReactNode {
+  const name = sharing.people.find(({ email }) => email === by)?.name;
+  return (
+    <span className="flex items-center gap-1.5 text-caption text-fg-2">
+      <Avatar email={by} name={name} size={18} />
+      {nameIn(sharing, by)}
+    </span>
+  );
+}
+
+function Answers({ sets, by }: Omit<Extract<Row, { kind: "answers" }>, "kind">): ReactNode {
+  const sharing = useSharing();
+  const who = by ?? sharing?.you;
+  if (sharing === undefined || who === undefined) {
+    return <AnsweredQuestions sets={sets} />;
+  }
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <Author {...{ sharing, by: who }} />
+      <AnsweredQuestions sets={sets} by={who === sharing.you ? undefined : nameIn(sharing, who)} />
+    </div>
+  );
+}
+
+/** How many messages wait beyond those on screen. */
+function MoreWaiting(): ReactNode {
+  const sharing = useSharing();
+  const more = sharing === undefined ? 0 : sharing.queue.length - shownInLine(sharing).length;
+  return more === 0 ? null : (
+    <p className="text-right text-caption text-fg-3">
+      {more === 1 ? "1 more message is" : `${String(more)} more messages are`} waiting
+    </p>
+  );
+}
+
+/** When Dipper gets to a message in the chat's line, and what it holds that can't be drawn yet. */
+function lineWords(sharing: Sharing | undefined, row: PersonRow): string | undefined {
+  const { place, unseenImages: unseen } = row;
+  if (sharing === undefined || place === undefined) {
+    return undefined;
+  }
+  const pictures =
+    unseen === undefined ? "" : ` · ${unseen === 1 ? "1 image" : `${String(unseen)} images`}`;
+  return `${waitsFor(sharing, place)}${pictures}`;
+}
+
 /** The person's message, which they can take back while the agent hasn't read it. */
 function PersonRowView({
   row,
@@ -116,14 +165,20 @@ function PersonRowView({
   readonly onWithdraw: (requestId: string) => void;
 }): ReactNode {
   const { waiting } = row;
+  const sharing = useSharing();
+  const by = row.by ?? sharing?.you;
+  const mine = by === sharing?.you;
   return (
     <PersonBubble
+      author={sharing === undefined || by === undefined ? null : <Author {...{ sharing, by }} />}
+      theirs={!mine}
+      waits={lineWords(sharing, row)}
       images={row.images}
       files={row.files}
       bar={row.bar}
       node={row.node}
       onRemove={
-        waiting === undefined
+        waiting === undefined || !mine
           ? undefined
           : () => {
               onWithdraw(waiting);
@@ -179,7 +234,7 @@ function RowView(props: RowViewProps): ReactNode {
     case "steps":
       return <ActivityLine {...row} />;
     case "answers":
-      return <AnsweredQuestions sets={row.sets} />;
+      return <Answers {...row} />;
     case "divider":
       return <DateDivider label={row.text} inbox={row.inbox} />;
   }
@@ -289,6 +344,22 @@ function useLatestFirst(entries: readonly TranscriptEntry[]): readonly Transcrip
   );
 }
 
+/** The questions waiting for an answer: the person's to answer, and others' to read. */
+function OpenQuestionsList({ chat }: Pick<TranscriptProps, "chat">): ReactNode {
+  const { questions, sharing } = chat.view;
+  return questions.map((open) =>
+    sharing === undefined || open.by === undefined || open.by === sharing.you ? (
+      <QuestionsForm
+        key={open.id}
+        open={open}
+        onAnswer={async (answers) => chat.answer(open.id, answers)}
+      />
+    ) : (
+      <OthersQuestions key={open.id} open={open} name={nameIn(sharing, open.by)} />
+    ),
+  );
+}
+
 export function Transcript({ api, chat, rows }: TranscriptProps): ReactNode {
   const { view, current } = chat;
   const { rated, latest, places } = useMemo(() => {
@@ -324,13 +395,8 @@ export function Transcript({ api, chat, rows }: TranscriptProps): ReactNode {
   return (
     <ReplyScroller conversation={view.conversation}>
       <RoutineTranscriptBlocks conversation={current} entries={drawn} renderEntry={renderEntry} />
-      {view.questions.map((open) => (
-        <QuestionsForm
-          key={open.id}
-          open={open}
-          onAnswer={async (answers) => chat.answer(open.id, answers)}
-        />
-      ))}
+      <MoreWaiting />
+      <OpenQuestionsList chat={chat} />
       {view.problem === undefined || view.problem === "" ? null : (
         <ProblemLine
           message={view.problem}

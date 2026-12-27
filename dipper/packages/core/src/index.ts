@@ -269,6 +269,7 @@ export {
 } from "./usage/caps.ts";
 export { monthIn, type LedgerRun, type LedgerTotals, type UsageLedger } from "./usage/ledger.ts";
 export { fluencyOf } from "./access/fluency.ts";
+export { inTurn } from "./in-turn.ts";
 export { personKey } from "./access/person.ts";
 export { memoryLedger } from "./usage/memory.ts";
 export { pathOf, ViewOpened } from "./web/view.ts";

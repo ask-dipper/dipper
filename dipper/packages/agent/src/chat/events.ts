@@ -7,7 +7,7 @@ import {
   type Conversation,
   type EntryRecord,
 } from "@earendil-works/pi-durable";
-import { commandsOn } from "@dipper/core";
+import { commandsOn, personKey } from "@dipper/core";
 import { closedForChat, watchQuestions } from "../conversations/questions-state.ts";
 import type { QuestionsState } from "../conversations/docs.ts";
 import { stoppedAtLimit } from "../hooks/run-limits.ts";
@@ -19,7 +19,8 @@ import { textBlocks } from "../content/blocks.ts";
 import { openedBy, scriptSteps } from "../conversations/script-steps.ts";
 import { shownAfter, type Called, type Ended } from "../conversations/shown.ts";
 import { displayedQuestions, type ReadNoteQuestion } from "./note-questions.ts";
-import type { Runtime } from "../runtime.ts";
+import { infoFor, type Store } from "../conversations/conversations.ts";
+import { sharedWatch } from "./shared-events.ts";
 import { fromSnapshot, textEvents, type Streamed } from "./text.ts";
 import type { AgentEvent } from "../types.ts";
 import { CODE_RUN } from "../content/command-names.ts";
@@ -174,6 +175,7 @@ async function questionEvents(
   before: QuestionsState | null,
   after: QuestionsState,
   read: ReadNoteQuestion,
+  { you, owner }: { readonly you: string; readonly owner: string | undefined },
 ): Promise<AgentEvent[]> {
   const previous = before === null ? {} : closedForChat(before);
   const closed = Object.entries(closedForChat(after))
@@ -184,13 +186,13 @@ async function questionEvents(
     .filter(({ id }) => !shown.has(id))
     .map(async (set): Promise<AgentEvent> => ({
       type: "questions",
-      ...(await displayedQuestions(set, read)),
+      ...(await displayedQuestions(set, read, owner)),
     }));
   return [
     ...closed,
     ...(await Promise.all(opened)),
     ...summaryEvents(before, after),
-    ...ranEvents(before, after),
+    ...ranEvents(before, after, you),
     ...unaskedEvents(before, after),
   ];
 }
@@ -223,10 +225,14 @@ function unaskedEvents(before: QuestionsState | null, after: QuestionsState): Ag
  * The end of each write Dipper ran since `before`, once the person allowed it, so the page reads
  * again what it changed. It has no start: the chat shows the person's choice, not a step.
  */
-function ranEvents(before: QuestionsState | null, after: QuestionsState): AgentEvent[] {
+function ranEvents(
+  before: QuestionsState | null,
+  after: QuestionsState,
+  you: string,
+): AgentEvent[] {
   return Object.entries(after.ran ?? {})
     .filter(([id]) => before?.ran?.[id] === undefined)
-    .flatMap(([id, { command, ok, conversation, openedApp }]): AgentEvent[] => [
+    .flatMap(([id, { command, ok, conversation, openedApp, by = you }]): AgentEvent[] => [
       {
         type: "tool_end",
         callId: id,
@@ -234,9 +240,17 @@ function ranEvents(before: QuestionsState | null, after: QuestionsState): AgentE
         ok,
         ...(WRITES.has(command) ? { wrote: true } : {}),
       },
-      ...(conversation === undefined ? [] : [{ type: "open_conversation" as const, conversation }]),
-      ...(openedApp === undefined ? [] : [{ type: "open" as const, ...openedApp }]),
+      ...(conversation === undefined || by !== you
+        ? []
+        : [{ type: "open_conversation" as const, conversation }]),
+      ...(openedApp === undefined || by !== you ? [] : [{ type: "open" as const, ...openedApp }]),
     ]);
+}
+
+export interface Watching {
+  /** Checks now that the person may still read the conversation. */
+  readonly check: () => Promise<void>;
+  readonly stop: () => Promise<void>;
 }
 
 /**
@@ -244,12 +258,13 @@ function ranEvents(before: QuestionsState | null, after: QuestionsState): AgentE
  * questions waiting for an answer, if any. Returns a function that stops it.
  */
 export async function watchConversation(
-  runtime: Runtime,
-  conversation: Conversation,
-  listener: Listener,
+  store: Store,
+  { email, conversation }: { readonly email: string; readonly conversation: Conversation },
+  toPerson: Listener,
   read: ReadNoteQuestion,
-): Promise<() => Promise<void>> {
-  const harness = runtime.harness();
+): Promise<Watching> {
+  const { harness } = store;
+  const shared = await sharedWatch(store, { email, conversation }, toPerson);
   const stream = await watchEvents(harness, conversation.id, context);
   const questions = await watchQuestions(harness, conversation.id, context);
   const initial = questions?.value ?? null;
@@ -260,25 +275,40 @@ export async function watchConversation(
       return;
     }
     const now = { ...value };
-    (await questionEvents(seen, now, read)).forEach(listener);
+    await shared.pass(
+      await questionEvents(seen, now, read, {
+        you: personKey(email),
+        owner: await owner(),
+      }),
+    );
     seen = now;
+  };
+  /** Whose question it is when the set doesn't say, in a chat that was shared. */
+  const owner = async (): Promise<string | undefined> => {
+    const info = await infoFor(store, String(conversation.id));
+    return info?.shared === true ? info.owner : undefined;
   };
   await sendQuestions(initial);
   questions?.start(sendQuestions);
   const streamed: Streamed = { blocks: [], sent: "" };
   // A watch that begins mid-answer starts from the text so far.
-  fromSnapshot(stream.snapshot, streamed).forEach(listener);
+  await shared.pass(fromSnapshot(stream.snapshot, streamed));
   const sources = new Map<string, Called>();
   stream.start(async (events) => {
+    const out: AgentEvent[] = [];
     for (const event of events) {
-      mapEvent(event, streamed, sources).forEach(listener);
+      out.push(...mapEvent(event, streamed, sources));
       if (event.type === "run_end") {
-        modelFailure(event, events).forEach(listener);
-        listener(await runEnd(conversation));
+        out.push(...modelFailure(event, events), await runEnd(conversation));
       }
     }
+    await shared.also(events);
+    await shared.passTurn(out);
   });
-  return async () => {
-    await Promise.all([stream.stop(), questions?.stop()]);
+  return {
+    check: shared.check,
+    stop: async () => {
+      await Promise.all([stream.stop(), questions?.stop(), shared.stop()]);
+    },
   };
 }

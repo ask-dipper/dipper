@@ -81,7 +81,7 @@ function historyOf(
  * What the chat draws for a person's message Dipper kept the details of: their words, files, and
  * bar, or for a message of answers, the questions with the choices made.
  */
-function keptItem(
+export function keptItem(
   data: MessageData,
   images: readonly ImageRef[],
   answered: Answered,
@@ -133,6 +133,8 @@ type Kept = Partial<Pick<QuestionsState, "answered" | "unasked">>;
 export async function historyFor(
   conversation: Transcript,
   { answered = [], unasked = [] }: Kept = {},
+  /** Set for a shared chat, whose messages say who wrote them. One with no sender is the owner's. */
+  shared?: { readonly owner: string },
 ): Promise<HistoryItem[]> {
   const reading: Reading = {
     items: [],
@@ -141,6 +143,7 @@ export async function historyFor(
     answered,
     unasked: new Map(unasked.map(({ callId, line }) => [callId, line])),
     placed: 0,
+    ...(shared === undefined ? {} : { owner: shared.owner }),
   };
   await readTranscript(conversation, (entry) => {
     if (entry.kind === "dipper.unasked") {
@@ -164,6 +167,14 @@ interface Reading {
   /** By call ID: what the chat says of a write Dipper let run without asking. */
   readonly unasked: Map<string, string>;
   placed: number;
+  readonly owner?: string;
+}
+
+/** The item with who wrote it, in a shared chat. */
+export function authored(item: HistoryItem, by: string | undefined): HistoryItem {
+  return by !== undefined && (item.type === "person" || item.type === "answers")
+    ? { ...item, by }
+    : item;
 }
 
 function applyRoutineOutcome(entry: EntryRecord, reading: Reading): boolean {
@@ -203,6 +214,10 @@ function readRoutineEntry(entry: EntryRecord, reading: Reading): boolean {
   return true;
 }
 
+/** Who wrote the message, in a shared chat. */
+const authorIn = (data: MessageData | undefined, { owner }: Reading): string | undefined =>
+  owner === undefined ? undefined : (data?.by ?? owner);
+
 function readModelEntry(entry: EntryRecord, reading: Reading): void {
   // How many of the entry's images earlier messages hold, which an image's reference counts.
   let before = 0;
@@ -219,7 +234,7 @@ function readModelEntry(entry: EntryRecord, reading: Reading): void {
     } else {
       // Older messages of answers are looked for after this one.
       reading.placed = data?.answered === undefined ? reading.placed : data.answered + 1;
-      reading.items.push(kept);
+      reading.items.push(authored(kept, authorIn(data, reading)));
     }
   }
 }
@@ -273,5 +288,5 @@ function readLegacy(
           requestId: requestIdOf(entry),
         })
       : [answers];
-  reading.items.push(...items);
+  reading.items.push(...items.map((item) => authored(item, reading.owner)));
 }

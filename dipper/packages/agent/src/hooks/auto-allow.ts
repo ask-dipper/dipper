@@ -6,7 +6,7 @@
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import { mayAutoAllow, type Command } from "@dipper/core";
 import type { HookApi } from "@earendil-works/pi-durable";
-import { effectiveApproval } from "../conversations/approval-mode.ts";
+import { modeOf } from "../conversations/approval-mode.ts";
 import { InfoDoc } from "../conversations/docs.ts";
 import { recordUnasked } from "../conversations/questions-state.ts";
 import type { Runtime } from "../runtime.ts";
@@ -66,7 +66,7 @@ export async function runsUnasked(
   const hasJudge = runtime.judge !== undefined;
   const harness = runtime.harness();
   const info = await harness.snapshot(InfoDoc, api.conversationId, context);
-  const mode = effectiveApproval(info?.approval, hasJudge);
+  const mode = modeOf(info, hasJudge);
   if (mode !== "auto") {
     return false;
   }
@@ -76,7 +76,7 @@ export async function runsUnasked(
   }
   return harness.commit(async (tx) => {
     const now = await tx.doc(InfoDoc, api.conversationId);
-    if (effectiveApproval(now.approval, runtime.judge !== undefined) !== mode) {
+    if (modeOf(now, runtime.judge !== undefined) !== mode) {
       return false;
     }
     await recordUnasked(tx, api.conversationId, {

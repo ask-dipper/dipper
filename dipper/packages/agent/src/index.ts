@@ -1,6 +1,8 @@
 // Dipper's in-app agent on Pi Durable (concept/agent-runtime.md). Pi is experimental, so every Pi
 // import stays inside this package, and nothing it exports names a Pi type.
 import {
+  accessLists,
+  type AccountStore,
   aiHostOf,
   aiKeysOf,
   aiNetworkOf,
@@ -44,6 +46,8 @@ export interface AgentOptions extends Partial<
    * Left out, the client's primary model from dipper.config.yaml, as it is at each message.
    */
   readonly model?: string;
+  /** People's accounts, for the names in shared chats. Unset where nobody signs in. */
+  readonly accounts?: (() => Promise<Pick<AccountStore, "profile"> | undefined>) | undefined;
   /** Where admins' saved AI keys are. Unset where nobody signs in. */
   readonly keychain?: Keychain | undefined;
   /**
@@ -115,6 +119,13 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
         aiKeys: keys,
       })),
     clientOf,
+    workspace: {
+      // Settings nobody can read allow nothing.
+      sharing: async () => (await clientOf().catch(() => undefined))?.sharedChats ?? false,
+      lists: async (email) => accessLists(config.repoDir, email),
+      nameOf: async (email) =>
+        (await options.accounts?.())?.profile(email).then((profile) => profile?.name),
+    },
     ...(options.onError === undefined ? {} : { onError: options.onError }),
     ...rest,
   });

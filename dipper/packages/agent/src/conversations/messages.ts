@@ -4,7 +4,13 @@ import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { TextContent } from "@earendil-works/pi-ai";
 import type { Conversation } from "@earendil-works/pi-durable";
 import { escapeClosingTag, personKey, type Approvals } from "@dipper/core";
-import { ownConversation, touch, type Store } from "./conversations.ts";
+import {
+  infoFor,
+  ownConversation,
+  touch,
+  writableConversation,
+  type Store,
+} from "./conversations.ts";
 import { PageDoc, type PageState } from "./docs.ts";
 import type {
   Attachment,
@@ -21,6 +27,9 @@ import { contentOf } from "../attachments/images.ts";
 import { declineQuestions, lostWrites } from "./questions-state.ts";
 import type { SubmissionLink, WithdrawOutcome } from "@dipper/core";
 import { linkSubmission, submissionKey } from "./activity.ts";
+import { dipperNote } from "../content/notes.ts";
+import { sentBy } from "../sections/people.ts";
+import { holderOf } from "./floor.ts";
 import { messageEntry } from "./message-entry.ts";
 
 const context = BACKGROUND_CONTEXT;
@@ -127,11 +136,11 @@ export type Outgoing = Message & {
 };
 
 /** What a new conversation is titled from: the message's text, or its first file's name or images. */
-function titleText(message: Message): string {
+function titleText(message: Outgoing): string {
   if (message.text.trim() !== "") {
     return message.text;
   }
-  const [file] = message.files ?? [];
+  const [file] = message.files ?? message.shownFiles ?? [];
   if (file !== undefined) {
     return file.name;
   }
@@ -148,7 +157,7 @@ async function commitMessage(
   store: Store,
   email: string,
   conversation: Conversation,
-  message: Message,
+  message: Outgoing,
   approvals?: Approvals,
 ): Promise<string> {
   const lost = await lostWrites(store.harness, conversation.id, approvals);
@@ -156,13 +165,14 @@ async function commitMessage(
     // Checked again in the commit, so a conversation deleted meanwhile refuses the message.
     await touch(tx, {
       id: conversation.id,
-      owner: personKey(email),
+      person: personKey(email),
       message: titleText(message),
       now: store.now,
     });
     const page = await tx.doc(PageDoc, conversation.id);
     if (message.page !== undefined) {
       delete page.workbook;
+      page.by = personKey(email);
       Object.assign(page, pageState(message.page));
     }
     return declineQuestions(tx, conversation.id, personKey(email), lost);
@@ -190,21 +200,23 @@ export async function sendMessage(
   approvals?: Approvals,
   onSubmit?: SubmissionLink,
 ): Promise<void> {
-  const conversation = await ownConversation(store, email, id);
+  const conversation = await writableConversation(store, email, id);
   const cutOff = await commitMessage(store, email, conversation, message, approvals);
-  const prompt = `${message.prompt ?? message.text}${cutOff}`;
+  const by = (await infoFor(store, id))?.shared === true ? dipperNote(sentBy(email)) : "";
+  const notes = `${cutOff}${by}`;
   await linkSubmission(store.harness, conversation.id, message.requestId, onSubmit, async () =>
     conversation.submit(
       {
         type: "input",
         content: contentOf(
-          withNote(prompt, message),
+          `${withNote(message.prompt ?? message.text, message)}${notes}`,
           message.images ?? [],
           selectionAttachments(message),
         ),
         whenBusy: "steer",
         ...(message.requestId === undefined ? {} : { requestId: message.requestId }),
         entry: messageEntry({
+          by: personKey(email),
           requestId: message.requestId,
           text: message.text,
           typed: message.typed,
@@ -249,6 +261,13 @@ export async function withdrawMessage(
   );
   if (sent === undefined) {
     return "missing";
+  }
+  // What is queued is all of one person's (floor.ts), so nobody else can take it back.
+  if (
+    (await infoFor(store, id))?.shared === true &&
+    (await holderOf(store, conversation))?.by !== personKey(email)
+  ) {
+    return sent.status === "queued" ? "missing" : "read";
   }
   const outcome = await store.harness.abortSubmission(sent.id, context, conversation.id);
   if (outcome === "not_found") {

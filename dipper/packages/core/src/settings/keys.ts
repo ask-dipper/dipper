@@ -135,6 +135,13 @@ export const SAID: Readonly<Record<string, Said>> = {
   "dbt_layers.staging": { ...layer("staging models"), unset: ["staging"] },
   "dbt_layers.intermediate": { ...layer("intermediate models"), unset: ["intermediate"] },
   "dbt_layers.marts": { ...layer("marts"), unset: ["marts"] },
+  "chat.sharing": {
+    about:
+      "Whether people can invite coworkers into their chats with Dipper. Turning it off closes each shared chat to everyone but its owner at once.",
+    by: "admin",
+    unset: true,
+    after: "Turning it on again gives people back the chats they were in.",
+  },
   "alerts.quiet.start": {
     about: "When the hours begin in which no alert's check runs, such as 22:00.",
     by: "admin or developer",

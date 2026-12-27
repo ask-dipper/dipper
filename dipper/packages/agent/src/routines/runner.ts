@@ -26,6 +26,7 @@ import {
 import {
   createConversation,
   findConversation,
+  infoFor,
   markUnread,
   ownConversation,
   touch,
@@ -40,6 +41,8 @@ import { reachedLimit, whyStopped, type Spending } from "../usage/spending.ts";
 import { routineLine, routineTurnPrompt } from "./routine-entry.ts";
 import { ROUTINE_ENTRY } from "../conversations/routine-entry-data.ts";
 import { lookAt, waitingOn } from "./settled.ts";
+import { mayWrite } from "../conversations/access.ts";
+import type { Floor } from "../conversations/floor.ts";
 import type { TurnEnds } from "./turn-ends.ts";
 
 const bgContext = BACKGROUND_CONTEXT;
@@ -55,6 +58,8 @@ export interface RoutineRunnerParts {
   /** Why chat is off, or undefined while it is on. */
   readonly offReason: () => ChatOffReason | undefined;
   readonly beforeRun: (id: string) => Promise<void>;
+  /** Starts a turn unless the agent works for someone else in the conversation. */
+  readonly take: Floor["take"];
   readonly recordUsage: (conversation: Conversation, owner: string) => void;
   /** Says when a turn that something else started ends. */
   readonly turns: TurnEnds;
@@ -86,6 +91,7 @@ function entryData(
   return {
     routineId: routine.id,
     routineName: routine.name,
+    by: personKey(routine.owner),
     kind: routine.kind,
     requestId,
     at: at.toISOString(),
@@ -129,7 +135,7 @@ async function writeUnrunNote(
     data: { ...data, line: `${data.line} — ${stopped}: ${reason}`, ran: false },
   };
   await conversation.submit({ type: "write", entry, requestId }, bgContext);
-  await markUnread(store, conversation.id, true);
+  await markUnread(store, conversation.id);
 }
 
 async function resolveSkill(
@@ -275,6 +281,15 @@ async function prepareRun(
       fatal: true,
     };
   }
+  const info = await infoFor(parts.store, String(conversation.id));
+  if (!(await mayWrite(parts.store.workspace, info, routine.owner))) {
+    return {
+      outcome: "failed",
+      conversation: routine.conversation,
+      error: "Its owner can no longer write in its conversation.",
+      fatal: true,
+    };
+  }
   const skillResult = await resolveSkill(as, routine);
   if (!skillResult.ok) {
     await writeUnrunNote(parts.store, conversation, {
@@ -334,7 +349,7 @@ async function prepareConversationTurn(
     }
     await touch(tx, {
       id: conversation.id,
-      owner: personKey(routine.owner),
+      person: personKey(routine.owner),
       scheduledAt: options.at,
     });
   }, bgContext);
@@ -415,6 +430,40 @@ async function turnEndsIn({ store, turns }: RoutineRunnerParts, id: string): Pro
   return turns.next(id);
 }
 
+/** Starts the routine's turn, or says why it didn't. */
+async function startTurn(
+  parts: RoutineRunnerParts,
+  prepared: PreparedRun,
+  run: {
+    readonly routine: StoredRoutine;
+    readonly options: RoutineRunOptions;
+    readonly beforeCost: number;
+  },
+): Promise<RoutineNotStarted | RoutineHeld | undefined> {
+  const { conversation } = prepared;
+  const { routine, options, beforeCost } = run;
+  const id = String(conversation.id);
+  const turn = { sent: false };
+  try {
+    const free = await parts.take(conversation, personKey(routine.owner), async () => {
+      await prepareConversationTurn(parts, { conversation, routine, options });
+      turn.sent = await submitRoutineInput(prepared, routine, options, beforeCost);
+    });
+    // A follow-up is due once, so it waits. A recurring routine has its next time.
+    if (!free && routine.kind === "one_off") {
+      return { outcome: "held", conversation: id, error: "Dipper is answering someone else." };
+    }
+  } catch (error) {
+    // Chat went off since prepareRun looked.
+    const held = heldWhileOff(parts, id);
+    if (error instanceof ModelNotReady && held !== undefined) {
+      return held;
+    }
+    throw error;
+  }
+  return turn.sent ? undefined : { outcome: "skipped", conversation: id, reason: "busy" };
+}
+
 /** Creates the RoutineRunner port backed by Pi Durable conversations. */
 export function createRoutineRunner(parts: RoutineRunnerParts): RoutineRunner {
   const { store, recordUsage } = parts;
@@ -452,18 +501,9 @@ export function createRoutineRunner(parts: RoutineRunnerParts): RoutineRunner {
         ? undefined
         : (await usageOf(store.harness, conversation.id)).costUsd;
       if (beforeCost !== undefined) {
-        try {
-          await prepareConversationTurn(parts, { conversation, routine, options });
-        } catch (error) {
-          // Chat went off since prepareRun looked.
-          const held = heldWhileOff(parts, id);
-          if (error instanceof ModelNotReady && held !== undefined) {
-            return held;
-          }
-          throw error;
-        }
-        if (!(await submitRoutineInput(prepared, routine, options, beforeCost))) {
-          return { outcome: "skipped", conversation: id, reason: "busy" };
+        const stopped = await startTurn(parts, prepared, { routine, options, beforeCost });
+        if (stopped !== undefined) {
+          return stopped;
         }
         recordUsage(conversation, routine.owner);
       }

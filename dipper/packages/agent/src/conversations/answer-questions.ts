@@ -12,14 +12,14 @@ import {
 } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
-import { ownConversation, touch, type Store } from "./conversations.ts";
+import { writableConversation, touch, type Store } from "./conversations.ts";
 import {
   closeWrite,
   lostWrites,
   saveGrant,
   settleQuestions,
-  submitAnswers,
   writeAnswered,
+  type ReadyAnswers,
 } from "./questions-state.ts";
 import { whileRunning } from "./running.ts";
 import type { ReadNoteQuestion } from "../chat/note-questions.ts";
@@ -33,6 +33,8 @@ interface Answering {
   readonly answers: unknown;
   readonly approvals: Approvals;
   readonly readNote: ReadNoteQuestion;
+  /** Sends the answers to the AI model once they are ready, in their turn. */
+  readonly submit: (conversation: Conversation, draft: ReadyAnswers | undefined) => Promise<void>;
   readonly beforeDecision?: BeforeDecision | undefined;
   readonly onGrant?: ((grant: PendingGrant) => Promise<void>) | undefined;
 }
@@ -45,7 +47,7 @@ interface Asked {
 
 async function answerOther(
   { store, email, conversation }: Asked,
-  { questionsId, answers, approvals, onGrant, beforeDecision }: Answering,
+  { questionsId, answers, approvals, onGrant, beforeDecision, submit }: Answering,
 ): Promise<AnswerOutcome> {
   const by = personKey(email);
   const at = { harness: store.harness, conversation: conversation.id };
@@ -60,14 +62,14 @@ async function answerOther(
     });
     if (outcome.ok) {
       const { message } = outcome;
-      await touch(tx, { id: conversation.id, owner: by, message, now: store.now });
+      await touch(tx, { id: conversation.id, person: by, message, now: store.now });
     }
     return outcome;
   }, context);
   if (!settled.ok) {
     return settled;
   }
-  await submitAnswers(conversation, settled.draft);
+  await submit(conversation, settled.draft);
   return { ok: true };
 }
 
@@ -101,7 +103,7 @@ async function answerWrite(
     const done = await closeWrite(tx, conversation.id, decision, lost);
     if (done !== false) {
       const { message } = done;
-      await touch(tx, { id: conversation.id, owner: by, message, now: store.now });
+      await touch(tx, { id: conversation.id, person: by, message, now: store.now });
     }
     return done;
   }, context);
@@ -111,7 +113,7 @@ async function answerWrite(
   if (decided.allowed) {
     await approvals.carryOut(write);
   } else if (closed !== false) {
-    await submitAnswers(conversation, closed.draft);
+    await answering.submit(conversation, closed.draft);
   }
   return { ok: true };
 }
@@ -127,7 +129,7 @@ export async function answerQuestions(
   id: string,
   answering: Answering,
 ): Promise<AnswerOutcome> {
-  const conversation = await ownConversation(store, email, id);
+  const conversation = await writableConversation(store, email, id);
   const asked = { store, email, conversation };
   const { questionsId, answers } = answering;
   const write = await writeAnswered(store.harness, conversation.id, {

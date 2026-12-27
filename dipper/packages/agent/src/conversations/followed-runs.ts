@@ -70,14 +70,16 @@ export async function keepStarted(harness: Harness, ran: Ran): Promise<void> {
   if (runs.length === 0) {
     return;
   }
+  const starter = personKey(ran.as.person.email);
   const said = ran.answered === true ? undefined : await instructionIdFor(harness, conversation);
   await harness.commit(async (tx) => {
     const doc = await tx.doc(FollowedDoc, FOLLOWED, null);
     const kept = doc.conversations[conversation];
     doc.conversations[conversation] = {
-      owner: kept?.owner ?? personKey(ran.as.person.email),
+      owner: kept?.owner ?? starter,
       runs: [...(kept?.runs ?? []), ...runs],
       quiet: kept?.quiet ?? 0,
+      by: { ...kept?.by, ...Object.fromEntries(runs.map((run) => [runKey(run), starter])) },
       ...withSaid(kept?.said, runs, said),
     };
   }, context);
@@ -100,6 +102,16 @@ export async function forgetFollowed(tx: Tx, id: string): Promise<void> {
   }
 }
 
+/** Stops following what one person started there, once they are no longer in it. */
+export async function forgetStarted(tx: Tx, id: string, person: string): Promise<void> {
+  const doc = await tx.doc(FollowedDoc, FOLLOWED, null);
+  const kept = doc.conversations[id];
+  if (kept !== undefined) {
+    const followed = { id, ...kept };
+    kept.runs = kept.runs.filter((run) => starterOf(followed, run) !== person);
+  }
+}
+
 /** A conversation's runs Dipper follows, with its owner and the turns it started in a row. */
 export interface FollowedIn {
   readonly id: string;
@@ -108,7 +120,13 @@ export interface FollowedIn {
   readonly quiet: number;
   /** By run, where the person's instruction for the turn that started it is. */
   readonly said?: Readonly<Record<string, number>>;
+  /** By run, who started it. */
+  readonly by?: Readonly<Record<string, string>>;
 }
+
+/** Who started the run. The owner, for one from before chats were shared. */
+export const starterOf = (kept: FollowedIn, run: Followed): string =>
+  kept.by?.[runKey(run)] ?? kept.owner;
 
 /** Where the person's instruction for the turn that started the run is, if it had one. */
 export const saidFor = (kept: FollowedIn, run: Followed): number | undefined =>
@@ -151,6 +169,9 @@ export async function ended(
   kept.runs = kept.runs.filter((each) => !sameRun(each, run));
   if (kept.said?.[runKey(run)] !== undefined) {
     kept.said = without(kept.said, runKey(run));
+  }
+  if (kept.by?.[runKey(run)] !== undefined) {
+    kept.by = without(kept.by, runKey(run));
   }
   kept.quiet = carries ? kept.quiet + 1 : kept.quiet;
   return true;

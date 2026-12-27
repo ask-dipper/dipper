@@ -1,5 +1,5 @@
 // Runs a write or external command once the person allowed it (concept/commands.md). Dipper runs
-// the call it kept with its question, as the conversation's owner, so what runs is exactly what
+// the call it kept with its question, as the person who allowed it, so what runs is exactly what
 // the person saw: the AI model doesn't send the call again, and can't change it on the way.
 import {
   CommandError,
@@ -14,7 +14,7 @@ import { WorkbookCreated } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { ConversationId } from "@earendil-works/pi-durable";
-import { ownerContext, type AgentContext, type Runtime } from "../runtime.ts";
+import { personIn, type AgentContext, type Runtime } from "../runtime.ts";
 import { textBlocks } from "../content/blocks.ts";
 import { startCreatedTestRun } from "../routines/routine-grants.ts";
 import { ranCommand } from "../command-runtime/run.ts";
@@ -50,14 +50,14 @@ function requireKnownOutcome(envelope: Envelope): void {
 }
 
 /**
- * Runs the call as the conversation's owner, from that conversation, through the registry, so role
+ * Runs the call as the person who allowed it, from that conversation, through the registry, so role
  * checks and usage events apply as when the AI model runs a command.
  */
 async function ran(
   runtime: Runtime,
-  conversationId: ConversationId,
+  { conversationId, person }: { readonly conversationId: ConversationId; readonly person: string },
   call: CommandCall,
-  options: NonNullable<Parameters<ChatWork["run"]>[2]>,
+  options: NonNullable<Parameters<ChatWork["run"]>[3]>,
 ): Promise<Ran> {
   const input: unknown = JSON.parse(call.input);
   // Questions kept before a publish or a discard required a version can still be open.
@@ -65,13 +65,18 @@ async function ran(
   if (missingVersion !== undefined) {
     return { ok: false, result: labeledText(call.command, `invalid_input: ${missingVersion}`) };
   }
-  const owner = await ownerContext(runtime, runtime.harness(), conversationId, BACKGROUND_CONTEXT);
-  const changed = await changedSince(owner, call, input);
+  const allower = await personIn(
+    runtime,
+    runtime.harness(),
+    { conversationId, person },
+    BACKGROUND_CONTEXT,
+  );
+  const changed = await changedSince(allower, call, input);
   if (changed !== undefined) {
     return { ok: false, result: labeledText(call.command, changed) };
   }
   const as = {
-    ...owner,
+    ...allower,
     activity: options.activity,
     // mcp.call sends nothing when the server isn't what the person saw any more.
     ...(call.server === undefined ? {} : { confirmed: call.server }),
@@ -122,13 +127,13 @@ export function allowedRunner(
   ids: ReadonlyMap<string, ConversationId>,
   report: (error: unknown) => void,
 ): ChatWork["run"] {
-  return async (conversation, call, options) => {
+  return async (person, conversation, call, options) => {
     const id = ids.get(conversation);
     if (id === undefined) {
       throw new Refused("The chat was removed.");
     }
     try {
-      return await ran(runtime, id, call, options ?? {});
+      return await ran(runtime, { conversationId: id, person }, call, options ?? {});
     } catch (error) {
       if (!(error instanceof CommandError && error.code === "unsure")) {
         report(error);
