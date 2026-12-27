@@ -86,7 +86,7 @@ export function draw(first: Drawn = {}): {
   const palette = { "--chart-1": "#123456" };
   function Card(props: Drawn): ReactNode {
     const { totals = LOADED, goals, canEdit = false, card = component } = props;
-    const [inputs, change] = useInputs(app, "monday");
+    const { inputs, change } = useInputs(app, "monday");
     const datasets = useMemo(
       () => new Map([["totals", totals], ...(goals ? [["goals", goals] as const] : [])]),
       [totals, goals],

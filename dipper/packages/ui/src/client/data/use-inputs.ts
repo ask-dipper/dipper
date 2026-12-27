@@ -1,7 +1,6 @@
 // The page's input values live in the URL, so a link reproduces the view. A missing value takes
-// the input's default, which dataset.run applies. A view in a chat has no URL of its own, so it
-// passes `report`: the values stay in memory, and each change goes to `report`. The agent's view
-// changes set several inputs at once, through the same path (concept/chat.md).
+// the input's default, which dataset.run applies. Chat and Home windows keep a local query instead.
+// Both kinds of view parse and write the same values, including changes from the agent.
 import { inputsFromSearch, inputsToSearch, type App, type Weekday } from "@dipper/core/browser";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { Inputs } from "../api.ts";
@@ -17,42 +16,48 @@ export type ChangeInput = (
   options?: { readonly replace?: boolean },
 ) => void;
 
+export interface LocalInputs {
+  readonly initial?: Inputs;
+  readonly report?: ((inputs: Inputs) => void) | undefined;
+}
+
 export function useInputs(
   app: Pick<App, "inputs" | "datasets">,
   weekStart: Weekday,
-  report?: (inputs: Inputs) => void,
-): [Inputs, ChangeInput, (values: Inputs) => void] {
+  local?: LocalInputs,
+): {
+  inputs: Inputs;
+  change: ChangeInput;
+  apply: (values: Inputs) => void;
+  params: URLSearchParams;
+} {
   const address = useSearch();
-  const [local, setLocal] = useState("");
-  const latest = useRef("");
-  const search = report === undefined ? address : local;
-  const inputs = useMemo(
-    () => inputsFromSearch(app, new URLSearchParams(search), weekStart),
-    [app, search, weekStart],
+  const [localQuery, setQuery] = useState(() =>
+    local?.initial ? inputsToSearch(app, local.initial).toString() : "",
   );
+  const latest = useRef(localQuery);
+  const inPage = local === undefined;
+  const report = local?.report;
+  const search = inPage ? address : localQuery;
+  const params = useMemo(() => new URLSearchParams(search), [search]);
+  const inputs = useMemo(() => inputsFromSearch(app, params, weekStart), [app, params, weekStart]);
   const write = useCallback(
     (values: Inputs, options: { readonly replace?: boolean } = {}) => {
       // Several changes can come before the page draws again, so each starts from the last.
-      const now = report === undefined ? window.location.search : latest.current;
+      const now = inPage ? window.location.search : latest.current;
       const before = inputsFromSearch(app, new URLSearchParams(now), weekStart);
       const next = inputsToSearch(app, { ...before, ...values });
-      if (report === undefined) {
+      if (inPage) {
         const query = next.toString();
         const url = `${window.location.pathname}${query === "" ? "" : `?${query}`}`;
         navigate(url, options);
       } else {
-        report(inputsFromSearch(app, next, weekStart));
+        report?.(inputsFromSearch(app, next, weekStart));
         latest.current = next.toString();
-        setLocal(latest.current);
+        setQuery(latest.current);
       }
     },
-    [app, report, weekStart],
-  );
-  const changeAll = useCallback(
-    (values: Inputs) => {
-      write(values);
-    },
-    [write],
+    [app, inPage, report, weekStart],
   );
   const change = useCallback<ChangeInput>(
     (name, value, options) => {
@@ -60,5 +65,5 @@ export function useInputs(
     },
     [write],
   );
-  return [inputs, change, changeAll];
+  return { inputs, change, apply: write, params };
 }

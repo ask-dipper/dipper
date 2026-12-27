@@ -54,11 +54,15 @@ function recorded(layout: HomeLayout, hold: boolean) {
 }
 
 function Site({ api }: { readonly api: Api }): ReactNode {
-  const [, kind, id = ""] = usePathname().split("/");
+  const [, kind, id = "", tab] = usePathname().split("/");
   if (kind === "apps") {
     return <AppPage id={id} api={api} />;
   }
-  return kind === "hubs" ? <HubPage hub={id} api={api} /> : <HomePage api={api} now={DESK_NOW} />;
+  return kind === "hubs" ? (
+    <HubPage hub={id} app={tab} api={api} />
+  ) : (
+    <HomePage api={api} now={DESK_NOW} />
+  );
 }
 
 async function openWindow(title: string, { layout = shortcuts(), hold = false } = {}) {
@@ -106,6 +110,43 @@ it.each([
   await fullScreen(path);
   expect(await screen.findByText("$328,400")).toBeDefined();
   expect(await screen.findByText("4,212")).toBeDefined();
+  expect(reads.length).toBe(before);
+});
+
+it("keeps a renamed hub filter local across tabs, then opens the same filtered page", async () => {
+  const { api, reads } = recorded(shortcuts(), false);
+  const getHub: Api["getHub"] = async (id) => ({
+    ...(await api.getHub(id)),
+    filters: {
+      source: { type: "select", label: "Source", options: ["web", "pos"] },
+      region: { type: "select", label: "Region", options: ["East", "West"] },
+    },
+    tabs: ["weekly-sales", "daily-pulse"].map((name) => ({
+      app: name,
+      title: name,
+      inputs: { source: "channel" },
+      unbound: ["region"],
+    })),
+  });
+  const getApp: Api["getApp"] = async (id) => Promise.resolve({ ...app, id });
+  render(<Site api={{ ...api, getHub, getApp }} />);
+  fireEvent.click(await screen.findByTitle("Sales"));
+  const source = () => screen.getByRole("combobox", { name: "Source" });
+  fireEvent.keyDown(await screen.findByRole("combobox", { name: "Source" }), { key: "ArrowDown" });
+  fireEvent.click(await screen.findByRole("option", { name: "web" }));
+  await waitFor(() => {
+    expect(source().textContent).toContain("web");
+  });
+  fireEvent.click(screen.getByRole("button", { name: "daily-pulse" }));
+  await screen.findByText("$328,400");
+  expect(window.location.search).toBe("");
+  expect(reads.at(-1)?.[2]).toMatchObject({ channel: "web" });
+  expect(screen.getByText("Region doesn’t apply to this tab.")).toBeTruthy();
+  const before = reads.length;
+  await fullScreen("/hubs/sales/daily-pulse");
+  expect(window.location.search).toBe("?source=web");
+  expect(screen.getByText("Region doesn’t apply to this tab.")).toBeTruthy();
+  expect(source().textContent).toContain("web");
   expect(reads.length).toBe(before);
 });
 
