@@ -1,0 +1,1 @@
+- Skills support subject and task scoping (`applies`, `activation`, `summary`), scoped publishing authority for app editors, bound Inbox proposals (`skill.propose` / `skill.approve`), and task-time resolution with budget and conflict handling (`skill.resolve`). Upgrade step: none.
