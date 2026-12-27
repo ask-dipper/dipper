@@ -1,12 +1,14 @@
 // Someone taken off access.yaml leaves the chats others invited them to, so whoever is given their
 // address next gets none of them (concept/chat.md#shared-chats).
-import { fixtureRepo, runCommand, type Context } from "@dipper/core";
+import { fixtureRepo, inTurn, runCommand, type Context } from "@dipper/core";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
 import { expect, it, spyOn } from "bun:test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { MAYA, open, SAM } from "../test/conversation.ts";
 import * as floor from "./floor-lock.ts";
+import * as notices from "./notice.ts";
 
 const PRIYA = "priya@acme.com";
 const everyoneIn = [MAYA, SAM, PRIYA];
@@ -100,10 +102,15 @@ it("clears them as the address is added, after a removal by hand", async () => {
   expect(await t.has(PRIYA)).toEqual(t.all);
 });
 
-it("clears them when one edit removes a person and adds the address again", async () => {
+it("refuses to remove a person and add the address again in one edit, and ends nothing", async () => {
   const t = await workspace();
-  expect(await t.edit([REMOVE, ADD])).toMatchObject({ ok: true });
-  expect(await t.has(SAM)).toEqual(NONE);
+  const before = t.read();
+  expect(await t.edit([REMOVE, ADD])).toMatchObject({
+    ok: false,
+    error: { code: "invalid_input" },
+  });
+  expect(t.read()).toBe(before);
+  expect(await t.has(SAM)).toEqual(t.all);
   expect(await t.has(PRIYA)).toEqual(t.all);
 });
 
@@ -150,4 +157,56 @@ it("goes on past a chat that fails, and adding the address tries that one again"
   expect(await t.has(SAM)).toEqual(NONE);
   expect((await t.agent.get(PRIYA, works))?.id).toBe(works);
   expect(await t.has(PRIYA)).toEqual(t.all);
+});
+
+it("adds nobody while an old removal is still ending chats, so it can't take a new invitation", async () => {
+  const t = await workspace();
+  const [, second = ""] = t.chats;
+  const reached = Promise.withResolvers<null>();
+  const go = Promise.withResolvers<null>();
+  const line = spyOn(notices, "noteLine").mockImplementationOnce(async () => {
+    reached.resolve(null);
+    await go.promise;
+  });
+  const waits: AbortController[] = [];
+  const limit = spyOn(AbortSignal, "timeout").mockImplementation(() => {
+    const wait = new AbortController();
+    waits.push(wait);
+    return wait.signal;
+  });
+  const timeUp = async (count: number) => {
+    await eventually(() => {
+      expect(waits).toHaveLength(count);
+    });
+    waits.at(-1)?.abort(new Error("Time is up"));
+  };
+  try {
+    // The removal stops waiting, but its work goes on: out of the first chat, not yet the second.
+    const sharedChats: unknown = expect.any(String);
+    const removing = t.edit([REMOVE]);
+    await reached.promise;
+    await timeUp(1);
+    expect(await removing).toMatchObject({ ok: true, result: { sharedChats } });
+    const adding = t.edit([ADD]);
+    await timeUp(2);
+    const message: unknown = expect.stringContaining("Try again shortly");
+    expect(await adding).toMatchObject({ ok: false, error: { code: "upstream", message } });
+    expect(t.read()).not.toContain("Sam@Acme.com");
+
+    const again = t.edit([ADD]);
+    await eventually(() => {
+      expect(waits).toHaveLength(3);
+    });
+    expect(t.read()).not.toContain("Sam@Acme.com");
+    go.resolve(null);
+    expect(await again).toMatchObject({ ok: true });
+    expect(await t.agent.invite(MAYA, second, [SAM], unaudited)).toEqual([SAM]);
+    // Behind everything an old call left to do.
+    await inTurn(`leave-chats:${SAM}`, undefined, unaudited);
+    expect(await t.has(SAM)).toEqual({ opened: [second], listed: [second] });
+  } finally {
+    go.resolve(null);
+    limit.mockRestore();
+    line.mockRestore();
+  }
 });

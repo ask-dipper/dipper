@@ -137,11 +137,23 @@ describe("without the web server", () => {
   });
 });
 
-it("ends the old credentials when one edit removes a person and adds the address again", async () => {
+it("ends nothing when one edit would remove a person and add the address again", async () => {
   const t = await repo();
+  const before = await t.text();
+  const asked: string[] = [];
+  const conversations = chats(async (email) => {
+    asked.push(email);
+    return Promise.resolve();
+  });
   const tokens = memoryStore();
   await tokens.create(SAM, "Script", 7);
-  const again = { op: "person.add", email: SAM, role: "viewer" };
-  expect(await t.edit([REMOVE, again], { tokens })).toMatchObject({ ok: true });
-  expect(await tokens.list()).toEqual([]);
+  const again = { op: "person.add", email: "Sam@ACME.com", role: "viewer" };
+  const message: unknown = expect.stringContaining("add the address again in another");
+  expect(await t.edit([REMOVE, again], { conversations, tokens })).toMatchObject({
+    ok: false,
+    error: { code: "invalid_input", message },
+  });
+  expect(asked).toEqual([]);
+  expect(await tokens.list()).toHaveLength(1);
+  expect(await t.text()).toBe(before);
 });

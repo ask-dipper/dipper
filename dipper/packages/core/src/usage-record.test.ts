@@ -302,11 +302,12 @@ it("personal usage cannot follow a reassigned email address", async () => {
   expect(await runCommand("app.get", { app: "sales" }, first)).toMatchObject({ ok: true });
   await usage.settled();
   expect(await runCommand("app.recent", {}, first)).toMatchObject({ result: [{ id: "sales" }] });
-  const ops = [
+  for (const op of [
     { op: "person.remove", email },
     { op: "person.add", email, role: "viewer", groups: ["finance"] },
-  ];
-  expect(await runCommand("access.edit", { ops }, context)).toMatchObject({ ok: true });
+  ]) {
+    expect(await runCommand("access.edit", { ops: [op] }, context)).toMatchObject({ ok: true });
+  }
   expect(await runCommand("app.recent", {}, await fresh())).toMatchObject({ result: [] });
   expect(await runCommand("app.recent", {}, first)).toMatchObject({
     ok: false,

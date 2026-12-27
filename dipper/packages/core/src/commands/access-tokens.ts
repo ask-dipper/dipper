@@ -19,17 +19,24 @@ export interface Moves {
 }
 
 /**
- * The editor, noting whom its change lists and takes off. An address taken off and listed again
- * in one change has someone new, so it joined.
+ * The editor, noting whom its change lists and takes off. It refuses to take an address off and
+ * list it again in one change: what the old person had is cleared before the change is written, so
+ * a write that failed would cost someone who is still listed.
  */
 export function noteMoves<T>(editor: Editor<T>, { joined, left }: Moves): Editor<T> {
-  return (before, access) => {
-    const edit = editor(before, access);
-    const was = listedIn(before);
+  return (text, access) => {
+    const edit = editor(text, access);
+    const was = listedIn(text);
     const now = listedIn(edit.text);
     for (const [email, id] of now) {
-      if (was.get(email) !== id) {
+      const before = was.get(email);
+      if (before === undefined) {
         joined.add(email);
+      } else if (before !== id) {
+        throw new CommandError(
+          "invalid_input",
+          `Remove ${email} in an access.edit of its own, then add the address again in another. Nothing changed.`,
+        );
       }
     }
     for (const email of was.keys()) {

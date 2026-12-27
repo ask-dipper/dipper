@@ -10,7 +10,8 @@ import { listed } from "../listed.ts";
 
 /**
  * How long to wait in all. Ending someone's part waits for a turn of theirs to stop, and that turn
- * can itself be waiting for this change.
+ * can itself be waiting for this change. The work goes on after that, and a later call for the same
+ * person waits behind it, so nobody is added while an old one could still take chats from them.
  */
 const WAIT_MS = 10_000;
 
@@ -43,7 +44,7 @@ export async function freeAddresses(context: Context, emails: ReadonlySet<string
     }
     throw new CommandError(
       "upstream",
-      `Dipper couldn't make sure ${listed([...emails])} starts without the shared chats of whoever had the address before, so access.yaml didn't change. Try again.`,
+      `Dipper couldn't make sure ${listed([...emails])} starts without the shared chats of whoever had the address before, so access.yaml didn't change. Try again shortly.`,
       { cause: error },
     );
   }

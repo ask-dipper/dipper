@@ -1,6 +1,7 @@
 // The open agent: one Harness over one storage, with the dipper extension installed, and the calls
 // a chat server makes. One process owns the storage at a time (concept/agent-runtime.md).
 import {
+  inTurn,
   mayRaiseWorkspace,
   personKey,
   readClientConfig,
@@ -727,16 +728,19 @@ function memberCalls(
       await sharing.check();
       await noteGone(store, { email, id, report }, person);
     },
-    leaveAll: async (email) => {
-      try {
-        await leaveAll(store, email, async (id) => noteGone(store, { email, id, report }, email));
-      } catch (error) {
-        report(error);
-        throw error;
-      } finally {
-        await sharing.check();
-      }
-    },
+    // One at a time for each person. The caller can stop waiting, and an old one still going must
+    // not reach the chats someone new at the address is invited to.
+    leaveAll: async (email) =>
+      inTurn(`leave-chats:${personKey(email)}`, undefined, async () => {
+        try {
+          await leaveAll(store, email, async (id) => noteGone(store, { email, id, report }, email));
+        } catch (error) {
+          report(error);
+          throw error;
+        } finally {
+          await sharing.check();
+        }
+      }),
     sharing: store.workspace.sharing,
     sharingChanged: sharing.changed,
   };
