@@ -2,28 +2,16 @@
 // its numbers over the last 30 completed days and the last 12 completed months, beside the
 // metrics nearest to it. Cube runs it from a draft the live model never holds, with the person's
 // own groups, so a preview shows nobody data their groups can't query.
-import Type from "typebox";
-import { Value } from "typebox/value";
 import { policyNamesOf } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { loadMembers } from "../cube/client.ts";
-import { previewQueries } from "../query/preview.ts";
-import type { Noun } from "../drafts/versioned.ts";
+import { hiddenFrom, previewQueries } from "../query/preview.ts";
 import { withSavedDraft } from "../model/cube-draft.ts";
 import type { MetricDraft } from "./draft.ts";
-import type { ModelCube } from "../model/model.ts";
+import { modelDate } from "../model/primary-date.ts";
 import type { PlanOptions } from "./draft-deps.ts";
 import { planMetric, type Plan } from "./plan.ts";
 import { MOST_COMPARED, type MetricPreview } from "../model/metric-preview-result.ts";
-
-const Dated = Type.Object({ date: Type.String() });
-
-/** The time dimension the cube's metrics are counted by, when its meta names one it has. */
-export function dateOf(cube: ModelCube): string | undefined {
-  const name = Value.Check(Dated, cube.meta) ? cube.meta.date : undefined;
-  const has = (cube.dimensions ?? []).some((d) => d.name === name && d.type === "time");
-  return name !== undefined && has ? `${cube.name}.${name}` : undefined;
-}
 
 /** A column as a member's SQL names it, whichever way it writes its cube. */
 const bare = (sql: string | undefined): string =>
@@ -45,22 +33,6 @@ function nearest(plan: Plan, draft: MetricDraft): string[] {
   );
   const same = measures.filter((m) => m.type === draft.type && bare(m.sql) === bare(draft.sql));
   return (same.length > 0 ? same : measures.slice(0, 1)).map((m) => `${plan.home.name}.${m.name}`);
-}
-
-/**
- * Why the person gets no numbers, when their groups wouldn't see what the draft adds: a preview
- * runs with the person's own groups, so drafting is never a way to read data.
- */
-export function hiddenFrom(
-  context: Pick<Context, "person">,
-  visibleTo: readonly string[],
-  noun: Noun,
-): string | undefined {
-  if (policyNamesOf(context.person).some((name) => visibleTo.includes(name))) {
-    return undefined;
-  }
-  const those = visibleTo.length === 1 ? "that group" : "one of those groups";
-  return `You can't see this ${noun}'s numbers. It would be for ${visibleTo.join(", ")}, and you aren't in ${those}.`;
 }
 
 /** The preview of a drafted metric. `compare` names the metrics to show beside it. */
@@ -95,7 +67,7 @@ export async function previewMetric(
   return withSavedDraft(context, [plan], async (cube) => {
     const groups = policyNamesOf(context.person);
     const { numbers } = previewQueries(context);
-    const date = dateOf(plan.home);
+    const date = modelDate(plan.home);
 
     async function published() {
       if (!plan.changes || !(await loadMembers(context.cube, groups)).has(name)) {

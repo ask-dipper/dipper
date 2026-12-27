@@ -5,6 +5,7 @@ import type { Meta } from "../cube/client.ts";
 import { titledMember, wordingOf, type MetaMember } from "../cube/wording.ts";
 import { shortName, type ViewReach } from "../cube/view-reach.ts";
 import type { ModelReach } from "./view-reach.ts";
+import { visibleDate } from "./primary-date.ts";
 import { catalogKeys } from "./match-names.ts";
 import { DEFAULT_METRIC_ICON, type Metric } from "./metric-result.ts";
 
@@ -31,11 +32,11 @@ export function metricsOf(meta: Meta, apps: readonly App[], reach?: ModelReach):
   return meta.cubes.flatMap((cube) => {
     const view = reach?.views.get(cube.name);
     const defaultSplit = splitsOf(cube.dimensions);
-    const defaultDate = dateOf(cube, cube.dimensions);
+    const defaultDate = visibleDate(cube);
     return cube.measures.map((measure): Metric => {
       const allowed = dimensionsForMeasure(cube.dimensions, measure.name, view);
       const splitBy = view?.isMultiFact === true ? splitsOf(allowed) : defaultSplit;
-      const date = view?.isMultiFact === true ? dateOf(cube, allowed) : defaultDate;
+      const date = view?.isMultiFact === true ? visibleDate(cube, allowed) : defaultDate;
       return {
         ...describe(measure, date),
         targets: (targets.get(measure.name) ?? []).map(titledMember),
@@ -71,7 +72,7 @@ export function metricDescriptions(meta: Meta, names?: readonly string[]): Descr
     if (measures.length === 0) {
       return [];
     }
-    const date = dateOf(cube, cube.dimensions);
+    const date = visibleDate(cube);
     return measures.map((measure) => describe(measure, date));
   });
 }
@@ -97,17 +98,6 @@ export function withSharedTitles(metrics: readonly Metric[]): Metric[] {
     }
   }
   return metrics.map((metric) => shared.get(metric) ?? metric);
-}
-
-/** The time dimension the cube's meta names as its date, when among the given dimensions. */
-function dateOf(
-  cube: Meta["cubes"][number],
-  dimensions: readonly MetaMember[],
-): string | undefined {
-  const name = `${cube.name}.${cube.meta?.date ?? ""}`;
-  return dimensions.some((dimension) => dimension.name === name && dimension.type === "time")
-    ? name
-    : undefined;
 }
 
 /** The dimensions a metric is offered to split by: every one that isn't unlisted. */

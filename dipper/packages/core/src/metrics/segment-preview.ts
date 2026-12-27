@@ -5,14 +5,14 @@
 import { policyNamesOf } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { loadMembers } from "../cube/client.ts";
-import { previewQueries } from "../query/preview.ts";
+import { hiddenFrom, previewQueries } from "../query/preview.ts";
 import type { QueryResult } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
 import { withSavedDraft } from "../model/cube-draft.ts";
 import type { ModelCube } from "../model/model.ts";
 import type { PlanOptions } from "./draft-deps.ts";
 import { planSegment } from "./plan.ts";
-import { dateOf, hiddenFrom } from "./preview.ts";
+import { modelDate } from "../model/primary-date.ts";
 import type { SegmentDraft } from "./segment-draft.ts";
 import type { SegmentPreview } from "../model/segment-preview-result.ts";
 
@@ -64,7 +64,7 @@ export async function previewSegment(
         `${home.name} has no metric you can query to show the segment by. Publish checks it in Cube all the same.`,
       );
     }
-    const date = dateOf(home);
+    const date = modelDate(home);
     const { days, total } = previewQueries(context);
     const [matched, all] = await Promise.all([
       total(cube, { metrics, date, segment: name }),
