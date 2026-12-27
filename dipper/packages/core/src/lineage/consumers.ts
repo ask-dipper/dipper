@@ -2,16 +2,16 @@
 // groups can query, respecting per-app visibility, private alerts, and personal Home choices.
 import { membersRead } from "@dipper/contracts";
 import { currentHome } from "../home/initial.ts";
+import type { HomeLayout } from "../home/layout.ts";
 import { numbers } from "../home/references.ts";
 import { widgetComponents, widgetDatasets } from "../home/widgets.ts";
 import { scheduleInWords } from "../schedule/words.ts";
-import { appFile, visibleApps } from "../apps/files.ts";
+import { visibleAppFiles, type VisibleAppFile } from "../apps/files.ts";
 import type { Context } from "../command.ts";
 import { personKey } from "../access/person.ts";
 import type { Meta } from "../cube/client.ts";
 import { membersOf, type Located, type ModelMember } from "../model/model.ts";
 import { allMembersOf, cubeRefs, sqlUses, textUses, type Refs } from "../model/refs.ts";
-import { repoText } from "../repo/files.ts";
 import { pathOf } from "../web/view.ts";
 import type { LineageEdge, LineageNode } from "./schema.ts";
 
@@ -58,34 +58,29 @@ function edgeOf(cube: string, consumerId: string): LineageEdge {
   return { id: `${from}->${consumerId}`, from, to: consumerId, origin: "consumer" };
 }
 
-async function appConsumers(context: Context, targets: readonly Target[]): Promise<ConsumerGraph> {
-  const apps = (await visibleApps(context)).filter((app) => app.archived === undefined);
+function appConsumers(files: readonly VisibleAppFile[], targets: readonly Target[]): ConsumerGraph {
   const nodes: LineageNode[] = [];
   const edges: LineageEdge[] = [];
-
-  await Promise.all(
-    apps.map(async (app) => {
-      const yaml = (await repoText(context.repoDir, appFile(app.id))) ?? "";
-      const matched = targets.filter(({ refs }) => textUses(yaml, refs));
-      if (matched.length === 0) {
-        return;
-      }
-      const id = `consumer:app:${app.id}`;
-      nodes.push({
-        id,
-        name: app.id,
-        title: app.title,
-        layer: "consumer",
-        group: "Apps",
-        ...(app.description === undefined ? {} : { description: app.description }),
-        href: pathOf({ page: "app", app: app.id }),
-        consumerKind: "app",
-      });
-      for (const target of matched) {
-        edges.push(edgeOf(target.cube, id));
-      }
-    }),
-  );
+  for (const { app, text } of files) {
+    const matched = targets.filter(({ refs }) => textUses(text, refs));
+    if (matched.length === 0) {
+      continue;
+    }
+    const id = `consumer:app:${app.id}`;
+    nodes.push({
+      id,
+      name: app.id,
+      title: app.title,
+      layer: "consumer",
+      group: "Apps",
+      ...(app.description === undefined ? {} : { description: app.description }),
+      href: pathOf({ page: "app", app: app.id }),
+      consumerKind: "app",
+    });
+    for (const target of matched) {
+      edges.push(edgeOf(target.cube, id));
+    }
+  }
 
   return { nodes, edges };
 }
@@ -135,19 +130,15 @@ async function alertConsumers(
   return { nodes, edges };
 }
 
-async function homeConsumer(
-  context: Context,
+function homeConsumer(
+  { items }: HomeLayout,
+  files: readonly VisibleAppFile[],
   visibleCubes: ReadonlySet<string>,
-): Promise<ConsumerGraph> {
-  const {
-    data: {
-      layout: { items },
-    },
-  } = await currentHome(context);
+): ConsumerGraph {
+  const apps = new Map(files.map(({ app }) => [app.id, app]));
   const tiles = items.filter((item) => item.kind === "component");
-  const apps = await visibleApps(context, new Set(tiles.map((tile) => tile.app)));
   const reads = tiles.flatMap((tile) => {
-    const app = apps.find((each) => each.id === tile.app && each.archived === undefined);
+    const app = apps.get(tile.app);
     if (app === undefined) {
       return [];
     }
@@ -194,11 +185,13 @@ export async function buildConsumers(
 ): Promise<ConsumerGraph> {
   const targets = targetsOf(meta, located);
   const visible = new Set(meta.cubes.map(({ name }) => name));
-  const [apps, alerts, home] = await Promise.all([
-    appConsumers(context, targets),
+  const [files, alerts, desktop] = await Promise.all([
+    visibleAppFiles(context),
     alertConsumers(context, targets),
-    homeConsumer(context, visible),
+    currentHome(context),
   ]);
+  const apps = appConsumers(files, targets);
+  const home = homeConsumer(desktop.data.layout, files, visible);
   return {
     nodes: [...apps.nodes, ...alerts.nodes, ...home.nodes],
     edges: [...apps.edges, ...alerts.edges, ...home.edges],

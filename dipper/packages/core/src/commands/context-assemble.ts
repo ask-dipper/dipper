@@ -225,7 +225,8 @@ async function involvedIn(asked: Asked, given: readonly Lookup[]): Promise<Invol
   // Looking up any one of a kind makes the resolver read them all, once for the whole call.
   const readAll = async (kind: SubjectKind) => today({ kind, name: "-" });
   const readApps = async (): Promise<App[]> => {
-    const [apps] = await Promise.all([visibleApps(viewer), readAll("app")]);
+    // Explicit subjects may name an archived app; warm its history too.
+    const [apps] = await Promise.all([visibleApps(viewer, { selection: "all" }), readAll("app")]);
     // The first app found also has the resolver ask git once whether apps have versions.
     await Promise.all(apps.slice(0, 1).map(async (app) => today(appLookup(app))));
     return apps;

@@ -2,8 +2,7 @@
 // filter replaces the input with its own name, or the one the hub file maps it to, and only an
 // input of its own type. Where an app has no such input, the filter doesn't apply to that tab.
 import type { Checked } from "../apps/check.ts";
-import { readApp } from "../apps/files.ts";
-import { canSee } from "../apps/permissions.ts";
+import { listedApp, readApp } from "../apps/files.ts";
 import type { App, Input } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import { appOf, inputsOf } from "./check.ts";
@@ -104,15 +103,6 @@ function tabOf(hub: Hub, entry: HubApp, app: App): HubTab {
   };
 }
 
-/** Missing, invalid, archived, and hidden apps never make a tab (concept/apps.md#archive). */
-export function tabApp(context: Context, checked: Checked | undefined): App | undefined {
-  if (checked?.ok !== true) {
-    return undefined;
-  }
-  const { app } = checked;
-  return app.archived === undefined && canSee(app, context.person) ? app : undefined;
-}
-
 /** The hub's tabs for the person, in the file's order. */
 export function tabsFor(
   context: Context,
@@ -120,7 +110,7 @@ export function tabsFor(
   apps: readonly (Checked | undefined)[],
 ): HubTab[] {
   return hub.apps.flatMap((entry, i) => {
-    const app = tabApp(context, apps[i]);
+    const app = listedApp(context, apps[i]);
     return app === undefined ? [] : [tabOf(hub, entry, app)];
   });
 }

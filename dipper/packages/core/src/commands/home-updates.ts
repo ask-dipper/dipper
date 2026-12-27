@@ -42,7 +42,7 @@ async function queue(context: Context, app: App): Promise<Count | Missing | unde
 }
 
 async function attention(context: Context): Promise<HomeAttention> {
-  const apps = (await visibleApps(context)).filter((app) => app.archived === undefined);
+  const apps = await visibleApps(context);
   const items: Count[] = [];
   const unavailable: Missing[] = [];
   // Cap the number of concurrent reads even in a workspace with many queues.

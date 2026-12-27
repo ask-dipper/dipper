@@ -77,12 +77,8 @@ export async function publishedSummaries(
     throw new CommandError("forbidden", "Only editors see archived apps.");
   }
   const [apps, spans] = await Promise.all([
-    visibleApps(context),
+    visibleApps(context, { selection: archived ? "archived" : "active" }),
     keptSpans(context.repoDir, "apps"),
   ]);
-  return Promise.all(
-    apps
-      .filter((app) => (app.archived !== undefined) === archived)
-      .map(async (app) => summarize(context, app, spans)),
-  );
+  return Promise.all(apps.map(async (app) => summarize(context, app, spans)));
 }
