@@ -34,6 +34,9 @@
   "klaviyo": [
     "raw_klaviyo"
   ],
+  "klaviyo_audience": [
+    "raw_klaviyo_audience"
+  ],
   "loop_returns": [
     "raw_loop_returns",
     "loop_return_headers_raw"

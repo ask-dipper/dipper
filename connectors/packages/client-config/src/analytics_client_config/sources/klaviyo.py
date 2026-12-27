@@ -11,7 +11,7 @@ from analytics_client_config.schema import (
     object_schema,
     schedule_schema,
 )
-from analytics_client_config.sources import SAMPLE_WINDOW, SourceDeclaration
+from analytics_client_config.sources import SAMPLE_WINDOW, SourceDeclaration, windowed_source
 
 
 @dataclass(frozen=True)
@@ -62,3 +62,13 @@ SOURCE = SourceDeclaration(
     weekly_audit=True,
     sample=SAMPLE_WINDOW,
 )
+
+AUDIENCE = windowed_source(
+    "klaviyo_audience",
+    "daily",
+    "First day of form and segment reports. Segment history begins June 1, 2023. "
+    "List sizes are current observations only. Verify forms:read, segments:read, "
+    "lists:read and accounts:read on the shared Klaviyo key before enabling.",
+    connector="klaviyo",
+)
+SOURCES = (SOURCE, AUDIENCE)

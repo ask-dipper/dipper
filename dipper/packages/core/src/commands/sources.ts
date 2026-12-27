@@ -106,7 +106,11 @@ export const sourceList = defineCommand({
   description:
     "Lists the sources in Dipper's standard library, for developers: whether client.yaml turns each on, whether its key is set (never the key), and the cadences its schedule may take.",
   guidance:
-    "Use when someone wants to add or connect a tool such as Klaviyo or Shopify, before anything else.",
+    "Use when someone wants to add or connect a tool such as Klaviyo or Shopify, before anything else. " +
+    "For Klaviyo form performance, segment growth or list sizes, offer klaviyo_audience only if listed. " +
+    "It runs separately. Verify accounts:read, forms:read, segments:read and lists:read with the person before reusing the shared Klaviyo key. " +
+    "Keep all existing permissions and options if replacing it through the form. Never ask for the key in chat. " +
+    "Ask for a history start for form and segment reports. List sizes include profiles without marketing consent and start at the first observation, not the history start.",
   input: Type.Object({}, { additionalProperties: false }),
   output: SourceList,
   effects: "read",

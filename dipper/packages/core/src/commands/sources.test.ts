@@ -8,6 +8,7 @@ import { runCommand } from "../registry.ts";
 import { KeyForm, SourceList } from "../sources/schemas.ts";
 import { answer } from "../test/result.ts";
 import {
+  contractWithAudience,
   contractWithBill,
   contractWithProfileUpdates,
   contractWithSheets,
@@ -211,6 +212,29 @@ test("Only a connector offering profile updates accepts the opt-in and source.se
   await remove();
   expect(await runCommand("source.add", input, context)).toMatchObject({ ok: true });
   expect(await clientYaml()).toContain("load_updated_profiles: true");
+});
+
+test("Klaviyo audience needs a supporting contract and reuses the protected key", async () => {
+  const { context, clientYaml } = await setUp();
+  const { loads: _loads, ...offline } = context;
+  const audience = { source: "klaviyo_audience" };
+  const input = { ...audience, cadence: "daily", historyStart: "2025-01-01" };
+  expect(await runCommand("source.key.set", KEY, offline)).toMatchObject({ ok: true });
+  expect(await entry(offline, audience.source)).toBeUndefined();
+  expect(await runCommand("source.add", input, offline)).toMatchObject({ ok: false });
+  expect(await clientYaml()).not.toContain(audience.source);
+  await copyFile(await contractWithAudience(), contractOf(context));
+  const preset = await entry(offline, audience.source);
+  expect(preset).toMatchObject({ added: false, file: "klaviyo.json", key: { set: true } });
+  expect(JSON.stringify(preset)).not.toContain(KEY.values.api_key);
+  expect(await runCommand("source.add", input, offline)).toMatchObject({ ok: true });
+  expect(await entry(offline, "klaviyo")).toMatchObject({ added: false });
+  expect(await runCommand("source.key.remove", { source: "klaviyo" }, offline)).toMatchObject({
+    ok: false,
+    error: { code: "conflict" },
+  });
+  expect(await runCommand("source.remove", audience, offline)).toMatchObject({ ok: true });
+  expect(await entry(offline, "klaviyo")).toMatchObject({ key: { set: true } });
 });
 
 const VENDOR = {

@@ -14,6 +14,11 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Add `klaviyo_audience` to load form and segment reports by account day
+  and record current list sizes without loading profiles. It shares the
+  Klaviyo key. Verify forms, segments, lists and accounts read access first.
+  Existing Klaviyo loads do not change. Upgrade step: none.
+
 - New Klaviyo connections can load all profiles changed in a window,
   including consent changes without conversions. Upgrade step: none for
   existing loads. To opt in, set `sources.klaviyo.load_updated_profiles`
