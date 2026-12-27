@@ -30,7 +30,7 @@ import { readKept, writeKept } from "../browser/stored.ts";
 import { useToast } from "../components/toast.tsx";
 import { useExpand, useStillPage } from "./expand.ts";
 import { ChatHeader, copyConversationId, RemoveDialog } from "./header.tsx";
-import { ChatSidebar } from "./sidebar.tsx";
+import { ChatSidebar, Recent } from "./sidebar.tsx";
 import { SIDEBAR_KEY, SIDEBAR_MIN_WIDTH } from "./width-math.ts";
 import { PendingFollowUpList } from "./pending-follow-up.tsx";
 import { ActiveRoutineHeader } from "./routine-header.tsx";
@@ -610,36 +610,6 @@ function useConversationActions(chat: ChatController, copyId: boolean) {
   };
 }
 
-function PanelSidebar({
-  open,
-  chat,
-  onRemove,
-  onCopyId,
-  now,
-}: {
-  readonly open: boolean;
-  readonly chat: ChatController;
-  readonly onRemove: (id: string) => void;
-  readonly onCopyId: ((id: string) => void) | undefined;
-  readonly now: Date | undefined;
-}): ReactNode {
-  if (!open) {
-    return null;
-  }
-  return (
-    <ChatSidebar
-      conversations={chat.conversations}
-      current={chat.current}
-      routines={chat.routines?.byConversation}
-      select={chat.select}
-      readAhead={chat.readAhead}
-      onRemove={onRemove}
-      onCopyId={onCopyId}
-      now={now}
-    />
-  );
-}
-
 function useLiveWide(
   panel: RefObject<HTMLElement | null>,
   fallback: boolean,
@@ -703,15 +673,17 @@ export function ChatPanel(props: ChatPanelProps): ReactNode {
   const actions = useConversationActions(chat, copyId);
   const { leave, onKeyDown } = useLeave(panel, layout.expanded, onLeave);
   const { expanded, hasPreview, onExpand, edges, preview, sidebarAvailable, sidebarOpen } = layout;
-  const sidebar = (
-    <PanelSidebar
-      open={sidebarOpen}
-      chat={chat}
-      onRemove={actions.setRemoving}
-      onCopyId={actions.onCopyId}
-      now={now}
-    />
-  );
+  const history = {
+    conversations: chat.conversations,
+    current: chat.current,
+    routines: chat.routines?.byConversation,
+    select: chat.select,
+    readAhead: chat.readAhead,
+    onRemove: actions.setRemoving,
+    onCopyId: actions.onCopyId,
+    now,
+  };
+  const sidebar = sidebarOpen ? <ChatSidebar {...history} /> : null;
   const conversationColumn = (
     <ConversationColumn {...props} {...{ expanded, hasPreview }} onEscape={leave} />
   );
@@ -729,7 +701,7 @@ export function ChatPanel(props: ChatPanelProps): ReactNode {
       >
         <ChatHeader
           {...{ chat, expanded, onExpand, onClose, sidebarAvailable, sidebarOpen }}
-          onCopyId={actions.onCopyId}
+          recent={sidebarOpen ? null : <Recent {...history} />}
           onRemove={actions.setRemoving}
           onToggleSidebar={layout.toggleSidebar}
         />

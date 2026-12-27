@@ -1,25 +1,101 @@
-// The conversation sidebar shown beside the chat when the panel is wide enough or expanded
+// One conversation list for Recent and the sidebar
 // (concept/chat.md): searchable, filterable by routines, grouped by day, with row actions.
 import type { ConversationSummary } from "@dipper/agent/browser";
 import { daysBetween, todayIn, type RoutineView } from "@dipper/core/browser";
-import { MoreHorizontalIcon, RepeatIcon } from "lucide-react";
-import { memo, useMemo, useState, type ReactNode } from "react";
+import {
+  ChevronDownIcon,
+  HashIcon,
+  HistoryIcon,
+  LogOutIcon,
+  Trash2Icon,
+  UsersIcon,
+  MoreHorizontalIcon,
+  RepeatIcon,
+} from "lucide-react";
+import { memo, useMemo, useState, type ReactNode, type KeyboardEvent } from "react";
+import { Button } from "../../vendor/shadcn/button.tsx";
+import { Popover, PopoverContent, PopoverTrigger } from "../../vendor/shadcn/popover.tsx";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../vendor/shadcn/dropdown-menu.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
-import { MENU } from "../components/more-menu.tsx";
+import { MENU, MENU_ITEM } from "../components/more-menu.tsx";
 import { SearchBox } from "../components/search-box.tsx";
 import { StatusChip } from "../components/status-chip.tsx";
 import { sinceText } from "../data/when.ts";
 import { PLAIN_LOOK, useAnswerTools } from "./answer-tools.ts";
 import type { ChatController } from "./chat-controller.ts";
-import { ConversationItems, SharedMark } from "./header.tsx";
 import { isGuest } from "./sharing.ts";
 import { UnreadDot } from "./unread.tsx";
 import { WaitingMark } from "./waiting.tsx";
+
+/** Arrow keys move directly between conversations. Tab still reaches each row's actions. */
+function moveFocus(event: KeyboardEvent<HTMLElement>): void {
+  if (event.defaultPrevented || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) {
+    return;
+  }
+  const nav = event.currentTarget;
+  const targets = Array.from(nav.querySelectorAll<HTMLElement>("input, [data-conversation]"));
+  const index = targets.findIndex((target) => target === event.target);
+  if (index < 0) {
+    return;
+  }
+  event.preventDefault();
+  targets.at(event.key === "ArrowDown" ? index + 1 : index - 1)?.focus();
+}
+
+export const Recent = memo(function Recent(props: ChatSidebarProps): ReactNode {
+  const [open, setOpen] = useState(false);
+  const hasUnread = props.conversations.some(({ id, unread }) => unread && id !== props.current);
+  return (
+    <Popover modal open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={hasUnread ? "Recent, unread reply" : "Recent"}
+          title="Recent conversations"
+          className="relative transition-colors @max-[21rem]/chat-header:w-8 @max-[21rem]/chat-header:px-0 @max-[21rem]/chat-header:has-[>svg]:px-0"
+        >
+          <HistoryIcon aria-hidden className="hidden @max-[21rem]/chat-header:block" />
+          <span className="@max-[21rem]/chat-header:hidden">Recent</span>
+          {hasUnread ? (
+            <span
+              aria-hidden
+              className="@max-[21rem]/chat-header:absolute @max-[21rem]/chat-header:top-1 @max-[21rem]/chat-header:right-1"
+            >
+              <UnreadDot />
+            </span>
+          ) : null}
+          <ChevronDownIcon aria-hidden className="@max-[21rem]/chat-header:hidden" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        aria-label="Recent conversations"
+        align="end"
+        sideOffset={6}
+        collisionPadding={8}
+        className="w-80 max-w-[calc(100vw-1rem)] overflow-hidden rounded-card p-0"
+      >
+        <ChatSidebar
+          {...props}
+          popup
+          select={(id) => {
+            setOpen(false);
+            props.select(id);
+          }}
+          onRemove={(id) => {
+            setOpen(false);
+            props.onRemove(id);
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+});
 
 type DateGroup = "Today" | "Yesterday" | "Earlier";
 type FilterKind = "all" | "routines";
@@ -40,6 +116,23 @@ function groupOf(updatedAt: string, today: string, timezone: string): DateGroup 
     return "Today";
   }
   return days === 1 ? "Yesterday" : "Earlier";
+}
+
+/** The mark beside a conversation others are in, with words for a screen reader. */
+function SharedMark({
+  conversation: { owner, shared },
+}: {
+  readonly conversation: ConversationSummary;
+}): ReactNode {
+  return owner === undefined && shared !== true ? null : (
+    <span
+      className="flex shrink-0 items-center"
+      title={owner === undefined ? "Shared by you" : `Shared by ${owner}`}
+    >
+      <UsersIcon aria-hidden className="size-3.5 text-fg-3" />
+      <span className="sr-only">Shared chat</span>
+    </span>
+  );
 }
 
 function RowMenu({
@@ -67,7 +160,32 @@ function RowMenu({
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className={MENU}>
-        <ConversationItems {...{ id, guest, onRemove, onCopyId }} />
+        {onCopyId === undefined ? null : (
+          <DropdownMenuItem
+            className={MENU_ITEM}
+            onSelect={() => {
+              onCopyId(id);
+            }}
+          >
+            <HashIcon /> Copy conversation ID
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem
+          className={MENU_ITEM}
+          onSelect={() => {
+            onRemove(id);
+          }}
+        >
+          {guest ? (
+            <>
+              <LogOutIcon /> Leave chat…
+            </>
+          ) : (
+            <>
+              <Trash2Icon /> Remove from history…
+            </>
+          )}
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -140,6 +258,7 @@ const SidebarRow = memo(function SidebarRow({
     >
       <button
         type="button"
+        data-conversation=""
         aria-current={active ? "true" : undefined}
         onFocus={prefetch}
         onMouseEnter={prefetch}
@@ -287,7 +406,7 @@ function GroupedList({
   );
 }
 
-export interface ChatSidebarProps extends Pick<
+interface ChatSidebarProps extends Pick<
   ChatController,
   "conversations" | "current" | "select" | "readAhead"
 > {
@@ -295,6 +414,7 @@ export interface ChatSidebarProps extends Pick<
   readonly onRemove: (id: string) => void;
   readonly onCopyId: ((id: string) => void) | undefined;
   readonly now?: Date | undefined;
+  readonly popup?: boolean;
 }
 
 function filterConversations(
@@ -321,6 +441,7 @@ export const ChatSidebar = memo(function ChatSidebar({
   onRemove,
   onCopyId,
   now,
+  popup = false,
 }: ChatSidebarProps): ReactNode {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<FilterKind>("all");
@@ -337,7 +458,13 @@ export const ChatSidebar = memo(function ChatSidebar({
   return (
     <nav
       aria-label="Your conversations"
-      className="flex min-h-0 w-[248px] shrink-0 flex-col border-r border-border bg-card"
+      onKeyDown={moveFocus}
+      className={cn(
+        "flex min-h-0 flex-col",
+        popup
+          ? "max-h-[min(26rem,var(--radix-popover-content-available-height))]"
+          : "w-[248px] shrink-0 border-r border-border bg-card",
+      )}
     >
       <div className="flex shrink-0 flex-col gap-2 px-2.5 py-2.5">
         <SearchBox label="Filter chats" words={query} onWords={setQuery} size="small" />

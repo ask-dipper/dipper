@@ -185,13 +185,17 @@ export const ApprovalManual: Story = {
 };
 
 /**
- * The Recent menu as a developer, an admin, or the support account sees it, with Copy conversation
- * ID above Remove from history.
+ * A conversation's actions in Recent, including Copy conversation ID for support.
  */
 export const CopyConversationId: Story = {
   args: { chat: sampleChat({ history: EARLIER }), copyId: true },
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole("button", { name: "Recent" }));
+    await userEvent.click(
+      await within(canvasElement.ownerDocument.body).findByRole("button", {
+        name: /^More actions for/u,
+      }),
+    );
   },
 };
 
@@ -223,8 +227,7 @@ const MANY_RECENT_TITLES = [
 ];
 
 /**
- * The Recent menu with many conversations: the list scrolls inside a bounded menu height while
- * the header label and bottom actions stay pinned.
+ * Recent keeps the search box visible as the list scrolls.
  */
 export const ManyRecentConversations: Story = {
   args: {

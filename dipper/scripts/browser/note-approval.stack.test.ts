@@ -70,9 +70,8 @@ async function chat(delay: number) {
   const panel = await openChat(page);
   await panel.getByRole("button", { name: /^Recent/i }).click();
   await page
-    .getByRole("group", { name: "Your conversations" })
-    .getByRole("menuitem")
-    .first()
+    .getByRole("navigation", { name: "Your conversations" })
+    .getByRole("button", { name: /^Publish a note/u })
     .click();
   return { page, answers, form: panel.getByRole("form", { name: "The agent's questions" }) };
 }

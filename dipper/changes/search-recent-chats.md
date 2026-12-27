@@ -1,0 +1,1 @@
+- Search conversations by name or filter for routines in **Recent**, just as in the chat sidebar. Each conversation now has its own “⋯” menu in Recent. Upgrade step: none.
