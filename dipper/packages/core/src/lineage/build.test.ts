@@ -7,6 +7,7 @@ import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import { withAlertRuns } from "../alerts/history.ts";
+import type { StoredAlert } from "../alerts/schema.ts";
 import { memoryAlerts } from "../alerts/store.ts";
 import { memoryWork } from "../kernel/store.ts";
 import type { Context } from "../command.ts";
@@ -400,13 +401,13 @@ groups: { finance: Finance, marketing: Marketing }
     });
 
     const alerts = withAlertRuns(memoryAlerts(), memoryWork());
-    await alerts.create({
+    const alert: StoredAlert = {
       id: "own-alert",
       owner: "dev@acme.com",
       name: "Order Drop",
       note: null,
       query: { measures: ["orders.count"] },
-      sql: "select 1 where orders_count < 5",
+      sql: "select 1 where orders_count < 5 and overview_count > 0",
       schedule: "0 9 * * *",
       channel: "email",
       options: {},
@@ -415,22 +416,20 @@ groups: { finance: Finance, marketing: Marketing }
       pausedReason: null,
       createdAt: "2026-11-01T00:00:00.000Z",
       updatedAt: "2026-11-01T00:00:00.000Z",
+    };
+    await alerts.create(alert);
+    await alerts.create({
+      ...alert,
+      id: "sql-alert",
+      name: "SQL alert",
+      sql: 'select "overview.count" from data',
     });
     await alerts.create({
+      ...alert,
       id: "private-alert",
       owner: "other@acme.com",
       name: "Private Finance Alert",
-      note: null,
-      query: { measures: ["orders.count"] },
       sql: "select 1",
-      schedule: "0 9 * * *",
-      channel: "email",
-      options: {},
-      app: null,
-      state: "active",
-      pausedReason: null,
-      createdAt: "2026-11-01T00:00:00.000Z",
-      updatedAt: "2026-11-01T00:00:00.000Z",
     });
 
     const loads = fakeLoads([
@@ -525,6 +524,9 @@ groups: { finance: Finance, marketing: Marketing }
     expect(edgeIds.has("model:fct_orders->cube:overview")).toBe(true);
     expect(edgeIds.has("cube:overview->consumer:app:exec")).toBe(true);
     expect(edgeIds.has("cube:orders->consumer:alert:own-alert")).toBe(true);
+    // Only a full name in SQL can add a cube beyond those named in the query.
+    expect(edgeIds.has("cube:overview->consumer:alert:own-alert")).toBe(false);
+    expect(edgeIds.has("cube:overview->consumer:alert:sql-alert")).toBe(true);
 
     // Staleness from raw COGS propagates through fct_orders -> orders/overview -> exec app & alert.
     const neighborhood = extractNeighborhood(graph, "model:fct_orders");
