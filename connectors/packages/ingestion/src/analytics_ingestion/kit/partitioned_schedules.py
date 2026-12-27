@@ -62,6 +62,17 @@ def _narrow_selection(
     return [k for k in windowed_keys(source).values() if k not in excluded.values()]
 
 
+def _with_snapshots(
+    source: WindowedSource, windowed: list[dg.AssetKey], snapshots: frozenset[str]
+) -> list[dg.AssetKey]:
+    """Add today's snapshots only to the request, never to day recovery or
+    the calculation of the next incremental start."""
+    if not snapshots:
+        return windowed
+    extra = table_keys(source, (t for t in source.tables if t.name in snapshots))
+    return [*windowed, *extra.values()]
+
+
 def daily_audit_schedule(
     source: WindowedSource,
     plan: Plan,
@@ -214,7 +225,11 @@ def plan_schedules(
     narrow = daily is not None and plan.schedule.refresh not in TIMED
     excluded = plan.slots.weekly | plan.slots.daily if narrow else plan.slots.weekly
     windowed = _narrow_selection(source, excluded)
-    chosen = windowed if narrow else _non_weekly_selection(source, plan.slots.weekly)
+    chosen = (
+        _with_snapshots(source, windowed, plan.slots.refresh_snapshots)
+        if narrow
+        else _non_weekly_selection(source, plan.slots.weekly)
+    )
 
     def requests(
         context: dg.ScheduleEvaluationContext,

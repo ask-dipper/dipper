@@ -15,7 +15,6 @@ from analytics_client_config import (
     Refresh,
     SqlSnapshot,
     SqlWindowedTable,
-    Windowed,
     parse,
 )
 from analytics_client_config.sources import (
@@ -205,12 +204,28 @@ def test_veracore_lists_each_system_by_name() -> None:
     )
 
     assert config.sources.connections_of(veracore.SOURCE) == {
-        "a": Windowed(date(2025, 1, 1), None),
-        "b": Windowed(date(2025, 2, 1), Refresh("daily")),
+        "a": veracore.VeraCore(date(2025, 1, 1), None, False),
+        "b": veracore.VeraCore(date(2025, 2, 1), Refresh("daily"), False),
     }
     assert config.enabled("veracore.a")
     assert config.enabled("veracore.b")
     assert not config.enabled("veracore")
+
+
+def test_refreshing_the_two_stock_reports_is_per_connection_and_opt_in() -> None:
+    body = (
+        MINIMAL
+        + "sources:\n"
+        + VERACORE.format(name="a")
+        + "    b: {history_start: 2025-02-01, refresh_stock_reports: true}\n"
+    )
+    connections = parse(body).sources.connections_of(veracore.SOURCE)
+    assert not connections["a"].refresh_stock_reports
+    assert connections["b"].refresh_stock_reports
+    with pytest.raises(
+        ConfigError, match=r"veracore\.b\.refresh_stock_reports must be"
+    ):
+        _ = parse(body.replace("reports: true", 'reports: "true"'))
 
 
 def test_google_sheets_lists_each_group_of_tabs_by_name() -> None:

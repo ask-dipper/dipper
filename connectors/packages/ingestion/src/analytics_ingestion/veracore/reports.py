@@ -142,13 +142,22 @@ class Api:
             response = http.get(self.base_url + path, headers=headers)
         else:
             response = http.post(self.base_url + path, json=body, headers=headers)
-        if not response.ok:
+        if response.status_code not in _success_codes(path, body):
             detail = (
                 f"VeraCore {response.request.path_url} failed: "
                 f"{_reason(response) or f'HTTP {response.status_code}'}"
             )
             raise ValueError(redact(detail, [self.token]))
         return cast(object, refuse_errors(response).json())
+
+
+def _success_codes(path: str, body: Body | None) -> tuple[int, ...]:
+    if body is not None:
+        return 200, 201, 202
+    if path.endswith("/status"):
+        return 200, 202
+    # Never let a partial download replace a whole snapshot.
+    return (200,)
 
 
 @dataclass(frozen=True)
@@ -199,11 +208,7 @@ def run(api: Api, body: Body) -> list[object]:
     for _ in range(WAIT_SECONDS // POLL_SECONDS):
         status = _named(api.ask(f"{PATH}/{task}/status"), "Status")
         if status.lower() == "done":
-            result = json_object(api.ask(f"{PATH}/{task}"))
-            data = None if result is None else result.get("Data")
-            if not isinstance(data, list):
-                raise ValueError(f"VeraCore report {name!r} returned no rows list")
-            return cast(list[object], data)
+            return _complete_rows(name, api.ask(f"{PATH}/{task}"))
         if status.lower() == TOO_LARGE:
             raise ValueError(
                 f"VeraCore report {name!r} is over VeraCore's 100 MB limit"
@@ -217,6 +222,17 @@ def run(api: Api, body: Body) -> list[object]:
     raise ValueError(
         f"VeraCore report {name!r} was not done after {WAIT_SECONDS} seconds"
     )
+
+
+def _complete_rows(name: object, answer: object) -> list[object]:
+    result = json_object(answer)
+    if result is None or not isinstance(data := result.get("Data"), list):
+        raise ValueError(f"VeraCore report {name!r} returned no rows list")
+    rows = cast(list[object], data)
+    # Accept an integer or its decimal text, never a flag or a rounded number.
+    if "RowCount" in result and str(result["RowCount"]) != str(len(rows)):
+        raise ValueError(f"VeraCore report {name!r} did not match its row count")
+    return rows
 
 
 def _named(answer: object, key: str) -> str:

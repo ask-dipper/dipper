@@ -163,6 +163,13 @@ change or remove it without clearing tables. BigQuery refuses a query it
 estimates would exceed the limit. Each table read, key scan and key check
 gets its own limit. It’s not a daily budget.
 
+For VeraCore, ask “include warehouse balances and open backorders whenever
+you refresh orders for east.” Name the connection and confirm the warehouse
+allows frequent reports. Dipper sets `refresh_stock_reports` for that
+connection. This adds two full reports to each refresh faster than daily.
+It keeps the last balance reading for each day and the current backorders.
+Ask to take the reports off those refreshes to return to the daily audit.
+
 ## Troubleshooting
 
 - **Dipper says a key is missing.** Fill in the form before you turn the source

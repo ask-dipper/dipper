@@ -127,6 +127,8 @@ rules for implementing those choices.
 | 0114 | [Restart code locations to read new definitions](0114-restart-code-locations-to-read-new-definitions.md) | Accepted |
 | 0115 | [Adopt copied history through a reviewed job](0115-adopt-copied-history-through-a-reviewed-job.md) | Proposed |
 | 0117 | [Compare Snowflake build inputs by table](0117-compare-snowflake-build-inputs-by-table.md) | Proposed |
+| 0118 | [Keep confirmed reads when a related list is refused](0118-keep-confirmed-reads-when-a-related-list-is-refused.md) | Proposed |
+| 0119 | [Include selected snapshots in a refresh](0119-include-selected-snapshots-in-a-refresh.md) | Proposed |
 
 ## Convention
 

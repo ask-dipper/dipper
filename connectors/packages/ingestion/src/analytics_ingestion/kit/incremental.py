@@ -10,12 +10,41 @@ from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime, timedelta
 
 import dagster as dg
+from dagster._core.storage.tags import (
+    BACKFILL_ID_TAG,
+    PARENT_RUN_ID_TAG,
+    RUN_KEY_TAG,
+    SCHEDULE_NAME_TAG,
+    SCHEDULED_EXECUTION_TIME_TAG,
+)
 
 # How far before the last read's end an incremental refresh reads again, for
 # changes the source indexed late.
 OVERLAP = timedelta(minutes=5)
 # SQLite caps bound variables at 999 per query; batch storage_id lookups below it.
 _STORAGE_ID_CHUNK = 500
+
+
+def live_refresh(tags: Mapping[str, str]) -> bool:
+    """Exclude repair, backfill and manual runs, including re-executions
+    that inherited a scheduled run's tags."""
+    return (
+        tags.get(SCHEDULE_NAME_TAG, "").endswith("_refresh_schedule")
+        and bool(tags.get(SCHEDULED_EXECUTION_TIME_TAG))
+        and BACKFILL_ID_TAG not in tags
+        and PARENT_RUN_ID_TAG not in tags
+        and not tags.get(RUN_KEY_TAG, "").endswith(":repair")
+    )
+
+
+def retry_from(window: tuple[datetime, datetime], first: datetime) -> datetime | None:
+    """Optional covering range for a refused live read. The consumer sets
+    both limits: never before history starts, never more than 24 hours."""
+    start, end = window
+    hour = timedelta(hours=1)
+    earlier = start - hour if end - start <= hour else end - timedelta(days=1)
+    allowed = max(earlier, first.astimezone(UTC))
+    return allowed if allowed < start else None
 
 
 def read_on_from(
@@ -116,6 +145,25 @@ def latest_claim(
     if "window_end" not in found.metadata:
         return None
     return datetime.fromisoformat(str(found.metadata["window_end"].value))
+
+
+def held_back_snapshots(
+    instance: dg.DagsterInstance,
+    snapshots: Iterable[dg.AssetKey],
+    claim: datetime | None,
+) -> datetime | None:
+    """``claim``, no later than the start of each snapshot table's last read;
+    None while one has never been read."""
+    if claim is None:
+        return None
+    for key in snapshots:
+        event = instance.get_latest_materialization_event(key)
+        found = None if event is None else event.asset_materialization
+        if found is None:
+            return None
+        read = datetime.fromisoformat(str(found.metadata["window_end"].value))
+        claim = min(claim, read)
+    return claim
 
 
 def held_back_windowed(

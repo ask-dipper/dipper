@@ -58,10 +58,10 @@ Each successful list must explicitly contain its array. Only a paged package
 response can use `ShippingUnits: null` to mark the end.
 
 For `api/Orders` only, an HTTP 500 on a dated range longer than one hour
-uses the timeout split budget below. A 404 is empty only for `All` periods
-of at least one day with both `Orders: []` and the vendor's specific
-“unable to retrieve any orders” error for `All`. All other 404s fail the
-read, including missing routes and unconfirmed waiting lists.
+uses the timeout split budget below. For an original request or a split
+range, a 404 is empty only for `All` periods of at least one day with
+both `Orders: []` and the vendor's specific “unable to retrieve any orders”
+error for `All`. A missing route always fails the read.
 A transient HTTP 503 retries the same request, not two halves.
 Retry from the last confirmed interval. Orders, warehouse orders and canceled orders also
 split dated requests when VeraCore reports `Execution Timeout Expired`.
@@ -85,6 +85,42 @@ unprocessed order is therefore read by every run, and its row is replaced
 once the window that holds its stream assignment is read. An order assigned
 between the two requests is read twice and loads once. The dated response
 wins, including its products, even if the date range was split.
+
+### A refused order list on a live refresh
+
+Only an original scheduled refresh gets the following handling
+([ADR 0118](../../../../docs/adrs/0118-keep-confirmed-reads-when-a-related-list-is-refused.md)).
+Manual runs, re-executions, history loads, audits and separate repair runs
+use ordinary windows.
+
+- **Quiet period.** If VeraCore refuses the original dated `All` request
+  with its specific HTTP 404 and no rows, ask once more with the same end.
+  For a period of an hour or less, start an hour earlier. For a longer period
+  under a day, ask for the 24 hours ending at that instant. Stop at
+  `history_start`. Never widen a split range or a period of a day or more.
+  The wider request must return HTTP 200, even for 24 hours. A transient
+  429 or 503 retries that same request. A second refusal, query timeout,
+  partial answer or 5,000 or more orders fails the read.
+  Merge confirmed orders by ID. Only orders get the extra read; the load
+  claims only its original window.
+- **Waiting list.** Check `Unprocessed` once before reading orders or
+  packages. Only the specific HTTP 404 refusal for that status with
+  `Orders: []` allows the rest of the read to continue. Keep existing
+  packages and skip their request. Save confirmed dated orders and other
+  selected tables. The run fails without an in-place step retry and
+  publishes no source coverage. The next refresh resumes from the last
+  read shared by the selected tables and asks for the waiting list again.
+  A successful empty list is different: packages can load normally.
+
+The orders materialization records rows and distinct IDs for the dated
+response (`window_rows`, `window_keys`) or the wider one (`overlap_start`,
+`overlap_rows`, `overlap_keys`). Neither includes the waiting list.
+`snapshot_rows`, `snapshot_keys` and `shared_keys` describe that list
+and its overlap with the dated response. If the list was refused, only
+`current_list: unknown` appears in their place. These are counts, never
+the IDs themselves. The table's row count covers the combined write.
+
+### Order lines
 
 Multi-box orders can repeat identical shipments and shipping units. Each
 identical shipment counts once per order and each identical unit once per
@@ -111,7 +147,10 @@ documentation does not list; that, `Pending`, `Processing` and `Running`
 are waited through for up to 15 minutes. `Request too Large` (a result over
 VeraCore's 100 MB limit), any other status and a report still running after
 the wait fail the read. Reporting is slow on large results, which is why
-orders and packages stay on the list endpoints.
+orders and packages stay on the list endpoints. The download must return
+HTTP 200 and a list of rows. If VeraCore gives a `RowCount`, it must match
+the number of rows, even for an empty report. A partial response or a count
+that disagrees fails before replacing data.
 
 A report is defined in the VeraCore system, so a connection's settings file
 can name another report for a table. A column loads from the report column
@@ -127,7 +166,8 @@ dropped, including names, emails and street addresses.
   rows adds no copy, and an earlier copy of the same day stays. Copies are
   never trimmed: the table grows by one copy of the report a day.
 - `backorders_detail` asks for orders of every date, since the report's own
-  filter keeps 30 days, and is replaced in full.
+  filter keeps 30 days, and is replaced in full. A completed report with
+  an empty list clears the old backorders.
 - `receipts` asks for the window's days through the report's
   `Transaction Date & Time` filter. VeraCore filters whole days in the
   server's time zone, so the days asked for are one wider on each side.
@@ -186,20 +226,23 @@ In this repository, the reference Dagster consumer (`kit.partitioned`) runs it:
   includes them.
 - `veracore_<connection>_load` is startable by hand for any partition or
   range, and is serialized on the `veracore-<connection>` exclusive-resource
-  tag. A failed window is retried in place. One connection's failure, such
-  as a rejected sign-in, never fails another's job.
+  tag. A failed window is retried in place unless the waiting-list rule
+  above applies. A rejected sign-in never fails another connection's job.
 - A connection's `schedule` block adds
   `veracore_<connection>_refresh_schedule`, stopped at first. A daily or
-  weekly tick reads the last 3 days and today as one window, with offers,
-  stock and the reports.
+  weekly tick reads today and the previous 3 or 7 days, respectively,
+  as one window, with offers, stock and the reports.
 - A refresh faster than daily incrementally reads today's orders, warehouse
   orders, packages and cancellations: a sign-in and about five requests,
-  more on a day of 5,000 or more orders. It leaves offers, stock and the
-  three report tables to `veracore_<connection>_daily_audit_schedule`, which
-  reads the last 3 days and today with them once a day, at
-  `schedule.audits.daily.at` or between 06:00 and 06:59. VeraCore asks that
-  inventory be read once a day, after the day's orders, not through the day,
-  and a report is too slow to run every few minutes.
+  more on a day of 5,000 or more orders. By default it leaves offers,
+  inventory and the three reports to `veracore_<connection>_daily_audit_schedule`.
+  The audit reads them and rereads the last 3 days and today, at
+  `schedule.audits.daily.at` or between 06:00 and 06:59.
+- With `refresh_stock_reports: true`, the refresh also reads
+  `inventory_balances` and `backorders_detail` in full. The audit still reads
+  both. A separate run to repair older days never takes these snapshots.
+  They show current stock, not stock on the days repaired. The full
+  inventory endpoint stays on the daily audit as VeraCore requests.
 - The lane is sub-hourly. VeraCore publishes no request limit, and the
   toolkit has not measured one: start at `hourly` and go faster once the 3PL
   that runs the system agrees.
@@ -236,6 +279,9 @@ sources:
   cancellations and receipts, `YYYY-MM-DD`, in the reporting time zone.
 - `schedule.refresh`: optional; `every_5_minutes`, `every_15_minutes`,
   `every_30_minutes`, `hourly`, `daily` or `weekly`.
+- `refresh_stock_reports`: optional, off by default. Set it to `true` only if
+  the warehouse agrees to both reports on every refresh. Each can take
+  several minutes. This does not change when the connection runs.
 - `schedule.audits.daily.at`: optional, with a refresh faster than daily;
   when the daily read of offers, stock and the reports starts, such as
   `"04:30"`.

@@ -14,6 +14,17 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Fix: a VeraCore refresh can confirm a quiet order period with one wider
+  request. If VeraCore refuses its waiting list, the refresh keeps confirmed
+  orders, leaves packages for the next complete read and reports the
+  failure without advancing source coverage. Upgrade step: none.
+
+- A VeraCore connection can now refresh warehouse balances and open
+  backorders with orders during the day. Set `refresh_stock_reports: true`
+  only where the warehouse allows frequent reports. A partial download
+  or a row count that disagrees with a report now fails the load instead
+  of replacing data. Upgrade step: none.
+
 - Extensiv adds billing detail price calculation IDs and exact amounts. Missing
   units now use the rate alone. Recipient names and billing detail labels are
   separate sensitive settings, off by default. Upgrade step: wait for

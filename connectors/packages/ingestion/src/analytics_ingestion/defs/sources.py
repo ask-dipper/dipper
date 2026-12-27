@@ -82,7 +82,12 @@ def _plan(
             else DEFAULT_MAX_RUNTIME
         ),
         settings=declaration.connector,
-        slots=table_slots(source, declaration.reads),
+        slots=table_slots(
+            source,
+            declaration.reads(options)
+            if callable(declaration.reads)
+            else declaration.reads,
+        ),
         incremental=declaration.incremental,
         api_budget=declaration.api_budget,
         table_schedules=table_schedules,
