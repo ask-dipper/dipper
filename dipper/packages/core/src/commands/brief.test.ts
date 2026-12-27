@@ -1,8 +1,10 @@
-import { access, writeFile } from "node:fs/promises";
+import { access, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import Type from "typebox";
 import { Value } from "typebox/value";
+import { workspaceIdIn } from "../access/access.ts";
+import { newSubjectId } from "../repo/subject.ts";
 import { CONTEXT_FILE } from "../brand-context.ts";
 import { contextFor } from "../context.ts";
 import { NoteView } from "../notes/schema.ts";
@@ -92,6 +94,27 @@ describe("company brief from foundational notes", () => {
       result: { exported: true },
     });
     expect(await exists(join(repoDir, CONTEXT_FILE))).toBe(true);
+  });
+
+  it("handles the two imports independently and rechecks the workspace on each read", async () => {
+    const { repoDir, maya } = await setup();
+    const before = await readBriefForModel(maya);
+    expect(await runCommand("event.import", { confirm: true }, maya)).toMatchObject({ ok: true });
+    expect(await readBriefForModel(maya)).toBe(before);
+    expect(await runCommand("context.import", { confirm: true }, maya)).toMatchObject({ ok: true });
+    const file = join(repoDir, CONTEXT_FILE);
+    await writeFile(file, "File copy.\n");
+    expect(await readBriefForModel(maya)).toBe(before?.trim());
+    const path = join(repoDir, "access.yaml");
+    const original = await readFile(path, "utf8");
+    const workspace = workspaceIdIn(original);
+    if (workspace === undefined) {
+      throw new Error("Expected an initialized workspace.");
+    }
+    await writeFile(path, original.replace(workspace, newSubjectId()));
+    expect(await readBriefForModel(maya)).toBe("File copy.\n");
+    await writeFile(path, original);
+    expect(await readBriefForModel(maya)).toBe(before?.trim());
   });
 
   it("keeps an empty brief in notes until it is exported", async () => {

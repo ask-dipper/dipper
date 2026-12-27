@@ -1,11 +1,11 @@
 // Events from the client repo's events.yaml (concept/business-context.md#events): what happened,
 // or will happen, on which days. A person reads only the events their groups allow.
 import Type from "typebox";
-import { checkedAccess, policyNamesOf, type Person } from "../access/access.ts";
+import { policyNamesOf, workspaceIdIn, type Person } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
 import { Event, lastDay, type EventType } from "./event.ts";
-import { eventViewOf, type EventRecord } from "./store.ts";
+import { eventViewOf, importedWorkspace, type EventRecord } from "./store.ts";
 import { checkRepoFile, itemsOf } from "../repo/files.ts";
 import { checkYaml, withProblems, type Checked } from "../parse.ts";
 
@@ -102,14 +102,11 @@ export async function dbEventsFor(
   if (context.events === undefined) {
     return undefined;
   }
-  const { workspaceId } = checkedAccess(await readAccessFile(context.repoDir)).file;
-  if (workspaceId === undefined) {
-    return undefined;
-  }
-  if ((await context.events.authority(workspaceId, "events")) === undefined) {
-    return undefined;
-  }
-  return { workspace: workspaceId, records: await context.events.list(workspaceId) };
+  const id = workspaceIdIn(await readAccessFile(context.repoDir));
+  const workspace = await importedWorkspace(context.events, id, "events");
+  return workspace === undefined
+    ? undefined
+    : { workspace, records: await context.events.list(workspace) };
 }
 
 /**

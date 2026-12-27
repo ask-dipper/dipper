@@ -74,7 +74,9 @@ describe("database business events and migration", () => {
       ok: true,
       result: { imported: 0, alreadyImported: true, fileRemoved: false },
     });
+    const published = firstEvent(await runCommand("event.list", {}, maya));
     await writeFile(join(repoDir, EVENTS_FILE), "[]\n", "utf8");
+    expect(firstEvent(await runCommand("event.list", {}, maya))).toEqual(published);
     const reports = await validateRepo(maya);
     expect(reports.find((r) => r.file === EVENTS_FILE)?.problems[0]).toContain("imported");
     expect(await runCommand("event.import", { confirm: true }, maya)).toMatchObject({
@@ -137,6 +139,7 @@ describe("database business events and migration", () => {
     expect(await runCommand("event.import", { confirm: true }, maya)).toMatchObject({ ok: true });
     expect(await runCommand("event.export", { confirm: true }, maya)).toMatchObject({ ok: true });
     expect(await exists(join(repoDir, EVENTS_FILE))).toBe(true);
-    expect(await runCommand("event.list", {}, maya)).toMatchObject({ ok: true });
+    await writeFile(join(repoDir, EVENTS_FILE), "[]\n");
+    expect(await runCommand("event.list", {}, maya)).toMatchObject({ ok: true, result: [] });
   });
 });

@@ -1,9 +1,10 @@
 // Reads the company brief from published foundational notes once migrated, or from context.md
 // until migration (concept/business-context.md#brand-context).
-import { checkedAccess } from "../access/access.ts";
+import { workspaceIdIn } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import { briefForModel, readBrandContext } from "../brand-context.ts";
 import type { Context } from "../command.ts";
+import { importedWorkspace } from "../events/store.ts";
 import { publicationOf } from "../notes/history.ts";
 import type { NoteRecord, NoteRevision } from "../notes/store.ts";
 
@@ -28,12 +29,11 @@ export async function briefWorkspace(
   if (context.events === undefined || context.notes === undefined) {
     return undefined;
   }
-  const { workspaceId } = checkedAccess(await readAccessFile(context.repoDir)).file;
-  if (workspaceId === undefined) {
-    return undefined;
-  }
-  const auth = await context.events.authority(workspaceId, "brief");
-  return auth === undefined ? undefined : workspaceId;
+  return importedWorkspace(
+    context.events,
+    workspaceIdIn(await readAccessFile(context.repoDir)),
+    "brief",
+  );
 }
 
 function pinnedPart(note: NoteRecord | undefined, revisionId: string): BriefNotePart | undefined {

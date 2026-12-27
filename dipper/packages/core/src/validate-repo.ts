@@ -1,7 +1,7 @@
 // `dipper validate` and workspace.validate: checks the client repo's files before they are committed
 // or loaded. Each kind of file has its own module of checks: apps, hubs, the theme file and colors.yaml, terms.yml,
 // events.yaml, mcp.yaml, context.md, skills, functions, shared components, and the Cube model's dates.
-import { accessNames, checkedAccess, DIPPER_GROUP } from "./access/access.ts";
+import { accessNames, DIPPER_GROUP, workspaceIdIn } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
 import { storedAccessIds } from "./access/subjects.ts";
 import { storedAppIds } from "./apps/subjects.ts";
@@ -26,6 +26,7 @@ import { MCP_FILE, parseMcpFile } from "./mcp/file.ts";
 import { checkRepoFile, type FileReport } from "./repo/files.ts";
 import type { Repo } from "./repo-validation.ts";
 import { brandContextWarnings, CONTEXT_FILE, readBrandContext } from "./brand-context.ts";
+import { importedWorkspace } from "./events/store.ts";
 import { scopeProblems } from "./events/scope.ts";
 import { checkEventsFile, EVENTS_FILE, unknownGroups } from "./events/file.ts";
 import { validateComponents } from "./apps/components/shared.ts";
@@ -52,15 +53,9 @@ export async function validateRepo(
     ...accessNames(access),
   };
   const zone = { timezone: client.timezone, warehouse: config.cube.warehouse };
-  const { workspaceId } = checkedAccess(access).file;
-  const eventsInDb =
-    workspaceId !== undefined &&
-    config.events !== undefined &&
-    (await config.events.authority(workspaceId, "events")) !== undefined;
-  const briefInDb =
-    workspaceId !== undefined &&
-    config.events !== undefined &&
-    (await config.events.authority(workspaceId, "brief")) !== undefined;
+  const workspace = workspaceIdIn(access);
+  const eventsInDb = (await importedWorkspace(config.events, workspace, "events")) !== undefined;
+  const briefInDb = (await importedWorkspace(config.events, workspace, "brief")) !== undefined;
   const reports = await Promise.all([
     validateApps(repo),
     validateHubs(repo),
