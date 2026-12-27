@@ -2,7 +2,6 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import Type from "typebox";
-import type { Document } from "yaml";
 import { Value } from "typebox/value";
 import { hasRole } from "../../access/access.ts";
 import type { Context } from "../../command.ts";
@@ -201,7 +200,7 @@ async function stateOf(
   opened: OpenedAppDraft,
   draft: DraftBody,
 ): Promise<DraftState> {
-  const state = draftState(draft, opened.text, context.weekStart, opened.code);
+  const state = draftState(draft, opened, context.weekStart);
   if (state.app === undefined) {
     return state;
   }
@@ -341,12 +340,7 @@ async function draftToRead(
     throw new CommandError("forbidden", "Only editors can read an app's draft.");
   }
   const opened = await openAppDraft(context, id, { change: false });
-  const { app, files, problems } = draftState(
-    draftIn(opened),
-    opened.text,
-    context.weekStart,
-    opened.code,
-  );
+  const { app, files, problems } = draftState(draftIn(opened), opened, context.weekStart);
   if (app === undefined) {
     throw new CommandError(
       "invalid_input",
@@ -496,14 +490,8 @@ export function entriesOf(context: Context, ops: readonly AppOp[]): DraftEntry[]
 }
 
 /** Throws when a card's code isn't there after the changes. */
-function requireCode(
-  context: Context,
-  doc: Document,
-  code: CodeFiles,
-  entries: readonly DraftEntry[],
-): void {
+function requireCode(app: App | undefined, code: CodeFiles, entries: readonly DraftEntry[]): void {
   const files = replayCode(code, entries);
-  const app = appIn(doc, context.weekStart);
   const missing = app === undefined ? [] : missingCode(app, files);
   if (missing.length > 0) {
     throw new CommandError(
@@ -523,11 +511,12 @@ export function withEntries(
   entries: readonly DraftEntry[],
   code: CodeFiles,
 ): DraftBody {
-  const doc = checkAdded(draft.base.text, draft.entries, entries, context.weekStart);
-  requireCode(context, doc, code, [...draft.entries, ...entries]);
+  const { app } = checkAdded(draft.base.text, draft.entries, entries, context.weekStart);
+  const all = [...draft.entries, ...entries];
+  requireCode(app, code, all);
   return {
     ...draft,
-    entries: [...draft.entries, ...entries],
+    entries: all,
     updatedAt: context.now().toISOString(),
   };
 }

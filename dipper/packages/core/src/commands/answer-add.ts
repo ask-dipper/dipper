@@ -81,7 +81,7 @@ export const appAddAnswer = defineCommand({
     const id = await targetOf(context, app, title);
     let component = "";
     const review = await editAndPreview(context, id, (draft, opened) => {
-      const current = draftState(draft, opened.text, context.weekStart, opened.code).app;
+      const current = draftState(draft, opened, context.weekStart).app;
       if (current === undefined) {
         throw new CommandError(
           "invalid_input",

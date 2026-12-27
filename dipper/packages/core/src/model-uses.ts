@@ -18,7 +18,7 @@ import { Alert } from "./alerts/schema.ts";
 import { componentFile, publishedComponents } from "./apps/components/shared.ts";
 import { componentDrafts } from "./apps/components/stored.ts";
 import { rewriteAppDrafts } from "./apps/drafts/draft.ts";
-import { draftState } from "./apps/drafts/replay.ts";
+import { draftContent } from "./apps/drafts/replay.ts";
 import type { DraftBody } from "./apps/drafts/schema.ts";
 import type { Context } from "./command.ts";
 import { CommandError, ifMissing } from "./errors.ts";
@@ -476,7 +476,7 @@ function draftQueries(draft: DraftBody, weekStart: Context["weekStart"]): unknow
   if (draft.custom) {
     return readYamlOrText(draft.custom.appYaml);
   }
-  return draftState(draft, undefined, weekStart).doc.toJS();
+  return draftContent(draft, weekStart);
 }
 
 /** The cubes that reach the cube through joins, or that the cube reaches, itself among them. */
