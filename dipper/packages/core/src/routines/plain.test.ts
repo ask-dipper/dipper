@@ -61,6 +61,12 @@ async function setup() {
     runCommand(name, input, as(`${person}@acme.com`));
   return {
     ...{ run, stores, events },
+    /** Runs a command as sam from the web app they signed in to. */
+    press: async (name: string, input: object) =>
+      runCommand(name, input, {
+        ...as("sam@acme.com"),
+        surface: { name: "web", via: "session" },
+      }),
     /** Runs a command as sam from Claude or ChatGPT, whose questions Dipper doesn't see. */
     fromOutside: async (name: string, input: object) =>
       runCommand(name, input, {
@@ -159,6 +165,26 @@ describe("a routine that runs a function", () => {
       executor: "worker",
       trigger: manual?.trigger,
     });
+  });
+
+  it("counts only the owner's press as human, never the next scheduled run", async () => {
+    const { after, create, press, events } = await setup();
+    const { id } = await create(WEEKLY);
+    expect(await press("routine.run", { id })).toMatchObject({ ok: true });
+    expect(await after(6)).toBe(1);
+    const pressed = events.find((event) => event.command === "routine.run")?.activity;
+    expect(pressed).toMatchObject({ trigger: "human", executor: "caller" });
+    const [asked, scheduled] = events
+      .filter((event) => event.command === "function.run")
+      .map((event) => event.activity);
+    expect(asked).toMatchObject({
+      trigger: "human",
+      initiator: "sam@acme.com",
+      executor: "worker",
+      parentId: pressed?.attemptId,
+    });
+    expect(scheduled).toMatchObject({ trigger: "schedule", initiator: null, executor: "worker" });
+    expect(scheduled?.rootId).not.toBe(pressed?.rootId);
   });
 
   it("completes a one-off", async () => {

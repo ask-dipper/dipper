@@ -95,8 +95,30 @@ interface Call {
   readonly context: Context;
 }
 
-/** Only the authenticated send action starts a human request here. A chat tool call,
- * token, generic web request or CLI invocation alone proves nothing about its trigger. */
+/**
+ * What a signed-in person starts themselves: a message, and the runs the web app starts only when
+ * they press a button. Add a command only while no page calls it on a timer, on load or to draw.
+ */
+const PRESSED: ReadonlySet<string> = new Set([
+  "conversation.send",
+  "analysis.run",
+  "app.workbook.refresh",
+  "dbt.cleanup",
+  "load.history.adopt.apply",
+  "load.history.adopt.preview",
+  "load.history.start",
+  "load.history.trim.apply",
+  "load.history.trim.preview",
+  "load.history.trim.rebuild",
+  "load.start",
+  "routine.run",
+  "source.table.empty.apply",
+  "source.table.empty.preview",
+]);
+
+/** A call that carries an origin keeps it, so nothing an agent, script, custom app or schedule
+ * runs can start a human request of its own. Otherwise the server's own reading of the
+ * credential decides. A token, CLI call or any other web request proves nothing about its trigger. */
 async function originFor({ context, command }: Call): Promise<ActivityOrigin> {
   const { activity, person, surface } = context;
   if (activity !== undefined) {
@@ -105,7 +127,7 @@ async function originFor({ context, command }: Call): Promise<ActivityOrigin> {
       surface.name === "sandbox" ? { ...activity, executor: "sandbox" } : activity,
     );
   }
-  if (command === "conversation.send" && surface.name === "web" && surface.via === "session") {
+  if (PRESSED.has(command) && surface.name === "web" && surface.via === "session") {
     return activityOrigin({
       trigger: "human",
       executor: "caller",
