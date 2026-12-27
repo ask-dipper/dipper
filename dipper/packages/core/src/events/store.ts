@@ -116,6 +116,18 @@ export interface EventStore {
   readonly clearAuthority: (workspace: string, kind: AuthorityKind) => Promise<void>;
 }
 
+/** Which workspace holds this content in the database, or undefined while the file still owns it. */
+export async function importedWorkspace(
+  events: EventStore | undefined,
+  workspace: string | undefined,
+  kind: AuthorityKind,
+): Promise<string | undefined> {
+  if (events === undefined || workspace === undefined) {
+    return undefined;
+  }
+  return (await events.authority(workspace, kind)) === undefined ? undefined : workspace;
+}
+
 /** Projects an active database record into the Event view returned by event.list / event.publish. */
 export function eventViewOf(record: EventRecord): Event {
   if (record.body === null) {
