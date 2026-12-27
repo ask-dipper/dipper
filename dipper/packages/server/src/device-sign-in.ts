@@ -7,12 +7,13 @@
 // a sign-in that only reads could allow a second one that writes, or an app. So that plugin stays
 // out, and to Better Auth a CLI is signed in nowhere.
 import type { IncomingHttpHeaders } from "node:http";
-import { DEVICE_CLIENT, readDeviceScope } from "@dipper/core";
+import { accessOf, DEVICE_CLIENT, readDeviceScope } from "@dipper/core";
 import type { AuthContext, BetterAuthOptions, BetterAuthPlugin } from "better-auth";
-import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
 import { deviceAuthorization } from "better-auth/plugins/device-authorization";
 import Type from "typebox";
 import { Value } from "typebox/value";
+import type { GrantAudit } from "./grant-audit.ts";
 
 const APPROVE_PAGE = "/connect/device";
 
@@ -65,6 +66,72 @@ const answerCode = (isListed: IsListed) =>
     }
   });
 
+const Answer = Type.Object({ userCode: Type.String() });
+const Waiting = Type.Object({
+  id: Type.String(),
+  userId: Type.String(),
+  status: Type.Literal("pending"),
+  expiresAt: Type.Refine(
+    Type.Unsafe<Date>({}),
+    (value) => value instanceof Date && value > new Date(),
+  ),
+  scope: Type.String(),
+});
+
+/**
+ * Records the answer before Better Auth acts on it. This looks the request up as Better Auth does,
+ * and refuses any it wouldn't let this person answer, so nobody can use up someone else's and
+ * nothing changes hands between the two checks. One request takes one answer.
+ */
+const recordAnswer = (audit: GrantAudit) =>
+  createAuthMiddleware(async (ctx) => {
+    const session = await getSessionFromCtx(ctx);
+    if (session === null) {
+      throw new APIError("UNAUTHORIZED", { error: "unauthorized", message: "Sign in first." });
+    }
+    const body: unknown = ctx.body;
+    if (!Value.Check(Answer, body)) {
+      throw refused("invalid_request", "Name the code to answer.");
+    }
+    const find = async (userCode: string): Promise<unknown> =>
+      ctx.context.adapter.findOne({
+        model: "deviceCode",
+        where: [{ field: "userCode", value: userCode }],
+      });
+    const plain = body.userCode.replace(/[^a-zA-Z0-9]/gu, "").toUpperCase();
+    const row = (await find(body.userCode)) ?? (await find(plain));
+    if (!Value.Check(Waiting, row)) {
+      throw refused("invalid_request", "This code isn't waiting for an answer. Start again.");
+    }
+    if (row.userId !== session.user.id) {
+      throw new APIError("FORBIDDEN", {
+        error: "access_denied",
+        error_description: "Only the person who opened this request can answer it.",
+      });
+    }
+    const allows = ctx.path === "/device/approve";
+    await audit.decide({
+      command: allows ? "cli_sign_in.approve" : "cli_sign_in.deny",
+      allows,
+      person: session.user.email,
+      surface: "web",
+      key: `device:${row.id}`,
+      details: {
+        grant: "cli",
+        id: row.id,
+        scopes: accessOf(readDeviceScope(row.scope)?.scope === "write"),
+      },
+    });
+  });
+
+/** Better Auth answers with an error, or throws, unless it saved the person's answer. */
+const settleAnswer = (audit: GrantAudit) =>
+  createAuthMiddleware(async (ctx) => {
+    if (!isAPIError(ctx.context.returned)) {
+      await audit.settle("succeeded");
+    }
+  });
+
 /**
  * Marks the session a CLI just got with what was allowed. Until then it works nowhere, so a
  * failure here leaves a session nobody can use, never one that may do more than was allowed.
@@ -89,27 +156,50 @@ const giveSession = (isListed: IsListed) =>
   });
 
 /** `dipper logout`. Better Auth then answers as it does a browser that was already signed out. */
-const signOutCli = createAuthMiddleware(async (ctx) => {
-  const token = sessionTokenIn(ctx.headers?.get("authorization") ?? undefined);
-  if (token !== undefined && (await cliSessionOf(ctx.context, token)) !== undefined) {
+const signOutCli = (audit: GrantAudit) =>
+  createAuthMiddleware(async (ctx) => {
+    const token = sessionTokenIn(ctx.headers?.get("authorization") ?? undefined);
+    const found = token === undefined ? undefined : await cliSessionOf(ctx.context, token);
+    if (token === undefined || found === undefined) {
+      return;
+    }
     await ctx.context.internalAdapter.deleteSession(token);
-  }
-});
+    const { id, cliScope, expiresAt } = found.session;
+    await audit.ended("cli_sign_in.end", async () =>
+      Promise.resolve({
+        person: found.user.email,
+        surface: "cli",
+        key: `cli:${id}`,
+        details: {
+          grant: "cli",
+          id,
+          scopes: accessOf(cliScope === "write"),
+          expires: expiresAt.toISOString(),
+        },
+      }),
+    );
+  });
 
 /** Better Auth's device authorization, and Dipper's rules around it. */
 export function devicePlugins(
   isListed: IsListed,
+  audit: GrantAudit,
 ): [ReturnType<typeof deviceAuthorization>, BetterAuthPlugin] {
-  const answers = new Set(["/device", "/device/approve", "/device/deny"]);
+  const opens = new Set(["/device", "/device/approve", "/device/deny"]);
+  const answers = new Set(["/device/approve", "/device/deny"]);
   const rules = {
     id: "dipper-device-sign-in",
     hooks: {
       before: [
         { matcher: ({ path }) => path === "/device/code", handler: askForCode },
-        { matcher: ({ path }) => answers.has(path ?? ""), handler: answerCode(isListed) },
-        { matcher: ({ path }) => path === "/sign-out", handler: signOutCli },
+        { matcher: ({ path }) => opens.has(path ?? ""), handler: answerCode(isListed) },
+        { matcher: ({ path }) => answers.has(path ?? ""), handler: recordAnswer(audit) },
+        { matcher: ({ path }) => path === "/sign-out", handler: signOutCli(audit) },
       ],
-      after: [{ matcher: ({ path }) => path === "/device/token", handler: giveSession(isListed) }],
+      after: [
+        { matcher: ({ path }) => answers.has(path ?? ""), handler: settleAnswer(audit) },
+        { matcher: ({ path }) => path === "/device/token", handler: giveSession(isListed) },
+      ],
     },
   } satisfies BetterAuthPlugin;
   return [

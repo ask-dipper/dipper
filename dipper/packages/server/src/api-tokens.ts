@@ -2,10 +2,16 @@
 // an MCP client such as Claude Code sends one as `Authorization: Bearer dipper_…`, to /mcp or the
 // web API, and reads Dipper as the token's owner. Dipper keeps only a hash of each token. The token
 // commands (packages/core/src/commands/tokens.ts) make, list, and revoke them through TokenStore.
-import { accountId, EVERY_ROW, withOwners } from "./account-owners.ts";
+import { accountId, endedOwner, EVERY_ROW, withOwners } from "./account-owners.ts";
 import { revokeAppGrants } from "./app-grants.ts";
 import { apiKey } from "@better-auth/api-key";
-import { CommandError, type TokenDays, type TokenInfo, type TokenStore } from "@dipper/core";
+import {
+  accessOf,
+  CommandError,
+  type TokenDays,
+  type TokenInfo,
+  type TokenStore,
+} from "@dipper/core";
 import type { AuthContext, BetterAuthOptions } from "better-auth";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
@@ -153,14 +159,22 @@ export function tokenStore<Options extends BetterAuthOptions>(
       const context = await auth.$context;
       const userId = owner === undefined ? undefined : await accountId(context, owner);
       if (owner !== undefined && userId === undefined) {
-        return false;
+        return undefined;
       }
       const mine = userId === undefined ? [] : [{ field: "referenceId", value: userId }];
-      const deleted = await context.adapter.deleteMany({
-        model: "apikey",
-        where: [{ field: "id", value: id }, ...mine],
-      });
-      return deleted > 0;
+      const which = { model: "apikey", where: [{ field: "id", value: id }, ...mine] };
+      const row: unknown = await context.adapter.findOne(which);
+      if ((await context.adapter.deleteMany(which)) === 0) {
+        return undefined;
+      }
+      const ended = { grant: "token" as const, id, scopes: accessOf(false) };
+      return Value.Check(Row, row)
+        ? {
+            ...ended,
+            expires: row.expiresAt.toISOString(),
+            ...(await endedOwner(context, row.referenceId)),
+          }
+        : ended;
     },
     revokeAll: async (owner: string) => revokeAllOf(await auth.$context, owner),
   };

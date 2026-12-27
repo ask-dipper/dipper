@@ -1,6 +1,7 @@
 // Personal API tokens (concept/external-mcp.md): what the token commands return, and the store
 // they keep tokens in. Sign-in owns the tokens, so the web server hands its store to commands.
 import Type, { type Static } from "typebox";
+import type { GrantDetails } from "./grants.ts";
 
 /** How many days a new token lasts. Whoever makes it picks one. */
 export const TokenDays = Type.Union([Type.Literal(7), Type.Literal(30), Type.Literal(90)], {
@@ -36,8 +37,8 @@ export interface TokenStore {
   readonly create: (owner: string, name: string, days: TokenDays) => Promise<NewToken>;
   /** The owner's tokens, or everyone's without an owner. */
   readonly list: (owner?: string) => Promise<TokenInfo[]>;
-  /** Deletes the token if it exists and, given an owner, is theirs. Says whether it did. */
-  readonly revoke: (id: string, owner?: string) => Promise<boolean>;
+  /** Deletes the token if it exists and, given an owner, is theirs. Returns what ended, if anything. */
+  readonly revoke: (id: string, owner?: string) => Promise<GrantDetails | undefined>;
   /**
    * Ends sessions, revokes app grants and deletes API tokens when access.yaml stops or starts
    * listing the person. Returns the number of API tokens removed.

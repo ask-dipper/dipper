@@ -3,10 +3,12 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { getOAuthProviderApi, type OAuthClaimExtensionInput } from "@better-auth/oauth-provider";
+import { knownScopes } from "@dipper/core";
 import type { AuthContext, BetterAuthOptions } from "better-auth";
 import { createAuthMiddleware } from "better-auth/api";
-import Type from "typebox";
+import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
+import type { GrantAudit } from "./grant-audit.ts";
 
 const Account = Type.Object({
   email: Type.String(),
@@ -52,7 +54,34 @@ export async function grantClaims({
   return {};
 }
 
+const Withdrawn = Type.Object({
+  authorizationCodeId: Type.String(),
+  userId: Type.String(),
+  clientId: Type.String(),
+  scopes: Type.Array(Type.String()),
+});
+
 const Withdrawal = Type.Object({ token: Type.String() });
+
+/** The app gave up its own access, so only its token says whose it was. */
+async function withdrawn(context: AuthContext, row: unknown) {
+  const { authorizationCodeId, userId, clientId, scopes } = Value.Parse(Withdrawn, row);
+  const user = await context.internalAdapter.findUserById(userId);
+  if (user === null) {
+    throw new Error("The account behind a withdrawn grant is gone.");
+  }
+  const consent = await consentOf(context, userId, clientId);
+  return {
+    person: user.email,
+    surface: "mcp" as const,
+    key: `app:${authorizationCodeId}`,
+    details: {
+      grant: "app" as const,
+      ...(consent === undefined ? {} : { id: consent.id }),
+      scopes: knownScopes(scopes),
+    },
+  };
+}
 
 /**
  * Only after Better Auth has revoked a refresh token, forget that grant's spent rows.
@@ -60,36 +89,37 @@ const Withdrawal = Type.Object({ token: Type.String() });
  * which invalidates every grant for the same user and client. A normal rotation also sets
  * revoked, but sets rotatedAt too: never discard replay protection for an active grant.
  */
-export const forgetWithdrawnGrant = createAuthMiddleware(async (ctx) => {
-  const body: unknown = ctx.body;
-  if (ctx.path !== "/oauth2/revoke" || !Value.Check(Withdrawal, body)) {
-    return;
-  }
-  const provider = ctx.context.getPlugin("oauth-provider");
-  if (!provider) {
-    return;
-  }
-  const api = getOAuthProviderApi(ctx, provider.options);
-  const adapter = ctx.context.adapter;
-  const row: unknown = await adapter.findOne({
-    model: "oauthRefreshToken",
-    where: [
-      { field: "token", value: await api.hashToken(body.token, "refresh_token") },
-      { field: "revoked", operator: "ne", value: null },
-      { field: "rotatedAt", value: null },
-    ],
-    select: ["authorizationCodeId"],
-  });
-  if (Value.Check(Grant, row)) {
-    await adapter.deleteMany({
+export const forgetWithdrawnGrant = (audit: GrantAudit): ReturnType<typeof createAuthMiddleware> =>
+  createAuthMiddleware(async (ctx) => {
+    const body: unknown = ctx.body;
+    if (ctx.path !== "/oauth2/revoke" || !Value.Check(Withdrawal, body)) {
+      return;
+    }
+    const provider = ctx.context.getPlugin("oauth-provider");
+    if (!provider) {
+      return;
+    }
+    const api = getOAuthProviderApi(ctx, provider.options);
+    const adapter = ctx.context.adapter;
+    const row: unknown = await adapter.findOne({
       model: "oauthRefreshToken",
       where: [
-        { field: "authorizationCodeId", value: row.authorizationCodeId },
+        { field: "token", value: await api.hashToken(body.token, "refresh_token") },
         { field: "revoked", operator: "ne", value: null },
+        { field: "rotatedAt", value: null },
       ],
     });
-  }
-});
+    if (Value.Check(Grant, row)) {
+      await adapter.deleteMany({
+        model: "oauthRefreshToken",
+        where: [
+          { field: "authorizationCodeId", value: row.authorizationCodeId },
+          { field: "revoked", operator: "ne", value: null },
+        ],
+      });
+      await audit.ended("connected_app.withdraw", async () => withdrawn(ctx.context, row));
+    }
+  });
 
 export interface AppAccount {
   readonly sub: string;
@@ -102,9 +132,29 @@ export interface AppAccount {
   readonly iat?: number | undefined;
 }
 
+const When = Type.Refine(Type.Unsafe<Date>({}), (value) => value instanceof Date);
 const Consent = Type.Object({
-  createdAt: Type.Refine(Type.Unsafe<Date>({}), (value) => value instanceof Date),
+  id: Type.String(),
+  createdAt: When,
+  updatedAt: When,
+  scopes: Type.Array(Type.String()),
 });
+
+/** The person's approval of the app, if they gave one. */
+export async function consentOf<Options extends BetterAuthOptions>(
+  context: AuthContext<Options>,
+  userId: string,
+  clientId: string,
+): Promise<Static<typeof Consent> | undefined> {
+  const consent: unknown = await context.adapter.findOne({
+    model: "oauthConsent",
+    where: [
+      { field: "userId", value: userId },
+      { field: "clientId", value: clientId },
+    ],
+  });
+  return Value.Check(Consent, consent) ? consent : undefined;
+}
 
 /**
  * Whether the person still allows the app, and did when the token was signed. Disconnecting an app
@@ -115,15 +165,9 @@ async function stillAllowed<Options extends BetterAuthOptions>(
   context: AuthContext<Options>,
   { sub, azp, iat }: AppAccount,
 ): Promise<boolean> {
-  const consent: unknown = await context.adapter.findOne({
-    model: "oauthConsent",
-    where: [
-      { field: "userId", value: sub },
-      { field: "clientId", value: azp },
-    ],
-  });
+  const consent = await consentOf(context, sub, azp);
   return (
-    Value.Check(Consent, consent) &&
+    consent !== undefined &&
     iat !== undefined &&
     iat >= Math.floor(consent.createdAt.getTime() / 1000)
   );

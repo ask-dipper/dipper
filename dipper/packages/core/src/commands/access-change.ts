@@ -11,6 +11,7 @@ import Type, {
 } from "typebox";
 import { Value } from "typebox/value";
 import { builtInKind, EVERYONE, parseAccess, type Access, type Person } from "../access/access.ts";
+import { narrows } from "../access/narrows.ts";
 import type { GroupMembers, PersonInfo, ScopeMembers } from "../access/result.ts";
 import type { Context } from "../command.ts";
 import type { GroupFile } from "../access/group-files.ts";
@@ -59,12 +60,11 @@ export async function changeAccess<T>(
     if (before === undefined) {
       throw new CommandError("invalid_file", "The client repo has no access.yaml.");
     }
-    const change = edit(before, parseAccess(before));
-    return {
-      text: change.text,
-      message: change.message,
-      result: change.result(parseAccess(change.text)),
-    };
+    const access = parseAccess(before);
+    const change = edit(before, access);
+    const after = parseAccess(change.text);
+    context.confirmRemoval?.(narrows(access, after));
+    return { text: change.text, message: change.message, result: change.result(after) };
   });
   return { result };
 }

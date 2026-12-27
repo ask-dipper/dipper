@@ -626,7 +626,13 @@ export async function runCommand(
     // The trusted operation key belongs to this call alone, never a nested command.
     const { operationId, ...child } = current;
     const guard = auditGuard(command, input, current);
-    const as = { ...child, beforeEffect: guard?.beforeEffect, auditOperation: guard?.operation };
+    const as = {
+      ...child,
+      beforeEffect: guard?.beforeEffect,
+      auditOperation: guard?.operation,
+      auditDetails: guard?.details,
+      confirmRemoval: guard?.confirmRemoval,
+    };
     return forPerson(await command.execute(input, as, guard?.execute), current);
   });
 }

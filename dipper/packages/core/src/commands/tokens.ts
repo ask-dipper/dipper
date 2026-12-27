@@ -6,7 +6,8 @@ import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { NewToken, RevokedToken, TokenDays, TokenInfo, type TokenStore } from "../access/tokens.ts";
-import { credentialStore, ownerOf, revocableBy } from "./sign-in-store.ts";
+import { knownScopes } from "../access/grants.ts";
+import { auditEnded, credentialStore, ownerOf, revocableBy } from "./sign-in-store.ts";
 
 const storeOf = (context: Context): TokenStore =>
   credentialStore(context, context.tokens, "tokens");
@@ -33,9 +34,12 @@ export const tokenCreate = defineCommand({
   mcp: false,
   agent: false,
   example: { name: "Nightly export", days: 30 },
-  run: async ({ name, days }, context) => ({
-    result: await storeOf(context).create(context.person.email, name.trim(), days),
-  }),
+  run: async ({ name, days }, context) => {
+    const made = await storeOf(context).create(context.person.email, name.trim(), days);
+    const { id, expiresAt: expires } = made;
+    context.auditDetails?.({ grant: "token", id, scopes: knownScopes(["read"]), expires });
+    return { result: made };
+  },
 });
 
 export const tokenList = defineCommand({
@@ -72,9 +76,12 @@ export const tokenRevoke = defineCommand({
   mcp: false,
   agent: false,
   run: async ({ id }, context) => {
-    if (!(await storeOf(context).revoke(id, revocableBy(context)))) {
-      throw new CommandError("not_found", `You have no token with the ID ${id}.`);
+    const ended = await storeOf(context).revoke(id, revocableBy(context));
+    if (ended === undefined) {
+      // Never repeat the ID: someone may have pasted the token itself.
+      throw new CommandError("not_found", "You have no token with that ID.");
     }
+    auditEnded(context, ended);
     return { result: { id } };
   },
 });

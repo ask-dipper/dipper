@@ -78,10 +78,10 @@ describe("personal API tokens", () => {
     const sams = await signIn.tokens.create("sam@acme.com", "Script", 7);
     const mayas = await signIn.tokens.create("maya@acme.com", "Maya's", 7);
 
-    expect(await signIn.tokens.revoke(mayas.id, "sam@acme.com")).toBe(false);
-    expect(await signIn.tokens.revoke(sams.id, "sam@acme.com")).toBe(true);
-    expect(await signIn.tokens.revoke(mayas.id)).toBe(true);
-    expect(await signIn.tokens.revoke(mayas.id)).toBe(false);
+    expect(await signIn.tokens.revoke(mayas.id, "sam@acme.com")).toBeUndefined();
+    expect(await signIn.tokens.revoke(sams.id, "sam@acme.com")).toBeDefined();
+    expect(await signIn.tokens.revoke(mayas.id)).toBeDefined();
+    expect(await signIn.tokens.revoke(mayas.id)).toBeUndefined();
     expect(await signIn.tokenEmailOf(`Bearer ${sams.token}`)).toBeUndefined();
     expect(await signIn.tokens.list()).toEqual([]);
   });

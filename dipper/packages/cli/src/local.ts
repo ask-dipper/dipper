@@ -97,7 +97,14 @@ function processCaller(config: Config, email: string, io: Output): OpenCaller {
       config,
       email,
       { name: "cli", via: "process", scope: "write" },
-      { report, stores, ...operationsOf(config, stores, report) },
+      {
+        report,
+        reportAuditLoss: ({ command: name }) => {
+          complain(io, `${name} went ahead, but the action audit couldn't record all of it.`);
+        },
+        stores,
+        ...operationsOf(config, stores, report),
+      },
     );
   };
   const context = async (command?: string): Promise<Context> => {

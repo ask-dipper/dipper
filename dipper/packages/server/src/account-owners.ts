@@ -4,6 +4,7 @@
 import type { AuthContext, BetterAuthOptions } from "better-auth";
 import Type from "typebox";
 import { Value } from "typebox/value";
+import { reportError } from "./telemetry/log.ts";
 
 const User = Type.Object({ id: Type.String(), email: Type.String() });
 
@@ -16,6 +17,20 @@ export async function accountId<Options extends BetterAuthOptions>(
   email: string,
 ): Promise<string | undefined> {
   return (await context.internalAdapter.findUserByEmail(email))?.user.id;
+}
+
+/** The email behind access that just ended, for its audit record. A failure undoes nothing. */
+export async function endedOwner<Options extends BetterAuthOptions>(
+  context: AuthContext<Options>,
+  id: string,
+): Promise<{ readonly person?: string }> {
+  try {
+    const user = await context.internalAdapter.findUserById(id);
+    return user === null ? {} : { person: user.email };
+  } catch (error) {
+    reportError("audit_person_unread", error);
+    return {};
+  }
 }
 
 /** The listed owners' emails by account id. */

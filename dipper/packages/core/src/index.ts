@@ -238,7 +238,16 @@ export type { LostEvents } from "./usage/store.ts";
 export type { UsageEvent, UsageLog } from "./usage/events.ts";
 export { Activity, type PendingOrigin, activityOrigin } from "./usage/activity.ts";
 export { workUuid, workKey } from "./tasks/activity.ts";
-export { memoryAudit } from "./usage/audit.ts";
+export {
+  authorize as authorizeAction,
+  authorizeRemoval,
+  memoryAudit,
+  type AuditLoss,
+  type Place as AuditPlace,
+  type AuditStore,
+  type FinishAudit,
+} from "./usage/audit.ts";
+export { accessOf, knownScopes, type GrantDetails } from "./access/grants.ts";
 export { readBrandContext, readBrandContextForModel } from "./brand-context.ts";
 // For other packages' tests: a copy of fixtures/client, a fake Cube and a start-only
 // Dagster on this machine, and a fake code run. These helpers import nothing from the test runner.

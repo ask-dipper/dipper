@@ -3,13 +3,14 @@
 import { join, relative, sep } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { preparePrivateSqlite } from "../private-files.ts";
-import type { AuditStore } from "./audit.ts";
+import type { AuditMetadata, AuditStore } from "./audit.ts";
 import {
   ACTION_COLUMNS,
   AUDIT_TABLES,
   INSERT_ACTION,
   FINISH_ACTION,
   PAGE,
+  parseText,
   readAction,
 } from "./audit-sql.ts";
 
@@ -37,6 +38,9 @@ async function connected<T>(path: string, work: (db: DatabaseSync) => T): Promis
   }
 }
 
+const asText = (metadata: AuditMetadata | undefined) =>
+  metadata === undefined ? null : JSON.stringify(metadata);
+
 // SQLite treats $1 as a named parameter, not a positional one.
 const positional = (sql: string) => sql.replaceAll(/\$\d+/gu, "?");
 
@@ -51,20 +55,19 @@ export function localAudit(dataDir: string): AuditStore {
   return {
     authorize: async ({ operation, command, person, surface, at, metadata }) =>
       connected(path, (db) => {
-        const details = metadata === undefined ? null : JSON.stringify(metadata);
         const insert = db.prepare(positional(INSERT_ACTION));
-        return insert.get(operation, command, person, surface, at, details) !== undefined;
+        return insert.get(operation, command, person, surface, at, asText(metadata)) !== undefined;
       }),
-    finish: async (operation, outcome, finished) =>
+    finish: async (operation, outcome, finished, metadata) =>
       connected(path, (db) => {
-        db.prepare(positional(FINISH_ACTION)).run(outcome, finished, operation);
+        db.prepare(positional(FINISH_ACTION)).run(outcome, finished, asText(metadata), operation);
       }),
     list: async ({ before }) =>
       connected(path, (db) =>
         db
           .prepare(`SELECT ${ACTION_COLUMNS} FROM audit_action ${positional(PAGE)}`)
           .all(before?.at ?? "9999-12-31T23:59:59.999Z", before?.operation ?? "~")
-          .map(readAction),
+          .map((row) => readAction(row, parseText)),
       ),
   };
 }

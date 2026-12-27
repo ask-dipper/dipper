@@ -3,6 +3,7 @@
 // web server hands commands this store beside the token store (tokens.ts). Nothing here ever holds
 // a session token, an access token, or a refresh token.
 import Type, { type Static } from "typebox";
+import type { GrantDetails } from "./grants.ts";
 import type { Invites } from "./invites.ts";
 import type { TokenStore } from "./tokens.ts";
 import { Role } from "./result.ts";
@@ -83,11 +84,11 @@ export interface AccountStore {
   /** Says whether the person has an account to rename, which they do once they have signed in. */
   readonly rename: (email: string, name: string) => Promise<boolean>;
   readonly connections: (owner?: string) => Promise<ConnectionInfo[]>;
-  /** Ends an app's access and every token it holds. Says whether there was one to end. */
-  readonly disconnect: (id: string, owner?: string) => Promise<boolean>;
+  /** Ends an app's access and every token it holds. Returns what ended, if there was one. */
+  readonly disconnect: (id: string, owner?: string) => Promise<GrantDetails | undefined>;
   readonly sessions: (owner?: string) => Promise<StoredSession[]>;
-  /** Signs a browser or a CLI out. Says whether there was one to sign out. */
-  readonly endSession: (id: string, owner?: string) => Promise<boolean>;
+  /** Signs a browser or a CLI out. Returns what ended, if there was one. */
+  readonly endSession: (id: string, owner?: string) => Promise<GrantDetails | undefined>;
 }
 
 /** What sign-in hands every surface's commands, where people sign in. */
