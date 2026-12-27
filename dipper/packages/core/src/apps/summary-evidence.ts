@@ -19,7 +19,7 @@ import { afterCoverage } from "../query/coverage.ts";
 import { within } from "../upstream.ts";
 import { appCaptureTarget } from "./capture-target.ts";
 import { capturePage, MAX_SCREENSHOT_BYTES } from "./render.ts";
-import { datasetRunner, runSparkline } from "./run.ts";
+import { componentReader } from "./run.ts";
 import type { SummaryView } from "./summary-view.ts";
 
 const MAX_DATA = 48_000;
@@ -45,8 +45,7 @@ function period(
 }
 
 interface Reads {
-  run: ReturnType<typeof datasetRunner>;
-  split: (dataset: string) => Promise<DatasetResult>;
+  run: ReturnType<typeof componentReader>;
   limit: number;
   overflow: Hash;
   signal: AbortSignal | undefined;
@@ -58,8 +57,7 @@ async function trend(card: DataComponent, reads: Reads) {
   if (!source || !kpi.is(card)) {
     return undefined;
   }
-  const load = source.split ? reads.split : reads.run;
-  const result = await load(source.dataset).catch((error: unknown) => {
+  const result = await reads.run(source).catch((error: unknown) => {
     if (
       error instanceof CommandError &&
       error.code === "upstream" &&
@@ -131,8 +129,7 @@ export async function summaryData(
   const { app, inputs, sources, draft } = view;
   const read = afterCoverage(ctx, asOf);
   const reads: Reads = {
-    run: datasetRunner(read.context, { app, inputs, draft }),
-    split: async (dataset) => runSparkline(read.context, { app, inputs, dataset }),
+    run: componentReader(read.context, { app, inputs, draft }),
     limit: Math.max(1, Math.floor(200 / sources.length)),
     overflow: createHash("sha256"),
     signal: ctx.signal,

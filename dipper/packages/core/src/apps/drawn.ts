@@ -50,7 +50,7 @@ import { ungovernedOf, extrasOf, problemOr, type DrawReads, type Loaded } from "
 import type { LoadedLayer } from "./charts/layers.ts";
 import { drawDriverTree } from "./drawn-tree.ts";
 import { cardReads } from "./filter-sources.ts";
-import { datasetRunner, runSparkline } from "./run.ts";
+import { componentReader } from "./run.ts";
 import { codeOf, customCards, type CodeFiles } from "./components/code.ts";
 import { compileProblem } from "./components/draw.ts";
 import { cardProblems, codeNotes, unusedOptions } from "./components/review.ts";
@@ -86,14 +86,8 @@ async function sparklineOf(component: Component, reads: DrawReads): Promise<stri
   if (!kpi.is(component) || source === undefined) {
     return undefined;
   }
-  const { load, context, app, inputs } = reads;
-  const { dataset } = source;
   const { field } = component;
-  const loaded = source.split
-    ? await problemOr(async () => ({
-        result: await runSparkline(context, { app, dataset, inputs }),
-      }))
-    : await load(dataset);
+  const loaded = await reads.load(source);
   if ("problem" in loaded) {
     return `Its sparkline can't be drawn: ${loaded.problem}`;
   }
@@ -505,9 +499,9 @@ export async function drawComponents(context: Context, request: DrawRequest): Pr
   const asked = chosen(app, request.components);
   checkSplits(asked, splits);
   const values = expected === undefined ? undefined : new Map<string, Actual[]>();
-  const run = datasetRunner(context, { app, inputs, draft: request.draft });
-  const load = async (dataset: string): Promise<Loaded> =>
-    problemOr(async () => ({ result: await run(dataset) }));
+  const run = componentReader(context, { app, inputs, draft: request.draft });
+  const load: DrawReads["load"] = async (read) =>
+    problemOr(async () => ({ result: await run(read) }));
   const reads: DrawReads = { load, context, app, inputs };
   const displays = new Map<string, { component: DataComponent; columns: readonly Column[] }>();
   const drawData = async (component: DataComponent): Promise<Drawn> => {
