@@ -3,6 +3,7 @@
 import { strict } from "../strict.ts";
 import Type, { type Static } from "typebox";
 import { Day } from "../dates/calendar.ts";
+import { SubjectId } from "../repo/subject.ts";
 
 export const EventType = Type.Enum(
   ["promotion", "launch", "price_change", "outage", "press", "other"],
@@ -54,6 +55,13 @@ export const EventDraft = Type.Object(
         { ...strict, description: "The groups that see the event. Leave out for everyone." },
       ),
     ),
+    revision: Type.Optional(
+      Type.String({
+        ...SubjectId,
+        description:
+          "Required when changing an event stored in the database: the revision returned by event.list.",
+      }),
+    ),
   },
   strict,
 );
@@ -61,10 +69,28 @@ export type EventDraft = Static<typeof EventDraft>;
 
 const EventAdded = Type.Object(
   { by: Type.String({ minLength: 1 }), at: Day },
-  { ...strict, description: "Who added the event and on which day. Dipper sets it." },
+  { ...strict, description: "Who reported the event and on which day. Dipper sets it." },
 );
 
-export const Event = Type.Object({ ...EventDraft.properties, added: EventAdded }, strict);
+const EventUpdated = Type.Object(
+  { by: Type.String({ minLength: 1 }), at: Type.String() },
+  { ...strict, description: "Who last changed the event in the database, and when." },
+);
+
+export const Event = Type.Object(
+  {
+    ...EventDraft.properties,
+    added: EventAdded,
+    subjectId: Type.Optional(
+      Type.String({
+        ...SubjectId,
+        description: "The event's permanent subject ID when stored in the database.",
+      }),
+    ),
+    updated: Type.Optional(EventUpdated),
+  },
+  strict,
+);
 export type Event = Static<typeof Event>;
 
 /** The last day of an event: its end, or its start for a single day. */

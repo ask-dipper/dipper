@@ -4,16 +4,19 @@
 import Type from "typebox";
 import { listGroups, policyNamesOf } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
+import { currentViewer } from "../access/subjects.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { modelGroups } from "../cube/request.ts";
 import { todayIn } from "../dates/calendar.ts";
-import { CommandError } from "../errors.ts";
+import { CommandError, required } from "../errors.ts";
 import { Event, EventDraft, EventType } from "../events/event.ts";
 import { itemsToChange } from "../repo/files.ts";
+import { SubjectId } from "../repo/subject.ts";
 import { dropEvent, putEvent } from "../events/edit.ts";
 import {
   canSeeEvent,
   checkEvents,
+  dbEventsFor,
   EVENTS_FILE,
   eventProblems,
   eventsBetween,
@@ -21,6 +24,7 @@ import {
   unknownGroups,
 } from "../events/file.ts";
 import { scopeProblems } from "../events/scope.ts";
+import { eventViewOf, type EventRecord } from "../events/store.ts";
 import { changeRepoFile, removeById, type Removal } from "../model/change-repo.ts";
 
 export const eventList = defineCommand({
@@ -72,14 +76,69 @@ export const eventPreview = defineCommand({
   mcp: "developer",
   run: async (draft, context) => {
     await checkDraft(context, draft);
-    return { result: place(context, draft, await readEvents(context.repoDir)) };
+    const db = await dbEventsFor(context);
+    const all = db ? db.records.map(eventViewOf) : await readEvents(context.repoDir);
+    return { result: place(context, draft, all) };
   },
 });
+
+const EVENT_CHANGED =
+  "The event changed. Read it again with event.list and pass its current revision.";
+
+function targetDbEvent(
+  person: Context["person"],
+  records: readonly EventRecord[],
+  slug: string,
+  revision: string | undefined,
+): EventRecord | undefined {
+  const current = records.find((record) => record.slug === slug);
+  if (current === undefined) {
+    return undefined;
+  }
+  if (current.body !== null && !canSeeEvent(person, current.body)) {
+    throw new CommandError("invalid_input", `The id ${slug} is taken. Choose another.`);
+  }
+  if (revision !== current.revision) {
+    throw new CommandError("conflict", EVENT_CHANGED);
+  }
+  return current;
+}
+
+async function publishDbEvent(
+  context: Context,
+  draft: EventDraft,
+  workspace: string,
+  records: readonly EventRecord[],
+): Promise<Event> {
+  const store = required(context.events, "Events store is not available.");
+  const { person, principalId } = await currentViewer(context);
+  const actor = {
+    person: required(principalId, "Run subject.initialize before editing database events."),
+    email: person.email.toLowerCase(),
+  };
+  const { id: slug, revision, ...body } = draft;
+  const current = targetDbEvent(person, records, slug, revision);
+  const reporter = current?.reporter ?? {
+    person: actor.person,
+    email: actor.email,
+    at: todayIn(context.timezone, context.now()),
+  };
+  const saved = await store.save(workspace, {
+    ...(current && { id: current.id, expectedRevision: current.revision }),
+    slug,
+    version: current?.version ?? 0,
+    body,
+    reporter,
+    actor,
+    operation: context.auditOperation?.() ?? null,
+  });
+  return eventViewOf(required(saved, EVENT_CHANGED, "conflict"));
+}
 
 export const eventPublish = defineCommand({
   name: "event.publish",
   description:
-    "Adds the event, or changes the one with its id, in events.yaml, and commits the change as the person. Check it with event.preview first.",
+    "Adds the event, or changes the one with its id, and saves it (in the database once imported, or in events.yaml). Check it with event.preview first.",
   input: EventDraft,
   output: Event,
   effects: "write",
@@ -88,9 +147,14 @@ export const eventPublish = defineCommand({
   run: async (draft, context) => {
     // Cube answers before the repo is locked, so a slow Cube holds up no one else's change.
     await checkDraft(context, draft);
+    const db = await dbEventsFor(context);
+    if (db !== undefined) {
+      return { result: await publishDbEvent(context, draft, db.workspace, db.records) };
+    }
+    const { revision: _ignored, ...fileDraft } = draft;
     return {
       result: await changeRepoFile(context, EVENTS_FILE, (before) => {
-        const { event, replaces } = place(context, draft, eventsIn(before));
+        const { event, replaces } = place(context, fileDraft, eventsIn(before));
         const verb = replaces === null ? "Add" : "Change";
         return {
           text: putEvent(before, event),
@@ -170,14 +234,72 @@ function viewerOf(context: Context) {
   };
 }
 
+async function removeDbEvent(
+  context: Context,
+  slug: string,
+  revision: string | undefined,
+  workspace: string,
+  records: readonly EventRecord[],
+): Promise<Event> {
+  const store = required(context.events, "Events store is not available.");
+  const { person, principalId } = await currentViewer(context);
+  const current = records.find((record) => record.slug === slug);
+  if (current === undefined || current.body === null || !canSeeEvent(person, current.body)) {
+    throw new CommandError("not_found", `There is no event named ${slug}.`);
+  }
+  if (revision !== current.revision) {
+    throw new CommandError(
+      "conflict",
+      "The event changed. Read it again with event.list and pass its current revision.",
+    );
+  }
+  const actor = {
+    person: required(principalId, "Run subject.initialize before editing database events."),
+    email: person.email.toLowerCase(),
+  };
+  const removed = await store.remove(workspace, {
+    id: current.id,
+    slug: current.slug,
+    version: current.version,
+    expectedRevision: current.revision,
+    reporter: current.reporter,
+    actor,
+    operation: context.auditOperation?.() ?? null,
+  });
+  if (removed === undefined) {
+    throw new CommandError(
+      "conflict",
+      "The event changed. Read it again with event.list and pass its current revision.",
+    );
+  }
+  return eventViewOf(current);
+}
+
 export const eventRemove = defineCommand({
   name: "event.remove",
-  description:
-    "Removes the event with this id from events.yaml, and commits the change as the person.",
-  input: Type.Object({ id: EventDraft.properties.id }, { additionalProperties: false }),
+  description: "Removes the event with this id (in the database once imported, or in events.yaml).",
+  input: Type.Object(
+    {
+      id: EventDraft.properties.id,
+      revision: Type.Optional(
+        Type.String({
+          ...SubjectId,
+          description:
+            "Required when removing an event stored in the database: the revision returned by event.list.",
+        }),
+      ),
+    },
+    { additionalProperties: false },
+  ),
   output: Event,
   effects: "write",
   mcp: "analyst",
   role: "editor",
-  run: async ({ id }, context) => ({ result: await removeById(context, id, EVENT_REMOVAL) }),
+  run: async ({ id, revision }, context) => {
+    const db = await dbEventsFor(context);
+    if (db !== undefined) {
+      return { result: await removeDbEvent(context, id, revision, db.workspace, db.records) };
+    }
+    return { result: await removeById(context, id, EVENT_REMOVAL) };
+  },
 });

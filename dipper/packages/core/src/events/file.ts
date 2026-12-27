@@ -1,9 +1,11 @@
 // Events from the client repo's events.yaml (concept/business-context.md#events): what happened,
 // or will happen, on which days. A person reads only the events their groups allow.
 import Type from "typebox";
-import { policyNamesOf, type Person } from "../access/access.ts";
+import { checkedAccess, policyNamesOf, type Person } from "../access/access.ts";
+import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
 import { Event, lastDay, type EventType } from "./event.ts";
+import { eventViewOf, type EventRecord } from "./store.ts";
 import { checkRepoFile, itemsOf } from "../repo/files.ts";
 import { checkYaml, withProblems, type Checked } from "../parse.ts";
 
@@ -89,16 +91,34 @@ function overlaps(event: Pick<Event, "dates">, range: DayRange): boolean {
   );
 }
 
+/** Returns the DB event store and workspace ID when events have moved to the database. */
+export async function dbEventsFor(
+  context: Pick<Context, "repoDir" | "events">,
+): Promise<{ readonly workspace: string; readonly records: readonly EventRecord[] } | undefined> {
+  if (context.events === undefined) {
+    return undefined;
+  }
+  const { workspaceId } = checkedAccess(await readAccessFile(context.repoDir)).file;
+  if (workspaceId === undefined) {
+    return undefined;
+  }
+  if ((await context.events.authority(workspaceId, "events")) === undefined) {
+    return undefined;
+  }
+  return { workspace: workspaceId, records: await context.events.list(workspaceId) };
+}
+
 /**
  * The events the caller's groups allow that have a day in the range, of the given types when
  * named, by start day then id. What event.list returns.
  */
 export async function eventsBetween(
-  context: Pick<Context, "person" | "repoDir">,
+  context: Pick<Context, "person" | "repoDir" | "events">,
   range: DayRange,
   types?: readonly EventType[],
 ): Promise<Event[]> {
-  const events = await readEvents(context.repoDir);
+  const db = await dbEventsFor(context);
+  const events = db ? db.records.map(eventViewOf) : await readEvents(context.repoDir);
   return events
     .filter(
       (event) =>

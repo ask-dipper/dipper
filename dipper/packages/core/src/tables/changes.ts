@@ -9,6 +9,7 @@ import { filterHomeDates, importHome, type HomeDefaults } from "./home-upgrade.t
 import type { SealedRow } from "../ai/saved-files.ts";
 import type { Queries } from "../db/sql.ts";
 import { ORIGIN_TABLES } from "../tasks/activity.ts";
+import { EVENT_TABLES } from "../events/sql.ts";
 import {
   NOTE_ERASURES,
   NOTE_OPERATIONS,
@@ -533,4 +534,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
   NOTE_WITHDRAWALS,
   // Admin erasure of note text across revisions, leaving a content-free record.
   NOTE_ERASURES,
+  // Structured business events and single-authority markers.
+  EVENT_TABLES,
 ];

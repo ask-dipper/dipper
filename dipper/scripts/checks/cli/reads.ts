@@ -6,6 +6,7 @@ const BY_OWNER: Readonly<Record<string, readonly string[]>> = {
   AccountStore: ["profile"],
   AlertStore: ["get", "list", "runs"],
   CustomAppStateStore: ["findRecords", "getPreference", "getRecord"],
+  EventStore: ["authority", "list"],
   FeedbackStore: ["rated", "review"],
   FluencyStore: ["get"],
   HomeMetricStore: ["all", "get", "getRange"],
