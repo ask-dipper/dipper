@@ -11,7 +11,10 @@ import { InboxItem } from "../inbox/schema.ts";
 import { clientRepoWith } from "../test/client-repo.ts";
 import { testContext } from "../test/context.ts";
 import { answer } from "../test/result.ts";
+import { startDueAlerts } from "../alerts/task.ts";
+import { drain } from "../kernel/steps.ts";
 import { alertDelivery } from "../alerts/deliver.ts";
+import type { Run } from "../kernel/schema.ts";
 import { newRun, over as ended } from "../kernel/moves.ts";
 import { addAlertRun } from "../alerts/scenario.ts";
 import type { Alert } from "../alerts/schema.ts";
@@ -23,6 +26,8 @@ import { commandStoresOf, type OpenStores } from "../store-types.ts";
 import { memoryStores } from "../stores.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import type { UsageEvent } from "../usage/events.ts";
+import { kernelOf } from "./kernel.ts";
+import { alertParts } from "./alerts.ts";
 import { openSchedule } from "./open.ts";
 import { PASS_ANSWERS, playPasses } from "../schedule/pass-scenario.ts";
 import { memoryPasses } from "../schedule/pass-store.ts";
@@ -270,6 +275,62 @@ describe("work that waits", () => {
 });
 
 describe("a timer's pass", () => {
+  it.each([LOW.schedule, "nonsense"])(
+    "records work before sending a scheduled alert or pause notice (%s)",
+    async (schedule) => {
+      await stores.alerts.create({ ...LOW, schedule });
+      if (schedule === LOW.schedule) {
+        ordersAre(3);
+      }
+      const atDelivery: (readonly Run[])[] = [];
+      const timer = open({
+        mail: async () => {
+          atDelivery.push(await stores.work.from("alert:low"));
+        },
+      });
+      await timer.onTimer("alerts", turn);
+      expect(atDelivery).toMatchObject([
+        [{ state: "running", began: true, person: LOW.owner, via: "clock" }],
+      ]);
+      const result = schedule === LOW.schedule ? { run: { sent: true } } : { stopped: opaque };
+      expect(await stores.work.from("alert:low")).toMatchObject([{ state: "done", result }]);
+    },
+  );
+
+  it("retries a failed pause without overlapping attempts or repeating the notice", async () => {
+    await stores.alerts.create({ ...LOW, schedule: "nonsense" });
+    const report = (): never => {
+      throw new Error("Unexpected pass failure");
+    };
+    const mail: SendMail = async (message) => {
+      mails.push(message);
+      return Promise.resolve();
+    };
+    const setting = { config, stores, services: { report, mail } };
+    const kernel = kernelOf(setting, turn.now);
+    const parts = alertParts(setting, report);
+    const pass = async (minute: number): Promise<void> => {
+      setSystemTime(new Date(NOW.getTime() + minute * 60_000));
+      await startDueAlerts({ kernel, parts });
+      await drain(kernel);
+    };
+    const write = spyOn(stores.alerts, "setState").mockRejectedValue(new Error("Unavailable"));
+    for (let minute = 0; minute < 5; minute += 1) {
+      await pass(minute);
+    }
+    write.mockRestore();
+    expect(await stores.work.from("alert:low")).toMatchObject([{ state: "failed" }]);
+    expect(mails).toHaveLength(0);
+    await pass(5);
+    await pass(6);
+    expect(await stores.work.from("alert:low")).toMatchObject([
+      { state: "failed" },
+      { state: "done" },
+    ]);
+    expect(await stores.alerts.get("low")).toMatchObject({ state: "paused" });
+    expect(mails).toHaveLength(1);
+  });
+
   it("runs a due alert as its owner, emails it, and is recorded as Dipper's own call", async () => {
     await stores.alerts.create(LOW);
     ordersAre(3);
