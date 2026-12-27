@@ -181,11 +181,9 @@ def _reads_flags(node: nodes.Node, name: str) -> bool:
     """
     if isinstance(node, nodes.Name):
         return node.name == name and node.ctx == "load"
-    if isinstance(node, nodes.Const):
-        # A lookup through context['invocation_args_dict'] can alias the
-        # entire object without a direct reference to that variable.
-        return constant(node) == name
-    if _unrelated(node, name):
+    # The whole dbt context can expose either object, even through a
+    # computed key or in a macro with its own argument called flags.
+    if name != "context" and _unrelated(node, name):
         return False
     if isinstance(node, nodes.Macro) and any(arg.name == name for arg in node.args):
         return any(_reads_flags(default, name) for default in node.defaults)
@@ -195,7 +193,8 @@ def _reads_flags(node: nodes.Node, name: str) -> bool:
 def _reads_refresh(source: str) -> bool:
     if "should_full_refresh" in source or "FULL_REFRESH" in source:
         return True
-    names = [key for key in ("flags", "invocation_args_dict") if key in source]
+    objects = ("flags", "invocation_args_dict", "context")
+    names = [key for key in objects if key in source]
     if not names:
         return False
     try:

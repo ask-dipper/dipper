@@ -102,6 +102,10 @@ def test_refresh_does_not_invalidate_the_next_build_unless_sql_reads_the_flag(
     [
         "invocation_args_dict.full_refresh",
         "context['invocation_args_dict'].full_refresh",
+        "context.invocation_args_dict.full_refresh",
+        "context.flags[name]",
+        "context['flags'][name]",
+        "context[key]",
         "invocation_args_dict['full_refresh']",
         "invocation_args_dict.get('full_refresh', false)",
         "invocation_args_dict[key]",
@@ -121,6 +125,16 @@ def test_refresh_also_compares_reads_of_dbt_arguments(
         "{% set args = " + expression + " %}{{ args }}{% endmacro %}",
     )
     assert settings(refresh, where) != settings(env, where)
+
+
+def test_macro_argument_does_not_hide_dbt_context(tmp_path: Path) -> None:
+    env, where = _project(tmp_path)
+    _write(
+        where.project / "macros/describe.sql",
+        "{% macro describe(invocation_args_dict) %}"
+        "{{ context['invocation_args_dict'].full_refresh }}{% endmacro %}",
+    )
+    assert settings({**env, "DBT_FULL_REFRESH": "true"}, where) != settings(env, where)
 
 
 def test_unrelated_dbt_arguments_do_not_invalidate_the_refresh(tmp_path: Path) -> None:
