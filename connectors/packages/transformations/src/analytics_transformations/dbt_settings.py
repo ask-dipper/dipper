@@ -192,41 +192,30 @@ def _reads_flags(node: nodes.Node, name: str) -> bool:
     return any(_reads_flags(child, name) for child in node.iter_child_nodes())
 
 
+_FLAG_OBJECT = re.compile(r"\b(?:flags|invocation_args_dict|context|builtins)\b")
+
+
 def _reads_refresh(source: str) -> bool:
     if "should_full_refresh" in source or "FULL_REFRESH" in source:
         return True
-    objects = ("flags", "invocation_args_dict", "context", "builtins")
-    names = [key for key in objects if key in source]
-    if not names:
+    if not _FLAG_OBJECT.search(source):
         return False
+    # Lex before parsing: dbt extracts blocks such as {% snapshot %} that
+    # the parser alone rejects. Ignore SQL prose, not a possible hook:
+    # dbt can render raw blocks and joined string fragments a second time.
+    names: set[str] = set()
     try:
+        for _, kind, token in Environment().lex(source):
+            if kind == "raw_begin" or (kind == "string" and _FLAG_OBJECT.search(token)):
+                return True
+            if kind == "name" and _FLAG_OBJECT.fullmatch(token):
+                names.add(token)
+        if not names:
+            return False
         tree = parse_jinja(source)
     except TemplateSyntaxError:
-        # dbt extracts blocks such as {% snapshot %} before parsing.
-        # Even there, distinguish SQL prose from possible Jinja reads.
-        return _mentions_in_jinja(source, names)
-    # A hook can hold Jinja as a string for a second rendering.
-    for literal in tree.find_all(nodes.Const):
-        value = constant(literal)
-        if (
-            isinstance(value, str)
-            and ("{{" in value or "{%" in value)
-            and any(key in value for key in names)
-        ):
-            return True
-    return any(_reads_flags(tree, key) for key in names)
-
-
-def _mentions_in_jinja(source: str, names: list[str]) -> bool:
-    try:
-        return any(
-            name in token
-            for _, kind, token in Environment().lex(source)
-            if kind not in ("data", "comment")
-            for name in names
-        )
-    except TemplateSyntaxError:
         return True
+    return any(_reads_flags(tree, name) for name in names)
 
 
 def _names(path: Path) -> set[str] | None:

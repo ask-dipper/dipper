@@ -151,9 +151,34 @@ def test_unrelated_dbt_arguments_do_not_invalidate_the_refresh(tmp_path: Path) -
         where.project / "models/command.sql",
         "select '{{ invocation_args_dict.which }}', "
         "'{{ invocation_args_dict[\"threads\"] }}' "
-        "from {{ builtins.ref('orders') }}",
+        "from {{ builtins.ref('order_context') }}",
     )
     assert settings({**env, "DBT_FULL_REFRESH": "true"}, where) == settings(env, where)
+
+
+@pytest.mark.parametrize(
+    "hook",
+    [
+        (
+            '{{ config(post_hook="{{ audit(" ~ name ~ '
+            '", invocation_args_dict.full_refresh) }}") }}'
+        ),
+        (
+            "{% set hook %}{% raw %}{{ audit(invocation_args_dict.full_refresh) }}"
+            "{% endraw %}{% endset %}{{ config(post_hook=hook) }}"
+        ),
+    ],
+)
+@pytest.mark.parametrize("snapshot", [False, True])
+def test_deferred_hook_can_read_refresh(
+    tmp_path: Path, hook: str, snapshot: bool
+) -> None:
+    env, where = _project(tmp_path)
+    sql = hook + "\nselect 1"
+    if snapshot:
+        sql = "{% snapshot log %}" + sql + "{% endsnapshot %}"
+    _write(where.project / "audit.sql", sql)
+    assert settings({**env, "DBT_FULL_REFRESH": "true"}, where) != settings(env, where)
 
 
 def test_snapshot_prose_does_not_count_as_access_to_context(tmp_path: Path) -> None:

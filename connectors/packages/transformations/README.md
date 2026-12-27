@@ -659,6 +659,9 @@ under the usual rules, unless the project reads the refresh flag itself.
 The Jinja `context` and dbt's `builtins` expose both `flags` and
 `invocation_args_dict`. Reading either object counts as a possible flag
 read, except for direct uses of `builtins.ref`, `source` or `config`.
+Strings and raw blocks can become hooks, so even a mention of a flag
+object there can rule out reuse. Don't construct flag names from fragments
+or external values: the comparison can only see names in project files.
 
 If a refresh is canceled or incomplete, the next build of the default project
 refreshes history again. Check that every selected incremental model subject
