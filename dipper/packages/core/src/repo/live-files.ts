@@ -5,7 +5,7 @@
 // What is kept describes whole files and is the same for everyone. Never keep anything already
 // cut down to what one person or group may see.
 import { readdir, readFile, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { deepFreeze } from "../deep-freeze.ts";
 import { ifMissing } from "../errors.ts";
 
@@ -89,13 +89,14 @@ export async function liveFiles(repoDir: string, files: readonly string[]): Prom
 }
 
 /**
- * Every path under a folder of the client repo, relative to that folder. None when there is no such
- * folder. Forgets the files that are gone from it.
+ * Every path under a folder, relative to it. Repo paths use / for both cache keys and draft
+ * overlays, even when the file system doesn't. Forget the files that are gone from the folder.
  */
 export async function namesUnder(repoDir: string, folder: string): Promise<string[]> {
-  const names = await readdir(join(repoDir, folder), { recursive: true }).catch(
+  const entries = await readdir(join(repoDir, folder), { recursive: true }).catch(
     ifMissing<string[]>([]),
   );
+  const names = sep === "/" ? entries : entries.map((name) => name.replaceAll(sep, "/"));
   const there = new Set(names.map((name) => `${folder}/${name}`));
   const kept = repos.get(repoDir);
   for (const file of kept?.keys() ?? []) {
