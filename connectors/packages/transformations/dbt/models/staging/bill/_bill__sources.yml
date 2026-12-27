@@ -1,0 +1,14 @@
+sources:
+- name: bill
+  description: 'Last observed BILL accounts payable records in the selected scope.'
+  database: '{{ ''raw_bill'' if target.name == ''local'' and env_var(''DBT_RAW_ROOT'', '''') else target.database }}'
+  schema: raw_bill
+  tables:
+  - name: vendors
+    description: 'One row per vendor, as last observed.'
+  - name: bills
+    description: 'One row per accounts payable bill, as last observed.'
+  - name: attachments
+    description: 'One row per final bill document, as last observed.'
+  - name: worksheet_rows
+    description: 'One row per nonempty row of the selected worksheet per document, as last observed.'

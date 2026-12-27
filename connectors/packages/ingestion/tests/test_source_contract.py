@@ -203,13 +203,17 @@ def test_every_source_has_a_lane_and_registers_a_schedule(
 def test_a_source_not_listed_registers_nothing(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, source: str
 ) -> None:
-    # shopify_inventory_history's names contain shopify_inventory's.
-    longer = [other for other in SOURCES if other != source and source in other]
+    # A job for shopify_inventory_history isn't a job for shopify_inventory.
+    prefix = f"{source}_"
+    longer = tuple(f"{other}_" for other in SOURCES if other.startswith(prefix))
 
     def own(name: str) -> bool:
         if name in ALWAYS:
             return False
-        return source in name and not any(other in name for other in longer)
+        if name.startswith("raw/"):
+            # A table name like Extensiv's order_billing doesn't identify its source.
+            return name.startswith(f"raw/{source}/")
+        return name.startswith(prefix) and not name.startswith(longer)
 
     listed = names(load(monkeypatch, tmp_path))
     unlisted = names(load(monkeypatch, tmp_path, (source,)))
