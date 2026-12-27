@@ -1,0 +1,1 @@
+- When Dipper builds a connector, it can look at how Airbyte and dlt read the same tool, for details the tool's own documentation leaves out. Upgrade step: none.
