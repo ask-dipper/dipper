@@ -264,7 +264,7 @@ TABLE_SCHEMA: Schema = {
                 "properties": {"keep_history": {"const": True}},
                 "anyOf": [{"required": ["columns"]}, {"required": ["row_filter"]}],
             },
-        ]
+        ],
     },
 }
 
