@@ -35,6 +35,7 @@ beforeEach(() => {
   fake.replies.length = 0;
   fake.queries.length = 0;
   fake.cubeMeta.clear();
+  fake.cubeDetails.clear();
   fake.members.set("dipper", coverageCubes);
   fake.members.set("everyone", [
     { name: "orders.count", kind: "measure" },
@@ -505,7 +506,7 @@ describe("a native Cube view's freshness", () => {
     },
     data: [{ "order_analysis.order_count": "12", "order_analysis.region": "North" }],
   };
-  const loadMeta = client.loadMeta;
+
   let repoDir: string;
 
   beforeEach(async () => {
@@ -523,16 +524,7 @@ describe("a native Cube view's freshness", () => {
       { name: "order_analysis.region", kind: "dimension" },
     ]);
     fake.cubeMeta.set("order_analysis", { made_in_dipper: true });
-    // Cube's native /meta includes this discriminator, which the shared fake omits.
-    vi.spyOn(client, "loadMeta").mockImplementation(async (...args) => {
-      const { cubes } = await loadMeta(...args);
-      return {
-        cubes: cubes.map((cube) => ({
-          ...cube,
-          type: cube.name === "order_analysis" ? "view" : "cube",
-        })),
-      };
-    });
+    fake.cubeDetails.set("order_analysis", { type: "view" });
   });
 
   afterEach(async () => {

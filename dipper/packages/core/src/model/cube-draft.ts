@@ -46,7 +46,8 @@ export async function withCubeDraft<T>(
   file: DraftFile,
   run: (cube: CubeConnection) => Promise<T>,
 ): Promise<T> {
-  return withBriefDraft(context, randomUUID(), textsOf(context, [file]), run);
+  const texts = new Map([...(context.modelEdits ?? []), ...draftEntries([file])]);
+  return withBriefDraft(context, randomUUID(), texts, run);
 }
 
 /** Starts the id of a draft that Cube compiles without the model (stack/cube/dipper.js). */
@@ -92,15 +93,24 @@ export async function withSavedDraft<T>(
   files: readonly DraftFile[],
   run: (cube: CubeConnection) => Promise<T>,
 ): Promise<T> {
+  const { cube } = await overlaidModel(context, draftEntries(files));
+  return run(cube);
+}
+
+/** Pair the files Cube will read with the same files for local checks, including any open drafts. */
+export async function overlaidModel(
+  context: Context,
+  edits: Iterable<readonly [string, string]>,
+): Promise<Context> {
   const drafts = await draftsFolder(context);
-  const texts = textsOf(context, files);
+  const texts = new Map([...(context.modelEdits ?? []), ...edits]);
   const inOrder = [...texts].toSorted(([a], [b]) => (a < b ? -1 : 1));
   const draft = createHash("sha256").update(JSON.stringify(inOrder)).digest("hex");
   const folder = join(drafts, draft);
   if (!(await usedNow(folder, context.now()))) {
     await placeDraft(folder, texts);
   }
-  return run({ ...context.cube, draft });
+  return { ...context, cube: { ...context.cube, draft }, modelEdits: texts };
 }
 
 /**
@@ -125,14 +135,11 @@ async function draftsFolder(context: Context): Promise<string> {
   return drafts;
 }
 
-/** Each file the draft holds, with its text. */
-function textsOf(context: Context, files: readonly DraftFile[]): ReadonlyMap<string, string> {
-  return new Map([
-    ...(context.modelEdits ?? []),
-    ...files
-      .flatMap((file) => [file, ...(file.beside ?? [])])
-      .map(({ file, text }) => [file, text] as const),
-  ]);
+/** The entries for this change, including any accompanying files. */
+function draftEntries(files: readonly DraftFile[]) {
+  return files
+    .flatMap((file) => [file, ...(file.beside ?? [])])
+    .map(({ file, text }) => [file, text] as const);
 }
 
 async function writeDraft(folder: string, texts: ReadonlyMap<string, string>): Promise<void> {

@@ -47,7 +47,7 @@ beforeEach(async () => {
   fake.members.delete("finance");
   fake.members.delete("marketing");
   fake.cubeMeta.clear();
-  fake.cubeWording.clear();
+  fake.cubeDetails.clear();
 });
 
 afterEach(() => {
@@ -96,9 +96,9 @@ describe("buildLineage", () => {
     fake.cubeMeta.set("orders", { sources: ["shopify_orders"] });
     fake.cubeMeta.set("sales", { sources: ["shopify_orders"] });
     fake.cubeMeta.set("margins", { sources: ["shopify_orders", "sheets_cogs"] });
-    fake.cubeWording.set("orders", { title: "Orders", description: "One row per order." });
-    fake.cubeWording.set("sales", { title: "Sales" });
-    fake.cubeWording.set("margins", { title: "Margins" });
+    fake.cubeDetails.set("orders", { title: "Orders", description: "One row per order." });
+    fake.cubeDetails.set("sales", { title: "Sales" });
+    fake.cubeDetails.set("margins", { title: "Margins" });
     fake.replies.push(
       coverageReply({
         shopify_orders: "2026-11-18T13:00:00.000Z",
@@ -318,9 +318,9 @@ groups: { finance: Finance, marketing: Marketing }
       { name: "overview.count", kind: "measure" },
     ]);
     fake.members.set("finance", [{ name: "secret_fin.margin", kind: "measure" }]);
-    fake.cubeWording.set("orders", { title: "Orders" });
-    fake.cubeWording.set("overview", { title: "Overview" });
-    fake.cubeWording.set("secret_fin", { title: "Secret Finance" });
+    fake.cubeDetails.set("orders", { title: "Orders" });
+    fake.cubeDetails.set("overview", { title: "Overview" });
+    fake.cubeDetails.set("secret_fin", { title: "Secret Finance" });
 
     dagster.replies.push({
       body: {

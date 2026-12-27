@@ -13,7 +13,6 @@ import { memberOf } from "../cube/personal.ts";
 import { visibleMeta } from "../cube/request.ts";
 import { Filter, type QueryInput } from "../cube/schema.ts";
 import { readModelReach } from "../model/view-reach.ts";
-import type { ModelEdits } from "../model/model.ts";
 import type { JoinReach } from "../cube/view-reach.ts";
 import { Value } from "typebox/value";
 
@@ -173,17 +172,13 @@ function shouldSkipSwitch(input: QueryInput, fields: readonly string[]): boolean
  * queried measure cannot join, switches that date to `calendar.day` if every fact joins
  * `calendar`, `calendar.day` is visible, and only day-or-coarser granularities are requested.
  */
-export async function withCalendarSwitch(
-  input: QueryInput,
-  context: Context,
-  edits: ModelEdits | undefined = context.modelEdits,
-): Promise<QueryInput> {
+export async function withCalendarSwitch(input: QueryInput, context: Context): Promise<QueryInput> {
   const fields = candidateFields(input);
   if (shouldSkipSwitch(input, fields)) {
     return input;
   }
   const measures = input.measures ?? [];
-  const reach = await readModelReach(context.repoDir, edits);
+  const reach = await readModelReach(context.repoDir, context.modelEdits);
   const unreachable = fields.filter((field) => !canSplitAll(field, measures, reach));
   if (unreachable.length === 0) {
     return input;
