@@ -16,6 +16,9 @@ from collections.abc import Iterable, Mapping
 from importlib.metadata import version
 from pathlib import Path
 
+from jinja2 import Environment, nodes
+from jinja2.exceptions import TemplateSyntaxError
+
 from analytics_transformations.client_dbt import (
     ENABLED_SOURCES,
     REPORTING_TIME_ZONE,
@@ -23,6 +26,7 @@ from analytics_transformations.client_dbt import (
     dbt_env,
 )
 from analytics_transformations.dbt_runs import Where
+from analytics_transformations.jinja_macros import constant, parse_jinja
 
 # The files that hold a project's vars, which dbt does not compare.
 PROJECT_FILES = ("dbt_project.yml", "vars.yml")
@@ -34,10 +38,13 @@ RENDERED_FILES = (".sql", ".yml", ".yaml", ".py", ".jinja", ".jinja2", ".j2")
 # dbt keeps variables with this prefix out of everything but the profile.
 SECRET_PREFIX = "DBT_ENV_SECRET_"
 NAMESPACE = "DBT_NAMESPACE"
-# Where a run's files are: the profile is compared by its contents.
+# The profile is compared by its contents. A history refresh changes how
+# dbt writes incremental tables, not the state a later build reads. Compare
+# its flag separately if the project's SQL branches on it (see _names).
 PER_RUN = frozenset(
     {
         NAMESPACE,
+        "DBT_FULL_REFRESH",
         "DBT_PROJECT_DIR",
         "DBT_PROFILES_DIR",
         "DBT_TARGET_PATH",
@@ -180,11 +187,77 @@ def _secret(name: str) -> bool:
     return name.startswith(SECRET_PREFIX)
 
 
-def _names(path: Path) -> set[str] | None:
-    """The variables ``path`` reads with ``env_var``; None when a call names
-    one other than literally."""
+def _unrelated(node: nodes.Node, name: str) -> bool:
+    """A literal lookup of another argument, not a method or dynamic key."""
+    if not isinstance(node, (nodes.Getattr, nodes.Getitem)):
+        return False
+    if not isinstance(node.node, nodes.Name) or node.node.name != name:
+        return False
+    if isinstance(node, nodes.Getattr):
+        key = node.attr
+    elif isinstance(node.arg, nodes.Const):
+        key = constant(node.arg)
+    else:
+        return False
+    if name == "flags":
+        return key in ("WHICH", "EMPTY")
+    if name == "builtins":
+        return key in ("ref", "source", "config")
+    return isinstance(key, str) and key != "full_refresh" and not hasattr(dict, key)
+
+
+def _reads_flags(node: nodes.Node, name: str) -> bool:
+    """A reference to dbt's flags, including aliasing or dynamic indexing.
+    A macro argument shadows only its own name inside the macro body.
+    """
+    if isinstance(node, nodes.Name):
+        return node.name == name and node.ctx == "load"
+    # The whole dbt context can expose either object, even through a
+    # computed key or in a macro with its own argument called flags.
+    if name != "context" and _unrelated(node, name):
+        return False
+    if isinstance(node, nodes.Macro) and any(arg.name == name for arg in node.args):
+        return any(_reads_flags(default, name) for default in node.defaults)
+    return any(_reads_flags(child, name) for child in node.iter_child_nodes())
+
+
+# A hook may put the name right after escaped whitespace (\n, \x20,
+# \u0020, ...). Both the file and the lexer still contain the escape.
+_FLAG_OBJECT = re.compile(
+    r"(?:\b|\\\w+)(?:flags|invocation_args_dict|context|builtins)\b"
+)
+
+
+def _reads_refresh(source: str) -> bool:
+    if "should_full_refresh" in source or "FULL_REFRESH" in source:
+        return True
+    if not _FLAG_OBJECT.search(source):
+        return False
+    # Lex before parsing: dbt extracts blocks such as {% snapshot %} that
+    # the parser alone rejects. Ignore SQL prose, not a possible hook:
+    # dbt can render raw blocks and joined string fragments a second time.
     names: set[str] = set()
-    for match in ENV_VAR.finditer(path.read_text(errors="replace")):
+    try:
+        for _, kind, token in Environment().lex(source):
+            if kind == "raw_begin" or (kind == "string" and _FLAG_OBJECT.search(token)):
+                return True
+            if kind == "name" and _FLAG_OBJECT.fullmatch(token):
+                names.add(token)
+        if not names:
+            return False
+        tree = parse_jinja(source)
+    except TemplateSyntaxError:
+        return True
+    return any(_reads_flags(tree, name) for name in names)
+
+
+def _names(path: Path) -> set[str] | None:
+    """The settings ``path`` reads, or None for a dynamic env_var name."""
+    names: set[str] = set()
+    source = path.read_text(errors="replace")
+    if _reads_refresh(source):
+        names.add("DBT_FULL_REFRESH")
+    for match in ENV_VAR.finditer(source):
         if match.group(2) is None:
             return None
         names.add(match.group(2))
@@ -194,7 +267,7 @@ def _names(path: Path) -> set[str] | None:
 def _dbt_variables(env: Mapping[str, str]) -> str:
     """A digest of the run's ``DBT_`` variables, which can set any dbt flag,
     such as one that builds every model empty; secrets and the ones that name
-    where a run's files are, or its namespace, aside."""
+    where a run's files are, its namespace and a history refresh aside."""
     found = sorted(
         (name, value)
         for name, value in env.items()

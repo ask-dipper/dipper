@@ -33,16 +33,22 @@ MAX_WAIT_SECONDS = 5 * 60
 
 @dataclass(frozen=True)
 class Run:
-    """A run as Dagster saw it, including its actual start and end in seconds."""
+    """A run as Dagster saw it, including its actual start and end in seconds.
+
+    ``at`` is when a successful run succeeded. Dagster's last update also moves
+    when anyone edits a run's tags, long after a build consumed the run. It
+    stands in only where no end or success event was recorded; ``timed`` is
+    then False."""
 
     run_id: str
     job: str
     location: str | None
-    updated: datetime
+    at: datetime
     tags: Mapping[str, str]
     backfill: str | None = None
     start_time: float | None = None
     end_time: float | None = None
+    timed: bool = True
 
 
 @dataclass(frozen=True)
@@ -62,6 +68,19 @@ class Activity:
     ended_history: tuple[EndedBackfill, ...]
     read: datetime
     active: tuple[Run, ...] = ()
+    completed_history: frozenset[str] = frozenset()
+
+    def at_read(self) -> "Activity":
+        """Defer an end observed after the read, including its runs."""
+        later = {b.backfill_id for b in self.ended_history if b.ended > self.read}
+        ends = tuple(b for b in self.ended_history if b.ended <= self.read)
+        return Activity(
+            self.running_history.union(later),
+            ends,
+            self.read,
+            self.active,
+            self.completed_history.difference(later),
+        )
 
 
 @dataclass(frozen=True)
@@ -81,7 +100,7 @@ def is_load(run: Run) -> bool:
 
 
 def _latest(cursor: str, times: Sequence[datetime], read: datetime) -> str:
-    """The cursor after this tick: the latest update or end it saw, but no
+    """The cursor after this tick: the latest success or end it saw, but no
     later than when it read the history loads. A history load can end after
     that read and before a later run is read; the next tick sees it end."""
     after = datetime.fromisoformat(cursor)
@@ -91,9 +110,12 @@ def _latest(cursor: str, times: Sequence[datetime], read: datetime) -> str:
 
 def _run_key(loads: Sequence[Run], ended: Sequence[EndedBackfill]) -> str:
     """Keyed by the last load, or else by the last history load to end and when,
-    so a history load resumed and ended again builds again."""
-    if loads:
-        return f"{JOB_NAME}:{loads[-1].run_id}"
+    so a history load resumed and ended again builds again. A load whose
+    success has no time can come back after a tag edit, with its key already
+    used, so it names the build only when nothing else can."""
+    timed = [run for run in loads if run.timed]
+    if timed or not ended:
+        return f"{JOB_NAME}:{(timed or loads)[-1].run_id}"
     last = max(ended, key=lambda backfill: backfill.ended)
     return f"{JOB_NAME}:backfill:{last.backfill_id}:{int(last.ended.timestamp())}"
 
@@ -146,19 +168,20 @@ def decide(
     """Ask for a build when loads succeeded, or a history load ended, after
     ``cursor``.
 
-    ``runs`` are the successful runs Dagster updated after ``cursor``, in any
-    code location, read after ``activity``. A load of a history load still
+    ``runs`` are runs that succeeded, in any code location, read after
+    ``activity``. One that succeeded by ``cursor`` was already counted, so
+    editing its tags asks for nothing. A load of a history load still
     running asks for no build: the history load asks for one when it ends.
     While waiting for overlapping schedules, keep the cursor. Otherwise
-    move to the latest update or end seen, up to when the history loads
+    move to the latest success or end seen, up to when the history loads
     were read. A run seen again asks again under the same run key, and
     Dagster starts a run key once. When the first tick skipped it for a
     waiting build that has since started, that key was never used, so the
     second tick asks for one more build: redundant, never a lost one."""
-    seen = sorted(runs, key=lambda run: run.updated)
     after = datetime.fromisoformat(cursor)
+    seen = sorted((run for run in runs if run.at > after), key=lambda run: run.at)
     ended = [backfill for backfill in activity.ended_history if backfill.ended > after]
-    times = [run.updated for run in seen] + [backfill.ended for backfill in ended]
+    times = [run.at for run in seen] + [backfill.ended for backfill in ended]
     latest = _latest(cursor, times, activity.read)
     loads = [
         run

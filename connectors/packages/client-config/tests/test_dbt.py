@@ -8,6 +8,14 @@ def test_builds_wait_for_a_person_by_default() -> None:
     assert parse(MINIMAL).dbt == Dbt(build_after_loads=False)
 
 
+def test_full_refresh_is_opt_in_and_does_not_start_the_sensor() -> None:
+    assert not parse(MINIMAL).dbt.full_refresh_after_history
+    config = parse(MINIMAL + "dbt: {full_refresh_after_history: true}\n")
+    assert config.dbt == Dbt(build_after_loads=False, full_refresh_after_history=True)
+    with pytest.raises(ConfigError, match="full_refresh_after_history must be true"):
+        _ = parse(MINIMAL + "dbt: {full_refresh_after_history: 1}\n")
+
+
 def test_build_after_loads_turns_on_automatic_builds() -> None:
     config = parse(MINIMAL + "dbt:\n  build_after_loads: true\n")
 

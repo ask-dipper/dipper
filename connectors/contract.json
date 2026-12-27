@@ -4411,7 +4411,8 @@
         "dagster_url"
       ],
       "dbt": [
-        "build_after_loads"
+        "build_after_loads",
+        "full_refresh_after_history"
       ],
       "ducklake": [
         "time_travel_days"

@@ -11,10 +11,12 @@ something no load mark shows can change them; such a table is built.
 
 import hashlib
 import re
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from pathlib import Path
 
-from analytics_transformations.dbt_runs import EVERYTHING, Narrowing, Unloaded
+from analytics_transformations import dbt_runs, dbt_state
+from analytics_transformations.dbt_runs import EVERYTHING, Narrowing, Unloaded, Where
 from analytics_transformations.dbt_state import (
     CHANGED,
     NODE_TYPES,
@@ -34,7 +36,7 @@ from analytics_transformations.dbt_state import (
     tested,
     toolkit_hooks,
 )
-from analytics_transformations.manifest_values import mapping, text
+from analytics_transformations.manifest_values import mapping, read_json, text
 
 # dbt's macros that query the warehouse while a model's SQL renders.
 QUERIES = ("macro.dbt.run_query", "macro.dbt.statement")
@@ -60,6 +62,26 @@ class AfterLoads:
     views: tuple[str, ...] = ()
     tables: tuple[str, ...] = ()
     other: tuple[str, ...] = ()
+
+
+def read_inputs(
+    env: Mapping[str, str], where: Where, *, views: bool, files: str
+) -> tuple[Unloaded, object]:
+    """Read a fresh graph and the marks before dbt starts writing."""
+    json_graph = dbt_runs.parse_build(env, where, verify=bool(files))
+    day = dbt_state.today(env)
+    skipped = replace(dbt_runs.unloaded(env, where, views=views), day=day)
+    manifest = read_json(where.target / "manifest.json")
+    dbt_runs.reject_skipped_dependents(manifest, skipped)
+    if skipped.tracked:
+        marks = seed_marks(manifest, where.project)
+        skipped = replace(
+            skipped,
+            loads={**skipped.loads, **marks},
+            files=files,
+            json_graph=json_graph,
+        )
+    return skipped, manifest
 
 
 def after_loads(

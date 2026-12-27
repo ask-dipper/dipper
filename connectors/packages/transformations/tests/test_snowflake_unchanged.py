@@ -275,6 +275,7 @@ def _fresh_build(
 
     monkeypatch.setattr(quick, "PACKAGE", project)
     monkeypatch.setattr(dbt_build, "today", day)
+    monkeypatch.setattr(dbt_state, "today", day)
     other = "model.p.other"
     manifest = _manifest(
         **{other: {"resource_type": "model", "config": {"materialized": "table"}}}
@@ -303,8 +304,8 @@ def _fresh_build(
         )
 
     monkeypatch.setattr(quick, "PRIVATE_STATE", tmp_path / "state")
-    monkeypatch.setattr(dbt_build, "parse_build", parse)
-    monkeypatch.setattr(dbt_build, "unloaded", inventory)
+    monkeypatch.setattr(dbt_runs, "parse_build", parse)
+    monkeypatch.setattr(dbt_runs, "unloaded", inventory)
     monkeypatch.setattr(dbt_build, "dbt_build", baseline)
     _ = dbt_build.build(env, by_sensor=True)
     first = dbt_state.last_build(env, where, "local")
@@ -345,8 +346,8 @@ def test_changed_inputs_need_one_build_then_an_identical_run_needs_none(
         )
 
     monkeypatch.setattr(quick, "live_inventory", live)
-    monkeypatch.setattr(dbt_build, "parse_build", unexpected)
-    monkeypatch.setattr(dbt_build, "unloaded", unexpected)
+    monkeypatch.setattr(dbt_runs, "parse_build", unexpected)
+    monkeypatch.setattr(dbt_runs, "unloaded", unexpected)
     monkeypatch.setattr(dbt_build, "dbt_build", build)
     built = dbt_build.build(env, by_sensor=True)
     assert built.kept_tables == 1
@@ -370,6 +371,41 @@ def test_changed_inputs_need_one_build_then_an_identical_run_needs_none(
     assert repeated.kept_views == 1
     assert len(commands) == 1
     assert dbt_state.still_kept(env, "local", second)
+
+
+def test_history_refresh_replaces_even_a_quiet_build_and_keeps_new_marks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env, where, now, _ = _fresh_build(tmp_path, monkeypatch, True)
+    new = replace(now, loads={SOURCE: "DB.RAW.ORDERS=1:2:4"})
+    reads: list[bool] = []
+
+    def inventory(_env: object, _target: Where, *, views: bool) -> Unloaded:
+        reads.append(views)
+        return new
+
+    def live(_env: object, _manifest: object) -> Unloaded:
+        return new
+
+    def unexpected(*_args: object, **_kwargs: object) -> None:
+        pytest.fail("unexpected dbt command or reuse during history refresh")
+
+    # A prior build that would allow an immediate return must not count.
+    monkeypatch.setattr(dbt_runs, "unloaded", inventory)
+    with monkeypatch.context() as guard:
+        guard.setattr(quick, "live_inventory", unexpected)
+        _ = dbt_build.build({**env, "DBT_FULL_REFRESH": "true"}, by_sensor=True)
+    assert reads == [True]
+    refreshed = dbt_state.last_build(env, where, "local")
+    assert refreshed is not None and refreshed.loads == new.loads
+    assert refreshed.files == project_files(env, where) and refreshed.json_graph
+
+    monkeypatch.setattr(quick, "live_inventory", live)
+    monkeypatch.setattr(dbt_runs, "parse_build", unexpected)
+    monkeypatch.setattr(dbt_build, "dbt_build", unexpected)
+    repeated = dbt_build.build(env, by_sensor=True)
+    assert (repeated.kept_views, repeated.kept_tables) == (1, 2)
+    assert reads == [True]
 
 
 def test_narrowing_limits_catalog_reads_only_on_tracked_builds(

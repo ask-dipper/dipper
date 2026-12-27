@@ -1,13 +1,15 @@
 """Several schedules change the same project. Do not build between them."""
 
+import time
 from datetime import UTC, datetime, timedelta
 
 import dagster as dg
 import pytest
-from analytics_client_config.run_tags import AFTER_LOADS, LOADS_RAW
+from analytics_client_config.run_tags import AFTER_LOADS, HISTORY_REFRESH, LOADS_RAW
 
 # An actual run gets its origin, schedule tags and timestamps from Dagster.
 from dagster._core.events import DagsterEvent, DagsterEventType
+from dagster._core.execution.backfill import BulkActionStatus, PartitionBackfill
 from dagster._core.remote_origin import (
     GrpcServerCodeLocationOrigin,
     RemoteJobOrigin,
@@ -51,9 +53,11 @@ def _end(instance: dg.DagsterInstance, job: str, status: DagsterEventType) -> No
     instance.report_dagster_event(DagsterEvent(status.value, job), job)
 
 
-def _tick(instance: dg.DagsterInstance, cursor: str) -> tuple[list[dg.RunRequest], str]:
+def _tick(
+    instance: dg.DagsterInstance, cursor: str, *, refresh: bool = False
+) -> tuple[list[dg.RunRequest], str]:
     context = dg.build_sensor_context(instance=instance, cursor=cursor)
-    definitions = dbt_build.build_definitions(True)
+    definitions = dbt_build.build_definitions(True, full_refresh_after_history=refresh)
     sensor = definitions.resolve_sensor_def(dbt_build.SENSOR_NAME)
     result = sensor.evaluate_tick(context)
     assert result.cursor is not None
@@ -64,31 +68,66 @@ def _cursor() -> str:
     return (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
 
 
+@pytest.mark.parametrize("refresh", [True, False])
 @pytest.mark.parametrize("success", [True, False])
 def test_the_next_tick_builds_once_even_if_the_other_schedule_fails(
     success: bool,
+    refresh: bool,
 ) -> None:
     with dg.instance_for_test() as instance:
         cursor = _cursor()
         _start(instance, "orders", SCHEDULED)
         _start(instance, "refunds", {**SCHEDULED, SCHEDULE_NAME_TAG: "other"})
         _end(instance, "orders", DagsterEventType.RUN_SUCCESS)
-        assert _tick(instance, cursor) == ([], cursor)
+        assert _tick(instance, cursor, refresh=refresh) == ([], cursor)
         # A second tick (or a restarted daemon) must still see the unbuilt load.
-        assert _tick(instance, cursor) == ([], cursor)
+        assert _tick(instance, cursor, refresh=refresh) == ([], cursor)
         _end(
             instance,
             "refunds",
             DagsterEventType.RUN_SUCCESS if success else DagsterEventType.RUN_FAILURE,
         )
-        requests, updated = _tick(instance, cursor)
+        requests, updated = _tick(instance, cursor, refresh=refresh)
         [request] = requests
         assert request.tags[AFTER_LOADS] == ("orders, refunds" if success else "orders")
         assert request.run_key == (
             "dbt_build:refunds" if success else "dbt_build:orders"
         )
         assert updated > cursor
-        assert _tick(instance, updated)[0] == []
+        assert _tick(instance, updated, refresh=refresh)[0] == []
+
+
+def test_completed_history_during_a_hold_requires_its_own_refresh() -> None:
+    with dg.instance_for_test() as instance:
+        cursor = _cursor()
+        _start(instance, "orders", SCHEDULED)
+        _start(instance, "refunds", SCHEDULED)
+        _end(instance, "orders", DagsterEventType.RUN_SUCCESS)
+        assert _tick(instance, cursor, refresh=True) == ([], cursor)
+        _ = instance.add_run(
+            dg.DagsterRun(job_name="dbt_build", status=dg.DagsterRunStatus.NOT_STARTED)
+        )
+        for key, status in [
+            ("completed", BulkActionStatus.COMPLETED_SUCCESS),
+            ("canceled", BulkActionStatus.CANCELED),
+        ]:
+            _start(instance, key, {**LOADS_RAW, "dagster/backfill": key})
+            _end(instance, key, DagsterEventType.RUN_SUCCESS)
+            instance.add_backfill(
+                PartitionBackfill(
+                    backfill_id=key,
+                    status=status,
+                    from_failure=False,
+                    tags={},
+                    backfill_timestamp=time.time() - 60,
+                    backfill_end_timestamp=time.time(),
+                )
+            )
+        requests, updated = _tick(instance, cursor, refresh=True)
+        [request] = requests
+        assert HISTORY_REFRESH.items() <= request.tags.items()
+        assert str(request.run_key).startswith("dbt_build:history:completed:")
+        assert _tick(instance, updated, refresh=True)[0] == []
 
 
 @pytest.mark.parametrize(
