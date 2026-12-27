@@ -16,6 +16,9 @@ from collections.abc import Iterable, Mapping
 from importlib.metadata import version
 from pathlib import Path
 
+from jinja2 import nodes
+from jinja2.exceptions import TemplateSyntaxError
+
 from analytics_transformations.client_dbt import (
     ENABLED_SOURCES,
     REPORTING_TIME_ZONE,
@@ -23,6 +26,7 @@ from analytics_transformations.client_dbt import (
     dbt_env,
 )
 from analytics_transformations.dbt_runs import Where
+from analytics_transformations.jinja_macros import parse_jinja
 
 # The files that hold a project's vars, which dbt does not compare.
 PROJECT_FILES = ("dbt_project.yml", "vars.yml")
@@ -154,12 +158,42 @@ def _secret(name: str) -> bool:
     return name.startswith(SECRET_PREFIX)
 
 
+def _reads_flags(node: nodes.Node) -> bool:
+    """A reference to dbt's flags, including aliasing or dynamic indexing.
+
+    Reading the command name or empty mode cannot depend on a refresh.
+    A macro argument named flags shadows dbt's object inside its body.
+    """
+    if isinstance(node, nodes.Name):
+        return node.name == "flags" and node.ctx == "load"
+    if (
+        isinstance(node, nodes.Getattr)
+        and isinstance(node.node, nodes.Name)
+        and node.node.name == "flags"
+        and node.attr in ("WHICH", "EMPTY")
+    ):
+        return False
+    if isinstance(node, nodes.Macro) and any(arg.name == "flags" for arg in node.args):
+        return any(map(_reads_flags, node.defaults))
+    return any(map(_reads_flags, node.iter_child_nodes()))
+
+
+def _reads_refresh(source: str) -> bool:
+    if "should_full_refresh" in source or "FULL_REFRESH" in source:
+        return True
+    if "flags" not in source:
+        return False
+    try:
+        return _reads_flags(parse_jinja(source))
+    except TemplateSyntaxError:
+        return True
+
+
 def _names(path: Path) -> set[str] | None:
-    """The variables ``path`` reads with ``env_var``; None when a call names
-    one other than literally."""
+    """The settings ``path`` reads, or None for a dynamic env_var name."""
     names: set[str] = set()
     source = path.read_text(errors="replace")
-    if re.search(r"\b(?:flags(?!\s*:)|should_full_refresh)\b", source):
+    if _reads_refresh(source):
         names.add("DBT_FULL_REFRESH")
     for match in ENV_VAR.finditer(source):
         if match.group(2) is None:

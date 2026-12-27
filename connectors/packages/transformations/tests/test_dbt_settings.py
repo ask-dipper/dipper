@@ -81,10 +81,18 @@ def test_refresh_does_not_invalidate_the_next_build_unless_sql_reads_the_flag(
     assert settings(refresh, where) == settings(env, where)
 
     path = where.project / "models/cutoff.sql"
+    _write(
+        path,
+        "-- Report status flags.\n"
+        "{% if flags.WHICH == 'build' and not flags.EMPTY %}select 1{% endif %}\n"
+        "{% macro render(flags='') %}{{ flags }}{% endmacro %}\n",
+    )
+    assert settings(refresh, where) == settings(env, where)
+
     _write(path, "select '{{ env_var('DBT_FULL_REFRESH', 'false') }}' as cutoff")
     assert settings(refresh, where) != settings(env, where)
 
-    for flag in ("flags.FULL_REFRESH", "should_full_refresh()"):
+    for flag in ("flags.FULL_REFRESH", "flags[name]", "should_full_refresh()"):
         _write(path, "select {{ " + flag + " }} as cutoff")
         assert settings(refresh, where) != settings(env, where)
 
