@@ -1,9 +1,10 @@
-import { expect, it } from "bun:test";
+import { expect, it, spyOn } from "bun:test";
 import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Context } from "./command.ts";
 import { currentViewer } from "./access/subjects.ts";
 import { contextFor } from "./context.ts";
+import { memoryWork } from "./kernel/store.ts";
 import { runCommand } from "./registry.ts";
 import { clientRepo, SALES } from "./test/client-repo.ts";
 import { fakeCube } from "./test/fake-cube.ts";
@@ -22,9 +23,22 @@ async function recording() {
   const usage = usageLog(store, (error) => {
     throw error;
   });
-  const context = { ...cube.as("maya@acme.com", repo), usage };
+  const context = { ...cube.as("maya@acme.com", repo), usage, work: memoryWork() };
   return { context, store, usage };
 }
+
+it("records ordinary reads as usage without starting work", async () => {
+  const { context, store, usage } = await recording();
+  const added = spyOn(context.work, "add");
+  await runCommand("context.get", {}, context);
+  await runCommand("app.get", { app: "sales" }, context);
+  await usage.settled();
+  expect(store.events()).toMatchObject([
+    { command: "context.get", ok: true },
+    { command: "app.get", ok: true },
+  ]);
+  expect(added).not.toHaveBeenCalled();
+});
 
 it("one user request with retries differs from a schedule under the same principal", async () => {
   const { context, store, usage } = await recording();

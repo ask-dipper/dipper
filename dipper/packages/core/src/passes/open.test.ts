@@ -12,6 +12,7 @@ import { clientRepoWith } from "../test/client-repo.ts";
 import { testContext } from "../test/context.ts";
 import { answer } from "../test/result.ts";
 import { alertDelivery } from "../alerts/deliver.ts";
+import type { Run } from "../kernel/schema.ts";
 import { newRun, over as ended } from "../kernel/moves.ts";
 import { addAlertRun } from "../alerts/scenario.ts";
 import type { Alert } from "../alerts/schema.ts";
@@ -270,6 +271,28 @@ describe("work that waits", () => {
 });
 
 describe("a timer's pass", () => {
+  it.each([LOW.schedule, "nonsense"])(
+    "records work before sending a scheduled alert or pause notice (%s)",
+    async (schedule) => {
+      await stores.alerts.create({ ...LOW, schedule });
+      if (schedule === LOW.schedule) {
+        ordersAre(3);
+      }
+      const atDelivery: (readonly Run[])[] = [];
+      const timer = open({
+        mail: async () => {
+          atDelivery.push(await stores.work.from("alert:low"));
+        },
+      });
+      await timer.onTimer("alerts", turn);
+      expect(atDelivery).toMatchObject([
+        [{ state: "running", began: true, person: LOW.owner, via: "clock" }],
+      ]);
+      const result = schedule === LOW.schedule ? { run: { sent: true } } : { stopped: opaque };
+      expect(await stores.work.from("alert:low")).toMatchObject([{ state: "done", result }]);
+    },
+  );
+
   it("runs a due alert as its owner, emails it, and is recorded as Dipper's own call", async () => {
     await stores.alerts.create(LOW);
     ordersAre(3);

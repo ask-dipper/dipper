@@ -16,7 +16,7 @@ import {
 import { dueSince, inQuiet, lastDue, readableCron } from "../schedule/cron.ts";
 import { startEach } from "../tasks/due.ts";
 import { going, originOf } from "./history.ts";
-import { pause, pauseLeft, runAlert, type AlertParts } from "./run.ts";
+import { pause, pauseLeft, runAlert, type AlertParts, type RunParts } from "./run.ts";
 import { ALERT_TASK, AlertResult, AlertWork, type Alert, type AlertRunNow } from "./schema.ts";
 
 /** How long a run waits for an earlier one of the same alert. */
@@ -33,6 +33,14 @@ async function mustWait(work: WorkStore, alert: string, { id }: Call): Promise<b
 /** Its owner turned it off or changed it since it was due, so it waits for its next time. */
 const overtaken = ({ state, updatedAt }: Alert, at: Date): boolean =>
   state !== "active" || new Date(updatedAt) > at;
+
+/** A pause notice needs the same work record as a scheduled check. Manual runs ignore the schedule. */
+async function runOrPause(parts: RunParts, alert: Alert): Promise<AlertRunNow> {
+  if (parts.asked !== true && readableCron(alert.schedule) === undefined) {
+    return pause(parts, alert, `Its schedule, ${alert.schedule}, isn't one Dipper can run.`);
+  }
+  return runAlert(parts, alert);
+}
 
 export function alertTask(parts: AlertParts, work: WorkStore): Task {
   const { store } = parts;
@@ -61,7 +69,7 @@ export function alertTask(parts: AlertParts, work: WorkStore): Task {
       if (!asked && overtaken(alert, at)) {
         return { result: { run: null, stopped: null, message: false }, outcome: "changed" };
       }
-      const { run, stopped, message } = await runAlert({ ...parts, at, asked }, alert);
+      const { run, stopped, message } = await runOrPause({ ...parts, at, asked }, alert);
       return {
         result: { run: run ?? null, stopped: stopped ?? null, message },
         outcome: run?.outcome ?? "paused",
@@ -80,12 +88,11 @@ async function attend(
   const { id, owner, schedule } = alert;
   const now = k.now();
   const cron = readableCron(schedule);
-  if (cron === undefined) {
-    const reason = `Its schedule, ${schedule}, isn't one Dipper can run.`;
-    await pause({ ...parts, at: now }, alert, reason);
-    return undefined;
-  }
-  const due = lastDue(cron, timezone, { now, since: dueSince(alert) });
+  // An unreadable schedule has no due time. Pause it once for this version of the alert.
+  const due =
+    cron === undefined
+      ? `pause:${alert.updatedAt}`
+      : lastDue(cron, timezone, { now, since: dueSince(alert) })?.toISOString();
   if (due === undefined) {
     return undefined;
   }
@@ -94,7 +101,7 @@ async function attend(
     return undefined;
   }
   // The time it was due names the run, so a restart or a second process can't start another.
-  const key = `alert:${id}:${due.toISOString()}`;
+  const key = `alert:${id}:${due}`;
   if ((await going(k.store, id)).length > 0 || (await k.store.read(runId(key))) !== undefined) {
     return undefined;
   }
