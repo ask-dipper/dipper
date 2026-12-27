@@ -252,6 +252,7 @@ TABLE_SCHEMA: Schema = {
         "prune_deletes": ["window_column"],
     },
     "not": {
+        "type": "object",
         "anyOf": [
             {"required": ["window_column", "keep_history"]},
             {
