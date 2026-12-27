@@ -4,10 +4,15 @@
 import { isDeepStrictEqual } from "node:util";
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
-import { parseClientYaml, sourceBlock } from "../toolkit/client-yaml.ts";
+import { sourceBlock } from "../toolkit/client-yaml.ts";
 import { Calendar } from "./calendar.ts";
 import { isTimed } from "./cadence.ts";
-import { withoutAuditSlot, withScheduleValue, type ScheduleSettings } from "./client-yaml.ts";
+import {
+  withoutAuditSlot,
+  withScheduleValue,
+  type ScheduleFile,
+  type ScheduleSettings,
+} from "./client-yaml.ts";
 import type { LoadSchedule } from "./runner.ts";
 
 const PATH =
@@ -50,8 +55,7 @@ function inherited(path: string): string {
 }
 
 /** The settings that apply at a calendar's path. A tab without a schedule has its connection's. */
-export function readSetting(text: string, path: string): ScheduleSetting {
-  const doc = parseClientYaml(text);
+export function readSetting({ doc }: ScheduleFile, path: string): ScheduleSetting {
   const effective = doc.hasIn(schedulePath(path).split(".")) ? path : inherited(path);
   const calendar = sourceBlock(doc, effective.split(".")) ?? {};
   if (!Value.Check(Calendar, calendar)) {
@@ -68,44 +72,48 @@ export function readSetting(text: string, path: string): ScheduleSetting {
   };
 }
 
-function withOwnSchedule(text: string, base: string): string {
-  const doc = parseClientYaml(text);
+function withOwnSchedule(file: ScheduleFile, base: string): ScheduleFile {
+  const { doc } = file;
   if (doc.hasIn(base.split("."))) {
-    return text;
+    return file;
   }
   const from = inherited(base);
   const original = sourceBlock(doc, from.split("."));
   if (original === undefined || original === null || from === base) {
     throw new CommandError("not_found", `client.yaml has no ${base}.`);
   }
-  return withScheduleValue(text, base, original);
+  return withScheduleValue(file, base, original);
 }
 
 /** Writes one field, first adding the audit it belongs to where client.yaml doesn't have it. */
-function withField(text: string, setting: string, value: unknown): string {
+function withField(file: ScheduleFile, setting: string, value: unknown): ScheduleFile {
   const [, base, slot, field] =
     /^(.+)\.audits\.(daily|weekly)\.(at|calendar)$/u.exec(setting) ?? [];
   if (value === undefined || base === undefined || slot === undefined || field === undefined) {
-    return withScheduleValue(text, setting, value);
+    return withScheduleValue(file, setting, value);
   }
-  const doc = parseClientYaml(text);
+  const { doc } = file;
   const audits = `${base}.audits`;
   if (!doc.hasIn(audits.split("."))) {
-    return withScheduleValue(text, audits, { [slot]: { [field]: value } });
+    return withScheduleValue(file, audits, { [slot]: { [field]: value } });
   }
   return doc.hasIn([...audits.split("."), slot])
-    ? withScheduleValue(text, setting, value)
-    : withScheduleValue(text, `${audits}.${slot}`, { [field]: value });
+    ? withScheduleValue(file, setting, value)
+    : withScheduleValue(file, `${audits}.${slot}`, { [field]: value });
 }
 
 /** Changes only the settings that differ. A daily or weekly refresh can't have a daily audit. */
-export function writeSetting(text: string, path: string, next: ScheduleSetting): string {
-  const now = readSetting(text, path);
+export function writeSetting(
+  file: ScheduleFile,
+  path: string,
+  next: ScheduleSetting,
+): ScheduleFile {
+  const now = readSetting(file, path);
   if (isDeepStrictEqual(now, next)) {
-    return text;
+    return file;
   }
   const base = schedulePath(path);
-  let result = withOwnSchedule(text, base);
+  let result = withOwnSchedule(file, base);
   if (next.cadence !== undefined && next.cadence !== now.cadence) {
     result = withScheduleValue(result, `${base}.refresh`, next.cadence);
     result = isTimed(next.cadence) ? withoutAuditSlot(result, base, "daily") : result;

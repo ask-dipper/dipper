@@ -5,7 +5,7 @@ import type { Context } from "../command.ts";
 import { hashOf } from "../drafts/text-edit.ts";
 import { CommandError } from "../errors.ts";
 import { fileAt, fileLog } from "../repo/git.ts";
-import { CLIENT_YAML, scheduleSettings, type ScheduleSettings } from "./client-yaml.ts";
+import { CLIENT_YAML, scheduleFile, type ScheduleFile } from "./client-yaml.ts";
 import { calendarPath, readSetting, type ScheduleSetting, writeSetting } from "./calendar-file.ts";
 import { intervalOf } from "./cadence.ts";
 import { baseWindow } from "./calendar.ts";
@@ -72,9 +72,10 @@ export interface Planned extends Target {
 
 function find(
   { loads, failedLocations }: LoadList,
-  before: { readonly text: string; readonly settings: ScheduleSettings },
+  before: ScheduleFile,
   { load: job, schedule: name }: { readonly load: string; readonly schedule: string },
 ): Target {
+  const { settings } = before;
   const load = loads.find((item) => item.name === job);
   const schedule = load?.schedules.find((item) => item.name === name);
   if (!load && failedLocations !== undefined && failedLocations.length > 0) {
@@ -84,12 +85,12 @@ function find(
     throw new CommandError("not_found", `There is no ${name} on ${job}. Check load.list.`);
   }
   mustChangeSchedule(schedule);
-  const path = calendarPath(job, schedule, before.settings);
+  const path = calendarPath(job, schedule, settings);
   if (path === undefined) {
     throw notEditable(schedule);
   }
   const timing = clockOf(schedule);
-  const from = readSetting(before.text, path);
+  const from = readSetting(before, path);
   if (!isDeepStrictEqual(from.calendar, timing.value)) {
     throw new CommandError(
       "conflict",
@@ -372,8 +373,8 @@ function check(plans: readonly Planned[]): void {
   }
 }
 
-const batch = (text: string, plans: readonly Pick<Planned, "path" | "to">[]): string =>
-  plans.reduce((result, { path, to }) => writeSetting(result, path, to), text);
+const batch = (file: ScheduleFile, plans: readonly Pick<Planned, "path" | "to">[]): string =>
+  plans.reduce((result, { path, to }) => writeSetting(result, path, to), file).text;
 
 /** Skip only a recorded, exact reversal of a failed calendar operation. */
 async function lastBatch(repoDir: string) {
@@ -414,19 +415,20 @@ async function undo(repoDir: string, commit: string, listing: LoadList, before: 
   if (prior === undefined || current !== before) {
     throw conflict();
   }
-  const now = { text: before, settings: scheduleSettings(before) };
+  const now = scheduleFile(before);
+  const original = scheduleFile(prior);
   const plans = last.message
     .slice(PREFIX.length)
     .split(", ")
     .map((pair) => {
       const [load = "", schedule = ""] = pair.split("/");
       const target = find(listing, now, { load, schedule });
-      return { ...target, to: readSetting(prior, target.path) };
+      return { ...target, to: readSetting(original, target.path) };
     });
   // Don't trust a commit subject to authorize a whole-file restore. Only the
   // exact output of replaying the named schedules' changes may be reversed.
   const replayed = batch(
-    prior,
+    original,
     plans.map(({ path, from }) => ({ path, to: from })),
   );
   if (replayed !== before) {
@@ -436,10 +438,10 @@ async function undo(repoDir: string, commit: string, listing: LoadList, before: 
 }
 
 function changes(listing: LoadList, edits: CalendarEdit[], before: string, now: Date) {
-  const file = { text: before, settings: scheduleSettings(before) };
+  const file = scheduleFile(before);
   const plans = edits.map((edit) => planned(find(listing, file, edit), edit, now));
-  checkDailyAudits(plans, before, now);
-  const text = batch(before, plans);
+  checkDailyAudits(plans, file, now);
+  const text = batch(file, plans);
   const message =
     PREFIX + plans.map(({ load, schedule }) => `${load.name}/${schedule.name}`).join(", ");
   return { plans, text, message };

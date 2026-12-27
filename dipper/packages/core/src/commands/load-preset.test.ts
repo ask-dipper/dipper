@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { expect, it } from "bun:test";
 import type { Context } from "../command.ts";
 import { fieldsOf } from "../json.ts";
+import { scheduleFile } from "../loads/client-yaml.ts";
 import { readSetting } from "../loads/calendar-file.ts";
 import type { CalendarEdit } from "../loads/calendar.ts";
 import type { Load, LoadSchedule } from "../loads/runner.ts";
@@ -47,7 +48,7 @@ async function setup(
   const own = job === undefined ? block : `${block}.tables.prices`;
   const dagster = { stuck: false, reloads: 0 };
   const read = async (): Promise<Load[]> => {
-    const now = await file();
+    const now = scheduleFile(await file());
     const main = readSetting(now, `${own}.schedule.calendar`);
     const daily = readSetting(now, `${own}.schedule.audits.daily.calendar`);
     const scheduled = (cron: string, value: object): Omit<LoadSchedule, "name" | "title"> => ({
@@ -184,9 +185,9 @@ it("drops the daily audit's time with a daily refresh, but never its custom wind
 it("sets an audit's time of day, adding the audit where client.yaml has none", async () => {
   const { file, apply } = await setup(TIMED.replace("daily", "hourly"));
   expect(await apply({ changes: [{ ...audit, at: "03:00" }] })).toMatchObject({ ok: true });
-  expect(readSetting(await file(), "sources.orders.schedule.audits.daily.calendar").at).toBe(
-    "03:00",
-  );
+  expect(
+    readSetting(scheduleFile(await file()), "sources.orders.schedule.audits.daily.calendar").at,
+  ).toBe("03:00");
 });
 
 it.each([
@@ -232,11 +233,57 @@ it("gives a tab its own schedule and leaves its connection's alone", async () =>
   const edit = { load: job, schedule: refresh.schedule, cadence: "weekly" };
   expect(await apply({ changes: [edit] })).toMatchObject({ ok: true });
   const path = "sources.google_sheets.main";
-  expect(readSetting(await file(), `${path}.schedule.calendar`).cadence).toBe("daily");
-  expect(readSetting(await file(), `${path}.tables.prices.schedule.calendar`)).toMatchObject({
+  const changed = scheduleFile(await file());
+  expect(readSetting(changed, `${path}.schedule.calendar`).cadence).toBe("daily");
+  expect(readSetting(changed, `${path}.tables.prices.schedule.calendar`)).toMatchObject({
     cadence: "weekly",
     at: "08:05",
   });
+  expect(await apply({ undo: "latest" })).toMatchObject({ ok: true });
+  expect(await file()).toBe(text);
+});
+
+it("edits a tab's inherited refresh and audit in one batch, then restores the exact file", async () => {
+  const text = `sources:
+  google_sheets:
+    main:
+      schedule: {refresh: hourly} # default
+      tables:
+        prices: {sheet: Prices} # keep
+        costs: {sheet: Costs}
+`;
+  const job = "google_sheets_main_prices_load";
+  const { file, apply } = await setup(text, { block: "sources.google_sheets.main", job });
+  const changes = [
+    { ...refresh, load: job, cadence: "every_15_minutes" },
+    { ...audit, load: job, at: "02:30" },
+  ];
+  expect(await apply({ changes })).toMatchObject({ ok: true });
+  const changed = await file();
+  expect(changed).toBe(
+    text.replace(
+      "{sheet: Prices}",
+      '{sheet: Prices, schedule: {"refresh":"every_15_minutes", audits: {"daily":{"at":"02:30"}}}}',
+    ),
+  );
+  expect(await apply({ undo: "latest" })).toMatchObject({ ok: true });
+  expect(await file()).toBe(text);
+});
+
+it("keeps the comment inside an empty audit mapping", async () => {
+  const text = `${TIMED.replace("daily", "hourly")}      audits: { # optional times\n      }\n`;
+  const { file, apply } = await setup(text);
+  expect(await apply({ changes: [{ ...audit, at: "02:30" }] })).toMatchObject({ ok: true });
+  expect(await file()).toBe(text.replace("audits: {", 'audits: {daily: {"at":"02:30"}'));
+  expect(await apply({ undo: "latest" })).toMatchObject({ ok: true });
+  expect(await file()).toBe(text);
+});
+
+it("preserves a schedule's quotes and comment when removing an inline time", async () => {
+  const text = "sources:\n  orders:\n    schedule: {at: \"07:30\", refresh: 'daily'} # keep\n";
+  const { file, apply } = await setup(text);
+  expect(await apply({ changes: [{ ...refresh, cadence: "hourly" }] })).toMatchObject({ ok: true });
+  expect(await file()).toBe(text.replace('at: "07:30", ', "").replace("daily", "hourly"));
   expect(await apply({ undo: "latest" })).toMatchObject({ ok: true });
   expect(await file()).toBe(text);
 });
