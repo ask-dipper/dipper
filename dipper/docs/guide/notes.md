@@ -41,7 +41,8 @@ When you write or revise a note, you can ask:
 > note about returns as contradicting evidence.
 
 You can link up to 20 things, including apps, metrics, sources and published
-versions of notes. Check the links in the preview before publishing. A link
+versions of notes. Check the links in the preview before publishing. You’ll see
+current names, or the author and date for another note. A link
 stays with that version of your note. It doesn’t copy the evidence or give anyone
 access to it. Readers see only links they can open. Keep private details out of
 the words of a more widely read note.
@@ -53,6 +54,11 @@ Don’t treat today’s analysis as the one you saw then.
 A new draft keeps the links you can still open unless you ask to replace or
 remove them. If you lose access before publishing, ask for a new draft and
 check its links again.
+
+If Dipper can’t check evidence right now, some links may be missing when you read
+the note. Try again later. Dipper won’t silently drop those links when you revise
+or publish. If you choose to replace the whole list, only the links you give will
+be kept.
 
 ## Find a note
 

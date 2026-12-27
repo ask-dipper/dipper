@@ -35,6 +35,13 @@ const APP = { kind: "app", name: "sales" };
 const COUNT = { kind: "member", name: "orders.count" };
 const COGS = { kind: "member", name: "orders.cogs" };
 
+const UNCHECKED = {
+  ok: false,
+  error: {
+    code: "upstream",
+    message: "Dipper can't check this note's evidence right now. Try again.",
+  },
+};
 const MISSING = { ok: false, error: { code: "not_found" } };
 
 export interface Workspace {
@@ -140,6 +147,105 @@ type Case = readonly [
 
 const CASES: readonly Case[] = [
   [
+    "won't silently drop metric evidence when Cube is down, even through a cited note",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const target = await publish(sam, { text: "Report", subjects: [COGS] });
+      const metric = { kind: "member", id: target.subjects[0]?.id, relation: "supports" };
+      const citation = {
+        kind: "note",
+        id: target.id,
+        revision: target.revision,
+        relation: "supports",
+      };
+      const text = "Explanation";
+      const reports: unknown[][] = [];
+      const down = {
+        ...sam,
+        cube: { ...sam.cube, apiUrl: "http://127.0.0.1:1/cubejs-api/v1", metas: new Map() },
+        reportNoteAccess: (...args: unknown[]) => reports.push(args),
+      };
+      const unknown = await runCommand(
+        "note.create",
+        { text, evidence: [{ ...citation, id: newSubjectId() }] },
+        sam,
+      );
+      expect(unknown).toMatchObject(MISSING);
+      const citeNote = { text, evidence: [citation] };
+      expect(await runCommand("note.create", citeNote, down)).toEqual(unknown);
+      expect(await runCommand("note.create", citeNote, await workspace.as(ANA))).toEqual(unknown);
+      for (const link of [metric, citation]) {
+        const input = { text, evidence: [link] };
+        const live = await publish(sam, input);
+        const editInput = { id: live.id, revision: live.revision, text };
+        const pending = await view(sam, "note.revise", editInput);
+        const publishInput = { id: pending.id, revision: pending.revision };
+        const before = await runCommand("note.list", { show: "mine" }, sam);
+        expect((await view(down, "note.get", { id: live.id })).evidence).toBeUndefined();
+        expect(await runCommand("note.create", input, down)).toMatchObject(
+          link.kind === "note" ? MISSING : UNCHECKED,
+        );
+        expect(await runCommand("note.revise", editInput, down)).toMatchObject(UNCHECKED);
+        expect(await runCommand("note.publish", publishInput, down)).toMatchObject(UNCHECKED);
+        expect(await runCommand("note.list", { show: "mine" }, sam)).toEqual(before);
+        expect(await view(sam, "note.get", { id: live.id })).toEqual(live);
+        const cleared = await view(down, "note.revise", { ...editInput, evidence: [] });
+        expect(cleared.evidence).toBeUndefined();
+        const app = await resolveSubject(sam, { kind: "app", name: "sales" });
+        const other = [{ kind: "app", id: app?.id, relation: "supports" }];
+        expect(await view(down, "note.revise", { ...editInput, evidence: other })).toMatchObject({
+          evidence: other,
+        });
+        expect(await view(sam, "note.create", input)).toMatchObject(input);
+        expect(await view(sam, "note.revise", editInput)).toMatchObject(input);
+        expect(await view(sam, "note.publish", publishInput)).toMatchObject(input);
+      }
+      expect(reports.length).toBeGreaterThan(0);
+      expect(reports.every((args) => args.length === 0)).toBe(true);
+    },
+  ],
+  [
+    "won't save a change after a failed lookup of a cited note",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const store = sam.notes;
+      if (!store) {
+        throw new Error("Expected a note store");
+      }
+      const target = await publish(sam, { text: "Report" });
+      const evidence = [
+        { kind: "note", id: target.id, revision: target.revision, relation: "supports" },
+      ];
+      const input = { text: "Explanation", evidence };
+      const live = await publish(sam, input);
+      const change = { id: live.id, revision: live.revision, text: "New" };
+      const pending = await view(sam, "note.revise", change);
+      const down: Context = {
+        ...sam,
+        notes: {
+          ...store,
+          find: async (id, filter) => {
+            if (filter.ids?.includes(target.id) === true) {
+              throw new Error("Read failed");
+            }
+            return store.find(id, filter);
+          },
+        },
+      };
+      const publishInput = { id: pending.id, revision: pending.revision };
+      const before = await runCommand("note.list", { show: "mine" }, sam);
+      expect((await view(down, "note.get", publishInput)).evidence).toBeUndefined();
+      expect(await runCommand("note.revise", change, down)).toMatchObject(UNCHECKED);
+      expect(await runCommand("note.publish", publishInput, down)).toMatchObject(UNCHECKED);
+      expect(await runCommand("note.create", input, down)).toMatchObject(MISSING);
+      expect(await runCommand("note.list", { show: "mine" }, sam)).toEqual(before);
+      expect(await view(sam, "note.get", { id: live.id })).toEqual(live);
+      expect(await view(sam, "note.publish", publishInput)).toMatchObject({ evidence });
+    },
+  ],
+  [
     "pins the analysis before publishing, marks changes for readers and follows only its ID",
     async (started) => {
       const { workspace } = await started();
@@ -165,9 +271,25 @@ const CASES: readonly Case[] = [
       const changed = [{ ...link, changed: true as const }];
       expect((await view(sam, "note.publish", { id, revision })).evidence).toEqual(changed);
       expect((await view(await workspace.as(ANA), "note.get", { id })).evidence).toBeUndefined();
-      expect(await runCommand("note.create", input, sam)).toMatchObject(MISSING);
+      expect(await runCommand("note.create", input, sam)).toMatchObject({
+        ok: false,
+        error: {
+          code: "conflict",
+          message: "The analysis changed. Use subject.resolve to check its current revision.",
+        },
+      });
+      const revised = await view(sam, "note.revise", {
+        id,
+        revision,
+        text: "Edited",
+        evidence: await read(),
+      });
+      expect(revised.evidence).toEqual(changed);
       await edit(repoDir, file, /Monthly sales/u, "Weekly sales");
       expect(await read()).toEqual([link]);
+      expect((await view(sam, "note.get", { id, revision: revised.revision })).evidence).toEqual([
+        link,
+      ]);
       await edit(repoDir, file, /Weekly sales/u, "Daily sales");
       expect(await read()).toEqual(changed);
       const path = join(repoDir, "apps/sales/subject.id");
@@ -232,6 +354,7 @@ const CASES: readonly Case[] = [
       const text = "An observation.";
       const draft = await view(sam, "note.create", { text, evidence });
       expect(draft.evidence).toEqual(evidence);
+      expect(draft.evidenceLabels).toBeUndefined();
       const exact = { id: draft.id, revision: draft.revision };
       expect(await runCommand("note.get", exact, await workspace.as(LI))).toMatchObject(MISSING);
       const live = await view(sam, "note.publish", exact);
@@ -246,6 +369,10 @@ const CASES: readonly Case[] = [
       const chat = await workspace.as(SAM, { surface: CHAT });
       const read = await view(chat, "note.get", exact);
       expect(read.evidence).toEqual(evidence);
+      expect(read.evidenceLabels).toBeUndefined();
+      const labeled = await view(chat, "note.get", { ...exact, evidenceLabels: true });
+      expect(labeled.evidenceLabels?.[0]).toBe("sales");
+      expect(labeled.evidenceLabels?.[1]).toContain(target.recordedAt.slice(0, 10));
       expect(JSON.stringify(read)).not.toContain("jo@outside.example");
       const next = await view(sam, "note.revise", { ...exact, text });
       expect(next.evidence).toEqual(evidence);
@@ -253,7 +380,9 @@ const CASES: readonly Case[] = [
       const { evidence: omitted, ...plain } = live;
       expect(omitted).toEqual(evidence);
       const ana = await workspace.as(ANA);
-      expect(await view(ana, "note.get", { ...exact, knownAt: live.publishedAt })).toEqual(plain);
+      expect(
+        await view(ana, "note.get", { ...exact, knownAt: live.publishedAt, evidenceLabels: true }),
+      ).toEqual(plain);
       expect(await runCommand("note.history", { id: live.id }, ana)).toEqual({
         ok: true,
         result: { versions: [plain] },

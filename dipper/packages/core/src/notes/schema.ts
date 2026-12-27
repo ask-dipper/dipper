@@ -50,8 +50,6 @@ export const EvidenceLink = Type.Union([SubjectLink, NoteLink, AnalysisLink]);
 export type EvidenceLink = Static<typeof EvidenceLink>;
 export const Evidence = Type.Array(EvidenceLink, {
   maxItems: 20,
-  description:
-    "What supports or contradicts this version. Use subject.resolve IDs (and the revision for an analysis), or a published note's ID and revision. On revision, omit to keep links you can still open, or give [] to clear them.",
 });
 const VisibleEvidence = Type.Array(
   Type.Union([
@@ -68,6 +66,12 @@ const VisibleEvidence = Type.Array(
     ),
   ]),
 );
+
+export const EvidenceInput = Type.Array(VisibleEvidence.items, {
+  maxItems: 20,
+  description:
+    "What supports or contradicts this version. Use subject.resolve IDs (and the revision for an analysis), or a published note's ID and revision. On revision, omit to keep links you can still open, or give [] to clear them. A returned changed flag is ignored.",
+});
 
 /** One version of a note, as this reader may see it now. */
 export const NoteView = Type.Object(
@@ -86,6 +90,12 @@ export const NoteView = Type.Object(
     recordedAt: Type.String({ description: "When this version was written." }),
     effective: Type.Optional(Effective),
     evidence: Type.Optional(VisibleEvidence),
+    evidenceLabels: Type.Optional(
+      Type.Array(Type.String(), {
+        description:
+          "Current labels for visible evidence, in the same order. Never stored with the note.",
+      }),
+    ),
     publishedAt: Type.Optional(Type.String()),
   },
   strict,

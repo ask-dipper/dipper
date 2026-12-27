@@ -245,7 +245,7 @@ test("shows the evidence before publishing a note from chat", async () => {
   await sendChat(panel, "Publish my note.");
   const questions = panel.getByRole("form", { name: "The agent's questions" });
   await questions
-    .getByText(`Evidence (supports): app ${String(app.get("id"))}`, { exact: false })
+    .getByText(`Evidence (supports): weekly-sales (app) ${String(app.get("id"))}`, { exact: false })
     .waitFor({ timeout: 30_000 });
   await questions.getByRole("button", { name: "Allow", exact: true }).click();
   await panel.getByText("Published the note.").waitFor({ timeout: 30_000 });

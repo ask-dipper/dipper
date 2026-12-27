@@ -1,92 +1,184 @@
-// Resolve citations for this reader without following links on linked notes. A failed check
-// leaves no trace on the citing note. All the links on a list or history share one lookup.
+// Resolve citations once for this reader. Never follow links on a linked note. An unchecked
+// target is invisible on reads, but is NOT permission to drop a link from an author's draft.
 import { CommandError, invalidInput } from "../errors.ts";
 import { publicationOf } from "../notes/history.ts";
 import type { EvidenceLink, NoteView } from "../notes/schema.ts";
 import type { NoteRecord, NoteRevision } from "../notes/store.ts";
 import type { SubjectResolver } from "./subjects.ts";
 
+interface Target {
+  readonly label: string;
+  readonly changed?: boolean;
+}
+
+type Check = Target | undefined | "unchecked";
+
 export interface EvidenceReader {
   readonly resolve: SubjectResolver;
   readonly targets: (ids: string[]) => Promise<NoteRecord[]>;
+  readonly canOpen: (note: NoteRecord) => Promise<boolean>;
+  readonly unchecked: (() => void) | undefined;
+  readonly checked: Map<string, Check>;
 }
 
-type Visible = NonNullable<NoteView["evidence"]>[number];
+const key = (link: EvidenceLink): string =>
+  `${link.kind}:${link.id}:${"revision" in link ? link.revision : ""}`;
 
-async function visible(
-  resolve: SubjectResolver,
-  notes: Map<string, NoteRecord>,
-  link: EvidenceLink,
-): Promise<Visible | undefined> {
-  if (link.kind === "note") {
-    const note = notes.get(link.id);
-    return note &&
-      publicationOf(note, link.revision) &&
-      note.revisions.some((each) => each.id === link.revision)
-      ? link
-      : undefined;
-  }
-  try {
-    const target = await resolve({ kind: link.kind, id: link.id });
-    if (!target) {
+async function citedNotes({ targets, canOpen }: EvidenceReader, links: EvidenceLink[]) {
+  const ids = links.filter((link) => link.kind === "note").map((link) => link.id);
+  const records = ids.length ? await targets([...new Set(ids)]) : [];
+  const notes = new Map(records.map((note) => [note.id, note]));
+  const access = new Map<string, Promise<boolean>>();
+  return async (id: string, revision: string) => {
+    const note = notes.get(id);
+    if (!note || !publicationOf(note, revision)) {
       return undefined;
     }
-    return link.kind === "analysis" && link.revision !== target.revision
-      ? { ...link, changed: true }
-      : link;
+    const version = note.revisions.find((each) => each.id === revision);
+    if (!version) {
+      return undefined;
+    }
+    const opens = access.get(id) ?? canOpen(note);
+    access.set(id, opens);
+    if (!(await opens)) {
+      return undefined;
+    }
+    // Notes have no title. Use the same attribution and recorded date as note.list, not the words.
+    return { label: `${version.email}, ${version.at.slice(0, 10)}` };
+  };
+}
+
+async function check(
+  resolve: SubjectResolver,
+  notes: ReturnType<typeof citedNotes>,
+  link: EvidenceLink,
+): Promise<Check> {
+  try {
+    if (link.kind === "note") {
+      const lookup = await notes;
+      return await lookup(link.id, link.revision);
+    }
+    const subject = await resolve({ kind: link.kind, id: link.id });
+    return (
+      subject && {
+        label: subject.name,
+        changed: link.kind === "analysis" && link.revision !== subject.revision,
+      }
+    );
   } catch {
-    return undefined;
+    return "unchecked";
   }
 }
 
-async function readable({ resolve, targets }: EvidenceReader, links: EvidenceLink[]) {
-  const ids = links.filter((link) => link.kind === "note").map((link) => link.id);
-  const found = ids.length ? await targets([...new Set(ids)]) : [];
-  const notes = new Map(found.map((note) => [note.id, note]));
-  const result = await Promise.all(links.map(async (link) => visible(resolve, notes, link)));
-  return new Map(links.map((link, index) => [link, result[index]]));
+/** One deadline for the entire evidence batch, not one per target. A slow note lookup doesn't
+ * delay the start of the subject checks or discard answers that arrived before the deadline. */
+async function readable(reader: EvidenceReader, links: EvidenceLink[]) {
+  const distinct = new Map(links.map((link) => [key(link), link]));
+  const pending = [...distinct.values()].filter((link) => !reader.checked.has(key(link)));
+  if (!pending.length) {
+    return reader.checked;
+  }
+  const notes = citedNotes(reader, pending);
+  const done = Promise.all(
+    pending.map(async (link) => {
+      const result = await check(reader.resolve, notes, link);
+      if (!reader.checked.has(key(link))) {
+        reader.checked.set(key(link), result);
+      }
+    }),
+  );
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<void>((finish) => {
+    timer = setTimeout(finish, 2000);
+  });
+  try {
+    await Promise.race([done, deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+  for (const link of pending) {
+    if (!reader.checked.has(key(link))) {
+      reader.checked.set(key(link), "unchecked");
+    }
+  }
+  if ([...reader.checked.values()].includes("unchecked")) {
+    reader.unchecked?.();
+  }
+  return reader.checked;
 }
 
-type EvidenceOf = (revision: NoteRevision) => Pick<NoteView, "evidence">;
+type EvidenceOf = (revision: NoteRevision) => Pick<NoteView, "evidence" | "evidenceLabels">;
 
 export async function evidenceFor(
   reader: EvidenceReader,
   revisions: NoteRevision[],
+  labels: boolean,
 ): Promise<EvidenceOf> {
   const seen = await readable(
     reader,
     revisions.flatMap((each) => each.evidence ?? []),
   );
   return (revision) => {
-    const evidence = revision.evidence
-      ?.map((link) => seen.get(link))
-      .filter((link) => link !== undefined);
-    return evidence !== undefined && evidence.length > 0 ? { evidence } : {};
+    const evidence: NonNullable<NoteView["evidence"]> = [];
+    const evidenceLabels: string[] = [];
+    for (const link of revision.evidence ?? []) {
+      const target = seen.get(key(link));
+      if (target === undefined || target === "unchecked") {
+        continue;
+      }
+      evidence.push(
+        link.kind === "analysis" && target.changed === true ? { ...link, changed: true } : link,
+      );
+      evidenceLabels.push(target.label || "name unavailable");
+    }
+    return evidence.length ? { evidence, ...(labels && { evidenceLabels }) } : {};
   };
 }
 
-const key = (link: EvidenceLink): string =>
-  `${link.kind}:${link.id}:${"revision" in link ? link.revision : ""}`;
+function requireTarget(link: EvidenceLink, result: Check, pinned: boolean): boolean {
+  if (result === "unchecked") {
+    // A guessed note ID must not reveal whether the note exists or what it describes.
+    if (link.kind === "note" && !pinned) {
+      return false;
+    }
+    throw new CommandError(
+      "upstream",
+      "Dipper can't check this note's evidence right now. Try again.",
+    );
+  }
+  if (result?.changed === true && !pinned) {
+    throw new CommandError(
+      "conflict",
+      "The analysis changed. Use subject.resolve to check its current revision.",
+    );
+  }
+  return result !== undefined;
+}
 
 /** New citations must be current. A previously cited analysis keeps its exact revision even
  * when it has changed. Omit the list on revision to carry forward only links still visible. */
 export async function checkedEvidence(
   reader: EvidenceReader,
-  asked: EvidenceLink[] | undefined,
+  asked: NoteView["evidence"],
   previous: EvidenceLink[] = [],
 ): Promise<Pick<NoteRevision, "evidence">> {
-  const links = asked ?? previous;
+  // Round-tripping a reply never persists or trusts its read-time change marker.
+  const links =
+    asked?.map((link) =>
+      link.kind === "analysis"
+        ? { kind: link.kind, id: link.id, revision: link.revision, relation: link.relation }
+        : link,
+    ) ?? previous;
   if (new Set(links.map(key)).size !== links.length) {
     throw invalidInput("Give each piece of evidence only once.");
   }
   const seen = await readable(reader, links);
   const pinned = new Set(previous.map(key));
-  const evidence = links.filter((link) => {
-    const shown = seen.get(link);
-    return shown !== undefined && (!("changed" in shown) || pinned.has(key(link)));
-  });
+  const evidence = links.filter((link) =>
+    requireTarget(link, seen.get(key(link)), pinned.has(key(link))),
+  );
   if (asked && evidence.length !== asked.length) {
-    throw new CommandError("not_found", "No accessible evidence has that reference.");
+    throw new CommandError("not_found", "Evidence not found or can't be opened right now.");
   }
   return evidence.length ? { evidence } : {};
 }

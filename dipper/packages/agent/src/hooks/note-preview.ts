@@ -8,6 +8,7 @@ const Shown = Type.Object({
   revision: Type.String(),
   state: Type.String(),
   text: Type.String(),
+  evidenceLabels: Type.Optional(Type.Array(Type.String())),
   evidence: Type.Optional(
     Type.Array(
       Type.Object({
@@ -57,7 +58,7 @@ export async function noteShown(
   if (typeof revision !== "string") {
     return { summary: undefined };
   }
-  const note = await read(as, { id, revision });
+  const note = await read(as, { id, revision, evidenceLabels: true });
   if (note?.revision !== revision) {
     return { summary: undefined };
   }
@@ -75,10 +76,13 @@ export async function noteShown(
     summary: [
       `About: ${note.subjects.map(({ kind, name }) => `${name} (${kind})`).join(", ")}`,
       `Days: ${days(note.effective ?? {})}`,
-      ...(note.evidence ?? []).map(({ relation, kind, id: target, revision: cited, changed }) => {
-        const version = cited !== undefined ? ` revision ${cited}` : "";
-        return `Evidence (${relation}): ${kind} ${target}${version}${changed === true ? " (changed since cited)" : ""}`;
-      }),
+      ...(note.evidence ?? []).map(
+        ({ relation, kind, id: target, revision: cited, changed }, index) => {
+          const label = note.evidenceLabels?.[index] ?? "name unavailable";
+          const version = cited !== undefined ? ` revision ${cited}` : "";
+          return `Evidence (${relation}): ${label} (${kind}) ${target}${version}${changed === true ? " (changed since cited)" : ""}`;
+        },
+      ),
       replacing(note.state, live.state !== "draft"),
       "",
       note.text,

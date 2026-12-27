@@ -168,6 +168,13 @@ it("upgrades a published note and its audit row without backfilling evidence", a
     (await rejectionOf(sql.query("UPDATE note_revision SET evidence = '[]'"))).message,
   ).toContain("never changed");
   const link = { kind: "note", id: note.id, revision: revision.id, relation: "supports" };
+  const tooMany = JSON.stringify(Array.from({ length: 21 }, () => link));
+  const overflow = sql.query(
+    `INSERT INTO note_revision (workspace,note,id,person,email,at,body,evidence)
+    VALUES ($1,$2,$3,$4,$5,$6,'{"text":"Too many."}',$7::jsonb)`,
+    [workspace, note.id, newSubjectId(), by.person, by.email, at, tooMany],
+  );
+  expect(await rejectionOf(overflow)).toMatchObject({ code: "23514" });
   await sql.query(
     `INSERT INTO note_revision (workspace,note,id,person,email,at,body,evidence)
     VALUES ($1,$2,$3,$4,$5,$6,'{"text":"Next."}',$7::jsonb)`,

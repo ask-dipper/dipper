@@ -115,3 +115,47 @@ it("keeps the first publication at its knownAt boundary when the clock goes back
   expect(second.recordedAt).toBe("2026-06-10T12:00:00.002Z");
   expect(second.publishedAt).toBe("2026-06-10T12:00:00.003Z");
 });
+
+it("bounds evidence checks for the whole list and keeps the fast links", async () => {
+  const notes = memoryNotes();
+  const stores = { ...memoryStores(fail, { testAudit: true }), notes };
+  const workspace = workspaceOf(await noteRepo(), fake, { stores });
+  await runCommand("subject.initialize", {}, await workspace.as("maya@acme.com"));
+  const sam = await workspace.as(SAM);
+  const post = async (input: object) => {
+    const { id, revision } = await view(sam, "note.create", input);
+    return view(sam, "note.publish", { id, revision });
+  };
+  const target = await post({ text: "Source" });
+  const app = await (await subjectResolver(sam))({ kind: "app", name: "sales" });
+  const fast = { kind: "app", relation: "supports", id: app?.id };
+  const slow = { kind: "note", relation: "contradicts", id: target.id, revision: target.revision };
+  const input = { text: "Explanation", evidence: [slow, fast] };
+  await post(input);
+  await post(input);
+  const calls: string[][] = [];
+  const reports: unknown[][] = [];
+  const list = await runCommand(
+    "note.list",
+    {},
+    {
+      ...sam,
+      reportNoteAccess: (...args) => reports.push(args),
+      notes: {
+        ...notes,
+        find: async (id, filter) => {
+          if (filter.ids) {
+            calls.push([...filter.ids]);
+            await new Promise((resolve) => setTimeout(resolve, 3000));
+          }
+          return notes.find(id, filter);
+        },
+      },
+    },
+  );
+  expect(calls).toEqual([[target.id]]);
+  expect(reports).toEqual([[]]);
+  expect(list).toMatchObject({
+    result: { notes: [target, { evidence: [fast] }, { evidence: [fast] }] },
+  });
+}, 6000);

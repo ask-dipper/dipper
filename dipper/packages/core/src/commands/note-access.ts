@@ -63,14 +63,9 @@ export async function openDesk(context: Context): Promise<Desk> {
   return {
     me: { person, email: who.email.toLowerCase() },
     find: async (filter) => store.find(id, filter),
-    targets: async (ids) => {
-      // A failure reading a citation must not reveal that another note was linked.
-      const targets = await store.find(id, { ids }).catch(() => []);
-      const checked = await Promise.all(
-        targets.map(async (note) => opened({ resolve, unchecked: undefined }, note)),
-      );
-      return checked.flatMap((target) => (target ? [target.note] : []));
-    },
+    targets: async (ids) => store.find(id, { ids }),
+    canOpen: async (note) => (await resolvedNote(resolve, note)) !== undefined,
+    checked: new Map(),
     save: async (save) => {
       if (!(await store.save(id, save))) {
         throw new CommandError("conflict", "The note changed. Read it again before changing it.");
@@ -100,13 +95,19 @@ async function opened(
   { resolve, unchecked }: Pick<Desk, "resolve" | "unchecked">,
   note: NoteRecord,
 ): Promise<Opened | undefined> {
-  let found: Awaited<ReturnType<SubjectResolver>>[];
   try {
-    found = await Promise.all(note.subjects.map(resolve));
+    return await resolvedNote(resolve, note);
   } catch {
     unchecked?.();
     return undefined;
   }
+}
+
+async function resolvedNote(
+  resolve: SubjectResolver,
+  note: NoteRecord,
+): Promise<Opened | undefined> {
+  const found = await Promise.all(note.subjects.map(resolve));
   const subjects = found.flatMap((each) =>
     each === undefined ? [] : [{ kind: each.kind, id: each.id, name: each.name }],
   );
@@ -138,10 +139,15 @@ interface Selection extends Opened {
   readonly revision: NoteRevision;
 }
 
-export async function viewsOf(desk: Desk, selected: Selection[]): Promise<NoteView[]> {
+export async function viewsOf(
+  desk: Desk,
+  selected: Selection[],
+  labels = false,
+): Promise<NoteView[]> {
   const evidence = await evidenceFor(
     desk,
     selected.map((each) => each.revision),
+    labels,
   );
   return selected.map(({ note, subjects, revision }) => {
     const { body, email, at, id } = revision;
@@ -161,8 +167,13 @@ export async function viewsOf(desk: Desk, selected: Selection[]): Promise<NoteVi
   });
 }
 
-export async function viewOf(desk: Desk, open: Opened, revision: NoteRevision): Promise<NoteView> {
-  const [view] = await viewsOf(desk, [{ ...open, revision }]);
+export async function viewOf(
+  desk: Desk,
+  open: Opened,
+  revision: NoteRevision,
+  labels = false,
+): Promise<NoteView> {
+  const [view] = await viewsOf(desk, [{ ...open, revision }], labels);
   return required(view, missing().message, "not_found");
 }
 

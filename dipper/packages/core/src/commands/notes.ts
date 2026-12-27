@@ -4,7 +4,14 @@ import Type, { type Static } from "typebox";
 import { defineCommand } from "../command.ts";
 import { CommandError, invalidInput, required } from "../errors.ts";
 import { knownBy, liveRevision, stateOf } from "../notes/history.ts";
-import { Effective, Evidence, NoteId, NotesQuery, NoteView, RevisionId } from "../notes/schema.ts";
+import {
+  Effective,
+  EvidenceInput,
+  NoteId,
+  NotesQuery,
+  NoteView,
+  RevisionId,
+} from "../notes/schema.ts";
 import type { NoteRecord, NoteRevision } from "../notes/store.ts";
 import { risksReplacingContacts } from "../surface.ts";
 import { newSubjectId, SubjectRef } from "../repo/subject.ts";
@@ -87,7 +94,7 @@ export const noteCreate = defineCommand({
   input: Type.Object(
     {
       text: Text,
-      evidence: Type.Optional(Evidence),
+      evidence: Type.Optional(EvidenceInput),
       subjects: Type.Optional(
         Type.Array(Type.Union([SubjectRef, SubjectName]), {
           minItems: 1,
@@ -147,7 +154,7 @@ export const noteRevise = defineCommand({
     {
       ...ExactVersion.properties,
       text: Text,
-      evidence: Type.Optional(Evidence),
+      evidence: Type.Optional(EvidenceInput),
       effective: Type.Optional(
         Type.Union([Effective, Type.Null()], {
           description: "The days the note is about. Left out, they stay. Null removes them.",
@@ -228,6 +235,11 @@ export const noteGet = defineCommand({
       id: NoteId,
       revision: Type.Optional(RevisionId),
       knownAt: NotesQuery.properties.knownAt,
+      evidenceLabels: Type.Optional(
+        Type.Boolean({
+          description: "Show current evidence names, or the author and date for a note.",
+        }),
+      ),
     },
     strict,
   ),
@@ -235,12 +247,12 @@ export const noteGet = defineCommand({
   effects: "read",
   mcp: "analyst",
   role: "viewer",
-  run: async ({ id, revision, knownAt }, context) => {
+  run: async ({ id, revision, knownAt, evidenceLabels }, context) => {
     const desk = await openDesk(context);
     const { note: whole, subjects } = await openNote(desk, id);
     const note = knownBy(whole, instantOf(knownAt));
     const version = versionOf(desk, note, revision ?? liveRevision(note) ?? draftIn(desk, note));
-    return { result: await viewOf(desk, { note, subjects }, version) };
+    return { result: await viewOf(desk, { note, subjects }, version, evidenceLabels) };
   },
 });
 

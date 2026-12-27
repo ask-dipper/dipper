@@ -125,14 +125,21 @@ it("previews the cited revision, not a copy of the evidence", async () => {
     subjects: [{ kind: "app", name: "weekly-sales" }],
   });
   await run("note.publish", target);
+  const found = await runCommand("subject.resolve", { kind: "app", name: "weekly-sales" }, author);
+  const app = fieldsOf(found.ok ? found.result : {}).get("id");
   const draft = await run("note.create", {
     text: "New account.",
-    evidence: [{ kind: "note", relation: "contradicts", ...target }],
+    evidence: [
+      { kind: "note", relation: "contradicts", ...target },
+      { kind: "app", id: app, relation: "supports" },
+    ],
   });
   const preview = await writePreview(author, "note.publish", draft);
-  expect(preview.summary).toContain(
-    `Evidence (contradicts): note ${target.id} revision ${target.revision}`,
+  expect(preview.summary).toContain("Evidence (supports): weekly-sales (app)");
+  expect(preview.summary).toMatch(
+    /Evidence \(contradicts\): \[email\], \d{4}-\d{2}-\d{2} \(note\)/u,
   );
+  expect(preview.summary).toContain(`${target.id} revision ${target.revision}`);
   expect(preview.summary).not.toContain("Do not copy this.");
   await rm(join(repoDir, "apps/weekly-sales/subject.id"));
   const unseen = await writePreview(author, "note.publish", draft);
