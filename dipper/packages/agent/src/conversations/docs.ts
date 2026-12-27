@@ -9,7 +9,16 @@ import {
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { CommandCall, PendingGrant } from "@dipper/core";
-import { ApprovalMode, FollowedRun, OpenQuestions } from "../browser.ts";
+import {
+  ApprovalMode,
+  Attachment,
+  BarSelection,
+  DriverNodeSelection,
+  FileRef,
+  FollowedRun,
+  OpenQuestions,
+  PageContext,
+} from "../browser.ts";
 import { AnswerSchema } from "./questions.ts";
 
 /**
@@ -56,6 +65,13 @@ const Listing = Type.Object({
   unread: Type.Optional(Type.Boolean()),
 });
 
+/** Someone the owner invited (concept/chat.md#shared-chats): who did, and when. */
+const Member = Type.Object({
+  by: Type.String(),
+  at: Type.String(),
+  unread: Type.Optional(Type.Boolean()),
+});
+
 const Routing = Type.Object({
   cohort: Type.Union([Type.Literal("routed"), Type.Literal("control")]),
   tier: Type.Union([Type.Literal("fast"), Type.Literal("primary")]),
@@ -78,6 +94,10 @@ const Info = Type.Object({
    * modes has none, and is Auto with a decision model and Manual without (approval-mode.ts).
    */
   approval: Type.Optional(Type.Union([ApprovalMode, Type.Literal("all")])),
+  /** Set once anyone was ever invited, and never taken away, since it keeps Auto off. */
+  shared: Type.Optional(Type.Literal(true)),
+  /** Who is in it beside its owner, by personKey. */
+  members: Type.Optional(Type.Record(Type.String(), Member)),
   /** Persist the provenance across questions, restarts and even deletion of the routine. */
   investigation: Type.Optional(Type.Literal(true)),
   routine: Type.Optional(Type.Object({ id: Type.String(), fromMessage: Type.Boolean() })),
@@ -96,11 +116,15 @@ const OwnerIndex = Type.Object({
     Type.Object({
       ...Listing.properties,
       preview: Type.Optional(Type.String()),
+      /** Its owner, in the list of someone they invited. */
+      owner: Type.Optional(Type.String()),
+      /** Whether anyone else is in it, in its owner's list. */
+      shared: Type.Optional(Type.Literal(true)),
     }),
   ),
 });
 
-/** A person's conversations by ID, so listing them reads one document. */
+/** A person's conversations by ID, and those they are in, so listing them reads one document. */
 export const OwnerIndexDoc = sessionFamily<Static<typeof OwnerIndex>>(
   "dipper.owner-conversations",
   () => Value.Create(OwnerIndex),
@@ -131,12 +155,59 @@ const Page = Type.Object({
   ),
   /** The page context as the AI model reads it. */
   text: Type.String(),
+  /** Whose page it is, so nobody else's turn reads it. The owner's, when left out. */
+  by: Type.Optional(Type.String()),
 });
 
 /** The page the person is looking at, as their last message described it. */
 export type PageState = Static<typeof Page>;
 
 export const PageDoc = latestDoc<PageState>("dipper.page", "current", () => Value.Create(Page));
+
+/** What a waiting message was sent with, once its files are kept (messages.ts, Outgoing). */
+const WaitedMessage = Type.Object({
+  text: Type.String(),
+  typed: Type.Optional(Type.String()),
+  images: Type.Optional(Type.Array(Attachment)),
+  bar: Type.Optional(BarSelection),
+  node: Type.Optional(DriverNodeSelection),
+  page: Type.Optional(PageContext),
+  requestId: Type.String(),
+  prompt: Type.Optional(Type.String()),
+  attached: Type.Optional(
+    Type.Array(Type.Object({ type: Type.Literal("text"), text: Type.String() })),
+  ),
+  shownFiles: Type.Optional(Type.Array(FileRef)),
+});
+export type WaitedMessage = Static<typeof WaitedMessage>;
+
+const WaitingMessage = Type.Object({
+  /** The ID it was sent with, or for answers their question set's. */
+  id: Type.String(),
+  by: Type.String(),
+  at: Type.String(),
+  /** The message as JSON. Left out for answers, which QuestionsDoc keeps until they are sent. */
+  message: Type.Optional(Type.String()),
+});
+export type WaitingMessage = Static<typeof WaitingMessage>;
+
+/** The message that waits, or undefined for answers. */
+export const waitedMessage = ({
+  message,
+}: Pick<WaitingMessage, "message">): WaitedMessage | undefined =>
+  message === undefined ? undefined : Value.Parse(WaitedMessage, JSON.parse(message));
+
+const WaitingLine = Type.Object({ messages: Type.Array(WaitingMessage) });
+export type WaitingState = Static<typeof WaitingLine>;
+
+/**
+ * What people sent while the agent worked for someone else, in the order it came. Never Pi's own
+ * queue: that places a steer and a follow-up together, so one person's words would run with
+ * another's access (floor.ts).
+ */
+export const WaitingDoc = latestDoc<WaitingState>("dipper.waiting", "initial", () =>
+  Value.Create(WaitingLine),
+);
 
 const Clock = Type.Object({
   /** When the person last wrote or a scheduled routine started, as an ISO time, or "" before either. */
@@ -235,6 +306,8 @@ export const Questions = Type.Object({
     Type.Record(
       Type.String(),
       Type.Object({
+        /** Who allowed it. */
+        by: Type.Optional(Type.String()),
         command: Type.String(),
         ok: Type.Boolean(),
         conversation: Type.Optional(Type.String()),

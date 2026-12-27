@@ -3,6 +3,7 @@
 // only what Dipper may merge: a command that would ask first and that auto-allow.ts in core judges
 // safe, so nothing that deletes warehouse data, changes who gets in, or sends something outside
 // Dipper hides in a list. Each allowed call still runs as the person, through its own command.
+import { personKey } from "@dipper/core";
 import { defineTool, type ToolRegistration } from "@earendil-works/pi-durable";
 import { failed, said } from "../content/blocks.ts";
 import { batchProblem, selectionProblem, TogetherInput } from "../hooks/write-checks.ts";
@@ -23,7 +24,9 @@ export function askTogetherTool(runtime: Runtime): ToolRegistration {
     execute: async ({ calls }, api, context) => {
       const as = await callContext(runtime, api, context);
       const asks = calls.map(({ command, input = {} }) => ({ command, input }));
-      const problem = batchProblem(as, asks) ?? (await selectionProblem(asks, api, context));
+      const problem =
+        batchProblem(as, asks) ??
+        (await selectionProblem(asks, api, personKey(as.person.email), context));
       if (problem !== undefined) {
         return failed(problem);
       }

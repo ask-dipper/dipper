@@ -1,10 +1,12 @@
 // What the dipper extension's tools, sections, and hooks need from the open agent.
+import { CommandError } from "@dipper/core";
 import type { Asked, Context, Envelope, FeedbackStore, Fluency } from "@dipper/core";
 import { BACKGROUND_CONTEXT, type Context as PiContext } from "@earendil-works/chord/context";
 import type { ConversationId, DocumentReader, Harness } from "@earendil-works/pi-durable";
 import type { TextContent } from "@earendil-works/pi-ai";
 import type { CheckedFile } from "./attachments/csv-files.ts";
 import { turnOrigin } from "./conversations/activity.ts";
+import { mayWrite, type Workspace } from "./conversations/access.ts";
 import { InfoDoc } from "./conversations/docs.ts";
 import { newestFirst } from "./content/transcript.ts";
 import { senderIn } from "./conversations/sender.ts";
@@ -94,6 +96,7 @@ export interface ChatBackend {
 }
 
 export interface Runtime {
+  readonly workspace: Workspace;
   readonly backend: ChatBackend;
   readonly experimentInstructions?: string | undefined;
   /** The open Harness. Throws before it opens. */
@@ -210,6 +213,10 @@ export async function personIn(
   context: PiContext,
 ): Promise<AgentContext> {
   const info = await infoOf(read, conversationId, context);
+  // Someone who lost the chat meanwhile runs nothing more in it, whatever was under way.
+  if (!(await mayWrite(runtime.workspace, info, person))) {
+    throw new CommandError("forbidden", `${person} can no longer write in this chat.`);
+  }
   const conversation = String(conversationId);
   const as = await runtime.backend.contextOf(person, conversation);
   const source = info.routine

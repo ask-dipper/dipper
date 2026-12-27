@@ -43,6 +43,10 @@ const holding = (detail: ConversationDetail): Conversations => ({
   abort: unexpected,
   read: unexpected,
   remove: unexpected,
+  invite: unexpected,
+  removeMember: unexpected,
+  sharing: unexpected,
+  sharingChanged: unexpected,
   setApproval: unexpected,
   image: unexpected,
   approvals: unexpected,
@@ -58,7 +62,7 @@ const errorOf = async (name: string, input: unknown, context: Context) => {
 };
 
 it("offers no AI model a command that chats, answers, or grants, on any surface", () => {
-  expect(chatting.length).toBe(18);
+  expect(chatting.length).toBe(22);
   const models: Surface[] = [
     { name: "chat" },
     { name: "sandbox" },

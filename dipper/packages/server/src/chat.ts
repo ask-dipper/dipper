@@ -75,6 +75,7 @@ export function chatRoutes(options: ChatOptions): Router {
   });
   const run: Run = (call, reply) => route(options, call, reply);
   conversationRoutes(router, run);
+  peopleRoutes(router, run);
   shownRoutes(router, run);
   eventRoutes(router, run, options);
   replyRoutes(router, run);
@@ -102,6 +103,32 @@ function conversationRoutes(router: Router, run: Run): void {
   router.delete(
     "/api/chat/conversations/:id",
     run((request) => ["conversation.remove", one(request)], made),
+  );
+}
+
+/** Who is in a shared conversation. */
+function peopleRoutes(router: Router, run: Run): void {
+  router.get(
+    "/api/chat/people",
+    run(() => ["person.list", {}]),
+  );
+  router.post(
+    "/api/chat/conversations/:id/people",
+    run((request) => ["conversation.invite", { ...bodyOf(request), ...one(request) }]),
+  );
+  router.delete(
+    "/api/chat/conversations/:id/people/:person",
+    run(
+      (request) => [
+        "conversation.person.remove",
+        { ...one(request), person: String(request.params["person"]) },
+      ],
+      made,
+    ),
+  );
+  router.post(
+    "/api/chat/conversations/:id/leave",
+    run((request) => ["conversation.leave", one(request)], made),
   );
 }
 

@@ -22,7 +22,10 @@ export const Waited = Type.Object({
   cursor: Type.Integer(),
 });
 
-interface Options extends Pick<TestAgentOptions, "responses" | "tokensPerSecond" | "judge"> {
+interface Options extends Pick<
+  TestAgentOptions,
+  "responses" | "tokensPerSecond" | "judge" | "sharing" | "lists" | "onCommand" | "file"
+> {
   readonly web?: WebReader;
   readonly ports?: Pick<
     Context,

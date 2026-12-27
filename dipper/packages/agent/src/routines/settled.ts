@@ -112,7 +112,7 @@ async function applySettledOutcome(
       entry: entry.id,
     });
     if (!quiet) {
-      await markUnreadIn(tx, conversationId, true, preview ?? undefined);
+      await markUnreadIn(tx, conversationId, preview ?? undefined);
     }
     return costUsd;
   }, bgContext);

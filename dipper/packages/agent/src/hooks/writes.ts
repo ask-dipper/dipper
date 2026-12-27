@@ -39,6 +39,7 @@ import { batchProblem, chatWrite, selectionProblem } from "./write-checks.ts";
 import { grantOffer, recurringRoutineFor, withGrantOption } from "../routines/routine-grants.ts";
 import {
   senderContext,
+  turnSender,
   type AgentContext,
   type McpCallFirst,
   type Runtime,
@@ -210,8 +211,9 @@ async function askFirst(
   context: PiContext,
 ): Promise<{ readonly block: string } | undefined> {
   const ask = { command: write.command.name, input: write.input };
+  const sender = await turnSender(runtime, api, api.conversationId, context);
   const problem =
-    unreadVersion(ask.command, ask.input) ?? (await selectionProblem([ask], api, context));
+    unreadVersion(ask.command, ask.input) ?? (await selectionProblem([ask], api, sender, context));
   if (problem !== undefined) {
     return { block: problem };
   }
@@ -316,7 +318,9 @@ async function askScript(
     return `No changes listed under asks were queued for approval. ${rules.block}`;
   }
   const as = await senderContext(runtime, api, api.conversationId, context);
-  const problem = batchProblem(as, asks) ?? (await selectionProblem(asks, api, context));
+  const problem =
+    batchProblem(as, asks) ??
+    (await selectionProblem(asks, api, personKey(as.person.email), context));
   if (problem !== undefined) {
     return `No changes listed under asks were queued for approval. ${problem}`;
   }

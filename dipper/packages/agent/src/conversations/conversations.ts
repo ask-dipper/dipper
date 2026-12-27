@@ -1,6 +1,6 @@
-// A person's conversations: making, listing, finding, and deleting them. Conversations are private
-// (concept/chat.md#conversations), so every call names the person, and a conversation that isn't
-// theirs answers as if it didn't exist.
+// A person's conversations: making, listing, finding, and deleting them. A conversation is its
+// owner's and the people's they invited (concept/chat.md#conversations), so every call names the
+// person, and one they aren't in answers as if it didn't exist.
 import { personKey, withoutTags, type NewConversation, type ThinkingLevel } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type {
@@ -17,6 +17,7 @@ import {
   InfoDoc,
   OwnerIndexDoc,
   PageDoc,
+  WaitingDoc,
   without,
 } from "./docs.ts";
 import { initializeQuestions, retireQuestions } from "./questions-state.ts";
@@ -24,6 +25,15 @@ import type { ApprovalMode, ConversationDetail, ConversationSummary } from "../b
 import { followedFor, followedIn, forgetFollowed, heardFrom } from "./followed-runs.ts";
 import { clearMark, markUnrecorded, unrecorded } from "./usage-marks.ts";
 import { ConversationNotFound } from "../errors.ts";
+import {
+  isMember,
+  mayRead,
+  mayWrite,
+  OwnerOnly,
+  peopleIn,
+  ReadOnly,
+  type Workspace,
+} from "./access.ts";
 
 const context = BACKGROUND_CONTEXT;
 
@@ -37,6 +47,7 @@ export interface Store {
   /** The approval mode a new conversation starts in. Left out, none is saved with it. */
   readonly approval?: ApprovalMode | undefined;
   readonly now: () => Date;
+  readonly workspace: Workspace;
 }
 
 /**
@@ -115,6 +126,7 @@ export async function createConversation(
         await indexConversation(tx, id, info);
         // Made now, so a watch of the questions has a document to attach to.
         await initializeQuestions(tx, id);
+        await tx.doc(WaitingDoc, id);
       },
     },
     context,
@@ -135,7 +147,9 @@ export async function listConversations(
 ): Promise<ConversationSummary[]> {
   const index = await store.harness.snapshot(OwnerIndexDoc, personKey(email), context);
   const waiting = new Set((await followedIn(store.harness)).map(({ id }) => id));
+  const sharing = await store.workspace.sharing();
   return Object.entries(index?.conversations ?? {})
+    .filter(([, { owner }]) => owner === undefined || sharing)
     .map(([id, { unread = false, ...summary }]) => ({
       id,
       ...summary,
@@ -145,24 +159,32 @@ export async function listConversations(
     .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.id.localeCompare(a.id));
 }
 
-/** The person's conversation with this ID, or undefined when there is none or it isn't theirs. */
+/** The conversation, whoever is in it, for Dipper's own work. */
+export async function anyConversation(store: Store, id: string): Promise<Conversation | undefined> {
+  const known = store.ids.get(id);
+  return known === undefined ? undefined : store.harness.conversation(known, context);
+}
+
+/** What Dipper keeps of a conversation, or undefined for one it doesn't have. */
+export async function infoFor(
+  store: Pick<Store, "harness" | "ids">,
+  id: string,
+): Promise<Readonly<ConversationInfo> | undefined> {
+  const known = store.ids.get(id);
+  return known === undefined ? undefined : store.harness.snapshot(InfoDoc, known, context);
+}
+
+/** The conversation with this ID, or undefined when there is none or the person isn't in it. */
 export async function findConversation(
   store: Store,
   email: string,
   id: string,
 ): Promise<Conversation | undefined> {
-  const conversationId = store.ids.get(id);
-  if (conversationId === undefined) {
-    return undefined;
-  }
-  const info = await store.harness.snapshot(InfoDoc, conversationId, context);
-  if (info === undefined || info.owner === "" || info.owner !== personKey(email)) {
-    return undefined;
-  }
-  return store.harness.conversation(conversationId, context);
+  const info = await infoFor(store, id);
+  return (await mayRead(store.workspace, info, email)) ? anyConversation(store, id) : undefined;
 }
 
-/** The person's conversation, or ConversationNotFound. */
+/** A conversation the person is in, or ConversationNotFound. */
 export async function ownConversation(
   store: Store,
   email: string,
@@ -175,7 +197,20 @@ export async function ownConversation(
   return conversation;
 }
 
-/** Changes what is kept of a conversation, checking in the commit that it is still the person's. */
+/** A conversation the person may write in. */
+export async function writableConversation(
+  store: Store,
+  email: string,
+  id: string,
+): Promise<Conversation> {
+  const conversation = await ownConversation(store, email, id);
+  if (!(await mayWrite(store.workspace, await infoFor(store, id), email))) {
+    throw new ReadOnly();
+  }
+  return conversation;
+}
+
+/** Changes what is kept of a conversation, checking in the commit that the person owns it. */
 export async function changeOwn(
   conversation: Conversation,
   email: string,
@@ -184,66 +219,106 @@ export async function changeOwn(
   await conversation.commit(async (tx) => {
     const info = await tx.doc(InfoDoc, conversation.id);
     if (info.owner !== personKey(email)) {
-      throw new ConversationNotFound(String(conversation.id));
+      throw isMember(info, personKey(email))
+        ? new OwnerOnly("do this")
+        : new ConversationNotFound(String(conversation.id));
     }
     await change(info, tx);
   }, context);
 }
 
+const sharedMark = ({ owner, members = {} }: ConversationInfo, person: string) =>
+  owner === person
+    ? { ...(Object.keys(members).length === 0 ? {} : { shared: true as const }) }
+    : { owner };
+
+const unreadBy = (info: ConversationInfo, person: string): boolean | undefined =>
+  info.owner === person ? info.unread : info.members?.[person]?.unread;
+
 /** Read the waiting mark and the runs it describes together, even if a run ends mid-request. */
 export async function summaryWithRuns(
   store: Store,
   conversation: Conversation,
+  email: string,
 ): Promise<(ConversationSummary & Pick<ConversationDetail, "following">) | undefined> {
   const info = await store.harness.snapshot(InfoDoc, conversation.id, context);
   if (info === undefined) {
     return undefined;
   }
-  const { title, createdAt, updatedAt, unread = false } = info;
+  const { title, createdAt, updatedAt } = info;
+  const person = personKey(email);
+  const unread = unreadBy(info, person) ?? false;
   const id = String(conversation.id);
   const following = await followedFor(store.harness, id);
-  const summary = { id, title, createdAt, updatedAt, unread };
+  const summary = { id, title, createdAt, updatedAt, unread, ...sharedMark(info, person) };
   return following.length === 0
     ? summary
     : { ...summary, waiting: true, following: [...following] };
 }
 
-/** Keep the owner's listing in the same commit as the conversation itself. */
-async function indexConversation(
+/**
+ * Keeps everyone's listing in the same commit as the conversation itself. A reply someone hasn't
+ * read keeps its preview, whoever wrote since.
+ */
+export async function indexConversation(
   tx: Tx,
   id: ConversationId,
-  { owner, title, createdAt, updatedAt, unread }: ConversationInfo,
+  info: ConversationInfo,
 ): Promise<void> {
-  const index = await tx.doc(OwnerIndexDoc, owner, null);
-  index.conversations[String(id)] = {
-    title,
-    createdAt,
-    updatedAt,
-    ...(unread === undefined ? {} : { unread }),
-  };
+  const { title, createdAt, updatedAt } = info;
+  for (const person of peopleIn(info)) {
+    const { conversations } = await tx.doc(OwnerIndexDoc, person, null);
+    const unread = unreadBy(info, person);
+    const preview = unread === true ? conversations[String(id)]?.preview : undefined;
+    conversations[String(id)] = {
+      title,
+      createdAt,
+      updatedAt,
+      ...(unread === undefined ? {} : { unread }),
+      ...(preview === undefined ? {} : { preview }),
+      ...sharedMark(info, person),
+    };
+  }
 }
 
-type Turn = { readonly id: ConversationId; readonly owner: string } & (
+/** Takes the conversation out of the person's list. */
+export async function unlist(tx: Tx, id: ConversationId, person: string): Promise<void> {
+  const index = await tx.doc(OwnerIndexDoc, person, null);
+  index.conversations = without(index.conversations, String(id));
+}
+
+/** Sets one person's unread mark. */
+function setUnread(info: ConversationInfo, person: string, unread: boolean): void {
+  const member = info.members?.[person];
+  if (info.owner === person) {
+    info.unread = unread;
+  } else if (member !== undefined) {
+    member.unread = unread;
+  }
+}
+
+type Turn = { readonly id: ConversationId; readonly person: string } & (
   { readonly message: string; readonly now: Store["now"] } | { readonly scheduledAt: Date }
 );
 
 /**
  * A message or scheduled turn advances the conversation, the model clock and the usage mark
- * together. Recheck ownership here so deletion while the turn is on its way rolls back the commit.
+ * together. Recheck that the person is still in it here, so losing it while the turn is on its way
+ * rolls back the commit.
  */
 export async function touch(tx: Tx, turn: Turn): Promise<void> {
-  const { id, owner } = turn;
+  const { id, person } = turn;
   const info = await tx.doc(InfoDoc, id);
-  if (info.owner === "" || info.owner !== owner) {
+  if (info.owner === "" || !(info.owner === person || isMember(info, person))) {
     throw new ConversationNotFound(String(id));
   }
   const byPerson = "message" in turn;
   info.updatedAt = (byPerson ? turn.now() : turn.scheduledAt).toISOString();
   (await tx.doc(ClockDoc, id)).at = info.updatedAt;
-  await markUnrecorded(tx, { id: String(id), owner, at: info.updatedAt });
+  await markUnrecorded(tx, { id: String(id), owner: person, at: info.updatedAt });
   if (byPerson) {
     // Only the person's own reply means they have read what came before.
-    info.unread = false;
+    setUnread(info, person, false);
     if (info.title === "") {
       info.title = titleFrom(turn.message);
     }
@@ -252,38 +327,47 @@ export async function touch(tx: Tx, turn: Turn): Promise<void> {
   await indexConversation(tx, id, info);
 }
 
-/**
- * Marks whether the conversation holds a reply its owner hasn't read: true once the agent has
- * finished a run, false once the owner opens it. A conversation deleted meanwhile stays gone.
- */
-export async function markUnread(
-  store: Store,
-  id: ConversationId,
-  unread: boolean,
-  reply?: string,
-): Promise<void> {
-  if (!store.ids.has(String(id))) {
-    return;
+/** Marks a finished reply for everyone in the conversation. One deleted meanwhile stays gone. */
+export async function markUnread(store: Store, id: ConversationId, reply?: string): Promise<void> {
+  if (store.ids.has(String(id))) {
+    await store.harness.commit(async (tx) => markUnreadIn(tx, id, reply), context);
   }
-  await store.harness.commit(async (tx) => markUnreadIn(tx, id, unread, reply), context);
 }
 
-/** Update the conversation and its listing in the same commit as a routine outcome. */
-export async function markUnreadIn(
-  tx: Tx,
-  id: ConversationId,
-  unread: boolean,
-  reply?: string,
-): Promise<void> {
+/** Update the conversation and its listings in the same commit as a routine outcome. */
+export async function markUnreadIn(tx: Tx, id: ConversationId, reply?: string): Promise<void> {
   const info = await tx.doc(InfoDoc, id);
-  const index = await tx.doc(OwnerIndexDoc, info.owner, null);
-  const listed = index.conversations[String(id)];
-  if (info.owner === "" || listed === undefined) {
+  if (info.owner !== "") {
+    const words = reply === undefined ? "" : withoutTags(reply).replace(/\s+/g, " ").trim();
+    for (const person of peopleIn(info)) {
+      await markFor(tx, { id, info, person }, true, words);
+    }
+  }
+}
+
+/** Clears one person's mark, once they open the conversation. */
+export async function markReadBy(store: Store, id: ConversationId, email: string): Promise<void> {
+  if (store.ids.has(String(id))) {
+    await store.harness.commit(async (tx) => {
+      const info = await tx.doc(InfoDoc, id);
+      await markFor(tx, { id, info, person: personKey(email) }, false, "");
+    }, context);
+  }
+}
+
+async function markFor(
+  tx: Tx,
+  at: { readonly id: ConversationId; readonly info: ConversationInfo; readonly person: string },
+  unread: boolean,
+  words: string,
+): Promise<void> {
+  const index = await tx.doc(OwnerIndexDoc, at.person, null);
+  const listed = index.conversations[String(at.id)];
+  if (listed === undefined) {
     return;
   }
-  info.unread = unread;
+  setUnread(at.info, at.person, unread);
   listed.unread = unread;
-  const words = unread && reply !== undefined ? withoutTags(reply).replace(/\s+/g, " ").trim() : "";
   if (words === "") {
     delete listed.preview;
   } else {
@@ -312,15 +396,20 @@ export async function deleteConversation(
   if (conversation === undefined) {
     return false;
   }
+  if ((await infoFor(store, id))?.owner !== personKey(email)) {
+    throw new OwnerOnly("remove it. You can leave it instead");
+  }
   await conversation.abort(context);
   await store.harness.commit(async (tx) => {
-    const index = await tx.doc(OwnerIndexDoc, personKey(email), null);
-    index.conversations = without(index.conversations, id);
+    for (const person of peopleIn(await tx.doc(InfoDoc, conversation.id))) {
+      await unlist(tx, conversation.id, person);
+    }
     await clearMark(tx, { id });
     await forgetFollowed(tx, id);
     await tx.retireDoc(InfoDoc, conversation.id);
     await tx.retireDoc(PageDoc, conversation.id);
     await tx.retireDoc(ClockDoc, conversation.id);
+    await tx.retireDoc(WaitingDoc, conversation.id);
     await retireQuestions(tx, conversation.id);
   }, context);
   store.ids.delete(id);

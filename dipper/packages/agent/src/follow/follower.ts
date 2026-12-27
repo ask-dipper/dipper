@@ -14,7 +14,9 @@ import {
 } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
-import { findConversation, type Store } from "../conversations/conversations.ts";
+import { mayWrite } from "../conversations/access.ts";
+import type { Floor } from "../conversations/floor.ts";
+import { anyConversation, infoFor, type Store } from "../conversations/conversations.ts";
 import {
   carriesOn,
   ended,
@@ -38,6 +40,8 @@ const FOLLOW_EVERY_MS = 15_000;
 /** What the follower needs from the open agent. */
 export interface Following {
   readonly store: Store;
+  /** Starts a turn unless the agent works for someone else, who is let finish first. */
+  readonly take: Floor["take"];
   readonly contextOf: (email: string) => Promise<Context>;
   /** Whether the workspace or the person is at a spending limit, so the AI model isn't called. */
   readonly capped: (owner: string, conversation: Conversation) => Promise<boolean>;
@@ -100,12 +104,18 @@ async function tell(
     ...(instruction === undefined ? {} : { said: instruction }),
   };
   if (carries) {
-    await following.beforeRun(kept.id);
     const entry = { kind: FOLLOWED_ENTRY, data };
-    await conversation.submit(
-      { type: "input", content: note, whenBusy: "steer", requestId, entry },
-      context,
-    );
+    const started = await following.take(conversation, by, async () => {
+      await following.beforeRun(kept.id);
+      await conversation.submit(
+        { type: "input", content: note, whenBusy: "steer", requestId, entry },
+        context,
+      );
+    });
+    // It is still followed, so the next tick tells it.
+    if (!started) {
+      return false;
+    }
   } else {
     const said = { role: "user" as const, content: note, timestamp: store.now().getTime() };
     const entry = { kind: FOLLOWED_ENTRY, model: [said], data };
@@ -125,7 +135,7 @@ async function tell(
 /** Reads one conversation's runs, and tells it of each that ended, one after another. */
 async function followOne(following: Following, kept: FollowedIn): Promise<void> {
   const { store } = following;
-  const conversation = await findConversation(store, kept.owner, kept.id);
+  const conversation = await anyConversation(store, kept.id);
   if (conversation === undefined) {
     // Deleted: its runs go on, and no one is told.
     await store.harness.commit(async (tx) => forgetFollowed(tx, kept.id), context);
@@ -133,7 +143,9 @@ async function followOne(following: Following, kept: FollowedIn): Promise<void> 
   }
   let quiet = kept.quiet;
   for (const run of kept.runs) {
-    const as = await personContext(following, starterOf(kept, run));
+    const starter = starterOf(kept, run);
+    const may = await mayWrite(store.workspace, await infoFor(store, kept.id), starter);
+    const as = may ? await personContext(following, starter) : undefined;
     const told = as === undefined ? undefined : await whatToTell(run, as);
     if (told !== undefined) {
       const carried = await tell(following, { kept: { ...kept, quiet }, conversation }, told);

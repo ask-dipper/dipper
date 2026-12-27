@@ -29,6 +29,13 @@ import {
   routineTaskCommands,
 } from "./commands/routines.ts";
 import {
+  conversationInvite,
+  conversationLeave,
+  conversationPeople,
+  conversationPersonRemove,
+  personList,
+} from "./commands/chat-people.ts";
+import {
   conversationAnswerExport,
   conversationAnswerGet,
   conversationRate,
@@ -441,6 +448,11 @@ export const commands: readonly Command[] = [
   conversationStop,
   conversationRead,
   conversationRemove,
+  conversationInvite,
+  conversationPeople,
+  conversationPersonRemove,
+  conversationLeave,
+  personList,
   conversationSet,
   conversationImageGet,
   conversationAnswerGet,

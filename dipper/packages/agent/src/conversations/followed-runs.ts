@@ -102,6 +102,16 @@ export async function forgetFollowed(tx: Tx, id: string): Promise<void> {
   }
 }
 
+/** Stops following what one person started there, once they are no longer in it. */
+export async function forgetStarted(tx: Tx, id: string, person: string): Promise<void> {
+  const doc = await tx.doc(FollowedDoc, FOLLOWED, null);
+  const kept = doc.conversations[id];
+  if (kept !== undefined) {
+    const followed = { id, ...kept };
+    kept.runs = kept.runs.filter((run) => starterOf(followed, run) !== person);
+  }
+}
+
 /** A conversation's runs Dipper follows, with its owner and the turns it started in a row. */
 export interface FollowedIn {
   readonly id: string;

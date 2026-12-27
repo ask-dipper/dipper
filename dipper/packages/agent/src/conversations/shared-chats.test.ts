@@ -1,0 +1,387 @@
+// A chat with several people in it (concept/chat.md#shared-chats): whose access each turn has, who
+// waits for whom, and what losing the chat takes away.
+import { CommandError, runCommand } from "@dipper/core";
+import { expect, it, vi } from "bun:test";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
+import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
+import Type from "typebox";
+import { Value } from "typebox/value";
+import { eventually } from "../../../../scripts/test/eventually.ts";
+import type { AgentEvent } from "../browser.ts";
+import type { CommandRun } from "../types.ts";
+import { MAYA, open, SAM, Started } from "../test/conversation.ts";
+
+const PRIYA = "priya@acme.com";
+/** What whoami says of them: a viewer without the pii scope is shown no email. */
+const Who = Type.Object({ admin: Type.Boolean() });
+
+const calls = (command: string, input: Record<string, string> = {}) =>
+  fauxAssistantMessage(fauxToolCall("run_command", { command, input }), { stopReason: "toolUse" });
+const says = (text: string) => fauxAssistantMessage(text);
+
+/** Holds an AI model's reply until the test lets it go. */
+function held(reply: ReturnType<typeof fauxAssistantMessage>) {
+  const asked = Promise.withResolvers<undefined>();
+  const go = Promise.withResolvers<undefined>();
+  const step: FauxResponseStep = async (_context, options) => {
+    asked.resolve(undefined);
+    // A stopped request ends, as a provider's does.
+    options?.signal?.addEventListener("abort", () => {
+      go.resolve(undefined);
+    });
+    await go.promise;
+    return reply;
+  };
+  return {
+    step,
+    asked: asked.promise,
+    go: () => {
+      go.resolve(undefined);
+    },
+  };
+}
+
+type Options = Parameters<typeof open>[0];
+
+/** Maya's chat with Sam in it, and who each command ran as. */
+async function shared(responses: FauxResponseStep[], options: Omit<Options, "responses"> = {}) {
+  const ran: CommandRun[] = [];
+  const session = await open({
+    ...options,
+    responses,
+    onCommand: (run) => {
+      ran.push(run);
+    },
+  });
+  const { agent, run } = session;
+  const { id } = await run("conversation.create", {}, Started);
+  const added = await run(
+    "conversation.invite",
+    { conversation: id, people: [SAM] },
+    Type.Object({ added: Type.Array(Type.String()) }),
+  );
+  expect(added.added).toEqual([SAM]);
+  const idle = async () => {
+    // A message that waited starts once the agent is idle, so wait until nothing does.
+    await eventually(async () => {
+      await agent.idle(MAYA, id);
+      const { sharing } = (await agent.get(MAYA, id)) ?? {};
+      expect(sharing?.queue).toEqual([]);
+      expect(sharing?.answering).toBeUndefined();
+    });
+  };
+  const whoRan = () =>
+    ran.flatMap(({ command, envelope }) =>
+      command === "whoami" && envelope.ok
+        ? [Value.Parse(Who, envelope.result).admin ? MAYA : SAM]
+        : [],
+    );
+  const detail = async (email: string) => agent.get(email, id);
+  const codeAs = async (email: string, name: string, input: object = {}) => {
+    const answer = await runCommand(name, { conversation: id, ...input }, await session.as(email));
+    return answer.ok ? "ok" : answer.error.code;
+  };
+  return { ...session, id, idle, ran, whoRan, detail, codeAs };
+}
+
+const codeOfError = async (work: Promise<unknown>): Promise<string> =>
+  work.then(
+    () => "ok",
+    (error: unknown) => (error instanceof CommandError ? error.code : String(error)),
+  );
+
+it("runs each turn with its sender's access, and names the sender to the AI model", async () => {
+  const prompts: string[] = [];
+  const noting =
+    (reply: ReturnType<typeof fauxAssistantMessage>): FauxResponseStep =>
+    (context) => {
+      prompts.push(JSON.stringify(context.messages));
+      return reply;
+    };
+  const t = await shared([
+    noting(calls("whoami")),
+    says("You are Maya."),
+    noting(calls("whoami")),
+    says("You are Sam."),
+  ]);
+  await t.agent.send(MAYA, t.id, { text: "Who am I?" });
+  await t.idle();
+  await t.agent.send(SAM, t.id, { text: "And I?" });
+  await t.idle();
+  expect(t.whoRan()).toEqual([MAYA, SAM]);
+  expect(prompts[1]).toContain("Sent by @maya.");
+  expect(prompts[1]).toContain("Sent by @sam.");
+  const history = (await t.detail(SAM))?.history ?? [];
+  expect(history.flatMap((item) => (item.type === "person" ? [[item.by, item.text]] : []))).toEqual(
+    [
+      [MAYA, "Who am I?"],
+      [SAM, "And I?"],
+    ],
+  );
+});
+
+it("steers with the sender's own message, and has anyone else's wait for a turn of its own", async () => {
+  const first = held(calls("whoami"));
+  const t = await shared([first.step, says("Done."), calls("whoami"), says("Sam's.")]);
+  await t.agent.send(MAYA, t.id, { text: "One", requestId: "m1" });
+  await first.asked;
+  await t.agent.send(SAM, t.id, { text: "Two", requestId: "s1" });
+  await t.agent.send(MAYA, t.id, { text: "Three", requestId: "m2" });
+  const { sharing } = (await t.detail(MAYA)) ?? {};
+  expect(sharing).toMatchObject({
+    answering: MAYA,
+    queue: [{ message: "s1", by: SAM, text: "Two" }],
+  });
+  first.go();
+  await t.idle();
+  const texts = ((await t.detail(MAYA))?.history ?? []).flatMap((item) =>
+    item.type === "person" ? [item.text] : [],
+  );
+  expect(texts).toEqual(["One", "Three", "Two"]);
+  expect(t.whoRan()).toEqual([MAYA, SAM]);
+});
+
+it("takes back a waiting message only for its sender", async () => {
+  const first = held(says("Done."));
+  const t = await shared([first.step]);
+  await t.agent.send(MAYA, t.id, { text: "One", requestId: "m1" });
+  await first.asked;
+  await t.agent.send(SAM, t.id, { text: "Two", requestId: "s1" });
+  expect(await t.agent.withdraw(MAYA, t.id, "s1")).toBe("missing");
+  expect(await t.agent.withdraw(SAM, t.id, "s1")).toBe("withdrawn");
+  expect(await codeOfError(t.agent.abort(SAM, t.id))).toBe("forbidden");
+  first.go();
+  await t.idle();
+  expect((await t.detail(MAYA))?.history.filter(({ type }) => type === "person")).toHaveLength(1);
+});
+
+it("lets only the person whose turn asked approve a change, and keeps Auto off", async () => {
+  const judge = vi.fn(async () => Promise.resolve({ allow: true, probabilities: {} }));
+  const pin = () => calls("pin.add", { app: "weekly-sales" });
+  const t = await shared(
+    [calls("command.describe", { name: "pin.add" }), pin(), says("Waiting."), says("Pinned.")],
+    { judge },
+  );
+  const pinsOf = async (email: string): Promise<number> => {
+    const answer = await runCommand("pin.list", {}, await t.as(email));
+    return answer.ok ? Value.Parse(Type.Array(Type.Unknown()), answer.result).length : -1;
+  };
+  const before = [await pinsOf(SAM), await pinsOf(MAYA)] as const;
+  expect(await codeOfError(t.agent.setApproval(MAYA, t.id, "auto"))).toBe("forbidden");
+  await t.agent.send(SAM, t.id, { text: "Pin weekly sales." });
+  await t.idle();
+  expect(judge).not.toHaveBeenCalled();
+  const detail = await t.detail(MAYA);
+  expect(detail).toMatchObject({ approval: "manual", approvals: ["manual"] });
+  const [question] = detail?.questions ?? [];
+  expect(question?.by).toBe(SAM);
+  const answer = {
+    questionsId: question?.id ?? "",
+    answers: [{ question: 0, picked: ["Allow"] }],
+  };
+  expect(await t.codeAs(MAYA, "conversation.answer", answer)).not.toBe("ok");
+  expect((await t.detail(MAYA))?.questions).toHaveLength(1);
+  expect(await t.codeAs(SAM, "conversation.answer", answer)).toBe("ok");
+  await eventually(async () => {
+    expect(await pinsOf(SAM)).toBe(before[0] + 1);
+  });
+  expect(await pinsOf(MAYA)).toBe(before[1]);
+});
+
+it("lets only the owner invite, remove and delete, and nobody outside find it", async () => {
+  const t = await shared([]);
+  expect(await t.codeAs(SAM, "conversation.invite", { people: [PRIYA] })).toBe("forbidden");
+  expect(await t.codeAs(SAM, "conversation.remove")).toBe("forbidden");
+  expect(await t.codeAs(SAM, "conversation.person.remove", { person: MAYA })).toBe("forbidden");
+  expect(await t.codeAs(MAYA, "conversation.leave")).toBe("invalid_input");
+  expect(await t.codeAs(MAYA, "conversation.invite", { people: ["eve@else.com"] })).toBe(
+    "not_found",
+  );
+  expect(await t.agent.get(PRIYA, t.id)).toBeUndefined();
+  expect(await t.codeAs(PRIYA, "conversation.leave")).toBe("not_found");
+  expect(await t.agent.list(SAM)).toMatchObject([{ id: t.id, owner: MAYA, unread: true }]);
+  expect(await t.agent.list(MAYA)).toMatchObject([{ id: t.id, shared: true }]);
+  const audit = (await t.stores.audit?.list({})) ?? [];
+  expect(
+    audit.some(
+      ({ command, person, outcome }) =>
+        command === "conversation.invite" && person === MAYA && outcome === "succeeded",
+    ),
+  ).toBe(true);
+  expect(await t.stores.inbox.list(SAM)).toMatchObject([{ source: "chat", conversation: t.id }]);
+});
+
+it("keeps each person's own unread mark", async () => {
+  const t = await shared([says("Hello.")]);
+  await t.agent.read(SAM, t.id);
+  await t.agent.send(MAYA, t.id, { text: "Hi" });
+  await t.idle();
+  const unread = async (email: string) => (await t.agent.list(email))[0]?.unread;
+  await eventually(async () => {
+    expect([await unread(MAYA), await unread(SAM)]).toEqual([true, true]);
+  });
+  await t.agent.read(SAM, t.id);
+  expect([await unread(MAYA), await unread(SAM)]).toEqual([true, false]);
+});
+
+it("takes everything from someone who is removed: the chat, their stream and what waits", async () => {
+  const first = held(says("Secret."));
+  const t = await shared([first.step, says("Never.")]);
+  const seen: AgentEvent[] = [];
+  const stop = await t.agent.watch(SAM, t.id, (event) => {
+    seen.push(event);
+  });
+  await t.agent.send(MAYA, t.id, { text: "One" });
+  await first.asked;
+  await t.agent.send(SAM, t.id, { text: "Two" });
+  expect(await t.codeAs(MAYA, "conversation.person.remove", { person: SAM })).toBe("ok");
+  expect(seen.at(-1)).toEqual({ type: "closed" });
+  const until = seen.length;
+  first.go();
+  await t.idle();
+  expect(seen).toHaveLength(until);
+  expect(await t.agent.get(SAM, t.id)).toBeUndefined();
+  expect(await t.agent.list(SAM)).toEqual([]);
+  expect(await codeOfError(t.agent.send(SAM, t.id, { text: "Hi" }))).toBe("not_found");
+  expect(JSON.stringify((await t.detail(MAYA))?.history)).not.toContain("Two");
+  await stop();
+});
+
+it("stops the run of someone who leaves, before it does anything more as them", async () => {
+  const first = held(calls("whoami"));
+  const t = await shared([first.step, says("Never.")]);
+  await t.agent.send(SAM, t.id, { text: "Who?" });
+  await first.asked;
+  expect(await t.codeAs(SAM, "conversation.leave")).toBe("ok");
+  first.go();
+  await t.idle();
+  expect(t.whoRan()).toEqual([]);
+});
+
+it("closes to everyone but the owner while an admin has it off, and gives it back after", async () => {
+  let on = true;
+  const first = held(says("Done."));
+  const t = await shared([first.step, says("Mine.")], { sharing: () => on });
+  const seen: AgentEvent[] = [];
+  const stop = await t.agent.watch(SAM, t.id, (event) => {
+    seen.push(event);
+  });
+  await t.agent.send(MAYA, t.id, { text: "One" });
+  await first.asked;
+  await t.agent.send(SAM, t.id, { text: "Two" });
+  on = false;
+  await t.agent.sharingChanged();
+  expect(seen.at(-1)).toEqual({ type: "closed" });
+  expect(await t.agent.get(SAM, t.id)).toBeUndefined();
+  expect(await t.agent.list(SAM)).toEqual([]);
+  expect(await t.codeAs(MAYA, "conversation.invite", { people: [PRIYA] })).toBe("forbidden");
+  first.go();
+  await t.idle();
+  await t.agent.send(MAYA, t.id, { text: "Still mine" });
+  await t.idle();
+  expect(JSON.stringify((await t.detail(MAYA))?.history)).not.toContain("Two");
+  on = true;
+  await t.agent.sharingChanged();
+  expect(await t.agent.get(SAM, t.id)).toBeDefined();
+  await stop();
+});
+
+it("can only be read once its owner has left the workspace", async () => {
+  let gone = false;
+  const t = await shared([says("Done.")], { lists: (email) => !(gone && email === MAYA) });
+  gone = true;
+  expect((await t.detail(SAM))?.sharing?.readOnly).toBe(true);
+  expect(await codeOfError(t.agent.send(SAM, t.id, { text: "Hi" }))).toBe("forbidden");
+  expect(await t.codeAs(SAM, "conversation.invite", { people: [PRIYA] })).toBe("forbidden");
+});
+
+it("goes on with a waiting message after a restart, still as its sender", async () => {
+  const file = join(await mkdtemp(join(tmpdir(), "dipper-shared-")), "chat.sqlite");
+  const first = held(says("Never sent."));
+  const t = await shared([first.step], { file });
+  await t.agent.send(MAYA, t.id, { text: "One", requestId: "m1" });
+  await first.asked;
+  await t.agent.send(SAM, t.id, { text: "Two", requestId: "s1" });
+  await t.agent.close();
+  const ran: CommandRun[] = [];
+  const again = await open({
+    file,
+    responses: [says("One again."), calls("whoami"), says("Sam's.")],
+    onCommand: (run) => {
+      ran.push(run);
+    },
+  });
+  await eventually(() => {
+    expect(ran.map(({ envelope }) => envelope)).toMatchObject([
+      { ok: true, result: { role: "viewer" } },
+    ]);
+  });
+  expect((await again.agent.get(SAM, t.id))?.sharing?.queue).toEqual([]);
+});
+
+it("sends everyone in it what others write, live", async () => {
+  const t = await shared([says("Hello.")]);
+  const seen: AgentEvent[] = [];
+  const stop = await t.agent.watch(SAM, t.id, (event) => {
+    seen.push(event);
+  });
+  await t.agent.send(MAYA, t.id, { text: "Hi", requestId: "m1" });
+  await t.idle();
+  await eventually(() => {
+    expect(seen).toContainEqual({
+      type: "item",
+      item: { type: "person", text: "Hi", requestId: "m1", by: MAYA },
+    });
+    expect(seen.some((event) => event.type === "sharing" && event.sharing.answering === MAYA)).toBe(
+      true,
+    );
+    expect(seen.some((event) => event.type === "text" && event.delta.includes("Hello"))).toBe(true);
+  });
+  await stop();
+});
+
+it("holds 20 people at most, and adds nobody when that would be passed", async () => {
+  const t = await shared([]);
+  const many = Array.from({ length: 19 }, (_, index) => `p${String(index)}@acme.com`);
+  expect(await codeOfError(t.agent.invite(MAYA, t.id, many))).toBe("invalid_input");
+  expect((await t.detail(MAYA))?.sharing?.people).toHaveLength(2);
+  expect(await t.agent.invite(MAYA, t.id, many.slice(1))).toHaveLength(18);
+});
+
+it("doesn't call a person's reply done while their message waits", async () => {
+  const first = held(says("Maya's."));
+  const t = await shared([first.step, says("Sam's.")]);
+  await t.agent.send(MAYA, t.id, { text: "One" });
+  await first.asked;
+  await t.agent.send(SAM, t.id, { text: "Two" });
+  const reply = t.agent.settled(SAM, t.id, { ms: 4000 });
+  first.go();
+  expect(await reply).toEqual({ working: false });
+  expect((await t.detail(SAM))?.history.at(-1)).toMatchObject({ type: "agent", text: "Sam's." });
+});
+
+it("opens a page only for the person who asked for it", async () => {
+  const t = await shared([
+    calls("command.describe", { name: "view.open" }),
+    calls("view.open", { page: "apps" }),
+    says("Opened."),
+  ]);
+  const seen: Record<string, AgentEvent[]> = { [MAYA]: [], [SAM]: [] };
+  const stops = await Promise.all(
+    [MAYA, SAM].map(async (email) =>
+      t.agent.watch(email, t.id, (event) => {
+        seen[email]?.push(event);
+      }),
+    ),
+  );
+  await t.agent.send(SAM, t.id, { text: "Open weekly sales." });
+  await t.idle();
+  const opened = (email: string) => seen[email]?.filter(({ type }) => type === "open").length;
+  await eventually(() => {
+    expect([opened(MAYA), opened(SAM)]).toEqual([0, 1]);
+  });
+  await Promise.all(stops.map(async (stop) => stop()));
+});

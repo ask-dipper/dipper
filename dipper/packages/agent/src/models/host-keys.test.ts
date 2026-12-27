@@ -1,5 +1,6 @@
 // AI use on the host's keys (concept/models-and-usage.md#caps): what their limit stops, what it
 // leaves alone, and that a run counts as theirs whenever any of its requests really used their key.
+import { openWorkspace } from "../test/fixtures.ts";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -180,6 +181,7 @@ async function hosted(options: Options = {}) {
   const now = () => new Date("2026-11-18T14:00:00.000Z");
   const audit = memoryAudit();
   const agent = await startAgent({
+    workspace: openWorkspace,
     storage,
     models: live.models,
     live: options.asked === undefined ? live : routed(live, options.asked),
