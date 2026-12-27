@@ -11,7 +11,11 @@ from analytics_client_config.schema import (
     object_schema,
     schedule_schema,
 )
-from analytics_client_config.sources import SAMPLE_WINDOW, SourceDeclaration, windowed_source
+from analytics_client_config.sources import (
+    SAMPLE_WINDOW,
+    SourceDeclaration,
+    windowed_source,
+)
 
 
 @dataclass(frozen=True)
