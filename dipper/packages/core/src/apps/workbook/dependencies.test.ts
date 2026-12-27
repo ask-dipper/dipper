@@ -58,7 +58,9 @@ function rollingTotal(input: number): Evaluated {
 test("a rounded-away change still reaches a linked output through a long chain of ranges", () => {
   const before = rollingTotal(1);
   const links = new Map([["sum", ["Budget"]]]);
-  const review = assess(before, rollingTotal(2), links);
+  const checked = assess(before, rollingTotal(2), links);
+  expect(checked.names).toEqual(["plan_total"]);
+  const { review } = checked.details();
   expect(review.outputs.map((item) => item.name)).toEqual(["plan_total"]);
   const dependencies = referencesTo(before, "sales", ["B1", "D1"], links);
   expect(dependencies.slice(0, 3)).toEqual(["Plan!A1", "Sales!B1", "Plan!A2"]);
@@ -103,4 +105,59 @@ test("reports overlapping changed inputs once in first-use order without skippin
     "Sales!D1",
     "Sales!E1",
   ]);
+});
+
+function named(formula: string): Evaluated {
+  return {
+    book: {
+      version: 1,
+      revision: 1,
+      sheets: [
+        { id: "plan", name: "Plan", kind: "sheet", cells: { A1: { value: 5 }, B1: { formula } } },
+      ],
+      ranges: [
+        { id: "units", name: "Sold_units", range: "A1", sheetId: "plan", protected: true },
+        { id: "plan", name: "Plan_total", range: "B1", sheetId: "plan", protected: true },
+      ],
+    },
+    result: {
+      dependencies: [{ sheetId: "plan", address: "B1", sources: [] }],
+      values: {},
+      errors: [],
+    },
+  };
+}
+
+test("keeps removed protected outputs in review, ignoring case, substrings and quoted data correctly", () => {
+  const original = named("=SOLD_units+1");
+  const removed = named("=sOld_Units+1");
+  removed.book.ranges?.shift();
+  expect(() => assess(original, removed, new Map())).toThrow("A formula still uses Sold_units");
+  const quoted = named('=IF(1, "A ""Sold_units"" note", sold_units_other)');
+  quoted.book.ranges?.shift();
+  const change = assess(original, quoted, new Map());
+  expect(change.names).toEqual(["Sold_units", "Plan_total"]);
+  const { review, outputs } = change.details();
+  expect(outputs.map((output) => output.name)).toEqual(["Plan_total"]);
+  expect(review.outputs).toMatchObject([
+    { name: "Sold_units", consumers: ["Plan!B1"] },
+    { name: "Plan_total", consumers: [] },
+  ]);
+  expect(change.impact()).toEqual({ changes: review.changes, total: review.total });
+});
+
+test("checking an edit protects dependent ranges and consumer links without requesting a report", () => {
+  const before = named("=SOLD_units+1");
+  const after = named("=SOLD_units+1");
+  const units = after.book.ranges?.[0];
+  if (!units) {
+    throw new Error("Missing units range");
+  }
+  units.range = "A2";
+  const links = new Map([["units", ["Restricted app"]]]);
+  const change = assess(before, after, links);
+  expect(change.names).toEqual(["Sold_units", "Plan_total"]);
+  expect(change.details().outputs[0]?.consumers).toEqual(["Plan!B1", "Restricted app"]);
+  units.range = "A1:A2";
+  expect(() => assess(before, after, links)).toThrow("Another app uses Sold_units");
 });

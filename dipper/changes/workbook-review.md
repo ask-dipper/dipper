@@ -1,0 +1,1 @@
+- Editing and reviewing spreadsheets with many named ranges is faster, especially when formulas use those names. Upgrade step: none.
