@@ -192,7 +192,11 @@ def _reads_flags(node: nodes.Node, name: str) -> bool:
     return any(_reads_flags(child, name) for child in node.iter_child_nodes())
 
 
-_FLAG_OBJECT = re.compile(r"\b(?:flags|invocation_args_dict|context|builtins)\b")
+# A hook may put the name right after escaped whitespace (\n, \x20,
+# \u0020, ...). Both the file and the lexer still contain the escape.
+_FLAG_OBJECT = re.compile(
+    r"(?:\b|\\\w+)(?:flags|invocation_args_dict|context|builtins)\b"
+)
 
 
 def _reads_refresh(source: str) -> bool:

@@ -181,6 +181,20 @@ def test_deferred_hook_can_read_refresh(
     assert settings({**env, "DBT_FULL_REFRESH": "true"}, where) != settings(env, where)
 
 
+@pytest.mark.parametrize("space", [r"\t", r"\n", r"\x20", r"\u0020"])
+@pytest.mark.parametrize("path", ["models/audit.sql", "dbt_project.yml"])
+def test_flag_after_escaped_whitespace(tmp_path: Path, path: str, space: str) -> None:
+    env, where = _project(tmp_path)
+    hook = "{{ audit(" + space + "invocation_args_dict.full_refresh) }}"
+    body = (
+        '{{ config(post_hook="' + hook + '") }} select 1'
+        if path.endswith(".sql")
+        else 'on-run-end: ["' + hook + '"]'
+    )
+    _write(where.project / path, body)
+    assert settings({**env, "DBT_FULL_REFRESH": "true"}, where) != settings(env, where)
+
+
 def test_snapshot_prose_does_not_count_as_access_to_context(tmp_path: Path) -> None:
     env, where = _project(tmp_path)
     path = where.project / "snapshots/state.sql"
