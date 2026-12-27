@@ -33,7 +33,8 @@ export async function discuss(context: Context, id: string): Promise<string> {
     return created;
   }
   // Two tabs can open a thread together. Retire only the unclaimed empty chat we just made.
-  await chats.remove(owner, created);
+  // Nobody was ever invited to it, so there is no one whose access to audit.
+  await chats.remove(owner, created, async () => Promise.resolve());
   const current = await store.discussion(owner, id);
   if (current === undefined) {
     throw changed();

@@ -8,7 +8,7 @@ import { AuditAction, AuditPage, auditOf } from "../usage/audit.ts";
 export const usageAudit = defineCommand({
   name: "usage.audit",
   description:
-    "Lists the workspace's latest audited actions for admins and developers, up to 100 at a time. For older actions give the last action's at and operation in before. Authorized without an outcome means the action may have happened. metadata says what an export or an access change covered, with the emails, groups and scopes an access.edit named. No private reads, other inputs or results.",
+    "Lists the workspace's latest audited actions for admins and developers, up to 100 at a time. For older actions give the last action's at and operation in before. Authorized without an outcome means the action may have happened. metadata says what an export or an access change covered, with the emails, groups and scopes an access.edit named, and the ID and people of a shared chat. No private reads, other inputs or results.",
   input: AuditPage,
   output: Type.Object({ actions: Type.Array(AuditAction) }),
   effects: "read",

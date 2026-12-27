@@ -1,5 +1,6 @@
 // Sharing a chat (concept/chat.md#shared-chats): its owner invites coworkers and removes them, and
 // anyone invited can leave. Like the other conversation commands, no AI model is offered these.
+import { createHash } from "node:crypto";
 import Type from "typebox";
 import { DIPPER_GROUP, EVERYONE, parseAccess, type Access } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
@@ -7,11 +8,18 @@ import { personKey } from "../access/person.ts";
 import { listedPerson } from "../access/rules.ts";
 import { ChatPerson, Coworker } from "../chat/conversation-schema.ts";
 import { defineCommand, type Context } from "../command.ts";
-import { CommandError } from "../errors.ts";
+import { CommandError, required } from "../errors.ts";
 import { deliverNotice } from "../inbox/deliver.ts";
 import { strict } from "../strict.ts";
 import { Email, GroupName } from "./access-change.ts";
-import { conversationId, conversationsOf, ownConversation, peopleOnly } from "./conversations.ts";
+import type { AuditMetadata } from "../usage/audit.ts";
+import {
+  auditLosing,
+  conversationId,
+  conversationsOf,
+  ownConversation,
+  peopleOnly,
+} from "./conversations.ts";
 
 const teamsOf = (groups: readonly string[]): string[] =>
   groups.filter((group) => group !== EVERYONE && group !== DIPPER_GROUP);
@@ -65,8 +73,16 @@ function colleague(access: Access, email: string): string {
   return listedPerson(access, email).email;
 }
 
-/** Tells each person in their Inbox. The chat is theirs by now, so a failure here undoes nothing. */
-async function tell(
+/**
+ * The Inbox keeps one thread per ID, so each person's invitation needs its own. The ID is in the
+ * page's address, so it holds no email.
+ */
+function noticeId(conversation: string, person: string): string {
+  const key = JSON.stringify([conversation, personKey(person)]);
+  return `${conversation}-${createHash("sha256").update(key).digest("hex").slice(0, 16)}`;
+}
+
+async function deliver(
   context: Context,
   { conversation, title, people }: { conversation: string; title: string; people: string[] },
 ): Promise<void> {
@@ -76,12 +92,14 @@ async function tell(
   }
   const at = context.now().toISOString();
   const by = personKey(person.email);
-  const name = (await context.accounts?.profile(person.email))?.name ?? person.email;
+  // They must be told all the same. The agent reads the same name, and reports it when it fails.
+  const profile = await context.accounts?.profile(person.email).catch(() => undefined);
+  const name = profile?.name ?? person.email;
   await Promise.all(
     people.map(async (owner) =>
       deliverNotice(inbox, {
         source: "chat",
-        id: conversation,
+        id: noticeId(conversation, owner),
         subject: title === "" ? "A chat with Dipper" : title,
         owner,
         conversation,
@@ -89,6 +107,22 @@ async function tell(
       }),
     ),
   );
+}
+
+/**
+ * Tells each person in their Inbox. The chat is theirs by now, so a failure here undoes nothing,
+ * and must not read as an invitation that failed.
+ */
+async function tell(...told: Parameters<typeof deliver>): Promise<void> {
+  try {
+    await deliver(...told);
+  } catch (cause) {
+    throw new CommandError(
+      "unsure",
+      "They were added to the chat, but Dipper may not have told all of them in their Inbox. They can open it from Recent.",
+      { cause },
+    );
+  }
 }
 
 export const conversationInvite = defineCommand({
@@ -122,7 +156,18 @@ export const conversationInvite = defineCommand({
       ...people.map((email) => colleague(access, email)),
       ...teams.flatMap((team) => peopleOf(access, team)),
     ];
-    const added = await chat.invite(context.person.email, conversation, invited);
+    const reserve = required(context.beforeEffect, "Inviting people needs the audit log.");
+    const details = (joining: readonly string[]): AuditMetadata => {
+      const from = [...new Set(teams)].filter((team) =>
+        peopleOf(access, team).some((email) => joining.includes(personKey(email))),
+      );
+      const which = from.length === 0 ? {} : { teams: from };
+      return { grant: "chat", conversation, people: [...joining], ...which };
+    };
+    const added = await chat.invite(context.person.email, conversation, invited, async (joining) =>
+      reserve(details(joining)),
+    );
+    context.auditDetails?.(details(added));
     await tell(context, { conversation, title, people: added });
     return { result: { conversation, added } };
   },
@@ -155,7 +200,12 @@ export const conversationPersonRemove = defineCommand({
   ...peopleOnly,
   run: async ({ conversation, person }, context) => {
     const chat = conversationsOf(context, { evenOff: true });
-    await chat.removeMember(context.person.email, conversation, person);
+    await chat.removeMember(
+      context.person.email,
+      conversation,
+      person,
+      auditLosing(context, conversation),
+    );
     return { result: { conversation } };
   },
 });
@@ -171,7 +221,12 @@ export const conversationLeave = defineCommand({
   ...peopleOnly,
   run: async ({ conversation }, context) => {
     const { email } = context.person;
-    await conversationsOf(context, { evenOff: true }).removeMember(email, conversation, email);
+    await conversationsOf(context, { evenOff: true }).removeMember(
+      email,
+      conversation,
+      email,
+      auditLosing(context, conversation),
+    );
     return { result: { conversation } };
   },
 });

@@ -22,6 +22,8 @@ const Who = Type.Object({ admin: Type.Boolean() });
 const calls = (command: string, input: Record<string, string> = {}) =>
   fauxAssistantMessage(fauxToolCall("run_command", { command, input }), { stopReason: "toolUse" });
 const says = (text: string) => fauxAssistantMessage(text);
+/** A call straight to the agent. The command is what audits it. */
+const unaudited = async () => Promise.resolve();
 
 /** Holds an AI model's reply until the test lets it go. */
 function held(reply: ReturnType<typeof fauxAssistantMessage>) {
@@ -215,6 +217,30 @@ it("lets only the owner invite, remove and delete, and nobody outside find it", 
   expect(await t.stores.inbox.list(SAM)).toMatchObject([{ source: "chat", conversation: t.id }]);
 });
 
+it("tells everyone invited once in their own Inbox, together or one after another", async () => {
+  const t = await shared([]);
+  const others = [PRIYA, "dev@acme.com"];
+  expect(await t.codeAs(MAYA, "conversation.invite", { people: others })).toBe("ok");
+  for (const person of [SAM, ...others]) {
+    const items = await t.stores.inbox.list(person);
+    expect(items).toMatchObject([{ source: "chat", conversation: t.id, unread: true, version: 1 }]);
+    expect(items[0]?.id).not.toContain("@");
+  }
+  expect(await t.codeAs(MAYA, "conversation.invite", { people: others })).toBe("ok");
+  expect(await t.stores.inbox.list(PRIYA)).toMatchObject([{ version: 1 }]);
+});
+
+it("tells someone again when they are invited back, in the same Inbox thread", async () => {
+  const t = await shared([]);
+  const [first] = await t.stores.inbox.list(SAM);
+  await t.stores.inbox.mark(SAM, { id: first?.id ?? "", done: true });
+  expect(await t.codeAs(SAM, "conversation.leave")).toBe("ok");
+  expect(await t.codeAs(MAYA, "conversation.invite", { people: [SAM] })).toBe("ok");
+  expect(await t.stores.inbox.list(SAM)).toMatchObject([
+    { id: first?.id, unread: true, done: false, version: 2 },
+  ]);
+});
+
 it("keeps each person's own unread mark", async () => {
   const t = await shared([says("Hello.")]);
   await t.agent.read(SAM, t.id);
@@ -347,9 +373,9 @@ it("sends everyone in it what others write, live", async () => {
 it("holds 20 people at most, and adds nobody when that would be passed", async () => {
   const t = await shared([]);
   const many = Array.from({ length: 19 }, (_, index) => `p${String(index)}@acme.com`);
-  expect(await codeOfError(t.agent.invite(MAYA, t.id, many))).toBe("invalid_input");
+  expect(await codeOfError(t.agent.invite(MAYA, t.id, many, unaudited))).toBe("invalid_input");
   expect((await t.detail(MAYA))?.sharing?.people).toHaveLength(2);
-  expect(await t.agent.invite(MAYA, t.id, many.slice(1))).toHaveLength(18);
+  expect(await t.agent.invite(MAYA, t.id, many.slice(1), unaudited)).toHaveLength(18);
 });
 
 it("doesn't call a person's reply done while their message waits", async () => {
@@ -416,7 +442,7 @@ it("cuts off a member who left the workspace: their stream, turn and waiting mes
 it("never starts the turn of someone removed while their message was on its way", async () => {
   const t = await shared([says("Too late.")]);
   const sending = t.agent.send(SAM, t.id, { text: "Quick one" }).catch(() => undefined);
-  await t.agent.removeMember(MAYA, t.id, SAM);
+  await t.agent.removeMember(MAYA, t.id, SAM, unaudited);
   await sending;
   await t.idle();
   const history = (await t.detail(MAYA))?.history ?? [];
@@ -463,7 +489,7 @@ it("keeps each person's messages in the order they sent them", async () => {
   const maya = held(says("Maya's."));
   const sam = held(says("Sam's."));
   const t = await shared([maya.step, sam.step, says("Priya's."), says("Sam's two.")]);
-  await t.agent.invite(MAYA, t.id, [PRIYA]);
+  await t.agent.invite(MAYA, t.id, [PRIYA], unaudited);
   await t.agent.send(MAYA, t.id, { text: "M1" });
   await maya.asked;
   await t.agent.send(SAM, t.id, { text: "S1" });
@@ -657,7 +683,7 @@ it("starts nobody's turn in a chat that is being deleted", async () => {
   await t.agent.send(MAYA, t.id, { text: "One" });
   await maya.asked;
   await t.agent.send(SAM, t.id, { text: "Two" });
-  const removed = t.agent.remove(MAYA, t.id);
+  const removed = t.agent.remove(MAYA, t.id, unaudited);
   maya.go();
   await removed;
   await delay(50);

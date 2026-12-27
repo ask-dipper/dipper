@@ -1,6 +1,7 @@
 // Dipper's in-app agent on Pi Durable (concept/agent-runtime.md). Pi is experimental, so every Pi
 // import stays inside this package, and nothing it exports names a Pi type.
 import {
+  accessLacks,
   accessLists,
   type AccountStore,
   aiHostOf,
@@ -123,6 +124,7 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
       // Settings nobody can read allow nothing.
       sharing: async () => (await clientOf().catch(() => undefined))?.sharedChats ?? false,
       lists: async (email) => accessLists(config.repoDir, email),
+      lacks: async (emails) => accessLacks(config.repoDir, emails),
       nameOf: async (email) =>
         (await options.accounts?.())?.profile(email).then((profile) => profile?.name),
     },

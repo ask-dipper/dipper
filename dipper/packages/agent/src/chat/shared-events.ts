@@ -68,7 +68,7 @@ const MOVES_PAGE = new Set<AgentEvent["type"]>(["open", "open_conversation"]);
 const FRESH_MS = 250;
 
 /** The workspace, asked at most every FRESH_MS, since each answer reads a file. */
-function briefly({ sharing, lists, nameOf }: Workspace): Workspace {
+function briefly({ sharing, lists, lacks, nameOf }: Workspace): Workspace {
   const kept = new Map<string, { readonly at: number; readonly answer: Promise<boolean> }>();
   const ask = async (key: string, read: () => Promise<boolean>): Promise<boolean> => {
     const now = performance.now();
@@ -83,6 +83,7 @@ function briefly({ sharing, lists, nameOf }: Workspace): Workspace {
   return {
     sharing: async () => ask("sharing", sharing),
     lists: async (email) => ask(`lists:${email}`, async () => lists(email)),
+    lacks,
     nameOf,
   };
 }

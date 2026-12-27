@@ -1,0 +1,1 @@
+- Inviting several people into a chat, or another person later, now tells each of them in their Inbox. Before, they were added but only the first was told, and the invitation showed an error. Upgrade step: none.

@@ -24,10 +24,15 @@ const EXPORTS = new Set([
   "conversation.answer.export",
 ]);
 // Defer until the command has checked the export reference, locked the relevant
-// draft or established that an answer is a permission decision.
+// draft or established that an answer is a permission decision. The chat ones wait until the agent
+// knows who gets or loses the chat. Deleting a chat nobody was invited to never reserves.
 const DEFERRED = new Set([
   "export.browser",
   "conversation.answer",
+  "conversation.invite",
+  "conversation.person.remove",
+  "conversation.leave",
+  "conversation.remove",
   "function.draft",
   "app.component.share",
   "app.edit",
@@ -49,7 +54,8 @@ const PRIVATE = new Set([
   // Drafts only their author reads. Publishing one is audited.
   "note.create",
   "note.revise",
-  // Personal state and conversations. Inviting, removing and leaving are audited. Changes to approval settings still need audit.
+  // Personal state and conversations. Inviting, removing people, leaving and deleting a
+  // shared chat are audited. Changes to approval settings still need audit.
   "app.custom.pref.set",
   "pin.add",
   "pin.remove",
@@ -64,7 +70,6 @@ const PRIVATE = new Set([
   "conversation.withdraw",
   "conversation.stop",
   "conversation.read",
-  "conversation.remove",
   // Generation and refresh while reading. Never make inspection a feed of page draws.
   "app.summary",
   "home.mirror.refresh",

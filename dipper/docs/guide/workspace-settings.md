@@ -210,7 +210,9 @@ conversations:
 - **Who changed what:** Dipper records shared changes, approvals, access changes and
   downloads. There isn’t a page for this record yet. Admins and developers can read
   it [from a terminal](terminal.md) with `dipper usage.audit`. It names who acted and when,
-  and never shows what anyone read or asked.
+  and whose access changed. For a [shared chat](ask-a-question.md#ask-together) it gives the
+  chat’s ID and who was added or lost it, never its title. It never shows what anyone read or
+  asked.
 - **MCP servers:** Admins and developers add the outside services chat can use,
   save their keys and set [what their tools may do](mcp-servers.md#choose-what-tools-may-do)
   for everyone.

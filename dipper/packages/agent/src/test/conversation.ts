@@ -29,6 +29,7 @@ interface Options extends Pick<
   | "judge"
   | "sharing"
   | "lists"
+  | "nameOf"
   | "onCommand"
   | "file"
   | "onError"

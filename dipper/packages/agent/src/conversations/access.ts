@@ -10,6 +10,8 @@ export interface Workspace {
   readonly sharing: () => Promise<boolean>;
   /** Whether access.yaml lists the person. */
   readonly lists: (email: string) => Promise<boolean>;
+  /** Which of the people access.yaml doesn't list, read once for all of them. */
+  readonly lacks: (emails: readonly string[]) => Promise<string[]>;
   /** The name the person goes by, once they have one. */
   readonly nameOf: (email: string) => Promise<string | undefined>;
 }

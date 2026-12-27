@@ -26,6 +26,7 @@ import type { CommandRun } from "../types.ts";
 export const openWorkspace: Workspace = {
   sharing: async () => Promise.resolve(true),
   lists: async () => Promise.resolve(true),
+  lacks: async () => Promise.resolve([]),
   nameOf: async () => Promise.resolve(undefined),
 };
 
@@ -64,6 +65,8 @@ export interface TestAgentOptions extends Pick<AgentSetup, "ledger" | "onError" 
   readonly modelReady?: () => boolean;
   /** Whether access.yaml lists the person. Left out, everyone is. */
   readonly lists?: (email: string) => boolean;
+  /** The name a person goes by. Left out, nobody has one. */
+  readonly nameOf?: (email: string) => Promise<string | undefined>;
   /** Gives a person's context, in place of one read from the repo. */
   readonly captureContext?: AgentSetup["contextOf"];
 }
@@ -72,6 +75,20 @@ export interface TestAgentOptions extends Pick<AgentSetup, "ledger" | "onError" 
 const liveWhile = (modelReady: () => boolean, judge: Judge | undefined): LiveSettings => ({
   ...fixedSettings({ model: "faux/faux-1", summaryModel: "faux/faux-1", judge }),
   ready: async () => Promise.resolve(modelReady()),
+});
+
+/** The open workspace, but for what the test says. */
+const workspaceOf = ({
+  sharing = () => true,
+  lists = () => true,
+  nameOf = openWorkspace.nameOf,
+}: {
+  readonly [Key in "sharing" | "lists" | "nameOf"]: TestAgentOptions[Key] | undefined;
+}): Workspace => ({
+  sharing: async () => Promise.resolve(sharing()),
+  lists: async (email) => Promise.resolve(lists(email)),
+  lacks: async (emails) => Promise.resolve(emails.filter((email) => !lists(email))),
+  nameOf,
 });
 
 /** The agent on the faux AI model, which answers with `responses` in order. */
@@ -92,6 +109,7 @@ export async function testAgent({
   caps,
   sharing,
   lists,
+  nameOf,
   modelReady,
   ...setup
 }: TestAgentOptions): Promise<TestAgent> {
@@ -121,11 +139,7 @@ export async function testAgent({
             ...(capture === undefined ? {} : { capture, webUrl: "http://127.0.0.1:5173" }),
           }
         : { audit, ...(await captureContext(email)) },
-    workspace: {
-      ...openWorkspace,
-      sharing: async () => Promise.resolve(sharing?.() ?? true),
-      lists: async (email) => Promise.resolve(lists?.(email) ?? true),
-    },
+    workspace: workspaceOf({ sharing, lists, nameOf }),
     clientOf: async () => ({ ...(await readClientConfig(repoDir)), ...monthly }),
     // 9 a.m. in New York.
     now: () => new Date("2026-11-18T14:00:00.000Z"),
