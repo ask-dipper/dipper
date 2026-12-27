@@ -1,0 +1,67 @@
+---
+title: Write down what you learned in a note
+for: everyone
+commands: [note.create, note.revise, note.publish, note.get, note.list, note.history, subject.initialize]
+---
+
+# Write down what you learned in a note
+
+A number rarely explains itself. A **note** keeps what someone saw or decided, and
+why, attached to the app, metric or source it’s about. When a colleague asks about
+that dashboard next spring, the reason is still there with your name on it.
+
+**Who can do this:** Anyone can write and publish notes. Your workspace needs
+[sign-in](sign-in.md), since each note belongs to a real person.
+
+## Write and publish a note
+
+There isn’t a page for notes yet, so you write and read them in chat.
+
+1. Open **Ask** and say what to record and what it’s about:
+
+   > Write a note on the Weekly sales app: we keep it small because our CEO reads it
+   > on her phone.
+
+   If you don’t say what it’s about, the note is about the whole workspace. That
+   can’t change later, so write a new note if you picked the wrong thing. You can
+   also say which days it covers.
+2. Dipper saves a draft that only you can read. Ask for changes until it’s right.
+3. Ask Dipper to publish it. Dipper shows the exact text and asks first. The
+   workspace then keeps the note, even if you leave.
+
+To change a published note, ask Dipper to revise it. The published text stays until
+you publish the new one, and the earlier versions stay in its history. Only the
+author can change a note’s words.
+
+## Find a note
+
+Dipper doesn’t bring notes into a chat on its own, so ask for them:
+
+> What notes do we have about the Weekly sales app?
+
+You can also ask for your own drafts, for notes about a certain day, or for a note’s
+earlier versions.
+
+## Who can read it
+
+Everyone who has access to **everything** the note is about can read it once it’s
+published. If you lose access to one of those things, you can’t open the note
+either, even if you wrote it. Being an admin doesn’t change that.
+
+## Notes, events and brand context
+
+- An [event](events.md) marks a date on your charts, such as a sale or an outage.
+- [Brand context](events.md) is the short summary Dipper reads in every chat.
+- A **note** explains one thing, and Dipper reads it when you ask.
+
+The notes you place on [Home](home.md) are separate. They’re only for you.
+
+## Troubleshooting
+
+- **Dipper says notes need stable IDs.** The workspace was upgraded from an older
+  version. An admin runs `dipper subject.initialize` once.
+- **Dipper can’t find a note you know exists.** You may have lost access to something
+  it’s about. Dipper answers the same way for a note you can’t read and one that
+  doesn’t exist.
+- **Dipper won’t save your change because contact details are hidden.** Chat masks
+  emails and phone numbers. [Use the `dipper` command](terminal.md) to edit that note.
