@@ -28,6 +28,9 @@ first whether an upgrade needs any step.
   that uses either name must be removed first.
   Upgrade step: none.
 
+- The published `contract.json` uses less space for repeated schedules and
+  calendar definitions. Its fields and values are unchanged. Upgrade step: none.
+
 - Squarespace orders that are partly paid, or whose refund is pending or failed,
   now load. Until now they were missing until they left that state.
   Upgrade step: none. To add past ones, load the days they last changed again.
