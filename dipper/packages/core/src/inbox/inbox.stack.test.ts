@@ -15,7 +15,8 @@ import { stackConfig } from "../test/stack.ts";
 import { InboxItem } from "./schema.ts";
 
 const name = "dipper_inbox_test";
-const url = testDatabases(name).urlOf(name);
+const databases = testDatabases(name);
+const url = databases.urlOf(name);
 const sender = "maya@acme.com";
 const recipient = "dev@acme.com";
 
@@ -77,6 +78,10 @@ it("two processes racing for Dev's approval execute one exact load and share the
   expect((await maya.inbox.get(sender, item.id))?.done).toBe(false);
   const answers = await Promise.all([allow(dev, item), allow(second, item)]);
   expect(answers.filter(({ ok }) => ok)).toHaveLength(1);
+  const audit = await dev.audit?.list({});
+  expect(audit?.filter(({ command }) => command.endsWith(".answer"))).toMatchObject([
+    { command: "run.answer", surface: "work", person: recipient, outcome: "succeeded" },
+  ]);
   expect(calls).toMatchObject([{ load: "orders", tags: { "dipper/started-by": recipient } }]);
   const seenBy = async (as: Context) =>
     answer(InboxItem, await runCommand("inbox.get", { id: item.id }, as));
@@ -87,6 +92,130 @@ it("two processes racing for Dev's approval execute one exact load and share the
     false,
   );
   expect((await maya.inbox.list(sender)).find((row) => row.id === item.id)?.unread).toBe(true);
+});
+
+function workOf(item: InboxItem): string {
+  const run = item.messages[0]?.request?.run;
+  if (run === undefined) {
+    throw new Error("The request has no work key");
+  }
+  return run;
+}
+
+async function deliveredRequest({ inbox }: Awaited<ReturnType<typeof open>>): Promise<InboxItem> {
+  const row = (await inbox.list(recipient)).find((each) => each.needsAnswer);
+  const pending = row && (await inbox.get(recipient, row.id));
+  if (!pending) {
+    throw new Error("Expected a delivered request");
+  }
+  return pending;
+}
+
+const decline = async (as: Context, { id, version }: InboxItem) =>
+  runCommand("inbox.answer", { id, version, decision: "decline" }, as);
+
+it("keeps both the thread and the work open when the decision log fails", async () => {
+  const runner = orders(async () => Promise.reject(new Error("Must not start")));
+  const maya = await open(sender, runner);
+  const dev = await open(recipient, runner);
+  const item = await request(maya);
+  const sql = databases.connect(name);
+  // Refuse only new decisions. The thread, work and the rest of the database are writable.
+  await sql.query(
+    "ALTER TABLE run_log ADD CONSTRAINT offline CHECK (what NOT IN ('agreed','declined')) NOT VALID",
+  );
+  try {
+    for (const decide of [decline, allow]) {
+      await decide(dev, item).catch(() => undefined);
+      expect(await dev.inbox.get(recipient, item.id)).toMatchObject({
+        needsAnswer: true,
+        version: item.version,
+      });
+      expect((await dev.work.read(workOf(item)))?.state).toBe("waiting");
+    }
+  } finally {
+    await sql.query("ALTER TABLE run_log DROP CONSTRAINT offline");
+  }
+  expect(await decline(dev, item)).toMatchObject({ ok: true });
+});
+
+it("audits a decline even when delivery was interrupted before the work started", async () => {
+  const runner = orders(async () => Promise.reject(new Error("Must not start")));
+  const maya = await open(sender, runner);
+  const dev = await open(recipient, runner);
+  const sql = databases.connect(name);
+  await sql.query("ALTER TABLE run_log ADD CONSTRAINT stopped CHECK (what <> 'started') NOT VALID");
+  try {
+    await request(maya).catch(() => undefined);
+  } finally {
+    await sql.query("ALTER TABLE run_log DROP CONSTRAINT stopped");
+  }
+  const pending = await deliveredRequest(dev);
+  expect(await dev.work.read(workOf(pending))).toBeUndefined();
+  const reviewing = {
+    ...dev,
+    loads: {
+      ...runner,
+      list: async () => {
+        expect(await decline(dev, pending)).toMatchObject({ ok: true });
+        return runner.list();
+      },
+    },
+  };
+  const broken = { ...dev, audit: undefined };
+  expect(await decline(broken, pending)).toMatchObject({
+    ok: false,
+    error: { code: "not_set_up" },
+  });
+  expect(await allow(reviewing, pending)).toMatchObject({ ok: false, error: { code: "conflict" } });
+  expect(await dev.work.read(workOf(pending))).toBeUndefined();
+  expect(
+    (await dev.audit?.list({}))?.filter(({ command }) => command === "inbox.answer"),
+  ).toMatchObject([{ person: recipient, outcome: "succeeded" }]);
+});
+
+it("a decline during delivery cannot leave the work waiting for another answer", async () => {
+  const runner = orders(async () => Promise.reject(new Error("Must not start")));
+  const maya = await open(sender, runner);
+  const dev = await open(recipient, runner);
+  const origins = {
+    ...maya.origins,
+    save: async () => {
+      // Delivery is visible, but the sender has not started the work yet.
+      const pending = await deliveredRequest(dev);
+      expect(await decline(dev, pending)).toMatchObject({ ok: true });
+    },
+  };
+  const item = await request({ ...maya, origins });
+  expect(item.messages[0]?.request?.state).toBe("declined");
+  expect(await dev.work.read(workOf(item))).toBeUndefined();
+});
+
+it("a thread conflict cannot commit a decline behind the approver's back", async () => {
+  const runner = orders(async () => Promise.resolve({ id: "run1", status: "running" }));
+  const maya = await open(sender, runner);
+  const dev = await open(recipient, runner);
+  const item = await request(maya);
+  const { id } = item;
+  const sql = databases.connect(name);
+  await sql.query(
+    `ALTER TABLE inbox_thread ADD CONSTRAINT frozen CHECK (version <= ${String(item.version)}) NOT VALID`,
+  );
+  try {
+    await decline(dev, item).catch(() => undefined);
+    const run = workOf(item);
+    expect((await dev.work.read(run))?.state).toBe("waiting");
+    expect((await dev.work.lines(run)).some(({ what }) => what === "declined")).toBe(false);
+  } finally {
+    await sql.query("ALTER TABLE inbox_thread DROP CONSTRAINT frozen");
+  }
+  const second = await open(recipient, runner);
+  const replies = await Promise.all([allow(dev, item), decline(second, item)]);
+  expect(replies.filter(({ ok }) => ok)).toHaveLength(1);
+  const decision = replies[0].ok ? "succeeded" : "declined";
+  expect(await runCommand("inbox.get", { id }, maya)).toMatchObject({
+    result: { messages: [{ request: { state: decision } }] },
+  });
 });
 
 it("a restart after committing approval and losing the run response never retries", async () => {

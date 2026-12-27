@@ -101,7 +101,11 @@ export function auditGuard(command: Effect, input: unknown, context: Place): Gua
   if (!needsAudit(command, input, context)) {
     return undefined;
   }
-  const deferred = deferredFor(command.name, input);
+  // Inbox can close a request whose work never started. Only that case lacks a
+  // decision in the durable work log. Standalone callers always reserve up front.
+  const deferred =
+    deferredFor(command.name, input) ||
+    (command.name === "inbox.answer" && context.audit?.includesWorkDecisions === true);
   let finish: FinishAudit | undefined;
   const start = async (): Promise<void> => {
     finish ??= await authorize(command.name, context);

@@ -1,10 +1,18 @@
 // A change the person allows in chat, from their answer to what the chat is told, as Dipper is
 // stopped at each point in between.
-import { chatTasks, memoryWork, openSchedule, runCommand, type UsageEvent } from "@dipper/core";
+import {
+  chatTasks,
+  CommandError,
+  memoryWork,
+  openSchedule,
+  runCommand,
+  type UsageEvent,
+} from "@dipper/core";
 import { afterEach, expect, it, setSystemTime, spyOn } from "bun:test";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import Type from "typebox";
 import { CONFIG, MAYA, open, Started, Sent, Waited } from "../test/conversation.ts";
+import { allowedAnswer } from "../conversations/write-answer.ts";
 
 afterEach(() => {
   setSystemTime();
@@ -132,6 +140,32 @@ it("guards a write decision before the kernel or the effect when there is no dur
   expect(await context.audit?.list({})).toMatchObject([
     { command: "conversation.answer", outcome: "succeeded" },
   ]);
+});
+
+it("leaves a change with an unconfirmed outcome for a person to check", async () => {
+  const { answer, runs, nextPass, effects, work } = await asked({
+    pinning: async () => Promise.reject(new CommandError("unsure", "private detail")),
+  });
+  expect(await answer("Allow")).toMatchObject({ ok: true });
+  await nextPass();
+  const [write, call] = await runs();
+  expect((await work.lines(write?.id ?? "")).at(-1)?.outcome).toContain("unconfirmed");
+  expect(call?.state).toBe("unknown");
+  expect(call?.error).not.toContain("private detail");
+  expect(effects).toHaveBeenCalledTimes(1);
+});
+
+it("tells the model which change is uncertain and which later calls never ran", () => {
+  const call = { command: "pin.add", input: JSON.stringify(PIN) };
+  const one = allowedAnswer({ calls: [call], question: "Pin?" }, [{ ok: false, why: null }]);
+  const two = allowedAnswer({ calls: [call, call], question: "Pin?" }, [{ ok: false, why: null }]);
+  for (const message of [one, two]) {
+    expect(message.toLowerCase()).not.toContain("it failed");
+    expect(message).toContain("may or may not have taken effect");
+  }
+  expect(one).not.toContain("Not run.");
+  expect(two).not.toContain("ran each exact call");
+  expect(two).toMatch(/unconfirmed[\s\S]+Not run\./u);
 });
 
 it("runs it once when two answers come together", async () => {

@@ -1,6 +1,7 @@
 // The answer about a write belongs to the conversation. The chat shows the choice while the
 // model also receives a note about the calls that ran or the scope of a refusal.
-import { escapeClosingTag, type CommandCall, type PendingGrant, type Ran } from "@dipper/core";
+import { escapeClosingTag, type CommandCall, type Ended, type PendingGrant } from "@dipper/core";
+import { labeledText } from "../content/result-label.ts";
 import type { Answer } from "../browser.ts";
 import { dipperNote } from "../content/notes.ts";
 
@@ -48,29 +49,40 @@ function permissionScopeNote(grant: PendingGrant | undefined): string {
     : `Dipper also saved standing permission for this routine (${escapeClosingTag(grant.label, "dipper-note")}).`;
 }
 
+/** Describe only what the worker confirmed. A cut-off call may have taken effect. */
+function outcome(command: string, ended: Ended | undefined): string {
+  if (ended === undefined) {
+    return "Not run.";
+  }
+  if ("why" in ended) {
+    if (ended.why === null) {
+      return "The outcome is unconfirmed. It may or may not have taken effect. Check what changed before asking to run it again.";
+    }
+    return `It stopped. ${escapeClosingTag(labeledText(command, ended.why), "dipper-note")}`;
+  }
+  const result = escapeClosingTag(ended.result, "dipper-note");
+  return `It ${ended.ok ? "worked" : "failed"}. Its result:\n${result}`;
+}
+
 /**
  * The person's Allow of a write or external command, after Dipper ran it: their choice as the
  * chat shows it ("Allowed: Publish Weekly sales"), then a note with how the call went, so the AI
  * model never runs it itself.
  */
-export function allowedAnswer(asked: AskedWrite, ran: readonly Ran[]): string {
-  const went = ({ ok }: Ran) => (ok ? "it worked" : "it failed");
-  // The result is data, and a closing tag inside it is broken up as one inside the input is.
-  const data = ({ result }: Ran) => escapeClosingTag(result, "dipper-note");
+export function allowedAnswer(asked: AskedWrite, ran: readonly Ended[]): string {
   const [only, ...more] = asked.calls;
   const [first] = ran;
   if (only !== undefined && first !== undefined && more.length === 0) {
     const extra =
-      first.testRunNote === undefined
+      "why" in first || first.testRunNote === undefined
         ? ""
         : ` ${escapeClosingTag(first.testRunNote, "dipper-note")}`;
-    const note = `The person allowed ${whatOf(only)}. Dipper ran that exact call once, and ${went(first)}. Don't run it again: say how it went. ${permissionScopeNote(asked.grant)}${extra} Its result:\n${data(first)}`;
+    const note = `The person allowed ${whatOf(only)}. Don't run it again: say how it went. ${permissionScopeNote(asked.grant)}${extra} ${outcome(only.command, first)}`;
     return noted(asked, "Allowed", note)();
   }
-  const each = asked.calls.map((call, index) => {
-    const one = ran[index] ?? { ok: false, result: "Not run." };
-    return `${String(index + 1)}. ${whatOf(call)}: ${went(one)}. Its result:\n${data(one)}`;
-  });
-  const note = `The person allowed these ${String(asked.calls.length)} calls. Dipper ran each exact call once, one by one. Don't run them again: say how each went. Their permission covered these calls, never a later or changed one.\n${each.join("\n")}`;
+  const each = asked.calls.map(
+    (call, index) => `${String(index + 1)}. ${whatOf(call)}: ${outcome(call.command, ran[index])}`,
+  );
+  const note = `The person allowed these ${String(asked.calls.length)} calls. Don't run them yourself: say how each went, including any that didn't run. Their permission covered these calls, never a later or changed one.\n${each.join("\n")}`;
   return noted(asked, "Allowed", note)();
 }

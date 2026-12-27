@@ -26,7 +26,7 @@ import {
   type BeforeDecision,
   type CommandCall,
   type PendingGrant,
-  type Ran,
+  type Ended,
 } from "@dipper/core";
 import { answerText, checkAnswers } from "./questions.ts";
 import type { Answer } from "../browser.ts";
@@ -366,7 +366,8 @@ function closedMessage(doc: Draft<QuestionsState>, questionsId: string): Refused
 const ranIds = ({ set, calls }: AllowedWrite): string[] =>
   calls.length === 1 ? [set] : calls.map((_call, index) => `${set}.${String(index + 1)}`);
 
-function ranEntry(command: string, outcome: Ran | undefined) {
+function ranEntry(command: string, ended: Ended | undefined) {
+  const outcome = ended && !("why" in ended) ? ended : undefined;
   return {
     command,
     ok: outcome?.ok ?? false,
@@ -385,7 +386,7 @@ export async function finishWrite(
   conversation: Conversation,
   by: string,
   write: AllowedWrite,
-  ran: readonly Ran[],
+  ran: readonly Ended[],
 ): Promise<ReturnType<typeof ready>> {
   return conversation.commit(async (tx) => {
     const doc = await tx.doc(QuestionsDoc, conversation.id);

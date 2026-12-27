@@ -79,8 +79,14 @@ function endOf({ result, state, error }: Child): Ended {
   return { ok: false, why: state === "unknown" ? null : (error ?? "It was stopped.") };
 }
 
-const wentOf = (ended: readonly Ended[], calls: number): string =>
-  `${String(ended.filter(({ ok }) => ok).length)} of ${String(calls)} worked.`;
+function wentOf(ended: readonly Ended[], calls: number): string {
+  const worked = ended.filter(({ ok }) => ok).length;
+  const summary = `${String(worked)} of ${String(calls)} worked.`;
+  if (ended.some((one) => "why" in one && one.why === null)) {
+    return `${summary} The last attempt is unconfirmed. No later calls ran.`;
+  }
+  return summary;
+}
 
 /** Asks, then makes the calls in order, since one may build on another, then tells the chat. */
 const allowedTask = ({ tell }: ChatWork): Task =>

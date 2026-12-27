@@ -19,13 +19,15 @@ export const FINISH_ACTION = `UPDATE audit_action SET outcome=$1, finished=$2
 export const PAGE = `WHERE (at,operation) < ($1,$2) ORDER BY at DESC,operation DESC LIMIT ${String(PAGE_SIZE)}`;
 
 // run.answer and run.settle already guard the transition and append a line in the same
-// transaction. Project only that decision, never the run input, question, note or result.
+// transaction. A settlement also wakes failed parents, whose lines carry no outcome.
+// Project only the actual decision, never the run input, question, note or result.
 const ACTIONS = `SELECT * FROM (
  SELECT operation,command,person,surface,at,finished,outcome FROM audit_action
  UNION ALL
  SELECT 'work:' || seq::text, CASE WHEN what='settled' THEN 'run.settle' ELSE 'run.answer' END,
  by, 'work', ${instant("at")}, ${instant("at")}, 'succeeded'
- FROM run_log WHERE what IN ('agreed','declined','settled') AND by IS NOT NULL
+ FROM run_log WHERE by IS NOT NULL AND
+   (what IN ('agreed','declined') OR (what='settled' AND outcome IS NOT NULL))
  ) actions ${PAGE}`;
 
 export function sqlAudit(sql: Queries): AuditStore {

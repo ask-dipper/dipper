@@ -2,6 +2,7 @@
 // the call it kept with its question, as the conversation's owner, so what runs is exactly what
 // the person saw: the AI model doesn't send the call again, and can't change it on the way.
 import {
+  CommandError,
   Refused,
   unreadVersion,
   type ChatWork,
@@ -36,6 +37,16 @@ async function changedSince(
       : "Feedback details changed. Ask again for approval before sending.";
   }
   return undefined;
+}
+
+/** The work log may keep this error. Never copy a command's private details into it. */
+function requireKnownOutcome(envelope: Envelope): void {
+  if (!envelope.ok && envelope.error.code === "unsure") {
+    throw new CommandError(
+      "unsure",
+      "Dipper couldn't confirm the outcome of the approved command.",
+    );
+  }
 }
 
 /**
@@ -73,6 +84,7 @@ async function ran(
     operationId: options.operationId,
   };
   const { envelope, result } = await ranCommand(runtime, allowed);
+  requireKnownOutcome(envelope);
   const text = textBlocks(result.output ?? []).join("\n");
   const testRun =
     options.testRun === true && call.command === "routine.create" && envelope.ok
@@ -118,7 +130,9 @@ export function allowedRunner(
     try {
       return await ran(runtime, id, call, options ?? {});
     } catch (error) {
-      report(error);
+      if (!(error instanceof CommandError && error.code === "unsure")) {
+        report(error);
+      }
       throw error;
     }
   };

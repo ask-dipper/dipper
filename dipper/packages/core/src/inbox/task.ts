@@ -124,6 +124,10 @@ async function runOne(
     operationId: await effectId(context.work, id, String(index)),
   });
   if (!reply.ok) {
+    if (reply.error.code === "unsure") {
+      // A refusal says nothing happened. This change needs a person to check it instead.
+      throw new Error("Dipper couldn't confirm the outcome of the approved command.");
+    }
     throw new Refused(
       `Approved, but ${call.command} failed (${reply.error.code}). No later commands ran.`,
     );
@@ -191,8 +195,8 @@ export async function openRun(
   id: string,
   starter: string,
   request: InboxRequest,
-): Promise<string> {
-  return refusing(
+): Promise<void> {
+  await refusing(
     start(
       k,
       { person: starter, via: "person" },

@@ -70,7 +70,7 @@ import { baselinesFor } from "./usage/baselines.ts";
 import { allowedRunner } from "./hooks/allowed.ts";
 import { hostedBackend } from "./hosted.ts";
 import { imageOf } from "./attachments/images.ts";
-import { approvalsHere, ranOf } from "./conversations/allowed-work.ts";
+import { approvalsHere } from "./conversations/allowed-work.ts";
 import { answerQuestions } from "./conversations/answer-questions.ts";
 import { finishWrite, submitAnswers } from "./conversations/questions-state.ts";
 import { withdrawMessage } from "./conversations/messages.ts";
@@ -552,7 +552,7 @@ function teller(
     if (conversation === undefined) {
       throw new Refused("The chat was removed.");
     }
-    const draft = await finishWrite(conversation, person, write, ranOf(write, ended));
+    const draft = await finishWrite(conversation, person, write, ended);
     if (draft !== undefined) {
       await accounts.beforeRun(id);
       await submitAnswers(conversation, draft);

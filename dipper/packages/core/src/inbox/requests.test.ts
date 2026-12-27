@@ -469,6 +469,41 @@ test("a sent request is work that waits for Dev, and the log keeps what he was s
   expect(await seenBy(dev)).toHaveProperty("result");
 });
 
+test("a missing audit stops the answer before it changes the thread or starts work", async () => {
+  const item = await send();
+  const offline = { ...dev, audit: undefined };
+  expect(await allow(item, offline)).toMatchObject({ ok: false, error: { code: "not_set_up" } });
+  expect(await get(item.id, dev)).toMatchObject({ needsAnswer: true, version: item.version });
+  expect((await work().read(runIn(item)))?.state).toBe("waiting");
+  expect(calls).toEqual([]);
+});
+
+test("a lost audit outcome leaves a load uncertain and stops the rest of the request", async () => {
+  if (!dev.audit) {
+    throw new Error("Missing audit");
+  }
+  const store = dev.audit;
+  const audit = {
+    ...store,
+    finish: async (...args: Parameters<typeof store.finish>) => {
+      const action = (await store.list({})).find((row) => row.operation === args[0]);
+      if (action?.command === "load.start") {
+        throw new Error("Lost outcome");
+      }
+      await store.finish(...args);
+    },
+  };
+  const commands = [...proposal.commands, ...proposal.commands];
+  const item = answer(
+    InboxItem,
+    await runCommand("inbox.request", { to: recipient, commands }, maya),
+  );
+  const receipt = answer(InboxItem, await allow(item, { ...dev, audit }));
+  expect(receipt.messages[0]?.request?.state).toBe("uncertain");
+  expect((await work().read(runIn(item)))?.state).toBe("unknown");
+  expect(calls).toHaveLength(1);
+});
+
 test("an interrupted start can still be answered once", async () => {
   const lost = { ...maya, work: { ...work(), add: async () => Promise.reject(new Error("Gone")) } };
   await runCommand("inbox.request", proposal, lost).catch(() => undefined);
@@ -481,7 +516,21 @@ test("an interrupted start can still be answered once", async () => {
   expect(calls).toHaveLength(1);
 });
 
-test("if Dipper stops after the thread is saved and before the yes, it still asks", async () => {
+test("a failed decline leaves the standalone Inbox and the run waiting for the same answer", async () => {
+  const item = await send();
+  const stopped = {
+    ...dev,
+    work: { ...work(), change: async () => Promise.reject(new Error("Stopped")) },
+  };
+  const reply = { id: item.id, version: item.version, decision: "decline" };
+  await runCommand("inbox.answer", reply, stopped).catch(() => undefined);
+  expect(await get(item.id, dev)).toMatchObject({ needsAnswer: true, version: item.version });
+  expect((await work().read(runIn(item)))?.state).toBe("waiting");
+  expect(await runCommand("inbox.answer", reply, dev)).toMatchObject({ ok: true });
+  expect(calls).toEqual([]);
+});
+
+test("a failed yes leaves the original thread open and retryable", async () => {
   const item = await send();
   const stopping = {
     ...dev,
@@ -489,7 +538,7 @@ test("if Dipper stops after the thread is saved and before the yes, it still ask
   };
   await allow(item, stopping).catch(() => undefined);
   const after = await get(item.id, dev);
-  expect(after).toMatchObject({ needsAnswer: true, version: item.version + 1 });
+  expect(after).toMatchObject({ needsAnswer: true, version: item.version });
   expect(calls).toEqual([]);
   expect((await allow(after)).ok).toBe(true);
   expect(calls).toHaveLength(1);

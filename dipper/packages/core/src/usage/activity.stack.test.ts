@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { contextFor } from "../context.ts";
+import { childOf, over } from "../kernel/moves.ts";
 import { start } from "../kernel/runs.ts";
 import { runCommand } from "../registry.ts";
 import { callerOf, openWork } from "../tasks/open.ts";
@@ -26,7 +27,8 @@ const recent = "usage_recent";
 const permissions = "usage_permissions";
 const interrupted = "usage_interrupted";
 const decisions = "usage_decisions";
-const databases = testDatabases(db, recent, permissions, interrupted, decisions);
+const settlement = "usage_settlement";
+const databases = testDatabases(db, recent, permissions, interrupted, decisions, settlement);
 const cube = fakeCube();
 const at = "2026-11-18T12:00:00.000Z";
 const person = "sam@acme.com";
@@ -152,6 +154,31 @@ it("projects a work decision once, without the question, input or reply, even if
   });
   expect(JSON.stringify(audit)).not.toContain("private");
   expect((await databases.connect(decisions).query("SELECT * FROM audit_action")).rows).toEqual([]);
+});
+
+it("projects the person's settlement, not the parent woken by the same decision", async () => {
+  const stores = await postgresStores(databases.urlOf(settlement), fail, { makeTables: true });
+  onTestFinished(stores.close);
+  const viewer = { ...cube.as(person, await clientRepo(false)), ...stores };
+  const task = taskFor("command:check", async () => Promise.resolve({ result: 1 }));
+  const kernel = openWork(viewer, [task]);
+  const by = callerOf(viewer);
+  const id = await start(kernel, by, { task: task.name, input: {} });
+  const run = await stores.work.read(id);
+  if (!run) {
+    throw new Error("Expected work");
+  }
+  const child = childOf(run, { step: "one", task: task.name, input: {} }, at);
+  await stores.work.change([id], () => ({
+    put: [over(run, "failed", at)],
+    add: [over(child, "unknown", at)],
+    lines: [],
+  }));
+  expect(await runCommand("run.settle", { run: child.id, happened: true }, viewer)).toMatchObject({
+    ok: true,
+  });
+  expect((await stores.work.lines(id)).map(({ what }) => what)).toContain("settled");
+  expect(await stores.audit?.list({})).toMatchObject([{ command: "run.settle", person }]);
 });
 
 it("keeps two app identities distinct under the same slug and isolates a reused address", async () => {
