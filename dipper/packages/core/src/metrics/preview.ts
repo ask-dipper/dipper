@@ -94,27 +94,36 @@ export async function previewMetric(
   }
   return withSavedDraft(context, [plan], async (cube) => {
     const groups = policyNamesOf(context.person);
-    const [drafted, published] = await Promise.all([
-      compare === undefined ? loadMembers(cube, groups) : undefined,
-      plan.changes ? loadMembers(context.cube, groups) : undefined,
-    ]);
-    // Filter automatic suggestions only. Cube must refuse an explicit comparison the person can't query.
-    const comparedWith = (
-      compare === undefined
-        ? nearest(plan, draft).filter((metric) => drafted?.has(metric) === true)
-        : [...new Set(compare)]
-    ).slice(0, MOST_COMPARED);
     const { numbers } = previewQueries(context);
     const date = dateOf(plan.home);
-    const [after, before] = await Promise.all([
-      numbers(cube, { metrics: [name, ...comparedWith], date }),
-      published?.has(name) === true ? numbers(context.cube, { metrics: [name], date }) : undefined,
-    ]);
+
+    async function published() {
+      if (!plan.changes || !(await loadMembers(context.cube, groups)).has(name)) {
+        return undefined;
+      }
+      const { total, byMonth } = await numbers(context.cube, { metrics: [name], date });
+      return { total, byMonth };
+    }
+
+    // Start both sides, but a draft error takes priority and needn't wait for the live query.
+    const pending = Promise.allSettled([published()]);
+    // Only automatic suggestions are filtered. Cube must refuse an explicit comparison the person can't query.
+    const visible = compare === undefined ? await loadMembers(cube, groups) : undefined;
+    const comparedWith = (
+      visible === undefined
+        ? [...new Set(compare)]
+        : nearest(plan, draft).filter((metric) => visible.has(metric))
+    ).slice(0, MOST_COMPARED);
+    const after = await numbers(cube, { metrics: [name, ...comparedWith], date });
+    const [before] = await pending;
+    if (before.status === "rejected") {
+      throw before.reason;
+    }
     return {
       ...shown,
       comparedWith,
       ...after,
-      ...(before === undefined ? {} : { before: { total: before.total, byMonth: before.byMonth } }),
+      ...(before.value === undefined ? {} : { before: before.value }),
     };
   });
 }

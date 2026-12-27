@@ -60,6 +60,34 @@ it("keeps the same days and months on both sides when a query runs past midnight
   }
 });
 
+it.each(["draft", "published"])("reports the draft error when %s fails first", async (first) => {
+  const failures = new Map<string, () => void>();
+  const server = await startFakeCube({
+    load: (_query, response, _cache, draft) => {
+      const side = draft === undefined ? "published" : "draft";
+      failures.set(side, () => {
+        response.writeHead(400);
+        response.end(JSON.stringify({ error: `Bad ${side}` }));
+      });
+      if (failures.size === 2) {
+        failures.get(first)?.();
+        failures.get(first === "draft" ? "published" : "draft")?.();
+      }
+    },
+  });
+  try {
+    resetCube(server);
+    const context = authorIn(server, "omar@acme.com", await repoWithModel());
+    resultOf(await runCommand("metric.draft", count, context));
+    expect(await runCommand("draft.preview", preview, context)).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input", message: "Bad draft" },
+    });
+  } finally {
+    server.close();
+  }
+});
+
 it("omits the published number when the person can query only the draft", async () => {
   const context = authorIn(fake, "omar@acme.com", await repoWithModel());
   fake.members.set("everyone", []);
