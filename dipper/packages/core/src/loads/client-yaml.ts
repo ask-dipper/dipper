@@ -4,7 +4,7 @@
 import { isMap, isNode, isScalar, type Pair, parseDocument, Scalar, type YAMLMap } from "yaml";
 import { canonical } from "../json.ts";
 import { CommandError } from "../errors.ts";
-import { clientBlocks, parseClientYaml } from "../toolkit/client-yaml.ts";
+import { clientBlocks, parseClientYaml, type ClientBlocks } from "../toolkit/client-yaml.ts";
 
 /** The file's path in the client repo. */
 export const CLIENT_YAML = "client.yaml";
@@ -21,8 +21,7 @@ function fallbackSetting(setting: string): string | undefined {
 }
 
 export interface ScheduleSettings {
-  readonly text: string | undefined;
-  readonly scalar: (setting: string) => Scalar | undefined;
+  readonly blocks: ClientBlocks;
   readonly writable: (job: string, setting: string) => string;
   readonly cadence: (setting: string) => string | undefined;
   readonly time: (setting: string | undefined) => string | undefined;
@@ -31,8 +30,8 @@ export interface ScheduleSettings {
 /** Each lookup, including per-tab fallbacks, reads the same copy of client.yaml. */
 export function scheduleSettings(text: string | undefined): ScheduleSettings {
   const doc = text === undefined ? undefined : parseClientYaml(text);
-
   const blocks = clientBlocks(doc);
+  const tablesByJob = new Map<string, Map<string, string>>();
 
   // Inherited tags name the connection. Match the whole configured job,
   // since an underscore can be part of either the connection or table name.
@@ -42,9 +41,13 @@ export function scheduleSettings(text: string | undefined): ScheduleSettings {
       return setting;
     }
     const [, source = "", connection = ""] = match;
-    const table = blocks
-      .namesUnder(["sources", source, connection, "tables"])
-      .find((name) => job === `${source}_${connection}_${name}_load`);
+    let jobs = tablesByJob.get(match[0]);
+    if (jobs === undefined) {
+      const names = blocks.namesUnder(["sources", source, connection, "tables"]);
+      jobs = new Map(names.map((name) => [`${source}_${connection}_${name}_load`, name]));
+      tablesByJob.set(match[0], jobs);
+    }
+    const table = jobs.get(job);
     return table === undefined
       ? setting
       : setting.replace(".schedule.", `.tables.${table}.schedule.`);
@@ -81,7 +84,7 @@ export function scheduleSettings(text: string | undefined): ScheduleSettings {
       : timeAt(fallback);
   }
 
-  return { text, scalar, cadence, time, writable };
+  return { blocks, cadence, time, writable };
 }
 
 /** The value as JSON, which YAML reads the same, but a cadence keeps the quotes the old one had. */

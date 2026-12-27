@@ -4,7 +4,7 @@ import type { Context } from "../command.ts";
 import { repoText } from "../repo/files.ts";
 import type { Load, LoadSchedule } from "./runner.ts";
 import { calendarPath } from "./calendar-file.ts";
-import { CLIENT_YAML, scheduleSettings, type ScheduleSettings } from "./client-yaml.ts";
+import { CLIENT_YAML, type ScheduleSettings } from "./client-yaml.ts";
 
 /** client.yaml as it is in the client repo, or undefined when it has none. */
 export async function readClientYaml(
@@ -21,7 +21,7 @@ function editable(job: string, schedule: LoadSchedule, settings: ScheduleSetting
   return external;
 }
 
-function withCurrent(load: Load, settings: ScheduleSettings): Load {
+export function withCurrent(load: Load, settings: ScheduleSettings): Load {
   const schedules = load.schedules.map((raw) => {
     const schedule = editable(load.name, raw, settings);
     const { cadence } = schedule;
@@ -37,18 +37,4 @@ function withCurrent(load: Load, settings: ScheduleSettings): Load {
     return { ...schedule, cadence: { ...cadence, current, ...(at === undefined ? {} : { at }) } };
   });
   return { ...load, schedules };
-}
-
-/** The loads, each schedule that client.yaml times with the cadence it gives now. */
-export async function withCurrentCadences(
-  context: Pick<Context, "repoDir">,
-  loads: readonly Load[],
-): Promise<Load[]> {
-  const timed = loads.some((load) =>
-    load.schedules.some(
-      ({ cadence, timeSetting }) => cadence !== undefined || timeSetting !== undefined,
-    ),
-  );
-  const settings = scheduleSettings(timed ? await readClientYaml(context) : undefined);
-  return loads.map((load) => withCurrent(load, settings));
 }
