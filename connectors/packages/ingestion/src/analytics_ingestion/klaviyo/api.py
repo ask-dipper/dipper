@@ -52,6 +52,7 @@ class Settings:
     included_metric_ids: frozenset[str] = frozenset()
     profile_readers: int = 1
     event_readers: int = 1
+    event_slices_per_reader: int = 1
 
     @classmethod
     def read(cls, env: Mapping[str, str]) -> "Settings":
@@ -73,6 +74,9 @@ class Settings:
             included,
             profile_readers=int(str(values.get("profile_readers", "1"))),
             event_readers=int(str(values.get("event_readers", "1"))),
+            event_slices_per_reader=int(
+                str(values.get("event_slices_per_reader", "1"))
+            ),
         )
 
 

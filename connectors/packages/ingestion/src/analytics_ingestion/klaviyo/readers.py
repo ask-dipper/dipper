@@ -1,7 +1,7 @@
 """Bounded concurrent Klaviyo GETs; one stream per selected resource."""
 
 from collections.abc import Iterator
-from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from datetime import datetime, timedelta
 from itertools import pairwise
 
@@ -36,24 +36,47 @@ def event_pages(
         yield from pages(client, window, metrics)
         return
 
-    def part(i: int) -> Iterator[dict[str, object]]:
-        left = start + timedelta(seconds=seconds * i // readers)
-        right = start + timedelta(seconds=seconds * (i + 1) // readers)
-        yield from pages(rest_client(settings.api_key), (left, right), metrics)
+    count = min(readers * settings.event_slices_per_reader, seconds // 3600)
+    bounds = (start + timedelta(seconds=seconds * i // count) for i in range(count + 1))
+    clients = [rest_client(settings.api_key) for _ in range(readers)]
+    yield from _parallel_pages(clients, pairwise(bounds), metrics)
+
+
+def _parallel_pages(
+    clients: list[RESTClient],
+    windows: Iterator[tuple[datetime, datetime]],
+    metrics: list[str] | None,
+) -> Iterator[dict[str, object]]:
+    """Only the writer assigns work. Reuse a reader after its last cursor ends."""
 
     # One pending page per reader, regardless of the number of events. Each
     # page keeps its included attributions. Any failed page aborts the load.
-    with ThreadPoolExecutor(readers, thread_name_prefix="klaviyo_events") as pool:
-        streams = [part(i) for i in range(readers)]
-        pending = {pool.submit(next, stream, None): stream for stream in streams}
+    with ThreadPoolExecutor(len(clients), thread_name_prefix="klaviyo_events") as pool:
+        pending: dict[
+            Future[dict[str, object] | None],
+            tuple[RESTClient, Iterator[dict[str, object]]],
+        ] = {}
+        for client in clients:
+            stream = pages(client, next(windows), metrics)
+            pending[pool.submit(next, stream, None)] = (client, stream)
         while pending:
             ready, _ = wait(pending, return_when=FIRST_COMPLETED)
-            for task in ready:
-                stream = pending.pop(task)
+            while ready:
+                task = ready.pop()
+                client, stream = pending.pop(task)
                 page = task.result()
-                if page is not None:
+                if page is None:
+                    window = next(windows, None)
+                    if window is None:
+                        continue
+                    stream = pages(client, window, metrics)
+                else:
                     yield page
-                    pending[pool.submit(next, stream, None)] = stream
+                # A peer may have failed while the writer was consuming this page.
+                for peer in pending:
+                    if peer.done():
+                        _ = peer.result()
+                pending[pool.submit(next, stream, None)] = (client, stream)
 
 
 def profile_ids(

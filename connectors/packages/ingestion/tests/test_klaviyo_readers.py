@@ -102,20 +102,27 @@ class Events(FakeKlaviyo):
         return {"data": [row]}, None
 
 
+@pytest.mark.parametrize("slices", [1, 3])
 def test_disjoint_concurrent_reads_feed_one_writer(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, slices: int
 ) -> None:
     api = Events()
     _ = api.install(monkeypatch)
     env = environment(
         tmp_path,
-        {"api_key": KLAVIYO_KEY, "event_readers": "3", "conversion_metric_id": "PO1"},
+        {
+            "api_key": KLAVIYO_KEY,
+            "event_readers": "3",
+            "conversion_metric_id": "PO1",
+            **({"event_slices_per_reader": "3"} if slices == 3 else {}),
+        },
     )
     result = load(KLAVIYO, env, WINDOW, ["events", "profiles"])
-    assert result["events_rows"] == result["profiles_rows"] == 3
-    first, middle, last = sorted(api.bounds)
-    assert (first[0], last[1]) == WINDOW
-    assert first[1] == middle[0] and middle[1] == last[0]
+    assert result["events_rows"] == result["profiles_rows"] == 3 * slices
+    width = (WINDOW[1] - WINDOW[0]) / (3 * slices)
+    assert sorted(api.bounds) == [
+        (WINDOW[0] + width * i, WINDOW[0] + width * (i + 1)) for i in range(3 * slices)
+    ]
 
 
 def test_a_window_starting_inside_a_second_keeps_that_seconds_events(
@@ -133,7 +140,12 @@ def test_a_window_starting_inside_a_second_keeps_that_seconds_events(
 
 
 @pytest.mark.parametrize(
-    ("field", "bad"), [("event_readers", "4"), ("profile_readers", "3")]
+    ("field", "bad"),
+    [
+        ("event_readers", "4"),
+        ("profile_readers", "3"),
+        ("event_slices_per_reader", "4"),
+    ],
 )
 def test_reader_limits_are_checked_before_reading(
     tmp_path: Path, field: str, bad: str
