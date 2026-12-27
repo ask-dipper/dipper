@@ -14,6 +14,11 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Overlapping scheduled loads can now share one automatic dbt build. The
+  sensor waits up to five minutes from the first success and asks for the
+  build sooner if the other loads finish or fail. Manual builds, loads
+  started by hand and history loads keep their timing. Upgrade step: none.
+
 - Add `klaviyo_audience` to load form and segment reports by account day
   and record current list sizes without loading profiles. It shares the
   Klaviyo key. Verify forms, segments, lists and accounts read access first.

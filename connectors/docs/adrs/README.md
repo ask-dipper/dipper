@@ -54,7 +54,7 @@ rules for implementing those choices.
 | 0041 | [Publish source coverage from ingestion](0041-publish-source-coverage-from-ingestion.md) | Accepted; amended by 0061 |
 | 0042 | [Ship a contract with each release](0042-ship-a-contract-with-each-release.md) | Accepted; major-version rule amended by 0076; extended by 0101 |
 | 0043 | [Let an orders lookback compare before it reads](0043-let-an-orders-lookback-compare-before-it-reads.md) | Superseded by 0058 |
-| 0044 | [Build a client's dbt project after its loads](0044-build-a-clients-dbt-project-after-its-loads.md) | Accepted; amended by 0064, 0079, 0080, 0086 and 0093 |
+| 0044 | [Build a client's dbt project after its loads](0044-build-a-clients-dbt-project-after-its-loads.md) | Accepted; amended by 0064, 0079, 0080, 0086, 0093 and 0116 |
 | 0045 | [Let dbt jobs read the client project from its repository](0045-let-dbt-jobs-read-the-client-project-from-its-repository.md) | Accepted; default folder changed by 0052 |
 | 0046 | [Tag the schedules client.yaml times](0046-tag-the-schedules-client-yaml-times.md) | Extended by 0063 and 0077. Code server choice superseded by 0114 |
 | 0047 | [Describe each settings file a person fills in](0047-describe-each-settings-file-a-person-fills-in.md) | Accepted; amended by 0048 |
@@ -126,6 +126,7 @@ rules for implementing those choices.
 | 0113 | [Load a client's pipes by day](0113-load-a-clients-pipes-by-day.md) | Accepted on 2026-12-26 by the owner |
 | 0114 | [Restart code locations to read new definitions](0114-restart-code-locations-to-read-new-definitions.md) | Accepted |
 | 0115 | [Adopt copied history through a reviewed job](0115-adopt-copied-history-through-a-reviewed-job.md) | Proposed |
+| 0116 | [Group overlapping scheduled loads before building](0116-group-overlapping-scheduled-loads-before-building.md) | Accepted by the owner on 2026-12-26 |
 | 0117 | [Compare Snowflake build inputs by table](0117-compare-snowflake-build-inputs-by-table.md) | Proposed |
 | 0118 | [Keep confirmed reads when a related list is refused](0118-keep-confirmed-reads-when-a-related-list-is-refused.md) | Proposed |
 | 0119 | [Include selected snapshots in a refresh](0119-include-selected-snapshots-in-a-refresh.md) | Proposed |

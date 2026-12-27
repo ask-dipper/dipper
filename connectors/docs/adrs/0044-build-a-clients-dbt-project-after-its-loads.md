@@ -11,8 +11,11 @@ which leaves unchanged views in place after loads, by
 [0080](0080-count-a-run-as-a-load-by-its-tag.md), which counts only runs
 tagged as loads, by
 [0086](0086-build-only-the-tables-a-load-affects.md), which builds only the
-tables a load affects, and by
-[0093](0093-check-only-affected-data-after-loads.md), which narrows data tests.
+tables a load affects, by
+[0093](0093-check-only-affected-data-after-loads.md), which narrows data tests,
+and by [0116](0116-group-overlapping-scheduled-loads-before-building.md),
+which lets overlapping scheduled loads share a build within five minutes of
+the first success.
 Accepted by the owner on 2026-11-21.
 Amends the scheduling guidance in
 [0037](0037-build-marts-in-place-in-the-serving-warehouse.md).
