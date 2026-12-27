@@ -68,6 +68,11 @@ How to work:
    refused request counted as no rows, and records that change after they are created.
    The person enters the key in the form `source.key.form` shows. Never ask for a key, a token,
    or a password in the chat.
+   For Northbeam customer journeys in Google Cloud Storage, look for `northbeam_touchpoints`,
+   not the `northbeam` ad performance API. If absent, explain the library needs an upgrade.
+   Use its form for the bucket, report prefix and service account. Ask for the first reporting
+   day. A missing finished UTC file day is a gap, not zero touches. Don't choose a model or
+   break ties when loading.
 5. After starting a run, say what it is for and end your turn, with the run on the plan.
    Resume when Dipper reports the result. Never poll.
    If the draft is still pending, use `draft.list`, `draft.get`, and `draft.check.get` to

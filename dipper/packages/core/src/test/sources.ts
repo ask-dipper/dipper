@@ -401,6 +401,59 @@ export async function contractWithQueryLimit(): Promise<string> {
   return (await contractFile({ ...CONTRACT, client_yaml: { ...yaml, settings, blocks } })).file;
 }
 
+/** A library that also offers journey files independently of the Northbeam API. */
+export async function contractWithTouchpoints(): Promise<string> {
+  const source = "northbeam_touchpoints";
+  const file = `${source}.json`;
+  const { client_yaml: client, startable_jobs: jobs, secrets_folder: secrets } = CONTRACT;
+  const fields = [
+    ...["bucket", "prefix"].map((name) => ({
+      name,
+      label: name,
+      description: name,
+      secret: false,
+      kind: "text",
+      required: true,
+    })),
+    ...secrets.forms["bigquery_<connection>.json"].fields,
+  ];
+  const form = { hosts: ["oauth2.googleapis.com", "storage.googleapis.com"], fields };
+  const block = {
+    type: "object",
+    required: ["history_start"],
+    additionalProperties: false,
+    properties: {
+      history_start: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
+      schedule: SCHEDULE,
+    },
+  };
+  return (
+    await contractFile({
+      ...CONTRACT,
+      client_yaml: {
+        ...client,
+        connectors: { ...client.connectors, [source]: source },
+        settings: {
+          ...client.settings,
+          sources: [...client.settings.sources, source],
+          [`sources.${source}`]: ["history_start", "schedule"],
+          [`sources.${source}.schedule`]: ["refresh"],
+        },
+        blocks: { ...BLOCKS, [`sources.${source}`]: block },
+      },
+      startable_jobs: {
+        ...jobs,
+        by_source: { ...jobs.by_source, [source]: { northbeam_touchpoints_load: {} } },
+      },
+      secrets_folder: {
+        ...secrets,
+        files: { ...secrets.files, [source]: file },
+        forms: { ...secrets.forms, [file]: form },
+      },
+    })
+  ).file;
+}
+
 /** The contract with the first day of Shopify orders as a date, as Dipper Connectors takes it now. */
 export async function contractWithDays(): Promise<string> {
   const orders = BLOCKS["sources.shopify_orders"];

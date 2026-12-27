@@ -5,9 +5,9 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
-import { SourceList } from "../sources/schemas.ts";
+import { KeyForm, SourceList } from "../sources/schemas.ts";
 import { answer } from "../test/result.ts";
-import { contractWithSheets, KEY, setUp } from "../test/sources.ts";
+import { contractWithSheets, contractWithTouchpoints, KEY, setUp } from "../test/sources.ts";
 
 /** The source's entry in source.list. */
 async function entry(context: Context, source: string) {
@@ -21,6 +21,38 @@ function contractOf({ sources }: Context): string {
   }
   return sources.contract;
 }
+
+test("Northbeam journey reports require a library that offers them and a separate key form.", async () => {
+  const { context, clientYaml } = await setUp();
+  const { loads: _loads, ...offline } = context;
+  const source = "northbeam_touchpoints";
+  const input = { source, historyStart: "2025-01-02" };
+  expect(await entry(context, source)).toBeUndefined();
+  expect(await runCommand("source.add", input, offline)).toMatchObject({ ok: false });
+  expect(await clientYaml()).not.toContain(source);
+
+  await copyFile(await contractWithTouchpoints(), contractOf(context));
+  expect((await entry(context, source))?.cadences).toEqual(["daily", "weekly"]);
+  const { hosts, file, fields } = answer(
+    KeyForm,
+    await runCommand("source.key.form", { source }, context),
+  );
+  expect(fields.map((field) => field.name)).toEqual(["bucket", "prefix", "service_account"]);
+  const values = {
+    bucket: "fixture-bucket",
+    prefix: "reports/",
+    service_account: '{"type":"service_account"}',
+  };
+  const saved = await runCommand(
+    "source.key.set",
+    { source, confirmed: { hosts, file }, values },
+    context,
+  );
+  expect(saved).toMatchObject({ ok: true });
+  expect(await runCommand("source.add", input, offline)).toMatchObject({ ok: true });
+  expect(await clientYaml()).toContain(input.historyStart);
+  expect(await clientYaml()).not.toContain(values.bucket);
+});
 
 const invalid = { ok: false, error: { code: "invalid_input" } };
 

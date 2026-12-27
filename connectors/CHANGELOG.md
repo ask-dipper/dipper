@@ -14,6 +14,11 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- The optional `northbeam_touchpoints` source loads Northbeam customer journey CSVs
+  from Google Cloud Storage, separately from the ad performance API. Rereading
+  a report replaces just that file and keeps identical touches. Downloads must
+  match the listed generation, byte count and stored CRC32C checksum.
+
 - [RetailNext](packages/ingestion/docs/sources/retailnext.md) loads half-hour
   inbound and outbound traffic with validity for active stores sharing a time
   zone and hours. Upgrade step: none.
