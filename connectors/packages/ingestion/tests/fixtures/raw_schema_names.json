@@ -50,6 +50,9 @@
   "northbeam": [
     "raw_northbeam"
   ],
+  "northbeam_touchpoints": [
+    "raw_northbeam_touchpoints"
+  ],
   "okendo": [
     "raw_okendo"
   ],

@@ -49,6 +49,7 @@ export const LOGOS = [
   "loop_returns",
   "meta_ads",
   "northbeam",
+  "northbeam_touchpoints",
   "okendo",
   "paypal_pos",
   "postscript",

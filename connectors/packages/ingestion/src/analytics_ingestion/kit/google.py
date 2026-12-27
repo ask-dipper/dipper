@@ -29,13 +29,16 @@ class GoogleAuth(AuthConfigBase):
     A dlt auth config, so a ``rest_api`` client takes it as well as a
     ``RESTClient``."""
 
-    def __init__(self, credentials: Credentials) -> None:
+    def __init__(
+        self, credentials: Credentials, transport: Request | None = None
+    ) -> None:
         super().__init__()
         # Not a configuration field: dlt resolves nothing about it.
         self._credentials = credentials
+        self._transport = transport
 
     def __call__(self, request: requests.PreparedRequest) -> requests.PreparedRequest:
         if not self._credentials.valid:
-            self._credentials.refresh(Request())  # pyright: ignore[reportUnknownMemberType]  # google-auth credential methods are untyped.
+            self._credentials.refresh(self._transport or Request())  # pyright: ignore[reportUnknownMemberType]  # google-auth credential methods are untyped.
         self._credentials.apply(request.headers)  # pyright: ignore[reportUnknownMemberType]  # google-auth credential methods are untyped.
         return request

@@ -4,6 +4,7 @@ import io
 import json
 from datetime import UTC, date, datetime
 from pathlib import Path
+from unittest.mock import patch
 from urllib.parse import quote_plus
 
 import pytest
@@ -14,10 +15,12 @@ from requests.adapters import HTTPAdapter
 
 from analytics_ingestion.ga4 import source as ga4
 from analytics_ingestion.google_ads import source as google
+from analytics_ingestion.kit import gcs
 from analytics_ingestion.kit.redaction import redact_response
 from analytics_ingestion.klaviyo import api as klaviyo
 from analytics_ingestion.meta_ads import graph as meta
 from analytics_ingestion.northbeam import source as northbeam
+from analytics_ingestion.northbeam_touchpoints import source as touchpoints
 from analytics_ingestion.retailnext import api as retailnext
 from analytics_ingestion.tiktok_ads import source as tiktok
 from analytics_ingestion.veracore import api, reports
@@ -29,6 +32,8 @@ from tests.source_environment import (
     VERACORE_HOST,
     write_settings,
 )
+from tests.test_gcs import serve
+from tests.test_http_reasons import Held
 from tests.test_northbeam import FakeNorthbeam, sale
 from tests.veracore_fakes import environment
 
@@ -309,6 +314,23 @@ def test_northbeam_hides_the_signed_query_on_transport_failure(
     _safe_chain(_northbeam_failure(tmp_path, "sales-0.csv"))
 
 
+def test_touchpoints_hides_echoed_key(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    response = _reply({"message": ECHO})
+    urls = serve(monkeypatch, [response])
+    day = date(2025, 1, 1)
+    with (
+        patch.object(gcs, "service_account_credentials", return_value=Held()),
+        pytest.raises(
+            ResourceExtractionError, match="GCS object listing failed"
+        ) as caught,
+    ):
+        _ = list(touchpoints.read(write_settings(tmp_path), (day, day)))
+    assert len(urls) == 1
+    _safe_chain(caught.value)
+
+
 @pytest.mark.parametrize("status", [200, 403, 307])
 def test_retailnext_hides_subscription_and_token(
     throttled_adapter: ThrottledAdapter, status: int
@@ -332,6 +354,7 @@ def test_every_connector_accounts_for_provider_diagnostics() -> None:
         "klaviyo": test_klaviyo_masks_its_private_key_in_error_details,
         "meta_ads": test_meta_error_keeps_its_code_and_masks_a_bearer_token,
         "northbeam": test_northbeam_masks_its_api_key,
+        "northbeam_touchpoints": test_touchpoints_hides_echoed_key,
         "retailnext": test_retailnext_hides_subscription_and_token,
         "tiktok_ads": test_tiktok_masks_its_access_token_header_on_a_200_error,
         "veracore": test_veracore_masks_an_issued_token_in_api_and_report_errors,

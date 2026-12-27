@@ -1,0 +1,110 @@
+models:
+- name: stg_northbeam_touchpoints__touchpoints
+  description: Customer journey reports as text, with no attribution rule applied.
+  config:
+    meta:
+      grain: One row per reported touch in a Northbeam file
+      no_unique_key_reason: Northbeam supplies no touch identifier and reports can repeat identical touches.
+  columns:
+  - name: order_source
+    data_type: varchar
+    description: Order origin.
+    config:
+      meta: {pii: false}
+  - name: order_number
+    data_type: varchar
+    description: Order number as reported, which may be blank.
+    config:
+      meta: {pii: true}
+  - name: customer_id
+    data_type: varchar
+    description: Customer identifier as reported.
+    config:
+      meta: {pii: true}
+  - name: purchase_time
+    data_type: varchar
+    description: Purchase time as reported.
+    config:
+      meta: {pii: false}
+  - name: ad_interaction_time
+    data_type: varchar
+    description: Interaction time as reported.
+    config:
+      meta: {pii: false}
+  - name: lag_days
+    data_type: varchar
+    description: Reported lag in days.
+    config:
+      meta: {pii: false}
+  - name: order_value
+    data_type: varchar
+    description: Reported order value.
+    config:
+      meta: {pii: false}
+  - name: attribution_model
+    data_type: varchar
+    description: Attribution model supplied on this row.
+    config:
+      meta: {pii: false}
+  - name: platform
+    data_type: varchar
+    description: Marketing platform.
+    config:
+      meta: {pii: false}
+  - name: category
+    data_type: varchar
+    description: Interaction category.
+    config:
+      meta: {pii: false}
+  - name: campaign_name
+    data_type: varchar
+    description: Campaign name.
+    config:
+      meta: {pii: true}
+  - name: campaign_id
+    data_type: varchar
+    description: Campaign identifier.
+    config:
+      meta: {pii: false}
+  - name: adset_name
+    data_type: varchar
+    description: Ad set name.
+    config:
+      meta: {pii: true}
+  - name: adset_id
+    data_type: varchar
+    description: Ad set identifier.
+    config:
+      meta: {pii: false}
+  - name: ad_name
+    data_type: varchar
+    description: Ad name.
+    config:
+      meta: {pii: true}
+  - name: ad_id
+    data_type: varchar
+    description: Ad identifier.
+    config:
+      meta: {pii: false}
+  - name: transaction_credit
+    data_type: varchar
+    description: Transaction credit reported for this touch.
+    config:
+      meta: {pii: false}
+  - name: revenue_credit
+    data_type: varchar
+    description: Revenue credit reported for this touch.
+    config:
+      meta: {pii: false}
+  - name: source_file
+    data_type: varchar
+    description: Full object name in the report bucket.
+    config:
+      meta: {pii: true}
+    data_tests: [not_null]
+  - name: loaded_at
+    data_type: varchar
+    description: UTC file read time in ISO format.
+    config:
+      meta: {pii: false}
+    data_tests: [not_null]
