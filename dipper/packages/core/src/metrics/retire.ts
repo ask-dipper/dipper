@@ -50,8 +50,11 @@ export async function withoutTerms(
   context: Context,
   retires: readonly Term[],
 ): Promise<RepoChange[]> {
+  if (retires.length === 0) {
+    return [];
+  }
   const before = await repoText(context.repoDir, TERMS_FILE);
-  if (before === undefined || retires.length === 0) {
+  if (before === undefined) {
     return [];
   }
   const text = retires.reduce((kept, term) => dropTerm(kept, term.id), before);

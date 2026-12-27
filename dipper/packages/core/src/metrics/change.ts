@@ -13,7 +13,7 @@ const Made = Type.Object({ made_in_dipper: Type.Literal(true) });
 const Dated = Type.Object({ date: Type.String() });
 
 /** Whether the member carries the mark of one added from Dipper, or is a dimension of a cube that does. */
-export function madeInDipper(cube: ModelCube, list: MemberList, member: ModelMember): boolean {
+function madeInDipper(cube: ModelCube, list: MemberList, member: ModelMember): boolean {
   return Value.Check(Made, member.meta) || (list === "dimensions" && Value.Check(Made, cube.meta));
 }
 
@@ -79,8 +79,25 @@ export async function changeable(
   };
 }
 
+/**
+ * What a draft says when it would change a member the model has: that a person wrote it there,
+ * not Dipper, and what uses it.
+ */
+export function changeNotes(cube: ModelCube, named: Named, was: Existing | undefined): string[] {
+  if (was === undefined) {
+    return [];
+  }
+  const name = `${cube.name}.${named.short}`;
+  const byHand = madeInDipper(cube, named.list, was.member)
+    ? []
+    : [
+        `${name} is already in the model, written in the model by hand. Publishing changes that ${named.noun} where it stands and keeps its lines this draft says nothing of.`,
+      ];
+  return [...byHand, ...usesNote(name, was.uses)];
+}
+
 /** What a draft says when it would change a member something uses. */
-export function usesNote(name: string, uses: readonly string[]): string[] {
+function usesNote(name: string, uses: readonly string[]): string[] {
   return uses.length === 0
     ? []
     : [
