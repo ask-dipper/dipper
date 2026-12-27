@@ -36,7 +36,10 @@ Grant only what the sources you run need. All are read scopes.
 | Customers | `read_customers`, plus protected customer data access (name, email, phone, address) under the app's API access settings |
 | Products | `read_products`, `read_publications` |
 | Inventory and inventory history | `read_inventory`, `read_inventory_shipments`, `read_inventory_transfers`, `read_locations`, `read_products` |
-| Discounts | `read_discounts` |
+| Discounts | `read_discounts`, plus `read_markets` when a discount is limited to markets |
 | Sessions, landing pages, sale costs, gift cards, store credit, subscriptions | `read_reports`, plus protected customer data access |
 
-A run checks its scopes first and names any that are missing.
+A run first checks the scopes every shop needs. When the discounts source
+finds a discount limited to markets, it checks for `read_markets` before
+requesting market IDs. Without that grant the load fails and keeps the
+stored rows. Grant the scope and repeat the load. Other shops need no change.

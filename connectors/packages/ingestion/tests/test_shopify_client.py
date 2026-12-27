@@ -40,12 +40,14 @@ class Replies:
     def __init__(self, replies: list[HttpResponse | Exception]) -> None:
         self.replies = replies
         self.posts = 0
+        self.bodies: list[bytes] = []
 
     def post(
         self, url: str, body: bytes, headers: Mapping[str, str], timeout: float
     ) -> HttpResponse:
-        del url, body, headers, timeout
+        del url, headers, timeout
         self.posts += 1
+        self.bodies.append(body)
         reply = self.replies.pop(0)
         if isinstance(reply, Exception):
             raise reply
@@ -61,16 +63,17 @@ def client(transport: Replies, limits: ExecutionLimits | None = None) -> Shopify
     return ShopifyClient("fixture.myshopify.com", "fixture", budget, transport)
 
 
-def test_transport_and_throttle_failures_share_three_attempts() -> None:
+def test_transport_and_throttle_failures_share_six_attempts() -> None:
     throttled = ok({"errors": [{"extensions": {"code": "THROTTLED"}}]})
     transport = Replies(
         [RetryableSourceError("fixture"), throttled, HttpResponse(503, None, "1", b"")]
+        * 2
     )
     shopify = client(transport)
-    with pytest.raises(RetryableSourceError):
+    with pytest.raises(RetryableSourceError, match="HTTP 503"):
         shopify.query("query { shop { id } }")
-    assert transport.posts == shopify.budget.requests_used == 3
-    assert shopify.stats.throttled == 1
+    assert transport.posts == shopify.budget.requests_used == 6
+    assert shopify.stats.throttled == 2
 
 
 def test_throttled_responses_back_off_exponentially_across_six_attempts() -> None:

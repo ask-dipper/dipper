@@ -14,7 +14,7 @@ sources:
   - name: discounts__classes
     description: 'One row per discount class of a discount.'
   - name: discounts__buyers
-    description: 'One row per customer or segment a discount is limited to.'
+    description: 'One row per customer, segment or market a discount is limited to.'
   - name: discounts__items
     description: 'One row per product, variant or collection a discount names, for what the customer gets or must buy.'
   - name: discounts__countries

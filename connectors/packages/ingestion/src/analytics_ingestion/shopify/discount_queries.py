@@ -132,7 +132,8 @@ _COMMON = (
     "combinesWith { orderDiscounts productDiscounts shippingDiscounts } "
     "context { __typename ... on DiscountBuyerSelectionAll { all } "
     "... on DiscountCustomers { customers { id } } "
-    "... on DiscountCustomerSegments { segments { id } } }"
+    "... on DiscountCustomerSegments { segments { id } } "
+    "... on DiscountMarkets { marketsCount } }"
 )
 _CODE = "appliesOncePerCustomer usageLimit codeRecurringCycleLimit: recurringCycleLimit"
 _APPLIES_ON = "appliesOnOneTimePurchase appliesOnSubscription"
@@ -186,6 +187,17 @@ DISCOUNT_IDS = (
     f"{PAGE_INFO} }} }}"
 )
 METAFIELDS_FOLLOW = follow_query("HasMetafields", "metafields", METAFIELDS)
+
+# Only a DiscountMarkets context needs Market access. Keep its connection out
+# of the listing so other shops pay neither its query cost nor its scope.
+_MARKETS = (
+    "updatedAt context { __typename ... on DiscountMarkets { marketsCount "
+    f"markets(first: 100, after: $after) {_ID_PAGE} }} }}"
+)
+MARKET_PAGE = (
+    "query($id: ID!, $after: String) { node(id: $id) { id "
+    f"{_by_node(dict.fromkeys(TYPE_FIELDS, _MARKETS))} }} }}"
+)
 
 
 def items_follow(side: str, name: str) -> str:
