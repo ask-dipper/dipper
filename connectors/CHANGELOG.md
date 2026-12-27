@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 11.0.0
+
 - Squarespace products now load the address of each of their images, so a table
   can show a product's picture. The new staging model
   `stg_squarespace__product_media` has the original and a small preview, and
