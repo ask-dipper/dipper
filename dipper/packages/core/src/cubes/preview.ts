@@ -5,7 +5,8 @@
 import { policyNamesOf } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import { withSavedDraft } from "../model/cube-draft.ts";
-import { hiddenFrom, previewNumbers } from "../metrics/preview.ts";
+import { hiddenFrom } from "../metrics/preview.ts";
+import { previewQueries } from "../query/preview.ts";
 import type { CubeDraft } from "./draft.ts";
 import { planCube, type CubePlan } from "./plan.ts";
 import type { CubePreview } from "../model/cube-preview-result.ts";
@@ -72,7 +73,7 @@ export async function previewCube(context: Context, draft: CubeDraft): Promise<C
     metrics.length === 0
       ? { total: null, byMonth: null }
       : await withSavedDraft(context, [plan], async (cube) =>
-          previewNumbers(context, cube, { metrics }, plan.date),
+          previewQueries(context).numbers(cube, { metrics, date: plan.date }),
         );
   return {
     ...shown,

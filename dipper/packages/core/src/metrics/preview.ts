@@ -6,34 +6,15 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { policyNamesOf } from "../access/access.ts";
 import type { Context } from "../command.ts";
-import { loadMembers, loadQuery, type CubeConnection } from "../cube/client.ts";
-import { requestFor } from "../query/request.ts";
-import type { CubeQuery } from "../cube/schema.ts";
-import { addDays, addUnits, startOf, todayIn } from "../dates/calendar.ts";
+import { loadMembers } from "../cube/client.ts";
+import { previewQueries } from "../query/preview.ts";
 import type { Noun } from "../drafts/versioned.ts";
 import { withSavedDraft } from "../model/cube-draft.ts";
 import type { MetricDraft } from "./draft.ts";
 import type { ModelCube } from "../model/model.ts";
 import type { PlanOptions } from "./draft-deps.ts";
 import { planMetric, type Plan } from "./plan.ts";
-import type { MetricPreview, Span } from "../model/metric-preview-result.ts";
-import { MOST_COMPARED } from "../model/metric-preview-result.ts";
-
-/** The periods a preview covers, by the client's days. */
-interface Periods {
-  readonly days: Span;
-  readonly months: Span;
-}
-
-/** The last 30 completed days and the last 12 completed months, as of today for the client. */
-export function previewPeriods(context: Pick<Context, "timezone" | "weekStart" | "now">): Periods {
-  const today = todayIn(context.timezone, context.now());
-  const thisMonth = startOf(today, "month", context.weekStart);
-  return {
-    days: { from: addDays(today, -30), to: addDays(today, -1) },
-    months: { from: addUnits(thisMonth, -12, "month"), to: addDays(thisMonth, -1) },
-  };
-}
+import { MOST_COMPARED, type MetricPreview } from "../model/metric-preview-result.ts";
 
 const Dated = Type.Object({ date: Type.String() });
 
@@ -112,82 +93,28 @@ export async function previewMetric(
     };
   }
   return withSavedDraft(context, [plan], async (cube) => {
-    const comparedWith = await beside(context, cube, compare ?? nearest(plan, draft), compare);
-    const numbers = await previewNumbers(
-      context,
-      cube,
-      { metrics: [name, ...comparedWith] },
-      dateOf(plan.home),
-    );
-    const before = plan.changes ? await numbersNow(context, plan) : undefined;
-    return { ...shown, comparedWith, ...numbers, ...(before === undefined ? {} : { before }) };
+    const groups = policyNamesOf(context.person);
+    const [drafted, published] = await Promise.all([
+      compare === undefined ? loadMembers(cube, groups) : undefined,
+      plan.changes ? loadMembers(context.cube, groups) : undefined,
+    ]);
+    // Filter automatic suggestions only. Cube must refuse an explicit comparison the person can't query.
+    const comparedWith = (
+      compare === undefined
+        ? nearest(plan, draft).filter((metric) => drafted?.has(metric) === true)
+        : [...new Set(compare)]
+    ).slice(0, MOST_COMPARED);
+    const { numbers } = previewQueries(context);
+    const date = dateOf(plan.home);
+    const [after, before] = await Promise.all([
+      numbers(cube, { metrics: [name, ...comparedWith], date }),
+      published?.has(name) === true ? numbers(context.cube, { metrics: [name], date }) : undefined,
+    ]);
+    return {
+      ...shown,
+      comparedWith,
+      ...after,
+      ...(before === undefined ? {} : { before: { total: before.total, byMonth: before.byMonth } }),
+    };
   });
-}
-
-/**
- * The metric a draft changes as the live model has it, over the preview's periods. Undefined
- * when the person's groups can't query it now: a preview shows nobody data they can't query.
- */
-async function numbersNow(context: Context, plan: Plan): Promise<MetricPreview["before"]> {
-  const visible = await loadMembers(context.cube, policyNamesOf(context.person));
-  if (!visible.has(plan.name)) {
-    return undefined;
-  }
-  const now = await previewNumbers(
-    context,
-    context.cube,
-    { metrics: [plan.name] },
-    dateOf(plan.home),
-  );
-  return now.total === null ? undefined : { total: now.total, byMonth: now.byMonth };
-}
-
-/**
- * The metrics to show beside the new one. Those Dipper picked are kept only where the person can
- * query them; those the person named are all kept, so Cube refuses one they can't.
- */
-async function beside(
-  context: Context,
-  cube: CubeConnection,
-  names: readonly string[],
-  asked: readonly string[] | undefined,
-): Promise<string[]> {
-  if (asked !== undefined) {
-    return [...new Set(asked)].slice(0, MOST_COMPARED);
-  }
-  const visible = await loadMembers(cube, policyNamesOf(context.person));
-  return names.filter((name) => visible.has(name)).slice(0, MOST_COMPARED);
-}
-
-type TimeDimension = NonNullable<CubeQuery["timeDimensions"]>[number];
-export type Numbers = Pick<MetricPreview, "days" | "months" | "total" | "byMonth">;
-
-/** What a preview counts: metrics, over only the rows the segments keep when it names any. */
-interface Counted {
-  readonly metrics: string[];
-  readonly segments?: string[];
-}
-
-/** The metrics over the preview's periods, or over all time for a cube with no date. */
-export async function previewNumbers(
-  context: Context,
-  cube: CubeConnection,
-  { metrics, segments }: Counted,
-  date: string | undefined,
-): Promise<Numbers> {
-  const measures = { measures: metrics, ...(segments && { segments }) };
-  const ask = async (query: CubeQuery) => loadQuery(cube, requestFor(context, query));
-  if (date === undefined) {
-    return { total: await ask(measures), byMonth: null };
-  }
-  const { days, months } = previewPeriods(context);
-  const over = ({ from, to }: Span): TimeDimension => ({
-    dimension: date,
-    dateRange: [from, to],
-  });
-  const [total, byMonth] = await Promise.all([
-    ask({ ...measures, timeDimensions: [over(days)] }),
-    ask({ ...measures, timeDimensions: [{ ...over(months), granularity: "month" }] }),
-  ]);
-  return { days, months, total, byMonth };
 }
