@@ -101,6 +101,7 @@ def test_refresh_does_not_invalidate_the_next_build_unless_sql_reads_the_flag(
     "expression",
     [
         "invocation_args_dict.full_refresh",
+        "context['invocation_args_dict'].full_refresh",
         "invocation_args_dict['full_refresh']",
         "invocation_args_dict.get('full_refresh', false)",
         "invocation_args_dict[key]",

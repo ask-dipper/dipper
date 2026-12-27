@@ -66,7 +66,9 @@ def refreshed(manifest: object, results: Sequence[NodeResult]) -> bool:
     table. Follow all dependencies before checking the selected models.
     Without results from the failed invocation, assume it is incomplete.
     """
-    if not any(result.status in ("error", "fail") for result in results):
+    # A failed microbatch can be the only error in a build.
+    errors = ("error", "fail", "partial success")
+    if not any(result.status in errors for result in results):
         return False
     missing = (result.node for result in results if result.status != "success")
     stale = descendants(manifest, missing)

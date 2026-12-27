@@ -115,6 +115,18 @@ def test_custom_materialization_may_ignore_the_protection_flag() -> None:
     assert not history_refresh.refreshed(graph, [failed])
 
 
+@pytest.mark.parametrize("protected", [True, False])
+def test_partial_microbatch_retries_only_if_refreshable(protected: bool) -> None:
+    config = {
+        "materialized": "incremental",
+        "incremental_strategy": "microbatch",
+        "full_refresh": False if protected else None,
+    }
+    graph = {"nodes": {"model.p.sales": {"config": config}}}
+    partial = NodeResult("model.p.sales", "partial success", None, None)
+    assert history_refresh.refreshed(graph, [partial]) is protected
+
+
 def test_missing_results_do_not_settle_a_refresh() -> None:
     assert not history_refresh.refreshed({"nodes": {}}, [])
 

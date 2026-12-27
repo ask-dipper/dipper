@@ -181,6 +181,10 @@ def _reads_flags(node: nodes.Node, name: str) -> bool:
     """
     if isinstance(node, nodes.Name):
         return node.name == name and node.ctx == "load"
+    if isinstance(node, nodes.Const):
+        # A lookup through context['invocation_args_dict'] can alias the
+        # entire object without a direct reference to that variable.
+        return constant(node) == name
     if _unrelated(node, name):
         return False
     if isinstance(node, nodes.Macro) and any(arg.name == name for arg in node.args):
