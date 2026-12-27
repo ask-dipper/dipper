@@ -119,7 +119,7 @@ export interface Conversations {
    * Deletes the conversation. False when the person has none with this ID. `before` is called only
    * for one that was ever shared, and again afterwards with whoever was in it at the end.
    */
-  readonly remove: (email: string, id: string, before?: BeforeAccess) => Promise<boolean>;
+  readonly remove: (email: string, id: string, before: BeforeAccess) => Promise<boolean>;
   /**
    * Adds people to the person's own conversation, and gives those who weren't in it yet. With
    * nobody to add, `before` isn't called.
@@ -135,7 +135,7 @@ export interface Conversations {
     email: string,
     id: string,
     person: string,
-    before?: BeforeAccess,
+    before: BeforeAccess,
   ) => Promise<void>;
   /** Whether the workspace allows inviting people. */
   readonly sharing: () => Promise<boolean>;

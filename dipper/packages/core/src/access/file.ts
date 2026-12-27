@@ -10,6 +10,13 @@ export async function readAccessFile(repoDir: string): Promise<string> {
 
 /** Whether access.yaml in the client repo lists the email, in any case. */
 export async function accessLists(repoDir: string, email: string): Promise<boolean> {
-  const people = listPeople(await readAccessFile(repoDir));
-  return people.some((person) => person.toLowerCase() === email.toLowerCase());
+  return (await accessLacks(repoDir, [email])).length === 0;
+}
+
+/** Which of the emails access.yaml doesn't list, in any case, from one read of the file. */
+export async function accessLacks(repoDir: string, emails: readonly string[]): Promise<string[]> {
+  const people = new Set(
+    listPeople(await readAccessFile(repoDir)).map((person) => person.toLowerCase()),
+  );
+  return emails.filter((email) => !people.has(email.toLowerCase()));
 }

@@ -22,7 +22,7 @@ const Who = Type.Object({ admin: Type.Boolean() });
 const calls = (command: string, input: Record<string, string> = {}) =>
   fauxAssistantMessage(fauxToolCall("run_command", { command, input }), { stopReason: "toolUse" });
 const says = (text: string) => fauxAssistantMessage(text);
-/** An invitation straight to the agent. The command is what audits one. */
+/** A call straight to the agent. The command is what audits it. */
 const unaudited = async () => Promise.resolve();
 
 /** Holds an AI model's reply until the test lets it go. */
@@ -442,7 +442,7 @@ it("cuts off a member who left the workspace: their stream, turn and waiting mes
 it("never starts the turn of someone removed while their message was on its way", async () => {
   const t = await shared([says("Too late.")]);
   const sending = t.agent.send(SAM, t.id, { text: "Quick one" }).catch(() => undefined);
-  await t.agent.removeMember(MAYA, t.id, SAM);
+  await t.agent.removeMember(MAYA, t.id, SAM, unaudited);
   await sending;
   await t.idle();
   const history = (await t.detail(MAYA))?.history ?? [];
@@ -683,7 +683,7 @@ it("starts nobody's turn in a chat that is being deleted", async () => {
   await t.agent.send(MAYA, t.id, { text: "One" });
   await maya.asked;
   await t.agent.send(SAM, t.id, { text: "Two" });
-  const removed = t.agent.remove(MAYA, t.id);
+  const removed = t.agent.remove(MAYA, t.id, unaudited);
   maya.go();
   await removed;
   await delay(50);

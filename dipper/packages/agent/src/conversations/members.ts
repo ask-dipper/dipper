@@ -25,8 +25,66 @@ const context = BACKGROUND_CONTEXT;
 /** How many people one chat holds, its owner included. */
 const MOST_PEOPLE = 20;
 
-const named = async (store: Store, email: string): Promise<string> =>
-  (await store.workspace.nameOf(email)) ?? email;
+type Report = (error: unknown) => void;
+
+/** Names come from the sign-in database. While it can't answer, the email does. */
+async function named(store: Store, email: string, report: Report): Promise<string> {
+  try {
+    return (await store.workspace.nameOf(email)) ?? email;
+  } catch (error) {
+    report(error);
+    return email;
+  }
+}
+
+/**
+ * Adds a line about a change that is already made, so a failure is only reported: it must not read
+ * as a change that failed, nor hold up what else follows from it.
+ */
+async function noteChange(
+  store: Store,
+  { id, report }: { readonly id: string; readonly report: Report },
+  line: (name: (email: string) => Promise<string>) => Promise<string>,
+): Promise<void> {
+  try {
+    const conversation = await anyConversation(store, id);
+    if (conversation !== undefined) {
+      const words = await line(async (email) => named(store, email, report));
+      await noteLine(conversation, words);
+    }
+  } catch (error) {
+    report(error);
+  }
+}
+
+/** Says in the chat who added whom. */
+export async function noteAdded(
+  store: Store,
+  { email, ...chat }: { readonly email: string; readonly id: string; readonly report: Report },
+  added: readonly string[],
+): Promise<void> {
+  if (added.length > 0) {
+    await noteChange(
+      store,
+      chat,
+      async (name) =>
+        `${await name(personKey(email))} added ${listed(await Promise.all(added.map(name)))}`,
+    );
+  }
+}
+
+/** Says in the chat who left, or who removed whom. */
+export async function noteGone(
+  store: Store,
+  { email, ...chat }: { readonly email: string; readonly id: string; readonly report: Report },
+  person: string,
+): Promise<void> {
+  const by = personKey(email);
+  const gone = personKey(person);
+  await noteChange(store, chat, async (name) =>
+    by === gone ? `${await name(gone)} left` : `${await name(by)} removed ${await name(gone)}`,
+  );
+}
 
 /** Which of the people aren't in the chat yet, or a refusal when it can't hold them. */
 function joining(info: ConversationInfo, people: readonly string[]): string[] {
@@ -49,18 +107,17 @@ async function mustShare({ workspace }: Store): Promise<void> {
 }
 
 async function mustBeListed({ workspace }: Store, people: readonly string[]): Promise<void> {
-  for (const person of people) {
-    if (!(await workspace.lists(person))) {
-      throw new CommandError("not_found", `${person} isn't in this workspace any more.`);
-    }
+  const [gone] = await workspace.lacks(people);
+  if (gone !== undefined) {
+    throw new CommandError("not_found", `${gone} isn't in this workspace any more.`);
   }
 }
 
 /** Who asks to change who is in which chat, and what to tell before it changes. */
-interface Asked<Before> {
+interface Asked {
   readonly email: string;
   readonly id: string;
-  readonly before: Before;
+  readonly before: BeforeAccess;
 }
 
 /**
@@ -69,7 +126,7 @@ interface Asked<Before> {
  */
 export async function invite(
   store: Store,
-  { email, id, before }: Asked<BeforeAccess>,
+  { email, id, before }: Asked,
   people: readonly string[],
 ): Promise<string[]> {
   await mustShare(store);
@@ -101,10 +158,6 @@ export async function invite(
       await indexConversation(tx, conversation.id, info);
     }
   });
-  if (added.length > 0) {
-    const names = await Promise.all(added.map(async (each) => named(store, each)));
-    await noteLine(conversation, `${await named(store, by)} added ${listed(names)}`);
-  }
   return added;
 }
 
@@ -117,7 +170,7 @@ function mustBeIn(info: ConversationInfo | undefined, person: string): void {
 /** Ends the person's part in the chat: the owner removes someone, or someone leaves. */
 export async function removeMember(
   store: Store,
-  { email, id, before }: Asked<BeforeAccess | undefined>,
+  { email, id, before }: Asked,
   person: string,
 ): Promise<void> {
   const by = personKey(email);
@@ -134,7 +187,7 @@ export async function removeMember(
     );
   }
   mustBeIn(info, gone);
-  await before?.([gone]);
+  await before([gone]);
   await withFloor(conversation, async () => {
     await conversation.commit(async (tx) => {
       const now = await tx.doc(InfoDoc, conversation.id);
@@ -147,9 +200,6 @@ export async function removeMember(
     }, context);
     await stopFor(store, conversation, gone);
   });
-  const name = await named(store, gone);
-  const line = by === gone ? `${name} left` : `${await named(store, by)} removed ${name}`;
-  await noteLine(conversation, line);
 }
 
 /** Someone may leave even while the workspace has shared chats off. */

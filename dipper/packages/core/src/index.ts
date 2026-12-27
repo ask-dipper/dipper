@@ -22,7 +22,7 @@ export {
 export type { Session } from "./access/result.ts";
 export { agentGuidesFor } from "./guide/agent.ts";
 export { guidePages, type GuidePage } from "./guide/pages.ts";
-export { accessLists, readAccessFile } from "./access/file.ts";
+export { accessLacks, accessLists, readAccessFile } from "./access/file.ts";
 export {
   DEVICE_CLIENT,
   deviceScope,

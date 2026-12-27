@@ -404,7 +404,7 @@ export async function deleteConversation(
   store: Store,
   email: string,
   id: string,
-  before?: BeforeAccess,
+  before: BeforeAccess,
 ): Promise<boolean> {
   const conversation = await findConversation(store, email, id);
   if (conversation === undefined) {
@@ -416,7 +416,7 @@ export async function deleteConversation(
   }
   let losing = invitedIn(info);
   if (losing !== undefined) {
-    await before?.(losing);
+    await before(losing);
   }
   // With the floor held, or stopping the run would start the next person's (floor.ts).
   const removed = await withFloor(conversation, async () => {
@@ -443,7 +443,7 @@ export async function deleteConversation(
     return true;
   });
   if (removed && losing !== undefined) {
-    await before?.(losing);
+    await before(losing);
   }
   return removed;
 }

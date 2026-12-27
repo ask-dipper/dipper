@@ -92,7 +92,9 @@ async function deliver(
   }
   const at = context.now().toISOString();
   const by = personKey(person.email);
-  const name = (await context.accounts?.profile(person.email))?.name ?? person.email;
+  // They must be told all the same. The agent reads the same name, and reports it when it fails.
+  const profile = await context.accounts?.profile(person.email).catch(() => undefined);
+  const name = profile?.name ?? person.email;
   await Promise.all(
     people.map(async (owner) =>
       deliverNotice(inbox, {

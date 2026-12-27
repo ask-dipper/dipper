@@ -36,7 +36,7 @@ async function chat(id: string) {
         return Promise.resolve(added);
       },
       removeMember: async (_email, _id, person, before) => {
-        await before?.([person]);
+        await before([person]);
         members.delete(person);
       },
     },

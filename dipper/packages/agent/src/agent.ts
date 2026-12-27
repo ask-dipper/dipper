@@ -87,7 +87,7 @@ import { ReadOnly, type Workspace } from "./conversations/access.ts";
 import { ConversationNotFound } from "./errors.ts";
 import { againId, submitLeft } from "./conversations/left-message.ts";
 import { floorOf, type Floor } from "./conversations/floor.ts";
-import { invite, removeMember, stopRun } from "./conversations/members.ts";
+import { invite, noteAdded, noteGone, removeMember, stopRun } from "./conversations/members.ts";
 import { sharedChats, type SharedChats } from "./conversations/shared-chats.ts";
 import { sharingOf } from "./conversations/sharing.ts";
 import { alreadySent, withdrawMessage } from "./conversations/messages.ts";
@@ -705,16 +705,20 @@ function turnsOver(
 function memberCalls(
   store: Store,
   sharing: SharedChats,
+  report: (error: unknown) => void,
 ): Pick<Agent, "invite" | "removeMember" | "sharing" | "sharingChanged"> {
   return {
     invite: async (email, id, people, before) => {
       const added = await invite(store, { email, id, before }, people);
       await sharing.shared(id);
+      await noteAdded(store, { email, id, report }, added);
       return added;
     },
     removeMember: async (email, id, person, before) => {
       await removeMember(store, { email, id, before }, person);
+      // First, so nothing keeps the person's open window on the chat.
       await sharing.check();
+      await noteGone(store, { email, id, report }, person);
     },
     sharing: store.workspace.sharing,
     sharingChanged: sharing.changed,
@@ -805,7 +809,7 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
       floor.takeBack(await own(email, id), { by: personKey(email), id: requestId }, async () =>
         withdrawMessage(store, email, id, requestId),
       ),
-    ...memberCalls(store, sharing),
+    ...memberCalls(store, sharing, accounts.onError),
     ...watchCalls(store, runtime, sharing),
     usage: async (email, id) => usageOf(store.harness, (await own(email, id)).id),
     routineRunner: openRoutineRunner(store, runtime, accounts, {
@@ -894,7 +898,7 @@ function openingHarness() {
 }
 
 function removeFor(store: Store, accounts: Accounts) {
-  return async (email: string, id: string, before?: BeforeAccess) => {
+  return async (email: string, id: string, before: BeforeAccess) => {
     const removed = await deleteConversation(store, email, id, before);
     if (removed) {
       accounts.routingByConversation.delete(id);

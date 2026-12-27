@@ -61,10 +61,10 @@ export const AuditMetadata = Type.Union([
     {
       grant: Type.Literal("chat"),
       conversation: Reference,
-      /** Who got the chat or lost it. Until it is known to have worked, whom the call was for. */
-      people: Names,
+      /** Who got the chat or lost it. A chat holds 20, its owner included. Until it is known to have worked, whom the call was for. */
+      people: Type.Array(Name, { maxItems: 20 }),
       /** The teams an invitation named that brought any of them. */
-      teams: maybe(Some),
+      teams: maybe(Type.Array(Name, { minItems: 1, maxItems: 20 })),
     },
     strict,
   ),
