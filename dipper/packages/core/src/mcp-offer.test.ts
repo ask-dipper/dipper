@@ -95,6 +95,7 @@ const ANALYST: readonly string[] = [
   "note.publish",
   "note.revise",
   "note.supersede",
+  "note.withdraw",
   "usage.status",
   "view.open",
   "view.screenshot",

@@ -1462,6 +1462,158 @@ const CASES: readonly Case[] = [
       expect(await runCommand("note.list", {}, both)).toMatchObject({ ok: true });
     },
   ],
+
+  [
+    "withdraws a published note from current answers while keeping permitted history",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const li = await workspace.as(LI);
+      const first = await publish(sam, { text: "First estimate." });
+      const second = await view(sam, "note.revise", {
+        id: first.id,
+        revision: first.revision,
+        text: "Second estimate.",
+      });
+      await view(sam, "note.publish", { id: first.id, revision: second.revision });
+      // Author withdraws the live revision; exact retry is idempotent.
+      const withdrawn = await view(sam, "note.withdraw", {
+        id: first.id,
+        revision: second.revision,
+      });
+      expect(withdrawn).toMatchObject({
+        id: first.id,
+        revision: second.revision,
+        state: "withdrawn",
+        withdrawn: { by: SAM },
+      });
+      expect(await view(sam, "note.withdraw", { id: first.id, revision: second.revision })).toEqual(
+        withdrawn,
+      );
+      // Gone from current list and readNotes, but present in history, note.get and earlier knownAt.
+      expect(await runCommand("note.list", {}, li)).toMatchObject({
+        ok: true,
+        result: { notes: [], more: false },
+      });
+      expect(await readNotes(li)).toEqual([]);
+      expect(await view(li, "note.get", { id: first.id })).toEqual(withdrawn);
+      expect(await runCommand("note.history", { id: first.id }, li)).toMatchObject({
+        ok: true,
+        result: {
+          versions: [
+            { revision: second.revision, state: "withdrawn", withdrawn: { by: SAM } },
+            { revision: first.revision, state: "replaced" },
+          ],
+        },
+      });
+      const publishedBefore = (await view(li, "note.get", { id: first.id })).publishedAt;
+      expect(await runCommand("note.list", { knownAt: publishedBefore }, li)).toMatchObject({
+        ok: true,
+        result: { notes: [{ id: first.id, revision: second.revision, state: "published" }] },
+      });
+    },
+  ],
+
+  [
+    "lets only the author or an admin withdraw a live note, masks withdrawn.by, and blocks further writes",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const li = await workspace.as(LI);
+      const maya = await workspace.as(MAYA);
+      const first = await publish(sam, { text: "First." });
+      const second = await view(sam, "note.revise", {
+        id: first.id,
+        revision: first.revision,
+        text: "Second.",
+      });
+      await view(sam, "note.publish", { id: first.id, revision: second.revision });
+      const draft = await view(sam, "note.create", { text: "Private draft." });
+      expect(
+        await runCommand("note.withdraw", { id: first.id, revision: second.revision }, li),
+      ).toMatchObject({ ok: false, error: { code: "forbidden" } });
+      expect(
+        await runCommand("note.withdraw", { id: draft.id, revision: draft.revision }, maya),
+      ).toMatchObject(MISSING);
+      expect(
+        await runCommand("note.withdraw", { id: draft.id, revision: draft.revision }, sam),
+      ).toMatchObject({ ok: false, error: { code: "conflict" } });
+      expect(
+        await runCommand("note.withdraw", { id: first.id, revision: first.revision }, sam),
+      ).toMatchObject({ ok: false, error: { code: "conflict" } });
+      await view(maya, "note.withdraw", { id: first.id, revision: second.revision });
+      expect(
+        await view(await workspace.as(LI, { surface: CHAT }), "note.get", { id: first.id }),
+      ).toMatchObject({ state: "withdrawn", withdrawn: { by: "[email]" } });
+      const other = await publish(li, { text: "Replacement." });
+      expect(
+        await runCommand(
+          "note.revise",
+          { id: first.id, revision: second.revision, text: "Again." },
+          sam,
+        ),
+      ).toMatchObject({ ok: false, error: { code: "conflict" } });
+      expect(
+        await runCommand(
+          "note.supersede",
+          {
+            original: { id: first.id, revision: second.revision },
+            replacement: { id: other.id, revision: other.revision },
+          },
+          maya,
+        ),
+      ).toMatchObject({ ok: false, error: { code: "conflict" } });
+      expect(
+        await runCommand(
+          "note.create",
+          { text: "Too late.", corrects: { id: first.id, revision: second.revision } },
+          li,
+        ),
+      ).toMatchObject({ ok: false, error: { code: "not_found" } });
+    },
+  ],
+
+  [
+    "hides a withdrawn correction from current reads while keeping it at earlier knownAt, and allows withdrawal during an audit outage",
+    async (started) => {
+      const { stores, workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const li = await workspace.as(LI);
+      const original = await publish(sam, { text: "Original claim." });
+      const fix = await publish(li, {
+        text: "Actually higher.",
+        corrects: { id: original.id, revision: original.revision },
+      });
+      expect(await view(sam, "note.get", { id: original.id })).toMatchObject({
+        correctedBy: [{ id: fix.id, revision: fix.revision }],
+      });
+      // Withdraw the correction during an audit outage: removal still goes through.
+      const losses: unknown[] = [];
+      const brokenAudit = {
+        ...stores,
+        audit: {
+          authorize: async () => Promise.reject(new Error("audit down")),
+          finish: async () => Promise.resolve(),
+          list: async () => Promise.resolve([]),
+        },
+      };
+      const liOutage = await contextFor(
+        { repoDir: workspace.repoDir, cube: li.cube, auth: AUTH },
+        LI,
+        SESSION,
+        { stores: brokenAudit, reportAuditLoss: (loss) => losses.push(loss) },
+      );
+      const gone = await view(liOutage, "note.withdraw", { id: fix.id, revision: fix.revision });
+      expect(gone).toMatchObject({ state: "withdrawn", withdrawn: { by: LI } });
+      expect(losses).toMatchObject([{ command: "note.withdraw", stage: "start" }]);
+      expect((await view(sam, "note.get", { id: original.id })).correctedBy).toBeUndefined();
+      expect(
+        await view(sam, "note.get", { id: original.id, knownAt: fix.publishedAt }),
+      ).toMatchObject({
+        correctedBy: [{ id: fix.id, revision: fix.revision }],
+      });
+    },
+  ],
 ];
 
 /** Registers the cases. `open` gives stores that hold no note of theirs yet. */

@@ -9,7 +9,13 @@ import { CommandError, invalidInput, required } from "../errors.ts";
 import { kept } from "../kept.ts";
 import { knownBy, liveRevision, publicationOf, stateOf } from "../notes/history.ts";
 import type { Effective, NotesQuery, NoteView } from "../notes/schema.ts";
-import type { NoteRecord, NoteRevision, NoteSave, SupersessionSave } from "../notes/store.ts";
+import type {
+  NoteRecord,
+  NoteRevision,
+  NoteSave,
+  SupersessionSave,
+  WithdrawalSave,
+} from "../notes/store.ts";
 import { connectionOf, maskFor } from "../surface.ts";
 import { checkedInTime, correctionsFor, type CorrectionReader } from "./note-corrections.ts";
 import { evidenceFor } from "./note-evidence.ts";
@@ -21,8 +27,11 @@ export interface Desk extends CorrectionReader {
   readonly me: { readonly person: string; readonly email: string };
   /** Whether their role lets them mark another person's note as replaced. */
   readonly edits: boolean;
+  /** Whether they can withdraw another person's note they can read. */
+  readonly admin: boolean;
   readonly save: (save: NoteSave) => Promise<void>;
   readonly supersede: (save: SupersessionSave) => Promise<void>;
+  readonly withdraw: (save: WithdrawalSave) => Promise<void>;
   readonly unchecked: Context["reportNoteAccess"];
 }
 
@@ -83,8 +92,10 @@ export async function openDesk(context: Context, resolver?: SubjectResolver): Pr
     checked: new Map(),
     originals: new Map(),
     edits: hasRole(who, "editor") || who.admin,
+    admin: who.admin,
     save: async (save) => saved(store.save(id, save)),
     supersede: async (save) => saved(store.supersede(id, save)),
+    withdraw: async (save) => saved(store.withdraw(id, save)),
     resolve,
     unchecked: context.reportNoteAccess,
     mask,
@@ -189,10 +200,15 @@ export async function viewsOf(
     const { body, email, at, id } = revision;
     const published = publicationOf(note, id);
     const supersededBy = note.superseded?.revision === id ? replacements.get(note.id) : undefined;
+    const withdrawn =
+      note.withdrawn?.revision === id
+        ? { by: note.withdrawn.email, at: note.withdrawn.at }
+        : undefined;
     return desk.mask({
       ...links(note, id),
       ...evidence(revision),
       ...(supersededBy && { supersededBy }),
+      ...(withdrawn && { withdrawn }),
       id: note.id,
       revision: id,
       state: stateOf(note, revision),
@@ -219,6 +235,9 @@ export async function viewOf(
 
 /** The person's own unpublished words, when nothing newer in the note is. */
 export function draftIn({ me }: Desk, note: NoteRecord): string | undefined {
+  if (note.withdrawn !== undefined) {
+    return undefined;
+  }
   const last = note.revisions.findLast((revision) => revision.person === me.person);
   return last !== undefined && stateOf(note, last) === "draft" ? last.id : undefined;
 }

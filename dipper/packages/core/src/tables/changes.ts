@@ -9,7 +9,12 @@ import { filterHomeDates, importHome, type HomeDefaults } from "./home-upgrade.t
 import type { SealedRow } from "../ai/saved-files.ts";
 import type { Queries } from "../db/sql.ts";
 import { ORIGIN_TABLES } from "../tasks/activity.ts";
-import { NOTE_OPERATIONS, NOTE_SUPERSESSIONS, NOTE_TABLES } from "../notes/sql.ts";
+import {
+  NOTE_OPERATIONS,
+  NOTE_SUPERSESSIONS,
+  NOTE_TABLES,
+  NOTE_WITHDRAWALS,
+} from "../notes/sql.ts";
 import { AUDIT_TABLES } from "../usage/audit-sql.ts";
 
 /** What an update brings into the tables from the workspace's files. */
@@ -523,4 +528,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
   ],
   // Which note replaced another (concept/business-context.md#notes).
   NOTE_SUPERSESSIONS,
+  // Notes withdrawn from current answers while keeping permitted history.
+  NOTE_WITHDRAWALS,
 ];

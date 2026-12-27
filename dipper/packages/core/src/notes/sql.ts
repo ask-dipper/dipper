@@ -14,6 +14,8 @@ import {
   type NoteStore,
   Supersession,
   type SupersessionSave,
+  Withdrawal,
+  type WithdrawalSave,
 } from "./store.ts";
 
 const OF_NOTE = "FOREIGN KEY (workspace, note) REFERENCES note (workspace, id)";
@@ -77,6 +79,20 @@ export const NOTE_SUPERSESSIONS: string[] = [
     FOR EACH ROW EXECUTE FUNCTION note_keeps()`,
 ];
 
+/** That a note was withdrawn from current answers. A note is withdrawn once, and never rewritten. */
+export const NOTE_WITHDRAWALS: string[] = [
+  `CREATE TABLE IF NOT EXISTS note_withdrawal (
+    workspace uuid NOT NULL, note uuid NOT NULL, revision uuid NOT NULL,
+    person uuid NOT NULL, email text NOT NULL, at timestamptz NOT NULL, operation text,
+    PRIMARY KEY (workspace, note),
+    FOREIGN KEY (workspace, note, revision) REFERENCES note_revision (workspace, note, id)
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS note_withdrawal_operation
+    ON note_withdrawal (workspace, operation) WHERE operation IS NOT NULL`,
+  `CREATE OR REPLACE TRIGGER note_withdrawal_keeps BEFORE UPDATE OR DELETE ON note_withdrawal
+    FOR EACH ROW EXECUTE FUNCTION note_keeps()`,
+];
+
 // One statement, so a note is never read half-way through a save.
 const FIND = `SELECT n.id, n.version, n.corrects_id, n.corrects_revision,
     (SELECT jsonb_agg(jsonb_build_object('kind', s.kind, 'id', s.id) ORDER BY s.place)
@@ -93,7 +109,10 @@ const FIND = `SELECT n.id, n.version, n.corrects_id, n.corrects_revision,
     (SELECT jsonb_build_object('revision', x.revision, 'person', x.person, 'email', x.email,
         'by', jsonb_build_object('id', x.by_note, 'revision', x.by_revision),
         'at', ${instant("x.at")}, 'operation', x.operation)
-      FROM note_supersession x WHERE x.workspace = n.workspace AND x.note = n.id) AS superseded
+      FROM note_supersession x WHERE x.workspace = n.workspace AND x.note = n.id) AS superseded,
+    (SELECT jsonb_build_object('revision', w.revision, 'person', w.person, 'email', w.email,
+        'at', ${instant("w.at")}, 'operation', w.operation)
+      FROM note_withdrawal w WHERE w.workspace = n.workspace AND w.note = n.id) AS withdrawn
   FROM note n
   WHERE n.workspace = $1
     AND ($4::uuid[] IS NULL OR (n.corrects_id = ANY($4) AND EXISTS
@@ -113,6 +132,7 @@ const Row = Type.Object({
   revisions: Type.Array(Type.Object({ ...NoteRevision.properties, evidence: Type.Unknown() })),
   actions: Type.Array(NoteAction),
   superseded: Type.Union([Supersession, Type.Null()]),
+  withdrawn: Type.Union([Withdrawal, Type.Null()]),
 });
 
 async function find(
@@ -123,20 +143,25 @@ async function find(
   const about = subjects === undefined ? null : JSON.stringify(subjects);
   const { rows } = await sql.query(FIND, [workspace, ids ?? null, about, correcting ?? null]);
   // Check links separately. A damaged or unrecognized link can't close the note or its siblings.
-  return rowsOf(Row, rows).map(({ corrects_id, corrects_revision, superseded, ...row }) => ({
-    ...(corrects_id !== null &&
-      corrects_revision !== null && { corrects: { id: corrects_id, revision: corrects_revision } }),
-    ...row,
-    ...(superseded && { superseded }),
-    revisions: row.revisions.map(({ evidence, ...revision }) => {
-      const links = Value.Check(Type.Array(Type.Unknown()), evidence)
-        ? evidence
-            .slice(0, 20)
-            .filter((link): link is EvidenceLink => Value.Check(EvidenceLink, link))
-        : [];
-      return links.length ? { ...revision, evidence: links } : revision;
+  return rowsOf(Row, rows).map(
+    ({ corrects_id, corrects_revision, superseded, withdrawn, ...row }) => ({
+      ...(corrects_id !== null &&
+        corrects_revision !== null && {
+          corrects: { id: corrects_id, revision: corrects_revision },
+        }),
+      ...row,
+      ...(superseded && { superseded }),
+      ...(withdrawn && { withdrawn }),
+      revisions: row.revisions.map(({ evidence, ...revision }) => {
+        const links = Value.Check(Type.Array(Type.Unknown()), evidence)
+          ? evidence
+              .slice(0, 20)
+              .filter((link): link is EvidenceLink => Value.Check(EvidenceLink, link))
+          : [];
+        return links.length ? { ...revision, evidence: links } : revision;
+      }),
     }),
-  }));
+  );
 }
 
 const ADD = `INSERT INTO note (workspace, id, version, corrects_id, corrects_revision)
@@ -158,7 +183,8 @@ const NOW = `SELECT ${instant(`GREATEST(date_trunc('milliseconds', clock_timesta
       (SELECT max(at) FROM note_action WHERE workspace = $1 AND (note = ANY ($2::uuid[]) OR note IN
         (SELECT corrects_id FROM note WHERE workspace = $1 AND id = ANY ($2::uuid[])))),
       (SELECT max(at) FROM note_supersession
-        WHERE workspace = $1 AND (note = ANY ($2::uuid[]) OR by_note = ANY ($2::uuid[])))
+        WHERE workspace = $1 AND (note = ANY ($2::uuid[]) OR by_note = ANY ($2::uuid[]))),
+      (SELECT max(at) FROM note_withdrawal WHERE workspace = $1 AND note = ANY ($2::uuid[]))
     ) + interval '1 millisecond')`)} AS at`;
 const Now = Type.Object({ at: Type.String() });
 
@@ -212,7 +238,9 @@ async function add(tx: Queries, workspace: string, save: NoteSave): Promise<bool
     const values = [workspace, save.note.corrects.id];
     await hold(tx, workspace, save.note.corrects.id, save.note.id);
     const live = await tx.query(
-      `SELECT revision FROM note_action WHERE workspace=$1 AND note=$2 ORDER BY seq DESC LIMIT 1`,
+      `SELECT revision FROM note_action WHERE workspace=$1 AND note=$2
+        AND NOT EXISTS (SELECT 1 FROM note_withdrawal WHERE workspace=$1 AND note=$2)
+        ORDER BY seq DESC LIMIT 1`,
       values,
     );
     if (
@@ -278,10 +306,28 @@ async function supersede(sql: Sql, workspace: string, save: SupersessionSave): P
   }
 }
 
+const WITHDRAW = `INSERT INTO note_withdrawal
+  (workspace, note, revision, person, email, at, operation)
+  VALUES ($1, $2, $3, $4, $5, $6, $7)`;
+
+/** False when the note changed, with nothing kept of the attempt. */
+async function withdraw(sql: Sql, workspace: string, save: WithdrawalSave): Promise<boolean> {
+  const { note, person, email, operation } = save;
+  return sql.transaction(async (tx) => {
+    if ((await tx.query(BUMP, [workspace, note.id, note.version])).rows.length === 0) {
+      return false;
+    }
+    const at = await timeOf(tx, workspace, note.id);
+    await tx.query(WITHDRAW, [workspace, note.id, note.revision, person, email, at, operation]);
+    return true;
+  });
+}
+
 export function sqlNotes(sql: Sql): NoteStore {
   return {
     find: async (workspace, filter) => find(sql, workspace, filter),
     save: async (workspace, save) => sql.transaction(async (tx) => add(tx, workspace, save)),
     supersede: async (workspace, save) => supersede(sql, workspace, save),
+    withdraw: async (workspace, save) => withdraw(sql, workspace, save),
   };
 }

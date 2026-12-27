@@ -58,6 +58,10 @@ export const PLAIN_WORDINGS: Readonly<Record<string, Worded>> = {
     () => "Mark this note as replaced?",
     `Everyone who can read the old note sees which note replaced it. Neither note’s words change. Nobody can publish a new version of the old one, and this can’t be undone. ${NOW}`,
   ),
+  "note.withdraw": always(
+    () => "Withdraw this note?",
+    `It leaves current answers and note lists. Its permitted history stays readable with note.history and earlier knownAt times. Nobody can publish a new version of it, and this can’t be undone. ${NOW}`,
+  ),
   "skill.switch": always(
     (fields) =>
       `Turn the skill ${of(fields, "id")} ${fields.get("enabled") === true ? "on" : "off"}?`,

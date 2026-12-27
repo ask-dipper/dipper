@@ -48,6 +48,19 @@ export const Supersession = Type.Object(
 );
 export type Supersession = Static<typeof Supersession>;
 
+/** That a note was withdrawn from current answers, keeping its permitted history. */
+export const Withdrawal = Type.Object(
+  {
+    /** The version that was published when the note was withdrawn. */
+    revision: SubjectId,
+    ...By,
+    /** Null when withdrawn during an audit outage. */
+    operation: Type.Union([Type.String(), Type.Null()]),
+  },
+  strict,
+);
+export type Withdrawal = Static<typeof Withdrawal>;
+
 /** A note's subjects never change, so removing one can't widen who reads it. */
 export interface NoteRecord {
   readonly corrects?: ExactVersion;
@@ -58,6 +71,7 @@ export interface NoteRecord {
   readonly revisions: readonly NoteRevision[];
   readonly actions: readonly NoteAction[];
   readonly superseded?: Supersession;
+  readonly withdrawn?: Withdrawal;
 }
 
 /** One save: a new note where `version` is 0, or an addition to the note at that version. */
@@ -73,6 +87,11 @@ export interface NoteSave {
 export interface SupersessionSave extends Pick<Supersession, "person" | "email" | "operation"> {
   readonly original: ExactVersion & { readonly version: number };
   readonly replacement: ExactVersion & { readonly version: number };
+}
+
+/** One note withdrawn at the version it was read at. */
+export interface WithdrawalSave extends Pick<Withdrawal, "person" | "email" | "operation"> {
+  readonly note: ExactVersion & { readonly version: number };
 }
 
 /** Notes that meet every condition given. */
@@ -98,4 +117,6 @@ export interface NoteStore {
    * keeps two people from replacing one note twice, or two notes from replacing each other.
    */
   readonly supersede: (workspace: string, save: SupersessionSave) => Promise<boolean>;
+  /** Counts as a save of the note, so it is false when the note changed since it was read. */
+  readonly withdraw: (workspace: string, save: WithdrawalSave) => Promise<boolean>;
 }

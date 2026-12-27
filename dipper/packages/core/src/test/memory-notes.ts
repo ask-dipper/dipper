@@ -18,11 +18,21 @@ function matches(note: NoteRecord, { ids, subjects, correcting }: NoteFilter): b
 
 /** At least one millisecond after the previous save, as in Postgres. */
 function timeOf(
-  { revisions, actions }: Pick<NoteRecord, "revisions" | "actions">,
+  {
+    revisions,
+    actions,
+    superseded,
+    withdrawn,
+  }: Pick<NoteRecord, "revisions" | "actions" | "superseded" | "withdrawn">,
   clock: () => Date,
 ): string {
   let time = clock().getTime();
-  for (const { at } of [...revisions, ...actions]) {
+  for (const { at } of [
+    ...revisions,
+    ...actions,
+    ...(superseded ? [superseded] : []),
+    ...(withdrawn ? [withdrawn] : []),
+  ]) {
     time = Math.max(time, Date.parse(at) + 1);
   }
   return new Date(time).toISOString();
@@ -30,6 +40,32 @@ function timeOf(
 
 function publications(notes: Map<string, NoteRecord>, note: NoteSave["note"]) {
   return note.corrects ? (notes.get(note.corrects.id)?.actions ?? []) : [];
+}
+
+function originalChanged(notes: Map<string, NoteRecord>, save: NoteSave): boolean {
+  if (save.originalLive === undefined) {
+    return false;
+  }
+  const target = save.note.corrects ? notes.get(save.note.corrects.id) : undefined;
+  const prior = publications(notes, save.note);
+  return target?.withdrawn !== undefined || prior.at(-1)?.revision !== save.originalLive;
+}
+
+function saveNote(notes: Map<string, NoteRecord>, save: NoteSave, clock: () => Date): boolean {
+  const { note, revision, action } = save;
+  const before = notes.get(note.id) ?? { ...note, version: 0, revisions: [], actions: [] };
+  if (before.version !== note.version || originalChanged(notes, save)) {
+    return false;
+  }
+  const prior = publications(notes, note);
+  const at = timeOf({ ...before, actions: [...before.actions, ...prior] }, clock);
+  notes.set(note.id, {
+    ...before,
+    version: note.version + 1,
+    revisions: before.revisions.concat(revision ? { ...revision, at } : []),
+    actions: before.actions.concat(action ? { ...action, at } : []),
+  });
+  return true;
 }
 
 export function memoryNotes(clock: () => Date = () => new Date()): NoteStore {
@@ -42,25 +78,7 @@ export function memoryNotes(clock: () => Date = () => new Date()): NoteStore {
   return {
     find: async (workspace, filter) =>
       Promise.resolve([...notesOf(workspace).values()].filter((note) => matches(note, filter))),
-    save: async (workspace, { note, revision, action, originalLive }) => {
-      const notes = notesOf(workspace);
-      const before = notes.get(note.id) ?? { ...note, version: 0, revisions: [], actions: [] };
-      if (before.version !== note.version) {
-        return Promise.resolve(false);
-      }
-      const prior = publications(notes, note);
-      if (originalLive !== undefined && prior.at(-1)?.revision !== originalLive) {
-        return Promise.resolve(false);
-      }
-      const at = timeOf({ ...before, actions: [...before.actions, ...prior] }, clock);
-      notes.set(note.id, {
-        ...before,
-        version: note.version + 1,
-        revisions: before.revisions.concat(revision ? { ...revision, at } : []),
-        actions: before.actions.concat(action ? { ...action, at } : []),
-      });
-      return Promise.resolve(true);
-    },
+    save: async (workspace, save) => Promise.resolve(saveNote(notesOf(workspace), save, clock)),
     supersede: async (workspace, { original, replacement, ...by }) => {
       const notes = notesOf(workspace);
       const [before, next] = [notes.get(original.id), notes.get(replacement.id)];
@@ -78,6 +96,20 @@ export function memoryNotes(clock: () => Date = () => new Date()): NoteStore {
       const superseded = { ...by, at, revision: original.revision, by: { id, revision } };
       notes.set(original.id, { ...before, version: before.version + 1, superseded });
       notes.set(id, { ...next, version: next.version + 1 });
+      return Promise.resolve(true);
+    },
+    withdraw: async (workspace, { note, ...by }) => {
+      const notes = notesOf(workspace);
+      const before = notes.get(note.id);
+      if (before?.version !== note.version) {
+        return Promise.resolve(false);
+      }
+      const at = timeOf(before, clock);
+      notes.set(note.id, {
+        ...before,
+        version: before.version + 1,
+        withdrawn: { ...by, at, revision: note.revision },
+      });
       return Promise.resolve(true);
     },
   };

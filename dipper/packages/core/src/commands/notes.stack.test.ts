@@ -158,6 +158,17 @@ it("replaces a note once, whole or not at all, and never changes that record", a
   ]) {
     expect((await rejectionOf(one.query(change))).message).toContain("never changed");
   }
+  const withdrawing = await written();
+  expect(await store.withdraw(workspace, { note: withdrawing, ...by, operation: null })).toBe(true);
+  expect(await store.withdraw(workspace, { note: withdrawing, ...by, operation: null })).toBe(
+    false,
+  );
+  for (const change of [
+    "UPDATE note_withdrawal SET email = 'li@acme.com'",
+    "DELETE FROM note_withdrawal",
+  ]) {
+    expect((await rejectionOf(one.query(change))).message).toContain("never changed");
+  }
 });
 
 it("waits its turn when a correction is published again as it replaces its original", async () => {

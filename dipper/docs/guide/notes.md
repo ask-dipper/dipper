@@ -1,7 +1,7 @@
 ---
 title: Write down what you learned in a note
 for: everyone
-commands: [note.create, note.revise, note.publish, note.supersede, note.get, note.list, note.history, context.assemble, subject.initialize]
+commands: [note.create, note.revise, note.publish, note.supersede, note.withdraw, note.get, note.list, note.history, context.assemble, subject.initialize]
 ---
 
 # Write down what you learned in a note
@@ -75,6 +75,16 @@ only part of a note, write a correction instead.
 
 If you later lose access to the newer note, Dipper shows the old one without the
 notice. You may then read an outdated note without knowing it.
+
+## Withdraw a note
+
+When a published note should no longer appear in current answers or note lists, withdraw it:
+
+> Withdraw my note about the March inventory estimate.
+
+Its author or an admin who can read it can withdraw it. The note leaves current answers and
+`note.list`, while its permitted history stays readable through `note.history` and earlier
+`knownAt` times. Nobody can publish a new version of it, and you can’t undo a withdrawal.
 
 ## Link the evidence
 

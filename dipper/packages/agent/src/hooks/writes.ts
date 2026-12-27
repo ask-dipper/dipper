@@ -137,6 +137,10 @@ const UNSHOWN = new Map([
   ],
   ["note.publish", "No note you can read has that ID and revision, so there is nothing to ask."],
   ["note.supersede", "You can’t read both of those notes, so there is nothing to ask."],
+  [
+    "note.withdraw",
+    "No published note you can read has that ID and revision, so there is nothing to ask.",
+  ],
 ]);
 
 function writeOpenSpec(

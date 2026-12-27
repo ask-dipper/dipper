@@ -117,9 +117,19 @@ export const NoteView = Type.Object(
         },
       ),
     ),
-    state: Type.Enum(["draft", "published", "replaced"], {
+    withdrawn: Type.Optional(
+      Type.Object(
+        { by: Type.String(), at: Type.String() },
+        {
+          ...strict,
+          description:
+            "This note was withdrawn from current answers. Its permitted history stays readable.",
+        },
+      ),
+    ),
+    state: Type.Enum(["draft", "published", "replaced", "withdrawn"], {
       description:
-        "This version's state: a draft only its author reads, published, or replaced by a later version.",
+        "This version's state: a draft only its author reads, published, replaced by a later version, or withdrawn.",
     }),
     text: Type.String(),
     subjects: Type.Array(

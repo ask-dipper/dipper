@@ -170,6 +170,12 @@ function own({ me }: Desk, revision: NoteRevision): void {
 
 /** Refuses to build on, or publish over, anything but what is published now. */
 async function current(desk: Desk, note: NoteRecord, base: string | null): Promise<void> {
+  if (note.withdrawn !== undefined) {
+    throw new CommandError(
+      "conflict",
+      "This note was withdrawn, so it takes no new version. Write a new note instead.",
+    );
+  }
   if (base !== (liveRevision(note) ?? null)) {
     throw outdated();
   }
@@ -270,6 +276,9 @@ export const notePublish = defineCommand({
   },
 });
 
+const defaultRevision = (desk: Desk, note: NoteRecord): string | undefined =>
+  liveRevision(note) ?? note.withdrawn?.revision ?? draftIn(desk, note);
+
 export const noteGet = defineCommand({
   name: "note.get",
   description:
@@ -300,7 +309,7 @@ export const noteGet = defineCommand({
     );
     const time = instantOf(knownAt);
     const note = knownBy(whole, time);
-    const version = versionOf(desk, note, revision ?? liveRevision(note) ?? draftIn(desk, note));
+    const version = versionOf(desk, note, revision ?? defaultRevision(desk, note));
     let preview: NoteView["corrects"];
     if (
       time === undefined &&

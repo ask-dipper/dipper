@@ -26,6 +26,14 @@ const NOTE_CARDS: ReadonlyMap<string, NoteCard> = new Map([
       changed: "One of the notes changed. Ask again for approval.",
     },
   ],
+  [
+    "note.withdraw",
+    {
+      refused: "This note can’t be withdrawn.",
+      unchecked: "This approval didn't check the note. Ask again for approval.",
+      changed: "The note changed. Ask again for approval.",
+    },
+  ],
 ]);
 
 export const noteCard = (command: string | undefined): NoteCard | undefined =>
