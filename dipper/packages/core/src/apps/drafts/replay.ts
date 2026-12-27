@@ -9,7 +9,7 @@ import { fieldsOf } from "../../json.ts";
 import { keepFormat } from "../../repo/yaml-print.ts";
 import { checkApp } from "../check.ts";
 import { filesIn, sameCode, withCode, type CodeFiles } from "../components/code.ts";
-import { applyOp, reapplyOp } from "../ops/apply.ts";
+import { applyOp, reapplyOp, type Editing } from "../ops/apply.ts";
 import type { AppOp, App, Component } from "@dipper/contracts";
 import { placedComponents } from "../tree.ts";
 import { keep, keptStart, type Replay, type Replayed, type Skipped } from "./replayed.ts";
@@ -59,18 +59,19 @@ export function withSettings(
 }
 
 /** An earlier version of the app file, with the current file's settings. */
-function restored(current: Document, text: string, weekStart: Weekday): Document {
+function restored(current: Document, text: string, weekStart: Weekday): Editing {
   const doc = withSettings(formatted(text), current, SETTINGS);
-  if (appIn(doc, weekStart) === undefined) {
+  const app = appIn(doc, weekStart);
+  if (app === undefined) {
     throw new CommandError("invalid_input", "That version of the app no longer checks.");
   }
-  return doc;
+  return { doc, app };
 }
 
 /** Returns a copy of the document with the change applied. Throws if it doesn't apply. */
 function applyEntry(doc: Document, entry: DraftEntry, weekStart: Weekday): Document {
   return entry.kind === "restore"
-    ? restored(doc, entry.text, weekStart)
+    ? restored(doc, entry.text, weekStart).doc
     : reapplyOp(doc, entry.op, weekStart, entry.fixedSections === true);
 }
 
@@ -88,7 +89,11 @@ function applyOrSkip(before: Replayed, entry: DraftEntry, weekStart: Weekday): R
 
 /** Replays the changes that come after the ones already kept. The document is the kept one. */
 function replayAll(asked: Replay): Replayed {
-  const { from, rest } = keptStart(asked) ?? {
+  const kept = keptStart(asked);
+  if (kept?.rest.length === 0) {
+    return kept.from;
+  }
+  const { from, rest } = kept ?? {
     from: { doc: formatted(asked.text), skipped: [] },
     rest: asked.entries,
   };
@@ -110,7 +115,7 @@ export function replay(text: string, entries: readonly DraftEntry[], weekStart: 
 
 /**
  * Checks that new changes apply in turn after the draft's own, and leave nothing too small to
- * draw. Throws at the first that doesn't. Returns the document they leave, which is kept, so
+ * draw. Throws at the first that doesn't. Returns the app and document, which is kept, so
  * callers must not change it.
  */
 export function checkAdded(
@@ -118,21 +123,26 @@ export function checkAdded(
   entries: readonly DraftEntry[],
   added: readonly DraftEntry[],
   weekStart: Weekday,
-): Document {
-  const before = replayAll({ mode: "strict", text, entries, weekStart });
-  const doc = added.reduce(
+): Editing {
+  const { doc } = replayAll({ mode: "strict", text, entries, weekStart });
+  const result = added.reduce<Editing>(
     (current, entry) =>
       entry.kind === "restore"
-        ? restored(current, entry.text, weekStart)
+        ? restored(current.doc, entry.text, weekStart)
         : applyOp(current, entry.op, weekStart),
-    before.doc,
+    { doc, app: appIn(doc, weekStart) },
   );
   // Replaying a change made with fixed sections, as new ones are, leaves what applying it did.
   if (added.every((entry) => entry.kind === "restore" || entry.fixedSections === true)) {
     const all = { mode: "strict", text, entries: [...entries, ...added], weekStart } as const;
-    keep(all, { doc, skipped: [] });
+    keep(all, { doc: result.doc, skipped: [] });
   }
-  return doc;
+  return result;
+}
+
+/** The draft's YAML value for dependency checks, including drafts that can't publish. */
+export function draftContent({ base, entries }: DraftBody, weekStart: Weekday): unknown {
+  return replayAll({ mode: "skipping", text: base.text, entries, weekStart }).doc.toJS();
 }
 
 /** Applies each change that still applies, and lists the ones that don't. */
@@ -143,19 +153,23 @@ function replayWhatApplies(
   weekStart: Weekday,
 ): Replayed & { readonly files: CodeFiles } {
   const { doc, skipped: refused } = replayAll({ mode: "skipping", text, entries, weekStart });
+  const byId = new Map(refused.map((skip) => [skip.entry.id, skip]));
   const skipped: Skipped[] = [];
   let files = code;
   for (const entry of entries) {
-    const before = refused.find((each) => each.entry.id === entry.id);
+    const before = byId.get(entry.id);
+    if (before !== undefined) {
+      skipped.push(before);
+      continue;
+    }
     try {
-      files = before === undefined ? withCode(files, entry) : files;
+      files = withCode(files, entry);
     } catch (error) {
       if (!(error instanceof CommandError)) {
         throw error;
       }
       skipped.push({ entry, reason: error.message });
     }
-    skipped.push(...(before === undefined ? [] : [before]));
   }
   return { doc: doc.clone(), files, skipped };
 }
@@ -301,7 +315,7 @@ export interface DraftState {
   readonly files: CodeFiles;
   /** The app in it, unless it has problems. */
   readonly app: App | undefined;
-  /** The published app, unless it was never published or its file has problems. */
+  /** The published app, unless it was never published. */
   readonly published: App | undefined;
   /** Whether the published file changed since the draft began, besides its settings. */
   readonly drift: boolean;
@@ -315,11 +329,6 @@ export function titlesIn(...apps: (App | undefined)[]): TitleOf {
   return (id) => maps.map((map) => map.get(id)?.title).find((title) => title !== undefined) ?? id;
 }
 
-function fileProblems(doc: Document, weekStart: Weekday): string[] {
-  const checked = checkApp(doc.toJS(), weekStart);
-  return checked.ok ? [] : [...checked.problems];
-}
-
 function skippedProblems(skipped: readonly Skipped[], titleOf: TitleOf): string[] {
   return skipped.map(
     ({ entry, reason }) =>
@@ -327,68 +336,56 @@ function skippedProblems(skipped: readonly Skipped[], titleOf: TitleOf): string[
   );
 }
 
-/**
- * Which top-level keys of the published file changed since the draft began: its settings, which
- * their own commands change and commit right away, and the rest, which is drift.
- */
-export function changedSince(
-  base: Document,
-  now: Document,
-): { settings: string[]; drift: boolean } {
-  const [was, is] = [fieldsOf(base.toJS()), fieldsOf(now.toJS())];
+/** Preserve the published settings that changed while this draft was open. Any other change
+ * is drift. The common case (unchanged text) needs no YAML parsing. */
+export function withLiveSettings(
+  draft: DraftBody,
+  doc: Document,
+  text: string | undefined,
+): { doc: Document; drift: boolean } {
+  const { base } = draft;
+  if (base.hash === null || text === undefined || text === base.text) {
+    return { doc, drift: false };
+  }
+  const now = draft.custom === undefined ? parseDocument(text) : formatted(text);
+  const was = fieldsOf(parseDocument(base.text).toJS());
+  const is = fieldsOf(now.toJS());
   const changed = [...new Set([...was.keys(), ...is.keys()])].filter(
     (key) => !Value.Equal(was.get(key), is.get(key)),
   );
   const settings = changed.filter((key) => FILE_SETTINGS.includes(key));
-  return { settings, drift: changed.length > settings.length };
+  return {
+    doc: settings.length === 0 ? doc : withSettings(doc, now, settings),
+    drift: changed.length > settings.length,
+  };
 }
 
 /** Why the draft can't be published whatever its changes: the file it is for was taken or lost. */
-function fileGone(
-  draft: DraftBody,
-  text: string | undefined,
-  published: App | undefined,
-): string[] {
+function fileGone(draft: DraftBody, published: App | undefined): string[] {
   if (draft.base.hash === null) {
-    return text === undefined ? [] : [`Someone published an app ${draft.app} meanwhile.`];
+    return published === undefined ? [] : [`Someone published an app ${draft.app} meanwhile.`];
   }
-  if (text === undefined || published === undefined) {
-    const gone = text === undefined ? "was removed" : "has problems";
-    return [`The published app's file ${gone}, so the draft can't be published.`];
-  }
-  return [];
+  return published === undefined
+    ? ["The published app's file was removed, so the draft can't be published."]
+    : [];
 }
 
-/**
- * The draft against the published file's text now: undefined when there is no file. A draft of an
- * app never published needs no file there; any other needs one that still checks. The draft's
- * changes always apply to the file it started from, so a publish replaces whatever else changed
- * in the published file since, except its settings (concept/edit-lifecycle.md#drift).
- */
+/** Replay against the draft's own base. The open already checked the published file and
+ * authorized the person against it (concept/edit-lifecycle.md#drift). */
 export function draftState(
   draft: DraftBody,
-  text: string | undefined,
+  opened: { readonly text: string | undefined; readonly app: App; readonly code: CodeFiles },
   weekStart: Weekday,
-  code: CodeFiles = {},
 ): DraftState {
-  const published = text === undefined ? undefined : appIn(parseDocument(text), weekStart);
-  const gone = fileGone(draft, text, published);
+  const published = opened.text === undefined ? undefined : opened.app;
   const {
     doc: replayed,
     files,
     skipped,
-  } = replayWhatApplies(draft.base.text, code, draft.entries, weekStart);
-  const now = draft.base.hash === null || published === undefined ? undefined : text;
-  // Most drafts are of a file that hasn't changed since, which there is no need to parse twice.
-  const { settings, drift } =
-    now === undefined || now === draft.base.text
-      ? { settings: [], drift: false }
-      : changedSince(parseDocument(draft.base.text), parseDocument(now));
-  const doc =
-    now === undefined || settings.length === 0
-      ? replayed
-      : withSettings(replayed, parseDocument(now), settings);
-  const app = appIn(doc, weekStart);
+  } = replayWhatApplies(draft.base.text, opened.code, draft.entries, weekStart);
+  const { doc, drift } = withLiveSettings(draft, replayed, opened.text);
+  const checked = checkApp(doc.toJS(), weekStart);
+  const app = checked.ok ? checked.app : undefined;
   return {
     doc,
     files,
@@ -396,9 +393,9 @@ export function draftState(
     published,
     drift,
     problems: [
-      ...gone,
-      ...skippedProblems(skipped, titlesIn(published, app)),
-      ...fileProblems(doc, weekStart),
+      ...fileGone(draft, published),
+      ...(skipped.length === 0 ? [] : skippedProblems(skipped, titlesIn(published, app))),
+      ...(checked.ok ? [] : checked.problems),
     ],
   };
 }

@@ -29,10 +29,7 @@ export interface Replay {
   readonly weekStart: Weekday;
 }
 
-/**
- * Each edit uses about four: the draft before it and after it, in both modes. So this is enough for
- * about 60 drafts edited in turn. Most memory goes by the text, which MAX_TEXT limits.
- */
+/** Keep recent edits until either the count or the text budget is full. */
 const MAX_KEPT = 256;
 
 /** The most text the kept drafts come from, in characters. A document takes about 20 bytes each. */
@@ -52,7 +49,9 @@ export function keptStart(
   const keys = keysOf(replay);
   for (let applied = keys.length - 1; applied >= 0; applied -= 1) {
     const from = take(keys[applied]);
-    if (from !== undefined) {
+    // A replay without skips works for both modes. A review that skipped an edit
+    // can never be the starting point for a strict replay.
+    if (from !== undefined && (replay.mode === "skipping" || from.skipped.length === 0)) {
       return { from, rest: replay.entries.slice(applied) };
     }
   }
@@ -95,8 +94,8 @@ function take(key: string | undefined): Replayed | undefined {
  * The key of each start of the replay: the base file alone, then with each change in turn. A key
  * covers a change's whole content, since its id alone doesn't say what it does.
  */
-function keysOf({ mode, text, entries, weekStart }: Replay): string[] {
-  let key = hash(JSON.stringify([mode, weekStart, text]));
+function keysOf({ text, entries, weekStart }: Replay): string[] {
+  let key = hash(JSON.stringify([weekStart, text]));
   return [key, ...entries.map((entry) => (key = hash(key + JSON.stringify(entry))))];
 }
 

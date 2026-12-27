@@ -21,7 +21,7 @@ import { withWriteLock } from "../../repo/lock.ts";
 import { setValues } from "../../repo/yaml-edit.ts";
 import { WRITTEN_OUT } from "../../repo/yaml-print.ts";
 import { draftBase, publishConflict, type PublishedApp } from "../drafts/draft.ts";
-import { appIn, changedSince, formatted, SETTINGS, withSettings } from "../drafts/replay.ts";
+import { appIn, formatted, SETTINGS, withLiveSettings, withSettings } from "../drafts/replay.ts";
 import {
   publishMarker,
   releaseDraft,
@@ -104,19 +104,12 @@ interface MergedDraft {
 
 /** The draft's app.yaml with the published app's newer settings, and whether anything else changed. */
 function mergedDraft(opened: OpenedCustom, draft: DraftBody, custom: CustomDraft): MergedDraft {
-  const live = opened.publishedText === undefined ? undefined : formatted(opened.publishedText);
-  const { settings, drift } =
-    live === undefined || draft.base.hash === null
-      ? { settings: [], drift: false }
-      : changedSince(formatted(draft.base.text), live);
+  const { doc, drift } = withLiveSettings(draft, formatted(custom.appYaml), opened.publishedText);
   const filesDrift =
     opened.publishedFiles !== undefined &&
     custom.baseFilesHash !== null &&
     customFilesHash(opened.publishedFiles) !== custom.baseFilesHash;
-  const working = formatted(custom.appYaml);
-  const merged =
-    live === undefined || settings.length === 0 ? working : withSettings(working, live, settings);
-  return { appYaml: merged.toString(), drift: drift || filesDrift };
+  return { appYaml: doc.toString(), drift: drift || filesDrift };
 }
 
 interface EvaluatedDraft extends MergedDraft {

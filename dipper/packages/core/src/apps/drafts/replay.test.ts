@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { AppOp } from "@dipper/contracts";
 import { reapplyOp } from "../ops/apply.ts";
-import { checkAdded, draftState, formatted, replay } from "./replay.ts";
+import { appIn, checkAdded, draftState, formatted, replay } from "./replay.ts";
 import { hashOf } from "../../drafts/text-edit.ts";
 import { keptStart } from "./replayed.ts";
 import type { DraftBody, DraftEntry } from "./schema.ts";
@@ -129,8 +129,16 @@ function draft(text: string, entries: DraftEntry[]): DraftBody {
   return { app: "sales", base, entries, createdAt: at, createdBy: "li@acme.com", updatedAt: at };
 }
 
+function opened(text: string) {
+  const app = appIn(formatted(text), "monday");
+  if (app === undefined) {
+    throw new Error("Invalid fixture");
+  }
+  return { text, app, code: {} };
+}
+
 function state(text: string, entries: DraftEntry[]) {
-  return draftState(draft(text, entries), text, "monday");
+  return draftState(draft(text, entries), opened(text), "monday");
 }
 
 describe("replaying a draft", () => {
@@ -147,8 +155,11 @@ describe("replaying a draft", () => {
   it.each(CASES)("keeps what adding %s left as a replay of it would", (_, op) => {
     const before = [entry(around(1))];
     const added = [entry(op)];
-    checkAdded(GRID, before, added, "monday");
+    const checked = checkAdded(GRID, before, added, "monday");
     const all = [...before, ...added];
+    const review = keptStart({ mode: "skipping", text: GRID, entries: all, weekStart: "monday" });
+    expect(review?.rest).toEqual([]);
+    expect(review?.from.doc).toBe(checked.doc);
     expect(replay(GRID, all, "monday").toString()).toBe(fresh(GRID, all));
   });
 
@@ -190,6 +201,26 @@ describe("replaying a draft", () => {
     }
   });
 
+  it("keeps newer settings and reports only non-setting changes as drift", () => {
+    const changes = draft(GRID, [entry(rename("My revenue"))]);
+    const renamed = GRID.replace("Weekly sales", "Last week").replace(
+      "inputs:",
+      "locked: true\ninputs:",
+    );
+    const settings = draftState(changes, opened(renamed), "monday");
+    expect(settings.drift).toBe(false);
+    expect(settings.app).toMatchObject({ title: "Last week", locked: true });
+    const edited = draftState(
+      changes,
+      opened(renamed.replace("title: Revenue", "title: Other")),
+      "monday",
+    );
+    expect(edited.drift).toBe(true);
+    expect(edited.doc.getIn(["layout", 0, "title"])).toBe("My revenue");
+    expect(edited.app).toMatchObject({ title: "Last week", locked: true });
+    expect(state(GRID, changes.entries).app?.title).toBe("Weekly sales");
+  });
+
   it("hands out documents that callers can change", () => {
     const entries = [entry(rename("Mine"))];
     const expected = fresh(GRID, entries);
@@ -221,12 +252,26 @@ describe("replaying a draft", () => {
     }
   });
 
+  it("reuses a clean review for a strict replay, but stops before the first skipped entry", () => {
+    const entries = [
+      entry(rename("One")),
+      entry({ op: "dataset.remove", name: "gone" }),
+      entry(rename("Two")),
+    ];
+    const asked = { mode: "strict", text: GRID, entries, weekStart: "monday" } as const;
+    state(GRID, entries.slice(0, 1));
+    state(GRID, entries);
+    expect(keptStart(asked)?.rest).toEqual(entries.slice(1));
+    expect(keptStart({ ...asked, mode: "skipping" })?.rest).toEqual([]);
+    expect(() => replay(GRID, entries, "monday")).toThrow("no dataset named gone");
+  });
+
   it("applies only the changes made since, for the drafts read most recently", () => {
     const entries = [entry(rename("One")), entry(rename("Two")), entry(resize(4))];
     const replayed = { mode: "strict", text: GRID, entries, weekStart: "monday" } as const;
     replay(GRID, entries.slice(0, 2), "monday");
     expect(keptStart(replayed)?.rest).toEqual(entries.slice(2));
-    expect(keptStart({ ...replayed, mode: "skipping" })).toBeUndefined();
+    expect(keptStart({ ...replayed, mode: "skipping" })?.rest).toEqual(entries.slice(2));
     expect(keptStart({ ...replayed, weekStart: "sunday" })).toBeUndefined();
     for (let n = 0; n < 256; n += 1) {
       replay(`id: other_${String(n)}\n`, [], "monday");

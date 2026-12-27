@@ -5,8 +5,11 @@ import { appIn, formatted } from "./drafts/replay.ts";
 import { applyOp } from "./ops/apply.ts";
 
 export function editedApp(yaml: string, op?: AppOp): App {
-  const file = formatted(yaml);
-  const app = appIn(op === undefined ? file : applyOp(file, op, "sunday"), "sunday");
+  const doc = formatted(yaml);
+  const app = appIn(doc, "sunday");
+  if (op !== undefined) {
+    return applyOp({ doc, app }, op, "sunday").app;
+  }
   if (app === undefined) {
     throw new Error("The app has problems.");
   }

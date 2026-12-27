@@ -132,7 +132,7 @@ export async function draftSummary(
     if (draft === undefined || !isVersion(opened.stored, version)) {
       return undefined;
     }
-    const state = draftState(draft, opened.text, context.weekStart);
+    const state = draftState(draft, opened, context.weekStart);
     const titleOf = titlesIn(state.published, state.app);
     return changesSentence(draft.entries, titleOf, opened.text === undefined);
   } catch (error) {

@@ -19,6 +19,13 @@ import {
   take,
 } from "./layout.ts";
 
+/** An edit carries the app that was checked with its document into the next change.
+ * The starting file may have problems the first change fixes. */
+export interface Editing {
+  readonly doc: Document;
+  readonly app: App | undefined;
+}
+
 /** The document with the op applied, and the app it then holds. Throws when it has problems. */
 function applied(
   document: Document,
@@ -58,8 +65,12 @@ function applied(
  * Returns a copy of the document with a new change applied. The input document doesn't change.
  * Refuses a change that would leave a component too small to draw (sizes.ts).
  */
-export function applyOp(document: Document, op: AppOp, weekStart: Weekday): Document {
-  const { doc, app } = applied(document, op, weekStart, true);
+export function applyOp(
+  before: Editing,
+  op: AppOp,
+  weekStart: Weekday,
+): { doc: Document; app: App } {
+  const { doc, app } = applied(before.doc, op, weekStart, true);
   if (
     op.op === "layout.resize" &&
     op.h !== undefined &&
@@ -70,12 +81,11 @@ export function applyOp(document: Document, op: AppOp, weekStart: Weekday): Docu
       "A section has a fixed height. Move it with layout.move instead.",
     );
   }
-  const before = checkApp(document.toJS(), weekStart);
-  const small = before.ok ? shrunkTooFar(before.app.layout, app.layout) : [];
+  const small = before.app === undefined ? [] : shrunkTooFar(before.app.layout, app.layout);
   if (small.length > 0) {
     throw new CommandError("invalid_input", `That would be too small to draw: ${small.join(" ")}`);
   }
-  return doc;
+  return { doc, app };
 }
 
 /**
