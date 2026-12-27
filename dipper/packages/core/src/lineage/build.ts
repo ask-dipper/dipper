@@ -443,8 +443,10 @@ function sortNodes(nodes: Iterable<LineageNode>): LineageNode[] {
 
 /** Derive edges, consumers and freshness from one reading of the caller's catalog. */
 async function cubeLineage(context: Context) {
-  const meta = await visibleMeta(context);
-  const { model, reach } = await readModelWithReach(context.repoDir);
+  const [meta, { model, reach }] = await Promise.all([
+    visibleMeta(context),
+    readModelWithReach(context.repoDir),
+  ]);
   const [consumers, freshness] = await Promise.all([
     buildConsumers(context, meta, model),
     freshnessOf(context, { meta, model }).catch(() => []),
