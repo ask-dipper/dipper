@@ -7,6 +7,7 @@ import { postgresStores, storeMigration } from "../stores.ts";
 import { CHANGES } from "../tables/changes.ts";
 import { runCommand } from "../registry.ts";
 import { updateSchema } from "../tables/update.ts";
+import { knownBy, liveRevision } from "../notes/history.ts";
 import { NoteView } from "../notes/schema.ts";
 import { NOTE_OPERATIONS, NOTE_TABLES, sqlNotes } from "../notes/sql.ts";
 import { newSubjectId } from "../repo/subject.ts";
@@ -105,24 +106,15 @@ it("lets one of two saves through, all of it or none, and never rewrites a revis
 
 const AUTHOR = { email: "sam@acme.com" };
 
-async function seed(database: string, changes = CHANGES) {
+async function seed(database: string, at: string, version: number, changes = CHANGES) {
   const sql = databases.connect(database);
   await updateSchema(sql, changes);
   const workspace = newSubjectId();
   const by = { person: newSubjectId(), ...AUTHOR };
   const subjects = [{ kind: "workspace" as const, id: workspace }];
-  const note = { id: newSubjectId(), subjects, version: 0 };
+  const note = { id: newSubjectId(), subjects, version };
   const revision = { id: newSubjectId(), ...by, base: null, body: { text: "One." } };
-  return { sql, workspace, by, note, revision };
-}
-
-it("keeps a publication recorded before notes named their audit operation", async () => {
-  const { sql, workspace, by, note, revision } = await seed(
-    UNNAMED,
-    CHANGES.slice(0, BEFORE_OPERATIONS),
-  );
-  const at = "2026-11-18T14:00:00.000Z";
-  await sql.query("INSERT INTO note VALUES ($1, $2, 2)", [workspace, note.id]);
+  await sql.query("INSERT INTO note VALUES ($1, $2, $3)", [workspace, note.id, version]);
   await sql.query(
     "INSERT INTO note_subject (workspace, note, kind, id, place) VALUES ($1, $2, 'workspace', $1, 0)",
     [workspace, note.id],
@@ -132,35 +124,69 @@ it("keeps a publication recorded before notes named their audit operation", asyn
       VALUES ($1, $2, $3, $4, $5, $6, '{"text":"One."}')`,
     [workspace, note.id, revision.id, by.person, by.email, at],
   );
-  await sql.query(
-    `INSERT INTO note_action (workspace, note, what, person, email, at, revision)
-      VALUES ($1, $2, 'published', $3, $4, $5, $6)`,
-    [workspace, note.id, by.person, by.email, at, revision.id],
+  return { sql, workspace, by, note, revision };
+}
+
+it("keeps legacy publications but refuses new ones without an audit operation", async () => {
+  const at = "2026-11-18T14:00:00.000Z";
+  const { sql, workspace, by, note, revision } = await seed(
+    UNNAMED,
+    at,
+    2,
+    CHANGES.slice(0, BEFORE_OPERATIONS),
   );
+  const legacyPublish = async (id: string) =>
+    sql.query(
+      `INSERT INTO note_action (workspace, note, what, person, email, at, revision)
+        VALUES ($1, $2, 'published', $3, $4, $5, $6)`,
+      [workspace, note.id, by.person, by.email, at, id],
+    );
+  await legacyPublish(revision.id);
   await updateSchema(sql);
-  const [found] = await sqlNotes(sql).find(workspace, { ids: [note.id] });
+  const store = sqlNotes(sql);
+  const [found] = await store.find(workspace, { ids: [note.id] });
   expect(found).toMatchObject({
     subjects: note.subjects,
     revisions: [{ id: revision.id, body: revision.body }],
-    actions: [{ revision: revision.id, operation: null }],
+    actions: [{ revision: revision.id, at, operation: null }],
   });
+  const next = { ...revision, id: newSubjectId(), base: revision.id, body: { text: "Two." } };
+  expect(await store.save(workspace, { note, revision: next })).toBe(true);
+  expect(await rejectionOf(legacyPublish(next.id))).toMatchObject({
+    code: "23514",
+    constraint: "note_action_requires_operation",
+  });
+  const action = { what: "published" as const, ...by, revision: next.id, operation: "op" };
+  expect(await store.save(workspace, { note: { ...note, version: 3 }, action })).toBe(true);
+  expect(await store.find(workspace, { ids: [note.id] })).toMatchObject([
+    {
+      actions: [
+        { revision: revision.id, operation: null },
+        { revision: next.id, operation: "op" },
+      ],
+    },
+  ]);
 });
 
-it("never records a save as earlier than what the note already holds", async () => {
-  const { sql, workspace, by, note, revision } = await seed(TIMES);
-  const store = sqlNotes(sql);
-  expect(await store.save(workspace, { note, revision })).toBe(true);
+it("keeps the first publication at its knownAt boundary when Postgres is behind", async () => {
   // As a host or database whose clock ran ahead would have left it.
-  const ahead = "2100-01-01T00:00:00.000Z";
-  await sql.query(
-    `INSERT INTO note_revision (workspace, note, id, person, email, at, body)
-      VALUES ($1, $2, $3, $4, $5, $6, '{"text":"Ahead."}')`,
-    [workspace, note.id, newSubjectId(), by.person, by.email, ahead],
-  );
+  const { sql, workspace, by, note, revision } = await seed(TIMES, "2100-01-01T00:00:00.000Z", 1);
+  const store = sqlNotes(sql);
   const action = { what: "published" as const, ...by, revision: revision.id, operation: "op" };
-  expect(await store.save(workspace, { note: { ...note, version: 1 }, action })).toBe(true);
+  expect(await store.save(workspace, { note, action })).toBe(true);
+  const next = { ...revision, id: newSubjectId(), base: revision.id, body: { text: "Two." } };
+  expect(await store.save(workspace, { note: { ...note, version: 2 }, revision: next })).toBe(true);
+  const second = { ...action, revision: next.id, operation: "next" };
+  expect(await store.save(workspace, { note: { ...note, version: 3 }, action: second })).toBe(true);
   const [found] = await store.find(workspace, { ids: [note.id] });
-  expect(found?.actions).toMatchObject([{ at: ahead }]);
+  if (!found) {
+    throw new Error("Missing note");
+  }
+  const first = "2100-01-01T00:00:00.001Z";
+  expect(found.actions).toMatchObject([{ at: first }, { at: "2100-01-01T00:00:00.003Z" }]);
+  expect(found.revisions[1]?.at).toBe("2100-01-01T00:00:00.002Z");
+  expect(liveRevision(knownBy(found, first))).toBe(revision.id);
+  expect(liveRevision(found)).toBe(next.id);
 });
 
 it("matches each publication to one audit row, even when the reply is lost", async () => {

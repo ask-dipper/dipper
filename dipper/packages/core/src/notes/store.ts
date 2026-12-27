@@ -63,7 +63,7 @@ export interface NoteStore {
   readonly find: (workspace: string, filter: NoteFilter) => Promise<NoteRecord[]>;
   /**
    * All of it in one transaction. False when the note changed since it was read. The store says
-   * when, never earlier than anything the note already records, so `knownAt` follows the order of
+   * when, strictly after everything the note already records, so `knownAt` follows the order of
    * saves whatever each host's clock says.
    */
   readonly save: (workspace: string, save: NoteSave) => Promise<boolean>;

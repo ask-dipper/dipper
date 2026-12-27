@@ -49,6 +49,7 @@ import {
 import type { RoutingRecord } from "./conversations/docs.ts";
 import { unrecorded } from "./conversations/usage-marks.ts";
 import { questionSnapshot } from "./conversations/questions-state.ts";
+import { displayedQuestions, noteQuestionFor } from "./chat/note-questions.ts";
 import { watchConversation } from "./chat/events.ts";
 import { settledWithin } from "./chat/settled.ts";
 import {
@@ -586,6 +587,7 @@ function answerer(
       questionsId,
       answers,
       approvals,
+      readNote: noteQuestionFor(runtime.backend, email),
       beforeDecision,
       onGrant: async (grant) => grantOn(accounts.routines, email, grant, store.now()),
     });
@@ -641,7 +643,12 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
     idle: async (email, id) => (await own(email, id)).waitForIdle(context),
     settled: async (email, id, limit) => settledWithin(store.harness, await own(email, id), limit),
     watch: async (email, id, listener) =>
-      watchConversation(runtime, await own(email, id), listener),
+      watchConversation(
+        runtime,
+        await own(email, id),
+        listener,
+        noteQuestionFor(runtime.backend, email),
+      ),
     usage: async (email, id) => usageOf(store.harness, (await own(email, id)).id),
     routineRunner: openRoutineRunner(store, runtime, accounts, isClosed),
     close: async () => {
@@ -701,11 +708,9 @@ async function detailOf(
     history: await refreshKeyForms(history, async (name, input) =>
       runAs(name, input, await runtime.backend.contextOf(email)),
     ),
-    questions: open.map(({ id: setId, kind, questions: asked }) => ({
-      id: setId,
-      kind,
-      questions: asked,
-    })),
+    questions: await Promise.all(
+      open.map(async (set) => displayedQuestions(set, noteQuestionFor(runtime.backend, email))),
+    ),
   };
 }
 

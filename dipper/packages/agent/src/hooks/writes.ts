@@ -261,7 +261,8 @@ async function openWrite(
   const said = conversation && (await turnEntry(conversation))?.id;
   const { effect = "", details = "", sends = "" } = question;
   const asked = { question: question.question, effect, details: detailsOf(details, sends) };
-  const explain = worthExplaining(asked) ? as.explain : undefined;
+  const explain =
+    set.call?.command !== "note.publish" && worthExplaining(asked) ? as.explain : undefined;
   await runtime.harness().commit(async (tx) => {
     await openQuestions(tx, conversationId, {
       ...set,

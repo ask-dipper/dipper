@@ -80,7 +80,7 @@ async function initialized(fake: StartedCube, stores: Stores): Promise<Workspace
   return workspace;
 }
 
-async function view(context: Context, name: string, input: object): Promise<NoteView> {
+export async function view(context: Context, name: string, input: object): Promise<NoteView> {
   const reply = await runCommand(name, input, context);
   if (!reply.ok) {
     throw new Error(`${name}: ${reply.error.message}`);
@@ -442,8 +442,6 @@ const CASES: readonly Case[] = [
       const text = "We think the March sale pulled orders forward.";
       const first = await publish(sam, { text, effective });
       const { id, revision } = first;
-      // Times are the store's own, so the next save is told apart by waiting for a later one.
-      await Bun.sleep(5);
       const revised = await view(sam, "note.revise", { id, revision, text: "It did.", effective });
       await view(sam, "note.publish", { id, revision: revised.revision });
       const found = async (query: object) => {

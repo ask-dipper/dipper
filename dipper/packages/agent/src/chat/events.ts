@@ -18,6 +18,7 @@ import { calledOf, namesOf } from "./called.ts";
 import { textBlocks } from "../content/blocks.ts";
 import { openedBy, scriptSteps } from "../conversations/script-steps.ts";
 import { shownAfter, type Called, type Ended } from "../conversations/shown.ts";
+import { displayedQuestions, type ReadNoteQuestion } from "./note-questions.ts";
 import type { Runtime } from "../runtime.ts";
 import { fromSnapshot, textEvents, type Streamed } from "./text.ts";
 import type { AgentEvent } from "../types.ts";
@@ -169,7 +170,11 @@ async function runEnd(conversation: Conversation): Promise<AgentEvent> {
 }
 
 /** The questions events a change of the questions document makes. */
-function questionEvents(before: QuestionsState | null, after: QuestionsState): AgentEvent[] {
+async function questionEvents(
+  before: QuestionsState | null,
+  after: QuestionsState,
+  read: ReadNoteQuestion,
+): Promise<AgentEvent[]> {
   const previous = before === null ? {} : closedForChat(before);
   const closed = Object.entries(closedForChat(after))
     .filter(([id]) => previous[id] === undefined)
@@ -177,10 +182,13 @@ function questionEvents(before: QuestionsState | null, after: QuestionsState): A
   const shown = new Set(before?.open.map(({ id }) => id));
   const opened = after.open
     .filter(({ id }) => !shown.has(id))
-    .map(({ id, kind, questions }): AgentEvent => ({ type: "questions", id, kind, questions }));
+    .map(async (set): Promise<AgentEvent> => ({
+      type: "questions",
+      ...(await displayedQuestions(set, read)),
+    }));
   return [
     ...closed,
-    ...opened,
+    ...(await Promise.all(opened)),
     ...summaryEvents(before, after),
     ...ranEvents(before, after),
     ...unaskedEvents(before, after),
@@ -192,7 +200,10 @@ function summaryEvents(before: QuestionsState | null, after: QuestionsState): Ag
   const waiting = new Set(
     before?.open.flatMap(({ id, questions }) => (questions[0]?.summary === null ? [id] : [])),
   );
-  return after.open.flatMap(({ id, questions }): AgentEvent[] => {
+  return after.open.flatMap(({ id, questions, call }): AgentEvent[] => {
+    if (call?.command === "note.publish") {
+      return [];
+    }
     const summary = questions[0]?.summary;
     return waiting.has(id) && summary !== null
       ? [{ type: "question_summary", id, ...(summary === undefined ? {} : { summary }) }]
@@ -236,6 +247,7 @@ export async function watchConversation(
   runtime: Runtime,
   conversation: Conversation,
   listener: Listener,
+  read: ReadNoteQuestion,
 ): Promise<() => Promise<void>> {
   const harness = runtime.harness();
   const stream = await watchEvents(harness, conversation.id, context);
@@ -243,19 +255,16 @@ export async function watchConversation(
   const initial = questions?.value ?? null;
   // Questions settled before the watch began aren't news; open ones are.
   let seen: QuestionsState | null = initial === null ? null : { ...initial, open: [] };
-  const sendQuestions = (value: Readonly<QuestionsState> | null): void => {
+  const sendQuestions = async (value: Readonly<QuestionsState> | null): Promise<void> => {
     if (value === null) {
       return;
     }
     const now = { ...value };
-    questionEvents(seen, now).forEach(listener);
+    (await questionEvents(seen, now, read)).forEach(listener);
     seen = now;
   };
-  sendQuestions(initial);
-  questions?.start(async (value) => {
-    sendQuestions(value);
-    return Promise.resolve();
-  });
+  await sendQuestions(initial);
+  questions?.start(sendQuestions);
   const streamed: Streamed = { blocks: [], sent: "" };
   // A watch that begins mid-answer starts from the text so far.
   fromSnapshot(stream.snapshot, streamed).forEach(listener);

@@ -107,10 +107,12 @@ const REVISION = `INSERT INTO note_revision (workspace, note, id, person, email,
 const ACTION = `INSERT INTO note_action
   (workspace, note, what, person, email, at, revision, operation)
   VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`;
-// Asked while the note's row is held. GREATEST skips the nulls of a note with no rows yet.
+// The row is held. Even if the clock goes back, each save needs its own millisecond for knownAt.
 const NOW = `SELECT ${instant(`GREATEST(date_trunc('milliseconds', clock_timestamp()),
-    (SELECT max(at) FROM note_revision WHERE workspace = $1 AND note = $2),
-    (SELECT max(at) FROM note_action WHERE workspace = $1 AND note = $2))`)} AS at`;
+    GREATEST(
+      (SELECT max(at) FROM note_revision WHERE workspace = $1 AND note = $2),
+      (SELECT max(at) FROM note_action WHERE workspace = $1 AND note = $2)
+    ) + interval '1 millisecond')`)} AS at`;
 const Now = Type.Object({ at: Type.String() });
 
 async function timeOf(tx: Queries, workspace: string, note: string): Promise<string> {

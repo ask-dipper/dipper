@@ -496,4 +496,10 @@ export const CHANGES: readonly (readonly Step[])[] = [
   NOTE_TABLES,
   // Which audit operation published each note.
   NOTE_OPERATIONS,
+  // Keep older publications as they are, but refuse an old CLI's unlinked insert from now on.
+  [
+    `ALTER TABLE note_action
+      DROP CONSTRAINT IF EXISTS note_action_requires_operation,
+      ADD CONSTRAINT note_action_requires_operation CHECK (operation IS NOT NULL) NOT VALID`,
+  ],
 ];

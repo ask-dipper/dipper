@@ -35,27 +35,38 @@ function replacing(state: string, published: boolean): string {
   return published ? "Replaces the published version." : "This is its first published version.";
 }
 
-/** Undefined when the person can't read that version, so the question says nothing of it. */
-export async function noteShown(as: Context, input: unknown): Promise<string | undefined> {
+/** Only a readable revision can supply a preview. */
+export async function noteShown(
+  as: Context,
+  input: unknown,
+): Promise<{ summary: string | undefined; refusal?: string }> {
   const fields = fieldsOf(input);
   const id = fields.get("id");
   const revision = fields.get("revision");
   if (typeof revision !== "string") {
-    return undefined;
+    return { summary: undefined };
   }
   const note = await read(as, { id, revision });
   if (note?.revision !== revision) {
-    return undefined;
+    return { summary: undefined };
+  }
+  if (note.state === "replaced") {
+    return {
+      summary: undefined,
+      refusal: "This version was replaced. Revise the current version before publishing.",
+    };
   }
   const live = await read(as, { id });
   if (live === undefined) {
-    return undefined;
+    return { summary: undefined };
   }
-  return [
-    `About: ${note.subjects.map(({ kind, name }) => `${name} (${kind})`).join(", ")}`,
-    `Days: ${days(note.effective ?? {})}`,
-    replacing(note.state, live.state !== "draft"),
-    "",
-    note.text,
-  ].join("\n");
+  return {
+    summary: [
+      `About: ${note.subjects.map(({ kind, name }) => `${name} (${kind})`).join(", ")}`,
+      `Days: ${days(note.effective ?? {})}`,
+      replacing(note.state, live.state !== "draft"),
+      "",
+      note.text,
+    ].join("\n"),
+  };
 }

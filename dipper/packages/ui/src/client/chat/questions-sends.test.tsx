@@ -33,6 +33,27 @@ it("shows all that would be sent outside the options, and says when there is mor
   expect(onAnswer).not.toHaveBeenCalled();
 });
 
+it("shows note text literally as a preview rather than an outbound message", () => {
+  const open: OpenQuestions = {
+    id: "note",
+    kind: "write",
+    questions: [
+      {
+        header: "Permission",
+        question: "Publish this note?",
+        effect: "The original contact details are kept.",
+        notePreview: "**Contact** [email]",
+        options: [{ label: "Don't allow", description: "" }],
+      },
+    ],
+  };
+  render(<QuestionsForm open={open} onAnswer={async () => Promise.resolve()} />);
+  expect(screen.getByText("Note preview")).toBeDefined();
+  expect(screen.getByText("**Contact** [email]").tagName).toBe("PRE");
+  expect(screen.queryByText("What it sends")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
+});
+
 it("shows a short one whole", () => {
   render(<QuestionsForm open={asking('"ticket": 12')} onAnswer={async () => Promise.resolve()} />);
   expect(screen.getByText('"ticket": 12')).toBeDefined();

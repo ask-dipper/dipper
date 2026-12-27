@@ -112,9 +112,12 @@ async function schedulesShown(
 }
 
 /** The questions whose whole summary is read again for the person. */
-const REBUILT = new Map<string, typeof schedulesShown>([
+const REBUILT = new Map<
+  string,
+  (as: Context, input: unknown) => Promise<Partial<WritePreview> & Pick<WritePreview, "summary">>
+>([
   ["load.schedule.apply", schedulesShown],
-  ["note.publish", async (as, input) => ({ summary: await noteShown(as, input) })],
+  ["note.publish", noteShown],
 ]);
 
 /**
@@ -126,7 +129,9 @@ async function publishSummary(
   as: Context,
   name: string,
   input: unknown,
-): Promise<Pick<WritePreview, "summary" | "details"> & Partial<Pick<WritePreview, "title">>> {
+): Promise<
+  Pick<WritePreview, "summary" | "details" | "refusal"> & Partial<Pick<WritePreview, "title">>
+> {
   const rebuilt = REBUILT.get(name);
   if (rebuilt !== undefined) {
     return rebuilt(as, input);

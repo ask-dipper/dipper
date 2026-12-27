@@ -70,6 +70,8 @@ export const Question = Type.Object({
   warehouse: Type.Optional(Type.Array(WarehouseRequest)),
   // All that a call to an outside service would send. Only Dipper can add it.
   sends: Type.Optional(Type.String()),
+  // Resolved for the current viewer only, never part of the saved permission question.
+  notePreview: Type.Optional(Type.String()),
   // What allowing it does, in Dipper's own plain words.
   effect: Type.Optional(Type.String()),
   // The exact calls, and anything else technical, for whoever wants to check them.

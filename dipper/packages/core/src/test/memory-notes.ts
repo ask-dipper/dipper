@@ -12,10 +12,13 @@ function matches(note: NoteRecord, { ids, subjects }: NoteFilter): boolean {
   );
 }
 
-/** Never earlier than what the note already records, as Postgres has it. */
+/** At least one millisecond after the previous save, as in Postgres. */
 function timeOf({ revisions, actions }: NoteRecord, clock: () => Date): string {
-  const times = [...revisions, ...actions].map(({ at }) => at);
-  return [clock().toISOString(), ...times].toSorted().at(-1) ?? "";
+  let time = clock().getTime();
+  for (const { at } of [...revisions, ...actions]) {
+    time = Math.max(time, Date.parse(at) + 1);
+  }
+  return new Date(time).toISOString();
 }
 
 export function memoryNotes(clock: () => Date = () => new Date()): NoteStore {

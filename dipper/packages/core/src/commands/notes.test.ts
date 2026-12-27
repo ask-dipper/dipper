@@ -3,12 +3,11 @@ import { Value } from "typebox/value";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { NoteView } from "../notes/schema.ts";
 import { subjectResolver } from "./subjects.ts";
-import { newSubjectId } from "../repo/subject.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { fail } from "../test/databases.ts";
 import { memoryNotes } from "../test/memory-notes.ts";
 import { resetCube } from "../test/metric-repo.ts";
-import { noteCases, noteRepo, SAM, workspaceOf } from "../test/note-cases.ts";
+import { noteCases, noteRepo, SAM, view, workspaceOf } from "../test/note-cases.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
 
@@ -97,15 +96,22 @@ it("names the audit operation on a publication, so a lost reply can be checked",
   expect((await lost(false)).actions).toEqual([]);
 });
 
-it("keeps save order when a later save comes from a clock that is behind", async () => {
-  const clock = ["2026-06-10T12:00:00.000Z", "2026-06-10T11:00:00.000Z"];
-  const notes = memoryNotes(() => new Date(clock.shift() ?? ""));
-  const by = { person: newSubjectId(), email: SAM };
-  const note = { id: newSubjectId(), subjects: [], version: 0 };
-  const revision = { id: newSubjectId(), ...by, base: null, body: { text: "One." } };
-  await notes.save("w", { note, revision });
-  const action = { what: "published" as const, ...by, revision: revision.id, operation: "op" };
-  await notes.save("w", { note: { ...note, version: 1 }, action });
-  const [found] = await notes.find("w", {});
-  expect(found?.actions[0]?.at).toBe(found?.revisions[0]?.at);
+it("keeps the first publication at its knownAt boundary when the clock goes back", async () => {
+  let now = "2026-06-10T12:00:00.000Z";
+  const notes = memoryNotes(() => new Date(now));
+  const stores = { ...memoryStores(fail, { testAudit: true }), notes };
+  const workspace = workspaceOf(await noteRepo(), fake, { stores });
+  const maya = await workspace.as("maya@acme.com");
+  expect(await runCommand("subject.initialize", {}, maya)).toMatchObject({ ok: true });
+  const sam = await workspace.as(SAM);
+  const { id, revision } = await view(sam, "note.create", { text: "One." });
+  const first = await view(sam, "note.publish", { id, revision });
+  now = "2026-06-10T11:00:00.000Z";
+  const next = await view(sam, "note.revise", { id, revision, text: "Two." });
+  const second = await view(sam, "note.publish", { id, revision: next.revision });
+  expect(await view(sam, "note.get", { id, knownAt: first.publishedAt })).toEqual(first);
+  expect(await view(sam, "note.get", { id })).toEqual(second);
+  expect(first.publishedAt).toBe("2026-06-10T12:00:00.001Z");
+  expect(second.recordedAt).toBe("2026-06-10T12:00:00.002Z");
+  expect(second.publishedAt).toBe("2026-06-10T12:00:00.003Z");
 });
