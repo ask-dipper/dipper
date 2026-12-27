@@ -2,6 +2,12 @@
 import Type, { type Static } from "typebox";
 import { SubjectId, SubjectRef } from "../repo/subject.ts";
 
+/**
+ * `trigger` is what started the whole request, and `executor` is who ran this part of it. So a
+ * person asked for this very call only when the trigger is human, the caller ran it, and it has no
+ * parent. An agent's call in the same turn is human too, but the agent ran it, even if its link
+ * to the message was lost.
+ */
 export const Origin = Type.Object({
   rootId: Type.String(),
   trigger: Type.Enum(["human", "schedule", "unknown", "system"]),
