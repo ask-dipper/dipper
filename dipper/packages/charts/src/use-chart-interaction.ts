@@ -1,9 +1,9 @@
 "use client";
 
-import { localPoint } from "@visx/event";
 import type { scaleLinear } from "@visx/scale";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { LineConfig, Margin, TooltipData, TooltipState } from "./chart-context.tsx";
+import { svgPoint } from "./svg-point.ts";
 import { useScheduledTooltip } from "./use-scheduled-tooltip.ts";
 import { normalizeYAxisId } from "./y-axis-scales.ts";
 import { nearestIndex, type XModel } from "./x-model.ts";
@@ -35,28 +35,10 @@ interface UseChartInteractionParams {
   readonly mode: "time-series" | "scatter";
 }
 
-function chartPoint(
-  event: PlotEvent,
-  timeSeries: boolean,
-): { readonly x: number; readonly y: number } | null {
+function chartPoint(event: PlotEvent): { readonly x: number; readonly y: number } | null {
   const svg = event.currentTarget.ownerSVGElement;
-  if ("touches" in event) {
-    const touch = event.touches[0];
-    if (svg === null || touch === undefined) {
-      return null;
-    }
-    const rect = svg.getBoundingClientRect();
-    // The chart may be zoomed, as in a window on Home.
-    const scale = rect.width > 0 && svg.clientWidth > 0 ? rect.width / svg.clientWidth : 1;
-    return {
-      x: (touch.clientX - rect.left) / scale - svg.clientLeft,
-      y: (touch.clientY - rect.top) / scale - svg.clientTop,
-    };
-  }
-  if (timeSeries) {
-    return localPoint(event);
-  }
-  return svg === null ? null : localPoint(svg, event);
+  const pointer = "touches" in event ? event.touches[0] : event;
+  return svg === null || pointer === undefined ? null : svgPoint(svg, pointer);
 }
 
 interface LookupContext {
@@ -138,7 +120,7 @@ export function useChartInteraction(params: UseChartInteractionParams): ChartInt
 
   const handlePointer = useCallback(
     (event: PlotEvent) => {
-      const point = canInteract ? chartPoint(event, timeSeries) : null;
+      const point = canInteract ? chartPoint(event) : null;
       if (point === null) {
         return;
       }
@@ -152,15 +134,7 @@ export function useChartInteraction(params: UseChartInteractionParams): ChartInt
         scheduleTooltip(next);
       }
     },
-    [
-      canInteract,
-      margin.left,
-      margin.top,
-      nearestPoint,
-      resolveTooltip,
-      scheduleTooltip,
-      timeSeries,
-    ],
+    [canInteract, margin.left, margin.top, nearestPoint, resolveTooltip, scheduleTooltip],
   );
 
   const handleLeave = useCallback(() => {

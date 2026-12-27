@@ -1,6 +1,5 @@
 "use client";
 
-import { localPoint } from "@visx/event";
 import { ParentSize } from "@visx/responsive";
 import type { Transition } from "motion/react";
 import {
@@ -18,6 +17,7 @@ import { BarActions, moveBarFocus } from "./bar-actions.ts";
 import { buildStackOffsets, computeBarValueScales } from "./bar-value-scales.ts";
 import { labelOf, resolveDateFormat } from "./chart-formatters.ts";
 import { Bar } from "./bar.tsx";
+import { svgPoint } from "./svg-point.ts";
 import { seriesProps } from "./chart-children.ts";
 import {
   chartCssVars,
@@ -231,10 +231,11 @@ function useBarHoverHandler(options: {
   const { scales, data, columnWidth, margin, scheduleTooltip } = options;
   return useCallback(
     (event: MouseEvent<SVGGElement>) => {
-      const point = localPoint(event);
-      if (point === null) {
+      const svg = event.currentTarget.ownerSVGElement;
+      if (svg === null) {
         return;
       }
+      const point = svgPoint(svg, event);
       const pos = scales.isHorizontal ? point.y - margin.top : point.x - margin.left;
       const next = computeBarTooltip(Math.floor(pos / columnWidth), data, scales);
       if (next !== null) {
