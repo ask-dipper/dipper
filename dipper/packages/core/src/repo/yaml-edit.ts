@@ -7,6 +7,7 @@ import {
   type Node,
   parseDocument,
   Scalar,
+  Schema,
   visit,
 } from "yaml";
 import { CommandError } from "../errors.ts";
@@ -30,17 +31,28 @@ function openParents(doc: Document, path: readonly string[]): void {
   }
 }
 
-/**
- * The block as a YAML node, its dates and times in double quotes, as client.yaml writes them, so
- * YAML readers take them as text rather than as timestamps of their own.
- */
+// Connectors reads YAML 1.1, where headings such as No and 10:20 are a boolean and a
+// number. Quote just the strings being written, not other settings in the same file.
+const LOADER_TYPES = new Schema({ schema: "yaml-1.1" }).tags.flatMap((tag) =>
+  tag.default === true && tag.test !== undefined ? [tag.test] : [],
+);
+
+function quoteText(scalar: Scalar): void {
+  const { value } = scalar;
+  if (
+    typeof value === "string" &&
+    (/^\d{4}-\d{2}-\d{2}/u.test(value) || LOADER_TYPES.some((pattern) => pattern.test(value)))
+  ) {
+    scalar.type = Scalar.QUOTE_DOUBLE;
+  }
+}
+
+/** The block as a YAML node, with text kept as text by both YAML readers. */
 export function quoted(doc: Document, block: unknown): Node {
   const node = doc.createNode(block, WRITTEN_OUT);
   visit(node, {
     Scalar(_key, scalar) {
-      if (typeof scalar.value === "string" && /^\d{4}-\d{2}-\d{2}/u.test(scalar.value)) {
-        scalar.type = Scalar.QUOTE_DOUBLE;
-      }
+      quoteText(scalar);
     },
   });
   return node;
@@ -67,6 +79,7 @@ function put(doc: Document, path: readonly string[], value: unknown): void {
   if (isScalar(before) && typeof value !== "object") {
     // Setting a plain value over one keeps the comment beside it.
     doc.setIn(path, value);
+    quoteText(before);
     return;
   }
   const node = quoted(doc, value);

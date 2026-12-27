@@ -1,7 +1,7 @@
 ---
 title: Connect Google Sheets
 for: developers
-commands: [source.list, source.key.form, source.add, source.table.options, source.table.add, source.table.remove, source.table.data.remove, source.remove]
+commands: [source.list, source.key.form, source.add, source.table.options, source.table.add, source.table.set, source.table.remove, source.table.data.remove, source.remove]
 ---
 
 # Connect Google Sheets
@@ -44,6 +44,26 @@ into catalog as prices.”
 Daily snapshots copy the whole tab every day. If you only want to know when
 a particular product’s price changed, [track changes to a row](snapshots.md)
 instead. That needs a unique ID for each product.
+
+## Protect a tab from being cleared
+
+If a tab should never be empty, tell Dipper which column to check:
+
+> For the products tab in catalog, keep the last good copy if the Product code column is blank.
+
+Choose a column people fill in, such as a product code. Give its exact
+heading in the sheet, before renaming. Dipper must load that column, so
+don’t choose one you’ve asked it to leave out.
+
+If the heading is missing or the column has only blanks or common formula
+errors like `#REF!`, the load stops. Your previous rows stay in place.
+Fix the sheet and run the load again.
+
+One value is enough. A zero or an unchecked box counts, so avoid checkboxes
+and formulas that fill empty rows. Dipper still loads rows without a code.
+This won’t catch a partly cleared tab. To allow an empty tab again, ask
+Dipper to remove the requirement. If Dipper doesn’t offer this setting,
+update both Dipper and Dipper Connectors.
 
 ## Renaming, scheduling and stopping tabs
 

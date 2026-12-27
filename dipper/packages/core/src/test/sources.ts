@@ -345,6 +345,11 @@ const SHEETS_BLOCK = {
           tab_id: { type: "integer", minimum: 0, description: "The number after gid= in its URL." },
           // Toolkits up to 8.2.0 don't describe it.
           header_row: { type: "integer", minimum: 1 },
+          required_column: {
+            type: "string",
+            pattern: "\\S",
+            description: "A tab header that needs at least one value.",
+          },
           daily_snapshots: { type: "boolean", description: "Keep one copy of the tab per day." },
           schedule: SHEET_SCHEDULE,
         },
