@@ -599,7 +599,7 @@ function replyOf(
       unavailable,
     };
   };
-  const most = size.reply + JSON.stringify(brief.groups).length;
+  const most = size.reply + (brief.groups.length === 0 ? 0 : JSON.stringify(brief.groups).length);
   const fits = (reply: object) => JSON.stringify(reply).length <= most;
   const whole = build(groups, size.leftOut);
   if (fits(whole)) {
