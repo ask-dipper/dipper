@@ -12,6 +12,8 @@ export interface UsageStore {
   readonly totals: (from: string, before: string) => Promise<DailyTotal[]>;
   /** Successful analysis.run events for this person since the instant, for private discovery. */
   readonly recentRefreshes?: UsageLog["recentRefreshes"];
+  /** All successful usage events for this person since the instant, for private discovery. */
+  readonly recentActivity?: UsageLog["recentActivity"];
   /**
    * The nightly rollup, for the UTC day it runs on: totals the finished days from the newest day
    * the totals hold, then deletes the events older than 90 days (rollup.ts). Memory only deletes.
@@ -133,6 +135,7 @@ export function usageLog(
     opened: store.opened,
     totals: store.totals,
     ...(store.recentRefreshes ? { recentRefreshes: store.recentRefreshes } : {}),
+    ...(store.recentActivity ? { recentActivity: store.recentActivity } : {}),
     settled: async () => {
       closing = true;
       await writing;

@@ -9,7 +9,7 @@ import { filterHomeDates, importHome, type HomeDefaults } from "./home-upgrade.t
 import type { SealedRow } from "../ai/saved-files.ts";
 import type { Queries } from "../db/sql.ts";
 import { ORIGIN_TABLES } from "../tasks/activity.ts";
-import { DISCOVERY_TABLES } from "../discovery/sql.ts";
+import { DISCOVERY_TABLES, PATTERN_SUGGESTION_TABLES } from "../discovery/sql.ts";
 import { EVENT_TABLES } from "../events/sql.ts";
 import { MEMORY_TABLES } from "../memory/sql.ts";
 import {
@@ -545,4 +545,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
   DISCOVERY_TABLES,
   // Private, correctable, forgettable personal preferences and do-not-learn blocks.
   MEMORY_TABLES,
+  // Generalized 90-day pattern suggestions (skills and routines) keyed by pattern_key.
+  PATTERN_SUGGESTION_TABLES,
 ];
