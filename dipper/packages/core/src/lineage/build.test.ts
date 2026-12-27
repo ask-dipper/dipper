@@ -22,6 +22,7 @@ import type { DraftStores } from "../drafts/stores.ts";
 import { memoryHomeDesks } from "../home/desk-store.ts";
 import { initialLayout } from "../home/starter.ts";
 import type { Load, LoadRunner } from "../loads/runner.ts";
+import * as refs from "../model/refs.ts";
 import * as live from "../repo/live-files.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { NO_SOURCES } from "../test/sources.ts";
@@ -350,6 +351,7 @@ groups: { finance: Finance, marketing: Marketing }
     fake.members.set("marketing", [
       { name: "orders.count", kind: "measure" },
       { name: "overview.count", kind: "measure" },
+      { name: "unused.count", kind: "measure" },
     ]);
     fake.members.set("finance", [{ name: "secret_fin.margin", kind: "measure" }]);
     fake.cubeDetails.set("orders", { title: "Orders" });
@@ -503,8 +505,14 @@ groups: { finance: Finance, marketing: Marketing }
       alerts,
     };
 
+    const matchers = vi.spyOn(refs, "cubeRefs");
     const graph = await buildLineage(context);
     expect(graph.dagsterConnected).toBe(true);
+    // Only mentioned cubes need their members checked. Apps and alerts share that work.
+    expect(matchers.mock.calls.map(([target]) => target.cube).toSorted()).toEqual([
+      "orders",
+      "overview",
+    ]);
 
     // Check raw node deep links and health statuses.
     const rawOrders = graph.nodes.find((n) => n.id === "raw:raw/shopify_orders/orders");
