@@ -16,7 +16,9 @@ import { Link, useSearch } from "../navigation/router.tsx";
 interface TabNavProps {
   readonly hub: Pick<LiveHub, "id" | "filters" | "tabs">;
   /** The open tab's app. */
-  readonly current: string;
+  readonly current: string | undefined;
+  /** Home switches tabs locally rather than following a link. */
+  readonly onPick?: (app: string) => void;
   readonly weekStart: Weekday;
 }
 
@@ -35,12 +37,31 @@ function tabPath(hub: TabNavProps["hub"], tab: HubTab, search: string, weekStart
 const TAB = "relative isolate transition-colors rounded-full px-3.5 py-1.5 text-label font-medium";
 
 /** The tab links follow the current filters in the address. */
-export function TabNav({ hub, current, weekStart }: TabNavProps): ReactNode {
+export function TabNav({ hub, current, weekStart, onPick }: TabNavProps): ReactNode {
   const search = useSearch();
   return (
-    <nav aria-label="Apps in this hub" className="mx-6 mt-4 flex flex-wrap gap-1.5">
+    <nav
+      aria-label="Apps in this hub"
+      className={`mx-6 mt-4 flex flex-wrap gap-1.5 ${onPick ? "[zoom:var(--window-zoom)]" : ""}`}
+    >
       {hub.tabs.map((tab) => {
         const open = tab.app === current;
+        if (onPick) {
+          return (
+            <button
+              type="button"
+              key={tab.app}
+              aria-pressed={open}
+              title={tab.description}
+              className={`${TAB} hover:bg-hover aria-pressed:bg-primary aria-pressed:text-primary-foreground`}
+              onClick={() => {
+                onPick(tab.app);
+              }}
+            >
+              {tab.title}
+            </button>
+          );
+        }
         return (
           <Link
             key={tab.app}

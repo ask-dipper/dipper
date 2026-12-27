@@ -115,7 +115,11 @@ export interface InputState {
  */
 export function AppView(props: AppViewProps): ReactNode {
   const { app, onInputsChange } = props;
-  const [inputs, change, changeAll] = useInputs(app, props.weekStart, onInputsChange);
+  const {
+    inputs,
+    change,
+    apply: changeAll,
+  } = useInputs(app, props.weekStart, onInputsChange && { report: onInputsChange });
   // The web page tells the chat what is open. A view in a chat doesn't.
   const apply = onInputsChange === undefined ? changeAll : undefined;
   const state = useMemo(() => ({ inputs, change, apply }), [inputs, change, apply]);
