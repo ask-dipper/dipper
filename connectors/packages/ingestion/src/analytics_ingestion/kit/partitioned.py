@@ -352,7 +352,7 @@ def results(
         yield dg.MaterializeResult(
             value=None,
             asset_key=keys[name],
-            metadata={**facts, "dagster/row_count": metadata[f"{name}_rows"]},
+            metadata={**facts, **windowed.table_counts(metadata, name)},
         )
 
 
@@ -433,7 +433,7 @@ def log_days(
     read: tuple[tuple[str, str], Metadata],
 ) -> None:
     """Record each day of a plain run's span as loaded, for each table, with
-    the whole window's read; the rows, counted for the whole window, go on
+    the whole window's read; counts for the whole window go on
     the last day."""
     (first, last), metadata = read
     every = daily.get_partition_keys_in_range(dg.PartitionKeyRange(first, last))
@@ -441,7 +441,7 @@ def log_days(
         for day in every:
             facts = windowed.read_facts(metadata)
             if day == last:
-                facts["dagster/row_count"] = metadata[f"{name}_rows"]
+                facts.update(windowed.table_counts(metadata, name))
             context.log_event(
                 dg.AssetMaterialization(key, partition=day, metadata=facts)
             )

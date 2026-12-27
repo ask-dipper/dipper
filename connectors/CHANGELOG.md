@@ -14,6 +14,11 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Shopify orders now reports how many retained listings the load could not
+  read in full, even when the load succeeds. Look for `unread_listings` beside
+  the rows loaded on the orders materialization.
+  Upgrade step: none.
+
 - The Shopify discounts source now loads code and automatic discounts limited
   to markets. The discount's buyer rows hold the eligible market IDs. Grant
   `read_markets` alongside `read_discounts` for these discounts. Without it

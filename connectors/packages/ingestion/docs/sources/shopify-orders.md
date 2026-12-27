@@ -142,6 +142,21 @@ reach the selection's limit fails the load, since its rows would be wrong.
 | `order_source` | The manifest, the reads and the dlt resources |
 | `source_declaration`, `defs/sources.py` | The source's declaration, and the reference Dagster consumer built from it |
 
+### Check a successful read
+
+In Dipper, ask for the run's report (`run.get`). In the reported details for
+`raw/shopify_orders/orders`, look for `unread_listings` beside
+`dagster/row_count`. Dagster shows the same counts on the materialization.
+For a plain run catching up several days, the last day carries both counts
+for the whole window. The loader returns `orders_unread_listings`.
+
+Each retained listing that did not produce a parsed order counts once, even
+if the same ID appeared again. This includes orders that changed or vanished
+during follow-up and missing refund children. It excludes orders outside the
+retention period. Zero means no such skips; an absent count means unmeasured,
+as on `order_ids` or an older run. This is not a count of distinct missing
+orders or a check against Shopify totals. It does not change coverage.
+
 ## How it runs
 
 In this repository, the reference Dagster consumer (`kit.partitioned`) runs it:

@@ -28,6 +28,7 @@ or refunds Shopify truncates, fails the load, since its rows would be wrong.
 
 from __future__ import annotations
 
+import threading
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from datetime import datetime
@@ -35,9 +36,8 @@ from itertools import batched
 
 import dlt
 from dlt.extract.resource import DltResource
-from dlt.extract.source import DltSource
 
-from analytics_ingestion.kit.windowed import Table, WindowedSource
+from analytics_ingestion.kit.windowed import Table, WindowedSource, WindowRead
 from analytics_ingestion.shopify.client import ExecutionLimits, ShopifyClient, Transport
 from analytics_ingestion.shopify.errors import SourceError
 from analytics_ingestion.shopify.extract import REQUIRED_SCOPES, Shop
@@ -118,10 +118,11 @@ def windowed(
     """Orders behind the ``kit.windowed`` interface, with an optional floor
     on order date independent of each update window."""
 
-    def read(env: Mapping[str, str], start: datetime, end: datetime) -> DltSource:
+    def read(env: Mapping[str, str], start: datetime, end: datetime) -> WindowRead:
         credentials = credentials_from_env(env, SOURCE)
         shop = Shop(credentials, REQUIRED_SCOPES, LIMITS, transport, sleeper)
-        return orders(Reader(shop, retain_from), start, end)
+        reader = Reader(shop, retain_from)
+        return WindowRead(orders(reader, start, end), end, reader.unread_listings)
 
     return WindowedSource(SOURCE, TABLES, read)
 
@@ -142,6 +143,8 @@ class Reader:
     def __init__(self, shop: Shop, retain_from: datetime | None = None) -> None:
         self.shop = shop
         self.retain_from = retain_from
+        self.unread_listings = {ROOT_TABLE: 0}
+        self._count_lock = threading.Lock()
 
     @property
     def client(self) -> ShopifyClient:
@@ -192,6 +195,14 @@ class Reader:
     def complete_page(self, roots: Sequence[JsonObject]) -> Iterator[Row]:
         """The page's orders parsed with all of their children, leaving out
         each order that changed or vanished while it was read."""
+        unread = len(roots)
+        for row in self._parsed_orders(roots):
+            unread -= 1
+            yield row
+        with self._count_lock:
+            self.unread_listings[ROOT_TABLE] += unread
+
+    def _parsed_orders(self, roots: Sequence[JsonObject]) -> Iterator[Row]:
         followed: Followed = []
         for root in roots:
             order_id = gid(root.get("id"), "Order", "order.id")
