@@ -1,0 +1,1 @@
+- Developers can ask for every updated Klaviyo profile when connecting, including consent changes without orders. Conversion profiles remain the default. Upgrade step: use Dipper Connectors with `load_updated_profiles` and reconnect with the original choice to resume retained history.

@@ -14,6 +14,13 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- New Klaviyo connections can load all profiles changed in a window,
+  including consent changes without conversions. Upgrade step: none for
+  existing loads. To opt in, set `sources.klaviyo.load_updated_profiles`
+  to `true` before the first load. Reconnect with the same choice to resume
+  retained data. See the
+  [Klaviyo guide](packages/ingestion/docs/sources/klaviyo.md#settings).
+
 - Fix: a VeraCore refresh can confirm a quiet order period with one wider
   request. If VeraCore refuses its waiting list, the refresh keeps confirmed
   orders, leaves packages for the next complete read and reports the

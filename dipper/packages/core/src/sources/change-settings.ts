@@ -190,6 +190,12 @@ async function mustHoldNothing(
     ({ name }) => table === undefined || name.toLowerCase() === table.toLowerCase(),
   );
   if (held.length > 0) {
+    if (keys.includes("load_updated_profiles")) {
+      throw new CommandError(
+        "conflict",
+        `${dataset} already holds data. To restore the original profile choice, use source.remove then source.add with that choice, keeping the data. Only use source.data.remove if you intend to delete the history and start over.`,
+      );
+    }
     const again =
       table === undefined
         ? "source.remove and source.data.remove take it out with its rows, and source.add adds it again"

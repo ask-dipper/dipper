@@ -19,7 +19,7 @@ Dataset `raw_klaviyo`, from Klaviyo's REST API at revision `2026-10-15`:
 | `campaign_values` | Campaign report over the last 365 days | Snapshot; `campaign_id`, `campaign_message_id`, `send_channel` |
 | `events` | Every event, with its metric and profile ids; `event_properties` is JSON | Windowed on `datetime`, merged on `id` |
 | `event_attributions` | The campaign or flow message Klaviyo credits with an event | Windowed on the event's `datetime`, merged on `event_id`, `id` |
-| `profiles` | The profiles the window's conversion events are for, with properties and consent as JSON | Windowed on the event's `datetime`, merged on `id` |
+| `profiles` | Current profiles with properties and consent as JSON | Windowed on conversion event `datetime` by default or profile `updated`, merged on `id` |
 | `profile_ids` | Every profile id Klaviyo has now | Snapshot, `id`; prunes `profiles` |
 | `flow_daily` | Flow series report by day, with flow and message names | Snapshot (chunked to <=60 days/request, Klaviyo's limit for a daily series), merged on `flow_id`, `flow_message_id`, `send_channel`, `day` |
 
@@ -38,7 +38,7 @@ type fails the load. A field Klaviyo adds is ignored until it is declared.
 | `klaviyo/settings.py` | Fields and hosts for the settings form |
 | `klaviyo/api.py` | Client, settings parsing, tables, and how a JSON:API record becomes a row |
 | `klaviyo/entities.py` | The snapshot entities and their declared columns |
-| `klaviyo/events.py` | Events, attributions and conversion profiles for a window |
+| `klaviyo/events.py` | Events, attributions and profiles for a window |
 | `klaviyo/readers.py` | Parallel event readers and the profile ID listing |
 | `klaviyo/membership.py` | List and segment members |
 | `klaviyo/reports.py` | Conversion metric, campaign values and flow series reports |
@@ -110,7 +110,7 @@ instants, so a consumer that loads hourly reads an hour of events.
   run. Klaviyo returns each event once a read, so events and attributions
   merge without dlt's deduplication, which cannot spill to disk and ran out
   of memory on that day's wide `event_properties`.
-- **Profiles.** A window reads the profiles its conversion events are for,
+- **Conversion profiles (default).** A window reads the profiles its conversion events are for,
   not every profile with an event or updated in it. It collects up to 100
   distinct ids across event pages and requests a short batch at the end of
   each metric's pagination. For example, 205 pages with one new conversion
@@ -119,6 +119,16 @@ instants, so a consumer that loads hourly reads an hour of events.
   live account updated over 117,000 in a day through imports and consent
   syncs. A profile is refreshed whenever a later window has a conversion for
   it.
+- **Updated profiles (opt-in).** [Get Profiles](https://developers.klaviyo.com/en/reference/get_profiles)
+  uses strict `greater-than(updated,…),less-than(updated,…)` filters. The
+  reader rounds out to whole seconds, subtracting one second at an exact
+  start. It follows each next link and keeps only updates at or after the
+  requested start and before the end. Missing, malformed or out-of-filter
+  timestamps fail the read. A refused request fails too, never falling back
+  to events. Reading profiles alone needs no events or conversion metric.
+  This reads the latest profile, not a log of consent changes. Later edits
+  move it into a later window. The same fields, consent, key and deletion
+  checks apply, but more people's personal data can be loaded.
 - **Reports.** Both reports count conversions of `conversion_metric_id`, or
   the account's one metric named Placed Order, looked up only when a table
   that needs it is read. Both allow 2 requests a minute and 225 a day.
@@ -176,6 +186,12 @@ tables, such as segment membership once a week and events every hour.
 
 ## Known limits
 
+- Update mode follows one cursor, 100 profiles per page. A bulk change to
+  an entire account can exceed the four-hour run limit. A retry starts
+  the read again. To load events independently, select just `events` and
+  `event_attributions` in `klaviyo_load` for those days. Coverage still
+  waits for profiles. A standalone caller can load `profiles` over shorter
+  windows; that does not mark the day complete in the reference consumer.
 - An event Klaviyo records long after its `datetime`, such as an import, is
   missed until its window is read again.
 - `campaign_values` covers Klaviyo's last 365 days, so a campaign older than
@@ -193,7 +209,16 @@ the HTTP status and endpoint instead. Settings never display the key.
 
 In `client.yaml`, under `sources.klaviyo`:
 
-- `history_start`: the first day of events and flow figures, `YYYY-MM-DD`,
+- `load_updated_profiles`: optional boolean, default `false`. Set
+  `sources.klaviyo.load_updated_profiles: true` for a new connection to read
+  every profile last updated in each window, even without a conversion.
+  Event filters don't narrow this population. Choose before loading:
+  reconnect with the same choice to resume. Before replaying pending rows
+  or reading new ones, the loader checks the choice against dlt state.
+  Loads from before this option used conversion profiles. An existing
+  dataset without recoverable state is refused. Restore the previous
+  choice or start over with no retained data.
+- `history_start`: the first day of events, profiles and flow figures, `YYYY-MM-DD`,
   in the reporting time zone.
 - `schedule.refresh`: optional; `hourly`, `daily` or `weekly`.
 - `schedule.audits.daily.at`: optional quoted `"HH:MM"` time of day for
@@ -210,7 +235,7 @@ slices field is absent, the installed connector does not offer it yet.
 Read-only private key (`pk_...`)
 ([credentials](../credentials/klaviyo.md)), and optionally
 `conversion_metric_id`, the metric reports count as a conversion and whose
-events' profiles load. Without it, the account's one metric named Placed
+events select profiles by default. Without it, the account's one metric named Placed
 Order; none or several fails the load. `included_metric_ids`, optional, lists
 the only metrics whose events are loaded, separated by commas (mutually
 exclusive with `excluded_metric_ids`), avoiding both high-volume send/skip

@@ -585,6 +585,20 @@ export async function contractWithDays(): Promise<string> {
   return (await contractFile({ ...CONTRACT, client_yaml: clientYaml })).file;
 }
 
+/** Klaviyo with the optional profile population setting. */
+export async function contractWithProfileUpdates(): Promise<string> {
+  const yaml = CONTRACT.client_yaml;
+  const key = "sources.klaviyo";
+  const block = BLOCKS[key];
+  const properties = {
+    ...block.properties,
+    load_updated_profiles: { type: "boolean", description: "Load by last update." },
+  };
+  const blocks = { ...BLOCKS, [key]: { ...block, properties } };
+  const settings = { ...yaml.settings, [key]: Object.keys(properties) };
+  return (await contractFile({ ...CONTRACT, client_yaml: { ...yaml, blocks, settings } })).file;
+}
+
 /** The contract of a toolkit that reads keys in another format. */
 export async function withEncryption(encryption: unknown): Promise<string> {
   const secrets = { ...CONTRACT.secrets_folder, encryption };

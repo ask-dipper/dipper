@@ -178,7 +178,7 @@ def test_full_file_parses_every_setting() -> None:
     assert config.sources.get(shopify.PRODUCTS) == Refreshed(Refresh("daily"))
     assert config.sources.get(shopify.INVENTORY) == Refreshed(Refresh("hourly"))
     assert config.sources.get(shopify.DISCOUNTS) == config.sources.get(ga4.SOURCE)
-    assert config.sources.get(klaviyo.SOURCE) == Windowed(
+    assert config.sources.get(klaviyo.SOURCE) == klaviyo.Klaviyo(
         date(2024, 6, 1), Refresh("daily")
     )
     assert config.sources.get(loop_returns.SOURCE) == loop_returns.LoopReturns(

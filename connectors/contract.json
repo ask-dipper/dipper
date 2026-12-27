@@ -4628,7 +4628,8 @@
       ],
       "sources.klaviyo": [
         "history_start",
-        "schedule"
+        "schedule",
+        "load_updated_profiles"
       ],
       "sources.klaviyo.schedule": [
         "refresh",
@@ -5559,7 +5560,11 @@
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
             "description": "The first day of events, profiles and flow figures, in the reporting time zone. A date, YYYY-MM-DD."
           },
-          "schedule": {"type":"object","additionalProperties":false,"properties":{"refresh":{"enum":["hourly","daily","weekly"],"description":"How often the load runs, no faster than the source's lane."},"at":{"type":"string","pattern":"^([01][0-9]|2[0-3]):[0-5][0-9]$","description":"The time of day a daily or weekly run starts, in the reporting time zone, on the 24-hour clock, such as \"00:00\". Unset, the toolkit picks it."},"calendar":{"$ref":"#/$defs/calendar"},"audits":{"type":"object","additionalProperties":false,"properties":{"daily":{"type":"object","additionalProperties":false,"properties":{"at":{"type":"string","pattern":"^([01][0-9]|2[0-3]):[0-5][0-9]$","description":"The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."},"calendar":{"allOf":[{"$ref":"#/$defs/calendar"},{"properties":{"rules":{"contains":{"properties":{"enabled":{"const":true}}}}}}]}}},"weekly":{"type":"object","additionalProperties":false,"properties":{"at":{"type":"string","pattern":"^([01][0-9]|2[0-3]):[0-5][0-9]$","description":"The time of day the Sunday weekly audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."},"calendar":{"allOf":[{"$ref":"#/$defs/calendar"},{"properties":{"rules":{"contains":{"properties":{"enabled":{"const":true}}}}}}],"not":{"required":["after"]}}}}}}},"required":["refresh"],"allOf":[{"if":{"properties":{"refresh":{"enum":["hourly"]}}},"then":{"not":{"required":["at"]}}},{"if":{"properties":{"refresh":{"enum":["daily","weekly"]}}},"then":{"properties":{"audits":{"not":{"required":["daily"]}}}}}]}
+          "schedule": {"type":"object","additionalProperties":false,"properties":{"refresh":{"enum":["hourly","daily","weekly"],"description":"How often the load runs, no faster than the source's lane."},"at":{"type":"string","pattern":"^([01][0-9]|2[0-3]):[0-5][0-9]$","description":"The time of day a daily or weekly run starts, in the reporting time zone, on the 24-hour clock, such as \"00:00\". Unset, the toolkit picks it."},"calendar":{"$ref":"#/$defs/calendar"},"audits":{"type":"object","additionalProperties":false,"properties":{"daily":{"type":"object","additionalProperties":false,"properties":{"at":{"type":"string","pattern":"^([01][0-9]|2[0-3]):[0-5][0-9]$","description":"The time of day the daily audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."},"calendar":{"allOf":[{"$ref":"#/$defs/calendar"},{"properties":{"rules":{"contains":{"properties":{"enabled":{"const":true}}}}}}]}}},"weekly":{"type":"object","additionalProperties":false,"properties":{"at":{"type":"string","pattern":"^([01][0-9]|2[0-3]):[0-5][0-9]$","description":"The time of day the Sunday weekly audit starts, in the reporting time zone, on the 24-hour clock, such as \"04:00\". Unset, the toolkit picks it."},"calendar":{"allOf":[{"$ref":"#/$defs/calendar"},{"properties":{"rules":{"contains":{"properties":{"enabled":{"const":true}}}}}}],"not":{"required":["after"]}}}}}}},"required":["refresh"],"allOf":[{"if":{"properties":{"refresh":{"enum":["hourly"]}}},"then":{"not":{"required":["at"]}}},{"if":{"properties":{"refresh":{"enum":["daily","weekly"]}}},"then":{"properties":{"audits":{"not":{"required":["daily"]}}}}}]},
+          "load_updated_profiles": {
+            "type": "boolean",
+            "description": "Load profiles by last update, including consent changes without a conversion. By default only conversion events select profiles. Choose before loading any data."
+          }
         },
         "required": [
           "history_start"
@@ -6558,7 +6563,7 @@
           {
             "name": "conversion_metric_id",
             "label": "Conversion metric ID",
-            "description": "The metric campaign and flow reports count as a conversion, and whose events' profiles load. Leave it out to use the account's one metric named Placed Order.",
+            "description": "The metric campaign and flow reports count as a conversion, and whose events select profiles by default. Omit to use the one metric named Placed Order.",
             "secret": false,
             "kind": "text",
             "required": false,
