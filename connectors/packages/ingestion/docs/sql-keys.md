@@ -34,11 +34,40 @@ having count(*) > 1
     or order_id is null or line_id is null or shipment_id is null;
 ```
 
+## Select a snapshot
+
+For BigQuery and Snowflake, configure either or both settings under the table:
+
+```yaml
+tables:
+  items:
+    columns: [id, price]
+    row_filter: {column: kind, equals: "stock"}
+```
+
+This reads only `id` and `price` for matching rows. The source compares `kind`
+with one bound, nonblank text value using its own equality rules. Nulls do
+not match. Settings are committed, so never use a secret. Omit `columns` to
+load every field (including `kind`); omit `row_filter` to load every row.
+Use distinct top-level names as reflected by the driver, not paths, aliases
+or expressions. Selecting a record selects its contents. Check spelling
+and case: a missing column or names that collide in raw fail the load.
+Projection can reduce bytes scanned; a filter alone need not reduce cost.
+
+Only replacement snapshots support selection. A load replaces the previous
+rows, even when nothing matches. Do not use `keep_history: true`. Choose the selection before
+loading; changing it isn't a way to erase already loaded data. Neither
+setting goes with `window_column`, `primary_key` or `prune_deletes`:
+a row leaving a filter might otherwise survive a windowed merge.
+
 ## Run the key check
 
 Start the job `bigquery_key_check` or `snowflake_key_check` by hand before you
 list the table with a `window_column`. The connection must be in `client.yaml`;
-the table need not be. No load ever runs it.
+the table need not be. No load ever runs it. On a listed snapshot, the
+check also applies its `row_filter` and accepts only selected key columns.
+The range column may be outside the projection. Those counts say nothing
+about a future unfiltered merge. Unlisted tables have no filter.
 
 | Setting | Value |
 | --- | --- |

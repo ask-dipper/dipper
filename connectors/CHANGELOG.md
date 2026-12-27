@@ -14,6 +14,10 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- BigQuery and Snowflake replacement snapshots can [select columns and match a text
+  value](packages/ingestion/docs/sql-keys.md#select-a-snapshot) at the source.
+  Key checks follow the listed filter. Upgrade step: none.
+
 - Set `dbt.full_refresh_after_history: true` to refresh incremental models when
   a history load succeeds. No automatic retry. Before opting in, protect standard
   incremental archives with `full_refresh: false` and review the other incremental

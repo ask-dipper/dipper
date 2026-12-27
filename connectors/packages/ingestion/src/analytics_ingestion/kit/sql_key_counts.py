@@ -10,9 +10,11 @@ from datetime import datetime
 from typing import cast
 
 import sqlalchemy as sa
+from analytics_client_config import SqlSnapshot
 from sqlalchemy.exc import NoSuchTableError
 
 from analytics_ingestion.kit.sql import Database, bounds
+from analytics_ingestion.kit.sql_selection import selection
 
 
 @dataclass(frozen=True)
@@ -83,14 +85,25 @@ def _counts(
     )
     keys = [table.c[key] for key in candidate.primary_key]
     unknown = sa.or_(*(key.is_(None) for key in keys))
+    spec = database.tables.get(candidate.table)
+    conditions = [read_by >= start, read_by < end]
+    if isinstance(spec, SqlSnapshot):
+        predicate = selection(table, spec)
+        if spec.columns is not None and not set(candidate.primary_key) <= set(
+            spec.columns
+        ):
+            raise ValueError(
+                "primary_key includes a column not selected for this snapshot"
+            )
+        if predicate is not None:
+            conditions.append(predicate)
     grouped = (
         sa.select(
             sa.func.count().label("row_count"),
             sa.func.max(sa.case((unknown, 1), else_=0)).label("is_null"),
         )
         .select_from(table)
-        .where(read_by >= start)
-        .where(read_by < end)
+        .where(*conditions)
         .group_by(*keys)
         .subquery("key_groups")
     )

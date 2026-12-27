@@ -111,6 +111,21 @@ def stand(
     return Stand(cast(str, request.param), tmp_path, monkeypatch)
 
 
+def test_check_counts_only_the_listed_snapshot_selection(stand: Stand) -> None:
+    config = stand.root / "client.yaml"
+    table = {
+        "columns": ["order_id", "line_id"],
+        "row_filter": {"column": "shipment_id", "equals": "A"},
+    }
+    _ = config.write_text(
+        config.read_text().replace('"users": null', '"shipments": ' + json.dumps(table))
+    )
+    stand.insert(A, A, B)
+    assert stand.counts(SHORT) == (2, 0, 1, 1, 1)
+    with pytest.raises(ValueError, match="not selected"):
+        _ = stand.counts(FULL)
+
+
 def test_it_counts_what_a_merge_on_the_key_would_collapse(stand: Stand) -> None:
     stand.insert(A, B)
     assert stand.counts(SHORT) == (2, 0, 1, 1, 1)

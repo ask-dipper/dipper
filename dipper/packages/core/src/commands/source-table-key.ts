@@ -2,6 +2,8 @@
 // load. A key that is too narrow merges separate rows into one, and the load still succeeds. What the
 // check counted is in its run's report, which run.get reads as it does any run's.
 import Type from "typebox";
+import { Value } from "typebox/value";
+import { checkBlock } from "../toolkit/client-yaml.ts";
 import { defineCommand } from "../command.ts";
 import { CommandError, required } from "../errors.ts";
 import { actor } from "../loads/guard.ts";
@@ -23,7 +25,7 @@ export const sourceTableKeyCheck = defineCommand({
   description:
     "Checks whether the columns meant as a table's primary_key name one row, for developers, before the table's first load merges on them. It starts Dipper Connectors' key check for the source, such as BigQuery's or Snowflake's, which reads the table's rows between two days at the source and reports only counts: rows, rows with an empty key column, and rows that share a key. It never reports a value, and loads and changes nothing. BigQuery or Snowflake bills the read. The connection must be on, but needn't list the table yet. Refused for a source Dipper Connectors has no key check for. run.wait waits for the run, and run.get reads what it reported.",
   guidance:
-    "Offer it before source.table.add for a table with a window_column, which merges rows on its primary_key: too narrow a key merges separate rows into one and the load still succeeds. For a connection's first tables, run it after source.add and before load.start. First ask what one row of the table represents, which columns name it, and which days to read. Suggest a few days that span more than one load's window, and say the source bills the read. When the run ends, explain the counts in plain words, as next says. If rows share a key, ask the person to look at them at the source, then add the column that tells them apart, or load the table whole, without a window_column. Never choose a key from the counts alone, and never call a key proven: other days can still repeat it.",
+    "Offer it before source.table.add for a table with a window_column, which merges rows on its primary_key: too narrow a key merges separate rows into one and the load still succeeds. For a connection's first tables, run it after source.add and before load.start. First ask what one row of the table represents, which columns name it, and which days to read. Suggest a few days that span more than one load's window, and say the source bills the read. When the run ends, explain the counts in plain words, as next says. If rows share a key, ask the person to look at them at the source, then add the column that tells them apart, or load the table whole, without a window_column. A listed snapshot's row_filter applies automatically; never use those counts for a wider selection. An unlisted table is unfiltered. Never choose a key from the counts alone, and never call a key proven: other days can still repeat it.",
   input: Type.Object(
     {
       source: Type.String({ description: "The source's name, as source.list gives it." }),
@@ -69,10 +71,20 @@ export const sourceTableKeyCheck = defineCommand({
         `Dipper Connectors has no key check for ${source}. It has one for ${Object.keys(KEY_CHECKS).join(" and ")}.`,
       );
     }
-    await onSource(context, { source, connection });
+    const { tables, placement, blocks } = await onSource(context, { source, connection });
+    const filtered = Value.Check(
+      Type.Object({ row_filter: Type.Unknown() }),
+      tables.settings(table),
+    );
+    if (filtered) {
+      checkBlock(placement, blocks.value(placement.path));
+    }
+    const next = filtered
+      ? `Only rows matching the configured row_filter count. These counts cannot validate an unfiltered merge. ${NEXT}`
+      : NEXT;
     const port = required(context.lookups, "A key check needs Dagster. Set DIPPER_DAGSTER_URL.");
     const started = await port.start(job, keyCheckSettings(asked), actor(context), context.signal);
     const run = await withWaiting(context, started);
-    return { result: { source, connection, table, run, next: NEXT } };
+    return { result: { source, connection, table, run, next } };
   },
 });

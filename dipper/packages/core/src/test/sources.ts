@@ -599,6 +599,35 @@ export async function contractWithProfileUpdates(): Promise<string> {
   return (await contractFile({ ...CONTRACT, client_yaml: { ...yaml, blocks, settings } })).file;
 }
 
+/** The SQL snapshot settings added after the base fixture's contract. */
+export async function contractWithSelection(): Promise<string> {
+  const name = "sources.bigquery.<connection>";
+  const block = BLOCKS[name];
+  const { tables } = block.properties;
+  const table = tables.additionalProperties;
+  const properties = {
+    ...table.properties,
+    columns: {
+      type: "array",
+      minItems: 1,
+      uniqueItems: true,
+      items: { type: "string" },
+      description: "Columns to load.",
+    },
+    row_filter: {
+      type: "object",
+      additionalProperties: false,
+      required: ["column", "equals"],
+      properties: { column: { type: "string" }, equals: { type: "string" } },
+      description: "Rows to load.",
+    },
+  };
+  const selected = { ...tables, additionalProperties: { ...table, properties } };
+  const updated = { ...block, properties: { ...block.properties, tables: selected } };
+  const clientYaml = { ...CONTRACT.client_yaml, blocks: { ...BLOCKS, [name]: updated } };
+  return (await contractFile({ ...CONTRACT, client_yaml: clientYaml })).file;
+}
+
 /** The contract of a toolkit that reads keys in another format. */
 export async function withEncryption(encryption: unknown): Promise<string> {
   const secrets = { ...CONTRACT.secrets_folder, encryption };

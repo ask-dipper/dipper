@@ -1,0 +1,1 @@
+- Developers can choose columns and match one text value before loading a BigQuery or Snowflake replacement snapshot. Upgrade step: use a Dipper Connectors release that lists `columns` and `row_filter` in `source.list`.

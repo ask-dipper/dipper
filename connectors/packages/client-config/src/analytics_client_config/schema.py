@@ -219,6 +219,27 @@ TABLE_SCHEMA: Schema = {
             "deleted at the source (default true). Turn it off for a table too "
             "large to list in full; deleted rows then stay in raw.",
         },
+        "columns": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": True,
+            "items": {"type": "string", "pattern": COLUMN_PATTERN},
+            "description": "Replacement snapshots only: load these top-level columns. "
+            "Omit for all.",
+        },
+        "row_filter": {
+            **object_schema(
+                {
+                    "column": text_schema(COLUMN_PATTERN, "A top-level text column."),
+                    "equals": text_schema(r"\S", "The exact text to match, not SQL."),
+                },
+                ("column", "equals"),
+                empty=False,
+            ),
+            "description": "Replacement snapshots only: {column, equals} keeps "
+            "rows matching one text value. The column need not be in columns. "
+            "Use non-secret text: settings are committed.",
+        },
         "keep_history": {
             "type": "boolean",
             "description": "Keep every read of a snapshot, each stamped with "
@@ -230,7 +251,20 @@ TABLE_SCHEMA: Schema = {
         "primary_key": ["window_column"],
         "prune_deletes": ["window_column"],
     },
-    "not": {"type": "object", "required": ["window_column", "keep_history"]},
+    "not": {
+        "anyOf": [
+            {"required": ["window_column", "keep_history"]},
+            {
+                "required": ["window_column"],
+                "anyOf": [{"required": ["columns"]}, {"required": ["row_filter"]}],
+            },
+            {
+                "required": ["keep_history"],
+                "properties": {"keep_history": {"const": True}},
+                "anyOf": [{"required": ["columns"]}, {"required": ["row_filter"]}],
+            },
+        ]
+    },
 }
 
 TABLES_SCHEMA: Schema = {
