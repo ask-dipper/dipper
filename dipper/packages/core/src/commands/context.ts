@@ -6,8 +6,7 @@ import Type from "typebox";
 import { brandContextWarnings, CONTEXT_FILE, readBrandContext } from "../brand-context.ts";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { hasContactMask, maskContacts } from "../privacy/mask.ts";
-import { contactsMaskedFor } from "../surface.ts";
+import { risksReplacingContacts } from "../surface.ts";
 import { changeRepoFile } from "../model/change-repo.ts";
 
 const Warnings = Type.Array(Type.String(), {
@@ -58,15 +57,10 @@ export const contextPublish = defineCommand({
     const saved = text.endsWith("\n") ? text : `${text}\n`;
     return {
       result: await changeRepoFile(context, CONTEXT_FILE, (before) => {
-        if (
-          contactsMaskedFor(context) &&
-          before !== undefined &&
-          hasContactMask(saved) &&
-          maskContacts(before) !== before
-        ) {
+        if (risksReplacingContacts(context.surface, before, saved)) {
           throw new CommandError(
             "conflict",
-            "The brand context contains contact details hidden from this chat. Edit the full text from the CLI so the saved details are preserved.",
+            "Placeholders could replace contact details in the brief. If you can see those details, read the full text with context.get and edit that copy. Otherwise, edit the full text from the CLI.",
           );
         }
         return {

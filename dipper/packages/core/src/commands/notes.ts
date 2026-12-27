@@ -6,7 +6,7 @@ import { CommandError, invalidInput, required } from "../errors.ts";
 import { knownBy, liveRevision, stateOf } from "../notes/history.ts";
 import { Effective, NoteId, NotesQuery, NoteView, RevisionId } from "../notes/schema.ts";
 import type { NoteRecord, NoteRevision } from "../notes/store.ts";
-import { hasContactMask } from "../privacy/mask.ts";
+import { risksReplacingContacts } from "../surface.ts";
 import { newSubjectId, SubjectRef } from "../repo/subject.ts";
 import { strict } from "../strict.ts";
 import {
@@ -133,16 +133,6 @@ function current(note: NoteRecord, base: string | null): void {
   }
 }
 
-/** Refuses text whose placeholders would overwrite contact details this surface never showed. */
-function keepsHidden({ mask }: Desk, text: string, before: string): void {
-  if (hasContactMask(text) && mask(before) !== before) {
-    throw new CommandError(
-      "conflict",
-      "The note has contact details hidden from this chat. Edit it from the CLI, so they are kept.",
-    );
-  }
-}
-
 export const noteRevise = defineCommand({
   name: "note.revise",
   description:
@@ -171,7 +161,12 @@ export const noteRevise = defineCommand({
     own(desk, from);
     const base = stateOf(note, from) === "draft" ? from.base : from.id;
     current(note, base);
-    keepsHidden(desk, text, from.body.text);
+    if (risksReplacingContacts(context.surface, from.body.text, text)) {
+      throw new CommandError(
+        "conflict",
+        "Placeholders could replace contact details in the note. If you can see those details, read the full text with note.get and edit that copy. Otherwise, edit the full text from the CLI.",
+      );
+    }
     const days = effective === undefined ? from.body.effective : effective;
     const next = written(desk, base, { text, ...checkedDays(days) });
     await desk.save({ note, revision: next });

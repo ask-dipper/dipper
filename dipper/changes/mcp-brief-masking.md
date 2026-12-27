@@ -1,1 +1,1 @@
-- Dipper now masks email addresses and phone numbers in the company brief it sends to connected apps for people without personal data access. Local MCP instructions always hide these details. Upgrade step: none.
+- Dipper now masks email addresses and phone numbers in the company brief it sends to connected apps for people without personal data access. The instructions from `dipper mcp --as` always hide these details. Chat and connected apps also guard against saving placeholders over contact details in briefs and notes. Upgrade step: none.

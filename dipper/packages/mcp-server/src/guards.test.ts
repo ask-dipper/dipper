@@ -41,8 +41,8 @@ afterAll(closeServers);
 
 const Started = Type.Object({ result: Type.Object({ instructions: Type.String() }) });
 
-async function instructions(path: string): Promise<string> {
-  const reply = await initialize(port, path);
+async function instructions(path: string, endpoint = port): Promise<string> {
+  const reply = await initialize(endpoint, path);
   return Value.Parse(Started, reply.body).result.instructions;
 }
 
@@ -110,6 +110,21 @@ describe("what hosts are told", () => {
       expect(text).not.toContain(PHONE);
       expect(text).toContain("Contact [email] or [phone]");
     }
+  });
+
+  it("checks the same person's access again on the next HTTP request", async () => {
+    const repoDir = await fixtureRepo();
+    await writeFile(join(repoDir, "context.md"), `Contact ${EMAIL} or ${PHONE}.`);
+    const endpoint = await listen({
+      repoDir,
+      cube: { apiUrl: "http://127.0.0.1:1", secret: "test" },
+    });
+    expect(await instructions(DEV, endpoint)).toContain(EMAIL);
+    await writeFile(
+      join(repoDir, "access.yaml"),
+      "people: [{ email: dev@acme.com, role: developer }]\n",
+    );
+    expect(await instructions(DEV, endpoint)).toContain("Contact [email] or [phone]");
   });
 
   it("doesn't let context.md close its own section", async () => {
