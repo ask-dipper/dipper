@@ -141,6 +141,11 @@ _Avoid_: using "segment" for a group
 A business word the brand uses that has no data behind it yet, kept in `terms.yml`.
 _Avoid_: concept, placeholder metric
 
+**Note**:
+An attributed account of what someone saw or decided and why, about the workspace or things in it such as an app or a metric. A draft is its author's alone until they publish it.
+_Not_: a private note on [Home](concept/interface.md#home), which is text a person places there for themselves, and which the `note.*` commands never read
+_Avoid_: comment, memory
+
 **Event**:
 Something that happened or will happen to the brand on given dates, such as a sale or a launch.
 A sale event is a "promotion event".
