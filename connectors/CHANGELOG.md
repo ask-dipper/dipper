@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 11.1.0
+
 - BigQuery and Snowflake replacement snapshots can [select columns and match a text
   value](packages/ingestion/docs/sql-keys.md#select-a-snapshot) at the source.
   Key checks follow the listed filter. Upgrade step: none.
