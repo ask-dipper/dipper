@@ -341,7 +341,7 @@ it("names a damaged file only to an admin who may see it, and counts the rest", 
   expect(await logOf(repo.repoDir)).toEqual(before);
 });
 
-it("fails validation for a cube file that isn't YAML, and only warns about Jinja, beside a managed view", async () => {
+it("warns about a cube file that isn't YAML, and about Jinja, which still leaves the managed views unchecked", async () => {
   const repo = await initialized();
   const [cubes, views] = ["model/cubes", "model/views"].map((dir) => join(repo.repoDir, dir));
   await mkdir(cubes ?? "", { recursive: true });
@@ -364,10 +364,20 @@ it("fails validation for a cube file that isn't YAML, and only warns about Jinja
   expect(await warningsIn(repo)).toMatchObject({
     result: {
       ok: false,
-      files: [{ file, problems: [expect.stringContaining("can't read it")], warnings: [] }],
+      files: [
+        { file, problems: [], warnings: [expect.stringContaining("Cube can't answer any query")] },
+        // Beside a broken file a fault elsewhere still fails, so breaking one can't hide another.
+        { file: "model/views/margin.yml", problems: [expect.stringContaining("Invalid managed")] },
+      ],
     },
   });
+  await rm(join(views ?? "", "margin.yml"));
   // A merge left halfway is broken, whatever else the file holds.
   await writeFile(join(cubes ?? "", "visits.yml"), `${jinja}<<<<<<< ours\n>>>>>>> theirs\n`);
-  expect(await warningsIn(repo)).toMatchObject({ result: { ok: false } });
+  expect(await warningsIn(repo)).toMatchObject({
+    result: {
+      ok: true,
+      files: [{ file, warnings: [expect.stringContaining("conflict markers, from line 4.")] }],
+    },
+  });
 });

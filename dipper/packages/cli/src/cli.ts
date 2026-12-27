@@ -149,7 +149,7 @@ async function review(io: Io, days = "30"): Promise<number> {
 
 /**
  * Checks the client repo's files and prints each problem and warning. Fails when any file has a
- * problem. Warnings alone pass.
+ * problem. Warnings alone pass, but the last line says so when one of them stops every query.
  */
 async function validate(io: Io): Promise<number> {
   let reports;
@@ -159,19 +159,24 @@ async function validate(io: Io): Promise<number> {
     complain(io, error);
     return 1;
   }
-  for (const { file, problems, warnings = [] } of reports) {
+  for (const { file, problems, warnings = [], stopsCube } of reports) {
     const lines = [
       ...problems.map((problem) => `  - ${problem}`),
-      ...warnings.map((warning) => `  - warning: ${warning}`),
+      ...warnings.map((warning) => `  - ${stopsCube === true ? "WARNING" : "warning"}: ${warning}`),
     ];
-    const heading = problems.length === 0 ? `ok  ${file}` : file;
+    const heading = problems.length === 0 && stopsCube !== true ? `ok  ${file}` : file;
     io.out([heading, ...lines].join("\n"));
   }
   const failed = reports.filter((report) => report.problems.length > 0).length;
-  io.out(
+  const stopping = reports.flatMap(({ file, stopsCube }) => (stopsCube === true ? [file] : []));
+  const checked =
     failed === 0
       ? `${String(reports.length)} files checked.`
-      : `${String(failed)} of ${String(reports.length)} files have problems.`,
+      : `${String(failed)} of ${String(reports.length)} files have problems.`;
+  io.out(
+    stopping.length === 0
+      ? checked
+      : `${checked} WARNING: Cube can't answer any query until you fix ${stopping.join(", ")}.`,
   );
   return failed === 0 ? 0 : 1;
 }

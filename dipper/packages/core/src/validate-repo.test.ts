@@ -143,6 +143,136 @@ filters:
     });
   });
 
+  const VIEW = (path: string, group = "everyone") => `views:
+  - name: sales
+    meta: { made_in_dipper: true }
+    cubes: [{ join_path: ${path}, includes: [count] }]
+    access_policy: [{ group: ${group}, member_level: { includes: [count] } }]
+`;
+  const ORDERS = `cubes:
+  - name: orders
+    measures: [{ name: count, type: count }]
+    access_policy: [{ group: everyone, member_level: { includes: [count] } }]
+`;
+  const BROKEN = "model/cubes/broken.yml";
+  const problemsIn = (reports: Awaited<ReturnType<typeof validateRepo>>) =>
+    reports.filter(({ problems }) => problems.length > 0).map(({ file }) => file);
+
+  it.each([
+    ["cubes: [\n", "at line 2, column 1. Its members"],
+    ["cubes:\n<<<<<<< ours\n  - a\n=======\n  - b\n>>>>>>> theirs\n", "from line 2. Resolve"],
+    ["cubes: *none\n", "Unresolved alias (the anchor must be set before the alias): none. Its"],
+    ["cubes:\n  - name: a\n    name: b\n", "Map keys must be unique at line 3, column 5. Its"],
+  ])("warns about a broken cube file, without quoting it (%j)", async (text, why) => {
+    const repoDir = await repoWith({
+      [BROKEN]: text,
+      "model/cubes/orders.yml": ORDERS,
+      "model/views/sales.yml": VIEW("orders"),
+    });
+    const reports = await validateRepo({ repoDir, cube });
+    expect(reports).toEqual([
+      { file: BROKEN, problems: [], warnings: [expect.any(String)], stopsCube: true },
+      { file: "model/views/sales.yml", problems: [] },
+    ]);
+    const warning = reports[0]?.warnings?.[0];
+    expect(warning).toStartWith("Until this file is fixed, Cube can't answer any query");
+    expect(warning).toContain(why);
+    expect(warning).not.toContain("\n");
+  });
+
+  it("still fails for real faults beside a broken cube file", async () => {
+    const repoDir = await repoWith({
+      [BROKEN]: "cubes: [\n",
+      "model/cubes/orders.yml": `${ORDERS}    pre_aggregations: [{ name: main }]\n`,
+      "model/views/sales.yml": VIEW("orders").replaceAll("[count]", "[gone]"),
+      "terms.yml": "partner: { title: Partner }\n",
+    });
+    expect(problemsIn(await validateRepo({ repoDir, cube }))).toEqual([
+      "terms.yml",
+      "model/views/sales.yml",
+      "model/cubes/orders.yml",
+    ]);
+  });
+
+  it("only warns about a view whose cube may be in the broken file, but checks its groups", async () => {
+    const repoDir = await repoWith({
+      [BROKEN]: "cubes: [\n",
+      "model/views/sales.yml": VIEW("orders"),
+      "model/views/wages.yml": VIEW("orders", "payroll").replace("name: sales", "name: wages"),
+    });
+    const [, sales, wages] = await validateRepo({ repoDir, cube });
+    expect(sales).toEqual({
+      file: "model/views/sales.yml",
+      problems: [],
+      warnings: ["View sales isn't fully checked: no cube file Dipper can read defines orders."],
+    });
+    expect(wages?.problems).toEqual(["View wages: payroll is not a group in access.yaml."]);
+  });
+
+  describe("when Cube can't compile the model", () => {
+    const COMPILE = { status: 500, message: "Error: Compile errors:\ncubes/broken.yml Errors:" };
+    const asking = {
+      "apps/sales/app.yaml": `id: sales
+title: Sales
+access: { visibility: workspace }
+datasets:
+  totals: { measures: [orders.count] }
+layout:
+  - { id: t, type: table, at: { x: 0, y: 0, w: 12, h: 8 }, dataset: totals }
+`,
+      "hubs/revenue.yaml": `id: revenue
+title: Revenue
+apps: [sales, missing]
+filters:
+  region: { type: select, options: { dimension: orders.region } }
+`,
+      "terms.yml": "partner: { title: Partner, description: A store. }\n",
+      "events.yaml":
+        "- { id: sale, type: promotion, title: Sale, dates: { start: 2026-11-27 }, scope: { region: [US] }, added: { by: sam@acme.com, at: 2026-11-01 } }\n",
+      "dipper.config.yaml": "timezone: UTC\nhome: { metrics: [orders.count] }\n",
+    };
+
+    it("skips only what asks Cube beside a broken file, and says so", async () => {
+      const fake = await startFakeCube({ modelError: () => COMPILE });
+      try {
+        const repoDir = await repoWith({ ...asking, [BROKEN]: "cubes: [\n" });
+        const reports = await validateRepo({ repoDir, cube: fake.cube });
+        expect(reports.find(({ file }) => file === "hubs/revenue.yaml")?.problems).toEqual([
+          "There is no app missing.",
+        ]);
+        expect(problemsIn(reports)).toEqual(["hubs/revenue.yaml"]);
+        expect(reports.find(({ file }) => file === BROKEN)?.warnings?.[0]).toContain(
+          "what apps, hubs, terms, events and Home read from Cube.",
+        );
+      } finally {
+        fake.close();
+      }
+    });
+
+    it.each([
+      ["every file can be read", ORDERS, COMPILE],
+      ["a file uses Jinja", "{% set a = 1 %}\ncubes:\n  - name: a\n", COMPILE],
+      ["Cube fails some other way", "cubes: [\n", { status: 500, message: "Out of memory." }],
+    ])("still stops when %s", async (_name, text, error) => {
+      const fake = await startFakeCube({ modelError: () => error });
+      try {
+        const repoDir = await repoWith({ ...asking, [BROKEN]: text });
+        expect((await rejectionOf(validateRepo({ repoDir, cube: fake.cube }))).message).toContain(
+          "Cube failed (500)",
+        );
+      } finally {
+        fake.close();
+      }
+    });
+
+    it("still stops when Cube can't be reached", async () => {
+      const repoDir = await repoWith({ ...asking, [BROKEN]: "cubes: [\n" });
+      expect((await rejectionOf(validateRepo({ repoDir, cube }))).message).toContain(
+        "Can't reach Cube",
+      );
+    });
+  });
+
   it("stops at an access.yaml that lists pii as a group, as files did before scopes", async () => {
     const repoDir = await repoWith({
       "access.yaml": "people:\n  - { email: sam@acme.com, role: viewer, groups: [pii] }\n",

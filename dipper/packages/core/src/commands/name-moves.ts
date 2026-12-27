@@ -6,9 +6,11 @@ import { checkNameFree } from "../access/rules.ts";
 import type { TString } from "typebox";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
+import { listed } from "../listed.ts";
 import { groupFiles, type GroupFile } from "../access/group-files.ts";
 import { namesGroup, removeGroupIn, renameGroupIn } from "../access/group-names.ts";
 import { changeRepoFile } from "../model/change-repo.ts";
+import { readableModel } from "../model/model.ts";
 import { moveOp, type AccessOp, type Move } from "./access-change.ts";
 
 /** The name after the move, and each file it rewrote, access.yaml first. */
@@ -53,6 +55,21 @@ function moved(file: GroupFile, { name, to, refuse }: Move): string | undefined 
   return removed.text;
 }
 
+/**
+ * A cube file that isn't valid YAML reads only in part, so a move could miss an access policy that
+ * names the group, or leave a cube with none, which is open to everyone.
+ */
+async function refuseBesideBroken(repoDir: string, { kind, name }: Move): Promise<void> {
+  const { unreadable } = await readableModel(repoDir);
+  const files = unreadable.filter(({ broken }) => broken).map(({ file }) => file);
+  if (files.length > 0) {
+    throw new CommandError(
+      "invalid_file",
+      `Dipper can't read ${listed(files)}, so it can't tell whether an access policy there names the ${kind} ${name}. Nothing changed. Repair it in Git first. A developer can see what is wrong with workspace.validate.`,
+    );
+  }
+}
+
 function parsed(access: string): void {
   try {
     parseAccess(access);
@@ -72,6 +89,7 @@ export async function moveName(context: Context, move: Move): Promise<Moved> {
       throw new CommandError("invalid_file", "The client repo has no access.yaml.");
     }
     checkMovable(before, move);
+    await refuseBesideBroken(context.repoDir, move);
     const files = (await groupFiles(context.repoDir)).filter(
       ({ file, kind: fileKind, text }) =>
         file !== "access.yaml" && namesGroup(fileKind, text, name),

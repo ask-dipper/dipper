@@ -13,6 +13,8 @@ export interface Repo {
   readonly scopes?: readonly string[];
   /** The scopes each group carries, which everyone in the group holds. */
   readonly carried?: ReadonlyMap<string, readonly string[]>;
+  /** Set when a broken model file has stopped Cube, so checks that ask Cube are left out. */
+  readonly cubeStopped?: boolean;
 }
 
 interface Invalid {

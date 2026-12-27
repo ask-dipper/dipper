@@ -14,6 +14,8 @@ export interface FileReport {
   readonly problems: readonly string[];
   /** Things to fix that are fine for a while, such as a term the model now has data for. */
   readonly warnings?: readonly string[];
+  /** Set on a cube file that keeps Cube from answering any query, so a pass isn't all clear. */
+  readonly stopsCube?: boolean;
 }
 
 /** A file of the client repo: its path there, such as model/cubes/orders.yml, and its whole text. */

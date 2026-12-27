@@ -34,7 +34,7 @@ import { customWeek, customWeekHint } from "./weeks.ts";
 export async function validateApps(repo: Repo): Promise<FileReport[]> {
   const lookup = lookupFor(repo.cube);
   return reportEach(repo, { listIds: listAppIds, file: appFile, read: readApp }, async ({ app }) =>
-    cubeProblems(app, repo, lookup),
+    repo.cubeStopped === true ? codeProblems(app, repo.repoDir) : cubeProblems(app, repo, lookup),
   );
 }
 
@@ -73,6 +73,14 @@ async function segmentsIn(cube: CubeConnection, groups: readonly string[]): Prom
   return new Set(meta.cubes.flatMap((c) => (c.segments ?? []).map(({ name }) => name)));
 }
 
+/** The checks beyond the app's own file that don't ask Cube: the functions and components it uses. */
+async function codeProblems(app: App, repoDir: string): Promise<string[]> {
+  return [
+    ...(await publishedFunctionProblems(app, repoDir)),
+    ...(await publishedComponentProblems(app, repoDir)),
+  ];
+}
+
 async function cubeProblems(app: App, repo: Repo, lookup: Lookup): Promise<string[]> {
   const { members } = lookup;
   const [model, reach] = await Promise.all([members(repo.groups), readModelReach(repo.repoDir)]);
@@ -85,8 +93,7 @@ async function cubeProblems(app: App, repo: Repo, lookup: Lookup): Promise<strin
     ...problems,
     ...shared.problems,
     ...segments,
-    ...(await publishedFunctionProblems(app, repo.repoDir)),
-    ...(await publishedComponentProblems(app, repo.repoDir)),
+    ...(await codeProblems(app, repo.repoDir)),
     ...weekProblems(app, model, repo.weekStart),
     ...minuteProblems(app, model),
     ...multiFactProblems(app, model, reach),

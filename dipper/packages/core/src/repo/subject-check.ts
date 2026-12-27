@@ -77,7 +77,31 @@ export function refuseDamagedIds(
   throw new CommandError("invalid_file", said.join(" "));
 }
 
-/** The cube files Dipper can't read. A broken one fails, since Cube can't run it either. */
+/** Said first, since it is worse than anything else a warning says. */
+const STOPS_CUBE =
+  "Until this file is fixed, Cube can't answer any query, not only the ones that read its cubes.";
+
+const MEANWHILE =
+  "Its members keep their permanent IDs, but links to them, such as notes, don't open. Not checked: its cubes, every cube's dates, and any managed view that reads a cube Dipper can't find";
+
+/** What is left out when Cube has refused the model. */
+const ASKS_CUBE = ", and what apps, hubs, terms, events and Home read from Cube";
+
+/** What is wrong with the file and where, without the lines of it that a parser's message quotes. */
+function whyUnreadable(text: string, problems: readonly string[]): string {
+  if (hasConflictMarkers(text)) {
+    const line = text.split("\n").findIndex(hasConflictMarkers) + 1;
+    return `It still has Git conflict markers, from line ${String(line)}. Resolve them in Git.`;
+  }
+  const said = problems.map((problem) => problem.replace(/:?\n[\s\S]*$/u, ""));
+  return `Dipper can't read it: ${said.join("; ").replace(/\.$/u, "")}.`;
+}
+
+/**
+ * The cube files Dipper can't read. Each only warns, a broken one too: a failure would hold up every
+ * other commit in a repo whose hook runs `dipper validate`. `cubeStopped` is whether Cube refused
+ * the model beside a broken file, which leaves the checks that ask it undone.
+ */
 export function cubeFileReports(
   unreadable: readonly {
     readonly file: string;
@@ -85,13 +109,17 @@ export function cubeFileReports(
     readonly problems: readonly string[];
     readonly broken: boolean;
   }[],
+  cubeStopped: boolean,
 ): FileReport[] {
   return unreadable.map(({ file, text, problems, broken }) => {
-    const why = hasConflictMarkers(text)
-      ? "It still has Git conflict markers. Resolve them in Git."
-      : `Dipper can't read it: ${problems.join("; ")}`;
+    const why = whyUnreadable(text, problems);
     return broken
-      ? { file, problems: [why] }
+      ? {
+          file,
+          problems: [],
+          warnings: [`${STOPS_CUBE} ${why} ${MEANWHILE}${cubeStopped ? ASKS_CUBE : ""}.`],
+          stopsCube: true,
+        }
       : {
           file,
           problems: [],

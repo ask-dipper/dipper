@@ -20,6 +20,10 @@ export function readYaml(text: string): Checked<unknown> {
     if (error instanceof YAMLParseError) {
       return { problems: [error.message] };
     }
+    // The parser throws this for an alias with no anchor, and says nothing of where it is.
+    if (error instanceof ReferenceError) {
+      return { problems: [error.message] };
+    }
     throw error;
   }
 }

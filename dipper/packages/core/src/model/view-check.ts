@@ -3,10 +3,19 @@ import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { accessNames } from "../access/access.ts";
 import { CommandError } from "../errors.ts";
+import { listed } from "../listed.ts";
 import { repoText, type FileReport } from "../repo/files.ts";
 import { checkYaml } from "../parse.ts";
 import { describeErrors } from "../schema/describe.ts";
-import { modelFiles, readModel, VIEWS_DIR, type ModelCube, type ModelEdits } from "./model.ts";
+import {
+  modelFiles,
+  readableModel,
+  readModel,
+  VIEWS_DIR,
+  type Located,
+  type ModelCube,
+  type ModelEdits,
+} from "./model.ts";
 import { isPersonal, sees } from "./policy.ts";
 import { relationshipOf } from "./relationship.ts";
 
@@ -381,23 +390,83 @@ export async function viewReports(repoDir: string, edits?: ModelEdits): Promise<
   }
   const [cubes, access] = await Promise.all([
     readModel(repoDir, edits),
-    edits?.has("access.yaml") === true
-      ? edits.get("access.yaml")
-      : repoText(repoDir, "access.yaml"),
+    accessText(repoDir, edits),
   ]);
   const model = new Map(cubes.map(({ cube }) => [cube.name, cube]));
-  const groups = new Set(access === undefined ? [] : accessNames(access).carried.keys());
+  const groups = groupsIn(access);
   return files.map(({ file, views, problems }) => ({
     file,
     problems: [
       ...problems,
       ...views.flatMap((view) =>
-        Value.Check(View, view)
-          ? problemsOf(view, model, groups)
-          : [`Invalid managed Cube view: ${describeErrors(View, view)}`],
+        Value.Check(View, view) ? problemsOf(view, model, groups) : [invalidView(view)],
       ),
     ],
   }));
+}
+
+/** access.yaml as the edits leave it. */
+const accessText = async (repoDir: string, edits?: ModelEdits): Promise<string | undefined> =>
+  edits?.has("access.yaml") === true ? edits.get("access.yaml") : repoText(repoDir, "access.yaml");
+
+const invalidView = (view: unknown): string =>
+  `Invalid managed Cube view: ${describeErrors(View, view)}`;
+
+const groupsIn = (access: string | undefined): ReadonlySet<string> =>
+  new Set(access === undefined ? [] : accessNames(access).carried.keys());
+
+/**
+ * viewReports beside a broken cube file, over the cubes in the other files. A view that reads a cube
+ * they lack may be right, so it only warns. Never let an edit to the model through on this: that
+ * needs the whole model.
+ */
+export async function viewReportsBesideBroken(
+  repoDir: string,
+  readable: readonly Located[],
+  edits?: ModelEdits,
+): Promise<FileReport[]> {
+  const files = await readViews(repoDir, edits);
+  const model = new Map(readable.map(({ cube }) => [cube.name, cube]));
+  const groups = groupsIn(await accessText(repoDir, edits));
+  return files.map(({ file, views, problems }) => {
+    const found = views.map((view) => {
+      if (!Value.Check(View, view)) {
+        return { problems: [invalidView(view)], warnings: [] };
+      }
+      const missing = [
+        ...new Set(view.cubes.flatMap(({ join_path }) => join_path.split("."))),
+      ].filter((name) => !model.has(name));
+      return missing.length === 0
+        ? { problems: problemsOf(view, model, groups), warnings: [] }
+        : {
+            problems: audienceProblems(view, groups).map((each) => `View ${view.name}: ${each}`),
+            warnings: [
+              `View ${view.name} isn't fully checked: no cube file Dipper can read defines ${listed(missing)}.`,
+            ],
+          };
+    });
+    const warnings = found.flatMap((each) => each.warnings);
+    return {
+      file,
+      problems: [...problems, ...found.flatMap((each) => each.problems)],
+      ...(warnings.length === 0 ? {} : { warnings }),
+    };
+  });
+}
+
+/**
+ * What checks the views for an edit. An edit to access.yaml alone changes only which groups there
+ * are, which each view's own file is enough to check. So a broken cube file never holds up taking
+ * a person out of a group, or out of the workspace.
+ */
+async function checkerFor(repoDir: string, edits: ModelEdits) {
+  if ([...edits.keys()].every((file) => !file.startsWith("model/"))) {
+    const { model, unreadable } = await readableModel(repoDir);
+    if (unreadable.some(({ broken }) => broken)) {
+      return async (proposed?: ModelEdits) => viewReportsBesideBroken(repoDir, model, proposed);
+    }
+  }
+  return async (proposed?: ModelEdits) => viewReports(repoDir, proposed);
 }
 
 /** Refuse regressions, while still letting people repair a model with existing problems. */
@@ -409,13 +478,12 @@ export async function refuseBrokenViews(repoDir: string, edits: ModelEdits): Pro
   ) {
     return;
   }
-  const after = (await viewReports(repoDir, edits)).filter(({ problems }) => problems.length > 0);
+  const check = await checkerFor(repoDir, edits);
+  const after = (await check(edits)).filter(({ problems }) => problems.length > 0);
   if (after.length === 0) {
     return;
   }
-  const before = new Map(
-    (await viewReports(repoDir)).map(({ file, problems }) => [file, new Set(problems)]),
-  );
+  const before = new Map((await check()).map(({ file, problems }) => [file, new Set(problems)]));
   const broken = after.flatMap(({ file, problems }) =>
     problems.filter((problem) => before.get(file)?.has(problem) !== true),
   );

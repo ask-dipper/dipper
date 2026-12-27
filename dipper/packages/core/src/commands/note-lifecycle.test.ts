@@ -338,19 +338,39 @@ it("a cube file Git left in conflict closes only its own metrics, says nothing o
     expect(await run(SAM, "subject.resolve", { kind: "member", ...lookup })).toEqual(unknown);
   }
   const broken = JSON.stringify(await run(OMAR, "workspace.validate", {}));
-  expect(broken).toContain('"ok":false');
-  const problem = "It still has Git conflict markers. Resolve them in Git.";
-  expect(broken).toContain(`{"file":"${ORDERS_FILE}","problems":["${problem}"]`);
+  expect(broken).toContain('"ok":true');
+  expect(broken).toContain(`{"file":"${ORDERS_FILE}","problems":[],"warnings":["Until this file`);
+  expect(broken).toContain("It still has Git conflict markers, from line ");
+  // Nothing assigns new IDs, or moves a group's access, over a file that reads only in part.
+  const REFUSED = { ok: false, error: { code: "invalid_file" } };
+  expect(await run(MAYA, "subject.initialize", {})).toMatchObject(REFUSED);
+  for (const op of [
+    { op: "group.rename", group: "finance", to: "money" },
+    { op: "group.remove", group: "finance" },
+  ]) {
+    const refused = await run(MAYA, "access.edit", { ops: [op] });
+    expect(refused).toMatchObject(REFUSED);
+    expect(JSON.stringify(refused)).toContain(ORDERS_FILE);
+  }
+  const renamed = { cube: "orders", to: "sales" };
+  expect(await run(OMAR, "model.rename", renamed)).toMatchObject({ ok: false });
   // Dipper's own editor can't open the file, and leaves no draft that would hold up the repair.
   const omar = { ...(await as(OMAR)), ...authorIn(fake, OMAR, repoDir) };
   const input = { cube: "orders", edits: [{ old: "type: sum", new: "type: avg" }] };
   expect(await runCommand("cube.edit", input, omar)).toMatchObject({ ok: false });
+  // Taking someone's access away still works, and leaves the file as it was.
+  const ops = [{ op: "group.remove_people", group: "marketing", people: [ANA] }];
+  await must(MAYA, "access.edit", { ops });
+  expect(await readFile(file(ORDERS_FILE), "utf8")).toContain(conflict);
   await writeFile(file(ORDERS_FILE), good);
   const repaired = JSON.stringify(await run(OMAR, "workspace.validate", {}));
   expect(repaired).not.toContain("conflict markers");
   await commitAll(repoDir, "Repair");
   expect(await open()).toEqual([true, true, true]);
   await must(MAYA, "subject.initialize", {});
+  // The repaired file is as good as ever, but Dipper still never writes a broken one itself.
+  const breaks = { cube: "orders", edits: [{ old: "type: sum", new: "type: [sum" }] };
+  expect(await runCommand("cube.edit", breaks, omar)).toMatchObject({ ok: false });
   expect(await runCommand("cube.edit", input, omar)).toMatchObject({
     ok: true,
     result: { version: 1 },

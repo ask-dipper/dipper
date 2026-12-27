@@ -29,7 +29,8 @@ async function crossProblems(
   repo: Repo,
   members: () => Promise<Members>,
 ): Promise<string[]> {
-  return [...(await tabProblems(hub, repo)), ...(await dimensionProblems(hub, members))];
+  const tabs = await tabProblems(hub, repo);
+  return repo.cubeStopped === true ? tabs : [...tabs, ...(await dimensionProblems(hub, members))];
 }
 
 /** Each tab's app exists, and the hub's filters fit its inputs. An app's own problems are its file's. */
