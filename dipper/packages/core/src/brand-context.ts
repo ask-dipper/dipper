@@ -8,7 +8,7 @@ import { repoText } from "./repo/files.ts";
 export const CONTEXT_FILE = "context.md";
 
 /** About the most words the file should have, so it stays cheap to send with every turn. */
-const MAX_WORDS = 1000;
+export const MAX_BRIEF_WORDS = 1000;
 
 /** A percentage, such as 40% or 12.5 percent. */
 const PERCENT = /\b\d+(?:[.,]\d+)?\s?(?:%|percent\b|per cent\b)/giu;
@@ -27,8 +27,15 @@ export async function readBrandContextForModel(
   repoDir: string,
   person: Person | undefined,
 ): Promise<string | undefined> {
-  const file = await readBrandContext(repoDir);
-  return file === undefined || seesContacts(person?.scopes) ? file : maskContacts(file);
+  return briefForModel(await readBrandContext(repoDir), person);
+}
+
+/** The same contact rules apply to a file and to a brief made from workspace notes. */
+export function briefForModel(
+  text: string | undefined,
+  person: Person | undefined,
+): string | undefined {
+  return text === undefined || seesContacts(person?.scopes) ? text : maskContacts(text);
 }
 
 /**
@@ -49,16 +56,16 @@ export function brandContextWarnings(text: string): string[] {
       `It states ${list(amounts)}. Amounts of money go stale and compete with queries, so leave numbers Dipper can calculate to its metrics.`,
     );
   }
-  const words = wordCount(text);
-  if (words > MAX_WORDS) {
+  const words = briefWords(text);
+  if (words > MAX_BRIEF_WORDS) {
     warnings.push(
-      `It has ${String(words)} words. Keep it to about ${String(MAX_WORDS)}, since every agent reads it with every turn.`,
+      `It has ${String(words)} words. Keep it to about ${String(MAX_BRIEF_WORDS)}, since every agent reads it with every turn.`,
     );
   }
   return warnings;
 }
 
-function wordCount(text: string): number {
+export function briefWords(text: string): number {
   return text.split(/\s+/u).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 }
 

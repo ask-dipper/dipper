@@ -281,7 +281,7 @@ async function involvedIn(asked: Asked, given: readonly Lookup[]): Promise<Invol
 
 async function briefPart({ viewer, mask, gaps }: Asked): Promise<Part> {
   const found = await gaps.read("brief", readBrief(viewer));
-  if (found === undefined) {
+  if (found?.text === undefined) {
     return EMPTY;
   }
   const { text, shortened } = briefText(mask(found.text));

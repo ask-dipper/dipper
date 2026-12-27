@@ -4,7 +4,7 @@
 import Type from "typebox";
 import { hasRole } from "../access/access.ts";
 import { currentViewer } from "../access/subjects.ts";
-import { CONTEXT_FILE } from "../brand-context.ts";
+import { CONTEXT_FILE, MAX_BRIEF_WORDS, briefWords } from "../brand-context.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError, required } from "../errors.ts";
 import { publicationOf } from "../notes/history.ts";
@@ -15,11 +15,7 @@ import { readBrief } from "./brief-read.ts";
 import { defineExportCommand, defineImportCommand } from "./content-migration.ts";
 import { openDesk, openNote } from "./note-access.ts";
 
-const MAX_BRIEF_WORDS = 1000;
 const MAX_NOTE_CHARS = 20_000;
-
-const countWords = (text: string): number =>
-  text.split(/\s+/u).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
 
 async function briefContext(context: Context) {
   const desk = await openDesk(context);
@@ -52,7 +48,7 @@ async function checkBriefLimit(
     .reduce((sum, entry) => {
       const rec = others.find((n) => n.id === entry.note);
       const rev = rec?.revisions.find((r) => r.id === entry.revision);
-      return sum + (rev === undefined ? 0 : countWords(rev.body.text));
+      return sum + (rev === undefined ? 0 : briefWords(rev.body.text));
     }, 0);
   if (otherWords + newWords > MAX_BRIEF_WORDS) {
     throw new CommandError(
@@ -95,7 +91,7 @@ export const briefAdd = defineCommand({
         "Publish that revision first. Only published revisions can join the company brief.",
       );
     }
-    await checkBriefLimit(store, workspace, id, countWords(version.body.text));
+    await checkBriefLimit(store, workspace, id, briefWords(version.body.text));
     const operation = required(
       context.auditOperation?.(),
       "Publishing to the brief needs the audit log to have recorded it first.",
@@ -153,8 +149,8 @@ export const briefList = defineCommand({
     const brief = await readBrief(context);
     return {
       result: {
-        migrated: brief?.migrated ?? false,
-        entries: desk.mask([...(brief?.parts ?? [])]),
+        migrated: brief.migrated,
+        entries: desk.mask([...brief.parts]),
       },
     };
   },
@@ -168,7 +164,7 @@ function checkImportText(text: string | undefined): string {
       `context.md exceeds ${String(MAX_NOTE_CHARS)} characters. Shorten it before importing.`,
     );
   }
-  if (countWords(trimmed) > MAX_BRIEF_WORDS) {
+  if (briefWords(trimmed) > MAX_BRIEF_WORDS) {
     throw new CommandError(
       "invalid_file",
       `context.md exceeds ${String(MAX_BRIEF_WORDS)} words. Shorten it before importing.`,
@@ -238,7 +234,7 @@ export const contextExport = defineExportCommand({
   what: "the company brief",
   build: async (context) => {
     const brief = await readBrief(context);
-    const text = brief === undefined ? "" : `${brief.text.trimEnd()}\n`;
+    const text = brief.text === undefined ? "" : `${brief.text.trimEnd()}\n`;
     return { text, result: { exported: text.length > 0 } };
   },
 });

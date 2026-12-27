@@ -8,7 +8,7 @@ import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { risksReplacingContacts } from "../surface.ts";
 import { changeRepoFile } from "../model/change-repo.ts";
-import { readBrief } from "./brief-read.ts";
+import { briefWorkspace, readBrief } from "./brief-read.ts";
 
 const Warnings = Type.Array(Type.String(), {
   description:
@@ -25,8 +25,7 @@ export const contextGet = defineCommand({
   mcp: "analyst",
   role: "viewer",
   run: async (_input, context) => {
-    const brief = await readBrief(context);
-    const text = brief?.text;
+    const { text } = await readBrief(context);
     return {
       result: {
         text: text ?? null,
@@ -56,16 +55,16 @@ export const contextPublish = defineCommand({
   role: "viewer",
   admin: true,
   run: async ({ text }, context) => {
-    const existing = await readBrief(context);
-    if (existing?.migrated === true) {
-      throw new CommandError(
-        "conflict",
-        "The company brief now comes from foundational workspace notes. Publish a workspace note with note.publish and pin it with brief.add.",
-      );
-    }
     const saved = text.endsWith("\n") ? text : `${text}\n`;
     return {
-      result: await changeRepoFile(context, CONTEXT_FILE, (before) => {
+      result: await changeRepoFile(context, CONTEXT_FILE, async (before) => {
+        // Check under the same lock as import and export, even when no notes are pinned.
+        if ((await briefWorkspace(context)) !== undefined) {
+          throw new CommandError(
+            "conflict",
+            "The company brief now comes from foundational workspace notes. Publish a workspace note with note.publish and pin it with brief.add.",
+          );
+        }
         if (risksReplacingContacts(context.surface, before, saved)) {
           throw new CommandError(
             "conflict",

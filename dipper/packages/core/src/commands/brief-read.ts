@@ -2,11 +2,10 @@
 // until migration (concept/business-context.md#brand-context).
 import { checkedAccess } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
-import { readBrandContext, readBrandContextForModel } from "../brand-context.ts";
+import { briefForModel, readBrandContext } from "../brand-context.ts";
 import type { Context } from "../command.ts";
 import { publicationOf } from "../notes/history.ts";
 import type { NoteRecord, NoteRevision } from "../notes/store.ts";
-import { maskContacts, seesContacts } from "../privacy/mask.ts";
 
 interface BriefNotePart {
   readonly id: string;
@@ -16,13 +15,14 @@ interface BriefNotePart {
   readonly text: string;
 }
 
-export interface AssembledBrief {
-  readonly text: string;
+/** Removing the last note empties the brief, but doesn't move it back to context.md. */
+interface AssembledBrief {
+  readonly text: string | undefined;
   readonly migrated: boolean;
   readonly parts: readonly BriefNotePart[];
 }
 
-async function briefWorkspace(
+export async function briefWorkspace(
   context: Pick<Context, "repoDir" | "events" | "notes">,
 ): Promise<string | undefined> {
   if (context.events === undefined || context.notes === undefined) {
@@ -57,26 +57,22 @@ function pinnedPart(note: NoteRecord | undefined, revisionId: string): BriefNote
 /** Reads the active brief entries as notes (always workspace-scoped published revisions). */
 export async function readBrief(
   context: Pick<Context, "repoDir" | "events" | "notes">,
-): Promise<AssembledBrief | undefined> {
+): Promise<AssembledBrief> {
   const workspace = await briefWorkspace(context);
   if (workspace === undefined || context.notes === undefined) {
-    const file = await readBrandContext(context.repoDir);
-    return file === undefined ? undefined : { text: file, migrated: false, parts: [] };
+    return { text: await readBrandContext(context.repoDir), migrated: false, parts: [] };
   }
   const entries = await context.notes.brief(workspace);
-  if (entries.length === 0) {
-    return undefined;
-  }
-  const records = await context.notes.find(workspace, { ids: entries.map((e) => e.note) });
+  const records =
+    entries.length === 0
+      ? []
+      : await context.notes.find(workspace, { ids: entries.map((entry) => entry.note) });
   const byId = new Map(records.map((r) => [r.id, r]));
   const parts = entries
     .map((entry) => pinnedPart(byId.get(entry.note), entry.revision))
     .filter((part): part is BriefNotePart => part !== undefined);
-  if (parts.length === 0) {
-    return undefined;
-  }
   return {
-    text: parts.map((p) => p.text.trim()).join("\n\n"),
+    text: parts.length === 0 ? undefined : parts.map((p) => p.text.trim()).join("\n\n"),
     migrated: true,
     parts,
   };
@@ -87,13 +83,6 @@ export async function readBriefForModel(
   context: Pick<Context, "repoDir" | "events" | "notes" | "person">,
   knownReader = true,
 ): Promise<string | undefined> {
-  const workspace = await briefWorkspace(context);
-  if (workspace === undefined) {
-    return readBrandContextForModel(context.repoDir, knownReader ? context.person : undefined);
-  }
-  const brief = await readBrief(context);
-  if (brief === undefined) {
-    return undefined;
-  }
-  return knownReader && seesContacts(context.person.scopes) ? brief.text : maskContacts(brief.text);
+  const { text } = await readBrief(context);
+  return briefForModel(text, knownReader ? context.person : undefined);
 }

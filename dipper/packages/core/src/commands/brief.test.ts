@@ -1,6 +1,7 @@
 import { access, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
+import Type from "typebox";
 import { Value } from "typebox/value";
 import { CONTEXT_FILE } from "../brand-context.ts";
 import { contextFor } from "../context.ts";
@@ -74,6 +75,7 @@ describe("company brief from foundational notes", () => {
       result: { text: "Acme sells blankets. Contact ceo@acme.com." },
     });
     expect(await readBriefForModel(sam)).toBe("Acme sells blankets. Contact [email].");
+    expect(await readBriefForModel(maya, false)).toBe("Acme sells blankets. Contact [email].");
     const assembled = await runCommand("context.assemble", { brief: true }, sam);
     expect(assembled.ok && JSON.stringify(assembled.result)).toContain('"id":"brief"');
     // Leftover context.md fails validation; context.publish refuses after migration.
@@ -90,6 +92,39 @@ describe("company brief from foundational notes", () => {
       result: { exported: true },
     });
     expect(await exists(join(repoDir, CONTEXT_FILE))).toBe(true);
+  });
+
+  it("keeps an empty brief in notes until it is exported", async () => {
+    const { repoDir, maya } = await setup();
+    const imported = await runCommand("context.import", { confirm: true }, maya);
+    if (!imported.ok || !Value.Check(Type.Object({ noteId: Type.String() }), imported.result)) {
+      throw new Error("Expected an imported note.");
+    }
+    expect(await runCommand("brief.remove", { id: imported.result.noteId }, maya)).toMatchObject({
+      ok: true,
+      result: { removed: true },
+    });
+    expect(await runCommand("context.get", {}, maya)).toMatchObject({
+      ok: true,
+      result: { text: null, warnings: [] },
+    });
+    expect(await readBriefForModel(maya)).toBeUndefined();
+    const assembled = await runCommand("context.assemble", { brief: true }, maya);
+    expect(assembled.ok).toBe(true);
+    expect(JSON.stringify(assembled)).not.toContain('"kind":"brief"');
+    const write = async () => runCommand("context.publish", { text: "File text." }, maya);
+    expect(await write()).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(await exists(join(repoDir, CONTEXT_FILE))).toBe(false);
+    expect(await runCommand("brief.list", {}, maya)).toMatchObject({
+      ok: true,
+      result: { migrated: true, entries: [] },
+    });
+    expect(await runCommand("context.export", { confirm: true }, maya)).toMatchObject({
+      ok: true,
+      result: { exported: false },
+    });
+    expect(await write()).toMatchObject({ ok: true });
+    expect(await readBriefForModel(maya)).toBe("File text.\n");
   });
 
   it("lets admins or developers pin exact revisions without a second approval while editor proposals leave the live brief unchanged", async () => {
