@@ -36,8 +36,8 @@ import { TopBar, type TopBarProps } from "./top-bar.tsx";
 import { stripShown, ViewingAs } from "./viewing-as.tsx";
 
 const SEARCH_PAGES: readonly (readonly [TopPageId, string, readonly string[]])[] = [
-  ["inbox", "Open inbox", ["messages", "requests"]],
   ["home", "Go home", ["start"]],
+  ["inbox", "Open inbox", ["messages", "requests"]],
   ["apps", "Browse apps", ["all apps"]],
   ["metrics", "Browse metrics", ["definitions"]],
   ["settings", "Open settings", ["preferences", "account"]],
