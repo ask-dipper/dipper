@@ -13,7 +13,6 @@ from analytics_ingestion.klaviyo.api import (
     more_pages,
     records,
     resource_object,
-    rest_client,
 )
 from analytics_ingestion.klaviyo.events import PROFILES, pages, selected_metrics
 
@@ -38,7 +37,7 @@ def event_pages(
 
     count = min(readers * settings.event_slices_per_reader, seconds // 3600)
     bounds = (start + timedelta(seconds=seconds * i // count) for i in range(count + 1))
-    clients = [rest_client(settings.api_key) for _ in range(readers)]
+    clients = [settings.client() for _ in range(readers)]
     yield from _parallel_pages(clients, pairwise(bounds), metrics)
 
 
@@ -83,9 +82,7 @@ def profile_ids(
     client: RESTClient, settings: Settings
 ) -> Iterator[list[dict[str, object]]]:
     if settings.profile_readers == 2:
-        yield from _paired_profile_ids(
-            rest_client(settings.api_key), rest_client(settings.api_key)
-        )
+        yield from _paired_profile_ids(settings.client(), settings.client())
         return
     for ids in _profile_pages(client):
         yield [{"id": key} for key in ids]

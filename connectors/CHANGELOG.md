@@ -14,6 +14,11 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Fix: a Klaviyo rate limit over five minutes now ends the read and reports
+  when to try again. A later read of that endpoint respects the wait without
+  tying up a worker. After that time, reload any missing history days.
+  Upgrade step: none.
+
 - Shopify orders now reports how many retained listings the load could not
   read in full, even when the load succeeds. Look for `unread_listings` beside
   the rows loaded on the orders materialization.

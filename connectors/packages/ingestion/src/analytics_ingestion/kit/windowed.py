@@ -39,6 +39,7 @@ from dlt.extract.source import DltSource
 from dlt.pipeline.exceptions import PipelineStepFailed
 from dlt.pipeline.pipeline import Pipeline
 
+from analytics_ingestion.kit import quota
 from analytics_ingestion.kit.progress import attempt
 from analytics_ingestion.kit.prune import Listing, prune
 from analytics_ingestion.kit.runtime import target
@@ -269,6 +270,8 @@ def load(
     try:
         return _load(source, env, window, tables)
     except PipelineStepFailed as error:
+        if wait := quota.from_failure(error):
+            raise wait from None
         if source.explain is None:
             raise
         raise source.explain(env, error) from None

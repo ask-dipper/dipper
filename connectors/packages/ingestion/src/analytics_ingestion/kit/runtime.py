@@ -421,19 +421,24 @@ def _snowflake(env: Mapping[str, str]) -> Snowflake:
     )
 
 
-def target(env: Mapping[str, str], source: str) -> Target:
-    """Validate the environment and destination before any source access.
-
-    The local target loads a DuckDB file. Development and production load the
-    warehouse client.yaml names, with that environment's credentials."""
+def source_state(env: Mapping[str, str], source: str) -> Path:
+    """The state removed when this source's stored data is deleted."""
     environment = env.get("ANALYTICS_ENVIRONMENT", "")
     if environment not in RUNTIME_ENVIRONMENTS:
         raise ValueError(
             "ANALYTICS_ENVIRONMENT must be local, development or production; "
             "ci uses fixtures"
         )
-    root = state_root(env)
-    root = root / source / environment
+    return state_root(env) / source / environment
+
+
+def target(env: Mapping[str, str], source: str) -> Target:
+    """Validate the environment and destination before any source access.
+
+    The local target loads a DuckDB file. Development and production load the
+    warehouse client.yaml names, with that environment's credentials."""
+    root = source_state(env, source)
+    environment = env["ANALYTICS_ENVIRONMENT"]
     if environment == "local":
         return Target(source, environment, root, None)
     warehouse = load(env).warehouse

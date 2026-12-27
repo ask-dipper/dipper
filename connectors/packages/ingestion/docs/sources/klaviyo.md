@@ -66,7 +66,7 @@ instants, so a consumer that loads hourly reads an hour of events.
 - **Requests.** Every request sends `revision: 2026-10-15` and
   `Authorization: Klaviyo-API-Key <key>`, follows `links.next` and names the
   declared fields. dlt's session retries rate limits and server errors and
-  honours `Retry-After` per reader. Campaign messages come in
+  honours short `Retry-After` waits per reader. Campaign messages come in
   the campaigns' own pages (`include=campaign-messages`). Flow messages are
   not read: Klaviyo reads them one flow action at a time at 60 requests a
   minute, so `flow_daily` carries each message's name instead.
@@ -128,6 +128,22 @@ instants, so a consumer that loads hourly reads an hour of events.
 - **Recovery.** A failed read loads nothing; a failed load keeps its
   package, and the next load finishes it first.
 
+## When Klaviyo asks for a long wait
+
+A 429 with a `Retry-After` longer than five minutes stops that read. The run
+fails with the earliest UTC retry time (`retry_at`), without in-place retries
+or new coverage. A later read of the same endpoint before then fails without
+calling it. Another endpoint can still run. Readers using the same key share
+deadlines in the Klaviyo source's state folder for that environment. It
+stores only a key fingerprint, endpoint group and UTC time. A new key or
+a host with separate state won't see that wait. After key rotation the
+provider may enforce the same account limit again.
+
+No worker waits for the reset. The next regular load after it can try again.
+A history request is not automatically rescheduled. If several days are
+queued, cancel the remaining history request and load just the missing days
+in Dipper after the reported time. Finished days stay loaded.
+
 ## How it runs
 
 In this repository, the reference Dagster consumer (`kit.partitioned`) runs it:
@@ -141,8 +157,8 @@ In this repository, the reference Dagster consumer (`kit.partitioned`) runs it:
   refreshes and 1-day event backfills do not spend the flow report's 225/day
   request limit.
 - `klaviyo_load` is startable by hand for any tables and days, and is
-  serialized on the `klaviyo` exclusive-resource tag. A failed window is
-  retried twice. Run monitoring stops a run after four hours.
+  serialized on the `klaviyo` exclusive-resource tag. A failed window normally
+  retries twice. Run monitoring stops a run after four hours.
 - A `schedule` block adds `klaviyo_refresh_schedule`, stopped at first. A
   daily or weekly tick reads yesterday and today, and every snapshot but
   segment membership and profile ids. At `hourly`, a tick reads only today's

@@ -14,7 +14,7 @@ account with none, or several, fails the run and names the setting.
 
 Klaviyo reads report timeframes in the account's time zone, ignoring any
 offset, so ``account_days`` turns a window into the account's days. Both reports allow 2
-requests a minute and 225 a day; dlt's session waits out a rate limit.
+requests a minute and 225 a day. Short limits retry; long ones end the read.
 """
 
 from collections.abc import Iterator, Mapping
