@@ -5,18 +5,8 @@ import { isDeepStrictEqual } from "node:util";
 import { modelDate } from "../model/primary-date.ts";
 import { sqlOf, type Located, type ModelCube, type ModelMember } from "../model/model.ts";
 import { cubePrefixPattern, granularitiesOf, usesMemberInModelSql } from "../model/refs.ts";
-import { listOf, LISTS, type Diff, type Side } from "./edit-diff.ts";
+import { keyChanged, LISTS, type CubePair, type Diff } from "./edit-diff.ts";
 import type { ChangedNumbers } from "./edit-told.ts";
-
-/** What the draft does to one cube of the file. A cube it adds has no before, and one it removes no after. */
-interface Sides {
-  readonly before: Side | undefined;
-  readonly after: Side | undefined;
-}
-
-export interface CubePair extends Sides {
-  readonly diffs: readonly Diff[];
-}
 
 /** Metrics to run as the model is now, as drafted, or both, each by the date its cube has there. */
 export interface Move extends Pick<ChangedNumbers, "cube" | "change" | "segment"> {
@@ -52,28 +42,20 @@ function named(names: readonly string[]): string {
 const full = (cube: string, names: readonly string[]): string[] =>
   names.map((name) => `${cube}.${name}`);
 
-const differs = ({ before, after }: CubePair, key: string): boolean =>
-  !isDeepStrictEqual(before?.raw[key], after?.raw[key]);
-
-const cubeOf = ({ before, after }: CubePair): string => (after ?? before)?.cube.name ?? "";
-
 /** Whether the change reaches every row the cube reads, or the date its metrics are counted by. */
 function whole(pair: CubePair): boolean {
   const { before, after } = pair;
   if (before === undefined || after === undefined) {
     return false;
   }
-  const lists = new Set<string>(LISTS.map(([list]) => list));
-  const read = [...new Set([...Object.keys(before.raw), ...Object.keys(after.raw)])].some(
-    (key) => !lists.has(key) && !WORDS.has(key) && !APART.has(key) && differs(pair, key),
-  );
+  const read = pair.keys.some((key) => !WORDS.has(key) && !APART.has(key));
   // A policy that keeps a group to some rows changes what every metric counts for it.
   const rows =
-    differs(pair, "access_policy") &&
-    [before, after].some(({ raw }) =>
-      listOf(raw["access_policy"]).some((policy) => "row_level" in policy || "rowLevel" in policy),
+    pair.keys.includes("access_policy") &&
+    [before, after].some((cube) =>
+      (cube.access_policy ?? []).some((policy) => "row_level" in policy || "rowLevel" in policy),
     );
-  return read || rows || modelDate(before.cube) !== modelDate(after.cube);
+  return read || rows || modelDate(before) !== modelDate(after);
 }
 
 /** What a draft changes itself, before what reads it is followed. */
@@ -145,11 +127,11 @@ function reachedFrom(model: readonly ModelCube[], { cubes, members }: Seeds): Se
 
 /** Members whose SQL reads through a join the draft adds, changes, or removes. */
 function throughJoins({ before, after }: CubePair): string[] {
-  const names = [...(before?.cube.joins ?? []), ...(after?.cube.joins ?? [])]
+  const names = [...(before?.joins ?? []), ...(after?.joins ?? [])]
     .map(({ name }) => name)
     .filter((name) => {
       const [was, now] = [before, after].map((side) =>
-        side?.cube.joins?.find((join) => join.name === name),
+        side?.joins?.find((join) => join.name === name),
       );
       return !isDeepStrictEqual(was, now);
     });
@@ -157,15 +139,14 @@ function throughJoins({ before, after }: CubePair): string[] {
     return [];
   }
   const joined = readsCube(names);
-  const { cube } = after;
-  return LISTS.flatMap(([list]) => cube[list] ?? [])
+  return LISTS.flatMap(([list]) => after[list] ?? [])
     .filter((member) => sqlOf(member).some(joined))
-    .map(({ name }) => `${cube.name}.${name}`);
+    .map(({ name }) => `${after.name}.${name}`);
 }
 
-const datesOf = ({ before, after }: Sides): Move["dates"] => {
-  const was = before && modelDate(before.cube);
-  const now = after && modelDate(after.cube);
+const datesOf = ({ before, after }: Pick<CubePair, "before" | "after">): Move["dates"] => {
+  const was = before && modelDate(before);
+  const now = after && modelDate(after);
   // A cube that counts by a date on one side only is compared over all time, the same on both.
   const both =
     before === undefined || after === undefined || (was === undefined) === (now === undefined);
@@ -187,7 +168,7 @@ function countedBy(cube: ModelCube | undefined, measures: Diff | undefined): str
 
 /** The metrics and segments the draft itself changes, adds, and removes in one cube. */
 function ownMoves(pair: CubePair): Move[] {
-  const cube = cubeOf(pair);
+  const cube = pair.name;
   const dates = datesOf(pair);
   const { diffs } = pair;
   const measures = diffs.find(({ list }) => list === "measures");
@@ -197,7 +178,7 @@ function ownMoves(pair: CubePair): Move[] {
     const metrics = full(cube, measures?.[key] ?? []);
     const filters = full(cube, segments?.[key] ?? []);
     const side = change === "removed" ? pair.before : pair.after;
-    const by = filters.length === 0 ? [] : countedBy(side?.cube, measures);
+    const by = filters.length === 0 ? [] : countedBy(side, measures);
     return [
       ...(metrics.length === 0 ? [] : [{ cube, change, metrics, dates }]),
       ...filters.map((segment) => ({
@@ -230,7 +211,7 @@ function reachedMoves(
     const metrics = kept("measures");
     const segments = kept("segments");
     const by = segments.length === 0 ? [] : countedBy(cube, undefined);
-    const pair = { before: before && { cube: before, raw: {} }, after: { cube, raw: {} } };
+    const pair = { before, after: cube };
     const base = { cube: cube.name, change: "reached" as const, dates: datesOf(pair) };
     return [
       ...(metrics.length === 0 ? [] : [{ ...base, metrics }]),
@@ -265,14 +246,14 @@ function bounded(moves: readonly Move[]): Moves {
 function ownMemberNames(pairs: readonly CubePair[]): string[] {
   return pairs.flatMap((pair) =>
     pair.diffs.flatMap(({ recalculated, added, removed }) =>
-      full(cubeOf(pair), [...recalculated, ...added, ...removed]),
+      full(pair.name, [...recalculated, ...added, ...removed]),
     ),
   );
 }
 
 /** Why the dimensions and new titles in one cube have no numbers. */
 function membersWithout(pair: CubePair): string[] {
-  const cube = cubeOf(pair);
+  const cube = pair.name;
   const { diffs } = pair;
   const dimensions = diffs.find(({ list }) => list === "dimensions");
   const titled = diffs.flatMap(({ retitled, changed }) =>
@@ -318,10 +299,10 @@ function cubeWithout(pair: CubePair): string[] {
   if (pair.before === undefined || pair.after === undefined) {
     return [];
   }
-  const cube = cubeOf(pair);
+  const cube = pair.name;
   const crosses = [
-    ...(differs(pair, "joins") ? ["joins"] : []),
-    ...(keyChanges(pair) ? ["key"] : []),
+    ...(pair.keys.includes("joins") ? ["joins"] : []),
+    ...(keyChanged(pair.before, pair.after, "as written") ? ["key"] : []),
   ];
   return [
     ...(crosses.length === 0
@@ -329,18 +310,10 @@ function cubeWithout(pair: CubePair): string[] {
       : [
           `The ${crosses.join(" and ")} of ${cube} can affect queries across cubes. Use draft.query to check a breakdown or filter from another cube.`,
         ]),
-    ...(differs(pair, "access_policy") || differs(pair, "public")
+    ...(pair.keys.includes("access_policy") || pair.keys.includes("public")
       ? [`The draft changes who can see ${cube}. The preview only shows numbers for your groups.`]
       : []),
   ];
-}
-
-function keyChanges({ before, after }: CubePair): boolean {
-  const key = (side: Side | undefined) =>
-    (side?.cube.dimensions ?? [])
-      .filter((dimension) => dimension.primary_key === true)
-      .map(({ name, sql, type }) => ({ name, sql, type }));
-  return !isDeepStrictEqual(key(before), key(after));
 }
 
 /** Cubes that take members from one the draft moves, which Dipper doesn't follow. */
@@ -362,10 +335,10 @@ export function movesOf(
   { now, next }: { readonly now: readonly Located[]; readonly next: readonly ModelCube[] },
 ): Moves {
   const reached = reachedFrom(next, {
-    cubes: new Set(pairs.filter(whole).map(cubeOf)),
+    cubes: new Set(pairs.filter(whole).map(({ name }) => name)),
     members: new Set([
       ...pairs.flatMap((pair) =>
-        pair.diffs.flatMap(({ recalculated }) => full(cubeOf(pair), recalculated)),
+        pair.diffs.flatMap(({ recalculated }) => full(pair.name, recalculated)),
       ),
       ...pairs.flatMap(throughJoins),
     ]),

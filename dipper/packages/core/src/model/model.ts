@@ -182,7 +182,8 @@ export function cubesIn(file: string, text: string): Located[] {
   return cubesOf(file, readYaml(text)).map((cube) => ({ file, text, cube }));
 }
 
-function cubesOf(file: string, read: Checked<unknown>): ModelCube[] {
+/** The cubes in a parsed model file, including keys Dipper doesn't interpret. */
+export function cubesOf(file: string, read: Checked<unknown>): ModelCube[] {
   const checked = checkRead(CubeFile, read, {});
   if ("problems" in checked) {
     throw new CommandError(

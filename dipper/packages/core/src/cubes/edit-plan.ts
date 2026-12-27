@@ -25,20 +25,20 @@ import { martsOrNone } from "./calendar-join.ts";
 import { refusePreAggregations } from "./pre-aggregations.ts";
 import {
   changesOf,
-  diffOf,
+  compareCubes,
   Fields,
+  keyChanged,
   LISTS,
-  listOf,
   memberIn,
   nameOf,
   refuseInUse,
   sideOf,
+  type CubePair,
   type Diff,
   type FileSide,
-  type Side,
 } from "./edit-diff.ts";
 import type { CubeEditDraft } from "./edit-draft.ts";
-import { movesOf, type CubePair, type Moves } from "./edit-moves.ts";
+import { movesOf, type Moves } from "./edit-moves.ts";
 import type { Warehouse } from "../warehouse-settings.ts";
 import type { Mart } from "../marts/dbt.ts";
 import { readExpression } from "../metrics/expression.ts";
@@ -107,28 +107,21 @@ async function refuseUsed(
   );
 }
 
-/** The dimensions that make the cube's key, in an order of their own. */
-const keyOf = (raw: Fields): unknown =>
-  listOf(raw["dimensions"])
-    .filter((dimension) => dimension["primary_key"] === true)
-    .map(({ name, sql, type }) => ({ name, sql, type }))
-    .sort((a, b) => String(a.name).localeCompare(String(b.name)));
-
 /** A warning when the draft leaves the cube without a date its metrics are counted by. */
-function undated(before: Side, after: Side): string[] {
-  if (modelDate(after.cube) !== undefined) {
+function undated(before: ModelCube, after: ModelCube): string[] {
+  if (modelDate(after) !== undefined) {
     return [];
   }
-  const name = after.cube.name;
-  const date = declaredDate(after.cube);
+  const name = after.name;
+  const date = declaredDate(after);
   if (date === undefined) {
-    return modelDate(before.cube) === undefined
+    return modelDate(before) === undefined
       ? []
       : [`${name} no longer says which date its metrics are counted by. Name one in meta.date.`];
   }
   const how =
-    memberIn(after.cube, date) === undefined
-      ? `which the draft ${memberIn(before.cube, date) === undefined ? "doesn't hold" : "removes"}`
+    memberIn(after, date) === undefined
+      ? `which the draft ${memberIn(before, date) === undefined ? "doesn't hold" : "removes"}`
       : "which isn't a time dimension in the draft";
   return [`${name} counts its metrics by ${date}, ${how}. Name another date in meta.date.`];
 }
@@ -177,17 +170,17 @@ function visibilityWarning(cube: string, changes: readonly string[]): string[] {
 }
 
 /** What the draft changes in one cube that the person should weigh: who sees it, and what it reads. */
-function shapeWarnings(before: Side, after: Side): string[] {
-  const name = after.cube.name;
-  const differs = (key: string): boolean => !isDeepStrictEqual(before.raw[key], after.raw[key]);
+function shapeWarnings(before: ModelCube, after: ModelCube, keys: readonly string[]): string[] {
+  const name = after.name;
+  const changed = new Set(keys);
   const seen = [
-    ...(differs("access_policy") ? ["its access policy"] : []),
-    ...(differs("public") ? ["whether the cube is public"] : []),
-    ...shownChanges(before.cube, after.cube),
+    ...(changed.has("access_policy") ? ["its access policy"] : []),
+    ...(changed.has("public") ? ["whether the cube is public"] : []),
+    ...shownChanges(before, after),
   ];
   const reads = [
-    ...READS.filter(differs),
-    ...(isDeepStrictEqual(keyOf(before.raw), keyOf(after.raw)) ? [] : ["its key"]),
+    ...READS.filter((key) => changed.has(key)),
+    ...(keyChanged(before, after, "by name") ? ["its key"] : []),
   ];
   return [
     ...undated(before, after),
@@ -328,16 +321,15 @@ async function unreviewedWarning(
 }
 
 /** What the draft changes of the facts recorded on the cube's columns, which cube.review counts. */
-function factWarnings(before: Side, after: Side): string[] {
-  const was = recordedFacts(before.cube);
-  const now = recordedFacts(after.cube);
+function factWarnings(before: ModelCube, after: ModelCube): string[] {
+  const was = recordedFacts(before);
+  const now = recordedFacts(after);
   const marked = (facts: typeof now, name: string): boolean =>
     facts.some((fact) => fact.pii && sameColumn(fact.name, name));
   const lifted = was.filter(({ name, pii }) => pii && !marked(now, name)).map(({ name }) => name);
   const moved =
-    was.length > 0 &&
-    ["sql", "sql_table"].some((key) => !isDeepStrictEqual(before.raw[key], after.raw[key]));
-  const name = after.cube.name;
+    was.length > 0 && (before.sql !== after.sql || before.sql_table !== after.sql_table);
+  const name = after.name;
   return [
     ...(lifted.length === 0
       ? []
@@ -355,7 +347,7 @@ function factWarnings(before: Side, after: Side): string[] {
 /** Each member the draft adds or changes whose SQL reads a personal column, or an unreviewed one. */
 async function personalWarnings(
   context: Context,
-  { cube, raw }: Side,
+  cube: ModelCube,
   diffs: readonly Diff[],
 ): Promise<string[]> {
   const touched = diffs.flatMap(({ list, added, changed }) =>
@@ -370,7 +362,7 @@ async function personalWarnings(
     .map(({ name }) => name);
   const warnings = await Promise.all(
     touched.map(async ({ list, name }) => {
-      const sqls = sqlIn(listOf(raw[list]).find((each) => nameOf(each) === name));
+      const sqls = sqlIn(cube[list]?.find((each) => each.name === name));
       if (list === "dimensions" && isPersonal(memberIn(cube, name)?.meta)) {
         return [];
       }
@@ -512,25 +504,26 @@ type Part = Pick<CubeEditPlan, "changes" | "uses" | "warnings" | "checks"> & {
 async function partOf(
   context: Context,
   models: Models,
-  { before, after }: { readonly before: Side | undefined; readonly after: Side },
+  { before, after }: { readonly before: ModelCube | undefined; readonly after: ModelCube },
   beside: boolean,
 ): Promise<Part> {
-  const name = after.cube.name;
-  const was = before ?? { cube: { name }, raw: { name } };
-  const diffs = LISTS.map((list) => diffOf(list, was, after));
-  const changes = before === undefined ? [`Adds the cube ${name}.`] : changesOf(diffs, was, after);
+  const name = after.name;
+  const was = before ?? { name };
+  const pair = compareCubes(before, after);
+  const { diffs } = pair;
+  const changes = before === undefined ? [`Adds the cube ${name}.`] : changesOf(pair);
   return {
-    pair: { before, after, diffs },
+    pair,
     changes:
       beside && before !== undefined ? changes.map((each) => `In ${name}: ${each}`) : changes,
     uses: await usesOfChanged(models.readers, name, diffs),
     warnings: [
-      ...shapeWarnings(was, after),
-      ...(await titlesOf(models, diffs, was.cube, after.cube)),
+      ...shapeWarnings(was, after, pair.keys),
+      ...(await titlesOf(models, diffs, was, after)),
       ...(await personalWarnings(context, after, diffs)),
       ...factWarnings(was, after),
     ],
-    checks: checksOf(after.cube, diffs),
+    checks: checksOf(after, diffs),
   };
 }
 
@@ -543,20 +536,11 @@ function previewMoves(
   removed: readonly ModelCube[],
 ): Moves {
   const pairs = parts.map(({ pair }) => pair);
-  const empty = { cube: { name: "" }, raw: {} };
   for (const cube of removed) {
-    const before = published.pick(cube.name);
-    if (before !== undefined) {
-      pairs.push({
-        before,
-        after: undefined,
-        diffs: LISTS.map((list) => diffOf(list, before, empty)),
-      });
-    }
+    pairs.push(compareCubes(published.pick(cube.name), undefined));
   }
   const preview = movesOf(pairs, models);
-  const views = ({ rest }: FileSide) => (Value.Check(Fields, rest) ? listOf(rest["views"]) : []);
-  if (!isDeepStrictEqual(views(published), views(drafted))) {
+  if (!isDeepStrictEqual(published.views, drafted.views)) {
     preview.without.push("The file also changes Cube views. A view preview shows no data values.");
   }
   return preview;
@@ -569,9 +553,7 @@ function alsoChanged(published: FileSide, drafted: FileSide, name: string) {
     .flatMap((each) => {
       const before = published.pick(each);
       const after = drafted.pick(each);
-      return after === undefined || isDeepStrictEqual(before?.raw, after.raw)
-        ? []
-        : [{ before, after }];
+      return after === undefined || isDeepStrictEqual(before, after) ? [] : [{ before, after }];
     });
 }
 
@@ -609,7 +591,10 @@ export async function planCubeEdit(context: Context, draft: CubeEditDraft): Prom
     ...beside.map(async (pair) => partOf(context, models, pair, true)),
   ]);
   const removed = published.cubes.filter((cube) => drafted.pick(cube.name) === undefined);
-  const addedViews = new Set(drafted.views.filter((view) => !published.views.includes(view)));
+  const knownViews = new Set(published.views.map(nameOf));
+  const addedViews = new Set(
+    drafted.views.map(nameOf).filter((view) => view !== "" && !knownViews.has(view)),
+  );
   return {
     name,
     file,

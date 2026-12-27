@@ -4,8 +4,8 @@ import { isDeepStrictEqual } from "node:util";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
-import { cubesIn, membersOf, type ModelCube, type ModelMember } from "../model/model.ts";
-import { checkYaml } from "../parse.ts";
+import { cubesOf, membersOf, type ModelCube, type ModelMember } from "../model/model.ts";
+import { checkRead, readYaml } from "../parse.ts";
 
 export const Fields = Type.Record(Type.String(), Type.Unknown());
 export type Fields = Static<typeof Fields>;
@@ -19,21 +19,15 @@ export const LISTS = [
 ] as const;
 type List = (typeof LISTS)[number][0];
 
-/** One cube in one text of the file: as Dipper reads it, and as the file writes it. */
-export interface Side {
-  readonly cube: ModelCube;
-  readonly raw: Fields;
-}
-
-/** One version of the file, its cubes and view names, and the part outside the drafted cube. */
+/** One version of the file, its cubes and views, and the part outside the drafted cube. */
 export interface FileSide {
   readonly cubes: readonly ModelCube[];
-  readonly views: readonly string[];
-  readonly rest: unknown;
+  readonly views: readonly Fields[];
+  readonly rest: Fields;
   /** The cube with this name, or nothing when the text holds none. */
-  readonly pick: (name: string) => Side | undefined;
+  readonly pick: (name: string) => ModelCube | undefined;
   /** The cube that is drafted. Throws when the text doesn't hold it once. */
-  readonly drafted: () => Side;
+  readonly drafted: () => ModelCube;
 }
 
 /** What a draft does to one list of the cube's members, by short name. */
@@ -49,7 +43,7 @@ export interface Diff {
   readonly moved: string[];
 }
 
-export const listOf = (value: unknown): Fields[] => (Value.Check(FieldList, value) ? value : []);
+const listOf = (value: unknown): Fields[] => (Value.Check(FieldList, value) ? value : []);
 export const nameOf = (fields: Fields): string =>
   typeof fields["name"] === "string" ? fields["name"] : "";
 const namesIn = (fields: readonly Fields[]): string[] => fields.map(nameOf);
@@ -77,28 +71,26 @@ export function sideOf(file: string, text: string, name: string): FileSide {
       `${file} uses Jinja. cube.edit can change only plain YAML, not templates.`,
     );
   }
-  const checked = checkYaml(CubeFile, text);
+  const read = readYaml(text);
+  const checked = checkRead(CubeFile, read);
   if ("problems" in checked) {
     throw new CommandError(
       "invalid_input",
       `${file} wouldn't read as cubes, so the draft stays as it was: ${checked.problems.join("; ")}`,
     );
   }
-  const raws = checked.value.cubes;
-  const cubes = cubesIn(file, text).map(({ cube }) => cube);
-  const pick = (wanted: string): Side | undefined => {
-    const cube = cubes.find((each) => each.name === wanted);
-    const raw = raws.find((each) => each["name"] === wanted);
-    return cube === undefined || raw === undefined ? undefined : { cube, raw };
-  };
+  // Validation keeps unfamiliar keys, so the same cube serves the diff and the preview.
+  const cubes = cubesOf(file, read);
+  const pick = (wanted: string) => cubes.find((each) => each.name === wanted);
+  const others = cubes.filter((each) => each.name !== name);
   return {
     cubes,
-    views: namesIn(listOf(checked.value["views"])).filter((view) => view !== ""),
-    rest: { ...checked.value, cubes: raws.filter((each) => each["name"] !== name) },
+    views: listOf(checked.value["views"]),
+    rest: { ...checked.value, cubes: others },
     pick,
     drafted: () => {
       const side = pick(name);
-      if (side === undefined || raws.filter((each) => each["name"] === name).length !== 1) {
+      if (side === undefined || cubes.length - others.length !== 1) {
         throw new CommandError(
           "invalid_input",
           `${file} must hold the cube ${name} once. Rename a cube with model.rename, and remove one with cube.remove.`,
@@ -142,38 +134,82 @@ function calculation({
   return rest;
 }
 
-export function diffOf([list, noun]: (typeof LISTS)[number], before: Side, after: Side): Diff {
-  const was = new Map(listOf(before.raw[list]).map((each) => [nameOf(each), each]));
-  const now = listOf(after.raw[list]);
+function diffOf([list, noun]: (typeof LISTS)[number], before: ModelCube, after: ModelCube): Diff {
+  const was = new Map((before[list] ?? []).map((each) => [each.name, each]));
+  const now = after[list] ?? [];
   const differs = now.filter((each) => {
-    const old = was.get(nameOf(each));
+    const old = was.get(each.name);
     return old !== undefined && !isDeepStrictEqual(old, each);
   });
   const untitled = ({ title: _title, ...rest }: Fields): Fields => rest;
-  const sameBut = (each: Fields): boolean =>
-    isDeepStrictEqual(untitled(was.get(nameOf(each)) ?? {}), untitled(each));
+  const sameBut = (each: ModelMember): boolean =>
+    isDeepStrictEqual(untitled(was.get(each.name) ?? {}), untitled(each));
   return {
     list,
     noun,
-    added: namesIn(now.filter((each) => !was.has(nameOf(each)))),
+    added: namesIn(now.filter((each) => !was.has(each.name))),
     removed: [...was.keys()].filter((name) => !namesIn(now).includes(name)),
-    retitled: namesIn(differs.filter((each) => was.get(nameOf(each))?.["title"] !== each["title"])),
+    retitled: namesIn(differs.filter((each) => was.get(each.name)?.title !== each.title)),
     changed: namesIn(differs.filter((each) => !sameBut(each))),
     recalculated: namesIn(
       differs.filter(
-        (each) => !isDeepStrictEqual(calculation(was.get(nameOf(each)) ?? {}), calculation(each)),
+        (each) => !isDeepStrictEqual(calculation(was.get(each.name) ?? {}), calculation(each)),
       ),
     ),
     moved: movedIn([...was.keys()], namesIn(now)),
   };
 }
 
-/** What the draft changes in words, one sentence for each kind of change. */
-export function changesOf(diffs: readonly Diff[], before: Side, after: Side): string[] {
-  const own = [...new Set([...Object.keys(before.raw), ...Object.keys(after.raw)])].filter(
-    (key) =>
-      !LISTS.some(([list]) => list === key) && !isDeepStrictEqual(before.raw[key], after.raw[key]),
+/** A reorder alone matters to the preview, but doesn't change what the cube reads. */
+export function keyChanged(
+  before: ModelCube,
+  after: ModelCube,
+  order: "as written" | "by name",
+): boolean {
+  const key = (cube: ModelCube) => {
+    const parts = (cube.dimensions ?? [])
+      .filter((dimension) => dimension.primary_key === true)
+      .map(({ name, sql, type }) => ({ name, sql, type }));
+    return order === "as written" ? parts : parts.sort((a, b) => a.name.localeCompare(b.name));
+  };
+  return !isDeepStrictEqual(key(before), key(after));
+}
+
+/** Compare the whole cube including properties that aren't in the model schema. */
+function changedKeys(before: Fields, after: Fields): string[] {
+  return [...new Set([...Object.keys(before), ...Object.keys(after)])].filter(
+    (key) => !LISTS.some(([list]) => list === key) && !isDeepStrictEqual(before[key], after[key]),
   );
+}
+
+/** An added cube has no before, a removed one no after. */
+export interface CubePair {
+  readonly name: string;
+  readonly before: ModelCube | undefined;
+  readonly after: ModelCube | undefined;
+  readonly diffs: readonly Diff[];
+  readonly keys: readonly string[];
+}
+
+/** One comparison for the summary, the warnings and the numbers a preview runs. */
+export function compareCubes(
+  before: ModelCube | undefined,
+  after: ModelCube | undefined,
+): CubePair {
+  const name = (before ?? after)?.name ?? "";
+  const was = before ?? { name };
+  const now = after ?? { name };
+  return {
+    name,
+    before,
+    after,
+    diffs: LISTS.map((list) => diffOf(list, was, now)),
+    keys: changedKeys(was, now),
+  };
+}
+
+/** What the draft changes in words, one sentence for each kind of change. */
+export function changesOf({ diffs, keys: own }: CubePair): string[] {
   const said = diffs.flatMap(({ noun, ...diff }) =>
     (
       [
