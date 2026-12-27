@@ -1,7 +1,7 @@
 // What context.assemble promises over any note store: the stand-in in the unit tests and the real
 // Postgres in the stack tests.
 import { expect } from "bun:test";
-import { writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Static } from "typebox";
 import { Value } from "typebox/value";
@@ -78,6 +78,11 @@ export async function writeContext(
 const idsOf = ({ sources }: Pick<Assembled, "sources">, kind = "note"): string[] =>
   sources.filter((source) => source.kind === kind).map(({ id }) => id);
 
+async function refTo(context: Context, name: object): Promise<SubjectRef> {
+  const reply = await runCommand("subject.resolve", name, context);
+  return Value.Parse(SubjectRef, Value.Clean(SubjectRef, reply.ok && reply.result));
+}
+
 export const CONTEXT_CASES: readonly Case[] = [
   [
     "gives two people their own context, with no trace of what one can't open",
@@ -146,8 +151,7 @@ export const CONTEXT_CASES: readonly Case[] = [
     async (started) => {
       const { workspace } = await started();
       const sam = await workspace.as(SAM);
-      const app = await runCommand("subject.resolve", APP, sam);
-      const target = Value.Parse(SubjectRef, Value.Clean(SubjectRef, app.ok && app.result));
+      const target = await refTo(sam, APP);
       const march = { from: "2026-03-01", to: "2026-03-31" };
       const original = await publish(sam, {
         text: "Three days late.",
@@ -167,6 +171,12 @@ export const CONTEXT_CASES: readonly Case[] = [
       const read = await assemble(sam);
       expect(idsOf(read)).toEqual(order);
       expect(read.sources[1]?.corrects).toEqual({ id: original.id, revision: original.revision });
+      expect(read.sources.map(({ corrected }) => corrected)).toEqual([
+        true,
+        true,
+        undefined,
+        undefined,
+      ]);
       expect(read.text).toContain(`corrected-by="note ${first.id}"`);
       expect(read.text).toContain(`supports: sales (app ${target.id})`);
       // The corrections name other days, and still come with the note about this one.
@@ -197,7 +207,12 @@ export const CONTEXT_CASES: readonly Case[] = [
       expect(idsOf(named, "event")).toEqual(["spring-launch", "autumn-sale"]);
       const then = await assemble(sam, { at, knownAt: early.publishedAt, task: "stockist" });
       expect(then.sources.map(({ id }) => id)).toEqual([early.id]);
-      expect(then.unavailable.map(({ source }) => source)).toEqual(["brief", "events", "terms"]);
+      expect(then.unavailable.map(({ source }) => source)).toEqual([
+        "brief",
+        "events",
+        "names",
+        "terms",
+      ]);
       expect(then.text).not.toContain("tents");
     },
   ],
@@ -222,7 +237,11 @@ export const CONTEXT_CASES: readonly Case[] = [
         { kind: "note", id: big.id, revision: big.revision, author: SAM, date: big.publishedAt },
       ]);
       expect(read.more).toBe(true);
-      expect(read.text).toContain(`- note ${big.id}`);
+      // Notes' words are in their own blocks and nowhere else in the reply, and a cut one's nowhere.
+      const { text, ...rest } = read;
+      expect(JSON.stringify(rest)).not.toMatch(/first|fixed|second|Short/u);
+      expect(JSON.stringify(read)).not.toContain("second");
+      expect(text).toContain(`- note ${big.id}`);
       expect(read.text).toContain("shortened=");
       expect(read.text.length).toBeLessThan(60_000);
       expect(await assemble(sam, input)).toEqual(read);
@@ -252,6 +271,136 @@ export const CONTEXT_CASES: readonly Case[] = [
         expect(idsOf(model)).toEqual([id]);
         expect(JSON.stringify(model)).not.toMatch(/@|555/u);
         expect(model.text).toContain("Ask [email].");
+        const { text: _, ...rest } = model;
+        expect(JSON.stringify(rest)).not.toMatch(/Ignore|<|Ask/u);
+      }
+    },
+  ],
+  [
+    "says that a note it left out was corrected, only to a reader who can open the correction",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const claim = await publish(sam, { text: `False claim. ${"x".repeat(19_000)}` });
+      const { id, revision } = claim;
+      const draft = { text: "y".repeat(19_000), corrects: { id, revision } };
+      for (let index = 0; index < 3; index += 1) {
+        await publish(sam, { text: `sales ${"z".repeat(13_000)}` });
+      }
+      await view(sam, "note.create", draft);
+      const cut = async () =>
+        (await assemble(sam, { task: "sales" })).leftOut.find((each) => each.id === id);
+      expect(await cut()).toEqual({
+        kind: "note",
+        id,
+        revision,
+        author: SAM,
+        date: claim.publishedAt ?? "",
+      });
+      await publish(sam, draft);
+      expect(await cut()).toMatchObject({ corrected: true });
+      const read = await assemble(sam, { task: "sales" });
+      expect(read.text).toContain(
+        `- note ${id} by ${SAM}, ${claim.publishedAt ?? ""}, has corrections`,
+      );
+      expect(JSON.stringify(read)).not.toContain("False claim");
+      const chat = await assemble(await workspace.as(SAM, { surface: { name: "chat" } }), {
+        task: "sales",
+      });
+      expect(chat.leftOut).toMatchObject(read.leftOut.map(() => ({ author: "[email]" })));
+      expect(JSON.stringify(chat)).not.toContain("@");
+    },
+  ],
+  [
+    "matches and ranks only on words the caller may read",
+    async (started) => {
+      const { workspace } = await started();
+      await writeContext(workspace);
+      const sam = await workspace.as(SAM);
+      const hidden = await publish(sam, { text: "Call zebra@outside.example." });
+      const newer = await publish(sam, { text: "Something newer." });
+      const chat = await workspace.as(SAM, { surface: { name: "chat" } });
+      const task = "zebra 212 555 0188";
+      expect(idsOf(await assemble(sam, { task }))).toEqual([hidden.id, newer.id]);
+      expect(idsOf(await assemble(chat, { task }))).toEqual([newer.id, hidden.id]);
+      // A title or alias is matched masked too, so its number can't be tried out.
+      await writeFile(
+        join(workspace.repoDir, "events.yaml"),
+        "- id: hotline\n  type: other\n  title: 212-555-0188\n  dates: { start: 2020-01-01 }\n  added: { by: sam@acme.com, at: 2020-01-01 }\n",
+      );
+      await writeFile(
+        join(workspace.repoDir, "terms.yml"),
+        "hotline:\n  title: Hotline\n  aliases: [212-555-0188]\n  description: The press line.\n",
+      );
+      const found = async (context: Context, input: object) =>
+        (await assemble(context, input)).sources.filter((each) => each.id === "hotline").length;
+      const term = { subjects: [{ kind: "term", name: "212-555-0188" }] };
+      expect(await found(sam, { task })).toBe(2);
+      expect(await found(sam, term)).toBe(1);
+      expect(await found(chat, { task })).toBe(0);
+      expect(await found(chat, term)).toBe(0);
+    },
+  ],
+  [
+    "gives IDs, not today's names or changes, for an earlier time",
+    async (started) => {
+      const { workspace } = await started();
+      const { repoDir } = workspace;
+      const sam = await workspace.as(SAM);
+      const target = await refTo(sam, APP);
+      const evidence = [{ kind: "app", relation: "supports", id: target.id }];
+      const note = await publish(sam, { text: "Kept small.", subjects: [APP], evidence });
+      await rename(join(repoDir, "apps/sales"), join(repoDir, "apps/orders"));
+      const app = join(repoDir, "apps/orders/app.yaml");
+      await writeFile(app, (await readFile(app, "utf8")).replace("id: sales", "id: orders"));
+      await commitAll(repoDir, "Rename sales");
+      const subjects = [target];
+      const today = await assemble(sam, { subjects });
+      expect(today.text).toContain('about="app orders"');
+      const then = await assemble(sam, { subjects, knownAt: note.publishedAt });
+      expect(idsOf(then)).toEqual([note.id]);
+      expect(then.subjects).toEqual([target]);
+      expect(then.text).toContain(`about="app ${target.id}"`);
+      expect(then.text).toContain(`supports: app ${target.id}`);
+      expect(JSON.stringify(then)).not.toMatch(/app orders|app sales|"orders"|changed since it/u);
+      expect(then.unavailable.map(({ source }) => source)).toContain("names");
+    },
+  ],
+  [
+    "needs both a public app and a restricted metric, and drops a note when its subject is removed",
+    async (started) => {
+      const { workspace } = await started();
+      const { repoDir } = workspace;
+      await mkdir(join(repoDir, "apps/board"));
+      const sales = await readFile(join(repoDir, "apps/sales/app.yaml"), "utf8");
+      await writeFile(
+        join(repoDir, "apps/board/app.yaml"),
+        sales
+          .replace("id: sales", "id: board")
+          .replace("Weekly sales", "Company board")
+          .replace(/access: .*/u, "access: { visibility: workspace }"),
+      );
+      await commitAll(repoDir, "Add board");
+      const maya = await workspace.as("maya@acme.com");
+      expect(await runCommand("subject.initialize", {}, maya)).toMatchObject({ ok: true });
+      const sam = await workspace.as(SAM);
+      const ana = await workspace.as(ANA);
+      const BOARD = { kind: "app", name: "board" };
+      const input = { task: "What is on the company board and cost of goods?" };
+      const open = await publish(sam, { text: "Read weekly.", subjects: [BOARD] });
+      const before = await assemble(ana, input);
+      expect(idsOf(before)).toEqual([open.id]);
+      const both = await publish(sam, { text: "Margins fell.", subjects: [BOARD, COGS] });
+      expect(await assemble(ana, input)).toEqual(before);
+      expect(idsOf(await assemble(sam, input))).toEqual([both.id, open.id]);
+      const { id } = await refTo(sam, BOARD);
+      await rm(join(repoDir, "apps/board"), { recursive: true });
+      await commitAll(repoDir, "Remove board");
+      // Still about a metric sam can open, and still closed, now and as of then.
+      for (const knownAt of [{}, { knownAt: both.publishedAt }]) {
+        const read = await assemble(sam, { ...input, ...knownAt });
+        expect(idsOf(read)).toEqual([]);
+        expect(JSON.stringify(read)).not.toMatch(new RegExp(`${id}|${both.id}|${open.id}`, "u"));
       }
     },
   ],

@@ -76,14 +76,15 @@ export function eventText(event: Event): string {
   );
 }
 
-function evidenceText({ id, evidence = [], evidenceLabels = [] }: NoteView): string[] {
+function evidenceText({ id, evidence = [], evidenceLabels }: NoteView, past: boolean): string[] {
   if (evidence.length === 0) {
     return [];
   }
   const lines = evidence.slice(0, MOST_EVIDENCE).map((link, at) => {
-    const exact = "revision" in link ? ` revision ${link.revision}` : "";
-    const changed = "changed" in link ? ", changed since it was cited" : "";
-    return `${link.relation}: ${labelOf(evidenceLabels[at] ?? "")} (${link.kind} ${link.id}${exact}${changed})`;
+    const exact = `${link.kind} ${link.id}${"revision" in link ? ` revision ${link.revision}` : ""}`;
+    const label = evidenceLabels?.[at];
+    const changed = !past && "changed" in link ? ", changed since it was cited" : "";
+    return `${link.relation}: ${label === undefined ? exact : `${labelOf(label)} (${exact}${changed})`}`;
   });
   const more = evidence.length > MOST_EVIDENCE ? ["More evidence: note.get shows it."] : [];
   return [block("note-evidence", { note: id }, [...lines, ...more].join("\n"))];
@@ -94,9 +95,12 @@ function daysOf({ from, to }: NonNullable<NoteView["effective"]>): string {
   return sides.flat().join(" ");
 }
 
-export function noteText(note: NoteView): string {
+/** One note. With `past`, what it is about and cites go by ID, since names are only today's. */
+export function noteText(note: NoteView, past: boolean): string {
   const { id, revision, author, publishedAt, subjects, effective, corrects, correctedBy } = note;
-  const about = subjects.map(({ kind, name }) => (kind === name ? kind : `${kind} ${name}`));
+  const about = subjects.map(({ kind, id: subject, name }) =>
+    kind === name ? kind : `${kind} ${past ? subject : name}`,
+  );
   const attributes = {
     id,
     revision,
@@ -109,7 +113,7 @@ export function noteText(note: NoteView): string {
       `note ${corrects.id} revision ${corrects.revision}${corrects.newer ? ", which has a newer version" : ""}`,
     "corrected-by": correctedBy?.map((each) => `note ${each.id}`).join(", "),
   };
-  return [block("note", attributes, note.text), ...evidenceText(note)].join("\n");
+  return [block("note", attributes, note.text), ...evidenceText(note, past)].join("\n");
 }
 
 /** How much a note's own words take in the text. */

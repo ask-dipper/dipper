@@ -1,5 +1,6 @@
 import { expect, it } from "bun:test";
-import { writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { startFakeCube } from "../cube/fake.ts";
 import { memoryStores } from "../stores.ts";
@@ -77,6 +78,50 @@ it("goes on without a slow or failing note database", async () => {
     ]);
   }
 }, 10_000);
+
+it("goes on when apps can't be read, saying the same whatever it hides", async () => {
+  const workspace = await ready();
+  const { repoDir } = workspace;
+  const APP = { kind: "app", name: "sales" };
+  const sam = await workspace.as(SAM);
+  const plain = await publish(sam, { text: "The drop is on Thursdays." });
+  const file = join(repoDir, "apps/sales/app.yaml");
+  const text = await readFile(file, "utf8");
+  // Reading a pipe nobody writes to never ends.
+  const idFile = join(repoDir, "apps/sales/subject.id");
+  const pipe = async () => {
+    await rm(idFile);
+    execFileSync("sh", ["-c", 'mkfifo "$0"', idFile]);
+  };
+  // A file that links to itself fails at once.
+  const loop = async () => {
+    await rm(file);
+    await symlink(file, file);
+  };
+  const ana = await workspace.as(ANA);
+  const input = { task: "How are weekly sales?", subjects: [APP, COUNT] };
+  let before: Awaited<ReturnType<typeof assemble>> | undefined;
+  for (const breaks of [loop, pipe]) {
+    await rm(file);
+    await writeFile(file, text);
+    await publish(sam, { text: "Kept small.", subjects: [APP] });
+    await breaks();
+    const start = performance.now();
+    const read = await assemble(ana, input);
+    const took = performance.now() - start;
+    if (breaks === pipe) {
+      // Opening it to write, then closing it, ends every read that waits on it.
+      execFileSync("sh", ["-c", 'exec 3<>"$0"; sleep 0.2', idFile]);
+    }
+    expect(took).toBeLessThan(4000);
+    expect(took > 1500).toBe(breaks === pipe);
+    expect(read.sources.map(({ id }) => id)).toEqual(["context.md", "autumn-sale", plain.id]);
+    expect(read.subjects).toMatchObject([COUNT]);
+    expect(read.unavailable.map(({ source }) => source)).toEqual(["apps"]);
+    before ??= read;
+    expect(read).toEqual(before);
+  }
+}, 15_000);
 
 it("names a file it can't read without saying what is in it", async () => {
   const workspace = await ready();
