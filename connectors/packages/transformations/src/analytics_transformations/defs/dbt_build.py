@@ -5,7 +5,9 @@ sensor starts stopped and ``dbt_build`` runs only when started by hand. The
 sensor watches runs in the ingestion code location (``deploy/dagster``'s
 workspace names it), the only place that writes raw data. When one or more
 raw loads there have succeeded since its last look, it asks for one build.
-The build waits in the run queue for a place and for any build still running,
+Scheduled loads already running together can share a build: the sensor
+waits at most five minutes from the first success. Manual work never waits
+for that timer. The build waits in the queue for any build still running,
 and runs beside a load where the instance has room (ADR 0057). While a build
 is still waiting to start, newer loads ask for none: that build reads them too.
 The runs of a history load, a backfill whose runs each load a few days, ask for
@@ -24,7 +26,7 @@ repository. A ``ref`` pins the project and client.yaml to one commit.
 
 import os
 import tempfile
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -34,17 +36,15 @@ from analytics_client_config import load
 from analytics_client_config.run_tags import (
     AFTER_LOADS,
     DBT_PROJECT,
-    LOADS_RAW,
     WORK_LANE,
     startable_tags,
 )
 
-# Dagster's implicit asset job and backfills are internal to Dagster.
-from dagster._core.definitions.assets.job.asset_job import IMPLICIT_ASSET_JOB_NAME
+# Backfills are internal to Dagster.
 from dagster._core.execution.backfill import BulkActionsFilter, BulkActionStatus
 from pydantic import Field
 
-from analytics_transformations import snowflake_unchanged
+from analytics_transformations import dbt_trigger, snowflake_unchanged
 from analytics_transformations.client_project import client_project
 from analytics_transformations.dbt_after_loads import (
     AfterLoads,
@@ -74,10 +74,8 @@ from analytics_transformations.dbt_state import (
 from analytics_transformations.defs.dbt_docs import docs_namespace
 from analytics_transformations.manifest_values import read_json
 
-JOB_NAME = "dbt_build"
+JOB_NAME = dbt_trigger.JOB_NAME
 SENSOR_NAME = "dbt_build_after_loads"
-# The ingestion code location's name in deploy/dagster/workspace.yaml.
-INGESTION_LOCATION = "ingestion"
 # A build that has been asked for and has not started yet.
 WAITING = [
     dg.DagsterRunStatus.QUEUED,
@@ -120,111 +118,6 @@ class BuildConfig(dg.Config):
             "ID in the mounted client repository. Omit to use the default project."
         ),
     )
-
-
-@dataclass(frozen=True)
-class FinishedRun:
-    """A run that succeeded, with when Dagster last updated it and the
-    history load (backfill) it belongs to, if any."""
-
-    run_id: str
-    job: str
-    location: str | None
-    updated: datetime
-    tags: Mapping[str, str]
-    backfill: str | None = None
-
-
-@dataclass(frozen=True)
-class EndedBackfill:
-    """A history load that ended, when, and the loads of it that succeeded."""
-
-    backfill_id: str
-    ended: datetime
-    jobs: tuple[str, ...]
-
-
-@dataclass(frozen=True)
-class Backfills:
-    """The history loads still running, those that have ended, and when
-    Dagster was asked."""
-
-    running: frozenset[str]
-    ended: tuple[EndedBackfill, ...]
-    read: datetime
-
-
-@dataclass(frozen=True)
-class Decision:
-    """What one sensor tick does, and the cursor it leaves."""
-
-    request: dg.RunRequest | dg.SkipReason
-    cursor: str
-
-
-def is_load(run: FinishedRun) -> bool:
-    # Dagster's implicit asset job has no toolkit tag. In ingestion it only
-    # materializes raw data, including when it runs an asset-based backfill.
-    return run.location == INGESTION_LOCATION and (
-        LOADS_RAW.items() <= run.tags.items() or run.job == IMPLICIT_ASSET_JOB_NAME
-    )
-
-
-def _latest(cursor: str, times: Sequence[datetime], read: datetime) -> str:
-    """The cursor after this tick: the latest update or end it saw, but no
-    later than when it read the history loads. A history load can end after
-    that read and before a later run is read; the next tick sees it end."""
-    after = datetime.fromisoformat(cursor)
-    latest = min(max([after, *times]), read)
-    return latest.isoformat() if latest > after else cursor
-
-
-def _run_key(loads: Sequence[FinishedRun], ended: Sequence[EndedBackfill]) -> str:
-    """Keyed by the last load, or else by the last history load to end and when,
-    so a history load resumed and ended again builds again."""
-    if loads:
-        return f"{JOB_NAME}:{loads[-1].run_id}"
-    last = max(ended, key=lambda backfill: backfill.ended)
-    return f"{JOB_NAME}:backfill:{last.backfill_id}:{int(last.ended.timestamp())}"
-
-
-def decide(
-    runs: Iterable[FinishedRun],
-    cursor: str,
-    build_waiting: bool,
-    backfills: Backfills,
-) -> Decision:
-    """Ask for a build when loads succeeded, or a history load ended, after
-    ``cursor``.
-
-    ``runs`` are the successful runs Dagster updated after ``cursor``, in any
-    code location, read after ``backfills``. A load of a history load still
-    running asks for no build: the history load asks for one when it ends.
-    The new cursor is the latest update or end seen, up to when the history
-    loads were read. A run seen again asks again under the same run key, and
-    Dagster starts a run key once. When the first tick skipped it for a
-    waiting build that has since started, that key was never used, so the
-    second tick asks for one more build: redundant, never a lost one."""
-    seen = sorted(runs, key=lambda run: run.updated)
-    after = datetime.fromisoformat(cursor)
-    ended = [backfill for backfill in backfills.ended if backfill.ended > after]
-    times = [run.updated for run in seen] + [backfill.ended for backfill in ended]
-    latest = _latest(cursor, times, backfills.read)
-    loads = [
-        run for run in seen if is_load(run) and run.backfill not in backfills.running
-    ]
-    ended = [backfill for backfill in ended if backfill.jobs]
-    if not loads and not ended:
-        return Decision(dg.SkipReason("No load has succeeded since"), latest)
-    if build_waiting:
-        reason = "A build is waiting to start and will read these loads"
-        return Decision(dg.SkipReason(reason), latest)
-    jobs = {run.job for run in loads} | {job for b in ended for job in b.jobs}
-    request = dg.RunRequest(
-        run_key=_run_key(loads, ended),
-        tags={AFTER_LOADS: ", ".join(sorted(jobs))[:255]},
-    )
-    return Decision(request, latest)
 
 
 @dataclass(frozen=True)
@@ -349,33 +242,37 @@ def build_dbt_project(context: dg.OpExecutionContext, config: BuildConfig) -> No
     context.add_output_metadata(metadata)
 
 
-def _finished(record: dg.RunRecord) -> FinishedRun:
+def _run(record: dg.RunRecord) -> dbt_trigger.Run:
     run = record.dagster_run
     origin = run.remote_job_origin
-    return FinishedRun(
+    return dbt_trigger.Run(
         run_id=run.run_id,
         job=run.job_name,
         location=origin.location_name if origin is not None else None,
         updated=record.update_timestamp,
         tags=run.tags,
         backfill=run.tags.get(BACKFILL_TAG),
+        start_time=record.start_time,
+        end_time=record.end_time,
     )
 
 
 def _ended(
     instance: dg.DagsterInstance, backfill_id: str, ended: float
-) -> EndedBackfill:
+) -> dbt_trigger.EndedBackfill:
     records = instance.get_run_records(
         filters=dg.RunsFilter(
             tags={BACKFILL_TAG: backfill_id}, statuses=[dg.DagsterRunStatus.SUCCESS]
         )
     )
-    jobs = sorted({run.job for run in map(_finished, records) if is_load(run)})
-    return EndedBackfill(backfill_id, datetime.fromtimestamp(ended, UTC), tuple(jobs))
+    jobs = sorted({run.job for run in map(_run, records) if dbt_trigger.is_load(run)})
+    return dbt_trigger.EndedBackfill(
+        backfill_id, datetime.fromtimestamp(ended, UTC), tuple(jobs)
+    )
 
 
-def _backfills(instance: dg.DagsterInstance, after: datetime) -> Backfills:
-    """The history loads running, and those that ended after ``after``."""
+def _activity(instance: dg.DagsterInstance, after: datetime) -> dbt_trigger.Activity:
+    """Read active runs first so a load finishing between reads is not missed."""
     read = datetime.now(UTC)
     running = instance.get_backfills(
         filters=BulkActionsFilter(statuses=RUNNING_HISTORY)
@@ -385,7 +282,10 @@ def _backfills(instance: dg.DagsterInstance, after: datetime) -> Backfills:
             statuses=ENDED_HISTORY, created_after=read - ENDED_LOOKBACK
         )
     )
-    return Backfills(
+    active = instance.get_run_records(
+        filters=dg.RunsFilter(statuses=[dg.DagsterRunStatus.STARTED])
+    )
+    return dbt_trigger.Activity(
         frozenset(backfill.backfill_id for backfill in running),
         tuple(
             _ended(instance, backfill.backfill_id, end)
@@ -394,6 +294,7 @@ def _backfills(instance: dg.DagsterInstance, after: datetime) -> Backfills:
             and datetime.fromtimestamp(end, UTC) > after
         ),
         read,
+        tuple(map(_run, active)),
     )
 
 
@@ -408,7 +309,7 @@ def _tick(context: dg.SensorEvaluationContext) -> dg.RunRequest | dg.SkipReason:
     after = datetime.fromisoformat(cursor)
     # Backfills first: each end they see is then no later than the runs read
     # below, so a load updated before that end is among those runs.
-    backfills = _backfills(instance, after)
+    activity = _activity(instance, after)
     records = instance.get_run_records(
         filters=dg.RunsFilter(
             statuses=[dg.DagsterRunStatus.SUCCESS], updated_after=after
@@ -417,7 +318,7 @@ def _tick(context: dg.SensorEvaluationContext) -> dg.RunRequest | dg.SkipReason:
     waiting = instance.get_run_records(
         filters=dg.RunsFilter(job_name=JOB_NAME, statuses=WAITING), limit=1
     )
-    decision = decide(map(_finished, records), cursor, bool(waiting), backfills)
+    decision = dbt_trigger.decide(map(_run, records), cursor, bool(waiting), activity)
     context.update_cursor(decision.cursor)
     return decision.request
 
@@ -445,8 +346,11 @@ def build_definitions(build_after_loads: bool) -> dg.Definitions:
         name=SENSOR_NAME,
         evaluation_fn=_tick,
         job=job,
-        minimum_interval_seconds=60,
-        description="Starts dbt_build once loads have changed raw data.",
+        minimum_interval_seconds=dbt_trigger.TICK_SECONDS,
+        description=(
+            "Starts dbt_build after loads. Overlapping scheduled loads can "
+            "share one build within five minutes of the first success."
+        ),
         default_status=(
             dg.DefaultSensorStatus.RUNNING
             if build_after_loads

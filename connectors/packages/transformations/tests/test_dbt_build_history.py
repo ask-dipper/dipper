@@ -18,7 +18,8 @@ from dagster._core.remote_origin import (
     RemoteRepositoryOrigin,
 )
 
-from analytics_transformations.defs import dbt_build as module
+from analytics_transformations import dbt_trigger as module
+from analytics_transformations.defs import dbt_build
 
 START = datetime(2026, 11, 20, 12, tzinfo=UTC)
 LOCATION = GrpcServerCodeLocationOrigin(
@@ -30,8 +31,8 @@ def _at(minutes: int) -> datetime:
     return START + timedelta(minutes=minutes)
 
 
-def _run(job: str, minutes: int, backfill: str | None = None) -> module.FinishedRun:
-    return module.FinishedRun(
+def _run(job: str, minutes: int, backfill: str | None = None) -> module.Run:
+    return module.Run(
         run_id=f"{job}-{minutes}",
         job=job,
         location="ingestion",
@@ -41,11 +42,9 @@ def _run(job: str, minutes: int, backfill: str | None = None) -> module.Finished
     )
 
 
-def _look(minutes: int) -> module.FinishedRun:
+def _look(minutes: int) -> module.Run:
     """A run that loads nothing."""
-    return module.FinishedRun(
-        f"raw_look-{minutes}", "raw_look", "ingestion", _at(minutes), {}
-    )
+    return module.Run(f"raw_look-{minutes}", "raw_look", "ingestion", _at(minutes), {})
 
 
 def _ended(backfill_id: str, minutes: int, *jobs: str) -> module.EndedBackfill:
@@ -54,14 +53,14 @@ def _ended(backfill_id: str, minutes: int, *jobs: str) -> module.EndedBackfill:
 
 def _history(
     running: frozenset[str], *ended: module.EndedBackfill, read: int = 60
-) -> module.Backfills:
+) -> module.Activity:
     """The history loads as Dagster reported them ``read`` minutes in."""
-    return module.Backfills(running, ended, _at(read))
+    return module.Activity(running, ended, _at(read))
 
 
 def _decide(
-    runs: list[module.FinishedRun],
-    backfills: module.Backfills,
+    runs: list[module.Run],
+    backfills: module.Activity,
     build_waiting: bool = False,
 ) -> module.Decision:
     return module.decide(runs, START.isoformat(), build_waiting, backfills)
@@ -233,7 +232,7 @@ def _backfill(
 def _tick(instance: dg.DagsterInstance, cursor: str) -> tuple[list[dg.RunRequest], str]:
     """The builds one tick asks for, and the cursor it leaves."""
     context = dg.build_sensor_context(instance=instance, cursor=cursor)
-    sensor = module.build_definitions(True).resolve_sensor_def(module.SENSOR_NAME)
+    sensor = dbt_build.build_definitions(True).resolve_sensor_def(dbt_build.SENSOR_NAME)
     result = sensor.evaluate_tick(context)
     assert result.cursor is not None
     return list(result.run_requests or []), result.cursor
