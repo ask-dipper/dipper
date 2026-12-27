@@ -117,8 +117,9 @@ const RUNS = [
 
 it("records a run a signed-in person starts as theirs, and one from anywhere else as unknown", async () => {
   const { context, store, usage } = await recording();
+  const session: Context["surface"] = { name: "web", via: "session" };
   const surfaces: Context["surface"][] = [
-    { name: "web", via: "session" },
+    session,
     { name: "web", via: "token" },
     { name: "web", via: "picker" },
     { name: "cli", via: "signin", scope: "write" },
@@ -126,24 +127,32 @@ it("records a run a signed-in person starts as theirs, and one from anywhere els
     { name: "chat" },
     { name: "schedule" },
   ];
-  for (const command of RUNS) {
-    for (const surface of surfaces) {
-      await runCommand(command, {}, { ...context, surface });
-    }
+  const calls = RUNS.flatMap((command) => surfaces.map((surface) => ({ command, surface })));
+  for (const { command, surface } of calls) {
+    await runCommand(command, {}, { ...context, surface });
   }
   await usage.settled();
   const events = store.events();
-  expect(events).toHaveLength(RUNS.length * surfaces.length);
-  const human = events.filter((event) => event.activity?.trigger === "human");
-  expect(human.map((event) => event.command)).toEqual(RUNS);
-  for (const { activity } of human) {
-    expect(activity).toMatchObject({ initiator: "maya@acme.com", executor: "caller" });
-    expect(activity).not.toHaveProperty("parentId");
-  }
-  expect(new Set(human.map((event) => event.activity?.rootId)).size).toBe(RUNS.length);
-  for (const event of events.filter((each) => !human.includes(each))) {
-    expect(event.activity).toMatchObject({ trigger: "unknown", initiator: null });
-  }
+  // In the order they were called, since an event doesn't say how a web caller signed in.
+  const seen = events.map(({ command, activity }, index) => ({
+    command,
+    surface: calls[index]?.surface,
+    trigger: activity?.trigger,
+    initiator: activity?.initiator,
+    executor: activity?.executor,
+    parentId: activity?.parentId,
+  }));
+  expect(seen).toEqual(
+    calls.map(({ command, surface }) => ({
+      command,
+      surface,
+      trigger: surface === session ? "human" : "unknown",
+      initiator: surface === session ? "maya@acme.com" : null,
+      executor: surface.name === "chat" ? "agent" : "caller",
+      parentId: undefined,
+    })),
+  );
+  expect(new Set(events.map((event) => event.activity?.rootId)).size).toBe(calls.length);
 });
 
 it("never makes a run human because of where it ran, once something else started it", async () => {
