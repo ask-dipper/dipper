@@ -8,7 +8,7 @@ export const ROLE_NAMES: Readonly<Record<NonNullable<Session["role"]>, string>> 
 };
 
 /**
- * Who Home greets: the name from the sign-in, or else the first word of the email, such as "Maya"
+ * The name from the sign-in, or else the first word of the email, such as "Maya"
  * for maya.chen@acme.com. A person picked on a developer's machine has no sign-in name.
  */
 export function nameOf(name: string | undefined, email: string | null): string | undefined {

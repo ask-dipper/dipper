@@ -63,7 +63,6 @@ interface Options {
   readonly layout?: HomeLayout;
   readonly source?: HomeDesktop["source"];
   readonly canSave?: boolean;
-  readonly welcome?: boolean;
   /** The first steps and the news. Without them, only news. */
   readonly steps?: HomeSteps;
 }
@@ -201,32 +200,11 @@ function sampleApps(): Partial<Api> {
 }
 
 export function desktopApi(options: Options = {}, commands: Partial<Api> = {}): Api {
-  let first = options.welcome === true;
   return sampleApi({
     ...sampleApps(),
     ...layoutCommands(options),
     getHomeSteps: async () => Promise.resolve(options.steps ?? { news: SAMPLE_NEWS }),
     refreshHome: async () => Promise.resolve(),
-    getHomeGreeting: async () =>
-      Promise.resolve({
-        unavailable: 0,
-        biggest: {
-          metric: "sales.returns",
-          title: "Returns",
-          change: {
-            direction: "down",
-            amount: -133.75,
-            previous: 1046.15,
-            verdict: "good",
-            text: "12.8%",
-          },
-        },
-      }),
-    markHomeGreeting: async () => {
-      const show = first;
-      first = false;
-      return Promise.resolve({ first: show });
-    },
     ...commands,
   });
 }

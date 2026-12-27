@@ -62,7 +62,6 @@ const PRIVATE = new Set([
   "inbox.mark",
   "inbox.discuss",
   "home.layout.edit",
-  "home.greeting.mark",
   "home.set",
   "person.fluency.set",
   "discovery.consent.set",

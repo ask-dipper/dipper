@@ -34,7 +34,6 @@ export interface Resources {
 export interface Desk extends Surfaces, Edits, Resources {
   readonly desktop: HomeDesktop;
   readonly api: Api;
-  readonly name: string | undefined;
   readonly now: Date;
   readonly calendar: Load<CalendarResult>;
   readonly theme: Load<ThemeResult>;
@@ -61,7 +60,7 @@ export function useDesk(): Desk {
   return desk;
 }
 
-interface PageProps extends Pick<Desk, "api" | "desktop" | "name" | "now" | "toast"> {
+interface PageProps extends Pick<Desk, "api" | "desktop" | "now" | "toast"> {
   readonly change: Change<HomeDesktop>;
   readonly reload: () => void;
 }
@@ -176,7 +175,6 @@ export const titleOf = (desk: Resources, item: Target): string =>
 export const WIDGET_NAMES = {
   number: "Number",
   component: "App widget",
-  bird: "Dipper",
   note: "Home note",
   chats: "Conversations",
   tips: "Getting started",

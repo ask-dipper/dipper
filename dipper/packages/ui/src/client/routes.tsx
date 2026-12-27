@@ -9,7 +9,7 @@ import { Dipping } from "./states/dipping.tsx";
 import { onDemand } from "./states/on-demand.ts";
 import { api as dipperApi, type Api, type Session } from "./api.ts";
 import { DEVICE_PATH, isConnectPath } from "./browser/session.ts";
-import { canBrowseData, isDeveloper, nameOf, readsWarehouse } from "./data/person.ts";
+import { canBrowseData, isDeveloper, readsWarehouse } from "./data/person.ts";
 import { cubeDraftKinds } from "./drafts/cube-kinds.ts";
 import type { ChatApi } from "./chat/chat-api.ts";
 import { LayersKnown } from "./pages/data/layers.tsx";
@@ -163,7 +163,7 @@ export function appRoutes(
   return [
     page("/inbox", () => <InboxPage me={session.current ?? ""} />, "inbox"),
     page("/inbox/:id", ({ id }) => <InboxPage me={session.current ?? ""} open={id} />, "inbox"),
-    page("/", () => <HomePage name={nameOf(session.name, session.current)} />, "home"),
+    page("/", () => <HomePage />, "home"),
     page("/apps", () => <AppsWithMenus />, "apps"),
     page("/apps/:id", ({ id = "" }) => <AppPage id={id} />),
     page("/hubs/:hub", ({ hub = "" }) => <HubPage hub={hub} />),

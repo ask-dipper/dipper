@@ -69,7 +69,7 @@ function content<P extends TProperties>(place: P) {
       strict,
     ),
     Type.Object(
-      { ...place, id: Id, kind: Type.Enum(["ask", "bird", "chats", "recents", "tips", "fresh"]) },
+      { ...place, id: Id, kind: Type.Enum(["ask", "chats", "recents", "tips", "fresh"]) },
       strict,
     ),
   ]);

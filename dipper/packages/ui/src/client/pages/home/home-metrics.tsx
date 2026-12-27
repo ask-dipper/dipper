@@ -73,7 +73,7 @@ function NumberBody({
   );
 }
 
-export function whyNumber({ period }: Pick<HomeMetrics, "period">, title: string): string {
+function whyNumber({ period }: Pick<HomeMetrics, "period">, title: string): string {
   const dates = datesLabel(period.current);
   return period.previous === null
     ? `What stands out about ${title} over these dates: ${dates}?`
@@ -208,7 +208,7 @@ export function HomeDates(): ReactNode {
   );
 }
 
-export function freshness({
+function freshness({
   home,
   reads,
   calendar,

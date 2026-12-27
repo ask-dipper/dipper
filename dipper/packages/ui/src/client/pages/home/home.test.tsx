@@ -13,7 +13,7 @@ import { PageChatProvider, type PageChat } from "../../page-chat.ts";
 import { HomePage } from "./home.tsx";
 
 function show(api: Api, chat?: PageChat) {
-  const page = <HomePage api={api} now={DESK_NOW} name="Maya" />;
+  const page = <HomePage api={api} now={DESK_NOW} />;
   return render(chat ? <PageChatProvider value={chat}>{page}</PageChatProvider> : page);
 }
 const button = (name: string | RegExp) => screen.getByRole("button", { name });

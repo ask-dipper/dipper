@@ -1,17 +1,12 @@
 // Only published apps with a badge opt in to a query. A failed queue never means zero.
-import Type from "typebox";
 import { kpi, type App } from "@dipper/contracts";
-import { personOf } from "../access/person.ts";
 import { visibleApps } from "../apps/files.ts";
 import { runDataset } from "../apps/run.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { dayOf } from "../home/tile.ts";
-import { HomeAttention, HomeGreeting } from "../home/updates.ts";
+import { HomeAttention } from "../home/updates.ts";
 import { widgetComponents } from "../home/widgets.ts";
-import { kept } from "../kept.ts";
 import { NOTHING } from "../strict.ts";
-import { homeOf, readNumber } from "./home.ts";
 
 type Count = HomeAttention["items"][number];
 type Missing = HomeAttention["unavailable"][number];
@@ -73,66 +68,4 @@ export const homeAttentionList = defineCommand({
   role: "viewer",
   mcp: false,
   run: async (_input, context) => ({ result: await attention(context) }),
-});
-
-type Move = NonNullable<HomeGreeting["biggest"]>;
-const magnitude = ({ change }: Move) => Math.abs(change.amount / change.previous);
-
-async function greeting(context: Context): Promise<HomeGreeting> {
-  const { metrics, range } = await homeOf(context);
-  let unavailable = 0;
-  const moves = await Promise.all(
-    metrics.map(async ({ name, title }): Promise<Move | undefined> => {
-      try {
-        const {
-          result: { change },
-        } = await readNumber(context, name, range);
-        return change === undefined || change.direction === "none"
-          ? undefined
-          : { metric: name, title, change };
-      } catch (error) {
-        if (!(error instanceof CommandError)) {
-          throw error;
-        }
-        unavailable += 1;
-        return undefined;
-      }
-    }),
-  );
-  const [biggest] = moves
-    .filter((move): move is Move => move !== undefined)
-    .toSorted((a, b) => magnitude(b) - magnitude(a));
-  return biggest === undefined ? { unavailable } : { biggest, unavailable };
-}
-
-export const homeGreetingGet = defineCommand({
-  name: "home.greeting.get",
-  description:
-    "Finds the largest relative change among the visible numbers on your Home, against their comparison period. Skips unavailable or unchanged numbers and those with no comparison. Does not mark the greeting as seen.",
-  input: NOTHING,
-  output: HomeGreeting,
-  effects: "read",
-  role: "viewer",
-  mcp: false,
-  run: async (_input, context) => ({ result: await greeting(context) }),
-});
-
-export const homeGreetingMark = defineCommand({
-  name: "home.greeting.mark",
-  description:
-    "Records today's Home greeting for the current person. Only the first visit on the workspace's day returns first true.",
-  input: NOTHING,
-  output: Type.Object({ first: Type.Boolean() }),
-  effects: "write",
-  role: "viewer",
-  mcp: false,
-  agent: false,
-  run: async (_input, context) => ({
-    result: {
-      first: await kept(context.homeDesks, "Home greetings are").greet(
-        personOf(context),
-        dayOf(context).today,
-      ),
-    },
-  }),
 });

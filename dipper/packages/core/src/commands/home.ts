@@ -158,7 +158,7 @@ async function numbersOn(context: Context) {
 }
 
 /** Only show visible numbers. Keep a hidden number on the desktop in case access returns. */
-export async function homeOf(context: Context): Promise<HomeMetrics> {
+async function homeOf(context: Context): Promise<HomeMetrics> {
   const [meta, { names, defaults, range, chosen }] = await Promise.all([
     visibleMeta(context),
     numbersOn(context),
@@ -203,7 +203,7 @@ export const homeMetricRun = defineCommand({
   },
 });
 
-export async function readNumber(
+async function readNumber(
   context: Context,
   metric: string,
   range: HomeRange,

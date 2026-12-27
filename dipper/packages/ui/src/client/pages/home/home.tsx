@@ -30,7 +30,6 @@ const WALL = "h-[calc(100dvh-var(--chrome,0px))] min-h-[560px] overflow-hidden";
 const FOLDS = 900;
 interface Props {
   readonly api: Api;
-  readonly name: string | undefined;
   readonly now: Date;
   readonly change: Change<HomeDesktop>;
   readonly reload: () => void;
@@ -218,11 +217,10 @@ function Desktop(props: Props): ReactNode {
 
 interface HomePageProps {
   readonly api?: Api;
-  readonly name?: string | undefined;
   readonly now?: Date | undefined;
 }
 
-export function HomePage({ api = dipperApi, name, now }: HomePageProps): ReactNode {
+export function HomePage({ api = dipperApi, now }: HomePageProps): ReactNode {
   usePageTitle("Home");
   const at = useRefreshedAt(now === undefined ? 60_000 : undefined);
   const clock = now ?? new Date(at);
@@ -244,14 +242,7 @@ export function HomePage({ api = dipperApi, name, now }: HomePageProps): ReactNo
   return (
     <Loaded load={layout} skeleton={placeholder} heading="Couldn’t open Home.">
       {(desktop) => (
-        <Desktop
-          desktop={desktop}
-          api={api}
-          name={name}
-          now={clock}
-          change={layout.change}
-          reload={reload}
-        />
+        <Desktop desktop={desktop} api={api} now={clock} change={layout.change} reload={reload} />
       )}
     </Loaded>
   );

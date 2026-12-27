@@ -58,11 +58,7 @@ function Site({ api }: { readonly api: Api }): ReactNode {
   if (kind === "apps") {
     return <AppPage id={id} api={api} />;
   }
-  return kind === "hubs" ? (
-    <HubPage hub={id} api={api} />
-  ) : (
-    <HomePage api={api} now={DESK_NOW} name="Maya" />
-  );
+  return kind === "hubs" ? <HubPage hub={id} api={api} /> : <HomePage api={api} now={DESK_NOW} />;
 }
 
 async function openWindow(title: string, { layout = shortcuts(), hold = false } = {}) {
