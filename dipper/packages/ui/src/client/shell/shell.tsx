@@ -11,7 +11,7 @@ import { useChatDock, WithChat, type Dock } from "../chat/dock.tsx";
 import { pinIds, usePins, type PinsApi } from "../data/pins.ts";
 import { NotFoundPage } from "../states/not-found.tsx";
 import { useDark, useMode } from "../theme/mode.ts";
-import { canBrowseData, makesAnalyses, readsWarehouse } from "../data/person.ts";
+import { canBrowseData, readsWarehouse } from "../data/person.ts";
 import { ChatChordProvider, useGoHint } from "../navigation/go-hint.tsx";
 import type { Reach } from "../navigation/go-keys.ts";
 import { useGlobalKeys } from "../navigation/keys.ts";
@@ -117,14 +117,9 @@ function usePersonDock({ session, api, chat }: Omit<ShellProps, "routes">) {
   const editor = session.role === "editor" || session.role === "developer";
   // The people who would hand a conversation's ID to whoever looks into a problem with it.
   const copyId = session.role === "developer" || session.admin || session.support === true;
-  const writesSkills = session.support !== true;
-  const analyses = makesAnalyses(session);
   const dock = useChatDock(
     chat,
-    useMemo(
-      () => ({ editor, copyId, writesSkills, makesAnalyses: analyses, pins }),
-      [editor, copyId, writesSkills, analyses, pins],
-    ),
+    useMemo(() => ({ editor, copyId, pins }), [editor, copyId, pins]),
   );
   return { pins, dock };
 }

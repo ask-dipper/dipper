@@ -114,7 +114,8 @@ test("a developer keeps an answer as an analysis and runs it again from its page
   await browser.goto("/");
   const panel = await openChat(page);
   await sendChat(panel, "How do returns end?");
-  await panel.getByRole("button", { name: "Keep as an analysis" }).click();
+  await panel.getByText("Most returns end in a refund.").waitFor();
+  await sendChat(panel, "Keep this as an analysis I can rerun.");
   await panel.getByText("It’s kept as How do returns end?").waitFor({ timeout: 90_000 });
 
   await browser.goto(`/apps/${app}`);

@@ -67,4 +67,4 @@ The agent makes an ordinary draft of a [metric](metrics.md), of a [cube](metrics
 
 ## Keeping a chat answer
 
-Under an answer in the [chat](chat.md#next-steps), **Keep as an analysis** asks the agent to rebuild it. The agent writes the answer as text and its queries and scripts as steps, runs them, and compares the result with the answer before it says it is done. It follows the `build-an-analysis` guide.
+In [chat](chat.md), a person can ask the agent to keep an answer as an analysis they can rerun. The agent writes the answer as text and its queries and scripts as steps, runs them, and compares the result with the answer before it says it is done. It follows the `build-an-analysis` guide.

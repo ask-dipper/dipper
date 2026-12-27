@@ -70,9 +70,8 @@ an answer turns out to be worth keeping, you can [try another chart](charts.md),
 [add it to a dashboard](build-an-app.md) or [write a skill](skills.md) so your
 team can repeat the work on fresh data.
 
-Under an answer with a chart, a table or a number, **Alert me** sets up an
-[alert](alerts.md) and **Repeat this…** schedules a [routine](routines.md). **Keep as an
-analysis** turns the work into [steps you can rerun](analyses.md), if you can make one.
+Ask Dipper to [alert you](alerts.md) when a number changes, [run the work on a
+schedule](routines.md) or keep the answer as an [analysis you can rerun](analyses.md).
 
 ## Ask together
 

@@ -290,8 +290,7 @@ const startsReply = (row: Row): boolean =>
   isSaid(row) || row.kind === "answers" || row.kind === "dipper" || row.kind === "divider";
 
 /** A queued message starts a new reply only once the agent reads it. */
-export const newestReplyStart = (rows: readonly Row[]): number =>
-  rows.findLastIndex(startsReply) + 1;
+const newestReplyStart = (rows: readonly Row[]): number => rows.findLastIndex(startsReply) + 1;
 
 function dipperRow(item: Extract<HistoryItem, { readonly type: "dipper" }>): Row {
   const source =

@@ -21,8 +21,8 @@ run analyses. Anyone can read one that’s shared with them.
 
 ## Start from a chat answer
 
-When an answer shows a chart, a table or a number, choose **Keep as an analysis**
-under it. Dipper rebuilds the answer as text and steps, runs them and checks the
+After an answer, ask “Keep this as an analysis I can rerun.”
+Dipper rebuilds the answer as text and steps, runs them and checks the
 result against what it told you. The new analysis opens as a draft beside the chat.
 
 ## Start from a blank page
