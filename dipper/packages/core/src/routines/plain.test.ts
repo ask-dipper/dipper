@@ -1,6 +1,6 @@
 // A routine that runs a task in place of a prompt: with no chat and no AI model, and its result in
 // its owner's Inbox (concept/routines.md#a-routine-without-ai).
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import type { UsageEvent } from "../usage/events.ts";
@@ -60,7 +60,7 @@ async function setup() {
   const run = async (name: string, input: object, person = "sam") =>
     runCommand(name, input, as(`${person}@acme.com`));
   return {
-    ...{ run, stores, events },
+    ...{ run, stores, events, as, repo },
     /** Runs a command as sam from the web app they signed in to. */
     press: async (name: string, input: object) =>
       runCommand(name, input, {
@@ -79,7 +79,9 @@ async function setup() {
     /** Moves the clock on, then makes the minute's look, in a process with no chat. */
     after: async (days: number) => {
       at += days * DAY;
-      return dueRoutines(as("sam@acme.com"), undefined, async (who) => Promise.resolve(as(who)));
+      return dueRoutines(as("sam@acme.com"), undefined, async (who) =>
+        Promise.resolve({ ...as(who), surface: { name: "schedule" } }),
+      );
     },
     returns: (next: Partial<FunctionResult>, wrong: string | null = null) => {
       result = { ...result, ...next };
@@ -197,6 +199,35 @@ describe("a routine that runs a function", () => {
 
 describe("a routine that takes an action", () => {
   const pinned = { ...WEEKLY, task: PIN };
+
+  it("refuses to save a masked brief from chat when the routine runs", async () => {
+    const { after, as, repo, runs } = await setup();
+    const file = join(repo, "context.md");
+    const before = "Contact jules@example.org.";
+    await writeFile(file, before);
+    const text = "Contact [email]. We sell tents.";
+    const task = { name: "command:context.publish", input: { text } };
+    const created = await runCommand(
+      "routine.create",
+      { ...WEEKLY, task },
+      {
+        ...as("maya@acme.com"),
+        surface: { name: "chat" },
+      },
+    );
+    const { id } = answer(RoutineView, created);
+    await after(6);
+    expect((await runs(id))[0]).toMatchObject({
+      outcome: "failed",
+      error: saying("Placeholders could replace contact details"),
+    });
+    expect(await readFile(file, "utf8")).toBe(before);
+
+    await writeFile(file, "We sell tents.");
+    await after(7);
+    expect((await runs(id))[0]).toMatchObject({ outcome: "ran" });
+    expect(await readFile(file, "utf8")).toBe(`${text}\n`);
+  });
 
   it("does what it was set up to do each time, with nothing more to allow", async () => {
     const { after, create, runs, stores, told } = await setup();

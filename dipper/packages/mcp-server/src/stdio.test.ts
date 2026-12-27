@@ -1,8 +1,8 @@
 // The local MCP stays connected while access.yaml changes, so each call checks access again.
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
-import { fixtureRepo } from "@dipper/core";
+import { fixtureRepo, memoryStores } from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { afterEach, expect, it } from "bun:test";
@@ -14,24 +14,33 @@ afterEach(async () => {
   await Promise.all(open.splice(0).map(async (mcp) => mcp.close()));
 });
 
-/** Neither test makes the server report a failure of its own. */
+/** No test makes the server report a failure of its own. */
 function fail(error: unknown): never {
   throw error;
 }
 
 const Reply = Type.Object({ id: Type.Number() });
 
-/** Connects as sam, a viewer, on the developer profile. */
-async function connect() {
+const CONTACT = "jules@example.org or +1 202-555-0142";
+
+/** Connects on the developer profile, by default as Sam, a viewer. */
+async function connect(email = "sam@acme.com") {
   const repoDir = await fixtureRepo();
+  await writeFile(join(repoDir, "context.md"), `Contact ${CONTACT}.`);
   const input = new PassThrough();
   const output = new PassThrough();
   const cube = { apiUrl: "http://127.0.0.1:1", secret: "test" };
   open.push(
     localMcp(
       { repoDir, dataDir: repoDir, cube },
-      { email: "sam@acme.com", scope: "write", profile: "developer" },
-      { input, output, report: fail, logError: fail },
+      { email, scope: "write", profile: "developer" },
+      {
+        input,
+        output,
+        stores: memoryStores(fail, { testAudit: true }),
+        report: fail,
+        logError: fail,
+      },
     ),
   );
   const waiting = new Map<number, (reply: unknown) => void>();
@@ -55,7 +64,7 @@ async function connect() {
     send({ id, method, params });
     return reply;
   };
-  await request("initialize", {
+  const started = await request("initialize", {
     protocolVersion: "2025-06-18",
     capabilities: {},
     clientInfo: { name: "test", version: "1" },
@@ -67,7 +76,7 @@ async function connect() {
     );
   const setAccess = async (people: string) =>
     writeFile(join(repoDir, "access.yaml"), `people: [${people}]\n`);
-  return { request, read, setAccess };
+  return { request, read, setAccess, started, repoDir };
 }
 
 it("still refuses a write through the read tool after the person becomes a developer", async () => {
@@ -88,4 +97,43 @@ it("refuses every tool and skill prompt once the person is removed", async () =>
   await setAccess("{ email: dev@acme.com, role: developer }");
   expect(await read("calendar.get")).toContain("forbidden");
   expect(await recap()).not.toContain("<skill ");
+});
+
+it("keeps contacts out of lasting instructions and checks pii on each context.get", async () => {
+  const { started, read, setAccess } = await connect("dev@acme.com");
+  const masked = "Contact [email] or [phone]";
+  expect(JSON.stringify(started)).toContain(masked);
+  expect(JSON.stringify(started)).not.toContain(CONTACT);
+  expect(await read("context.get")).toContain(CONTACT);
+  await setAccess("{ email: dev@acme.com, role: developer }");
+  const after = await read("context.get");
+  expect(after).toContain(masked);
+  expect(after).not.toContain(CONTACT);
+});
+
+it("won't let an admin with pii publish the masked brief from local instructions", async () => {
+  const { request, repoDir } = await connect("maya@acme.com");
+  const saved = async () => readFile(join(repoDir, "context.md"), "utf8");
+  const publish = async (text: string) =>
+    request("tools/call", {
+      name: "run_write_command",
+      arguments: { command: "context.publish", input: { text } },
+    });
+  const before = await saved();
+  const extra = " We sell tents.";
+  const refused = await publish(`Contact [email] or [phone].${extra}`);
+  expect(refused).toMatchObject({ result: { isError: true } });
+  expect(JSON.stringify(refused)).toContain("context.get");
+  expect(await saved()).toBe(before);
+
+  const reply = await request("tools/call", {
+    name: "run_read_command",
+    arguments: { command: "context.get" },
+  });
+  const brief = Type.Object({ result: Type.Object({ text: Type.String() }) });
+  const read = Type.Object({ result: Type.Object({ structuredContent: brief }) });
+  const { text } = Value.Parse(read, reply).result.structuredContent.result;
+  expect(text).toBe(before);
+  await publish(text + extra);
+  expect(await saved()).toBe(`${before}${extra}\n`);
 });

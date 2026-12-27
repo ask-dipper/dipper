@@ -248,7 +248,7 @@ export {
   type FinishAudit,
 } from "./usage/audit.ts";
 export { accessOf, knownScopes, type GrantDetails } from "./access/grants.ts";
-export { readBrandContext, readBrandContextForModel } from "./brand-context.ts";
+export { readBrandContextForModel } from "./brand-context.ts";
 // For other packages' tests: a copy of fixtures/client, a fake Cube and a start-only
 // Dagster on this machine, and a fake code run. These helpers import nothing from the test runner.
 export { fixtureRepo } from "./test/client-repo.ts";

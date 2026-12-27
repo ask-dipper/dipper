@@ -7,7 +7,7 @@ import { hasRole, parseAccess } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
 import { asksFirst } from "./asks.ts";
 import { ifMissing } from "./errors.ts";
-import { maskContacts, seesContacts } from "./privacy/mask.ts";
+import { hasContactMask, maskContacts, seesContacts } from "./privacy/mask.ts";
 
 const UNKNOWN: Readonly<Record<Surface["name"], (name: string) => string>> = {
   cli: (name) => `There is no command named ${name}. Run dipper --help.`,
@@ -177,6 +177,20 @@ export function refusal(command: Command, surface: Surface, input: unknown): Fai
     return failure("forbidden", readOnlyFor(surface));
   }
   return undefined;
+}
+
+/** A model may edit an older masked copy or save it in a routine that runs later. */
+export function risksReplacingContacts(
+  surface: Surface,
+  before: string | undefined,
+  next: string,
+): boolean {
+  return (
+    (feedsModel(surface) || surface.name === "schedule") &&
+    before !== undefined &&
+    hasContactMask(next) &&
+    maskContacts(before) !== before
+  );
 }
 
 /** Whether command results on this surface have contact details masked before reaching a model. */

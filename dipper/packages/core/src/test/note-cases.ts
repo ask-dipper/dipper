@@ -538,6 +538,43 @@ const CASES: readonly Case[] = [
       );
       const seeing = await workspace.as(SAM, { surface: CHAT });
       expect(await view(seeing, "note.get", { id })).toMatchObject({ text });
+      expect(await runCommand("note.revise", change, seeing)).toMatchObject({
+        ok: false,
+        error: { code: "conflict" },
+      });
+      const plain = await publish(sam, { text: "Use [email] in the template." });
+      expect(
+        await view(seeing, "note.revise", {
+          id: plain.id,
+          revision: plain.revision,
+          text: "Use [phone] in the template.",
+        }),
+      ).toMatchObject({ text: "Use [phone] in the template." });
+    },
+  ],
+
+  [
+    "protects the published note even when an intermediate draft removed the contacts",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const chat = await workspace.as(SAM, { surface: CHAT });
+      const original = "Contact jules@example.org.";
+      const { id, revision } = await publish(sam, { text: original });
+      const text = "Use the help desk.";
+      const draft = await view(chat, "note.revise", { id, revision, text });
+      const masked = { id, revision: draft.revision, text: "Contact [email]." };
+      for (const surface of [CHAT, { name: "schedule" }] as const) {
+        const context = await workspace.as(SAM, { surface });
+        expect(await runCommand("note.revise", masked, context)).toMatchObject({
+          ok: false,
+          error: { code: "conflict" },
+        });
+      }
+      expect(await view(sam, "note.get", { id })).toMatchObject({ text: original });
+      expect(await view(sam, "note.publish", { id, revision: draft.revision })).toMatchObject({
+        text,
+      });
     },
   ],
 

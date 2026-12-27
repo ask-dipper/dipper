@@ -63,5 +63,6 @@ The notes you place on [Home](home.md) are separate. They’re only for you.
 - **Dipper can’t find a note you know exists.** You may have lost access to something
   it’s about. Dipper answers the same way for a note you can’t read and one that
   doesn’t exist.
-- **Dipper won’t save your change because contact details are hidden.** Chat masks
-  emails and phone numbers. [Use the `dipper` command](terminal.md) to edit that note.
+- **Dipper won’t save placeholders over contact details.** If you can see the email
+  addresses and phone numbers, ask Dipper to reread the full note and edit that copy.
+  Otherwise, [use the `dipper` command](terminal.md) to edit the full note.
