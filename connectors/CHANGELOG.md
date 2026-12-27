@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 11.2.0
+
 - Dipper can now save Extensiv client secrets and Snowflake source private
   keys. Their validation rules now work in both JavaScript and Python.
   Upgrade step: none.
