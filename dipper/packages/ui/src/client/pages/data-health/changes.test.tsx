@@ -436,6 +436,25 @@ it("blocks review while an audit has no enabled windows but permits an empty ref
   expect(button("Review changes").disabled).toBe(false);
 });
 
+it("offers load, extension and trim controls but leaves copied history to chat and the CLI", async () => {
+  const { loadHistory } = sampleHistory("gaps");
+  const api = sampleApi({
+    listLoads: async () => Promise.resolve(ACME_LOADS),
+    loadHistory: async (load) => ({
+      ...(await loadHistory(load)),
+      canAdopt: true,
+      canExtend: true,
+      canTrim: true,
+    }),
+  });
+  render(<DataHealthPage api={api} now={HEALTH_NOW} runsLoads />);
+  fireEvent.click(await screen.findByRole("button", { name: "History of Shopify orders" }));
+  await screen.findByRole("button", { name: "Extend history…" });
+  expect(button("Preview trim")).toBeTruthy();
+  expect(button("Load 38 days")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Record copied history" })).toBeNull();
+});
+
 /** Picks the day before the first one in Shopify orders' History dialog, and saves it. */
 async function extendOrders() {
   const extend = command<[string, string]>();
