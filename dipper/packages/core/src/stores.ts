@@ -14,6 +14,8 @@ import { memoryHomeDesks, sqlHomeDesks } from "./home/desk-store.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "./mcp/choices.ts";
 import { savedAiKeys } from "./ai/saved-files.ts";
 import { memoryKeychain, sqlKeychain } from "./keychain/store.ts";
+import { sqlDiscovery } from "./discovery/sql.ts";
+import { memoryDiscovery, type DiscoveryTable } from "./discovery/store.ts";
 import { sqlEvents } from "./events/sql.ts";
 import { memoryEvents } from "./events/store.ts";
 import { sqlNotes } from "./notes/sql.ts";
@@ -42,11 +44,15 @@ import type { OpenStores, Stores } from "./store-types.ts";
 type Report = (error: unknown, lost?: LostEvents) => void;
 
 /** The tables behind a surface's stores. */
-type DomainStores = Omit<Stores, "usage" | "origins" | "homeMirror" | "alerts" | "routines"> & {
+type DomainStores = Omit<
+  Stores,
+  "usage" | "origins" | "homeMirror" | "alerts" | "routines" | "discovery"
+> & {
   readonly origins: OriginTable;
   readonly alerts: AlertTable;
   readonly usage: UsageStore;
   readonly routines: RoutineTable;
+  readonly discovery?: DiscoveryTable;
 };
 
 function opened(
@@ -60,7 +66,11 @@ function opened(
     alerts: withAlertRuns(rest.alerts, rest.work),
     routines: { ...withRuns(rest.routines, rest.work), inbox: rest.inbox },
     rollUp: async (today) => {
-      await Promise.all([usage.rollUp(today), rest.origins.rollUp(today)]);
+      await Promise.all([
+        usage.rollUp(today),
+        rest.origins.rollUp(today),
+        rest.discovery?.rollUp(today),
+      ]);
     },
     settled: log.settled,
     close: async () => {
@@ -83,6 +93,7 @@ export function memoryStores(
       ...(options.testAudit === true ? { audit: memoryAudit() } : {}),
       homeDesks: memoryHomeDesks(),
       events: memoryEvents(),
+      discovery: memoryDiscovery(),
       ledger: memoryLedger(),
       feedback: memoryFeedback(),
       alerts: memoryAlerts(),
@@ -150,6 +161,7 @@ async function sqlStores(
       audit: sqlAudit(sql),
       notes: sqlNotes(sql),
       events: sqlEvents(sql),
+      discovery: sqlDiscovery(sql),
       homeDesks: sqlHomeDesks(sql),
       ledger: sqlLedger(sql),
       feedback: sqlFeedback(sql),
