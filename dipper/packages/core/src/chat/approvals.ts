@@ -33,7 +33,7 @@ export type PendingGrant = Static<typeof PendingGrant>;
 /** A write the person answered, as the kernel keeps it to carry it out and tell the chat. */
 export const AllowedWrite = Type.Object({
   conversation: Type.String(),
-  /** Whose chat it is, as personKey has them. */
+  /** Who allowed it, as personKey has them, whose access it runs with. */
   owner: Type.String(),
   /** The set that asked. */
   set: Type.String(),
@@ -65,8 +65,9 @@ export type Ended = Ran | { readonly ok: false; readonly why: string | null };
 
 /** What the chat does of an allowed write: it runs each call, and hears how it all went. */
 export interface ChatWork {
-  /** Runs one call as the conversation's owner. One that breaks partway rejects. */
+  /** Runs one call as the person who allowed it. One that breaks partway rejects. */
   readonly run: (
+    person: string,
     conversation: string,
     call: CommandCall,
     options?: {

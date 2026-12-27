@@ -1,8 +1,8 @@
 // Dipper follows the runs the in-app agent started (concept/data-stack.md#runs, "Followed runs"):
-// every 15 seconds it reads each one as its conversation's owner, and once one ends it adds a line
+// every 15 seconds it reads each one as whoever started it, and once one ends it adds a line
 // to the conversation, marked as Dipper's, and the agent carries on from there. Five turns in a
-// row with no message from the person, an owner at a spending limit, or no AI model that can answer,
-// and Dipper adds the line alone. An owner access.yaml no longer lists pauses following: the runs
+// row with no message from the person, that person at a spending limit, or no AI model that can answer,
+// and Dipper adds the line alone. A person access.yaml no longer lists pauses following: the runs
 // are kept, nobody is told, and following picks up again once they are listed (concept/chat.md#a-followed-run).
 import {
   CommandError,
@@ -21,6 +21,7 @@ import {
   followedIn,
   forgetFollowed,
   saidFor,
+  starterOf,
   stillFollowed,
   type FollowedIn,
 } from "../conversations/followed-runs.ts";
@@ -38,7 +39,7 @@ const FOLLOW_EVERY_MS = 15_000;
 export interface Following {
   readonly store: Store;
   readonly contextOf: (email: string) => Promise<Context>;
-  /** Whether the workspace or the owner is at a spending limit, so the AI model isn't called. */
+  /** Whether the workspace or the person is at a spending limit, so the AI model isn't called. */
   readonly capped: (owner: string, conversation: Conversation) => Promise<boolean>;
   /** Whether an AI model can answer in the conversation, so a note doesn't start a run that fails. */
   readonly canAnswer: (conversation: Conversation) => Promise<boolean>;
@@ -66,9 +67,9 @@ async function whatToTell(run: Followed, as: Context): Promise<Told | undefined>
   }
 }
 
-/** The owner's context, or undefined when access.yaml doesn't list them, which pauses following. */
-async function ownerContext(following: Following, owner: string): Promise<Context | undefined> {
-  return following.contextOf(owner).catch(ifRefused(undefined, "forbidden"));
+/** The person's context, or undefined when access.yaml doesn't list them, which pauses following. */
+async function personContext(following: Following, person: string): Promise<Context | undefined> {
+  return following.contextOf(person).catch(ifRefused(undefined, "forbidden"));
 }
 
 /**
@@ -85,13 +86,15 @@ async function tell(
   if (!(await stillFollowed(store.harness, kept.id, told.run))) {
     return false;
   }
-  const capped = await following.capped(kept.owner, conversation);
+  const by = starterOf(kept, told.run);
+  const capped = await following.capped(by, conversation);
   const carries = carriesOn(kept.quiet, capped) && (await following.canAnswer(conversation));
   const requestId = `followed:${told.run.kind}:${told.run.id}`;
   const note = followedNote(told, carries);
   const instruction = carries ? saidFor(kept, told.run) : undefined;
   const data: FollowedData = {
     line: told.line,
+    by,
     carried: carries,
     ...(capped ? { capped } : {}),
     ...(instruction === undefined ? {} : { said: instruction }),
@@ -108,14 +111,14 @@ async function tell(
     const entry = { kind: FOLLOWED_ENTRY, model: [said], data };
     await conversation.submit({ type: "write", entry, requestId }, context);
   }
-  const at = { id: kept.id, owner: kept.owner, at: store.now().toISOString() };
+  const at = { id: kept.id, owner: by, at: store.now().toISOString() };
   await store.harness.commit(async (tx) => {
     if ((await ended(tx, { id: kept.id, run: told.run, carries })) && carries) {
       await markUnrecorded(tx, at);
     }
   }, context);
   // Even a note without a model turn can close the last wait of a routine.
-  await following.afterRun(kept.owner, kept.id, carries);
+  await following.afterRun(by, kept.id, carries);
   return carries;
 }
 
@@ -128,13 +131,10 @@ async function followOne(following: Following, kept: FollowedIn): Promise<void> 
     await store.harness.commit(async (tx) => forgetFollowed(tx, kept.id), context);
     return;
   }
-  const as = await ownerContext(following, kept.owner);
-  if (as === undefined) {
-    return;
-  }
   let quiet = kept.quiet;
   for (const run of kept.runs) {
-    const told = await whatToTell(run, as);
+    const as = await personContext(following, starterOf(kept, run));
+    const told = as === undefined ? undefined : await whatToTell(run, as);
     if (told !== undefined) {
       const carried = await tell(following, { kept: { ...kept, quiet }, conversation }, told);
       quiet += carried ? 1 : 0;

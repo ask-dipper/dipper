@@ -205,6 +205,7 @@ export async function sendMessage(
         whenBusy: "steer",
         ...(message.requestId === undefined ? {} : { requestId: message.requestId }),
         entry: messageEntry({
+          by: personKey(email),
           requestId: message.requestId,
           text: message.text,
           typed: message.typed,

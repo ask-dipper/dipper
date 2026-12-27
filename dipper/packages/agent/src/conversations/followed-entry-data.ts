@@ -10,6 +10,8 @@ export const FOLLOWED_ENTRY = "dipper.followed";
 /** What the entry for a run that ended keeps. */
 export const FollowedEntryData = Type.Object({
   line: Type.String(),
+  /** Who started the run, whose access the turn after it has. Older entries lack it: the owner. */
+  by: Type.Optional(Type.String()),
   /** Whether the agent carried on. */
   carried: Type.Boolean(),
   /** Whether the owner was at a spending limit, so writing "go on" wouldn't help. */

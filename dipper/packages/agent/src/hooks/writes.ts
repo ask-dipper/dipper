@@ -16,6 +16,7 @@ import {
   canonical,
   grantMatches,
   mayRun,
+  personKey,
   unreadVersion,
   worthExplaining,
   type Command,
@@ -37,7 +38,7 @@ import { checkSetRules } from "./set-rules.ts";
 import { batchProblem, chatWrite, selectionProblem } from "./write-checks.ts";
 import { grantOffer, recurringRoutineFor, withGrantOption } from "../routines/routine-grants.ts";
 import {
-  ownerContext,
+  senderContext,
   type AgentContext,
   type McpCallFirst,
   type Runtime,
@@ -72,7 +73,7 @@ async function writeOf(
   if (!Value.Check(command.input, input)) {
     return undefined;
   }
-  const as = await ownerContext(runtime, api, api.conversationId, context);
+  const as = await senderContext(runtime, api, api.conversationId, context);
   return mayRun(as.person, command) ? { command, input, as } : undefined;
 }
 
@@ -267,6 +268,7 @@ async function openWrite(
     await openQuestions(tx, conversationId, {
       ...set,
       id,
+      by: personKey(as.person.email),
       ...(said !== undefined && { said }),
       kind: "write",
       questions: [explain === undefined ? question : { ...question, summary: null }],
@@ -295,7 +297,7 @@ export async function keepBatch(
   { asks, question }: { readonly asks: readonly RunAsk[]; readonly question: Question },
   context: PiContext,
 ): Promise<void> {
-  const as = await ownerContext(runtime, runtime.harness(), from.conversationId, context);
+  const as = await senderContext(runtime, runtime.harness(), from.conversationId, context);
   const calls = await Promise.all(asks.map(async (ask) => keptCall(as, ask)));
   const { conversationId, callId } = from;
   await openWrite(runtime, { conversationId, callId, as }, { calls, question }, context);
@@ -313,7 +315,7 @@ async function askScript(
   if (rules !== undefined) {
     return `No changes listed under asks were queued for approval. ${rules.block}`;
   }
-  const as = await ownerContext(runtime, api, api.conversationId, context);
+  const as = await senderContext(runtime, api, api.conversationId, context);
   const problem = batchProblem(as, asks) ?? (await selectionProblem(asks, api, context));
   if (problem !== undefined) {
     return `No changes listed under asks were queued for approval. ${problem}`;

@@ -45,9 +45,9 @@ const chatWorkKey = (write: Pick<AllowedWrite, "conversation" | "set">): string 
 export const wordsOf = ({ questions }: Pick<AllowedWrite, "questions">): string =>
   questions[0]?.question ?? "";
 
-/** A call runs with the access of whoever's chat it is, so nobody else can take it over. */
+/** A call runs with the access of whoever allowed it, so nobody else can take it over. */
 const barredFor = (owner: string, person: string): string | undefined =>
-  owner === person ? undefined : "A change in a chat runs only as the chat's owner.";
+  owner === person ? undefined : "A change in a chat runs only as the person who allowed it.";
 
 /** Makes one allowed call. One that is cut off is never made again. */
 const callTask = ({ run }: ChatWork, place?: Pick<Context, "origins" | "work" | "now">): Task =>
@@ -59,9 +59,9 @@ const callTask = ({ run }: ChatWork, place?: Pick<Context, "origins" | "work" | 
     barred: async ({ owner }, person) => Promise.resolve(barredFor(owner, person)),
     look: async ({ asked, call }) =>
       Promise.resolve({ words: `Try again: ${asked} (${call.command})`, target: "" }),
-    run: async ({ conversation, call, testRun }, { id }) => {
+    run: async ({ conversation, owner, call, testRun }, { id }) => {
       const activity = place && (await forWork(place, id));
-      const result = await run(conversation, call, {
+      const result = await run(owner, conversation, call, {
         testRun,
         activity,
         operationId: await effectId(place?.work, id),

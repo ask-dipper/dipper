@@ -7,7 +7,7 @@ import { section, type PromptInput, type PromptSection } from "@earendil-works/p
 
 import { clockText } from "../conversations/clock.ts";
 import { ClockDoc, PageDoc } from "../conversations/docs.ts";
-import { ownerContext, type Runtime } from "../runtime.ts";
+import { senderContext, type Runtime } from "../runtime.ts";
 import { personSection } from "./person.ts";
 import { HOSTED } from "./rules.ts";
 import { TYPED_COMMANDS } from "../content/command-names.ts";
@@ -19,7 +19,7 @@ type Render = (input: PromptInput, context: PiContext) => Promise<string | undef
 /** Read the person and group their commands once for this render of the prompt. */
 function promptFor(runtime: Runtime) {
   const read = async (input: PromptInput, context: PiContext) => {
-    const owner = await ownerContext(runtime, input.read, input.conversationId, context);
+    const owner = await senderContext(runtime, input.read, input.conversationId, context);
     const names = commandsFor(owner)
       .map(({ name }) => name)
       .filter((name) => !TYPED_COMMANDS.includes(name));

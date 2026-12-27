@@ -10,9 +10,11 @@ import { BarSelection, DriverNodeSelection, FileRef } from "../browser.ts";
 import type { BarSelection as SentBar, DriverNodeSelection as SentNode } from "../browser.ts";
 
 /** The kind of a person's message entry. */
-const MESSAGE_ENTRY = "dipper.message";
+export const MESSAGE_ENTRY = "dipper.message";
 
 const MessageData = Type.Object({
+  /** Who sent it, as personKey has them. One from before chats were shared has none: its owner. */
+  by: Type.Optional(Type.String()),
   /** The ID the page sent the message with. */
   requestId: Type.Optional(Type.String()),
   /** What the person typed, without what Dipper adds for the AI model. */
@@ -29,6 +31,8 @@ export type MessageData = Static<typeof MessageData>;
 
 /** What is kept for a message, as the sender has it. */
 export interface SentMessage {
+  /** Whose access the turn it starts runs with (sender.ts). */
+  readonly by: string;
   readonly requestId?: string | undefined;
   readonly text?: string | undefined;
   readonly typed?: string | undefined;
@@ -70,7 +74,7 @@ export function messageEntry(sent: SentMessage): InputEntry {
 }
 
 /** What Dipper kept beside the entry's message, or undefined for any other entry. */
-export function messageDataOf(entry: EntryRecord): MessageData | undefined {
+export function messageDataOf(entry: Pick<EntryRecord, "kind" | "data">): MessageData | undefined {
   return entry.kind === MESSAGE_ENTRY && Value.Check(MessageData, entry.data)
     ? entry.data
     : undefined;

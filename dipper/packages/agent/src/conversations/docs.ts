@@ -152,6 +152,8 @@ const Open = Type.Object({
   /** The run that should stop for this question. */
   taskId: Type.Optional(Type.Integer()),
   id: Type.String(),
+  /** Whose turn asked, who alone can answer. One from before chats were shared has none: the owner. */
+  by: Type.Optional(Type.String()),
   /**
    * A question from `ask`, or Dipper's own question before reading from a new web host or running
    * a write.
@@ -189,18 +191,11 @@ export const Unasked = Type.Object({
   mode: Type.Optional(Type.Union([Type.Literal("auto"), Type.Literal("all")])),
 });
 
-export const Questions = Type.Object({
-  /** Completed answers awaiting admission by Pi, keyed by the set that completed the batch. */
-  deliveries: Type.Optional(
-    Type.Array(Type.Object({ id: Type.String(), text: Type.String(), sets: Type.Array(Answered) })),
-  ),
-  /** Unanswered sets in the order asked, including ones from earlier runs. */
-  open: Type.Array(Open),
-  /** Who settled each set, by its ID, so a later answer is refused by name. */
-  closed: Type.Record(Type.String(), Type.String()),
+/** What one person has settled that the AI model hasn't been told yet, and what they allowed. */
+const Answering = Type.Object({
   /** Answers to sets already settled while others stay open, sent with the last answer. */
   pending: Type.Array(Type.String()),
-  /** Web hosts the person allowed in this conversation. */
+  /** Web hosts the person allowed in this conversation, for their own turns. */
   hosts: Type.Array(Type.String()),
   /**
    * Writes the person allowed that the kernel is seeing through (allowed-work.ts), by their set's
@@ -208,6 +203,30 @@ export const Questions = Type.Object({
    * lack it.
    */
   running: Type.Optional(Type.Array(Type.String())),
+  /** The sets behind `pending`, with their answers. Optional, as `running` is. */
+  settled: Type.Optional(Type.Array(Answered)),
+});
+export type AnsweringState = Static<typeof Answering>;
+
+export const Questions = Type.Object({
+  /** The owner's own. Everyone else's are in `others`. */
+  ...Answering.properties,
+  others: Type.Optional(Type.Record(Type.String(), Answering)),
+  /** Completed answers awaiting admission by Pi, keyed by the set that completed the batch. */
+  deliveries: Type.Optional(
+    Type.Array(
+      Type.Object({
+        id: Type.String(),
+        by: Type.Optional(Type.String()),
+        text: Type.String(),
+        sets: Type.Array(Answered),
+      }),
+    ),
+  ),
+  /** Unanswered sets in the order asked, including ones from earlier runs. */
+  open: Type.Array(Open),
+  /** Who settled each set, by its ID, so a later answer is refused by name. */
+  closed: Type.Record(Type.String(), Type.String()),
   /**
    * Writes the person allowed that Dipper ran, by their set's ID, with whether each worked, so the
    * page reads again what one changed. Optional, as `running` is.
@@ -225,8 +244,6 @@ export const Questions = Type.Object({
       }),
     ),
   ),
-  /** The sets behind `pending`, with their answers. Optional, as `running` is. */
-  settled: Type.Optional(Type.Array(Answered)),
   /**
    * Legacy messages refer to these sets by index. New messages carry their own sets.
    */
@@ -261,7 +278,7 @@ export const SetRulesDoc = latestDoc<Static<typeof SetRules>>("dipper.set-rules"
 
 const Followed = Type.Object({
   /**
-   * By conversation ID: its owner, the runs the agent started there that haven't ended, and how
+   * By conversation ID: who started a run there first, the runs the agent started there that haven't ended, and how
    * many times in a row Dipper carried on after a run ended with no message from the person.
    */
   conversations: Type.Record(
@@ -275,6 +292,8 @@ const Followed = Type.Object({
        * that started it, which a write after it ends is judged on. A run with none isn't listed.
        */
       said: Type.Optional(Type.Record(Type.String(), Type.Integer({ minimum: 1 }))),
+      /** By run, as in `said`: who started it, whose access Dipper reads it and carries on with. */
+      by: Type.Optional(Type.Record(Type.String(), Type.String())),
     }),
   ),
 });

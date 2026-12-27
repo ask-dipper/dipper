@@ -233,7 +233,7 @@ it("tries a cut-off one again only when its own person asks and says yes", async
   const { pin, call, work, agent, run, nextPass, pins, effects } = await cutOff();
   const { id, task, input } = call;
   const theirs = chatTasks(agent.work).find(({ name }) => name === task);
-  expect(await theirs?.barred(input, "li@acme.com")).toMatch(/only as the chat's owner/u);
+  expect(await theirs?.barred(input, "li@acme.com")).toMatch(/only as the person who allowed it/u);
   const Id = Type.Object({ id: Type.String() });
   await run("run.retry", { run: id }, Id);
   await nextPass();
@@ -243,7 +243,7 @@ it("tries a cut-off one again only when its own person asks and says yes", async
   await run("run.answer", { run: id, seen: question?.seen, yes: true }, Id);
   await nextPass();
   expect([(await work.read(id))?.state, pin.tries, await pins()]).toEqual(["done", 2, 1]);
-  const [first, again] = effects.mock.calls.map(([, , options]) => options);
+  const [first, again] = effects.mock.calls.map(([, , , options]) => options);
   if (!first || !again) {
     throw new Error("Expected both approved attempts.");
   }

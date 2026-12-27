@@ -86,6 +86,7 @@ function entryData(
   return {
     routineId: routine.id,
     routineName: routine.name,
+    by: personKey(routine.owner),
     kind: routine.kind,
     requestId,
     at: at.toISOString(),
