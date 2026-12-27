@@ -1,7 +1,7 @@
 ---
 title: Manage workspace settings
 for: everyone
-commands: [whoami, person.name.set, person.fluency.set, access.list, access.edit, access.person.invite, alert.list, alert.pause, alert.remove, routine.list, routine.pause, routine.remove, usage.status, usage.totals, usage.limits.set, ai.settings.get, ai.model.list, ai.models.set, source.key.list, settings.list, settings.get, settings.set, theme.get, theme.palette.set, theme.series.set, stack.get, view.open]
+commands: [whoami, person.name.set, person.fluency.set, access.list, access.edit, access.person.invite, alert.list, alert.pause, alert.remove, routine.list, routine.pause, routine.remove, usage.status, usage.totals, usage.audit, usage.limits.set, ai.settings.get, ai.model.list, ai.models.set, source.key.list, settings.list, settings.get, settings.set, theme.get, theme.palette.set, theme.series.set, stack.get, view.open]
 ---
 
 # Manage workspace settings
@@ -144,6 +144,14 @@ starts it without one.
 You can also ask Dipper in chat to turn it off. Chat that is off can’t turn itself
 on again, so an admin does that on this page.
 
+### Turn shared chats off
+
+People can [invite coworkers into a chat](ask-a-question.md#ask-together), and everyone
+in it sees all of it, including numbers and personal data they can’t normally see. If
+that doesn’t suit your company, switch **Shared chats** off under **Models** on the
+same page, then confirm. Everyone invited to a chat loses it at once, and owners keep
+theirs. Switching it on again gives people back the chats they were in.
+
 ## Set spending limits
 
 Under **Spending limits** on the same page, enter an amount in US dollars a
@@ -199,6 +207,10 @@ conversations:
   until next month while apps and
   [Claude or ChatGPT connections](external-chat.md) keep working. To see which parts of Dipper are
   used and how often, ask Dipper for the usage totals: they count people and name nobody.
+- **Who changed what:** Dipper records shared changes, approvals, access changes and
+  downloads. There isn’t a page for this record yet. Admins and developers can read
+  it [from a terminal](terminal.md) with `dipper usage.audit`. It names who acted and when,
+  and never shows what anyone read or asked.
 - **MCP servers:** Admins and developers add the outside services chat can use,
   save their keys and set [what their tools may do](mcp-servers.md#choose-what-tools-may-do)
   for everyone.

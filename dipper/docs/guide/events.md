@@ -13,7 +13,8 @@ Dipper check for overlapping events whenever you [investigate a change](investig
 
 You can also keep a short **brand context** summary — who your brand is, what
 you sell, your seasons and how your team talks — so Dipper speaks your language
-from the first question in every chat.
+from the first question in every chat. To record why something happened or was
+decided, [write a note](notes.md).
 
 **Who can do this:** Everyone can read brand context and see the events their
 groups have access to. Editors and developers add, update and remove events.

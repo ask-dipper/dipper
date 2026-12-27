@@ -1,7 +1,7 @@
 ---
 title: Ask your first question
 for: everyone
-commands: [discover, query.run, answer.show, answer.chart, metric.list, freshness.list, conversation.list, conversation.get, conversation.create, conversation.send, conversation.wait, conversation.answer, conversation.answer.export, answer.export]
+commands: [discover, query.run, answer.show, answer.chart, metric.list, freshness.list, conversation.list, conversation.get, conversation.create, conversation.send, conversation.wait, conversation.answer, conversation.answer.export, answer.export, conversation.invite, conversation.people, conversation.person.remove, conversation.leave, person.list]
 ---
 
 # Ask your first question
@@ -19,7 +19,8 @@ may be told a number is restricted.
 1. Choose **Ask** in the top right corner (or press **⌘J** / **Ctrl+J**). Chat
    opens over the dashboard without resizing the charts. Drag the grip at the
    top to uncover a chart, or select it and press Enter to switch sides.
-   Drag the top or left edge to resize the popup.
+   Drag the top or left edge to resize the popup. Make it wide enough, or expand it to
+   the full page, and your earlier chats show in a list beside it.
    On a narrow screen, chat fills the page.
 
    Type a question the way you’d ask a colleague — naming the
@@ -77,6 +78,7 @@ analysis** turns the work into [steps you can rerun](analyses.md), if you can ma
 
 You can invite coworkers into a chat, so you can work on a question together.
 Choose the person icon at the top of the chat, then pick people or a whole team.
+Each person gets an invitation in their [Inbox](inbox.md).
 
 - **They see everything in it**, past and future, including numbers and personal
   data they can’t normally see. You’re responsible for what you share.

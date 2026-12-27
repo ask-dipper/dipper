@@ -26,6 +26,9 @@ the top of the conversation to switch modes, even before your first message.
 Without Jev, every chat uses **Manual** and the shield menu is hidden.
 A chat saved in Auto returns to Auto when Jev becomes available again.
 
+Once you [invite someone into a chat](ask-a-question.md#ask-together), it stays in
+**Manual**, even after everyone else leaves.
+
 In every mode, Dipper still asks before:
 
 - deleting data in the warehouse
@@ -36,6 +39,7 @@ In every mode, Dipper still asks before:
   [outside service](mcp-servers.md) set to **Always allow**
 - adding or changing those services, or what their tools may do
 - changing a routine
+- publishing a [note](notes.md)
 - starting your Home over
 
 Publishing a metric, segment or dimension isn’t on that list. Its draft can
