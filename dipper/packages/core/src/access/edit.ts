@@ -4,7 +4,7 @@
 // `yaml` package's Document keeps the file's comments and every other line as they were. Each
 // change is checked by parsing the new text, so a change never leaves a file Dipper refuses.
 import type { YAMLSeq } from "yaml";
-import { isMap, isScalar, isSeq, parseDocument, YAMLMap, type Document } from "yaml";
+import { isMap, isScalar, isSeq, parseDocument, visit, YAMLMap, type Document } from "yaml";
 import { checkedAccess, EVERYONE, parseAccess, type Role } from "./access.ts";
 import { newSubjectId } from "../repo/subject.ts";
 import { CommandError } from "../errors.ts";
@@ -29,6 +29,24 @@ export interface ScopeHolders {
 export interface PersonChange {
   readonly role?: Role;
   readonly admin?: boolean;
+}
+
+/**
+ * Refuses to edit access.yaml when its entries share values. Changing a list someone else's entry
+ * uses too would change what both of them have, or nothing at all.
+ */
+export function refuseSharedValues(text: string): void {
+  const refuse = () => {
+    throw new CommandError(
+      "invalid_file",
+      "access.yaml uses YAML anchors or aliases (&, * or <<:), so Dipper can't change it safely. Nothing changed. Write each list out in full, then try again.",
+    );
+  };
+  visit(parseDocument(text), {
+    Alias: refuse,
+    Pair: (_key, { key }) => (isScalar(key) && key.source === "<<" ? refuse() : undefined),
+    Value: (_key, { anchor }) => (anchor === undefined ? undefined : refuse()),
+  });
 }
 
 function documentOf(text: string): Document {

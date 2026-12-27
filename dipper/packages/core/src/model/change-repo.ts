@@ -1,6 +1,7 @@
 // Applies client-repo edits after checking model impact, then commits them as the person
 // (concept/edit-lifecycle.md).
 import type { Person } from "../access/access.ts";
+import { refuseSharedValues } from "../access/edit.ts";
 import type { Context } from "../command.ts";
 import { compileAhead } from "../cube/compile-ahead.ts";
 import { CommandError } from "../errors.ts";
@@ -74,6 +75,9 @@ export async function withRepoChange<T>(
     async (held) =>
       prepare(async (file, edit) => {
         const before = await repoText(context.repoDir, file);
+        if (file === "access.yaml" && before !== undefined) {
+          refuseSharedValues(before);
+        }
         const {
           text,
           message,
@@ -94,6 +98,11 @@ export async function withRepoChange<T>(
           .filter((change) => change.text !== change.before);
         if (changes.length === 0) {
           return result;
+        }
+        for (const change of changes) {
+          if (change.file === "access.yaml" && change.before !== undefined) {
+            refuseSharedValues(change.before);
+          }
         }
         await refuseBrokenViews(
           context.repoDir,
