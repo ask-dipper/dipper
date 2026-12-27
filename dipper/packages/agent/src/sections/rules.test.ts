@@ -1,5 +1,6 @@
 import { expect, it } from "bun:test";
 import { isShort, lineText, RULES, ruleText } from "./rules.ts";
+import { setOf, sharedRules } from "./sets.ts";
 
 it("gives Dipper the thread lookup and privacy rules before the first tool call", () => {
   const prompt = RULES.filter(({ set }) => set === "routines")
@@ -33,4 +34,12 @@ it("keeps the guardrails for custom apps", () => {
   expect(apps).toContain("app.custom.interact");
   expect(apps).toContain("replay");
   expect(apps).toContain("Never combine pii-scoped reads with shared tables");
+});
+
+it("tells every conversation when to gather what people wrote, and lists the command", () => {
+  expect(sharedRules().match(/run context\.assemble when/gu)).toHaveLength(1);
+  expect(sharedRules()).toContain("Skip it for lookups");
+  expect(sharedRules()).toContain("in each new routine run");
+  expect(setOf("context.assemble")).toBeUndefined();
+  expect(setOf("context.publish")).toBe("brand");
 });

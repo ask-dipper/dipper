@@ -27,7 +27,13 @@ const COGS = { kind: "member", name: "orders.cogs" };
 
 type Assembled = Static<typeof AssembledContext>;
 
+/** Everything there is to give, unless the input asks for less. */
 export async function assemble(context: Context, input: object = {}): Promise<Assembled> {
+  return assembled(context, { brief: true, size: "full", ...input });
+}
+
+/** What a caller gets who passes just this. */
+async function assembled(context: Context, input: object): Promise<Assembled> {
   // Every surface runs on the same day, so the events near today don't move.
   const now = () => new Date("2026-11-18T14:00:00.000Z");
   const reply = await runCommand("context.assemble", input, { ...context, now });
@@ -245,6 +251,85 @@ export const CONTEXT_CASES: readonly Case[] = [
       expect(read.text).toContain("shortened=");
       expect(read.text.length).toBeLessThan(60_000);
       expect(await assemble(sam, input)).toEqual(read);
+    },
+  ],
+  [
+    "gives a short answer without the brief unless asked, the same on every surface",
+    async (started) => {
+      const { workspace } = await started();
+      await writeContext(workspace, SECRET_EVENT);
+      const sam = await workspace.as(SAM);
+      const ana = await workspace.as(ANA);
+      const target = await refTo(sam, COUNT);
+      const evidence = [{ kind: "member", relation: "supports", id: target.id }];
+      // Quotes take twice the room in JSON, so the limits for each kind aren't enough alone.
+      const text = '"'.repeat(1100);
+      const plain: string[] = [];
+      for (let index = 0; index < 12; index += 1) {
+        plain.push((await publish(sam, { text, subjects: [COUNT], evidence })).id);
+      }
+      const original = await publish(sam, { text: "orders fell: wrong", subjects: [COUNT] });
+      const corrects = { id: original.id, revision: original.revision };
+      const fix = await publish(sam, { text: "orders rose: right", corrects });
+      const long = await publish(sam, { text: `orders ${"x".repeat(9000)}`, subjects: [COUNT] });
+      const input = { task: "Why did orders fall for the stockist?" };
+      const before = await assembled(ana, input);
+      expect(JSON.stringify(before).length).toBeLessThanOrEqual(16_000);
+      expect(before.text).not.toContain("tents");
+      expect(before.unavailable).toEqual([]);
+      expect(idsOf(before, "brief")).toEqual([]);
+      expect(idsOf(before, "term")).toEqual(["stockist"]);
+      expect(idsOf(before).slice(0, 2)).toEqual([original.id, fix.id]);
+      expect(idsOf(before).length).toBeGreaterThan(3);
+      // A note too long for a short answer is named, so note.get can read it.
+      expect(before.more).toBe(true);
+      expect(before.leftOut.map(({ id }) => id)).toContain(long.id);
+      expect(before.leftOut.length).toBeLessThanOrEqual(10);
+      expect(await assembled(ana, input)).toEqual(before);
+      await publish(sam, { text: "orders and costs fell", subjects: [COUNT, COGS] });
+      expect(await assembled(ana, input)).toEqual(before);
+
+      const brief = await assembled(ana, { ...input, brief: true });
+      expect(brief.text).toContain("tents");
+      expect(idsOf(brief)).toEqual(idsOf(before));
+      const past = await assembled(sam, { ...input, knownAt: original.publishedAt });
+      expect(past.unavailable.map(({ source }) => source)).toEqual(["events", "names", "terms"]);
+      for (const surface of [
+        { name: "chat" },
+        { name: "mcp", scope: "read", via: "token" },
+      ] as const) {
+        const model = await assembled(await workspace.as(ANA, { surface }), input);
+        expect(model.text).not.toContain("tents");
+        expect(idsOf(model)).toEqual(idsOf(before));
+      }
+      const full = await assembled(ana, { ...input, size: "full" });
+      expect(idsOf(full).toSorted()).toEqual([...plain, original.id, fix.id, long.id].toSorted());
+      expect(JSON.stringify(full).length).toBeLessThanOrEqual(80_000);
+    },
+  ],
+  [
+    "keeps smaller notes when the best match is too long for the reply",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const small: string[] = [];
+      for (let index = 0; index < 4; index += 1) {
+        small.push((await publish(sam, { text: `Small note ${String(index)}.` })).id);
+      }
+      const text = `orders fell ${'"'.repeat(3850)}`;
+      const best = await publish(sam, { text, subjects: [COUNT] });
+      const corrects = { id: best.id, revision: best.revision };
+      const fix = await publish(sam, { text, corrects });
+      const input = { task: "Why did orders fall?", subjects: [COUNT] };
+      expect(idsOf(await assembled(sam, { ...input, size: "full" })).slice(0, 2)).toEqual([
+        best.id,
+        fix.id,
+      ]);
+      const short = await assembled(sam, input);
+      expect(JSON.stringify(short).length).toBeLessThanOrEqual(16_000);
+      expect(idsOf(short).toSorted()).toEqual(small.toSorted());
+      expect(short.leftOut.map(({ id }) => id)).toEqual([best.id, fix.id]);
+      expect(short.more).toBe(true);
     },
   ],
   [

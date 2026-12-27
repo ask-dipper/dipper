@@ -87,7 +87,8 @@ const DRAWING: Rule = {
 const PLAIN = `Plain words: say what people get. Explain what changes, who sees it and, if something fails, what still works and how to proceed.`;
 
 /** concept/business-context.md */
-const CONTEXT = `Explaining changes:
+const CONTEXT = `Company knowledge: run context.assemble when the answer depends on what people here know: why something changed, what happened, what was decided, or whether a number has a caveat. Pass the question as task and the app or metric involved as subjects, such as {"task":"Why did sales fall?","subjects":[{"kind":"app","name":"weekly-sales"},{"kind":"member","name":"orders.count"}]} (a metric is a member, by its full name). Leave out at when the question covers more than one day, and use event.list for that period. Skip it for lookups, plain numbers, edits and formatting. Run it once for a question and reuse it in follow-ups on the same subject. Run it again for a new subject and in each new routine run. Name the author of a note you rely on when the reply shows one, and say when a note was corrected. If something you passed is missing from subjects in the reply, don't guess why.
+Explaining changes:
 - For a change investigation read investigate-a-change with guide.get. Check event.list and, for rates and averages, counts and mix. Don't claim causes without evidence.
 - For conflicting figures use guide.get with name verify-a-number. Reproduce both sides before explaining the gap.
 - Trust queries over conflicting brand context.`;

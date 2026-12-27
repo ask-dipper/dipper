@@ -9,8 +9,47 @@ import type { Term } from "../terms/term.ts";
 const BRIEF_WORDS = 1000;
 const BRIEF_CHARACTERS = 8000;
 const LABEL_CHARACTERS = 120;
-/** The most evidence shown with one note. note.get shows the rest. */
-export const MOST_EVIDENCE = 5;
+
+interface Limit {
+  readonly items: number;
+  readonly characters: number;
+}
+
+/** How much one answer holds. */
+export interface Size {
+  readonly terms: Limit;
+  readonly events: Limit;
+  readonly notes: Limit;
+  /** The most evidence shown with one note. note.get shows the rest. */
+  readonly evidence: number;
+  readonly subjects: number;
+  readonly leftOut: number;
+  /** The most characters in the whole reply, as JSON, apart from the brief. */
+  readonly reply: number;
+}
+
+export const SIZES = {
+  /** Small enough for an AI model to read before it answers. */
+  short: {
+    terms: { items: 5, characters: 1500 },
+    events: { items: 8, characters: 2000 },
+    notes: { items: 8, characters: 8000 },
+    evidence: 3,
+    subjects: 20,
+    leftOut: 10,
+    reply: 16_000,
+  },
+  /** Notes may be 20,000 characters, so one always fits with a correction as long. */
+  full: {
+    terms: { items: 10, characters: 6000 },
+    events: { items: 20, characters: 8000 },
+    notes: { items: 20, characters: 42_000 },
+    evidence: 5,
+    subjects: 50,
+    leftOut: 20,
+    reply: 80_000,
+  },
+} as const satisfies Readonly<Record<string, Size>>;
 
 const quoted = (text: string): string =>
   text
@@ -76,17 +115,21 @@ export function eventText(event: Event): string {
   );
 }
 
-function evidenceText({ id, evidence = [], evidenceLabels }: NoteView, past: boolean): string[] {
+function evidenceText(
+  { id, evidence = [], evidenceLabels }: NoteView,
+  past: boolean,
+  most: number,
+): string[] {
   if (evidence.length === 0) {
     return [];
   }
-  const lines = evidence.slice(0, MOST_EVIDENCE).map((link, at) => {
+  const lines = evidence.slice(0, most).map((link, at) => {
     const exact = `${link.kind} ${link.id}${"revision" in link ? ` revision ${link.revision}` : ""}`;
     const label = evidenceLabels?.[at];
     const changed = !past && "changed" in link ? ", changed since it was cited" : "";
     return `${link.relation}: ${label === undefined ? exact : `${labelOf(label)} (${exact}${changed})`}`;
   });
-  const more = evidence.length > MOST_EVIDENCE ? ["More evidence: note.get shows it."] : [];
+  const more = evidence.length > most ? ["More evidence: note.get shows it."] : [];
   return [block("note-evidence", { note: id }, [...lines, ...more].join("\n"))];
 }
 
@@ -96,7 +139,7 @@ function daysOf({ from, to }: NonNullable<NoteView["effective"]>): string {
 }
 
 /** One note. With `past`, what it is about and cites go by ID, since names are only today's. */
-export function noteText(note: NoteView, past: boolean): string {
+export function noteText(note: NoteView, past: boolean, mostEvidence: number): string {
   const { id, revision, author, publishedAt, subjects, effective, corrects, correctedBy } = note;
   const about = subjects.map(({ kind, id: subject, name }) =>
     kind === name ? kind : `${kind} ${past ? subject : name}`,
@@ -113,16 +156,13 @@ export function noteText(note: NoteView, past: boolean): string {
       `note ${corrects.id} revision ${corrects.revision}${corrects.newer ? ", which has a newer version" : ""}`,
     "corrected-by": correctedBy?.map((each) => `note ${each.id}`).join(", "),
   };
-  return [block("note", attributes, note.text), ...evidenceText(note, past)].join("\n");
+  return [block("note", attributes, note.text), ...evidenceText(note, past, mostEvidence)].join(
+    "\n",
+  );
 }
 
 /** How much a note's own words take in the text. */
 export const noteSize = (text: string): number => quoted(text).length;
-
-interface Limit {
-  readonly items: number;
-  readonly characters: number;
-}
 
 /**
  * Takes each group whole, in order, while it fits. A group that doesn't fit is left out whole and
@@ -132,14 +172,14 @@ export function fit<T>(
   groups: readonly (readonly T[])[],
   size: (item: T) => number,
   { items, characters }: Limit,
-): { readonly taken: T[]; readonly cut: T[] } {
-  const taken: T[] = [];
+): { readonly taken: (readonly T[])[]; readonly cut: T[] } {
+  const taken: (readonly T[])[] = [];
   const cut: T[] = [];
   let used = 0;
   for (const group of groups) {
     const adds = group.reduce((total, item) => total + size(item), 0);
-    if (taken.length + group.length <= items && used + adds <= characters) {
-      taken.push(...group);
+    if (taken.flat().length + group.length <= items && used + adds <= characters) {
+      taken.push(group);
       used += adds;
     } else {
       cut.push(...group);
