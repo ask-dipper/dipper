@@ -311,17 +311,26 @@ describe("setting up", () => {
     expect(written.size).toBe(0);
   });
 
-  test("a client that has moved to nightly is left alone", async () => {
-    const { machine, written } = fake(
+  test("a client on nightly is set up at the nightly it has", async () => {
+    const { machine, calls } = fake(
       {
         ...SANDBOX,
         "/etc/dipper-host/beta.json": JSON.stringify({ ...CHOICES, client: "beta" }),
+        "/etc/credstore.encrypted/beta-web": "",
         "/srv/beta/projects/clients/beta": "",
+        "/srv/beta/projects/clients/beta/.env": "",
       },
-      { id: "1010", setpriv: "DIPPER_VERSION=nightly" },
+      { id: "1010", setpriv: "DIPPER_VERSION=nightly\nTOOLKIT_VERSION=nightly" },
     );
-    expect(await refusal(machine)).toContain("now runs nightly");
-    expect(written.size).toBe(0);
+    await setUp(machine, asked(), {}, CONTEXT);
+    const lines = calls.map(({ line }) => line);
+    const fetched = lines.filter((line) => line.includes("rev-parse --quiet --verify"));
+    expect(fetched.map((line) => line.split(" ").at(-1))).toEqual([
+      "nightly",
+      "connectors-nightly",
+    ]);
+    const built = lines.find((line) => line.includes("local release"));
+    expect(built).toEndWith(" connectors-nightly");
   });
 
   test("a step of the client's gets a session of its own, and still gives what it prints", async () => {
