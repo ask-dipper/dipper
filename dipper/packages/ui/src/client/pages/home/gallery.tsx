@@ -11,7 +11,6 @@ import {
   CommandList,
 } from "../../../vendor/shadcn/command.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
-import { Bird } from "../../brand/bird.tsx";
 import { Block, Shape } from "../../states/skeleton.tsx";
 import { AddLink } from "./add-link.tsx";
 import { isAddress, narrowed, useSections, type Entry, type Section } from "./additions.ts";
@@ -36,7 +35,7 @@ function Preview({ item, Icon }: Entry): ReactNode {
   }
   return (
     <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-sunken text-fg-2 group-data-[selected=true]:bg-card">
-      {Icon ? <Icon className="size-[18px] text-fg-2" aria-hidden="true" /> : <Bird size={28} />}
+      {Icon && <Icon className="size-[18px] text-fg-2" aria-hidden="true" />}
     </span>
   );
 }

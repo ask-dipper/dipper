@@ -13,7 +13,6 @@ const SIZES: Record<Exclude<HomeAddition, { target: string }>["kind"], Dimension
   number: { size: [2, 2], min: [2, 1], max: [4, 3] },
   component: { size: [4, 3], min: [2, 2], max: [10, 6] },
   note: { size: [2, 2], min: [2, 1], max: [4, 4] },
-  bird: SMALL,
   chats: { size: [4, 2], min: [3, 2], max: [6, 5] },
   tips: { size: [4, 3], min: [3, 1], max: [6, 6] },
   recents: { size: [4, 1], min: [2, 1], max: [8, 2] },
@@ -200,9 +199,7 @@ export function foldDesk(
     .map((item, index) => ({ ...item, x: index % cols, y: Math.floor(index / cols) }));
   const top = Math.ceil(icons.length / cols);
   const placed: HomeTile[] = [];
-  const widgets = items
-    .filter((each) => !small(each))
-    .toSorted((a, b) => Number(b.kind === "bird") - Number(a.kind === "bird") || inOrder(a, b));
+  const widgets = items.filter((each) => !small(each)).toSorted(inOrder);
   let height = 0;
   for (const item of widgets) {
     // Two widgets cannot share a three-column row. Use its full width.

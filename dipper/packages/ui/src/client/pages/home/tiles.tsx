@@ -133,7 +133,6 @@ export function DeskTile({ item, cols, rows }: TileProps): ReactNode {
         "desk-tile group/tile absolute rounded-card",
         into && "bg-card/50 ring-2 ring-card",
         active && "opacity-35",
-        item.kind === "bird" && "z-[1]",
       )}
       style={{
         left: `${String((item.x * 100) / cols)}%`,

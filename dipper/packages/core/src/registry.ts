@@ -171,7 +171,7 @@ import {
   homeWidgetList,
   homeWidgetGet,
 } from "./commands/home-layout.ts";
-import { homeGreetingGet, homeGreetingMark, homeAttentionList } from "./commands/home-updates.ts";
+import { homeAttentionList } from "./commands/home-updates.ts";
 import { homeMetricList, homeMetricRun, homeSet } from "./commands/home.ts";
 import { homeMirrorRefresh } from "./commands/home-mirror.ts";
 import { homeStepsGet } from "./commands/home-steps.ts";
@@ -505,8 +505,6 @@ export const commands: readonly Command[] = [
   homeStarterSet,
   homeWidgetList,
   homeWidgetGet,
-  homeGreetingGet,
-  homeGreetingMark,
   homeAttentionList,
   homeMetricList,
   homeMetricRun,

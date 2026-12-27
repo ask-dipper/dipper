@@ -71,7 +71,6 @@ const WORDS: Readonly<Record<string, Words>> = {
   "home.starter.set": ["Set the team’s starting Home", "Setting the team’s starting Home"],
   "home.widget.list": ["Listed available Home widgets", "Listing available Home widgets"],
   "home.attention.list": ["Checked what needs you", "Checking what needs you"],
-  "home.greeting.get": ["Checked your biggest change", "Checking your biggest change"],
   "home.metric.list": ["Read your Home metrics", "Reading your Home metrics"],
   "home.mirror.refresh": ["Refreshed the numbers on Home", "Refreshing the numbers on Home"],
   "home.set": ["Changed your Home", "Changing your Home"],

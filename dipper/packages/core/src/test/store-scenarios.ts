@@ -158,7 +158,7 @@ export async function playKeychain(vault: Keychain): Promise<unknown> {
   return { kept, tokens, withoutClient, withoutSam, withoutServer: await read() };
 }
 
-/** A first edit, racing browsers, a workspace default, a model rename and a daily greeting. */
+/** A first edit, racing browsers, a workspace default, and a model rename. */
 export async function playDesks(store: HomeDeskStore): Promise<unknown> {
   const data = desktop(
     ["orders.count", "orders.cogs"],
@@ -174,8 +174,6 @@ export async function playDesks(store: HomeDeskStore): Promise<unknown> {
       ["orders.cogs", "orders.cost"],
     ]),
   );
-  const greet = async (day: string) => store.greet(SAM, day);
-  const days = await Promise.all([greet("2026-12-23"), greet("2026-12-23")]);
   return {
     first,
     duplicate,
@@ -184,8 +182,5 @@ export async function playDesks(store: HomeDeskStore): Promise<unknown> {
     rows: (await store.all()).length,
     mine: await store.get(SAM),
     other: await store.get(MAYA),
-    greetings: days.filter(Boolean).length,
-    next: await greet("2026-12-24"),
-    older: await greet("2026-12-22"),
   };
 }

@@ -547,4 +547,14 @@ export const CHANGES: readonly (readonly Step[])[] = [
   MEMORY_TABLES,
   // Generalized 90-day pattern suggestions (skills and routines) keyed by pattern_key.
   PATTERN_SUGGESTION_TABLES,
+  // Retire the Home bird without reflowing other tiles or invalidating unrelated layouts.
+  [
+    `UPDATE home_desk SET version = version + 1, data = jsonb_set(data, '{layout,items}', (
+      SELECT coalesce(jsonb_agg(item ORDER BY place), '[]'::jsonb)
+      FROM jsonb_array_elements(data->'layout'->'items') WITH ORDINALITY AS tile(item, place)
+      WHERE item->>'kind' IS DISTINCT FROM 'bird'
+    ))
+    WHERE jsonb_path_exists(data, '$.layout.items[*] ? (@.kind == "bird")')`,
+    "DROP TABLE IF EXISTS home_greeting",
+  ],
 ];

@@ -207,7 +207,7 @@ it("turns saved weeks and months into date filters, and leaves other Homes alone
   expect(await desks.metrics.getRange("li")).toEqual(DEFAULT_HOME_RANGE);
 });
 
-it("shrinks the bird's box to the cell it stood in, and leaves other Homes alone", async () => {
+it("removes bird widgets from team and personal Homes without moving other tiles", async () => {
   const sql = connect("home_bird");
   const shrink = CHANGES.findIndex((change) => change.join(" ").includes(`@.kind == "bird"`));
   await updateSchema(sql, CHANGES.slice(0, shrink));
@@ -221,12 +221,15 @@ it("shrinks the bird's box to the cell it stood in, and leaves other Homes alone
   await save(STARTER, [{ ...bird, x: 2, y: 4, w: 2, h: 2 }, note]);
   await save("sam", [note, { ...bird, x: 8, y: 0, w: 4, h: 3 }]);
   await save("maya", [note]);
+  await save("only", [{ ...bird, id: "custom", x: 0, y: 0, w: 1, h: 1 }]);
   await updateSchema(sql);
   const desks = sqlHomeDesks(sql);
   const itemsOf = async (person: string): Promise<unknown> =>
     (await desks.get(person))?.data.layout.items;
-  expect(await itemsOf(STARTER)).toEqual([{ ...bird, x: 2, y: 5, w: 1, h: 1 }, note]);
-  expect(await itemsOf("sam")).toEqual([note, { ...bird, x: 9, y: 2, w: 1, h: 1 }]);
-  expect(await desks.get("sam")).toMatchObject({ version: 4 });
+  expect(await itemsOf(STARTER)).toEqual([note]);
+  expect(await itemsOf("sam")).toEqual([note]);
+  expect(await itemsOf("only")).toEqual([]);
+  expect(await desks.get("only")).toMatchObject({ version: 4 });
+  expect(await desks.get("sam")).toMatchObject({ version: 5 });
   expect(await desks.get("maya")).toMatchObject({ version: 3 });
 });

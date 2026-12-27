@@ -179,7 +179,6 @@ function homeCase(): Case {
     listPins: async () => Promise.resolve([]),
     listApps: async () => Promise.resolve([]),
     homeAttention: async () => Promise.resolve({ items: [], total: 0, unavailable: [] }),
-    markHomeGreeting: async () => Promise.resolve({ first: false }),
     setHome: async (change) => {
       expect(change).toEqual({ range: DEFAULT_HOME_RANGE });
       list.now = { ...SAMPLE_HOME_METRICS, chosen: true, metrics: [] };

@@ -10,7 +10,6 @@ import type { PageChat } from "../../page-chat.ts";
 import { sinceText } from "../../data/when.ts";
 import { Loaded } from "../../states/loaded.tsx";
 import { LoadingLine } from "../../states/skeleton.tsx";
-import { HomeBird } from "./home-bird.tsx";
 import { newId, titleOf, useDesk } from "./desk.ts";
 import { useDrag } from "./drag.ts";
 import { NumberWidget, Freshness } from "./home-metrics.tsx";
@@ -255,15 +254,11 @@ function contents(item: HomeTile): ReactNode {
     tips: <GettingStarted short={item.h === 1} />,
     recents: <Recents />,
     fresh: <Freshness widget />,
-    bird: null,
   };
   return basic[item.kind];
 }
 
 export function Widget({ item }: { readonly item: HomeTile }): ReactNode {
-  if (item.kind === "bird") {
-    return <HomeBird item={item} />;
-  }
   const look = item.kind === "note" ? "bg-warning-bg" : "bg-card";
   return (
     <div

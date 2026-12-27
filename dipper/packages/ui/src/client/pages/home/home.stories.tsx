@@ -93,23 +93,20 @@ const meta = {
   title: "Pages/Home",
   component: HomePage,
   parameters: { layout: "fullscreen" },
-  args: { api: desktopApi(), now: DESK_NOW, name: "Sam Rivera" },
+  args: { api: desktopApi(), now: DESK_NOW },
 } satisfies Meta<typeof HomePage>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const HillsDesktop: Story = {
   decorators: [chat],
-  args: { api: desktopApi({ layout: chartDesk(), welcome: true }) },
+  args: { api: desktopApi({ layout: chartDesk() }) },
 };
 const quiet = async () => Promise.resolve({ items: [], unavailable: [], total: 0 });
 export const FirstVisitTeam: Story = {
   decorators: [empty],
   args: {
-    api: desktopApi(
-      { welcome: true, source: "team", steps: personalSteps() },
-      { homeAttention: quiet, getHomeGreeting: async () => Promise.resolve({ unavailable: 0 }) },
-    ),
+    api: desktopApi({ source: "team", steps: personalSteps() }, { homeAttention: quiet }),
   },
 };
 export const FirstVisitEmpty: Story = {
@@ -117,7 +114,6 @@ export const FirstVisitEmpty: Story = {
   args: {
     api: desktopApi(
       {
-        welcome: true,
         source: "default",
         layout: initialLayout([], []),
         steps: setupSteps("chat"),
@@ -177,7 +173,7 @@ export const GoneThings: Story = {
 };
 export const FullDesk: Story = {
   decorators: [chat],
-  args: { api: desktopApi({ layout: full(), welcome: true }) },
+  args: { api: desktopApi({ layout: full() }) },
 };
 export const AllCaughtUp: Story = {
   decorators: [empty],

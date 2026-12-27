@@ -24,7 +24,7 @@ export {
   DESK_COLUMNS,
   DESK_ROWS,
 } from "./home/layout.ts";
-export { HomeAttention, HomeGreeting } from "./home/updates.ts";
+export { HomeAttention } from "./home/updates.ts";
 export { homeTileAt, homeSizes, foldDesk } from "./home/grid.ts";
 export { arrange } from "./home/arrange.ts";
 export { initialLayout } from "./home/starter.ts";

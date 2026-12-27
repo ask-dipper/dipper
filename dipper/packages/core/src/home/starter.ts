@@ -49,7 +49,6 @@ export function initialLayout(pins: PinnedApp[], metrics: readonly string[]): Ho
   const items = [
     ...firstPins(pins),
     ...tiles,
-    homeTileAt({ kind: "bird", id: "bird" }, { x: 2, y: 5 }),
     homeTileAt({ kind: "chats", id: "chats" }, room.chats),
     homeTileAt({ kind: "tips", id: "tips" }, room.tips),
     homeTileAt({ kind: "ask", id: "ask" }, room.ask),

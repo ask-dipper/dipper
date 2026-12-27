@@ -40,8 +40,6 @@ export interface HomeDeskStore {
   readonly all: () => Promise<Row[]>;
   /** Rename all affected metrics in each layout in a single version change. */
   readonly rename: (changes: ReadonlyMap<string, string>) => Promise<HomeUses>;
-  /** Only one visit on the client's day wins, even across browsers. */
-  readonly greet: (person: string, day: string) => Promise<boolean>;
 }
 
 const Pins = Type.Object({ pins: Type.Array(PinnedApp) });
@@ -51,8 +49,6 @@ const GET = "SELECT person, version, data FROM home_desk";
 const INSERT = `INSERT INTO home_desk(person, version, data) VALUES ($1,1,$2)
   ON CONFLICT (person) DO NOTHING RETURNING version`;
 const UPDATE = `UPDATE home_desk SET data=$2, version=version+1 WHERE person=$1 AND version=$3 RETURNING version`;
-const GREET = `INSERT INTO home_greeting (person, day) VALUES ($1,$2)
-  ON CONFLICT (person) DO UPDATE SET day=excluded.day WHERE home_greeting.day < excluded.day RETURNING day`;
 
 function holding(rows: Row[], changes: ReadonlyMap<string, string>): Row[] {
   return rows
@@ -90,13 +86,11 @@ export function sqlHomeDesks(sql: Sql): HomeDeskStore {
         }
         return homeUses(updated);
       }),
-    greet: async (person, day) => (await sql.query(GREET, [person, day])).rows.length === 1,
   };
 }
 
 export function memoryHomeDesks(): HomeDeskStore {
   const rows = new Map<string, Row>();
-  const greetings = new Map<string, string>();
   return {
     pins: {
       list: async (person) =>
@@ -118,13 +112,6 @@ export function memoryHomeDesks(): HomeDeskStore {
         rows.set(row.person, { ...row, version: row.version + 1 });
       }
       return Promise.resolve(homeUses(updated));
-    },
-    greet: async (person, day) => {
-      const first = (greetings.get(person) ?? "") < day;
-      if (first) {
-        greetings.set(person, day);
-      }
-      return Promise.resolve(first);
     },
   };
 }

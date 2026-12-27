@@ -368,8 +368,8 @@ it("keeps the scheduled passes and their leases as memory does", async () => {
   expect(await playPasses(sqlPasses(connect()))).toEqual(PASS_ANSWERS);
 });
 
-it("checks desktop versions and greets once like the memory store", async () => {
+it("checks desktop versions like the memory store", async () => {
   const sql = connect();
-  await sql.query("TRUNCATE home_desk, home_greeting");
+  await sql.query("TRUNCATE home_desk");
   expect(await playDesks(sqlHomeDesks(sql))).toEqual(await playDesks(memoryHomeDesks()));
 });

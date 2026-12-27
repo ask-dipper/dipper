@@ -36,36 +36,6 @@ it("counts one published queue per visible app, independently of pins and Home f
   });
 });
 
-it("keeps the greeting separate from its daily receipt and compares the person's own numbers", async () => {
-  cube.members.set("everyone", [
-    { name: "orders.count", kind: "measure", type: "number" },
-    { name: "orders.placed", kind: "dimension", type: "time" },
-  ]);
-  cube.cubeMeta.set("orders", { date: "placed" });
-  const context = {
-    ...cube.as(sam, await clientRepo(false)),
-    ...memoryStores((e) => {
-      throw e;
-    }),
-    homeMetrics: ["orders.count"],
-  };
-  const reply = (query: unknown) => {
-    const source = JSON.stringify(query);
-    return source.includes("granularity")
-      ? { ...result(0), data: [] }
-      : result(source.includes("2026-11-17") ? 75 : 100);
-  };
-  cube.replies.push(reply, reply, reply, reply);
-  const read = await runCommand("home.greeting.get", {}, context);
-  expect(read).toMatchObject({
-    ok: true,
-    result: { biggest: { metric: "orders.count", change: { direction: "down", text: "25%" } } },
-  });
-  const mark = async () => resultOf(await runCommand("home.greeting.mark", {}, context));
-  expect(await mark()).toEqual({ first: true });
-  expect(await mark()).toEqual({ first: false });
-});
-
 it("binds Home dates and one compatible filter, keeping a widget override out of other widgets", async () => {
   const app = SALES.replace(
     "datasets:",

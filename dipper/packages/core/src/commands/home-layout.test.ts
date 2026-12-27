@@ -206,9 +206,6 @@ it("keeps only the new choices and lets just one of two simultaneous writers thr
     winners: 1,
     renamed: { people: 1, team: true },
     rows: 2,
-    greetings: 1,
-    next: true,
-    older: false,
     other: undefined,
   });
   const mine = await homeDesks.get(sam);
@@ -264,7 +261,7 @@ it("arranges a whole desktop in one call and never names an item the person can'
   const add = { op: "add", item: { kind: "note", id: "memo", text: "Mine" } };
   const items = [
     { id: "memo", x: 0, y: 0, w: 4, h: 2 },
-    { id: "bird", x: 10, y: 4 },
+    { id: "ask", x: 0, y: 5 },
   ];
   expect(await edit([add, { op: "place", items }])).toMatchObject({ ok: true });
   const after = (await as(sam).homeDesks?.get(sam))?.data.layout.items ?? [];

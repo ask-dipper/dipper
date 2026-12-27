@@ -1,7 +1,7 @@
 ---
 title: Arrange your Home
 for: everyone
-commands: [home.layout.get, home.layout.edit, home.starter.set, home.widget.list, home.widget.get, home.attention.list, home.greeting.get, home.greeting.mark, home.steps.get, home.metric.list, home.metric.run, home.mirror.refresh, home.set, pin.list, pin.add, pin.remove, app.recent, view.open]
+commands: [home.layout.get, home.layout.edit, home.starter.set, home.widget.list, home.widget.get, home.attention.list, home.steps.get, home.metric.list, home.metric.run, home.mirror.refresh, home.set, pin.list, pin.add, pin.remove, app.recent, view.open]
 ---
 
 # Arrange your Home
@@ -74,11 +74,11 @@ In Auto, it can make a change you clearly asked for straight away.
 dipper home.layout.get
 ```
 
-Then send your changes together. This puts the ask box and the bird in the top corners of
+Then send your changes together. This puts the ask box in the top left corner of
 the grid, which has 12 columns and 6 rows counted from 0:
 
 ```sh
-dipper home.layout.edit '{"version":0,"changes":[{"op":"place","items":[{"id":"ask","x":0,"y":0},{"id":"bird","x":11,"y":0}]}]}'
+dipper home.layout.edit '{"version":0,"changes":[{"op":"place","items":[{"id":"ask","x":0,"y":0}]}]}'
 ```
 
 `dipper home.layout.edit --help` lists every change you can make and the sizes each widget can
@@ -106,8 +106,7 @@ published app unchanged.
 
 ## Catch up and ask questions
 
-Select the bird to see what changed. When there’s room, it greets you
-once a day and points out the biggest relative change among your numbers. The bell lists work waiting in apps, including
+The bell lists work waiting in apps, including
 ones you haven’t pinned. Select a count to open the app. An editor can
 [set up a badge](build-an-app.md#show-work-waiting-on-home).
 

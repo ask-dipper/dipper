@@ -40,14 +40,14 @@ const LINK: Entry = {
   aliases: ["URL", "Website", "Bookmark"],
 };
 
-type Basic = "ask" | "recents" | "tips" | "bird" | "fresh";
+type Basic = "ask" | "recents" | "tips" | "fresh";
 function widgets(chat: boolean): Entry[] {
-  const widget = (kind: Basic, detail: string, Icon?: LucideIcon): Entry => ({
+  const widget = (kind: Basic, detail: string, Icon: LucideIcon): Entry => ({
     id: `widget:${kind}`,
     title: WIDGET_NAMES[kind],
     detail,
     item: { kind },
-    ...(Icon ? { Icon } : {}),
+    Icon,
   });
   return [
     ...(chat ? [widget("ask", "Ask a question with @ mentions", MessageCircleIcon)] : []),
@@ -68,7 +68,6 @@ function widgets(chat: boolean): Entry[] {
       Icon: FolderIcon,
     },
     widget("fresh", "How current your numbers are", ClockIcon),
-    widget("bird", "See changes and waiting work"),
     widget("tips", "Your next steps and what’s new", LightbulbIcon),
   ];
 }

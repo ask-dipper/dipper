@@ -9,7 +9,7 @@ import { HomePage } from "./home.tsx";
 async function openAdd(api: Api) {
   render(
     <PageChatProvider value={DESK_CHAT}>
-      <HomePage api={api} now={DESK_NOW} name="Maya" />
+      <HomePage api={api} now={DESK_NOW} />
     </PageChatProvider>,
   );
   fireEvent.click(await screen.findByRole("button", { name: "Add" }));
@@ -113,7 +113,7 @@ it("keeps the other sections when one can’t load, and tries it again", async (
 
 it("leaves out what needs the chat without it", async () => {
   const api = desktopApi();
-  render(<HomePage api={api} now={DESK_NOW} name="Maya" />);
+  render(<HomePage api={api} now={DESK_NOW} />);
   fireEvent.click(await screen.findByRole("button", { name: "Add" }));
   await screen.findByRole("option", { name: /Net revenue over time/ });
   expect(headings()).toEqual(["Widgets", "Apps", "Metrics", "Charts"]);

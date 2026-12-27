@@ -9,7 +9,6 @@ import {
   HomeDesktop,
   HomeWidget,
   type HomeEdit,
-  HomeGreeting,
   HomeAttention,
   AppSettingsResult,
   AuthRedirect,
@@ -727,9 +726,6 @@ export const api = {
   getHomeWidget: async (app: string, component: string): Promise<App> =>
     run("home.widget.get", { app, component }, App),
   homeAttention: async (): Promise<HomeAttention> => run("home.attention.list", {}, HomeAttention),
-  getHomeGreeting: async (): Promise<HomeGreeting> => run("home.greeting.get", {}, HomeGreeting),
-  markHomeGreeting: async (): Promise<{ first: boolean }> =>
-    run("home.greeting.mark", {}, Type.Object({ first: Type.Boolean() })),
   getHomeSteps: async (): Promise<HomeSteps> => run("home.steps.get", {}, HomeSteps),
   homeRecent: async (): Promise<RecentApp[]> =>
     run("app.recent", { hubs: true }, Type.Array(RecentApp)),

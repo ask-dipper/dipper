@@ -7,13 +7,7 @@ import { AppIcon } from "./icons.tsx";
 export const BAR =
   "flex h-9 shrink-0 items-center gap-2 rounded-control px-2.5 text-label font-medium text-foreground hover:bg-hover aria-pressed:bg-selected data-[state=open]:bg-selected [&_svg]:size-4";
 
-export function Queue({
-  close,
-  compact = false,
-}: {
-  readonly close: () => void;
-  readonly compact?: boolean;
-}): ReactNode {
+function Queue({ close }: { readonly close: () => void }): ReactNode {
   const { attention, launch } = useDesk();
   if (attention.state === "loading") {
     return <p className="p-2 text-label text-fg-2">Checking apps…</p>;
@@ -27,10 +21,10 @@ export function Queue({
   }
   const { items, unavailable } = attention.value;
   if (items.length === 0 && !unavailable.length) {
-    return compact ? null : <p className="p-2 text-label text-fg-2">Nothing is waiting for you.</p>;
+    return <p className="p-2 text-label text-fg-2">Nothing is waiting for you.</p>;
   }
   return (
-    <div className={compact ? "w-full border-t pt-1" : "max-h-80 overflow-y-auto"}>
+    <div className="max-h-80 overflow-y-auto">
       {items.map(({ app, count, title, label }) => (
         <button
           key={app}
@@ -41,9 +35,9 @@ export function Queue({
           }}
           className="flex w-full items-center gap-2 rounded-control p-2 text-left text-label hover:bg-hover"
         >
-          {compact ? null : <AppIcon item={{ kind: "app", target: app }} className="size-9" />}
+          <AppIcon item={{ kind: "app", target: app }} className="size-9" />
           <span className="min-w-0 flex-1">
-            {compact ? null : <span className="block truncate font-semibold">{title}</span>}
+            <span className="block truncate font-semibold">{title}</span>
             <span>
               <strong>{count.toLocaleString("en-US")}</strong> {label}
             </span>
