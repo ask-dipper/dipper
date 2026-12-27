@@ -16,7 +16,7 @@ from collections.abc import Iterable, Mapping
 from importlib.metadata import version
 from pathlib import Path
 
-from jinja2 import nodes
+from jinja2 import Environment, nodes
 from jinja2.exceptions import TemplateSyntaxError
 
 from analytics_transformations.client_dbt import (
@@ -172,6 +172,8 @@ def _unrelated(node: nodes.Node, name: str) -> bool:
         return False
     if name == "flags":
         return key in ("WHICH", "EMPTY")
+    if name == "builtins":
+        return key in ("ref", "source", "config")
     return isinstance(key, str) and key != "full_refresh" and not hasattr(dict, key)
 
 
@@ -193,15 +195,38 @@ def _reads_flags(node: nodes.Node, name: str) -> bool:
 def _reads_refresh(source: str) -> bool:
     if "should_full_refresh" in source or "FULL_REFRESH" in source:
         return True
-    objects = ("flags", "invocation_args_dict", "context")
+    objects = ("flags", "invocation_args_dict", "context", "builtins")
     names = [key for key in objects if key in source]
     if not names:
         return False
     try:
         tree = parse_jinja(source)
     except TemplateSyntaxError:
-        return True
+        # dbt extracts blocks such as {% snapshot %} before parsing.
+        # Even there, distinguish SQL prose from possible Jinja reads.
+        return _mentions_in_jinja(source, names)
+    # A hook can hold Jinja as a string for a second rendering.
+    for literal in tree.find_all(nodes.Const):
+        value = constant(literal)
+        if (
+            isinstance(value, str)
+            and ("{{" in value or "{%" in value)
+            and any(key in value for key in names)
+        ):
+            return True
     return any(_reads_flags(tree, key) for key in names)
+
+
+def _mentions_in_jinja(source: str, names: list[str]) -> bool:
+    try:
+        return any(
+            name in token
+            for _, kind, token in Environment().lex(source)
+            if kind not in ("data", "comment")
+            for name in names
+        )
+    except TemplateSyntaxError:
+        return True
 
 
 def _names(path: Path) -> set[str] | None:

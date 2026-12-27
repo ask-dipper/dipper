@@ -656,8 +656,9 @@ normal selection rules: when missing sources require an explicit `--exclude`,
 dbt ignores the project's default selector. The refresh skips no work based
 on a previous build. A later build or draft check can reuse a completed refresh
 under the usual rules, unless the project reads the refresh flag itself.
-A reference to the whole Jinja `context` counts as a possible read, since
-it exposes both `flags` and `invocation_args_dict` under computed keys.
+The Jinja `context` and dbt's `builtins` expose both `flags` and
+`invocation_args_dict`. Reading either object counts as a possible flag
+read, except for direct uses of `builtins.ref`, `source` or `config`.
 
 If a refresh is canceled or incomplete, the next build of the default project
 refreshes history again. Check that every selected incremental model subject

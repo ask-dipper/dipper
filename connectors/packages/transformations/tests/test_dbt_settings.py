@@ -106,6 +106,14 @@ def test_refresh_does_not_invalidate_the_next_build_unless_sql_reads_the_flag(
         "context.flags[name]",
         "context['flags'][name]",
         "context[key]",
+        "builtins['invocation_args_dict'].full_refresh",
+        "builtins.get('invocation_args_dict').full_refresh",
+        "builtins.invocation_args_dict.full_refresh",
+        "builtins.flags[name]",
+        "builtins['flags'][name]",
+        "builtins[key]",
+        "builtins",
+        "'{{ invocation_args_dict.full_refresh }}'",
         "invocation_args_dict['full_refresh']",
         "invocation_args_dict.get('full_refresh', false)",
         "invocation_args_dict[key]",
@@ -142,9 +150,21 @@ def test_unrelated_dbt_arguments_do_not_invalidate_the_refresh(tmp_path: Path) -
     _write(
         where.project / "models/command.sql",
         "select '{{ invocation_args_dict.which }}', "
-        "'{{ invocation_args_dict[\"threads\"] }}'",
+        "'{{ invocation_args_dict[\"threads\"] }}' "
+        "from {{ builtins.ref('orders') }}",
     )
     assert settings({**env, "DBT_FULL_REFRESH": "true"}, where) == settings(env, where)
+
+
+def test_snapshot_prose_does_not_count_as_access_to_context(tmp_path: Path) -> None:
+    env, where = _project(tmp_path)
+    path = where.project / "snapshots/state.sql"
+    refresh = {**env, "DBT_FULL_REFRESH": "true"}
+    body = "{% snapshot state %}\n-- Extra context columns\nselect 1\n{% endsnapshot %}"
+    _write(path, body)
+    assert settings(refresh, where) == settings(env, where)
+    _write(path, body.replace("select 1", "select {{ context[key] }}"))
+    assert settings(refresh, where) != settings(env, where)
 
 
 def test_settings_change_with_the_profile(tmp_path: Path) -> None:
