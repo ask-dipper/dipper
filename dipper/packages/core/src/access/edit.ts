@@ -5,7 +5,8 @@
 // change is checked by parsing the new text, so a change never leaves a file Dipper refuses.
 import type { YAMLSeq } from "yaml";
 import { isMap, isScalar, isSeq, parseDocument, YAMLMap, type Document } from "yaml";
-import { parseAccess, type Role } from "./access.ts";
+import { checkedAccess, EVERYONE, parseAccess, type Role } from "./access.ts";
+import { newSubjectId } from "../repo/subject.ts";
 import { CommandError } from "../errors.ts";
 import { printYaml } from "../repo/yaml-print.ts";
 
@@ -150,12 +151,47 @@ function groupMapOf(doc: Document, group: string): YAMLMap {
   if (value === undefined) {
     throw new CommandError("not_found", `access.yaml has no group ${group}.`);
   }
-  const made = doc.createNode(
-    isScalar(value) && value.value !== null ? { about: value.value } : {},
-  );
+  if (!isScalar(value)) {
+    throw new CommandError("invalid_file", "The group needs its own entry in access.yaml.");
+  }
+  const made = doc.createNode(value.value !== null ? { about: value.value } : {});
+  made.comment = value.comment ?? null;
+  made.commentBefore = value.commentBefore ?? null;
   made.flow = true;
   groups.set(group, made);
   return made;
+}
+
+function fillPersonIds(doc: Document): boolean {
+  let changed = false;
+  for (const person of peopleOf(doc).items) {
+    if (!isMap(person)) {
+      throw new CommandError("invalid_file", "Each person needs their own entry in access.yaml.");
+    }
+    if (!person.has("id")) {
+      person.set("id", newSubjectId());
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+/** Fill only missing identities, and leave an already prepared file byte-for-byte alone. */
+export function withAccessIds(text: string): string {
+  const { file } = checkedAccess(text);
+  const doc = documentOf(text);
+  let changed = fillPersonIds(doc);
+  if (file.workspaceId === undefined) {
+    mapOf(doc).set("workspaceId", newSubjectId());
+    changed = true;
+  }
+  for (const [name, group] of Object.entries(file.groups ?? {})) {
+    if (name !== EVERYONE && (typeof group === "string" || group.id === undefined)) {
+      groupMapOf(doc, name).set("id", newSubjectId());
+      changed = true;
+    }
+  }
+  return changed ? printed(doc) : text;
 }
 
 /** The text with a new group, after the others, and its first people. */
@@ -170,7 +206,9 @@ export function addGroup(
   if (groups.has(group)) {
     throw new CommandError("conflict", `access.yaml already has the group ${group}.`);
   }
-  groups.set(group, description);
+  const node = doc.createNode({ about: description, id: newSubjectId() });
+  node.flow = true;
+  groups.set(group, node);
   addTo(doc, group, people);
   return printed(doc);
 }
@@ -273,7 +311,7 @@ export function removePeople(text: string, group: string, people: readonly strin
   return printed(doc);
 }
 
-/** The text with the person listed last, on one line like the others. */
+/** The text with the person listed last. */
 export function addPerson(text: string, person: NewPerson): string {
   const doc = documentOf(text);
   const people = peopleOf(doc);
@@ -286,6 +324,7 @@ export function addPerson(text: string, person: NewPerson): string {
   const node = doc.createNode({
     email: person.email,
     role: person.role,
+    id: newSubjectId(),
     ...(person.admin === true ? { admin: true } : {}),
     ...(person.groups === undefined || person.groups.length === 0
       ? {}

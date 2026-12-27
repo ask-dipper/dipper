@@ -12,7 +12,7 @@ import type { InboxAnswer, InboxRequest } from "./content.ts";
 import { asItStands } from "./progress.ts";
 import { review } from "./requests.ts";
 import type { InboxItem, InboxMessage } from "./schema.ts";
-import { needsAnswerFrom } from "./store.ts";
+import { needsAnswerFrom, type ChangeWork } from "./store.ts";
 import { openRun, requestKernel, shownOf, threadOf } from "./task.ts";
 
 interface Open {
@@ -37,10 +37,15 @@ async function openRequest(context: Context, input: InboxAnswer): Promise<Open> 
   return { item, message, request };
 }
 
-async function save(context: Context, { item, message }: Open, request: InboxRequest) {
+async function save(
+  context: Context,
+  { item, message }: Open,
+  request: InboxRequest,
+  changeWork?: ChangeWork,
+) {
   const thread = advance(item, context);
   const messages = thread.messages.map((m) => (m.id === message.id ? { ...m, request } : m));
-  if (!(await inboxOf(context).save({ ...thread, messages }, personOf(context)))) {
+  if (!(await inboxOf(context).save({ ...thread, messages }, personOf(context), changeWork))) {
     throw changed();
   }
 }
@@ -51,27 +56,35 @@ async function allow(context: Context, commands: Commands, open: Open): Promise<
   const k = requestKernel(context, commands);
   const person = findPerson(await readAccessFile(context.repoDir), personOf(context));
   const live = await review({ ...context, person }, commands, request, person);
-  const id = await openRun(k, item.id, item.starter, request);
-  const run = await k.store.read(id);
-  if (run === undefined) {
-    throw changed();
-  }
-  const shown = shownOf(live);
-  if (run.question?.target !== live.target) {
-    await askAgain(k, id, shown);
-  }
-  if (request.target !== live.target) {
-    const result = "The target changed. Review it again before allowing.";
-    await save(context, open, { ...live, run: id, state: "changed", result });
-    return;
-  }
-  // The thread stops asking first. If Dipper stops here, the run still asks, and shows it.
+  const id = runId(item.id);
+  const needsReview = request.target !== live.target;
   const { result, ...asked } = request;
-  const answeredAt = context.now().toISOString();
-  await save(context, open, { ...asked, run: id, state: "allowed", answeredAt });
-  const { seen } = questionOf(run, shown);
-  await refusing(answer(k, callerOf(context), id, { yes: true, seen }));
-  await carryOn(k, id);
+  const next: InboxRequest = needsReview
+    ? {
+        ...live,
+        run: id,
+        state: "changed",
+        result: "The target changed. Review it again before allowing.",
+      }
+    : { ...asked, run: id, state: "allowed", answeredAt: context.now().toISOString() };
+  await save(context, open, next, async (store = k.store) => {
+    // If delivery stopped before the run was created, only the winning answer may reopen it.
+    const locked = { ...k, store };
+    const run = await store.read(id);
+    const shown = shownOf(live);
+    if (!run) {
+      await openRun(locked, item.id, item.starter, live);
+    } else if (run.question?.target !== live.target) {
+      await askAgain(locked, id, shown);
+    }
+    if (!needsReview) {
+      const { seen } = questionOf({ id, person: live.to }, shown);
+      await refusing(answer(locked, callerOf(context), id, { yes: true, seen }));
+    }
+  });
+  if (!needsReview) {
+    await carryOn(k, id);
+  }
 }
 
 /** The thread, no longer waiting for this run's answer, or undefined when it didn't. */
@@ -106,15 +119,21 @@ export async function noteAnswer(context: Context, run: Run | undefined): Promis
 }
 
 async function decline(context: Context, commands: Commands, open: Open): Promise<void> {
-  const { result, ...asked } = open.request;
-  const answeredAt = context.now().toISOString();
-  await save(context, open, { ...asked, state: "declined", answeredAt });
   const k = requestKernel(context, commands);
   const run = await k.store.read(runId(open.message.id));
-  if (run !== undefined && isAsking(run)) {
-    const seen = run.question?.seen ?? "";
-    await refusing(answer(k, callerOf(context), run.id, { yes: false, seen }));
+  const { result, ...asked } = open.request;
+  const answeredAt = context.now().toISOString();
+  const declined = { ...asked, state: "declined" as const, answeredAt };
+  if (run === undefined) {
+    // Delivery committed but the work never started. There is no decision line
+    // to rely on, so reserve the audit action before closing the thread.
+    await context.beforeEffect?.();
+    return save(context, open, declined);
   }
+  const seen = run.question?.seen ?? "";
+  await save(context, open, declined, async (store = k.store) =>
+    refusing(answer({ ...k, store }, callerOf(context), run.id, { yes: false, seen })),
+  );
 }
 
 export async function answerRequest(

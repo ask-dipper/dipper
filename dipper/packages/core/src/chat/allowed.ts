@@ -8,6 +8,7 @@ import { answer, forgetFrom, runId, start } from "../kernel/runs.ts";
 import { isAsking, isOver } from "../kernel/schema.ts";
 import { advance } from "../kernel/steps.ts";
 import { defineTask, Refused, type Caller, type Kernel, type Task } from "../kernel/types.ts";
+import { effectId, forWork, resolveOrigin, workKey } from "../tasks/activity.ts";
 import { callerOf, openWork } from "../tasks/open.ts";
 import {
   AllowedWrite,
@@ -37,6 +38,9 @@ const originOf = (conversation: string): string => `chat:${conversation}`;
 const keyOf = ({ conversation, set }: Pick<AllowedWrite, "conversation" | "set">): string =>
   `${originOf(conversation)}:${set}`;
 
+const chatWorkKey = (write: Pick<AllowedWrite, "conversation" | "set">): string =>
+  workKey(keyOf(write));
+
 /** What the person was asked, such as "Publish Weekly sales?". */
 export const wordsOf = ({ questions }: Pick<AllowedWrite, "questions">): string =>
   questions[0]?.question ?? "";
@@ -46,7 +50,7 @@ const barredFor = (owner: string, person: string): string | undefined =>
   owner === person ? undefined : "A change in a chat runs only as the chat's owner.";
 
 /** Makes one allowed call. One that is cut off is never made again. */
-const callTask = ({ run }: ChatWork): Task =>
+const callTask = ({ run }: ChatWork, place?: Pick<Context, "origins" | "work" | "now">): Task =>
   defineTask({
     name: CALL_TASK,
     input: AllowedCall,
@@ -55,8 +59,13 @@ const callTask = ({ run }: ChatWork): Task =>
     barred: async ({ owner }, person) => Promise.resolve(barredFor(owner, person)),
     look: async ({ asked, call }) =>
       Promise.resolve({ words: `Try again: ${asked} (${call.command})`, target: "" }),
-    run: async ({ conversation, call, testRun }) => {
-      const result = await run(conversation, call, { testRun });
+    run: async ({ conversation, call, testRun }, { id }) => {
+      const activity = place && (await forWork(place, id));
+      const result = await run(conversation, call, {
+        testRun,
+        activity,
+        operationId: await effectId(place?.work, id),
+      });
       return { result, outcome: result.ok ? "It worked." : "It failed." };
     },
   });
@@ -70,8 +79,14 @@ function endOf({ result, state, error }: Child): Ended {
   return { ok: false, why: state === "unknown" ? null : (error ?? "It was stopped.") };
 }
 
-const wentOf = (ended: readonly Ended[], calls: number): string =>
-  `${String(ended.filter(({ ok }) => ok).length)} of ${String(calls)} worked.`;
+function wentOf(ended: readonly Ended[], calls: number): string {
+  const worked = ended.filter(({ ok }) => ok).length;
+  const summary = `${String(worked)} of ${String(calls)} worked.`;
+  if (ended.some((one) => "why" in one && one.why === null)) {
+    return `${summary} The last attempt is unconfirmed. No later calls ran.`;
+  }
+  return summary;
+}
 
 /** Asks, then makes the calls in order, since one may build on another, then tells the chat. */
 const allowedTask = ({ tell }: ChatWork): Task =>
@@ -117,7 +132,10 @@ const allowedTask = ({ tell }: ChatWork): Task =>
   });
 
 /** The tasks, for the chat itself and for the server's loop, which goes on with what was cut off. */
-export const chatTasks = (work: ChatWork): Task[] => [allowedTask(work), callTask(work)];
+export const chatTasks = (
+  work: ChatWork,
+  place?: Pick<Context, "origins" | "work" | "now">,
+): Task[] => [allowedTask(work), callTask(work, place)];
 
 /** Gives the kernel the answer. False when another came first. */
 async function answered(k: Kernel, by: Caller, id: string, yes: boolean): Promise<boolean> {
@@ -179,10 +197,18 @@ export function approvalsOf(context: Context): Approvals | undefined {
   if (work === undefined || context.work === undefined) {
     return undefined;
   }
-  const k = openWork(context, chatTasks(work));
+  const k = openWork(context, chatTasks(work, context));
   const by = callerOf(context);
   return {
-    decide: async (write, yes) => decide(k, by, write, yes),
+    decide: async (write, yes, request) => {
+      // The approval belongs to the person answering. The worker continues the
+      // original instruction, even if another message arrives before it runs.
+      if (yes && request && context.origins) {
+        const source = await resolveOrigin(context, request);
+        await context.origins.save(chatWorkKey(write), source, context.now());
+      }
+      return decide(k, by, write, yes);
+    },
     carryOut: async (write) => carryOut(k, write),
     lost: async (conversation, sets) => lost(k, conversation, sets),
   };

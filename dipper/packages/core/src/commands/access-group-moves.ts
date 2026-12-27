@@ -9,5 +9,5 @@ export const groupMoves = moveOps({
   kind: "group",
   Name: GroupName,
   renames: `Renames a group everywhere it is named, in one commit: access.yaml, apps, hubs, events, skills, and the Cube model's access policies. Built-in groups keep their names.`,
-  removes: `Removes a group everywhere it is named, in one commit: from access.yaml and its people, from apps and hubs, which then show to their other groups, or only their owner and admins, from events and skills, and the Cube model's access policy lines for it. Refused when an event, a skill, or a cube would be left with no group.`,
+  removes: `Removes a group everywhere it is named, in one commit: from access.yaml and its people, from apps and hubs, which then show to their other groups, or only their owner and admins, from events and skills, and the Cube model's access policy lines for it. A new group of the same name won't inherit the old group's stable links. Refused when an event, a skill, or a cube would be left with no group.`,
 });

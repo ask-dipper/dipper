@@ -1,0 +1,581 @@
+// What note.* promises, held against any store: a stand-in in the unit tests and the real Postgres
+// in the stack tests. Every context is built the way a signed-in surface builds one.
+import { expect, it } from "bun:test";
+import { readFile, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import Type from "typebox";
+import { Value } from "typebox/value";
+import type { Surface } from "../calls/caller.ts";
+import type { Context } from "../command.ts";
+import type { Config } from "../config.ts";
+import { contextFor } from "../context.ts";
+import type { StartedCube } from "./fake-cube.ts";
+import { readNotes } from "../commands/note-access.ts";
+import { NoteView } from "../notes/schema.ts";
+import { runCommand } from "../registry.ts";
+import { newSubjectId, SubjectRef } from "../repo/subject.ts";
+import type { Stores } from "../store-types.ts";
+import { commitAll } from "./client-repo.ts";
+import { repoWithModel } from "./metric-repo.ts";
+
+/** An admin in finance, a developer in both groups, and an admin in no group. */
+const MAYA = "maya@acme.com";
+const OMAR = "omar@acme.com";
+const NIA = "nia@acme.com";
+/** Viewers' and editors' access differs only by group: sam and li finance, ana marketing. */
+export const SAM = "sam@acme.com";
+const LI = "li@acme.com";
+const ANA = "ana@acme.com";
+
+const SESSION: Surface = { name: "web", via: "session" };
+const CHAT: Surface = { name: "chat" };
+const APP = { kind: "app", name: "sales" };
+const COUNT = { kind: "member", name: "orders.count" };
+const COGS = { kind: "member", name: "orders.cogs" };
+
+const MISSING = { ok: false, error: { code: "not_found" } };
+
+export interface Workspace {
+  readonly repoDir: string;
+  readonly as: (
+    email: string,
+    options?: { readonly surface?: Surface; readonly day?: string },
+  ) => Promise<Context>;
+}
+
+const NotePage = Type.Object({ notes: Type.Array(NoteView), more: Type.Boolean() });
+const AUTH = { secret: "s".repeat(32), databaseUrl: "postgres://unused" };
+
+/** Real contexts over a repo, which read access.yaml again for each call, as a server does. */
+export function workspaceOf(
+  repoDir: string,
+  fake: StartedCube,
+  {
+    stores,
+    config = {},
+    signIn = true,
+  }: { readonly stores?: Stores; readonly config?: Partial<Config>; readonly signIn?: boolean },
+): Workspace {
+  return {
+    repoDir,
+    as: async (email, { surface = SESSION, day } = {}) => {
+      const context = await contextFor(
+        { repoDir, cube: fake.cube, ...(signIn && { auth: AUTH }), ...config },
+        email,
+        surface,
+        { stores },
+      );
+      return day === undefined ? context : { ...context, now: () => new Date(`${day}T12:00:00Z`) };
+    },
+  };
+}
+
+/** A repo with an app only finance sees and a Cube member only finance reads, each with its ID. */
+export async function noteRepo(): Promise<string> {
+  const repoDir = await repoWithModel();
+  await writeFile(join(repoDir, "dipper.config.yaml"), "timezone: America/New_York\n");
+  await commitAll(repoDir, "Set timezone");
+  return repoDir;
+}
+
+async function initialized(fake: StartedCube, stores: Stores): Promise<Workspace> {
+  const workspace = workspaceOf(await noteRepo(), fake, { stores });
+  const ready = await runCommand("subject.initialize", {}, await workspace.as(MAYA));
+  expect(ready).toMatchObject({ ok: true });
+  return workspace;
+}
+
+async function view(context: Context, name: string, input: object): Promise<NoteView> {
+  const reply = await runCommand(name, input, context);
+  if (!reply.ok) {
+    throw new Error(`${name}: ${reply.error.message}`);
+  }
+  return Value.Parse(NoteView, reply.result);
+}
+
+/** Writes and publishes a note, as its author would. */
+async function publish(context: Context, input: object): Promise<NoteView> {
+  const { id, revision } = await view(context, "note.create", input);
+  return view(context, "note.publish", { id, revision });
+}
+
+async function edit(repoDir: string, file: string, from: RegExp, to: string) {
+  const path = join(repoDir, file);
+  const before = await readFile(path, "utf8");
+  const after = before.replace(from, to);
+  expect(after).not.toBe(before);
+  await writeFile(path, after);
+}
+
+const access = async (workspace: Workspace, op: object): Promise<void> => {
+  const reply = await runCommand("access.edit", { ops: [op] }, await workspace.as(MAYA));
+  expect(reply).toMatchObject({ ok: true });
+};
+
+/** Every way to ask for a note, each of which must answer the same for one that is hidden. */
+async function hiddenFrom(context: Context, { id, revision }: NoteView): Promise<void> {
+  expect(await runCommand("note.get", { id }, context)).toMatchObject(MISSING);
+  expect(await runCommand("note.get", { id, revision }, context)).toMatchObject(MISSING);
+  expect(await runCommand("note.history", { id }, context)).toMatchObject(MISSING);
+  expect(await runCommand("note.publish", { id, revision }, context)).toMatchObject(MISSING);
+  const change = { id, revision, text: "Mine now" };
+  expect(await runCommand("note.revise", change, context)).toMatchObject(MISSING);
+  for (const show of ["published", "mine"]) {
+    const listed = await runCommand("note.list", { show }, context);
+    expect(listed).toEqual({ ok: true, result: { notes: [], more: false } });
+  }
+  const unknown = await runCommand("note.get", { id: newSubjectId() }, context);
+  expect(await runCommand("note.get", { id }, context)).toEqual(unknown);
+}
+
+interface Started {
+  readonly stores: Stores;
+  readonly workspace: Workspace;
+}
+interface Bare {
+  readonly fake: StartedCube;
+  readonly stores: Stores;
+}
+type Case = readonly [
+  name: string,
+  run: (started: () => Promise<Started>, bare: () => Promise<Bare>) => Promise<void>,
+];
+
+const CASES: readonly Case[] = [
+  [
+    "lets a signed-in viewer publish what they wrote, to those with access to what it is about",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const text = "We keep this dashboard small because the CEO reads it on her phone.";
+      const draft = await view(sam, "note.create", { text, subjects: [APP] });
+      expect(draft).toMatchObject({ state: "draft", text, author: SAM, subjects: [APP] });
+      const { id, revision } = draft;
+      for (const other of [MAYA, OMAR, NIA, LI]) {
+        await hiddenFrom(await workspace.as(other), draft);
+      }
+      const listed = await runCommand("note.list", { show: "mine" }, sam);
+      expect(listed).toMatchObject({ result: { notes: [{ id, state: "draft" }] } });
+      const published = await view(sam, "note.publish", { id, revision });
+      expect(published).toMatchObject({ state: "published", revision, author: SAM });
+      expect(await view(await workspace.as(LI), "note.get", { id })).toEqual(published);
+      await hiddenFrom(await workspace.as(ANA), draft);
+      // Publishing the version that is already live again changes nothing.
+      expect(await view(sam, "note.publish", { id, revision })).toEqual(published);
+      const history = await runCommand("note.history", { id }, sam);
+      expect(history).toMatchObject({ result: { versions: [published] } });
+    },
+  ],
+
+  [
+    "defaults to the workspace, which everyone in it reads",
+    async (started) => {
+      const { workspace } = await started();
+      const note = await publish(await workspace.as(SAM), { text: "The drop is on Thursdays." });
+      expect(note.subjects).toMatchObject([{ kind: "workspace" }]);
+      const context = await workspace.as(ANA);
+      expect(await runCommand("note.list", {}, context)).toMatchObject({
+        result: { notes: [{ id: note.id }], more: false },
+      });
+    },
+  ],
+
+  [
+    "needs access to every subject, whichever one is missing",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const ana = await workspace.as(ANA);
+      const about = { subjects: [COUNT] };
+      const count = await runCommand("subject.resolve", COUNT, ana);
+      const { id } = Value.Parse(SubjectRef, Value.Clean(SubjectRef, count.ok && count.result));
+      const query = { subjects: [{ kind: "member", id }] };
+      const visible = await publish(sam, { text: "Orders exclude cancelled ones.", ...about });
+      const before = await runCommand("note.list", query, ana);
+      expect(before).toMatchObject({ result: { notes: [{ id: visible.id }] } });
+      // Ana reads orders.count, but not the app, or the cost of goods.
+      const withApp = await publish(sam, { text: "Explains the app.", subjects: [COUNT, APP] });
+      const withCogs = await publish(sam, { text: "Explains cost.", subjects: [COGS, COUNT] });
+      for (const hidden of [withApp, withCogs]) {
+        const { id: note, revision } = hidden;
+        expect(await runCommand("note.get", { id: note, revision }, ana)).toMatchObject(MISSING);
+        expect(await runCommand("note.history", { id: note }, ana)).toMatchObject(MISSING);
+      }
+      // Byte for byte what she was told before either existed.
+      expect(await runCommand("note.list", query, ana)).toEqual(before);
+      expect(await runCommand("note.create", { text: "x", subjects: [COUNT, APP] }, ana)).toEqual(
+        await runCommand(
+          "note.create",
+          { text: "x", subjects: [COUNT, { kind: "app", name: "nothing" }] },
+          ana,
+        ),
+      );
+      expect(await runCommand("note.list", query, sam)).toMatchObject({
+        result: { notes: [{ id: visible.id }, { id: withApp.id }, { id: withCogs.id }] },
+      });
+    },
+  ],
+
+  [
+    "closes a note, its history and its own author's draft when access is lost",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const note = await publish(sam, { text: "Finance reads this.", subjects: [APP] });
+      const { id, revision } = note;
+      const draft = await view(sam, "note.revise", { id, revision, text: "Finance reads that." });
+      await access(workspace, { op: "group.remove_people", group: "finance", people: [SAM] });
+      // The context opened before the change must not keep the old access.
+      for (const context of [sam, await workspace.as(SAM)]) {
+        await hiddenFrom(context, note);
+        await hiddenFrom(context, draft);
+        const knownAt = "2999-01-01T00:00:00Z";
+        expect(await runCommand("note.get", { id, knownAt }, context)).toMatchObject(MISSING);
+        expect(await runCommand("note.list", { knownAt }, context)).toMatchObject({
+          result: { notes: [] },
+        });
+      }
+      expect(await view(await workspace.as(LI), "note.get", { id })).toMatchObject({ revision });
+    },
+  ],
+
+  [
+    "stays the workspace's when its author leaves, and never passes to a reused email",
+    async (started) => {
+      const { workspace } = await started();
+      const note = await publish(await workspace.as(SAM), { text: "Sam saw this." });
+      const own = await view(await workspace.as(SAM), "note.create", { text: "Sam's draft." });
+      const { id, revision } = note;
+      await access(workspace, { op: "person.remove", email: SAM });
+      expect(await view(await workspace.as(ANA), "note.get", { id })).toEqual(note);
+      await access(workspace, { op: "person.add", email: SAM, role: "developer" });
+      const stranger = await workspace.as(SAM);
+      expect(await view(stranger, "note.get", { id })).toMatchObject({ author: SAM });
+      const change = { id, revision, text: "Not Sam's words." };
+      expect(await runCommand("note.revise", change, stranger)).toMatchObject({
+        ok: false,
+        error: { code: "forbidden" },
+      });
+      const exact = { id: own.id, revision: own.revision };
+      expect(await runCommand("note.get", exact, stranger)).toMatchObject(MISSING);
+      expect(await runCommand("note.publish", exact, stranger)).toMatchObject(MISSING);
+      expect(await runCommand("note.list", { show: "mine" }, stranger)).toMatchObject({
+        result: { notes: [] },
+      });
+    },
+  ],
+
+  [
+    "hides a removed subject's notes from everyone, and never gives them to its replacement",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const note = await publish(sam, { text: "About the first app.", subjects: [APP, COUNT] });
+      const folder = join(workspace.repoDir, "apps", "sales");
+      const id = await readFile(join(folder, "subject.id"), "utf8");
+      const app = await readFile(join(folder, "app.yaml"), "utf8");
+      await rm(join(folder, "subject.id"));
+      await rm(join(folder, "app.yaml"));
+      for (const email of [SAM, MAYA, OMAR]) {
+        await hiddenFrom(await workspace.as(email), note);
+      }
+      await writeFile(join(folder, "app.yaml"), app);
+      await hiddenFrom(sam, note);
+      await writeFile(join(folder, "subject.id"), `${newSubjectId()}\n`);
+      await hiddenFrom(sam, note);
+      // The same definition brought back with its own identity is the same subject.
+      await writeFile(join(folder, "subject.id"), id);
+      expect(await view(sam, "note.get", { id: note.id })).toEqual(note);
+    },
+  ],
+
+  [
+    "only lets an author change their own words, and keeps the live version until they publish",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const first = await publish(sam, { text: "First.", effective: { from: "2026-03-03" } });
+      const { id } = first;
+      const change = { id, revision: first.revision, text: "Second." };
+      for (const other of [MAYA, OMAR, LI]) {
+        const context = await workspace.as(other);
+        expect(await runCommand("note.revise", change, context)).toMatchObject({
+          ok: false,
+          error: { code: "forbidden" },
+        });
+      }
+      const second = await view(sam, "note.revise", change);
+      expect(second).toMatchObject({ state: "draft", effective: { from: "2026-03-03" } });
+      const li = await workspace.as(LI);
+      expect(await view(li, "note.get", { id })).toEqual(first);
+      const hidden = { id, revision: second.revision };
+      expect(await runCommand("note.get", hidden, li)).toMatchObject(MISSING);
+      expect(await runCommand("note.publish", hidden, li)).toMatchObject(MISSING);
+      expect(await runCommand("note.history", { id }, li)).toMatchObject({
+        result: { versions: [first] },
+      });
+      await view(sam, "note.publish", { id, revision: second.revision });
+      expect(await runCommand("note.history", { id }, li)).toMatchObject({
+        result: { versions: [{ text: "Second." }, { text: "First.", state: "replaced" }] },
+      });
+    },
+  ],
+
+  [
+    "refuses a draft written to replace something that is no longer live",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const { id, revision } = await publish(sam, { text: "One." });
+      const left = await view(sam, "note.revise", { id, revision, text: "Two, from here." });
+      const right = await view(sam, "note.revise", { id, revision, text: "Two, from there." });
+      await view(sam, "note.publish", { id, revision: right.revision });
+      const conflict = { ok: false, error: { code: "conflict" } };
+      for (const stale of [left.revision, revision]) {
+        expect(await runCommand("note.publish", { id, revision: stale }, sam)).toMatchObject(
+          conflict,
+        );
+      }
+      expect(await view(sam, "note.get", { id })).toMatchObject({ text: "Two, from there." });
+      const both = ["Three.", "Trois."].map(async (text) => {
+        const next = { id, revision: right.revision, text };
+        const draft = await view(sam, "note.revise", next).catch(() => undefined);
+        return draft && runCommand("note.publish", { id, revision: draft.revision }, sam);
+      });
+      const live = (await Promise.all(both)).filter((reply) => reply?.ok === true);
+      expect(live.length).toBeLessThanOrEqual(1);
+    },
+  ],
+
+  [
+    "pages through what the reader may see, and never counts the rest",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      for (let n = 0; n < 51; n += 1) {
+        await publish(sam, { text: `Note ${String(n)}.` });
+      }
+      const hidden = await publish(sam, { text: "Finance only.", subjects: [APP] });
+      const page = async (context: Context, after?: string) => {
+        const reply = await runCommand("note.list", after === undefined ? {} : { after }, context);
+        return Value.Parse(NotePage, reply.ok ? reply.result : reply);
+      };
+      const ana = await workspace.as(ANA);
+      const first = await page(ana);
+      expect([first.notes.length, first.more]).toEqual([50, true]);
+      const second = await page(ana, first.notes.at(-1)?.id);
+      expect([second.notes.length, second.more]).toEqual([1, false]);
+      expect((await page(sam, first.notes.at(-1)?.id)).notes).toHaveLength(2);
+      // A hidden note and one that never was give the same answer.
+      const [after, unknown] = await Promise.all(
+        [hidden.id, newSubjectId()].map(async (id) => runCommand("note.list", { after: id }, ana)),
+      );
+      expect(after).toMatchObject(MISSING);
+      expect(after).toEqual(unknown);
+    },
+  ],
+
+  [
+    "tells what a note is about apart from when it was written",
+    async (started) => {
+      const { workspace } = await started();
+      const june = await workspace.as(SAM, { day: "2026-06-10" });
+      const july = await workspace.as(SAM, { day: "2026-07-10" });
+      const effective = { from: "2026-03-03", to: "2026-03-07" };
+      const text = "We think the March sale pulled orders forward.";
+      const { id, revision } = await publish(june, { text, effective });
+      const revised = await view(july, "note.revise", { id, revision, text: "It did.", effective });
+      await view(july, "note.publish", { id, revision: revised.revision });
+      const found = async (query: object) => {
+        const reply = await runCommand("note.list", query, july);
+        return reply.ok ? reply.result : reply;
+      };
+      const none = { notes: [], more: false };
+      expect(await found({ at: "2026-03-07" })).toMatchObject({ notes: [{ text: "It did." }] });
+      expect(await found({ at: "2026-03-08" })).toEqual(none);
+      expect(await found({ at: "2026-03-07", knownAt: "2026-04-30T00:00:00Z" })).toEqual(none);
+      const then = "2026-06-10T12:00:00Z";
+      expect(await found({ at: "2026-03-03", knownAt: then })).toMatchObject({
+        notes: [{ text, state: "published", recordedAt: "2026-06-10T12:00:00.000Z" }],
+      });
+      expect(await view(july, "note.get", { id, knownAt: then })).toMatchObject({ text });
+      expect(await runCommand("note.get", { id, knownAt: "2026-06-10T11:59:59Z" }, july)).toEqual(
+        await runCommand("note.get", { id: newSubjectId() }, july),
+      );
+      for (const wrong of [{ at: "2026-02-30" }, { knownAt: "2026-06-10T99:00:00Z" }]) {
+        expect(await runCommand("note.list", wrong, july)).toMatchObject({
+          ok: false,
+          error: { code: "invalid_input" },
+        });
+      }
+      const backwards = { text, effective: { from: "2026-03-07", to: "2026-03-03" } };
+      expect(await runCommand("note.create", backwards, july)).toMatchObject({
+        ok: false,
+        error: { code: "invalid_input" },
+      });
+    },
+  ],
+
+  [
+    "masks contact details for a model, and won't let its placeholders overwrite them",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const chat = await workspace.as(SAM, { surface: CHAT });
+      const text = "Call the printer at 555-123-4567 or write to ink@example.com.";
+      const { id, revision } = await publish(sam, { text });
+      const masked = "Call the printer at [phone] or write to [email].";
+      expect(await view(chat, "note.get", { id })).toMatchObject({
+        text: masked,
+        author: "[email]",
+      });
+      // The interface other code reads through masks too, without the command layer around it.
+      expect(await readNotes(chat)).toMatchObject([{ text: masked, author: "[email]" }]);
+      const change = { id, revision, text: `${masked} Ask first.` };
+      expect(await runCommand("note.revise", change, chat)).toMatchObject({
+        ok: false,
+        error: { code: "conflict" },
+      });
+      expect(await view(sam, "note.get", { id })).toMatchObject({ text, revision });
+      await edit(
+        workspace.repoDir,
+        "access.yaml",
+        /(sam@acme\.com,\s+role: viewer,)/u,
+        "$1 scopes: [pii],",
+      );
+      const seeing = await workspace.as(SAM, { surface: CHAT });
+      expect(await view(seeing, "note.get", { id })).toMatchObject({ text });
+    },
+  ],
+
+  [
+    "publishes nothing the audit log can't record, while private drafting goes on",
+    async (started) => {
+      const { stores, workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const { id, revision } = await publish(sam, { text: "Recorded." });
+      const down: Context = {
+        ...sam,
+        audit: {
+          authorize: async () => Promise.reject(new Error("down")),
+          finish: async () => Promise.reject(new Error("down")),
+          list: async () => Promise.reject(new Error("down")),
+        },
+      };
+      const draft = await view(down, "note.revise", { id, revision, text: "Unrecorded." });
+      const next = { id, revision: draft.revision };
+      for (const context of [down, { ...sam, audit: undefined }]) {
+        expect(await runCommand("note.publish", next, context)).toMatchObject({ ok: false });
+        expect(await view(sam, "note.get", { id })).toMatchObject({ revision, text: "Recorded." });
+      }
+      await view(sam, "note.publish", next);
+      const recorded = (await stores.audit?.list({}))?.map(({ command }) => command);
+      expect(recorded?.filter((command) => command.startsWith("note."))).toEqual([
+        "note.publish",
+        "note.publish",
+      ]);
+    },
+  ],
+
+  [
+    "keeps each workspace's notes apart in one database, even with every other ID the same",
+    async (started, bare) => {
+      const { stores, workspace } = await started();
+      const note = await publish(await workspace.as(SAM), {
+        text: "Acme only.",
+        subjects: [APP, COUNT],
+      });
+      const draft = await view(await workspace.as(SAM), "note.create", {
+        text: "Acme's draft.",
+        subjects: [APP],
+      });
+      const { fake } = await bare();
+      const other = workspaceOf(workspace.repoDir, fake, { stores });
+      const own = /workspaceId: *(\S+)/u.exec(
+        await readFile(join(workspace.repoDir, "access.yaml"), "utf8"),
+      )?.[1];
+      await edit(
+        workspace.repoDir,
+        "access.yaml",
+        /workspaceId: *\S+/u,
+        `workspaceId: ${newSubjectId()}`,
+      );
+      const sam = await other.as(SAM);
+      await hiddenFrom(sam, note);
+      await hiddenFrom(sam, draft);
+      await hiddenFrom(await other.as(MAYA), note);
+      await edit(
+        workspace.repoDir,
+        "access.yaml",
+        /workspaceId: *\S+/u,
+        `workspaceId: ${own ?? ""}`,
+      );
+      expect(await view(await workspace.as(SAM), "note.get", { id: note.id })).toEqual(note);
+    },
+  ],
+
+  [
+    "refuses until people and the workspace have stable IDs, saying who can fix it",
+    async (_started, bare) => {
+      const { fake, stores } = await bare();
+      const workspace = workspaceOf(await noteRepo(), fake, { stores });
+      const context = await workspace.as(SAM);
+      for (const [name, input] of [
+        ["note.create", { text: "Too early." }],
+        ["note.list", {}],
+      ] as const) {
+        const reply = await runCommand(name, input, context);
+        expect(reply).toMatchObject({ ok: false, error: { code: "not_set_up" } });
+        expect(JSON.stringify(reply)).toContain("subject.initialize");
+      }
+    },
+  ],
+
+  [
+    "takes only a real sign-in or the operator's CLI, never a person someone picked",
+    async (started) => {
+      const { workspace } = await started();
+      const signedIn: Surface[] = [
+        SESSION,
+        { name: "cli", via: "process", scope: "write" },
+        { name: "cli", via: "operator", scope: "write" },
+        { name: "cli", via: "signin", scope: "write" },
+        CHAT,
+      ];
+      for (const surface of signedIn) {
+        const context = await workspace.as(SAM, { surface });
+        expect(await runCommand("note.create", { text: "Mine." }, context)).toMatchObject({
+          ok: true,
+        });
+      }
+      // On this stack anyone at the machine may pick a person, even though others sign in.
+      const both = { ...(await workspace.as(SAM)), pickerEnabled: true };
+      const picked: Surface[] = [
+        { name: "web", via: "picker" },
+        CHAT,
+        { name: "mcp", scope: "write" },
+        { name: "sandbox", within: { name: "web", via: "picker" } },
+        { name: "web", via: "render" },
+      ];
+      for (const surface of picked) {
+        expect(await runCommand("note.list", {}, { ...both, surface })).toMatchObject({
+          ok: false,
+          error: { code: "forbidden" },
+        });
+      }
+      expect(await runCommand("note.list", {}, both)).toMatchObject({ ok: true });
+    },
+  ],
+];
+
+/** Registers the cases. `open` gives stores that hold no note of theirs yet. */
+export function noteCases(fake: StartedCube, open: () => Promise<Stores>): void {
+  const bare = async (): Promise<Bare> => ({ fake, stores: await open() });
+  const started = async (): Promise<Started> => {
+    const stores = await open();
+    return { stores, workspace: await initialized(fake, stores) };
+  };
+  for (const [name, run] of CASES) {
+    it(name, async () => run(started, bare));
+  }
+}

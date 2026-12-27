@@ -45,6 +45,19 @@ scopes:
 - Cube gets one list for a person, their groups and their scopes together, so a cube's access policy names a scope the way it names a group.
 
 
+## Stable references
+
+A name tells Dipper where to look today. A link to a subject keeps its kind and permanent ID within this workspace. `subject.resolve` takes a kind and either a current name to get a reference, or an ID to follow one. Each owner checks today's access, even for a historical link. The result gives the current name and says whether the owner offers published versions through `app.history` or only the current definition. It can also report an analysis revision or an archive. A hidden, missing, uninitialized or ambiguous target has no accessible reference.
+
+- **Apps and analyses:** the slug is the folder name. The published folder holds its ID in `subject.id`. A title change or an archive and restore keeps the ID. A copy, first publication or replacement gets a new one. Access follows the published app. [Version history](edit-lifecycle.md#history-and-restore) has its own limits.
+- **Cube members:** use the full name, such as `orders.count`. Measures, dimensions and segments defined in cube YAML keep `meta.subject_id`. The live policy and Cube must both allow the member. A rename keeps this ID. Updating the old names in drafts, alerts, routines, skills and Home is a separate step. If that step stops, a stale name cannot establish identity.
+- **Sources:** the subject is one installed source, such as `klaviyo`, `bigquery.vendor` or `pipe.helpdesk`. A connector family, schedule and individual load run aren't interchangeable. The installation key in `client.yaml` carries a YAML anchor beginning with `dipper_source_`, so the connector receives the same settings. Preset installations need the developer role and a known contract. Published pipes follow the access to build pipes.
+- **Workspace, people and groups:** `access.yaml` keeps `workspaceId`, each person's `id` and each named group's `id`. The workspace name is `workspace`. The built-in `everyone` group uses the workspace ID with kind `group`. A person can look up their own account and groups they belong to. Admins can look up other people and groups. Support accounts aren't person subjects. Reassigning an email address or recreating a group doesn't transfer the old references.
+
+Reading never creates an ID. For an existing workspace an admin runs `subject.initialize` on a clean repo. It assigns missing IDs to supported definitions in one change and can be run again. It doesn't infer links to older activity. An unsupported definition or unavailable connector contract can leave a subject unresolved.
+
+When editing in Git, move the ID **with** the definition for a rename. For a copy or replacement, leave the ID out and initialize the new definition. A tool that strips metadata, a sidecar or a YAML anchor breaks that link. If two definitions claim the same ID, neither resolves, even if the reader sees only one. Resolve the conflict in the definitions before using the link again. Reusing an old ID by hand asserts continuity; Dipper can't distinguish that from a deliberate restore.
+
 ## Warehouse access
 
 Some people work with data directly and don't build it. The `warehouse` scope is for them. An editor who holds it is a power analyst: they read any table, make analyses, and draft metrics for a developer to publish. They can't change a source, a dbt model, or a cube.

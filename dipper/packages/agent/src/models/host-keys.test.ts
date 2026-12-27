@@ -12,6 +12,7 @@ import {
   heldLimitUsd,
   hostLimitUsd,
   limitMessage,
+  memoryAudit,
   memoryKeychain,
   memoryLedger,
   readClientConfig,
@@ -177,6 +178,7 @@ async function hosted(options: Options = {}) {
   });
   const alerts: UsageAlert[] = [];
   const now = () => new Date("2026-11-18T14:00:00.000Z");
+  const audit = memoryAudit();
   const agent = await startAgent({
     storage,
     models: live.models,
@@ -185,6 +187,7 @@ async function hosted(options: Options = {}) {
     contextOf: async (email) => ({
       ...(await contextFor(config, email, { name: "chat" })),
       aiKeys: keys,
+      audit,
       now,
     }),
     clientOf: async () => readClientConfig(repoDir),
@@ -203,6 +206,7 @@ async function hosted(options: Options = {}) {
     runCommand(name, input, {
       ...(await contextFor(config, "maya@acme.com", { name: "web", via: "session" })),
       aiKeys: keys,
+      audit,
       now,
       ledger,
       aiCatalog: live.catalog,

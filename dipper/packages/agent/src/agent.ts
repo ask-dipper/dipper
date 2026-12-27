@@ -70,7 +70,7 @@ import { baselinesFor } from "./usage/baselines.ts";
 import { allowedRunner } from "./hooks/allowed.ts";
 import { hostedBackend } from "./hosted.ts";
 import { imageOf } from "./attachments/images.ts";
-import { approvalsHere, ranOf } from "./conversations/allowed-work.ts";
+import { approvalsHere } from "./conversations/allowed-work.ts";
 import { answerQuestions } from "./conversations/answer-questions.ts";
 import { finishWrite, submitAnswers } from "./conversations/questions-state.ts";
 import { withdrawMessage } from "./conversations/messages.ts";
@@ -552,7 +552,7 @@ function teller(
     if (conversation === undefined) {
       throw new Refused("The chat was removed.");
     }
-    const draft = await finishWrite(conversation, person, write, ranOf(write, ended));
+    const draft = await finishWrite(conversation, person, write, ended);
     if (draft !== undefined) {
       await accounts.beforeRun(id);
       await submitAnswers(conversation, draft);
@@ -571,7 +571,14 @@ function answerer(
   const run = allowedRunner(runtime, store.ids, accounts.onError);
   const tell = teller(store, accounts, afterRun);
   const here = approvalsHere(run, tell);
-  const answer: Agent["answer"] = async (email, id, questionsId, answers, approvals = here) => {
+  const answer: Agent["answer"] = async (
+    email,
+    id,
+    questionsId,
+    answers,
+    approvals = here,
+    beforeDecision,
+  ) => {
     const model = await accounts.keeper.next(await ownConversation(store, email, id));
     await checkLimits(accounts.spending, email, model);
     await accounts.beforeRun(id);
@@ -579,6 +586,7 @@ function answerer(
       questionsId,
       answers,
       approvals,
+      beforeDecision,
       onGrant: async (grant) => grantOn(accounts.routines, email, grant, store.now()),
     });
     if (outcome.ok) {

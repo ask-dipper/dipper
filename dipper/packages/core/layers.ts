@@ -64,6 +64,7 @@ export const LAYERS: readonly Layer[] = [
       "email.ts",
       "kernel/",
       "keychain/",
+      "notes/",
       "repo/",
       "schedule/",
       "surface.ts",

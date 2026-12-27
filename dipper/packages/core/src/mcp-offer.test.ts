@@ -86,6 +86,13 @@ const ANALYST: readonly string[] = [
   "term.publish",
   "term.remove",
   "theme.get",
+  "subject.resolve",
+  "note.create",
+  "note.get",
+  "note.history",
+  "note.list",
+  "note.publish",
+  "note.revise",
   "usage.status",
   "view.open",
   "view.screenshot",
@@ -276,6 +283,8 @@ const NEVER: readonly string[] = [
   "home.set",
   "source.key.set",
   "source.raw.look",
+  "subject.initialize",
+  "usage.audit",
   "web.read",
 ];
 

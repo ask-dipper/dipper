@@ -1,0 +1,40 @@
+// Notes held in memory, for unit tests. It is here and not beside the Postgres store so that no
+// running Dipper can ever keep notes this way.
+import type { NoteFilter, NoteRecord, NoteStore } from "../notes/store.ts";
+
+function matches(note: NoteRecord, { ids, subjects }: NoteFilter): boolean {
+  return (
+    (ids === undefined || ids.includes(note.id)) &&
+    (subjects === undefined ||
+      subjects.some(({ kind, id }) =>
+        note.subjects.some((each) => each.kind === kind && each.id === id),
+      ))
+  );
+}
+
+export function memoryNotes(): NoteStore {
+  const workspaces = new Map<string, Map<string, NoteRecord>>();
+  const notesOf = (workspace: string): Map<string, NoteRecord> => {
+    const notes = workspaces.get(workspace) ?? new Map<string, NoteRecord>();
+    workspaces.set(workspace, notes);
+    return notes;
+  };
+  return {
+    find: async (workspace, filter) =>
+      Promise.resolve([...notesOf(workspace).values()].filter((note) => matches(note, filter))),
+    save: async (workspace, { note, revision, action }) => {
+      const notes = notesOf(workspace);
+      const before = notes.get(note.id) ?? { ...note, version: 0, revisions: [], actions: [] };
+      if (before.version !== note.version) {
+        return Promise.resolve(false);
+      }
+      notes.set(note.id, {
+        ...before,
+        version: note.version + 1,
+        revisions: before.revisions.concat(revision ?? []),
+        actions: before.actions.concat(action ?? []),
+      });
+      return Promise.resolve(true);
+    },
+  };
+}

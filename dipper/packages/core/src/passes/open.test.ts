@@ -33,6 +33,7 @@ const fake = fakeCube((cube) => {
   cube.members.set("finance", [{ name: "orders.count", kind: "measure", type: "number" }]);
 });
 
+const opaque: unknown = expect.any(String);
 const CLIENT = "timezone: America/New_York\nweek_start: monday\n";
 const NOW = new Date("2026-11-18T14:00:30.000Z");
 const LOW: Alert = {
@@ -66,9 +67,12 @@ beforeEach(async () => {
   events = [];
   mails = [];
   reported = [];
-  const memory = memoryStores((error) => {
-    throw error;
-  });
+  const memory = memoryStores(
+    (error) => {
+      throw error;
+    },
+    { testAudit: true },
+  );
   stores = { ...memory, usage: { ...memory.usage, record: (event) => events.push(event) } };
 });
 afterEach(() => {
@@ -143,6 +147,17 @@ describe("work that waits", () => {
     expect(await requestIn(id, dev)).toMatchObject({
       state: "succeeded",
       result: "Pinned to Home.",
+    });
+    const sent = events.find((event) => event.command === "inbox.request")?.activity;
+    expect(events.find((event) => event.command === "pin.add")).toMatchObject({
+      person: SAM,
+      activity: {
+        initiator: "maya@acme.com",
+        executor: "worker",
+        rootId: sent?.rootId,
+        parentId: sent?.attemptId,
+        workId: opaque,
+      },
     });
     expect((await runCommand("pin.list", {}, dev)).ok).toBe(true);
     expect(await open().run("work")).toEqual({ pass: "work", acted: 0, errors: [] });
@@ -267,7 +282,20 @@ describe("a timer's pass", () => {
     expect(reported).toEqual([]);
     expect(mails).toMatchObject([{ to: "sam@acme.com" }]);
     expect(events).toMatchObject([
-      { command: "schedule.run", person: "dipper", surface: "schedule", app: null, ok: true },
+      {
+        command: "schedule.run",
+        person: "dipper",
+        surface: "schedule",
+        app: null,
+        ok: true,
+        activity: {
+          trigger: "schedule",
+          executor: "scheduler",
+          initiator: null,
+          attemptId: opaque,
+          rootId: opaque,
+        },
+      },
     ]);
   });
 

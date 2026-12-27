@@ -13,6 +13,15 @@ function isOwner(app: Shared, person: Person): boolean {
   return app.owner?.toLowerCase() === person.email.toLowerCase();
 }
 
+/** Even an unpublished draft is a shared change for an admin acting on the owner's behalf. */
+export function ownsPrivateDraft(app: Shared, person: Person): boolean {
+  return (
+    isOwner(app, person) &&
+    app.access?.visibility !== "workspace" &&
+    (app.access?.groups?.length ?? 0) === 0
+  );
+}
+
 /**
  * Everyone who can sign in sees a workspace app. A restricted app, the default, is for its groups,
  * its owner, and admins (concept/access.md). A scope the person holds never opens one, even where

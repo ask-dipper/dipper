@@ -6,7 +6,8 @@ import type { Commands, Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { kept, needsWebServer } from "../kept.ts";
 import { callerOf, openWork, refusing } from "../tasks/open.ts";
-import { start } from "../kernel/runs.ts";
+import { linkWork } from "../tasks/activity.ts";
+import { runId, start } from "../kernel/runs.ts";
 import { isOver, type Run } from "../kernel/schema.ts";
 import { advance } from "../kernel/steps.ts";
 import type { Kernel } from "../kernel/types.ts";
@@ -81,10 +82,12 @@ export async function runRoutineNow(
 async function startManual(kernel: Kernel, context: Context, { id, task }: Routine) {
   const at = context.now().toISOString();
   const input: RoutineWork = { routine: id, at, manual: true };
+  const key = `routine:${id}:manual:${at}`;
+  await linkWork(context, runId(key));
   return refusing(
     start(kernel, callerOf(context), {
       ...{ task: task ? PLAIN_TASK : ROUTINE_TASK, input, origin: originOf(id) },
-      key: `routine:${id}:manual:${at}`,
+      key,
     }),
   );
 }

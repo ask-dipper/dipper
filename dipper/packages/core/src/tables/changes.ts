@@ -8,6 +8,9 @@
 import { filterHomeDates, importHome, type HomeDefaults } from "./home-upgrade.ts";
 import type { SealedRow } from "../ai/saved-files.ts";
 import type { Queries } from "../db/sql.ts";
+import { ORIGIN_TABLES } from "../tasks/activity.ts";
+import { NOTE_TABLES } from "../notes/sql.ts";
+import { AUDIT_TABLES } from "../usage/audit-sql.ts";
 
 /** What an update brings into the tables from the workspace's files. */
 export interface Moved {
@@ -482,4 +485,13 @@ export const CHANGES: readonly (readonly Step[])[] = [
     ))
     WHERE jsonb_path_exists(data, '$.layout.items[*] ? (@.kind == "bird" && (@.w > 1 || @.h > 1))')`,
   ],
+  // Attempt attribution expires with the usage row. Never backfill a historical origin.
+  [
+    "ALTER TABLE usage_event ADD COLUMN IF NOT EXISTS activity jsonb",
+    "ALTER TABLE usage_daily ADD COLUMN IF NOT EXISTS requests integer",
+    ...ORIGIN_TABLES,
+    ...AUDIT_TABLES,
+  ],
+  // Durable notes and their history (concept/business-context.md#notes).
+  NOTE_TABLES,
 ];

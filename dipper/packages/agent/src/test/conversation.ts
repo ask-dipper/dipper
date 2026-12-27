@@ -42,9 +42,12 @@ interface Session {
 }
 
 export async function open({ web, pinning, ports, ...options }: Options): Promise<Session> {
-  const stores = memoryStores((error) => {
-    throw error;
-  });
+  const stores = memoryStores(
+    (error) => {
+      throw error;
+    },
+    { testAudit: true },
+  );
   const { agent } = await testAgent({
     ...options,
     repoDir: CONFIG.repoDir,

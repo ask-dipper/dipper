@@ -2,6 +2,7 @@
 // the call it kept with its question, as the conversation's owner, so what runs is exactly what
 // the person saw: the AI model doesn't send the call again, and can't change it on the way.
 import {
+  CommandError,
   Refused,
   unreadVersion,
   type ChatWork,
@@ -38,6 +39,16 @@ async function changedSince(
   return undefined;
 }
 
+/** The work log may keep this error. Never copy a command's private details into it. */
+function requireKnownOutcome(envelope: Envelope): void {
+  if (!envelope.ok && envelope.error.code === "unsure") {
+    throw new CommandError(
+      "unsure",
+      "Dipper couldn't confirm the outcome of the approved command.",
+    );
+  }
+}
+
 /**
  * Runs the call as the conversation's owner, from that conversation, through the registry, so role
  * checks and usage events apply as when the AI model runs a command.
@@ -46,7 +57,7 @@ async function ran(
   runtime: Runtime,
   conversationId: ConversationId,
   call: CommandCall,
-  options?: { readonly testRun?: boolean | undefined },
+  options: NonNullable<Parameters<ChatWork["run"]>[2]>,
 ): Promise<Ran> {
   const input: unknown = JSON.parse(call.input);
   // Questions kept before a publish or a discard required a version can still be open.
@@ -61,14 +72,22 @@ async function ran(
   }
   const as = {
     ...owner,
+    activity: options.activity,
     // mcp.call sends nothing when the server isn't what the person saw any more.
     ...(call.server === undefined ? {} : { confirmed: call.server }),
   };
-  const allowed = { name: call.command, input, as, answered: true };
+  const allowed = {
+    name: call.command,
+    input,
+    as,
+    answered: true,
+    operationId: options.operationId,
+  };
   const { envelope, result } = await ranCommand(runtime, allowed);
+  requireKnownOutcome(envelope);
   const text = textBlocks(result.output ?? []).join("\n");
   const testRun =
-    options?.testRun === true && call.command === "routine.create" && envelope.ok
+    options.testRun === true && call.command === "routine.create" && envelope.ok
       ? await startCreatedTestRun(as, envelope.result)
       : undefined;
   return {
@@ -109,9 +128,11 @@ export function allowedRunner(
       throw new Refused("The chat was removed.");
     }
     try {
-      return await ran(runtime, id, call, options);
+      return await ran(runtime, id, call, options ?? {});
     } catch (error) {
-      report(error);
+      if (!(error instanceof CommandError && error.code === "unsure")) {
+        report(error);
+      }
       throw error;
     }
   };

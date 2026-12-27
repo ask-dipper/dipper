@@ -32,7 +32,7 @@ const FATAL: ReadonlySet<string> = new Set(["unknown_command", "forbidden", "not
 interface OneParts<C extends CallContext> {
   readonly commands: Commands<C>;
   /** The person's context as they are now. */
-  readonly contextOf: (person: string) => Promise<C>;
+  readonly contextOf: (person: string, id: string) => Promise<C>;
   /** The result in words, for the person it ran as. */
   readonly report: (call: OneCall, result: unknown) => string;
 }
@@ -47,8 +47,8 @@ export function oneTask<C extends CallContext>({ commands, contextOf, report }: 
     changes: (call) => asks(call, commands.find(call.command)),
     barred: async () => Promise.resolve(undefined),
     look: async ({ command }) => Promise.resolve({ words: `Run ${command}`, target: "" }),
-    run: async (call, { person }) => {
-      const reply = await commands.run(call.command, call.input, await contextOf(person));
+    run: async (call, { person, id }) => {
+      const reply = await commands.run(call.command, call.input, await contextOf(person, id));
       if (!reply.ok && reply.error.code === "unsure") {
         // The work then ends as unknown, so nobody repeats it and an admin hears of it.
         throw new Error(reply.error.message);

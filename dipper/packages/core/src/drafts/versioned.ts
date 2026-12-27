@@ -145,6 +145,14 @@ async function changeLocked(
   );
 }
 
+/** A publisher may change another author's draft. For commands that defer audit,
+ * this makes it a shared change. Check the version we are about to replace under lock. */
+async function beforeReplacing(context: Context, draft: Body<Definition> | undefined) {
+  if (draft !== undefined && draft.by !== context.person.email) {
+    await context.beforeEffect?.();
+  }
+}
+
 /**
  * Saves the definition as its draft and returns the new version. `expected` is the version the
  * caller read, 0 for a name with no draft: a draft that changed since is refused.
@@ -169,6 +177,7 @@ export async function saveDraft<D extends Definition>(
     const stored = await store.get(name);
     checkCurrent?.(stored.draft?.definition);
     mustBeAt(name, stored, expected);
+    await beforeReplacing(context, stored.draft);
     const at = context.now().toISOString();
     return store.update(name, stored.version, { name, definition, by: context.person.email, at });
   });
@@ -185,6 +194,7 @@ export async function dropDraft<D extends Definition>(
   await changeLocked(context, name, async () => {
     const kept = await readDraft(drafts, context, name);
     mustBeVersion(kept, expected);
+    await beforeReplacing(context, kept);
     dropped = kept;
     return store.update(name, kept.version, null);
   });

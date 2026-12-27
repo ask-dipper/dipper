@@ -9,6 +9,14 @@ import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { runAnalysis } from "../apps/analysis/run.ts";
 import { strict } from "../strict.ts";
+import { linkOpenedApp } from "../apps/subjects.ts";
+
+function operation(draft: boolean, whole: boolean) {
+  if (draft) {
+    return whole ? "draft" : "draftStep";
+  }
+  return whole ? "published" : "step";
+}
 
 export const analysisRun = defineCommand({
   role: "developer",
@@ -35,6 +43,7 @@ export const analysisRun = defineCommand({
     if (draft !== true) {
       mustEdit(app, context.person);
     }
+    await linkOpenedApp(context, app, operation(draft === true, step === undefined));
     return { result: { ran: await runAnalysis(context, { app, draft }, step) } };
   },
 });

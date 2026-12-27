@@ -359,6 +359,7 @@ async function submitRoutineInput(
           data: {
             ...entryData(routine, as.timezone, options),
             ran: true,
+            manual: options.manual === true,
             beforeCost,
             ...(routine.kind === "one_off" && routine.prompt !== null
               ? { prompt: routine.prompt }

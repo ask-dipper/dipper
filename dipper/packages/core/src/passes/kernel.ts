@@ -27,7 +27,9 @@ export function kernelOf(
   const contextOf = async (person: string) => ownerContext(config, person, { stores, connections });
   return openWork({ repoDir, work: stores.work, now }, [
     alertTask(alertParts(setting, report), stores.work),
-    ...(chat === undefined ? [] : chatTasks(chat)),
+    ...(chat === undefined
+      ? []
+      : chatTasks(chat, { origins: stores.origins, work: stores.work, now })),
     serverRequestTask(repoDir, everyCommand, contextOf),
     ...plainTasks(stores.routines, everyCommand, async (person) => {
       const context = await contextOf(person);

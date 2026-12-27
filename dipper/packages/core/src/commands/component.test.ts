@@ -167,6 +167,21 @@ describe("sharing an app's component", () => {
     expect(await draft("sam", { files: FILES })).toMatchObject(refused("forbidden", /./));
   });
 
+  it("lets an author draft offline but audits a publisher changing their code", async () => {
+    const author = { ...contextOf("li"), audit: undefined };
+    const publisher = contextOf("omar");
+    const save = { name: NAME, files: FILES };
+    expect(await runCommand("app.component.share", save, author)).toMatchObject({ ok: true });
+    const input = { ...save, version: 1 };
+    expect(
+      await runCommand("app.component.share", input, { ...publisher, audit: undefined }),
+    ).toMatchObject(refused("not_set_up", /audit/));
+    expect(await runCommand("app.component.share", input, publisher)).toMatchObject({ ok: true });
+    expect(await publisher.audit?.list({})).toMatchObject([
+      { command: "app.component.share", outcome: "succeeded" },
+    ]);
+  });
+
   it("refuses code with no description, no entry file, a bad option, or that doesn't compile", async () => {
     const wrong: readonly (readonly [Record<string, string>, RegExp])[] = [
       [{ "index.tsx": "export default () => null;" }, /open with a comment/],

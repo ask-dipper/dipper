@@ -3,6 +3,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
+import type { UsageEvent } from "../usage/events.ts";
 import type { Context } from "../command.ts";
 import { analysisFixture, functionSandbox, returnedFixture } from "../functions/fixtures.ts";
 import type { FunctionResult } from "../functions/schema.ts";
@@ -14,6 +15,7 @@ import { answer } from "../test/result.ts";
 import { dueRoutines } from "../test/routines.ts";
 import { RoutineView } from "./schema.ts";
 
+const opaque: unknown = expect.any(String);
 const START = new Date("2026-11-18T13:30:00.000Z").getTime(); // 8:30 in New York, a Wednesday.
 const DAY = 24 * 3_600_000;
 const MONDAYS = "0 9 * * 1";
@@ -33,9 +35,13 @@ async function setup() {
   const repo = await clientRepo(false);
   await mkdir(join(repo, "functions"), { recursive: true });
   await writeFile(join(repo, "functions/weekly.py"), SOURCE);
-  const stores = memoryStores((error) => {
-    throw error;
-  });
+  const stores = memoryStores(
+    (error) => {
+      throw error;
+    },
+    { testAudit: true },
+  );
+  const events: UsageEvent[] = [];
   let at = START;
   let result: FunctionResult = analysisFixture();
   let problem: string | null = null;
@@ -46,6 +52,7 @@ async function setup() {
     return {
       ...{ ...context, person: demoted.has(email) ? { ...person, role: "viewer" } : person },
       ...stores,
+      usage: { ...stores.usage, record: (event) => events.push(event) },
       ...{ now: () => new Date(at), timezone: "America/New_York" },
       sandbox: functionSandbox(() => ({ ...returnedFixture(result), problem })),
     };
@@ -53,7 +60,7 @@ async function setup() {
   const run = async (name: string, input: object, person = "sam") =>
     runCommand(name, input, as(`${person}@acme.com`));
   return {
-    ...{ run, stores },
+    ...{ run, stores, events },
     /** Runs a command as sam from Claude or ChatGPT, whose questions Dipper doesn't see. */
     fromOutside: async (name: string, input: object) =>
       runCommand(name, input, {
@@ -87,11 +94,23 @@ const refused = (code: string, words: string) => ({
 
 describe("a routine that runs a function", () => {
   it("runs every Monday with no chat and no AI cost, and reports to Inbox", async () => {
-    const { after, create, read, runs, told } = await setup();
+    const { after, create, read, runs, told, events } = await setup();
     const { id, conversation, state } = await create(WEEKLY);
     expect({ conversation, state }).toEqual({ conversation: null, state: "active" });
     expect(await after(1)).toBe(0);
     expect([await after(4.1), await after(0.1), await after(7)]).toEqual([1, 0, 1]);
+    const calls = events
+      .filter((event) => event.command === "function.run")
+      .map((event) => event.activity);
+    expect(calls).toMatchObject(
+      [0, 1].map(() => ({
+        executor: "worker",
+        trigger: "schedule",
+        initiator: null,
+        workId: opaque,
+      })),
+    );
+    expect(calls[0]?.rootId).not.toBe(calls[1]?.rootId);
     expect((await runs(id)).map(({ outcome, costUsd }) => [outcome, costUsd])).toEqual([
       ["ran", 0],
       ["ran", 0],
@@ -125,7 +144,7 @@ describe("a routine that runs a function", () => {
   });
 
   it("runs now when its owner asks, even while paused", async () => {
-    const { create, run, told } = await setup();
+    const { create, run, told, events } = await setup();
     const { id } = await create(WEEKLY);
     await run("routine.pause", { id });
     expect(await run("routine.run", { id })).toMatchObject({
@@ -133,6 +152,13 @@ describe("a routine that runs a function", () => {
       result: { id, conversation: null, status: "finished" },
     });
     expect(await told(id)).toContain("Orders grew");
+    const manual = events.find((event) => event.command === "routine.run")?.activity;
+    expect(events.find((event) => event.command === "function.run")?.activity).toMatchObject({
+      rootId: manual?.rootId,
+      parentId: manual?.attemptId,
+      executor: "worker",
+      trigger: manual?.trigger,
+    });
   });
 
   it("completes a one-off", async () => {

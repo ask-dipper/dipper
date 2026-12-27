@@ -7,6 +7,7 @@ import {
   type TrimBuilds,
   type TrimBuildPass,
 } from "../loads/history-trim-reconcile.ts";
+import { workUuid } from "../tasks/activity.ts";
 import { runCommand } from "../registry.ts";
 import { ownerContext } from "./owner.ts";
 import type { CommandStores } from "../store-types.ts";
@@ -35,7 +36,13 @@ export function historyTrimBuildPass(
     // The developer didn't make this call, so it isn't recorded as their usage. The pass has its own.
     const { usage: _usage, ...unrecorded } = context;
     // The command enforces the actor's current role and deduplicates under the repo lock.
-    resultOf(await runCommand("load.history.trim.rebuild", { run: apply.id }, unrecorded));
+    resultOf(
+      await runCommand(
+        "load.history.trim.rebuild",
+        { run: apply.id },
+        { ...unrecorded, operationId: workUuid("trim-rebuild", apply.id) },
+      ),
+    );
     return "started";
   });
 }

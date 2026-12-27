@@ -18,7 +18,7 @@ import {
 } from "../chat/conversation-schema.ts";
 import { approvalsOf, forgetChat } from "../chat/allowed.ts";
 import { CHAT_OFF } from "../ai/settings-file.ts";
-import type { Conversations } from "../chat/conversations.ts";
+import type { Conversations, SubmissionLink } from "../chat/conversations.ts";
 import { withQuotedRows } from "../chat/quoted-rows.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -178,6 +178,27 @@ export const conversationCreate = defineCommand({
 
 const { text, ...attached } = NewMessage.properties;
 
+function submissionLink({
+  activity,
+  origins,
+  activityRetry,
+  now,
+}: Context): SubmissionLink | undefined {
+  if (!activity || !origins) {
+    return undefined;
+  }
+  return async (key, mode) => {
+    if (mode === "new") {
+      await origins.save(key, activity, now());
+      return;
+    }
+    const earlier = await origins.get(key, now());
+    if (earlier) {
+      activityRetry?.(earlier);
+    }
+  };
+}
+
 export const conversationSend = defineCommand({
   name: "conversation.send",
   description:
@@ -196,7 +217,13 @@ export const conversationSend = defineCommand({
     const message = rest.requestId ?? randomUUID();
     const sent = { ...rest, text: words, requestId: message };
     const approvals = approvalsOf(context);
-    await conversationsOf(context).send(context.person.email, conversation, sent, approvals);
+    await conversationsOf(context).send(
+      context.person.email,
+      conversation,
+      sent,
+      approvals,
+      submissionLink(context),
+    );
     // Sent again under the same ID, it is in the history already, perhaps with its reply.
     const earlier = history.findIndex(
       (item) => item.type === "person" && item.requestId === message,
@@ -291,12 +318,20 @@ export const conversationAnswer = defineCommand({
   ...peopleOnly,
   run: async ({ conversation, questionsId, answers }, context) => {
     const { history } = await ownConversation(context, conversation);
+    const approvals = approvalsOf(context);
     const outcome = await conversationsOf(context).answer(
       context.person.email,
       conversation,
       questionsId,
       answers,
-      approvalsOf(context),
+      approvals,
+      async (kind) => {
+        // The work transaction records a one-off write decision itself. A standing
+        // grant is a separate access change made before that transaction.
+        if (kind !== "write" || !approvals || !context.audit?.includesWorkDecisions) {
+          await context.beforeEffect?.();
+        }
+      },
     );
     if (!outcome.ok) {
       // Closed questions took an earlier answer, which stands, so the page shows no failure.

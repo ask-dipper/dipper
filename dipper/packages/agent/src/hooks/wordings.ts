@@ -201,7 +201,16 @@ const WORDINGS = new Map<string, Worded>([
     "app.remove",
     (input) => ({
       question: `Delete the app ${String(fieldsOf(input).get("app"))}?`,
-      effect: "This removes the app. Its file stays in Git history.",
+      effect:
+        "This removes the app. Reusing its name won't restore links to it. Archive it instead to keep those links.",
+    }),
+  ],
+  [
+    "cube.remove",
+    (input) => ({
+      question: `Remove the cube ${String(fieldsOf(input).get("cube"))}?`,
+      effect:
+        "This removes every member of the cube. Adding the same names again won't restore links to those members.",
     }),
   ],
   [

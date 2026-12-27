@@ -1,7 +1,9 @@
 // The surface a call's credential puts it on: what a CLI may do never comes from what it says.
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, onTestFinished } from "bun:test";
+import { request as httpRequest, type IncomingMessage } from "node:http";
+import { memoryAudit, memoryStores, startFakeCube } from "@dipper/core";
 import { call } from "../test/http-harness.ts";
-import { closeServers, startTestServer } from "../test/server-harness.ts";
+import { closeServers, startTestServer, testConfig } from "../test/server-harness.ts";
 import { surfaceOf } from "./commands.ts";
 
 afterEach(closeServers);
@@ -68,4 +70,73 @@ it("takes a file a CLI sends as a command's input, past what a page may send els
     call(port, `${path}?as=dev@acme.com`, { body: { text: "x".repeat(2 * 1024 * 1024) } });
   expect((await send("/api/commands/theme.get")).body).toContain("invalid_input");
   expect((await send("/api/downloads/dataset")).status).toBe(413);
+});
+
+it("keeps a CSV export authorized until the browser disconnects between pages", async () => {
+  const audit = memoryAudit();
+  const finished = Promise.withResolvers<undefined>();
+  const stores = memoryStores(() => undefined);
+  onTestFinished(stores.close);
+  const first = {
+    "sales.sales_channel": "web",
+    "sales.net_revenue": "45",
+    "sales.refunds": "3",
+  };
+  // Hold the second page so the reply cannot finish before the browser leaves.
+  let sent = false;
+  const cube = await startFakeCube({
+    load: (_query, response) => {
+      if (sent) {
+        return;
+      }
+      sent = true;
+      const amount = { type: "number", title: "Amount" };
+      const annotation = {
+        measures: { "sales.net_revenue": amount, "sales.refunds": amount },
+        dimensions: { "sales.sales_channel": { type: "string", title: "Channel" } },
+        timeDimensions: {},
+      };
+      response.writeHead(200, { "content-type": "application/json" });
+      const data = Array.from({ length: 50_000 }, () => first);
+      response.end(JSON.stringify({ data, total: data.length + 1, annotation }));
+    },
+  });
+  onTestFinished(() => {
+    cube.close();
+  });
+  cube.members.set("everyone", [
+    { name: "sales.sales_channel", kind: "dimension" },
+    { name: "sales.happened_at", kind: "dimension", type: "time" },
+    { name: "sales.net_revenue", kind: "measure" },
+    { name: "sales.refunds", kind: "measure" },
+  ]);
+  const { origin } = await startTestServer(
+    {
+      stores: {
+        ...stores,
+        audit: {
+          ...audit,
+          finish: async (...args) => {
+            await audit.finish(...args);
+            finished.resolve(undefined);
+          },
+        },
+      },
+    },
+    testConfig({ cube: cube.cube }),
+  );
+  const response = await new Promise<IncomingMessage>((resolve, reject) => {
+    const url = `${origin}/api/downloads/dataset?as=${email}`;
+    const headers = { "content-type": "application/json", "accept-encoding": "identity" };
+    const request = httpRequest(url, { method: "POST", headers }, resolve);
+    request.on("error", reject);
+    request.end(JSON.stringify({ app: "weekly-sales", dataset: "by_channel" }));
+  });
+  expect(response.headers["content-type"]).toContain("text/csv");
+  expect(await audit.list({})).toMatchObject([
+    { command: "export.dataset", outcome: "authorized" },
+  ]);
+  response.destroy();
+  await finished.promise;
+  expect(await audit.list({})).toMatchObject([{ command: "export.dataset", outcome: "aborted" }]);
 });

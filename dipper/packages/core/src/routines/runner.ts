@@ -73,6 +73,7 @@ type RoutineStart =
   RoutineNotStarted | RoutineHeld | { readonly conversation: string; readonly turn: RoutineTurn };
 
 export interface RoutineRunOptions {
+  readonly manual?: boolean | undefined;
   readonly requestId: string;
   readonly at: Date;
   readonly previousRun?: PreviousRoutineRun | undefined;

@@ -7,6 +7,7 @@ import {
   type AllowedWrite,
   type AnswerOutcome,
   type Approvals,
+  type BeforeDecision,
   type PendingGrant,
 } from "@dipper/core";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
@@ -21,6 +22,7 @@ import {
   writeAnswered,
 } from "./questions-state.ts";
 import { whileRunning } from "./running.ts";
+import { originOfEntry } from "./activity.ts";
 
 const context = BACKGROUND_CONTEXT;
 
@@ -29,6 +31,7 @@ interface Answering {
   readonly questionsId: string;
   readonly answers: unknown;
   readonly approvals: Approvals;
+  readonly beforeDecision?: BeforeDecision | undefined;
   readonly onGrant?: ((grant: PendingGrant) => Promise<void>) | undefined;
 }
 
@@ -40,13 +43,19 @@ interface Asked {
 
 async function answerOther(
   { store, email, conversation }: Asked,
-  { questionsId, answers, approvals, onGrant }: Answering,
+  { questionsId, answers, approvals, onGrant, beforeDecision }: Answering,
 ): Promise<AnswerOutcome> {
   const by = personKey(email);
   const at = { harness: store.harness, conversation: conversation.id };
   const lost = await lostWrites(store.harness, conversation.id, approvals);
   const settled = await conversation.commit(async (tx) => {
-    const outcome = await settleQuestions(tx, at, by, { questionsId, answers, lost, onGrant });
+    const outcome = await settleQuestions(tx, at, by, {
+      questionsId,
+      answers,
+      lost,
+      onGrant,
+      beforeDecision,
+    });
     if (outcome.ok) {
       const { message } = outcome;
       await touch(tx, { id: conversation.id, owner: by, message, now: store.now });
@@ -67,18 +76,27 @@ async function answerOther(
 async function answerWrite(
   { store, email, conversation }: Asked,
   answering: Answering,
-  { write, allowed }: { readonly write: AllowedWrite; readonly allowed: boolean },
+  {
+    write,
+    allowed,
+    said,
+  }: { readonly write: AllowedWrite; readonly allowed: boolean; readonly said: number | undefined },
 ): Promise<AnswerOutcome> {
   const by = personKey(email);
-  const { approvals, onGrant } = answering;
+  const { approvals, onGrant, beforeDecision } = answering;
+  await beforeDecision?.(write.grant ? "grant" : "write");
   if (write.grant !== undefined && onGrant !== undefined) {
     await saveGrant(write.grant, onGrant);
   }
-  const decided = await approvals.decide(write, allowed);
+  const request =
+    said === undefined
+      ? undefined
+      : await originOfEntry(store.harness, conversation, said, context);
+  const decided = await approvals.decide(write, allowed, request);
   const lost = await lostWrites(store.harness, conversation.id, approvals);
   const closed = await conversation.commit(async (tx) => {
-    const said = { write, by, allowed: decided.allowed };
-    const done = await closeWrite(tx, conversation.id, said, lost);
+    const decision = { write, by, allowed: decided.allowed };
+    const done = await closeWrite(tx, conversation.id, decision, lost);
     if (done !== false) {
       const { message } = done;
       await touch(tx, { id: conversation.id, owner: by, message, now: store.now });

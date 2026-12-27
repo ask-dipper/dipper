@@ -1,0 +1,142 @@
+// Resolve only through the owning domain, using today's access even for an old reference.
+// A lookup never writes, and a missing ID never falls back to a name.
+import Type, { type Static } from "typebox";
+import { isGitRoot } from "../repo/git.ts";
+import { accessSubjects, currentViewer, prepareAccessSubjects } from "../access/subjects.ts";
+import { appSubjects, prepareAppSubjects } from "../apps/subjects.ts";
+import { type Context, defineCommand } from "../command.ts";
+import { CommandError } from "../errors.ts";
+import { withRepoChange } from "../model/change-repo.ts";
+import { memberSubjects, prepareMemberSubjects } from "../model/subjects.ts";
+import {
+  findSubject,
+  SubjectKind,
+  SubjectRef,
+  type SubjectEntry,
+  type SubjectLookup,
+} from "../repo/subject.ts";
+import { prepareSourceSubjects, sourceSubjects } from "../pipes/subjects.ts";
+import { NOTHING, strict } from "../strict.ts";
+
+const owners = {
+  person: accessSubjects,
+  group: accessSubjects,
+  workspace: accessSubjects,
+  app: appSubjects,
+  analysis: appSubjects,
+  member: memberSubjects,
+  source: sourceSubjects,
+};
+
+type ResolvedSubject = Static<typeof ResolvedSubject>;
+export type SubjectResolver = (lookup: SubjectLookup) => Promise<ResolvedSubject | undefined>;
+
+/**
+ * Resolves many references against one reading of today's access and definitions. Keep it only for
+ * the call it was made for: a later one could answer from access the person has since lost.
+ */
+export async function subjectResolver(context: Context): Promise<SubjectResolver> {
+  const viewer = await currentViewer(context);
+  const read = new Map<(typeof owners)[SubjectKind], Promise<SubjectEntry[]>>();
+  let git: Promise<boolean> | undefined;
+  return async (lookup) => {
+    const owner = owners[lookup.kind];
+    const entries = read.get(owner) ?? owner(viewer);
+    read.set(owner, entries);
+    const resolved = findSubject(await entries, lookup);
+    if (!resolved) {
+      return undefined;
+    }
+    const versioned = lookup.kind === "app" || lookup.kind === "analysis";
+    const hasVersions = versioned && (await (git ??= isGitRoot(viewer.repoDir)));
+    return { ...resolved, history: hasVersions ? "app.history" : "current" };
+  };
+}
+
+/** A stored link is always a SubjectRef. Only the initial acquisition can use a name. */
+export async function resolveSubject(
+  context: Context,
+  lookup: SubjectLookup,
+): Promise<ResolvedSubject | undefined> {
+  return (await subjectResolver(context))(lookup);
+}
+
+export const SubjectName = Type.Object(
+  { kind: SubjectKind, name: Type.String({ minLength: 1, maxLength: 320 }) },
+  strict,
+);
+export const ResolvedSubject = Type.Object(
+  {
+    ...SubjectRef.properties,
+    name: Type.String(),
+    revision: Type.Optional(Type.String()),
+    archived: Type.Optional(Type.Boolean()),
+    history: Type.Enum(["current", "app.history"], {
+      description:
+        "Only the current definition, or the command that lists available published versions.",
+    }),
+  },
+  strict,
+);
+
+export const subjectResolve = defineCommand({
+  name: "subject.resolve",
+  description:
+    "Finds a stable reference by current name, or follows a reference by ID after a rename. Give kind and either name or id. Use the app or analysis slug, full Cube member name, configured source (such as klaviyo, bigquery.vendor or pipe.helpdesk), email, group name, or workspace for the workspace. A missing, uninitialized, ambiguous or inaccessible subject is not found.",
+  example: { kind: "app", name: "weekly-sales" },
+  input: Type.Union([SubjectRef, SubjectName]),
+  output: ResolvedSubject,
+  effects: "read",
+  role: "viewer",
+  mcp: "analyst",
+  run: async (lookup, context) => {
+    const result = await resolveSubject(context, lookup);
+    if (result === undefined) {
+      throw new CommandError("not_found", "No accessible subject has that reference.");
+    }
+    context.activityTarget?.({
+      subject: { kind: result.kind, id: result.id },
+      revision: result.revision,
+    });
+    return { result };
+  },
+});
+
+export const subjectInitialize = defineCommand({
+  name: "subject.initialize",
+  description:
+    "Assigns missing stable IDs to existing workspace objects in one change, for admins. Run once when upgrading a workspace. Keeps existing IDs and never links earlier activity by name.",
+  input: NOTHING,
+  output: Type.Object({ changed: Type.Boolean() }, strict),
+  effects: "write",
+  role: "viewer",
+  admin: true,
+  agent: false,
+  mcp: false,
+  webSession: true,
+  run: async (_input, context) =>
+    withRepoChange(context, async (change) => {
+      const viewer = await currentViewer(context);
+      if (!viewer.person.admin) {
+        throw new CommandError("forbidden", "Only an admin can initialize workspace identities.");
+      }
+      const changes = await Promise.all([
+        prepareAccessSubjects(viewer),
+        prepareAppSubjects(viewer),
+        prepareMemberSubjects(viewer),
+        prepareSourceSubjects(viewer),
+      ]);
+      const [first, ...also] = changes.flat();
+      if (!first) {
+        return { result: { changed: false } };
+      }
+      return change(first.file, () => ({
+        text: first.text,
+        also,
+        requireClean: true,
+        preserveMemberIds: true,
+        message: "Assign stable subject IDs",
+        result: { result: { changed: true } },
+      }));
+    }),
+});

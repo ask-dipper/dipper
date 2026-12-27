@@ -3,7 +3,7 @@
 import type { Server } from "node:http";
 import { fileURLToPath } from "node:url";
 import type { Agent } from "@dipper/agent";
-import type { Config } from "@dipper/core";
+import { memoryStores, type Config } from "@dipper/core";
 import { portOf } from "./http-harness.ts";
 import { startServer, type ServerOptions } from "../src/server.ts";
 
@@ -44,7 +44,11 @@ export async function startTestServer(
   if (options.agent !== undefined) {
     agents.push(options.agent);
   }
-  const server = await startServer(config, { dev: false, ...options });
+  const server = await startServer(config, {
+    dev: false,
+    stores: memoryStores(() => undefined, { testAudit: true }),
+    ...options,
+  });
   servers.push(server);
   const port = portOf(server);
   return { server, port, origin: `http://127.0.0.1:${String(port)}` };

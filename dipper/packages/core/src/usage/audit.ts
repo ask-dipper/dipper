@@ -1,0 +1,144 @@
+// Contract-term, workspace-wide action log. Not a usage feed: neither private reading nor
+// request/attempt identifiers go here. An authorization without an outcome means UNKNOWN,
+// including across a crash. It never expires into permission to try the effect again.
+import { createHash, randomUUID } from "node:crypto";
+import Type, { type Static } from "typebox";
+import { personOf } from "../access/person.ts";
+import type { CallContext } from "../calls/caller.ts";
+import { CommandError, required } from "../errors.ts";
+import { strict } from "../strict.ts";
+
+export const AuditAction = Type.Object(
+  {
+    operation: Type.String(),
+    command: Type.String(),
+    person: Type.String(),
+    surface: Type.Enum(["cli", "web", "chat", "schedule", "mcp", "sandbox", "work"]),
+    at: Type.String(),
+    outcome: Type.Enum(["authorized", "succeeded", "failed", "aborted", "unknown"]),
+    finished: Type.Union([Type.String(), Type.Null()]),
+  },
+  strict,
+);
+export type AuditAction = Static<typeof AuditAction>;
+type Authorization = Omit<AuditAction, "finished" | "outcome">;
+type Outcome = Exclude<AuditAction["outcome"], "authorized">;
+
+export const AuditPage = Type.Object(
+  {
+    before: Type.Optional(
+      Type.Object(
+        { at: Type.String({ maxLength: 32 }), operation: Type.String({ maxLength: 80 }) },
+        strict,
+      ),
+    ),
+  },
+  strict,
+);
+type Page = Static<typeof AuditPage>;
+export const PAGE_SIZE = 100;
+
+export interface AuditStore {
+  /** One atomic insert. False for every replay, even while the first caller is running. */
+  readonly authorize: (action: Authorization) => Promise<boolean>;
+  readonly finish: (operation: string, outcome: Outcome, finished: string) => Promise<void>;
+  readonly list: (page: Page) => Promise<AuditAction[]>;
+  /** The kernel commits the decision and its log line atomically in this same database. */
+  readonly includesWorkDecisions?: true;
+}
+
+interface Place extends CallContext {
+  readonly audit?: AuditStore | undefined;
+  readonly operationId?: string | undefined;
+}
+
+export type FinishAudit = (outcome: Outcome) => Promise<void>;
+
+export function auditOf({ audit }: Pick<Place, "audit">): AuditStore {
+  return required(
+    audit,
+    "This action needs a durable audit log. Check the workspace database or private data directory.",
+  );
+}
+
+/** Only the host can supply a retry key. Don't retain its raw value or derive it from content:
+ * two intentional, identical requests are two actions. Never substitute usage correlation IDs. */
+export async function authorize(command: string, context: Place): Promise<FinishAudit> {
+  const store = auditOf(context);
+  const person = personOf(context);
+  const operation = createHash("sha256")
+    .update(JSON.stringify([person, context.operationId ?? randomUUID()]))
+    .digest("hex");
+  const action = {
+    operation,
+    command,
+    person,
+    surface: context.surface.name,
+    at: context.now().toISOString(),
+  };
+  let fresh: boolean;
+  try {
+    fresh = await store.authorize(action);
+  } catch {
+    throw new CommandError("upstream", "The audit log is unavailable. The action did not start.");
+  }
+  if (!fresh) {
+    throw new CommandError(
+      "conflict",
+      "This operation was already authorized. Check its outcome before doing anything else.",
+    );
+  }
+  return async (outcome) => {
+    try {
+      await store.finish(operation, outcome, context.now().toISOString());
+    } catch {
+      throw new CommandError(
+        "unsure",
+        "The outcome could not be recorded. The action may have happened. Check before trying again.",
+      );
+    }
+  };
+}
+
+/** A failure describes the command, never a promise that its effects were rolled back. */
+export async function attempt<T>(finish: FinishAudit, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    await finish(error instanceof CommandError && error.code !== "unsure" ? "failed" : "unknown");
+    throw error;
+  }
+}
+
+/** For isolated tests only. */
+export function memoryAudit(): AuditStore {
+  const rows = new Map<string, AuditAction>();
+  return {
+    authorize: async (action) => {
+      if (rows.has(action.operation)) {
+        return Promise.resolve(false);
+      }
+      rows.set(action.operation, { ...action, outcome: "authorized", finished: null });
+      return Promise.resolve(true);
+    },
+    finish: async (operation, outcome, finished) => {
+      const row = rows.get(operation);
+      if (row?.outcome === "authorized") {
+        rows.set(operation, { ...row, outcome, finished });
+      }
+      return Promise.resolve();
+    },
+    list: async ({ before }) =>
+      Promise.resolve(
+        [...rows.values()]
+          .filter(
+            (row) =>
+              before === undefined ||
+              row.at < before.at ||
+              (row.at === before.at && row.operation < before.operation),
+          )
+          .toSorted((a, b) => b.at.localeCompare(a.at) || b.operation.localeCompare(a.operation))
+          .slice(0, PAGE_SIZE),
+      ),
+  };
+}

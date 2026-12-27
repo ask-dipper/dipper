@@ -27,6 +27,7 @@ import { readCode } from "../components/files.ts";
 import { cardsWithoutCode, codeProblems, missingCode } from "../components/review.ts";
 import { rowsToPublish } from "../analysis/kept.ts";
 import { appFile, findApp, folderProblems, openApp } from "../files.ts";
+import { firstPublication, linkOpenedApp } from "../subjects.ts";
 import { requireDashboard } from "../workbook.ts";
 import {
   driverTree,
@@ -37,7 +38,7 @@ import {
   listed,
   shrunkTooFar,
 } from "@dipper/contracts";
-import { appCan, canSee, mustEdit } from "../permissions.ts";
+import { appCan, canSee, mustEdit, ownsPrivateDraft } from "../permissions.ts";
 import { placedComponents } from "../tree.ts";
 import { appCubeProblems } from "../validate.ts";
 import {
@@ -420,6 +421,9 @@ export async function changeAppDraft(
         throw new CommandError("not_found", `There is no app ${id}.`);
       }
       const updated = await next(draft, opened);
+      if (opened.text !== undefined || !ownsPrivateDraft(opened.app, context.person)) {
+        await context.beforeEffect?.();
+      }
       const version = written(
         await draftsOf(context).update(id, opened.stored.version, updated),
         id,
@@ -627,13 +631,17 @@ export async function publishAppDraft(
         throw publishConflict(id);
       }
       const store = draftsOf(context);
-      const changes = publishChanges(id, text, files, opened);
+      const changes = [
+        ...(await firstPublication(context, id, opened.text)),
+        ...publishChanges(id, text, files, opened),
+      ];
       const sent = publishMarker(draft, text, sameCode(files, opened.code) ? undefined : files);
       const marked = written(await store.update(id, opened.stored.version, { ...draft, sent }), id);
       if (changes.length > 0) {
         await applyRepoChanges(context, changes, message, held.gitRoot, false);
       }
       await publishRows?.();
+      await linkOpenedApp(context, app, "published");
       const warning = await releaseDraft(context, draft, marked);
       return warning === undefined ? { app, message } : { app, message, warning };
     },

@@ -1,3 +1,5 @@
+import { inTurn } from "../in-turn.ts";
+import type { WorkStore } from "../kernel/store.ts";
 import type { InboxItem, InboxMark, InboxMessage, InboxRow, InboxThread } from "./schema.ts";
 
 /** A receipt must not mark a new arrival read. Mail status changes leave all flags alone. */
@@ -15,6 +17,10 @@ export function preserve(person: string, delivery?: Delivery): boolean {
   );
 }
 
+/** Start or answer work only after winning the thread version. Postgres supplies
+ * the work store in the same transaction. Standalone uses the caller's memory store. */
+export type ChangeWork = (work?: WorkStore) => Promise<void>;
+
 /** save returns false on a version conflict. */
 export interface InboxStore {
   /** A private conversation reference belongs only to its reader, never to the shared body. */
@@ -28,7 +34,11 @@ export interface InboxStore {
   readonly list: (person: string) => Promise<InboxRow[]>;
   readonly get: (person: string, id: string) => Promise<InboxItem | undefined>;
   readonly count: (person: string) => Promise<number>;
-  readonly save: (thread: InboxThread, readBy?: Delivery) => Promise<boolean>;
+  readonly save: (
+    thread: InboxThread,
+    readBy?: Delivery,
+    changeWork?: ChangeWork,
+  ) => Promise<boolean>;
   readonly mark: (person: string, change: InboxMark) => Promise<boolean>;
 }
 /** While an alert is waiting for chat, show its up-to-date stored notices. */
@@ -152,16 +162,17 @@ export function memoryInbox(): InboxStore {
   return {
     ...memoryDiscussions(threads, discussions),
     ...memoryReads(threads),
-    save: async (thread, readBy) => {
-      const prior = threads.get(thread.id);
-      const previous = prior?.values().next().value;
-      if ((previous ? previous.version : 0) !== thread.version - 1) {
-        return Promise.resolve(false);
-      }
-      threads.set(thread.id, memberCopies(thread, prior, readBy));
-
-      return Promise.resolve(true);
-    },
+    save: async (thread, readBy, changeWork) =>
+      inTurn(`inbox:${thread.id}`, undefined, async () => {
+        const prior = threads.get(thread.id);
+        const previous = prior?.values().next().value;
+        if ((previous ? previous.version : 0) !== thread.version - 1) {
+          return false;
+        }
+        await changeWork?.();
+        threads.set(thread.id, memberCopies(thread, prior, readBy));
+        return true;
+      }),
     mark: async (person, change) => {
       const members = threads.get(change.id);
       const old = members?.get(person);

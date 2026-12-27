@@ -27,6 +27,7 @@ import {
 import { Value } from "typebox/value";
 import type { Question } from "../browser.ts";
 import { withText } from "../content/blocks.ts";
+import { turnEntry } from "../conversations/activity.ts";
 import { whatOf } from "../conversations/write-answer.ts";
 import { openQuestions, summarizeQuestion } from "../conversations/questions-state.ts";
 import type { OpenSet } from "../conversations/docs.ts";
@@ -249,6 +250,8 @@ async function openWrite(
   context: PiContext,
 ): Promise<void> {
   const id = `write-${callId}`;
+  const conversation = await runtime.harness().conversation(conversationId, context);
+  const said = conversation && (await turnEntry(conversation))?.id;
   const { effect = "", details = "", sends = "" } = question;
   const asked = { question: question.question, effect, details: detailsOf(details, sends) };
   const explain = worthExplaining(asked) ? as.explain : undefined;
@@ -256,6 +259,7 @@ async function openWrite(
     await openQuestions(tx, conversationId, {
       ...set,
       id,
+      ...(said !== undefined && { said }),
       kind: "write",
       questions: [explain === undefined ? question : { ...question, summary: null }],
     });

@@ -8,6 +8,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { readConfig } from "../config.ts";
+import { memoryAudit } from "../usage/audit.ts";
 import { contextFor } from "../context.ts";
 import { startFakeDagster } from "../dagster/fake.ts";
 import { LineageGraph } from "../lineage/schema.ts";
@@ -62,7 +63,7 @@ async function pinning(
     CUBEJS_DB_DUCKDB_EXTENSIONS: "ducklake",
   });
   const context = await contextFor(config, "omar@acme.com", { name: "web", via: "session" });
-  return { context, contract };
+  return { context: { ...context, audit: memoryAudit() }, contract };
 }
 
 describe("a client below the oldest toolkit Dipper reads", () => {

@@ -71,9 +71,9 @@ it("offers a read-only Home without a database even while the server has tempora
 it("never lets chat on a picker stack rename the picked account", async () => {
   const config = testConfig();
   const { signIn } = await start();
-  const stores = memoryStores(() => undefined);
+  const stores = memoryStores(() => undefined, { testAudit: true });
   const { contextOf } = chatAgentOptions(config, stores, async () =>
-    Promise.resolve({ accounts: signIn.accounts }),
+    Promise.resolve({ accounts: signIn.accounts, stores }),
   );
   const context = await contextOf("sam@acme.com");
   expect(await runCommand("person.name.set", { name: "Someone else" }, context)).toMatchObject({
@@ -120,7 +120,7 @@ async function serve() {
     turnEnds: async () => Promise.resolve(),
   };
   const running: { agent?: { routineRunner: typeof routineRunner } } = {};
-  const stores = memoryStores(() => undefined);
+  const stores = memoryStores(() => undefined, { testAudit: true });
   const agent = async () => Promise.resolve(running.agent ?? {});
   const services = servicesFor(config, {
     stores,

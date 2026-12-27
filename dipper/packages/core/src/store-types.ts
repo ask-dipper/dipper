@@ -2,6 +2,7 @@
 // database driver imports so command.ts and context.ts never depend on pg.
 import type { FluencyStore } from "./access/fluency.ts";
 import type { InboxStore } from "./inbox/store.ts";
+import type { NoteStore } from "./notes/store.ts";
 import type { AlertStore } from "./alerts/store.ts";
 import type { ChangeStore } from "./connections/changes.ts";
 import type { CustomAppStateStore } from "./apps/custom/state-store.ts";
@@ -13,12 +14,17 @@ import type { Keychain } from "./keychain/store.ts";
 import type { RoutineStore } from "./routines/store.ts";
 import type { PassStore } from "./schedule/pass-store.ts";
 import type { WorkStore } from "./kernel/store.ts";
+import type { OriginStore } from "./tasks/activity.ts";
+import type { AuditStore } from "./usage/audit.ts";
 import type { UsageLog } from "./usage/events.ts";
 import type { UsageLedger } from "./usage/ledger.ts";
 
 /** The stores commands reach through Context. */
 export interface CommandStores {
+  readonly audit?: AuditStore | undefined;
   readonly usage: UsageLog;
+  /** Short-lived links to the request that started a chat turn or piece of work. */
+  readonly origins: OriginStore;
   /** A person's Home layout, including their pins, metrics and date choices. */
   readonly homeDesks: HomeDeskStore;
   /** Home's number tiles as Cube last answered them. Unset where the process keeps none. */
@@ -34,6 +40,8 @@ export interface CommandStores {
   readonly passes: PassStore;
   /** Work that waits, repeats or changes something, and its log (concept/work.md). */
   readonly work: WorkStore;
+  /** Durable notes (concept/business-context.md#notes). Unset without the sign-in database. */
+  readonly notes?: NoteStore | undefined;
   /** How technical Dipper's words are with each person (concept/chat.md#how-technical-it-talks). */
   readonly fluency: FluencyStore;
   /** Each person's own settings for MCP servers' tools (concept/mcp-servers.md). */

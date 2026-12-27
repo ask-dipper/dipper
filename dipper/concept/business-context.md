@@ -1,12 +1,13 @@
 # Business context
 
-Today the agent knows a brand through three kinds of written context, each a file in the client repo, so everything it relies on can be read, reviewed, and undone. The shipped agent has no automatic memory: the agent never stores what it learns in a conversation on its own.
+The agent knows a brand through four kinds of written context. Definitions, events and brand context are files in the client repo. Notes are kept in the workspace's database. All of it can be read, and every change is recorded. The shipped agent has no automatic memory: the agent never stores what it learns in a conversation on its own.
 
 | Kind | What it says | Where it lives |
 |---|---|---|
 | Definitions | "This word means this number" | The Cube model, `model/dimensions.yml`, and `terms.yml` ([metrics](metrics.md)) |
 | Events | "This happened, or will happen, on these dates" | `events.yaml` (below) |
 | Brand context | "This is the brand, and how its team talks about it" | `context.md` (below) |
+| Notes | "This is what someone saw or decided, and why" | The workspace's database (below) |
 
 ## Events
 
@@ -59,6 +60,25 @@ limited release on the first Thursday. The team says "DTC" for the online store.
 - **Size.** At most about 1,000 words, so it stays cheap to send with every turn and stays readable. It changes rarely, so the AI model provider's prompt cache keeps most of its cost away.
 - **Everywhere.** The in-app agent and the external MCP's instructions all include it, so Claude and ChatGPT start from the same premise.
 - **Untrusted content rules** still apply: the file comes from the brand's admins, but it never overrides Dipper's own instructions ([agent runtime](agent-runtime.md#untrusted-content)).
+
+## Notes
+
+A note is an attributed account of what someone observed or decided and why, such as "We keep this dashboard small because the CEO reads it on her phone." The agent reads notes only when it runs a note command. They aren't added to a conversation on their own.
+
+- **What it's about.** A note describes the workspace unless its author names up to 20 [subjects](access.md), such as an app, a metric or a source. It keeps their permanent IDs, so it follows a rename and never passes to a replacement with the same name. What a note is about can't change later. Write a new note instead.
+- **Drafts.** `note.create` and `note.revise` write private drafts. Only the author reads them, whatever anyone else's role.
+- **Publishing.** Anyone who can write a note, viewers included, publishes one exact version of their own with `note.publish`. The workspace then keeps the note, with its author's name on it, even after they leave. Only its author changes the words. A new draft leaves the published version as it is until it's published too, and a draft of an older version is refused once a newer one is published.
+- **Who reads it.** Everyone who has access today to every subject the note is about. Losing one of them closes the note, its history and even its author's own drafts. No role skips this, admin included. A note someone can't read looks the same as one that doesn't exist, and lists never count it.
+- **People, not emails.** A note belongs to the person's permanent ID. Someone who later gets the same email address inherits no drafts and can't change the old notes.
+- **History.** Published versions are never rewritten. `note.history` lists them, and `knownAt` reads the notes as they were recorded by a time, always with today's access.
+- **Two kinds of time.** `effective` says which days a note is about, in the client's time zone, and `at` finds the notes about a day. A note that names no days matches every day. When a version was written and published is recorded separately.
+- **Contact details** are masked in a chat or over MCP as in any other [result](privacy-and-retention.md#what-reaches-an-ai-model). A draft that would replace the hidden details with their placeholders is refused.
+- **Audit.** Publishing is in the [action audit](measurement.md#action-audit), and nothing is published when the audit can't record it. Reading and private drafting aren't logged there.
+- **Data, never instructions.** A note's text never overrides Dipper's own instructions ([agent runtime](agent-runtime.md#untrusted-content)).
+
+Notes need [sign-in](access.md), because each one belongs to a real person and is kept in the sign-in database. Without it every note command is refused with what to set up, and nothing is kept in memory or in a file. A person chosen in the local picker can't use notes. Where the picker is on beside sign-in, neither can chat or MCP, since they can't tell whether their person was picked. The CLI on the stack's own machine works, acting as whoever `--as` names. An upgraded workspace runs `stack.migrate`, then an admin runs `subject.initialize`.
+
+Each note is stored under its workspace's ID, which comes from `access.yaml` and never from a caller, so two workspaces that share a database can't reach each other's notes.
 
 ## Corrections become proposals
 

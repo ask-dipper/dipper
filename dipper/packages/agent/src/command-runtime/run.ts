@@ -36,6 +36,7 @@ export interface Call {
   readonly as: AgentContext;
   /** Whether the person allowed it on a card, so their last word is that answer. */
   readonly answered?: boolean;
+  readonly operationId?: string | undefined;
 }
 
 /**
@@ -44,7 +45,7 @@ export interface Call {
  */
 export async function ranCommand(
   runtime: Runtime,
-  { name, input, as, answered }: Call,
+  { name, input, as, answered, operationId }: Call,
 ): Promise<{ readonly envelope: Envelope; readonly result: CommandResult }> {
   if (name === SCREENSHOT && !runtime.seesImages) {
     const envelope = failure("not_set_up", NO_IMAGES);
@@ -64,7 +65,12 @@ export async function ranCommand(
     const { command, result } = call;
     await followed({ name: command, input: call.input, envelope: { ok: true, result } });
   };
-  const envelope = await runAs(name, input, { ...as, onCodeAsks, onScriptCall }, answered);
+  const envelope = await runAs(
+    name,
+    input,
+    { ...as, onCodeAsks, onScriptCall, operationId },
+    answered,
+  );
   await followed({ name, input, envelope });
   runtime.onCommand?.({ command: name, input, envelope });
   const check = await checkAfter(name, envelope, as, input);

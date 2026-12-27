@@ -7,6 +7,7 @@ import { changeApp } from "../apps/change.ts";
 import { AppId, AppSettingsResult } from "@dipper/contracts";
 import { COMMITS, settingsChange, SettingsInput } from "../apps/settings.ts";
 import { summarize } from "../apps/summary.ts";
+import { linkOpenedApp } from "../apps/subjects.ts";
 import { defineCommand } from "../command.ts";
 
 export const appSet = defineCommand({
@@ -23,6 +24,7 @@ export const appSet = defineCommand({
   run: async ({ app: id, ...settings }, context) => {
     const change = await settingsChange(context, id, settings);
     const { app, ...notes } = await changeApp(context, id, change);
+    await linkOpenedApp(context, app);
     return { result: { ...(await summarize(context, app)), ...notes } };
   },
 });

@@ -7,6 +7,7 @@ export type { Role } from "./result.ts";
 import { CommandError } from "../errors.ts";
 import { parseYaml } from "../parse.ts";
 import { latestParsed } from "../repo/parsed-files.ts";
+import { SubjectId } from "../repo/subject.ts";
 
 const ROLE_RANK: Readonly<Record<Role, number>> = { viewer: 0, editor: 1, developer: 2 };
 
@@ -39,9 +40,11 @@ export function builtInKind(name: string): "group" | "scope" | undefined {
 
 const AccessFile = Type.Object(
   {
+    workspaceId: Type.Optional(SubjectId),
     people: Type.Array(
       Type.Object(
         {
+          id: Type.Optional(SubjectId),
           email: Type.String({ minLength: 3 }),
           role: Role,
           admin: Type.Optional(Type.Boolean()),
@@ -59,6 +62,7 @@ const AccessFile = Type.Object(
           Type.String(),
           Type.Object(
             {
+              id: Type.Optional(SubjectId),
               about: Type.Optional(Type.String()),
               scopes: Type.Optional(Type.Array(Type.String())),
             },
@@ -258,10 +262,15 @@ function personOf(entry: File["people"][number], declared: Declared): Person {
 
 /** Parses and checks the text of access.yaml once. Throws if the file is invalid. */
 export function parseAccess(accessYaml: string): Access {
+  return checkedAccess(accessYaml).access;
+}
+
+/** Keep stored identities separate from the people and groups returned to callers. */
+export function checkedAccess(accessYaml: string): { file: File; access: Access } {
   const file = parseYaml(AccessFile, accessYaml, "access.yaml");
   const declared = declaredIn(file);
   checkNames(file, declared);
-  return {
+  const access: Access = {
     people: peopleOf(file, declared),
     groups: [
       { name: EVERYONE, scopes: [] },
@@ -272,11 +281,23 @@ export function parseAccess(accessYaml: string): Access {
     ],
     scopes: [...declared.scopes].map(([name, about]) => described(name, about)),
   };
+  return { file, access };
 }
 
 // Only lookups reuse the parsed file. Edits call parseAccess directly. The permission checks
 // run for the person and the exact text read for this request.
-const currentAccess = latestParsed(parseAccess);
+const currentFile = latestParsed(checkedAccess);
+const currentAccess = (text: string) => currentFile(text).access;
+
+/** An uninitialized workspace still has legacy recents. A collision must show no history. */
+export function principalIdOf(text: string, person: Person): string | null | undefined {
+  const { people } = currentFile(text).file;
+  const id = people.find((entry) => entry.email === person.email)?.id;
+  if (id === undefined) {
+    return undefined;
+  }
+  return people.filter((entry) => entry.id === id).length === 1 ? id : null;
+}
 
 /** For whole-model reads only. Dipper sees every group and scope, including its own group. */
 export function modelAccess(accessYaml: string): Required<Pick<Person, "groups" | "scopes">> {

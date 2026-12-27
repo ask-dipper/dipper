@@ -31,7 +31,9 @@ import {
 } from "../drafts/publication.ts";
 import type { CustomDraft, DraftBody, DraftView } from "../drafts/schema.ts";
 import { appFile, findApp, folderProblems, openApp } from "../files.ts";
-import { appCan, canSee, mustEdit, mustRestore } from "../permissions.ts";
+import { restoreCommit } from "../subject-history.ts";
+import { firstPublication, linkOpenedApp } from "../subjects.ts";
+import { appCan, canSee, mustEdit, mustRestore, ownsPrivateDraft } from "../permissions.ts";
 import { packageChecks } from "./package-checks.ts";
 import { parseTablesIn, reviewCustomApp } from "./check.ts";
 import { editedFiles } from "./edit-files.ts";
@@ -242,7 +244,7 @@ async function changeCustomDraft(
   id: string,
   expected: number | undefined,
   action: "edit" | "discard",
-  next: (opened: OpenedCustom) => DraftBody | null,
+  next: (opened: OpenedCustom) => DraftBody | null | Promise<DraftBody>,
 ): Promise<void> {
   await withWriteLock(
     context.repoDir,
@@ -250,7 +252,10 @@ async function changeCustomDraft(
       const opened = await openCustom(context, id, { change: true, held });
       const { stored } = opened;
       mustBeAt(id, stored, expected, { action, readWith: "app.draft.get" });
-      const body = next(opened);
+      const body = await next(opened);
+      if (opened.publishedText !== undefined || !ownsPrivateDraft(opened.app, context.person)) {
+        await context.beforeEffect?.();
+      }
       if ((await storeOf(context.drafts).update(id, stored.version, body)) === undefined) {
         throw stale(id);
       }
@@ -648,16 +653,14 @@ async function commitCustomPublish(
       if (marked === undefined) {
         throw publishConflict(id);
       }
-      const changes = fileChangesForPublish(
-        id,
-        appYaml,
-        opened.publishedText,
-        files,
-        opened.publishedFiles,
-      );
+      const changes = [
+        ...(await firstPublication(context, id, opened.publishedText)),
+        ...fileChangesForPublish(id, appYaml, opened.publishedText, files, opened.publishedFiles),
+      ];
       if (changes.length > 0) {
         await applyRepoChanges(context, changes, message, held.gitRoot, false);
       }
+      await linkOpenedApp(context, app, "published");
       const warning = await releaseDraft(context, draft, marked);
       return warning === undefined ? { app, message } : { app, message, warning };
     },
@@ -745,17 +748,21 @@ function prepareRestoredPackage(
 export async function restoreCustomVersion(
   context: Context,
   id: string,
-  commit: string,
+  requested: string,
   replace: boolean,
   expected?: number,
 ): Promise<DraftView> {
   await openCustom(context, id, { change: true });
-  const snapshot = await customTreeAt(context.repoDir, id, commit);
-  if (snapshot === undefined) {
-    throw new CommandError("not_found", `The app ${id} has no version at ${commit}.`);
-  }
   const now = context.now().toISOString();
-  await changeCustomDraft(context, id, expected, "edit", (current) => {
+  await changeCustomDraft(context, id, expected, "edit", async (current) => {
+    if (current.publishedText === undefined) {
+      throw new CommandError("not_found", `There is no app ${id}.`);
+    }
+    const commit = await restoreCommit(context, current.app, requested);
+    const snapshot = await customTreeAt(context.repoDir, id, commit);
+    if (snapshot === undefined) {
+      throw new CommandError("not_found", `The app ${id} has no version at ${commit}.`);
+    }
     const prior = current.stored.draft;
     const existingChanges = prior?.custom?.changes.length ?? 0;
     if (existingChanges > 0 && !replace) {

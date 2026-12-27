@@ -1,7 +1,16 @@
 import Type from "typebox";
 import { rowsOf, type Sql } from "../db/sql.ts";
 import { InboxItem, InboxRow, type InboxThread } from "./schema.ts";
-import { readers, preserve, type Delivery, delivered, rowOf, type InboxStore } from "./store.ts";
+import { sqlWork } from "../kernel/sql.ts";
+import {
+  readers,
+  preserve,
+  type Delivery,
+  delivered,
+  rowOf,
+  type InboxStore,
+  type ChangeWork,
+} from "./store.ts";
 
 const STATE = `jsonb_build_object('unread', unread, 'done', done, 'needsAnswer', needs_answer)`;
 const GET = `SELECT t.body || ${STATE} AS item FROM inbox_member m
@@ -25,7 +34,12 @@ const MARK = `UPDATE inbox_member SET done = coalesce($3,done),
   unread = coalesce($4, CASE WHEN coalesce($3,done) THEN false ELSE unread END)
   WHERE person = $1 AND thread = $2 AND ($5::integer IS NULL OR version = $5) RETURNING thread`;
 
-async function save(sql: Sql, thread: InboxThread, readBy?: Delivery): Promise<boolean> {
+async function save(
+  sql: Sql,
+  thread: InboxThread,
+  readBy?: Delivery,
+  changeWork?: ChangeWork,
+): Promise<boolean> {
   return sql.transaction(async (tx) => {
     const values = [thread.id, thread.version, JSON.stringify(thread)];
     const saved = await tx.query(thread.version === 1 ? INSERT : UPDATE, values);
@@ -45,6 +59,11 @@ async function save(sql: Sql, thread: InboxThread, readBy?: Delivery): Promise<b
         needsAnswer,
         preserve(person, readBy),
       ]);
+    }
+    // The thread, the run and its decision line commit together. A refusal rolls
+    // them all back. The actual commands run only once this transaction is over.
+    if (changeWork) {
+      await changeWork(sqlWork({ ...tx, transaction: async (record) => record(tx) }));
     }
     return true;
   });
@@ -87,7 +106,7 @@ export function sqlInbox(sql: Sql): InboxStore {
       const { rows } = await sql.query(GET, [person, id]);
       return rowsOf(InboxItem, rows.map(itemOf))[0];
     },
-    save: async (thread, readBy) => save(sql, thread, readBy),
+    save: async (thread, readBy, changeWork) => save(sql, thread, readBy, changeWork),
     mark: async (person, { id, done, unread, version }) => {
       const result = await sql.query(MARK, [person, id, done, unread, version]);
       return result.rows.length > 0;

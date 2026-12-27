@@ -3,6 +3,7 @@
 // takes it out and checks whether Dagster can reload (concept/connectors.md#the-standard-library).
 import { isDeepStrictEqual } from "node:util";
 import type { Context } from "../command.ts";
+import { withInstallation } from "./subjects.ts";
 import { CommandError } from "../errors.ts";
 import { keyStatus } from "./keys.ts";
 import type { Load } from "../loads/runner.ts";
@@ -14,7 +15,6 @@ import {
   checkBlock,
   clientBlocks,
   withoutSource,
-  withSource,
   type Turning,
 } from "../toolkit/client-yaml.ts";
 import { readStaging } from "../toolkit/library.ts";
@@ -44,14 +44,16 @@ export async function addSource(
   context: Context,
   placement: Placement,
   input: Turning,
+  identify?: (added: string) => Promise<string | undefined>,
 ): Promise<AddedSource> {
   const { path, label } = placement;
   const key = await requiredKey(context, placement);
   const block = blockOf(placement.preset, input);
   checkBlock(placement, block);
   const checked = await readClientYaml(context);
-  const added = withSource(checked, path, block);
+  const added = withInstallation(checked, path, block);
   const { find, complete } = sourceLoads(placement, clientBlocks(added));
+  let id: string | undefined;
   const load = await changeLoadConfiguration(
     context,
     async (before) => {
@@ -62,6 +64,10 @@ export async function addSource(
         );
       }
       unchanged(before, checked);
+      // Resolve against this specific installation, never a later reuse of its name.
+      if (context.activityTarget !== undefined) {
+        id = await identify?.(added).catch(() => undefined);
+      }
       return {
         text: added,
         message: `Turn on ${label}`,
@@ -82,17 +88,14 @@ export async function addSource(
     wrote: blockText(path, block),
     key,
   };
-  if (load === undefined) {
-    return {
-      ...base,
-      next: "Dagster isn't set up here, so it loads the change when it next starts.",
-    };
+  const next =
+    load === undefined
+      ? "Dagster isn't set up here, so it loads the change when it next starts."
+      : `${nextFor(load)}${await declaringOf(context, placement.preset.source)}`;
+  if (id !== undefined) {
+    context.activityTarget?.({ subject: { kind: "source", id } });
   }
-  return {
-    ...base,
-    load,
-    next: `${nextFor(load)}${await declaringOf(context, placement.preset.source)}`,
-  };
+  return { ...base, ...(load === undefined ? {} : { load }), next };
 }
 
 /**

@@ -1,0 +1,60 @@
+// Where notes are kept. Revisions and publications are only ever added, so what was recorded by a
+// time can be read back. Every read and save names the workspace, from access.yaml and never from
+// a caller's input, so two workspaces that ever share a database can't reach each other's notes.
+import Type, { type Static } from "typebox";
+import { SubjectId, type SubjectRef } from "../repo/subject.ts";
+import { strict } from "../strict.ts";
+import { Effective } from "./schema.ts";
+
+/** Who did it: the stable ID decides access, the email is the one they had then. */
+const By = { person: SubjectId, email: Type.String(), at: Type.String() };
+
+export const NoteRevision = Type.Object(
+  {
+    id: SubjectId,
+    ...By,
+    /** The published revision this one was written to replace. Null when there was none. */
+    base: Type.Union([SubjectId, Type.Null()]),
+    body: Type.Object({ text: Type.String(), effective: Type.Optional(Effective) }, strict),
+  },
+  strict,
+);
+export type NoteRevision = Static<typeof NoteRevision>;
+
+/** Something done to one exact revision. */
+export const NoteAction = Type.Object(
+  { what: Type.Enum(["published"]), ...By, revision: SubjectId },
+  strict,
+);
+export type NoteAction = Static<typeof NoteAction>;
+
+/** A note's subjects never change, so removing one can't widen who reads it. */
+export interface NoteRecord {
+  readonly id: string;
+  readonly subjects: readonly SubjectRef[];
+  /** Counts the saves, so a decision made on an older reading is refused. Never shown. */
+  readonly version: number;
+  readonly revisions: readonly NoteRevision[];
+  readonly actions: readonly NoteAction[];
+}
+
+/** One save: a new note where `version` is 0, or an addition to the note at that version. */
+export interface NoteSave {
+  readonly note: Pick<NoteRecord, "id" | "subjects" | "version">;
+  readonly revision?: NoteRevision;
+  readonly action?: NoteAction;
+}
+
+/** Notes that meet every condition given. */
+export interface NoteFilter {
+  readonly ids?: readonly string[] | undefined;
+  /** Describes any of these. */
+  readonly subjects?: readonly SubjectRef[] | undefined;
+}
+
+export interface NoteStore {
+  /** The caller checks who may read each one. */
+  readonly find: (workspace: string, filter: NoteFilter) => Promise<NoteRecord[]>;
+  /** All of it in one transaction. False when the note changed since it was read. */
+  readonly save: (workspace: string, save: NoteSave) => Promise<boolean>;
+}

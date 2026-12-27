@@ -155,6 +155,7 @@ async function checkedFile<P extends FileChange, T>(
     }
     return {
       text: again.text,
+      ...(done === "renamed" && { preserveMemberIds: true }),
       ...(again.also === undefined ? {} : { also: again.also }),
       ...(await commit(again)),
     };

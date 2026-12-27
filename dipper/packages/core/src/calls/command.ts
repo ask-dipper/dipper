@@ -111,7 +111,12 @@ export interface Command<C extends CallContext = CallContext> extends Omit<
   CommandSpec<TSchema, TSchema>,
   "run"
 > {
-  readonly execute: (input: unknown, context: C) => Promise<Envelope>;
+  /** The registry may guard an effect after role and schema checks, but before run. */
+  readonly execute: (
+    input: unknown,
+    context: C,
+    guard?: (run: () => Promise<Envelope>) => Promise<Envelope>,
+  ) => Promise<Envelope>;
 }
 
 /** Runs a command by name with unchecked input, as every surface does. */
@@ -244,10 +249,13 @@ export function defineCommand<
   const { run, ...info } = spec;
   return {
     ...info,
-    execute: async (raw, context) =>
+    execute: async (raw, context, guard) =>
       checkedCall(spec, { input: raw, context }, async (input) => {
-        const { result, asOf } = await run(input, context);
-        return asOf === undefined ? { ok: true, result } : { ok: true, result, asOf };
+        const execute = async (): Promise<Envelope> => {
+          const { result, asOf } = await run(input, context);
+          return asOf === undefined ? { ok: true, result } : { ok: true, result, asOf };
+        };
+        return guard === undefined ? execute() : guard(execute);
       }),
   };
 }

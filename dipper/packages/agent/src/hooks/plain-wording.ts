@@ -50,6 +50,10 @@ export const PLAIN_WORDINGS: Readonly<Record<string, Worded>> = {
     `Everyone’s chats read the new text, which is under Details, in place of the old one. ${NOW}`,
     "Dipper commits context.md as you.",
   ),
+  "note.publish": always(
+    () => "Publish this note?",
+    `Everyone with access to everything it is about can read it, with your name on it. The workspace then keeps it. ${NOW}`,
+  ),
   "skill.switch": always(
     (fields) =>
       `Turn the skill ${of(fields, "id")} ${fields.get("enabled") === true ? "on" : "off"}?`,

@@ -1,6 +1,6 @@
 // Usage events and the usage ledger in memory, for a web server with no database (the picker on
 // this machine) and for tests. They last as long as the process.
-import { OPEN_COMMAND, type UsageEvent } from "./events.ts";
+import { OPEN_COMMAND, type Opening, type UsageEvent } from "./events.ts";
 import {
   bookedAround,
   bookedFor,
@@ -23,6 +23,26 @@ function order(a: string, b: string): number {
   return a < b ? -1 : 1;
 }
 
+function belongsTo(event: UsageEvent, person: string, principalId: string | undefined): boolean {
+  return event.person === person && event.activity?.principalId === principalId;
+}
+
+function newestFirst(a: Opening, b: Opening) {
+  return order(b.openedAt, a.openedAt) || order(a.id, b.id);
+}
+
+function keepLatest(
+  last: Map<string, Opening>,
+  id: string,
+  openedAt: string,
+  subject: Opening["subject"],
+) {
+  const key = JSON.stringify([id, subject?.kind, subject?.id]);
+  if (openedAt > (last.get(key)?.openedAt ?? "")) {
+    last.set(key, { id, openedAt, ...(subject && { subject }) });
+  }
+}
+
 /** Usage events in memory, with no daily totals. `events` is every event it holds, for tests. */
 export function memoryUsage(): UsageStore & { readonly events: () => readonly UsageEvent[] } {
   let events: UsageEvent[] = [];
@@ -32,18 +52,18 @@ export function memoryUsage(): UsageStore & { readonly events: () => readonly Us
       events.push(...added.map((event) => ({ ...event, at: isoInstant(event.at) })));
       return Promise.resolve();
     },
-    opened: async (person, since, command = OPEN_COMMAND) => {
-      const last = new Map<string, string>();
-      for (const { at, app, ...event } of events) {
-        const opens = event.command === command && event.ok && event.person === person;
-        if (opens && app !== null && at >= isoInstant(since) && at > (last.get(app) ?? "")) {
-          last.set(app, at);
+    opened: async (person, since, command = OPEN_COMMAND, principalId) => {
+      const last = new Map<string, Opening>();
+      const from = isoInstant(since);
+      for (const event of events) {
+        if (event.command !== command || !event.ok || event.app === null || event.at < from) {
+          continue;
+        }
+        if (belongsTo(event, person, principalId)) {
+          keepLatest(last, event.app, event.at, event.activity?.subject);
         }
       }
-      const opened = [...last].map(([id, openedAt]) => ({ id, openedAt }));
-      return Promise.resolve(
-        opened.toSorted((a, b) => order(b.openedAt, a.openedAt) || order(a.id, b.id)),
-      );
+      return Promise.resolve([...last.values()].toSorted(newestFirst));
     },
     // A process with no database keeps no totals (rollup.ts).
     totals: async () => Promise.resolve([]),

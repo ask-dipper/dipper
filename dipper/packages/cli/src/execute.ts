@@ -50,7 +50,14 @@ async function saveDataset(input: unknown, path: string, caller: Caller, io: Out
     return outputEnvelope(io, opened);
   }
   const stdout = io.streams?.output;
-  return reportWritten(io, await writePieces(opened.pieces, { path, type: "text/csv", stdout }));
+  let delivered = false;
+  try {
+    const written = await writePieces(opened.pieces, { path, type: "text/csv", stdout });
+    delivered = true;
+    return reportWritten(io, written);
+  } finally {
+    await opened.finish?.(delivered);
+  }
 }
 
 async function waitAndOutput(

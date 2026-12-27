@@ -1,21 +1,7 @@
 // What the person allows in a chat that no kernel stands behind, such as a support chat: this
 // process keeps the answers and makes the changes itself. Everywhere else conversation.answer brings
 // the kernel's own (core's chat/allowed.ts).
-import type { AllowedWrite, Approvals, ChatWork, Ended, Ran } from "@dipper/core";
-import { labeledText } from "../content/result-label.ts";
-
-const INTERRUPTED =
-  "internal: Dipper couldn't finish running it, so it may or may not have taken effect. Check what it changed before you ask to run it again.";
-
-/** How each call went, as the AI model reads it. */
-export const ranOf = ({ calls }: AllowedWrite, ended: readonly Ended[]): Ran[] =>
-  ended.map((each, index) => {
-    if (!("why" in each)) {
-      return each;
-    }
-    const why = each.why ?? INTERRUPTED;
-    return { ok: false, result: labeledText(calls[index]?.command ?? "", why) };
-  });
+import type { AllowedWrite, Approvals, ChatWork, Ended } from "@dipper/core";
 
 /** Runs the calls in order, since one may build on another. None follows one that broke. */
 async function runEach(run: ChatWork["run"], write: AllowedWrite): Promise<Ended[]> {

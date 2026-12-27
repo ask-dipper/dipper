@@ -1,5 +1,6 @@
 import Type from "typebox";
 import { openApp } from "../apps/files.ts";
+import { linkOpenedApp } from "../apps/subjects.ts";
 import { InputValues, inputValues } from "../apps/inputs.ts";
 import { ExportedFile, AppId, Name, type App } from "@dipper/contracts";
 import { appCaptureTarget, checkPlaced } from "../apps/capture-target.ts";
@@ -37,6 +38,7 @@ export const exportApp = defineCommand({
     inputValues(app, inputs, context.weekStart);
     const { format, component } = input;
     checkComponent(app, format, component);
+    await linkOpenedApp(context, app, "published");
     const capture = context.capture ?? capturePage;
     const bytes = await capture({
       ...appCaptureTarget(app, inputs, context, NO_DOWNLOADS),
