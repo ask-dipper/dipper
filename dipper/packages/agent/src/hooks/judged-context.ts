@@ -1,10 +1,10 @@
 // The context the decision model reads before a write can run unasked (concept/commands.md).
 // Only the person's own instructions and what the agent showed before each count. Later messages
 // and tool results cannot give the agent permission.
-import type { EntryId, EntryRecord } from "@earendil-works/pi-durable";
-import { newestFirst, type Transcript } from "../content/transcript.ts";
+import type { EntryRecord } from "@earendil-works/pi-durable";
+import type { Transcript } from "../content/transcript.ts";
 import { stripRoutineSummary } from "../routines/routine-summary.ts";
-import { endsReadingBack, instructionsIn } from "../conversations/turn-instruction.ts";
+import { newestInstruction, type Turn } from "../conversations/turn-instruction.ts";
 import { messageText } from "../content/blocks.ts";
 
 /** Something the person typed, and the agent's last words before it, "" when it had none. */
@@ -36,22 +36,29 @@ function shownIn(entry: EntryRecord): string | undefined {
   return text === "" ? undefined : text;
 }
 
-/**
- * The agent's last words before the entry, "" when it had none. It never reads back past an answer
- * on a card or a turn Dipper started, so words from before a refusal don't return with a later
- * message.
- */
-async function agentBefore(conversation: Transcript, id: EntryId): Promise<string> {
-  for await (const entry of newestFirst(conversation, id)) {
-    if (entry.id === id) {
-      continue;
+/** Consecutive messages point at the same agent words. Pair them as we reach those words. */
+async function* exchanges({ instruction, byDipper, earlier }: Turn): AsyncGenerator<Exchanged> {
+  const waiting = [instruction.text];
+  let remaining = byDipper ? 1 : MOST_MESSAGES;
+  for await (const { entry, text } of earlier) {
+    const agentBefore = waiting.length === 0 ? undefined : shownIn(entry);
+    if (agentBefore !== undefined) {
+      for (const person of waiting) {
+        yield { person, agentBefore };
+      }
+      remaining -= waiting.length;
+      if (remaining === 0) {
+        return;
+      }
+      waiting.length = 0;
     }
-    const text = shownIn(entry);
-    if (text !== undefined || endsReadingBack(entry)) {
-      return text ?? "";
+    if (text !== undefined && waiting.length < remaining) {
+      waiting.push(text);
     }
   }
-  return "";
+  for (const person of waiting) {
+    yield { person, agentBefore: "" };
+  }
 }
 
 /**
@@ -63,26 +70,23 @@ async function agentBefore(conversation: Transcript, id: EntryId): Promise<strin
  * one instruction, which for a followed run is the one its note names.
  */
 export async function saidIn(conversation: Transcript): Promise<Said | undefined> {
-  const [newest, ...older] = await instructionsIn(conversation, MOST_MESSAGES);
-  if (newest === undefined) {
+  const turn = await newestInstruction(conversation);
+  if (turn === undefined) {
     return undefined;
   }
-  // A one-off routine's prompt was written on its own, so no agent words go with it.
-  const said = {
-    person: newest.text,
-    agentBefore: newest.kind === "routine" ? "" : await agentBefore(conversation, newest.id),
-  };
-  // Newest first.
-  const earlier: Exchanged[] = [];
-  let size = said.person.length + said.agentBefore.length;
-  for (const { id, text } of older) {
-    const before = await agentBefore(conversation, id);
-    size += text.length + before.length;
-    const fits = Math.max(text.length, before.length) <= MOST_EARLIER_CHARACTERS;
-    if (!fits || size > MOST_CHARACTERS_TOGETHER) {
+  if (turn.instruction.kind === "routine") {
+    return { person: turn.instruction.text, agentBefore: "", earlier: [] };
+  }
+  const messages: Exchanged[] = [];
+  let size = 0;
+  for await (const pair of exchanges(turn)) {
+    size += pair.person.length + pair.agentBefore.length;
+    const fits = Math.max(pair.person.length, pair.agentBefore.length) <= MOST_EARLIER_CHARACTERS;
+    if (messages.length > 0 && (!fits || size > MOST_CHARACTERS_TOGETHER)) {
       break;
     }
-    earlier.push({ person: text, agentBefore: before });
+    messages.push(pair);
   }
-  return { ...said, earlier: earlier.toReversed() };
+  const [newest, ...older] = messages;
+  return newest === undefined ? undefined : { ...newest, earlier: older.toReversed() };
 }
