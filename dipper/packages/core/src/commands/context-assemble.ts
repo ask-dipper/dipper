@@ -207,6 +207,7 @@ const CHECKED_BY = {
   app: "apps",
   analysis: "apps",
   source: "sources",
+  event: "events",
   workspace: "people",
   person: "people",
   group: "people",
@@ -229,7 +230,7 @@ async function involvedIn(asked: Asked, given: readonly Lookup[]): Promise<Invol
     await Promise.all(apps.slice(0, 1).map(async (app) => today(appLookup(app))));
     return apps;
   };
-  const [members, apps, sources, people] = await Promise.all([
+  const [members, apps, sources, people, events] = await Promise.all([
     gaps.read("metrics", Promise.all([visibleMeta(viewer), readAll("member")])),
     gaps.read("apps", readApps()),
     gaps.read(
@@ -240,8 +241,12 @@ async function involvedIn(asked: Asked, given: readonly Lookup[]): Promise<Invol
       "people",
       readAll("person").then(() => true),
     ),
+    gaps.read(
+      "events",
+      readAll("event").then(() => true),
+    ),
   ]);
-  const read = { metrics: members, apps, sources, people };
+  const read = { metrics: members, apps, sources, people, events };
   const resolve: SubjectResolver = async (lookup) => {
     const source = CHECKED_BY[lookup.kind];
     if (read[source] === undefined) {

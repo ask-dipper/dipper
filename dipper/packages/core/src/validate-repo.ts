@@ -1,7 +1,7 @@
 // `dipper validate` and workspace.validate: checks the client repo's files before they are committed
 // or loaded. Each kind of file has its own module of checks: apps, hubs, the theme file and colors.yaml, terms.yml,
 // events.yaml, mcp.yaml, context.md, skills, functions, shared components, and the Cube model's dates.
-import { accessNames, DIPPER_GROUP } from "./access/access.ts";
+import { accessNames, checkedAccess, DIPPER_GROUP } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
 import { storedAccessIds } from "./access/subjects.ts";
 import { storedAppIds } from "./apps/subjects.ts";
@@ -39,7 +39,7 @@ import { validateTheme } from "./theme/load.ts";
  * checks, from the config for `dipper validate` or from a request's context for workspace.validate.
  */
 export async function validateRepo(
-  config: Pick<Context, "repoDir" | "cube">,
+  config: Pick<Context, "repoDir" | "cube" | "events">,
 ): Promise<FileReport[]> {
   const [access, client] = await Promise.all([
     readAccessFile(config.repoDir),
@@ -52,12 +52,17 @@ export async function validateRepo(
     ...accessNames(access),
   };
   const zone = { timezone: client.timezone, warehouse: config.cube.warehouse };
+  const { workspaceId } = checkedAccess(access).file;
+  const eventsInDb =
+    workspaceId !== undefined &&
+    config.events !== undefined &&
+    (await config.events.authority(workspaceId, "events")) !== undefined;
   const reports = await Promise.all([
     validateApps(repo),
     validateHubs(repo),
     validateTheme(config.repoDir, client.theme),
     validateTerms(repo),
-    validateEvents(repo, client.timezone),
+    validateEvents(repo, client.timezone, eventsInDb),
     validateMcp(config.repoDir),
     validateBrandContext(config.repoDir),
     validateSkills(config.repoDir, repo.groups),
@@ -114,10 +119,21 @@ async function validateHome(
 async function validateEvents(
   { repoDir, cube, groups }: Repo,
   timezone: string,
+  eventsInDb: boolean,
 ): Promise<FileReport[]> {
   const checked = await checkEventsFile(repoDir);
   if (checked === undefined) {
     return [];
+  }
+  if (eventsInDb) {
+    return [
+      {
+        file: EVENTS_FILE,
+        problems: [
+          "events.yaml still exists after events were imported into the database. Run event.import with confirm: true to remove the leftover file.",
+        ],
+      },
+    ];
   }
   if ("problems" in checked) {
     return [{ file: EVENTS_FILE, problems: checked.problems }];

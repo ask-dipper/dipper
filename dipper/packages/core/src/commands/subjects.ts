@@ -5,6 +5,7 @@ import { builds } from "../access/access.ts";
 import { isGitRoot } from "../repo/git.ts";
 import { accessSubjects, currentViewer, prepareAccessSubjects } from "../access/subjects.ts";
 import { appSubjects, prepareAppSubjects, storedAppIds, subjectFile } from "../apps/subjects.ts";
+import { eventSubjects } from "../events/subjects.ts";
 import { type Context, defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { readClientYaml } from "../loads/current.ts";
@@ -31,6 +32,7 @@ const owners = {
   analysis: appSubjects,
   member: memberSubjects,
   source: sourceSubjects,
+  event: eventSubjects,
 };
 
 type ResolvedSubject = Static<typeof ResolvedSubject>;

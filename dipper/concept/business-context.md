@@ -91,7 +91,7 @@ Notes need [sign-in](access.md), because each one belongs to a real person and i
 
 Each note is stored under its workspace's ID, which comes from `access.yaml` and never from a caller, so two workspaces that share a database can't reach each other's notes.
 
-Notes do not replace `context.md` or `events.yaml`. Until each migration, those files alone define the brand context and events respectively. Correcting a note about an event does not change a chart marker or an executable definition.
+Notes do not replace `context.md`. Until the brief migration, `context.md` alone defines the brand context. Business events stay in `events.yaml` until an admin imports them into the database with `event.import`, which removes `events.yaml` so there is only one authority per fact. Once imported, each event has a permanent subject ID, append-only revisions, and separate reporter (`added`) and actor (`updated`) fields; correcting an event's dates moves chart markers without rewriting any note linked to it. `event.export` returns events to `events.yaml` if needed.
 
 ## Assembled context
 

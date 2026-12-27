@@ -127,6 +127,7 @@ import {
 import { personalSkillCommands } from "./commands/personal-skills.ts";
 import { discover } from "./commands/discover.ts";
 import { eventPreview, eventList, eventPublish, eventRemove } from "./commands/events.ts";
+import { eventExport, eventImport } from "./commands/event-import.ts";
 import { exportBrowser } from "./commands/export-browser.ts";
 import { exportApp } from "./commands/export.ts";
 import { hubGet, hubHistory, hubList, hubRemove, hubRestore, hubSave } from "./commands/hubs.ts";
@@ -347,6 +348,8 @@ export const commands: readonly Command[] = [
   eventPreview,
   eventPublish,
   eventRemove,
+  eventImport,
+  eventExport,
   contextAssemble,
   contextGet,
   contextPublish,

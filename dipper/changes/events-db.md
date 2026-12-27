@@ -1,0 +1,1 @@
+- Admins can import business events from `events.yaml` into the database with `event.import` (and export back with `event.export`), giving each event a permanent subject ID for notes, revision checks, and distinct reporter vs actor attribution. Upgrade step: run `stack.migrate` or restart the web server.

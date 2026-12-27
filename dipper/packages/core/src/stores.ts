@@ -14,6 +14,8 @@ import { memoryHomeDesks, sqlHomeDesks } from "./home/desk-store.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "./mcp/choices.ts";
 import { savedAiKeys } from "./ai/saved-files.ts";
 import { memoryKeychain, sqlKeychain } from "./keychain/store.ts";
+import { sqlEvents } from "./events/sql.ts";
+import { memoryEvents } from "./events/store.ts";
 import { sqlNotes } from "./notes/sql.ts";
 import { sqlRoutines } from "./routines/sql.ts";
 import { withRuns } from "./routines/history.ts";
@@ -80,6 +82,7 @@ export function memoryStores(
       origins: memoryOrigins(),
       ...(options.testAudit === true ? { audit: memoryAudit() } : {}),
       homeDesks: memoryHomeDesks(),
+      events: memoryEvents(),
       ledger: memoryLedger(),
       feedback: memoryFeedback(),
       alerts: memoryAlerts(),
@@ -146,6 +149,7 @@ async function sqlStores(
       origins: sqlOrigins(sql, report),
       audit: sqlAudit(sql),
       notes: sqlNotes(sql),
+      events: sqlEvents(sql),
       homeDesks: sqlHomeDesks(sql),
       ledger: sqlLedger(sql),
       feedback: sqlFeedback(sql),
