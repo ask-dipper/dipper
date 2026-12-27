@@ -1,7 +1,7 @@
 ---
 title: Load history for missing days
 for: developers
-commands: [load.list, load.history, load.history.extend, load.history.preview, load.history.start, load.history.cancel, run.list, run.get]
+commands: [load.list, load.start, load.history, load.history.extend, load.history.preview, load.history.start, load.history.cancel, run.list, run.get, settings.get, settings.set]
 ---
 
 # Load history for missing days
@@ -41,12 +41,30 @@ earlier, load missing days and cancel a history load.
 
 ## While a history load runs
 
-The past days go into the same warehouse tables the source already uses, so
-existing reports pick them up. A new start date is saved in your workspace’s
-settings.
+The past days go into the same warehouse tables the source already uses.
+A new start date is saved in your workspace’s settings.
 
 While a history load runs, the source’s scheduled refreshes are skipped. They
 resume when it ends. If you cancel, the days that finished stay loaded.
+
+## Include older days in reports
+
+Some reporting tables only check recent days when they update. They can miss
+older orders even after a successful load. Before loading history, ask Dipper
+whether your workspace offers a full refresh after history loads. It’s off
+by default. It works when **Build models** runs automatically after loads.
+
+**Warning:** A full refresh can cost more and replace tables. Protect standard
+incremental tables that store irreplaceable rows with `full_refresh: false`.
+For other incremental or custom models, verify that every row can be recreated
+before setting `meta: {history_rebuildable: true}` on each model. Dipper checks
+these settings before building, not whether the rows can actually be recreated.
+If unsure, leave full refresh off. Otherwise ask Dipper to turn it on.
+
+Look for **Build models** in **Data health**. Only a successful history load
+or a late successful retry of one can request a full refresh. If you stop the
+load or some days fail, a regular build can still run and miss older rows.
+Recording copied history alone starts no build. Check a total for an older day.
 
 ## Troubleshooting
 
@@ -54,6 +72,11 @@ resume when it ends. If you cancel, the days that finished stay loaded.
   they have no separate past days to load. Run a [regular load](load-data.md).
 - **Load history won’t start.** A source can have only one history load at
   a time. Wait for the current one or cancel it.
+- **Build models failed or was canceled.** Check the run and fix the cause.
+  Regular builds, including **Run now**, do not retry a full refresh. If older
+  totals are still missing, review the source, cost and dates before requesting
+  another history load in **History**. Reload days only if safe. If the source
+  can no longer return those rows, do not reload them.
 - **Some days failed.** Look at the gaps in **History** and request just that
   range again.
 - **The oldest days never arrive.** A tool can only hand over what it still

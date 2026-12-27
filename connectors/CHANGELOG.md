@@ -18,6 +18,21 @@ first whether an upgrade needs any step.
   value](packages/ingestion/docs/sql-keys.md#select-a-snapshot) at the source.
   Key checks follow the listed filter. Upgrade step: none.
 
+- Set `dbt.full_refresh_after_history: true` to refresh incremental models when
+  a history load succeeds. No automatic retry. Before opting in, protect standard
+  incremental archives with `full_refresh: false` and review the other incremental
+  and custom models, and any that override a standard materialization, for
+  [rebuildability](packages/transformations/README.md#building-after-loads).
+  Upgrade step: none.
+
+- Fix: editing the tags of a finished load no longer asks for another automatic
+  dbt build, or uses up the one a later load needs. Upgrade step: none.
+
+- Fix: `DBT_FULL_REFRESH` or `DBT_ENGINE_FULL_REFRESH` set on the host no longer
+  makes a scheduled, draft or manual dbt job rebuild every incremental model.
+  Upgrade step: if you relied on either variable, use
+  `dbt.full_refresh_after_history` instead.
+
 - Overlapping scheduled loads can now share one automatic dbt build. The
   sensor waits up to five minutes from the first success and asks for the
   build sooner if the other loads finish or fail. Manual builds, loads

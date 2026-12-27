@@ -28,7 +28,7 @@ def _run(job: str, start: int, end: int) -> trigger.Run:
         run_id=f"{job}-{start}",
         job=job,
         location="ingestion",
-        updated=_at(end),
+        at=_at(end),
         tags={
             **LOADS_RAW,
             SCHEDULE_NAME_TAG: f"{job}_schedule",
@@ -51,7 +51,7 @@ def _activity(seconds: int, *running: trigger.Run) -> trigger.Activity:
 
 def test_the_first_success_sets_the_deadline_even_after_another_success() -> None:
     # An updated tag after completion should not move the deadline either.
-    finished = [SECOND, replace(FIRST, updated=_at(221))]
+    finished = [SECOND, replace(FIRST, at=_at(221))]
     held = trigger.decide(finished, CURSOR, False, _activity(240, LONG))
     assert isinstance(held.request, dg.SkipReason)
     assert held.cursor == CURSOR
@@ -90,7 +90,7 @@ def test_a_run_finishing_between_reads_waits_without_moving_the_cursor() -> None
     assert held.cursor == CURSOR
     due = trigger.decide([FIRST], held.cursor, False, _activity(69))
     assert isinstance(due.request, dg.RunRequest)
-    assert due.cursor == FIRST.updated.isoformat()
+    assert due.cursor == FIRST.at.isoformat()
 
 
 @pytest.mark.parametrize("manual_finished", [True, False])
@@ -116,7 +116,7 @@ def test_a_queued_build_covers_the_batch_and_history_can_end_during_the_wait() -
     activity = _activity(30, LONG)
     queued = trigger.decide([FIRST], CURSOR, True, activity)
     assert isinstance(queued.request, dg.SkipReason)
-    assert queued.cursor == FIRST.updated.isoformat()
+    assert queued.cursor == FIRST.at.isoformat()
     ended = trigger.EndedBackfill("old", _at(25), ("customers",))
     history = replace(activity, ended_history=(ended,))
     due = trigger.decide([FIRST], CURSOR, False, history)
@@ -132,7 +132,7 @@ def _replay(runs: list[trigger.Run], *, observe_active: bool) -> list[tuple[int,
     for seconds in range(60, 901, 60):
         now = _at(seconds)
         arrived = [
-            run for run in runs if datetime.fromisoformat(cursor) < run.updated <= now
+            run for run in runs if datetime.fromisoformat(cursor) < run.at <= now
         ]
         running = [
             run
@@ -140,7 +140,7 @@ def _replay(runs: list[trigger.Run], *, observe_active: bool) -> list[tuple[int,
             if observe_active
             and run.start_time is not None
             and run.start_time <= now.timestamp()
-            and run.updated > now
+            and run.at > now
         ]
         tick = trigger.decide(arrived, cursor, False, _activity(seconds, *running))
         cursor = tick.cursor

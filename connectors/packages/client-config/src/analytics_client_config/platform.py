@@ -10,7 +10,7 @@ from analytics_client_config.reader import Reader
 PLATFORM_SETTINGS = {
     "alerts": ("slack",),
     "alerts.slack": ("dagster_url",),
-    "dbt": ("build_after_loads",),
+    "dbt": ("build_after_loads", "full_refresh_after_history"),
     "ducklake": ("time_travel_days",),
 }
 
@@ -37,6 +37,9 @@ class Dbt:
     loads have changed raw data; False leaves builds to be started by hand."""
 
     build_after_loads: bool
+    # A build the sensor requests for loaded history may need to reread
+    # older rows than an incremental model usually sees.
+    full_refresh_after_history: bool = False
 
 
 @dataclass(frozen=True)
@@ -63,7 +66,12 @@ def alerts(reader: Reader) -> Alerts:
 
 def dbt(reader: Reader) -> Dbt:
     reader.only(*PLATFORM_SETTINGS["dbt"])
-    return Dbt(reader.boolean("build_after_loads", default=False))
+    return Dbt(
+        build_after_loads=reader.boolean("build_after_loads", default=False),
+        full_refresh_after_history=reader.boolean(
+            "full_refresh_after_history", default=False
+        ),
+    )
 
 
 def ducklake(parent: Reader, warehouse: str) -> DuckLakeSettings | None:
