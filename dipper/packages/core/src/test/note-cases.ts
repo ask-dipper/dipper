@@ -250,6 +250,11 @@ const REPLACEMENTS: readonly Case[] = [
       expect(await replace(ana, newer, secret)).toEqual(await replace(ana, newer, unknown));
       expect(await replace(ana, secret, newer)).toMatchObject(MISSING);
       const draft = await view(li, "note.create", { text: "Draft." });
+      // Nor does a viewer learn that another person's draft exists.
+      const nowhere = { ...draft, id: newSubjectId() };
+      const hidden = await replace(sam, mine, draft);
+      expect(hidden).toMatchObject(MISSING);
+      expect(hidden).toEqual(await replace(sam, mine, nowhere));
       expect(await replace(li, newer, draft)).toMatchObject(REPLACED);
       expect(await replace(await workspace.as(OMAR), newer, draft)).toMatchObject(MISSING);
       expect(await replace(li, mine, mine)).toMatchObject({

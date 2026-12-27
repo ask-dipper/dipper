@@ -170,6 +170,18 @@ async function timeOf(tx: Queries, workspace: string, ...notes: string[]): Promi
   return now.at;
 }
 
+/**
+ * Takes the rows of two notes that change together. Every write to more than one note starts here:
+ * Postgres takes them in one order, so two writes wait for each other and never deadlock.
+ */
+async function hold(tx: Queries, workspace: string, ...notes: string[]): Promise<void> {
+  await tx.query(
+    `SELECT id FROM note WHERE workspace = $1 AND id = ANY ($2::uuid[])
+      ORDER BY id FOR NO KEY UPDATE`,
+    [workspace, notes],
+  );
+}
+
 /** Takes the note's row, so two saves of one note follow each other. */
 async function claim(tx: Queries, workspace: string, { note }: NoteSave): Promise<boolean> {
   if (note.version > 0) {
@@ -194,11 +206,11 @@ async function claim(tx: Queries, workspace: string, { note }: NoteSave): Promis
 }
 
 async function add(tx: Queries, workspace: string, save: NoteSave): Promise<boolean> {
-  // Publication on the original takes its row for update. Re-read after taking
-  // a shared lock so a concurrent publication cannot invalidate the preview.
+  // Publication on the original takes its row. Re-read after taking both rows
+  // so a concurrent publication cannot invalidate the preview.
   if (save.originalLive !== undefined && save.note.corrects) {
     const values = [workspace, save.note.corrects.id];
-    await tx.query("SELECT id FROM note WHERE workspace=$1 AND id=$2 FOR SHARE", values);
+    await hold(tx, workspace, save.note.corrects.id, save.note.id);
     const live = await tx.query(
       `SELECT revision FROM note_action WHERE workspace=$1 AND note=$2 ORDER BY seq DESC LIMIT 1`,
       values,
@@ -247,10 +259,8 @@ async function supersede(sql: Sql, workspace: string, save: SupersessionSave): P
   const changed = new Error("A note changed.");
   try {
     await sql.transaction(async (tx) => {
-      // In one order, so two people replacing each other's notes wait and don't lock each other out.
-      for (const { id, version } of [original, replacement].toSorted((a, b) =>
-        a.id < b.id ? -1 : 1,
-      )) {
+      await hold(tx, workspace, original.id, replacement.id);
+      for (const { id, version } of [original, replacement]) {
         if ((await tx.query(BUMP, [workspace, id, version])).rows.length === 0) {
           throw changed;
         }

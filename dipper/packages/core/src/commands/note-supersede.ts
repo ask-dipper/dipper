@@ -68,6 +68,8 @@ export const noteSupersede = defineCommand({
     const by = note.superseded?.by;
     const done = by?.id === replacement.id && by.revision === replacement.revision;
     const next = await openNote(desk, replacement.id);
+    // Before the role check, whose refusal would say that another person's draft exists.
+    versionOf(desk, next.note, replacement.revision);
     if (!desk.edits && version.person !== desk.me.person) {
       throw new CommandError(
         "forbidden",
