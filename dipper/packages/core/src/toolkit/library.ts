@@ -68,6 +68,8 @@ const Contract = Type.Object({
       }),
     ),
   }),
+  // The job that records copied history. Toolkits up to 9.0.0 have none. loads/ checks the rest.
+  history_adoption: Type.Optional(Type.Unknown()),
   secrets_folder: Type.Object({
     encryption: Type.Unknown(),
     files: Type.Record(Type.String(), Type.String()),
@@ -273,6 +275,11 @@ export async function trimWarnings(
 ): Promise<readonly string[] | undefined> {
   const rule = (await readContract(setup)).drop_jobs.jobs[job];
   return rule?.sources?.includes(source) === true ? rule.warnings?.[source] : undefined;
+}
+
+/** How the contract publishes the job that records copied history, or undefined where it has none. */
+export async function readHistoryAdoption(setup: SourceSetup): Promise<unknown> {
+  return (await readContract(setup)).history_adoption;
 }
 
 /** The rules for a pipe's Python. */

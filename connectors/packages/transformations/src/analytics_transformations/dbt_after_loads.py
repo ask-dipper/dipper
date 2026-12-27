@@ -9,8 +9,10 @@ source has the load it had then holds the rows a rebuild would write, unless
 something no load mark shows can change them; such a table is built.
 """
 
+import hashlib
 import re
 from dataclasses import dataclass
+from pathlib import Path
 
 from analytics_transformations.dbt_runs import EVERYTHING, Narrowing, Unloaded
 from analytics_transformations.dbt_state import (
@@ -25,12 +27,14 @@ from analytics_transformations.dbt_state import (
     descendants,
     failure_tables,
     moved,
+    narrowable,
     reads_connections,
+    same_macros,
     selector,
     tested,
     toolkit_hooks,
 )
-from analytics_transformations.manifest_values import mapping
+from analytics_transformations.manifest_values import mapping, text
 
 # dbt's macros that query the warehouse while a model's SQL renders.
 QUERIES = ("macro.dbt.run_query", "macro.dbt.statement")
@@ -55,6 +59,43 @@ class AfterLoads:
     narrowing: Narrowing
     views: tuple[str, ...] = ()
     tables: tuple[str, ...] = ()
+    other: tuple[str, ...] = ()
+
+
+def after_loads(
+    manifest: object, kept: KeptBuild | None, skipped: Unloaded, *, by_sensor: bool
+) -> AfterLoads:
+    """A failed check-only baseline can never narrow a subsequent build."""
+    if (
+        kept is None
+        or kept.failed_tests
+        or not narrowable(manifest)
+        or not same_macros(manifest, kept)
+    ):
+        return AfterLoads(EVERYTHING)
+    if by_sensor and kept.day == skipped.day:
+        return unchanged(manifest, kept, skipped)
+    if by_sensor and skipped.tracked and skipped.files and skipped.files == kept.files:
+        return _daily(manifest, kept, skipped)
+    return unchanged_views(manifest, kept, skipped)
+
+
+def _daily(manifest: object, kept: KeptBuild, now: Unloaded) -> AfterLoads:
+    """A new reporting day changes what a model may write, not a CSV.
+    Only the static Snowflake path has compared every project file. Keep
+    ordinary seeds together or refresh them all. Run even seed-only tests."""
+    seeds = tuple(
+        key
+        for key, node in mapping(mapping(manifest)["nodes"]).items()
+        if mapping(node)["resource_type"] == "seed"
+    )
+    if not seeds or kept.skipped or now.models or now.tables:
+        return AfterLoads(EVERYTHING)
+    if _affected(manifest, kept, now).intersection(seeds):
+        return AfterLoads(EVERYTHING)
+    kinds = ("model", *NODE_TYPES)
+    select = (CHANGED, *(f"resource_type:{kind}" for kind in kinds if kind != "seed"))
+    return AfterLoads(Narrowing(select=select, state=kept.folder), other=seeds)
 
 
 def unchanged_views(
@@ -74,19 +115,32 @@ def unchanged_views(
         required &= affected
     views = _views(manifest, kept, skipped, required)
     tables = _left(manifest, skipped, affected) if affected is not None else []
-    left = {*views, *tables}
+    found = mapping(mapping(manifest)["nodes"])
+    other: list[str] = []
+    named = {"model"}
+    if skipped.tracked and affected is not None:
+        # Snowflake fixes SELECT * columns when it creates a view. Leave
+        # it only with unchanged upstream data AND schema, never just data.
+        views = sorted(set(skipped.views) - affected - set(skipped.models))
+        other = sorted(
+            id_
+            for id_ in set(skipped.present_tables) - affected
+            if id_ in found
+            and mapping(found[id_])["resource_type"] in ("seed", "snapshot")
+        )
+        named.update(("seed", "snapshot"))
+    left = {*views, *tables, *other}
     if not left:
         return AfterLoads(EVERYTHING)
-    found = mapping(mapping(manifest)["nodes"])
     models = sorted(
         id_
         for id_, node in found.items()
-        if mapping(node)["resource_type"] == "model" and id_ not in left
+        if mapping(node)["resource_type"] in named and id_ not in left
     )
     kinds = [
         kind
         for kind in NODE_TYPES
-        if affected is None or kind not in ("test", "unit_test")
+        if kind not in named and (affected is None or kind not in ("test", "unit_test"))
     ]
     tests: list[str] = []
     if affected is not None:
@@ -100,10 +154,24 @@ def unchanged_views(
     selectors = (
         CHANGED,
         *(f"resource_type:{kind}" for kind in kinds),
-        *(selector(found[id_]) for id_ in [*models, *tests]),
+        *(
+            selector(found[id_])
+            for id_ in [*models, *tests]
+            if id_ in required or _runnable(found[id_])
+        ),
     )
     narrowing = Narrowing(select=selectors, state=kept.folder)
-    return AfterLoads(narrowing, tuple(views), tuple(tables))
+    return AfterLoads(narrowing, tuple(views), tuple(tables), tuple(other))
+
+
+def _runnable(node: object) -> bool:
+    # Disabled tests can remain in the manifest with no parents. Naming
+    # each gives dbt a long, expensive list of selectors that match nothing.
+    # Queue inline SQL only when its model must run a unit test (above).
+    config = mapping(mapping(node).get("config") or {})
+    return (
+        config.get("enabled") is not False and config.get("materialized") != "ephemeral"
+    )
 
 
 def _views(
@@ -163,12 +231,55 @@ def _affected(manifest: object, kept: KeptBuild, skipped: Unloaded) -> set[str]:
         for id_, table in failure_tables(manifest).items()
         if kept.failure_tables.get(id_) != table
     }
-    changing |= {
-        id_ for id_, node in found.items() if _path_seed(node) or _varies(node, readers)
-    }
+    changing |= _untracked(found, readers, skipped, kept)
     # A changed unit test needs its own model but does not change its data.
     retest = tested(manifest, changed_unit_tests(manifest, kept))
     return descendants(manifest, changing) | retest
+
+
+def _untracked(
+    found: dict[str, object], readers: set[str], skipped: Unloaded, kept: KeptBuild
+) -> set[str]:
+    """Missing parents must refresh their descendants. A model author can
+    vouch for SQL rendered from declared inputs and hooks on the model
+    itself. That promise never covers missing relations, unknown source
+    marks, custom materializations, or a change to the project."""
+    present = {*skipped.views, *skipped.present_tables}
+    changed: set[str] = set()
+    for id_, node in found.items():
+        if _path_seed(node):
+            mark = skipped.loads.get(id_)
+            if not mark or mark != kept.loads.get(id_):
+                changed.add(id_)
+        if skipped.tracked:
+            if id_ not in present and _stored(node):
+                changed.add(id_)
+            if _inputs_only(node):
+                continue
+            if mapping(node)["resource_type"] == "snapshot":
+                changed.add(id_)
+        if _varies(node, readers):
+            changed.add(id_)
+    return changed
+
+
+def _stored(node: object) -> bool:
+    entry = mapping(node)
+    config = mapping(entry.get("config") or {})
+    return entry["resource_type"] in ("seed", "snapshot") or (
+        entry["resource_type"] == "model" and config.get("materialized") != "ephemeral"
+    )
+
+
+def _inputs_only(node: object) -> bool:
+    entry = mapping(node)
+    config = mapping(entry.get("config") or {})
+    meta = mapping(config.get("meta") or {})
+    return (
+        entry["resource_type"] in ("model", "snapshot")
+        and config.get("materialized") in (*KNOWN, "snapshot")
+        and meta.get("analytics_inputs_only") is True
+    )
 
 
 def _left(manifest: object, skipped: Unloaded, affected: set[str]) -> list[str]:
@@ -191,8 +302,9 @@ def _varies(node: object, readers: set[str]) -> bool:
     connections or may query the warehouse as it renders."""
     entry = mapping(node)
     config = mapping(entry.get("config") or {})
-    if entry["resource_type"] in ("seed", "snapshot"):
-        return not toolkit_hooks(config)
+    kind = entry["resource_type"]
+    if kind in ("seed", "snapshot"):
+        return config.get("materialized", kind) != kind or not toolkit_hooks(config)
     if entry["resource_type"] == "test":
         if not depends_on(entry, "nodes"):
             return True
@@ -203,6 +315,27 @@ def _varies(node: object, readers: set[str]) -> bool:
     )
     queries = UNSEEN.search(str(entry.get("raw_code") or "")) is not None
     return unknown or queries or bool(readers & set(depends_on(entry, "macros")))
+
+
+def seed_marks(manifest: object, project: Path) -> dict[str, str]:
+    """dbt compares a seed over 1 MiB by path. Read the actual client CSV
+    before building; seeds outside the project remain untracked."""
+    marks: dict[str, str] = {}
+    root = project.resolve()
+    for id_, node in mapping(mapping(manifest)["nodes"]).items():
+        if not _path_seed(node):
+            continue
+        entry = mapping(node)
+        if (
+            not entry.get("root_path")
+            or Path(text(entry["root_path"])).resolve() != root
+        ):
+            continue
+        path = (root / text(entry["original_file_path"])).resolve()
+        if path.is_relative_to(root) and path.suffix == ".csv" and path.is_file():
+            with path.open("rb") as data:
+                marks[id_] = hashlib.file_digest(data, "sha256").hexdigest()
+    return marks
 
 
 def _path_seed(node: object) -> bool:

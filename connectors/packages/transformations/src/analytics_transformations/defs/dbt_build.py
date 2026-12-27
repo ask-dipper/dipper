@@ -10,26 +10,16 @@ and runs beside a load where the instance has room (ADR 0057). While a build
 is still waiting to start, newer loads ask for none: that build reads them too.
 The runs of a history load, a backfill whose runs each load a few days, ask for
 no build while it runs; it asks for one when it ends, however it ended, if
-any of its loads succeeded (ADR 0064). Each build is ``dbt build`` on the
-client's project, through ``analytics-dbt``, so
-it builds the enabled staging, the client's own marts and their tests
-in one run (ADR 0037, ADR 0044). A build without a ``ref`` leaves
-in place each DuckDB view that needs no re-creating since the namespace's last
-successful build (``dbt_state``, ADR 0079). A build the sensor starts also
-leaves in place each table that reads no raw dataset with a load since that
-build and runs affected data tests. The first build of a day builds all
-applicable tables and runs all applicable data tests (ADR 0086, ADR 0093).
-Toolkit staging whose raw tables have not loaded yet, such as a source turned on
-before its first load, is left out with a warning, and the step's
-``skipped_raw_tables`` and ``skipped_models`` metadata list it; a client's
-own model built on it still fails the build. A failed build names every
-failed node first in its reason.
-The project is the image's copy, or
-the client repository's latest commit when one is mounted. A run with a
-``ref`` reads the project and client.yaml from that commit (``client_project``).
-The models build in the environment's namespace, as the
-docs site documents them. ``dbt_build`` is safe to start by hand, so it carries
-the startable tag that Dagster's API reports to tools such as Dipper.
+any of its loads succeeded (ADR 0064).
+
+One dbt build covers enabled staging, client marts and their tests in the
+environment's namespace (ADR 0037, ADR 0044). The sensor builds only affected
+tables and tests after the first build of the day (ADR 0079, 0086, 0093).
+On Snowflake, matching project files and live marks can let a sensor run
+finish without starting dbt (ADR 0117). The step lists unloaded toolkit
+staging in ``skipped_raw_tables`` and ``skipped_models``; a client model that
+needs it still fails. The project comes from the image or a mounted client
+repository. A ``ref`` pins the project and client.yaml to one commit.
 """
 
 import os
@@ -54,14 +44,14 @@ from dagster._core.definitions.assets.job.asset_job import IMPLICIT_ASSET_JOB_NA
 from dagster._core.execution.backfill import BulkActionsFilter, BulkActionStatus
 from pydantic import Field
 
+from analytics_transformations import snowflake_unchanged
 from analytics_transformations.client_project import client_project
 from analytics_transformations.dbt_after_loads import (
     AfterLoads,
-    unchanged,
-    unchanged_views,
+    after_loads,
+    seed_marks,
 )
 from analytics_transformations.dbt_runs import (
-    EVERYTHING,
     Unloaded,
     Where,
     dbt_build,
@@ -72,13 +62,13 @@ from analytics_transformations.dbt_runs import (
     results,
     unloaded,
 )
+from analytics_transformations.dbt_settings import project_files
 from analytics_transformations.dbt_state import (
     Finished,
     forget,
     keep,
     last_build,
-    narrowable,
-    same_macros,
+    reuse_parse,
     today,
 )
 from analytics_transformations.defs.dbt_docs import docs_namespace
@@ -248,45 +238,37 @@ class Built:
     kept_tables: int = 0
 
 
-@dataclass(frozen=True)
-class Read:
-    """What a build read before it chose what to build: where it runs, the
-    toolkit staging to leave out, and the project's manifest."""
-
-    where: Where
-    skipped: Unloaded
-    manifest: object
-
-
-def _after_loads(env: Mapping[str, str], read: Read, by_sensor: bool) -> AfterLoads:
-    """Leave in place the views that need no re-creating since the namespace's
-    last successful build; with none kept, build everything (ADR 0079). A
-    build the sensor starts leaves tables with no new load too, unless the
-    kept build is of an earlier day (ADR 0086)."""
-    where, manifest = read.where, read.manifest
-    kept = last_build(env, where, where.namespace)
-    if (
-        kept is None
-        or kept.failed_tests
-        or not narrowable(manifest)
-        or not same_macros(manifest, kept)
-    ):
-        return AfterLoads(EVERYTHING)
-    if by_sensor and kept.day == read.skipped.day:
-        return unchanged(manifest, kept, read.skipped)
-    return unchanged_views(manifest, kept, read.skipped)
+def _read(
+    env: Mapping[str, str], where: Where, *, views: bool, files: str
+) -> tuple[Unloaded, object]:
+    """Read a fresh graph and the marks before dbt starts writing."""
+    json_graph = parse_build(env, where, verify=bool(files))
+    day = today(env)
+    skipped = replace(unloaded(env, where, views=views), day=day)
+    manifest = read_json(where.target / "manifest.json")
+    reject_skipped_dependents(manifest, skipped)
+    if skipped.tracked:
+        marks = seed_marks(manifest, where.project)
+        skipped = replace(
+            skipped,
+            loads={**skipped.loads, **marks},
+            files=files,
+            json_graph=json_graph,
+        )
+    return skipped, manifest
 
 
-def _keep_for_checks(env: Mapping[str, str], read: Read, plan: AfterLoads) -> None:
-    """Keep a build that wrote every relation and failed only data tests, so a
-    check of a draft that reads none of what they tested can pass (ADR 0111)."""
-    nodes = results(read.where.target)
+def _keep_for_checks(
+    env: Mapping[str, str], where: Where, skipped: Unloaded, plan: AfterLoads
+) -> None:
+    """Keep complete relations when only data tests failed (ADR 0111)."""
+    nodes = results(where.target)
     failed = [node.node for node in nodes if node.status in ("error", "fail")]
     if not failed or not all(node.startswith("test.") for node in failed):
         return
     done = {node.node for node in nodes if node.status == "success"}
-    done |= {*plan.views, *plan.tables}
-    keep(env, read.where, read.skipped, Finished(done, failed))
+    done |= {*plan.views, *plan.tables, *plan.other}
+    keep(env, where, skipped, Finished(done, failed))
 
 
 def build(
@@ -303,30 +285,43 @@ def build(
     ):
         dbt_env = project.environment(env)
         where = Where(project.path, docs_namespace(env), Path(target))
-        plan = AfterLoads(EVERYTHING)
         try:
-            parse_build(dbt_env, where)
-            # The day is read once, before the build: see ``dbt_state.keep``.
-            skipped = unloaded(dbt_env, where, views=ref is None)
-            skipped = replace(skipped, day=today(dbt_env))
-            manifest = read_json(where.target / "manifest.json")
-            reject_skipped_dependents(manifest, skipped)
-            if ref is None:
-                read = Read(where, skipped, manifest)
-                plan = _after_loads(dbt_env, read, by_sensor)
+            kept = last_build(dbt_env, where, where.namespace) if ref is None else None
+            static = ref is None and snowflake_unchanged.trusted_profile(dbt_env)
+            files = project_files(dbt_env, where) if static else ""
+            reused = (
+                snowflake_unchanged.reuse(dbt_env, files, kept, today(dbt_env))
+                if by_sensor and files
+                else None
+            )
+            if reused is None:
+                skipped, manifest = _read(
+                    dbt_env, where, views=ref is None, files=files
+                )
+                plan = after_loads(manifest, kept, skipped, by_sensor=by_sensor)
+            else:
+                skipped, plan = reused.inventory, reused.plan
+                if reused.idle:
+                    return Built(
+                        project.commit, skipped, len(plan.views), len(plan.tables)
+                    )
             forget(dbt_env, where.namespace)
             try:
                 dbt_build(dbt_env, where, skipped, plan.narrowing)
             except RuntimeError:
-                _keep_for_checks(dbt_env, Read(where, skipped, manifest), plan)
+                if reused is not None and results(where.target):
+                    reuse_parse(where, reused.manifest)
+                _keep_for_checks(dbt_env, where, skipped, plan)
                 raise
+            if reused is not None:
+                reuse_parse(where, reused.manifest)
         except RuntimeError as error:
             reason = failure_reason(str(error), results(where.target))
             raise dg.Failure(reason) from None
         nodes = results(where.target)
         built = {node.node for node in nodes}
         succeeded = {node.node for node in nodes if node.status == "success"}
-        done = {*succeeded, *plan.views, *plan.tables}
+        done = {*succeeded, *plan.views, *plan.tables, *plan.other}
         keep(dbt_env, where, skipped, Finished(done))
     views = [view for view in plan.views if view not in built]
     tables = [table for table in plan.tables if table not in built]

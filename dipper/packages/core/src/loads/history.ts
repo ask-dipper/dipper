@@ -51,6 +51,12 @@ const Span = Type.Object({
 /** What load.history returns. */
 export const LoadHistory = Type.Object({
   load: Type.String({ description: "The load's name." }),
+  canAdopt: Type.Optional(
+    Type.Literal(true, {
+      description:
+        "A Developer can record days copied into this load's raw tables from another pipeline, with load.history.adopt.preview.",
+    }),
+  ),
   canTrim: Type.Optional(
     Type.Literal(true, {
       description:

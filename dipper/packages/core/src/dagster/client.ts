@@ -15,7 +15,8 @@ import {
   type Drops,
   type HistoryTrims,
 } from "../loads/drop-runner.ts";
-import { DBT_BUILD_JOB } from "../toolkit/connector-jobs.ts";
+import type { HistoryAdoptions } from "../loads/history-adopt-runner.ts";
+import { ADOPT_JOB, DBT_BUILD_JOB } from "../toolkit/connector-jobs.ts";
 import { latestCheck, readCheck } from "./checks.ts";
 import { PIPE_CHECK_JOB, PIPE_CHECK_TAGS, type PipeChecks } from "../loads/pipe-checks.ts";
 import { latestPipeCheck } from "./pipe-checks.ts";
@@ -28,6 +29,7 @@ import { loadsThrough, startableLoad, type ReadJobs } from "./load-jobs.ts";
 import { runMemoryOf } from "./recent-runs.ts";
 import { readsThrough } from "./overview.ts";
 import type { DagsterReads } from "./reads.ts";
+import { adoptOutput } from "./adopt-output.ts";
 import { finishedTrimApplies, latestTaggedRun, runsThrough, trimRevisions } from "./runs.ts";
 import type { Runs } from "../loads/run-reader.ts";
 import { historiesThrough } from "./history.ts";
@@ -177,6 +179,21 @@ export function dagsterTrims(url: string): HistoryTrims {
   };
 }
 
+/** Dipper Connectors' job that records copied history as loaded. */
+function adoptions(ask: Ask): HistoryAdoptions {
+  return {
+    startAdopt: async (settings, tags, signal) =>
+      startJob(
+        ask,
+        ADOPT_JOB,
+        { settings, tags },
+        `Dagster has no ${ADOPT_JOB} job, so copied history can't be recorded here yet. Whoever hosts the workspace upgrades Dipper Connectors to a release that has it.`,
+        signal,
+      ),
+    adoptOutput: async (run, signal) => adoptOutput(ask, run, signal),
+  };
+}
+
 /** Every run in flight on the Dagster at `url`, one run by id, and cancelling one. */
 export function dagsterRuns(url: string): Runs {
   return runsThrough(dagsterAsk(url));
@@ -210,6 +227,8 @@ export interface DagsterPorts {
   readonly drops: Drops;
   /** Starts and reads Dipper Connectors' history trims for load.history.trim.*. */
   readonly trims: HistoryTrims;
+  /** Starts and reads the job that records copied history for load.history.adopt.*. */
+  readonly adoptions: HistoryAdoptions;
 }
 
 /** Every Dagster port for a stack whose Dagster webserver is at `url`. */
@@ -227,5 +246,6 @@ export function dagsterPorts(url: string, readJobs?: ReadJobs): DagsterPorts {
     lookups: lookups(ask),
     drops: drops(ask),
     trims: dagsterTrims(url),
+    adoptions: adoptions(ask),
   };
 }

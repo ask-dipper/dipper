@@ -401,20 +401,22 @@ function trimRevisionsOf(
   };
 }
 
-/** Internal commit IDs for this job protocol only. Public run reports still mask opaque values. */
-export async function trimRevisions(
+interface StepOutput {
+  readonly tags: Static<typeof ListedRun>["tags"];
+  /** Unset where it lies beyond the events Dipper reads. */
+  readonly output: ReportEvent | undefined;
+}
+
+/** What the step of a successful run left, uncut, by the step each job reports from. */
+export async function stepOutput(
   ask: Ask,
-  id: string,
-  signal?: AbortSignal,
-): Promise<TrimRevisions | undefined> {
+  { id, steps }: { readonly id: string; readonly steps: ReadonlyMap<string, string> },
+  signal: AbortSignal | undefined,
+): Promise<StepOutput | undefined> {
   const { runOrError: run } = await ask({ query: ONE, variables: { id }, signal }, One);
   if (run.__typename !== "Run" || !("eventConnection" in run) || run.status !== "SUCCESS") {
     return undefined;
   }
-  const steps = new Map([
-    [TRIM_JOB, TRIM_REPORT_STEP],
-    [TRIM_CHECK_JOB, TRIM_CHECK_REPORT_STEP],
-  ]);
   const step = steps.get(run.jobName);
   if (step === undefined) {
     return undefined;
@@ -424,10 +426,25 @@ export async function trimRevisions(
       (event) => event.__typename === "ExecutionStepOutputEvent" && event.stepKey === step,
     );
     if (output !== undefined) {
-      return trimRevisionsOf(output, tagValue(run.tags, TRIM_WARNINGS));
+      return { tags: run.tags, output };
     }
   }
-  return undefined;
+  return { tags: run.tags, output: undefined };
+}
+
+const TRIM_STEPS = new Map([
+  [TRIM_JOB, TRIM_REPORT_STEP],
+  [TRIM_CHECK_JOB, TRIM_CHECK_REPORT_STEP],
+]);
+
+/** Internal commit IDs for this job protocol only. Public run reports still mask opaque values. */
+export async function trimRevisions(
+  ask: Ask,
+  id: string,
+  signal?: AbortSignal,
+): Promise<TrimRevisions | undefined> {
+  const { tags, output } = (await stepOutput(ask, { id, steps: TRIM_STEPS }, signal)) ?? {};
+  return output === undefined ? undefined : trimRevisionsOf(output, tagValue(tags, TRIM_WARNINGS));
 }
 
 /** Successful applies written by Dipper, newest first. */

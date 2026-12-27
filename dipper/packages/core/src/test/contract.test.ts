@@ -309,6 +309,38 @@ test("a source whose schedule publishes no cadence is a problem", async () => {
   ]);
 });
 
+test("the job that records copied history is held to the settings and labels Dipper uses", async () => {
+  const path = join(work, "adoption.json");
+  const released = Value.Parse(
+    Type.Record(Type.String(), Type.Unknown()),
+    JSON.parse(readFileSync(contractOf(KNOWN), "utf8")),
+  );
+  const problems = async (leaveOut: string, count: string) => {
+    const settings = {
+      source: { required: true },
+      tables: { required: false },
+      first_day: { required: true },
+      last_day: { required: true },
+      [leaveOut]: { required: false },
+      mode: { required: true },
+      preview_run_id: { required: false },
+    };
+    const adoption = {
+      name: "source_history_adopt",
+      settings: { adopt_history: settings },
+      metadata: ["source", "tables", "days", "mode", "rows", "absent_tables"],
+      metadata_by_table: ["rows", count, "empty_days", "unchecked", "recorded"],
+    };
+    writeFileSync(path, JSON.stringify({ ...released, history_adoption: adoption }));
+    return contractProblems(path, KNOWN);
+  };
+  expect(await problems("leave_out", "empty_day_count")).toEqual([]);
+  expect(await problems("skip", "empty_count")).toEqual([
+    "source_history_adopt takes no setting named leave_out.",
+    "source_history_adopt doesn't report empty_day_count by table.",
+  ]);
+});
+
 /** What the checkers import that names nothing of Dipper Connectors'. */
 const NAMELESS = [
   "packages/core/src/config.ts",

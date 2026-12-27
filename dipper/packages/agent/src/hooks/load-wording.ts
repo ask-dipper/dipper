@@ -88,6 +88,47 @@ function historyWording(input: unknown, shown?: WritePreview): Wording {
   };
 }
 
+/** The days a history adoption leaves out, or nothing where it leaves out none. */
+function leftOutInWords(leaveOut: unknown): string {
+  const spans = Array.isArray(leaveOut) ? leaveOut.map((span: unknown) => fieldsOf(span)) : [];
+  const named = spans.map((span) =>
+    span.get("from") === span.get("to")
+      ? String(span.get("from"))
+      : `${String(span.get("from"))} to ${String(span.get("to"))}`,
+  );
+  return named.length === 0 ? "" : ` It leaves out ${listed(named)}, which stay unloaded.`;
+}
+
+/** The nested tables the copy lacks, which only a person can say is right. */
+function absentInWords(names: unknown): string {
+  const absent = textsOf(names);
+  return absent.length === 0
+    ? ""
+    : ` The copy doesn't have ${listed(absent)}, which is fine only if the other pipeline never had rows for ${absent.length === 1 ? "it" : "them"}.`;
+}
+
+/** Recording days copied from another pipeline, which loads then skip. */
+function adoptWording(input: unknown, shown?: WritePreview): Wording {
+  const fields = fieldsOf(input);
+  const tables = textsOf(fields.get("tables"));
+  const unchecked = textsOf(fields.get("unchecked"));
+  const empty = Number(fields.get("emptyDays"));
+  const which = tables.length === 0 ? "" : ` in ${listed(tables)}`;
+  const others =
+    tables.length === 0
+      ? ""
+      : " If the load's other tables lack these days, it can refuse to start until they have them.";
+  const compared =
+    unchecked.length === 0
+      ? ""
+      : ` Dipper couldn't fully check ${listed(unchecked)}, so compare ${unchecked.length === 1 ? "it" : "them"} yourself first.`;
+  return {
+    question: `Record the copied days of ${shown?.title ?? String(fields.get("load"))}${which} ${spanInWords(fields.get("from"), fields.get("to"))} as loaded?`,
+    effect: `Loads then skip these days, so anything the copy lacks stays missing until you load that day again.${leftOutInWords(fields.get("leaveOut"))} The check counted ${rowsNamed(fields)} and ${empty.toLocaleString("en-US")} empty ${empty === 1 ? "day" : "days"} across the tables.${compared}${absentInWords(fields.get("absentTables"))}${others}`,
+    details: "Dipper checks the tables again first, and records nothing if the rows changed.",
+  };
+}
+
 function declaredTables(pii: unknown): string[] {
   return typeof pii === "object" && pii !== null && !Array.isArray(pii) ? Object.keys(pii) : [];
 }
@@ -118,6 +159,7 @@ export const LOAD_WORDINGS: Readonly<Record<string, Worded>> = {
     "Older days become available to load. Nothing loads yet, nothing is deleted, and no schedule changes.",
   ),
   "load.history.start": historyWording,
+  "load.history.adopt.apply": adoptWording,
   "load.history.cancel": always(
     (fields) => `Stop the history load ${String(fields.get("id"))}?`,
     "Days it already loaded stay. The rest don’t load.",

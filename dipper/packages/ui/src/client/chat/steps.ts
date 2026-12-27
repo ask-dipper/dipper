@@ -218,6 +218,12 @@ const WORDS: Readonly<Record<string, Words>> = {
   "load.history.extend": ["Extended the history start", "Extending the history start"],
   "load.history.start": ["Started loading history", "Starting to load history"],
   "load.history.cancel": ["Stopped loading history", "Stopping the history load"],
+  "load.history.adopt.preview": ["Checked copied history", "Checking copied history"],
+  "load.history.adopt.apply": ["Started recording copied days", "Starting to record copied days"],
+  "load.history.adopt.status": [
+    "Read a check of copied history",
+    "Reading a check of copied history",
+  ],
   "load.history.trim.preview": ["Previewed a history trim", "Previewing a history trim"],
   "load.history.trim.apply": ["Started trimming older history", "Starting to trim older history"],
   "load.history.trim.status": ["Checked a history trim", "Checking a history trim"],

@@ -47,8 +47,32 @@ first whether an upgrade needs any step.
   to the average queue wait and five seconds to the average retry wait.
   No upgrade step.
 
+- New: history copied from another pipeline can count as loaded, so a source goes
+  on from it instead of reading it all again. Copy its raw tables into the source's
+  own raw dataset, then start the `source_history_adopt` job with the days they
+  hold in full: a preview checks the tables, and an apply records the days
+  ([guide](packages/ingestion/docs/adopt-copied-history.md),
+  [ADR 0115](docs/adrs/0115-adopt-copied-history-through-a-reviewed-job.md)). Upgrade step: none.
+
+- Fix: on Snowflake, adding the columns a new version declares no longer tries to
+  add columns the raw table already has. Snowflake names them in upper case, so
+  none matched. Upgrade step: none.
+
+- On Snowflake, an automatic dbt build now checks which raw tables changed,
+  rather than rebuilding everything that reads the same source. It can leave
+  unchanged views, tables, seeds and reviewed snapshots in place. Projects
+  with a stable graph can opt into reusing a verified parse and keeping
+  unchanged seeds across days. Daily builds still run every model and test.
+  A build now uses eight threads by default. You can set its thread count,
+  warehouse and time zone separately from loads. See the
+  [build guide](packages/transformations/README.md#building-after-loads).
+  A new private volume starts empty. Snowflake no longer reads the old
+  `artifacts/dbt-state` folder. If rolling back, clear that stale state
+  before the first old-version build. Upgrade step: none.
+
 - Squarespace history loads finish several times sooner: one run now takes 90 days
   instead of 7. An unscheduled load can also catch up after 90 days instead of 7.
+  Upgrade step: none.
 
 ## 10.0.0
 

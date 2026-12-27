@@ -125,6 +125,8 @@ rules for implementing those choices.
 | 0112 | [Keep small load changes in the catalog until the nightly compaction](0112-keep-small-load-changes-in-the-catalog.md) | Accepted by the owner on 2026-12-26 |
 | 0113 | [Load a client's pipes by day](0113-load-a-clients-pipes-by-day.md) | Accepted on 2026-12-26 by the owner |
 | 0114 | [Restart code locations to read new definitions](0114-restart-code-locations-to-read-new-definitions.md) | Accepted |
+| 0115 | [Adopt copied history through a reviewed job](0115-adopt-copied-history-through-a-reviewed-job.md) | Proposed |
+| 0117 | [Compare Snowflake build inputs by table](0117-compare-snowflake-build-inputs-by-table.md) | Proposed |
 
 ## Convention
 

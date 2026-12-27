@@ -116,7 +116,7 @@ def configured_source(
     options = source_options(config, declaration.name, connection)
     if declaration.history_trim is None or not isinstance(options, Windowed):
         return source
-    return guard_load(source, options, config)
+    return guard_load(source, config)
 
 
 def build_source_definitions(

@@ -20,8 +20,7 @@
         the way a build does first. -#}
     {%- do attach_raw_files() -%}
     {%- if views -%}
-        {%- do analytics_present_views() -%}
-        {%- do analytics_raw_loads() -%}
+        {%- do adapter.dispatch('analytics_table_inventory', 'analytics_toolkit')() -%}
     {%- endif -%}
     {%- set missing = [] -%}
     {%- for source in graph.sources.values() if source.package_name == 'analytics_toolkit' -%}
@@ -67,6 +66,11 @@
         {%- endif -%}
     {%- endfor -%}
     {{- return(false) -}}
+{% endmacro %}
+
+{% macro default__analytics_table_inventory() %}
+    {%- do analytics_present_views() -%}
+    {%- do analytics_raw_loads() -%}
 {% endmacro %}
 
 {#- Print each enabled view model that is a view in the warehouse, and each

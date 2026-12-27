@@ -14,6 +14,7 @@ import {
 } from "../../../../stories/sample-pipe-drafts.ts";
 import {
   RUNS_WITH_HISTORY,
+  sampleAdoption,
   sampleHistory,
   type HistoryState,
 } from "../../../../stories/sample-history.ts";
@@ -243,6 +244,26 @@ export const ExtendHistory: Story = {
     await openOrders(context);
     const body = within(context.canvasElement.ownerDocument.body);
     await userEvent.click(await body.findByRole("button", { name: "Extend history…" }));
+  },
+};
+
+/** A check of copied history: its rows, the days with none, and what it couldn't check. */
+export const RecordCopiedHistory: Story = {
+  args: {
+    api: {
+      ...withHistory("never"),
+      loadHistory: async (load) => {
+        const history = await sampleHistory("never").loadHistory(load);
+        return { ...history, canAdopt: true, canExtend: true };
+      },
+      adoptHistory: sampleAdoption(),
+    },
+    runsLoads: true,
+  },
+  play: async (context) => {
+    await openOrders(context);
+    const body = within(context.canvasElement.ownerDocument.body);
+    await userEvent.click(await body.findByRole("button", { name: "Record copied history" }));
   },
 };
 

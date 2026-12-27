@@ -34,6 +34,7 @@ def test_only_listed_sources_register(
         "raw_look",
         "scaffold_check",
         "source_drop",
+        "source_history_adopt",
         "source_history_trim",
     }
     assert list(loaded.schedules or []) == []
@@ -70,6 +71,7 @@ def test_no_listed_source_leaves_the_jobs_that_load_nothing(
         "raw_look",
         "scaffold_check",
         "source_drop",
+        "source_history_adopt",
         "source_history_trim",
     }
 

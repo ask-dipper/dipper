@@ -505,6 +505,7 @@ dbt's target follows from `ANALYTICS_ENVIRONMENT` and the `client.yaml`
 | `DUCKLAKE_CATALOG_PASSWORD_HOST_PATH` | DuckLake on `development` | `postgres`, `ingestion`, `transformations` | Host file holding the DuckLake catalog role's password, one line |
 | `DUCKLAKE_READER_PASSWORD_HOST_PATH` | DuckLake on `development` | `postgres` | Host file holding the password of `ducklake_reader`, the catalog's read-only login, one line |
 | `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, `SNOWFLAKE_ROLE`, `SNOWFLAKE_DATABASE`, `SNOWFLAKE_WAREHOUSE` | Snowflake on `development` | `ingestion`, `transformations` | The Snowflake identity loads and dbt builds sign in with, and the database they write |
+| `SNOWFLAKE_DBT_WAREHOUSE`, `SNOWFLAKE_DBT_THREADS`, `SNOWFLAKE_DBT_TIME_ZONE`, `SNOWFLAKE_DBT_STATIC_PARSE` | No | `transformations` | Optional build settings. Read the [build guide](../../packages/transformations/README.md#building-after-loads) before turning on static parsing |
 | `SNOWFLAKE_PRIVATE_KEY_HOST_PATH` | Snowflake on `development` | `ingestion`, `transformations` | Host file holding that user's private key, mounted at `/run/secrets/snowflake_private_key` |
 | `MOTHERDUCK_DATABASE` | MotherDuck on `development` | `ingestion`, `transformations` | The DuckLake database on MotherDuck that loads and dbt builds write |
 | `MOTHERDUCK_TOKEN_HOST_PATH` | MotherDuck on `development` | `ingestion`, `transformations` | Host file holding the MotherDuck access token, one line, mounted at `/run/secrets/motherduck_token` |
@@ -538,8 +539,8 @@ defaults; a shared Snowflake deployment sets them in its own Compose override.
 | `ANALYTICS_INGESTION_STATE_ROOT` | `ingestion` | `/var/lib/analytics/ingestion` | Durable state of every source |
 | `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, `SNOWFLAKE_ROLE`, `SNOWFLAKE_DATABASE`, `SNOWFLAKE_WAREHOUSE`, `SNOWFLAKE_PRIVATE_KEY_PATH` | `ingestion`, `transformations` | Set by `snowflake.yaml` | Snowflake identity; the key is a mounted file |
 | `MOTHERDUCK_DATABASE`, `MOTHERDUCK_TOKEN_PATH` | `ingestion`, `transformations` | Set by `motherduck.yaml` | MotherDuck database; the token is a mounted file |
-| `SNOWFLAKE_SCHEMA`, `DBT_STATEMENT_TIMEOUT_SECONDS` | `transformations` | See the [transformations guide](../../packages/transformations/README.md) | dbt's Snowflake target |
-| `ANALYTICS_DBT_STATE_PATH` | `transformations` | `/var/lib/analytics/artifacts/dbt-state` | Each namespace's last successful dbt build, which later builds and checks compare with ([ADR 0079](../../docs/adrs/0079-build-only-what-changed-since-the-last-build.md)) |
+| `SNOWFLAKE_SCHEMA`, `DBT_STATEMENT_TIMEOUT_SECONDS`, `SNOWFLAKE_DBT_WAREHOUSE`, `SNOWFLAKE_DBT_THREADS`, `SNOWFLAKE_DBT_TIME_ZONE`, `SNOWFLAKE_DBT_STATIC_PARSE` | `transformations` | See the [transformations guide](../../packages/transformations/README.md) | dbt's Snowflake target |
+| `ANALYTICS_DBT_STATE_PATH` | `transformations` | Snowflake: `/var/lib/analytics/snowflake-dbt-state`; otherwise `/var/lib/analytics/artifacts/dbt-state` | Each namespace's last successful dbt build, which later builds and checks compare with ([ADR 0079](../../docs/adrs/0079-build-only-what-changed-since-the-last-build.md)) |
 | `DUCKDB_PATH` | `transformations` and local `ingestion` | `/var/lib/analytics/working/warehouse.duckdb` | dbt's local warehouse file; set the same path for both services |
 | `DUCKLAKE_S3_SETTINGS_HOST_PATH` | `ingestion`, `transformations`, launched runs | Required for an S3 root | Absolute host path of the prefix-scoped writer JSON. See [ADR 0084](../../docs/adrs/0084-store-ducklake-data-in-a-bucket.md) |
 | `DUCKLAKE_CATALOG_HOST`, `DUCKLAKE_CATALOG_PORT`, `DUCKLAKE_CATALOG_DATABASE`, `DUCKLAKE_CATALOG_USER`, `DUCKLAKE_CATALOG_PASSWORD_PATH`, `DUCKLAKE_DATA_PATH` | `ingestion`, `transformations` | Set by `ducklake.yaml` | DuckLake catalog connection and absolute data folder or S3 prefix; the password is a mounted file |
@@ -747,7 +748,19 @@ client's Snowflake identity from the env file: `SNOWFLAKE_ACCOUNT`,
 `SNOWFLAKE_PRIVATE_KEY_HOST_PATH` names, read-only. Loads and dbt builds share
 that one identity, so its role must be able to create schemas in the
 database. The database itself, the role and the warehouse are created outside
-the toolkit. Shopify orders history, a refresh and the dbt build after them
+the toolkit. If builds make loads wait, set `SNOWFLAKE_DBT_WAREHOUSE` to a
+second warehouse the same role can use. Give it the same spending limits.
+`SNOWFLAKE_DBT_THREADS` defaults to eight and `SNOWFLAKE_DBT_TIME_ZONE` to
+UTC. These options apply to dbt commands and leave loads alone.
+
+Snowflake keeps the last build on the `snowflake-dbt-state` volume. Only
+transformations and its runs use that volume after the permissions step.
+It can contain executable project SQL and macros. Never share it with a
+loader or populate it from a backup of shared artifacts. An empty volume
+costs one complete build. Leave `SNOWFLAKE_DBT_STATIC_PARSE` off unless
+the project meets the [conditions for a stable parse](../../packages/transformations/README.md#building-after-loads).
+
+Shopify orders history, a refresh and the dbt build after them
 have run this way against a real Snowflake database; the acceptance tests of
 [ADR 0028](../../docs/adrs/0028-develop-locally-before-shared-snowflake-release.md)
 have not.

@@ -6,6 +6,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
+# Created in the run's temporary target only by a lossless build parse.
+JSON_GRAPH = "verified-json-graph"
+
 
 @dataclass(frozen=True, order=True)
 class Problem:

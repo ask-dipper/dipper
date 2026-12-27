@@ -1,3 +1,5 @@
+import subprocess
+import sys
 from pathlib import Path
 
 from dagster import Definitions
@@ -9,6 +11,18 @@ from analytics_transformations.definitions import defs
 def test_installed_definitions_load() -> None:
     assert "site-packages" in Path(analytics_transformations.__file__).parts
     Definitions.validate_loadable(defs())
+
+
+def test_code_location_leaves_the_snowflake_client_to_runs() -> None:
+    # Start with no warehouse modules cached by the other tests.
+    probe = """
+import sys
+from analytics_transformations.definitions import defs
+
+defs().get_repository_def().get_all_jobs()
+assert "snowflake.connector" not in sys.modules
+"""
+    _ = subprocess.run([sys.executable, "-c", probe], check=True)
 
 
 def test_every_job_but_the_diagnostic_queues_in_a_lane() -> None:

@@ -4,7 +4,7 @@ import Type, { type Static } from "typebox";
 import { CommandError } from "../errors.ts";
 import type { DagsterAsset, DagsterJob, DagsterReads, DagsterSensor, Tick } from "./reads.ts";
 import type { Ask } from "./ask.ts";
-import { ENTRY, Entry } from "./run-events.ts";
+import { ENTRY, Entry, integerText } from "./run-events.ts";
 import { instant, Run, runOf } from "./job-runs.ts";
 import { oneLine, Raised, raisedLine } from "./run-logs.ts";
 import { isStartable } from "./jobs.ts";
@@ -159,8 +159,9 @@ const isOwn = (name: string): boolean => name.startsWith("__");
 /** What a run's step or an asset's build reported, by name, as text with secrets masked. */
 export function detailsOf(entries: readonly Static<typeof Entry>[]): Record<string, string> {
   const details: Record<string, string> = {};
-  for (const { label, text, intValue, jsonString } of entries) {
-    const value = text ?? (typeof intValue === "number" ? String(intValue) : jsonString);
+  for (const entry of entries) {
+    const { label, text, jsonString } = entry;
+    const value = text ?? integerText(entry) ?? jsonString;
     if (value !== undefined && value !== "") {
       details[label] = oneLine(value, MAX_DETAIL);
     }

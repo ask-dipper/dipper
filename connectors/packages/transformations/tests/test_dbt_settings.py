@@ -33,10 +33,15 @@ def test_settings_change_with_project_vars(tmp_path: Path, name: str) -> None:
     assert settings(env, where) != before
 
 
-def test_settings_change_with_a_variable_a_model_reads(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "file", ["cutoff.sql", ".private/goal.SQL", "cutoff.sql.jinja2", "cutoff.sql.j2"]
+)
+def test_settings_change_with_a_variable_a_model_reads(
+    tmp_path: Path, file: str
+) -> None:
     env, where = _project(tmp_path)
     _write(
-        where.project / "models/cutoff.sql",
+        where.project / "models" / file,
         "{% if execute %}select {{ env_var('ORDER_CUTOFF') }} as cutoff{% endif %}\n",
     )
 
@@ -94,6 +99,17 @@ def test_settings_change_with_a_variable_the_profile_reads(tmp_path: Path) -> No
     before = settings(env, where)
 
     assert settings({**env, "WAREHOUSE_PATH": "b.duckdb"}, where) != before
+
+
+def test_an_unused_package_profile_cannot_prevent_reuse(tmp_path: Path) -> None:
+    env, where = _project(tmp_path)
+    unused = where.project / "dbt_packages/library/integration_tests/profiles.yml"
+    _write(unused, "{{ env_var('DBT_ENV_SECRET_TEST_DATABASE') }}")
+    assert comparable(settings(env, where))
+
+    # The very same profile would still prevent reuse if actually selected.
+    active = {**env, "DBT_PROFILES_DIR": str(unused.parent)}
+    assert not comparable(settings(active, where))
 
 
 def test_settings_cannot_compare_a_profile_that_reads_a_secret(

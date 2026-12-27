@@ -10,7 +10,7 @@ per namespace (ADR 0079). Two runs read them:
   view shows the new data. A view that reads every connection of a source is
   re-created all the same: it lists the connections that had loaded when it
   was built. Snowflake fixes a ``select *`` view's columns when it
-  is created, so there every build re-creates every view.
+  is created, so its views also require unchanged upstream tables.
 - A build the sensor starts after loads also leaves in place each table none
   of whose raw datasets has a new load since then, on any warehouse, when
   the kept build is of the same day, and runs the affected data tests
@@ -31,6 +31,7 @@ no row of data: the manifest is the one dbt parsed before the build, without
 the SQL it compiled.
 """
 
+import hashlib
 import json
 import os
 import shutil
@@ -94,6 +95,8 @@ class KeptBuild:
     unit_tests: Mapping[str, object] = field(default_factory=dict[str, object])
     failure_tables: Mapping[str, str] = field(default_factory=dict[str, str])
     failed_tests: tuple[str, ...] = ()
+    files: str = ""
+    json_graph: bool = False
 
 
 @dataclass(frozen=True)
@@ -140,18 +143,29 @@ def _unbuilt(manifest: object, done: Iterable[str]) -> list[str]:
     )
 
 
+def reuse_parse(where: Where, manifest: object) -> None:
+    """Give the unchanged parse a fresh ID so overlapping checks see the
+    new build. Never copy compiled SQL or data from the run results."""
+    invocation = _invocation(read_json(where.target / "run_results.json"))
+    parsed = mapping(manifest)
+    parsed["metadata"] = {**mapping(parsed["metadata"]), "invocation_id": invocation}
+    _ = (where.target / PARSED_MANIFEST).write_text(json.dumps(parsed))
+
+
+def _checksum(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
 def keep(
     env: Mapping[str, str],
     where: Where,
     skipped: Unloaded,
     finished: Finished,
 ) -> None:
-    """Keep the build in ``where.target`` as ``where.namespace``'s last
-    successful one, unless a default selector chose what it built or a
-    relation is neither one it ``finished`` nor in
-    ``skipped``, as when a dbt setting left it out. Its manifest is the one
-    ``parse_build`` kept, without the SQL dbt compiled, which can hold what a
-    query returned."""
+    """Keep the build's uncompiled manifest and input marks.
+    A default selector, or a relation neither built, left in place nor
+    skipped for unloaded data, rules out reusing this build."""
     folder = _folder(env, where.namespace)
     parsed = where.target / PARSED_MANIFEST
     manifest = read_json(parsed)
@@ -161,10 +175,13 @@ def keep(
         return
     folder.mkdir(parents=True, exist_ok=True)
     built = {
-        "invocation": _invocation(read_json(parsed)),
+        "invocation": _invocation(manifest),
+        "manifest_sha256": _checksum(parsed),
         "settings": settings(env, where),
         "skipped_models": list(skipped.models),
         "loads": dict(skipped.loads),
+        "files": skipped.files,
+        "json_graph": skipped.json_graph,
         # When the build read the marks: one that ends on the next day is
         # still that day's, so the next day's first build builds every table.
         "day": skipped.day,
@@ -206,6 +223,8 @@ def last_build(
         _ = shutil.copyfile(folder / MANIFEST, into / MANIFEST)
     except FileNotFoundError:
         return None
+    if built.get("manifest_sha256") != _checksum(into / MANIFEST):
+        return None
     manifest = read_json(into / MANIFEST)
     invocation = _invocation(manifest)
     if built["invocation"] != invocation:
@@ -230,7 +249,9 @@ def last_build(
         day,
         unit_tests,
         failure_tables(manifest),
-        tuple(map(text, sequence(built.get("failed_tests") or []))),
+        failed_tests=tuple(map(text, sequence(built.get("failed_tests") or []))),
+        files=text(built["files"]) if built.get("files") else "",
+        json_graph=built.get("json_graph") is True,
     )
 
 
@@ -253,9 +274,13 @@ def selector(node: object) -> str:
 
 def _uncompared(manifest: object) -> dict[str, list[str]]:
     """What dbt's ``state:modified`` does not compare of each node: the nodes
-    it reads and its tags, which its SQL can read."""
+    it reads and its tags, which its SQL can read. A fresh parse may list
+    the very same inputs in a different order."""
     return {
-        id_: [*depends_on(node, "nodes"), *(f"tag:{tag}" for tag in _tags(node))]
+        id_: [
+            *sorted(depends_on(node, "nodes")),
+            *(f"tag:{tag}" for tag in _tags(node)),
+        ]
         for id_, node in manifest_nodes(manifest).items()
     }
 

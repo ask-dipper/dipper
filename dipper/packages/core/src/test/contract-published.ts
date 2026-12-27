@@ -62,6 +62,15 @@ export const Published = Type.Object({
       }),
     ),
   }),
+  // Toolkits up to 9.0.0 have none. contract-reports.ts checks what it reports.
+  history_adoption: Type.Optional(
+    Type.Object({
+      name: Type.String(),
+      settings: Settings,
+      metadata: Labels,
+      metadata_by_table: Labels,
+    }),
+  ),
   raw_look: NamedJob,
   // Each job a source offers beside its loads. Toolkits up to 8.2.0 publish the one there was, the
   // lookup of a spreadsheet's tabs, under a key of its own.

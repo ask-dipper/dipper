@@ -10,7 +10,7 @@ export const ENTRY = `fragment Entry on MetadataEntry {
   __typename
   label
   ... on TextMetadataEntry { text }
-  ... on IntMetadataEntry { intValue }
+  ... on IntMetadataEntry { intValue intRepr }
   ... on JsonMetadataEntry { jsonString }
 }`;
 
@@ -18,8 +18,13 @@ export const Entry = Type.Object({
   label: Type.String(),
   text: Type.Optional(Type.String()),
   intValue: Nullable(Type.Integer()),
+  intRepr: Type.Optional(Type.String()),
   jsonString: Type.Optional(Type.String()),
 });
+
+/** An entry's whole number as text. Dagster leaves intValue null past 32 bits, and intRepr is exact. */
+export const integerText = ({ intValue, intRepr }: Static<typeof Entry>): string | undefined =>
+  intRepr ?? (typeof intValue === "number" ? String(intValue) : undefined);
 
 /** What a job reported about a step's failure: its own words, and details by name. */
 const FailureMetadata = Nullable(

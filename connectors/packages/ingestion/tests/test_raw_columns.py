@@ -6,17 +6,24 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import cast
 
 import dlt
 import pytest
 from dlt.common.data_types import TDataType
 from dlt.common.schema.typing import TColumnSchema, TSchemaContract, TTableSchemaColumns
+from dlt.destinations.sql_client import SqlClientBase
 from dlt.extract.source import DltSource
 from dlt.pipeline.pipeline import Pipeline
 
 from analytics_ingestion.declared_columns import DECLARED
 from analytics_ingestion.kit import windowed
-from analytics_ingestion.kit.add_columns import add_columns, job_client, update_sql
+from analytics_ingestion.kit.add_columns import (
+    add_columns,
+    job_client,
+    stored_tables,
+    update_sql,
+)
 from analytics_ingestion.kit.schema import DECLARED_ONLY, column
 from analytics_ingestion.kit.windowed import Table, WindowedSource, load
 from analytics_ingestion.shopify.pipeline import SCHEMA_CONTRACT
@@ -207,3 +214,37 @@ def test_snowflake_gets_one_alter_statement_with_dlt_s_type() -> None:
         )
     ]
     assert not any("NOT NULL" in s or "CREATE" in s for s in statements)
+
+
+def test_snowflake_columns_that_exist_are_not_added_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Snowflake's information schema names tables and columns in upper case."""
+    destination = dlt.destinations.snowflake(
+        credentials="snowflake://loader:secret@account/ANALYTICS"
+    )
+    declared: dict[str, TTableSchemaColumns] = {
+        "orders": {
+            "order_id": column("order_id", "text", nullable=False),
+            "retail_location_id": column("retail_location_id", "text", nullable=False),
+        }
+    }
+    client = job_client(destination, "raw_shopify_orders", declared)
+    opened = cast("SqlClientBase[object]", client.sql_client)
+
+    def held(*_: object) -> list[tuple[object, ...]]:
+        return [("ORDERS", "ORDER_ID", "TEXT", "NO", None, None)]
+
+    monkeypatch.setattr(opened, "open_connection", lambda: None)
+    monkeypatch.setattr(opened, "close_connection", lambda: None)
+    monkeypatch.setattr(opened, "execute_sql", held)
+
+    stored = stored_tables(client, declared)
+
+    assert set(stored["orders"]) == {"order_id"}
+    assert update_sql(client, opened, stored.items()) == [
+        (
+            'ALTER TABLE "RAW_SHOPIFY_ORDERS"."ORDERS" '
+            'ADD COLUMN "RETAIL_LOCATION_ID" VARCHAR'
+        )
+    ]

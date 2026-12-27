@@ -41,7 +41,8 @@ A load adds and updates rows in your warehouse. It doesn’t change the schedule
 your metric definitions or any dashboard.
 
 Loading never deletes old data. Removing old rows is a separate, permanent
-operation: see [Trim older data from a source](trim-history.md).
+operation: see [Trim older data from a source](trim-history.md). If you copied a source’s tables from
+another pipeline, you can [keep that history](adopt-copied-history.md) instead of loading it again.
 
 ## Troubleshooting
 
