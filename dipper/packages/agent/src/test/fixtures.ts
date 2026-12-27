@@ -18,6 +18,7 @@ import { MemoryStorage } from "@earendil-works/pi-durable";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
 import { startAgent, type Agent, type AgentSetup } from "../agent.ts";
 import type { Workspace } from "../conversations/access.ts";
+import { fixedSettings, type LiveSettings } from "../models/live-settings.ts";
 import type { Judge } from "../hooks/judge.ts";
 import type { CommandRun } from "../types.ts";
 
@@ -59,11 +60,19 @@ export interface TestAgentOptions extends Pick<AgentSetup, "ledger" | "onError" 
   readonly judge?: Judge | undefined;
   /** Whether the workspace allows shared chats. Left out, it does. */
   readonly sharing?: () => boolean;
+  /** Whether any AI model can answer now. Left out, one always can. */
+  readonly modelReady?: () => boolean;
   /** Whether access.yaml lists the person. Left out, everyone is. */
   readonly lists?: (email: string) => boolean;
   /** Gives a person's context, in place of one read from the repo. */
   readonly captureContext?: AgentSetup["contextOf"];
 }
+
+/** The fixed settings, on a model that can answer only while `modelReady` says so. */
+const liveWhile = (modelReady: () => boolean, judge: Judge | undefined): LiveSettings => ({
+  ...fixedSettings({ model: "faux/faux-1", summaryModel: "faux/faux-1", judge }),
+  ready: async () => Promise.resolve(modelReady()),
+});
 
 /** The agent on the faux AI model, which answers with `responses` in order. */
 export async function testAgent({
@@ -83,6 +92,7 @@ export async function testAgent({
   caps,
   sharing,
   lists,
+  modelReady,
   ...setup
 }: TestAgentOptions): Promise<TestAgent> {
   const faux = fauxProvider({
@@ -121,6 +131,7 @@ export async function testAgent({
     now: () => new Date("2026-11-18T14:00:00.000Z"),
     onCommand,
     judge,
+    live: modelReady && liveWhile(modelReady, judge),
   });
   return { agent, faux };
 }

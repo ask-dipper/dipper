@@ -42,8 +42,15 @@ export interface Floor {
     waiting: WaitingMessage,
     start: () => Promise<void>,
   ) => Promise<void>;
-  /** Takes back a waiting message of the person's. False when none waits by that ID. */
-  readonly takeBack: (conversation: Conversation, by: string, id: string) => Promise<boolean>;
+  /**
+   * Takes back a waiting message of the person's, or does `otherwise` when none waits by that ID.
+   * The floor is held for both, since a message can move between Pi's queue and the line.
+   */
+  readonly takeBack: <T>(
+    conversation: Conversation,
+    message: { readonly by: string; readonly id: string },
+    otherwise: () => Promise<T>,
+  ) => Promise<T | "withdrawn">;
   /** Starts what waits once the agent is idle, as after a restart. */
   readonly goOn: (conversation: Conversation) => void;
 }
@@ -143,23 +150,21 @@ const mayStart = async (
 
 /**
  * Puts what a failed run never read at the front of the line, or it would join the next turn,
- * whoever's that is. Kept there before Pi Durable lets go of it, and found by its ID when this is
- * done again, so a failure in between neither loses nor doubles it.
+ * whoever's that is. In one commit, so each message is always in just one of the two places: its
+ * sender may be taking it back right now.
  */
 async function putBack({ store }: Parts, conversation: Conversation, by: string): Promise<void> {
-  const left = await queuedInputs(store, conversation);
   const at = store.now().toISOString();
   await conversation.commit(async (tx) => {
-    const doc = await tx.doc(WaitingDoc, conversation.id);
-    const known = new Set(doc.messages.map((each) => each.left?.submission));
-    const back = left
-      .filter(({ id }) => !known.has(String(id)))
-      .map((item) => leftMessage(item, by, at));
-    doc.messages = [...back, ...doc.messages];
+    const inbox = await tx.doc(InboxDoc, conversation.id);
+    const line = await tx.doc(WaitingDoc, conversation.id);
+    const left = inbox.items.flatMap((item) => (item.mode === "write" ? [] : [item]));
+    inbox.items = inbox.items.filter(({ mode }) => mode === "write");
+    line.messages = [...left.map((item) => leftMessage(item, by, at)), ...line.messages];
+    for (const { id } of left) {
+      tx.settleSubmission(id, { status: "unanswered", reason: "aborted" });
+    }
   }, context);
-  for (const { id } of left) {
-    await store.harness.abortSubmission(id, context, conversation.id);
-  }
 }
 
 /** Counts a failure, and gives how many there were in a row. */
@@ -317,15 +322,16 @@ export function floorOf(given: FloorParts): Floor {
           goOn(parts, conversation);
         }
       }),
-    takeBack: async (conversation, by, id) =>
+    takeBack: async (conversation, { by, id }, otherwise) =>
       withFloor(conversation, async () => {
         const found = (await waitingIn(parts.store, conversation)).some(
           (each) => each.id === id && each.by === by && wordsOf(each) !== undefined,
         );
-        if (found) {
-          await forget(conversation, id);
+        if (!found) {
+          return otherwise();
         }
-        return found;
+        await forget(conversation, id);
+        return "withdrawn";
       }),
     goOn: (conversation) => {
       goOn(parts, conversation);

@@ -25,15 +25,17 @@ export function leftMessage(
   };
 }
 
-/** Sends it again, once however often this is called. Pi Durable has used up its first ID. */
-export async function submitLeft(
-  conversation: Conversation,
-  { submission, content, entry }: LeftInput,
-): Promise<void> {
+/** The ID it is sent again with, since Pi Durable has used up its first one. */
+export const againId = ({ submission }: Pick<LeftInput, "submission">): string =>
+  `again:${submission}`;
+
+/** Sends it again, once however often this is called. */
+export async function submitLeft(conversation: Conversation, left: LeftInput): Promise<void> {
+  const { content, entry } = left;
   await conversation.submit(
     {
       type: "input",
-      requestId: `again:${submission}`,
+      requestId: againId(left),
       content,
       whenBusy: "steer",
       ...(entry === undefined ? {} : { entry }),

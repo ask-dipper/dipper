@@ -84,12 +84,12 @@ import {
 } from "./conversations/questions-state.ts";
 import { ReadOnly, type Workspace } from "./conversations/access.ts";
 import { ConversationNotFound } from "./errors.ts";
-import { submitLeft } from "./conversations/left-message.ts";
+import { againId, submitLeft } from "./conversations/left-message.ts";
 import { floorOf, type Floor } from "./conversations/floor.ts";
 import { invite, removeMember, stopRun } from "./conversations/members.ts";
 import { sharedChats, type SharedChats } from "./conversations/shared-chats.ts";
 import { sharingOf } from "./conversations/sharing.ts";
-import { withdrawMessage } from "./conversations/messages.ts";
+import { alreadySent, withdrawMessage } from "./conversations/messages.ts";
 import { chatSender, waitedSender, type ChatModels, type Send, type Sender } from "./chat/send.ts";
 import { createRoutineRunner, type RoutineRunnerParts } from "./routines/runner.ts";
 import { turnEnds, type TurnEnds } from "./routines/turn-ends.ts";
@@ -669,6 +669,10 @@ function turnsOver(
         return;
       }
       if (waiting.left !== undefined) {
+        // Before the limit, which its own turn may have reached.
+        if (await alreadySent(conversation, againId(waiting.left))) {
+          return;
+        }
         const id = String(conversation.id);
         await checkLimits(accounts.spending, waiting.by, await accounts.keeper.next(conversation));
         await accounts.beforeRun(id);
@@ -797,9 +801,9 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
     read: async (email, id) => markRead(store, email, id),
     abort: async (email, id) => stopRun(store, email, await own(email, id)),
     withdraw: async (email, id, requestId) =>
-      (await floor.takeBack(await own(email, id), personKey(email), requestId))
-        ? "withdrawn"
-        : withdrawMessage(store, email, id, requestId),
+      floor.takeBack(await own(email, id), { by: personKey(email), id: requestId }, async () =>
+        withdrawMessage(store, email, id, requestId),
+      ),
     ...memberCalls(store, sharing),
     ...watchCalls(store, runtime, sharing),
     usage: async (email, id) => usageOf(store.harness, (await own(email, id)).id),

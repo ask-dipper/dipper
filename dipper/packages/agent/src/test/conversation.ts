@@ -33,6 +33,7 @@ interface Options extends Pick<
   | "file"
   | "onError"
   | "ledger"
+  | "modelReady"
 > {
   readonly web?: WebReader;
   readonly ports?: Pick<

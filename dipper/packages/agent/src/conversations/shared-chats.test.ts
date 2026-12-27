@@ -663,3 +663,30 @@ it("starts nobody's turn in a chat that is being deleted", async () => {
   await delay(50);
   expect(calledForSam).toBe(false);
 });
+
+it("never answers a message its sender took back as the run before it failed", async () => {
+  const wrong: number[] = [];
+  let withdrawn = 0;
+  for (let ticks = 0; ticks < 40; ticks += 1) {
+    const first = held(broken());
+    const t = await shared([first.step, says("Next."), says("Last.")]);
+    await t.agent.send(MAYA, t.id, { text: "One", requestId: "m1" });
+    await first.asked;
+    await t.agent.send(MAYA, t.id, { text: "Two", requestId: "m2" });
+    await t.agent.send(SAM, t.id, { text: "Three", requestId: "s1" });
+    first.go();
+    for (let tick = 0; tick < ticks; tick += 1) {
+      await Promise.resolve();
+    }
+    const outcome = await t.agent.withdraw(MAYA, t.id, "m2");
+    await t.idle();
+    const placed = linesOf((await t.detail(MAYA))?.history).includes("Two");
+    withdrawn += outcome === "withdrawn" ? 1 : 0;
+    if (placed === (outcome === "withdrawn")) {
+      wrong.push(ticks);
+    }
+    await t.agent.close();
+  }
+  expect(withdrawn).toBeGreaterThan(0);
+  expect(wrong).toEqual([]);
+}, 15_000);

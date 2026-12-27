@@ -11,6 +11,7 @@ import {
 import { afterEach, expect, it, setSystemTime, spyOn } from "bun:test";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import Type from "typebox";
+import { eventually } from "../../../../scripts/test/eventually.ts";
 import { CONFIG, MAYA, open, Started, Sent, Waited } from "../test/conversation.ts";
 import { allowedAnswer } from "../conversations/write-answer.ts";
 
@@ -33,13 +34,17 @@ const asks = () => [
 const Pins = Type.Array(Type.Unknown());
 
 /** A chat where Dipper has asked Maya to pin an app, over a kernel whose process a test can stop. */
-async function asked({ pinning }: { readonly pinning?: () => Promise<void> } = {}) {
+async function asked({
+  pinning,
+  modelReady = () => true,
+}: { readonly pinning?: () => Promise<void>; readonly modelReady?: () => boolean } = {}) {
   const work = memoryWork();
   const process = { stopped: false };
   const claim: typeof work.claim = async (which) =>
     process.stopped ? Promise.reject(new Error("Stopped")) : work.claim(which);
   const session = await open({
     responses: asks(),
+    modelReady,
     ports: { work: { ...work, claim } },
     ...(pinning === undefined ? {} : { pinning }),
   });
@@ -281,4 +286,21 @@ it("clears its words when the chat is deleted", async () => {
   ]);
   const lines = await Promise.all(kept.map(async ({ id }) => work.lines(id)));
   expect(lines.flat().flatMap(({ shown }) => shown ?? [])).toEqual([]);
+});
+
+it("tells the chat once an AI model is back, when none could answer after the yes", async () => {
+  let ready = true;
+  const { answer, told, runs, pins, nextPass } = await asked({ modelReady: () => ready });
+  ready = false;
+  // It resolves only once the chat is told.
+  const answered = answer("Allow");
+  await eventually(async () => {
+    expect((await runs())[0]?.tries).toBeGreaterThan(0);
+  });
+  ready = true;
+  setSystemTime(new Date(Date.now() + 120_000));
+  await nextPass();
+  expect((await runs())[0]?.state).toBe("done");
+  expect([await pins(), await told()]).toEqual([1, ["Allow", "Noted."]]);
+  await answered;
 });
