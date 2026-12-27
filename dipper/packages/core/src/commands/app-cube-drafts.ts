@@ -2,7 +2,7 @@
 // publish checks read this model. See concept/edit-lifecycle.md#app-drafts.
 import type { App } from "@dipper/contracts";
 import { policyNamesOf } from "../access/access.ts";
-import { readDraftView } from "../apps/drafts/draft.ts";
+import { changeAppDraft, readDraftView, type NextAppDraft } from "../apps/drafts/draft.ts";
 import type { CubeDraftsRead, DraftView } from "../apps/drafts/schema.ts";
 import { mayRun } from "../calls/command.ts";
 import type { Context } from "../command.ts";
@@ -162,7 +162,21 @@ export async function readPreviewedDraft(
   publishedCubes = false,
 ): Promise<DraftView> {
   const view = await readDraftView(context, id);
-  if (publishedCubes || view.app === null) {
+  return publishedCubes ? view : withPreview(context, view);
+}
+
+/** Prepare Review under the write lock, then let go of it before asking Cube. */
+export async function editAndPreview(
+  context: Context,
+  id: string,
+  next: NextAppDraft,
+  expected?: number,
+): Promise<DraftView> {
+  return withPreview(context, await changeAppDraft(context, id, next, expected));
+}
+
+async function withPreview(context: Context, view: DraftView): Promise<DraftView> {
+  if (view.app === null) {
     return view;
   }
   const { cubeDrafts } = await overCubeDrafts(context, view.app);

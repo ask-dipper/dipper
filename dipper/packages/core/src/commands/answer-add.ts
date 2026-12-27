@@ -7,11 +7,11 @@ import { answerOps } from "../apps/add-answer.ts";
 import { AnswerParts } from "../apps/answer.ts";
 import { AppId } from "@dipper/contracts";
 import { defineCommand, type Context } from "../command.ts";
-import { changeAppDraft, entriesOf, withEntries } from "../apps/drafts/draft.ts";
+import { entriesOf, withEntries } from "../apps/drafts/draft.ts";
 import { draftState } from "../apps/drafts/replay.ts";
 import { AddedAnswer, AppTitle } from "../apps/drafts/schema.ts";
 import { CommandError } from "../errors.ts";
-import { readPreviewedDraft } from "./app-cube-drafts.ts";
+import { editAndPreview } from "./app-cube-drafts.ts";
 import { createApp } from "./app-drafts.ts";
 
 /** How many ids a new app tries before it gives up: sales, sales-2, and so on. */
@@ -80,7 +80,7 @@ export const appAddAnswer = defineCommand({
   run: async ({ app, title, answer }, context) => {
     const id = await targetOf(context, app, title);
     let component = "";
-    await changeAppDraft(context, id, (draft, opened) => {
+    const review = await editAndPreview(context, id, (draft, opened) => {
       const current = draftState(draft, opened.text, context.weekStart, opened.code).app;
       if (current === undefined) {
         throw new CommandError(
@@ -92,6 +92,6 @@ export const appAddAnswer = defineCommand({
       component = added.component;
       return withEntries(context, draft, entriesOf(context, added.ops), opened.code);
     });
-    return { result: { draft: await readPreviewedDraft(context, id), component } };
+    return { result: { draft: review, component } };
   },
 });

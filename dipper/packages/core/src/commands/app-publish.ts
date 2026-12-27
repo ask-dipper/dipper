@@ -7,7 +7,7 @@ import { withWriteLock } from "../repo/lock.ts";
 import { currentViewer } from "../access/subjects.ts";
 import { restoreCommit, subjectHistory } from "../apps/subject-history.ts";
 import Type from "typebox";
-import { changeAppDraft, withEntries } from "../apps/drafts/draft.ts";
+import { withEntries } from "../apps/drafts/draft.ts";
 import { appDraftKind } from "./app-draft-kind.ts";
 import { codeAt } from "../apps/components/files.ts";
 import {
@@ -24,7 +24,7 @@ import { AppId, CustomSavedPath } from "@dipper/contracts";
 import { summarize } from "../apps/summary.ts";
 import { defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { readPreviewedDraft } from "./app-cube-drafts.ts";
+import { editAndPreview } from "./app-cube-drafts.ts";
 import { hashOf } from "../drafts/text-edit.ts";
 
 export const appPublish = defineCommand({
@@ -137,7 +137,7 @@ export const appRestoreVersion = defineCommand({
     if ("restore" in kind) {
       return { result: await kind.restore(context, id, requested, replace, version) };
     }
-    await changeAppDraft(
+    const result = await editAndPreview(
       context,
       id,
       async (draft, { app, text: now, code }) => {
@@ -170,6 +170,6 @@ export const appRestoreVersion = defineCommand({
       },
       version,
     );
-    return { result: await readPreviewedDraft(context, id) };
+    return { result };
   },
 });

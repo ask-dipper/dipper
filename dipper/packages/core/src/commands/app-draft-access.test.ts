@@ -43,6 +43,7 @@ describe("the draft commands", () => {
         ops: [{ op: "component.remove", id: "margin" }],
       }),
     ).toMatchObject({ ok: true });
+    expect(reads).toBe(1);
     reads = 0;
     expect(await repo.run(who, "app.draft.get", input)).toMatchObject({
       ok: true,

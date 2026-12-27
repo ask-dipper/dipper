@@ -18,7 +18,7 @@ import {
   componentProblems,
   descriptionOf,
   findComponent,
-  publishedComponents,
+  publishedComponent,
 } from "../apps/components/shared.ts";
 import { componentDrafts } from "../apps/components/stored.ts";
 import { appsDrawnBy, newProblems } from "../apps/components/users.ts";
@@ -56,13 +56,10 @@ const Planned = {
   changes: Type.Boolean({ description: "True when publishing changes a published component." }),
 };
 
-const published = async (context: Context, name: string): Promise<SharedComponent | undefined> =>
-  (await publishedComponents(context.repoDir)).find((each) => each.name === name);
-
 async function planned(context: Context, component: SharedComponent) {
   const { name } = component;
   const [before, usedBy] = await Promise.all([
-    published(context, name),
+    publishedComponent(context.repoDir, name),
     componentUserNames(context, name),
   ]);
   return {
@@ -108,7 +105,7 @@ async function startingFrom(
     return appCode(context, from);
   }
   const drafted = await componentDrafts.visible(context, name);
-  return (drafted?.definition ?? (await published(context, name)))?.files ?? {};
+  return (drafted?.definition ?? (await publishedComponent(context.repoDir, name)))?.files ?? {};
 }
 
 async function requireSound(context: Context, component: SharedComponent): Promise<void> {
@@ -220,7 +217,7 @@ const publish: DraftStep = {
         await refuseBreaking(context, definition);
         return {
           text: files[SHARED_ENTRY],
-          also: repoChanges(name, await published(context, name), files),
+          also: repoChanges(name, await publishedComponent(context.repoDir, name), files),
           message: `${before === undefined ? "Add" : "Change"} component ${name}`,
           result: {
             ...(await planned(context, definition)),
