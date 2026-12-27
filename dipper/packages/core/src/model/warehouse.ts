@@ -1,7 +1,7 @@
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { ifRefused } from "../errors.ts";
-import { readRelations, type Mart } from "../marts/dbt.ts";
+import { readMartTables, readRelations, type Mart, type MartTables } from "../marts/dbt.ts";
 import { WarehouseInput } from "./warehouse-input.ts";
 import type { ModelCube } from "./model.ts";
 
@@ -66,4 +66,11 @@ export function warehouseMarts(cube: ModelCube): Mart[] {
 /** Only the absence of a dbt project is optional. Malformed metadata still fails closed. */
 export async function optionalMarts(repoDir: string): Promise<Mart[]> {
   return readRelations(repoDir).catch(ifRefused<Mart[]>([], "not_found"));
+}
+
+/** A warehouse table can be named without a dbt project. */
+export async function optionalMartTables(repoDir: string): Promise<MartTables> {
+  return readMartTables(repoDir).catch(
+    ifRefused<MartTables>({ marts: [], schemas: new Map() }, "not_found"),
+  );
 }

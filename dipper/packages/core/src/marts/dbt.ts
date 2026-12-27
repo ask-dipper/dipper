@@ -385,22 +385,6 @@ export async function mapModelSql<T>(
   return sql.map(({ file, text }) => inspect(basename(file, ".sql"), text));
 }
 
-/** The schema dbt builds each model in, by the model's name, where the project's files name one. */
-export async function readSchemas(repoDir: string): Promise<Map<string, string>> {
-  const project = await readProject(repoDir);
-  const files = await filesUnder(repoDir, foldersNamed(project, "model"));
-  const sql = files.filter(({ file }) => file.endsWith(".sql"));
-  const named = (await withText(repoDir, sql)).map(({ inFolder, entry }) => {
-    const path = inFolder.replace(/\.sql$/, "").split(sep);
-    const schema = schemaOf(project, path, entry.text);
-    return schema === undefined ? [] : [{ name: path.at(-1) ?? "", schema }];
-  });
-  const built = (await readBuilt(repoDir, project)).flatMap(({ entry }) =>
-    entry.config?.schema === undefined ? [] : [{ name: entry.name, schema: entry.config.schema }],
-  );
-  return new Map([...built, ...named.flat()].map(({ name, schema }) => [name, schema]));
-}
-
 const PASS_THROUGH_SOURCE =
   /^\s*select\s+\*\s+from\s+\{\{-?\s*source\s*\(\s*['"]([^'"]+)['"]\s*,\s*['"]([^'"]+)['"]\s*\)\s*-?\}\}\s*;?\s*$/iu;
 
@@ -441,7 +425,8 @@ const describedIn = perFile(({ file, text }) => {
 interface MartProject {
   readonly repoDir: string;
   readonly config: Static<typeof Project>;
-  readonly files: readonly ModelFile[];
+  readonly sql: readonly ModelFile[];
+  readonly yaml: readonly ModelFile[];
   readonly folders: LayerFolders;
 }
 
@@ -456,7 +441,13 @@ async function martProject(repoDir: string): Promise<MartProject> {
   }
   const [config, folders] = await Promise.all([readProject(repoDir), readLayerFolders(repoDir)]);
   const files = await filesUnder(repoDir, foldersNamed(config, "model"));
-  return { repoDir, config, files, folders };
+  return {
+    repoDir,
+    config,
+    sql: files.filter(({ file }) => file.endsWith(".sql")),
+    yaml: files.filter(({ file }) => YAML.test(file)),
+    folders,
+  };
 }
 
 /**
@@ -470,30 +461,26 @@ export async function readMarts(repoDir: string): Promise<Mart[]> {
 
 /** Read SQL only for models that might inherit columns, unless already reading it for the catalog. */
 async function modelsIn(
-  { repoDir, files, folders }: MartProject,
-  sql?: Promise<readonly LiveFile[]>,
+  { repoDir, sql, yaml, folders }: MartProject,
+  allSql?: Promise<readonly { entry: LiveFile }[]>,
 ): Promise<Mart[]> {
-  const bare = files
-    .filter(({ file }) => file.endsWith(".sql"))
-    .map(({ file, inFolder }): Mart => {
-      const name = basename(file, ".sql");
-      return { name, file, layer: layerOf(inFolder, folders), columns: [] };
-    });
+  const bare = sql.map(({ file, inFolder }): Mart => {
+    const name = basename(file, ".sql");
+    return { name, file, layer: layerOf(inFolder, folders), columns: [] };
+  });
   const bySql = new Map(bare.map((mart) => [mart.name, mart]));
-  const yaml = (
-    await withText(
-      repoDir,
-      files.filter(({ file }) => YAML.test(file)),
-    )
-  ).map(({ inFolder, entry }) => ({ inFolder, ...describedIn(entry) }));
+  const descriptions = (await withText(repoDir, yaml)).map(({ inFolder, entry }) => ({
+    inFolder,
+    ...describedIn(entry),
+  }));
   // A model's layer is where its SQL sits; a model with no SQL file goes by its YAML's folder.
-  const described = yaml.flatMap(({ inFolder, models }) =>
+  const described = descriptions.flatMap(({ inFolder, models }) =>
     models.map((mart) => ({
       ...mart,
       layer: bySql.get(mart.name)?.layer ?? layerOf(inFolder, folders),
     })),
   );
-  const sourceColumns = new Map(yaml.flatMap(({ sources }) => sources));
+  const sourceColumns = new Map(descriptions.flatMap(({ sources }) => sources));
   const names = new Set(described.map(({ name }) => name));
   const marts = [...described, ...bare.filter(({ name }) => !names.has(name))].sort((a, b) =>
     a.name.localeCompare(b.name),
@@ -510,7 +497,10 @@ async function modelsIn(
   if (undescribed.size === 0) {
     return marts;
   }
-  const entries = await (sql ?? liveFiles(repoDir, [...undescribed]));
+  const entries =
+    allSql === undefined
+      ? await liveFiles(repoDir, [...undescribed])
+      : (await allSql).map(({ entry }) => entry);
   const keys = new Map(
     entries
       .filter(({ file }) => undescribed.has(file))
@@ -523,21 +513,51 @@ async function modelsIn(
   });
 }
 
-/** Models, seeds and snapshots with the dependencies of this same set of SQL files. */
-export async function readMartCatalog(repoDir: string): Promise<{
-  relations: Mart[];
-  feeds: Map<string, Feeds>;
-}> {
+/** The two catalog reads need all of the model SQL, not just the pass-through candidates. */
+async function catalogFiles(repoDir: string) {
   const project = await martProject(repoDir);
-  const sql = fileTexts(
-    repoDir,
-    project.files.map(({ file }) => file),
-    SQL,
-  );
+  const sql = withText(repoDir, project.sql);
   const [models, built, entries] = await Promise.all([
     modelsIn(project, sql),
     readBuilt(repoDir, project.config),
     sql,
   ]);
-  return { relations: relationsOf(models, built), feeds: modelFeeds(entries) };
+  return { config: project.config, models, built, entries };
+}
+
+/** Models, seeds and snapshots with the dependencies of this same set of SQL files. */
+export async function readMartCatalog(repoDir: string): Promise<{
+  relations: Mart[];
+  feeds: Map<string, Feeds>;
+}> {
+  const { models, built, entries } = await catalogFiles(repoDir);
+  return {
+    relations: relationsOf(models, built),
+    feeds: modelFeeds(entries.map(({ entry }) => entry)),
+  };
+}
+
+export interface MartTables {
+  readonly marts: readonly Mart[];
+  readonly schemas: ReadonlyMap<string, string>;
+}
+
+/** The relations a cube can read and the schemas dbt builds them in, where known. */
+export async function readMartTables(repoDir: string): Promise<MartTables> {
+  const { config, models, built, entries } = await catalogFiles(repoDir);
+  const schemas = new Map<string, string>();
+  for (const { entry } of built) {
+    if (entry.config?.schema !== undefined) {
+      schemas.set(entry.name, entry.config.schema);
+    }
+  }
+  // A SQL model wins over a seed or snapshot with the same name.
+  for (const { inFolder, entry } of entries) {
+    const path = inFolder.replace(/\.sql$/, "").split(sep);
+    const schema = schemaOf(config, path, entry.text);
+    if (schema !== undefined) {
+      schemas.set(path.at(-1) ?? "", schema);
+    }
+  }
+  return { marts: relationsOf(models, built), schemas };
 }
