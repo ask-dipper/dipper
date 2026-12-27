@@ -73,6 +73,12 @@ to our new project.” It asks you to confirm, and the next load uses the change
 A setting that says which data loads, such as the store or the dataset, can only
 change while nothing is loaded: Dipper says how to start the source over.
 
+For BigQuery, try “Limit each query on our exports connection to 1,000,000,000
+bytes.” If the connection supports `maximum_bytes_billed`, Dipper can set,
+change or remove it without clearing tables. BigQuery refuses a query it
+estimates would exceed the limit. Each table read, key scan and key check
+gets its own limit. It’s not a daily budget.
+
 ## Troubleshooting
 
 - **Dipper says a key is missing.** Fill in the form before you turn the source

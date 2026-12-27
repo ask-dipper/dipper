@@ -43,6 +43,7 @@ const ELSEWHERE: Readonly<Record<string, string>> = {
 /** Settings that say how the next load reads, and nothing of which data a table holds. */
 const NEXT_LOAD = new Set([
   "billing_project",
+  "maximum_bytes_billed",
   "location",
   "warehouse",
   "collect_tax_id",

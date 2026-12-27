@@ -152,6 +152,7 @@ GOOD: list[tuple[str, Block]] = [
         {"history_start": "2025-01-01", "schedule": {"refresh": "every_30_minutes"}},
     ),
     ("sources.bigquery.<connection>", CONNECTION),
+    ("sources.bigquery.<connection>", CONNECTION | {"maximum_bytes_billed": 2**53 - 1}),
     ("sources.extensiv.<connection>", EXTENSIV),
     ("sources.extensiv.<connection>", EXTENSIV | {"schedule": {"refresh": "weekly"}}),
     ("sources.extensiv.<connection>", EXTENSIV | {"time_zone": "EST5EDT"}),
@@ -284,6 +285,10 @@ BAD: list[tuple[str, Block]] = [
     (SHEETS, {"tables": {"t": SHEET | {"spreadsheet_id": "../x"}}}),
     (SHEETS, {"tables": {"t": SHEET | {"sheet_id": 0}}}),
     (SHEETS, {"tables": {"t": None}}),
+    *[
+        ("sources.bigquery.<connection>", CONNECTION | {"maximum_bytes_billed": value})
+        for value in (None, True, "5", 1.5, 0, -1, 2**53)
+    ],
     ("sources.bigquery.<connection>", CONNECTION | {"tables": {}}),
     ("sources.snowflake.<connection>", SNOWFLAKE | {"tables": {}}),
     ("sources.snowflake.<connection>", SNOWFLAKE | {"database": "heap-share"}),

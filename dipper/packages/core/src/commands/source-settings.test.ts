@@ -8,7 +8,7 @@ import { runCommand } from "../registry.ts";
 import { git } from "../repo/git.ts";
 import { runsWith } from "../test/active-runs.ts";
 import { fakeCube } from "../test/fake-cube.ts";
-import { contractWithSheets, setUp } from "../test/sources.ts";
+import { contractWithQueryLimit, contractWithSheets, setUp } from "../test/sources.ts";
 import { contextIn, logOf } from "../test/client-repo.ts";
 
 const COLUMNS = [
@@ -122,6 +122,29 @@ test("source.set changes a setting of a source that is on, and nothing else in t
     ok: true,
     result: { changed: [] },
   });
+});
+
+test("source.set changes a BigQuery per-query limit without needing an empty warehouse", async () => {
+  const { context, clientYaml, loads } = await setup();
+  if (context.sources === undefined) {
+    throw new Error("No source fixture");
+  }
+  const { cubeDrafts: _drafts, ...without } = context;
+  const set = async (maximum_bytes_billed: unknown) =>
+    runCommand("source.set", { ...VENDOR, settings: { maximum_bytes_billed } }, without);
+  expect(await set(1)).toMatchObject(refusal("takes no setting named maximum_bytes_billed"));
+  await copyFile(await contractWithQueryLimit(), context.sources.contract);
+  for (const bad of [0, -1, 1.5, true, "1", Number.MAX_SAFE_INTEGER + 1]) {
+    expect(await set(bad)).toMatchObject(refusal("maximum_bytes_billed"));
+  }
+  expect(await clientYaml()).toBe(YAML);
+  expect(loads.reload).not.toHaveBeenCalled();
+  for (const value of [Number.MAX_SAFE_INTEGER, 1]) {
+    expect(await set(value)).toMatchObject({ ok: true });
+    expect(await clientYaml()).toContain(`maximum_bytes_billed: ${String(value)}`);
+  }
+  expect(await set(null)).toMatchObject({ ok: true });
+  expect(await clientYaml()).toBe(YAML);
 });
 
 test("A setting that says which data loads changes only while nothing is loaded.", async () => {

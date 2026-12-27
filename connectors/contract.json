@@ -4279,6 +4279,7 @@
         "project",
         "dataset",
         "billing_project",
+        "maximum_bytes_billed",
         "location",
         "history_start",
         "schedule",
@@ -4967,6 +4968,12 @@
             "type": "string",
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
             "description": "The project queries are billed to."
+          },
+          "maximum_bytes_billed": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Maximum bytes BigQuery may bill per query, including key scans and checks. Not a daily budget."
           },
           "location": {
             "type": "string",
