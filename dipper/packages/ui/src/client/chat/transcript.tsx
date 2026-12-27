@@ -256,7 +256,7 @@ function ReplyScroller({
     // a scroll stops here instead of moving the page.
     <div
       ref={viewport}
-      className="relative flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-1 pb-4"
+      className="relative flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-6 pb-4"
     >
       <div ref={contents} className="flex flex-col gap-4">
         {children}
