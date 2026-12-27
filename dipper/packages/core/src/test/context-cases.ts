@@ -263,7 +263,7 @@ export const CONTEXT_CASES: readonly Case[] = [
       const target = await refTo(sam, COUNT);
       const evidence = [{ kind: "member", relation: "supports", id: target.id }];
       // Quotes take twice the room in JSON, so the limits for each kind aren't enough alone.
-      const text = '" '.repeat(450);
+      const text = '"'.repeat(1100);
       const plain: string[] = [];
       for (let index = 0; index < 12; index += 1) {
         plain.push((await publish(sam, { text, subjects: [COUNT], evidence })).id);

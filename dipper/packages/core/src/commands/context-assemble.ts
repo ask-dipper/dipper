@@ -673,7 +673,7 @@ export const contextAssemble = defineCommand({
         Type.String({
           ...NotesQuery.properties.at,
           description:
-            "Only notes and events about this day in the workspace's time zone, and notes that name no days. Left out, events are those within 30 days of today and any the question names.",
+            "For a question about a single day. Leave it out for a week, a month or longer. Only notes and events about this day in the workspace's time zone, and notes that name no days. Left out, events are those within 30 days of today and any the question names.",
         }),
       ),
       knownAt: Type.Optional(
