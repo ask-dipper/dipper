@@ -118,8 +118,8 @@ test("A change keeps every other line, comments included, and commits as the per
   expect(await configOf(repoDir)).toBe(
     `${CONFIG.replace("monday #", "sunday #").replace("[sales.net_revenue]", "[]")}alerts:
   quiet:
-    start: 22:00
-    end: 06:00
+    start: "22:00"
+    end: "06:00"
 `,
   );
   expect((await logOf(repoDir))[0]).toBe(
