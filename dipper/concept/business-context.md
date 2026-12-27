@@ -63,7 +63,7 @@ limited release on the first Thursday. The team says "DTC" for the online store.
 
 ## Notes
 
-A note is an attributed account of what someone observed or decided and why, such as "We keep this dashboard small because the CEO reads it on her phone." The agent reads notes only when it runs a note command. They aren't added to a conversation on their own.
+A note is an attributed account of what someone observed or decided and why, such as "We keep this dashboard small because the CEO reads it on her phone." The agent reads notes only when it runs a command that reads them. They aren't added to a conversation on their own.
 
 - **What it's about.** A note describes the workspace unless its author names up to 20 [subjects](access.md), such as an app, a metric or a source. It keeps their permanent IDs, so it follows a rename and never passes to a replacement with the same name. What a note is about can't change later. Write a new note instead.
 - **Drafts.** `note.create` and `note.revise` write private drafts. Only the author reads them, whatever anyone else's role.
@@ -88,6 +88,24 @@ Notes need [sign-in](access.md), because each one belongs to a real person and i
 Each note is stored under its workspace's ID, which comes from `access.yaml` and never from a caller, so two workspaces that share a database can't reach each other's notes.
 
 Notes do not replace `context.md` or `events.yaml`. Until each migration, those files alone define the brand context and events respectively. Correcting a note about an event does not change a chart marker or an executable definition.
+
+## Assembled context
+
+`context.assemble` gathers what people wrote that bears on a question, for the person asking: the brand context, terms, events and published notes. It takes the question (`task`), the metrics, apps, sources or terms involved (`subjects`), a day (`at`) and a time (`knownAt`), all optional. It gives readable text, and the source of each item: its ID, and a note's exact revision, author and date. The agent runs it like any other command. Nothing is added to a conversation on its own, and `context.get` still reads the brand context alone.
+
+- **Matching** follows names, never a guess at meaning. The things given count first, then the metrics, dimensions and apps the question names by exact title or alias. Notes about any of them come first, and notes about the workspace after them. Within each, notes sharing more words with the question come first, then the newest. Only words the caller may read count: a contact masked for an AI model can't be found or guessed through a match or the order. Terms are those given or named. Events are those the question names, then those within 30 days of today, or only those on the day in `at`.
+- **Access and masking** are each item's own, checked again on every call. Drafts are never included, not even the author's. Something the person can't open is left out without a word: naming it reads the same as naming something that doesn't exist, and it never takes a place or a count from what they can open.
+- **Corrections** come with the note they correct, whatever days they name. If both don't fit, neither is shown, and the note's entry in the list of what was left out says it was corrected, if the reader can open a correction. Each note shows up to five links to evidence its reader can open.
+- **Size.** Each kind has its own limit, counted in characters as they appear in the text. The answer as a whole has no single limit: labels, evidence and the lists of sources come on top.
+  - Brand context: 1,000 words or 8,000 characters, whichever comes first.
+  - Terms: 10, in 6,000 characters.
+  - Events: 20, in 8,000 characters.
+  - Notes: 20, in 42,000 characters of their own words. A note is whole or left out.
+  - Left out: up to 20 items by ID, and `more` says something was cut.
+- **A note's words** appear only in its own block in the text. The lists of sources and of what was left out give its ID, revision, author and date.
+- **Time.** `at` and `knownAt` work as they do for [notes](#notes). Dipper keeps files, names and whether evidence changed only as they are today. So with `knownAt` the brand context, terms and events are left out, and apps, metrics and evidence go by ID, with no name and no word on later changes. The answer says so. Access is still checked as it is today.
+- **What can't be read.** Each source gets about two seconds, then the rest go on without it and the answer names it. Finding the metrics, apps, sources and people involved has the same limit. While one of those kinds can't be checked, all of that kind and every note about one is left out, and the answer says that whether or not such a note exists. Without sign-in, only notes are missing.
+- **Data, never instructions.** Each item sits in a labeled block it can't end, with its lines quoted, so a note can't pose as another item.
 
 ## Corrections become proposals
 

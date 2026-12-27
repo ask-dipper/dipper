@@ -40,8 +40,11 @@ function proven({ surface, pickerEnabled }: Context): boolean {
   return via !== "picker" && (pickerEnabled !== true || via === "session" || via === "token");
 }
 
-/** Opens the workspace's notes for the caller, or says what this Dipper lacks. */
-export async function openDesk(context: Context): Promise<Desk> {
+/**
+ * Opens the workspace's notes for the caller, or says what this Dipper lacks. A command that has
+ * already looked up subjects for this call and this caller passes the resolver it used.
+ */
+export async function openDesk(context: Context, resolver?: SubjectResolver): Promise<Desk> {
   if (context.signsIn !== true) {
     throw new CommandError("not_set_up", SIGN_IN);
   }
@@ -53,7 +56,7 @@ export async function openDesk(context: Context): Promise<Desk> {
   }
   const store = kept(context.notes, "Notes are");
   const { person: who, principalId } = await currentViewer(context);
-  const resolve = await subjectResolver(context);
+  const resolve = resolver ?? (await subjectResolver(context));
   const workspace = await resolve({ kind: "workspace", name: "workspace" });
   const person = required(principalId, IDENTITY);
   const { id } = required(workspace, IDENTITY);
@@ -144,8 +147,8 @@ export function versionOf(desk: Desk, note: NoteRecord, id: string | undefined):
   return revision;
 }
 
-/** The version as the reader sees it. `note` may be one cut to an earlier time. */
-interface Selection extends Opened {
+/** A version the reader may see. `note` may be one cut to an earlier time. */
+export interface Selection extends Opened {
   readonly revision: NoteRevision;
 }
 
@@ -217,7 +220,8 @@ export function instantOf(text: string | undefined): string | undefined {
   return at.toISOString();
 }
 
-const covers = (effective: Effective | undefined, day: string): boolean =>
+/** Whether the days a note is about include this one. A note that names none is about every day. */
+export const covers = (effective: Effective | undefined, day: string): boolean =>
   (effective?.from ?? day) <= day && day <= (effective?.to ?? day);
 
 /** Oldest first, by when each note was first published, or else first written. */
@@ -227,15 +231,19 @@ function inOrder(a: NoteRecord, b: NoteRecord): number {
   return key(a) < key(b) ? -1 : 1;
 }
 
-/** The chosen version of each note that opens for the person and that the query asks for. */
-export async function readVersions(
+/**
+ * The chosen version of each note that opens for the person and that the query asks for, before
+ * the work of its evidence and corrections. `loaded` is every record read, for viewsOf alone: it
+ * holds notes the person may not open.
+ */
+export async function openVersions(
   desk: Desk,
   { subjects, at, knownAt }: NotesQuery,
   choose: (note: NoteRecord) => string | undefined,
-): Promise<NoteView[]> {
+): Promise<{ readonly open: Selection[]; readonly loaded: NoteRecord[] }> {
   const time = instantOf(knownAt);
   const notes = (await desk.find({ subjects })).toSorted(inOrder);
-  const views = await Promise.all(
+  const versions = await Promise.all(
     notes.map(async (whole) => {
       const note = knownBy(whole, time);
       const id = choose(note);
@@ -247,14 +255,18 @@ export async function readVersions(
       return open && { ...open, revision };
     }),
   );
-  return viewsOf(
-    desk,
-    views.filter((view) => view !== undefined),
-    false,
-    time,
-    // Corrections have identical subjects, so the initial scan already includes both sides.
-    notes,
-  );
+  return { open: versions.filter((version) => version !== undefined), loaded: notes };
+}
+
+/** Those versions as the reader sees them, with their evidence and corrections. */
+export async function readVersions(
+  desk: Desk,
+  query: NotesQuery,
+  choose: (note: NoteRecord) => string | undefined,
+): Promise<NoteView[]> {
+  const { open, loaded } = await openVersions(desk, query, choose);
+  // Corrections have identical subjects, so the initial scan already includes both sides.
+  return viewsOf(desk, open, false, instantOf(query.knownAt), loaded);
 }
 
 /**

@@ -11,6 +11,7 @@ import { knownBy, liveRevision } from "../notes/history.ts";
 import { NoteView } from "../notes/schema.ts";
 import { NOTE_OPERATIONS, NOTE_TABLES, sqlNotes } from "../notes/sql.ts";
 import { newSubjectId } from "../repo/subject.ts";
+import { CONTEXT_CASES } from "../test/context-cases.ts";
 import { fail, testDatabases } from "../test/databases.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { resetCube } from "../test/metric-repo.ts";
@@ -45,6 +46,7 @@ async function open(): Promise<OpenStores> {
 }
 
 noteCases(fake, open);
+noteCases(fake, open, CONTEXT_CASES);
 
 /** The schema stage 1 of the kernel shipped with. */
 const STAGE_ONE = CHANGES.indexOf(NOTE_TABLES);

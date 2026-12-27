@@ -98,7 +98,7 @@ export async function view(context: Context, name: string, input: object): Promi
 }
 
 /** Writes and publishes a note, as its author would. */
-async function publish(context: Context, input: object): Promise<NoteView> {
+export async function publish(context: Context, input: object): Promise<NoteView> {
   const { id, revision } = await view(context, "note.create", input);
   return view(context, "note.publish", { id, revision });
 }
@@ -111,7 +111,7 @@ async function edit(repoDir: string, file: string, from: RegExp, to: string) {
   await writeFile(path, after);
 }
 
-const access = async (workspace: Workspace, op: object): Promise<void> => {
+export const access = async (workspace: Workspace, op: object): Promise<void> => {
   const reply = await runCommand("access.edit", { ops: [op] }, await workspace.as(MAYA));
   expect(reply).toMatchObject({ ok: true });
 };
@@ -140,7 +140,7 @@ interface Bare {
   readonly fake: StartedCube;
   readonly stores: Stores;
 }
-type Case = readonly [
+export type Case = readonly [
   name: string,
   run: (started: () => Promise<Started>, bare: () => Promise<Bare>) => Promise<void>,
 ];
@@ -1310,13 +1310,17 @@ const CASES: readonly Case[] = [
 ];
 
 /** Registers the cases. `open` gives stores that hold no note of theirs yet. */
-export function noteCases(fake: StartedCube, open: () => Promise<Stores>): void {
+export function noteCases(
+  fake: StartedCube,
+  open: () => Promise<Stores>,
+  cases: readonly Case[] = CASES,
+): void {
   const bare = async (): Promise<Bare> => ({ fake, stores: await open() });
   const started = async (): Promise<Started> => {
     const stores = await open();
     return { stores, workspace: await initialized(fake, stores) };
   };
-  for (const [name, run] of CASES) {
+  for (const [name, run] of cases) {
     it(name, async () => run(started, bare));
   }
 }

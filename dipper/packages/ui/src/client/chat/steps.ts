@@ -170,6 +170,10 @@ const WORDS: Readonly<Record<string, Words>> = {
   "event.publish": ["Saved an event", "Saving an event"],
   "event.remove": ["Removed an event", "Removing an event"],
   "calendar.get": ["Checked the brand's calendar", "Checking the brand's calendar"],
+  "context.assemble": [
+    "Gathered what people wrote about this",
+    "Gathering what people wrote about this",
+  ],
   "context.get": ["Read the brand context", "Reading the brand context"],
   "context.publish": ["Saved the brand context", "Saving the brand context"],
   "subject.resolve": ["Looked up what a name refers to", "Looking up what a name refers to"],
