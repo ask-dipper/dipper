@@ -7,7 +7,7 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { membersOf, type Located, type ModelCube, type ModelMember } from "../model/model.ts";
 import type { MemberList } from "../model/write.ts";
-import { usesOf } from "../model-uses.ts";
+import { modelUses } from "../model-uses.ts";
 
 const Made = Type.Object({ made_in_dipper: Type.Literal(true) });
 const Dated = Type.Object({ date: Type.String() });
@@ -74,7 +74,7 @@ export async function changeable(
   }
   return {
     member: own,
-    uses: await usesOf(context, model, full),
+    uses: await modelUses(context, model).member(full),
     date: list === "dimensions" && isDateOf(cube, own),
   };
 }

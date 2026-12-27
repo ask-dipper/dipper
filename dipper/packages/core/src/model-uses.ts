@@ -111,11 +111,8 @@ const fileMatches = (file: string, text: string, matches: (text: string) => bool
 export const changeFile = (file: string, text: string, change: (text: string) => string): string =>
   isPython(file) ? changeText(text, change) : change(text);
 
-/** Every file of the apps, hubs, skills, functions, and components, and the top-level files, that matches. */
-export async function filesNaming(
-  repoDir: string,
-  matches: (text: string) => boolean,
-): Promise<RepoFile[]> {
+/** Read the workspace once, even when an edit changes many members. */
+async function referenceFiles(repoDir: string): Promise<RepoFile[]> {
   const inFolders = await Promise.all(
     FOLDERS.map(async ([folder]) =>
       (await filesUnder(join(repoDir, folder))).map((file) => `${folder}/${file}`),
@@ -134,7 +131,15 @@ export async function filesNaming(
   const components = (await publishedComponents(repoDir)).flatMap(({ name, files }) =>
     Object.entries(files).map(([path, text]) => ({ file: componentFile(name, path), text })),
   );
-  return [...read, ...functions, ...components].filter(({ file, text }) =>
+  return [...read, ...functions, ...components];
+}
+
+/** Every file of the apps, hubs, skills, functions, and components, and the top-level files, that matches. */
+export async function filesNaming(
+  repoDir: string,
+  matches: (text: string) => boolean,
+): Promise<RepoFile[]> {
+  return (await referenceFiles(repoDir)).filter(({ file, text }) =>
     fileMatches(file, text, matches),
   );
 }
@@ -153,22 +158,30 @@ const wordsOf = (file: string): string =>
     .replace(/^functions\/(.*)\.py$/, "the function workspace.$1")
     .replace(/^components\/([^/]+)\/.*$/, "the component workspace.$1");
 
-/**
- * What the files belong to, each once: "the app sales" for apps/sales/app.yaml, "the function
- * workspace.ltv" for functions/ltv.py, or a top-level file by its own name.
- */
-async function placesOf(context: Context, files: readonly string[]): Promise<Use[]> {
-  const places = new Map(
-    files.map((file) => {
-      const place = placeOf(file);
-      return [place === undefined ? wordsOf(file) : `${place.noun}:${place.id}`, { file, place }];
-    }),
-  );
-  return Promise.all(
-    [...places.values()].map(async ({ file, place }) =>
-      place === undefined ? { words: wordsOf(file) } : folderUse(context, place.noun, place.id),
-    ),
-  );
+/** Resolve each app, hub, skill or shared code name once per plan, however many files match. */
+function fileNames(context: Context) {
+  const known = new Map<string, Promise<Use>>();
+  const nameFile = async (file: string) => {
+    const place = placeOf(file);
+    const key = place === undefined ? wordsOf(file) : `${place.noun}:${place.id}`;
+    let use = known.get(key);
+    if (use === undefined) {
+      use =
+        place === undefined
+          ? Promise.resolve({ words: key })
+          : folderUse(context, place.noun, place.id);
+      known.set(key, use);
+    }
+    return { file, key, use: await use };
+  };
+  return async (files: readonly string[]) => {
+    const named = await Promise.all(files.map(nameFile));
+    const places = new Map(named.map(({ key, use }) => [key, use]));
+    return {
+      files: named.flatMap(({ file, use }) => ("words" in use ? [file] : [])),
+      uses: [...places.values()],
+    };
+  };
 }
 
 /** The files the person may read the names of, and what the others belong to, as counts. */
@@ -176,25 +189,8 @@ export async function namedFiles(
   context: Context,
   files: readonly string[],
 ): Promise<{ files: string[]; hidden: Use[] }> {
-  const read = await Promise.all(
-    files.map(async (file) => {
-      const place = placeOf(file);
-      const use = place && (await folderUse(context, place.noun, place.id));
-      return { file, shown: use === undefined || "words" in use };
-    }),
-  );
-  const kept = read.filter(({ shown }) => shown).map(({ file }) => file);
-  const rest = read.filter(({ shown }) => !shown).map(({ file }) => file);
-  return { files: kept, hidden: await placesOf(context, rest) };
-}
-
-/** The apps, hubs, skills, functions, and components whose files name it, and the top-level files that do. */
-async function inRepo(context: Context, refs: Refs): Promise<Use[]> {
-  const files = await filesNaming(context.repoDir, (text) => textUses(text, refs));
-  return placesOf(
-    context,
-    files.map(({ file }) => file),
-  );
+  const named = await fileNames(context)(files);
+  return { files: named.files, hidden: named.uses.filter((use) => "hidden" in use) };
 }
 
 /** Dataset table names and upstream query text for disambiguating derived SQL in an app draft. */
@@ -267,18 +263,25 @@ function homesUses({ team, people }: HomeUses): Use[] {
   return layouts.map((words) => ({ words }));
 }
 
-/** The app drafts and the alerts that hold it. */
-async function storesHolding(
-  context: Context,
-  inDraft: (draft: DraftBody) => boolean,
-  inAlert: (alert: Alert) => boolean,
-): Promise<Use[]> {
-  const apps = (await context.drafts?.list()) ?? [];
-  const alerts = (await context.alerts?.list()) ?? [];
-  return [
-    ...(await Promise.all(apps.filter(inDraft).map(async ({ app }) => appDraftUse(context, app)))),
-    ...alerts.filter(inAlert).map((alert) => ownedUse(context, "alert", alert)),
-  ];
+/** What can hold a reference to a member or a query across a join. */
+async function storedQueries(context: Context) {
+  const [apps = [], alerts = [], routines] = await Promise.all([
+    context.drafts?.list(),
+    context.alerts?.list(),
+    liveRoutines(context),
+  ]);
+  return {
+    routines,
+    holding: async (
+      inDraft: (draft: DraftBody) => boolean,
+      inAlert: (alert: Alert) => boolean,
+    ): Promise<Use[]> => [
+      ...(await Promise.all(
+        apps.filter(inDraft).map(async ({ app }) => appDraftUse(context, app)),
+      )),
+      ...alerts.filter(inAlert).map((alert) => ownedUse(context, "alert", alert)),
+    ],
+  };
 }
 
 /** The part of a routine a person writes, which can name a metric. */
@@ -294,23 +297,34 @@ const taskSql = (task: TaskCall): SqlContext => ({ source: JSON.stringify(task) 
 const liveRoutines = async (context: Context): Promise<StoredRoutine[]> =>
   ((await context.routines?.list()) ?? []).filter(({ state }) => state !== "completed");
 
+/** All the external sources for one model plan. A publish under the lock reads them afresh. */
+async function sourcesOf(context: Context) {
+  const [files, stored, functions, components, layouts = []] = await Promise.all([
+    referenceFiles(context.repoDir),
+    storedQueries(context),
+    functionDrafts.every(context),
+    componentDrafts.every(context),
+    context.homeDesks?.all(),
+  ]);
+  const skills = stored.routines.every(({ skill }) => skill === null)
+    ? []
+    : personalSkills.list(context);
+  return { files, ...stored, skills, functions, components, layouts };
+}
+
+type Sources = Awaited<ReturnType<typeof sourcesOf>>;
+
 /** The routines that name it, in their own words or in those of a personal skill they run. */
-async function routinesHolding(context: Context, refs: Refs): Promise<Use[]> {
+function routinesHolding(context: Context, { routines, skills }: Sources, refs: Refs): Use[] {
   const uses = (text: string): boolean => textUses(text, refs);
-  const routines = await liveRoutines(context);
-  const skills = new Set(
-    routines.every(({ skill }) => skill === null)
-      ? []
-      : personalSkills
-          .list(context)
-          .filter(({ instructions }) => uses(instructions))
-          .map(({ name }) => name),
+  const matching = new Set(
+    skills.filter(({ instructions }) => uses(instructions)).map(({ name }) => name),
   );
   return routines
     .filter(
       (routine) =>
         routineText(routine).some(uses) ||
-        skills.has(routine.skill ?? "") ||
+        matching.has(routine.skill ?? "") ||
         (routine.task ? valueMatches(routine.task, refs, taskSql(routine.task)) : false),
     )
     .map((routine) => ownedUse(context, "routine", routine));
@@ -321,23 +335,23 @@ const codeDraftUse = (noun: "function" | "component", name: string): Use => ({
 });
 
 /** What Dipper keeps outside the repo that names it: drafts, alerts, routines, and Home choices. */
-async function inStores(context: Context, refs: Refs): Promise<Use[]> {
-  const held = await storesHolding(
-    context,
+async function inStores(context: Context, sources: Sources, refs: Refs): Promise<Use[]> {
+  const held = await sources.holding(
     (draft) => valueMatches(draft, refs, draftSqlContext(draft)),
     (alert) => valueMatches(alert, refs, { source: JSON.stringify(alert.query) }),
   );
-  const functions = (await functionDrafts.every(context))
+  const functions = sources.functions
     .filter(({ definition }) => textMatches(definition.source, (text) => textUses(text, refs)))
     .map(({ name }) => codeDraftUse("function", name));
-  const components = (await componentDrafts.every(context))
+  const components = sources.components
     .filter(({ definition }) => valueMatches(definition.files, refs))
     .map(({ name }) => codeDraftUse("component", name));
-  const layouts = (await context.homeDesks?.all()) ?? [];
-  const using = layouts.filter(({ data }) => valueMatches(numbers(data.layout.items), refs));
+  const using = sources.layouts.filter(({ data }) =>
+    valueMatches(numbers(data.layout.items), refs),
+  );
   return [
     ...held,
-    ...(await routinesHolding(context, refs)),
+    ...routinesHolding(context, sources, refs),
     ...functions,
     ...components,
     ...homesUses(homeUses(using)),
@@ -361,12 +375,7 @@ function inModel(model: readonly Located[], target: MemberTarget): Use[] {
  * The joins in `searched` whose SQL names the member. Cube reads a join's SQL only when a query
  * crosses the join, so a model whose join names a member that is gone still compiles.
  */
-export function joinsNaming(
-  model: readonly Located[],
-  name: string,
-  searched: readonly Located[],
-): string[] {
-  const target = memberTargetOf(model, name);
+function joinsNaming(target: MemberTarget, searched: readonly Located[]): string[] {
   return searched.flatMap(({ cube }) =>
     (cube.joins ?? [])
       .filter(({ sql = "" }) => usesMemberInModelSql(sql, target, cube.name === target.cube))
@@ -383,46 +392,51 @@ function memberTargetOf(model: readonly Located[], name: string): MemberTarget {
   return { cube, member, granularities: granularitiesOf(modelMember) };
 }
 
-/**
- * Everything that uses the metric, dimension, or segment with this full name, such as
- * orders.big_orders, in words a person can act on. Empty when nothing does. `searched` is the
- * model to look for it in, when that isn't the one that says what it is.
- */
-export async function usesOf(
-  context: Context,
-  model: readonly Located[],
-  name: string,
-  searched: readonly Located[] = model,
-): Promise<string[]> {
-  const target = memberTargetOf(model, name);
-  const refs = memberRefs(target);
-  return useWords([
-    ...(await inRepo(context, refs)),
-    ...inModel(searched, target),
-    ...(await inStores(context, refs)),
-  ]);
+export interface ModelUses {
+  /** For a removal, check SQL and joins in the model that would remain. */
+  readonly member: (
+    name: string,
+    options?: { readonly afterRemoval: readonly Located[] },
+  ) => Promise<string[]>;
+  /** What names any member of a cube, including other cubes built from one. */
+  readonly cube: (name: string) => Promise<string[]>;
 }
 
-/**
- * Everything that uses any metric, dimension, or segment of the cube, in words a person can act
- * on: the files and stores that name one, and the other cubes' members built from one.
- */
-export async function usesOfCube(
-  context: Context,
-  model: readonly Located[],
-  cubeName: string,
-): Promise<string[]> {
-  const found = model.find(({ cube }) => cube.name === cubeName);
-  const members = found === undefined ? undefined : allMembersOf(model, found.cube);
-  const refs = cubeRefs({ cube: cubeName, ...(members === undefined ? {} : { members }) });
-  const built = model.flatMap(({ cube }) =>
-    cube.name === cubeName
-      ? []
-      : membersOf(cube)
-          .filter((member) => sqlOf(member).some((sql) => textUses(sql, refs)))
-          .map((member) => ({ words: `${cube.name}.${member.name}` })),
-  );
-  return useWords([...(await inRepo(context, refs)), ...built, ...(await inStores(context, refs))]);
+/** Uses for one edit, read on the first lookup and shared across its members and cubes. */
+export function modelUses(context: Context, model: readonly Located[]): ModelUses {
+  const nameFiles = fileNames(context);
+  let loading: Promise<Sources> | undefined;
+
+  async function find(refs: Refs, built: Use[]): Promise<string[]> {
+    const sources = await (loading ??= sourcesOf(context));
+    const files = sources.files.filter(({ file, text }) =>
+      fileMatches(file, text, (part) => textUses(part, refs)),
+    );
+    const { uses } = await nameFiles(files.map(({ file }) => file));
+    return useWords([...uses, ...built, ...(await inStores(context, sources, refs))]);
+  }
+
+  return {
+    member: async (name, options) => {
+      const remaining = options?.afterRemoval;
+      const target = memberTargetOf(model, name);
+      const uses = await find(memberRefs(target), inModel(remaining ?? model, target));
+      return remaining === undefined ? uses : [...uses, ...joinsNaming(target, remaining)];
+    },
+    cube: async (cubeName) => {
+      const found = model.find(({ cube }) => cube.name === cubeName);
+      const members = found === undefined ? undefined : allMembersOf(model, found.cube);
+      const refs = cubeRefs({ cube: cubeName, ...(members === undefined ? {} : { members }) });
+      const built = model.flatMap(({ cube }) =>
+        cube.name === cubeName
+          ? []
+          : membersOf(cube)
+              .filter((member) => sqlOf(member).some((sql) => textUses(sql, refs)))
+              .map((member) => ({ words: `${cube.name}.${member.name}` })),
+      );
+      return find(refs, built);
+    },
+  };
 }
 
 /** Filter values can look like member names. Search the whole query only for unfamiliar shapes. */
@@ -522,11 +536,13 @@ async function usesOfBoth(
   );
   const inStore = (each: unknown): boolean => holdsBoth(each, both);
   const inDraft = (draft: DraftBody) => inStore(draftQueries(draft, context.weekStart));
-  const tasks = (await liveRoutines(context)).filter(({ task }) => inStore(task));
+  const { routines, holding } = await storedQueries(context);
+  const tasks = routines.filter(({ task }) => inStore(task));
+  const named = await fileNames(context)(repoUses);
   return useWords([
-    ...(await placesOf(context, repoUses)),
+    ...named.uses,
     ...built,
-    ...(await storesHolding(context, inDraft, inStore)),
+    ...(await holding(inDraft, inStore)),
     ...tasks.map((routine) => ownedUse(context, "routine", routine)),
   ]);
 }

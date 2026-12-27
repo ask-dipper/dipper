@@ -12,7 +12,7 @@ import { CommandError } from "../errors.ts";
 import { fileStore } from "../drafts/file.ts";
 import { memoryDrafts } from "../drafts/store.ts";
 import type { DraftStores } from "../drafts/stores.ts";
-import { usesOf } from "../model-uses.ts";
+import { modelUses } from "../model-uses.ts";
 import { runCommand } from "../registry.ts";
 import { git } from "../repo/git.ts";
 import { commitAll } from "../test/client-repo.ts";
@@ -409,5 +409,7 @@ it("checks the files in the repo, and finds a metric its code names", async () =
   expect(await validateComponents(repo.repoDir)).toMatchObject([
     { file: "components/ring/index.tsx", problems: [matching(/open with a comment/)] },
   ]);
-  expect(await usesOf(contextOf("omar"), [], "orders.count")).toContain(`the component ${NAME}`);
+  expect(await modelUses(contextOf("omar"), []).member("orders.count")).toContain(
+    `the component ${NAME}`,
+  );
 });

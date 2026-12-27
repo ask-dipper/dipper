@@ -12,7 +12,7 @@ import type { Context } from "./command.ts";
 import type { Envelope } from "./calls/command.ts";
 import { changeLibrary } from "./library/db.ts";
 import { onlyMe } from "./library/share-schema.ts";
-import { refuseUsedJoin, renameInStores, usesOf } from "./model-uses.ts";
+import { modelUses, refuseUsedJoin, renameInStores } from "./model-uses.ts";
 import { readModel } from "./model/model.ts";
 import { runCommand } from "./registry.ts";
 import { withRuns } from "./routines/history.ts";
@@ -133,7 +133,7 @@ const HIDDEN = [
 ];
 
 const uses = async (context: Context, name = "orders.count"): Promise<string[]> =>
-  usesOf(context, await readModel(repoDir), name);
+  modelUses(context, await readModel(repoDir)).member(name);
 
 async function rename(): Promise<Envelope> {
   fake.draftMembers.set("everyone", [{ name: "orders.placed_count", kind: "measure" }]);
@@ -151,6 +151,45 @@ describe("what uses a metric", () => {
     expect(found).toContain("the app broken");
     expect(found.filter((each) => each.includes("you can't open"))).toEqual(HIDDEN);
     expect(JSON.stringify(found)).not.toMatch(/hidden|secret|maya/i);
+  });
+
+  it("checks removed and changed members against one set of uses per edit", async () => {
+    let reads = 0;
+    const who = {
+      ...omar,
+      routines: {
+        ...routines,
+        list: async () => {
+          reads += 1;
+          return routines.list();
+        },
+      },
+    };
+    const edits = [
+      { old: "name: email", new: "name: address" },
+      { old: "title: Orders", new: "title: Placed" },
+      { old: "sql: cost", new: "sql: cost * 2" },
+    ];
+    const edited = await runCommand("cube.edit", { cube: "orders", edits }, who);
+    expect(edited).toMatchObject({ ok: true, result: { version: 1 } });
+    expect(JSON.stringify(edited)).toContain("one routine you can't open");
+    expect(JSON.stringify(edited)).not.toMatch(/hidden-|secret|maya/i);
+    expect(reads).toBe(1);
+
+    await routines.create({ ...ROUTINE, id: "new", prompt: "Look at orders.email." });
+    const again = await runCommand(
+      "cube.edit",
+      {
+        cube: "orders",
+        version: 1,
+        edits: [{ old: "title: Placed", new: "title: Placed orders" }],
+      },
+      who,
+    );
+    expect(again).toMatchObject({ ok: false, error: { code: "conflict" } });
+    expect(JSON.stringify(again)).toContain("orders.email");
+    expect(JSON.stringify(again)).toContain("one routine you can't open");
+    expect(reads).toBe(2);
   });
 
   it("names it all to an admin", async () => {

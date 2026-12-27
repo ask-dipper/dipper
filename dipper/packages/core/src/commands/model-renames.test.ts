@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { memoryAppDrafts } from "../apps/drafts/draft.ts";
 import type { Context } from "../command.ts";
 import type { Envelope } from "../calls/command.ts";
-import { usesOf, usesOfCube } from "../model-uses.ts";
+import { modelUses } from "../model-uses.ts";
 import { readModel } from "../model/model.ts";
 import { runCommand } from "../registry.ts";
 import { cubeReply, fakeCube } from "../test/fake-cube.ts";
@@ -178,10 +178,11 @@ describe("what uses a metric", () => {
     await omar.draftStores?.function?.update(DRAFTED.name, 0, DRAFTED);
     const model = await readModel(repoDir);
     const uses = ["the function workspace.ltv", "the draft of the function workspace.margin"];
-    expect(await usesOf(omar, model, "orders.cogs")).toEqual(["the app sales", ...uses]);
-    expect(await usesOfCube(omar, model, "orders")).toEqual(["the app sales", ...uses]);
-    expect(JSON.stringify(await usesOf(omar, model, "orders.cogs"))).not.toContain("total");
-    expect(JSON.stringify(await usesOf(omar, model, "orders.count"))).not.toContain("function");
+    const readers = modelUses(omar, model);
+    expect(await readers.member("orders.cogs")).toEqual(["the app sales", ...uses]);
+    expect(await readers.cube("orders")).toEqual(["the app sales", ...uses]);
+    expect(JSON.stringify(await readers.member("orders.cogs"))).not.toContain("total");
+    expect(JSON.stringify(await readers.member("orders.count"))).not.toContain("function");
   });
 
   it("keeps a cube a function reads from being removed", async () => {

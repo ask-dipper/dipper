@@ -7,7 +7,7 @@ import { requestFor } from "../query/request.ts";
 import { CommandError } from "../errors.ts";
 import { withSavedDraft } from "../model/cube-draft.ts";
 import { readModel } from "../model/model.ts";
-import { usesOfCube } from "../model-uses.ts";
+import { modelUses } from "../model-uses.ts";
 import { EVERYONE } from "../model/policy.ts";
 import { writeChecked } from "../model/publish.ts";
 import { checkYaml } from "../parse.ts";
@@ -90,7 +90,7 @@ async function removalOf(context: Context, name: string) {
       `${own.file} holds more than the view ${name}, so removing the view can't remove the file. Take the view out of the file with cube.view.edit.`,
     );
   }
-  const uses = await usesOfCube(context, await readModel(context.repoDir), name);
+  const uses = await modelUses(context, await readModel(context.repoDir)).cube(name);
   if (uses.length > 0) {
     throw new CommandError(
       "conflict",

@@ -18,7 +18,7 @@ import {
   type ModelMember,
   type PolicyEntry,
 } from "../model/model.ts";
-import { usesOfCube } from "../model-uses.ts";
+import { modelUses } from "../model-uses.ts";
 import { peersShow, type Peer } from "../model/visibility.ts";
 import { EVERYONE, sees } from "../model/policy.ts";
 import { printPolicy } from "../model/write.ts";
@@ -202,7 +202,7 @@ export async function planAudience(context: Context, draft: AudienceDraft): Prom
   const loses = now.filter((group) => sawSome(group, "before") && !sawSome(group, "after"));
   const gains = groups.filter((group) => !sawSome(group, "before") && sawSome(group, "after"));
   const gained = shown.filter(({ entry }) => gains.includes(entry.group ?? ""));
-  const uses = loses.length === 0 ? [] : await usesOfCube(context, model, cube.name);
+  const uses = loses.length === 0 ? [] : await modelUses(context, model).cube(cube.name);
   return {
     name: cube.name,
     file,
