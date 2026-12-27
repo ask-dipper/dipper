@@ -308,7 +308,7 @@ const { createRequire } = process.getBuiltinModule("node:module");
 const { Readable } = process.getBuiltinModule("node:stream");
 
 const { URL } = process.getBuiltinModule("node:url");
-const { lakeDriverOn } = require("./lake-results.js");
+const { attachPostgresLake, lakeDriverOn, reopeningOn } = require("./lake-results.js");
 const BUCKET_ROOT_FILE = "/run/dipper-lake-root";
 const BUCKET_SETTINGS = "/run/secrets/ducklake-reader.json";
 
@@ -391,7 +391,7 @@ const CATALOG = "__ducklake_metadata_lake";
 const duckdbDriver = () => createRequire("/cube/conf/cube.js")("@cubejs-backend/duckdb-driver");
 
 function bucketDriver() {
-  class BucketDriver extends duckdbDriver() {
+  class BucketDriver extends reopeningOn(duckdbDriver()) {
     // The image contains signed extensions for this DuckDB ABI. The parent loads
     // them after calling this hook. Never fetch extensions on a client connection.
     installExtensions() {
@@ -408,9 +408,7 @@ function bucketDriver() {
         // Each new connection to a bucket costs several round trips before its first byte.
         await connection.run("SET GLOBAL httpfs_connection_caching = true");
         await createReaderSecret(connection, root);
-        await connection.run(
-          `ATTACH 'ducklake:postgres:' AS lake (DATA_PATH '${root}', READ_ONLY, METADATA_SCHEMA 'lake')`,
-        );
+        await attachPostgresLake(connection, `DATA_PATH '${root}'`);
       } catch {
         throw readError();
       }
@@ -451,13 +449,24 @@ function lakeDriver() {
   if (existsSync(BUCKET_ROOT_FILE) || existsSync(BUCKET_SETTINGS)) {
     return bucketDriver();
   }
-  const options = "DATA_PATH '/lake/data/', OVERRIDE_DATA_PATH TRUE, READ_ONLY";
+  const options = "DATA_PATH '/lake/data/', OVERRIDE_DATA_PATH TRUE";
   const inFile = existsSync("/lake/catalog.duckdb");
-  const initSql = inFile
-    ? `ATTACH 'ducklake:/lake/catalog.duckdb' AS lake (${options})`
-    : `ATTACH 'ducklake:postgres:' AS lake (${options}, METADATA_SCHEMA 'lake')`;
-  const Driver = lakeDriverOn(duckdbDriver(), `${CATALOG}.${inFile ? "main" : "lake"}`);
-  return new Driver({ initSql });
+  class DiskDriver extends reopeningOn(duckdbDriver()) {
+    // Cube's own `initSql` carries on without the lake when this fails. Here the next query tries
+    // again instead, so Cube recovers once the catalog is back.
+    async configureConnection(connection) {
+      await super.configureConnection(connection);
+      if (inFile) {
+        await connection.run(
+          `ATTACH 'ducklake:/lake/catalog.duckdb' AS lake (${options}, READ_ONLY)`,
+        );
+      } else {
+        await attachPostgresLake(connection, options);
+      }
+    }
+  }
+  const Driver = lakeDriverOn(DiskDriver, `${CATALOG}.${inFile ? "main" : "lake"}`);
+  return new Driver();
 }
 
 const { mkdtempSync, writeFileSync } = process.getBuiltinModule("node:fs");

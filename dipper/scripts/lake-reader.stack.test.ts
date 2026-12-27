@@ -304,4 +304,27 @@ it("switches only to a volume that holds the lake its catalog describes", async 
   inVolume(second, "mv /to/away /to/shop");
   writeLake(name, second, "INSERT INTO lake.shop.orders SELECT i FROM range(9000, 9500) t(i)");
   expect(await count()).toBe(8785);
+
+  // A compaction drops a catalog table Cube remembers, which leaves its DuckDB unable to read.
+  writeLake(
+    name,
+    second,
+    "INSERT INTO lake.shop.orders VALUES (9500)",
+    "ALTER TABLE lake.shop.orders ADD COLUMN note VARCHAR",
+    "INSERT INTO lake.shop.orders VALUES (9501, 'made up')",
+  );
+  expect(await count()).toBe(8787);
+  const inlined = () => psql("SELECT count(*) FROM lake.ducklake_inlined_data_tables");
+  const kept = Number(inlined());
+  writeLake(name, second, "CALL ducklake_flush_inlined_data('lake')");
+  expect(Number(inlined())).toBeLessThan(kept);
+  expect(await count()).toBe(8787);
+  // The DuckDB that crashed leaves no session behind in the catalog.
+  const names = () =>
+    psql(`SELECT count(DISTINCT application_name) FROM pg_stat_activity
+      WHERE application_name LIKE 'dipper-cube-%'`);
+  for (let tries = 0; tries < 20 && names() !== "1"; tries += 1) {
+    await Bun.sleep(100);
+  }
+  expect(names()).toBe("1");
 }, 240_000);
