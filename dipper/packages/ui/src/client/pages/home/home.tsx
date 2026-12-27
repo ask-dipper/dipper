@@ -158,14 +158,14 @@ function Grid({ width }: { readonly width: number }): ReactNode {
       <div
         className={cn(
           "absolute inset-0 p-2",
-          folded ? "overflow-y-auto" : "flex items-center justify-center",
+          folded ? "overflow-y-auto" : "desk-room flex items-center justify-center",
         )}
       >
         <div
           ref={grid}
           data-home-grid=""
           data-folded={folded}
-          className="relative mx-auto size-full"
+          className="desk-pane relative mx-auto size-full"
           style={folded ? { height: view.rows * 118, maxWidth: PANE.maxWidth } : PANE}
         >
           {items.length === 0 && desk.desktop.canSave ? (

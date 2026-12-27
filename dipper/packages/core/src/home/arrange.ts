@@ -226,7 +226,7 @@ function place(items: HomeTile[], places: readonly HomePlacement[]): HomeTile[] 
 
 function write(items: HomeTile[], id: string, text: string): HomeTile[] {
   if (find(items, id).kind !== "note") {
-    refuse("Choose a sticky note on Home.");
+    refuse("Choose a Home note.");
   }
   return items.map((item) => (item.id === id && item.kind === "note" ? { ...item, text } : item));
 }

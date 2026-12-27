@@ -36,7 +36,7 @@ do it. Don't send them to the browser for it.
 5. Read the layout it returns, and say where things are now. If the version is out of date, read
    Home again and work from what is there. Never replay the old change.
 
-Remove or reset only what the person asked to lose. A removed note or folder can't be brought
+Remove or reset only what the person asked to lose. A removed Home note or folder can't be brought
 back, and `reset` replaces the whole layout. Use `home.set` to change the days the numbers cover.
 
 This changes only the person's own Home. When an admin asks for it to be the team's starting

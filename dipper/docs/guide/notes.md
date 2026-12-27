@@ -122,7 +122,7 @@ they couldn’t open themselves.
 - [Brand context](events.md) is the short summary Dipper reads in every chat.
 - A **note** explains one thing. Dipper reads it when it bears on your question.
 
-The notes you place on [Home](home.md) are separate. They’re only for you.
+A [Home note](home.md) is separate. It’s text you place on your own Home, only for you.
 
 ## Troubleshooting
 

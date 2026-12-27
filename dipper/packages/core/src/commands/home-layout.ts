@@ -138,7 +138,7 @@ async function applyEdits(
 
 export const homeLayoutEdit = defineCommand({
   name: "home.layout.edit",
-  description: `Arranges your own Home: add, move, resize, file, rename or remove its widgets, shortcuts and folders, and change its notes, filters and wallpaper. Read home.layout.get first for the version and each item's id. Changes apply in order and save together, or not at all. Use place to put several items in exact spots. Positions count from zero on ${String(DESK_COLUMNS)} columns and ${String(DESK_ROWS)} rows. ${sizeGuide()} Use reset alone to start over from the team layout. Dates and number choices also use home.set. Returns Home as it is afterwards.`,
+  description: `Arranges your own Home: add, move, resize, file, rename or remove its widgets, shortcuts and folders, and change its Home notes, filters and wallpaper. Read home.layout.get first for the version and each item's id. Changes apply in order and save together, or not at all. Use place to put several items in exact spots. Positions count from zero on ${String(DESK_COLUMNS)} columns and ${String(DESK_ROWS)} rows. ${sizeGuide()} Use reset alone to start over from the team layout. Dates and number choices also use home.set. Returns Home as it is afterwards.`,
   guidance:
     "Do this for the person when they ask, rather than sending them to the browser. Use pin.add for a single app or hub. Use home.widget.list for published components. Never copy conversation text or filter values into a shared starting layout.",
   input: Type.Object(
@@ -172,7 +172,7 @@ export const homeLayoutEdit = defineCommand({
 export const homeStarterSet = defineCommand({
   name: "home.starter.set",
   description:
-    "Sets the team's starting Home to a copy of your visible arrangement and number choices. It applies to new people and Start over. It omits notes, conversation and link shortcuts, personal skills, windows and filter values. Only admins can change it. Read both versions with home.layout.get.",
+    "Sets the team's starting Home to a copy of your visible arrangement and number choices. It applies to new people and Start over. It omits Home notes, conversation and link shortcuts, personal skills, windows and filter values. Only admins can change it. Read both versions with home.layout.get.",
   input: HomeVersions,
   output: HomeDesktop,
   effects: "write",
