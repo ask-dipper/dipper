@@ -6,6 +6,7 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
+import { parsedJson } from "../json.ts";
 import { ifMissing } from "../errors.ts";
 
 const FILE = "web-server.json";
@@ -28,15 +29,8 @@ async function readFileOf(dataDir: string): Promise<Static<typeof ServerAddress>
   if (text === undefined) {
     return undefined;
   }
-  try {
-    const parsed: unknown = JSON.parse(text);
-    return Value.Check(ServerAddress, parsed) ? parsed : undefined;
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return undefined;
-    }
-    throw error;
-  }
+  const parsed = parsedJson(text);
+  return Value.Check(ServerAddress, parsed) ? parsed : undefined;
 }
 
 /** Whether a process with this number runs. One owned by someone else refuses the signal. */

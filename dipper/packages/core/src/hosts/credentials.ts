@@ -7,6 +7,7 @@ import { join } from "node:path";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { privateDirectory, readPrivateText } from "../private-files.ts";
+import { parsedJson } from "../json.ts";
 import { ifMissing } from "../errors.ts";
 
 const FILE = "credentials.json";
@@ -33,18 +34,6 @@ const SavedHosts = Type.Object({
 /** Every Dipper the CLI is signed in to, and the one it uses. */
 export type SavedHosts = Static<typeof SavedHosts>;
 
-function parsed(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      // The parser's message can quote the file, which holds credentials.
-      return undefined;
-    }
-    throw error;
-  }
-}
-
 /** What the file holds, or no hosts when there is none. */
 export async function readHosts(configDir: string): Promise<SavedHosts> {
   const path = join(configDir, FILE);
@@ -52,7 +41,8 @@ export async function readHosts(configDir: string): Promise<SavedHosts> {
   if (text === undefined) {
     return { hosts: [] };
   }
-  const value = parsed(text);
+  // Don't surface the parser's message: it can quote credentials.
+  const value = parsedJson(text);
   if (!Value.Check(SavedHosts, value)) {
     throw new Error(`${path} isn't a file Dipper wrote. Delete it, then run dipper login again.`);
   }

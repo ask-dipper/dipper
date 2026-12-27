@@ -11,7 +11,7 @@ import Type from "typebox";
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
 import { maskContacts } from "../privacy/mask.ts";
-import { parsedJson } from "./json.ts";
+import { parsedJson } from "../json.ts";
 import type { McpServer } from "./file.ts";
 
 /** How much of a server's own words an error passes on. */

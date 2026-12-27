@@ -12,7 +12,7 @@ import { Value } from "typebox/value";
 import { version } from "../version.ts";
 import type { McpServer } from "./file.ts";
 import type { McpSelf } from "./icon.ts";
-import { parsedJson } from "./json.ts";
+import { parsedJson } from "../json.ts";
 import { type McpToolKind, McpToolName } from "./schema.ts";
 
 /** A tool as its server describes it. The words are the server's, so they are untrusted. */
