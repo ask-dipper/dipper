@@ -1,14 +1,8 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
-import { ifRefused } from "../errors.ts";
-import {
-  modelFiles,
-  modelYaml,
-  readModel,
-  VIEWS_DIR,
-  type Located,
-  type ModelEdits,
-} from "../model/model.ts";
+import type { Context } from "../command.ts";
+import type { Meta } from "../cube/client.ts";
+import { cubesByName, modelFiles, modelYaml, VIEWS_DIR, type Located } from "../model/model.ts";
 import { checkRead } from "../parse.ts";
 import { perFile } from "../repo/live-files.ts";
 
@@ -24,8 +18,8 @@ const View = Type.Object({
 });
 const ViewFile = Type.Object({ views: Type.Optional(Type.Array(Type.Unknown())) });
 
-// The published YAML supplies the paths. Cube's /meta identifies the views the person can see.
-export const ManagedView = Type.Object({
+// The model files supply the paths. Cube's /meta identifies the views the person can see.
+const ManagedView = Type.Object({
   name: Type.String(),
   type: Type.Literal("view"),
   meta: Managed,
@@ -54,27 +48,39 @@ const managedViewsIn = perFile((entry): { name: string; sources: string[] }[] =>
   );
 });
 
-/** Read the current source cubes' metadata for each requested view, including the intermediate hops. */
-export async function viewCoverageMeta(
-  repoDir: string,
-  names: readonly string[],
-  edits?: ModelEdits,
-): Promise<Map<string, CubeCoverageMeta[]>> {
-  const paths = new Map(
-    (await modelFiles(repoDir, VIEWS_DIR, edits))
-      .flatMap(managedViewsIn)
-      .filter(({ name }) => names.includes(name))
-      .map(({ name, sources }) => [name, sources]),
-  );
-  if (paths.size === 0) {
+async function viewPaths(
+  { repoDir, modelEdits }: Context,
+  names: ReadonlySet<string>,
+): Promise<Map<string, string[]>> {
+  if (names.size === 0) {
     return new Map();
   }
-  const cubes = await readModel(repoDir, edits).catch(ifRefused<Located[]>([], "invalid_file"));
-  const meta = new Map(cubes.map(({ cube }) => [cube.name, cube.meta]));
   return new Map(
-    [...paths].map(([name, sources]) => [
-      name,
-      sources.map((cube) => ({ name: cube, meta: meta.get(cube) })),
-    ]),
+    (await modelFiles(repoDir, VIEWS_DIR, modelEdits))
+      .flatMap(managedViewsIn)
+      .filter(({ name }) => names.has(name))
+      .map(({ name, sources }) => [name, sources]),
   );
+}
+
+/** Replace managed views with their input cubes, including intermediate hops, in query order. */
+export async function coverageInputs(
+  context: Context,
+  cubes: readonly (Meta["cubes"][number] | undefined)[],
+  model: () => Promise<readonly Located[] | undefined>,
+): Promise<CubeCoverageMeta[]> {
+  const views = new Set(
+    cubes.flatMap((cube) => (Value.Check(ManagedView, cube) ? [cube.name] : [])),
+  );
+  const paths = await viewPaths(context, views);
+  const byName = paths.size === 0 ? undefined : cubesByName((await model()) ?? []);
+  return cubes.flatMap<CubeCoverageMeta>((cube) => {
+    if (cube === undefined || !views.has(cube.name)) {
+      return [{ name: cube?.name, meta: cube?.meta }];
+    }
+    const sources = paths.get(cube.name);
+    return sources === undefined
+      ? [{ name: cube.name, meta: undefined }]
+      : sources.map((name) => ({ name, meta: byName?.get(name)?.meta }));
+  });
 }

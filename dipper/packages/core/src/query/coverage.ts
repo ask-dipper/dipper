@@ -9,9 +9,9 @@ import { cubeCouldNotRun, loadMeta, loadQuery } from "../cube/client.ts";
 import { modelGroups, visibleMeta } from "../cube/request.ts";
 import { sharedReads } from "../cube/shared-reads.ts";
 import { COVERAGE_RELATION } from "../cube/built-in.ts";
-import { readModel, type ModelCube } from "../model/model.ts";
-import { CommandError } from "../errors.ts";
-import { ManagedView, viewCoverageMeta, type CubeCoverageMeta } from "./view-coverage.ts";
+import { readModel, type Located, type ModelCube } from "../model/model.ts";
+import { ifRefused } from "../errors.ts";
+import { coverageInputs, type CubeCoverageMeta } from "./view-coverage.ts";
 
 const COVERAGE = "coverage";
 const CoverageMeta = Type.Object({
@@ -46,10 +46,6 @@ export async function reportCoverage(
 ): Promise<{ asOf: string; publications: string[] } | null> {
   const reads = await sourcesOf(context, members);
   if (reads === null) {
-    return null;
-  }
-  const raw = await rawCoverageCubes(context);
-  if (raw === undefined || raw.some((name) => reads.has(name))) {
     return null;
   }
   const times = await coverageTimes(context, reads.keys(), "report");
@@ -94,19 +90,9 @@ function readsRawCoverage(cube: ModelCube): boolean {
   return reads;
 }
 
-async function rawCoverageCubes({
-  repoDir,
-  modelEdits,
-}: Pick<Context, "repoDir" | "modelEdits">): Promise<string[] | undefined> {
-  try {
-    const model = await readModel(repoDir, modelEdits);
-    return model.filter(({ cube }) => readsRawCoverage(cube)).map(({ cube }) => cube.name);
-  } catch (error) {
-    if (error instanceof CommandError && error.code === "invalid_file") {
-      return undefined;
-    }
-    throw error;
-  }
+/** A malformed model can't tell us which coverage tables are safe for reports. */
+async function coverageModel({ repoDir, modelEdits }: Context): Promise<Located[] | undefined> {
+  return readModel(repoDir, modelEdits).catch(ifRefused(undefined, "invalid_file"));
 }
 
 /** Only rows read after the evidence may carry its time. A cached result may
@@ -246,8 +232,8 @@ function recordCubeSources(
 
 /**
  * The sources the members' cubes read, by coverage cube. A managed view reads from the cubes on
- * its published paths. Static reference cubes add no sources. If any other cube is missing or
- * names no sources, freshness is unknown.
+ * its paths. Static reference cubes add no sources. Report coverage is unknown if any other
+ * cube is missing, names no sources or relies on raw load times.
  */
 async function sourcesOf(
   context: Context,
@@ -257,23 +243,25 @@ async function sourcesOf(
   const named = new Map(meta.cubes.map((cube) => [cube.name, cube]));
   const names = new Set(members.map((member) => member.split(".", 1)[0] ?? member));
   const cubes = [...names].map((name) => named.get(name));
-  const views = cubes.flatMap((cube) => (Value.Check(ManagedView, cube) ? [cube.name] : []));
-  const managed =
-    views.length === 0
-      ? undefined
-      : await viewCoverageMeta(context.repoDir, views, context.modelEdits);
-  const entries: CubeCoverageMeta[] = cubes.flatMap((cube) =>
-    Value.Check(ManagedView, cube)
-      ? (managed?.get(cube.name) ?? [{ name: cube.name, meta: undefined }])
-      : [{ name: cube?.name, meta: cube?.meta }],
-  );
+  // View paths and the raw-coverage check must describe the same model. Defer the read so
+  // queries with no sources still skip the model entirely.
+  let loading: Promise<Located[] | undefined> | undefined;
+  const model = async () => (loading ??= coverageModel(context));
+  const entries = await coverageInputs(context, cubes, model);
   const reads = new Map<string, Set<string>>();
   for (const entry of entries) {
     if (!recordCubeSources(reads, entry)) {
       return null;
     }
   }
-  return reads.size === 0 ? null : reads;
+  if (reads.size === 0) {
+    return null;
+  }
+  const sources = await model();
+  return sources === undefined ||
+    sources.some(({ cube }) => reads.has(cube.name) && readsRawCoverage(cube))
+    ? null
+    : reads;
 }
 
 /** How far one source is known to be complete, and the cubes the person sees that read it. */
@@ -292,7 +280,10 @@ export async function freshnessOf(context: Context): Promise<SourceCoverage[]> {
   const meta = await visibleMeta(context);
   // Keep using the generated source cube even when every visible report
   // has opted into a separate, potentially older publication.
-  const live = (await rawCoverageCubes(context))?.includes(COVERAGE) === true;
+  const live =
+    (await coverageModel(context))?.some(
+      ({ cube }) => cube.name === COVERAGE && readsRawCoverage(cube),
+    ) === true;
   const readers = new Map<string, { coverage: string; cubes: string[] }>();
   for (const { name, meta: { sources = [], coverage = COVERAGE } = {} } of meta.cubes) {
     for (const source of sources) {
