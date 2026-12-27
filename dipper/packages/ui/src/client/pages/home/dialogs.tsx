@@ -174,12 +174,12 @@ function Remove({ id }: { readonly id: string }): ReactNode {
   const folder = item?.kind === "folder";
   return (
     <Confirm
-      title={folder ? "Remove this folder?" : "Delete this note?"}
+      title={folder ? "Remove this folder?" : "Delete this Home note?"}
       label="Remove from Home"
       detail={
         folder
           ? "This removes every shortcut inside. Apps and hubs with no other shortcuts will be unpinned."
-          : "The text of this note will be lost."
+          : "Its text will be lost."
       }
       go={() => {
         edit({ op: "remove", id });
@@ -212,7 +212,7 @@ export function Dialogs({
         <Confirm
           title="Set the team’s starting Home?"
           label="Set starting layout"
-          detail="People starting fresh will see your wallpaper, folders, shortcut names and widgets where they have access. Notes, links, conversations, personal skills, filter values and window positions stay private. This won’t rearrange a personal layout."
+          detail="People starting fresh will see your wallpaper, folders, shortcut names and widgets where they have access. Home notes, links, conversations, personal skills, filter values and window positions stay private. This won’t rearrange a personal layout."
           go={desk.publish}
         />
       );
@@ -221,7 +221,7 @@ export function Dialogs({
         <Confirm
           title="Start over?"
           label="Start over"
-          detail="This replaces your layout, pins, notes and filters with the current starting Home. You can’t undo this."
+          detail="This replaces your layout, pins, Home notes and filters with the current starting Home. You can’t undo this."
           go={() => {
             desk.edit({ op: "reset" });
           }}

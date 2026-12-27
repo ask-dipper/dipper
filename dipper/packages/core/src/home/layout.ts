@@ -168,7 +168,7 @@ export const HomeEdit = Type.Union([
   ),
   Type.Object(
     { op: Type.Literal("write"), id: Id, text: Type.String({ maxLength: 4000 }) },
-    about("Replaces the text of a note."),
+    about("Replaces the text of a Home note, which only its person sees."),
   ),
   Type.Object(
     { op: Type.Literal("wallpaper"), scene: Scene, sky: Sky },

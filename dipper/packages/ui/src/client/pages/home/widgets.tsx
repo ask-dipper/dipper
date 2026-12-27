@@ -209,12 +209,12 @@ function Note({ item }: { readonly item: Extract<HomeTile, { kind: "note" }> }):
   };
   return (
     <TextArea
-      aria-label="Note on Home"
+      aria-label="Home note"
       value={text ?? item.text}
       maxLength={4000}
       className="mt-3 min-h-0 flex-1 resize-none border-0 p-0 dark:bg-transparent"
       readOnly={!desktop.canSave}
-      placeholder="Write a note…"
+      placeholder="Write a Home note…"
       onChange={(event) => {
         setText(event.target.value);
       }}
