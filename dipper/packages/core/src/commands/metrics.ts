@@ -8,8 +8,8 @@ import { visibleMeta } from "../cube/request.ts";
 import { calculationsOf } from "../cubes/calculation.ts";
 import { metricsOf, withSharedTitles } from "../model/metric-list.ts";
 import { MetricList, type Metric } from "../model/metric-result.ts";
-import { readModel, type Located } from "../model/model.ts";
-import { readModelReach } from "../model/view-reach.ts";
+import type { Located } from "../model/model.ts";
+import { readModelWithReach } from "../model/view-reach.ts";
 import { draftsMetrics } from "./roles.ts";
 
 export const metricList = defineCommand({
@@ -41,14 +41,11 @@ export const metricList = defineCommand({
   thread: true,
   role: "viewer",
   run: async ({ include_unlisted, include_calculation }, context) => {
-    const [meta, apps, reach, saved, model] = await Promise.all([
+    const [meta, apps, { model, reach }, saved] = await Promise.all([
       visibleMeta(context),
       visibleApps(context),
-      readModelReach(context.repoDir),
+      readModelWithReach(context.repoDir),
       readSections(context.repoDir),
-      include_calculation === true
-        ? readModel(context.repoDir).catch((): Located[] => [])
-        : Promise.resolve([]),
     ]);
     const { person } = context;
     const { cubes, sections } = organized(meta.cubes, saved);

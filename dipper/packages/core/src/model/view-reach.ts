@@ -4,7 +4,14 @@ import type { JoinReach, ViewReach } from "../cube/view-reach.ts";
 import { CommandError } from "../errors.ts";
 import { checkRead } from "../parse.ts";
 import { perFile, perFiles, type LiveFile } from "../repo/live-files.ts";
-import { cubesInFiles, modelFiles, modelYaml, type ModelCube, type ModelEdits } from "./model.ts";
+import {
+  cubesInFiles,
+  modelFiles,
+  modelYaml,
+  type Located,
+  type ModelCube,
+  type ModelEdits,
+} from "./model.ts";
 import { relationshipOf } from "./relationship.ts";
 
 const LooseInclude = Type.Union([
@@ -299,24 +306,44 @@ export function buildModelReach(
   };
 }
 
-const reachOf = (files: readonly LiveFile[]): ModelReach =>
-  buildModelReach(
-    cubesInFiles(files).map(({ cube }) => cube),
-    files,
-  );
+/** Cube files and the joins and view fields derived from that same read. */
+interface ModelWithReach {
+  readonly model: readonly Located[];
+  readonly reach: ModelReach;
+}
 
-const publishedReach = perFiles(reachOf);
+function withReach(files: readonly LiveFile[]): ModelWithReach {
+  // The cubes are already frozen, and now the catalog shares their locations too.
+  const model = cubesInFiles(files).map((located) => Object.freeze(located));
+  return {
+    model: Object.freeze(model),
+    reach: buildModelReach(
+      model.map(({ cube }) => cube),
+      files,
+    ),
+  };
+}
 
-/** Reads cubes and views (both managed and hand-written) from the client repo's model folder. */
-export async function readModelReach(repoDir: string, edits?: ModelEdits): Promise<ModelReach> {
+const published = perFiles(withReach);
+
+/** A bad cube file leaves the catalog without joins and calculations, but still with views. */
+export async function readModelWithReach(
+  repoDir: string,
+  edits?: ModelEdits,
+): Promise<ModelWithReach> {
   const files = await modelFiles(repoDir, "model", edits);
   try {
     // A draft's reach never takes the place of the live model's.
-    return edits === undefined ? publishedReach(files) : reachOf(files);
+    return edits === undefined ? published(files) : withReach(files);
   } catch (error) {
     if (error instanceof CommandError && error.code === "invalid_file") {
-      return buildModelReach([], files);
+      return { model: [], reach: buildModelReach([], files) };
     }
     throw error;
   }
+}
+
+/** Joins and views, both managed and hand-written, from the client repo's model folder. */
+export async function readModelReach(repoDir: string, edits?: ModelEdits): Promise<ModelReach> {
+  return (await readModelWithReach(repoDir, edits)).reach;
 }

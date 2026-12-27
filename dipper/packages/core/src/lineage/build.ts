@@ -11,9 +11,9 @@ import { DBT_BUILD_JOB } from "../toolkit/connector-jobs.ts";
 import { readClientYaml } from "../loads/current.ts";
 import type { Mart } from "../marts/dbt.ts";
 import { feedsOf, readFeeds, type Feeds } from "../marts/feeds.ts";
-import { readModel, type Located } from "../model/model.ts";
+import type { Located } from "../model/model.ts";
 import { memberDrafts } from "../model/open-drafts.ts";
-import { readModelReach, type ModelReach } from "../model/view-reach.ts";
+import { readModelWithReach, type ModelReach } from "../model/view-reach.ts";
 import { optionalMarts } from "../model/warehouse.ts";
 import { clientBlocks } from "../toolkit/client-yaml.ts";
 import { readStaging, type Staging } from "../toolkit/library.ts";
@@ -450,8 +450,7 @@ export async function buildLineage(context: Context): Promise<LineageGraph> {
     connectors,
     clientYaml,
     meta,
-    located,
-    reach,
+    { model: located, reach },
     freshness,
     dagster,
     drafts,
@@ -461,8 +460,7 @@ export async function buildLineage(context: Context): Promise<LineageGraph> {
     readConnectorStaging(context),
     readClientYaml(context),
     visibleMeta(context),
-    readModel(context.repoDir).catch(ifRefused<Located[]>([], "invalid_file")),
-    readModelReach(context.repoDir),
+    readModelWithReach(context.repoDir),
     freshnessOf(context).catch(() => []),
     readDagsterSnapshot(context),
     readDraftMarks(context),
