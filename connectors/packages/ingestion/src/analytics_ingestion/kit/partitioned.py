@@ -52,8 +52,9 @@ a source knows this module exists.
   ``OVERLAP`` before the end of that day's last read (``READ_FROM``) when a
   partition has already materialized, starting at midnight for its first read
   and closing the prior day across midnight in one incremental pass.
-* **Retries.** A failed window or snapshot is retried in place by its
-  step's ``RETRY`` policy, and only there: the run is not relaunched after a
+* **Retries.** An API hold reports when to try again without retrying the step.
+  Otherwise a failed read is retried by the step's ``RETRY`` policy, and only
+  there: the run is not relaunched after a
   step fails. A step that fails without retries (a cancelled run, a stop at
   its max runtime, a plain run that refuses, a key listing that would delete
   a whole table) is not retried at all.
@@ -116,15 +117,16 @@ from analytics_ingestion.kit.plan import (
     Plan,
     catch_up,
     snapshot_keys,
+    spec,
     windowed_keys,
 )
 from analytics_ingestion.kit.prune import PruneRefused
+from analytics_ingestion.kit.quota import RateLimited
 from analytics_ingestion.kit.reads import check_slots
 from analytics_ingestion.kit.runtime import resource_tag
 from analytics_ingestion.kit.windowed import (
     Explained,
     Metadata,
-    Table,
     WindowedSource,
     load,
     pipeline,
@@ -318,29 +320,19 @@ def snapshot_assets(
 def stoppable_load(
     source: WindowedSource, window: tuple[datetime, datetime], tables: list[str]
 ) -> Metadata:
-    """``load``, failing for good when its run is stopped or a key listing would
-    delete a whole table: a retry only reads it all again."""
+    """Do not repeat a stopped run, a refused prune or a long API wait."""
     try:
         return load(source, os.environ, window, tables)
+    except RateLimited as error:
+        raise dg.Failure(
+            str(error), {"retry_at": error.retry_at.isoformat()}, allow_retries=False
+        ) from None
     except PruneRefused as error:
         raise dg.Failure(str(error), error.facts, allow_retries=False) from None
     except Explained as error:
         raise dg.Failure(str(error), error.facts) from None
     except dg.DagsterExecutionInterruptedError as error:
         raise dg.Failure("The run was stopped.", allow_retries=False) from error
-
-
-def spec(
-    table: Table, key: dg.AssetKey, daily: dg.DailyPartitionsDefinition | None = None
-) -> dg.AssetSpec:
-    return dg.AssetSpec(
-        key,
-        description=table.description,
-        group_name=key.path[1],
-        kinds={"dlt"},
-        partitions_def=daily,
-        skippable=True,
-    )
 
 
 def results(

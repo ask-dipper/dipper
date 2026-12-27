@@ -45,7 +45,6 @@ from analytics_ingestion.klaviyo.api import (
     entity_table,
     records,
     resource_object,
-    rest_client,
 )
 from analytics_ingestion.klaviyo.entities import ENTITIES
 from analytics_ingestion.klaviyo.events import (
@@ -189,13 +188,13 @@ def _activity(
 def klaviyo(
     settings: Settings, start: datetime, end: datetime
 ) -> Iterator[DltResource]:
-    client = rest_client(settings.api_key)
+    client = settings.client()
     metric = cache(lambda: conversion_metric(client, settings))
 
     def values() -> Rows:
         yield from campaign_values(client, metric())
 
-    yield from _definitions(client, lambda: rest_client(settings.api_key), settings)
+    yield from _definitions(client, settings.client, settings)
     found = dlt.resource(_created(values()), name=CAMPAIGN_VALUES.name)
     yield _hinted(CAMPAIGN_VALUES.name, found)
     listed = dlt.resource(

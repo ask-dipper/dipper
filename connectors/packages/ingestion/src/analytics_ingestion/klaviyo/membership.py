@@ -6,7 +6,7 @@ one list at a time, a large account took over four hours, most of it
 waiting on responses: Klaviyo allows about 700 of these requests a minute.
 ``members`` reads ``WORKERS`` lists at once, each on its own client, and
 yields their rows as pages arrive. A bounded queue keeps only a few pages
-in memory; dlt's session still waits out a rate limit, and any failed read
+in memory; dlt still retries short limits, and any failed read
 fails the whole read.
 """
 

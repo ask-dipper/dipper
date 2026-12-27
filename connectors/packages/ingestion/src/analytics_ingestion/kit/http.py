@@ -26,6 +26,8 @@ if TYPE_CHECKING:
         VerifyType,
     )
 
+    from analytics_ingestion.kit.quota import Quota
+
 # As many pooled connections to a host as dlt's own adapter keeps.
 MAX_CONNECTIONS = 50
 # Seconds to wait before a first retry for an API that refuses requests for a
@@ -35,6 +37,8 @@ MINUTE_BACKOFF = 5
 
 
 class StandardReasonAdapter(HTTPAdapter):
+    quota: Quota | None = None
+
     @override
     def send(
         self,
@@ -45,6 +49,8 @@ class StandardReasonAdapter(HTTPAdapter):
         cert: CertType = None,
         proxies: dict[str, str] | None = None,
     ) -> Response:
+        if self.quota:
+            self.quota.check(request.url or "")
         response = super().send(
             request,
             stream=stream,
@@ -55,6 +61,8 @@ class StandardReasonAdapter(HTTPAdapter):
         )
         # Blank for a status HTTP doesn't name; the error still gives the number.
         response.reason = responses.get(response.status_code, "")
+        if self.quota:
+            self.quota.observe(request.url or "", response)
         return response
 
 
@@ -65,8 +73,12 @@ def mounted(session: Session, adapter: HTTPAdapter) -> Session:
     return session
 
 
-def retrying_session(client: Client | None = None) -> Session:
+def retrying_session(
+    client: Client | None = None, *, quota: Quota | None = None
+) -> Session:
     """``client``'s retrying session, or one that leaves status errors to the
     caller as dlt's REST client does, with standard reason phrases."""
     opened = (client or Client(raise_for_status=False)).session
-    return mounted(opened, StandardReasonAdapter(pool_maxsize=MAX_CONNECTIONS))
+    adapter = StandardReasonAdapter(pool_maxsize=MAX_CONNECTIONS)
+    adapter.quota = quota
+    return mounted(opened, adapter)
