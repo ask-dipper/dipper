@@ -48,6 +48,8 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "pin.add": JUDGE,
   "pin.remove": JUDGE,
   "home.set": JUDGE,
+  "home.layout.edit": JUDGE,
+  "home.starter.set": JUDGE,
   "home.mirror.refresh": JUDGE,
   // Loads and sources, where nothing in the warehouse is deleted.
   "load.start": JUDGE,
@@ -115,15 +117,16 @@ const changesSource = (name: string, input: unknown): boolean =>
 const acceptsFailedChecks = (name: string, input: unknown): boolean =>
   name === "app.publish" && fieldsOf(input).has("acknowledge");
 
-function hasWorkbookOp(name: string, input: unknown, kinds: readonly string[]): boolean {
-  if (name !== "app.workbook.edit") {
-    return false;
-  }
-  const ops = fieldsOf(input).get("ops");
-  return (
-    Array.isArray(ops) && ops.some((op: unknown) => kinds.includes(String(fieldsOf(op).get("op"))))
-  );
-}
+/** Whether a list of ops, such as the input's `ops`, holds one of these kinds. */
+const hasOp = (ops: unknown, kinds: readonly string[]): boolean =>
+  Array.isArray(ops) && ops.some((op: unknown) => kinds.includes(String(fieldsOf(op).get("op"))));
+
+const hasWorkbookOp = (name: string, input: unknown, kinds: readonly string[]): boolean =>
+  name === "app.workbook.edit" && hasOp(fieldsOf(input).get("ops"), kinds);
+
+/** Whether the call replaces the person's whole Home, notes included, which can't be undone. */
+const startsHomeOver = (name: string, input: unknown): boolean =>
+  name === "home.layout.edit" && hasOp(fieldsOf(input).get("changes"), ["reset"]);
 
 /**
  * Whether the decision model may let this call run without the person's Allow. Never for an
@@ -134,6 +137,7 @@ export function mayAutoAllow(command: Pick<Command, "name" | "effects">, input: 
     command.effects !== "external" &&
     AUTO_ALLOW_POLICY[command.name] === JUDGE &&
     !hasWorkbookOp(command.name, input, ["addWarehouse", "deleteSheet", "deleteLines"]) &&
+    !startsHomeOver(command.name, input) &&
     !changesWhoSees(command.name, input) &&
     !changesCalendar(command.name, input) &&
     !changesSource(command.name, input) &&

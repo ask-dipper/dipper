@@ -82,6 +82,14 @@ describe("mayAutoAllow", () => {
     expect(mayAutoAllow(command, { ops: [{ op: "moveLines" }] })).toBe(true);
   });
 
+  it("lets Home changes be judged, but asks before starting over", () => {
+    const edit = named("home.layout.edit");
+    const changes = [{ op: "remove", id: "note-1" }, { op: "tidy" }];
+    expect(mayAutoAllow(edit, { version: 1, changes })).toBe(true);
+    expect(mayAutoAllow(edit, { version: 1, changes: [{ op: "reset" }] })).toBe(false);
+    expect(mayAutoAllow(named("home.starter.set"), { version: 1, starterVersion: 0 })).toBe(true);
+  });
+
   it("lets a model removal and a publish be judged", () => {
     expect(mayAutoAllow(named("cube.remove"), { cube: "coverage" })).toBe(true);
     expect(mayAutoAllow(named("app.publish"), { app: "weekly-sales", version: 3 })).toBe(true);
