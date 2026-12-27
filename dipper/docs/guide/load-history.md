@@ -68,9 +68,11 @@ total for one of the older days. Missing days still need to be loaded.
   they have no separate past days to load. Run a [regular load](load-data.md).
 - **Load history won’t start.** A source can have only one history load at
   a time. Wait for the current one or cancel it.
-- **The full refresh failed.** Fix the error shown on the run. The next build
-  tries the full refresh again. If that fails too, correct the problem and
-  choose **Run now** beside **Build models** in **Data health**.
+- **Build models failed.** Fix the error shown on the run. If the history
+  refresh was incomplete, the next build tries it again. A failed check
+  after the older rows reached every incremental table doesn’t repeat the
+  refresh. If the retry fails, fix the problem and choose **Run now** beside
+  **Build models** in **Data health**.
 - **Some days failed.** Look at the gaps in **History** and request just that
   range again.
 - **The oldest days never arrive.** A tool can only hand over what it still

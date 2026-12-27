@@ -45,9 +45,9 @@ from analytics_client_config import load
 
 from analytics_transformations.dbt_runs import (
     PARSED_MANIFEST,
+    NodeResult,
     Unloaded,
     Where,
-    results,
 )
 from analytics_transformations.dbt_settings import comparable, settings
 from analytics_transformations.manifest_values import (
@@ -146,20 +146,18 @@ def keep(
     where: Where,
     skipped: Unloaded,
     finished: Finished,
-) -> bool:
-    """Return whether every required relation was built, even without a cache.
-
-    Keep a complete build for reuse unless a default selector chose what
+) -> None:
+    """Keep a complete build for reuse unless a default selector chose what
     it built. Use the manifest from ``parse_build``, without the SQL dbt
     compiled, which can hold what a query returned.
     """
     folder = _folder(env, where.namespace)
     parsed = where.target / PARSED_MANIFEST
     manifest = read_json(parsed)
-    if _unbuilt(manifest, {*finished.done, *skipped.models}):
-        return False
     if folder is None or not narrowable(manifest):
-        return True
+        return
+    if _unbuilt(manifest, {*finished.done, *skipped.models}):
+        return
     folder.mkdir(parents=True, exist_ok=True)
     built = {
         "invocation": _invocation(manifest),
@@ -175,27 +173,17 @@ def keep(
     record = where.target / BUILD
     _ = record.write_text(json.dumps(built))
     _replace(record, folder / BUILD)
-    return True
 
 
-def keep_for_checks(
-    env: Mapping[str, str],
-    where: Where,
-    skipped: Unloaded,
-    reused: Iterable[str],
-) -> bool:
-    """Report and keep builds that wrote all relations but failed tests (ADR 0111).
-
-    A failed test can prevent downstream models from running. Those builds
-    must neither be reused by checks nor count as having refreshed history.
+def for_checks(nodes: Collection[NodeResult], reused: Iterable[str]) -> Finished | None:
+    """Only data test failures allow reuse by draft checks (ADR 0111).
+    ``keep`` still requires every relation, including plain tables and views.
     """
-    nodes = results(where.target)
     failed = [node.node for node in nodes if node.status in ("error", "fail")]
     if not failed or not all(node.startswith("test.") for node in failed):
-        return False
+        return None
     done = {node.node for node in nodes if node.status == "success"}
-    done.update(reused)
-    return keep(env, where, skipped, Finished(done, failed))
+    return Finished(done.union(reused), failed)
 
 
 def forget(env: Mapping[str, str], namespace: str) -> None:

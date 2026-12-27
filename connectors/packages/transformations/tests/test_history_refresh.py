@@ -13,7 +13,8 @@ from analytics_client_config.run_tags import (
     HISTORY_WRITTEN,
 )
 
-from analytics_transformations.dbt_runs import Unloaded
+from analytics_transformations import history_refresh
+from analytics_transformations.dbt_runs import NodeResult, Unloaded
 from analytics_transformations.defs import dbt_build as jobs
 from tests.client_repository import dbt_env
 
@@ -42,6 +43,32 @@ def _record(
 
     monkeypatch.setattr(jobs, "build", record)
     return calls
+
+
+@pytest.mark.parametrize(
+    ("kind", "settled"),
+    [("table", True), ("view", True), ("incremental", False), ("custom", False)],
+)
+@pytest.mark.parametrize("status", ["error", "skipped"])
+def test_selected_models_that_need_a_refresh_must_have_succeeded(
+    kind: str, settled: bool, status: str
+) -> None:
+    nodes = {
+        "model.p.source": {"config": {"materialized": "incremental"}},
+        "model.p.downstream": {"config": {"materialized": kind}},
+        "model.p.excluded": {"config": {"materialized": "incremental"}},
+    }
+    results = [
+        NodeResult("model.p.source", "success", None, None),
+        NodeResult("model.p.downstream", status, None, None),
+    ]
+    if status == "skipped":
+        results.append(NodeResult("test.p.valid", "fail", None, 1))
+    assert history_refresh.refreshed({"nodes": nodes}, results) is settled
+
+
+def test_missing_results_do_not_settle_a_refresh() -> None:
+    assert not history_refresh.refreshed({"nodes": {}}, [])
 
 
 def test_a_history_request_always_bypasses_narrowing(

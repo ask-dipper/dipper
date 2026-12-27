@@ -50,9 +50,9 @@ from analytics_transformations.dbt_runs import (
 )
 from analytics_transformations.dbt_state import (
     Finished,
+    for_checks,
     forget,
     keep,
-    keep_for_checks,
     last_build,
     narrowable,
     same_macros,
@@ -274,17 +274,20 @@ def build(
             skipped = replace(skipped, day=today(dbt_env))
             manifest = read_json(where.target / "manifest.json")
             reject_skipped_dependents(manifest, skipped)
-            if ref is None and dbt_env.get("DBT_FULL_REFRESH") != "true":
+            refresh = dbt_env.get("DBT_FULL_REFRESH") == "true"
+            if ref is None and not refresh:
                 read = Read(where, skipped, manifest)
                 plan = _after_loads(dbt_env, read, by_sensor)
             forget(dbt_env, where.namespace)
             try:
                 dbt_build(dbt_env, where, skipped, plan.narrowing)
             except RuntimeError as error:
-                reused = (*plan.views, *plan.tables)
-                if keep_for_checks(dbt_env, where, skipped, reused):
-                    reason = failure_reason(str(error), results(where.target))
-                    raise history_refresh.FailedTests(reason) from None
+                nodes = results(where.target)
+                if finished := for_checks(nodes, (*plan.views, *plan.tables)):
+                    keep(dbt_env, where, skipped, finished)
+                if refresh and history_refresh.refreshed(manifest, nodes):
+                    reason = failure_reason(str(error), nodes)
+                    raise history_refresh.RefreshedWithErrors(reason) from None
                 raise
         except RuntimeError as error:
             reason = failure_reason(str(error), results(where.target))
@@ -293,7 +296,7 @@ def build(
         built = {node.node for node in nodes}
         succeeded = {node.node for node in nodes if node.status == "success"}
         done = {*succeeded, *plan.views, *plan.tables}
-        _ = keep(dbt_env, where, skipped, Finished(done))
+        keep(dbt_env, where, skipped, Finished(done))
     views = [view for view in plan.views if view not in built]
     tables = [table for table in plan.tables if table not in built]
     return Built(project.commit, skipped, len(views), len(tables))

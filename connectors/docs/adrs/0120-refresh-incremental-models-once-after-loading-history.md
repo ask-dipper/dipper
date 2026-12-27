@@ -31,11 +31,14 @@ only and skip the normal selection shortcuts. Leave each model's own
 `full_refresh` override in force. A project that keeps unrecoverable rows
 must protect them before opting in.
 
-A failed data test still fails the build. When all required relations were
-written, record the run's own ID on it so that only this run counts as having
-refreshed them. A test that blocked a downstream model leaves work to do.
+A failed check or model still fails the build. If dbt's results show that
+every selected incremental or custom model succeeded, record the run's own
+ID on it so only that run counts as having refreshed them. A skipped or
+failed incremental model needs another refresh. A plain table or view can
+be rebuilt normally. This rule does not relax the separate requirement
+that all relations be present before a draft can reuse the build.
 
-If the latest marked build failed to write every relation or was canceled,
+If the latest marked build left history incomplete or was canceled,
 the next build of the default project takes over. Also check for a request
 canceled while that last build was running: it may have missed those rows.
 Mark the recovery too. If it fails to refresh, stop ordinary automatic builds

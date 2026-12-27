@@ -5,7 +5,7 @@ the same tick. A queued ordinary build may ignore all the historic rows.
 """
 
 import os
-from collections.abc import Generator, Iterable, Mapping
+from collections.abc import Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from datetime import datetime
 
@@ -17,6 +17,9 @@ from analytics_client_config.run_tags import (
     HISTORY_REFRESH,
     HISTORY_WRITTEN,
 )
+
+from analytics_transformations.dbt_runs import NodeResult
+from analytics_transformations.manifest_values import mapping
 
 TERMINAL = [
     dg.DagsterRunStatus.CANCELED,
@@ -38,8 +41,29 @@ def request_key(
     return max(events)[1] if events else None
 
 
-class FailedTests(dg.Failure):
-    """Every selected relation was written. The test failure still fails the run."""
+class RefreshedWithErrors(dg.Failure):
+    """The build failed, but an ordinary build can finish the remaining work."""
+
+
+def refreshed(manifest: object, results: Sequence[NodeResult]) -> bool:
+    """Did a failed build finish the work only a full refresh can do?
+
+    dbt's results list selected nodes, including skips, but not models outside
+    the project's selector. Plain tables and views read all their input on the
+    next build. Require success for incremental and unknown materializations.
+    Without results from the failed invocation, assume the refresh is incomplete.
+    """
+    if not any(result.status in ("error", "fail") for result in results):
+        return False
+    models = mapping(mapping(manifest)["nodes"])
+    for result in results:
+        if result.status == "success" or not result.node.startswith("model."):
+            continue
+        node = mapping(models.get(result.node, {}))
+        kind = mapping(node.get("config", {})).get("materialized")
+        if kind not in ("table", "view", "ephemeral"):
+            return False
+    return True
 
 
 def _written(record: dg.RunRecord) -> bool:
@@ -111,13 +135,13 @@ def required(context: dg.OpExecutionContext, ref: str | None) -> bool:
 def environment(
     context: dg.OpExecutionContext, ref: str | None
 ) -> Generator[Mapping[str, str]]:
-    """Give only an opted-in default build the flag and record test-only failures."""
+    """Give only an opted-in default build the flag and record completed writes."""
     if not required(context, ref):
         yield {k: v for k, v in os.environ.items() if k != "DBT_FULL_REFRESH"}
         return
     context.log.info("Refreshing incremental models after a history load.")
     try:
         yield {**os.environ, "DBT_FULL_REFRESH": "true"}
-    except FailedTests:
+    except RefreshedWithErrors:
         context.instance.add_run_tags(context.run_id, {HISTORY_WRITTEN: context.run_id})
         raise

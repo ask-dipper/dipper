@@ -651,16 +651,19 @@ load on the same tick shares it.
 
 Before enabling it, check the cost and protect models whose history cannot be
 recreated with `full_refresh: false`. The job sets `DBT_FULL_REFRESH=true` only
-for that run. Each model's own dbt override wins. The normal selector and
-missing-source exclusions still apply. The refresh skips no work based on
-a previous build. A later build or draft check can reuse a completed refresh
+for that run. Each model's own dbt override wins. The refresh uses dbt's
+normal selection rules: when missing sources require an explicit `--exclude`,
+dbt ignores the project's default selector. The refresh skips no work based
+on a previous build. A later build or draft check can reuse a completed refresh
 under the usual rules, unless the project reads the refresh flag itself.
 
-If a marked refresh fails or is canceled before writing all required relations,
-the next build of the default project refreshes history again. A data test
-failure still fails the run. It requires another refresh only if it prevented a
-relation from being built. After a failed recovery, ordinary automatic
-builds fail without running dbt. Correct the cause and start `dbt_build` without
+If a refresh is canceled or fails to write a selected incremental model, the
+next build of the default project refreshes history again. A failed test or a
+broken view still fails the run, but does not repeat the refresh if all selected
+incremental and custom models succeeded. Plain tables and views can be rebuilt
+normally. Without results from dbt, assume the refresh is incomplete.
+After a failed recovery, ordinary automatic builds fail without running dbt.
+Correct the cause and start `dbt_build` without
 a ref. A successful new history refresh also clears the failure. Keep the
 Dagster run records until the refresh succeeds. A pinned build cannot repair
 the default project's history. Turning off the setting stops this recovery.

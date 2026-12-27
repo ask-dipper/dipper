@@ -12,10 +12,9 @@ from analytics_client_config.run_tags import (
 )
 
 from analytics_transformations.defs import dbt_build
-from tests.client_files import CHECK_CLIENT
+from tests.client_files import write_client
 from tests.client_repository import commit_file, kept_env, toolkit_repository
 from tests.model_build import rows
-from tests.shopify_order_fixtures import GOOD_LINES, GOOD_ORDERS, write_raw
 
 pytestmark = [pytest.mark.dbt("fqn:*", "source:*"), pytest.mark.dbt_subprocess]
 
@@ -25,12 +24,12 @@ def test_history_reaches_old_rows_without_erasing_protected_history(
 ) -> None:
     repo = toolkit_repository(tmp_path)
     database = tmp_path / "warehouse.duckdb"
-    write_raw(database, GOOD_ORDERS, GOOD_LINES)
-    config = tmp_path / "client.yaml"
+    # No missing sources: dbt ignores a default selector with explicit --exclude.
+    env = {**kept_env(tmp_path, repo), **write_client(tmp_path)}
+    config = Path(env["ANALYTICS_CLIENT_CONFIG"])
     _ = config.write_text(
-        CHECK_CLIENT.read_text() + "\ndbt: {full_refresh_after_history: true}\n"
+        config.read_text() + "\ndbt: {full_refresh_after_history: true}\n"
     )
-    env = {**kept_env(tmp_path, repo), "ANALYTICS_CLIENT_CONFIG": str(config)}
     for key, value in env.items():
         monkeypatch.setenv(key, value)
     for model, protection in [("sales", ""), ("archive", ", full_refresh=false")]:
@@ -86,16 +85,34 @@ def test_history_reaches_old_rows_without_erasing_protected_history(
         run = instance.get_run_by_id(failed.run_id)
         assert run and run.tags.get(HISTORY_WRITTEN) == failed.run_id
 
-        # The same test blocks a downstream relation on the next refresh.
-        # A partial rewrite must still require recovery.
+        # A skipped view can be rebuilt normally. A skipped incremental
+        # model would miss the historical rows on an ordinary build.
+        for kind in ("view", "incremental"):
+            _ = commit_file(
+                repo,
+                "transform/models/staging/downstream.sql",
+                "{{ config(materialized='" + kind + "') }}\n"
+                "select * from {{ ref('sales') }}\n",
+            )
+            partial = job.execute_in_process(
+                instance=instance, tags=tags, raise_on_error=False
+            )
+            assert not partial.success
+            run = instance.get_run_by_id(partial.run_id)
+            assert run
+            assert (run.tags.get(HISTORY_WRITTEN) == run.run_id) == (kind == "view")
+
+        # The project deliberately leaves downstream out. The test still
+        # fails, but the one selected incremental model was refreshed.
         _ = commit_file(
             repo,
-            "transform/models/staging/downstream.sql",
-            "select * from {{ ref('sales') }}\n",
+            "transform/selectors.yml",
+            "selectors:\n  - name: orders\n    default: true\n"
+            "    definition: {method: fqn, value: sales}\n",
         )
-        partial = job.execute_in_process(
+        selected = job.execute_in_process(
             instance=instance, tags=tags, raise_on_error=False
         )
-        assert not partial.success
-        run = instance.get_run_by_id(partial.run_id)
-        assert run and HISTORY_WRITTEN not in run.tags
+        assert not selected.success
+        run = instance.get_run_by_id(selected.run_id)
+        assert run and run.tags.get(HISTORY_WRITTEN) == selected.run_id
