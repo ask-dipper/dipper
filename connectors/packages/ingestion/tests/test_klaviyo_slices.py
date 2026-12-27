@@ -1,6 +1,6 @@
 """Exercise the real cursor, retry and writer paths with synthetic event slices."""
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from datetime import datetime, timedelta
 from pathlib import Path
 from threading import Barrier, Event
@@ -80,14 +80,16 @@ def test_readers_reuse_clients_and_finish_every_cursor(
 ) -> None:
     api = Uneven()
     _ = api.install(monkeypatch)
-    clients: list[RESTClient] = []
+    clients: set[RESTClient] = set()
+    pages = readers.pages
 
-    def reader(key: str) -> RESTClient:
-        client = rest_client(key)
-        clients.append(client)
-        return client
+    def tracked_pages(
+        client: RESTClient, window: tuple[datetime, datetime], metrics: list[str] | None
+    ) -> Iterator[dict[str, object]]:
+        clients.add(client)
+        return pages(client, window, metrics)
 
-    monkeypatch.setattr(readers, "rest_client", reader)
+    monkeypatch.setattr(readers, "pages", tracked_pages)
     result = load(
         KLAVIYO,
         environment(tmp_path, OPTIONS),
