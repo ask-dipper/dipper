@@ -400,6 +400,59 @@ describe("load.history", () => {
     expect(startAdopt).not.toHaveBeenCalled();
   });
 
+  it("reads one contract for the history options, and reads it fresh on the next request", async () => {
+    const { context } = await harness();
+    const { sources } = context;
+    if (sources === undefined) {
+      throw new Error("Expected a test contract");
+    }
+    let reads = 0;
+    const who = {
+      ...context,
+      sources: {
+        ...sources,
+        get contract() {
+          reads++;
+          return sources.contract;
+        },
+      },
+    };
+    const read = async () => runCommand("load.history", { load: LOAD }, who);
+    expect(await read()).toMatchObject({
+      ok: true,
+      result: {
+        canAdopt: true,
+        canExtend: true,
+        trimBlocked: matching(/supports history trimming/u),
+      },
+    });
+    // One for load visibility, one for all history options after Dagster's reply.
+    expect(reads).toBe(2);
+    const { history_adoption: _, ...rest } = Value.Parse(
+      AnyContract,
+      JSON.parse(await readFile(sources.contract, "utf8")),
+    );
+    await writeFile(sources.contract, JSON.stringify({ ...rest, drop_jobs: { jobs: {} } }));
+    const next = await read();
+    expect(next).toMatchObject({
+      ok: true,
+      result: { canExtend: true, trimBlocked: matching(/no date-cutoff rule/u) },
+    });
+    expect(next).not.toHaveProperty("result.canAdopt");
+    expect(reads).toBe(4);
+  });
+
+  it("keeps the adoption offer and Dagster's days when the local history settings are broken", async () => {
+    const { context } = await harness();
+    await writeFile(`${base.repoDir}/client.yaml`, "sources: [");
+    const result = await runCommand("load.history", { load: LOAD }, context);
+    expect(result).toMatchObject({
+      ok: true,
+      result: { days: HISTORY.days, canAdopt: true, trimBlocked: matching(/client.yaml/u) },
+    });
+    expect(result).not.toHaveProperty("result.canExtend");
+  });
+
   it("offers it to developers, where the toolkit has the job", async () => {
     const { context } = await harness();
     const read = async (as: Context) => runCommand("load.history", { load: LOAD }, as);

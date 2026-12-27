@@ -264,23 +264,36 @@ export interface PipeCodeRules {
   readonly onlyReads: boolean;
 }
 
-/**
- * What trimming the source's history also takes, which a person confirms first. Undefined for a
- * source the job doesn't trim, or doesn't say this of.
- */
-export async function trimWarnings(
-  setup: SourceSetup,
-  job: string,
-  source: string,
-): Promise<readonly string[] | undefined> {
-  const rule = (await readContract(setup)).drop_jobs.jobs[job];
-  return rule?.sources?.includes(source) === true ? rule.warnings?.[source] : undefined;
+interface HistoryLibrary {
+  readonly presets: readonly Preset[];
+  readonly adoption: unknown;
+  /** What a person must confirm before trimming. Missing when the contract has no rule. */
+  readonly trimWarnings: (job: string, source: string) => readonly string[] | undefined;
 }
 
-/** How the contract publishes the job that records copied history, or undefined where it has none. */
-export async function readHistoryAdoption(setup: SourceSetup): Promise<unknown> {
-  return (await readContract(setup)).history_adoption;
+/** History settings, adoption and trimming all describe one release of Dipper Connectors. */
+export async function readHistoryLibrary(setup: SourceSetup): Promise<HistoryLibrary> {
+  const contract = await readContract(setup);
+  return {
+    presets: presetsOf(contract),
+    adoption: contract.history_adoption,
+    trimWarnings(job, source) {
+      const rule = contract.drop_jobs.jobs[job];
+      return rule?.sources?.includes(source) === true ? rule.warnings?.[source] : undefined;
+    },
+  };
 }
+
+/** One lazy read for one history response. Don't carry it into a later edit or request. */
+export function historyReader(setup: SourceSetup | undefined): HistoryReader | undefined {
+  if (setup === undefined) {
+    return undefined;
+  }
+  let read: Promise<HistoryLibrary> | undefined;
+  return async () => (read ??= readHistoryLibrary(setup));
+}
+
+export type HistoryReader = () => Promise<HistoryLibrary>;
 
 /** The rules for a pipe's Python. */
 export async function readPipeCodeRules(setup: SourceSetup): Promise<PipeCodeRules> {

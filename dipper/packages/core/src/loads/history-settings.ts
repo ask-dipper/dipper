@@ -7,7 +7,8 @@ import { CommandError } from "../errors.ts";
 import { Day, type LoadHistory } from "./history.ts";
 import { readClientYaml } from "./current.ts";
 import { checkBlock, clientBlocks, parseClientYaml, sourceBlock } from "../toolkit/client-yaml.ts";
-import { readLibrary } from "../toolkit/library.ts";
+import { historyReader } from "../toolkit/library.ts";
+import { TRIM_JOB } from "./drop-runner.ts";
 import { placementOf, type Placement } from "../toolkit/placement.ts";
 
 const START = "history_start";
@@ -18,6 +19,7 @@ export interface HistorySetting {
   readonly source: Placement;
   readonly first: string;
   readonly retainFrom: string | undefined;
+  readonly trimWarnings: readonly string[] | undefined;
 }
 
 function matchingSettings(text: string | undefined, source: Placement, first: string) {
@@ -44,16 +46,17 @@ function mustRetain(change: "extend" | "trim", day: string, floor: string | unde
 export async function historySetting(
   context: Context,
   history: LoadHistory,
+  read = historyReader(context.sources),
 ): Promise<HistorySetting | undefined> {
   const first = history.days?.first;
-  if (first === undefined || context.sources === undefined || context.loads === undefined) {
+  if (first === undefined || read === undefined || context.loads === undefined) {
     return undefined;
   }
   const text = await readClientYaml(context);
   if (text === undefined) {
     return undefined;
   }
-  const presets = await readLibrary(context.sources);
+  const { presets, trimWarnings } = await read();
   const blocks = clientBlocks(text);
   const candidates = presets
     .filter(({ settings }) => settings.includes(START))
@@ -70,7 +73,12 @@ export async function historySetting(
     }
     const settings = matchingSettings(text, source, first);
     if (settings !== undefined) {
-      return { source, first, retainFrom: settings.retainFrom };
+      return {
+        source,
+        first,
+        retainFrom: settings.retainFrom,
+        trimWarnings: trimWarnings(TRIM_JOB, source.label),
+      };
     }
   }
   return undefined;

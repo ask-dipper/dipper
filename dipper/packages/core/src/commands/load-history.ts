@@ -20,19 +20,23 @@ import { canExtend, historySetting, type HistorySetting } from "../loads/history
 import { canAdopt } from "../loads/history-adopt-ask.ts";
 import { trimSupport } from "../loads/history-trim-configuration.ts";
 import { trimActivity } from "../loads/history-trim-report.ts";
+import { historyReader } from "../toolkit/library.ts";
 import { FOR_DEVELOPERS } from "./roles.ts";
 
 const LoadName = Type.String({ description: "The load's name, as load.list gives it." });
 
-async function configuredHistory(context: Context, history: LoadHistory): Promise<LoadHistory> {
+async function configuredHistory(context: Context, raw: LoadHistory): Promise<LoadHistory> {
   const developer = hasRole(context.person, "developer");
+  const read = historyReader(context.sources);
+  const adoptable = developer && (await canAdopt(context, raw, read));
+  const history = adoptable ? { ...raw, canAdopt: true as const } : raw;
   try {
-    const setting = await historySetting(context, history);
+    const setting = await historySetting(context, history, read);
     const saved = await savedTrim(context, setting, developer);
     if (!developer) {
       return { ...history, ...saved };
     }
-    const trim = await trimAvailability(context, history, setting?.source.label);
+    const trim = trimAvailability(context, history, setting);
     const extension =
       setting === undefined ? {} : { canExtend: saved.trimPending !== true && canExtend(setting) };
     return { ...history, ...saved, ...trim, ...extension };
@@ -63,15 +67,12 @@ async function savedTrim(
       };
 }
 
-async function trimAvailability(
+function trimAvailability(
   context: Context,
   history: LoadHistory,
-  source?: string,
-): Promise<{
-  canTrim?: true;
-  trimBlocked?: string;
-}> {
-  const support = await trimSupport(context, history, source);
+  setting: HistorySetting | undefined,
+): Pick<LoadHistory, "canTrim" | "trimBlocked"> {
+  const support = trimSupport(history, setting);
   if (support.reason !== undefined) {
     return { trimBlocked: support.reason };
   }
@@ -106,9 +107,7 @@ export const loadHistory = defineCommand({
       };
     }
     const history = await historiesOf(context).read(load, context.signal);
-    const adoptable = hasRole(context.person, "developer") && (await canAdopt(context, history));
-    const result = await configuredHistory(context, history);
-    return { result: adoptable ? { ...result, canAdopt: true as const } : result };
+    return { result: await configuredHistory(context, history) };
   },
 });
 
