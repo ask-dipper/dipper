@@ -5,6 +5,7 @@ import { QueryResult, WorkbookSelection } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import { ChatOffReason } from "../ai/schemas.ts";
 import { ShownAnswer } from "../apps/answer.ts";
+import { ContextRead } from "../notes/context-source.ts";
 import { ConnectionKeyForm } from "../connections/schema.ts";
 import { CubePreviewResult } from "../model/cube-preview-result.ts";
 import { SEED_FILE_CAP } from "../dbt/seed-csv.ts";
@@ -157,6 +158,8 @@ export const ToolDisplay = Type.Object({
   keyForm: Type.Optional(KeyForm),
   /** An outside API's key form, from connection.key.form (concept/connections.md#saving-one). */
   connectionForm: Type.Optional(ConnectionKeyForm),
+  /** What people wrote that the agent read, from context.assemble (concept/chat.md#a-run-in-progress). */
+  context: Type.Optional(ContextRead),
   /** The plan as a `plan` call left it (concept/chat.md#plans). */
   plan: Type.Optional(Plan),
   /** A screenshot the agent took with view.screenshot, by reference. */

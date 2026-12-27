@@ -92,7 +92,8 @@ be kept.
 
 When you ask why something changed, what happened or what was decided, Dipper looks
 for notes about it. It says who wrote the ones it uses, if you’re allowed to see contact
-details. It doesn’t look for notes when you only want a number. You can always ask:
+details. It doesn’t look for notes when you only want a number. To see what it read, open
+**View activity** in the chat. You can always ask:
 
 > What notes do we have about the Weekly sales app?
 

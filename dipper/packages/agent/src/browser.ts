@@ -26,6 +26,7 @@ export {
   Attachment,
   ChatStatus,
   ConversationDetail,
+  ContextRead,
   ConversationSummary,
   CsvFile,
   CustomAppPreview,

@@ -30,10 +30,19 @@ import { skillRun, skillTitle } from "./skills.ts";
 import { activityLines } from "./steps.ts";
 import { BarChip, NodeChip } from "./selection-chip.tsx";
 import { FileChip } from "./attachments.tsx";
-import type { BarSelection, DriverNodeSelection, FileRef, Script } from "@dipper/agent/browser";
+import type {
+  BarSelection,
+  ContextRead,
+  DriverNodeSelection,
+  FileRef,
+  Script,
+} from "@dipper/agent/browser";
 
 const FunctionCard = lazy(async () => ({
   default: (await import("./function-card.tsx")).FunctionCard,
+}));
+const ContextCard = lazy(async () => ({
+  default: (await import("./context-card.tsx")).ContextCard,
 }));
 const ScriptCard = lazy(async () => ({ default: (await import("./script.tsx")).ScriptCard }));
 
@@ -390,16 +399,24 @@ interface ActivityProps {
   readonly analysesLeftOut?: number;
   /** The code runs among the steps, with their scripts. */
   readonly scripts?: readonly Script[];
+  /** What people wrote that the agent read. */
+  readonly contexts?: readonly ContextRead[];
 }
 
-/** What the steps found, each on a card: functions' results, then code runs'. */
+/** What the steps read and found, each on a card: what people wrote, functions, then code runs. */
 function ActivityCards({
   analyses,
   analysesLeftOut,
   scripts,
+  contexts,
 }: Required<Omit<ActivityProps, "steps">>): ReactNode {
   return (
     <>
+      {contexts.map((context, index) => (
+        <Suspense key={`${String(index)} ${context.text}`} fallback={null}>
+          <ContextCard context={context} />
+        </Suspense>
+      ))}
       {analyses.map((analysis, index) => (
         <Suspense
           key={`${String(index)} ${analysis.function} ${String(analysis.ms)}`}
@@ -440,6 +457,7 @@ export function ActivityLine({
   analyses = [],
   analysesLeftOut = 0,
   scripts = [],
+  contexts = [],
 }: ActivityProps): ReactNode {
   const [open, setOpen] = useState(false);
   const unasked = steps.flatMap((step) => (step.unasked === undefined ? [] : [step.unasked]));
@@ -447,7 +465,7 @@ export function ActivityLine({
     <div
       className={cn(
         "flex min-w-0 max-w-full flex-col gap-1",
-        open && analyses.length + scripts.length > 0 ? "" : "self-start",
+        open && analyses.length + scripts.length + contexts.length > 0 ? "" : "self-start",
       )}
     >
       <button
@@ -465,20 +483,25 @@ export function ActivityLine({
         {unasked.length > 0 ? <Unasked /> : null}
       </button>
       {open ? (
-        <ul className="ml-5 flex min-w-0 flex-col gap-0.5 text-caption wrap-anywhere text-fg-2">
-          {activityLines(steps).map((text) => (
-            <li key={text}>{text}</li>
-          ))}
-          {unasked.map((text) => (
-            <li key={text} className="flex items-baseline gap-1">
-              <ZapIcon aria-hidden className="size-3 shrink-0 self-center text-brand" />
-              {text}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {open ? (
-        <ActivityCards analyses={analyses} analysesLeftOut={analysesLeftOut} scripts={scripts} />
+        <>
+          <ul className="ml-5 flex min-w-0 flex-col gap-0.5 text-caption wrap-anywhere text-fg-2">
+            {activityLines(steps).map((text) => (
+              <li key={text}>{text}</li>
+            ))}
+            {unasked.map((text) => (
+              <li key={text} className="flex items-baseline gap-1">
+                <ZapIcon aria-hidden className="size-3 shrink-0 self-center text-brand" />
+                {text}
+              </li>
+            ))}
+          </ul>
+          <ActivityCards
+            analyses={analyses}
+            analysesLeftOut={analysesLeftOut}
+            scripts={scripts}
+            contexts={contexts}
+          />
+        </>
       ) : null}
     </div>
   );
