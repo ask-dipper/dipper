@@ -595,7 +595,8 @@ export const AssembledContext = Type.Object(
 
 /**
  * The whole reply within its size. The brief comes on top, since it is there only when asked for.
- * Notes go first, from the last in rank, then events, then terms, then the list of what was cut.
+ * Terms get room first, then events, then notes by rank. What doesn't fit is left out whole, and
+ * smaller things after it may still fit.
  */
 function replyOf(
   { gaps, mask, size }: Asked,
@@ -609,9 +610,9 @@ function replyOf(
   const shortened = [brief, ...rest].some((each) => each.shortened === true);
   const subjects = mask(involved.subjects.slice(0, size.subjects));
   const fewer = involved.more || subjects.length < involved.subjects.length;
-  const build = (kept: number, listed: number) => {
-    const items = [...brief.groups, ...groups.slice(0, kept)].flat();
-    const dropped = groups.slice(kept).flat();
+  const build = (kept: readonly (readonly Item[])[], listed: number) => {
+    const items = [...brief.groups, ...kept].flat();
+    const dropped = groups.filter((group) => !kept.includes(group)).flat();
     const missing = [...dropped.map(({ source }) => source), ...cut];
     const leftOut = missing.slice(0, listed);
     return {
@@ -628,16 +629,24 @@ function replyOf(
     };
   };
   const most = size.reply + JSON.stringify(brief.groups).length;
-  let kept = groups.length;
+  const fits = (reply: object) => JSON.stringify(reply).length <= most;
+  const whole = build(groups, size.leftOut);
+  if (fits(whole)) {
+    return whole;
+  }
   let listed = size.leftOut;
-  let reply = build(kept, listed);
-  while (JSON.stringify(reply).length > most && kept + listed > 0) {
-    if (kept > 0) {
-      kept -= 1;
-    } else {
-      listed -= 1;
+  let reply = build([], listed);
+  while (!fits(reply) && listed > 0) {
+    listed -= 1;
+    reply = build([], listed);
+  }
+  const kept: (readonly Item[])[] = [];
+  for (const group of groups) {
+    const next = build([...kept, group], listed);
+    if (fits(next)) {
+      kept.push(group);
+      reply = next;
     }
-    reply = build(kept, listed);
   }
   return reply;
 }
@@ -652,7 +661,7 @@ export const contextAssemble = defineCommand({
     subjects: [{ kind: "app", name: "weekly-sales" }],
   },
   guidance:
-    "Use it when an answer depends on what people here know: why something changed, what happened, what was decided, or whether a number has a caveat. Skip it for lookups, plain numbers and edits. Pass the person's question as task, and the app or metric they are looking at as subjects. Call it once for a question. Say who wrote the note you rely on. Read unavailable before saying nothing is known. note.get reads a note that was left out, and event.list a longer period.",
+    "Use it when an answer depends on what people here know: why something changed, what happened, what was decided, or whether a number has a caveat. Skip it for lookups, plain numbers and edits. Pass the person's question as task, and the app or metric they are looking at as subjects. Call it once for a question. Say who wrote the note you rely on, when the reply shows it. Read unavailable before saying nothing is known. note.get reads a note that was left out, and event.list a longer period.",
   input: Type.Object(
     {
       task: Type.Optional(
@@ -666,7 +675,7 @@ export const contextAssemble = defineCommand({
         Type.Array(Type.Union([SubjectRef, SubjectName, TermName]), {
           maxItems: 20,
           description:
-            "The metrics, apps, sources or terms involved, by name or ID, such as the app on the page. One that is missing, or that you can't open, is left out.",
+            "The metrics, apps, sources or terms involved, by name or ID, such as the app on the page. A metric is a member, by its full name, such as orders.count. One that is missing, or that you can't open, is left out.",
         }),
       ),
       at: Type.Optional(

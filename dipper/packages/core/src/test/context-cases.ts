@@ -308,6 +308,31 @@ export const CONTEXT_CASES: readonly Case[] = [
     },
   ],
   [
+    "keeps smaller notes when the best match is too long for the reply",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const small: string[] = [];
+      for (let index = 0; index < 4; index += 1) {
+        small.push((await publish(sam, { text: `Small note ${String(index)}.` })).id);
+      }
+      const text = `orders fell ${'"'.repeat(3850)}`;
+      const best = await publish(sam, { text, subjects: [COUNT] });
+      const corrects = { id: best.id, revision: best.revision };
+      const fix = await publish(sam, { text, corrects });
+      const input = { task: "Why did orders fall?", subjects: [COUNT] };
+      expect(idsOf(await assembled(sam, { ...input, size: "full" })).slice(0, 2)).toEqual([
+        best.id,
+        fix.id,
+      ]);
+      const short = await assembled(sam, input);
+      expect(JSON.stringify(short).length).toBeLessThanOrEqual(16_000);
+      expect(idsOf(short).toSorted()).toEqual(small.toSorted());
+      expect(short.leftOut.map(({ id }) => id)).toEqual([best.id, fix.id]);
+      expect(short.more).toBe(true);
+    },
+  ],
+  [
     "masks contacts for a model alone, and keeps a note from posing as another",
     async (started) => {
       const { workspace } = await started();

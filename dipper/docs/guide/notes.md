@@ -91,8 +91,8 @@ be kept.
 ## Find a note
 
 When you ask why something changed, what happened or what was decided, Dipper looks
-for notes about it and says who wrote the ones it uses. It doesn’t look for them when
-you only want a number. You can always ask:
+for notes about it. It says who wrote the ones it uses, if you’re allowed to see contact
+details. It doesn’t look for notes when you only want a number. You can always ask:
 
 > What notes do we have about the Weekly sales app?
 
