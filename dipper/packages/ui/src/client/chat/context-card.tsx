@@ -15,15 +15,18 @@ const KINDS: Readonly<Record<Source["kind"], string>> = {
 };
 
 /** An author the person may not see comes masked, as "[email]", which says nothing here. */
-const byline = ({ kind, author }: Source): string =>
-  author?.includes("@") === true ? `${kind === "event" ? ", added" : ""} by ${author}` : "";
+const byline = (author: string | undefined): string =>
+  author?.includes("@") === true ? ` by ${author}` : "";
 
 function sourceLine(source: Source): string {
-  const { kind, label, date, corrects, corrected } = source;
+  const { kind, label, author, date, corrects, corrected } = source;
+  const day = date === undefined ? [] : [formatDay(date.slice(0, 10))];
   const what = kind === "brief" || label === undefined ? KINDS[kind] : `${KINDS[kind]}: ${label}`;
   return [
-    `${what}${byline(source)}`,
-    ...(date === undefined ? [] : [formatDay(date.slice(0, 10))]),
+    // An event's date is the day someone added it, not the day it happened.
+    ...(kind === "event"
+      ? [what, [`added${byline(author)}`, ...day].join(byline(author) === "" ? " " : ", ")]
+      : [`${what}${byline(author)}`, ...day]),
     ...(corrects === undefined ? [] : ["corrects another note"]),
     ...(corrected === true ? ["corrected since"] : []),
   ].join(" · ");

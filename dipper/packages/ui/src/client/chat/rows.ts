@@ -499,6 +499,9 @@ function mergeActivity(
   if (row.scripts !== undefined) {
     (activity.scripts ??= []).push(...row.scripts);
   }
+  if (row.contexts !== undefined) {
+    (activity.contexts ??= []).push(...row.contexts);
+  }
 }
 
 /** Keep one activity row per reply. */

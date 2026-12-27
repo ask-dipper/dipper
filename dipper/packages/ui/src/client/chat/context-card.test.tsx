@@ -1,9 +1,11 @@
 import type { HistoryItem } from "@dipper/agent/browser";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, it } from "bun:test";
+import { sampleChatController } from "../../../test/client/chat/sample-chat.ts";
+import { fakeChatApi } from "../../../test/client/chat/fake-chat-api.ts";
 import { ContextCard } from "./context-card.tsx";
-import { ActivityLine } from "./messages.tsx";
-import { historyRows } from "./rows.ts";
+import { ChatPanel } from "./panel.tsx";
+import { EMPTY_VIEW } from "./state.ts";
 
 const CONTEXT = {
   text: "> Checkout was down.",
@@ -16,6 +18,7 @@ const CONTEXT = {
       author: "maya@acme.com",
       date: "2026-06-11",
     },
+    { kind: "event" as const, id: "s", label: "Sale", author: "[email]", date: "2026-06-09" },
     {
       kind: "note" as const,
       id: "n1",
@@ -31,7 +34,8 @@ const CONTEXT = {
 it("lists what the agent read, and opens to its words", () => {
   render(<ContextCard context={CONTEXT} />);
   expect(screen.getAllByRole("listitem").map(({ textContent }) => textContent)).toEqual([
-    "Event: Outage, added by maya@acme.com · Jun 11, 2026",
+    "Event: Outage · added by maya@acme.com, Jun 11, 2026",
+    "Event: Sale · added Jun 9, 2026",
     "Note by sam@acme.com · Jun 12, 2026 · corrected since",
     "Note · Jun 15, 2026",
   ]);
@@ -41,20 +45,28 @@ it("lists what the agent read, and opens to its words", () => {
   expect(screen.getByText(CONTEXT.text)).toBeDefined();
 });
 
-it("keeps what each call read under the reply's activity", async () => {
-  const history: HistoryItem[] = [
-    { type: "tool", callId: "a", tool: "context.assemble" },
+const STEP = { callId: "a", tool: "context.assemble" };
+
+it.each(["saved", "live"])("shows what a %s reply read in the chat panel", async (kind) => {
+  const asked: HistoryItem = { type: "person", text: "Why did orders dip?" };
+  const saved: HistoryItem[] = [
+    { type: "tool", ...STEP },
     { type: "tool_result", callId: "a", ok: true, context: CONTEXT },
   ];
-  const [row] = historyRows(history, "c");
-  if (row?.kind !== "steps") {
-    throw new Error("Expected the activity.");
-  }
-  render(<ActivityLine {...row} />);
+  const view = {
+    ...EMPTY_VIEW,
+    conversation: "c1",
+    history: kind === "saved" ? [asked, ...saved] : [asked],
+    live:
+      kind === "live" ? [{ kind: "tool", ...STEP, state: "ok", context: CONTEXT } as const] : [],
+  };
+  const chat = sampleChatController({ current: "c1", view, retry: () => undefined });
+  render(<ChatPanel api={fakeChatApi()} chat={chat} onClose={() => undefined} />);
+  const activity = await screen.findByRole("button", { name: /View activity/u });
   expect(screen.queryByText("What Dipper read")).toBeNull();
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: /View activity/u }));
+    fireEvent.click(activity);
     await import("./context-card.tsx");
   });
-  expect(await screen.findByText("What Dipper read")).toBeDefined();
+  expect(await screen.findAllByText("What Dipper read")).toHaveLength(1);
 });
