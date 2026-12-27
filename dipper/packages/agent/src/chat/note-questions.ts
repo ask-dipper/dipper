@@ -1,5 +1,5 @@
 // A publication card keeps the command, not the draft. Read it as the current viewer
-// on every snapshot and stream connection, and before accepting an Allow.
+// when the card opens, on explicit retry and before accepting an Allow.
 import type { CommandCall } from "@dipper/core";
 import type { OpenQuestions, Question } from "../browser.ts";
 import type { OpenSet } from "../conversations/docs.ts";
@@ -20,10 +20,11 @@ export function noteQuestionFor(backend: ChatBackend, email: string): ReadNoteQu
         ? "This approval didn't check the note's evidence. Ask again for approval before publishing."
         : (shown.refusal ??
           (shown.summary !== undefined && shown.noteEvidence !== noteEvidence
-            ? "The note's evidence changed. Ask again for approval before publishing."
+            ? "The note's evidence or correction changed. Ask again for approval before publishing."
             : undefined));
     if (shown.summary === undefined || refusal !== undefined) {
       return {
+        ...(shown.retryNote === true && noteEvidence !== undefined && { retryNote: true }),
         header: question.header,
         question: "This note can’t be published.",
         effect: refusal ?? "This version is no longer available to you.",
@@ -34,16 +35,64 @@ export function noteQuestionFor(backend: ChatBackend, email: string): ReadNoteQu
   };
 }
 
+// Concurrent mounts/reconnects can share the in-flight check, never a completed
+// result. Allow bypasses this map entirely and reads again before execution.
+export function noteChecks(
+  backend: ChatBackend,
+): (email: string, conversation: string, set: string) => ReadNoteQuestion {
+  const pending = new Map<string, Promise<Question>>();
+  return (email, conversation, set) => async (call) => {
+    const key = JSON.stringify([email, conversation, set, call]);
+    const existing = pending.get(key);
+    if (existing) {
+      return existing;
+    }
+    // Bound the entire read, including context and store calls outside Cube.
+    const expired = Promise.withResolvers<Question>();
+    const timer = setTimeout(() => {
+      expired.resolve({
+        header: "Permission",
+        question: "This note can’t be published.",
+        effect: "Dipper can’t check this note right now.",
+        retryNote: true,
+        options: [{ label: "Don't allow", description: "" }],
+      });
+    }, 30_000);
+    const result = Promise.race([noteQuestionFor(backend, email)(call), expired.promise]);
+    pending.set(key, result);
+    try {
+      return await result;
+    } finally {
+      clearTimeout(timer);
+      pending.delete(key);
+    }
+  };
+}
+
+function waiting(mine: boolean): Question {
+  return {
+    header: "Permission",
+    question: mine ? "Publish this note?" : "This note can’t be published.",
+    effect: mine ? "Checking the note…" : "This version is no longer available to you.",
+    ...(mine && { checkingNote: true as const }),
+    options: [{ label: "Don't allow", description: "" }],
+  };
+}
+
+/** Streams and deferred snapshots never block on a preview. Only the person
+ * who may answer gets a checking state or can ask for the full card. */
 export async function displayedQuestions(
   { id, kind, questions, call, by }: OpenSet,
-  read: ReadNoteQuestion,
-  /** In a shared chat its owner, whose questions don't say so. */
-  owner?: string,
+  {
+    you,
+    owner,
+    read,
+  }: { you: string; owner: string | undefined; read?: ReadNoteQuestion | undefined },
 ): Promise<OpenQuestions> {
-  return {
-    id,
-    kind,
-    questions: call?.command === "note.publish" ? [await read(call)] : questions,
-    ...(owner === undefined ? {} : { by: by ?? owner }),
-  };
+  const mine = (by ?? owner ?? you) === you;
+  const shown =
+    call?.command === "note.publish"
+      ? [mine && read ? await read(call) : waiting(mine)]
+      : questions;
+  return { id, kind, questions: shown, ...(owner === undefined ? {} : { by: by ?? owner }) };
 }

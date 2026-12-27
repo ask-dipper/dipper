@@ -61,12 +61,13 @@ export const NOTE_OPERATIONS: string[] = [
 ];
 
 // One statement, so a note is never read half-way through a save.
-const FIND = `SELECT n.id, n.version,
+const FIND = `SELECT n.id, n.version, n.corrects_id, n.corrects_revision,
     (SELECT jsonb_agg(jsonb_build_object('kind', s.kind, 'id', s.id) ORDER BY s.place)
       FROM note_subject s WHERE s.workspace = n.workspace AND s.note = n.id) AS subjects,
+    CASE WHEN $4::uuid[] IS NOT NULL THEN '[]'::jsonb ELSE
     (SELECT jsonb_agg(jsonb_build_object('id', r.id, 'person', r.person, 'email', r.email,
         'at', ${instant("r.at")}, 'base', r.base, 'body', r.body, 'evidence', r.evidence) ORDER BY r.seq)
-      FROM note_revision r WHERE r.workspace = n.workspace AND r.note = n.id) AS revisions,
+      FROM note_revision r WHERE r.workspace = n.workspace AND r.note = n.id) END AS revisions,
     (SELECT coalesce(jsonb_agg(jsonb_build_object('what', a.what, 'person', a.person,
         'email', a.email, 'at', ${instant("a.at")}, 'revision', a.revision,
         'operation', a.operation)
@@ -74,6 +75,8 @@ const FIND = `SELECT n.id, n.version,
       FROM note_action a WHERE a.workspace = n.workspace AND a.note = n.id) AS actions
   FROM note n
   WHERE n.workspace = $1
+    AND ($4::uuid[] IS NULL OR (n.corrects_id = ANY($4) AND EXISTS
+      (SELECT 1 FROM note_action p WHERE p.workspace = n.workspace AND p.note = n.id)))
     AND ($2::uuid[] IS NULL OR n.id = ANY ($2))
     AND ($3::jsonb IS NULL OR EXISTS (SELECT 1 FROM note_subject s
       JOIN jsonb_to_recordset($3) AS asked (kind text, id uuid)
@@ -83,6 +86,8 @@ const FIND = `SELECT n.id, n.version,
 const Row = Type.Object({
   id: Type.String(),
   version: Type.Integer(),
+  corrects_id: Type.Union([Type.String(), Type.Null()]),
+  corrects_revision: Type.Union([Type.String(), Type.Null()]),
   subjects: Type.Array(SubjectRef),
   revisions: Type.Array(Type.Object({ ...NoteRevision.properties, evidence: Type.Unknown() })),
   actions: Type.Array(NoteAction),
@@ -91,12 +96,14 @@ const Row = Type.Object({
 async function find(
   sql: Queries,
   workspace: string,
-  { ids, subjects }: NoteFilter,
+  { ids, subjects, correcting }: NoteFilter,
 ): Promise<NoteRecord[]> {
   const about = subjects === undefined ? null : JSON.stringify(subjects);
-  const { rows } = await sql.query(FIND, [workspace, ids ?? null, about]);
+  const { rows } = await sql.query(FIND, [workspace, ids ?? null, about, correcting ?? null]);
   // Check links separately. A damaged or unrecognized link can't close the note or its siblings.
-  return rowsOf(Row, rows).map((row) => ({
+  return rowsOf(Row, rows).map(({ corrects_id, corrects_revision, ...row }) => ({
+    ...(corrects_id !== null &&
+      corrects_revision !== null && { corrects: { id: corrects_id, revision: corrects_revision } }),
     ...row,
     revisions: row.revisions.map(({ evidence, ...revision }) => {
       const links = Value.Check(Type.Array(Type.Unknown()), evidence)
@@ -109,7 +116,8 @@ async function find(
   }));
 }
 
-const ADD = `INSERT INTO note (workspace, id, version) VALUES ($1, $2, 1)
+const ADD = `INSERT INTO note (workspace, id, version, corrects_id, corrects_revision)
+  VALUES ($1, $2, 1, $3, $4)
   ON CONFLICT DO NOTHING RETURNING id`;
 const ADD_SUBJECT = `INSERT INTO note_subject (workspace, note, kind, id, place)
   VALUES ($1, $2, $3, $4, $5)`;
@@ -124,7 +132,8 @@ const ACTION = `INSERT INTO note_action
 const NOW = `SELECT ${instant(`GREATEST(date_trunc('milliseconds', clock_timestamp()),
     GREATEST(
       (SELECT max(at) FROM note_revision WHERE workspace = $1 AND note = $2),
-      (SELECT max(at) FROM note_action WHERE workspace = $1 AND note = $2)
+      (SELECT max(at) FROM note_action WHERE workspace = $1 AND note IN
+        ($2, (SELECT corrects_id FROM note WHERE workspace = $1 AND id = $2)))
     ) + interval '1 millisecond')`)} AS at`;
 const Now = Type.Object({ at: Type.String() });
 
@@ -141,7 +150,16 @@ async function claim(tx: Queries, workspace: string, { note }: NoteSave): Promis
   if (note.version > 0) {
     return (await tx.query(BUMP, [workspace, note.id, note.version])).rows.length > 0;
   }
-  if ((await tx.query(ADD, [workspace, note.id])).rows.length === 0) {
+  if (
+    (
+      await tx.query(ADD, [
+        workspace,
+        note.id,
+        note.corrects?.id ?? null,
+        note.corrects?.revision ?? null,
+      ])
+    ).rows.length === 0
+  ) {
     return false;
   }
   for (const [place, { kind, id }] of note.subjects.entries()) {
@@ -151,6 +169,21 @@ async function claim(tx: Queries, workspace: string, { note }: NoteSave): Promis
 }
 
 async function add(tx: Queries, workspace: string, save: NoteSave): Promise<boolean> {
+  // Publication on the original takes its row for update. Re-read after taking
+  // a shared lock so a concurrent publication cannot invalidate the preview.
+  if (save.originalLive !== undefined && save.note.corrects) {
+    const values = [workspace, save.note.corrects.id];
+    await tx.query("SELECT id FROM note WHERE workspace=$1 AND id=$2 FOR SHARE", values);
+    const live = await tx.query(
+      `SELECT revision FROM note_action WHERE workspace=$1 AND note=$2 ORDER BY seq DESC LIMIT 1`,
+      values,
+    );
+    if (
+      rowsOf(Type.Object({ revision: Type.String() }), live.rows)[0]?.revision !== save.originalLive
+    ) {
+      return false;
+    }
+  }
   if (!(await claim(tx, workspace, save))) {
     return false;
   }

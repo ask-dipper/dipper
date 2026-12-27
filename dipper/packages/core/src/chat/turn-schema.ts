@@ -71,6 +71,8 @@ export const Question = Type.Object({
   // All that a call to an outside service would send. Only Dipper can add it.
   sends: Type.Optional(Type.String()),
   // Resolved for the current viewer only, never part of the saved permission question.
+  checkingNote: Type.Optional(Type.Literal(true)),
+  retryNote: Type.Optional(Type.Boolean()),
   notePreview: Type.Optional(Type.String()),
   // What allowing it does, in Dipper's own plain words.
   effect: Type.Optional(Type.String()),

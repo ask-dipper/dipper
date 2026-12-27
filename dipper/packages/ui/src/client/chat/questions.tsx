@@ -125,6 +125,7 @@ function OptionButton({
 }
 
 interface QuestionProps {
+  readonly note: boolean;
   readonly question: Question;
   readonly choice: Choice;
   readonly onChange: (choice: Choice) => void;
@@ -138,7 +139,7 @@ const isDecision = ({ effect, multiSelect, options }: Question): boolean =>
   multiSelect !== true &&
   options.every(({ description }) => description === "");
 
-interface ChoicesProps extends Pick<QuestionProps, "question" | "choice" | "onChange"> {
+interface ChoicesProps extends Pick<QuestionProps, "question" | "choice" | "onChange" | "note"> {
   /** Until a preview of the change is ready, it can't be allowed. */
   readonly blocked: boolean;
 }
@@ -150,19 +151,23 @@ const toggleOther = (multi: boolean, choice: Choice): Choice => ({
 });
 
 /** Allow, Don't allow and Other, as the buttons they are: a click on either of the first answers. */
-function Decision({ question, choice, onChange, blocked }: ChoicesProps): ReactNode {
+function Decision({ question, choice, onChange, blocked, note }: ChoicesProps): ReactNode {
   const ownWords = choice.other !== undefined;
+  // Reserve Allow's position while checking and on retry. A click aimed at
+  // Don't allow must never land on Allow as the preview arrives.
+  const checking = note && !question.options.some((option) => option.label === "Allow");
+  const options = checking ? [{ label: "Allow" }, ...question.options] : question.options;
   return (
     <div className="flex min-w-0 flex-wrap gap-2 pt-1">
-      {question.options.map(({ label }, index) => (
+      {options.map(({ label }, index) => (
         <Button
           key={label}
           type="button"
           size="sm"
-          data-choice
+          data-choice={label}
           // Submit is the filled button while the person types their own answer.
           variant={index === 0 && !ownWords ? "default" : "outline"}
-          disabled={blocked && label === "Allow"}
+          disabled={(checking || blocked) && label === "Allow"}
           onClick={() => {
             onChange(pick(question, choice, label));
           }}
@@ -284,7 +289,13 @@ function QuestionFields(props: QuestionProps): ReactNode {
       <Allowing question={question} />
       {question.sends === undefined ? null : <Sends text={question.sends} />}
       {question.notePreview === undefined ? null : <Sends text={question.notePreview} note />}
-      <Choices question={question} choice={choice} onChange={onChange} blocked={preview.blocked} />
+      <Choices
+        note={props.note}
+        question={question}
+        choice={choice}
+        onChange={onChange}
+        blocked={preview.blocked}
+      />
       {choice.other === undefined ? null : (
         <Input
           aria-label={`Other answer to: ${question.question}`}
@@ -339,7 +350,9 @@ function HeaderTabs({ questions, shown, answered, onShow }: TabsProps): ReactNod
 }
 
 interface QuestionsFormProps {
+  readonly note?: boolean;
   readonly open: OpenQuestions;
+  readonly onRetryNote?: (() => void) | undefined;
   /** Rejects when the answer didn't reach the server. */
   readonly onAnswer: (answers: Answer[]) => Promise<void>;
 }
@@ -356,15 +369,17 @@ function typing(): boolean {
 }
 
 /** A ref for the form, whose first option takes focus when the form appears, or comes back. */
-function useFocusFirstOption(sent: boolean): RefObject<HTMLFormElement | null> {
+function useFocusFirstOption(sent: boolean, note: boolean): RefObject<HTMLFormElement | null> {
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (!typing()) {
-      form.current
-        ?.querySelector<HTMLElement>('[role="radio"], [role="checkbox"], [data-choice]')
-        ?.focus();
+      // Never focus Allow automatically, even after an unsuccessful submission.
+      const selector = note
+        ? `[data-choice="Don't allow"]`
+        : '[role="radio"], [role="checkbox"], [data-choice]';
+      form.current?.querySelector<HTMLElement>(selector)?.focus();
     }
-  }, [sent]);
+  }, [sent, note]);
   return form;
 }
 
@@ -467,12 +482,32 @@ export function OthersQuestions({
   );
 }
 
-export function QuestionsForm({ open, onAnswer }: QuestionsFormProps): ReactNode {
+// Keep retry and failure messages above the note. In a bottom-following chat
+// a disappearing control below the row would put Allow under a second press.
+function QuestionBody({
+  problem,
+  retry,
+  ...fields
+}: QuestionProps & {
+  readonly problem: string | undefined;
+  readonly retry: (() => void) | undefined;
+}) {
+  return (
+    <>
+      {retryButton(fields.question, retry)}
+      {fields.note ? <ChoiceProblem problem={problem} /> : null}
+      <QuestionFields {...fields} />
+      {fields.note ? null : <ChoiceProblem problem={problem} />}
+    </>
+  );
+}
+
+export function QuestionsForm({ open, onAnswer, ...props }: QuestionsFormProps): ReactNode {
   const { questions } = open;
   const [choices, setChoices] = useState<Choice[]>(() => questions.map(() => NONE));
   const [shown, setShown] = useState(0);
   const { busy: sent, problem, run } = useAction();
-  const form = useFocusFirstOption(sent);
+  const form = useFocusFirstOption(sent, props.note === true);
   const question = questions[shown];
   if (question === undefined) {
     return null;
@@ -513,16 +548,26 @@ export function QuestionsForm({ open, onAnswer }: QuestionsFormProps): ReactNode
           onShow={setShown}
         />
       ) : null}
-      <QuestionFields
+      <QuestionBody
+        note={props.note === true}
         question={question}
         choice={choices[shown] ?? NONE}
         onChange={change}
         onNext={next}
+        problem={problem}
+        retry={props.onRetryNote}
       />
-      <ChoiceProblem problem={problem} />
       {oneClick && choices[shown]?.other === undefined ? null : (
         <StepButton onNext={next} disabled={next === undefined && answers.length === 0} />
       )}
     </form>
   );
+}
+
+function retryButton(question: Question, retry: (() => void) | undefined): ReactNode {
+  return question.retryNote === true && retry ? (
+    <Button type="button" onClick={retry}>
+      Try again
+    </Button>
+  ) : null;
 }

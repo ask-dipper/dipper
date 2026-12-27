@@ -1,9 +1,13 @@
 // Notes held in memory, for unit tests. It is here and not beside the Postgres store so that no
 // running Dipper can ever keep notes this way.
-import type { NoteFilter, NoteRecord, NoteStore } from "../notes/store.ts";
+import type { NoteFilter, NoteRecord, NoteStore, NoteSave } from "../notes/store.ts";
 
-function matches(note: NoteRecord, { ids, subjects }: NoteFilter): boolean {
+function matches(note: NoteRecord, { ids, subjects, correcting }: NoteFilter): boolean {
   return (
+    (correcting === undefined ||
+      (note.corrects !== undefined &&
+        correcting.includes(note.corrects.id) &&
+        note.actions.length > 0)) &&
     (ids === undefined || ids.includes(note.id)) &&
     (subjects === undefined ||
       subjects.some(({ kind, id }) =>
@@ -21,6 +25,10 @@ function timeOf({ revisions, actions }: NoteRecord, clock: () => Date): string {
   return new Date(time).toISOString();
 }
 
+function publications(notes: Map<string, NoteRecord>, note: NoteSave["note"]) {
+  return note.corrects ? (notes.get(note.corrects.id)?.actions ?? []) : [];
+}
+
 export function memoryNotes(clock: () => Date = () => new Date()): NoteStore {
   const workspaces = new Map<string, Map<string, NoteRecord>>();
   const notesOf = (workspace: string): Map<string, NoteRecord> => {
@@ -31,13 +39,17 @@ export function memoryNotes(clock: () => Date = () => new Date()): NoteStore {
   return {
     find: async (workspace, filter) =>
       Promise.resolve([...notesOf(workspace).values()].filter((note) => matches(note, filter))),
-    save: async (workspace, { note, revision, action }) => {
+    save: async (workspace, { note, revision, action, originalLive }) => {
       const notes = notesOf(workspace);
       const before = notes.get(note.id) ?? { ...note, version: 0, revisions: [], actions: [] };
       if (before.version !== note.version) {
         return Promise.resolve(false);
       }
-      const at = timeOf(before, clock);
+      const prior = publications(notes, note);
+      if (originalLive !== undefined && prior.at(-1)?.revision !== originalLive) {
+        return Promise.resolve(false);
+      }
+      const at = timeOf({ ...before, actions: [...before.actions, ...prior] }, clock);
       notes.set(note.id, {
         ...before,
         version: note.version + 1,

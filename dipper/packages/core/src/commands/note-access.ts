@@ -8,19 +8,17 @@ import { CommandError, invalidInput, required } from "../errors.ts";
 import { kept } from "../kept.ts";
 import { knownBy, liveRevision, publicationOf, stateOf } from "../notes/history.ts";
 import type { Effective, NotesQuery, NoteView } from "../notes/schema.ts";
-import type { NoteFilter, NoteRecord, NoteRevision, NoteSave } from "../notes/store.ts";
+import type { NoteRecord, NoteRevision, NoteSave } from "../notes/store.ts";
 import { connectionOf, maskFor } from "../surface.ts";
-import { evidenceFor, type EvidenceReader } from "./note-evidence.ts";
+import { checkedInTime, correctionsFor, type CorrectionReader } from "./note-corrections.ts";
+import { evidenceFor } from "./note-evidence.ts";
 import { subjectResolver, type SubjectResolver } from "./subjects.ts";
 
 /** One call's caller, as access.yaml has them now, and their workspace's notes. */
-export interface Desk extends EvidenceReader {
+export interface Desk extends CorrectionReader {
   readonly me: { readonly person: string; readonly email: string };
-  readonly find: (filter: NoteFilter) => Promise<NoteRecord[]>;
   readonly save: (save: NoteSave) => Promise<void>;
   readonly unchecked: Context["reportNoteAccess"];
-  /** Hides contact details this surface may not show the person. */
-  readonly mask: <T>(value: T) => T;
 }
 
 const SIGN_IN =
@@ -60,12 +58,17 @@ export async function openDesk(context: Context): Promise<Desk> {
   const person = required(principalId, IDENTITY);
   const { id } = required(workspace, IDENTITY);
   const mask = await maskFor({ ...context, person: who });
+  const started = Date.now();
   return {
+    // Read batches start together in viewsOf, after the note's own access check.
+    remaining: (purpose) =>
+      purpose === "read" ? 2000 : Math.max(0, started + 30_000 - Date.now()),
     me: { person, email: who.email.toLowerCase() },
     find: async (filter) => store.find(id, filter),
     targets: async (ids) => store.find(id, { ids }),
     canOpen: async (note) => (await resolvedNote(resolve, note)) !== undefined,
     checked: new Map(),
+    originals: new Map(),
     save: async (save) => {
       if (!(await store.save(id, save))) {
         throw new CommandError("conflict", "The note changed. Read it again before changing it.");
@@ -116,8 +119,15 @@ async function resolvedNote(
     : undefined;
 }
 
-export async function openNote(desk: Desk, id: string): Promise<Opened> {
+export async function openNote(desk: Desk, id: string, writing = false): Promise<Opened> {
   const [note] = await desk.find({ ids: [id] });
+  if (writing && note?.revisions[0]?.person === desk.me.person) {
+    return required(
+      await checkedInTime(resolvedNote(desk.resolve, note), desk.remaining("save")),
+      missing().message,
+      "not_found",
+    );
+  }
   return required(note && (await opened(desk, note)), missing().message, "not_found");
 }
 
@@ -143,16 +153,27 @@ export async function viewsOf(
   desk: Desk,
   selected: Selection[],
   labels = false,
+  time?: string,
+  loaded?: NoteRecord[],
 ): Promise<NoteView[]> {
-  const evidence = await evidenceFor(
-    desk,
-    selected.map((each) => each.revision),
-    labels,
-  );
+  const [links, evidence] = await Promise.all([
+    correctionsFor(
+      desk,
+      selected.map((each) => each.note),
+      time,
+      loaded,
+    ),
+    evidenceFor(
+      desk,
+      selected.map((each) => each.revision),
+      labels,
+    ),
+  ]);
   return selected.map(({ note, subjects, revision }) => {
     const { body, email, at, id } = revision;
     const published = publicationOf(note, id);
     return desk.mask({
+      ...links(note, id),
       ...evidence(revision),
       id: note.id,
       revision: id,
@@ -172,8 +193,9 @@ export async function viewOf(
   open: Opened,
   revision: NoteRevision,
   labels = false,
+  time?: string,
 ): Promise<NoteView> {
-  const [view] = await viewsOf(desk, [{ ...open, revision }], labels);
+  const [view] = await viewsOf(desk, [{ ...open, revision }], labels, time);
   return required(view, missing().message, "not_found");
 }
 
@@ -228,6 +250,10 @@ export async function readVersions(
   return viewsOf(
     desk,
     views.filter((view) => view !== undefined),
+    false,
+    time,
+    // Corrections have identical subjects, so the initial scan already includes both sides.
+    notes,
   );
 }
 

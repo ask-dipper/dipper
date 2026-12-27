@@ -23,7 +23,17 @@ const UNNAMED = "note_unnamed";
 const TIMES = "note_times";
 const MATCHES = "note_matches";
 const EVIDENCE = "note_evidence";
-const databases = testDatabases(EVIDENCE, CASES, OLDER, KEEPS, UNNAMED, TIMES, MATCHES);
+const CORRECTIONS = "note_corrections";
+const databases = testDatabases(
+  CORRECTIONS,
+  EVIDENCE,
+  CASES,
+  OLDER,
+  KEEPS,
+  UNNAMED,
+  TIMES,
+  MATCHES,
+);
 const fake = fakeCube(resetCube);
 
 /** Every case has its own workspace in one database, which is also what keeps them apart. */
@@ -309,4 +319,76 @@ it("matches each publication to one audit row, even when the reply is lost", asy
   lose = "before";
   await rejectionOf(publish(rolledBack));
   expect(await actionsOf(rolledBack)).toEqual([]);
+});
+
+it("upgrades evidence and audit history in place and prevents retargeting corrections", async () => {
+  const before = CHANGES.findIndex((step) =>
+    step.some(
+      (change) =>
+        typeof change === "string" && change.includes("ADD COLUMN IF NOT EXISTS corrects_id"),
+    ),
+  );
+  expect(before).toBeGreaterThan(BEFORE_OPERATIONS);
+  const at = "2026-11-18T14:00:00.000Z";
+  const { sql, workspace, note, by, revision } = await seed(
+    CORRECTIONS,
+    at,
+    3,
+    CHANGES.slice(0, before),
+  );
+  const evidence = [{ kind: "workspace", id: workspace, relation: "supports" } as const];
+  const cited = newSubjectId();
+  await sql.query(
+    `INSERT INTO note_revision (workspace,note,id,person,email,at,body,evidence)
+ VALUES ($1,$2,$3,$4,$5,$6,'{"text":"Cited"}',$7)`,
+    [workspace, note.id, cited, by.person, by.email, at, JSON.stringify(evidence)],
+  );
+  await sql.query(
+    `INSERT INTO audit_action (operation,command,person,surface,at) VALUES ('op','note.publish',$1,'cli',$2)`,
+    [by.email, at],
+  );
+  await sql.query(
+    `INSERT INTO note_action (workspace,note,what,person,email,at,revision,operation)
+ VALUES ($1,$2,'published',$3,$4,$5,$6,'op')`,
+    [workspace, note.id, by.person, by.email, at, cited],
+  );
+  await updateSchema(sql);
+  const store = sqlNotes(sql);
+  const [found] = await store.find(workspace, {});
+  expect(found).toEqual({
+    ...note,
+    revisions: [
+      { ...revision, at },
+      { ...revision, id: cited, body: { text: "Cited" }, at, evidence },
+    ],
+    actions: [{ ...by, at, revision: cited, operation: "op", what: "published" }],
+  });
+  expect((await sql.query("SELECT operation,command FROM audit_action")).rows).toEqual([
+    { operation: "op", command: "note.publish" },
+  ]);
+  const correction = {
+    ...note,
+    id: newSubjectId(),
+    version: 0,
+    corrects: { id: note.id, revision: cited },
+  };
+  expect(
+    await store.save(workspace, {
+      note: correction,
+      revision: { ...revision, id: newSubjectId() },
+    }),
+  ).toBe(true);
+  const change = sql.query(
+    "UPDATE note SET version=version+1,corrects_id=NULL,corrects_revision=NULL WHERE id=$1",
+    [correction.id],
+  );
+  expect((await rejectionOf(change)).message).toContain("never changed");
+  const fresh = newSubjectId();
+  for (const target of [null, fresh]) {
+    const invalid = sql.query(
+      "INSERT INTO note (workspace,id,version,corrects_id,corrects_revision) VALUES ($1,$2,1,$3,$4)",
+      [workspace, fresh, target, cited],
+    );
+    expect(await rejectionOf(invalid)).toMatchObject({ code: "23514" });
+  }
 });

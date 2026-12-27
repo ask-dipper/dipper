@@ -2,7 +2,7 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { testAgent } from "../test/fixtures.ts";
-import { expect, it } from "bun:test";
+import { expect, it, vi } from "bun:test";
 import {
   contextFor,
   fieldsOf,
@@ -11,8 +11,10 @@ import {
   runCommand,
   startFakeCube,
 } from "@dipper/core";
+import { ConversationDetail, type OpenQuestions } from "../browser.ts";
+import { Value } from "typebox/value";
 import { hostedBackend } from "../hosted.ts";
-import { noteQuestionFor } from "../chat/note-questions.ts";
+import { noteQuestionFor, noteChecks } from "../chat/note-questions.ts";
 import { writePreview } from "../write-preview.ts";
 import { batchProblem } from "./write-checks.ts";
 import { writeQuestion } from "./wordings.ts";
@@ -177,10 +179,61 @@ it("requires fresh approval for older cards and mismatched evidence", async () =
   }
 });
 
+type PendingCard = (preview?: false | string, viewer?: string) => Promise<OpenQuestions>;
+async function checkSharing(placeholder: OpenQuestions, pending: PendingCard, visitor: string) {
+  expect(placeholder.questions[0]?.checkingNote).toBe(true);
+  expect(placeholder.questions[0]?.options.map((o) => o.label)).toEqual(["Don't allow"]);
+  for (const mode of [false, placeholder.id, undefined] as const) {
+    const other = (await pending(mode, visitor)).questions[0];
+    expect(other?.checkingNote).toBeUndefined();
+    expect(other?.retryNote).toBeUndefined();
+    expect(other?.notePreview).toBeUndefined();
+    expect(other?.options.map((o) => o.label)).toEqual(["Don't allow"]);
+  }
+}
+async function slowChecks(
+  open: OpenQuestions,
+  pending: PendingCard,
+  delay: (ms: number) => void,
+  held: PromiseWithResolvers<undefined>,
+) {
+  vi.useFakeTimers();
+  try {
+    delay(3000);
+    expect((await pending(open.id)).questions[0]?.notePreview).toContain("Only the author");
+    delay(30_000);
+    const outage = (await pending(open.id)).questions[0];
+    expect(outage?.retryNote).toBe(true);
+    expect(outage?.notePreview).toBeUndefined();
+    delay(3000);
+    const recovered = (await pending(open.id)).questions[0];
+    expect(recovered?.notePreview).toContain("Only the author");
+    expect(recovered?.options.some((option) => option.label === "Allow")).toBe(true);
+  } finally {
+    delay(0);
+    held.resolve(undefined);
+    vi.useRealTimers();
+  }
+}
+
 it("rechecks a pending publication on reload, reconnect and approval", async () => {
   const { repoDir, as, run } = await setup();
   const email = "sam@acme.com";
-  const fake = await startFakeCube();
+  const started = Promise.withResolvers<undefined>();
+  const release = Promise.withResolvers<undefined>();
+  let holdNext = false;
+  let delay = 0;
+  const held = Promise.withResolvers<undefined>();
+  const fake = await startFakeCube({
+    beforeMeta: async () => {
+      if (delay > 0) {
+        vi.advanceTimersByTime(delay);
+      }
+      if (delay === 30_000) {
+        await held.promise;
+      }
+    },
+  });
   fake.members.set("everyone", [{ name: "orders.count", kind: "measure" }]);
   const working = { ...(await as(email)), cube: fake.cube };
   const found = await runCommand(
@@ -199,13 +252,20 @@ it("rechecks a pending publication on reload, reconnect and approval", async () 
   );
   let down = false;
   let visible = true;
+  const previews: string[] = [];
   const { agent } = await testAgent({
     repoDir,
     apiUrl: "http://localhost:1",
-    captureContext: async () => {
-      const context = await as(email);
+    captureContext: async (viewer) => {
+      previews.push(viewer);
+      if (holdNext) {
+        holdNext = false;
+        started.resolve(undefined);
+        await release.promise;
+      }
+      const context = await as(viewer);
       return visible
-        ? { ...context, cube: down ? context.cube : fake.cube }
+        ? { ...context, cube: down ? context.cube : { ...fake.cube, metas: new Map() } }
         : { ...context, signsIn: false };
     },
     responses: [
@@ -224,16 +284,42 @@ it("rechecks a pending publication on reload, reconnect and approval", async () 
   });
   try {
     const { id } = await agent.create(email);
+    const call = { command: "note.publish", input: JSON.stringify(input) };
+    const missing = await agent.work.run(email, id, call);
+    expect(missing.ok).toBe(false);
+    expect(missing.result).toContain("didn't check");
+    const wrong = await agent.work.run(email, id, { ...call, noteEvidence: "wrong" });
+    expect(wrong.ok).toBe(false);
+    expect(wrong.result).toContain("evidence or correction changed");
     await agent.send(email, id, { text: "Publish my note." });
     await agent.idle(email, id);
-    const pending = async () => {
-      const open = (await agent.get(email, id))?.questions[0];
+    const pending = async (preview?: false | string, viewer = email) => {
+      const reader = await as(viewer, { name: "web", via: "session" });
+      const args = { conversation: id, ...(preview !== undefined && { note_preview: preview }) };
+      const reply = await runCommand("conversation.get", args, { ...reader, conversations: agent });
+      const open = Value.Parse(ConversationDetail, reply.ok ? reply.result : reply).questions[0];
       if (!open) {
         throw new Error("Expected a pending publication");
       }
       return open;
     };
     const open = await pending();
+    const visitor = "maya@acme.com";
+    await agent.invite(email, id, [visitor], async () => Promise.resolve());
+    const placeholder = await pending(false);
+    previews.length = 0;
+    await checkSharing(placeholder, pending, visitor);
+    expect(previews).toEqual([]);
+    expect(await pending("another-set")).toEqual(placeholder);
+    expect(previews).toEqual([]);
+    await slowChecks(
+      open,
+      pending,
+      (ms) => {
+        delay = ms;
+      },
+      held,
+    );
     expect(open.questions[0]?.notePreview).toContain("Only the author");
     expect(open.questions[0]?.summary).toBeUndefined();
     expect(open.questions[0]?.notePreview).toContain("Evidence (contradicts): orders.count");
@@ -243,7 +329,9 @@ it("rechecks a pending publication on reload, reconnect and approval", async () 
       ok: false,
       message: "Dipper can't check this note's evidence right now. Try again.",
     });
-    expect((await pending()).questions[0]?.notePreview).toBeUndefined();
+    const retry = (await pending()).questions[0];
+    expect(retry?.notePreview).toBeUndefined();
+    expect(retry?.retryNote).toBe(true);
     down = false;
     visible = false;
     const unavailable = await pending();
@@ -258,22 +346,117 @@ it("rechecks a pending publication on reload, reconnect and approval", async () 
       }
     });
     await stop();
-    expect(events).toEqual([unavailable.questions]);
+    expect(events).toEqual([placeholder.questions]);
     const denied = await agent.answer(email, id, open.id, [{ question: 0, picked: ["Allow"] }]);
     expect(denied.ok).toBe(false);
     visible = true;
     expect((await pending()).questions[0]?.notePreview).toContain(
       "Evidence (contradicts): orders.count",
     );
+    holdNext = true;
+    const late = agent.get(email, id, open.id);
+    await started.promise;
     expect((await agent.answer(email, id, open.id, [{ question: 0, picked: ["Allow"] }])).ok).toBe(
       true,
     );
     await agent.idle(email, id);
+    release.resolve(undefined);
+    expect((await late)?.questions).toEqual([]);
     expect(await runCommand("note.get", input, working)).toMatchObject({
       result: { state: "published" },
     });
   } finally {
+    release.resolve(undefined);
     fake.close();
     await agent.close();
+  }
+});
+
+it("binds approval to a masked excerpt and warns when a correction addresses an older version", async () => {
+  const { as, author, run } = await setup();
+  const original = await run("note.create", { text: "Contact jo@outside.example today." });
+  await run("note.publish", original);
+  const draft = await run("note.create", { text: "Tomorrow instead.", corrects: original });
+  const first = await writePreview(author, "note.publish", draft);
+  expect(first.summary).toContain("Corrects:");
+  expect(first.summary).toContain(original.revision);
+  expect(first.summary).toContain("Contact [email] today.");
+  expect(first.summary).not.toContain("jo@outside.example");
+  expect(first.summary).not.toContain("newer version");
+  const next = await run("note.revise", { ...original, text: "Change" });
+  await run("note.publish", next);
+  const second = await writePreview(author, "note.publish", draft);
+  expect(second.summary).toContain("A newer version");
+  expect(second.noteEvidence).not.toBe(first.noteEvidence);
+  const read = noteQuestionFor(hostedBackend(as, {}), "sam@acme.com");
+  const stale = await read({
+    command: "note.publish",
+    input: JSON.stringify(draft),
+    noteEvidence: first.noteEvidence ?? "",
+  });
+  expect(stale.notePreview).toBeUndefined();
+  expect(stale.options.map((o) => o.label)).toEqual(["Don't allow"]);
+});
+
+it("masks a contact that crosses the excerpt boundary and explains a replaced correction", async () => {
+  const { author, run } = await setup();
+  const original = await run("note.create", {
+    text: `${"word ".repeat(34)}private.person@outside.example`,
+  });
+  await run("note.publish", original);
+  const first = await run("note.create", { text: "Tomorrow", corrects: original });
+  const shown = await writePreview(author, "note.publish", first);
+  expect(shown.summary).toContain("[email]");
+  expect(shown.summary).not.toContain("private");
+  expect(shown.summary).toContain("Corrects: Your note");
+  await run("note.publish", first);
+  const next = await run("note.revise", { ...first, text: "Later" });
+  await run("note.publish", next);
+  expect((await writePreview(author, "note.publish", first)).refusal).toContain(
+    "This version was replaced",
+  );
+});
+
+it("joins overlapping checks of the same card but never reuses a finished preview", async () => {
+  const { as, run } = await setup();
+  const draft = await run("note.create", { text: "One" });
+  let reads = 0;
+  const backend = hostedBackend(async (email) => {
+    reads += 1;
+    return as(email);
+  }, {});
+  const checks = noteChecks(backend);
+  const check = checks("sam@acme.com", "chat", "set");
+  const call = { command: "note.publish", input: JSON.stringify(draft) };
+  const visitor = checks("maya@acme.com", "chat", "set");
+  await Promise.all([check(call), check(call), visitor(call)]);
+  expect(reads).toBe(2);
+  await check(call);
+  expect(reads).toBe(3);
+});
+
+it("expires a stuck shared check and lets the same viewer retry", async () => {
+  const { as, run } = await setup();
+  const draft = await run("note.create", { text: "One" });
+  const held = Promise.withResolvers<undefined>();
+  let reads = 0;
+  const backend = hostedBackend(async (email) => {
+    if (++reads === 1) {
+      await held.promise;
+    }
+    return as(email);
+  }, {});
+  const check = noteChecks(backend)("sam@acme.com", "chat", "set");
+  const call = { command: "note.publish", input: JSON.stringify(draft) };
+  vi.useFakeTimers();
+  try {
+    const first = check(call);
+    vi.advanceTimersByTime(30000);
+    expect(await first).toMatchObject({ retryNote: true });
+    await check(call);
+    expect(reads).toBe(2);
+  } finally {
+    held.resolve(undefined);
+    vi.useRealTimers();
   }
 });

@@ -53,7 +53,7 @@ import {
 import type { RoutingRecord } from "./conversations/docs.ts";
 import { unrecorded } from "./conversations/usage-marks.ts";
 import { questionSnapshot } from "./conversations/questions-state.ts";
-import { displayedQuestions, noteQuestionFor } from "./chat/note-questions.ts";
+import { displayedQuestions, noteQuestionFor, noteChecks } from "./chat/note-questions.ts";
 import { watchConversation } from "./chat/events.ts";
 import { settledWithin } from "./chat/settled.ts";
 import {
@@ -743,11 +743,7 @@ function modelCalls(store: Store, { models, live }: Accounts): ModelCalls {
 }
 
 /** Following a conversation: until its reply is over, or live. */
-function watchCalls(
-  store: Store,
-  runtime: Runtime,
-  sharing: SharedChats,
-): Pick<Agent, "idle" | "settled" | "watch"> {
+function watchCalls(store: Store, sharing: SharedChats): Pick<Agent, "idle" | "settled" | "watch"> {
   const own = async (email: string, id: string) => ownConversation(store, email, id);
   return {
     idle: async (email, id) => (await own(email, id)).waitForIdle(context),
@@ -755,12 +751,7 @@ function watchCalls(
       settledWithin(store.harness, await own(email, id), personKey(email), limit),
     watch: async (email, id, listener) =>
       sharing.watching(
-        await watchConversation(
-          store,
-          { email, conversation: await own(email, id) },
-          listener,
-          noteQuestionFor(runtime.backend, email),
-        ),
+        await watchConversation(store, { email, conversation: await own(email, id) }, listener),
       ),
   };
 }
@@ -795,8 +786,7 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
     },
     ...modelCalls(store, accounts),
     list: async (email) => listConversations(store, email),
-    get: async (email, id) =>
-      detailOf(store, email, id, { approvalSetting: approval.setting, runtime }),
+    get: detailReader(store, runtime, approval.setting),
     remove: removeFor(store, accounts),
     notice: notices(store),
     send: chatSender(sender),
@@ -810,7 +800,7 @@ function agentOver(store: Store, runtime: Runtime, accounts: Accounts): Agent {
         withdrawMessage(store, email, id, requestId),
       ),
     ...memberCalls(store, sharing, accounts.onError),
-    ...watchCalls(store, runtime, sharing),
+    ...watchCalls(store, sharing),
     usage: async (email, id) => usageOf(store.harness, (await own(email, id)).id),
     routineRunner: openRoutineRunner(store, runtime, accounts, {
       closed: isClosed,
@@ -847,6 +837,33 @@ async function ownImage(
   return conversation === undefined ? undefined : imageOf(conversation, ref);
 }
 
+function detailReader(
+  store: Store,
+  runtime: Runtime,
+  approvalSetting: ApprovalConversations["setting"],
+): Agent["get"] {
+  const checkNote = noteChecks(runtime.backend);
+  return async (email, id, notePreview) => {
+    const detail = await detailOf(store, email, id, {
+      runtime,
+      approvalSetting,
+      checkNote,
+      notePreview,
+    });
+    if (!detail || typeof notePreview !== "string") {
+      return detail;
+    }
+    // The person may have dismissed the card in another tab during the check.
+    const conversation = await findConversation(store, email, id);
+    if (!conversation) {
+      return undefined;
+    }
+    const latest = await questionSnapshot(store.harness, conversation.id, context);
+    const ids = new Set(latest?.open.map((set) => set.id));
+    return { ...detail, questions: detail.questions.filter((set) => ids.has(set.id)) };
+  };
+}
+
 async function detailOf(
   store: Store,
   email: string,
@@ -854,7 +871,11 @@ async function detailOf(
   {
     approvalSetting,
     runtime,
+    checkNote,
+    notePreview,
   }: {
+    readonly checkNote: ReturnType<typeof noteChecks>;
+    readonly notePreview: false | string | undefined;
     readonly approvalSetting: ApprovalConversations["setting"];
     readonly runtime: Runtime;
   },
@@ -880,7 +901,14 @@ async function detailOf(
     ),
     questions: await Promise.all(
       open.map(async (set) =>
-        displayedQuestions(set, noteQuestionFor(runtime.backend, email), shared?.owner),
+        displayedQuestions(set, {
+          you: personKey(email),
+          owner: shared?.owner,
+          read:
+            notePreview === undefined || notePreview === set.id
+              ? checkNote(email, id, set.id)
+              : undefined,
+        }),
       ),
     ),
   };

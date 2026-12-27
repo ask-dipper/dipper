@@ -216,8 +216,138 @@ it("gives slow Cube evidence 2 seconds to read and 30 to save, preview or publis
     expect(
       await view({ ...as, approvedEvidence: approved }, "note.publish", { id, revision }),
     ).toMatchObject({ evidence });
+    delay = 30_000;
+    const other = await workspace.as("maya@acme.com");
+    let signaled = false;
+    const reader = {
+      ...other,
+      cube: slow.cube,
+      previewEvidence: () => {
+        signaled = true;
+      },
+    };
+    expect((await view(reader, "note.get", { id, revision })).state).toBe("published");
+    expect(signaled).toBe(false);
   } finally {
     hung.resolve(undefined);
+    vi.useRealTimers();
+    slow.close();
+  }
+});
+
+it("bounds reverse lookups and correction target checks without turning an outage into permission", async () => {
+  const notes = memoryNotes();
+  const stores = { ...memoryStores(fail, { testAudit: true }), notes };
+  const workspace = workspaceOf(await noteRepo(), fake, { stores });
+  await runCommand("subject.initialize", {}, await workspace.as("maya@acme.com"));
+  const sam = await workspace.as(SAM);
+  const { id, revision } = await view(sam, "note.create", { text: "First" });
+  const corrects = { id, revision };
+  const original = await view(sam, "note.publish", corrects);
+  const input = { text: "Second", corrects };
+  const draft = await view(sam, "note.create", input);
+  const key = { id: draft.id, revision: draft.revision };
+  const waiting = Promise.withResolvers<never[]>();
+  const hung = {
+    ...sam,
+    notes: {
+      ...notes,
+      find: async (...args: Parameters<typeof notes.find>) => {
+        const [, filter] = args;
+        if (filter.correcting || filter.ids?.includes(id) === true) {
+          await Promise.resolve();
+          vi.advanceTimersByTime(filter.correcting ? 2000 : 30_000);
+          return waiting.promise;
+        }
+        return notes.find(...args);
+      },
+    },
+  };
+  vi.useFakeTimers();
+  try {
+    for (const [command, args] of [
+      ["note.create", input],
+      ["note.revise", { ...key, text: "Another" }],
+      ["note.publish", key],
+    ] as const) {
+      expect(await runCommand(command, args, hung)).toMatchObject({ error: { code: "upstream" } });
+    }
+    expect(await runCommand("note.list", { show: "mine" }, sam)).toMatchObject({
+      result: { notes: [draft] },
+    });
+    await view(sam, "note.publish", key);
+    const slow = {
+      ...sam,
+      notes: {
+        ...notes,
+        find: async (...args: Parameters<typeof notes.find>) =>
+          args[1].correcting ? hung.notes.find(...args) : notes.find(...args),
+      },
+    };
+    expect(await view(slow, "note.get", corrects)).toEqual(original);
+    expect((await view(sam, "note.get", corrects)).correctedBy).toHaveLength(1);
+  } finally {
+    waiting.resolve([]);
+    vi.useRealTimers();
+  }
+});
+
+it("starts the link budget after a metric note's own slow access check", async () => {
+  const notes = memoryNotes();
+  const stores = { ...memoryStores(fail, { testAudit: true }), notes };
+  const workspace = workspaceOf(await noteRepo(), fake, { stores });
+  await runCommand("subject.initialize", {}, await workspace.as("maya@acme.com"));
+  const sam = await workspace.as(SAM);
+  const post = async (input: object) => {
+    const { id, revision } = await view(sam, "note.create", input);
+    return view(sam, "note.publish", { id, revision });
+  };
+  const source = await post({ text: "Source" });
+  const evidence = [
+    { relation: "supports", kind: "note", id: source.id, revision: source.revision },
+  ];
+  const { id, revision } = await post({
+    text: "Cost",
+    subjects: [{ kind: "member", name: "orders.cogs" }],
+    evidence,
+  });
+  const correction = await post({ text: "Updated", corrects: { id, revision } });
+  const slow = await startFakeCube({
+    beforeMeta: async () => {
+      vi.advanceTimersByTime(3000);
+      await Promise.resolve();
+    },
+  });
+  resetCube(slow);
+  const reader = {
+    ...sam,
+    cube: slow.cube,
+    notes: {
+      ...notes,
+      find: async (...args: Parameters<typeof notes.find>) => {
+        const [, filter] = args;
+        if (filter.correcting || filter.ids?.includes(source.id) === true) {
+          await Promise.resolve();
+          vi.advanceTimersByTime(100);
+        }
+        return notes.find(...args);
+      },
+    },
+  };
+  const expected = { id, revision, evidence, correctedBy: [{ id: correction.id }] };
+  vi.useFakeTimers();
+  try {
+    expect(await view(reader, "note.get", { id })).toMatchObject(expected);
+    vi.advanceTimersByTime(6000);
+    expect(await runCommand("note.history", { id }, reader)).toMatchObject({
+      result: { versions: [expected] },
+    });
+    vi.advanceTimersByTime(6000);
+    expect(await runCommand("note.list", {}, reader)).toMatchObject({
+      result: { notes: [source, expected, correction] },
+    });
+    expect(slow.metaReads.length).toBeGreaterThanOrEqual(3);
+  } finally {
     vi.useRealTimers();
     slow.close();
   }

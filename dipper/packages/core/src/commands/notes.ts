@@ -6,6 +6,7 @@ import { CommandError, invalidInput, required } from "../errors.ts";
 import { knownBy, liveRevision, stateOf } from "../notes/history.ts";
 import {
   Effective,
+  ExactVersion,
   EvidenceInput,
   NoteId,
   NotesQuery,
@@ -29,6 +30,7 @@ import {
   viewsOf,
 } from "./note-access.ts";
 import { checkedEvidence, publicationEvidence } from "./note-evidence.ts";
+import { originalFor } from "./note-corrections.ts";
 import { SubjectName } from "./subjects.ts";
 
 const Text = Type.String({
@@ -38,7 +40,6 @@ const Text = Type.String({
   description:
     "The whole text, in Markdown. State what someone observed or decided and why. Correct a number or definition at its source instead.",
 });
-const ExactVersion = Type.Object({ id: NoteId, revision: RevisionId }, strict);
 
 function checkedDays(effective: Effective | null | undefined): { effective?: Effective } {
   if (!effective) {
@@ -83,10 +84,27 @@ async function subjectsOf(
   return [...found.values()];
 }
 
+async function correction(
+  desk: Desk,
+  corrects: ExactVersion,
+  surface: Parameters<typeof risksReplacingContacts>[0],
+  text: string,
+  creating = false,
+) {
+  const original = await originalFor(desk, corrects, creating);
+  if (risksReplacingContacts(surface, original.text, text)) {
+    throw new CommandError(
+      "conflict",
+      "Placeholders could replace contact details in the note. Write the correction without placeholders.",
+    );
+  }
+  return original;
+}
+
 export const noteCreate = defineCommand({
   name: "note.create",
   description:
-    "Writes a private draft of a note about the workspace, or about apps, metrics, sources or other subjects. Only its author reads it until note.publish. What it is about can't change later.",
+    "Writes a private note or correction about the workspace, or about apps, metrics, sources or other subjects. Only its author reads it until note.publish. What it is about can't change later.",
   example: {
     text: "We keep this dashboard small because the CEO reads it on her phone between meetings.",
     subjects: [{ kind: "app", name: "weekly-sales" }],
@@ -95,6 +113,13 @@ export const noteCreate = defineCommand({
     {
       text: Text,
       evidence: Type.Optional(EvidenceInput),
+      corrects: Type.Optional(
+        Type.Object(ExactVersion.properties, {
+          ...strict,
+          description:
+            "Write a correction to this exact published version. Omit subjects: it inherits all of them. Publish to link it from the original.",
+        }),
+      ),
       subjects: Type.Optional(
         Type.Array(Type.Union([SubjectRef, SubjectName]), {
           minItems: 1,
@@ -112,15 +137,21 @@ export const noteCreate = defineCommand({
   draft: true,
   mcp: "analyst",
   role: "viewer",
-  run: async ({ text, subjects, effective, evidence }, context) => {
+  run: async ({ text, subjects, effective, evidence, corrects }, context) => {
     const desk = await openDesk(context);
     const asked = subjects ?? [{ kind: "workspace" as const, name: "workspace" }];
-    const about = await subjectsOf(desk, asked);
+    if (corrects && subjects) {
+      throw invalidInput(
+        "Omit subjects: a correction is about exactly what the original is about.",
+      );
+    }
+    const original = corrects && (await correction(desk, corrects, context.surface, text, true));
+    const about = original?.subjects ?? (await subjectsOf(desk, asked));
     const revision = {
       ...written(desk, null, { text, ...checkedDays(effective) }),
       ...(await checkedEvidence(desk, evidence)),
     };
-    const note = { id: newSubjectId(), subjects: about, version: 0 };
+    const note = { id: newSubjectId(), subjects: about, version: 0, ...(corrects && { corrects }) };
     await desk.save({ note, revision });
     return { result: await shown(desk, note.id, revision.id) };
   },
@@ -170,9 +201,12 @@ export const noteRevise = defineCommand({
   role: "viewer",
   run: async ({ id, revision, text, effective, evidence }, context) => {
     const desk = await openDesk(context);
-    const { note } = await openNote(desk, id);
+    const { note } = await openNote(desk, id, true);
     const from = versionOf(desk, note, revision);
     own(desk, from);
+    if (note.corrects) {
+      await correction(desk, note.corrects, context.surface, text);
+    }
     const base = stateOf(note, from) === "draft" ? from.base : from.id;
     current(note, base);
     // A draft may have removed details that are still in the published note it replaces.
@@ -208,17 +242,18 @@ export const notePublish = defineCommand({
   role: "viewer",
   run: async ({ id, revision }, context) => {
     const desk = await openDesk(context);
-    const { note } = await openNote(desk, id);
+    const { note } = await openNote(desk, id, true);
     const version = versionOf(desk, note, revision);
     own(desk, version);
     if (liveRevision(note) !== revision) {
       current(note, stateOf(note, version) === "draft" ? version.base : revision);
       // Keep the pinned revision even if a cited analysis has since changed.
-      const digest = await publicationEvidence(desk, version);
+      const original = note.corrects && (await originalFor(desk, note.corrects));
+      const digest = await publicationEvidence(desk, version, original?.preview);
       if (context.approvedEvidence !== undefined && context.approvedEvidence !== digest) {
         throw new CommandError(
           "conflict",
-          "The note's evidence changed. Ask again for approval before publishing.",
+          "The note's evidence or correction changed. Ask again for approval before publishing.",
         );
       }
       const operation = required(
@@ -226,7 +261,7 @@ export const notePublish = defineCommand({
         "Publishing a note needs the audit log to have recorded it first.",
       );
       const action = { what: "published" as const, ...desk.me, revision, operation };
-      await desk.save({ note, action });
+      await desk.save({ note, action, ...(original && { originalLive: original.live }) });
     }
     return { result: await shown(desk, id, revision) };
   },
@@ -255,20 +290,29 @@ export const noteGet = defineCommand({
   role: "viewer",
   run: async ({ id, revision, knownAt, evidenceLabels }, context) => {
     const desk = await openDesk(context);
-    const { note: whole, subjects } = await openNote(desk, id);
-    const note = knownBy(whole, instantOf(knownAt));
+    const { note: whole, subjects } = await openNote(
+      desk,
+      id,
+      context.previewEvidence !== undefined,
+    );
+    const time = instantOf(knownAt);
+    const note = knownBy(whole, time);
     const version = versionOf(desk, note, revision ?? liveRevision(note) ?? draftIn(desk, note));
+    let preview: NoteView["corrects"];
     if (
+      time === undefined &&
       context.previewEvidence &&
       version.person === desk.me.person &&
       stateOf(note, version) !== "replaced"
     ) {
+      preview = note.corrects && (await originalFor(desk, note.corrects)).preview;
       context.previewEvidence(
-        await publicationEvidence(desk, version),
+        await publicationEvidence(desk, version, preview),
         liveRevision(note) !== undefined,
       );
     }
-    return { result: await viewOf(desk, { note, subjects }, version, evidenceLabels) };
+    const result = await viewOf(desk, { note, subjects }, version, evidenceLabels, time);
+    return { result: preview ? { ...result, corrects: preview } : result };
   },
 });
 

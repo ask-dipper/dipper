@@ -212,7 +212,7 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
   readonly confirmed?: string;
   /** Internal note.get for the author's publication card. No command argument can set either field. */
   readonly previewEvidence?: (digest: string, published: boolean) => void;
-  /** Evidence the author approved, from the card's stored call. */
+  /** Evidence and correction preview the author approved, from the card's stored call. */
   readonly approvedEvidence?: string;
   readonly inboxMail?: SendMail | undefined;
   /** Only the agent's executor of a stored, answered call sets this. */

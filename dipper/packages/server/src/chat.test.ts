@@ -18,7 +18,7 @@ import {
   type Envelope,
 } from "@dipper/core";
 import { ConversationDetail, type HistoryItem } from "@dipper/agent/browser";
-import { afterEach, expect, it, onTestFinished } from "bun:test";
+import { afterEach, expect, it, onTestFinished, spyOn } from "bun:test";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { call, type CallOptions } from "../test/http-harness.ts";
@@ -81,6 +81,18 @@ async function chat(replies: readonly ScriptedReply[], config = testConfig()) {
     };
   return { agent, port, captured, events, maya: as("maya@acme.com"), sam: as("sam@acme.com") };
 }
+
+it("defers note checks on chat open and requests only the named preview", async () => {
+  const { agent, port, maya } = await chat([]);
+  const email = "maya@acme.com";
+  const { id } = await agent.create(email);
+  const getDetail = spyOn(agent, "get");
+  const path = `/api/chat/conversations/${id}`;
+  await maya(path);
+  expect(getDetail).toHaveBeenCalledWith(email, id, false);
+  await call(port, `${path}?as=${email}&note_preview=set`);
+  expect(getDetail).toHaveBeenCalledWith(email, id, "set");
+});
 
 /** Opens an event stream, and closes it once its first event came. */
 async function openStream(port: number, path: string): Promise<{ type: string; first: string }> {
