@@ -4,7 +4,6 @@
 import { expect, it } from "bun:test";
 import { findPerson } from "../access/access.ts";
 import type { ConversationDetail } from "../chat/conversation-schema.ts";
-import type { Conversations } from "../chat/conversations.ts";
 import type { Context } from "../command.ts";
 import type { Surface } from "../calls/caller.ts";
 import { commands, runCommand } from "../registry.ts";
@@ -14,6 +13,7 @@ import { memoryWork } from "../kernel/store.ts";
 import { memoryRoutines } from "../routines/store.ts";
 import type { Routine } from "../routines/schema.ts";
 import { testContext } from "../test/context.ts";
+import { holding } from "../test/conversations.ts";
 import { ACCESS } from "../test/client-repo.ts";
 
 function contextOf(parts: Partial<Context> = {}, email = "sam@acme.com"): Context {
@@ -25,33 +25,6 @@ function contextOf(parts: Partial<Context> = {}, email = "sam@acme.com"): Contex
     ...parts,
   });
 }
-
-const unexpected = (): never => {
-  throw new Error("The test didn't expect this call.");
-};
-
-/** A server's conversations, which only reads this one. */
-const holding = (detail: ConversationDetail): Conversations => ({
-  offReason: () => undefined,
-  get: async () => Promise.resolve(detail),
-  list: unexpected,
-  create: unexpected,
-  send: unexpected,
-  settled: unexpected,
-  answer: unexpected,
-  withdraw: unexpected,
-  abort: unexpected,
-  read: unexpected,
-  remove: unexpected,
-  invite: unexpected,
-  removeMember: unexpected,
-  sharing: unexpected,
-  sharingChanged: unexpected,
-  setApproval: unexpected,
-  image: unexpected,
-  approvals: unexpected,
-  seesImages: unexpected,
-});
 
 const chatting = commands.filter(
   ({ name }) => name.startsWith("conversation.") || name === "routine.grant.add",

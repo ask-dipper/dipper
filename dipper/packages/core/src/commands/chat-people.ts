@@ -1,5 +1,6 @@
 // Sharing a chat (concept/chat.md#shared-chats): its owner invites coworkers and removes them, and
 // anyone invited can leave. Like the other conversation commands, no AI model is offered these.
+import { createHash } from "node:crypto";
 import Type from "typebox";
 import { DIPPER_GROUP, EVERYONE, parseAccess, type Access } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
@@ -65,6 +66,15 @@ function colleague(access: Access, email: string): string {
   return listedPerson(access, email).email;
 }
 
+/**
+ * The Inbox keeps one thread per ID, so each person's invitation needs its own. The ID is in the
+ * page's address, so it holds no email.
+ */
+function noticeId(conversation: string, person: string): string {
+  const key = JSON.stringify([conversation, personKey(person)]);
+  return `${conversation}-${createHash("sha256").update(key).digest("hex").slice(0, 16)}`;
+}
+
 /** Tells each person in their Inbox. The chat is theirs by now, so a failure here undoes nothing. */
 async function tell(
   context: Context,
@@ -81,7 +91,7 @@ async function tell(
     people.map(async (owner) =>
       deliverNotice(inbox, {
         source: "chat",
-        id: conversation,
+        id: noticeId(conversation, owner),
         subject: title === "" ? "A chat with Dipper" : title,
         owner,
         conversation,

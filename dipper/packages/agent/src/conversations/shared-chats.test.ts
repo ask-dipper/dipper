@@ -215,6 +215,30 @@ it("lets only the owner invite, remove and delete, and nobody outside find it", 
   expect(await t.stores.inbox.list(SAM)).toMatchObject([{ source: "chat", conversation: t.id }]);
 });
 
+it("tells everyone invited once in their own Inbox, together or one after another", async () => {
+  const t = await shared([]);
+  const others = [PRIYA, "dev@acme.com"];
+  expect(await t.codeAs(MAYA, "conversation.invite", { people: others })).toBe("ok");
+  for (const person of [SAM, ...others]) {
+    const items = await t.stores.inbox.list(person);
+    expect(items).toMatchObject([{ source: "chat", conversation: t.id, unread: true, version: 1 }]);
+    expect(items[0]?.id).not.toContain("@");
+  }
+  expect(await t.codeAs(MAYA, "conversation.invite", { people: others })).toBe("ok");
+  expect(await t.stores.inbox.list(PRIYA)).toMatchObject([{ version: 1 }]);
+});
+
+it("tells someone again when they are invited back, in the same Inbox thread", async () => {
+  const t = await shared([]);
+  const [first] = await t.stores.inbox.list(SAM);
+  await t.stores.inbox.mark(SAM, { id: first?.id ?? "", done: true });
+  expect(await t.codeAs(SAM, "conversation.leave")).toBe("ok");
+  expect(await t.codeAs(MAYA, "conversation.invite", { people: [SAM] })).toBe("ok");
+  expect(await t.stores.inbox.list(SAM)).toMatchObject([
+    { id: first?.id, unread: true, done: false, version: 2 },
+  ]);
+});
+
 it("keeps each person's own unread mark", async () => {
   const t = await shared([says("Hello.")]);
   await t.agent.read(SAM, t.id);
