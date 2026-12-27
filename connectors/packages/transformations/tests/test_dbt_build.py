@@ -45,7 +45,7 @@ def _run(
         job=job,
         location=location,
         tags=LOADS_RAW if loads_raw else {},
-        updated=START + timedelta(minutes=minutes),
+        at=START + timedelta(minutes=minutes),
     )
 
 

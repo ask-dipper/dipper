@@ -8,7 +8,7 @@ import type { ErrorCode } from "../errors.ts";
 import { commands, runCommand } from "../registry.ts";
 import { clientYamlSettings, CONFIG_SETTINGS, SAID } from "../settings/keys.ts";
 import { aiAdmin } from "../test/ai.ts";
-import { setUp } from "../test/sources.ts";
+import { NO_SOURCES, setUp } from "../test/sources.ts";
 import { clientRepoWith, contextIn, logOf } from "../test/client-repo.ts";
 
 const CUBE = { apiUrl: "http://127.0.0.1:1", secret: "test" };
@@ -234,6 +234,49 @@ test("A backup model on the host's key can't bring back a higher limit than it h
   await ai.context.aiKeys?.heldLimit.keep(500);
   expect(await ai.run("settings.set", backup)).toMatchObject({ ok: true });
   expect(await ai.context.aiKeys?.heldLimit.read()).toBeUndefined();
+});
+
+test("Only a new connector contract can offer full refreshes after history.", async () => {
+  const key = "dbt.full_refresh_after_history";
+  const published = { "": ["dbt"], dbt: ["full_refresh_after_history"] };
+  for (const old of [undefined, { "": ["dbt"], dbt: ["build_after_loads"] }]) {
+    expect(clientYamlSettings(old).some((item) => item.key === key)).toBe(false);
+  }
+  expect(clientYamlSettings(published)).toMatchObject([
+    { key, by: "developer", schema: { type: "boolean" }, unset: false },
+  ]);
+  const { context, clientYaml, repoDir, loads } = await setUp();
+  const { sources } = context;
+  if (!sources) {
+    throw new Error("Missing fixture contract");
+  }
+  await writeFile(join(repoDir, "dipper.config.yaml"), "week_start: monday\n");
+  await writeFile(
+    join(repoDir, "client.yaml"),
+    `reporting_time_zone: UTC\nwarehouse: ducklake\n${await clientYaml()}`,
+  );
+  await writeFile(
+    sources.contract,
+    JSON.stringify({
+      ...NO_SOURCES,
+      client_yaml: {
+        ...NO_SOURCES.client_yaml,
+        settings: {
+          sources: [],
+          "": ["dbt"],
+          dbt: ["build_after_loads", "full_refresh_after_history"],
+        },
+      },
+    }),
+  );
+  expect(await set(as(repoDir, "nia@acme.com", { sources, loads }), { [key]: true })).toMatchObject(
+    refusal("is for a developer", "forbidden"),
+  );
+  expect(await set(context, { [key]: "true" })).toMatchObject({ ok: false });
+  expect(await set(context, { [key]: true })).toMatchObject({ ok: true });
+  expect(await clientYaml()).toContain("full_refresh_after_history: true");
+  expect(await set(context, { [key]: null })).toMatchObject({ ok: true });
+  expect(await clientYaml()).not.toContain("full_refresh_after_history");
 });
 
 test("A client.yaml setting is loaded by Dagster, and put back when Dagster refuses it.", async () => {

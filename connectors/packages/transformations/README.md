@@ -710,10 +710,56 @@ While its backfill is requested, canceling or failing, its successful runs ask
 for none. When it ends, however it ended, and any of its loads succeeded, the
 sensor asks for one build, keyed by the backfill and when it ended. The sensor
 looks for ended backfills created in the last 30 days; one that ran longer asks
-for no build, and the next load's build reads its days. Other loads build as
+for no closing build. In that case review any incremental models separately.
+Other loads build as
 before while a history load runs. Each tick reads the history loads before the
 runs, and its cursor stops at the first read: a history load that ends between
 the two reads asks for its build on the next tick.
+
+**Older rows and incremental models.** A model that reads only recent days can miss
+older rows even after a successful build. Set `dbt.full_refresh_after_history: true`
+in `client.yaml` to request one full refresh when the sensor sees a completed history
+load with successful raw runs, or a successful late retry of that load
+([ADR 0120](../../docs/adrs/0120-refresh-incremental-models-once-after-loading-history.md)).
+This is off by default. It neither starts the sensor nor applies retroactively.
+Only another full refresh waiting to start can cover that request, and not a
+re-execution, a build of a `ref` or any other run the job would refuse. An ordinary
+load on the same tick shares it. The sensor goes by when a load succeeded, so
+editing the tags of an old run never requests a build or a refresh.
+
+Only `COMPLETED_SUCCESS` qualifies, including for late runs. Canceled, failed,
+legacy or unknown history loads and those outside the 30-day lookup still
+follow ordinary build rules. Recording copied history does not request a build.
+
+Before enabling it, review the cost and every enabled model, even ones a
+selector omits. For a standard incremental archive, set `full_refresh: false`.
+For every other incremental or custom model, first verify all rows can be
+recreated and set `meta: {history_rebuildable: true}` in its dbt config.
+Do not mark a whole project. A model needs that review even with
+`full_refresh: false` if the project or a package overrides its materialization,
+including the standard `table`, `view` and `incremental`, or, for an incremental
+model, `should_full_refresh`.
+Check hooks, macros and the model SQL too: the flag alone cannot make them
+safe. If uncertain leave this setting off. The job checks the parsed manifest
+before building and refuses a missing declaration. It sets `DBT_FULL_REFRESH=true` only
+for that run. No dbt job inherits that variable or `DBT_ENGINE_FULL_REFRESH`,
+which dbt reads first, from the host. Each model's own dbt override wins. The refresh uses dbt's
+normal selection rules: when missing sources require an explicit `--exclude`,
+dbt ignores the project's default selector. The refresh skips no work based
+on a previous build. A later build or draft check can reuse a completed refresh
+under the usual rules, unless the project reads the refresh flag itself.
+The Jinja `context` and dbt's `builtins` expose both `flags` and
+`invocation_args_dict`. Reading either object counts as a possible flag
+read, except for direct uses of `builtins.ref`, `source` or `config`.
+Strings and raw blocks can become hooks, so even a mention of a flag
+object there can rule out reuse. Don't construct flag names from fragments
+or external values: the comparison can only see names in project files.
+
+A failed or canceled refresh never escalates an ordinary, manual or pinned
+build. Check which models and inputs succeeded; even a successful model can
+read stale inputs with `on_error: continue`. Correct the problem and verify
+older totals. Only a new qualifying history event can request a fresh rebuild.
+Turning off the setting downgrades a waiting request to an ordinary build.
 
 On DuckLake, the `ducklake` profile has dbt retry a commit that lost the race
 for the next snapshot up to 100 times, starting at 100 ms and waiting 1.05

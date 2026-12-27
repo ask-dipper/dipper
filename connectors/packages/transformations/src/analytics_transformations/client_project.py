@@ -33,12 +33,20 @@ from analytics_transformations.client_dbt import executable
 REPO_VARIABLE = "ANALYTICS_CLIENT_REPO"
 FOLDER_VARIABLE = "ANALYTICS_CLIENT_DBT_FOLDER"
 DEFAULT_PATH = "transform"
+# dbt reads the first of these that is set, before the second. A host's own
+# values reach no dbt command here: only an authorized history refresh sets one.
+FULL_REFRESH = "DBT_FULL_REFRESH"
+REFRESH_FLAGS = frozenset({"DBT_ENGINE_FULL_REFRESH", FULL_REFRESH})
 # A branch, a tag or a commit ID; never an option or a revision expression.
 REF = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,199}")
 
 
 class ProjectError(Exception):
     """The project can't be read; the message says why, with no file contents."""
+
+
+def without_refresh(env: Mapping[str, str]) -> dict[str, str]:
+    return {name: value for name, value in env.items() if name not in REFRESH_FLAGS}
 
 
 @dataclass(frozen=True)
@@ -50,10 +58,12 @@ class Project:
     config: Path | None = None
 
     def environment(self, env: Mapping[str, str]) -> Mapping[str, str]:
-        """Keep every dbt command in this run on the same client settings."""
-        return (
-            env if self.config is None else {**env, CONFIG_VARIABLE: str(self.config)}
-        )
+        """Keep every dbt command in this run on the same client settings,
+        and drop any full refresh flag (``without_refresh``)."""
+        found = without_refresh(env)
+        if self.config is not None:
+            found[CONFIG_VARIABLE] = str(self.config)
+        return found
 
 
 def _relative(text: str) -> PurePosixPath:

@@ -6,25 +6,19 @@ from datetime import UTC, datetime, timedelta
 
 import dagster as dg
 import pytest
-from analytics_client_config.run_tags import LOADS_RAW
+from analytics_client_config.run_tags import AFTER_LOADS, HISTORY_REFRESH, LOADS_RAW
 
 # Backfills, events and the remote origin types are internal; the sensor
 # reads backfills and origins, and a run succeeds by an event.
 from dagster._core.events import DagsterEvent, DagsterEventType
-from dagster._core.execution.backfill import BulkActionStatus, PartitionBackfill
-from dagster._core.remote_origin import (
-    GrpcServerCodeLocationOrigin,
-    RemoteJobOrigin,
-    RemoteRepositoryOrigin,
-)
+from dagster._core.execution.backfill import BulkActionStatus
+from dagster._core.remote_origin import RemoteJobOrigin, RemoteRepositoryOrigin
 
 from analytics_transformations import dbt_trigger as module
 from analytics_transformations.defs import dbt_build
+from tests.build_runs import INGESTION, add_load, cursor_before, ended_backfill
 
 START = datetime(2026, 11, 20, 12, tzinfo=UTC)
-LOCATION = GrpcServerCodeLocationOrigin(
-    host="ingestion", port=4000, location_name="ingestion"
-)
 
 
 def _at(minutes: int) -> datetime:
@@ -36,7 +30,7 @@ def _run(job: str, minutes: int, backfill: str | None = None) -> module.Run:
         run_id=f"{job}-{minutes}",
         job=job,
         location="ingestion",
-        updated=_at(minutes),
+        at=_at(minutes),
         tags=LOADS_RAW,
         backfill=backfill,
     )
@@ -172,32 +166,11 @@ def test_a_run_of_a_history_load_no_longer_running_counts(backfill: str) -> None
     assert decision.request.run_key == "dbt_build:orders_load-2"
 
 
-def _add_load(
-    instance: dg.DagsterInstance,
-    run_id: str,
-    backfill: str | None,
-    job: str = "orders_load",
-) -> None:
-    origin = RemoteJobOrigin(RemoteRepositoryOrigin(LOCATION, "__repository__"), job)
-    tags = {} if job == "__ASSET_JOB" else dict(LOADS_RAW)
-    if backfill is not None:
-        tags["dagster/backfill"] = backfill
-    _ = instance.add_run(
-        dg.DagsterRun(
-            job_name=job,
-            run_id=run_id,
-            remote_job_origin=origin,
-            status=dg.DagsterRunStatus.SUCCESS,
-            tags=tags,
-        )
-    )
-
-
 def _finish_look(instance: dg.DagsterInstance) -> None:
     """A run that loads nothing succeeds now. Unlike ``add_run``, which the
     database stamps to the second, success stamps the update exactly."""
     origin = RemoteJobOrigin(
-        RemoteRepositoryOrigin(LOCATION, "__repository__"), "raw_look"
+        RemoteRepositoryOrigin(INGESTION, "__repository__"), "raw_look"
     )
     run = dg.DagsterRun(
         job_name="raw_look",
@@ -210,25 +183,6 @@ def _finish_look(instance: dg.DagsterInstance) -> None:
     instance.report_dagster_event(success, "look")
 
 
-def _backfill(
-    created: float, ended: float | None = None, done: bool | None = None
-) -> PartitionBackfill:
-    """History load ``hist``, running until it ends, or ``done`` says so."""
-    finished = ended is not None if done is None else done
-    return PartitionBackfill(
-        backfill_id="hist",
-        status=(
-            BulkActionStatus.COMPLETED_SUCCESS
-            if finished
-            else BulkActionStatus.REQUESTED
-        ),
-        from_failure=False,
-        tags={},
-        backfill_timestamp=created,
-        backfill_end_timestamp=ended,
-    )
-
-
 def _tick(instance: dg.DagsterInstance, cursor: str) -> tuple[list[dg.RunRequest], str]:
     """The builds one tick asks for, and the cursor it leaves."""
     context = dg.build_sensor_context(instance=instance, cursor=cursor)
@@ -238,14 +192,132 @@ def _tick(instance: dg.DagsterInstance, cursor: str) -> tuple[list[dg.RunRequest
     return list(result.run_requests or []), result.cursor
 
 
-def _cursor() -> str:
-    return (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
+@pytest.mark.parametrize("waiting", ["none", "ordinary", "refresh"])
+def test_history_refresh_needs_a_build_that_will_read_old_rows(waiting: str) -> None:
+    with dg.instance_for_test() as instance:
+        instance.add_backfill(ended_backfill(time.time() - 45, time.time() - 2))
+        add_load(instance, "history-run", "hist")
+        add_load(instance, "later", None)
+        if waiting != "none":
+            tags = {AFTER_LOADS: "orders_load"}
+            if waiting == "refresh":
+                tags |= HISTORY_REFRESH
+            _ = instance.add_run(
+                dg.DagsterRun(
+                    job_name=module.JOB_NAME,
+                    run_id="ahead",
+                    tags=tags,
+                    status=dg.DagsterRunStatus.NOT_STARTED,
+                )
+            )
+        sensor = dbt_build.build_definitions(
+            True, full_refresh_after_history=True
+        ).resolve_sensor_def(dbt_build.SENSOR_NAME)
+        context = dg.build_sensor_context(instance=instance, cursor=cursor_before())
+        tick = sensor.evaluate_tick(context)
+        assert tick.cursor is not None
+        if waiting == "refresh":
+            assert not tick.run_requests
+        else:
+            [request] = tick.run_requests or []
+            assert HISTORY_REFRESH.items() <= request.tags.items()
+            # An overlapping ordinary load can already have spent its run key.
+            assert str(request.run_key).startswith("dbt_build:history:")
+        again = sensor.evaluate_tick(
+            dg.build_sensor_context(instance=instance, cursor=tick.cursor)
+        )
+        assert not again.run_requests
+
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        BulkActionStatus.COMPLETED_SUCCESS,
+        BulkActionStatus.CANCELED,
+        BulkActionStatus.COMPLETED_FAILED,
+        BulkActionStatus.COMPLETED,
+    ],
+)
+@pytest.mark.parametrize("late", [False, True])
+def test_only_confirmed_success_can_refresh_history(
+    status: BulkActionStatus, late: bool
+) -> None:
+    with dg.instance_for_test() as instance:
+        history = ended_backfill(
+            time.time() - 120, time.time() - (90 if late else 2), status=status
+        )
+        instance.add_backfill(history)
+        add_load(instance, "late", "hist")
+        sensor = dbt_build.build_definitions(
+            True, full_refresh_after_history=True
+        ).resolve_sensor_def(dbt_build.SENSOR_NAME)
+        result = sensor.evaluate_tick(
+            dg.build_sensor_context(instance=instance, cursor=cursor_before())
+        )
+        [request] = result.run_requests or []
+        refresh = HISTORY_REFRESH.items() <= request.tags.items()
+        assert refresh == (status == BulkActionStatus.COMPLETED_SUCCESS)
+
+
+def test_ordinary_loads_do_not_refresh_unfinished_history() -> None:
+    with dg.instance_for_test() as instance:
+        created = time.time()
+        instance.add_backfill(ended_backfill(created))
+        add_load(instance, "loading", "hist")
+        add_load(instance, "ordinary", None)
+        sensor = dbt_build.build_definitions(
+            True, full_refresh_after_history=True
+        ).resolve_sensor_def(dbt_build.SENSOR_NAME)
+        started = sensor.evaluate_tick(
+            dg.build_sensor_context(instance=instance, cursor=cursor_before())
+        )
+        [ordinary] = started.run_requests or []
+        assert not HISTORY_REFRESH.items() <= ordinary.tags.items()
+        assert ordinary.run_key == "dbt_build:ordinary"
+        instance.update_backfill(ended_backfill(created, time.time()))
+        ended = sensor.evaluate_tick(
+            dg.build_sensor_context(instance=instance, cursor=started.cursor)
+        )
+        [refresh] = ended.run_requests or []
+        assert HISTORY_REFRESH.items() <= refresh.tags.items()
+
+
+def test_history_seen_after_the_read_shares_the_next_tick_with_new_loads(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A run that succeeds between the backfill and run queries is also
+    # visible to the next tick. Don't spend the history run key early.
+    with dg.instance_for_test() as instance:
+        cursor = cursor_before()
+        instance.add_backfill(ended_backfill(time.time() - 120, time.time() - 90))
+        add_load(instance, "retry", "hist")
+        sensor = dbt_build.build_definitions(
+            True, full_refresh_after_history=True
+        ).resolve_sensor_def(dbt_build.SENSOR_NAME)
+        read = datetime.fromisoformat(cursor) + timedelta(seconds=1)
+
+        def earlier_read(*_: object) -> module.Activity:
+            return module.Activity(frozenset(), (), read)
+
+        with monkeypatch.context() as mp:
+            mp.setattr(dbt_build, "_activity", earlier_read)
+            first = sensor.evaluate_tick(
+                dg.build_sensor_context(instance=instance, cursor=cursor)
+            )
+        assert not first.run_requests
+        add_load(instance, "new", None, "other_load")
+        next_tick = sensor.evaluate_tick(
+            dg.build_sensor_context(instance=instance, cursor=first.cursor)
+        )
+        [request] = next_tick.run_requests or []
+        assert HISTORY_REFRESH.items() <= request.tags.items()
+        assert "other_load" in request.tags["analytics/after-loads"]
 
 
 def test_a_tick_builds_a_regular_load() -> None:
     with dg.instance_for_test() as instance:
-        _add_load(instance, "plain", None)
-        requests, _ = _tick(instance, _cursor())
+        add_load(instance, "plain", None)
+        requests, _ = _tick(instance, cursor_before())
 
     [request] = requests
     assert request.run_key == "dbt_build:plain"
@@ -255,16 +327,17 @@ def test_a_tick_builds_a_regular_load() -> None:
 def test_a_tick_holds_a_history_load_until_it_ends(job: str) -> None:
     with dg.instance_for_test() as instance:
         created = time.time()
-        instance.add_backfill(_backfill(created))
-        _add_load(instance, "history-run", "hist", job)
-        held, cursor = _tick(instance, _cursor())
+        instance.add_backfill(ended_backfill(created))
+        add_load(instance, "history-run", "hist", job)
+        held, cursor = _tick(instance, cursor_before())
         assert held == []
         record = instance.get_run_record_by_id("history-run")
         assert record is not None
-        assert datetime.fromisoformat(cursor) >= record.update_timestamp
+        assert record.end_time is not None
+        assert datetime.fromisoformat(cursor).timestamp() >= record.end_time
 
         ended = time.time()
-        instance.update_backfill(_backfill(created, ended))
+        instance.update_backfill(ended_backfill(created, ended))
         requests, _ = _tick(instance, cursor)
 
     [request] = requests
@@ -280,11 +353,11 @@ def test_a_tick_looks_back_a_bounded_time_for_history_loads(
     when it ends. Its run is from before the cursor, so only its end counts."""
     with dg.instance_for_test() as instance:
         created = time.time() - timedelta(days=days).total_seconds()
-        instance.add_backfill(_backfill(created))
-        _add_load(instance, "history-run", "hist")
+        instance.add_backfill(ended_backfill(created))
+        add_load(instance, "history-run", "hist")
         cursor = datetime.now(UTC).isoformat()
         time.sleep(0.01)
-        instance.update_backfill(_backfill(created, time.time()))
+        instance.update_backfill(ended_backfill(created, time.time()))
         requests, _ = _tick(instance, cursor)
 
     assert [str(request.run_key).split(":")[1] for request in requests] == (
@@ -295,11 +368,11 @@ def test_a_tick_looks_back_a_bounded_time_for_history_loads(
 def test_a_tick_skips_a_history_load_that_ended_with_no_end_time() -> None:
     with dg.instance_for_test() as instance:
         created = time.time()
-        instance.add_backfill(_backfill(created))
-        _add_load(instance, "history-run", "hist")
+        instance.add_backfill(ended_backfill(created))
+        add_load(instance, "history-run", "hist")
         cursor = datetime.now(UTC).isoformat()
         time.sleep(0.01)
-        instance.update_backfill(_backfill(created, done=True))
+        instance.update_backfill(ended_backfill(created, done=True))
         requests, _ = _tick(instance, cursor)
 
     assert requests == []
@@ -312,8 +385,8 @@ def test_a_history_load_that_ends_between_the_reads_builds_next_tick(
     reads runs, which then include a later run that loads nothing."""
     with dg.instance_for_test() as instance:
         created = time.time()
-        instance.add_backfill(_backfill(created))
-        _add_load(instance, "history-run", "hist")
+        instance.add_backfill(ended_backfill(created))
+        add_load(instance, "history-run", "hist")
         read_runs = instance.get_run_records
         ends: list[float] = []
 
@@ -323,12 +396,12 @@ def test_a_history_load_that_ends_between_the_reads_builds_next_tick(
             if not ends:
                 time.sleep(0.01)
                 ends.append(time.time())
-                instance.update_backfill(_backfill(created, ends[0]))
+                instance.update_backfill(ended_backfill(created, ends[0]))
                 _finish_look(instance)
             return read_runs(filters=filters, limit=limit)
 
         monkeypatch.setattr(instance, "get_run_records", end_first)
-        held, cursor = _tick(instance, _cursor())
+        held, cursor = _tick(instance, cursor_before())
         requests, _ = _tick(instance, cursor)
 
     assert held == []

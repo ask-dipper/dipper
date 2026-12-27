@@ -46,6 +46,7 @@ from analytics_client_config import load
 
 from analytics_transformations.dbt_runs import (
     PARSED_MANIFEST,
+    NodeResult,
     Unloaded,
     Where,
 )
@@ -163,9 +164,10 @@ def keep(
     skipped: Unloaded,
     finished: Finished,
 ) -> None:
-    """Keep the build's uncompiled manifest and input marks.
-    A default selector, or a relation neither built, left in place nor
-    skipped for unloaded data, rules out reusing this build."""
+    """Keep a complete build for reuse unless a default selector chose what
+    it built. Use the manifest from ``parse_build``, without the SQL dbt
+    compiled, which can hold what a query returned.
+    """
     folder = _folder(env, where.namespace)
     parsed = where.target / PARSED_MANIFEST
     manifest = read_json(parsed)
@@ -191,6 +193,17 @@ def keep(
     record = where.target / BUILD
     _ = record.write_text(json.dumps(built))
     _replace(record, folder / BUILD)
+
+
+def for_checks(nodes: Collection[NodeResult], reused: Iterable[str]) -> Finished | None:
+    """Only data test failures allow reuse by draft checks (ADR 0111).
+    ``keep`` still requires every relation, including plain tables and views.
+    """
+    failed = [node.node for node in nodes if node.status in ("error", "fail")]
+    if not failed or not all(node.startswith("test.") for node in failed):
+        return None
+    done = {node.node for node in nodes if node.status == "success"}
+    return Finished(done.union(reused), failed)
 
 
 def forget(env: Mapping[str, str], namespace: str) -> None:

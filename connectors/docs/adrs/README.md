@@ -130,6 +130,7 @@ rules for implementing those choices.
 | 0117 | [Compare Snowflake build inputs by table](0117-compare-snowflake-build-inputs-by-table.md) | Proposed |
 | 0118 | [Keep confirmed reads when a related list is refused](0118-keep-confirmed-reads-when-a-related-list-is-refused.md) | Proposed |
 | 0119 | [Include selected snapshots in a refresh](0119-include-selected-snapshots-in-a-refresh.md) | Proposed |
+| 0120 | [Refresh incremental models once after loading history](0120-refresh-incremental-models-once-after-loading-history.md) | Proposed |
 
 ## Convention
 
