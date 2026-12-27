@@ -53,7 +53,11 @@ function detail(desk: CorrectionReader, original: NoteRecord, target: ExactVersi
   return {
     text,
     link,
-    preview: desk.mask({ ...link, excerpt }),
+    preview: desk.mask({
+      ...link,
+      excerpt,
+      ...(version.person === desk.me.person && { author: "Your note" }),
+    }),
     live,
     subjects: original.subjects,
   };
@@ -114,9 +118,8 @@ async function incoming(
       byTarget.set(at, links);
     }),
   );
-  for (const [id, list] of byTarget) {
+  for (const list of byTarget.values()) {
     list.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || a.id.localeCompare(b.id));
-    byTarget.set(id, list.slice(0, 20));
   }
   return byTarget;
 }
@@ -159,7 +162,12 @@ export async function correctionsFor(
   notes: NoteRecord[],
   time: string | undefined,
   loaded?: NoteRecord[],
-): Promise<(note: NoteRecord, revision: string) => Pick<NoteView, "corrects" | "correctedBy">> {
+): Promise<
+  (
+    note: NoteRecord,
+    revision: string,
+  ) => Pick<NoteView, "corrects" | "correctedBy" | "moreCorrections">
+> {
   const omit = () => {
     desk.unchecked?.();
     return undefined;
@@ -170,7 +178,13 @@ export async function correctionsFor(
   ]);
   return (note: NoteRecord, revision: string) => {
     const corrects = note.corrects && forward?.get(key(note.corrects));
-    const correctedBy = reverse?.get(key({ id: note.id, revision }));
-    return { ...(corrects && { corrects }), ...(correctedBy && { correctedBy }) };
+    const visible = reverse?.get(key({ id: note.id, revision }));
+    return {
+      ...(corrects && { corrects }),
+      ...(visible && {
+        correctedBy: visible.slice(0, 20),
+        ...(visible.length > 20 && { moreCorrections: true as const }),
+      }),
+    };
   };
 }

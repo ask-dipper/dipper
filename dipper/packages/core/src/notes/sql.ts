@@ -64,9 +64,10 @@ export const NOTE_OPERATIONS: string[] = [
 const FIND = `SELECT n.id, n.version, n.corrects_id, n.corrects_revision,
     (SELECT jsonb_agg(jsonb_build_object('kind', s.kind, 'id', s.id) ORDER BY s.place)
       FROM note_subject s WHERE s.workspace = n.workspace AND s.note = n.id) AS subjects,
+    CASE WHEN $4::uuid[] IS NOT NULL THEN '[]'::jsonb ELSE
     (SELECT jsonb_agg(jsonb_build_object('id', r.id, 'person', r.person, 'email', r.email,
         'at', ${instant("r.at")}, 'base', r.base, 'body', r.body, 'evidence', r.evidence) ORDER BY r.seq)
-      FROM note_revision r WHERE r.workspace = n.workspace AND r.note = n.id) AS revisions,
+      FROM note_revision r WHERE r.workspace = n.workspace AND r.note = n.id) END AS revisions,
     (SELECT coalesce(jsonb_agg(jsonb_build_object('what', a.what, 'person', a.person,
         'email', a.email, 'at', ${instant("a.at")}, 'revision', a.revision,
         'operation', a.operation)

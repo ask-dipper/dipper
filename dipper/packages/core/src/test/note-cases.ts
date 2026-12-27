@@ -161,7 +161,46 @@ async function approvalOf(context: Context, exact: object): Promise<string> {
   return approved;
 }
 
+// Current subjects are identical. Exercise each end independently as a future
+// audience restriction would, without adding that policy to production.
+function hiding(reader: Context, id: string): Context {
+  const store = reader.notes;
+  if (!store) {
+    throw new Error("Expected a note store");
+  }
+  return {
+    ...reader,
+    notes: {
+      ...store,
+      find: async (...args) => {
+        const records = await store.find(...args);
+        return records.map((record) => (record.id === id ? { ...record, subjects: [] } : record));
+      },
+    },
+  };
+}
+
 const CORRECTIONS: readonly Case[] = [
+  [
+    "does not warn of a newer original until its publication was known",
+    async (started) => {
+      const { workspace } = await started();
+      const sam = await workspace.as(SAM);
+      const first = await publish(sam, { text: "Initial" });
+      const corrects = refOf(first);
+      const correction = await publish(sam, { corrects, text: "Update" });
+      const key = refOf(correction);
+      const next = await view(sam, "note.revise", { ...corrects, text: "New" });
+      const newer = await view(sam, "note.publish", refOf(next));
+      expect((await view(sam, "note.get", key)).corrects?.newer).toBe(true);
+      expect(
+        (await view(sam, "note.get", { ...key, knownAt: correction.recordedAt })).corrects,
+      ).toEqual(correction.corrects);
+      expect(
+        (await view(sam, "note.get", { ...key, knownAt: newer.publishedAt })).corrects?.newer,
+      ).toBe(true);
+    },
+  ],
   [
     "shows only the latest twenty visible corrections without counting private drafts",
     async (started) => {
@@ -179,6 +218,17 @@ const CORRECTIONS: readonly Case[] = [
         .sort((a, b) => b.localeCompare(a))
         .slice(0, 20);
       expect(before.correctedBy?.map((link) => link.publishedAt)).toEqual(dates);
+      expect(before.moreCorrections).toBe(true);
+      const restricted = published[0];
+      if (!restricted) {
+        throw new Error("Expected a correction");
+      }
+      const fewer = await view(hiding(sam, restricted.id), "note.get", corrects);
+      expect(fewer.moreCorrections).toBeUndefined();
+      expect(fewer.correctedBy).toHaveLength(20);
+      expect(fewer.correctedBy?.some((link) => link.id === restricted.id)).toBe(false);
+      const noOriginal = await view(hiding(sam, corrects.id), "note.get", refOf(restricted));
+      expect(noOriginal.corrects).toBeUndefined();
       expect(new Set(before.correctedBy?.map((link) => link.id)).size).toBe(20);
       await view(li, "note.create", { text: "Private", corrects });
       expect(await view(sam, "note.get", corrects)).toEqual(before);

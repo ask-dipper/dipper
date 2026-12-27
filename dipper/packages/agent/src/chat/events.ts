@@ -18,7 +18,7 @@ import { calledOf, namesOf } from "./called.ts";
 import { textBlocks } from "../content/blocks.ts";
 import { openedBy, scriptSteps } from "../conversations/script-steps.ts";
 import { shownAfter, type Called, type Ended } from "../conversations/shown.ts";
-import { displayedQuestions, type ReadNoteQuestion } from "./note-questions.ts";
+import { displayedQuestions } from "./note-questions.ts";
 import { infoFor, type Store } from "../conversations/conversations.ts";
 import { sharedWatch } from "./shared-events.ts";
 import { fromSnapshot, textEvents, type Streamed } from "./text.ts";
@@ -174,7 +174,6 @@ async function runEnd(conversation: Conversation): Promise<AgentEvent> {
 async function questionEvents(
   before: QuestionsState | null,
   after: QuestionsState,
-  read: ReadNoteQuestion,
   { you, owner }: { readonly you: string; readonly owner: string | undefined },
 ): Promise<AgentEvent[]> {
   const previous = before === null ? {} : closedForChat(before);
@@ -186,7 +185,7 @@ async function questionEvents(
     .filter(({ id }) => !shown.has(id))
     .map(async (set): Promise<AgentEvent> => ({
       type: "questions",
-      ...(await displayedQuestions(set, read, owner)),
+      ...(await displayedQuestions(set, { you, owner })),
     }));
   return [
     ...closed,
@@ -261,7 +260,6 @@ export async function watchConversation(
   store: Store,
   { email, conversation }: { readonly email: string; readonly conversation: Conversation },
   toPerson: Listener,
-  read: ReadNoteQuestion,
 ): Promise<Watching> {
   const { harness } = store;
   const shared = await sharedWatch(store, { email, conversation }, toPerson);
@@ -276,7 +274,7 @@ export async function watchConversation(
     }
     const now = { ...value };
     await shared.pass(
-      await questionEvents(seen, now, read, {
+      await questionEvents(seen, now, {
         you: personKey(email),
         owner: await owner(),
       }),

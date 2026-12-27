@@ -12,7 +12,11 @@ const Attribution = {
 };
 const Shown = Type.Object({
   corrects: Type.Optional(
-    Type.Object({ ...Attribution, newer: Type.Optional(Type.Boolean()), excerpt: Type.String() }),
+    Type.Object({
+      ...Attribution,
+      newer: Type.Optional(Type.Boolean()),
+      excerpt: Type.Optional(Type.String()),
+    }),
   ),
   correctedBy: Type.Optional(Type.Array(Type.Object(Attribution))),
   revision: Type.String(),

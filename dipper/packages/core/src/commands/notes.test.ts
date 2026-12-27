@@ -291,3 +291,64 @@ it("bounds reverse lookups and correction target checks without turning an outag
     vi.useRealTimers();
   }
 });
+
+it("starts the link budget after a metric note's own slow access check", async () => {
+  const notes = memoryNotes();
+  const stores = { ...memoryStores(fail, { testAudit: true }), notes };
+  const workspace = workspaceOf(await noteRepo(), fake, { stores });
+  await runCommand("subject.initialize", {}, await workspace.as("maya@acme.com"));
+  const sam = await workspace.as(SAM);
+  const post = async (input: object) => {
+    const { id, revision } = await view(sam, "note.create", input);
+    return view(sam, "note.publish", { id, revision });
+  };
+  const source = await post({ text: "Source" });
+  const evidence = [
+    { relation: "supports", kind: "note", id: source.id, revision: source.revision },
+  ];
+  const { id, revision } = await post({
+    text: "Cost",
+    subjects: [{ kind: "member", name: "orders.cogs" }],
+    evidence,
+  });
+  const correction = await post({ text: "Updated", corrects: { id, revision } });
+  const slow = await startFakeCube({
+    beforeMeta: async () => {
+      vi.advanceTimersByTime(3000);
+      await Promise.resolve();
+    },
+  });
+  resetCube(slow);
+  const reader = {
+    ...sam,
+    cube: slow.cube,
+    notes: {
+      ...notes,
+      find: async (...args: Parameters<typeof notes.find>) => {
+        const [, filter] = args;
+        if (filter.correcting || filter.ids?.includes(source.id) === true) {
+          await Promise.resolve();
+          vi.advanceTimersByTime(100);
+        }
+        return notes.find(...args);
+      },
+    },
+  };
+  const expected = { id, revision, evidence, correctedBy: [{ id: correction.id }] };
+  vi.useFakeTimers();
+  try {
+    expect(await view(reader, "note.get", { id })).toMatchObject(expected);
+    vi.advanceTimersByTime(6000);
+    expect(await runCommand("note.history", { id }, reader)).toMatchObject({
+      result: { versions: [expected] },
+    });
+    vi.advanceTimersByTime(6000);
+    expect(await runCommand("note.list", {}, reader)).toMatchObject({
+      result: { notes: [source, expected, correction] },
+    });
+    expect(slow.metaReads.length).toBeGreaterThanOrEqual(3);
+  } finally {
+    vi.useRealTimers();
+    slow.close();
+  }
+});

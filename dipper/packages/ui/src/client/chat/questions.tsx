@@ -340,8 +340,8 @@ function HeaderTabs({ questions, shown, answered, onShow }: TabsProps): ReactNod
 
 interface QuestionsFormProps {
   readonly open: OpenQuestions;
+  readonly onRetryNote?: (() => void) | undefined;
   /** Rejects when the answer didn't reach the server. */
-  readonly onRetryNote?: () => void;
   readonly onAnswer: (answers: Answer[]) => Promise<void>;
 }
 

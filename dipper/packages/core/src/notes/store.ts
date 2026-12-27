@@ -57,6 +57,7 @@ export interface NoteSave {
 
 /** Notes that meet every condition given. */
 export interface NoteFilter {
+  /** Reverse lookup: published corrections only. No revision bodies are needed. */
   readonly correcting?: readonly string[];
   readonly ids?: readonly string[] | undefined;
   /** Describes any of these. */

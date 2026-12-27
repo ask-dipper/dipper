@@ -63,7 +63,11 @@ export interface Conversations {
   offReason(): ChatOffReason | undefined;
   readonly list: (email: string) => Promise<ConversationSummary[]>;
   /** The conversation with its history, or undefined when the person has none with this ID. */
-  readonly get: (email: string, id: string) => Promise<ConversationDetail | undefined>;
+  readonly get: (
+    email: string,
+    id: string,
+    notePreview?: false | string,
+  ) => Promise<ConversationDetail | undefined>;
   readonly create: (email: string, options?: NewConversation) => Promise<ConversationSummary>;
   /** Adds an inbox notice without starting an AI turn. Returns the private conversation ID. */
   readonly notice?: (

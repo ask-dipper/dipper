@@ -27,7 +27,8 @@ import {
   ProblemLine,
   ProgressLine,
 } from "./messages.tsx";
-import { OthersQuestions, QuestionsForm } from "./questions.tsx";
+import { QuestionCard } from "./note-question.tsx";
+import { OthersQuestions } from "./questions.tsx";
 import { keyedRows, ratedRows, replyPlaces, type Row, type TranscriptEntry } from "./rows.ts";
 import { nameIn, shownInLine, useSharing, waitsFor } from "./sharing.ts";
 import { WaitingLine } from "./waiting.tsx";
@@ -349,10 +350,10 @@ function OpenQuestionsList({ chat }: Pick<TranscriptProps, "chat">): ReactNode {
   const { questions, sharing } = chat.view;
   return questions.map((open) =>
     sharing === undefined || open.by === undefined || open.by === sharing.you ? (
-      <QuestionsForm
+      <QuestionCard
         key={open.id}
         open={open}
-        onRetryNote={chat.readAgain}
+        conversation={chat.view.conversation}
         onAnswer={async (answers) => chat.answer(open.id, answers)}
       />
     ) : (

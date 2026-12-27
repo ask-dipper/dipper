@@ -60,8 +60,9 @@ export async function openDesk(context: Context): Promise<Desk> {
   const mask = await maskFor({ ...context, person: who });
   const started = Date.now();
   return {
+    // Read batches start together in viewsOf, after the note's own access check.
     remaining: (purpose) =>
-      Math.max(0, started + (purpose === "save" ? 30_000 : 2000) - Date.now()),
+      purpose === "read" ? 2000 : Math.max(0, started + 30_000 - Date.now()),
     me: { person, email: who.email.toLowerCase() },
     find: async (filter) => store.find(id, filter),
     targets: async (ids) => store.find(id, { ids }),
@@ -98,7 +99,7 @@ async function opened(
   note: NoteRecord,
 ): Promise<Opened | undefined> {
   try {
-    return await checkedInTime(resolvedNote(resolve, note), 2000);
+    return await resolvedNote(resolve, note);
   } catch {
     unchecked?.();
     return undefined;

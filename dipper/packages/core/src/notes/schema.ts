@@ -96,6 +96,11 @@ export const NoteView = Type.Object(
         strict,
       ),
     ),
+    moreCorrections: Type.Optional(
+      Type.Literal(true, {
+        description: "More corrections you can read are available in note.list.",
+      }),
+    ),
     correctedBy: Type.Optional(
       Type.Array(Type.Object(Attribution, strict), {
         maxItems: 20,
