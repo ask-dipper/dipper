@@ -6,7 +6,7 @@ import { mayRun } from "../calls/command.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import type { IsBody } from "./file.ts";
 import { stale, type Store } from "./store.ts";
-import { listDrafts, type Drafts, type Kept } from "./versioned.ts";
+import type { Drafts, Kept } from "./versioned.ts";
 
 /** Who publishes code for everyone: developers, admins, and Dipper's support account. */
 export const CODE_PUBLISHERS = {
@@ -24,8 +24,8 @@ export interface Authored<D extends object> {
   readonly drafts: Drafts<D>;
   /** The draft of this name, when there is one the person may see. */
   readonly visible: (context: Context, name: string) => Promise<Kept<D> | undefined>;
-  /** Every draft, whoever made it. None where the surface keeps no drafts. */
-  readonly every: (context: Context) => Promise<Kept<D>[]>;
+  /** All drafts, optionally limited to these names, whoever made them. None without a store. */
+  readonly every: (context: Context, only?: ReadonlySet<string>) => Promise<Kept<D>[]>;
   /**
    * Rewrites every draft, still as its author's, and returns the names of those that changed. Each
    * then has a new version, so nobody publishes one they read before.
@@ -84,8 +84,7 @@ export function authoredDrafts<D extends { readonly name: string }>(
         ? { ...stored.draft, version: stored.version }
         : undefined;
     },
-    every: async (context) =>
-      storage.store(context) === undefined ? [] : listDrafts(drafts, context),
+    every: async (context, only) => (await storage.store(context)?.list(only)) ?? [],
     rewrite: async (context, change) => {
       const store = storage.store(context);
       return store === undefined

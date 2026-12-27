@@ -93,8 +93,6 @@ interface DraftBase {
 export interface OpenedAppDraft extends DraftBase {
   /** The published code of the app's custom components. */
   readonly code: CodeFiles;
-  /** The code of the shared components, with the person's drafts of them. */
-  readonly shared: CodeFiles;
 }
 
 /** The next draft, or null to delete it. */
@@ -157,8 +155,7 @@ async function readAppDraft(
 ): Promise<OpenedAppDraft> {
   const base = await draftBase(context, id, change, unpublishedApp);
   requireDashboard(base.app);
-  const [code, shared] = await Promise.all([readCode(context.repoDir, id), visibleCode(context)]);
-  return { ...base, code, shared };
+  return { ...base, code: await readCode(context.repoDir, id) };
 }
 
 /** The same access and drift checks start from the same file in a dashboard or a custom app. */
@@ -199,14 +196,21 @@ function draftIn(opened: OpenedAppDraft): DraftBody {
   return draft;
 }
 
-function stateOf(context: Context, opened: OpenedAppDraft, draft: DraftBody): DraftState {
+async function stateOf(
+  context: Context,
+  opened: OpenedAppDraft,
+  draft: DraftBody,
+): Promise<DraftState> {
   const state = draftState(draft, opened.text, context.weekStart, opened.code);
   if (state.app === undefined) {
     return state;
   }
   const own = folderProblems(draft.app, state.app);
   const small = shrunkTooFar(state.published?.layout ?? [], state.app.layout);
-  const code = codeProblems(state.app, { ...opened.shared, ...state.files });
+  const code = codeProblems(state.app, {
+    ...(await visibleCode(context, state.app)),
+    ...state.files,
+  });
   const more = [...own, ...small, ...code];
   return more.length === 0 ? state : { ...state, problems: [...state.problems, ...more] };
 }
@@ -279,7 +283,7 @@ function codeChanges(from: CodeFiles, to: CodeFiles): NonNullable<DraftView["cod
 export async function readDraftView(context: Context, id: string): Promise<DraftView> {
   const opened = await openAppDraft(context, id, { change: false });
   const draft = draftIn(opened);
-  const state = stateOf(context, opened, draft);
+  const state = await stateOf(context, opened, draft);
   const driverTrees = driverTreesOf(state.app);
   const code =
     state.app === undefined ? [] : codeChanges(opened.code, usedCode(state.app, state.files));
@@ -313,14 +317,13 @@ export async function appWithCode(
   draft = false,
 ): Promise<{ readonly app: App; readonly files: CodeFiles }> {
   if (draft) {
-    return draftToRead(context, id);
+    const { app, files } = await draftToRead(context, id);
+    return { app, files: { ...(await visibleCode(context, app)), ...files } };
   }
   const { repoDir } = context;
   const app = await openApp(context, id);
-  return {
-    app,
-    files: { ...(await publishedCode(repoDir, app)), ...(await readCode(repoDir, id)) },
-  };
+  const [shared, own] = await Promise.all([publishedCode(repoDir, app), readCode(repoDir, id)]);
+  return { app, files: { ...shared, ...own } };
 }
 
 async function draftToRead(
@@ -331,14 +334,19 @@ async function draftToRead(
     throw new CommandError("forbidden", "Only editors can read an app's draft.");
   }
   const opened = await openAppDraft(context, id, { change: false });
-  const { app, files, problems } = stateOf(context, opened, draftIn(opened));
+  const { app, files, problems } = draftState(
+    draftIn(opened),
+    opened.text,
+    context.weekStart,
+    opened.code,
+  );
   if (app === undefined) {
     throw new CommandError(
       "invalid_input",
       `The draft of ${opened.app.title} can't be drawn yet: ${problems.join(" ")}`,
     );
   }
-  return { app, files: { ...opened.shared, ...files } };
+  return { app, files };
 }
 
 /** A draft with no changes yet, on this base. */
@@ -600,7 +608,7 @@ function requireUse(draft: DraftBody, all: CodeFiles, used: CodeFiles, before: C
 
 /** The app a publish of the draft writes, once Cube has all it reads. Throws what stops it. */
 async function checkedState(context: Context, checked: OpenedAppDraft, draft: DraftBody) {
-  const state = stateOf(context, checked, draft);
+  const state = await stateOf(context, checked, draft);
   const { app, doc } = state;
   const problems =
     app === undefined || state.problems.length > 0

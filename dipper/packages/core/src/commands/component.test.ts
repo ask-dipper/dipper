@@ -6,8 +6,10 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "bun:test";
 import type { CustomBundler } from "../apps/custom/bundler.ts";
 import { ComponentBundleResult } from "../apps/components/schema.ts";
+import { appWithCode } from "../apps/drafts/draft.ts";
 import { DraftView } from "../apps/drafts/schema.ts";
 import { CommandError } from "../errors.ts";
+import { fileStore } from "../drafts/file.ts";
 import { memoryDrafts } from "../drafts/store.ts";
 import type { DraftStores } from "../drafts/stores.ts";
 import { usesOf } from "../model-uses.ts";
@@ -198,6 +200,60 @@ describe("sharing an app's component", () => {
 });
 
 describe("an app that draws a shared component", () => {
+  it("skips an unreadable component draft as before, without opening unrelated ones", async () => {
+    await shared();
+    const reports: unknown[] = [];
+    const dir = inRepo("drafts");
+    draftStores = openDraftStores((folder, isBody) =>
+      fileStore(join(dir, folder), isBody, (error) => reports.push(error)),
+    );
+    const folder = join(dir, "component-drafts");
+    await mkdir(folder, { recursive: true });
+    for (const name of [NAME, "workspace.other"]) {
+      await writeFile(join(folder, `${name}.json`), "{");
+    }
+    expect(await edit(card())).toMatchObject({ ok: true, result: { problems: [] } });
+    expect(reports).toHaveLength(1);
+    expect(String(reports[0])).toContain(NAME);
+  });
+
+  it("looks up only the components the draft uses, once each, and sees only permitted drafts", async () => {
+    await shared();
+    await mkdir(inRepo("components/other"));
+    await writeFile(inRepo("components/other/index.tsx"), RING);
+    const changed = RING.replace("one<", "two<");
+    expect(await draft("ana", { files: { "index.tsx": changed } })).toMatchObject({ ok: true });
+
+    const store = draftStores.component;
+    if (store === undefined) {
+      throw new Error("No component store.");
+    }
+    const reads: string[] = [];
+    draftStores.component = {
+      ...store,
+      list: async (only) => {
+        reads.push(...(only ?? ["*"]));
+        return store.list(only);
+      },
+    };
+    expect(await edit({ op: "component.remove", id: "margin" })).toMatchObject({ ok: true });
+    expect(reads).toEqual([]);
+    expect(await edit(card(), card({ id: "second" }))).toMatchObject({
+      ok: true,
+      result: { problems: [] },
+    });
+    expect(reads).toEqual([NAME]);
+
+    const files = async (person: string) =>
+      (await appWithCode(contextOf(person), "sales", true)).files;
+    const published = { [`${NAME}/index.tsx`]: RING, [`${NAME}/options.json`]: OPTIONS };
+    expect(await files("li")).toEqual(published);
+    expect(await files("omar")).toEqual({ ...published, [`${NAME}/index.tsx`]: changed });
+    expect(reads).toEqual([NAME, NAME, NAME]);
+    expect(await run("li", "app.publish", { app: "sales" })).toMatchObject({ ok: true });
+    expect((await appWithCode(contextOf("omar"), "sales")).files).toEqual(published);
+  });
+
   it("draws its author's draft in a draft, and publishes only once the component is", async () => {
     await draft("li", { files: FILES });
     expect(await edit(card())).toMatchObject({ ok: true, result: { problems: [] } });

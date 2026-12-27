@@ -1,0 +1,1 @@
+- Opening and editing a dashboard skips the files of shared components it doesn't use. Upgrade step: none.

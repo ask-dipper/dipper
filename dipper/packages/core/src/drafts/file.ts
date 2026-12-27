@@ -77,11 +77,16 @@ export function fileStore<B>(
       await privateDirectory(dir);
       return readStored(pathOf(name), isBody);
     },
-    list: async () => {
+    list: async (only) => {
       await privateDirectory(dir);
-      const names = (await readdir(dir)).filter((name) => name.endsWith(".json")).toSorted();
+      const paths =
+        only === undefined
+          ? (await readdir(dir))
+              .filter((name) => name.endsWith(".json"))
+              .map((name) => join(dir, name))
+          : [...only].map(pathOf);
       const stored = await Promise.all(
-        names.map(async (name) => readOrSkip(join(dir, name), isBody, report)),
+        paths.toSorted().map(async (path) => readOrSkip(path, isBody, report)),
       );
       return stored.flatMap(({ version, draft }) =>
         draft === undefined ? [] : [{ ...draft, version }],

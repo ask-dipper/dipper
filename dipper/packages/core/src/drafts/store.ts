@@ -19,8 +19,8 @@ export interface Stored<B> {
  */
 export interface Store<B> {
   readonly get: (name: string) => Promise<Stored<B>>;
-  /** Every draft there is, with its version. */
-  readonly list: () => Promise<(B & { readonly version: number })[]>;
+  /** Every draft (or just the given names), with its version. Skips unreadable drafts. */
+  readonly list: (only?: ReadonlySet<string>) => Promise<(B & { readonly version: number })[]>;
   /**
    * Replaces the draft with `next`, or deletes it when `next` is null, if its version is still
    * `expected`. Returns the new version, or undefined when someone changed it first. Callers hold
@@ -106,10 +106,10 @@ export function memoryDrafts<B>(): Store<B> {
   const kept = new Map<string, Stored<B>>();
   return {
     get: async (name) => Promise.resolve(kept.get(name) ?? { version: 0, draft: undefined }),
-    list: async () =>
+    list: async (only) =>
       Promise.resolve(
-        [...kept.values()].flatMap(({ version, draft }) =>
-          draft === undefined ? [] : [{ ...draft, version }],
+        [...kept].flatMap(([name, { version, draft }]) =>
+          draft === undefined || (only && !only.has(name)) ? [] : [{ ...draft, version }],
         ),
       ),
     update: async (name, expected, next) => {
