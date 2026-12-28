@@ -36,6 +36,7 @@ const SEARCH_PAGES: readonly (readonly [TopPageId, string, readonly string[]])[]
   ["inbox", "Open inbox", ["messages", "requests"]],
   ["apps", "Browse apps", ["all apps"]],
   ["metrics", "Browse metrics", ["definitions"]],
+  ["knowledge", "See what Dipper knows", ["notes", "memory", "events", "words", "context"]],
   ["settings", "Open settings", ["preferences", "account"]],
   ["help", "Open help", ["docs", "what's new"]],
 ];

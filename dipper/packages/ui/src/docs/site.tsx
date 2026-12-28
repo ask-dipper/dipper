@@ -35,7 +35,7 @@ export const navigation = [
   },
   {
     title: "Notes and lineage",
-    names: ["events", "notes", "sources"],
+    names: ["what-dipper-knows", "events", "notes", "sources"],
   },
   {
     title: "Your workspace",

@@ -95,23 +95,22 @@ it("shows the exact words of a note before publishing, and nothing of one it can
   });
   const preview = await writePreview(author, "note.publish", first);
   const card = writeQuestion("note.publish", first, preview);
-  expect(card.question).toBe("Publish this note?");
-  expect(preview.summary).toContain("About: workspace (workspace)");
+  expect(card.question).toBe("Save this note for everyone?");
+  expect(preview.summary).toContain("About: the whole company");
   expect(preview.summary).toContain("Days: from 2026-06-01");
-  expect(preview.summary).toContain("This is its first published version.");
+  expect(preview.summary).toContain("Contact details are hidden here.");
   expect(preview.summary).toContain("Keep it small.\n\n**Ask** ");
   expect(preview.summary).not.toContain("jo@outside.example");
 
   expect(card.sends).toBeUndefined();
-  expect(card.effect).toContain("original contact details");
-  expect(card.effect).toContain("masked");
   expect(JSON.stringify(card)).not.toContain("Keep it small.");
 
   await run("note.publish", first);
   const next = await run("note.revise", { ...first, text: "Keep it smaller.", effective: null });
   const second = await writePreview(author, "note.publish", next);
   expect(second.summary).toContain("Replaces the published version.");
-  expect(second.summary).toContain("Days: none given");
+  expect(second.summary).not.toContain("Days:");
+  expect(second.summary).not.toContain("Contact details");
   expect(second.summary).toEndWith("Keep it smaller.");
 
   // Don't substitute the current publication for a missing revision.
@@ -209,6 +208,9 @@ it("previews the cited revision, not a copy of the evidence", async () => {
     text: "Do not copy this.",
     subjects: [{ kind: "app", name: "weekly-sales" }],
   });
+  expect((await writePreview(author, "note.publish", target)).summary).toContain(
+    "About: Weekly sales",
+  );
   await run("note.publish", target);
   const found = await runCommand("subject.resolve", { kind: "app", name: "weekly-sales" }, author);
   const app = fieldsOf(found.ok ? found.result : {}).get("id");

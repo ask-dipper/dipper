@@ -280,6 +280,9 @@ export {
 } from "./usage/caps.ts";
 export { monthIn, type LedgerRun, type LedgerTotals, type UsageLedger } from "./usage/ledger.ts";
 export { fluencyOf } from "./access/fluency.ts";
+export { rememberedOf, type Remembered } from "./memory/remembered.ts";
+export { guidanceFor, type Guidance } from "./commands/skill-guidance.ts";
+export { MemoryLearned } from "./commands/memory.ts";
 export { inTurn } from "./in-turn.ts";
 export { personKey } from "./access/person.ts";
 export { memoryLedger } from "./usage/memory.ts";

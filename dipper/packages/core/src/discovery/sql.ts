@@ -5,6 +5,7 @@ import { firstNamedDay, startOf } from "../usage/rollup.ts";
 import { SuggestionKind } from "./settings.ts";
 import {
   applyConsentPatch,
+  DEFAULT_CONSENT,
   type ConsentState,
   type DiscoveryTable,
   type StoredSuggestion,
@@ -67,21 +68,15 @@ const SuggestionRow = Type.Object({
   dismissedAt: Type.Union([Type.String(), Type.Null()]),
 });
 
-const DEFAULT_CONSENT: ConsentState = {
-  memoryEnabled: false,
-  memoryDecidedAt: null,
-  routineSuggestionsEnabled: false,
-  routineSuggestionsDecidedAt: null,
-};
-
 async function readConsent(sql: Sql, workspace: string, person: string): Promise<ConsentState> {
   const { rows } = await sql.query(
-    `SELECT memory_enabled AS "memoryEnabled",
+    // A row made by the other switch says nothing of memory until the person decides.
+    `SELECT CASE WHEN memory_decided_at IS NULL THEN $3::boolean ELSE memory_enabled END AS "memoryEnabled",
             CASE WHEN memory_decided_at IS NULL THEN NULL ELSE ${instant("memory_decided_at")} END AS "memoryDecidedAt",
             routine_suggestions_enabled AS "routineSuggestionsEnabled",
             CASE WHEN routine_suggestions_decided_at IS NULL THEN NULL ELSE ${instant("routine_suggestions_decided_at")} END AS "routineSuggestionsDecidedAt"
      FROM personal_consent WHERE workspace = $1 AND person = $2`,
-    [workspace, person],
+    [workspace, person, DEFAULT_CONSENT.memoryEnabled],
   );
   return rowsOf(ConsentRow, rows)[0] ?? { ...DEFAULT_CONSENT };
 }

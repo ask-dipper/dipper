@@ -39,6 +39,7 @@ export {
   MAX_IMAGES,
   MAX_IMAGE_BYTES,
   McpToolUsed,
+  type MemorySaved,
   OpenQuestions,
   PageContext,
   Plan,

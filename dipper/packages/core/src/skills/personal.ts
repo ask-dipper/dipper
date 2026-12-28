@@ -23,8 +23,8 @@ function runnable(row: PersonalSkill): Skill {
 }
 
 /**
- * Swaps a renamed metric's name in everyone's skills, switched off and waiting for review
- * included, and returns those it changed. The new version makes an open edit or review look again.
+ * Swaps a renamed metric's name in everyone's skills, switched off ones included, and returns those
+ * it changed. The new version makes an open edit look again.
  */
 export function renamePersonal(ctx: Context, swap: (text: string) => string): PersonalSkill[] {
   if (ctx.libraryDir === undefined) {

@@ -4,7 +4,7 @@ import Type, { type Static } from "typebox";
 import { OutputColumns, wrongColumns } from "../ai-calls/output.ts";
 import { checkYaml, MARKDOWN_PARTS } from "../parse.ts";
 import { SubjectRef } from "../repo/subject.ts";
-import type { SkillInput, SkillOutput } from "./summary.ts";
+import { SkillTasks, type SkillInput, type SkillOutput } from "./summary.ts";
 
 /** The longest the steps may be, since the agent reads them whole (concept/skills.md). */
 const MAX_WORDS = 2000;
@@ -33,9 +33,7 @@ type SkillActivation = Static<typeof SkillActivation>;
 const SkillApplies = Type.Object(
   {
     subjects: Type.Optional(Type.Array(SubjectRef, { minItems: 1, maxItems: 20 })),
-    tasks: Type.Optional(
-      Type.Array(Type.String({ minLength: 1, maxLength: 64 }), { minItems: 1, maxItems: 10 }),
-    ),
+    tasks: Type.Optional(SkillTasks),
   },
   { additionalProperties: false },
 );

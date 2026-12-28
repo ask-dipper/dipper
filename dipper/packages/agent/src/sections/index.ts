@@ -11,6 +11,7 @@ import { senderContext, type Runtime } from "../runtime.ts";
 import { pageOf } from "../conversations/page.ts";
 import { peopleSection } from "./people.ts";
 import { personSection } from "./person.ts";
+import { preferencesSection } from "./preferences.ts";
 import { HOSTED } from "./rules.ts";
 import { TYPED_COMMANDS } from "../content/command-names.ts";
 import { setOf, setSections, sharedRules } from "./sets.ts";
@@ -38,6 +39,20 @@ function promptFor(runtime: Runtime) {
     return reading;
   };
 }
+
+type PromptFor = ReturnType<typeof promptFor>;
+
+/** What this person prefers. A shared chat has several people, so it has none. */
+const preferencesOf =
+  (prompt: PromptFor): Render =>
+  async (input, context) => {
+    const info = await input.read.snapshot(InfoDoc, input.conversationId, context);
+    if (info === undefined || info.shared === true) {
+      return undefined;
+    }
+    const { content } = await prompt(input, context);
+    return preferencesSection(await content.remembered(), info.routine === undefined);
+  };
 
 export function sections(runtime: Runtime): PromptSection[] {
   const prompt = promptFor(runtime);
@@ -91,6 +106,7 @@ export function sections(runtime: Runtime): PromptSection[] {
     section("skills", skills),
     section("mcp-servers", servers),
     section("person", who),
+    section("preferences", preferencesOf(prompt)),
     ...(runtime.experimentInstructions === undefined
       ? []
       : [section("experiment", async () => Promise.resolve(runtime.experimentInstructions))]),

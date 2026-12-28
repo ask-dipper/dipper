@@ -1,58 +1,15 @@
-import { parseDocument, stringify } from "yaml";
+import { parseDocument } from "yaml";
 import { withRepoChange } from "../model/change-repo.ts";
 import type { Context } from "../command.ts";
 import { checkPublication } from "./publication.ts";
 import { CommandError } from "../errors.ts";
-import { changeLibrary } from "../library/db.ts";
 import { MARKDOWN_PARTS } from "../parse.ts";
 import { skillFile } from "./file.ts";
 import { MAX_SKILLS, readSkills } from "./repo.ts";
 import { inspectSkill, selectedSkill, unavailable } from "./inspect.ts";
-import { personalSkills } from "./personal.ts";
 import { checkedMethod, revisePersonal } from "./personal-writes.ts";
 import { switchedOff } from "./switch.ts";
-import type { EditSkill, SwitchSkill, SkillDetail, ReviewSkill } from "./personal-schema.ts";
-import { WRITTEN_OUT } from "../repo/yaml-print.ts";
-
-function publication(s: SkillDetail) {
-  const yaml = stringify(
-    {
-      name: s.name,
-      dipperTitle: s.title,
-      description: s.description,
-      ...(s.inputs.length > 0 ? { inputs: s.inputs } : {}),
-    },
-    WRITTEN_OUT,
-  );
-  return `---\n${yaml}---\n\n${s.instructions}\n`;
-}
-
-export async function reviewSkill(ctx: Context, input: ReviewSkill): Promise<{ id: string }> {
-  return withRepoChange(ctx, async (change) => {
-    const s = await selectedSkill(ctx, input);
-    if (!s.canReview || !s.enabled) {
-      throw unavailable();
-    }
-    const { id, name } = s;
-    if (input.decision === "Decline") {
-      revisePersonal(ctx, input, { pending: false }, true);
-      return { id };
-    }
-    const text = publication(s);
-    await change(skillFile(name), async (before) => {
-      if (before !== undefined) {
-        throw new CommandError("conflict", "A workspace skill already uses that name.");
-      }
-      await checkPublication(ctx, name, text, true, true);
-      return { text, message: `Approve workspace skill ${name}`, result: undefined };
-    });
-    // An approved skill lives in the repository.
-    changeLibrary(ctx, (db) => {
-      personalSkills.remove(db, id);
-    });
-    return { id };
-  });
-}
+import type { EditSkill, SwitchSkill, SkillDetail } from "./personal-schema.ts";
 
 function updateFile(before: string | undefined, input: EditSkill | SwitchSkill) {
   const parts = before === undefined ? null : MARKDOWN_PARTS.exec(before);
@@ -110,9 +67,9 @@ export async function updateSkill(
     }
     if (s.kind === "personal") {
       if ("enabled" in input) {
-        revisePersonal(ctx, input, { enabled: input.enabled, pending: false });
+        revisePersonal(ctx, input, { enabled: input.enabled });
       } else {
-        revisePersonal(ctx, input, { ...checkedMethod(input), pending: false });
+        revisePersonal(ctx, input, { ...checkedMethod(input) });
       }
     } else if (s.kind === "built-in" && "enabled" in input) {
       await change("dipper.config.yaml", async (before) => ({

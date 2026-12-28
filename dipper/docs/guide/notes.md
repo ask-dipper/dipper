@@ -15,7 +15,13 @@ that dashboard next spring, the reason is still there with your name on it.
 
 ## Write and publish a note
 
-There isn’t a page for notes yet, so you write and read them in chat.
+When you tell Dipper in chat why something happened or what you decided, it may offer
+to keep that as a note. Check the words and choose **Allow** to save it, or
+**Don’t allow**. It offers once in a chat at most.
+
+To write one yourself, open **What Dipper knows** from your picture at the top right
+and choose **Add a note**. Pick the app it’s about, or leave it about the whole
+company. You can also write one in chat:
 
 1. Open **Ask** and say what to record and what it’s about:
 
@@ -125,6 +131,8 @@ be kept.
 
 ## Find a note
 
+[What Dipper knows](what-dipper-knows.md) lists every note you can open, with search.
+
 When you ask why something changed, what happened or what was decided, Dipper looks
 for notes about it. It says who wrote the ones it uses, if you’re allowed to see contact
 details. It doesn’t look for notes when you only want a number. To see what it read, open
@@ -162,7 +170,8 @@ A [Home note](home.md) is separate. It’s text you place on your own Home, only
 ## Troubleshooting
 
 - **Dipper says notes need stable IDs.** The workspace was upgraded from an older
-  version. An admin runs `dipper subject.initialize` once.
+  version. An admin opens [What Dipper knows](what-dipper-knows.md) once and chooses
+  **Turn on**, or runs `dipper subject.initialize`.
 - **Dipper can’t find a note you know exists.** You may have lost access to something
   it’s about. Dipper answers the same way for a note you can’t read and one that
   doesn’t exist.

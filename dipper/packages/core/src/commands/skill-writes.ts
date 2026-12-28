@@ -42,6 +42,7 @@ export const skillPreview = defineCommand({
   }),
   effects: "read",
   role: "editor",
+  orAdmin: true,
   mcp: "developer",
   run: async ({ skill, text }, context) => {
     const file = skillFile(skill);
@@ -66,6 +67,7 @@ export const skillPublish = defineCommand({
   output: Type.Object({ file: Type.String(), warnings: Warnings }),
   effects: "write",
   role: "editor",
+  orAdmin: true,
   mcp: "developer",
   run: async ({ skill, text }, context) => {
     const file = skillFile(skill);
@@ -96,6 +98,7 @@ export const skillRemove = defineCommand({
   output: Type.Object({ file: Type.String() }),
   effects: "write",
   role: "editor",
+  orAdmin: true,
   mcp: "developer",
   run: async ({ skill }, context) => {
     const file = skillFile(skill);

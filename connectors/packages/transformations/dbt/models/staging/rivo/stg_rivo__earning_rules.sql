@@ -1,4 +1,5 @@
 -- One row per Rivo way to earn points the program has now.
+{% set trigger_col = '"TRIGGER"' if target.type == 'snowflake' else 'trigger' %}
 with source as (
     select * from {{ source('rivo', 'earning_rules') }}
 )
@@ -8,7 +9,7 @@ select
     source.name as earning_rule_name,
     source.title,
     source.status as earning_rule_status,
-    source.trigger as earning_trigger,
+    source.{{ trigger_col }} as earning_trigger,
     source.points_type,
     source.points_amount as points_awarded,
     source.credits_amount,

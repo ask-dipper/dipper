@@ -6,18 +6,11 @@ import {
   CreateSkill,
   CopySkill,
   EditSkill,
-  ReviewSkill,
   SwitchSkill,
 } from "../skills/personal-schema.ts";
 import { inspectSkill } from "../skills/inspect.ts";
-import {
-  createPersonal,
-  sharePersonal,
-  requestReview,
-  deletePersonal,
-} from "../skills/personal-writes.ts";
-import { reviewSkill, updateSkill } from "../skills/workspace.ts";
-import { SKILL_WRITERS } from "./skills.ts";
+import { createPersonal, sharePersonal, deletePersonal } from "../skills/personal-writes.ts";
+import { updateSkill } from "../skills/workspace.ts";
 
 type SkillCommand = <const I extends TSchema, const O extends TSchema>(
   name: string,
@@ -45,7 +38,6 @@ function registration(effects: "read" | "write"): SkillCommand {
 const readSkill = registration("read");
 const writeSkill = registration("write");
 
-const review = { ...SKILL_WRITERS, mcp: false } as const;
 export const personalSkillCommands = [
   readSkill(
     "skill.inspect",
@@ -84,7 +76,7 @@ export const personalSkillCommands = [
   ),
   writeSkill(
     "skill.edit",
-    "Updates the title, description and steps for everyone with access. Show the changes and current audience first. This withdraws a pending request.",
+    "Updates the title, description and steps for everyone with access. Show the changes and current audience first.",
     EditSkill,
     SkillDetail,
     updateSkill,
@@ -96,28 +88,4 @@ export const personalSkillCommands = [
     SkillDetail,
     updateSkill,
   ),
-  writeSkill(
-    "skill.request",
-    "Submits your current method for workspace approval. Give the person the returned skill ID to pass to an admin or developer for review.",
-    Versioned,
-    SkillDetail,
-    async (ctx, input) => requestReview(ctx, input, true),
-  ),
-  writeSkill(
-    "skill.withdraw",
-    "Withdraws your pending skill from workspace review.",
-    Versioned,
-    SkillDetail,
-    async (ctx, input) => requestReview(ctx, input, false),
-  ),
-  defineCommand({
-    ...review,
-    name: "skill.review",
-    description:
-      "Approves a submitted method for the entire workspace or declines it. Review the method first. Admins and developers only.",
-    input: ReviewSkill,
-    output: ItemKey,
-    effects: "write",
-    run: async (input, ctx) => ({ result: await reviewSkill(ctx, input) }),
-  }),
 ];

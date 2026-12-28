@@ -1,7 +1,7 @@
 // discovery.consent.get, discovery.consent.set, discovery.suggestions, and discovery.dismiss
 // (#1155, #1154): independent opt-in switches and wholly configurable, repetition-first
 // pattern discovery (skills & routines, activity fingerprints + opt-in AI clustering).
-import Type, { type Static } from "typebox";
+import Type from "typebox";
 import { workspaceActor } from "../access/subjects.ts";
 import { clusterWorkflows, type ClusterableWorkflow } from "../ai-calls/discovery-cluster.ts";
 import { readClientConfig } from "../client-config/file.ts";
@@ -11,10 +11,10 @@ import {
   type PatternCandidate,
   type WorkflowOccurrence,
 } from "../discovery/patterns.ts";
-import { SuggestionKind, type DiscoveryConfig } from "../discovery/settings.ts";
-import { ConsentState } from "../discovery/store.ts";
+import type { DiscoveryConfig } from "../discovery/settings.ts";
+import { ConsentState, Suggestions, type Suggestion } from "../discovery/store.ts";
 import { required } from "../errors.ts";
-import { SubjectId, type SubjectRef } from "../repo/subject.ts";
+import type { SubjectRef } from "../repo/subject.ts";
 import { NOTHING, strict } from "../strict.ts";
 import { subjectResolver } from "./subjects.ts";
 
@@ -26,7 +26,7 @@ async function viewerIds(context: Context) {
 export const discoveryConsentGet = defineCommand({
   name: "discovery.consent.get",
   description:
-    "Returns your private opt-in choices for personal memory and pattern suggestions. Both start off and are independent.",
+    "Returns your private choices for personal memory, which starts on, and pattern suggestions, which start off. They are independent.",
   input: NOTHING,
   output: ConsentState,
   effects: "read",
@@ -64,27 +64,6 @@ export const discoveryConsentSet = defineCommand({
     };
   },
 });
-
-const SuggestionSource = Type.Enum(["analysis", "workflow", "ai_cluster"]);
-
-const SuggestionView = Type.Object(
-  {
-    patternKey: Type.String(),
-    kind: SuggestionKind,
-    source: SuggestionSource,
-    title: Type.String(),
-    count: Type.Integer(),
-    dates: Type.Array(Type.String()),
-    commands: Type.Array(Type.String()),
-    summary: Type.Optional(Type.String()),
-    schedule: Type.Optional(Type.String()),
-    subjectId: Type.Optional(SubjectId),
-    analysis: Type.Optional(Type.String()),
-    revision: Type.Optional(Type.String()),
-  },
-  strict,
-);
-type Suggestion = Static<typeof SuggestionView>;
 
 type ResolveFn = Awaited<ReturnType<typeof subjectResolver>>;
 
@@ -141,10 +120,7 @@ async function resolveWorkflowCandidate(
   if (names === undefined) {
     return undefined;
   }
-  const title =
-    names.length > 0
-      ? `${names.join(", ")} (${candidate.commands.join(", ")})`
-      : candidate.commands.join(", ");
+  const title = (names.length > 0 ? names : candidate.commands).join(", ");
   return {
     patternKey: candidate.patternKey,
     kind: candidate.kind,
@@ -250,9 +226,9 @@ async function loadSuggestions(
 export const discoverySuggestions = defineCommand({
   name: "discovery.suggestions",
   description:
-    "Privately checks for repeated work after opting in, suggesting skills for ad-hoc repetition and routines when a regular cadence emerges. Rechecks current access and existing routines. Never creates a skill or schedule automatically.",
+    "Privately checks for repeated work after opting in, with how often, on which days and what was run. Read it when the person asks to set up work they repeat. Suggests skills for ad-hoc repetition and routines when a regular cadence emerges. Rechecks current access and existing routines. Never creates a skill or schedule automatically.",
   input: NOTHING,
-  output: Type.Object({ suggestions: Type.Array(SuggestionView) }, strict),
+  output: Suggestions,
   effects: "read",
   mcp: false,
   role: "viewer",
@@ -289,6 +265,7 @@ export const discoveryDismiss = defineCommand({
   input: Type.Object({ patternKey: Type.String({ minLength: 1 }) }, strict),
   output: Type.Object({ dismissed: Type.Literal(true) }, strict),
   effects: "write",
+  unasked: true,
   mcp: false,
   role: "viewer",
   run: async ({ patternKey }, context) => {

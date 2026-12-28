@@ -51,8 +51,30 @@ export const PLAIN_WORDINGS: Readonly<Record<string, Worded>> = {
     "Dipper commits context.md as you.",
   ),
   "note.publish": always(
-    () => "Publish this note?",
-    `The workspace keeps this version under your name. Everyone with access to all its subjects can read it. Contact details may be masked in this preview. Publishing keeps the original contact details for readers allowed to see them. ${NOW}`,
+    () => "Save this note for everyone?",
+    "It keeps your name on it. Anyone who can open what it’s about can read it, and Dipper uses it to answer them.",
+  ),
+  "discovery.consent.set": (input) => {
+    const fields = fieldsOf(input);
+    const [remembers, watches] = [fields.get("memory"), fields.get("routineSuggestions")];
+    const yours = "Only you see it, and you can turn it off at any time.";
+    const memory =
+      "Dipper saves small things you say about how you like to work, and uses them next time.";
+    const repeated =
+      "Dipper looks at what you do here and offers to take over what you keep doing by hand.";
+    if (remembers === true && watches === true) {
+      return {
+        question: "Remember what you prefer, and point out work you repeat?",
+        effect: `${memory} ${repeated} ${yours}`,
+      };
+    }
+    return watches === true
+      ? { question: "Point out work you repeat?", effect: `${repeated} ${yours}` }
+      : { question: "Remember what you prefer?", effect: `${memory} ${yours}` };
+  },
+  "memory.forget": always(
+    (fields) => `Forget what Dipper saved about your ${of(fields, "category")}?`,
+    "It’s erased for good, and Dipper won’t save it again unless you ask.",
   ),
   "note.supersede": always(
     () => "Mark this note as replaced?",
@@ -66,14 +88,6 @@ export const PLAIN_WORDINGS: Readonly<Record<string, Worded>> = {
     (fields) =>
       `Turn the skill ${of(fields, "id")} ${fields.get("enabled") === true ? "on" : "off"}?`,
     "It changes for everyone with access to it.",
-  ),
-  "skill.request": always(
-    (fields) => `Offer the skill ${of(fields, "id")} to the whole workspace?`,
-    "An admin or developer reviews it first. Until then it stays as it is.",
-  ),
-  "skill.withdraw": always(
-    (fields) => `Stop offering the skill ${of(fields, "id")} to the whole workspace?`,
-    "Its review ends. You keep the skill.",
   ),
   "theme.series.set": always(
     (fields) =>

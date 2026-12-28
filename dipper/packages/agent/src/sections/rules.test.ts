@@ -43,3 +43,10 @@ it("tells every conversation when to gather what people wrote, and lists the com
   expect(setOf("context.assemble")).toBeUndefined();
   expect(setOf("context.publish")).toBe("brand");
 });
+
+it("tells every conversation when to offer to keep the why, and when not to", () => {
+  const rules = sharedRules();
+  expect(rules.match(/Keeping the why:/gu)).toHaveLength(1);
+  expect(rules).toContain("Offer once in a conversation at most");
+  expect(rules).toContain("Never offer in a routine");
+});

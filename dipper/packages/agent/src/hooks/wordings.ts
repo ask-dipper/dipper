@@ -89,7 +89,7 @@ function skillWording(input: unknown): Wording {
   const d = fieldsOf(input);
   const editing = d.has("id");
   const visibility = editing
-    ? `Changes how it works for everyone with access to ${String(d.get("id"))}. Withdraws any pending review.`
+    ? `Changes how it works for everyone with access to ${String(d.get("id"))}.`
     : `Meant for ${String(d.get("intendedAudience"))}. Only you can run it until you share it.`;
   const said = [d.get("title"), d.get("description")].filter((each) => typeof each === "string");
   return {

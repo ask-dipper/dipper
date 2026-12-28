@@ -1,6 +1,7 @@
-// Private opt-in consent switches (memory and pattern suggestions, completely independent)
+// Private switches (memory, on by default, and pattern suggestions, opt-in, completely independent)
 // and 90-day-retained pattern suggestions (#1155, #1154).
 import Type, { type Static } from "typebox";
+import { SubjectId } from "../repo/subject.ts";
 import { strict } from "../strict.ts";
 import { dayOf, firstNamedDay } from "../usage/rollup.ts";
 import { SuggestionKind } from "./settings.ts";
@@ -15,6 +16,30 @@ export const ConsentState = Type.Object(
   strict,
 );
 export type ConsentState = Static<typeof ConsentState>;
+
+const SuggestionSource = Type.Enum(["analysis", "workflow", "ai_cluster"]);
+
+const SuggestionView = Type.Object(
+  {
+    patternKey: Type.String(),
+    kind: SuggestionKind,
+    source: SuggestionSource,
+    title: Type.String(),
+    count: Type.Integer(),
+    dates: Type.Array(Type.String()),
+    commands: Type.Array(Type.String()),
+    summary: Type.Optional(Type.String()),
+    schedule: Type.Optional(Type.String()),
+    subjectId: Type.Optional(SubjectId),
+    analysis: Type.Optional(Type.String()),
+    revision: Type.Optional(Type.String()),
+  },
+  strict,
+);
+export type Suggestion = Static<typeof SuggestionView>;
+
+/** What discovery.suggestions found for the person, theirs alone. */
+export const Suggestions = Type.Object({ suggestions: Type.Array(SuggestionView) }, strict);
 
 export const StoredSuggestion = Type.Object(
   {
@@ -56,8 +81,9 @@ export interface DiscoveryTable extends DiscoveryStore {
   readonly rollUp: (today: string) => Promise<void>;
 }
 
-const DEFAULT_CONSENT: ConsentState = {
-  memoryEnabled: false,
+/** Memory is on until someone turns it off. Suggestions watch what a person does, so they wait for a yes. */
+export const DEFAULT_CONSENT: ConsentState = {
+  memoryEnabled: true,
   memoryDecidedAt: null,
   routineSuggestionsEnabled: false,
   routineSuggestionsDecidedAt: null,
