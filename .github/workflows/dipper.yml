@@ -13,7 +13,7 @@ name: Dipper
 # Nightly: each passing push advances the nightly tag and GitHub prerelease, without changing main.
 # Stable: scheduled and manual runs on main with entries in dipper/changes/ run every check,
 # including all Python tests. Once they pass, `release` commits VERSION and the changelog, tags
-# the commit v<version> and publishes it. The workflow token's push starts no new run. If only
+# the commit v<version> and publishes it. Its commit says [skip ci], so it starts no new run. If only
 # publishing failed, the next run on main can publish the notes from the tag.
 # Without entries the schedule still checks unit tests, unless main was idle all day.
 # Only what `paths` names starts a run here or holds a release back. The links from Dipper's docs
@@ -300,6 +300,8 @@ jobs:
        (needs.last-pass.outputs.channel != 'stable' && needs.last-pass.outputs.publish == 'true' && needs.python.result == 'skipped'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    # Holds RELEASE_DEPLOY_KEY, and only main can use it.
+    environment: release
     permissions:
       contents: write
     steps:
@@ -308,6 +310,8 @@ jobs:
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
+          # main takes only pull requests, except from this key.
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
       - *node-only
       # Every attempt, a re-run too, publishes main's version when its tag has no GitHub release.
       # The tag's message is "Dipper <version>", a blank line, and the release's notes.

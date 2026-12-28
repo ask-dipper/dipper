@@ -64,6 +64,7 @@ push_same "$(push_main rev-parse "$push_tag^{commit}")" "$(push_main rev-parse m
 push_same "$(push_main show main:connectors/VERSION)" 0.2.0
 push_same "$(push_main show main:VERSION)" 9.9.9
 push_same "$(push_main log -1 --format=%s main)" 'Release Dipper Connectors v0.2.0'
+push_same "$(push_main log -1 --format=%b main)" '[skip ci]'
 push_same "$(push_main for-each-ref "refs/tags/$push_tag" --format='%(contents)')" \
     "$(printf 'Dipper Connectors 0.2.0\n\n'; cat "$push_work/notes")"
 # Running it again after the release landed changes nothing.

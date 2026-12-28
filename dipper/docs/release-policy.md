@@ -90,6 +90,10 @@ entries, even if the last push was days ago, the workflow:
 3. Commits that to `main` as "Release v<version>", tags that commit
    `v<version>` with an annotated tag, and publishes a GitHub release with the notes.
 
+`main` takes only pull requests. The one exception is the deploy key that this job and the
+connector release push with: `RELEASE_DEPLOY_KEY`, in the `release` environment, which only `main`
+can use. A deploy key's push starts workflows, so the release commit says `[skip ci]`.
+
 A push does not cancel a stable run. If Dipper's own files change on `main` during its checks, the
 next scheduled or manual run releases the changes together. A push that changed only `connectors/`,
 such as a connector release, doesn't hold Dipper's back: `scripts/release-push.sh` puts the release

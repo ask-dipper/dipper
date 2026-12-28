@@ -21,7 +21,8 @@ for _ in 1 2 3 4 5; do
   fi
   git checkout --quiet --detach FETCH_HEAD
   version=$(node scripts/release.ts --cut "$notes")
-  git commit --quiet --all --message "Release v$version"
+  # The deploy key's push would start the workflows on main again.
+  git commit --quiet --all --message "Release v$version" --message "[skip ci]"
   { printf 'Dipper %s\n\n' "$version"; cat "$notes"; } | git tag --annotate --cleanup=verbatim "v$version" --file -
   if git push --quiet --atomic origin HEAD:refs/heads/main "v$version"; then
     echo "$version"
