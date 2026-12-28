@@ -63,7 +63,7 @@ const CheckOptions = Type.Object(
   { additionalProperties: false },
 );
 
-const CheckChannel = Type.Enum(["inbox", "email", "both"]);
+export const CheckChannel = Type.Enum(["inbox", "email", "both"]);
 
 /** The two ways to give the condition itself. Exactly one is given. */
 export const CheckCondition = {

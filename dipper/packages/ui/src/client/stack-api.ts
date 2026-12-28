@@ -492,7 +492,7 @@ function routineCommands(run: Run) {
     routineRuns: async (id: string): Promise<RoutineRun[]> =>
       run("routine.runs", { id }, Type.Array(RoutineRun)),
     changeDelivery: async (id: string, channel: RoutineCheck["channel"]) =>
-      run("routine.update", { id, check: { channel } }, RoutineView),
+      run("routine.update", { id, channel }, RoutineView),
     pauseRoutine: async (id: string): Promise<RoutineView> =>
       run("routine.pause", { id }, RoutineView),
     resumeRoutine: async (id: string): Promise<RoutineView> =>

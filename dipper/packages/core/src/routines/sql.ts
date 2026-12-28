@@ -6,17 +6,17 @@ import type { RoutineTable } from "./store.ts";
 
 const COLUMNS = `rt.id, rt.owner, rt.workspace, rt.name, rt.kind, rt.schedule, rt.condition AS "check",
   ${instant("rt.run_at")} AS "runAt", rt.prompt, rt.skill,
-  rt.skill_inputs AS "skillInputs", rt.task, rt.delivery, rt.conversation, rt.grants,
+  rt.skill_inputs AS "skillInputs", rt.task, rt.delivery, rt.channel, rt.conversation, rt.grants,
   rt.state, rt.paused_reason AS "pausedReason",
   ${instant("rt.created_at")} AS "createdAt", ${instant("rt.updated_at")} AS "updatedAt"`;
 
 const CREATE = `INSERT INTO routine (id, owner, name, kind, schedule, run_at, prompt, skill,
-    skill_inputs, delivery, conversation, grants, state, paused_reason, created_at, updated_at, task, condition)
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12::jsonb, $13, $14, $15, $16, $17::jsonb, $18::jsonb)`;
+    skill_inputs, delivery, conversation, grants, state, paused_reason, created_at, updated_at, task, condition, channel)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12::jsonb, $13, $14, $15, $16, $17::jsonb, $18::jsonb, $19)`;
 
 const SET_SETTINGS = `UPDATE routine SET name = $2, schedule = $3, run_at = $4,
     prompt = $5, skill = $6, skill_inputs = $7::jsonb, delivery = $8, updated_at = $9,
-    task = $11::jsonb, condition = $12::jsonb
+    task = $11::jsonb, condition = $12::jsonb, channel = $13
   WHERE id = $1 AND updated_at = $10::timestamptz RETURNING id`;
 
 const SET_HOLDING = `UPDATE routine SET owner = $2, workspace = $3::jsonb, conversation = $4,
@@ -72,17 +72,19 @@ function paramsOf(routine: StoredRoutine): unknown[] {
     routine.updatedAt,
     asJson(routine.task),
     asJson(routine.check),
+    routine.channel ?? null,
   ];
 }
 
 // A person's routine has no workspace, a scheduled one no check, and one with a prompt no task, just as in the
 // in-memory store.
-function withoutNulls({ check, task, workspace, ...rest }: StoredRoutine): StoredRoutine {
+function withoutNulls({ check, task, workspace, channel, ...rest }: StoredRoutine): StoredRoutine {
   return {
     ...rest,
     ...(check ? { check } : {}),
     ...(task ? { task } : {}),
     ...(workspace ? { workspace } : {}),
+    ...(channel ? { channel } : {}),
   };
 }
 
@@ -124,6 +126,7 @@ export function sqlRoutines(sql: Sql): RoutineTable {
         prev,
         asJson(settings.task),
         asJson(settings.check),
+        settings.channel ?? null,
       ]);
       return rows.length > 0;
     },

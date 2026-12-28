@@ -359,6 +359,7 @@ export function viewOfRoutine(
     schedule: routine.schedule,
     runAt: routine.runAt,
     delivery: routine.delivery,
+    ...(routine.channel ? { channel: routine.channel } : {}),
     state: routine.state,
     pausedReason: routine.pausedReason,
     createdAt: routine.createdAt,

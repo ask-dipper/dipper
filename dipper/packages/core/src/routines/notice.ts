@@ -57,28 +57,42 @@ function toldOf(readers: Reader[], routine: StoredRoutine, run: RoutineRun, asks
   return run.outcome === "ran" && run.error === null ? reportReaders(readers, routine) : readers;
 }
 
-export async function routineNotice(
+async function sendEmail(
   store: RoutineStore,
-  routine: StoredRoutine,
-  run: RoutineRun,
-  requestId: string,
-  questionId?: string,
+  to: string,
+  subject: string,
+  text: string,
 ): Promise<void> {
-  const { inbox } = store;
-  if (inbox === undefined || run.outcome === "skipped") {
+  if (store.mail === undefined) {
     return;
   }
-  const readers = await readersOf(store, routine);
-  const told = toldOf(readers, routine, run, questionId !== undefined);
-  const question = run.outcome === "waiting";
-  const text =
-    run.error ?? run.summary ?? (question ? "Waiting for an answer" : "Your report is ready.");
-  for (const reader of readers) {
-    if (!told.includes(reader)) {
-      await answeredQuietly(inbox, reader, requestId);
-      continue;
-    }
-    await deliverNotice(inbox, {
+  try {
+    await store.mail({ to, subject, text, what: "a routine's email" });
+  } catch (error) {
+    store.report?.(error);
+  }
+}
+
+async function deliverToReader(
+  store: RoutineStore,
+  routine: StoredRoutine,
+  reader: Reader,
+  {
+    channel,
+    run,
+    requestId,
+    text,
+    questionId,
+  }: {
+    readonly channel: "inbox" | "email" | "both";
+    readonly run: RoutineRun;
+    readonly requestId: string;
+    readonly text: string;
+    readonly questionId?: string | undefined;
+  },
+): Promise<void> {
+  if (channel !== "email" && store.inbox !== undefined) {
+    await deliverNotice(store.inbox, {
       source: "routine",
       id: reader.id,
       subject: routine.name,
@@ -89,9 +103,45 @@ export async function routineNotice(
         at: run.at,
         author: "Dipper",
         text,
-        question,
+        question: run.outcome === "waiting",
         ...(questionId !== undefined ? { questionId } : {}),
       },
     });
+  }
+  if (channel !== "inbox") {
+    await sendEmail(store, reader.person, routine.name, text);
+  }
+}
+
+const effectiveChannel = (routine: StoredRoutine) =>
+  routine.channel ?? routine.check?.channel ?? "inbox";
+
+const noticeText = (run: RoutineRun): string =>
+  run.error ??
+  run.summary ??
+  (run.outcome === "waiting" ? "Waiting for an answer" : "Your report is ready.");
+
+export async function routineNotice(
+  store: RoutineStore,
+  routine: StoredRoutine,
+  run: RoutineRun,
+  requestId: string,
+  questionId?: string,
+): Promise<void> {
+  if ((store.inbox === undefined && store.mail === undefined) || run.outcome === "skipped") {
+    return;
+  }
+  const channel = effectiveChannel(routine);
+  const readers = await readersOf(store, routine);
+  const told = toldOf(readers, routine, run, questionId !== undefined);
+  const text = noticeText(run);
+  for (const reader of readers) {
+    if (!told.includes(reader)) {
+      if (store.inbox !== undefined) {
+        await answeredQuietly(store.inbox, reader, requestId);
+      }
+      continue;
+    }
+    await deliverToReader(store, routine, reader, { channel, run, requestId, text, questionId });
   }
 }
