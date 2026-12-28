@@ -249,7 +249,6 @@ it("reads details that Postgres holds as a string as damage, never as details", 
     at: "2026-11-18T14:00:00.000Z",
     outcome: "done",
     finished: null,
-    approval: null,
   };
   expect(readAction({ ...row, metadata })).toMatchObject({ metadata });
   expect(readAction({ ...row, metadata: JSON.stringify(metadata) }).metadata).toBe("unreadable");
@@ -385,7 +384,6 @@ describe("the details of an access.edit", () => {
       person: ADMIN,
       surface: "web",
       finished: null,
-      approval: null,
     } as const;
     const read = (changes: object[]) =>
       readAction({

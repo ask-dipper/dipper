@@ -108,6 +108,8 @@ export const AuditBase = Type.Object(
     finished: Type.Union([Type.String(), Type.Null()]),
     /** The operation of the yes that let it go ahead, where a person was asked. */
     approval: Type.Optional(Type.String()),
+    /** For a decision, the work it was about, which run.get reads and a note can cite. */
+    run: Type.Optional(Type.String()),
   },
   strict,
 );
@@ -120,7 +122,7 @@ export const AuditAction = Type.Object(
   strict,
 );
 export type AuditAction = Static<typeof AuditAction>;
-type Authorization = Omit<Static<typeof AuditBase>, "finished" | "outcome" | "approval"> & {
+type Authorization = Omit<Static<typeof AuditBase>, "finished" | "outcome" | "approval" | "run"> & {
   metadata?: AuditMetadata;
   /** The work that carries it out. */
   partOf?: string | undefined;
@@ -134,6 +136,19 @@ export type NewChange = Pick<OutsideChange, "id" | "at" | "person" | "function" 
   /** The operation of the command that makes it. */
   readonly partOf?: string | undefined;
 };
+
+/** One command, change or piece of work in the log, as a note cites it. */
+export const Entry = Type.Object({
+  id: Type.String(),
+  task: Type.String(),
+  person: Type.String(),
+  /** Who started it, which for work can be someone else. */
+  by: Type.Union([Type.String(), Type.Null()]),
+  at: Type.String(),
+  /** Who said yes to it, where a person was asked. */
+  approvedBy: Type.Union([Type.String(), Type.Null()]),
+});
+export type Entry = Static<typeof Entry>;
 
 /** What came of a change, once the tool answered. */
 export type ChangeEnd = Pick<OutsideChange, "state" | "status" | "answer">;
@@ -169,6 +184,8 @@ export interface AuditStore {
     limit?: AuditLimit,
   ) => Promise<void>;
   readonly list: (page: Page) => Promise<AuditAction[]>;
+  /** The entries with these IDs that there are. Whoever asks decides who may see them. */
+  readonly entries: (ids: readonly string[]) => Promise<Entry[]>;
   /** Written down before it is sent, so one that is cut off is never lost. */
   readonly addChange: (change: NewChange) => Promise<void>;
   readonly endChange: (id: string, at: string, end: ChangeEnd) => Promise<void>;
@@ -337,6 +354,14 @@ export async function attempt<T>(finish: FinishAudit, run: () => Promise<T>): Pr
   }
 }
 
+const entryOf = (action: AuditAction | undefined): Entry[] => {
+  if (action === undefined) {
+    return [];
+  }
+  const { operation: id, command, person, at } = action;
+  return [{ id, task: `command:${command}`, person, by: person, at, approvedBy: null }];
+};
+
 /** For isolated tests only. It holds no decisions about work, which are the kernel's lines. */
 export function memoryAudit(): AuditStore {
   const rows = new Map<string, AuditAction>();
@@ -369,6 +394,7 @@ export function memoryAudit(): AuditStore {
           .toSorted((a, b) => b.at.localeCompare(a.at) || b.operation.localeCompare(a.operation))
           .slice(0, PAGE_SIZE),
       ),
+    entries: async (ids) => Promise.resolve(ids.flatMap((id) => entryOf(rows.get(id)))),
     addChange: async ({ surface: _, partOf: _by, ...added }) => {
       sent = [{ ...added, state: "unknown", status: null, answer: null }, ...sent];
       return Promise.resolve();

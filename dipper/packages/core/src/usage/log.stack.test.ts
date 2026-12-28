@@ -76,6 +76,7 @@ it("takes in every old action and outside change, with its times, details and ou
       surface: "work",
       outcome: "done",
       finished: at,
+      run: "r_one",
     },
     { ...base, operation: "e", outcome: "unknown", finished: later, metadata: "unreadable" },
     { ...base, operation: "d", outcome: "stopped", finished: later },
