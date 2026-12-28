@@ -1,4 +1,4 @@
-import { readFile, rm } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import { contextFor } from "../context.ts";
@@ -164,5 +164,29 @@ describe("scoped skills (#1153, #1149)", () => {
       result: "Skill published.",
     });
     expect(await readFile(file, "utf8")).toBe(text);
+  });
+
+  it("lets an admin whose role is viewer allow a skill", async () => {
+    const { repoDir, as } = await setup();
+    const path = join(repoDir, "access.yaml");
+    const access = await readFile(path, "utf8");
+    const viewer = access.replace(/(maya@acme\.com,\s+role: )editor/u, "$1viewer");
+    expect(viewer).not.toBe(access);
+    await writeFile(path, viewer);
+    const input = { skill: "steps", text: workspaceSkill("steps") };
+    const item = answer(
+      InboxItem,
+      await runCommand(
+        "inbox.request",
+        { to: "maya@acme.com", commands: [{ command: "skill.publish", input }] },
+        await as("sam@acme.com"),
+      ),
+    );
+    const done = await runCommand(
+      "inbox.answer",
+      { id: item.id, version: item.version, decision: "allow" },
+      await as("maya@acme.com"),
+    );
+    expect(answer(InboxItem, done).messages[0]?.request?.state).toBe("succeeded");
   });
 });
