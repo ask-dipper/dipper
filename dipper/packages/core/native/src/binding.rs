@@ -176,7 +176,7 @@ pub fn query_preview(text: String, limit: u32) -> Option<String> {
 }
 
 #[napi]
-pub fn read_cells(text: String) -> Option<super::cells::Block> {
+pub fn read_cell_blocks(text: String) -> Option<super::cells::Workbook> {
     super::cells::read(&text)
 }
 

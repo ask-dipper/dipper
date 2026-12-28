@@ -1,0 +1,1 @@
+- Large spreadsheets open faster when their cells span several tabs or include text like “Profit & Loss”. Upgrade step: none.
