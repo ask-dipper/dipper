@@ -192,6 +192,10 @@ tool set to **Always allow** runs without asking. One set to **Ask first** puts 
 question in the routine’s conversation and waits for you, every time. If a
 routine only needs to look things up, leave reading on **Always allow**.
 
+A routine [handed to the workspace](routines.md#hand-a-routine-to-the-workspace) has no
+sign-in of its own. Someone who looks after it can lend theirs, for reading only, and take
+it back at any time.
+
 ## What the service and the AI model see
 
 What Dipper sends a tool goes to that service, and what the tool answers goes to

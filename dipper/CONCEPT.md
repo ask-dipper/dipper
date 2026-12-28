@@ -102,7 +102,7 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Metrics, dimensions, and terms](concept/metrics.md) | Definitions in the Cube model, targets, terms with no data yet, `discover`, who changes what, the Metrics page |
 | | [Business context](concept/business-context.md) | Today’s events, notes, brand context and corrections as proposals |
 | | [Skills](concept/skills.md) | Written methods for repeated jobs: the skill file, who writes them, how they run on every surface, built-in skills |
-| | [The guide](concept/guide.md) | Public articles for people and separate agent guides for Dipper |
+| | [The guide](concept/guide.md) | Public articles for people, which the agent reads too |
 | | [Evals](concept/evals.md) | Checked questions I run from time to time: what they check, how they run, what a failing comparison means |
 | Apps | [Datasets and inputs](concept/datasets.md) | Cube and derived datasets; typed inputs |
 | | [Apps and hubs](concept/apps.md) | The app file, layout tree, governed components, hubs, archive, headless rendering, exports |

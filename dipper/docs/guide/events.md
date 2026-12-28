@@ -36,7 +36,7 @@ saving:
    to specific groups if it shouldn’t be visible workspace-wide.
 
 2. Check Dipper’s preview — the title, type, dates and who will see it — then
-   confirm. Dipper saves it straight to your workspace’s `events.yaml` file.
+   confirm. Dipper saves it for everyone who can see it.
 3. Look for the marker on any time-series line, bar or stacked bar chart that
    covers those dates. Hover over, tap or tab to a marker to read the event’s
    title and dates. Inspecting a date close to an event lists it under

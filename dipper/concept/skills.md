@@ -101,7 +101,7 @@ Dipper ships built-in skills for common onboarding, investigation, and building 
 | `get-started` | Everyone | Introduces Dipper or shows what data the person can ask about. |
 | `investigate-a-change` | Everyone | Aligns periods and explains a change by checking events, contributions, and mix. |
 | `verify-a-number` | Everyone | Reconciles conflicting figures or checks a dashboard value. |
-| `set-up-dipper` | Admins | Interviews the admin about the brand and drafts the brand context file. Drafting key events and terms in the same interview also needs the editor role. |
+| `set-up-dipper` | Admins | Interviews the admin about the brand and drafts the brand context. Drafting key events and terms in the same interview also needs the editor role. |
 | `build-a-dashboard` | Editors | Designs, drafts, and verifies a dashboard, report, or chart app, including filter and segment wiring. |
 | `build-a-driver-tree` | Editors | Decomposes a metric into a driver tree, chooses relations, and verifies contributions. |
 | `build-a-spreadsheet` | Editors | Builds or restructures a spreadsheet, links live data, and verifies formulas. |

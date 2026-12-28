@@ -19,7 +19,7 @@ may be told a number is restricted.
 1. Choose **Ask** in the top right corner (or press **⌘J** / **Ctrl+J**). Chat
    opens over the dashboard without resizing the charts. Drag the grip at the
    top to uncover a chart, or select it and press Enter to switch sides.
-   Drag the top or left edge to resize the popup. Make it wide enough, or expand it to
+   Drag the left edge to make the popup wider. Make it wide enough, or expand it to
    the full page, and your earlier chats show in a list beside it.
    On a narrow screen, chat fills the page.
 
