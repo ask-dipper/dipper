@@ -389,6 +389,7 @@ def test_every_connector_accounts_for_provider_diagnostics() -> None:
         "fairing",
         "google_search_console",
         "gorgias",
+        "gumroad",
         "impact_radius",
         "loop_returns",
         "okendo",

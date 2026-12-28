@@ -45,6 +45,8 @@ sources:
           tab_id: 0
   gorgias:
     history_start: '2026-01-01'
+  gumroad:
+    history_start: '2026-01-01'
   impact_radius:
     history_start: '2026-01-01'
   klaviyo:

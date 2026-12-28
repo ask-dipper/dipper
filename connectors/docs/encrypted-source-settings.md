@@ -54,7 +54,10 @@ docker run --rm --network none --read-only --cap-drop ALL --entrypoint python \
 For **rotation**, also mount the current private key in the second container
 with `--mount "type=bind,src=$previous_key,dst=/previous.pem,readonly"`
 and append `/previous.pem` after the final `/key.pem` argument. Only that
-offline ingestion process needs both keys.
+offline ingestion process needs both keys. Rotating the private key does not
+re-encrypt persisted rotating-OAuth token state in `ingestion-state`
+([ADR 0121](adrs/0121-persist-rotating-oauth-tokens-in-ingestion-state.md));
+re-authorize any rotating-OAuth sources after switching keys.
 
 The tool refuses to replace an existing private key or a different output.
 It reads the top-level settings JSON files, encrypts each in memory, then

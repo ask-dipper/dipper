@@ -1,0 +1,16 @@
+sources:
+- name: gumroad
+  description: 'Raw Gumroad v2 data: products, sales, payouts and per-product membership subscribers.'
+  # Local only (ADR 0029): read the loader's raw file attached read-only.
+  database: '{{ ''raw_gumroad'' if target.name == ''local'' and env_var(''DBT_RAW_ROOT'', '''') else target.database }}'
+  # The loader names its dataset itself; no setting renames it.
+  schema: raw_gumroad
+  tables:
+  - name: products
+    description: 'Gumroad products for the authenticated seller, read in full and replaced by each load.'
+  - name: sales
+    description: 'Gumroad sales by creation time, merged on id so late refunds, disputes and subscription changes update on reread.'
+  - name: payouts
+    description: 'Gumroad payouts (excluding upcoming unpaid balance) by creation time, merged on id so status and processed_at update on reread.'
+  - name: subscribers
+    description: 'Gumroad membership subscribers across every product, read in full and replaced by each load.'

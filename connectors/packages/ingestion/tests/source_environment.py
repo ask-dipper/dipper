@@ -36,6 +36,7 @@ OKENDO_USER = "123e4567-e89b-12d3-a456-426614174000"
 OKENDO_KEY = "okendo-fixture-key-not-a-secret"
 LOOP_KEY = "loop-fixture-key-not-a-secret"
 FAIRING_KEY = "fairing-fixture-key"
+GUMROAD_TOKEN = "gumroad-fixture-token-not-a-secret"
 POSTSCRIPT_KEY = "sk_postscript_fixture_key"
 PAYPAL_POS_KEY = "paypal-pos-fixture-key-not-a-secret"
 RIVO_KEY = "rivo-fixture-key-not-a-secret"
@@ -104,6 +105,7 @@ SETTINGS: dict[str, dict[str, object]] = {
         "email": GORGIAS_EMAIL,
         "api_key": GORGIAS_KEY,
     },
+    "gumroad": {"access_token": GUMROAD_TOKEN},
     "impact_radius": {
         "account_sid": SID,
         "auth_token": "token",
