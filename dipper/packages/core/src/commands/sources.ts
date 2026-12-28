@@ -21,7 +21,7 @@ import { AddedSource, Connection, KeyForm, SourceList } from "../sources/schemas
 import { addSource } from "../sources/turn-on.ts";
 import { sourcesOf } from "../sources/setup.ts";
 import { sourceSubjects } from "../pipes/subjects.ts";
-import { findSubject } from "../repo/subject.ts";
+import { subjectIndex } from "../repo/subject.ts";
 import { FOR_DEVELOPERS } from "./roles.ts";
 
 /** A source, or one of its connections. */
@@ -208,7 +208,8 @@ export const sourceAdd = defineCommand({
     const { placement, all } = await placementFor(context, input.source, input.connection);
     const result = await addSource(context, placement, input, async (text) => {
       const entries = await sourceSubjects(context, { text, presets: all });
-      return findSubject(entries, { kind: "source", name: placement.label })?.id;
+      const find = subjectIndex(entries);
+      return find({ kind: "source", name: placement.label })?.id;
     });
     return { result };
   },

@@ -5,7 +5,7 @@
 import Type from "typebox";
 import { listApps } from "../apps/files.ts";
 import { appSubjects } from "../apps/subjects.ts";
-import { findSubject, type SubjectEntry } from "../repo/subject.ts";
+import { subjectIndex, type SubjectIndex } from "../repo/subject.ts";
 import { AppId } from "@dipper/contracts";
 import { addDays } from "../dates/calendar.ts";
 import { defineCommand, type Command, type Context } from "../command.ts";
@@ -168,15 +168,11 @@ export const pinList = defineCommand({
   run: async (_input, context) => ({ result: await pinsShown(context) }),
 });
 
-function currentName(
-  entries: readonly SubjectEntry[],
-  legacy: ReadonlySet<string>,
-  { subject, id }: Opening,
-) {
+function currentName(find: SubjectIndex, legacy: ReadonlySet<string>, { subject, id }: Opening) {
   if (!subject) {
     return legacy.has(id) ? id : undefined;
   }
-  const app = findSubject(entries, subject);
+  const app = find(subject);
   return app?.archived === true ? undefined : app?.name;
 }
 
@@ -187,6 +183,7 @@ async function recentApps(context: Context, opened: readonly Opening[]): Promise
     return [];
   }
   const entries = await appSubjects(context);
+  const find = subjectIndex(entries);
   const legacy = new Set(
     entries
       .filter(
@@ -197,7 +194,7 @@ async function recentApps(context: Context, opened: readonly Opening[]): Promise
   );
   const recent = new Map<string, RecentApp>();
   for (const opening of opened) {
-    const name = currentName(entries, legacy, opening);
+    const name = currentName(find, legacy, opening);
     if (name !== undefined && !recent.has(name)) {
       recent.set(name, { id: name, openedAt: opening.openedAt });
     }
