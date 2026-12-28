@@ -101,7 +101,7 @@ def post[T: BaseModel](
     raise ValueError(f"Invalid RetailNext {path} response")
 
 
-def stores(session: Session, subscription: str, zone: str) -> list[Store]:
+def stores(session: Session, subscription: str) -> list[Store]:
     body: dict[str, object] = {
         "extra_fields": [
             "store.store_id",
@@ -118,8 +118,6 @@ def stores(session: Session, subscription: str, zone: str) -> list[Store]:
         raise ValueError(
             "RetailNext location: expected a nonempty list of distinct active stores"
         )
-    if any(s.time_zone != zone for s in active):
-        raise ValueError("RetailNext time_zone must match every active store")
     return active
 
 

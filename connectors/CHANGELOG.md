@@ -14,6 +14,9 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Fix: RetailNext can load stores in different time zones together. Opening
+  and closing hours follow each store’s local clock. Upgrade step: none.
+
 ## 11.3.2
 
 - Fix: Parallel Shopify reads learn the API limit from the first response

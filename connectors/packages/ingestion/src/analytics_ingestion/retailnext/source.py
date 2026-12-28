@@ -11,7 +11,7 @@ from analytics_ingestion.kit.settings_file import text_value
 from analytics_ingestion.kit.windowed import Table, WindowedSource, WindowRead
 from analytics_ingestion.retailnext import api
 from analytics_ingestion.retailnext.settings import SETTINGS
-from analytics_ingestion.retailnext.window import HALF, Hours, finishes
+from analytics_ingestion.retailnext.window import HALF, Hours, finishes, zone_for
 
 TABLE = Table(
     "traffic",
@@ -99,13 +99,16 @@ def read(env: Mapping[str, str], start: datetime, end: datetime) -> WindowRead:
     subscription = text_value(values, "subscription")
     hours = Hours.parse(values)
     # Historical windows own intervals by start. Only now can cut one short.
-    through = min(end, hours.floor(datetime.now(UTC)))
+    now = datetime.now(UTC)
+    through = min(end, hours.floor(now))
 
     def extract() -> Iterator[dict[str, object]]:
         with api.connection(values) as session:
-            active = api.stores(session, subscription, str(hours.zone))
-            for day, slots in hours.days(start, through):
-                for store in active:
+            for store in api.stores(session, subscription):
+                local = Hours(zone_for(store.time_zone), hours.opening, hours.closing)
+                if through > local.floor(now):
+                    raise ValueError("RetailNext store has an unfinished half hour")
+                for day, slots in local.days(start, through):
                     if store.first_traffic_date and day < store.first_traffic_date:
                         continue
                     report = api.traffic(
