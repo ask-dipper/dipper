@@ -88,7 +88,7 @@ export function inboxCommands(commands: Commands): Command[] {
     ...INBOX,
     name: "inbox.request",
     description:
-      "Request approval for exact load or Home pin actions from one person. Use their email or handle. Never include a message.",
+      "Request approval for exact load or Home pin actions, or to publish a workspace skill, from one person. Use their email or handle. Never include a message.",
     effects: "write",
     input: Proposal,
     output: InboxItem,

@@ -49,6 +49,9 @@ function receipt(
   if (command === "pin.remove") {
     return { text: "Unpinned from Home." };
   }
+  if (command === "skill.publish") {
+    return { text: "Skill published." };
+  }
   if (command === "load.schedule") {
     return { text: "Schedule updated." };
   }

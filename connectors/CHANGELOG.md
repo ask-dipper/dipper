@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 11.3.0
+
 - Add the [Gumroad](packages/ingestion/docs/sources/gumroad.md) connector
   loading `products`, `sales`, `payouts` and `subscribers` into `raw_gumroad`
   and staging them through dbt. Upgrade step: none.

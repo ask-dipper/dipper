@@ -94,7 +94,23 @@ install_dipper() {
   echo "Installed $dir/dipper."
   case ":$PATH:" in
     *":$dir:"*) ;;
-    *) echo "Add $dir to your PATH, then:" ;;
+    *)
+      line="export PATH=\\"$dir:\\$PATH\\""
+      case "\${SHELL:-}" in
+        */zsh) add="echo '$line' >> ~/.zshrc && source ~/.zshrc" ;;
+        */bash)
+          # A Mac's terminal opens login shells, which don't read .bashrc.
+          if [ "$(uname)" = Darwin ]; then file=.bash_profile; else file=.bashrc; fi
+          add="echo '$line' >> ~/$file && source ~/$file"
+          ;;
+        */fish) add="fish_add_path '$dir'" ;;
+        *) add="echo '$line' >> ~/.profile && . ~/.profile" ;;
+      esac
+      echo "Your terminal can't find dipper yet. Run this once:"
+      echo
+      printf '  %s\\n' "$add"
+      echo
+      ;;
   esac
   echo "Sign in with: dipper login $from"
 }

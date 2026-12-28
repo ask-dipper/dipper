@@ -221,8 +221,6 @@ const WORDS: Readonly<Record<string, Words>> = {
   "skill.publish": ["Saved a skill", "Saving a skill"],
   "skill.remove": ["Removed a skill", "Removing a skill"],
   "skill.resolve": ["Checked scoped skills", "Checking scoped skills"],
-  "skill.propose": ["Proposed a skill for review", "Proposing a skill for review"],
-  "skill.approve": ["Approved a skill proposal", "Approving a skill proposal"],
   "web.read": ["Read a web page", "Reading a web page"],
   "inbox.list": ["Checked your inbox", "Checking your inbox"],
   "inbox.get": ["Read an Inbox item", "Reading an Inbox item"],
