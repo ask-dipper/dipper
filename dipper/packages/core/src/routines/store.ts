@@ -1,5 +1,6 @@
 // Where routines live (concept/routines.md): in the stack's Postgres (sql.ts), or in memory where
 // there is no database. Their runs are the kernel's (history.ts).
+import type { SendMail } from "../email.ts";
 import type { InboxStore } from "../inbox/store.ts";
 import { isoInstant, memoryItemStore } from "../schedule/store.ts";
 import type { Routine, RoutineGrant, RoutineRun, StoredRoutine } from "./schema.ts";
@@ -19,6 +20,7 @@ export type RoutineSettings = Pick<
   | "skillInputs"
   | "task"
   | "delivery"
+  | "channel"
   | "updatedAt"
 >;
 
@@ -56,6 +58,10 @@ export interface RoutineRunFilter {
  */
 export interface RoutineStore {
   readonly inbox?: InboxStore;
+  /** Sends routine emails when a routine's channel includes email. */
+  readonly mail?: SendMail | undefined;
+  /** Told when a delivery channel fails so the other channel can still succeed. */
+  readonly report?: ((error: unknown) => void) | undefined;
   /** Who looks after a routine the workspace owns, by email in lowercase. */
   readonly managers?: (owner: string) => Promise<string[]>;
   readonly create: (routine: StoredRoutine) => Promise<void>;

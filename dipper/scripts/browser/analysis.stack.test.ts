@@ -1,6 +1,6 @@
-// Browser E2E: a developer keeps a chat answer as an analysis, sees its steps run on Acme's
+// Browser E2E: a developer keeps a chat answer as a notebook, sees its steps run on Acme's
 // warehouse and in the sandbox, and runs them again from the page. Only the model's replies are
-// scripted (concept/analyses.md).
+// scripted (concept/notebooks.md).
 import { expect, test } from "bun:test";
 import type { ScriptedReply } from "@dipper/agent/testing";
 import {
@@ -89,7 +89,7 @@ const steps = [
   },
 ];
 
-test("a developer keeps an answer as an analysis and runs it again from its page", async () => {
+test("a developer keeps an answer as a notebook and runs it again from its page", async () => {
   const stores = testStores();
   const browser = await openBrowser({
     email: "dev@acme.com",
@@ -113,7 +113,7 @@ test("a developer keeps an answer as an analysis and runs it again from its page
   const panel = await openChat(page);
   await sendChat(panel, "How do returns end?");
   await panel.getByText("Most returns end in a refund.").waitFor();
-  await sendChat(panel, "Keep this as an analysis I can rerun.");
+  await sendChat(panel, "Keep this as a notebook I can rerun.");
   await panel.getByText("It’s kept as How do returns end?").waitFor({ timeout: 90_000 });
 
   await browser.goto(`/apps/${app}`);
@@ -183,7 +183,7 @@ test("a developer keeps an answer as an analysis and runs it again from its page
   expect(browser.errors).toEqual([]);
 }, 180_000);
 
-test("a developer starts a blank analysis from New app and runs its first step", async () => {
+test("a developer starts a blank notebook from New app and runs its first step", async () => {
   const stores = testStores();
   const browser = await openBrowser({
     email: "dev@acme.com",
@@ -194,11 +194,11 @@ test("a developer starts a blank analysis from New app and runs its first step",
   });
   const { page } = browser;
   await browser.goto("/apps");
-  await page.getByRole("button", { name: "New app" }).click();
-  await page.getByRole("menuitem", { name: /^Analysis/ }).click();
-  const dialog = page.getByRole("dialog", { name: "New analysis" });
+  await page.getByRole("link", { name: "New app" }).click();
+  await page.getByRole("button", { name: /^Notebook/ }).click();
+  const dialog = page.getByRole("dialog", { name: "New notebook" });
   await dialog.getByLabel("Name").fill("How many returns?");
-  await dialog.getByRole("button", { name: "Create analysis" }).click();
+  await dialog.getByRole("button", { name: "Create notebook" }).click();
   await page.getByRole("heading", { name: "How many returns?" }).waitFor();
   await page.getByRole("button", { name: /^Add a step/ }).click();
   const adding = page.getByRole("dialog", { name: "Add a step" });
@@ -212,7 +212,7 @@ test("a developer starts a blank analysis from New app and runs its first step",
   expect(browser.errors).toEqual([]);
 }, 90_000);
 
-test("an editor with the warehouse scope looks through its tables and shares an analysis", async () => {
+test("an editor with the warehouse scope looks through its tables and shares a notebook", async () => {
   const stores = testStores();
   const repoDir = await copyAcmeRepo();
   await givePriyaWarehouse(repoDir);
@@ -236,11 +236,11 @@ test("an editor with the warehouse scope looks through its tables and shares an 
   expect(await page.getByRole("button", { name: /Clean up|Publish/ }).count()).toBe(0);
 
   await browser.goto("/apps");
-  await page.getByRole("button", { name: "New app" }).click();
-  await page.getByRole("menuitem", { name: /^Analysis/ }).click();
-  const dialog = page.getByRole("dialog", { name: "New analysis" });
+  await page.getByRole("link", { name: "New app" }).click();
+  await page.getByRole("button", { name: /^Notebook/ }).click();
+  const dialog = page.getByRole("dialog", { name: "New notebook" });
   await dialog.getByLabel("Name").fill("Which returns are refunds?");
-  await dialog.getByRole("button", { name: "Create analysis" }).click();
+  await dialog.getByRole("button", { name: "Create notebook" }).click();
   await page.getByRole("button", { name: /^Add a step/ }).click();
   const adding = page.getByRole("dialog", { name: "Add a step" });
   await adding.getByRole("textbox").fill("outcomes");

@@ -1,1 +1,1 @@
-- Dipper now records when a signed-in person starts a run themselves in the web app, such as **Run all** on an analysis or **Run now** on a routine, apart from runs the agent makes while answering them. Earlier runs stay as they were recorded. Upgrade step: none.
+- Dipper now records when a signed-in person starts a run themselves in the web app, such as **Run all** on a notebook or **Run now** on a routine, apart from runs the agent makes while answering them. Earlier runs stay as they were recorded. Upgrade step: none.

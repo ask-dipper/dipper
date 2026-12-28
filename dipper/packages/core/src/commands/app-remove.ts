@@ -40,7 +40,7 @@ async function checkUse(ctx: Context, id: string): Promise<void> {
 }
 
 /**
- * What a custom app stores, its tables' rows and each person's preferences, and what an analysis's
+ * What a custom app stores, its tables' rows and each person's preferences, and what a notebook's
  * steps returned (apps/analysis/kept.ts). What the app declares now doesn't say what an earlier
  * version of it stored.
  */
@@ -86,7 +86,7 @@ async function committedFiles(repoDir: string, id: string, gitRoot: boolean): Pr
 export const appRemove = defineCommand({
   name: "app.remove",
   description:
-    "Deletes an editable app from Apps and commits the removal. Review once before confirming. A draft, a dependent hub or a linked spreadsheet blocks deletion. The rows a custom app or an analysis stored go with it, so it is refused where Dipper can't reach them, and rowsLeft says when they couldn't be cleared. A replacement with the same name won't inherit this app's links. Use app.set to archive instead for a temporary change.",
+    "Deletes an editable app from Apps and commits the removal. Review once before confirming. A draft, a dependent hub or a linked spreadsheet blocks deletion. The rows a custom app or a notebook stored go with it, so it is refused where Dipper can't reach them, and rowsLeft says when they couldn't be cleared. A replacement with the same name won't inherit this app's links. Use app.set to archive instead for a temporary change.",
   input: Type.Object({ app: AppId, confirm: Type.Literal(true) }, strict),
   output: Type.Object(
     {

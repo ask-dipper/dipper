@@ -686,4 +686,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
     `CREATE TRIGGER action_log_keeps BEFORE UPDATE OR DELETE ON action_log
       FOR EACH ROW EXECUTE FUNCTION action_log_keeps()`,
   ],
+  // Delivery channel (inbox, email, both) on every routine, not only checks.
+  ["ALTER TABLE routine ADD COLUMN IF NOT EXISTS channel text"],
 ];

@@ -32,13 +32,13 @@ export function parseRef(value: unknown): { name: string; bound?: "start" | "end
 
 export { CubeDataset, DatasetFilter, type DatasetMemberFilter } from "./dataset.ts";
 
-/** On any step of an analysis but a metrics one, whose columns the Cube model describes. */
+/** On any step of a notebook but a metrics one, whose columns the Cube model describes. */
 const Shared = Type.Optional(
   Type.Array(Type.String({ minLength: 1 }), {
     uniqueItems: true,
     maxItems: 200,
     description:
-      "Only in an analysis: the names of the columns people see once it is published. Any other column shows them [hidden]. Leave out personal data, such as names, emails and addresses.",
+      "Only in a notebook: the names of the columns people see once it is published. Any other column shows them [hidden]. Leave out personal data, such as names, emails and addresses.",
   }),
 );
 
@@ -125,7 +125,7 @@ export const FunctionDataset = Type.Object(
 );
 export type FunctionDataset = Static<typeof FunctionDataset>;
 
-/** Python written in an analysis's step, over the steps above it (concept/analyses.md#steps). */
+/** Python written in a notebook's step, over the steps above it (concept/notebooks.md#steps). */
 export const PythonDataset = Type.Object(
   {
     source: Type.Literal("python"),
@@ -134,7 +134,7 @@ export const PythonDataset = Type.Object(
       minLength: 1,
       maxLength: 20_000,
       description:
-        "Python with one function, run, which takes each table as a pandas DataFrame argument and returns a DataFrame, as a saved function does. Only in an analysis.",
+        "Python with one function, run, which takes each table as a pandas DataFrame argument and returns a DataFrame, as a saved function does. Only in a notebook.",
     }),
     how: Type.Optional(How),
     shared: Shared,
@@ -143,7 +143,7 @@ export const PythonDataset = Type.Object(
 );
 export type PythonDataset = Static<typeof PythonDataset>;
 
-/** A SELECT over the warehouse's own tables, in an analysis (concept/analyses.md#steps). */
+/** A SELECT over the warehouse's own tables, in a notebook (concept/notebooks.md#steps). */
 export const WarehouseDataset = Type.Object(
   {
     source: Type.Literal("warehouse"),
@@ -151,7 +151,7 @@ export const WarehouseDataset = Type.Object(
       minLength: 1,
       maxLength: 20_000,
       description:
-        "One SELECT in the warehouse's own SQL, as warehouse.query takes it, with each table named in full. Up to 10,000 rows. Only in an analysis.",
+        "One SELECT in the warehouse's own SQL, as warehouse.query takes it, with each table named in full. Up to 10,000 rows. Only in a notebook.",
     }),
     how: Type.Optional(How),
     shared: Shared,
@@ -163,10 +163,10 @@ export type WarehouseDataset = Static<typeof WarehouseDataset>;
 /** What a value reads as to people who may not see it. */
 export const HIDDEN = "[hidden]";
 
-/** What a step's code reads as to people who may only see what an analysis returned. */
+/** What a step's code reads as to people who may only see what a notebook returned. */
 export const HIDDEN_CODE = "-- Only people who can query the warehouse see this step's code.";
 
-/** A dataset Cube doesn't answer: SQL or Python over the datasets declared above it, or an analysis's own SELECT, which reads none of them. */
+/** A dataset Cube doesn't answer: SQL or Python over the datasets declared above it, or a notebook's own SELECT, which reads none of them. */
 export type DerivedDataset = SqlDataset | FunctionDataset | PythonDataset | WarehouseDataset;
 
 export const Dataset = Type.Union([
@@ -182,7 +182,7 @@ export function isDerived(dataset: Dataset): dataset is DerivedDataset {
   return dataset.source !== undefined && dataset.source !== "cube";
 }
 
-/** Whether Python works the dataset out: a saved function's, or an analysis step's own. */
+/** Whether Python works the dataset out: a saved function's, or a notebook step's own. */
 export function isPython(dataset: Dataset): dataset is FunctionDataset | PythonDataset {
   return dataset.source === "function" || dataset.source === "python";
 }
@@ -378,7 +378,7 @@ export const App = Type.Object(
     analysis: Type.Optional(
       Type.Literal(true, {
         description:
-          "Makes the app an analysis: its datasets are steps that run when someone runs them, and only it may read the warehouse's own tables or hold Python.",
+          "Makes the app a notebook: its datasets are steps that run when someone runs them, and only it may read the warehouse's own tables or hold Python.",
       }),
     ),
     layout: Layout,

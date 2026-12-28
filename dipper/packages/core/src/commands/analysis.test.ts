@@ -1,4 +1,4 @@
-// Tests for analyses (concept/analyses.md): who may use one, what its steps may be, and that a
+// Tests for notebooks (concept/notebooks.md): who may use one, what its steps may be, and that a
 // step runs only when asked and then shows the person what it returned.
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -90,7 +90,7 @@ beforeEach(async () => {
   ]);
 });
 
-describe("making an analysis", () => {
+describe("making a notebook", () => {
   it("is for people who read the warehouse, and nobody else opens its draft", async () => {
     expect(await create(EDITOR)).toMatchObject(
       refused(/takes the developer role, or the warehouse scope/),
@@ -105,14 +105,14 @@ describe("making an analysis", () => {
 
   it("keeps warehouse and Python steps out of a dashboard", async () => {
     const change = { app: "sales", ops: [add("refunds", RAW)] };
-    expect(await call("app.edit", change)).toMatchObject(refused(/only an analysis can have/));
+    expect(await call("app.edit", change)).toMatchObject(refused(/only a notebook can have/));
   });
 
   it("takes no inputs, and no card that asks Cube for more", async () => {
     await create();
     const input = { type: "number", label: "Weeks" };
     expect(await edit({ op: "input.add", name: "weeks", input })).toMatchObject(
-      refused(/An analysis has no inputs/),
+      refused(/A notebook has no inputs/),
     );
     const totals = add("totals", { measures: ["orders.count"] });
     const card = { id: "orders", type: "kpi", dataset: "totals", field: "orders.count" };
@@ -279,7 +279,7 @@ it("puts a metric in a step's place with one edit, and keeps what shows it", asy
   );
 });
 
-describe("a published analysis", () => {
+describe("a published notebook", () => {
   const VIEWER = "sam@acme.com";
   const EMAIL = "ana@example.com";
   const ROWS = { ...RAW, shared: ["status", "contact"] };
@@ -343,7 +343,7 @@ describe("a published analysis", () => {
     );
   });
 
-  it("records Run all on the page as the published analysis, run by the person who pressed it", async () => {
+  it("records Run all on the page as the published notebook, run by the person who pressed it", async () => {
     const store = memoryUsage();
     const usage = usageLog(store, (error) => {
       throw error;

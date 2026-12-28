@@ -15,6 +15,7 @@ import {
   doesWork,
   PLAIN_TASK,
   ROUTINE_TASK,
+  usesAi,
   type Routine,
   type RoutineWork,
 } from "./schema.ts";
@@ -141,7 +142,7 @@ async function attend(parts: DueParts, routine: Routine): Promise<string | undef
   };
   const by = { person: owner, via: "clock" } as const;
   return start(kernel, by, {
-    task: routine.task ? PLAIN_TASK : ROUTINE_TASK,
+    task: usesAi(routine) ? ROUTINE_TASK : PLAIN_TASK,
     input,
     key,
     origin: originOf(id),
@@ -152,7 +153,10 @@ async function attend(parts: DueParts, routine: Routine): Promise<string | undef
 export async function startDue(parts: DueParts): Promise<string[]> {
   const routines = await parts.store.list();
   const able = routines.filter(
-    (routine) => canStart(routine) && doesWork(routine) && (parts.chat || Boolean(routine.task)),
+    (routine) =>
+      canStart(routine) &&
+      doesWork(routine) &&
+      (parts.chat || (!usesAi(routine) && Boolean(routine.task))),
   );
   return startEach(able, async (routine) => attend(parts, routine), parts);
 }

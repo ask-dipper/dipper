@@ -1,4 +1,4 @@
-// The line between two steps that adds one there (concept/analyses.md#editing-by-hand): text, or a
+// The line between two steps that adds one there (concept/notebooks.md#editing-by-hand): text, or a
 // step that already runs, for its author to change.
 import { NAME } from "@dipper/core/browser";
 import { PlusIcon } from "lucide-react";

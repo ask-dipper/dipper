@@ -1,0 +1,1 @@
+- A routine can now combine a deterministic `task` (a saved function or command) with a `prompt` or `skill`: Dipper runs the task first and passes its output to the AI turn as data. Upgrade step: none.

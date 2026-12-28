@@ -7433,8 +7433,8 @@
           },
           {
             "name": "time_zone",
-            "label": "Store time zone",
-            "description": "IANA time zone must match every active store in RetailNext.",
+            "label": "Reference time zone",
+            "description": "IANA zone for the half-hour cutoff. Hours use each store\u2019s zone.",
             "secret": false,
             "kind": "text",
             "required": true

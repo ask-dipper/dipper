@@ -1,47 +1,28 @@
-// The New app menu on the Apps page (concept/interface.md, "Apps page"): one menu for editors to
-// start a dashboard, a spreadsheet, an analysis, a full-page driver tree, or a custom app.
+// The kinds of app a person can start blank on the New app page (concept/interface.md, "New app").
 import { LONGEST_TITLE } from "@dipper/core/browser";
-import {
-  AppWindowIcon,
-  ChevronDownIcon,
-  GitForkIcon,
-  LayoutGridIcon,
-  NotebookPenIcon,
-  PlusIcon,
-  SheetIcon,
-  type LucideIcon,
-} from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
-import { Button } from "../../../vendor/shadcn/button.tsx";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "../../../vendor/shadcn/dropdown-menu.tsx";
 import { Input } from "../../../vendor/shadcn/input.tsx";
 import { Label } from "../../../vendor/shadcn/label.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { ActionDialog } from "../../components/action-dialog.tsx";
-import { MENU, MENU_ITEM } from "../../components/more-menu.tsx";
 import { navigate } from "../../navigation/router.tsx";
 import { usePageChat } from "../../page-chat.ts";
+import { KINDS, type Kind } from "./kinds.tsx";
 
-interface NewAppApi {
+export interface NewAppApi {
   readonly createWorkbook: (app: string, title: string) => Promise<{ readonly path: string }>;
   readonly createAnalysis: (app: string, title: string) => Promise<{ readonly path: string }>;
 }
 
 /** An app that starts blank: the person names it, and Dipper makes it without the chat. */
 interface Blank {
-  readonly kind: "spreadsheet" | "analysis";
+  readonly kind: "spreadsheet" | "notebook";
   readonly placeholder: string;
   readonly create: (api: NewAppApi) => NewAppApi["createWorkbook"];
 }
 
 interface Choice {
-  readonly icon: LucideIcon;
-  readonly label: string;
+  readonly kind: Kind;
   readonly description: string;
   /** What the agent is asked, or the blank app the person names. */
   readonly starts: string | Blank;
@@ -51,15 +32,13 @@ interface Choice {
 
 const CHOICES: readonly Choice[] = [
   {
-    icon: LayoutGridIcon,
-    label: "Dashboard",
+    kind: "dashboard",
     description: "Charts and KPIs on a grid",
     starts: "I'd like to make a new dashboard. Ask me what it should show.",
   },
   {
-    icon: SheetIcon,
-    label: "Spreadsheet",
-    description: "Formulas and live warehouse tabs",
+    kind: "spreadsheet",
+    description: "Formulas and live data tabs",
     starts: {
       kind: "spreadsheet",
       placeholder: "Revenue plan",
@@ -67,27 +46,24 @@ const CHOICES: readonly Choice[] = [
     },
   },
   {
-    icon: NotebookPenIcon,
-    label: "Analysis",
-    description: "SQL and Python on any table",
+    kind: "notebook",
+    description: "SQL and Python, step by step",
     starts: {
-      kind: "analysis",
+      kind: "notebook",
       placeholder: "Do late deliveries cost us repeat orders?",
       create: (api) => api.createAnalysis,
     },
     readsWarehouse: true,
   },
   {
-    icon: GitForkIcon,
-    label: "Driver tree",
-    description: "Break down a metric by its drivers",
+    kind: "tree",
+    description: "A metric and what moves it",
     starts:
       "I'd like to make a new driver tree app as a single full-page driver tree. Ask me which metric to break down and how.",
   },
   {
-    icon: AppWindowIcon,
-    label: "Custom app",
-    description: "Interactive tool with custom code and state",
+    kind: "custom",
+    description: "Your own tool, built in chat",
     starts:
       "I'd like to make a new custom app. Ask me what tool I want to build and what data or records it should use.",
   },
@@ -143,35 +119,39 @@ function BlankDialog({ blank, api, onClose }: BlankDialogProps): ReactNode {
   );
 }
 
-function MenuChoice({
-  choice: { icon: Icon, label, description },
-  onSelect,
+function ChoiceCard({
+  choice: { kind, description },
+  onPick,
 }: {
   readonly choice: Choice;
-  readonly onSelect: () => void;
+  readonly onPick: () => void;
 }): ReactNode {
+  const { icon: Icon, ink, label } = KINDS[kind];
   return (
-    <DropdownMenuItem className={cn(MENU_ITEM, "items-start py-2")} onSelect={onSelect}>
-      <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-fg-3" />
+    <button
+      type="button"
+      className="flex h-full w-full flex-col gap-3 rounded-card bg-card p-4 text-left shadow-card transition-colors hover:bg-hover"
+      onClick={onPick}
+    >
+      <Icon aria-hidden="true" className={cn("size-5", ink)} />
       <span className="flex flex-col gap-0.5">
-        <span className="font-medium leading-tight text-foreground">{label}</span>
-        <span className="text-caption leading-snug text-fg-3">{description}</span>
+        <span className="text-body font-semibold text-foreground">{label}</span>
+        <span className="text-caption text-fg-2">{description}</span>
       </span>
-    </DropdownMenuItem>
+    </button>
   );
 }
 
-interface NewAppMenuProps {
+interface StartBlankProps {
   readonly api: NewAppApi;
   readonly makesAnalyses: boolean;
 }
 
 /**
- * The New app menu for editors. Dashboard, Driver tree, and Custom app start a conversation with
- * the agent. Spreadsheet and Analysis open a dialog that creates a blank draft, so without a chat
- * the menu has only them.
+ * Dashboard, Driver tree and Custom app start a conversation with the agent. Spreadsheet and
+ * Notebook open a dialog that creates a blank draft, so without a chat only they show.
  */
-export function NewAppMenu({ api, makesAnalyses }: NewAppMenuProps): ReactNode {
+export function StartBlank({ api, makesAnalyses }: StartBlankProps): ReactNode {
   const ask = usePageChat()?.ask;
   const [naming, setNaming] = useState<Blank>();
   const choices = CHOICES.filter(
@@ -180,21 +160,17 @@ export function NewAppMenu({ api, makesAnalyses }: NewAppMenuProps): ReactNode {
       (ask !== undefined || typeof starts !== "string"),
   );
   return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button type="button" size="sm" className="gap-1.5">
-            <PlusIcon aria-hidden="true" className="size-4" />
-            New app
-            <ChevronDownIcon aria-hidden="true" className="size-3.5 opacity-75" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" sideOffset={6} className={cn(MENU, "w-72")}>
-          {choices.map((choice) => (
-            <MenuChoice
-              key={choice.label}
+    <section className="flex flex-col gap-4">
+      <h2 className="text-title font-semibold tracking-tight text-foreground">Start blank</h2>
+      <ul
+        aria-label="Start blank"
+        className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3"
+      >
+        {choices.map((choice) => (
+          <li key={choice.kind}>
+            <ChoiceCard
               choice={choice}
-              onSelect={() => {
+              onPick={() => {
                 const { starts } = choice;
                 if (typeof starts === "string") {
                   ask?.({ text: starts });
@@ -203,9 +179,9 @@ export function NewAppMenu({ api, makesAnalyses }: NewAppMenuProps): ReactNode {
                 }
               }}
             />
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+          </li>
+        ))}
+      </ul>
       {naming === undefined ? null : (
         <BlankDialog
           blank={naming}
@@ -215,6 +191,6 @@ export function NewAppMenu({ api, makesAnalyses }: NewAppMenuProps): ReactNode {
           }}
         />
       )}
-    </>
+    </section>
   );
 }

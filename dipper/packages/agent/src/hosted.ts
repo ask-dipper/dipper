@@ -5,6 +5,7 @@ import {
   guidanceFor,
   runCommand,
   skillsFor,
+  templateSkill,
   type Asked,
   type Context,
   type RoutineRunner,
@@ -63,7 +64,9 @@ export function hostedBackend(
     keepFiles: async (email, conversation, files) =>
       keepFiles((await contextOf(email)).attachedFiles, { conversation, person: email }, files),
     skill: async (email, name, hasText) => {
-      const skill = (await skillsFor(await contextOf(email))).find((each) => each.name === name);
+      const context = await contextOf(email);
+      const listed = (await skillsFor(context)).find((each) => each.name === name);
+      const skill = listed ?? (await templateSkill(context.person, name));
       return skill === undefined ? undefined : skillBlock(skill, hasText);
     },
   };

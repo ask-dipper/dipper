@@ -1,6 +1,6 @@
-// What each step of an analysis last returned (concept/analyses.md#running-steps). Steps run only
-// when someone runs them, so everything that reads an analysis's dataset reads this. A draft's are
-// kept for the person who ran it, and a published analysis has one set, which everyone who opens it
+// What each step of a notebook last returned (concept/notebooks.md#running-steps). Steps run only
+// when someone runs them, so everything that reads a notebook's dataset reads this. A draft's are
+// kept for the person who ran it, and a published notebook has one set, which everyone who opens it
 // is shown their part of (reader.ts). They are kept as an app's own per-person state is
 // (apps/custom/state-store.ts), so deleting the app clears them too.
 import { createHash } from "node:crypto";
@@ -19,7 +19,7 @@ import { findDataset } from "../run-find.ts";
 import type { Context } from "../../command.ts";
 import { CommandError, required } from "../../errors.ts";
 
-/** An analysis, and whether it is read from its draft. */
+/** A notebook, and whether it is read from its draft. */
 export interface Analysis {
   readonly app: App;
   readonly draft?: boolean | undefined;
@@ -61,7 +61,10 @@ const accessDigest = ({ groups, scopes }: Person): string =>
   digest([groups.toSorted(), (scopes ?? []).toSorted()]);
 
 function storeOf(context: Context): CustomAppStateStore {
-  return required(context.customState, "Analyses need Dipper's database, which isn't set up here.");
+  return required(
+    context.customState,
+    "Notebooks need Dipper's database, which isn't set up here.",
+  );
 }
 
 const scopeOf = ({ draft }: Analysis): CustomStateScope => (draft === true ? "draft" : "live");
@@ -152,7 +155,7 @@ async function rowsIn(
   return Value.Check(DatasetResult, kept) ? kept : undefined;
 }
 
-/** The rows a run where the analysis is read from left, for a step below it to work on. */
+/** The rows a run where the notebook is read from left, for a step below it to work on. */
 export const keptRows = async (
   context: Context,
   analysis: Analysis,
@@ -219,7 +222,7 @@ export async function keepResult(
 
 /**
  * Checks that every step of a draft has run as it is, and returns how to publish the rows, which
- * the caller does once the analysis itself is. Rows already published stay when they are newer.
+ * the caller does once the notebook itself is. Rows already published stay when they are newer.
  */
 export async function rowsToPublish(context: Context, app: App): Promise<() => Promise<void>> {
   const draft: Analysis = { app, draft: true };

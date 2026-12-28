@@ -10,7 +10,9 @@ from analytics_ingestion.kit.settings_file import Value, text_value
 HALF = timedelta(minutes=30)
 
 
-def zone_for(name: str) -> ZoneInfo:
+def zone_for(name: str | None) -> ZoneInfo:
+    if not name:
+        raise ValueError("RetailNext active store missing time_zone")
     try:
         return ZoneInfo(name)
     except (ValueError, ZoneInfoNotFoundError):

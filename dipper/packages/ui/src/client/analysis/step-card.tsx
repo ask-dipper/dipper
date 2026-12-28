@@ -1,4 +1,4 @@
-// One step of an analysis (concept/analyses.md): what it runs, when it last ran for this person,
+// One step of a notebook (concept/notebooks.md): what it runs, when it last ran for this person,
 // and the components that show its rows. The person changes each in place.
 import {
   boundOf,
@@ -129,7 +129,7 @@ function Reads({ step, runs }: { readonly step: DataStep; readonly runs: Runs })
   );
 }
 
-/** The step's columns, each a button that shows it to the people the analysis is shared with. */
+/** The step's columns, each a button that shows it to the people the notebook is shared with. */
 function Shares({ step, runs }: { readonly step: DataStep; readonly runs: Runs }): ReactNode {
   const { name, dataset } = step;
   const columns = loadedValue(useDataset(name))?.columns ?? [];
@@ -302,7 +302,7 @@ function Shown({
 const ON_HOVER =
   "transition-opacity group-hover/header:opacity-100 focus-visible:opacity-100 [@media(hover:hover)]:opacity-0";
 
-/** Asks the agent to make the step into something other work can use (concept/analyses.md#reusing-a-step). */
+/** Asks the agent to make the step into something other work can use (concept/notebooks.md#reusing-a-step). */
 function Reuse({ step }: { readonly step: DataStep }): ReactNode {
   const ask = usePageChat()?.ask;
   const reuse = reuseOf(step);

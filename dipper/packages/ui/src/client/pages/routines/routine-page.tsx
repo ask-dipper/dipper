@@ -63,7 +63,11 @@ export function RoutinePage({ api = dipperApi, id, me }: RoutinePageProps): Reac
           channel={channel}
           save={async (chosen) =>
             send(
-              (now) => (now.check ? { ...now, check: { ...now.check, channel: chosen } } : now),
+              (now) => ({
+                ...now,
+                channel: chosen,
+                ...(now.check ? { check: { ...now.check, channel: chosen } } : {}),
+              }),
               async () => api.changeDelivery(id, chosen),
             )
           }
@@ -82,11 +86,12 @@ export function RoutinePage({ api = dipperApi, id, me }: RoutinePageProps): Reac
   );
 }
 
-/** Where the check's message goes, for its owner. */
+/** Where the routine's reports and notices go, for its owner. */
 const channelOf = (
-  { check, owner }: RoutineView,
+  { channel, check, owner }: RoutineView,
   me: string | null | undefined,
-): Channel | undefined => (check && me?.toLowerCase() === owner ? check.channel : undefined);
+): Channel | undefined =>
+  me?.toLowerCase() === owner ? (channel ?? check?.channel ?? "inbox") : undefined;
 
 /** Where a check's message goes, which its owner can change. */
 function SendTo({

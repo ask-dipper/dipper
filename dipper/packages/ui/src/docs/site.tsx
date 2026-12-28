@@ -13,7 +13,7 @@ export const navigation = [
   },
   {
     title: "Explore your data",
-    names: ["metrics", "charts", "us-maps", "investigate-a-change", "analyses", "freshness"],
+    names: ["metrics", "charts", "us-maps", "investigate-a-change", "notebooks", "freshness"],
   },
   {
     title: "Apps and spreadsheets",

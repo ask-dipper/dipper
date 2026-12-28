@@ -234,11 +234,12 @@ _Avoid_: official, certified, modeled (for components)
 
 **Custom calculation**:
 The label on a number that code worked out beyond a query: a function's or a script's, or a warehouse table's own.
-_Avoid_: Not governed (in what people read), calling a function's results governed, or an analysis
+_Avoid_: Not governed (in what people read), calling a function's results governed, or a notebook
 
-**Analysis**:
+**Notebook**:
 An app for deeper work than cubes allow: text, and steps that each run a query or some Python over the steps above.
-_Avoid_: notebook, document, report; "analysis" for one number a function worked out
+_Avoid_: analysis, document, report
+_Today_: files and commands still say analysis: `analysis: true` in the app's file, the command `analysis.run`, and the kind `analysis` in a stable reference
 
 **Function**:
 A task written in Python: it takes data and returns data in a known shape. One Dipper ships, one the workspace shares, or one app's own.

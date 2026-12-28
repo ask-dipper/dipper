@@ -16,12 +16,13 @@ A routine can have a **check**, some SQL over a query. With one, the prompt, ski
 - **Delivery mode** (for recurring routines; one-offs always report):
   - **Always report:** posts the full reply and marks the conversation unread, for scheduled briefings such as a Monday sales report.
   - **Quiet when nothing new:** when nothing noteworthy changed, records a **quiet run**—a collapsed, expandable divider (`Dec 7 · 9:00 AM · Nothing new`) with no unread dot—for checks such as new Dipper releases or broken apps.
+- **Delivery channel (`channel`):** any routine can send its reports and notices to `inbox`, `email`, or `both` (defaulting to `both` for check-only alerts and `inbox` for prompt, skill, or task routines). Both channels are independent, so a failure on one never blocks the other.
 
 ## A routine without AI
 
 A routine can run a task in place of a prompt: one saved [function](functions.md) or one [command](commands.md), with fixed inputs. An [alert](alerts.md) is the other kind without AI. It has no chat, uses no AI model and costs nothing, so it also runs while chat is off or no AI model is set.
 
-- **Making one:** `routine.create` takes a `task`, such as `{ name: "function:workspace.weekly_report", input: { params: { weeks: 6 } } }`, with or without a check. The task is checked when it is saved. A routine never changes from one with a task to one with a chat, or back.
+- **Making one:** `routine.create` takes a `task`, such as `{ name: "function:workspace.weekly_report", input: { params: { weeks: 6 } } }`, with or without a check. The task is checked when it is saved. A routine can also combine a `task` with a `prompt` or `skill`: Dipper runs the deterministic task first and, if it succeeds, passes its output to the AI turn in a labeled `<routine-task-result>` block (treated strictly as data). If the task fails, the run stops without calling the AI model.
 - **Its result** goes to the owner's Inbox: a function's summary, values and warnings, and up to 10 rows of each table. `quiet_when_unchanged` says nothing while the result is the same as last time.
 - **What it may run:** what its owner could run themselves, from where they made it, except what needs a chat or a signed-in browser, what changes routines, and what sends something outside Dipper. The one exception is `function.apply`, which [makes a function's changes in another tool](connections.md#making-changes).
 - **Setting it up is the permission.** A task that takes an action, such as starting a load or publishing an app, does exactly that call each time, with no further yes. In chat the question says what it does and when it runs, with the exact call under Details, and is asked in every [approval mode](commands.md). Changing the task asks again. So does turning the routine back on. A task can take the actions a [grant](#permissions-and-grants) can cover; what must ask each time is refused when the routine is made.
@@ -121,4 +122,4 @@ For a routine on a timer, reads and draft edits normally require no approval in 
 
 ## Deferred
 
-- Email and Slack delivery for a routine with a prompt or a task.
+- Slack delivery for routines.

@@ -187,13 +187,13 @@ function requireTarget(link: EvidenceLink, result: Check, pinned: boolean): bool
   if (result?.changed === true && !pinned) {
     throw new CommandError(
       "conflict",
-      "The analysis changed. Use subject.resolve to check its current revision.",
+      "The notebook changed. Use subject.resolve to check its current revision.",
     );
   }
   return result !== undefined;
 }
 
-/** New citations must be current. A previously cited analysis keeps its exact revision even
+/** New citations must be current. A previously cited notebook keeps its exact revision even
  * when it has changed. Omit the list on revision to carry forward only links still visible. */
 export async function checkedEvidence(
   reader: EvidenceReader,

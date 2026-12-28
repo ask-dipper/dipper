@@ -10,7 +10,13 @@ import { Dipping } from "./states/dipping.tsx";
 import { onDemand } from "./states/on-demand.ts";
 import { api as dipperApi, type Api, type Session } from "./api.ts";
 import { DEVICE_PATH, isConnectPath } from "./browser/session.ts";
-import { canBrowseData, isDeveloper, readsWarehouse } from "./data/person.ts";
+import {
+  canBrowseData,
+  isDeveloper,
+  makesAnalyses,
+  makesApps,
+  readsWarehouse,
+} from "./data/person.ts";
 import { cubeDraftKinds } from "./drafts/cube-kinds.ts";
 import type { ChatApi } from "./chat/chat-api.ts";
 import { LayersKnown } from "./pages/data/layers.tsx";
@@ -59,6 +65,12 @@ const { View: KnowledgePage } = pageView(
 );
 const { View: MetricsPage } = pageView(
   async () => (await import("./pages/metrics/metrics.tsx")).MetricsPage,
+);
+const { View: NewAppPage } = pageView(
+  async () => (await import("./pages/new-app/new-app.tsx")).NewAppPage,
+);
+const { View: TemplatePage } = pageView(
+  async () => (await import("./pages/new-app/template-page.tsx")).TemplatePage,
 );
 const { View: SettingsPage } = pageView(
   async () => (await import("./pages/settings/settings.tsx")).SettingsPage,
@@ -169,6 +181,12 @@ export function appRoutes(
     page("/inbox/:id", ({ id }) => <InboxPage me={session.current ?? ""} open={id} />, "inbox"),
     page("/", () => <HomePage />, "home"),
     page("/apps", () => <AppsWithMenus />, "apps"),
+    ...(makesApps(session)
+      ? [
+          page("/new", () => <NewAppPage makesAnalyses={makesAnalyses(session)} />, "apps"),
+          page("/new/:template", ({ template = "" }) => <TemplatePage id={template} />, "apps"),
+        ]
+      : []),
     page("/apps/:id", ({ id = "" }) => <AppPage id={id} />),
     page("/hubs/:hub", ({ hub = "" }) => <HubPage hub={hub} />),
     page("/hubs/:hub/:app", ({ hub = "", app }) => <HubPage hub={hub} app={app} />),

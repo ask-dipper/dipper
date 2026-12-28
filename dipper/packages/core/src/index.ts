@@ -113,6 +113,7 @@ export type {
   RoutineNotStarted,
   RoutineRunner,
   RoutineRunOptions,
+  RoutineTaskOutput,
   StartedTurn,
   RoutineTurnResult,
   RoutineWait,
@@ -207,6 +208,7 @@ export {
 export type { Skill } from "./skills/file.ts";
 export { savedRoutineSkill, skillsFor } from "./skills/repo.ts";
 export { stepsOf } from "./skills/steps.ts";
+export { templateSkill } from "./templates/library.ts";
 export { skillAnswers } from "./skills/summary.ts";
 export { validateRepo } from "./validate-repo.ts";
 export type { WebReader } from "./web/reader.ts";

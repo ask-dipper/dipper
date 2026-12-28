@@ -1,4 +1,4 @@
-// Runs an analysis's steps (concept/analyses.md#running-steps), as the person, and keeps what each
+// Runs a notebook's steps (concept/notebooks.md#running-steps), as the person, and keeps what each
 // returned. A step reads the rows the steps above it returned, not their queries again, so what it
 // was worked out from is what the page shows.
 import {
@@ -86,7 +86,7 @@ function named(name: string, error: unknown): unknown {
 }
 
 /**
- * Runs the analysis's steps in order, or one step after the changed ones it reads. Returns those it
+ * Runs the notebook's steps in order, or one step after the changed ones it reads. Returns those it
  * ran. The first that fails stops the run, and those before it keep what they returned.
  */
 export async function runAnalysis(

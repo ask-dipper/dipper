@@ -21,6 +21,7 @@ import {
   PLAIN_TASK,
   ROUTINE_TASK,
   RoutineResult,
+  usesAi,
   type Routine,
   type RoutineRunStarted,
   type RoutineWork,
@@ -75,7 +76,7 @@ export async function runRoutineNow(
       "A completed one-off routine cannot run again. Create a new routine instead.",
     );
   }
-  if (routine.task) {
+  if (routine.task && !usesAi(routine)) {
     return { id, conversation: null, status: await runPlain(context, commands, routine, key) };
   }
   const runner = await runnerOf(context);
@@ -83,19 +84,23 @@ export async function runRoutineNow(
   if (off !== undefined) {
     throw new CommandError("not_set_up", off);
   }
-  return { id, conversation: await startNow(context, routine, runner, key), status: "started" };
+  return {
+    id,
+    conversation: await startNow(context, commands, routine, runner, key),
+    status: "started",
+  };
 }
 
 /** Starts the run the scheduler would, though nothing is due. */
 async function startManual(kernel: Kernel, context: Context, routine: Routine, named?: string) {
-  const { id, task } = routine;
+  const { id } = routine;
   const at = context.now().toISOString();
   const input: RoutineWork = { routine: id, at, manual: true };
   const key = named ?? `routine:${id}:manual:${at}`;
   await linkWork(context, runId(key));
   return refusing(
     start(kernel, callerFor(context, routine), {
-      ...{ task: task ? PLAIN_TASK : ROUTINE_TASK, input, origin: originOf(id) },
+      ...{ task: usesAi(routine) ? ROUTINE_TASK : PLAIN_TASK, input, origin: originOf(id) },
       key,
     }),
   );
@@ -128,15 +133,19 @@ async function runPlain(
   return run !== undefined && isOver(run) ? "finished" : "started";
 }
 
-/** Starts its turn, and gives the conversation that is in. */
+/** Starts its turn, running any chained task step first, and gives the conversation that is in. */
 async function startNow(
   context: Context,
+  commands: Commands,
   routine: Routine,
   runner: RoutineRunner,
   key?: string,
 ): Promise<string> {
   const store = noticing(context);
+  const { origin: _origin, ...rest } = await asRoutine(context, routine);
+  const own: Context = { ...rest, surface: { name: "schedule" } };
   const kernel = openWork(context, [
+    ...(routine.task ? plainTasks(store, commands, async () => Promise.resolve(own)) : []),
     routineTask({
       store,
       work: kept(context.work, "Work that waits is"),
@@ -144,5 +153,13 @@ async function startNow(
     }),
   ]);
   await settleEarlier(kernel, store, routine);
-  return startedIn(await advance(kernel, await startManual(kernel, context, routine, key)));
+  const id = await startManual(kernel, context, routine, key);
+  let run = await advance(kernel, id);
+  if (routine.task) {
+    for (const child of await kernel.store.children(id)) {
+      await advance(kernel, child.id);
+    }
+    run = await advance(kernel, id);
+  }
+  return startedIn(run);
 }

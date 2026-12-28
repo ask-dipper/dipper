@@ -4,12 +4,13 @@
 import { personalMethods } from "../skills/personal.ts";
 import { NOTHING } from "../strict.ts";
 import Type from "typebox";
-import { defineCommand, type Context } from "../command.ts";
+import { defineCommand } from "../command.ts";
 import { mayRun } from "../calls/command.ts";
 import { CommandError } from "../errors.ts";
 import { skillHandoff, skillWorkHere } from "../skills/built-in.ts";
 import { canRun, readSkills, skillsFor } from "../skills/repo.ts";
 import type { Skill } from "../skills/file.ts";
+import { templateSkill } from "../templates/library.ts";
 import { stepsOf } from "../skills/steps.ts";
 import { SkillName, SkillSummary } from "../skills/summary.ts";
 
@@ -76,18 +77,38 @@ function summaryOf({
  */
 const SKILL_WRITERS = { role: "developer", orAdmin: true } as const;
 
+/** What finding a skill reads. */
+type SkillContext = Parameters<typeof skillsFor>[0];
+
+/** A personal skill of that name, or the one that builds a template. */
+async function skillOutsideFolders(
+  name: string,
+  context: SkillContext,
+): Promise<Skill | undefined> {
+  const personal = personalMethods(context).find((skill) => skill.name === name);
+  if (personal !== undefined) {
+    return personal;
+  }
+  const template = await templateSkill(context.person, name);
+  const handoff = template === undefined ? undefined : skillHandoff(template, context.surface);
+  if (handoff !== undefined) {
+    throw new CommandError("forbidden", handoff);
+  }
+  return template;
+}
+
 /**
  * The named skill, if the person may run it. A skill they can't run is answered as missing, so
  * its name doesn't tell them it exists. So is a skill with problems, whose access can't be
  * checked, except to admins and developers, who can fix it.
  */
-export async function findSkill(name: string, context: Context): Promise<Skill> {
+export async function findSkill(name: string, context: SkillContext): Promise<Skill> {
   const { skills } = await readSkills(context.repoDir);
   const found = skills.find(({ folder }) => folder === name);
   if (found === undefined) {
-    const method = personalMethods(context).find((s) => s.name === name);
-    if (method) {
-      return method;
+    const unlisted = await skillOutsideFolders(name, context);
+    if (unlisted !== undefined) {
+      return unlisted;
     }
     throw new CommandError("not_found", `There is no skill named ${name}.`);
   }

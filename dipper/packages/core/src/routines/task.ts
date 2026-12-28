@@ -1,15 +1,25 @@
 // The kernel's task that runs a routine (concept/routines.md). It starts the turn in the routine's
 // conversation and lets go. When a turn there ends, it looks at how that went: the run is over, or
 // it waits for its owner's answer or for a run the agent follows.
+import { Value } from "typebox/value";
 import { keyOf, wake } from "../kernel/runs.ts";
+import { isOver } from "../kernel/schema.ts";
 import type { WorkStore } from "../kernel/store.ts";
 import { defineTask, Refused, type Answer, type Call, type Task } from "../kernel/types.ts";
+import { ONE_TASK, OneResult } from "../tasks/one.ts";
 import { over, routineParts, tooLate, type Turn as Began } from "./begin.ts";
+import { routineAction } from "./calls.ts";
 import { finishRun, lastSummaryOf } from "./finish.ts";
 import { memoOf } from "./history.ts";
 import { routineNotice } from "./notice.ts";
-import type { RoutineEnd, RoutineRunner } from "./runner.ts";
-import { ROUTINE_TASK, type RoutineMemo, type StoredRoutine } from "./schema.ts";
+import type { RoutineEnd, RoutineRunner, RoutineTaskOutput } from "./runner.ts";
+import {
+  callOf,
+  ROUTINE_TASK,
+  type RoutineMemo,
+  type StoredRoutine,
+  type TaskCall,
+} from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
 
 /** How often a run looks again without being woken, as after a restart. */
@@ -40,7 +50,7 @@ const later = ({ now }: Call, memo?: RoutineMemo, ms = LOOK_MS): Answer => ({
 const finish = async (turn: Turn, routine: StoredRoutine, end: RoutineEnd): Promise<Answer> =>
   over(await finishRun(turn.store, routine, { ...turn, end }));
 
-async function begin(turn: Turn): Promise<Answer> {
+async function begin(turn: Turn, taskResult?: RoutineTaskOutput): Promise<Answer> {
   const { store, runner, routine, call, requestId, at } = turn;
   const late = tooLate(turn);
   if (late !== undefined) {
@@ -51,6 +61,7 @@ async function begin(turn: Turn): Promise<Answer> {
     requestId,
     at,
     previousRun,
+    ...(taskResult === undefined ? {} : { taskResult }),
     manual: turn.work.manual,
   });
   if (routine.conversation === null && start.conversation !== null) {
@@ -61,6 +72,44 @@ async function begin(turn: Turn): Promise<Answer> {
     return later(call, memo, FIRST_LOOK_MS);
   }
   return start.outcome === "held" ? later(call) : finish(turn, routine, start);
+}
+
+/** Runs a chained task step first, then hands its output to the AI turn as data. */
+async function runTaskThenBegin(turn: Turn, task: TaskCall): Promise<Answer> {
+  const child = turn.call.runs[0];
+  if (child === undefined) {
+    const late = tooLate(turn);
+    if (late !== undefined) {
+      return late;
+    }
+    const action = routineAction(task);
+    const allowed = action === undefined ? undefined : `Its owner set it up to do this: ${action}.`;
+    return {
+      wait: { runs: true },
+      start: [{ step: "task", task: ONE_TASK, input: callOf(task), allowed }],
+    };
+  }
+  if (!isOver(child)) {
+    return { wait: { runs: true } };
+  }
+  const { result, state, error } = child;
+  if (!Value.Check(OneResult, result)) {
+    return finish(turn, turn.routine, {
+      outcome: "failed",
+      conversation: turn.routine.conversation,
+      error: error ?? "It was stopped.",
+      fatal: state === "unknown",
+    });
+  }
+  if ("error" in result) {
+    return finish(turn, turn.routine, {
+      outcome: "failed",
+      conversation: turn.routine.conversation,
+      error: result.error,
+      fatal: result.fatal,
+    });
+  }
+  return begin(turn, { name: task.name, text: result.text });
 }
 
 async function look(turn: Turn, memo: RoutineMemo): Promise<Answer> {
@@ -121,7 +170,7 @@ export function routineTask({ store, work: kept, runner }: RoutineTaskParts): Ta
       };
       const memo = memoOf(call);
       if (memo === undefined) {
-        return begin(turn);
+        return routine.task ? runTaskThenBegin(turn, routine.task) : begin(turn);
       }
       const answer = await look(turn, memo);
       if ("wait" in answer) {

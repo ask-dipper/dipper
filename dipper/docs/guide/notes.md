@@ -116,8 +116,8 @@ the words of a more widely read note. Only the people involved and admins see a
 link to an approval.
 
 A link to another note points to the version you cited, even if the author later
-revises it. If a saved analysis has changed since you cited it, Dipper says so.
-Don’t treat today’s analysis as the one you saw then.
+revises it. If a saved notebook has changed since you cited it, Dipper says so.
+Don’t treat today’s notebook as the one you saw then.
 
 A new draft keeps the links you can still open unless you ask to replace or
 remove them. If you lose access before publishing, ask for a new draft and
