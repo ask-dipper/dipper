@@ -1,6 +1,7 @@
 // Measure in Home's coordinate space. A smaller browser temporarily fits a saved frame to it.
 import type { MotionProps } from "motion/react";
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { screenScale } from "../../data/on-screen.ts";
 import { EASE, MOVE_MS, useReducedMotion } from "../../motion.ts";
 
 export interface Area {
@@ -66,6 +67,7 @@ export interface Stage {
 
 function faceOf(panel: HTMLElement, face: string | undefined): Frame {
   const stage = panel.getBoundingClientRect();
+  const scale = screenScale(panel);
   const icon =
     face !== undefined
       ? panel.parentElement
@@ -75,8 +77,13 @@ function faceOf(panel: HTMLElement, face: string | undefined): Frame {
           ?.getBoundingClientRect()
       : undefined;
   return icon
-    ? { x: icon.left - stage.left, y: icon.top - stage.top, w: icon.width, h: icon.height }
-    : { x: stage.width / 2 - 20, y: stage.height - 40, w: 40, h: 40 };
+    ? {
+        x: (icon.left - stage.left) / scale,
+        y: (icon.top - stage.top) / scale,
+        w: icon.width / scale,
+        h: icon.height / scale,
+      }
+    : { x: stage.width / scale / 2 - 20, y: stage.height / scale - 40, w: 40, h: 40 };
 }
 
 export function useStage(

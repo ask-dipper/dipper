@@ -48,6 +48,7 @@ const ZOOMED = "[zoom:var(--window-zoom)]";
 function Published({ page, app, reopen, selection, initial, onInputs }: Opened): ReactNode {
   const view = usePublishedView(app, page.weekStart, selection, { initial, report: onInputs });
   const { report } = page;
+  const { scale } = useDesk();
   const search = view.params;
   useEffect(() => {
     report(
@@ -57,19 +58,22 @@ function Published({ page, app, reopen, selection, initial, onInputs }: Opened):
     );
   }, [report, selection, app.id, search]);
   if (app.workbook) {
-    // Not zoomed: a click on a zoomed grid lands on another cell, and a sheet scrolls instead.
+    // Undo the big screen's zoom: a click on a zoomed grid lands on another cell, and a sheet
+    // scrolls instead.
     return (
-      <WorkbookPage
-        app={app.id}
-        title={app.title}
-        {...workbookDisplay(app.workbook, app.outputs, undefined)}
-        latest={app.workbook.revision}
-        editable={false}
-        heading={null}
-        reopen={reopen}
-        timezone={page.timezone}
-        api={page.api}
-      />
+      <div className="flex min-h-0 flex-1 flex-col" style={{ zoom: 1 / scale }}>
+        <WorkbookPage
+          app={app.id}
+          title={app.title}
+          {...workbookDisplay(app.workbook, app.outputs, undefined)}
+          latest={app.workbook.revision}
+          editable={false}
+          heading={null}
+          reopen={reopen}
+          timezone={page.timezone}
+          api={page.api}
+        />
+      </div>
     );
   }
   return (

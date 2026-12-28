@@ -52,7 +52,7 @@ interface Props extends Stage {
   readonly open: Extract<Surface, { kind: "app" }>;
 }
 function useFrame({ area, open: { source } }: Props) {
-  const { desktop, edit } = useDesk();
+  const { desktop, edit, scale } = useDesk();
   const match = (box: HomeWindow): boolean =>
     box.kind === source.kind && box.target === source.target;
   const [frame, place] = useState<Frame>(() => desktop.layout.windows.find(match) ?? roomy(area));
@@ -78,7 +78,7 @@ function useFrame({ area, open: { source } }: Props) {
     }
     const { clientX, clientY } = event;
     const move = ({ x, y }: { x: number; y: number }): Frame =>
-      pull(box, area, edge, Math.round(x - clientX), Math.round(y - clientY));
+      pull(box, area, edge, Math.round((x - clientX) / scale), Math.round((y - clientY) / scale));
     active.current?.abort();
     active.current = follow(event, {
       moved: (p) => {
