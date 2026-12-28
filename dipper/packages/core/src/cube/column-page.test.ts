@@ -3,6 +3,41 @@ import { appendTo, columnReader } from "./column-page.ts";
 import * as native from "./native-reader.ts";
 import type { QueryResult } from "./schema.ts";
 
+test("a dictionary preserves every label and declines an unchecked value or missing code", async () => {
+  const columns: QueryResult["columns"] = [
+    { name: "orders.region", title: "Region", type: "string" },
+    { name: "orders.count", title: "Orders", type: "number" },
+  ];
+  const labels = { labels: JSON.stringify([null, "Québec 🧶"]), ids: new Uint16Array([1, 0, 1]) };
+  const reader = vi.spyOn(native, "nativeReader").mockReturnValue({
+    readHeader: () => undefined,
+    renderCsv: () => undefined,
+    readTable: () => ({
+      annotation: "{}",
+      count: 3,
+      usedRollup: false,
+      fields: [labels, new Float64Array([1, 2, 3])],
+    }),
+  });
+  try {
+    const bytes = Buffer.alloc(native.MIN_NATIVE_BYTES);
+    const direct = columnReader(columns);
+    const decoded = await direct?.read(bytes);
+    if (!decoded) {
+      throw new Error("The reader declined valid labels");
+    }
+    const rows: QueryResult["rows"] = [];
+    appendTo(rows, decoded.page);
+    expect(rows.map((row) => row["orders.region"])).toEqual(["Québec 🧶", null, "Québec 🧶"]);
+    labels.ids[2] = 2;
+    expect(await direct?.read(bytes)).toBeUndefined();
+    labels.labels = "[null, 7, 8]";
+    expect(await direct?.read(bytes)).toBeUndefined();
+  } finally {
+    reader.mockRestore();
+  }
+});
+
 test("a Boolean column preserves false and null and leaves text casts to DuckDB", async () => {
   const columns: QueryResult["columns"] = [
     { name: "orders.gift", title: "Gift", type: "boolean" },

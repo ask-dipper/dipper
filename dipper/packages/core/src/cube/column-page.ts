@@ -36,12 +36,36 @@ const table = Compile(
 const text = Compile(Type.Array(Type.Union([Type.String(), Type.Null()])));
 const booleans = Compile(Type.Array(Type.Union([Type.Boolean(), Type.String(), Type.Null()])));
 
+const dictionary = Compile(Type.Object({ labels: Type.String(), ids: Type.Unknown() }));
+
+// A repeated dimension arrives as one JSON dictionary and a code per row.
+// A missing label declines the page, just like a cell with the wrong type.
+function labelsOf(raw: unknown): Series | undefined {
+  if (!dictionary.Check(raw) || !(raw.ids instanceof Uint16Array)) {
+    return undefined;
+  }
+  const labels: unknown = JSON.parse(raw.labels);
+  if (!text.Check(labels)) {
+    return undefined;
+  }
+  const values = new Array<string | null>(raw.ids.length);
+  for (let i = 0; i < values.length; i += 1) {
+    const index = raw.ids[i];
+    const value = index === undefined ? undefined : labels[index];
+    if (value === undefined) {
+      return undefined;
+    }
+    values[i] = value;
+  }
+  return values;
+}
+
 function seriesOf(type: Columns[number]["type"], raw: unknown): Series | undefined {
   if (type === "number") {
     return raw instanceof Float64Array ? raw : undefined;
   }
   if (typeof raw !== "string") {
-    return undefined;
+    return labelsOf(raw);
   }
   const values: unknown = JSON.parse(raw);
   const schema = type === "boolean" ? booleans : text;

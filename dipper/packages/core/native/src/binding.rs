@@ -2,7 +2,7 @@
 // alive until Node gets the chunks, and is still available for the TypeScript fallback.
 use super::{read_columns, render, Batch, Column, Header, Page, Values};
 use napi::{
-    bindgen_prelude::{AsyncTask, BigInt64Array, Buffer, Either, Float64Array},
+    bindgen_prelude::{AsyncTask, BigInt64Array, Buffer, Either3, Float64Array, Uint16Array},
     Env, Result, Task,
 };
 use napi_derive::napi;
@@ -65,11 +65,17 @@ pub struct Read {
 }
 
 #[napi(object, object_from_js = false)]
+pub struct Dictionary {
+    pub labels: String,
+    pub ids: Uint16Array,
+}
+
+#[napi(object, object_from_js = false)]
 pub struct Table {
     pub annotation: String,
     pub used_rollup: bool,
     pub count: u32,
-    pub fields: Vec<Either<Float64Array, String>>,
+    pub fields: Vec<Either3<Float64Array, String, Dictionary>>,
 }
 
 #[napi]
@@ -94,8 +100,12 @@ impl Task for Read {
                 .fields
                 .into_iter()
                 .map(|values| match values {
-                    Values::Numbers(numbers) => Either::A(numbers.into()),
-                    Values::Json(json) => Either::B(json),
+                    Values::Numbers(numbers) => Either3::A(numbers.into()),
+                    Values::Json(json) => Either3::B(json),
+                    Values::Dictionary { labels, ids } => Either3::C(Dictionary {
+                        labels,
+                        ids: ids.into(),
+                    }),
                 })
                 .collect(),
         }))
