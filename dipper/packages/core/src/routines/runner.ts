@@ -10,6 +10,12 @@ export interface PreviousRoutineRun {
   readonly summary: string;
 }
 
+/** Output of a routine's deterministic task step, passed to its AI turn strictly as data. */
+export interface RoutineTaskOutput {
+  readonly name: string;
+  readonly text: string;
+}
+
 /** Waiting can pause a recurring routine after seven days. Reaching a limit cannot. */
 export type RoutineWait = "busy" | "question" | "followed_run";
 /** Which limit skipped a run: the workspace's, the host's for their AI keys, or the owner's. */
@@ -79,6 +85,7 @@ export interface RoutineRunOptions {
   readonly requestId: string;
   readonly at: Date;
   readonly previousRun?: PreviousRoutineRun | undefined;
+  readonly taskResult?: RoutineTaskOutput | undefined;
 }
 
 /** A turn that started, as the run that started it kept it. */

@@ -236,27 +236,21 @@ async function startAi(context: Context, routine: Routine): Promise<void> {
 const doesOther = ({ prompt, skill, skillInputs, task }: Omit<RoutineUpdateInput, "id">): boolean =>
   [prompt, skill, skillInputs, task].some((each) => each !== undefined);
 
-/** What it runs after the edit. One that runs a task never becomes one with a chat, or the reverse. */
+/** What it runs after the edit: a task, a prompt or skill, both (task then AI), or just a check. */
 async function updatedContent(
   context: Context,
   commands: Commands,
   existing: Routine,
   changes: Pick<RoutineUpdateInput, "prompt" | "skill" | "skillInputs" | "task">,
 ): Promise<ValidatedContent> {
-  const { task = existing.task } = changes;
+  const task = changes.task === undefined ? (existing.task ?? null) : changes.task;
   const asked = {
     prompt: changes.prompt === undefined ? existing.prompt : changes.prompt,
     skill: changes.skill === undefined ? existing.skill : changes.skill,
     skillInputs: updatedInputs(existing, changes),
   };
-  if (task) {
-    if (usesAi(existing) || asksInChat(changes)) {
-      throw new CommandError(
-        "invalid_input",
-        "A routine runs either a task or a prompt or skill in a chat. Make a new one to change which.",
-      );
-    }
-    return validateTask(context, commands, { task });
+  if (task !== null) {
+    return validateTask(context, commands, { ...asked, task }, existing.skill);
   }
   return existing.check && !asksInChat(asked)
     ? NO_WORK
