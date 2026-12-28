@@ -183,7 +183,7 @@ export const hubSave = defineCommand({
         result: undefined,
       };
     });
-    const [summary] = (await listSummaries(context)).filter(({ id }) => id === hub.id);
+    const [summary] = await listSummaries(context, new Set([hub.id]));
     if (summary === undefined) {
       throw new CommandError("not_found", `There is no hub ${hub.id}.`);
     }
