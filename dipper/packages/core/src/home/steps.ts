@@ -186,6 +186,14 @@ interface News extends Offer {
 export const NEWS: readonly News[] = [
   {
     added: "2026-12-28",
+    role: "editor",
+    title: "Start an app from a template",
+    about: "Pick one, such as a weekly review, and Dipper builds it on your data with you.",
+    label: "See templates",
+    page: "/new",
+  },
+  {
+    added: "2026-12-28",
     role: "developer",
     title: "Hand a routine to the workspace",
     about: "It goes on if you leave, with only the access you give it. Open its chat to start.",

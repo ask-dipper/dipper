@@ -45,8 +45,17 @@ admins can edit it.
 6. [Check who can open the app](share-an-app.md). A brand-new app is visible
    only to you and your workspace’s admins until you share it.
 
-Starting without a chart? Choose **Apps → New app → Dashboard** and describe
-the dashboard you want in chat.
+Starting without a chart? Choose **Apps → New app** and describe what you want,
+or choose **Dashboard** to start blank.
+
+## Start from a template
+
+1. Choose **Apps → New app**. The templates are under **Start from a template**.
+2. Open one to see what it looks like. The picture uses sample data.
+3. Choose **Use template**. Dipper asks a question or two in chat, finds your
+   data, then builds a draft. If your workspace lacks something the template
+   needs, Dipper tells you.
+4. Change anything by asking, then review and publish as you would any app.
 
 ## Add a dynamic summary
 

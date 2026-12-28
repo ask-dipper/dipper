@@ -57,6 +57,8 @@ import {
   SplitDimensionsResult,
   StackInfo,
   Term,
+  TemplatePreview,
+  TemplateSummary,
   ThemeResult,
   UsageStatus,
   type Look,
@@ -705,6 +707,10 @@ export const api = {
       { app, commit, ...(replacing === undefined ? {} : { replace: true, version: replacing }) },
       DraftView,
     ),
+  listTemplates: async (): Promise<TemplateSummary[]> =>
+    run("app.template.list", {}, Type.Array(TemplateSummary)),
+  templatePreview: async (template: string, dark: boolean): Promise<TemplatePreview> =>
+    run("app.template.preview", { template, dark }, TemplatePreview),
   listHubs: async (): Promise<HubSummary[]> => run("hub.list", {}, Type.Array(HubSummary)),
   /** The hub with the tabs the person can open. */
   getHub: async (hub: string): Promise<LiveHub> => run("hub.get", { hub }, LiveHub),

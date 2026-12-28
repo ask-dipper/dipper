@@ -95,6 +95,8 @@ For starting an app, at `/new`, for editors.
 
 - **Describe it:** a box that takes what the person wants to make and opens the [chat](chat.md) on a new conversation with it. Without a chat there is no box.
 - **Start blank:** **Dashboard**, **Driver tree** and **Custom app** each open the chat on a new conversation that asks the agent for one. **Spreadsheet** and **Notebook** open a dialog to name and create a blank [spreadsheet app](spreadsheets.md) or [notebook](notebooks.md). Notebook shows for whoever [makes notebooks](access.md#warehouse-access). Without a chat, only the two with a dialog show.
+- **Templates:** a gallery of starting points, each with a picture drawn with sample data, a title and a line on what it shows. Typing in the box brings the closest ones forward. Each opens a page of its own, at `/new/<template>`, with the whole picture, a description and **Use template**. That opens a new conversation and runs the template’s [skill](skills.md#built-in-skills), such as `/template-weekly-review`. The agent asks what it needs to, finds the data and builds a draft. Notebook templates show for whoever makes notebooks. Without a chat there is no gallery.
+- **Where templates live:** in [`templates/`](../../templates/README.md), beside `dipper/`, since each is about one kind of business work. They ship with Dipper and are the same for every workspace.
 - **The draft** opens as soon as the agent creates it ([chat](chat.md#three-kinds-of-agent-action)).
 
 ## Apps page

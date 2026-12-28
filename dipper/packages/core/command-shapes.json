@@ -61,6 +61,8 @@
   "app.table.find": "7a267b83",
   "app.table.insert": "d12fc8b4",
   "app.table.update": "e8c0d8ee",
+  "app.template.list": "379f902a",
+  "app.template.preview": "ddeb63be",
   "app.workbook.create": "e8eecaa0",
   "app.workbook.edit": "e98a92f1",
   "app.workbook.preview": "b8110d80",
