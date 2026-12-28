@@ -23,8 +23,7 @@ export type RoutineKind = Static<typeof RoutineKind>;
 export const RoutineDelivery = Type.Enum(["always", "quiet_when_unchanged"]);
 export type RoutineDelivery = Static<typeof RoutineDelivery>;
 
-export const RoutineChannel = CheckChannel;
-export type RoutineChannel = Static<typeof RoutineChannel>;
+const RoutineChannel = CheckChannel;
 
 const RoutineState = Type.Enum(["active", "paused", "completed"]);
 
