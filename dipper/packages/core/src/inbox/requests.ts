@@ -1,13 +1,14 @@
 // A request is a set of exact calls with independently reproducible previews. There is
 // deliberately no general-purpose "run as somebody else" command.
 import { createHash } from "node:crypto";
+import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Person } from "../access/access.ts";
 import { findApp } from "../apps/files.ts";
 import type { Commands, Context } from "../command.ts";
 import { mayRun, resultOf } from "../calls/command.ts";
 import { exactCall } from "../calls/exact-call.ts";
-import { CommandError } from "../errors.ts";
+import { CommandError, required } from "../errors.ts";
 import { findHub } from "../hubs/files.ts";
 import { canonical } from "../json.ts";
 import { HistoryPreview } from "../loads/history.ts";
@@ -40,6 +41,31 @@ async function loadTarget(context: Context, name: string, schedule: unknown) {
       ...schedules.filter(({ name: each }) => each === schedule).map(({ cron }) => `Cron: ${cron}`),
     ],
     identity: { ...load, schedules: schedules.map(definition) },
+  };
+}
+
+const SkillPreview = Type.Object({
+  replaces: Type.Union([Type.String(), Type.Null()]),
+  warnings: Type.Array(Type.String()),
+});
+
+/** Checked as its approver, who may publish some skills and not others. */
+async function skillTarget(context: Context, commands: Commands, { input }: InboxCall) {
+  // Run past the registry, so the approver's activity doesn't show a preview they never asked for.
+  const preview = resultOf(
+    await required(commands.find("skill.preview"), "skill.preview is missing.").execute(
+      input,
+      context,
+    ),
+  );
+  if (!Value.Check(SkillPreview, preview)) {
+    throw new CommandError("upstream", "Could not check the skill.");
+  }
+  const { replaces, warnings } = preview;
+  return {
+    label: `${String(input["skill"])} · ${replaces === null ? "new" : "replaces the current one"}`,
+    notes: warnings,
+    identity: replaces,
   };
 }
 
@@ -90,13 +116,16 @@ async function history(context: Context, commands: Commands, call: InboxCall) {
   return { call: { ...call, input: { ...call.input, from, to } }, detail };
 }
 
-async function describe(context: Context, commands: Commands, call: InboxCall) {
+async function describe(context: Context, commands: Commands, call: InboxCall, approver: Person) {
   const { command, input } = call;
   const spec = commands.find(command);
   if (!spec || spec.effects !== "write" || !Value.Check(spec.input, input)) {
     throw new CommandError("invalid_input", `Check the input to ${command} with command.describe.`);
   }
-  const { label, notes, identity } = await targetOf(context, call);
+  const { label, notes, identity } =
+    command === "skill.publish"
+      ? await skillTarget({ ...context, person: approver }, commands, call)
+      : await targetOf(context, call);
   const bound =
     command === "load.history.start"
       ? await history(context, commands, call)
@@ -122,7 +151,9 @@ export async function review(
       "The person named can't run every command. Choose someone with access.",
     );
   }
-  const described = await Promise.all(calls.map(async (call) => describe(context, commands, call)));
+  const described = await Promise.all(
+    calls.map(async (call) => describe(context, commands, call, approver)),
+  );
   const target = described.map((item) => item.fingerprint).join(".");
   const description = described.map((item) => item.description).join("\n\n");
   return {

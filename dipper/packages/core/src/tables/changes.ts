@@ -557,4 +557,22 @@ export const CHANGES: readonly (readonly Step[])[] = [
     WHERE jsonb_path_exists(data, '$.layout.items[*] ? (@.kind == "bird")')`,
     "DROP TABLE IF EXISTS home_greeting",
   ],
+  // Skill proposals become ordinary requests to run skill.publish. Allow reads the target again.
+  [
+    `UPDATE inbox_thread SET body = jsonb_set(body, '{messages}', jsonb_build_array(
+      (body#>'{messages,0}') - 'question' || jsonb_build_object(
+        'id', id, 'author', 'Dipper', 'text', 'Approval requested',
+        'request', (body#>'{messages,0,request}') || jsonb_build_object(
+          'commands', jsonb_build_array(jsonb_build_object('command', 'skill.publish',
+            'input', jsonb_build_object('skill', skill->'skill', 'text', skill->'text'))),
+          'description', 'Publish a skill · ' || (skill->>'skill'),
+          'details', skill->>'text'))))
+    FROM (SELECT id AS proposal, (body#>>'{messages,0,request,details}')::jsonb AS skill
+      FROM inbox_thread WHERE id LIKE 'skill-proposal:%') AS proposed
+    WHERE id = proposal`,
+    `UPDATE inbox_member SET needs_answer = false FROM inbox_thread
+    WHERE id = thread AND id LIKE 'skill-proposal:%'
+      AND (person <> body#>>'{messages,0,request,to}'
+        OR body#>>'{messages,0,request,state}' = 'declined')`,
+  ],
 ];

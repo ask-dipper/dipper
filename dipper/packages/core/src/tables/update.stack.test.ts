@@ -1,11 +1,18 @@
 // The numbered schema changes on this run's Postgres: a new database, one at an older version, and
 // one made before the changes were numbered all end with the same tables, columns, and indexes.
-import { expect, it } from "bun:test";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { expect, it, onTestFinished } from "bun:test";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
+import { findPerson } from "../access/access.ts";
+import { readAccessFile } from "../access/file.ts";
+import { InboxItem } from "../inbox/schema.ts";
+import { runCommand } from "../registry.ts";
+import { fixtureRepo } from "../test/client-repo.ts";
+import { testContext } from "../test/context.ts";
 import { fail, testDatabases } from "../test/databases.ts";
+import { answer } from "../test/result.ts";
 import { aiKeysOf } from "../ai/keys.ts";
 import { postgresStores, storeMigration } from "../stores.ts";
 import { KEY, oldFile, SECRET } from "../test/old-ai-key.ts";
@@ -21,7 +28,15 @@ const STARTS = ["schema_empty", "schema_older", "schema_unnumbered"] as const;
 const HISTORY = "schema_history";
 const ALERTS = "schema_alerts";
 const AI_KEYS = "schema_ai_keys";
-const { connect, urlOf } = testDatabases(...STARTS, HISTORY, ALERTS, AI_KEYS, "schema_inbox");
+const PROPOSALS = "schema_proposals";
+const { connect, urlOf } = testDatabases(
+  ...STARTS,
+  HISTORY,
+  ALERTS,
+  AI_KEYS,
+  PROPOSALS,
+  "schema_inbox",
+);
 
 /**
  * The database's shape: each column with its type, nullability, and default, and each index and
@@ -176,6 +191,71 @@ it("protects unfinished work and retires only messaging during the Inbox upgrade
     { body: { source: "alert" } },
   ]);
   expect(await sqlRoutines(sql).get("old")).toMatchObject({ state: "paused", schedule: null });
+});
+
+it("turns a skill proposal that waits into a request its approver can allow", async () => {
+  const sql = connect(PROPOSALS);
+  const requests = CHANGES.findIndex((change) =>
+    change.some((one) => String(one).includes("skill-proposal:")),
+  );
+  await updateSchema(sql, CHANGES.slice(0, requests));
+  const [sam, maya] = ["sam@acme.com", "maya@acme.com"];
+  const id = "skill-proposal:1";
+  const text = "---\nname: tidy\ndescription: Tidy cards.\n---\n\nKeep cards “compact”.\n";
+  const skill = { skill: "tidy", text };
+  const payload = { ...skill, priorHash: "0", digest: "1", proposer: sam };
+  const at = "2026-12-27T00:00:00.000Z";
+  const header = { id, source: "approval", subject: "Skill proposal: tidy", starter: sam };
+  const thread = {
+    ...{ ...header, updatedAt: at, version: 1 },
+    messages: [
+      {
+        ...{ id: "m", at, author: sam, text: "Proposed skill tidy (1)", question: true },
+        request: {
+          ...{ to: maya, commands: [], description: "Publish skill tidy", target: "tidy" },
+          ...{ details: JSON.stringify(payload), state: "pending" },
+        },
+      },
+    ],
+  };
+  await sql.query("INSERT INTO inbox_thread (id, version, body) VALUES ($1, 1, $2::jsonb)", [
+    id,
+    JSON.stringify(thread),
+  ]);
+  for (const person of [sam, maya]) {
+    await sql.query(
+      `INSERT INTO inbox_member (thread, person, version, updated_at, summary, unread, done, needs_answer)
+      VALUES ($1, $2, 1, $3, '{}', true, false, true)`,
+      [id, person, at],
+    );
+  }
+  await updateSchema(sql);
+  const stores = await postgresStores(urlOf(PROPOSALS), fail);
+  onTestFinished(stores.close);
+  expect((await stores.inbox.get(sam, id))?.needsAnswer).toBe(false);
+  expect(await stores.inbox.get(maya, id)).toMatchObject({
+    needsAnswer: true,
+    messages: [
+      { id, author: "Dipper", request: { commands: [{ command: "skill.publish", input: skill }] } },
+    ],
+  });
+  const repoDir = await fixtureRepo();
+  const person = findPerson(await readAccessFile(repoDir), maya);
+  const cube = { apiUrl: "", secret: "test" };
+  const context = testContext({ ...stores, repoDir, person, cube });
+  const allow = async (version: number) =>
+    answer(
+      InboxItem,
+      await runCommand("inbox.answer", { id, version, decision: "allow" }, context),
+    );
+  // It was never checked the way a request is, so the first yes shows what it would do now.
+  const shown = await allow(1);
+  expect(shown.messages[0]?.request).toMatchObject({
+    state: "changed",
+    description: "Publish a skill · tidy · new",
+  });
+  expect((await allow(shown.version)).messages[0]?.request?.state).toBe("succeeded");
+  expect(await readFile(join(repoDir, "skills/tidy/SKILL.md"), "utf8")).toBe(text);
 });
 
 it("copies the AI keys an earlier Dipper kept in files, once", async () => {
