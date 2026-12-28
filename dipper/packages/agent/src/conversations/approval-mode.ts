@@ -77,7 +77,7 @@ export function approvalConversations(
     setApproval: async (email, id, mode) => {
       const conversation = await ownConversation(store, email, id);
       checkApproval(mode, hasJudge());
-      await changeOwn(conversation, email, (info) => {
+      await changeOwn(store, conversation, email, (info) => {
         if (info.shared === true && mode !== "manual") {
           throw new CommandError(
             "forbidden",

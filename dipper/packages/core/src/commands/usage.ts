@@ -13,7 +13,7 @@ import { readClientConfig, type ClientConfig } from "../client-config/file.ts";
 import { kept } from "../kept.ts";
 import { setLimits } from "../settings/limits.ts";
 import { monthIn, type PersonSpend } from "../usage/ledger.ts";
-import { personKey } from "../access/person.ts";
+import { isRoutineKey, personKey } from "../access/person.ts";
 import { UsageLimitsInput, UsageStatus } from "../usage/status.ts";
 
 const NO_CAPS = { fairUseUsd: null, ceilingUsd: null, percentOfCeiling: null, overageUsd: 0 };
@@ -54,16 +54,18 @@ function peopleRows(
   accessYaml: string,
   caps: Caps | undefined,
 ): NonNullable<UsageStatus["people"]> {
-  const { people } = parseAccess(accessYaml);
-  const known = new Set(people.map(({ email }) => personKey(email)));
+  const { people, routines } = parseAccess(accessYaml);
+  const known = new Set([...people, ...routines].map(({ email }) => personKey(email)));
   const spent = new Set(spend.map(({ person }) => person));
   const others = people
     .filter(({ email, support }) => !support && !spent.has(personKey(email)))
     .map(({ email }) => spendOf([], email));
   return [...spend, ...others].map((row) => {
     const listed = known.has(row.person);
+    const routine = routines.find(({ email }) => email === row.person)?.routine;
     return {
       ...row,
+      ...(isRoutineKey(row.person) ? { routine: routine ?? "A routine" } : {}),
       limitUsd: listed ? (personLimit(caps, row.person) ?? null) : null,
       ownLimit: listed && ownLimit(caps, row.person) !== undefined,
       listed,

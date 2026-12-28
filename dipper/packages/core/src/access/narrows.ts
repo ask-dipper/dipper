@@ -18,10 +18,27 @@ function personNarrows(was: Person, now: Person): boolean {
   );
 }
 
+/**
+ * Whether the person looks after a routine the workspace owns: an admin or a developer who holds at
+ * least its access (concept/routines.md#a-routine-the-workspace-owns). Nobody reads or gives through
+ * a routine more than they have.
+ */
+export const manages = (person: Person, routine: Person): boolean =>
+  person.routine === undefined &&
+  !person.support &&
+  (person.admin || hasRole(person, "developer")) &&
+  hasRole(person, routine.role) &&
+  within(routine.groups, person.groups) &&
+  within(routine.scopes, person.scopes);
+
 export function narrows(before: Access, after: Access): boolean {
   return (
     after.people.every((now) => {
       const was = before.people.find(({ email }) => email === now.email);
+      return was !== undefined && personNarrows(was, now);
+    }) &&
+    after.routines.every((now) => {
+      const was = before.routines.find(({ email }) => email === now.email);
       return was !== undefined && personNarrows(was, now);
     }) &&
     after.groups.every((now) => {

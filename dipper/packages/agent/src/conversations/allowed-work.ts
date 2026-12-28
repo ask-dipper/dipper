@@ -8,7 +8,8 @@ async function runEach(run: ChatWork["run"], write: AllowedWrite): Promise<Ended
   const ended: Ended[] = [];
   for (const call of write.calls) {
     try {
-      ended.push(await run(write.owner, write.conversation, call, { testRun: write.testRun }));
+      const { testRun, approver } = write;
+      ended.push(await run(write.owner, write.conversation, call, { testRun, approver }));
     } catch {
       return [...ended, { ok: false, why: null }];
     }

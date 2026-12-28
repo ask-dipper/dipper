@@ -1,6 +1,6 @@
 // Who is in a chat, in its header (concept/chat.md#shared-chats): the owner invites and removes
 // people, and anyone else can leave.
-import type { ChatPerson, Sharing } from "@dipper/core/browser";
+import { isRoutineKey, type ChatPerson, type Sharing } from "@dipper/core/browser";
 import { UserPlusIcon } from "lucide-react";
 import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
@@ -9,7 +9,7 @@ import { ActionDialog } from "../components/action-dialog.tsx";
 import { Avatar } from "../components/avatar.tsx";
 import { SearchBox } from "../components/search-box.tsx";
 import type { ChatController } from "./chat-controller.ts";
-import { fullName, peopleNow, shortName } from "./sharing.ts";
+import { fullName, peopleNow, runsIt, shortName } from "./sharing.ts";
 
 const InviteDialog = lazy(async () => ({
   default: (await import("./invite.tsx")).InviteDialog,
@@ -42,12 +42,15 @@ interface MemberProps {
 }
 
 function MemberRow({ person, you, onRemove }: MemberProps): ReactNode {
-  const { email, name, owner } = person;
-  const under = [
-    ...(owner === true ? ["Owner"] : []),
-    ...(email === you ? ["You"] : []),
-    ...(name === undefined ? [] : [email]),
-  ];
+  const { email, name, owner, keeps } = person;
+  const under = isRoutineKey(email)
+    ? ["The workspace’s routine"]
+    : [
+        ...(owner === true ? ["Owner"] : []),
+        ...(keeps === true ? ["Looks after it"] : []),
+        ...(email === you ? ["You"] : []),
+        ...(name === undefined ? [] : [email]),
+      ];
   return (
     <li className="flex items-center gap-2.5 px-2 py-1.5">
       <Avatar email={email} name={name} size={28} />
@@ -100,7 +103,7 @@ function MemberList({
             person={person}
             you={you}
             onRemove={
-              isOwner && person.owner !== true
+              isOwner && person.owner !== true && person.keeps !== true
                 ? () => {
                     onRemove(person);
                   }
@@ -147,9 +150,6 @@ interface MembersProps {
   readonly chat: ChatController;
   readonly onLeave: (id: string) => void;
 }
-
-const ownerIn = ({ people, you }: Sharing): boolean =>
-  people.some(({ email, owner }) => owner === true && email === you);
 
 /** Who is in the chat, or Share for one that has only its owner. */
 export function Members({ chat, onLeave }: MembersProps): ReactNode {
@@ -222,7 +222,7 @@ function MembersMenu({ sharing, sharingOn, onAsk, onLeave }: MembersMenuProps): 
   // What it opens takes focus next, not the button behind it.
   const [leaving, setLeaving] = useState(false);
   const people = peopleNow(sharing);
-  const isOwner = ownerIn(sharing);
+  const isOwner = runsIt(sharing);
   const close = (then: () => void) => () => {
     setLeaving(true);
     setOpen(false);

@@ -1,7 +1,8 @@
 // Who may read and write a conversation (concept/chat.md#shared-chats): its owner, and the people
-// they invited while the workspace allows shared chats. Every way in asks here, each time, so
+// they invited while the workspace allows shared chats. The chat of a routine the workspace owns has
+// the routine as its owner, and whoever looks after the routine stands in for it. Every way in asks here, each time, so
 // someone who is removed has lost it by their next call.
-import { CommandError, personKey } from "@dipper/core";
+import { CommandError, isRoutineKey, personKey } from "@dipper/core";
 import type { ConversationInfo } from "./docs.ts";
 
 /** What of the workspace a shared chat depends on, read each time, since an admin can change it. */
@@ -12,6 +13,8 @@ export interface Workspace {
   readonly lists: (email: string) => Promise<boolean>;
   /** Which of the people access.yaml doesn't list, read once for all of them. */
   readonly lacks: (emails: readonly string[]) => Promise<string[]>;
+  /** The keys of the workspace's routines that the person looks after. */
+  readonly managed: (email: string) => Promise<string[]>;
   /** The name the person goes by, once they have one. */
   readonly nameOf: (email: string) => Promise<string | undefined>;
 }
@@ -24,6 +27,16 @@ export const peopleIn = ({ owner, members = {} }: ConversationInfo): string[] =>
 
 export const isMember = ({ members = {} }: ConversationInfo, person: string): boolean =>
   Object.hasOwn(members, person);
+
+/** Whether the chat is this person's to run: their own, or a routine's they look after. */
+export async function runsChat(
+  { managed }: Pick<Workspace, "managed">,
+  { owner }: Pick<ConversationInfo, "owner">,
+  email: string,
+): Promise<boolean> {
+  const person = personKey(email);
+  return owner === person || (isRoutineKey(owner) && (await managed(person)).includes(owner));
+}
 
 /**
  * Whether the person may read the conversation now. An open stream asks this too, so in a shared
@@ -41,6 +54,9 @@ export async function mayRead(
   if (info.owner === person) {
     // Nobody but the owner adds to a chat that was never shared.
     return info.shared !== true || workspace.lists(person);
+  }
+  if (await runsChat(workspace, info, person)) {
+    return true;
   }
   return isMember(info, person) && (await workspace.sharing()) && workspace.lists(person);
 }

@@ -10,13 +10,17 @@ import {
   contextFor,
   heldLimitUsd,
   hostLimitUsd,
+  isRoutineKey,
   jevModel,
+  managedBy,
   readClientConfig,
+  routineName,
   type Config,
   type Keychain,
   type ThinkingLevel,
 } from "@dipper/core";
 import type { Agent, AgentSetup } from "./agent.ts";
+import type { Workspace } from "./conversations/access.ts";
 import agentPackage from "../package.json" with { type: "json" };
 
 export type { Agent } from "./agent.ts";
@@ -64,6 +68,23 @@ export interface AgentOptions extends Partial<
 
 /** A judge that couldn't decide has the write ask, which handles the failure: nothing to raise. */
 const asksInstead = (): void => undefined;
+
+/** What access.yaml and the settings say of who may be in which chat. */
+const workspaceOf = (
+  { repoDir }: Config,
+  { accounts }: Pick<AgentOptions, "accounts">,
+): Workspace => ({
+  // Settings nobody can read allow nothing.
+  sharing: async () =>
+    (await readClientConfig(repoDir).catch(() => undefined))?.sharedChats ?? false,
+  lists: async (email) => accessLists(repoDir, email),
+  managed: async (email) => managedBy(repoDir, email),
+  lacks: async (emails) => accessLacks(repoDir, emails),
+  nameOf: async (email) =>
+    isRoutineKey(email)
+      ? routineName(repoDir, email)
+      : (await accounts?.())?.profile(email).then((profile) => profile?.name),
+});
 
 /**
  * Opens the agent: its conversations in DIPPER_DATA_DIR, or in memory without it, and the AI
@@ -120,14 +141,7 @@ export async function openAgent(config: Config, options: AgentOptions = {}): Pro
         aiKeys: keys,
       })),
     clientOf,
-    workspace: {
-      // Settings nobody can read allow nothing.
-      sharing: async () => (await clientOf().catch(() => undefined))?.sharedChats ?? false,
-      lists: async (email) => accessLists(config.repoDir, email),
-      lacks: async (emails) => accessLacks(config.repoDir, emails),
-      nameOf: async (email) =>
-        (await options.accounts?.())?.profile(email).then((profile) => profile?.name),
-    },
+    workspace: workspaceOf(config, options),
     ...(options.onError === undefined ? {} : { onError: options.onError }),
     ...rest,
   });

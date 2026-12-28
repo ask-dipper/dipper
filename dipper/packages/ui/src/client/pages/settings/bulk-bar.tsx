@@ -8,7 +8,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/
 import type { Holding } from "../../stack-api.ts";
 import type { Draw } from "./access-changes.ts";
 import { holds, people as patchPeople } from "./access-patches.ts";
-import { roleOf, ROLES } from "./role-picker.tsx";
+import { ROLES } from "../../data/person.ts";
+import { roleOf } from "./role-picker.tsx";
 
 export interface BulkBarProps {
   readonly access: AccessList;

@@ -133,7 +133,9 @@ interface PeopleProps extends LimitedProps {
 function People({ people, ...limited }: PeopleProps): ReactNode {
   const [typed, setTyped] = useState("");
   const wanted = typed.trim().toLowerCase();
-  const shown = people.filter(({ person }) => person.toLowerCase().includes(wanted));
+  const shown = people.filter(({ person, routine = person }) =>
+    routine.toLowerCase().includes(wanted),
+  );
   return (
     <Section title="By person">
       {people.length > MANY ? (
@@ -143,7 +145,7 @@ function People({ people, ...limited }: PeopleProps): ReactNode {
       ) : null}
       {shown.length === 0 ? (
         <p className="px-5 py-6 text-body text-fg-3">
-          {people.length === 0 ? "Nobody has asked the agent this month." : "Nobody by that email."}
+          {people.length === 0 ? "Nobody has asked the agent this month." : "Nobody by that name."}
         </p>
       ) : (
         <div className="@container px-3 pb-2">
@@ -182,11 +184,14 @@ function PersonRow({
   person: row,
   ...limited
 }: LimitedProps & { readonly person: Person }): ReactNode {
-  const { person, runs, costUsd, listed } = row;
+  const { person, routine, runs, costUsd, listed } = row;
   return (
     <TableRow className={ROW}>
       <TableCell className="py-3 align-top font-medium wrap-anywhere whitespace-normal">
-        {person}
+        {routine ?? person}
+        {routine === undefined || !listed ? null : (
+          <span className="block text-caption font-normal text-fg-3">The workspace’s routine</span>
+        )}
         {listed ? null : (
           <span className="block text-caption font-normal text-fg-3">No longer here</span>
         )}
@@ -204,7 +209,7 @@ function PersonRow({
           "px-0 pt-0 pb-2 align-top whitespace-normal @xl:py-1.5 @xl:pr-2 @xl:pl-6",
         )}
       >
-        {listed ? <PersonLimit row={row} {...limited} /> : null}
+        {listed && routine === undefined ? <PersonLimit row={row} {...limited} /> : null}
       </TableCell>
     </TableRow>
   );

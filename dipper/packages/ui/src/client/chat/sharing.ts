@@ -1,6 +1,6 @@
 // What the parts of a shared chat read of it (concept/chat.md#shared-chats), and how they name the
 // people in it.
-import type { ChatPerson, Sharing } from "@dipper/core/browser";
+import { isRoutineKey, type ChatPerson, type Sharing } from "@dipper/core/browser";
 import { createContext, useContext } from "react";
 
 const SharingContext = createContext<Sharing | undefined>(undefined);
@@ -13,8 +13,12 @@ export const useSharing = (): Sharing | undefined => useContext(SharingContext);
 type Named = Pick<ChatPerson, "email" | "name">;
 
 /** Someone's whole name, or their email when they have none. */
-export const fullName = ({ email, name }: Named): string =>
-  name === undefined || name.trim() === "" ? email : name.trim();
+export function fullName({ email, name = "" }: Named): string {
+  if (name.trim() !== "") {
+    return name.trim();
+  }
+  return isRoutineKey(email) ? "A routine" : email;
+}
 
 const firstOf = (person: Named): string => fullName(person).split(/[\s@]/u)[0] ?? person.email;
 
@@ -36,6 +40,10 @@ export function nameIn({ people, you }: Pick<Sharing, "people" | "you">, email: 
 /** Whether someone else owns the conversation, so the person leaves it where its owner removes it. */
 export const isGuest = ({ owner }: { readonly owner?: string | undefined }): boolean =>
   owner !== undefined;
+
+/** Whether the chat is the reader's to run: their own, or that of a routine they look after. */
+export const runsIt = ({ people, you, runs }: Pick<Sharing, "people" | "you" | "runs">): boolean =>
+  runs === true || people.some(({ email, owner }) => owner === true && email === you);
 
 /** A few names, then how many more: "Sam Lee, Priya Shah and 10 others". */
 export function namesOf(people: readonly Named[], show = 3): string {

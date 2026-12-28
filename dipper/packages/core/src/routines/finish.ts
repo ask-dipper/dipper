@@ -123,7 +123,7 @@ export async function finishRun(
       // One without a chat has only Inbox to say so in.
       const alone = finished.runner === undefined && paused !== undefined;
       const error = alone ? pausedWords(run.error, paused) : run.error;
-      await routineNotice(store.inbox, routine, { ...run, error }, finished.requestId);
+      await routineNotice(store, routine, { ...run, error }, finished.requestId);
     }
   }
   return run;

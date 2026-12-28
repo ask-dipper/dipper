@@ -256,7 +256,7 @@ An owner can invite coworkers into a conversation with Dipper. Everyone in it re
 
 ## Conversations
 
-- Each conversation belongs to one person, its owner. No one else can open or find it unless the owner [invites them](#shared-chats).
+- Each conversation belongs to one person, its owner. No one else can open or find it unless the owner [invites them](#shared-chats). The chat of a [routine the workspace owns](routines.md#a-routine-the-workspace-owns) belongs to the routine, and whoever looks after the routine does what an owner would.
 - A conversation is named after its first message, and the panel lists the person's conversations, newest activity first, with New chat beside it. For a developer, an admin, and the [support account](access.md#roles), each conversation’s “⋯” menu has **Copy conversation ID**, which copies that conversation’s id so they can hand it to whoever looks into a problem. The id opens the conversation for no one else. **Remove from history** asks before hiding the selected conversation. It says the conversation cannot be reopened and that its messages and images stay stored ([privacy](privacy-and-retention.md#deleted-conversations)). A new chat starts with no conversation.
 - Routine reports, questions and failures arrive in [Inbox](inbox.md#reading-and-answering). Open one to resume its original chat. Each reader of an approval can discuss it privately with Dipper.
 - Leaving a page doesn't stop a chat. A dot marks a reply the person hasn't read, on the chat button, in Recent, and on Home's recent conversations, until they open that conversation or write in it.

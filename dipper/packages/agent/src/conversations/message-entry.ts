@@ -15,6 +15,8 @@ export const MESSAGE_ENTRY = "dipper.message";
 const MessageData = Type.Object({
   /** Who sent it, as personKey has them. One from before chats were shared has none: its owner. */
   by: Type.Optional(Type.String()),
+  /** Who gave these answers, where the turn goes on as a routine they look after. */
+  approver: Type.Optional(Type.String()),
   /** The ID the page sent the message with. */
   requestId: Type.Optional(Type.String()),
   /** What the person typed, without what Dipper adds for the AI model. */
@@ -33,6 +35,7 @@ export type MessageData = Static<typeof MessageData>;
 export interface SentMessage {
   /** Whose access the turn it starts runs with (sender.ts). */
   readonly by: string;
+  readonly approver?: string | undefined;
   readonly requestId?: string | undefined;
   readonly text?: string | undefined;
   readonly typed?: string | undefined;

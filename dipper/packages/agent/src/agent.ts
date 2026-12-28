@@ -77,7 +77,7 @@ import { allowedRunner } from "./hooks/allowed.ts";
 import { hostedBackend } from "./hosted.ts";
 import { imageOf } from "./attachments/images.ts";
 import { approvalsHere } from "./conversations/allowed-work.ts";
-import { answerQuestions } from "./conversations/answer-questions.ts";
+import { answererOf, answerQuestions } from "./conversations/answer-questions.ts";
 import {
   deliveryOf,
   finishWrite,
@@ -526,7 +526,7 @@ async function markRead(store: Store, email: string, id: string): Promise<boolea
 
 async function pauseConversationRoutines(
   routines: RoutineStore | undefined,
-  email: string,
+  owner: string,
   conversation: string,
   now: Date,
 ): Promise<void> {
@@ -534,7 +534,7 @@ async function pauseConversationRoutines(
     return;
   }
   const at = now.toISOString();
-  for (const routine of await routines.list({ owner: personKey(email), conversation })) {
+  for (const routine of await routines.list({ owner, conversation })) {
     if (routine.state === "active") {
       await routines.setState(
         routine.id,
@@ -640,15 +640,17 @@ function answerer(
     beforeDecision,
   ) => {
     const model = await accounts.keeper.next(await ownConversation(store, email, id));
-    await checkLimits(accounts.spending, email, model);
+    const as = await answererOf(store, email, id, questionsId);
+    await checkLimits(accounts.spending, as.by, model);
     const outcome = await answerQuestions(store, email, id, {
+      as,
       questionsId,
       answers,
       approvals,
       submit,
-      readNote: noteQuestionFor(runtime.backend, email),
+      readNote: noteQuestionFor(runtime.backend, as.by),
       beforeDecision,
-      onGrant: async (grant) => grantOn(accounts.routines, email, grant, store.now()),
+      onGrant: async (grant) => grantOn(accounts.routines, as.by, grant, store.now()),
     });
     if (outcome.ok) {
       // Its use is recorded where the turn starts, which another person's may come before.
@@ -911,6 +913,7 @@ async function detailOf(
   const { open = [] } = questions ?? {};
   const info = await infoFor(store, id);
   const shared = info?.shared === true ? { owner: info.owner } : undefined;
+  const looksAfter = await store.workspace.managed(personKey(email));
   const history = await historyFor(conversation, questions ?? {}, shared);
   const sharing = await sharingOf(store, { email, conversation }, info, history);
   return {
@@ -925,6 +928,7 @@ async function detailOf(
         displayedQuestions(set, {
           you: personKey(email),
           owner: shared?.owner,
+          looksAfter,
           read:
             notePreview === undefined || notePreview === set.id
               ? checkNote(email, id, set.id)
@@ -948,10 +952,11 @@ function openingHarness() {
 
 function removeFor(store: Store, accounts: Accounts) {
   return async (email: string, id: string, before: BeforeAccess) => {
+    const owner = (await infoFor(store, id))?.owner ?? personKey(email);
     const removed = await deleteConversation(store, email, id, before);
     if (removed) {
       accounts.routingByConversation.delete(id);
-      await pauseConversationRoutines(accounts.routines, email, id, store.now());
+      await pauseConversationRoutines(accounts.routines, owner, id, store.now());
     }
     return removed;
   };

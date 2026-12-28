@@ -66,6 +66,7 @@ type CallContext = Pick<
   | "chartResult"
   | "onCodeAsks"
   | "onScriptCall"
+  | "approvedBy"
   | "approvedEvidence"
   | "confirmed"
 >;

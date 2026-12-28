@@ -10,7 +10,7 @@ import { SourceIcon } from "../../components/source-icon.tsx";
 import type { McpServerFields } from "../../stack-api.ts";
 import type { McpApi } from "./mcp-changes.ts";
 import { McpIcon } from "./mcp-icon.tsx";
-import { PickOne } from "./pick-one.tsx";
+import { PickOne } from "../../components/pick-one.tsx";
 
 interface DialogProps {
   readonly api: McpApi;

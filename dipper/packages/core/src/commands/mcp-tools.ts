@@ -5,7 +5,7 @@ import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import type { McpTool } from "../mcp/client.ts";
 import { type McpServer, whereOf } from "../mcp/file.ts";
-import { useFor, useIn } from "../mcp/policy.ts";
+import { stricterOf, useFor, useIn } from "../mcp/policy.ts";
 import {
   McpServerId,
   McpToolKind,
@@ -18,7 +18,7 @@ import {
 import { hasContactMask } from "../privacy/mask.ts";
 import { maskFor } from "../surface.ts";
 import { textRank, words } from "../text-rank.ts";
-import { liveMcp, mcpPerson, mcpServer, mcpUsesOf } from "./mcp-access.ts";
+import { borrows, liveMcp, mcpServer, mcpSignerOf, mcpUsesOf } from "./mcp-access.ts";
 
 /** How many tools a search gives, and how much of each one's description. */
 const FOUND = 25;
@@ -47,6 +47,10 @@ const cut = (text: string, length: number): string =>
 
 interface ServerTools {
   readonly server: McpServer;
+  /** Whose sign-in the calls use. */
+  readonly signer: string;
+  /** Whether the caller is a routine, which only reads with a sign-in that isn't its own. */
+  readonly borrowed: boolean;
   readonly limits: McpUses;
   readonly mine: McpUses;
   readonly tools: readonly McpTool[];
@@ -54,9 +58,11 @@ interface ServerTools {
 
 async function toolsOf(context: Context, id: string): Promise<ServerTools> {
   const server = await mcpServer(context, id);
-  const uses = await mcpUsesOf(context, server);
-  const caller = { person: mcpPerson(context), signal: context.signal };
-  return { server, ...uses, tools: await liveMcp(context).tools(server, caller) };
+  const signer = await mcpSignerOf(context, server);
+  const uses = await mcpUsesOf(context, server, signer);
+  const caller = { person: signer, signal: context.signal };
+  const from = { server, signer, borrowed: borrows(context, server) };
+  return { ...from, ...uses, tools: await liveMcp(context).tools(server, caller) };
 }
 
 function toolNamed({ server, tools }: ServerTools, name: string): McpTool {
@@ -67,15 +73,16 @@ function toolNamed({ server, tools }: ServerTools, name: string): McpTool {
   return tool;
 }
 
-function toolView({ limits, mine }: ServerTools, tool: McpTool): McpToolView {
+function toolView({ borrowed, limits, mine }: ServerTools, tool: McpTool): McpToolView {
   const { name, title, description, kind } = tool;
+  const use = useFor(limits, mine, tool);
   return {
     name,
     ...(title === undefined ? {} : { title }),
     description,
     kind,
     limit: useIn(limits, tool),
-    use: useFor(limits, mine, tool),
+    use: borrowed && kind !== "reads" ? stricterOf(use, "ask") : use,
   };
 }
 
@@ -217,7 +224,7 @@ export async function mcpUseOf(
  * can take a while and a limit holds at once.
  */
 async function toolsNow(context: Context, id: string): Promise<ServerTools> {
-  const { server: before, tools } = await toolsOf(context, id);
+  const { server: before, tools, signer } = await toolsOf(context, id);
   const server = await mcpServer(context, id);
   if (whereOf(server) !== whereOf(before)) {
     throw new CommandError(
@@ -225,7 +232,14 @@ async function toolsNow(context: Context, id: string): Promise<ServerTools> {
       `${server.title} changed just now. Look for the tool again.`,
     );
   }
-  return { server, tools, ...(await mcpUsesOf(context, server)) };
+  if ((await mcpSignerOf(context, server)) !== signer) {
+    throw new CommandError(
+      "conflict",
+      `Whose sign-in ${server.title} is read with changed just now.`,
+    );
+  }
+  const from = { server, signer, borrowed: borrows(context, server) };
+  return { ...from, tools, ...(await mcpUsesOf(context, server, signer)) };
 }
 
 /** A CLI flag is never a substitute for the chat's approval of this exact server and call. */
@@ -309,9 +323,9 @@ export const mcpCall = defineCommand({
     refuseMasked(input);
     const found = await toolsNow(context, id);
     const tool = toolNamed(found, name);
-    const { server } = found;
+    const { server, signer } = found;
     refuseUse(toolView(found, tool).use, server, context, confirm);
-    const caller = { person: mcpPerson(context), signal: context.signal };
+    const caller = { person: signer, signal: context.signal };
     const answer = await liveMcp(context).call(server, caller, { tool: name, arguments: input });
     const seen = (await maskFor(context))(answer.text);
     if (answer.failed) {

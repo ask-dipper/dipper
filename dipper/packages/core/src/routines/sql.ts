@@ -4,7 +4,7 @@ import { sqlItemStore } from "../schedule/store.ts";
 import { StoredRoutine } from "./schema.ts";
 import type { RoutineTable } from "./store.ts";
 
-const COLUMNS = `rt.id, rt.owner, rt.name, rt.kind, rt.schedule, rt.alert,
+const COLUMNS = `rt.id, rt.owner, rt.workspace, rt.name, rt.kind, rt.schedule, rt.alert,
   ${instant("rt.run_at")} AS "runAt", rt.prompt, rt.skill,
   rt.skill_inputs AS "skillInputs", rt.task, rt.delivery, rt.conversation, rt.grants,
   rt.state, rt.paused_reason AS "pausedReason",
@@ -18,6 +18,10 @@ const SET_SETTINGS = `UPDATE routine SET name = $2, schedule = $3, run_at = $4,
     prompt = $5, skill = $6, skill_inputs = $7::jsonb, delivery = $8, updated_at = $9,
     task = $11::jsonb, alert = $12
   WHERE id = $1 AND updated_at = $10::timestamptz RETURNING id`;
+
+const SET_HOLDING = `UPDATE routine SET owner = $2, workspace = $3::jsonb, conversation = $4,
+    grants = $5::jsonb, updated_at = $6
+  WHERE id = $1 AND updated_at = $7::timestamptz RETURNING id`;
 
 const SET_GRANTS = `UPDATE routine SET grants = $2::jsonb,
     updated_at = greatest(updated_at + interval '1 millisecond', $4::timestamptz)
@@ -43,8 +47,9 @@ const REMOVE = `DELETE FROM routine WHERE id = $1`;
 
 const FORGET_COPIED = `DELETE FROM routine_run WHERE at < $1::timestamptz RETURNING id`;
 
-/** No task is SQL's null, not a null in JSON. */
-const asJson = (task: StoredRoutine["task"]): string | null => (task ? JSON.stringify(task) : null);
+/** No task, or no workspace, is SQL's null, not a null in JSON. */
+const asJson = (value: StoredRoutine["task" | "workspace"]): string | null =>
+  value ? JSON.stringify(value) : null;
 
 function paramsOf(routine: StoredRoutine): unknown[] {
   return [
@@ -69,13 +74,14 @@ function paramsOf(routine: StoredRoutine): unknown[] {
   ];
 }
 
-// A scheduled routine has no alert, and one with a prompt has no task, just as in the in-memory
+// A person's routine has no workspace, a scheduled one no alert, and one with a prompt no task, just as in the in-memory
 // store.
-function withTrigger({ alert, task, ...rest }: StoredRoutine): StoredRoutine {
+function withTrigger({ alert, task, workspace, ...rest }: StoredRoutine): StoredRoutine {
   return {
     ...rest,
     ...(typeof alert === "string" ? { alert } : {}),
     ...(task ? { task } : {}),
+    ...(workspace ? { workspace } : {}),
   };
 }
 
@@ -117,6 +123,12 @@ export function sqlRoutines(sql: Sql): RoutineTable {
         prev,
         asJson(settings.task),
         settings.alert ?? null,
+      ]);
+      return rows.length > 0;
+    },
+    setHolding: async (id, { owner, workspace, conversation, grants, updatedAt }, prev) => {
+      const { rows } = await sql.query(SET_HOLDING, [
+        ...[id, owner, asJson(workspace), conversation, JSON.stringify(grants), updatedAt, prev],
       ]);
       return rows.length > 0;
     },

@@ -70,7 +70,7 @@ export const noteSupersede = defineCommand({
     const next = await openNote(desk, replacement.id);
     // Before the role check, whose refusal would say that another person's draft exists.
     versionOf(desk, next.note, replacement.revision);
-    if (!desk.edits && version.person !== desk.me.person) {
+    if (!desk.edits && !desk.answersFor(version.person)) {
       throw new CommandError(
         "forbidden",
         "Only its author, an editor, a developer or an admin can mark a note as replaced.",
