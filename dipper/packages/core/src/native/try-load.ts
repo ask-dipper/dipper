@@ -19,7 +19,6 @@ export const OPERATIONS = [
   "renderCsv",
   "sourceDeclarations",
   "sqlTimes",
-  "traceWorkbook",
 ];
 
 export function loads(file: string): boolean {
