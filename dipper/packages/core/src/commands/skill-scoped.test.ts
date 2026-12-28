@@ -1,11 +1,13 @@
-import { rm } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import { contextFor } from "../context.ts";
+import { InboxItem } from "../inbox/schema.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
 import { fixtureRepo } from "../test/client-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
+import { answer } from "../test/result.ts";
 
 const AUTH = { secret: "s".repeat(32), databaseUrl: "postgres://unused" };
 const CLI = { name: "cli" as const, via: "process" as const, scope: "write" as const };
@@ -124,50 +126,43 @@ describe("scoped skills (#1153, #1149)", () => {
     });
   });
 
-  it("binds proposals to exact digest, rejects stale/mismatched/scheduled approvals, and supports idempotent retries", async () => {
-    const { as, maya } = await setup();
+  it("asks an admin or developer through Inbox, whose yes publishes exactly what they saw", async () => {
+    const { repoDir, as, maya } = await setup();
     const sam = await as("sam@acme.com"); // viewer
-    const proposed = await runCommand(
-      "skill.propose",
-      { skill: "proposed-rule", text: workspaceSkill("proposed-rule"), approver: "maya@acme.com" },
-      sam,
-    );
-    expect(proposed.ok).toBe(true);
-    const id =
-      proposed.ok &&
-      typeof proposed.result === "object" &&
-      proposed.result !== null &&
-      "id" in proposed.result
-        ? String(proposed.result.id)
-        : "";
-    const digest =
-      proposed.ok &&
-      typeof proposed.result === "object" &&
-      proposed.result !== null &&
-      "digest" in proposed.result
-        ? String(proposed.result.digest)
-        : "";
-    // Wrong digest is refused (edits never inherit approval).
-    expect(await runCommand("skill.approve", { id, digest: "0".repeat(64) }, maya)).toMatchObject({
-      ok: false,
-      error: { code: "conflict" },
+    const text = workspaceSkill("proposed-rule");
+    const ask = async (to: string) =>
+      runCommand(
+        "inbox.request",
+        { to, commands: [{ command: "skill.publish", input: { skill: "proposed-rule", text } }] },
+        sam,
+      );
+    // An editor may run skill.publish, but not for the whole workspace.
+    expect(await ask("priya@acme.com")).toMatchObject({ ok: false, error: { code: "forbidden" } });
+    const item = answer(InboxItem, await ask("maya@acme.com"));
+    const asked = item.messages[0]?.request;
+    expect(asked?.description).toBe("Publish a skill · proposed-rule · new");
+    expect(asked?.details).toContain("Include full monthly tables.");
+    const allow = async ({ id, version }: InboxItem, context = maya) =>
+      runCommand("inbox.answer", { id, version, decision: "allow" }, context);
+    const web = await as("maya@acme.com");
+    expect((await allow(item, sam)).ok).toBe(false);
+    expect((await allow(item, { ...web, surface: { name: "schedule" } })).ok).toBe(false);
+    // Someone published that name since, so Maya is shown it again before her yes counts.
+    const other = workspaceSkill("proposed-rule", "Show weeks.");
+    const published = { skill: "proposed-rule", text: other };
+    expect((await runCommand("skill.publish", published, maya)).ok).toBe(true);
+    const changed = answer(InboxItem, await allow(item));
+    expect(changed.messages[0]?.request).toMatchObject({
+      state: "changed",
+      description: "Publish a skill · proposed-rule · replaces the current one",
     });
-    // Scheduled bypass is refused.
-    expect(
-      await runCommand(
-        "skill.approve",
-        { id, digest },
-        await as("maya@acme.com", { name: "schedule" }),
-      ),
-    ).toMatchObject({ ok: false, error: { code: "forbidden" } });
-    // Authorized approval publishes and an identical retry is idempotent.
-    expect(await runCommand("skill.approve", { id, digest }, maya)).toMatchObject({
-      ok: true,
-      result: { alreadyPublished: false },
+    const file = join(repoDir, "skills/proposed-rule/SKILL.md");
+    expect(await readFile(file, "utf8")).toBe(other);
+    const done = answer(InboxItem, await allow(changed));
+    expect(done.messages[0]?.request).toMatchObject({
+      state: "succeeded",
+      result: "Skill published.",
     });
-    expect(await runCommand("skill.approve", { id, digest }, maya)).toMatchObject({
-      ok: true,
-      result: { alreadyPublished: true },
-    });
+    expect(await readFile(file, "utf8")).toBe(text);
   });
 });

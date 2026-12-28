@@ -8,6 +8,7 @@ export const InboxCall = Type.Object(
       "load.schedule",
       "pin.add",
       "pin.remove",
+      "skill.publish",
     ]),
     input: Type.Record(Type.String(), Type.Unknown()),
   },
@@ -30,6 +31,7 @@ export const inboxAction: Readonly<Record<InboxCall["command"], string>> = {
   "load.schedule": "Change a load schedule",
   "pin.add": "Pin to Home",
   "pin.remove": "Unpin from Home",
+  "skill.publish": "Publish a skill",
 };
 
 /** What one call does, in words, such as "Switch off a load schedule". */
@@ -42,7 +44,9 @@ export const actionOf = ({ command, input }: InboxCall): string =>
 export const proposedActions = (commands: readonly InboxCall[]): string[] =>
   commands.map((call) => {
     const { input } = call;
-    const on = [input["load"], input["app"], input["hub"]].find((each) => typeof each === "string");
+    const on = [input["load"], input["app"], input["hub"], input["skill"]].find(
+      (each) => typeof each === "string",
+    );
     return typeof on === "string" ? `${actionOf(call)}: ${on}` : actionOf(call);
   });
 
