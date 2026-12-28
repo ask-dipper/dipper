@@ -1,0 +1,1 @@
+- The search bar (`⌘K`) now navigates to every page and sub-page you can open, including Data, Data health, Routines (and alerts), Data layers (Models, Staging, Raw tables, Lineage), and Settings sections. Upgrade step: none.
