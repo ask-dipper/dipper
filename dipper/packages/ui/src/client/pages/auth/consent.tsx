@@ -152,6 +152,10 @@ function Permissions({ choices }: { readonly choices: ConsentChoices }): ReactNo
               <li>
                 Manage, pause or run your alerts and send you email, even if an alert is paused.
               </li>
+              <li>
+                Start, update and add notes to long-running tasks of yours, which later chats can
+                pick up.
+              </li>
               <li>Run scripts that read data and edit drafts in several steps at once.</li>
             </ul>
           </div>
