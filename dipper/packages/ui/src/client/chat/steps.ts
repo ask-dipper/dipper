@@ -229,7 +229,7 @@ const WORDS: Readonly<Record<string, Words>> = {
     "Checking warehouse tables and views",
   ],
   "warehouse.get": ["Checked which warehouse this is", "Checking which warehouse this is"],
-  "analysis.run": ["Ran the analysis", "Running the analysis"],
+  "analysis.run": ["Ran the notebook", "Running the notebook"],
   "warehouse.query": ["Queried the warehouse", "Querying the warehouse"],
   "schedule.status": ["Checked scheduled work", "Checking scheduled work"],
   "schedule.run": ["Ran scheduled work", "Running scheduled work"],

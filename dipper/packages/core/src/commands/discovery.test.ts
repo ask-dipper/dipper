@@ -529,7 +529,7 @@ describe("configurable repetition-first pattern discovery", () => {
     await stores.rollUp("2026-08-01");
     expect(await stores.discovery?.suggestions(workspaceId, mayaId)).toHaveLength(0);
 
-    // Restricting the analysis to a group Sam doesn't have hides the suggestion on re-check.
+    // Restricting the notebook to a group Sam doesn't have hides the suggestion on re-check.
     await writeFile(
       join(repoDir, "apps", "monday-check", "access.yaml"),
       "groups:\n  - marketing\n",

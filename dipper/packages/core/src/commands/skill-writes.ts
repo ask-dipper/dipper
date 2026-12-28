@@ -62,7 +62,7 @@ export const skillPreview = defineCommand({
 export const skillPublish = defineCommand({
   name: "skill.publish",
   description:
-    "Adds the skill, or replaces the one with its name, in skills/<name>/SKILL.md, and commits the change as the person. Everyone its access allows can run it from then on. Admins and developers can publish any skill; editors can publish skills scoped to apps or analyses they can edit. Check it with skill.preview first.",
+    "Adds the skill, or replaces the one with its name, in skills/<name>/SKILL.md, and commits the change as the person. Everyone its access allows can run it from then on. Admins and developers can publish any skill; editors can publish skills scoped to apps or notebooks they can edit. Check it with skill.preview first.",
   input: Written,
   output: Type.Object({ file: Type.String(), warnings: Warnings }),
   effects: "write",
@@ -93,7 +93,7 @@ export const skillPublish = defineCommand({
 export const skillRemove = defineCommand({
   name: "skill.remove",
   description:
-    "Removes the brand's skill with this name, and commits the change as the person. A built-in skill of the same name comes back. Admins and developers can remove any client skill; editors can remove skills scoped to apps or analyses they can edit. A built-in skill can't be removed: switch it off with skill.switch instead.",
+    "Removes the brand's skill with this name, and commits the change as the person. A built-in skill of the same name comes back. Admins and developers can remove any client skill; editors can remove skills scoped to apps or notebooks they can edit. A built-in skill can't be removed: switch it off with skill.switch instead.",
   input: Type.Object({ skill: SkillName }, { additionalProperties: false }),
   output: Type.Object({ file: Type.String() }),
   effects: "write",

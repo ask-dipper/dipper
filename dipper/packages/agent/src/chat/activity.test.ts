@@ -68,7 +68,7 @@ it("links tool calls to the individual session send, never the chat or the CLI i
   expect(JSON.stringify(events)).not.toContain("private");
 });
 
-it("tells an analysis the person ran from one the agent ran in their turn, whatever the agent claims", async () => {
+it("tells a notebook the person ran from one the agent ran in their turn, whatever the agent claims", async () => {
   const claims = { app: "refund-check", trigger: "human", executor: "caller", parentId: null };
   const analysis = (input: Record<string, string | null>) =>
     fauxAssistantMessage(fauxToolCall("run_command", { command: "analysis.run", input }), {

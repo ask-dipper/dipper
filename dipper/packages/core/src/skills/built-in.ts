@@ -28,7 +28,7 @@ const BUILT_IN: Readonly<Record<string, BuiltInMeta>> = {
   "build-a-dashboard": { audience: "editors", builds: true },
   "build-a-driver-tree": { audience: "editors", builds: true },
   "build-a-spreadsheet": { audience: "editors", builds: true },
-  "build-an-analysis": { audience: "analysts", builds: true },
+  "build-a-notebook": { audience: "analysts", builds: true },
   "build-a-custom-component": { audience: "editors", builds: true },
   "build-a-custom-app": { audience: "editors", builds: true },
   "build-a-mart": { audience: "developers", builds: true },

@@ -212,7 +212,7 @@ interface AppBodyProps extends AppViewProps {
   readonly inWindow?: boolean;
 }
 
-/** How the app takes its page: an analysis as a column to read, any other app the whole width. */
+/** How the app takes its page: a notebook as a column to read, any other app the whole width. */
 function shapeOf(app: App): string {
   if (app.analysis === true) {
     return "w-full max-w-4xl self-center";

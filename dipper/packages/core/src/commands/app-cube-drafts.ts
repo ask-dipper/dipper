@@ -114,7 +114,7 @@ async function preview(
   return { context: working, cubeDrafts: { drafts: fitted.drafts, warnings: fitted.warnings } };
 }
 
-/** Analyses keep their rows, and custom apps their checks, for publishing. Neither reads drafts. */
+/** Notebooks keep their rows, and custom apps their checks, for publishing. Neither reads drafts. */
 export async function overCubeDrafts(context: Context, app: App): Promise<OverCubeDrafts> {
   if (
     context.cubeDrafts === undefined ||

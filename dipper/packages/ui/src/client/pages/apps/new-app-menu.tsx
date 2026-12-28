@@ -1,5 +1,5 @@
 // The New app menu on the Apps page (concept/interface.md, "Apps page"): one menu for editors to
-// start a dashboard, a spreadsheet, an analysis, a full-page driver tree, or a custom app.
+// start a dashboard, a spreadsheet, a notebook, a full-page driver tree, or a custom app.
 import { LONGEST_TITLE } from "@dipper/core/browser";
 import {
   AppWindowIcon,
@@ -34,7 +34,7 @@ interface NewAppApi {
 
 /** An app that starts blank: the person names it, and Dipper makes it without the chat. */
 interface Blank {
-  readonly kind: "spreadsheet" | "analysis";
+  readonly kind: "spreadsheet" | "notebook";
   readonly placeholder: string;
   readonly create: (api: NewAppApi) => NewAppApi["createWorkbook"];
 }
@@ -68,10 +68,10 @@ const CHOICES: readonly Choice[] = [
   },
   {
     icon: NotebookPenIcon,
-    label: "Analysis",
+    label: "Notebook",
     description: "SQL and Python on any table",
     starts: {
-      kind: "analysis",
+      kind: "notebook",
       placeholder: "Do late deliveries cost us repeat orders?",
       create: (api) => api.createAnalysis,
     },
@@ -168,7 +168,7 @@ interface NewAppMenuProps {
 
 /**
  * The New app menu for editors. Dashboard, Driver tree, and Custom app start a conversation with
- * the agent. Spreadsheet and Analysis open a dialog that creates a blank draft, so without a chat
+ * the agent. Spreadsheet and Notebook open a dialog that creates a blank draft, so without a chat
  * the menu has only them.
  */
 export function NewAppMenu({ api, makesAnalyses }: NewAppMenuProps): ReactNode {

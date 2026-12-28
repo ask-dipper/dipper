@@ -1,13 +1,13 @@
 ---
-title: Dig deeper with an analysis
+title: Dig deeper with a notebook
 for: everyone
 commands: [app.create, app.edit, analysis.run, app.publish, app.set, metric.draft, function.draft]
 ---
 
-# Dig deeper with an analysis
+# Dig deeper with a notebook
 
 Some questions need more than your metrics can answer: “Do late deliveries cost us
-repeat orders?” An **analysis** holds that work on one page, as text and steps you
+repeat orders?” A **notebook** holds that work on one page, as text and steps you
 can run again. Each step runs a query or some Python, and can build on the steps
 above it.
 
@@ -17,18 +17,18 @@ week, [build a dashboard](build-an-app.md).
 
 **Who can do this:** Developers, and editors with the
 [warehouse scope](access.md#let-an-analyst-query-the-warehouse), can make, edit and
-run analyses. Anyone can read one that’s shared with them.
+run notebooks. Anyone can read one that’s shared with them.
 
 ## Start from a chat answer
 
-After an answer, ask “Keep this as an analysis I can rerun.”
+After an answer, ask “Keep this as a notebook I can rerun.”
 Dipper rebuilds the answer as text and steps, runs them and checks the
-result against what it told you. The new analysis opens as a draft beside the chat.
+result against what it told you. The new notebook opens as a draft beside the chat.
 
 ## Start from a blank page
 
-1. Choose **Apps → New app → Analysis**. Name it after your question, then choose
-   **Create analysis**.
+1. Choose **Apps → New app → Notebook**. Name it after your question, then choose
+   **Create notebook**.
 2. Choose **Add a step** and pick a kind:
 
    - **SQL on warehouse tables** reads any table Dipper can.
@@ -44,7 +44,7 @@ step on your metrics too, whose numbers are governed.
 
 ## Run it again
 
-Opening an analysis runs nothing. It shows the rows from the last run and when that
+Opening a notebook runs nothing. It shows the rows from the last run and when that
 was. **Run all** runs every step in order. The play icon on a step runs that step,
 and any it reads that changed.
 
@@ -54,14 +54,14 @@ need fresh numbers.
 
 ## Share what you found
 
-1. Run every step. An analysis with a step that hasn’t run as it is can’t be published.
+1. Run every step. A notebook with a step that hasn’t run as it is can’t be published.
 2. While editing, look at **Others see** under each step’s rows and choose the
    columns to share. Every other column shows `[hidden]`. Leave out names, emails and
    anything else about one customer.
 3. Choose **Publish**, then [choose who can open it](share-an-app.md).
 
 Readers see the rows from the last run, never the code. **Run all** on a published
-analysis updates the rows for everyone.
+notebook updates the rows for everyone.
 
 ## Turn a step into something everyone can use
 
@@ -71,7 +71,7 @@ publishes a metric. A developer or an admin publishes a function.
 
 ## Troubleshooting
 
-- **There’s no Analysis under New app.** You need the developer role, or the editor
+- **There’s no Notebook under New app.** You need the developer role, or the editor
   role with the warehouse scope. Ask an admin.
 - **Dipper says a step is missing rows.** A step on a warehouse table returns up to
   10,000 rows, and later steps won’t work from part of the data. Group or filter in

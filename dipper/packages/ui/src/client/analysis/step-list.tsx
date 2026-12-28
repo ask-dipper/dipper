@@ -1,4 +1,4 @@
-// An analysis's steps down the page (concept/analyses.md): text as text, each dataset as a card
+// A notebook's steps down the page (concept/notebooks.md): text as text, each dataset as a card
 // (step-card.tsx), and between them a line that adds another.
 import type { Component } from "@dipper/core/browser";
 import { Fragment, useMemo, useState, type ReactNode } from "react";

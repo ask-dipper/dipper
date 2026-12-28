@@ -36,7 +36,7 @@ function textOf(found: ResolvedSkills, unattended: boolean): string | undefined 
     : "Too much guidance is saved for changing it to read at once. Tell the person, and ask whether to go ahead without it.";
 }
 
-/** The app's permanent reference, whether it is an app or an analysis. */
+/** The app's permanent reference, whether it is an app or a notebook. */
 async function appSubjects(context: Context, app: string | undefined) {
   if (app === undefined) {
     return [];
