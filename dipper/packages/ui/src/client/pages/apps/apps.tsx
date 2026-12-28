@@ -1,7 +1,9 @@
 // The Apps page (concept/interface.md, "Apps page"), for finding and opening any app or hub, not
 // for bulk changes.
 import type { AppSummary } from "@dipper/core/browser";
+import { PlusIcon } from "lucide-react";
 import { useCallback, type ReactNode } from "react";
+import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Dipping } from "../../states/dipping.tsx";
 import { api as dipperApi, type Api, type Session } from "../../api.ts";
 import { useLoadSaves } from "../../data/ahead.ts";
@@ -12,12 +14,11 @@ import type { MenuCallbacks } from "../../app-menu/types.ts";
 import type { HubMenu } from "../../library/app-rows.tsx";
 import { Library, type LibraryApi, type Viewer } from "../../library/library.tsx";
 import { CardError } from "../../states/tile-states.tsx";
-import { NewAppMenu } from "./new-app-menu.tsx";
+import { Link } from "../../navigation/router.tsx";
 import { usePageTitle } from "../../states/title.ts";
 
 /** The commands the page reads and restores apps with. Tests and stories pass their own. */
-type AppsApi = LibraryApi &
-  Pick<Api, "session" | "listApps" | "listHubs" | "calendar" | "createWorkbook" | "createAnalysis">;
+type AppsApi = LibraryApi & Pick<Api, "session" | "listApps" | "listHubs" | "calendar">;
 
 interface AppsPageProps {
   readonly api?: AppsApi;
@@ -82,7 +83,12 @@ export function AppsPage(props: AppsPageProps): ReactNode {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-display font-bold tracking-tight text-foreground">Apps</h1>
         {load.state === "loaded" && load.value[0].editor ? (
-          <NewAppMenu api={api} makesAnalyses={load.value[0].makesAnalyses === true} />
+          <Button asChild size="sm" className="gap-1.5">
+            <Link href="/new">
+              <PlusIcon aria-hidden="true" className="size-4" />
+              New app
+            </Link>
+          </Button>
         ) : null}
       </div>
       {load.state === "failed" ? (

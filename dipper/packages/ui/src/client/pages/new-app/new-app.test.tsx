@@ -1,7 +1,7 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "bun:test";
 import { PageChatProvider } from "../../page-chat.ts";
-import { NewAppMenu } from "./new-app-menu.tsx";
+import { NewAppPage } from "./new-app.tsx";
 
 const made: string[] = [];
 const asked: string[] = [];
@@ -21,28 +21,25 @@ function open(chat: boolean, makesAnalyses = false): void {
     ask: ({ text }: { readonly text: string }) => asked.push(text),
     open: () => undefined,
   };
-  const menu = <NewAppMenu api={api} makesAnalyses={makesAnalyses} />;
-  render(chat ? <PageChatProvider value={value}>{menu}</PageChatProvider> : menu);
+  const page = <NewAppPage api={api} makesAnalyses={makesAnalyses} />;
+  render(chat ? <PageChatProvider value={value}>{page}</PageChatProvider> : page);
 }
-const openMenu = (): HTMLElement[] => {
-  fireEvent.pointerDown(screen.getByRole("button", { name: "New app" }), { button: 0 });
-  return screen.getAllByRole("menuitem");
-};
+const choices = (): (string | null)[] =>
+  within(screen.getByRole("list", { name: "Start blank" }))
+    .getAllByRole("button")
+    .map((choice) => choice.textContent);
 const pick = (name: RegExp): void => {
-  openMenu();
-  fireEvent.click(screen.getByRole("menuitem", { name }));
+  fireEvent.click(screen.getByRole("button", { name }));
 };
 
 it("lists each kind of app, with the question that starts the ones Dipper builds", () => {
   open(true);
-  const items = openMenu();
-  expect(items.map((item) => item.textContent)).toEqual([
+  expect(choices()).toEqual([
     "DashboardCharts and KPIs on a grid",
-    "SpreadsheetFormulas and live warehouse tabs",
-    "Driver treeBreak down a metric by its drivers",
-    "Custom appInteractive tool with custom code and state",
+    "SpreadsheetFormulas and live data tabs",
+    "Driver treeA metric and what moves it",
+    "Custom appYour own tool, built in chat",
   ]);
-  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
   asked.length = 0;
   for (const name of [/^Dashboard/, /^Driver tree/, /^Custom app/]) {
     pick(name);
@@ -87,11 +84,11 @@ it.each([true, false])("names and creates a blank spreadsheet, chat: %s", async 
 
 it("lets whoever makes notebooks name and create a blank notebook, with or without the chat", async () => {
   open(false, true);
-  expect(openMenu().map((item) => item.textContent)).toEqual([
-    "SpreadsheetFormulas and live warehouse tabs",
-    "NotebookSQL and Python on any table",
+  expect(choices()).toEqual([
+    "SpreadsheetFormulas and live data tabs",
+    "NotebookSQL and Python, step by step",
   ]);
-  fireEvent.click(screen.getByRole("menuitem", { name: /^Notebook/ }));
+  pick(/^Notebook/);
   const dialog = within(await screen.findByRole("dialog", { name: "New notebook" }));
   made.length = 0;
   fireEvent.change(dialog.getByLabelText("Name"), { target: { value: "Why returns?" } });
@@ -101,4 +98,19 @@ it("lets whoever makes notebooks name and create a blank notebook, with or witho
   });
   expect(made).toEqual(["why-returns-ID Why returns?"]);
   expect(window.location.pathname).toBe("/apps/new-analysis");
+});
+
+it("sends what someone describes to Dipper, and has no box without a chat", () => {
+  open(true);
+  const box = screen.getByRole<HTMLInputElement>("textbox", { name: "What do you want to make?" });
+  const send = screen.getByRole<HTMLButtonElement>("button", { name: "Build it with Dipper" });
+  expect(send.disabled).toBe(true);
+  asked.length = 0;
+  fireEvent.change(box, { target: { value: "  weekly sales by store " } });
+  fireEvent.click(send);
+  expect(asked).toEqual(["I'd like to make a new app: weekly sales by store"]);
+  expect(box.value).toBe("");
+  cleanup();
+  open(false);
+  expect(screen.queryByRole("textbox")).toBeNull();
 });

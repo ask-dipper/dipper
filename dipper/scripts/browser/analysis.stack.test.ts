@@ -194,8 +194,8 @@ test("a developer starts a blank notebook from New app and runs its first step",
   });
   const { page } = browser;
   await browser.goto("/apps");
-  await page.getByRole("button", { name: "New app" }).click();
-  await page.getByRole("menuitem", { name: /^Notebook/ }).click();
+  await page.getByRole("link", { name: "New app" }).click();
+  await page.getByRole("button", { name: /^Notebook/ }).click();
   const dialog = page.getByRole("dialog", { name: "New notebook" });
   await dialog.getByLabel("Name").fill("How many returns?");
   await dialog.getByRole("button", { name: "Create notebook" }).click();
@@ -236,8 +236,8 @@ test("an editor with the warehouse scope looks through its tables and shares a n
   expect(await page.getByRole("button", { name: /Clean up|Publish/ }).count()).toBe(0);
 
   await browser.goto("/apps");
-  await page.getByRole("button", { name: "New app" }).click();
-  await page.getByRole("menuitem", { name: /^Notebook/ }).click();
+  await page.getByRole("link", { name: "New app" }).click();
+  await page.getByRole("button", { name: /^Notebook/ }).click();
   const dialog = page.getByRole("dialog", { name: "New notebook" });
   await dialog.getByLabel("Name").fill("Which returns are refunds?");
   await dialog.getByRole("button", { name: "Create notebook" }).click();
