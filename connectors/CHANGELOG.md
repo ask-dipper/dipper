@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 11.4.0
+
 - Model checks now distinguish weighted counts from whole counts and local
   clock readings from UTC instants. Upgrade step: none.
 
