@@ -14,6 +14,15 @@ export interface Frame extends Area {
 export const between = (low: number, value: number, high: number): number =>
   Math.min(high, Math.max(low, value));
 
+/** The grid's largest size, before a big screen scales it up. */
+export const PANE = { maxWidth: 1488, maxHeight: 792 };
+/** Past this, Home's text looks oversized beside the top bar. */
+const MOST_SCALE = 1.5;
+
+/** How much a big screen enlarges the grid and everything on it to fill `room`. */
+export const scaleOf = ({ w, h }: Area): number =>
+  between(1, Math.min(w / PANE.maxWidth, h / PANE.maxHeight), MOST_SCALE);
+
 export function roomy({ w: width, h: height }: Area): Frame {
   const w = Math.min(Math.round(width * 0.84), 1240);
   const h = Math.min(height - 56, 860);

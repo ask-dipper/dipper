@@ -172,11 +172,15 @@ export function InHand(): ReactNode {
             "desk-in-hand h-28 w-28 -translate-1/2",
             into !== undefined && "desk-going-in",
           )}
+          style={{ zoom: desk.scale }}
         >
           <Face item={item} />
         </div>
       ) : (
-        <div className="-translate-1/2 rounded-card bg-card px-5 py-4 text-body font-medium shadow-pop">
+        <div
+          className="-translate-1/2 rounded-card bg-card px-5 py-4 text-body font-medium shadow-pop"
+          style={{ zoom: desk.scale }}
+        >
           {tileName(desk, item)}
         </div>
       )}
