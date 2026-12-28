@@ -1,6 +1,13 @@
 // The dialogs that add an MCP server or change one (concept/mcp-servers.md#adding-a-server). A
 // server Dipper knows needs at most a client ID. Any other is described by hand.
-import type { KnownMcpServer, McpServerList, McpServerView, McpSignIn } from "@dipper/core/browser";
+import type {
+  KnownMcpServer,
+  McpProviderApp,
+  McpServerList,
+  McpServerView,
+  McpSignIn,
+} from "@dipper/core/browser";
+import { ArrowUpRightIcon } from "lucide-react";
 import { useId, useState, type ReactNode, type RefObject } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Input } from "../../../vendor/shadcn/input.tsx";
@@ -249,8 +256,14 @@ function KnownFields({
       </div>
       {known.needsClient === true ? (
         <>
-          <Permissions scopes={known.scopes} />
-          {shares ? null : <RedirectAddress url={redirectUrl} title={known.title} />}
+          {known.app === undefined ? (
+            <>
+              <Permissions scopes={known.scopes} />
+              {shares ? null : <RedirectAddress url={redirectUrl} title={known.title} />}
+            </>
+          ) : (
+            <ProviderApp app={known.app} title={known.title} />
+          )}
           <ClientId value={clientId} onValue={onClientId} required shares={shares} />
         </>
       ) : null}
@@ -358,7 +371,6 @@ function RedirectAddress({
   readonly url: string | undefined;
   readonly title: string;
 }): ReactNode {
-  const [said, setSaid] = useState("");
   if (url === undefined) {
     return (
       <p className="text-label text-warning">
@@ -367,24 +379,41 @@ function RedirectAddress({
     );
   }
   return (
+    <CopyText label={`Redirect address to register with ${title}`} what="address" text={url} />
+  );
+}
+
+/** Text to take to the provider's own page, with a button that copies it. */
+function CopyText({
+  label,
+  what,
+  text,
+}: {
+  readonly label: string;
+  /** One word for it, such as address. */
+  readonly what: string;
+  readonly text: string;
+}): ReactNode {
+  const [said, setSaid] = useState("");
+  return (
     <div className={LABEL}>
-      <span>Redirect address to register with {title}</span>
+      <span>{label}</span>
       <div className="flex items-start gap-2">
-        <code className="min-w-0 grow rounded-control bg-sunken px-3 py-2 font-mono text-caption font-normal break-all">
-          {url}
+        <code className="max-h-40 min-w-0 grow overflow-y-auto rounded-control bg-sunken px-3 py-2 font-mono text-caption font-normal break-all whitespace-pre-wrap">
+          {text}
         </code>
         <Button
           type="button"
           size="sm"
           variant="outline"
-          aria-label="Copy the redirect address"
+          aria-label={`Copy the ${what}`}
           onClick={() => {
-            void copy(url).then(
+            void copy(text).then(
               () => {
                 setSaid("Copied.");
               },
               () => {
-                setSaid("Couldn’t copy. Select the address and copy it.");
+                setSaid(`Couldn’t copy. Select the ${what} and copy it.`);
               },
             );
           }}
@@ -396,6 +425,49 @@ function RedirectAddress({
         {said}
       </span>
     </div>
+  );
+}
+
+/** Making the app at a provider that takes one ready-made, in place of filling it in by hand. */
+function ProviderApp({
+  app,
+  title,
+}: {
+  readonly app: McpProviderApp;
+  readonly title: string;
+}): ReactNode {
+  return (
+    <ol className="flex list-decimal flex-col gap-3 pl-5 text-label">
+      <li>
+        <div className="flex flex-col items-start gap-2">
+          <p>
+            Create the app in your {title} workspace. {title} opens with it filled in.
+          </p>
+          <Button asChild size="sm" variant="outline">
+            <a href={app.url} target="_blank" rel="noreferrer">
+              Create the app in {title}
+              <span className="sr-only">, in a new tab</span>
+              <ArrowUpRightIcon aria-hidden="true" />
+            </a>
+          </Button>
+          <details className="w-full">
+            <summary className="cursor-pointer text-fg-2">Or copy the app manifest</summary>
+            <div className="flex flex-col gap-2 pt-2">
+              <p className="text-fg-2">
+                If {title} opens empty, choose to create an app from a manifest, then paste this as
+                JSON.
+              </p>
+              <CopyText label="App manifest" what="manifest" text={app.manifest} />
+            </div>
+          </details>
+        </div>
+      </li>
+      <li>
+        On the app’s <b className="font-medium">Basic Information</b> page, under{" "}
+        <b className="font-medium">App Credentials</b>, copy the client ID and paste it below.
+      </li>
+      <li>Keep that page open. After you add {title}, Dipper asks for the client secret.</li>
+    </ol>
   );
 }
 

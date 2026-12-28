@@ -100,6 +100,30 @@ services need one marked for an AI agent, and Dipper refuses the other. They can
 share that one: Dipper fills it in when you add the next, and replacing or removing
 its secret counts for all of them.
 
+### Slack
+
+Dipper fills in the Slack app for you, so there’s nothing to type in Slack.
+
+1. In **Settings → MCP servers**, select **Add server**, pick **Slack**, then select
+   **Create the app in Slack**. Slack opens with the app filled in.
+2. Pick your Slack workspace and create the app. If Slack didn’t fill it in, open
+   **Or copy the app manifest** in Dipper, copy the manifest, and paste it in Slack as
+   JSON when you create an app from a manifest.
+3. On the app’s **Basic Information** page, under **App Credentials**, copy the client
+   ID into Dipper and select **Add Slack**. Dipper then asks for the client secret, which
+   is in the same place.
+4. Sign in under **Settings → MCP sign-ins**. If your Slack workspace approves apps, a
+   Slack admin has to approve this one first.
+
+Dipper can then search and read public channels and look people up, as each person who
+signs in. It can’t read private channels or direct messages, or post. To allow more, add
+the user scopes [Slack lists for each tool](https://docs.slack.dev/ai/slack-mcp-server/#oauth-scopes)
+to the app under **OAuth & Permissions**, add the same ones to **Scopes** when you edit
+Slack in Dipper, then sign out and in again.
+
+If Slack refuses with a message about MCP, open the app’s settings in Slack and check
+that its MCP server switch, under **Agents**, is on.
+
 ## Use one shared key
 
 Use this for an API key, an access token or a service key. Choose **One shared

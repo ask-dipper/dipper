@@ -1,0 +1,1 @@
+- Connecting Slack to chat takes no typing in Slack: Settings → MCP servers opens Slack with the app already filled in, or gives you its manifest to copy. A Slack added this way reads public channels only, until an admin allows more. Upgrade step: none.
