@@ -12,6 +12,11 @@ a slower cadence if a reread would be expensive.
 
 ## Delivery windows
 
+A first delivery can include the entire history. The load passes each
+checked batch to dlt as an Arrow table, with the same version hashes and
+load IDs as for individual rows. Each run has up to 12 hours to finish.
+When a delivery is much larger than the rest, load that day on its own.
+
 The loader reads all UTC dates touched by the requested window, not rows
 whose update times lie in it. Scheduler partitions can be in the client's
 time zone; include any adjoining partition needed to cover the first or

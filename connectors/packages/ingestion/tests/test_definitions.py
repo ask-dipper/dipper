@@ -142,6 +142,16 @@ def test_only_loads_are_ever_run_again(
     }
 
 
+def test_large_prequel_deliveries_can_finish_in_one_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # One delivery can be an entire history. Even a one-day request has
+    # to process it all before dlt can merge the checked versions.
+    loaded = load_all_definitions(monkeypatch, tmp_path)
+    job = loaded.resolve_job_def("postscript_prequel_load")
+    assert job.tags["dagster/max_runtime"] == str(12 * 60 * 60)
+
+
 def test_the_backup_age_check_soon_frees_the_rules_lane(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

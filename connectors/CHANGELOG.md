@@ -14,6 +14,9 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Fix: Postscript Prequel loads large deliveries in batches and allows up to
+  12 hours per run, so a single large day can finish. Upgrade step: none.
+
 ## 11.4.1
 
 - Fix: Shopify discounts that name both products and variants now give each
