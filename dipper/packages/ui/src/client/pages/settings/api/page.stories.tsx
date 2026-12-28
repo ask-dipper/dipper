@@ -47,6 +47,12 @@ const press =
 /** Chat is on, with keys from a person, from the server, and none for Jev. */
 export const Everything: Story = {};
 
+/** A developer can also name a source's connection, from its row's menu. */
+export const RenamingConnection: Story = {
+  args: { session: { ...MAYA, role: "developer" } },
+  play: press("More for BigQuery Vendor"),
+};
+
 /** Nobody has asked anything yet, so nothing is spent. */
 const NOTHING_SPENT = {
   ...USAGE,
