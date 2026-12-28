@@ -4,7 +4,8 @@ import { Value } from "typebox/value";
 import { isScalar } from "yaml";
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
-import { Day, type LoadHistory } from "./history.ts";
+import { Day } from "../dates/calendar.ts";
+import type { LoadHistory } from "./history.ts";
 import { readClientYaml } from "./current.ts";
 import { checkBlock, clientBlocks, parseClientYaml, sourceBlock } from "../toolkit/client-yaml.ts";
 import { historyReader } from "../toolkit/library.ts";
@@ -119,13 +120,8 @@ export function canExtend({
 
 /** Validate the requested day against the currently configured range. */
 export function checkExtension(from: string, { first, retainFrom }: HistorySetting): void {
-  const date = new Date(`${from}T00:00:00Z`);
-  if (
-    !Number.isFinite(date.getTime()) ||
-    date.toISOString().slice(0, 10) !== from ||
-    from >= first
-  ) {
-    throw new CommandError("invalid_input", `Choose a valid date before ${first}.`);
+  if (from >= first) {
+    throw new CommandError("invalid_input", `Choose a date before ${first}.`);
   }
   mustRetain("extend", from, retainFrom);
 }

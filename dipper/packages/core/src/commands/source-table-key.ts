@@ -7,7 +7,7 @@ import { checkBlock } from "../toolkit/client-yaml.ts";
 import { defineCommand } from "../command.ts";
 import { CommandError, required } from "../errors.ts";
 import { actor } from "../loads/guard.ts";
-import { Day } from "../loads/history.ts";
+import { Day } from "../dates/calendar.ts";
 import { LoadRun } from "../loads/runner.ts";
 import { withWaiting } from "../loads/waiting.ts";
 import { KEY_CHECKS, keyCheckSettings } from "../sources/key-check.ts";

@@ -3,13 +3,8 @@
 // loads that load the rest. Whoever builds a command's context hands one to commands, as with
 // loads. A history load is a backfill of the load's job in Dagster (docs/dagster-conventions.md#history).
 import Type, { type Static } from "typebox";
+import { Day } from "../dates/calendar.ts";
 import { EndStatus, LoadRun } from "./run.ts";
-
-/** A day of a load, as Dagster names it. */
-export const Day = Type.String({
-  pattern: "^\\d{4}-\\d{2}-\\d{2}$",
-  description: "A day as YYYY-MM-DD, in the client's reporting time zone.",
-});
 
 /** One history load of a load. */
 export const HistoryLoad = Type.Object({
