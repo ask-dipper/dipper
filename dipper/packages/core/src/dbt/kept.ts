@@ -9,7 +9,7 @@ type Fields = Record<string, unknown>;
 
 /** The meta keys a draft sets on a model and on a column. */
 const MODEL_META = ["owner", "grain", "key", "no_unique_key_reason"];
-const COLUMN_META = ["pii", "identity", "temporal", "currency"];
+const COLUMN_META = ["pii", "identity", "temporal", "currency", "weighting"];
 
 /** The column tests a draft sets: each has a field of its own. */
 const COLUMN_TESTS = ["unique", "not_null", "relationships", "accepted_values"];
