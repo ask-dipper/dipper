@@ -271,7 +271,8 @@ export { cronOf, CRON_DAYS, PlainSchedule } from "./schedule/plain.ts";
 export { clockTime } from "./schedule/clock.ts";
 export { RecentApp } from "./usage/events.ts";
 export { UsageStatus, type UsageLimitsInput } from "./usage/status.ts";
-export { ConnectorsVersion, StackInfo, ToolkitRelease } from "./toolkit/schema.ts";
+export { ConnectorsVersion, DipperVersion, StackInfo, ToolkitRelease } from "./toolkit/schema.ts";
+export { parseReleaseNotes, type ReleaseChange } from "./toolkit/notes.ts";
 export { Rated, Rating } from "./feedback/feedback.ts";
 export {
   hasCustomTiming,

@@ -752,7 +752,8 @@ export const api = {
   /** This month's AI model spend against the client's caps, by person for an admin. */
   usageStatus: async (): Promise<UsageStatus> => run("usage.status", {}, UsageStatus),
   /** The app and connector library versions running this workspace. */
-  getStack: async (): Promise<StackInfo> => run("stack.get", {}, StackInfo),
+  getStack: async (refresh = false): Promise<StackInfo> =>
+    run("stack.get", refresh ? { refresh: true } : {}, StackInfo),
   calendar: async (): Promise<CalendarResult> => run("calendar.get", {}, CalendarResult),
   runDataset,
   /** Runs an analysis's step, or all of them, in its draft or as published. */

@@ -23,6 +23,7 @@ import type { HeldAnswers } from "./apps/held-answers.ts";
 import type { ApiRequest } from "./connections/schema.ts";
 import type { Connections } from "./connections/service.ts";
 import type { Conversations } from "./chat/conversations.ts";
+import type { FetchedReleases } from "./github/releases.ts";
 import type { FeedbackStore } from "./feedback/feedback.ts";
 import type { TSchema } from "typebox";
 import type { CubeConnection } from "./cube/client.ts";
@@ -237,6 +238,11 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
    * Dipper Connectors' CHANGELOG.md, for toolkit.get. Unset, toolkit.get gives the pinned version alone.
    */
   readonly toolkitNotes?: string | undefined;
+  /** Dipper's local CHANGELOG.md fallback, for stack.get (tests override this). */
+  readonly dipperNotes?: string | undefined;
+  /** Fetches Dipper and Connectors releases from GitHub (tests override this). */
+  readonly fetchReleases?:
+    ((refresh: boolean, signal?: AbortSignal) => Promise<FetchedReleases | undefined>) | undefined;
   /** The chat conversation a call came from. Unset for a call from anywhere else. */
   readonly origin?: {
     readonly conversation: string;

@@ -100,6 +100,40 @@ const NEEDS_STEPS = {
 };
 
 /** An Api whose session is this one, and whose tokens are these. */
+const DEFAULT_STACK = {
+  dipper: {
+    running: "0.13.0",
+    pinned: "0.13.0",
+    latest: "0.14.0",
+    newer: [
+      {
+        version: "0.14.0",
+        breaking: true,
+        needsSteps: true,
+        notes:
+          "- Breaking: `stack.get` now returns version details under `dipper`. Upgrade step: read `dipper.running` in scripts.\n- Dashboard drafts now preview open cube drafts. Upgrade step: none.\n- Cards and chat have clearer visual hierarchy. Upgrade step: none.",
+      },
+    ],
+  },
+  connectors: {
+    pinned: "2.1.1",
+    latest: "2.10.0",
+    newer: [
+      RESTART_ONLY,
+      NEEDS_STEPS,
+      {
+        version: "2.10.0",
+        breaking: true,
+        needsSteps: true,
+        notes:
+          "- Breaking: `orders_load` is now `shop_orders_load`. Upgrade step: rename it in saved runs.\n- Shopify refunds now keep line-item tax adjustments. Upgrade step: none.",
+      },
+    ],
+  },
+  source: "github" as const,
+  checkedAt: "2026-04-10T11:55:00.000Z",
+};
+
 function apiFor(session: Session, tokens: TokenInfo[] = TOKENS, more: Partial<Api> = {}): Api {
   return sampleApi({
     session: async () => Promise.resolve(session),
@@ -125,25 +159,7 @@ function apiFor(session: Session, tokens: TokenInfo[] = TOKENS, more: Partial<Ap
       ),
     revokeSession: async () => Promise.resolve(),
     ...sampleAi(),
-    getStack: async () =>
-      Promise.resolve({
-        dipper: "0.0.7",
-        connectors: {
-          pinned: "2.1.1",
-          latest: "2.10.0",
-          newer: [
-            RESTART_ONLY,
-            NEEDS_STEPS,
-            {
-              version: "2.10.0",
-              breaking: true,
-              needsSteps: true,
-              notes:
-                "- Breaking: `orders_load` is now `shop_orders_load`. Upgrade step: rename it in saved runs.\n- Shopify refunds now keep line-item tax adjustments. Upgrade step: none.",
-            },
-          ],
-        },
-      }),
+    getStack: async () => Promise.resolve(DEFAULT_STACK),
     ...more,
   });
 }
@@ -319,14 +335,16 @@ export const StackNeedsSteps: Story = {
     api: apiFor(MAYA, TOKENS, {
       getStack: async () =>
         Promise.resolve({
-          dipper: "0.0.7",
+          dipper: { running: "0.14.0", pinned: "0.14.0", latest: "0.14.0", newer: [] },
           connectors: { pinned: "2.1.1", latest: "2.3.0", newer: [RESTART_ONLY, NEEDS_STEPS] },
+          source: "github" as const,
+          checkedAt: "2026-04-10T11:55:00.000Z",
         }),
     }),
   },
 };
 
-/** Dipper Connectors is on the latest release. */
+/** Both Dipper and Dipper Connectors are on the latest release. */
 export const StackUpToDate: Story = {
   args: {
     section: "stack",
@@ -334,8 +352,10 @@ export const StackUpToDate: Story = {
     api: apiFor(MAYA, TOKENS, {
       getStack: async () =>
         Promise.resolve({
-          dipper: "0.0.7",
+          dipper: { running: "0.14.0", pinned: "0.14.0", latest: "0.14.0", newer: [] },
           connectors: { pinned: "2.10.0", latest: "2.10.0", newer: [] },
+          source: "github" as const,
+          checkedAt: "2026-04-10T11:55:00.000Z",
         }),
     }),
   },
@@ -349,7 +369,13 @@ export const StackNightly: Story = {
     api: apiFor(MAYA, TOKENS, {
       getStack: async () =>
         Promise.resolve({
-          dipper: "0.0.7",
+          dipper: {
+            running: "nightly-a1b2c3d4e5f6",
+            pinned: "nightly",
+            latest: "0.14.0",
+            newer: [],
+            unreleased: "- Improves Stack update visibility. Upgrade step: none.",
+          },
           connectors: {
             pinned: "nightly",
             latest: "2.10.0",
@@ -357,6 +383,8 @@ export const StackNightly: Story = {
             unreleased:
               "- Adds incremental backoff for Shopify rate limits. Upgrade step: none.\n- Fixes timezone rounding in daily refund totals. Upgrade step: none.",
           },
+          source: "github" as const,
+          checkedAt: "2026-04-10T11:55:00.000Z",
         }),
     }),
   },
@@ -368,7 +396,11 @@ export const StackNoConnectors: Story = {
     section: "stack",
     session: MAYA,
     api: apiFor(MAYA, TOKENS, {
-      getStack: async () => Promise.resolve({ dipper: "0.0.7" }),
+      getStack: async () =>
+        Promise.resolve({
+          dipper: { running: "0.14.0", latest: "0.14.0", newer: [] },
+          source: "local" as const,
+        }),
     }),
   },
 };
