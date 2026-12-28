@@ -41,7 +41,9 @@ once Dagster knows which days it holds
 7. Within 15 minutes, start it again with the same settings, `mode: apply` and the
    preview's run ID as `preview_run_id`. If the row counts, empty days, absent
    tables or what could not be checked changed since the preview, it records
-   nothing: preview again.
+   nothing: preview again. On PostgreSQL, Dagster saves up to 250 days of one
+   table at a time. If recording stops, preview again and apply the same dates.
+   Days already recorded keep their original records.
 8. If you left days out, load those days as history.
 9. Start the source's load. It reads on from the last adopted day. It refuses while
    a day is unloaded that is too old for one run to reach. How far back a run

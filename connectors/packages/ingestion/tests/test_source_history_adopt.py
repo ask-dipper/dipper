@@ -7,6 +7,7 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 import dagster as dg
@@ -106,6 +107,22 @@ def test_a_preview_reports_the_copy_and_records_nothing(
     assert (found["days"], found["absent_tables"]) == (5, "")
     assert not {"unchecked:responses", "recorded:responses"} & set(found)
     assert not instance.get_materialized_partitions(KEY)
+    assert not copy.asked
+
+
+def test_adoption_batches_the_days_without_filling_a_gap(
+    copy: FakeFairing, instance: dg.DagsterInstance
+) -> None:
+    storage = instance.event_log_storage
+    with patch.object(
+        storage, "store_event_batch", wraps=storage.store_event_batch
+    ) as store:
+        result = adopt(instance, leave_out=str(QUIET))
+    assert report(result)["recorded:responses"] == 4
+    assert instance.get_materialized_partitions(KEY) == {
+        str(FIRST + timedelta(days=n)) for n in (0, 1, 3, 4)
+    }
+    store.assert_called_once()
     assert not copy.asked
 
 

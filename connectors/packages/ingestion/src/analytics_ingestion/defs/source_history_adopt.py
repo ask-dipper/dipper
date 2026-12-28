@@ -11,7 +11,7 @@ never changes a row.
 """
 
 import os
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Generator, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Literal
@@ -25,6 +25,8 @@ from analytics_client_config import (
     raw_target_name,
 )
 from analytics_client_config.run_tags import WORK_LANE, startable_tags
+from dagster._core.events import DagsterEventBatchMetadata, generate_event_batch_id
+from dagster_shared.utils import environ
 from dlt.common.destination.exceptions import DestinationException
 from pydantic import Field
 
@@ -245,7 +247,9 @@ def _confirmed(instance: dg.DagsterInstance, ask: AdoptConfig, found: Checked) -
             raise ValueError(f"The preview's {what} changed. Preview again.")
 
 
-def _record(context: dg.OpExecutionContext, copied: _Copied) -> dict[str, int]:
+def _record(
+    context: dg.OpExecutionContext, copied: _Copied
+) -> Generator[dg.DagsterEvent, None, dict[str, int]]:
     """Record each day of each table as loaded, but a day a load or an earlier
     apply already recorded; the days recorded, by table."""
     recorded: dict[str, int] = {}
@@ -253,9 +257,12 @@ def _record(context: dg.OpExecutionContext, copied: _Copied) -> dict[str, int]:
         key = dg.AssetKey(table_path(copied.source, table.name))
         known = context.instance.get_materialized_partitions(key)
         days = [day for day in copied.days if day not in known]
-        for day in days:
+        # Dagster indexes only the last asset in a batch. Never mix tables.
+        batch = generate_event_batch_id()
+        for index, day in enumerate(days, 1):
             window = copied.daily.time_window_for_partition_key(day)
-            context.log_event(
+            yield dg.DagsterEvent.asset_materialization(
+                context.get_step_execution_context(),
                 dg.AssetMaterialization(
                     key,
                     partition=day,
@@ -264,7 +271,10 @@ def _record(context: dg.OpExecutionContext, copied: _Copied) -> dict[str, int]:
                         "window_end": window.end.astimezone(UTC).isoformat(),
                         "adopted": True,
                     },
-                )
+                ),
+                batch_metadata=DagsterEventBatchMetadata(
+                    batch, is_end=index == len(days)
+                ),
             )
         recorded[table.name] = len(days)
     return recorded
@@ -272,7 +282,7 @@ def _record(context: dg.OpExecutionContext, copied: _Copied) -> dict[str, int]:
 
 def _operate(
     context: dg.OpExecutionContext, env: Mapping[str, str], ask: AdoptConfig
-) -> dict[str, dg.MetadataValue]:
+) -> Generator[dg.DagsterEvent, None, dict[str, dg.MetadataValue]]:
     try:
         copied = _copied(env, ask)
         hold(context, resource_tag(copied.source), copied.source)
@@ -290,7 +300,10 @@ def _operate(
             f"Nothing was recorded. {error}", allow_retries=False
         ) from None
     # A failure from here on may have recorded some days.
-    recorded = _record(context, copied) if ask.mode == "apply" else {}
+    recorded: dict[str, int] = {}
+    if ask.mode == "apply":
+        with environ({"DAGSTER_EVENT_BATCH_SIZE": "250"}):
+            recorded = yield from _record(context, copied)
     names = [table.name for table in copied.tables]
     return {
         "source": dg.MetadataValue.text(copied.source),
@@ -308,12 +321,12 @@ def _operate(
 @dg.op(name=OP_NAME, out=dg.Out(dg.Nothing))
 def adopt_history(
     context: dg.OpExecutionContext, config: AdoptConfig
-) -> dg.Output[None]:
+) -> Iterator[dg.DagsterEvent | dg.Output[None]]:
     try:
-        metadata = _operate(context, os.environ, config)
+        metadata = yield from _operate(context, os.environ, config)
     except (ValueError, OSError, RuntimeError, DestinationException) as error:
         raise dg.Failure(str(error), allow_retries=False) from None
-    return dg.Output(None, metadata=metadata)
+    yield dg.Output(None, metadata=metadata)
 
 
 job = dg.JobDefinition(
