@@ -121,7 +121,7 @@ describe("permission-aware command discovery", () => {
     );
     expect(devGroups).toContain('"group":"warehouse"');
     expect(devGroups).toContain('"group":"lineage"');
-    expect(devGroups).toContain('"group":"routine"');
+    expect(devGroups).toContain('"group":"dbt"');
 
     // A connection that names no profile, as sign-in gives an analyst's, gets the analyst's commands.
     const unnamed = JSON.stringify(
@@ -134,16 +134,14 @@ describe("permission-aware command discovery", () => {
     );
     expect(samGroups).not.toContain('"group":"warehouse"');
     expect(samGroups).not.toContain('"group":"lineage"');
-    expect(samGroups).not.toContain('"group":"routine"');
+    expect(samGroups).not.toContain('"group":"dbt"');
 
     expect(
       await callTool("/mcp?as=sam@acme.com&profile=developer", "run_read_command", {
-        command: "routine.list",
+        command: "dbt.get",
         input: {},
       }),
-    ).toMatchObject(
-      toolError("unknown_command: The MCP server has no command named routine.list."),
-    );
+    ).toMatchObject(toolError("unknown_command: The MCP server has no command named dbt.get."));
   });
 
   it("includes a live capability-filtered compact command index in instructions", async () => {

@@ -186,10 +186,10 @@ it("records approvals from the rows Postgres saved, and allows nothing without a
   await loginCli(site, cookie, { scope: "read", machine: "laptop" });
   const [app] = await signIn.accounts.connections("sam@acme.com");
   const actions = await kept.list({});
-  expect(actions.map(({ command, outcome }) => `${command} ${outcome}`).sort()).toEqual([
-    "cli_sign_in.approve succeeded",
-    "connected_app.approve succeeded",
-    "connected_app.approve succeeded",
+  expect(actions.map(({ command, outcome }) => `${command} ${String(outcome)}`).sort()).toEqual([
+    "cli_sign_in.approve done",
+    "connected_app.approve done",
+    "connected_app.approve done",
   ]);
   expect(actions.map(({ metadata }) => metadata)).toContainEqual({
     grant: "app",

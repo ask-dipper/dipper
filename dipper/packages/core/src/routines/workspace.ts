@@ -143,14 +143,14 @@ function checkCovers(text: string, context: Context, entry: RoutineEntry): Perso
 }
 
 /** Refuses what only makes sense while one person owns it. */
-function checkCanMove({ kind, alert, task }: Routine): void {
+function checkCanMove({ kind, check, task }: Routine): void {
   if (kind === "one_off") {
     throw new CommandError("invalid_input", "Only a recurring routine can be the workspace's.");
   }
-  if (typeof alert === "string") {
+  if (check) {
     throw new CommandError(
       "invalid_input",
-      "This routine starts from an alert of yours. Give it a schedule first.",
+      "This routine watches data as you, so it stays yours. Make one without a check to hand over.",
     );
   }
   if (task && callOf(task).command === APPLY) {

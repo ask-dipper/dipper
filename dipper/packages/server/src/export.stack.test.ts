@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   contextFor,
+  memoryStores,
   memoryAudit,
   memoryLedger,
   Screenshot,
@@ -29,6 +30,7 @@ import { onFreePort } from "./free-port.ts";
 import { startServer } from "./server.ts";
 
 const settings = readTestStack();
+const stores = memoryStores(() => undefined, { testAudit: true });
 
 async function isolatedDirs(root: string): Promise<{ dataDir: string; repoDir: string }> {
   const dataDir = join(root, "data");
@@ -46,7 +48,7 @@ let config: Config;
 
 beforeAll(async () => {
   // Port 0 picks a free port; export.app then opens pages on the port the server got.
-  server = await startServer({ ...settings, webUrl: "http://127.0.0.1:0" }, { dev: false });
+  server = await startServer({ ...settings, webUrl: "http://127.0.0.1:0" }, { dev: false, stores });
   const port = portOf(server);
   config = { ...settings, webUrl: `http://127.0.0.1:${String(port)}` };
 }, 60_000);
@@ -59,7 +61,7 @@ async function exportAs(email: string, input: object) {
   return runCommand(
     "export.app",
     input,
-    await contextFor(config, email, { name: "cli", via: "process", scope: "write" }),
+    await contextFor(config, email, { name: "cli", via: "process", scope: "write" }, { stores }),
   );
 }
 
@@ -122,12 +124,13 @@ it("summarizes Acme's chart in a private draft with real rows and a Chromium cap
   await using privateRoot = await mkdtempDisposable(join(tmpdir(), "summary-draft-"));
   const { dataDir, repoDir } = await isolatedDirs(privateRoot.path);
   const local = { ...settings, dataDir, repoDir, webUrl: "http://127.0.0.1:0" };
-  const preview = await startServer(local, { dev: false });
+  const preview = await startServer(local, { dev: false, stores });
   try {
     const ctx = await contextFor(
       { ...local, webUrl: `http://127.0.0.1:${String(portOf(preview))}` },
       "maya@acme.com",
       { name: "web", via: "picker" },
+      { stores },
     );
     const app = "weekly-sales";
     const component = {
@@ -205,7 +208,7 @@ it("draws a chat answer with a component everyone here shares", async () => {
   // The server draws the answer on its own page, so its settings name the port it gets.
   const webUrl = await onFreePort("http://127.0.0.1:5790");
   const local = { ...settings, dataDir, repoDir, webUrl };
-  const preview = await startServer(local, { dev: false });
+  const preview = await startServer(local, { dev: false, stores });
   try {
     const measure = "sales.net_revenue";
     const asked = await call(portOf(preview), "/api/commands/answer.export?as=maya@acme.com", {
@@ -242,12 +245,13 @@ it("draws a custom component at its full size, and refuses to publish one that t
   await using privateRoot = await mkdtempDisposable(join(tmpdir(), "custom-component-"));
   const { dataDir, repoDir } = await isolatedDirs(privateRoot.path);
   const local = { ...settings, dataDir, repoDir, webUrl: "http://127.0.0.1:0" };
-  const preview = await startServer(local, { dev: false });
+  const preview = await startServer(local, { dev: false, stores });
   try {
     const context = await contextFor(
       { ...local, webUrl: `http://127.0.0.1:${String(portOf(preview))}` },
       "maya@acme.com",
       { name: "web", via: "picker" },
+      { stores },
     );
     const app = "weekly-sales";
     const edit = async (ops: readonly object[]) => runCommand("app.edit", { app, ops }, context);
@@ -294,12 +298,13 @@ it("captures an ECharts chart and a 3D drawing finished, with the libraries' own
   await using privateRoot = await mkdtempDisposable(join(tmpdir(), "library-defaults-"));
   const { dataDir, repoDir } = await isolatedDirs(privateRoot.path);
   const local = { ...settings, dataDir, repoDir, webUrl: "http://127.0.0.1:0" };
-  const preview = await startServer(local, { dev: false });
+  const preview = await startServer(local, { dev: false, stores });
   try {
     const context = await contextFor(
       { ...local, webUrl: `http://127.0.0.1:${String(portOf(preview))}` },
       "maya@acme.com",
       { name: "web", via: "picker" },
+      { stores },
     );
     const app = "weekly-sales";
     const codes = {
@@ -355,7 +360,6 @@ describe("hosted mode (render tokens)", () => {
   beforeAll(async () => {
     const auth = {
       secret: "hosted-stack-test-secret-with-32-plus-chars",
-      databaseUrl: settings.databaseUrl,
     };
     hostedRoot = await mkdtemp(join(tmpdir(), "hosted-export-"));
     const { dataDir, repoDir } = await isolatedDirs(hostedRoot);

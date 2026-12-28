@@ -23,7 +23,7 @@ them, in `packages/core`, and every way in runs the same list:
 - **Changes are drafts first.** Editing an app, a metric, a cube, a dbt model, or a pipe makes a
   draft; publishing commits it to the client repo.
 - **The client repo** holds `access.yaml` (people and roles), `apps/`, `hubs/`, `model/` (Cube),
-  `transform/` (dbt), and `pipes/`. Acme in [fixtures/client](fixtures/client/context.md) is a
+  `transform/` (dbt), and `pipes/`. Acme in [fixtures/client](fixtures/client/access.yaml) is a
   complete made-up example.
 
 ## Where things live

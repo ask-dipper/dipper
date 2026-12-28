@@ -1,4 +1,4 @@
-// An analysis's page (concept/analyses.md): its steps as published, or as its draft has them for
+// A notebook's page (concept/notebooks.md): its steps as published, or as its draft has them for
 // whoever may edit it, with Run all and Edit in its heading.
 import type { App } from "@dipper/core/browser";
 import { LoaderCircleIcon, PlayIcon } from "lucide-react";
@@ -16,7 +16,7 @@ import type { Setting } from "../../states/opening.tsx";
 
 interface AnalysisPageProps extends Setting {
   readonly id: string;
-  /** The published analysis, or undefined for one that was never published. */
+  /** The published notebook, or undefined for one that was never published. */
   readonly app: App | undefined;
   /** Whether the person can edit it, and so run it. */
   readonly editor: boolean;
@@ -26,7 +26,7 @@ interface AnalysisPageProps extends Setting {
   readonly api: AppApi & Pick<Api, "runAnalysis">;
 }
 
-/** Run all, for whoever may edit the analysis, with Edit, which also opens each step to change. */
+/** Run all, for whoever may edit the notebook, with Edit, which also opens each step to change. */
 function Tools({
   hasSteps,
   editing,

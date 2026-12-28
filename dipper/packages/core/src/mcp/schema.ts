@@ -128,6 +128,15 @@ export const McpServerView = Type.Object({
 export type McpServerView = Static<typeof McpServerView>;
 
 /** A server Dipper knows the address of. */
+/** An app to register with a provider, filled in for this workspace. */
+export const McpProviderApp = Type.Object({
+  /** The provider's page for a new app, opened with the manifest already in it. */
+  url: Type.String(),
+  /** What the app is, to paste where the page doesn't open filled in. */
+  manifest: Type.String(),
+});
+export type McpProviderApp = Static<typeof McpProviderApp>;
+
 export const KnownMcpServer = Type.Object({
   id: Type.String(),
   title: Type.String(),
@@ -139,6 +148,8 @@ export const KnownMcpServer = Type.Object({
   provider: Type.Optional(Type.Literal("google")),
   /** How to register that client. */
   clientNote: Type.Optional(Type.String()),
+  /** The app that gives the client, where the provider takes one ready-made. */
+  app: Type.Optional(McpProviderApp),
   /** The client another of the provider's servers uses here, which this one uses too if added. */
   clientId: Type.Optional(Type.String()),
   scopes: Type.Optional(Type.Array(Type.String())),

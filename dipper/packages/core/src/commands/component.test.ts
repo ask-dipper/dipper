@@ -180,7 +180,7 @@ describe("sharing an app's component", () => {
     ).toMatchObject(refused("not_set_up", /audit/));
     expect(await runCommand("app.component.share", input, publisher)).toMatchObject({ ok: true });
     expect(await publisher.audit?.list({})).toMatchObject([
-      { command: "app.component.share", outcome: "succeeded" },
+      { command: "app.component.share", outcome: "done" },
     ]);
   });
 

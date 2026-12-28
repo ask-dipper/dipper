@@ -14,9 +14,6 @@ export const RETIRED_SKILLS: ReadonlyMap<string, string> = new Map([
   ["my-data", "get-started"],
   ["dipper-101", "get-started"],
   ["build-app", "build-a-dashboard"],
-  ["build-a-mart", "build-a-mart"],
-  ["build-a-cube", "build-a-cube"],
-  ["build-a-pipeline", "build-a-pipeline"],
 ]);
 
 /** The part of dipper.config.yaml this module reads. Other keys are allowed and ignored. */

@@ -280,7 +280,11 @@ It also requires a description on every model, source and source table, and one
 ### Column declarations
 
 `analytics_transformations.column_declarations` requires every model output
-column to be declared with a description. Types are optional except where
+column to be declared with a description. Column names can start with a
+lowercase letter or an underscore, as in `_loaded_at`. The remaining characters
+can be lowercase letters, digits or underscores, up to 255 characters in all.
+
+Types are optional except where
 correctness depends on them: names ending in `_amount`, `_count` or `_quantity`,
 and columns with `currency` or `temporal` metadata. Amounts need exact decimals,
 counts need integers and quantities need a numeric type.

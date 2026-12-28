@@ -68,6 +68,7 @@ const callTask = ({ run }: ChatWork, place?: Pick<Context, "origins" | "work" | 
         approver,
         activity,
         operationId: await effectId(place?.work, id),
+        partOf: id,
       });
       return { result, outcome: result.ok ? "It worked." : "It failed." };
     },

@@ -14,6 +14,33 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 11.3.6
+
+- Fix: Model checks accept column names that start with an underscore, such
+  as `_loaded_at`. Upgrade step: none.
+
+## 11.3.5
+
+- Fix: BigQuery and Snowflake snapshots with `keep_history` now use the scheduled time
+  even when the load starts late. A snapshot job no longer needs unrelated tables to
+  load history first. Existing timestamps stay unchanged. Upgrade step: none.
+
+## 11.3.4
+
+- Fix: Shopify orders, customers, products, inventory and discounts now take
+  turns so one load cannot exhaust another’s Admin API limit. ShopifyQL reports
+  still run separately. Upgrade step: none.
+
+## 11.3.3
+
+- Fix: RetailNext can load stores in different time zones together. Opening
+  and closing hours follow each store’s local clock. Upgrade step: none.
+
+## 11.3.2
+
+- Fix: Parallel Shopify reads learn the API limit from the first response
+  and reuse points as soon as Shopify returns them. Upgrade step: none.
+
 ## 11.3.1
 
 - Fix: Rivo earning rules now build on Snowflake, where `TRIGGER` needs

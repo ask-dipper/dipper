@@ -263,7 +263,7 @@ it("--read-only gives a sign-in the server never lets write, and removal ends it
 
 it("takes commands from the CLI on the server's own machine, as the person --as names", async () => {
   const dataDir = await mkdtemp(join(tmpdir(), "dipper-operator-"));
-  const auth = { secret: randomUUID(), databaseUrl: "postgres://nobody@127.0.0.1:1/none" };
+  const auth = { secret: randomUUID() };
   const signIn = await start({ secret: auth.secret });
   const { origin } = await startTestServer(
     { signIn: signIn.signIn },
@@ -278,7 +278,7 @@ it("takes commands from the CLI on the server's own machine, as the person --as 
     DIPPER_CUBE_URL: "http://127.0.0.1:1/cubejs-api/v1",
     DIPPER_CUBE_SECRET: "test",
     DIPPER_AUTH_SECRET: auth.secret,
-    DIPPER_AUTH_DATABASE_URL: auth.databaseUrl,
+    DIPPER_AUTH_DATABASE_URL: "postgres://nobody@127.0.0.1:1/none",
     DIPPER_GOOGLE_CLIENT_ID: "id",
     DIPPER_GOOGLE_CLIENT_SECRET: "secret",
   };

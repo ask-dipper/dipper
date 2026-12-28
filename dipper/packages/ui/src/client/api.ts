@@ -57,6 +57,8 @@ import {
   SplitDimensionsResult,
   StackInfo,
   Term,
+  TemplatePreview,
+  TemplateSummary,
   ThemeResult,
   UsageStatus,
   type Look,
@@ -617,7 +619,7 @@ export const api = {
     ),
   createWorkbook: async (app: string, title: string): Promise<Static<typeof WorkbookCreated>> =>
     run("app.workbook.create", { app, title }, WorkbookCreated),
-  /** Starts the draft of an analysis with no steps. */
+  /** Starts the draft of a notebook with no steps. */
   createAnalysis: async (app: string, title: string): Promise<{ readonly path: string }> =>
     run("app.create", { app, title, analysis: true }, Type.Object({ path: Type.String() })),
   previewWorkbook: async (
@@ -705,6 +707,10 @@ export const api = {
       { app, commit, ...(replacing === undefined ? {} : { replace: true, version: replacing }) },
       DraftView,
     ),
+  listTemplates: async (): Promise<TemplateSummary[]> =>
+    run("app.template.list", {}, Type.Array(TemplateSummary)),
+  templatePreview: async (template: string, dark: boolean): Promise<TemplatePreview> =>
+    run("app.template.preview", { template, dark }, TemplatePreview),
   listHubs: async (): Promise<HubSummary[]> => run("hub.list", {}, Type.Array(HubSummary)),
   /** The hub with the tabs the person can open. */
   getHub: async (hub: string): Promise<LiveHub> => run("hub.get", { hub }, LiveHub),
@@ -756,7 +762,7 @@ export const api = {
     run("stack.get", refresh ? { refresh: true } : {}, StackInfo),
   calendar: async (): Promise<CalendarResult> => run("calendar.get", {}, CalendarResult),
   runDataset,
-  /** Runs an analysis's step, or all of them, in its draft or as published. */
+  /** Runs a notebook's step, or all of them, in its draft or as published. */
   runAnalysis: async (app: string, step?: string, draft?: boolean): Promise<unknown> =>
     run(
       "analysis.run",

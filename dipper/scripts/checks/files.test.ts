@@ -94,7 +94,7 @@ const workflow: unknown = parse(
 );
 
 test("dipper.yml runs for, and compares, the same paths", () => {
-  const folders = new Set(["dipper", ".githooks"]);
+  const folders = new Set(["dipper", "templates", ".githooks"]);
   const paths = OWN_PATHS.map((path) => (path === "." ? "dipper" : path.replace(":/", ""))).map(
     (path) => (folders.has(path) ? `${path}/**` : path),
   );
@@ -129,7 +129,7 @@ test.each([
   const steps = Value.Parse(Checkouts, parse(text)).jobs[job]?.steps ?? [];
   const checkout = steps.find(({ uses }) => (uses ?? "").startsWith("actions/checkout@"));
   expect(checkout?.with).toMatchObject({
-    "sparse-checkout": "/dipper/\n/.githooks/\n/.github/\n",
+    "sparse-checkout": "/dipper/\n/templates/\n/.githooks/\n/.github/\n",
     "sparse-checkout-cone-mode": false,
   });
 });

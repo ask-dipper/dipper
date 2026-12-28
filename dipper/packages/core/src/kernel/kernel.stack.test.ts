@@ -22,7 +22,7 @@ async function prepare(): Promise<void> {
 }
 beforeAll(prepare);
 beforeEach(async () => {
-  await sql.query("TRUNCATE run, run_log, made");
+  await sql.query("TRUNCATE run, action_log, made");
 });
 
 it.each(Object.entries(KERNEL_CASES))("%s", async (_shows, play) => {
@@ -35,14 +35,14 @@ it("never changes or deletes a line of the log, but clears its words", async () 
   const by = { person: "ana", via: "person" } as const;
   await start(k, by, { task: "command:read", input: {}, allowed: "Standing permission" });
   for (const change of [
-    "DELETE FROM run_log",
-    "UPDATE run_log SET what = 'done', shown = NULL, target = NULL, error = NULL",
-    "UPDATE run_log SET shown = 'other'",
-    "UPDATE run_log SET shown = NULL, target = NULL, error = NULL, because = NULL",
+    "DELETE FROM action_log",
+    "UPDATE action_log SET what = 'done', shown = NULL, target = NULL, error = NULL",
+    "UPDATE action_log SET shown = 'other'",
+    "UPDATE action_log SET shown = NULL, target = NULL, error = NULL, because = NULL",
   ]) {
     expect((await rejectionOf(sql.query(change))).message).toMatch(/never changed/);
   }
-  await sql.query("UPDATE run_log SET shown = NULL, target = NULL, error = NULL");
+  await sql.query("UPDATE action_log SET shown = NULL, target = NULL, error = NULL");
 });
 
 const count = async (from: string): Promise<number> => {

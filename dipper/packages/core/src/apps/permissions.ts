@@ -40,8 +40,8 @@ export function canSee(app: Shared, person: Person): boolean {
 /**
  * Any editor who can see an app can edit it: rename it, set its visibility, archive and restore
  * it. Once it is locked, only its owner and admins can. Only developers, and editors with
- * the warehouse scope, edit an analysis, since its steps can read the warehouse's own tables, which no access rule covers
- * (concept/analyses.md#sharing).
+ * the warehouse scope, edit a notebook, since its steps can read the warehouse's own tables, which no access rule covers
+ * (concept/notebooks.md#sharing).
  */
 export function canEdit(app: Shared, person: Person): boolean {
   return (
@@ -67,30 +67,30 @@ export function canSetOwner(person: Person): boolean {
 /** What someone who can't read the warehouse is missing. An admin or a developer can give it. */
 const NEEDS = "the developer role, or the warehouse scope, which an admin can give you";
 
-/** Throws unless the person may make, change, and run analyses. */
+/** Throws unless the person may make, change, and run notebooks. */
 export function mustMakeAnalyses(person: Person): void {
   if (!makesAnalyses(person)) {
     throw new CommandError(
       "forbidden",
       hasRole(person, "editor")
-        ? `Making an analysis takes ${NEEDS}.`
-        : "Making an analysis needs the editor role or higher.",
+        ? `Making a notebook takes ${NEEDS}.`
+        : "Making a notebook needs the editor role or higher.",
     );
   }
 }
 
-/** Whether the person sees what the app's steps run. In an analysis, that names warehouse tables. */
+/** Whether the person sees what the app's steps run. In a notebook, that names warehouse tables. */
 const readsCode = (app: Shared, person: Person): boolean =>
   app.analysis !== true || readsWarehouse(person);
 
 /** Throws unless the person may copy from the app, which takes the code of its steps along. */
 export function mustReadCode(app: Shared, person: Person): void {
   if (!readsCode(app, person)) {
-    throw new CommandError("forbidden", `Copying from an analysis takes ${NEEDS}.`);
+    throw new CommandError("forbidden", `Copying from a notebook takes ${NEEDS}.`);
   }
 }
 
-/** The app as the person may read it: an analysis keeps its steps' code from anyone who can't read the warehouse. */
+/** The app as the person may read it: a notebook keeps its steps' code from anyone who can't read the warehouse. */
 export function withCodeFor(app: App, person: Person): App {
   if (readsCode(app, person) || app.datasets === undefined) {
     return app;

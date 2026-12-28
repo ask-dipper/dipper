@@ -128,7 +128,7 @@ const recordAnswer = (audit: GrantAudit) =>
 const settleAnswer = (audit: GrantAudit) =>
   createAuthMiddleware(async (ctx) => {
     if (!isAPIError(ctx.context.returned)) {
-      await audit.settle("succeeded");
+      await audit.settle("done");
     }
   });
 

@@ -49,11 +49,11 @@ export async function openStores(
   io: Io,
   command?: string,
 ): Promise<OpenStores | undefined> {
-  if (config.auth === undefined) {
+  if (config.databaseUrl === undefined) {
     return undefined;
   }
   try {
-    return await postgresStores(config.auth.databaseUrl, (error) => {
+    return await postgresStores(config.databaseUrl, (error) => {
       complain(io, `this call wasn't recorded as usage: ${messageOf(error)}`);
     });
   } catch (error) {
@@ -100,7 +100,7 @@ function processCaller(config: Config, email: string, io: Output): OpenCaller {
       {
         report,
         reportAuditLoss: ({ command: name }) => {
-          complain(io, `${name} went ahead, but the action audit couldn't record all of it.`);
+          complain(io, `${name} went ahead, but the action log couldn't record all of it.`);
         },
         stores,
         ...operationsOf(config, stores, report),

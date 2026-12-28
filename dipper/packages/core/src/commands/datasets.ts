@@ -80,7 +80,7 @@ async function datasetApp(
 export const datasetRun = defineCommand({
   name: "dataset.run",
   description:
-    "Runs one of an app's datasets with the person's input values, or the inputs' defaults. Dates resolve in the client's time zone, and the result names the periods it covers. While the date input is compared, every dataset that reads it stops at yesterday, and a dataset with compare: true also returns the period the compare names, kept apart from the current rows. A derived dataset with compare: true runs its SQL over each period, and so does one that reads a dataset with compare: true. Rows a Python function worked out come with ungoverned: say they aren't governed. In an analysis it runs nothing and gives the rows the last analysis.run returned, with when that was, and [hidden] in the columns the person may not see.",
+    "Runs one of an app's datasets with the person's input values, or the inputs' defaults. Dates resolve in the client's time zone, and the result names the periods it covers. While the date input is compared, every dataset that reads it stops at yesterday, and a dataset with compare: true also returns the period the compare names, kept apart from the current rows. A derived dataset with compare: true runs its SQL over each period, and so does one that reads a dataset with compare: true. Rows a Python function worked out come with ungoverned: say they aren't governed. In a notebook it runs nothing and gives the rows the last analysis.run returned, with when that was, and [hidden] in the columns the person may not see.",
   guidance:
     "Use it to read the numbers behind a component of an app, with the input values on the page, such as when the person asks about what they are looking at.",
   input: RunInput,
@@ -130,7 +130,7 @@ async function stepResult(
   if (input.sparkline === true || input.splitBy !== undefined || input.slice !== undefined) {
     throw new CommandError(
       "invalid_input",
-      "An analysis's step gives only the rows its last run returned. Add a step that splits them.",
+      "A notebook's step gives only the rows its last run returned. Add a step that splits them.",
     );
   }
   const { dataset, draft } = input;
@@ -201,7 +201,7 @@ async function* auditedPieces(source: AsyncIterable<string>, finish: FinishAudit
     yield* source;
     complete = true;
   } finally {
-    await finish(complete ? "succeeded" : "aborted");
+    await finish(complete ? "done" : "stopped");
   }
 }
 
@@ -224,7 +224,7 @@ export async function openDatasetDownload(
         return csv.asOf;
       },
       pieces: delivery === "response" ? csv.pieces : auditedPieces(csv.pieces, finish),
-      finish: async (delivered) => finish(delivered ? "succeeded" : "aborted"),
+      finish: async (delivered) => finish(delivered ? "done" : "stopped"),
     };
     return { ok: true, download };
   });

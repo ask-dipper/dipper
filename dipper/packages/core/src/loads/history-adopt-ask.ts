@@ -105,17 +105,7 @@ function tablesOf(asked: readonly string[] | undefined, only: string | undefined
   return [only];
 }
 
-/** A date the calendar has, such as 2026-02-28 and never 2026-02-30. */
-function mustBeDay(day: string): void {
-  const date = new Date(`${day}T00:00:00Z`);
-  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== day) {
-    throw invalid(`${day} isn't a date.`);
-  }
-}
-
 function mustBeSpan({ from, to }: HistorySpan): void {
-  mustBeDay(from);
-  mustBeDay(to);
   if (from > to) {
     throw invalid(`${from} is after ${to}.`);
   }

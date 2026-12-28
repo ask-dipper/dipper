@@ -10,12 +10,16 @@ export function runSkill(name: string): string {
   return `/${name}`;
 }
 
+/** What the name of each app template's skill starts with. No list of skills has these. */
+const TEMPLATE = "template-";
+
 /**
  * What a skill is called where people read it: its name as words, such as "Weekly review" for
  * weekly-review. The /name stays where it is typed and in the message that runs it.
  */
 export function skillTitle(name: string): string {
-  const words = name.replaceAll("-", " ");
+  const template = name.startsWith(TEMPLATE) ? `${name.slice(TEMPLATE.length)} template` : name;
+  const words = template.replaceAll("-", " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
@@ -28,14 +32,15 @@ export function starterLabel(text: string): string {
   return name === undefined || text === NEW_CHAT ? text : `Run the "${skillTitle(name)}" skill`;
 }
 
-/** The skill a message runs, and the rest of its words, when it starts with one of the skills. */
+/** The skill a message runs, and the rest of its words, when it starts with one of the skills or a template’s. */
 export function skillRun(
   text: string,
   skills: readonly SkillSummary[],
-): { readonly skill: SkillSummary; readonly rest: string } | undefined {
+): { readonly name: string; readonly rest: string } | undefined {
   const length = skillNameLength(text);
-  const skill = skills.find(({ name }) => `/${name}` === text.slice(0, length));
-  return skill === undefined ? undefined : { skill, rest: text.slice(length).trimStart() };
+  const typed = text.slice(1, length);
+  const runs = typed.startsWith(TEMPLATE) || skills.some(({ name }) => name === typed);
+  return runs ? { name: typed, rest: text.slice(length).trimStart() } : undefined;
 }
 
 /** What follows the / when the box holds only a / and the start of a skill's name. */

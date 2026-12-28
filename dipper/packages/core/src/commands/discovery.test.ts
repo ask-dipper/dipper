@@ -16,7 +16,7 @@ import { fixtureRepo } from "../test/client-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import type { UsageEvent } from "../usage/events.ts";
 
-const AUTH = { secret: "s".repeat(32), databaseUrl: "postgres://unused" };
+const AUTH = { secret: "s".repeat(32) };
 const CLI = { name: "cli" as const, via: "process" as const, scope: "write" as const };
 const SESSION = { name: "web" as const, via: "session" as const };
 const fake = fakeCube();
@@ -529,7 +529,7 @@ describe("configurable repetition-first pattern discovery", () => {
     await stores.rollUp("2026-08-01");
     expect(await stores.discovery?.suggestions(workspaceId, mayaId)).toHaveLength(0);
 
-    // Restricting the analysis to a group Sam doesn't have hides the suggestion on re-check.
+    // Restricting the notebook to a group Sam doesn't have hides the suggestion on re-check.
     await writeFile(
       join(repoDir, "apps", "monday-check", "access.yaml"),
       "groups:\n  - marketing\n",

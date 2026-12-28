@@ -39,7 +39,7 @@ const Text = Type.String({
   maxLength: 20_000,
   pattern: "\\S",
   description:
-    "The whole text, in Markdown. State what someone observed or decided and why. Correct a number or definition at its source instead.",
+    "The whole text, in Markdown. One thing someone observed or decided, and why, usually in a sentence or two. Write separate notes for separate things. Who the brand is, what it sells and how its team talks is the brand context, which context.publish changes, not a note. Correct a number or definition at its source instead.",
 });
 
 function checkedDays(effective: Effective | null | undefined): { effective?: Effective } {
@@ -264,7 +264,7 @@ export const notePublish = defineCommand({
     own(desk, version);
     if (liveRevision(note) !== revision) {
       await current(desk, note, stateOf(note, version) === "draft" ? version.base : revision);
-      // Keep the pinned revision even if a cited analysis has since changed.
+      // Keep the pinned revision even if a cited notebook has since changed.
       const original = note.corrects && (await originalFor(desk, note.corrects));
       const digest = await publicationEvidence(desk, version, original?.preview);
       if (context.approvedEvidence !== undefined && context.approvedEvidence !== digest) {

@@ -169,7 +169,7 @@ function Notices({
   );
 }
 
-/** Marks a card with no title bar to hold the mark, such as an analysis's step. */
+/** Marks a card with no title bar to hold the mark, such as a notebook's step. */
 function UngovernedNote({ id }: Pick<FrameProps, "id">): ReactNode {
   const mark = useUngoverned(useCard(id));
   return mark === undefined ? null : (

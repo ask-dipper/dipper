@@ -7,7 +7,6 @@ import type { Surface } from "../calls/caller.ts";
 import type { Envelope } from "../calls/command.ts";
 import type { Context } from "../command.ts";
 import { openDraftStores } from "../commands/draft.ts";
-import { memoryChanges } from "../connections/changes.ts";
 import type { ApiRequest } from "../connections/schema.ts";
 import { connectionsOver, type Connections } from "../connections/service.ts";
 import { memoryDrafts } from "../drafts/store.ts";
@@ -20,6 +19,7 @@ import { runCommand } from "../registry.ts";
 import { callLine, doneLine, fakeSandbox } from "../sandbox/fake.ts";
 import { clientRepo, contextIn } from "./client-repo.ts";
 import { answer } from "./result.ts";
+import { memoryAudit, type AuditStore } from "../usage/audit.ts";
 
 const WEB: Surface = { name: "web", via: "session" };
 export const CHAT = { name: "chat" } as const;
@@ -36,7 +36,7 @@ interface Apis {
   readonly keychain: ReturnType<typeof memoryKeychain>;
   readonly world: World;
   readonly connections: (secret?: string) => Connections;
-  readonly outsideChanges: ReturnType<typeof memoryChanges>;
+  readonly audit: AuditStore;
   readonly as: (person: string, more?: Partial<Context>) => Context;
   readonly run: (
     person: string,
@@ -51,7 +51,7 @@ export async function outsideApis(): Promise<Apis> {
   const repoDir = await clientRepo(true);
   const keychain = memoryKeychain();
   const draftStores = openDraftStores(memoryDrafts);
-  const outsideChanges = memoryChanges();
+  const audit = memoryAudit();
   /** What the outside API was asked, what it answers, and what the function asks Dipper. */
   const world: World = {
     asked: [],
@@ -81,11 +81,11 @@ export async function outsideApis(): Promise<Apis> {
     ...contextIn(repoDir, `${person}@acme.com`, { apiUrl: "http://localhost:1", secret: "test" }),
     surface: WEB,
     connections: connections(),
-    ...{ draftStores, outsideChanges, sandbox },
+    ...{ draftStores, audit, sandbox },
     ...more,
   });
   return {
-    ...{ keychain, world, connections, outsideChanges, as },
+    ...{ keychain, world, connections, audit, as },
     run: async (
       person: string,
       name: string,

@@ -1,0 +1,1 @@
+- Breaking: Dipper’s built-in task workflows are skills again (`skill.list`, `skill.get`), and `guide.list`, `guide.get`, and `command.describe`'s `guides` field have been removed. Upgrade step: use `skill.list` and `skill.get` (or `/name` in chat) in place of `guide.list` and `guide.get`.

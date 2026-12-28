@@ -471,7 +471,7 @@ export async function discardAppDraft(
     draftIn(opened);
     await save(context, app, opened, null);
   });
-  // What an analysis's steps returned goes with it, so a later one of its id never shows them.
+  // What a notebook's steps returned goes with it, so a later one of its id never shows them.
   await context.customState?.clearDraftScope(app);
 }
 

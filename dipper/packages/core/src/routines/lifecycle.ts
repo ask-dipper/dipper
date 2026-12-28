@@ -4,23 +4,28 @@ import type { Commands, Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { kept } from "../kept.ts";
 import { parseCron, parseInstant } from "../schedule/cron.ts";
+import { cronLine } from "../schedule/plain.ts";
 import { isRoutineKey, personKey } from "../access/person.ts";
 import { callerOf, openWork } from "../tasks/open.ts";
 import { forgetFrom } from "../kernel/runs.ts";
-import { refuseOutside } from "./calls.ts";
+import { refuseMoreThanAlerts, refuseOutside } from "./calls.ts";
 import { addRoutineGrant, grantTargetOf } from "./grants.ts";
+import { nameFrom, validCheck } from "./checks/settings.ts";
 import { originOf } from "./history.ts";
-import type {
-  Routine,
-  RoutineCreateInput,
-  RoutineGrant,
-  RoutineUpdateInput,
-  StoredRoutine,
+import {
+  hasRunOnce,
+  usesAi,
+  type Routine,
+  type RoutineCreateInput,
+  type RoutineGrant,
+  type RoutineUpdateInput,
+  type StoredRoutine,
 } from "./schema.ts";
 import { nextRoutineRevision, type RoutineSettings, type RoutineStore } from "./store.ts";
 import {
   asksInChat,
   checkActiveLimit,
+  NO_WORK,
   oneOffDelivery,
   resolveCreateConversation,
   type ValidatedContent,
@@ -92,35 +97,15 @@ function updatedInputs(
   return existing.skillInputs;
 }
 
-/** The alert that starts it, which must be its owner's own. */
-async function startingAlert(context: Context, id: string | undefined) {
-  if (id === undefined) {
-    return {};
-  }
-  const alert = await kept(context.alerts, "Alerts are").get(id);
-  if (alert?.owner !== personKey(context.person.email)) {
-    throw new CommandError("not_found", `You have no alert ${id}.`);
-  }
-  return { alert: id };
-}
+type Timing = Pick<RoutineSettings, "schedule" | "runAt" | "delivery">;
 
-type Timing = Pick<RoutineSettings, "schedule" | "runAt" | "delivery" | "alert">;
-
-/** An alert and a schedule each take the place of what started it before. */
 function recurringTiming(existing: Routine, changes: Omit<RoutineUpdateInput, "id">): Timing {
-  const { schedule, alert, runAt, delivery = existing.delivery } = changes;
+  const { schedule, runAt, delivery = existing.delivery } = changes;
   if (runAt !== undefined) {
     throw new CommandError("invalid_input", "A recurring routine uses schedule, not runAt.");
   }
-  if (schedule !== undefined && alert !== undefined) {
-    throw new CommandError("invalid_input", "Give either schedule or alert, not both.");
-  }
-  if (schedule !== undefined) {
-    return { schedule: parseCron(schedule).source, runAt: null, delivery, alert: null };
-  }
-  return alert === undefined
-    ? { schedule: existing.schedule, runAt: null, delivery, alert: existing.alert ?? null }
-    : { schedule: null, runAt: null, delivery, alert };
+  const source = schedule === undefined ? existing.schedule : parseCron(cronLine(schedule)).source;
+  return { schedule: source, runAt: null, delivery };
 }
 
 function updatedTiming(
@@ -131,8 +116,8 @@ function updatedTiming(
   if (existing.kind === "recurring") {
     return recurringTiming(existing, changes);
   }
-  if (changes.alert !== undefined) {
-    throw new CommandError("invalid_input", "Only a recurring routine can start from an alert.");
+  if (changes.check !== undefined) {
+    throw new CommandError("invalid_input", "Only a recurring routine can have a check.");
   }
   if (changes.schedule !== undefined) {
     throw new CommandError("invalid_input", "A one-off routine uses runAt, not schedule.");
@@ -156,29 +141,75 @@ async function reread(store: RoutineStore, written: boolean, changed: Routine): 
   return (await store.get(changed.id)) ?? changed;
 }
 
+/** Refuses an edit this caller may not make from here, or this routine can't take. */
+function checkCanChange(
+  context: Context,
+  found: Routine,
+  changes: Omit<RoutineUpdateInput, "id">,
+): void {
+  refuseMoreThanAlerts(context, found);
+  refuseMoreThanAlerts(context, changes);
+  if (hasRunOnce(found)) {
+    throw new CommandError("invalid_input", "A completed one-off routine cannot be changed.");
+  }
+  if (found.workspace && changes.check !== undefined) {
+    throw new CommandError("invalid_input", "A routine the workspace owns can't have a check.");
+  }
+}
+
+/** Resolves the routine's delivery channel, defaulting to both for check-only alerts and inbox otherwise. */
+function resolvedChannel(
+  requested: StoredRoutine["channel"],
+  checkChannel: StoredRoutine["channel"],
+  fallback: StoredRoutine["channel"],
+  alertOnly: boolean,
+): NonNullable<StoredRoutine["channel"]> {
+  return requested ?? checkChannel ?? fallback ?? (alertOnly ? "both" : "inbox");
+}
+
+function syncedChannel(
+  found: Routine,
+  rawCheck: StoredRoutine["check"],
+  content: ValidatedContent,
+  changes: Pick<RoutineUpdateInput, "channel" | "check">,
+) {
+  const alertOnly = Boolean(rawCheck) && !usesAi(content) && !("task" in content && content.task);
+  const channel = resolvedChannel(
+    changes.channel,
+    changes.check?.channel,
+    found.channel ?? found.check?.channel,
+    alertOnly,
+  );
+  return { channel, check: rawCheck ? { ...rawCheck, channel } : null };
+}
+
 export async function updateRoutine(
   context: Context,
   commands: Commands,
   { id, ...changes }: RoutineUpdateInput,
 ): Promise<Routine> {
   const found = await ownedRoutine(context, id, "change it");
-  if (found.state === "completed") {
-    throw new CommandError("invalid_input", "A completed one-off routine cannot be changed.");
-  }
-  if (found.workspace && changes.alert !== undefined) {
-    throw new CommandError("invalid_input", "A routine the workspace owns runs on a schedule.");
-  }
+  checkCanChange(context, found, changes);
   const now = context.now();
   const timing = updatedTiming(found, changes, now);
   const as = await asRoutine(context, found);
-  const content = await updatedContent(as, commands, found, changes);
+  const rawCheck =
+    changes.check === undefined
+      ? (found.check ?? null)
+      : await validCheck(as, changes.check, found.check);
+  const content = await updatedContent(as, commands, { ...found, check: rawCheck }, changes);
+  const { channel, check } = syncedChannel(found, rawCheck, content, changes);
+  if (usesAi(content) && !usesAi(found)) {
+    await startAi(context, found);
+  }
   await renameEntry(context, found, (changes.name ?? found.name).trim());
   const existing = doesOther(changes) ? await onlyOwnSignIns(context, found) : found;
   const settings: RoutineSettings = {
     name: (changes.name ?? existing.name).trim(),
     ...timing,
-    ...(await startingAlert(context, changes.alert)),
     ...content,
+    channel,
+    check,
     updatedAt: nextRoutineRevision(existing.updatedAt, now),
   };
   const store = routinesOf(context);
@@ -186,36 +217,44 @@ export async function updateRoutine(
   return reread(store, written, { ...existing, ...settings });
 }
 
+/** Gives an alert the chat its new prompt or skill runs in. */
+async function startAi(context: Context, routine: Routine): Promise<void> {
+  if (routine.state === "active") {
+    await checkActiveLimit(context, routine.owner, { prompt: "" });
+  }
+  if (routine.conversation === null) {
+    const conversation = await resolveCreateConversation(context, {
+      ...{ kind: routine.kind, name: routine.name },
+    });
+    if (conversation !== null) {
+      await routinesOf(context).setConversation(routine.id, conversation);
+    }
+  }
+}
+
 /** Whether the edit changes what the routine does, and not only when or how it reports. */
 const doesOther = ({ prompt, skill, skillInputs, task }: Omit<RoutineUpdateInput, "id">): boolean =>
   [prompt, skill, skillInputs, task].some((each) => each !== undefined);
 
-/** What it runs after the edit. One that runs a task never becomes one with a chat, or the reverse. */
+/** What it runs after the edit: a task, a prompt or skill, both (task then AI), or just a check. */
 async function updatedContent(
   context: Context,
   commands: Commands,
   existing: Routine,
   changes: Pick<RoutineUpdateInput, "prompt" | "skill" | "skillInputs" | "task">,
 ): Promise<ValidatedContent> {
-  const { prompt, skill, task = existing.task } = changes;
-  if (existing.task || changes.task) {
-    if (!existing.task || asksInChat(changes)) {
-      throw new CommandError(
-        "invalid_input",
-        "A routine runs either a task or a prompt or skill in a chat. Make a new one to change which.",
-      );
-    }
-    return validateTask(context, commands, { task });
+  const task = changes.task === undefined ? (existing.task ?? null) : changes.task;
+  const asked = {
+    prompt: changes.prompt === undefined ? existing.prompt : changes.prompt,
+    skill: changes.skill === undefined ? existing.skill : changes.skill,
+    skillInputs: updatedInputs(existing, changes),
+  };
+  if (task !== null) {
+    return validateTask(context, commands, { ...asked, task }, existing.skill);
   }
-  return validateContent(
-    context,
-    {
-      prompt: prompt === undefined ? existing.prompt : prompt,
-      skill: skill === undefined ? existing.skill : skill,
-      skillInputs: updatedInputs(existing, changes),
-    },
-    existing.skill,
-  );
+  return existing.check && !asksInChat(asked)
+    ? NO_WORK
+    : validateContent(context, asked, existing.skill);
 }
 
 async function setRoutineState(
@@ -236,16 +275,45 @@ async function setRoutineState(
 /** Its conversation, when it runs in one. */
 async function createdIn(
   context: Context,
-  { task, name, conversation }: RoutineCreateInput,
-  kind: Routine["kind"],
+  input: RoutineCreateInput,
+  { kind, name }: Pick<Routine, "kind" | "name">,
 ): Promise<string | null> {
-  if (task === undefined) {
-    return resolveCreateConversation(context, { kind, name: name.trim(), conversation });
+  const { conversation } = input;
+  if (usesAi(input)) {
+    return resolveCreateConversation(context, { kind, name, conversation });
   }
   if (conversation !== undefined) {
-    throw new CommandError("invalid_input", "A routine that runs a task has no conversation.");
+    throw new CommandError(
+      "invalid_input",
+      "A routine that runs a task, or is only a check, has no conversation.",
+    );
   }
   return null;
+}
+
+/** What a new routine runs. */
+async function newContent(
+  context: Context,
+  commands: Commands,
+  input: RoutineCreateInput,
+): Promise<ValidatedContent> {
+  if (input.task !== undefined) {
+    return validateTask(context, commands, input);
+  }
+  return input.check !== undefined && !asksInChat(input)
+    ? NO_WORK
+    : validateContent(context, input);
+}
+
+/** The name given, or what its preset checks. */
+async function newName(context: Context, { name, check }: RoutineCreateInput): Promise<string> {
+  if (name !== undefined) {
+    return name.trim();
+  }
+  if (check?.preset === undefined) {
+    throw new CommandError("invalid_input", "Give the routine a name.");
+  }
+  return nameFrom(context, check.preset);
 }
 
 export async function createRoutine(
@@ -253,23 +321,29 @@ export async function createRoutine(
   commands: Commands,
   input: RoutineCreateInput,
 ): Promise<Routine> {
+  refuseMoreThanAlerts(context, input);
   const owner = personKey(context.person.email);
   await checkActiveLimit(context, owner, input);
   const now = context.now();
   const timing = validateTiming(input, now);
-  const alert = await startingAlert(context, input.alert);
-  const content = await (input.task === undefined
-    ? validateContent(context, input)
-    : validateTask(context, commands, input));
-  const conversation = await createdIn(context, input, timing.kind);
+  const content = await newContent(context, commands, input);
+  const name = await newName(context, input);
+  const rawCheck = input.check && (await validCheck(context, input.check));
+  const channel =
+    input.channel ??
+    input.check?.channel ??
+    (rawCheck && !usesAi(input) && !input.task ? "both" : "inbox");
+  const check = rawCheck && { ...rawCheck, channel };
+  const conversation = await createdIn(context, input, { kind: timing.kind, name });
   const at = now.toISOString();
   const routine: StoredRoutine = {
     id: randomUUID(),
     owner,
-    name: input.name.trim(),
+    name,
     ...timing,
-    ...alert,
     ...content,
+    channel,
+    ...(check && { check }),
     conversation,
     grants: [],
     state: "active",
@@ -283,7 +357,8 @@ export async function createRoutine(
 
 export async function pauseRoutine(context: Context, id: string): Promise<Routine> {
   const existing = await foundRoutine(context, id);
-  if (existing.state === "completed") {
+  refuseMoreThanAlerts(context, existing);
+  if (hasRunOnce(existing)) {
     throw new CommandError("invalid_input", "A completed one-off routine cannot be paused.");
   }
   return setRoutineState(context, existing, "paused");
@@ -291,14 +366,10 @@ export async function pauseRoutine(context: Context, id: string): Promise<Routin
 
 /** Refuses a routine that nothing would start again. */
 function checkCanResume({ now }: Pick<Context, "now">, existing: Routine): void {
-  if (
-    existing.kind === "recurring" &&
-    existing.schedule === null &&
-    typeof existing.alert !== "string"
-  ) {
+  if (existing.kind === "recurring" && existing.schedule === null) {
     throw new CommandError("invalid_input", "Choose a schedule before resuming this routine.");
   }
-  if (existing.state === "completed") {
+  if (hasRunOnce(existing)) {
     throw new CommandError("invalid_input", "A completed one-off routine cannot be resumed.");
   }
   if (
@@ -314,6 +385,7 @@ function checkCanResume({ now }: Pick<Context, "now">, existing: Routine): void 
 
 export async function resumeRoutine(context: Context, id: string): Promise<Routine> {
   const existing = await ownedRoutine(context, id, "turn it back on");
+  refuseMoreThanAlerts(context, existing);
   checkCanResume(context, existing);
   if (existing.task) {
     refuseOutside(context, existing.task);
@@ -325,7 +397,9 @@ export async function resumeRoutine(context: Context, id: string): Promise<Routi
 }
 
 export async function removeRoutine(context: Context, id: string): Promise<{ id: string }> {
-  await endAccess(context, await foundRoutine(context, id));
+  const existing = await foundRoutine(context, id);
+  refuseMoreThanAlerts(context, existing);
+  await endAccess(context, existing);
   // Its runs hold what the agent told its owner, so their words go with it.
   await forgetFrom(openWork(context, []), callerOf(context), originOf(id));
   await routinesOf(context).remove(id);
@@ -365,7 +439,7 @@ export async function saveRoutineGrant(
 /** The caller's own routine whose permissions they change, which only one that asks in a chat has. */
 async function permittedRoutine(context: Context, id: string, doing: string): Promise<Routine> {
   const routine = await ownedRoutine(context, id, doing);
-  if (routine.task) {
+  if (!usesAi(routine)) {
     throw new CommandError(
       "invalid_input",
       "This routine does only what it was set up to do. Pause or remove it to stop that.",

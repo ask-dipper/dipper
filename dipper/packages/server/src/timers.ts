@@ -24,7 +24,7 @@ const STOP_WAIT_MS = 5_000;
  * their timer stopped (concept/measurement.md#uptime-and-missed-schedules).
  */
 const EVENTS: Readonly<Record<PassName, { readonly failed: string; readonly alive?: string }>> = {
-  alerts: { failed: "alert_scheduler_failed", alive: "alert_scheduler_ran" },
+  checks: { failed: "check_scheduler_failed", alive: "check_scheduler_ran" },
   routines: { failed: "routine_scheduler_failed", alive: "routine_scheduler_ran" },
   summaries: { failed: "summary_scheduler_failed", alive: "summary_scheduler_ran" },
   trim_builds: {
@@ -40,7 +40,7 @@ const EVENTS: Readonly<Record<PassName, { readonly failed: string; readonly aliv
 /** Every pass, each with a timer of its own, so a slow one holds up no other. */
 const TIMED = [
   "retention",
-  "alerts",
+  "checks",
   "routines",
   "summaries",
   "home_mirror",

@@ -48,6 +48,7 @@ Developers and admins add, change, and remove servers in Settings → MCP server
 **Known servers.** Dipper knows the address and sign-in of Shopify, Gorgias, Gmail, Google Drive, Google Calendar, Klaviyo, Slack, Notion, Linear, HubSpot, and Stripe, so adding one takes only its name. Any other server is added by its address.
 
 - **Shopify** opens its server to apps on request, so it may refuse sign-ins until it has approved Dipper. It also needs Dipper at a public https address ([below](#signing-in)).
+- **Slack** takes only an app registered in the company's own Slack workspace, so Dipper fills that app in: its name, this Dipper's redirect address, its permissions, and MCP turned on. Settings opens Slack's page with it in place, and offers the same manifest to copy. The app reads public channels and who people are. It can't read private channels or direct messages, or post, until an admin adds those permissions both to the app and to `scopes`.
 - **Gmail** is set up at Google's address for clients that can't show Google's own approval form. The server there writes drafts and doesn't send mail.
 
 ## Icons

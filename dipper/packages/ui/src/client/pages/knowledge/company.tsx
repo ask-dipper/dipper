@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import type { Api, Session } from "../../api.ts";
 import { CARD } from "../../components/card-style.ts";
+import { markdownPreview } from "../../components/markdown-preview.ts";
 import { SearchBox } from "../../components/search-box.tsx";
 import { Segmented } from "../../components/segmented.tsx";
 import { Tag } from "../../components/tag.tsx";
@@ -15,6 +16,7 @@ import { Loaded } from "../../states/loaded.tsx";
 import { Detail, type DetailApi } from "./detail.tsx";
 import {
   isDraft,
+  isMarkdown,
   KINDS,
   kindsFor,
   matching,
@@ -56,7 +58,9 @@ function EntryRow({
       >
         <Icon aria-hidden className="mt-0.5 size-4 shrink-0 text-fg-3" />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="line-clamp-2 text-body wrap-anywhere text-foreground">{entry.text}</span>
+          <span className="line-clamp-2 text-body wrap-anywhere text-foreground">
+            {isMarkdown(entry) ? markdownPreview(entry.text) : entry.text}
+          </span>
           <span className="text-caption text-fg-3">
             <span className="text-fg-2">{entry.about}</span>
             {from === "" ? "" : ` · ${from}`}

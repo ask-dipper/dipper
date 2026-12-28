@@ -61,7 +61,7 @@ Everything in Dipper is made of ten things, defined in the [glossary](GLOSSARY.m
 
 A task is one thing Dipper can do. A run is one time a task or a data stack job was done. A routine says when to do it, and as whom. Metrics aren't tasks: one query asks for many metrics at once.
 
-Alert, skill, and function are everyday words for kinds of these. An [alert](concept/alerts.md) is a routine that sends a message when a condition turns true, a [skill](concept/skills.md) is a task written in plain English, and a [function](concept/functions.md) is a task written in Python. Until the glossary's _Today_ lines for them are gone, each works as its own page says.
+Alert, skill, and function are everyday words for kinds of these. An [alert](concept/alerts.md) is a routine that sends a message when a condition turns true, a [skill](concept/skills.md) is a task written in plain English, and a [function](concept/functions.md) is a task written in Python. Until the glossary's _Today_ lines for skill and function are gone, each works as its own page says.
 
 Two things apply to all ten. **State** is every version of every item, which Git keeps, and every run that changes something, waits, or is scheduled. **Coordination** is who can do what, who approves it, and within what limits: [access](concept/access.md), [approvals](concept/commands.md), and [drafts](concept/edit-lifecycle.md).
 
@@ -100,9 +100,9 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | Data | [Data stack](concept/data-stack.md) | Dipper Connectors, client dbt marts, Cube, and optional Dagster; freshness |
 | | [Connectors](concept/connectors.md) | External loading and staging; adding an API source from the chat, with its key form and check |
 | | [Metrics, dimensions, and terms](concept/metrics.md) | Definitions in the Cube model, targets, terms with no data yet, `discover`, who changes what, the Metrics page |
-| | [Business context](concept/business-context.md) | Today’s events, brand context file and corrections as proposals |
+| | [Business context](concept/business-context.md) | Today’s events, notes, brand context and corrections as proposals |
 | | [Skills](concept/skills.md) | Written methods for repeated jobs: the skill file, who writes them, how they run on every surface, built-in skills |
-| | [The guide](concept/guide.md) | Public articles for people and separate agent guides for Dipper |
+| | [The guide](concept/guide.md) | Public articles for people, which the agent reads too |
 | | [Evals](concept/evals.md) | Checked questions I run from time to time: what they check, how they run, what a failing comparison means |
 | Apps | [Datasets and inputs](concept/datasets.md) | Cube and derived datasets; typed inputs |
 | | [Apps and hubs](concept/apps.md) | The app file, layout tree, governed components, hubs, archive, headless rendering, exports |
@@ -110,15 +110,15 @@ Each part of the spec has its own file in [`concept/`](concept/).
 | | [Custom apps](concept/custom-apps.md) | Full-page bespoke UI, isolated runtime, shared app tables, on-demand Python, and host-owned approvals |
 | | [Custom components](concept/custom-components.md) | A card in a grid app drawn by its own code, with the app's data, filters, and downloads |
 | | [Custom code](concept/custom-code.md) | The packages, styles, and limits of the code in custom apps and components |
-| | [Analyses](concept/analyses.md) | Deeper work over cubes, warehouse tables and Python: steps, how they run, who sees them |
+| | [Notebooks](concept/notebooks.md) | Deeper work over cubes, warehouse tables and Python: steps, how they run, who sees them |
 | | [Themes](concept/themes.md) | The palette, series colors, validation |
 | | [Edit lifecycle](concept/edit-lifecycle.md) | Drafts, publish, drift, history |
 | | [Access](concept/access.md) | Roles (viewer, editor, developer, admin), groups, `access.yaml`, column rules in Cube, Restricted and Workspace visibility |
 | Surfaces | [Interface](concept/interface.md) | The top bar, search, home page, Apps page, app and hub menus, shared states, the look |
 | | [Chat](concept/chat.md) | The chat panel, kinds of agent action, answers, `ask`, metric hover cards, home page |
 | | [Inbox](concept/inbox.md) | Routine reports, alerts, approval requests and receipts |
-| | [Alerts](concept/alerts.md) | A person's scheduled checks on data: the check's SQL, schedules and the quiet period, sending, failed runs |
-| | [Work](concept/work.md) | One durable record of what waits, repeats or changes something: who it runs as, who said yes, and how it ended. Inbox requests, routines, alerts and changes in a chat run on it |
+| | [Alerts](concept/alerts.md) | A routine's check on data: its SQL, schedules and the quiet period, sending, failed runs |
+| | [Work](concept/work.md) | One durable record of what waits, repeats or changes something: who it runs as, who said yes, and how it ended. Inbox requests, routines and changes in a chat run on it |
 | | [Routines](concept/routines.md) | A person's scheduled prompts and skills: recurring routine conversations, one-off follow-ups, quiet runs, rolling summaries, and target-scoped routine grants. A routine can also run one command or function without AI, and an admin or developer can hand one to the workspace |
 | | [Settings](concept/settings.md) | Your account, and the workspace pages for admins, AI and API keys included |
 | | [External MCP](concept/external-mcp.md) | Tools for Claude and ChatGPT, the command tools, API tokens, MCP Apps views |
@@ -166,8 +166,8 @@ Set aside on purpose. Each could become a feature later, designed then:
 - **Other brands:** a second brand, the connector library and its OAuth relay, the Shopify App Store app, trials, plans, pricing, the marketing site, and hosted servers.
 - **More data sources:** files from chat as data (an image pasted into the chat is only looked at, see [chat](concept/chat.md#images)), provisional data and its promotion, source and change requests, Shopify webhooks, and pushed data.
 - **More for the sandbox:** scripts in skills, SQL of the agent's own beyond derived datasets and a developer's [warehouse queries](concept/data-stack.md#querying-the-warehouse), and model change proposals ([sandbox](concept/sandbox.md)).
-- **More for routines, and Slack:** reports, data-health alerts, chatting in Slack, Slack for [alerts](concept/alerts.md) and Slack and email for [routines](concept/routines.md) (with other recipients and shared Slack channels), and a dedicated Routines page.
-- **More for alerts:** a metric's target as a threshold in the alert form, the form's options to repeat, expire, and say when it clears, a new alert from the Alerts page, alerts that start from a derived dataset, and checks backed by a function ([alerts](concept/alerts.md)).
+- **More for routines, and Slack:** reports, data-health alerts, chatting in Slack, Slack for [alerts](concept/alerts.md) and Slack and email for [routines](concept/routines.md) (with other recipients and shared Slack channels).
+- **More for alerts:** a metric's target as a threshold in the alert form, the form's options to repeat, expire, and say when it clears, a new alert from the Routines page, alerts that start from a derived dataset, and checks backed by a function ([alerts](concept/alerts.md)).
 - **More for components:** MCP datasets and agent-made themes.
 - **Saved scenarios and the planner app,** and the `table` input.
 - **Workspace admin pages:** Approvals, Privacy, and the audit log, with retention jobs and client exit.

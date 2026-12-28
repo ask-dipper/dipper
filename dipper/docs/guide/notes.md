@@ -107,16 +107,17 @@ When you write or revise a note, you can ask:
 > Link the Weekly sales dashboard as supporting evidence and yesterday’s published
 > note about returns as contradicting evidence.
 
-You can link up to 20 things, including apps, metrics, sources and published
-versions of notes. Check the links in the preview before publishing. You’ll see
+You can link up to 20 things, including apps, metrics, sources, published
+versions of notes and something Dipper did, such as a change you approved. Check the links in the preview before publishing. You’ll see
 current names, or the author and date for another note. A link
 stays with that version of your note. It doesn’t copy the evidence or give anyone
 access to it. Readers see only links they can open. Keep private details out of
-the words of a more widely read note.
+the words of a more widely read note. Only the people involved and admins see a
+link to an approval.
 
 A link to another note points to the version you cited, even if the author later
-revises it. If a saved analysis has changed since you cited it, Dipper says so.
-Don’t treat today’s analysis as the one you saw then.
+revises it. If a saved notebook has changed since you cited it, Dipper says so.
+Don’t treat today’s notebook as the one you saw then.
 
 A new draft keeps the links you can still open unless you ask to replace or
 remove them. If you lose access before publishing, ask for a new draft and

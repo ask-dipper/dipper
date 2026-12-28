@@ -1,6 +1,5 @@
 // When a routine runs, and what follows when it doesn't go well (concept/routines.md#schedule-and-guardrails).
 import { describe, expect, it } from "bun:test";
-import { addAlertRun, alert } from "../alerts/scenario.ts";
 import type { Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
@@ -10,7 +9,7 @@ import { answer } from "../test/result.ts";
 import { dueRoutines, fakeRunner } from "../test/routines.ts";
 import { memoryWork } from "../kernel/store.ts";
 import type { RoutineRunner, RoutineRunOptions } from "./runner.ts";
-import { playRoutines, ROUTINE_ANSWERS } from "./scenario.ts";
+import { addCheckRun, alertRoutine, playRoutines, ROUTINE_ANSWERS } from "./scenario.ts";
 import { RoutineView } from "./schema.ts";
 import { memoryRoutines } from "./store.ts";
 
@@ -218,26 +217,29 @@ it("takes what its runs said with it when its owner removes it", async () => {
   expect(left).toMatchObject([{ state: "done", result: null, input: null }]);
 });
 
-describe("a routine that an alert starts", () => {
+describe("a routine with a check and a prompt", () => {
   const SAM = "sam@acme.com";
   const at = (hours: number): string => new Date(START + hours * HOUR).toISOString();
 
   async function watching() {
     const kit = await setup();
-    const { stores, create } = kit;
-    await stores.alerts.create(alert("low", SAM, at(-1)));
+    const { stores } = kit;
+    await stores.routines.create(alertRoutine("low", SAM, at(-1), { prompt: "Why?" }));
     const found = async (hours: number, outcome: "true" | "false", sent: boolean) =>
-      addAlertRun(stores.work, "low", {
+      addCheckRun(stores.work, "low", {
         ...{ at: at(hours), outcome, sent },
         ...{ row: null, asOf: null, error: null },
       });
-    const id = await create({ name: "Look into it", prompt: "Why did sales drop?", alert: "low" });
-    return { ...kit, id, found };
+    const worked = async () =>
+      (await stores.routines.runs("low", { limit: 50, workOnly: true })).map(
+        ({ outcome }) => outcome,
+      );
+    return { ...kit, found, worked };
   }
 
-  it("runs once each time the alert has that to tell, and not while it stays true", async () => {
-    const { after, found, id, outcomes, read } = await watching();
-    expect(await read(id)).toMatchObject({ alert: "low", schedule: null });
+  it("runs once each time the check has that to tell, and not while it stays true", async () => {
+    const { after, found, worked } = await watching();
+    // Its schedule is when the check is looked at, not when it runs.
     expect(await after(1)).toBe(0);
     await found(1.1, "false", false);
     expect(await after(0.5)).toBe(0);
@@ -247,58 +249,26 @@ describe("a routine that an alert starts", () => {
     expect(await after(1)).toBe(0);
     await found(5, "true", true);
     expect(await after(2)).toBe(1);
-    expect(await outcomes(id)).toEqual(["ran", "ran"]);
+    expect(await worked()).toEqual(["ran", "ran"]);
   });
 
-  it("doesn't run for what the alert found before it was made", async () => {
-    const { after, found } = await watching();
-    await found(-0.5, "true", true);
-    expect(await after(1)).toBe(0);
-  });
-
-  it("pauses when the alert is removed", async () => {
-    const { after, id, read, stores } = await watching();
-    await stores.alerts.remove("low");
-    expect(await after(1)).toBe(0);
-    expect(await read(id)).toMatchObject({
-      state: "paused",
-      pausedReason: "The alert that starts it was removed.",
-    });
-  });
-
-  it("takes only its owner's own alert, and one way to start", async () => {
-    const { sam, stores, id } = await watching();
-    await stores.alerts.create(alert("theirs", "maya@acme.com", at(-1)));
-    const refused = async (name: string, input: object) => {
-      const reply = await runCommand(name, input, sam);
-      return reply.ok ? "" : reply.error.message;
-    };
-    const made = { name: "Look", prompt: "Why?" };
-    expect(await refused("routine.create", { ...made, alert: "theirs" })).toBe(
-      "You have no alert theirs.",
-    );
-    expect(await refused("routine.create", { ...DAILY, alert: "low" })).toMatch(/only one of/u);
-    expect(await refused("routine.update", { id, alert: "theirs" })).toMatch(/no alert theirs/u);
-  });
-
-  it("can be paused and turned back on, though it has no schedule", async () => {
-    const { sam, id } = await watching();
-    const states: string[] = [];
-    for (const name of ["routine.pause", "routine.resume"]) {
-      states.push(answer(RoutineView, await runCommand(name, { id }, sam)).state);
+  it("doesn't run for what the check found before it was last changed", async () => {
+    const { after, found, stores } = await watching();
+    const saved = await stores.routines.get("low");
+    if (saved === undefined) {
+      throw new Error("There is no routine.");
     }
-    expect(states).toEqual(["paused", "active"]);
+    await found(0.5, "true", true);
+    await stores.routines.setSettings("low", { ...saved, updatedAt: at(0.9) }, at(-1));
+    expect(await after(1)).toBe(0);
   });
 
-  it("goes back to a schedule, and to the alert again", async () => {
-    const { sam, id } = await watching();
-    const change = async (input: object) =>
-      answer(RoutineView, await runCommand("routine.update", { id, ...input }, sam));
-    const timed = await change({ schedule: "0 9 * * *" });
-    expect([timed.alert, timed.schedule]).toEqual([undefined, "0 9 * * *"]);
-    const again = await change({ alert: "low" });
-    expect([again.alert, again.schedule, again.scheduleInWords, again.nextRunAt]).toEqual([
-      ...["low", null, "When an alert turns true", null],
-    ]);
+  it("starts nothing itself when it is only a check", async () => {
+    const { after, stores } = await setup();
+    await stores.routines.create(alertRoutine("only", SAM, at(-1)));
+    await addCheckRun(stores.work, "only", {
+      ...{ at: at(0.5), outcome: "true", sent: true, row: null, asOf: null, error: null },
+    });
+    expect(await after(1)).toBe(0);
   });
 });

@@ -1,5 +1,6 @@
 // A connection (concept/connections.md): an outside API's address with a saved key, which functions
 // read or make changes through. Browser code imports this, so it reaches nothing.
+import { OutsideChange } from "../usage/outside-change.ts";
 import Type, { type Static } from "typebox";
 import { ONE_LINE } from "../mcp/schema.ts";
 
@@ -197,33 +198,19 @@ export type ApiAnswer = Static<typeof ApiAnswer>;
 export const Held = Type.Object({ held: Type.Literal(true) });
 export type Held = Static<typeof Held>;
 
-/**
- * One change a function made through a connection. `unsure` is one the tool never answered, so it
- * may or may not have happened. It is what every change is until its answer is kept.
- */
-export const OutsideChange = Type.Object({
-  id: Type.String(),
-  at: Type.String(),
-  person: Type.String({ description: "Whom it was made as." }),
-  function: Type.String(),
-  connection: Type.String(),
-  request: Type.String({
-    description: "What was sent, shortened, with contact details left out.",
-  }),
-  state: Type.Enum(["made", "refused", "unsure"]),
-  status: Type.Union([Type.Number(), Type.Null()]),
-  answer: Type.Union([Type.String(), Type.Null()], {
-    description: "The start of what the tool said, with contact details left out.",
-  }),
+/** One change function.apply has just made, or tried to. */
+export const MadeChange = Type.Object({
+  request: Type.String(),
+  ...Type.Pick(OutsideChange, ["state", "status", "answer"]).properties,
 });
-export type OutsideChange = Static<typeof OutsideChange>;
+export type MadeChange = Static<typeof MadeChange>;
 
 /** What function.apply did. */
 export const AppliedResult = Type.Object({
   function: Type.String(),
   summary: Type.Optional(Type.String()),
   warnings: Type.Array(Type.String()),
-  changes: Type.Array(Type.Pick(OutsideChange, ["request", "state", "status", "answer"])),
+  changes: Type.Array(MadeChange),
   unsent: Type.Integer({
     minimum: 0,
     description: "How many weren't sent, since the tool asked Dipper to slow down.",

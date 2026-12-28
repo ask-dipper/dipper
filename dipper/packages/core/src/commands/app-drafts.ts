@@ -193,7 +193,7 @@ export async function createApp(context: Context, given: NewApp): Promise<void> 
 
 export const appCreate = defineCommand({
   name: "app.create",
-  description: `Creates a dashboard in a draft, owned by the person, with no components yet. Use app.workbook.create for spreadsheets and app.custom.create for custom apps. With analysis: true it is an analysis, for developers, and editors with the warehouse scope: its datasets are steps, which may also read the warehouse's own tables or hold Python, and which analysis.run runs. Once published, others see the rows its last run left, without its code. Only its owner and admins see it until it is shared. It isn't published until app.publish, so app.get doesn't find it until then: read it with app.draft.get, the command its result names under next. The result also links to the draft, where people review it. An id that an app or a draft already has is a conflict, never overwritten.`,
+  description: `Creates a dashboard in a draft, owned by the person, with no components yet. Use app.workbook.create for spreadsheets and app.custom.create for custom apps. With analysis: true it is a notebook, for developers, and editors with the warehouse scope: its datasets are steps, which may also read the warehouse's own tables or hold Python, and which analysis.run runs. Once published, others see the rows its last run left, without its code. Only its owner and admins see it until it is shared. It isn't published until app.publish, so app.get doesn't find it until then: read it with app.draft.get, the command its result names under next. The result also links to the draft, where people review it. An id that an app or a draft already has is a conflict, never overwritten.`,
   input: Type.Object(
     {
       app: AppId,
@@ -201,7 +201,7 @@ export const appCreate = defineCommand({
       analysis: Type.Optional(
         Type.Boolean({
           description:
-            "True makes an analysis. Developers, and editors with the warehouse scope, only.",
+            "True makes a notebook. Developers, and editors with the warehouse scope, only.",
         }),
       ),
     },

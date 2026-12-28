@@ -1,6 +1,7 @@
 // Acme's made-up MCP servers for stories and tests, and an Api that keeps the changes made to them.
 import {
   changedUses,
+  slackApp,
   stricterOf,
   useIn,
   type KnownMcpServer,
@@ -66,6 +67,8 @@ export const SERVERS: readonly McpServerView[] = [
   WEATHER,
 ];
 
+const REDIRECT_URL = "https://dipper.acme.com/connect/mcp";
+
 const KNOWN: readonly KnownMcpServer[] = [
   {
     id: "shopify",
@@ -99,7 +102,10 @@ const KNOWN: readonly KnownMcpServer[] = [
     url: "https://mcp.slack.com/mcp",
     signIn: "person",
     needsClient: true,
-    clientNote: "Create an internal Slack app for your workspace first.",
+    note: "People can search and read public channels, and look up who’s who. Private channels, direct messages and posting stay off.",
+    clientNote:
+      "Slack lets Dipper in through an app in your own Slack workspace. Dipper fills it in for you. A Slack admin may have to approve it.",
+    app: slackApp(REDIRECT_URL),
   },
   { id: "notion", title: "Notion", url: "https://mcp.notion.com/mcp", signIn: "person" },
   { id: "linear", title: "Linear", url: "https://mcp.linear.app/mcp", signIn: "person" },
@@ -145,8 +151,6 @@ export const MANY_TOOLS: readonly Tool[] = [
       : { name: `update_${about}_${number}`, kind: "changes", description: `Changes a ${about}.` };
   }),
 ];
-
-const REDIRECT_URL = "https://dipper.acme.com/connect/mcp";
 
 type Status = McpServerView["status"]["state"];
 

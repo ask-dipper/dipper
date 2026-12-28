@@ -40,7 +40,7 @@ export const Ungoverned = Type.Object(
   {
     additionalProperties: false,
     description:
-      "Set when Python worked out any of the rows, or an analysis read them from the warehouse's own tables. They are not governed figures.",
+      "Set when Python worked out any of the rows, or a notebook read them from the warehouse's own tables. They are not governed figures.",
   },
 );
 export type Ungoverned = Static<typeof Ungoverned>;
@@ -82,7 +82,7 @@ export const DatasetResult = Type.Object({
           description: "Whether the step, or one it reads, changed or ran again since.",
         }),
       },
-      { description: "Set on an analysis's step, whose rows are kept from its last run." },
+      { description: "Set on a notebook's step, whose rows are kept from its last run." },
     ),
   ),
   totals: Type.Optional(

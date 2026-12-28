@@ -20,7 +20,6 @@ export {
   type Person,
 } from "./access/access.ts";
 export type { Session } from "./access/result.ts";
-export { agentGuidesFor } from "./guide/agent.ts";
 export { guidePages, type GuidePage } from "./guide/pages.ts";
 export { accessLacks, accessLists, managedBy, readAccessFile, routineName } from "./access/file.ts";
 export {
@@ -94,7 +93,7 @@ export {
 export { memoryWork } from "./kernel/store.ts";
 export { Refused } from "./kernel/types.ts";
 export type { PassName } from "./schedule/passes.ts";
-export { writeMessage } from "./alerts/message.ts";
+export { writeMessage } from "./routines/checks/message.ts";
 export { postmarkMail, type Mail } from "./email.ts";
 export {
   scheduleInWords,
@@ -114,6 +113,7 @@ export type {
   RoutineNotStarted,
   RoutineRunner,
   RoutineRunOptions,
+  RoutineTaskOutput,
   StartedTurn,
   RoutineTurnResult,
   RoutineWait,
@@ -208,6 +208,7 @@ export {
 export type { Skill } from "./skills/file.ts";
 export { savedRoutineSkill, skillsFor } from "./skills/repo.ts";
 export { stepsOf } from "./skills/steps.ts";
+export { templateSkill } from "./templates/library.ts";
 export { skillAnswers } from "./skills/summary.ts";
 export { validateRepo } from "./validate-repo.ts";
 export type { WebReader } from "./web/reader.ts";
@@ -249,8 +250,7 @@ export {
   type FinishAudit,
 } from "./usage/audit.ts";
 export { accessOf, knownScopes, type GrantDetails } from "./access/grants.ts";
-export { readBrandContextForModel } from "./brand-context.ts";
-export { readBriefForModel } from "./commands/brief-read.ts";
+export { brandContextForModel, MAX_BRAND_WORDS, memoryBrandContext } from "./brand-context.ts";
 // For other packages' tests: a copy of fixtures/client, a fake Cube and a start-only
 // Dagster on this machine, and a fake code run. These helpers import nothing from the test runner.
 export { fixtureRepo } from "./test/client-repo.ts";

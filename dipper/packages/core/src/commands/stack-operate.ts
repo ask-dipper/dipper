@@ -13,7 +13,7 @@ import { NOTHING } from "../strict.ts";
 export const stackMigrate = defineCommand({
   name: "stack.migrate",
   description:
-    "Creates or updates the tables this Dipper keeps in the stack's database, for developers and admins: usage, pins, alerts, routines, and schedules. Run it on a new stack or after an upgrade to use them before the web server has started. It changes nothing when they are up to date. The web server does the same as it starts, and also makes the tables sign-in uses.",
+    "Creates or updates the tables this Dipper keeps in the stack's database, for developers and admins: usage, pins, routines, and schedules. Run it on a new stack or after an upgrade to use them before the web server has started. It changes nothing when they are up to date. The web server does the same as it starts, and also makes the tables sign-in uses.",
   input: NOTHING,
   output: SchemaUpdate,
   effects: "write",

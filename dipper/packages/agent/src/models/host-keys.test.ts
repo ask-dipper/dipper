@@ -159,7 +159,7 @@ async function hosted(options: Options = {}) {
     repoDir,
     cube: { apiUrl: "http://127.0.0.1:1/cubejs-api/v1", secret: "test" },
     dataDir: options.dataDir ?? (await mkdtemp(join(tmpdir(), "dipper-host-"))),
-    auth: { secret: "a sign-in secret of 32 characters", databaseUrl: "unused" },
+    auth: { secret: "a sign-in secret of 32 characters" },
     aiServerKeys: options.serverKeys ?? ["openai"],
     ...(limit === undefined ? {} : { aiHostLimit: limit }),
   };

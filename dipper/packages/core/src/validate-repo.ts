@@ -1,6 +1,6 @@
 // `dipper validate` and workspace.validate: checks the client repo's files before they are committed
 // or loaded. Each kind of file has its own module of checks: apps, hubs, the theme file and colors.yaml, terms.yml,
-// events.yaml, mcp.yaml, context.md, skills, functions, shared components, and the Cube model's dates.
+// events.yaml, mcp.yaml, skills, functions, shared components, and the Cube model's dates.
 import { accessNames, DIPPER_GROUP, workspaceIdIn } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
 import { storedAccessIds } from "./access/subjects.ts";
@@ -25,7 +25,7 @@ import { cubeForRequest } from "./cube/request.ts";
 import { MCP_FILE, parseMcpFile } from "./mcp/file.ts";
 import { checkRepoFile, type FileReport } from "./repo/files.ts";
 import type { Repo } from "./repo-validation.ts";
-import { brandContextWarnings, CONTEXT_FILE, readBrandContext } from "./brand-context.ts";
+import { oldBrandContextFile } from "./brand-context.ts";
 import { importedWorkspace } from "./events/store.ts";
 import { scopeProblems } from "./events/scope.ts";
 import { checkEventsFile, EVENTS_FILE, unknownGroups } from "./events/file.ts";
@@ -54,8 +54,7 @@ export async function validateRepo(
   };
   const zone = { timezone: client.timezone, warehouse: config.cube.warehouse };
   const workspace = workspaceIdIn(access);
-  const eventsInDb = (await importedWorkspace(config.events, workspace, "events")) !== undefined;
-  const briefInDb = (await importedWorkspace(config.events, workspace, "brief")) !== undefined;
+  const eventsInDb = (await importedWorkspace(config.events, workspace)) !== undefined;
   const reports = await Promise.all([
     validateApps(repo),
     validateHubs(repo),
@@ -63,7 +62,7 @@ export async function validateRepo(
     validateTerms(repo),
     validateEvents(repo, client.timezone, eventsInDb),
     validateMcp(config.repoDir),
-    validateBrandContext(config.repoDir, briefInDb),
+    oldBrandContextReport(config.repoDir),
     validateSkills(config.repoDir, repo.groups),
     validateFunctions(config.repoDir),
     validateComponents(config.repoDir),
@@ -156,24 +155,19 @@ async function validateMcp(repoDir: string): Promise<FileReport[]> {
     : [{ file: MCP_FILE, problems: "problems" in checked ? checked.problems : [] }];
 }
 
-/** Warns about numbers Dipper can calculate in context.md, and about its length. */
-async function validateBrandContext(repoDir: string, briefInDb: boolean): Promise<FileReport[]> {
-  const text = await readBrandContext(repoDir);
-  if (text === undefined) {
-    return [];
-  }
-  if (briefInDb) {
-    return [
-      {
-        file: CONTEXT_FILE,
-        problems: [
-          "context.md still exists after the company brief was imported into notes. Run context.import with confirm: true to remove the leftover file.",
-        ],
-      },
-    ];
-  }
-  const warnings = brandContextWarnings(text);
-  return [{ file: CONTEXT_FILE, problems: [], ...(warnings.length === 0 ? {} : { warnings }) }];
+/** Says that an older Dipper's context.md changes nothing, so nobody edits it in vain. */
+async function oldBrandContextReport(repoDir: string): Promise<FileReport[]> {
+  return (await oldBrandContextFile(repoDir)) === undefined
+    ? []
+    : [
+        {
+          file: "context.md",
+          problems: [],
+          warnings: [
+            "Dipper keeps the brand context in its database now and copied this file there once. Change it with context.publish, and delete this file.",
+          ],
+        },
+      ];
 }
 
 /**

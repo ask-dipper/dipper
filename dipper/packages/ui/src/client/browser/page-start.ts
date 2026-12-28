@@ -46,6 +46,12 @@ export const PAGE_STARTS: readonly PageStart[] = [
     code: ["apps/apps-with-menus.tsx"],
     reads: [["app.list", {}], ["hub.list", {}], CALENDAR],
   },
+  { paths: ["/new"], code: ["new-app/new-app.tsx"], reads: [] },
+  {
+    paths: ["/new/:template"],
+    code: ["new-app/template-page.tsx"],
+    reads: [["app.template.list", {}]],
+  },
   {
     paths: ["/apps/:id"],
     code: ["app/opened-app.tsx"],
@@ -86,14 +92,14 @@ export const PAGE_STARTS: readonly PageStart[] = [
     reads: [["load.list", {}], CALENDAR],
   },
   {
-    paths: ["/alerts"],
-    code: ["alerts/alerts.tsx"],
-    reads: [["alert.list", { everyone: false }], CALENDAR],
+    paths: ["/routines"],
+    code: ["routines/routines.tsx"],
+    reads: [["routine.list", {}], CALENDAR],
   },
   {
-    paths: ["/alerts/:id"],
-    code: ["alerts/alert-page.tsx"],
-    reads: [["alert.get", { id: ":id" }], ["alert.runs", { id: ":id" }], CALENDAR],
+    paths: ["/routines/:id"],
+    code: ["routines/routine-page.tsx"],
+    reads: [["routine.get", { id: ":id" }], ["routine.runs", { id: ":id" }], CALENDAR],
   },
   {
     paths: ["/knowledge"],

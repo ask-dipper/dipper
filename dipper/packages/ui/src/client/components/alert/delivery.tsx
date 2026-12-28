@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import type { AlertView } from "@dipper/core/browser";
+import type { RoutineView } from "@dipper/core/browser";
 import { Segmented } from "../segmented.tsx";
 
-export type Channel = AlertView["channel"];
+export type Channel = NonNullable<RoutineView["check"]>["channel"];
 
 const choices = [
   { value: "inbox", label: "Inbox" },

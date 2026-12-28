@@ -7,6 +7,8 @@ import { expect, it } from "bun:test";
 import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { runCommand } from "../registry.ts";
+import { memoryStores } from "../stores.ts";
+import { fail } from "../test/databases.ts";
 import { SourceList } from "../sources/schemas.ts";
 import { answer } from "../test/result.ts";
 import { runsWith } from "../test/active-runs.ts";
@@ -54,8 +56,14 @@ async function copyWorkspace(root: string) {
     repoDir,
   };
   await writeFile(sources.contract, JSON.stringify(contract));
+  const stores = memoryStores(fail, { testAudit: true });
   const as = async (who: string) =>
-    contextFor({ ...config, repoDir, sources }, `${who}@acme.com`, { name: "web", via: "session" });
+    contextFor(
+      { ...config, repoDir, sources },
+      `${who}@acme.com`,
+      { name: "web", via: "session" },
+      { stores },
+    );
   return { developer: await as("dev"), viewer: await as("sam") };
 }
 

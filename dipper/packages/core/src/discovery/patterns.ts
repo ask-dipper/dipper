@@ -1,5 +1,5 @@
 // Repetition-first, wholly configurable pattern detection over post-consent usage events.
-// Detects repeated published analysis refreshes and repeated command+subject workflow fingerprints,
+// Detects repeated published notebook refreshes and repeated command+subject workflow fingerprints,
 // deduplicating retries by rootId, excluding schedules/drafts/steps, and inferring cadence from data.
 import { createHash } from "node:crypto";
 import type { SubjectRef } from "../repo/subject.ts";
@@ -299,7 +299,7 @@ function detectWorkflowPatterns(
 }
 
 /**
- * Detects repeated work (published analysis refreshes and command+subject workflows) inside the
+ * Detects repeated work (published notebook refreshes and command+subject workflows) inside the
  * configured rolling window after consent, classifying ad-hoc repetition as skills and regular
  * cadences as routines. Returns unclustered occurrences for optional AI clustering.
  */

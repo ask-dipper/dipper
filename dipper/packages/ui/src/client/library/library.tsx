@@ -21,7 +21,7 @@ import { hrefOf, samePlace, useLibraryView, type LibraryView, type Place } from 
 export interface Viewer {
   readonly email: string | null;
   readonly editor: boolean;
-  /** Whether the person can make an analysis. */
+  /** Whether the person can make a notebook. */
   readonly makesAnalyses?: boolean | undefined;
 }
 

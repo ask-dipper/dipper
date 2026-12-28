@@ -6,13 +6,14 @@ import { newSubjectId } from "../repo/subject.ts";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { contextFor } from "../context.ts";
+import type { Run } from "../kernel/schema.ts";
 import { PreferenceReceipt } from "../memory/store.ts";
 import { runCommand } from "../registry.ts";
 import { memoryStores } from "../stores.ts";
 import { fixtureRepo } from "../test/client-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 
-const AUTH = { secret: "s".repeat(32), databaseUrl: "postgres://unused" };
+const AUTH = { secret: "s".repeat(32) };
 const CLI = { name: "cli" as const, via: "process" as const, scope: "write" as const };
 const SESSION = { name: "web" as const, via: "session" as const };
 const fake = fakeCube();
@@ -127,6 +128,23 @@ describe("private, correctable, forgettable personal preferences (#1154)", () =>
     ).toEqual({ saved: false, reason: "disabled" });
   });
 
+  it("shows what is saved now from an old receipt, so Undo there takes back what it shows", async () => {
+    const { as } = await setup();
+    const maya = await as("maya@acme.com");
+    await runCommand("memory.learn", { category: "store", value: "US store" }, maya);
+    await runCommand("memory.learn", { category: "store", value: "EU store" }, maya);
+    const receipt = async () => runCommand("memory.receipt", { category: "store" }, maya);
+    expect(await receipt()).toMatchObject({
+      ok: true,
+      result: { receipt: { value: "EU store", previousValue: "US store", revision: 2 } },
+    });
+    await runCommand("memory.undo", { category: "store" }, maya);
+    expect(await receipt()).toMatchObject({
+      ok: true,
+      result: { receipt: { value: "US store", previousValue: null, revision: 1 } },
+    });
+  });
+
   it("isolates preferences per person and supports Edit and Undo (restore previous or remove new)", async () => {
     const { as } = await setup();
     const maya = await as("maya@acme.com");
@@ -176,44 +194,41 @@ describe("private, correctable, forgettable personal preferences (#1154)", () =>
     );
     expect(first.receipt?.revision).toBe(1);
 
-    // Simulate a derived copy in chat work storage.
-    await stores.work.add(
-      {
-        id: "chat-pref-copy",
-        task: "command:chat.call",
-        input: { text: secretPref },
-        person: "maya@acme.com",
-        askedBy: "maya@acme.com",
-        via: "person",
-        origin: null,
-        parent: null,
-        step: null,
-        state: "done",
-        due: null,
-        question: null,
-        yes: null,
-        agreed: null,
-        change: false,
-        passed: false,
-        began: false,
-        stuck: false,
-        poked: false,
-        memo: null,
-        result: { saved: secretPref },
-        error: null,
-        tries: 1,
-        holder: null,
-        lease: null,
-        created: "2026-03-01T12:00:00.000Z",
-        ended: "2026-03-01T12:00:01.000Z",
-      },
-      [],
-    );
+    // Simulate a derived copy in chat work storage, and a teammate's work with the same words.
+    const copy = (id: string, person: string): Run => ({
+      id,
+      task: "command:chat.call",
+      input: { text: secretPref },
+      person,
+      askedBy: person,
+      via: "person",
+      origin: null,
+      parent: null,
+      step: null,
+      state: "done",
+      due: null,
+      question: null,
+      yes: null,
+      agreed: null,
+      change: false,
+      passed: false,
+      began: false,
+      stuck: false,
+      poked: false,
+      memo: null,
+      result: { saved: secretPref },
+      error: null,
+      tries: 1,
+      holder: null,
+      lease: null,
+      created: "2026-03-01T12:00:00.000Z",
+      ended: "2026-03-01T12:00:01.000Z",
+    });
+    await stores.work.add(copy("chat-pref-copy", "maya@acme.com"), []);
+    await stores.work.add(copy("sams-work", "sam@acme.com"), []);
 
     // Receipt is readable before forget.
-    expect(
-      await runCommand("memory.receipt", { category: "segment", revision: 1 }, maya),
-    ).toMatchObject({
+    expect(await runCommand("memory.receipt", { category: "segment" }, maya)).toMatchObject({
       ok: true,
       result: { receipt: { category: "segment", value: secretPref, revision: 1 } },
     });
@@ -224,14 +239,13 @@ describe("private, correctable, forgettable personal preferences (#1154)", () =>
       ok: true,
       result: { forgotten: true, category: "segment" },
     });
-    expect(
-      await runCommand("memory.receipt", { category: "segment", revision: 1 }, maya),
-    ).toMatchObject({
+    expect(await runCommand("memory.receipt", { category: "segment" }, maya)).toMatchObject({
       ok: true,
       result: { receipt: null },
     });
     const workCopy = await stores.work.read("chat-pref-copy");
     expect(JSON.stringify(workCopy)).not.toContain(secretPref);
+    expect(await stores.work.read("sams-work")).toEqual(copy("sams-work", "sam@acme.com"));
     const afterForget = await runCommand("memory.list", {}, maya);
     expect(afterForget.ok).toBe(true);
     expect(JSON.stringify(afterForget)).not.toContain(secretPref);

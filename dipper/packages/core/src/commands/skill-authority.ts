@@ -72,7 +72,7 @@ export async function requireSkillAuthority(
   if (!(await editorAllows(context, skill, existing))) {
     throw new CommandError(
       "forbidden",
-      "Editors can directly publish only skills scoped to specific apps or analyses they can edit and specific tasks. Ask an admin or developer to publish a broader one with inbox.request.",
+      "Editors can directly publish only skills scoped to specific apps or notebooks they can edit and specific tasks. Ask an admin or developer to publish a broader one with inbox.request.",
     );
   }
 }

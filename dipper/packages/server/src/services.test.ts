@@ -119,7 +119,7 @@ type From = (typeof SURFACES)[number];
 async function serve() {
   const repoDir = await fixtureRepo();
   const secret = randomUUID();
-  const auth = { secret, databaseUrl: "postgres://localhost/test" };
+  const auth = { secret };
   const config = testConfig({ publicUrl: ORIGIN, repoDir, auth });
   const started = await start({ secret, baseUrl: ORIGIN, isListed: listedIn(repoDir) });
   const send = vi.fn(async () => Promise.resolve(true));

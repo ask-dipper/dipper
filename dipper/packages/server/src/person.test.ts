@@ -19,7 +19,7 @@ const local = testConfig({ webUrl: "http://127.0.0.1:5173" });
 const SECRET = "a-secret-with-at-least-thirty-two-characters";
 const hosted = testConfig({
   webUrl: "https://acme.dipper.example",
-  auth: { secret: SECRET, databaseUrl: "postgres://localhost/test" },
+  auth: { secret: SECRET },
 });
 
 const bearer = async (authorization: string | undefined) =>
@@ -117,7 +117,7 @@ describe("identify", () => {
     const expired = signRenderToken(SECRET, { email: "sam@acme.com", scope }, () => new Date(0));
     const localWithAuth = testConfig({
       webUrl: "http://127.0.0.1:5173",
-      auth: { secret: SECRET, databaseUrl: "postgres://localhost/test" },
+      auth: { secret: SECRET },
     });
 
     expect(await identify(hosted, signIn)(drawing(valid))).toEqual({

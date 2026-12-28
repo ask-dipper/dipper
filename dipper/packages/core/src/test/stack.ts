@@ -7,16 +7,25 @@ import { readTestStack } from "../config.ts";
 import { contextFor } from "../context.ts";
 import { runCommand } from "../registry.ts";
 import { commitFiles, git } from "../repo/git.ts";
+import { memoryStores } from "../stores.ts";
+import { fail } from "./databases.ts";
 
 export const stackConfig = readTestStack();
 const { repoDir } = stackConfig;
+
+const stores = memoryStores(fail, { testAudit: true });
 
 /** Runs a command from the CLI as the person with this email. */
 export async function runAs(email: string, command: string, input: unknown): Promise<Envelope> {
   return runCommand(
     command,
     input,
-    await contextFor(stackConfig, email, { name: "cli", via: "process", scope: "write" }),
+    await contextFor(
+      stackConfig,
+      email,
+      { name: "cli", via: "process", scope: "write" },
+      { stores },
+    ),
   );
 }
 

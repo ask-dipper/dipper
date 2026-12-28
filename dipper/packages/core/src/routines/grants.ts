@@ -218,7 +218,6 @@ export const ROUTINE_GRANT_POLICY: Readonly<Record<string, RoutineGrantPolicy>> 
   "app.publish": { derive: appPublishTarget },
   "hub.save": singlePolicy("id", "hub:", "Save hub"),
   "pin.add": { derive: pinAddTarget },
-  "alert.pause": singlePolicy("id", "alert:", "Pause alert"),
   "home.set": constantPolicy("Update your Home"),
   "home.mirror.refresh": constantPolicy("Refresh Home numbers"),
   "load.start": singlePolicy("load", "load:", "Start load"),

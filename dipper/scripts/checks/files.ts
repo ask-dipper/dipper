@@ -39,11 +39,12 @@ export function gitCheck(args: readonly string[]): void {
 }
 
 /**
- * What Dipper's checks, tests and releases depend on, as git pathspecs from dipper/: the folder, and
- * the files git and GitHub read only at the root. dipper.yml repeats this list.
+ * What Dipper's checks, tests and releases depend on, as git pathspecs from dipper/: the folder,
+ * the templates it ships, and the files git and GitHub read only at the root. dipper.yml repeats this list.
  */
 export const OWN_PATHS = [
   ".",
+  ":/templates",
   ":/.githooks",
   ":/.gitleaks.toml",
   ":/.gitleaksignore",

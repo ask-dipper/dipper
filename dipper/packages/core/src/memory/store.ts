@@ -68,11 +68,11 @@ export interface MemoryStore {
     person: string,
     category: string,
   ) => Promise<Preference | undefined>;
+  /** The latest change to a preference, which is the one `undo` takes back. */
   readonly receipt: (
     workspace: string,
     person: string,
     category: string,
-    revision: number,
   ) => Promise<PreferenceReceipt | undefined>;
   readonly save: (
     workspace: string,
@@ -197,12 +197,8 @@ export function memoryPreferences(): MemoryStore {
     },
     get: async (workspace, person, category) =>
       Promise.resolve(bucketOf(workspace, person).current.get(category)),
-    receipt: async (workspace, person, category, revision) =>
-      Promise.resolve(
-        bucketOf(workspace, person)
-          .receipts.get(category)
-          ?.find((r) => r.revision === revision),
-      ),
+    receipt: async (workspace, person, category) =>
+      Promise.resolve(bucketOf(workspace, person).receipts.get(category)?.at(-1)),
     save: async (workspace, person, category, value, at, options) =>
       Promise.resolve(
         saveInMemory(bucketOf(workspace, person), category, value, at, options?.explicit === true),

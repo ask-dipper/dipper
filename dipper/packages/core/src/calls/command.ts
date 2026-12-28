@@ -170,8 +170,7 @@ export function mayRun(person: Person, command: Gate): boolean {
 }
 
 /** What someone keeps for themselves: a routine the workspace owns has no use for any of it. */
-const KEPT_BY_PEOPLE =
-  /^(alert|brief|conversation|discovery|home|inbox|memory|person|pin|routine|token)\./;
+const KEPT_BY_PEOPLE = /^(conversation|discovery|home|inbox|memory|person|pin|routine|token)\./;
 
 /** Commands that make something the caller then owns, or that only a person can answer for. */
 const MADE_BY_PEOPLE = new Set([
@@ -185,10 +184,8 @@ const MADE_BY_PEOPLE = new Set([
   "skill.create",
   "skill.delete",
   "skill.edit",
-  "skill.request",
   "skill.share",
   "skill.switch",
-  "skill.withdraw",
 ]);
 
 /**

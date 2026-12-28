@@ -129,7 +129,7 @@ export const ResolvedSubject = Type.Object(
 export const subjectResolve = defineCommand({
   name: "subject.resolve",
   description:
-    "Finds a stable reference by current name, or follows a reference by ID after a rename. Give kind and either name or id. Use the app or analysis slug, full Cube member name, configured source (such as klaviyo, bigquery.vendor or pipe.helpdesk), email, group name, or workspace for the workspace. A missing, uninitialized, ambiguous or inaccessible subject is not found.",
+    "Finds a stable reference by current name, or follows a reference by ID after a rename. Give kind and either name or id. A notebook has the kind analysis. Use the app or notebook slug, full Cube member name, configured source (such as klaviyo, bigquery.vendor or pipe.helpdesk), email, group name, or workspace for the workspace. A missing, uninitialized, ambiguous or inaccessible subject is not found.",
   example: { kind: "app", name: "weekly-sales" },
   input: Type.Union([SubjectRef, SubjectName]),
   output: ResolvedSubject,

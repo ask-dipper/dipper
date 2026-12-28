@@ -150,10 +150,10 @@ describe("a script's calls", () => {
   });
 
   it("reach only what the connection's profile offers, and never another run", async () => {
-    const steps = [{ command: "routine.list" }, { command: "code.read", input: { code: "pass" } }];
+    const steps = [{ command: "access.list" }, { command: "code.read", input: { code: "pass" } }];
     const { replies } = await script("code.read", MCP_READS, steps);
     expect(replies).toMatchObject([
-      refused("unknown_command", "routine.list"),
+      refused("unknown_command", "access.list"),
       refused("unknown_command", "code.read"),
     ]);
   });
@@ -229,23 +229,23 @@ describe("commands the chat follows with a step of its own", () => {
 });
 
 describe("who runs scripts", () => {
-  it("get the guides and commands their connection has from a script that only reads", async () => {
+  it("get the skills and commands their connection has from a script that only reads", async () => {
     const steps = [
-      { command: "guide.list" },
+      { command: "skill.list" },
       { command: "command.describe", input: { names: ["app.create"] } },
     ];
-    const [guides, described] = (await script("code.read", MCP_WRITES, steps)).replies;
-    expect(JSON.stringify(guides)).toContain("build-a-dashboard");
+    const [skills, described] = (await script("code.read", MCP_WRITES, steps)).replies;
+    expect(JSON.stringify(skills)).toContain("build-a-dashboard");
     expect(JSON.stringify(described)).not.toContain("missing");
     const readOnly = (await script("code.read", MCP_READS, steps)).replies;
     expect(JSON.stringify(readOnly[0])).not.toContain("build-a-dashboard");
     expect(JSON.stringify(readOnly[1])).toContain("missing");
   });
 
-  it("get no guide or skill their connection can't follow", async () => {
-    const [guides] = (await script("code.run", MCP_WRITES, [{ command: "guide.list" }])).replies;
-    expect(JSON.stringify(guides)).toContain("build-a-dashboard");
-    expect(JSON.stringify(guides)).not.toContain("build-a-custom-app");
+  it("get no skill their connection can't follow", async () => {
+    const [skills] = (await script("code.run", MCP_WRITES, [{ command: "skill.list" }])).replies;
+    expect(JSON.stringify(skills)).toContain("build-a-dashboard");
+    expect(JSON.stringify(skills)).not.toContain("build-a-custom-app");
     const setUp = { command: "skill.get", input: { name: "set-up-dipper" } };
     const [skill] = (await script("code.read", MCP_READS, [setUp])).replies;
     expect(skill).toMatchObject({ envelope: { ok: false, error: { code: "forbidden" } } });

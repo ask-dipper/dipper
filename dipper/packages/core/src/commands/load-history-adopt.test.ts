@@ -189,7 +189,7 @@ describe("load.history.adopt.preview", () => {
     expect(await preview()).not.toHaveProperty("result.next", matching(/some tables/u));
     expect(await preview({ ...ASK, tables: ["orders"] })).toHaveProperty(
       "result.next",
-      matching(/some tables.*every table from the source again/u),
+      matching(/some tables.*skips tables that already have every requested day/u),
     );
   });
 

@@ -1,8 +1,6 @@
 // All Postgres-backed stores tested together against their own database on this run's Postgres.
 import { expect, it, onTestFinished } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
-import { ALERT_ANSWERS, playAlerts } from "../alerts/scenario.ts";
-import { sqlAlerts } from "../alerts/sql.ts";
 import { playRoutines, ROUTINE_ANSWERS } from "../routines/scenario.ts";
 import { sqlRoutines } from "../routines/sql.ts";
 import { sqlWork } from "../kernel/sql.ts";
@@ -12,7 +10,8 @@ import { LEDGER_ANSWERS, playLedger } from "../usage/ledger-scenario.ts";
 import { memoryUsage } from "../usage/memory.ts";
 import { playScenario, SCENARIO_TOTALS } from "../usage/scenario.ts";
 import { readTotals, sqlLedger, sqlUsage } from "../usage/sql.ts";
-import { memoryChanges, sqlChanges } from "../connections/changes.ts";
+import { memoryAudit } from "../usage/audit.ts";
+import { sqlAudit } from "../usage/audit-sql.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "../mcp/choices.ts";
 import { memoryKeychain, sqlKeychain } from "../keychain/store.ts";
 import {
@@ -52,7 +51,7 @@ it("doesn't make tables for a command, and won't open where nothing made them", 
 
 it("makes its tables for stack.migrate before any server started, and only once", async () => {
   const databaseUrl = databases.urlOf(MIGRATED);
-  const migrate = storeMigration({ auth: { secret: "s".repeat(32), databaseUrl } }, fail);
+  const migrate = storeMigration({ databaseUrl }, fail);
   const newest = CHANGES.length;
   expect(await migrate?.()).toEqual({ from: 0, to: newest });
   expect(await migrate?.()).toEqual({ from: newest, to: newest });
@@ -132,14 +131,19 @@ it("keeps settings, sign-ins, and keys for MCP servers as the stores in memory d
 
 it("keeps what functions changed in other tools as the store in memory does", async () => {
   const sql = connect();
-  await sql.query("TRUNCATE outside_change");
-  const kept = await playChanges(sqlChanges(sql));
-  expect(kept).toEqual(await playChanges(memoryChanges()));
+  await sql.query("TRUNCATE action_log");
+  const kept = await playChanges(sqlAudit(sql));
+  expect(kept).toEqual(await playChanges(memoryAudit()));
   expect(kept).toMatchObject({
-    all: [{ id: "c", state: "refused", status: 404 }, { id: "b" }],
+    latest: [
+      { id: "c", state: "failed", status: 404 },
+      { id: "b", state: "unknown" },
+    ],
     ads: [{ id: "c" }, { id: "a" }],
-    forgotten: 1,
-    left: ["c", "b"],
+    cleared: 1,
+    again: 0,
+    left: [{ id: "c" }, { id: "b" }, { id: "a", function: "workspace.pause", request: null }],
+    actions: [],
   });
 });
 
@@ -292,9 +296,9 @@ it("counts earlier use as the host's when it updates a ledger from before the co
      VALUES ('2026-11-02T10:00:00Z', '2026-11', 'sam@acme.com', 'chat', 'c-1', 'test/model', 1, 1, 0, 0, 7)`,
   );
   await updateSchema(sql);
-  // Again changes nothing, even on a database that lost count of its changes.
+  // The change made again counts nothing twice, even on a database that lost count of its changes.
   await sql.query(`UPDATE schema_version SET version = ${String(before)}`);
-  await updateSchema(sql);
+  await updateSchema(sql, CHANGES.slice(0, before + 1));
   expect(await sqlLedger(sql).hostSpend("2026-11")).toBe(7);
   expect(await sqlLedger(sql).conversation("c-1")).toMatchObject({ "test/model": { costUsd: 7 } });
 });
@@ -352,11 +356,6 @@ it("keeps feedback as memory does, pointing at the conversation without its word
       JSON.stringify({ column_name }),
     ),
   );
-});
-
-it("keeps alerts and their runs as memory does", async () => {
-  const sql = connect();
-  expect(await playAlerts(sqlAlerts(sql), sqlWork(sql))).toEqual(ALERT_ANSWERS);
 });
 
 it("keeps routines and their runs as memory does", async () => {

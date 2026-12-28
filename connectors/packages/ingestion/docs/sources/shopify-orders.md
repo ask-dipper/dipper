@@ -79,13 +79,13 @@ sub-windows listed side by side, and each listed page's follow-up reads run in
 a bounded worker pool (twelve workers, at most twenty-four pages in flight)
 over pooled keep-alive HTTPS connections with gzip compression. The
 client's threads share one model of Shopify's cost bucket, from each
-answer's `throttleStatus`: before sending a query, a thread reserves the
-points that kind of query last asked for and waits until the bucket,
-refilling at its restore rate, would hold them. Threads take turns instead
-of being throttled together, on a Standard 2,000-point bucket as on Plus.
-The client logs its request counts by kind, throttled requests, query cost and the
-lowest available points to `analytics_ingestion.shopify` every minute, and
-once more when the load's last page is read.
+answer's `throttleStatus`. One reader sends the first query to learn the
+limit. Readers then wait for enough points to cover the requested cost,
+reserving them only when they send a query. If Shopify
+returns unused points, waiting readers recheck the balance immediately.
+The client logs request counts by kind, throttled requests, query cost,
+lowest available points, bucket capacity and restore rate to
+`analytics_ingestion.shopify` every minute and after the last page.
 
 `order_ids` lists current order IDs, 250 a request, whatever the update window.
 When a shop has more than one page of orders spanning at least an hour, the
@@ -165,6 +165,10 @@ In this repository, the reference Dagster consumer (`kit.partitioned`) runs it:
   zone, from `history_start`. Today is a partition too, read up to the
   moment the run starts. `raw/shopify_orders/order_ids` is unpartitioned;
   every run that selects it lists every order.
+- Orders, customers, products, inventory and discounts take turns because
+  they share the shop’s Admin API limit (`analytics/api-budget: shopify-admin`).
+  ShopifyQL reports have their own queue. A separate stack using the same
+  Shopify app and store still draws on that limit outside this queue.
 - `shopify_orders_load` is startable by hand for either table and any range
   of days, and is serialized on the `shopify-orders` exclusive-resource tag.
   A failed window is retried twice.

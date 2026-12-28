@@ -4,11 +4,12 @@ Dipper brings your company's data together, turns it into something useful and s
 Reporting is one use of it, not the whole product: read [what Dipper is for](dipper/CONCEPT.md#what-dipper-is-for)
 before you design or plan anything. *(advice)*
 
-Dipper includes a standard connector library. Before reading or changing files in either
+Dipper includes a standard connector library. Before reading or changing files in a
 folder, read its guide. Run each folder's commands from that folder:
 
 - [`dipper/`](dipper/AGENTS.md): the app, chat and CLI, where data is shaped, used and sent out. *(advice)*
 - [`connectors/`](connectors/AGENTS.md): Dipper Connectors, which brings data in and stages it. Nothing there may read outside it. *(advice)*
+- [`templates/`](templates/README.md): the starting points on the New app page, each about one kind of business work. Dipper reads and ships them. *(advice)*
 
 These rules apply throughout the repo:
 

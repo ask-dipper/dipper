@@ -101,14 +101,14 @@ async function openSignIn(config: Config, mcp: McpServers, { audit }: Stores) {
  */
 function openReaders(stores: Stores, resources: AsyncDisposableStack): ReadPool | undefined {
   const size = readWorkerCount(config);
-  if (config.auth === undefined || size === 0) {
+  if (config.databaseUrl === undefined || size === 0) {
     return undefined;
   }
   const readers = createReadPool({
     size,
     thread: readWorker({
       config: readerConfig(config),
-      databaseUrl: config.auth.databaseUrl,
+      databaseUrl: config.databaseUrl,
       workers: size,
       homeMirror: stores.homeMirror !== undefined,
     }),
