@@ -1,6 +1,7 @@
 // memory.list, memory.learn, memory.edit, memory.undo, memory.forget, memory.receipt,
 // and memory.block.remove (#1154): private, correctable, forgettable personal preferences.
 import Type from "typebox";
+import { personOf } from "../access/person.ts";
 import { workspaceActor } from "../access/subjects.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { required } from "../errors.ts";
@@ -159,7 +160,7 @@ export const memoryForget = defineCommand({
     const outcome = await store.forget(workspace, person, category, context.now().toISOString());
     for (const value of outcome.erasedValues) {
       if (value.length > 0) {
-        await context.work?.clearContaining(value, CHAT_WORK_TASKS);
+        await context.work?.clearContaining(value, CHAT_WORK_TASKS, personOf(context));
       }
     }
     return { result: { forgotten: true as const, category } };
@@ -169,16 +170,16 @@ export const memoryForget = defineCommand({
 export const memoryReceipt = defineCommand({
   name: "memory.receipt",
   description:
-    "Reads a live receipt for a personal preference change. Returns null once the preference has been forgotten so expanding an old receipt cannot recover erased content.",
-  input: Type.Object({ category: Category, revision: Type.Integer({ minimum: 1 }) }, strict),
+    "Reads the latest change to a personal preference, which is the one memory.undo takes back. Returns null once the preference is gone, so opening an old receipt cannot recover erased content.",
+  input: Type.Object({ category: Category }, strict),
   output: Type.Object({ receipt: Type.Union([PreferenceReceipt, Type.Null()]) }, strict),
   effects: "read",
   agent: false,
   mcp: false,
   role: "viewer",
-  run: async ({ category, revision }, context) => {
+  run: async ({ category }, context) => {
     const { store, workspace, person } = await memoryContext(context);
-    const found = await store.receipt(workspace, person, category, revision);
+    const found = await store.receipt(workspace, person, category);
     return { result: { receipt: found ?? null } };
   },
 });

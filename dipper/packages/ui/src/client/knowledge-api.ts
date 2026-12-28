@@ -130,8 +130,8 @@ function buildSetUpCommands(run: Run) {
 function buildPersonalCommands(run: Run) {
   return {
     getMemory: async (): Promise<Memory> => run("memory.list", {}, Memory),
-    memoryReceipt: async (category: string, revision: number): Promise<PreferenceReceipt | null> =>
-      (await run("memory.receipt", { category, revision }, Receipt)).receipt,
+    memoryReceipt: async (category: string): Promise<PreferenceReceipt | null> =>
+      (await run("memory.receipt", { category }, Receipt)).receipt,
     editMemory: async (category: string, value: string): Promise<PreferenceReceipt> =>
       (await run("memory.edit", { category, value }, Edited)).receipt,
     undoMemory: async (category: string): Promise<unknown> =>

@@ -1,0 +1,1 @@
+- `event.export` refuses while `events.yaml` still holds the events, before an import or after an earlier export. It used to replace the file with an empty or old list. Upgrade step: none.
