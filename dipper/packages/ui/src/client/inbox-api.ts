@@ -1,6 +1,7 @@
 import {
   InboxItem,
   InboxList,
+  WorkList,
   WorkRun,
   type InboxAnswer,
   type InboxMark,
@@ -10,6 +11,13 @@ import type { Run } from "./stack-api.ts";
 
 const WorkStopped = Type.Object({ run: WorkRun });
 const Id = Type.Object({ id: Type.String() });
+
+interface ListWorkInput {
+  readonly state?: "active" | "ready" | "running" | "waiting" | "done" | "failed" | "stopped";
+  readonly task?: string;
+  readonly query?: string;
+  readonly limit?: number;
+}
 
 function buildInboxCommands(run: Run) {
   return {
@@ -22,6 +30,8 @@ function buildInboxCommands(run: Run) {
     inboxMark: async (input: InboxMark) => run("inbox.mark", input, InboxItem),
     inboxDiscuss: async (id: string) => run("inbox.discuss", { id }, Id),
     inboxAnswer: async (input: InboxAnswer) => run("inbox.answer", input, InboxItem),
+    listWork: async (input: ListWorkInput = {}, signal?: AbortSignal) =>
+      run("run.list", { kind: "work", ...input }, WorkList, signal),
     runSettle: async (id: string, happened: boolean) =>
       run("run.settle", { run: id, happened }, WorkRun),
     workStop: async (id: string) => run("run.cancel", { run: id }, WorkStopped),

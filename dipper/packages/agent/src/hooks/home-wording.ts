@@ -53,6 +53,7 @@ const ITEMS: Record<HomeAddition["kind"], string> = {
   tips: "Getting started",
   fresh: "Data freshness",
   recents: "Recent apps",
+  work: "In progress",
   folder: "a folder",
 };
 

@@ -321,3 +321,56 @@ export const ManyConversations: Story = {
     }),
   },
 };
+
+export const InProgressWork: Story = {
+  decorators: [chat],
+  args: {
+    api: desktopApi(
+      {
+        layout: arrange(arrange(sampleLayout(), { op: "remove", id: "chats" }), {
+          op: "add",
+          item: { id: "work", kind: "work" },
+          x: 4,
+          y: 4,
+          w: 4,
+          h: 2,
+        }),
+      },
+      {
+        listWork: async () =>
+          Promise.resolve({
+            work: [
+              {
+                id: "r_motion",
+                task: "skill:rebuild-a-tool",
+                title: "Rebuild Motion",
+                person: "maya@acme.com",
+                state: "waiting",
+                stuck: false,
+                createdAt: "2026-11-05T14:00:00Z",
+                updatedAt: "2026-11-06T18:45:00Z",
+                endedAt: null,
+                summary: "Custom app v1 drafted; next step is adding the cohort filter.",
+                stepsDone: 3,
+                stepsTotal: 6,
+              },
+              {
+                id: "r_klaviyo",
+                task: "skill:build-a-pipeline",
+                title: "Connect Klaviyo",
+                person: "maya@acme.com",
+                state: "waiting",
+                stuck: true,
+                createdAt: "2026-11-04T14:00:00Z",
+                updatedAt: "2026-11-06T16:00:00Z",
+                endedAt: null,
+                summary: "Waiting on API key permissions to finish loading profiles.",
+                stepsDone: 1,
+                stepsTotal: 4,
+              },
+            ],
+          }),
+      },
+    ),
+  },
+};

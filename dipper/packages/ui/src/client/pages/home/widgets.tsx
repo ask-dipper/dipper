@@ -14,6 +14,7 @@ import { newId, titleOf, useDesk } from "./desk.ts";
 import { useDrag } from "./drag.ts";
 import { NumberWidget, Freshness } from "./home-metrics.tsx";
 import { GettingStarted } from "./getting-started.tsx";
+import { InProgressWidget } from "./work.tsx";
 import { AppIcon } from "./icons.tsx";
 import { TextArea } from "../../components/text-area.tsx";
 
@@ -277,6 +278,7 @@ function contents(item: HomeTile): ReactNode {
     tips: <GettingStarted short={item.h === 1} />,
     recents: <Recents />,
     fresh: <Freshness widget />,
+    work: <InProgressWidget />,
   };
   return basic[item.kind];
 }
