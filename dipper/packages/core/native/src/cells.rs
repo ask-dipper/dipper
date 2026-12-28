@@ -23,14 +23,26 @@ fn address(text: &str) -> bool {
         && text[n..].bytes().all(|byte| byte.is_ascii_digit())
 }
 
-// Keep the original decimal spelling, including negative zero, for JSON.parse.
-// Avoid YAML number syntax and long integers that might round differently.
+// YAML 1.2 uses parseFloat for decimals and exponent notation. Pass the
+// original spelling through to JSON.parse. Keep long integers on YAML's
+// parseInt path, which can round differently.
 fn number(value: &str) -> bool {
-    value.len() <= 16
+    (value.len() <= 16 || value.contains(['.', 'e', 'E']))
         && value
             .bytes()
-            .all(|b| b.is_ascii_digit() || matches!(b, b'-' | b'.'))
+            .all(|b| b.is_ascii_digit() || matches!(b, b'-' | b'+' | b'.' | b'e' | b'E'))
         && serde_json::from_str::<f64>(value).is_ok()
+}
+
+// Dates, times and number formats from imported cells may start with a
+// digit. These separators rule out every YAML 1.2 number, including 1e-5.
+fn text_start(s: &str) -> bool {
+    if s.as_bytes()[0].is_ascii_digit() {
+        return s.contains(['%', '/', ':', ','])
+            || s.trim_start_matches(|c: char| c.is_ascii_digit())
+                .starts_with('-');
+    }
+    s.starts_with(char::is_alphabetic) || s.starts_with(['=', '_', '$'])
 }
 
 // Quoted strings without escapes, and single-line plain strings that YAML 1.2
@@ -45,11 +57,8 @@ fn literal(s: &str) -> Option<&str> {
     if let Some(quoted) = s.strip_prefix('"').and_then(|s| s.strip_suffix('"')) {
         return (!quoted.contains(['"', '\\'])).then_some(quoted);
     }
-    let first = s.as_bytes()[0];
-    if !first.is_ascii_alphabetic() && !matches!(first, b'=' | b'_') {
-        return None;
-    }
-    if s.contains('#')
+    if !text_start(s)
+        || s.contains(" #")
         || s.contains(": ")
         || s.ends_with([':', ' '])
         || ["null", "true", "false"]
@@ -170,6 +179,24 @@ mod tests {
     }
 
     #[test]
+    fn imports_formats_dates_and_decimal_values_without_changing_their_spelling() {
+        let source = block(concat!(
+            "        B1:\n          value: 0.000009999999999999999\n          format: 0.00%\n",
+            "        C1:\n          value: -1.5e-8\n          format: $#,##0.00\n",
+            "        D1:\n          text: 2026-12-28\n",
+            "        E1:\n          text: Électricité\n",
+        ));
+        let data = read(&source).unwrap().data;
+        assert!(data.contains(r#""value":0.000009999999999999999"#));
+        assert!(data.contains(r#""value":-1.5e-8"#));
+        let cells: serde_json::Value = serde_json::from_str(&data).unwrap();
+        assert_eq!(cells["B1"]["format"], "0.00%");
+        assert_eq!(cells["C1"]["format"], "$#,##0.00");
+        assert_eq!(cells["D1"]["text"], "2026-12-28");
+        assert_eq!(cells["E1"]["text"], "Électricité");
+    }
+
+    #[test]
     fn declines_duplicate_keys_and_any_other_yaml_syntax() {
         for tail in [
             "        A1:\n          value: 2\n",
@@ -180,6 +207,13 @@ mod tests {
             "        D2:\n          formula: =A1 # my note\n",
             "        D2:\n          value: +03\n",
             "        D2:\n          value: 1_000\n",
+            "        D2:\n          value: 1e999\n",
+            "        D2:\n          value: 12345678901234567890\n",
+            "        D2:\n          text: 1e-5\n",
+            "        D2:\n          text: 0xA\n",
+            "        D2:\n          text: 0o12\n",
+            "        D2:\n          format: 0% # comment\n",
+            "        D2:\n          format: 0%: nested\n",
             "        D2:\n          text: \"a\\nb\"\n",
             "        D2:\n          text: hello: world\n",
             "        D2:\n          text: &name Apple\n",

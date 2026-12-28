@@ -51,6 +51,22 @@ test("large workbook reads keep the whole app, and only a real edit rewrites the
   expect(parseDocument(edited).toJS()).toEqual({ ...checked.app, workbook: next });
 });
 
+test("imported percentages, long decimals and literal dates keep their YAML types", () => {
+  const imported = app.replace(
+    'text: "true"',
+    `text: 2026-12-28
+        D2:
+          value: -1.23456789012345e-8
+          format: 0.00%
+        D3:
+          value: 0.30000000000000004
+          format: $#,##0.00
+        D4:
+          text: Électricité`,
+  );
+  expect(workbookDocument(imported).toJS()).toEqual(parseDocument(imported).toJS());
+});
+
 test("duplicate keys, richer syntax and lookalike cells use the YAML reader's meanings and diagnostics", () => {
   for (const source of [
     app.replace("A620:", "A1:"),
