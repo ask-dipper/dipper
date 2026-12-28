@@ -68,7 +68,7 @@ function Resize({ item, name }: { readonly item: HomeTile; readonly name: string
         event.preventDefault();
         begin(event, item, "resize");
       }}
-      className="absolute right-1 bottom-1 z-10 flex size-7 touch-none cursor-nwse-resize items-center justify-center rounded-card bg-card text-fg-3 [@media(hover:hover)]:opacity-0 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100"
+      className="absolute right-2 bottom-2 z-10 flex size-7 touch-none cursor-nwse-resize items-center justify-center rounded-card bg-card text-fg-3 [@media(hover:hover)]:opacity-0 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100"
     >
       <MoveDiagonal2Icon className="size-3.5" />
     </span>
