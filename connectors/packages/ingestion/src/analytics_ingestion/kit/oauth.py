@@ -13,14 +13,11 @@ import hashlib
 import json
 import math
 import os
-import threading
 import time
-import uuid
 from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from stat import S_ISREG
 from typing import TYPE_CHECKING, cast, override
 
 import requests
@@ -33,6 +30,7 @@ from joserfc.jwk import RSAKey
 from pydantic import BaseModel, ConfigDict, Field
 from requests.adapters import HTTPAdapter
 
+from analytics_ingestion.kit import oauth_files
 from analytics_ingestion.kit.http import StandardReasonAdapter, mounted
 from analytics_ingestion.kit.parse import json_object
 from analytics_ingestion.kit.runtime import NAME, settings_path, state_root
@@ -56,13 +54,9 @@ TOKEN_HEADER = {
 DEFAULT_BUFFER_SECONDS = 300
 REFRESH_TIMEOUT_SECONDS = 30
 # Compact JWE with 48 KiB plaintext stays well below 64 KiB on disk.
-MAX_TOKEN_FILE_BYTES = 64 * 1024
 ALLOWED_OAUTH_ERRORS = frozenset(
     {"invalid_grant", "invalid_client", "unauthorized_client"}
 )
-
-_LOCKS_GUARD = threading.Lock()
-_LOCKS: dict[Path, threading.Lock] = {}
 
 
 class OAuthReauthRequired(RuntimeError):
@@ -119,98 +113,6 @@ class _TokenState(BaseModel):
     expires_at: float = Field(allow_inf_nan=False)
 
 
-def _thread_lock(path: Path) -> threading.Lock:
-    if path.is_symlink():
-        raise ValueError(f"{path.name}: lock file must not be a symlink")
-    key = path.resolve()
-    with _LOCKS_GUARD:
-        lock = _LOCKS.get(key)
-        if lock is None:
-            lock = threading.Lock()
-            _LOCKS[key] = lock
-        return lock
-
-
-def _mkdir_private(base: Path, parts: tuple[str, ...]) -> Path:
-    current = base
-    current.mkdir(parents=True, exist_ok=True, mode=0o700)
-    for part in parts:
-        current = current / part
-        current.mkdir(exist_ok=True, mode=0o700)
-    return current
-
-
-def _fsync_dir(folder: Path) -> None:
-    fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        os.fsync(fd)
-    finally:
-        os.close(fd)
-
-
-def _atomic_write(path: Path, data: bytes) -> None:
-    """Write ``data`` to a fresh 0o600 temp file, fsync, replace, fsync dir."""
-    tmp = path.parent / f".{path.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp"
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    try:
-        os.fchmod(fd, 0o600)
-        with os.fdopen(fd, "wb") as handle:
-            _ = handle.write(data)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp, path)
-        _fsync_dir(path.parent)
-    except BaseException:
-        if tmp.exists():
-            tmp.unlink(missing_ok=True)
-        raise
-
-
-def _check_regular_private(path: Path, stem: str) -> bytes:
-    """Open without following symlinks and verify regular file, 0o600, size."""
-    try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
-    except OSError:
-        raise ValueError(
-            f"{stem}: {path.name} must be an unlinked regular file with mode 0600"
-        ) from None
-    try:
-        info = os.fstat(fd)
-        if (
-            not S_ISREG(info.st_mode)
-            or info.st_nlink != 1
-            or info.st_mode & 0o777 != 0o600
-            or info.st_size > MAX_TOKEN_FILE_BYTES
-        ):
-            raise ValueError
-        with os.fdopen(fd, "rb") as handle:
-            fd = -1
-            return handle.read()
-    except (OSError, ValueError):
-        raise ValueError(
-            f"{stem}: {path.name} must be an unlinked regular file with mode 0600"
-        ) from None
-    finally:
-        if fd >= 0:
-            os.close(fd)
-
-
-def _open_lock(path: Path, stem: str) -> int:
-    try:
-        fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
-    except OSError:
-        raise ValueError(
-            f"{stem}: {path.name} must be an unlinked regular file with mode 0600"
-        ) from None
-    info = os.fstat(fd)
-    if not S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_mode & 0o777 != 0o600:
-        os.close(fd)
-        raise ValueError(
-            f"{stem}: {path.name} must be an unlinked regular file with mode 0600"
-        )
-    return fd
-
-
 def _environment(env: Mapping[str, str]) -> str:
     value = env.get("ANALYTICS_ENVIRONMENT", "")
     if value not in RUNTIME_ENVIRONMENTS:
@@ -237,9 +139,11 @@ class _TokenStore:
 
     @contextmanager
     def locked(self) -> Generator[None]:
-        _ = _mkdir_private(self.state_base, ("_oauth", self.stem, self.environment))
-        with _thread_lock(self.lock_path):
-            fd = _open_lock(self.lock_path, self.stem)
+        _ = oauth_files.mkdir_private(
+            self.state_base, ("_oauth", self.stem, self.environment)
+        )
+        with oauth_files.thread_lock(self.lock_path):
+            fd = oauth_files.open_lock(self.lock_path, self.stem)
             try:
                 fcntl.flock(fd, fcntl.LOCK_EX)
                 yield
@@ -284,7 +188,7 @@ class _TokenStore:
         target = self.jwe_path if key is not None else self.json_path
         if not target.exists() and not target.is_symlink():
             return None
-        raw = _check_regular_private(target, self.stem)
+        raw = oauth_files.check_regular_private(target, self.stem)
         if key is None:
             return self._validate(raw)
         return self._unseal(raw, key)
@@ -295,13 +199,13 @@ class _TokenStore:
         if len(payload) > MAX_PAYLOAD:
             raise ValueError(f"{self.stem}: OAuth token payload exceeds 48 KiB")
         if key is None:
-            _atomic_write(self.json_path, payload)
+            oauth_files.atomic_write(self.json_path, payload)
             return
         public = RSAKey.import_key(key.as_pem())
         compact = jwe.encrypt_compact(
             TOKEN_HEADER, payload, public, algorithms=ALGORITHMS
         )
-        _atomic_write(self.jwe_path, json.dumps({"$jwe": compact}).encode())
+        oauth_files.atomic_write(self.jwe_path, json.dumps({"$jwe": compact}).encode())
 
     def _unseal(self, raw: bytes, key: RSAKey) -> _TokenState:
         try:

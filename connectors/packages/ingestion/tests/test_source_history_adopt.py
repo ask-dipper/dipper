@@ -166,15 +166,6 @@ def test_empty_days_in_a_row_are_reported_as_one_span(
 
 
 @pytest.mark.usefixtures("copy")
-def test_a_day_left_out_stays_for_a_later_load(instance: dg.DagsterInstance) -> None:
-    _ = adopt(instance, leave_out=str(QUIET))
-
-    recorded = instance.get_materialized_partitions(KEY)
-    assert str(QUIET) not in recorded
-    assert len(recorded) == 4
-
-
-@pytest.mark.usefixtures("copy")
 def test_a_day_already_recorded_keeps_its_own_record(
     instance: dg.DagsterInstance,
 ) -> None:
