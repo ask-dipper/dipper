@@ -1,12 +1,8 @@
-// Workspace commands for Data, Data health, Alerts, Metrics, Drafts, Settings, and Tokens.
+// Workspace commands for Data, Data health, Routines, Metrics, Drafts, Settings, and Tokens.
 // api.ts passes its own `run` here so fetch stays in api.ts alone.
 import {
   AccessEdited,
   AccessList,
-  type AlertQuery,
-  AlertRun,
-  AlertStart,
-  AlertView,
   AudiencePreviewResult,
   CubeEditPreviewResult,
   CalendarApplied,
@@ -19,7 +15,9 @@ import {
   Whoami,
   RevokedAccess,
   SessionInfo,
-  CheckResult,
+  type CheckQuery,
+  CheckStart,
+  Finding,
   CleanedTables,
   CubeDetails,
   CubeList,
@@ -72,9 +70,9 @@ import {
   type QueryInput,
   RawTables,
   type RawTable,
-  RemovedAlert,
   RemovedRoutine,
   RevokedToken,
+  RoutineRun,
   RoutineRunStarted,
   RoutineView,
   type RoutineTransferInput,
@@ -104,15 +102,19 @@ export type Run = <T extends TSchema>(
   signal?: AbortSignal,
 ) => Promise<Static<T>>;
 
-/** The chart form creates threshold alerts on a standard schedule. */
+type RoutineCheck = NonNullable<RoutineView["check"]>;
+
+/** What "Alert me" on a component makes: a routine that only checks one of its numbers. */
 interface NewAlert {
-  readonly preset: Preset;
-  readonly channel?: AlertView["channel"];
   readonly name: string;
-  readonly note?: string;
-  readonly query: AlertQuery;
   readonly schedule: PlainSchedule;
-  readonly app?: string;
+  readonly check: {
+    readonly query: CheckQuery;
+    readonly preset: Preset;
+    readonly channel?: RoutineCheck["channel"];
+    readonly note?: string;
+    readonly app?: string;
+  };
 }
 
 /** A draft at the version the page showed: its kind, such as metric, and the name it is kept by. */
@@ -162,36 +164,6 @@ export interface Holding extends Named {
 
 /** How many rows the Models and Raw tables layers read: the most their commands give. */
 const ROWS_SHOWN = 50;
-
-function alertCommands(run: Run) {
-  return {
-    /** The query an alert on one of an app's datasets starts from, with the page's input values. */
-    alertFromDataset: async (
-      app: string,
-      dataset: string,
-      inputs: Readonly<Record<string, unknown>>,
-    ): Promise<AlertStart> => run("alert.from_dataset", { app, dataset, inputs }, AlertStart),
-    /** What a check finds on current data. Nothing is saved or sent. */
-    previewAlert: async (query: AlertQuery, preset: Preset): Promise<CheckResult> =>
-      run("alert.preview", { query, preset }, CheckResult),
-    createAlert: async (alert: NewAlert): Promise<AlertView> =>
-      run("alert.create", alert, AlertView),
-    /** The person's alerts, or everyone's for an admin. */
-    listAlerts: async (everyone: boolean): Promise<AlertView[]> =>
-      run("alert.list", { everyone }, Type.Array(AlertView)),
-    getAlert: async (id: string): Promise<AlertView> => run("alert.get", { id }, AlertView),
-    changeAlertDelivery: async (id: string, channel: AlertView["channel"]) =>
-      run("alert.update", { id, channel }, AlertView),
-    pauseAlert: async (id: string): Promise<AlertView> => run("alert.pause", { id }, AlertView),
-    resumeAlert: async (id: string): Promise<AlertView> => run("alert.resume", { id }, AlertView),
-    removeAlert: async (id: string): Promise<void> => {
-      await run("alert.remove", { id }, RemovedAlert);
-    },
-    /** An alert's runs, newest first, for its owner. */
-    alertRuns: async (id: string): Promise<AlertRun[]> =>
-      run("alert.runs", { id }, Type.Array(AlertRun)),
-  };
-}
 
 function dataCommands(run: Run) {
   return {
@@ -498,9 +470,29 @@ function accountCommands(run: Run) {
 
 function routineCommands(run: Run) {
   return {
-    /** The signed-in person's routines, or everyone's summaries for an admin. */
+    /** The query a check on one of an app's datasets starts from, with the page's input values. */
+    checkFromDataset: async (
+      app: string,
+      dataset: string,
+      inputs: Readonly<Record<string, unknown>>,
+    ): Promise<CheckStart> => run("routine.from_dataset", { app, dataset, inputs }, CheckStart),
+    /** What the check would find now. Nothing is saved or sent. */
+    previewCheck: async (query: CheckQuery, preset: Preset): Promise<Finding> =>
+      run("routine.preview", { query, preset }, Finding),
+    createAlert: async (alert: NewAlert): Promise<RoutineView> =>
+      run("routine.create", alert, RoutineView),
+    /** The signed-in person's routines, alerts among them. */
     listRoutines: async (): Promise<RoutineView[]> =>
       run("routine.list", {}, Type.Array(RoutineView)),
+    /** Everyone's, for an admin, without what each does. */
+    listAllRoutines: async (): Promise<RoutineView[]> =>
+      run("routine.list", { everyone: true }, Type.Array(RoutineView)),
+    getRoutine: async (id: string): Promise<RoutineView> => run("routine.get", { id }, RoutineView),
+    /** A routine's runs, newest first, for its owner. */
+    routineRuns: async (id: string): Promise<RoutineRun[]> =>
+      run("routine.runs", { id }, Type.Array(RoutineRun)),
+    changeDelivery: async (id: string, channel: RoutineCheck["channel"]) =>
+      run("routine.update", { id, check: { channel } }, RoutineView),
     pauseRoutine: async (id: string): Promise<RoutineView> =>
       run("routine.pause", { id }, RoutineView),
     resumeRoutine: async (id: string): Promise<RoutineView> =>
@@ -594,7 +586,6 @@ function mcpCommands(run: Run) {
 
 function buildStackCommands(run: Run) {
   return {
-    ...alertCommands(run),
     ...routineCommands(run),
     ...dataCommands(run),
     ...metricAndDraftCommands(run),
@@ -607,11 +598,10 @@ function buildStackCommands(run: Run) {
   };
 }
 
-export type AlertCommands = ReturnType<typeof alertCommands>;
 /** The commands "Alert me" on a component makes an alert with. */
 export type AlertStartCommands = Pick<
-  AlertCommands,
-  "alertFromDataset" | "previewAlert" | "createAlert"
+  ReturnType<typeof routineCommands>,
+  "checkFromDataset" | "previewCheck" | "createAlert"
 >;
 export type EmptyTableCommands = ReturnType<typeof emptyTableCommands>;
 export type TrimHistoryCommands = ReturnType<typeof trimHistoryCommands>;

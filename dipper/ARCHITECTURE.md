@@ -40,7 +40,7 @@ flowchart TB
       wapps["Show<br/>apps, hubs, home,<br/>themes, exports"]
       wmodel["Define<br/>metrics, cubes,<br/>dimensions, dbt"]
       wdata["Load<br/>sources, pipes,<br/>loads, runs"]
-      wpeople["Govern<br/>access, alerts, routines,<br/>inbox, skills, usage"]
+      wpeople["Govern<br/>access, routines,<br/>inbox, skills, usage"]
     end
     drafts[["Drafts<br/>every change waits here until published"]]
   end
@@ -53,7 +53,7 @@ flowchart TB
     cube["Cube<br/>metrics and joins"]
     dagster["Dagster<br/>runs Dipper Connectors' jobs"]
     box["Sandbox container<br/><i>packages/data-core</i><br/>Python, no network"]
-    pg[("Postgres<br/>sign-ins, usage, Home, alerts,<br/>routines, inbox, work")]
+    pg[("Postgres<br/>sign-ins, usage, Home,<br/>routines, inbox, work")]
   end
 
   wh[("Warehouse<br/>DuckLake, MotherDuck<br/>or Snowflake")]
@@ -313,7 +313,7 @@ own timer in the same process.
 
 ```mermaid
 flowchart LR
-  clock(["A timer in the web server"]) --> alerts["Alerts<br/>a person's scheduled checks"]
+  clock(["A timer in the web server"]) --> checks["Checks<br/>routines that wait for a number"]
   clock --> routines["Routines<br/>a person's scheduled work"]
   clock --> summaries["Dynamic summaries<br/>written again when due"]
   clock --> work["Work that waits<br/>changes, retries, needs someone"]
@@ -327,7 +327,7 @@ flowchart LR
   followed --> agent
 
   classDef way fill:#e8f1ff,stroke:#3b6fd4,color:#0b2a66
-  class alerts,routines,summaries,work,trim,rollup,retention,mirror,followed,agent way
+  class checks,routines,summaries,work,trim,rollup,retention,mirror,followed,agent way
 ```
 
 ## What keeps it honest

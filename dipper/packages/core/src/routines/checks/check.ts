@@ -1,15 +1,15 @@
-// An alert's check (concept/alerts.md#the-check): its query, then one SELECT over the rows, which
-// answers with one row that says whether the alert's condition is met. It runs as the person in
+// A routine's check (concept/alerts.md#the-check): its query, then one SELECT over the rows, which
+// answers with one row that says whether its condition is met. It runs as the person in
 // the context, so their groups decide what it may read.
-import { dateParts } from "../apps/query.ts";
-import type { Context } from "../command.ts";
-import { runQuery } from "../query/run.ts";
-import type { QueryInput } from "../cube/schema.ts";
-import { todayIn } from "../dates/calendar.ts";
+import { dateParts } from "../../apps/query.ts";
+import type { Context } from "../../command.ts";
+import { runQuery } from "../../query/run.ts";
+import type { QueryInput } from "../../cube/schema.ts";
+import { todayIn } from "../../dates/calendar.ts";
 import { resolveDates } from "@dipper/contracts";
-import { CommandError } from "../errors.ts";
+import { CommandError } from "../../errors.ts";
 import { TRIGGERED } from "./preset.ts";
-import type { AlertQuery, CheckResult } from "./schema.ts";
+import type { CheckQuery, Finding } from "./schema.ts";
 
 /**
  * The query with its date filter worked out for today, in the client's time zone and weeks. One
@@ -17,7 +17,7 @@ import type { AlertQuery, CheckResult } from "./schema.ts";
  */
 function datedQuery(
   context: Pick<Context, "timezone" | "weekStart" | "now">,
-  { dates, ...query }: AlertQuery,
+  { dates, ...query }: CheckQuery,
 ): QueryInput {
   if (dates === undefined) {
     return query;
@@ -41,7 +41,7 @@ function datedQuery(
 }
 
 export interface Check {
-  readonly query: AlertQuery;
+  readonly query: CheckQuery;
   readonly sql: string;
 }
 
@@ -59,7 +59,7 @@ export async function runCheck(
   context: Context,
   { query, sql }: Check,
   covered?: Covered,
-): Promise<{ readonly result: CheckResult; readonly asOf: string | null }> {
+): Promise<{ readonly result: Finding; readonly asOf: string | null }> {
   const input = { ...datedQuery(context, query), sql };
   const { result, asOf } = await runQuery(input, context, covered);
   const [row] = result.rows;

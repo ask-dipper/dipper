@@ -41,7 +41,7 @@ them a customer’s record as an example.
 That depends on your role. Each role includes everything the one before it can do.
 
 - **Viewers** read apps, change filters, ask questions and set their own
-  alerts and routines.
+  routines and alerts.
 - **Editors** also build and publish dashboards. An owner can lock an app so
   only they and admins can edit it.
 - **Developers** also connect tools, load data and define metrics.

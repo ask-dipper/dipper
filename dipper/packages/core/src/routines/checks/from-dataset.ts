@@ -1,9 +1,9 @@
-// The query an alert starts from when a person clicks "Alert me" on a component
+// The query a check starts from when a person clicks "Alert me" on a component
 // (concept/alerts.md#from-a-component): the component's dataset with the page's input values
 // copied in, as one number for the period. Relative dates stay relative.
-import { inputValues, type InputValue } from "../apps/inputs.ts";
-import { cubeQuery, type ResolvedValue } from "../apps/query.ts";
-import { findDataset } from "../apps/run-find.ts";
+import { inputValues, type InputValue } from "../../apps/inputs.ts";
+import { cubeQuery, type ResolvedValue } from "../../apps/query.ts";
+import { findDataset } from "../../apps/run-find.ts";
 import {
   isDateInputRef,
   isDerived,
@@ -11,11 +11,11 @@ import {
   type App,
   type CubeDataset,
 } from "@dipper/contracts";
-import type { Weekday } from "../dates/calendar.ts";
-import { CommandError } from "../errors.ts";
-import type { AlertQuery } from "./schema.ts";
+import type { Weekday } from "../../dates/calendar.ts";
+import { CommandError } from "../../errors.ts";
+import type { CheckQuery } from "./schema.ts";
 
-/** The dataset, when an alert can start from it. Throws a CommandError otherwise. */
+/** The dataset, when a check can start from it. Throws a CommandError otherwise. */
 function checkable(app: App, name: string): CubeDataset {
   const dataset = findDataset(app, name);
   if (isDerived(dataset)) {
@@ -60,12 +60,12 @@ function dateRangeOf(
  * The dataset's measures, filtered as on the page, without its grouping, so the query returns
  * one row. Throws a CommandError for a dataset an alert can't start from.
  */
-export function alertQueryOf(
+export function checkQueryOf(
   app: App,
   name: string,
   inputs: Readonly<Record<string, unknown>>,
   weekStart: Weekday,
-): AlertQuery {
+): CheckQuery {
   const dataset = checkable(app, name);
   const values = inputValues(app, inputs, weekStart);
   const query = cubeQuery(ungrouped(dataset), withoutDates(values), weekStart);

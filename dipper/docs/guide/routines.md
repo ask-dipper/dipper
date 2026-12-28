@@ -1,7 +1,7 @@
 ---
 title: Schedule a routine in chat
 for: everyone
-commands: [routine.list, routine.get, routine.create, routine.update, routine.pause, routine.resume, routine.run, routine.runs, routine.grant.add, routine.grant.revoke, routine.remove, skill.list]
+commands: [routine.list, routine.get, routine.create, routine.update, routine.pause, routine.resume, routine.run, routine.runs, routine.preview, routine.grant.add, routine.grant.revoke, routine.remove, skill.list]
 ---
 
 # Schedule a routine in chat
@@ -17,7 +17,7 @@ or run just once, such as “check this again tomorrow.”
 **Who can do this:** Anyone with chat can schedule routines, viewers included, in workspaces where
 routines are set up. They’re personal. Each run uses the access you have at that
 moment and counts toward your workspace’s AI usage. You can have up to ten
-active routines.
+active routines that use AI, and 25 that don’t, such as alerts.
 
 ## Create a routine
 
@@ -38,15 +38,22 @@ active routines.
    wholesale orders.” Dipper proposes an update to the routine’s instructions
    for you to approve.
 
+To run a routine only when something happens, say what to wait for: “When orders drop below 50 in
+a day, find out why.” Dipper checks on the schedule and does the work only when that’s true. If a
+message is all you want, that’s an [alert](alerts.md).
+
+Every routine you have is under **Routines** in your account menu, alerts included.
+
 For a one-time follow-up, stay in your current chat and ask “Check these same
 numbers again tomorrow at noon in this conversation.”
 
 ## Where answers go and what a routine may do
 
-![A routine runs a prompt or saved skill on a schedule in its own chat thread, whereas an alert messages you only when a single number crosses a threshold.](diagram:alerts-vs-routines)
+![A routine with only a check watches one number and sends one message when it crosses a threshold. A routine with a prompt or saved skill posts its answer in chat.](diagram:alerts-vs-routines)
 
-A routine writes its answer in chat — it doesn’t email you — and it isn’t held
-back by an alert quiet period, so an early-morning briefing arrives on time.
+A routine writes its answer in chat — it doesn’t email you — and, unless
+it waits for a check, it isn’t held back by your workspace’s quiet period, so an early-morning
+briefing arrives on time.
 
 If you ask a routine to stay quiet when nothing has changed, a quiet run shows
 up as a collapsed line marked **Nothing new** without marking the conversation

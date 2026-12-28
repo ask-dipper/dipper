@@ -7,7 +7,6 @@ import type { EventStore } from "./events/store.ts";
 import type { InboxStore } from "./inbox/store.ts";
 import type { MemoryStore } from "./memory/store.ts";
 import type { NoteStore } from "./notes/store.ts";
-import type { AlertStore } from "./alerts/store.ts";
 import type { ChangeStore } from "./connections/changes.ts";
 import type { CustomAppStateStore } from "./apps/custom/state-store.ts";
 import type { FeedbackStore } from "./feedback/feedback.ts";
@@ -35,8 +34,6 @@ export interface CommandStores {
   readonly homeMirror?: HomeMirror | undefined;
   /** Each agent run's AI model use and cost (concept/models-and-usage.md#measuring-use). */
   readonly ledger: UsageLedger;
-  /** Each person's alerts and their runs (concept/alerts.md). */
-  readonly alerts: AlertStore;
   readonly inbox: InboxStore;
   /** Each person's routines and their runs (concept/routines.md). */
   readonly routines: RoutineStore;

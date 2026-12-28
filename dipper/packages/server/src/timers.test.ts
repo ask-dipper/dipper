@@ -29,7 +29,7 @@ it("makes each pass the process can make as it starts", async () => {
   const stops = startTimers(schedule, undefined);
   await Bun.sleep(1);
   expect(made.toSorted()).toEqual([
-    "alerts",
+    "checks",
     "retention",
     "routines",
     "summaries",
@@ -42,22 +42,22 @@ it("makes each pass the process can make as it starts", async () => {
   expect(signals.every((signal) => signal?.aborted === true)).toBe(true);
 });
 
-it("deletes old runs each minute while a long pass over the alerts goes on", async () => {
+it("deletes old runs each minute while a long pass over the checks goes on", async () => {
   const ticks: (() => void)[] = [];
   const timers = spyOn(globalThis, "setInterval").mockImplementation((tick: () => void) => {
     ticks.push(tick);
     return setTimeout(() => undefined, 0);
   });
-  const alerts = Promise.withResolvers<undefined>();
+  const checks = Promise.withResolvers<undefined>();
   const made: PassName[] = [];
   const stops = startTimers(
     {
       startWork: () => loop(),
-      canMake: (pass) => pass === "alerts" || pass === "retention",
+      canMake: (pass) => pass === "checks" || pass === "retention",
       onTimer: async (pass) => {
         made.push(pass);
-        if (pass === "alerts") {
-          await alerts.promise;
+        if (pass === "checks") {
+          await checks.promise;
         }
         return { pass, acted: 0, errors: [] };
       },
@@ -70,10 +70,10 @@ it("deletes old runs each minute while a long pass over the alerts goes on", asy
       tick();
     }
     expect(made.filter((pass) => pass === "retention")).toHaveLength(2);
-    expect(made.filter((pass) => pass === "alerts")).toHaveLength(1);
+    expect(made.filter((pass) => pass === "checks")).toHaveLength(1);
   } finally {
     timers.mockRestore();
-    alerts.resolve(undefined);
+    checks.resolve(undefined);
     await Promise.all(stops.map(async (stop) => stop()));
   }
 });

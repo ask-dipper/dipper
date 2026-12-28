@@ -1,6 +1,6 @@
-// What a run of an alert needs from the process that makes it, for its pass and for alert.run.
-import { alertDelivery } from "../alerts/deliver.ts";
-import type { AlertParts } from "../alerts/run.ts";
+// What a run of a check needs from the process that makes it, for its pass and for routine.run.
+import { alertDelivery } from "../routines/checks/deliver.ts";
+import type { CheckParts } from "../routines/checks/run.ts";
 import { readClientConfig } from "../client-config/file.ts";
 import { mailOf, type SendMail } from "../email.ts";
 import { ownerContext } from "./owner.ts";
@@ -10,11 +10,12 @@ import type { Setting } from "./setting.ts";
 export const mailFor = ({ config, services }: Setting): SendMail | undefined =>
   services.mail ?? mailOf(config);
 
-/** `report` is told of a failure that isn't an alert's own, such as a message that wasn't sent. */
-export function alertParts(setting: Setting, report: (error: unknown) => void): AlertParts {
+/** `report` is told of a failure that isn't a check's own, such as a message that wasn't sent. */
+export function checkParts(setting: Setting, report: (error: unknown) => void): CheckParts {
   const { config, stores, services } = setting;
   return {
-    store: stores.alerts,
+    store: stores.routines,
+    work: stores.work,
     settings: async () => {
       const { timezone, alertSettings } = await readClientConfig(config.repoDir);
       return { timezone, ...alertSettings };
@@ -26,7 +27,7 @@ export function alertParts(setting: Setting, report: (error: unknown) => void): 
       conversations: async () => (await services.agent?.())?.conversations,
       sent: (kind, channel) => services.log?.("alert_message_sent", { kind, channel }),
       report: (error) => {
-        services.report("alerts", error);
+        services.report("checks", error);
       },
     }),
     report,

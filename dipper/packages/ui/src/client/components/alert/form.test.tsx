@@ -15,8 +15,8 @@ it("previews again after a failure, and locks both buttons while it runs", async
   let asked = 0;
   const created = vi.fn();
   const api = {
-    previewAlert: async () => (answers[asked++] ?? Promise.withResolvers<typeof check>()).promise,
-    createAlert: async (input: { channel?: string }) => {
+    previewCheck: async () => (answers[asked++] ?? Promise.withResolvers<typeof check>()).promise,
+    createAlert: async (input: object) => {
       created(input);
       return Promise.reject(new ApiError("You have 25 alerts."));
     },
@@ -47,12 +47,14 @@ it("previews again after a failure, and locks both buttons while it runs", async
   fireEvent.click(button("Make alert"));
   expect((await screen.findByRole("alert")).textContent).toBe("You have 25 alerts.");
   expect(created).toHaveBeenCalledWith({
-    app: "reach",
-    channel: "inbox",
     name: "Orders goes above 50",
-    query: start.query,
-    preset: { measure: "orders.count", comparison: "above", threshold: 50 },
     schedule: { every: "day", hour: 9 },
+    check: {
+      app: "reach",
+      channel: "inbox",
+      query: start.query,
+      preset: { measure: "orders.count", comparison: "above", threshold: 50 },
+    },
   });
   expect(button("Make alert").disabled).toBe(false);
 });
@@ -61,7 +63,7 @@ it("drafts a custom alert without sending a message or submitting the form", () 
   const ask = vi.fn();
   const askAbout = vi.fn();
   const onClose = vi.fn();
-  const api = { previewAlert: vi.fn(), createAlert: vi.fn() };
+  const api = { previewCheck: vi.fn(), createAlert: vi.fn() };
   render(
     <PageChatProvider
       value={{
@@ -82,6 +84,6 @@ it("drafts a custom alert without sending a message or submitting the form", () 
     draft:
       "Help me set a custom alert for orders.count in the sales dataset on reach. Use the current filters and ask me about the condition and schedule before creating it.",
   });
-  expect(api.previewAlert).not.toHaveBeenCalled();
+  expect(api.previewCheck).not.toHaveBeenCalled();
   expect(api.createAlert).not.toHaveBeenCalled();
 });

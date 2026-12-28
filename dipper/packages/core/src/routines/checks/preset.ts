@@ -1,8 +1,8 @@
 // The preset checks (concept/alerts.md#the-check): "goes above", "falls below", and "reaches" a
-// threshold, over a query that returns one row. The alert form and alert.create write the same
+// threshold, over a query that returns one row. The alert form and routine.create write the same
 // plain SQL, which the person can open and change.
 import Type, { type Static } from "typebox";
-import { strict } from "../strict.ts";
+import { strict } from "../../strict.ts";
 
 /** The column of the check's row that only says whether the condition is met. */
 export const TRIGGERED = "triggered";
@@ -63,7 +63,7 @@ export function presetSql({ measure, comparison, threshold }: Preset): string {
   ].join("\n");
 }
 
-/** What an alert on the preset is called until the person names it. */
+/** What a routine with the preset is called until the person names it. */
 export function presetName({ comparison, threshold }: Preset, title: string): string {
   const limit = typeof threshold === "number" ? String(threshold) : threshold.target;
   return `${title} ${COMPARISONS[comparison].words} ${limit}`;

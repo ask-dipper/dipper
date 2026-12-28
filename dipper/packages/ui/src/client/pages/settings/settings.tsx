@@ -2,7 +2,7 @@
 // list. `section` is the part of the address after /settings/, and /settings opens Profile. An
 // address the list doesn't offer this person shows that the page isn't here, inside Settings.
 import {
-  BellIcon,
+  RepeatIcon,
   CircleUserIcon,
   GaugeIcon,
   KeyRoundIcon,
@@ -22,11 +22,11 @@ import { Rail } from "../../components/rail.tsx";
 import { NotHere } from "../../states/not-here.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { AccountAccessSection, type AccountAccessApi } from "./account-access.tsx";
-import { AllAlertsSection } from "./alerts.tsx";
+import { AllRoutinesSection } from "./routines.tsx";
 import { ApiSettingsSection } from "./api/page.tsx";
 import type { ApiSettingsApi } from "./api/page-state.ts";
 import { AppearanceSection } from "./appearance.tsx";
-import type { AlertApi } from "../../alerts/table.tsx";
+import type { RoutineTableApi } from "../../routines/table.tsx";
 import { GroupsSection } from "./groups.tsx";
 import { McpServersSection } from "./mcp-servers.tsx";
 import { McpSignInsSection } from "./mcp-sign-ins.tsx";
@@ -41,7 +41,7 @@ type SettingsApi = ProfileApi &
   TokenApi &
   AccountAccessApi &
   UsageApi &
-  AlertApi &
+  RoutineTableApi &
   PeopleApi &
   StackApi &
   ApiSettingsApi &
@@ -150,12 +150,12 @@ const SECTIONS: readonly SettingsSection[] = [
     Panel: ({ api }) => <AccountAccessSection api={api} admin everyone />,
   },
   {
-    id: "all-alerts",
-    label: "All alerts",
-    icon: BellIcon,
+    id: "all-routines",
+    label: "All routines",
+    icon: RepeatIcon,
     half: "workspace",
     offered: admin,
-    Panel: AllAlertsSection,
+    Panel: AllRoutinesSection,
   },
   {
     id: "mcp-servers",

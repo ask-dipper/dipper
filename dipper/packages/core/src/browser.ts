@@ -252,23 +252,18 @@ export {
 } from "./mcp/schema.ts";
 export { PinnedApp } from "./home/pins.ts";
 export { HomeSteps, type HomeNews, type HomeStep, type HomeStepButton } from "./home/steps.ts";
+export { CheckQuery, checkValues, CheckStart, Finding } from "./routines/checks/schema.ts";
 export {
-  AlertQuery,
-  AlertRun,
-  AlertStart,
-  AlertView,
-  CheckResult,
-  checkValues,
-  RemovedAlert,
-} from "./alerts/schema.ts";
-export {
+  hasRunOnce,
   RemovedRoutine,
+  RoutineRun,
   RoutineRunStarted,
   RoutineView,
+  type TaskCall,
   type RoutineGrant,
   type RoutineTransferInput,
 } from "./routines/schema.ts";
-export { COMPARISONS, presetName, type Comparison, Preset } from "./alerts/preset.ts";
+export { COMPARISONS, presetName, type Comparison, Preset } from "./routines/checks/preset.ts";
 export { cronOf, CRON_DAYS, PlainSchedule } from "./schedule/plain.ts";
 export { clockTime } from "./schedule/clock.ts";
 export { RecentApp } from "./usage/events.ts";

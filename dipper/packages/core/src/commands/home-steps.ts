@@ -80,7 +80,12 @@ const CHECKS: Readonly<Record<HomeStepId, Check>> = {
   // Only someone signed in learns of their connected apps, as in connected_app.list.
   connect: async ({ accounts, person, surface }) =>
     signedIn(surface) ? some(accounts?.connections(person.email)) : undefined,
-  alert: async (context) => some(context.alerts?.list(personOf(context))),
+  alert: async (context) =>
+    some(
+      context.routines
+        ?.list({ owner: personOf(context) })
+        .then((mine) => mine.filter(({ check }) => check)),
+    ),
   skill: async (context) =>
     Promise.resolve(
       context.libraryDir === undefined

@@ -94,7 +94,7 @@ export {
 export { memoryWork } from "./kernel/store.ts";
 export { Refused } from "./kernel/types.ts";
 export type { PassName } from "./schedule/passes.ts";
-export { writeMessage } from "./alerts/message.ts";
+export { writeMessage } from "./routines/checks/message.ts";
 export { postmarkMail, type Mail } from "./email.ts";
 export {
   scheduleInWords,

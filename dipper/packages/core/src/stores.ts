@@ -3,9 +3,6 @@
 import { memoryFluency, sqlFluency } from "./access/fluency.ts";
 import { sqlInbox } from "./inbox/sql.ts";
 import { memoryInbox } from "./inbox/store.ts";
-import { sqlAlerts } from "./alerts/sql.ts";
-import { withAlertRuns } from "./alerts/history.ts";
-import { memoryAlerts, type AlertTable } from "./alerts/store.ts";
 import { memoryChanges, sqlChanges } from "./connections/changes.ts";
 import { sqlCustomState } from "./apps/custom/state-sql.ts";
 import { memoryCustomState } from "./apps/custom/state-store.ts";
@@ -47,12 +44,8 @@ import type { OpenStores, Stores } from "./store-types.ts";
 type Report = (error: unknown, lost?: LostEvents) => void;
 
 /** The tables behind a surface's stores. */
-type DomainStores = Omit<
-  Stores,
-  "usage" | "origins" | "homeMirror" | "alerts" | "routines" | "discovery"
-> & {
+type DomainStores = Omit<Stores, "usage" | "origins" | "homeMirror" | "routines" | "discovery"> & {
   readonly origins: OriginTable;
-  readonly alerts: AlertTable;
   readonly usage: UsageStore;
   readonly routines: RoutineTable;
   readonly discovery?: DiscoveryTable;
@@ -66,7 +59,6 @@ function opened(
   return {
     usage: log,
     ...rest,
-    alerts: withAlertRuns(rest.alerts, rest.work),
     routines: { ...withRuns(rest.routines, rest.work), inbox: rest.inbox },
     rollUp: async (today) => {
       await Promise.all([
@@ -101,7 +93,6 @@ export function memoryStores(
       memory: memoryPreferences(),
       ledger: memoryLedger(),
       feedback: memoryFeedback(),
-      alerts: memoryAlerts(),
       inbox,
       routines: memoryRoutines(),
       passes: memoryPasses(),
@@ -175,7 +166,6 @@ async function sqlStores(
       homeDesks: sqlHomeDesks(sql),
       ledger: sqlLedger(sql),
       feedback: sqlFeedback(sql),
-      alerts: sqlAlerts(sql),
       inbox: sqlInbox(sql),
       routines: sqlRoutines(sql),
       passes: sqlPasses(sql),

@@ -24,7 +24,7 @@ interface Known {
 const FEATURES: readonly Known[] = [
   {
     name: "sign_in",
-    about: "People sign in, and the stack's database keeps pins, alerts, routines, and usage.",
+    about: "People sign in, and the stack's database keeps pins, routines, and usage.",
     settings: ["DIPPER_AUTH_SECRET", "DIPPER_AUTH_DATABASE_URL"],
     isSet: ({ auth }) => auth !== undefined,
   },

@@ -197,7 +197,7 @@ export function mainOnly(): Required<Omit<ContextOptions, Elsewhere>> {
     heldAnswers: { hold: onMain("held answers") },
     feedback: { rate: feedback, rated: feedback },
     code: { bundleCustomApp: code, checkCode: code },
-    schedule: { status: schedule, run: schedule, runAlert: schedule },
+    schedule: { status: schedule, run: schedule, checkNow: schedule },
     migrateStores: onMain("database updates"),
     // No note command runs on a worker. One that did would hand back to the main thread to log.
     reportNoteAccess: onMain("the note access log"),

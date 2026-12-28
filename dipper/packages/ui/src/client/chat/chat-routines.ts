@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { useAction } from "../data/action.ts";
 import type { Change } from "../data/load.ts";
 import { reportRoutinesChanged, reportWrote, useRoutinesChanges } from "../data/change-signal.ts";
+import { ApiError } from "../api.ts";
 import type { ChatApi } from "./chat-api.ts";
 import type { RoutineBusy, RoutineController } from "./chat-controller.ts";
 import { useListed } from "./use-listed.ts";
@@ -81,6 +82,14 @@ interface Following {
   readonly open: (conversation: string) => void;
 }
 
+/** Runs it now, or says why it did nothing. */
+async function startRun(api: ChatApi, id: string): Promise<void> {
+  const { checked, problem } = await api.runRoutine(id);
+  if (problem !== undefined || checked?.check?.triggered === false) {
+    throw new ApiError(problem ?? "Its check isn’t true now, so it had nothing to do.");
+  }
+}
+
 /** The routines around the open conversation. */
 export function useRoutines(
   api: ChatApi,
@@ -113,7 +122,7 @@ export function useRoutines(
       },
       runNow: (id: string) => {
         act({ id, action: "run" }, async () => {
-          await api.runRoutine(id);
+          await startRun(api, id);
           afterRun();
         });
       },

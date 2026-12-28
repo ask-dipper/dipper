@@ -2,7 +2,7 @@
 import type { TopPageId } from "@dipper/core/browser";
 import {
   ActivityIcon,
-  BellIcon,
+  RepeatIcon,
   BookOpenIcon,
   CircleHelpIcon,
   HouseIcon,
@@ -21,7 +21,7 @@ export const PAGE_ICONS: Readonly<Record<TopPageId, LucideIcon>> = {
   metrics: BookOpenIcon,
   settings: SettingsIcon,
   "data-health": ActivityIcon,
-  alerts: BellIcon,
+  routines: RepeatIcon,
   knowledge: LightbulbIcon,
   help: CircleHelpIcon,
 };

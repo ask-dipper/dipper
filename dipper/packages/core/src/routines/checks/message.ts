@@ -1,12 +1,12 @@
 // The words of an alert's message (concept/alerts.md#sending): the alert's name, the owner's
 // note, what the check found, how far the data went, and links to the alert and its app. Every channel
 // sends these words. A check that reads personal data sends none of its values.
-import type { Column } from "../cube/schema.ts";
+import type { Column } from "../../cube/schema.ts";
 import { formatCell, formatDateTime } from "@dipper/contracts";
-import { pathOf } from "../web/view.ts";
+import { pathOf } from "../../web/view.ts";
 import type { AlertMessage } from "./run.ts";
 import { TRIGGERED } from "./preset.ts";
-import type { CheckResult } from "./schema.ts";
+import type { Finding } from "./schema.ts";
 
 /** A message as a channel sends it. */
 export interface WrittenMessage {
@@ -42,7 +42,7 @@ const OPENINGS: Readonly<Record<Kind, (name: string) => string>> = {
 };
 
 /** The check's values, one a line, such as "Value: $60,112". */
-function valueLines(check: CheckResult | "withheld"): string[] {
+function valueLines(check: Finding | "withheld"): string[] {
   if (check === "withheld") {
     return ["The check reads personal data, so its values aren't sent. Open Dipper to see them."];
   }
@@ -82,7 +82,7 @@ export function writeMessage(
   const link = (label: string, to: Parameters<typeof pathOf>[0]): string[] =>
     pagesUrl === undefined ? [] : [`${label}: ${new URL(pathOf(to), pagesUrl).href}`];
   const links = [
-    ...link("Open the alert", { page: "alerts", alert: alert.id }),
+    ...link("Open the alert", { page: "routines", routine: alert.id }),
     ...(alert.app === null ? [] : link("Open its app", { page: "app", app: alert.app })),
   ];
   const details =

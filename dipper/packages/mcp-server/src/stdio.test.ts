@@ -81,11 +81,11 @@ async function connect(email = "sam@acme.com") {
 
 it("still refuses a write through the read tool after the person becomes a developer", async () => {
   const { read, setAccess } = await connect();
-  expect(await read("routine.create")).toContain("unknown_command");
+  expect(await read("dbt.draft")).toContain("unknown_command");
   await setAccess("{ email: sam@acme.com, role: developer }");
   expect(await read("access.list")).toContain("sam@acme.com");
-  expect(await read("routine.create")).toContain(
-    "routine.create isn't a read command. Run it with run_write_command.",
+  expect(await read("dbt.draft")).toContain(
+    "dbt.draft isn't a read command. Run it with run_write_command.",
   );
 });
 

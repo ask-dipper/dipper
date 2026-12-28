@@ -42,7 +42,7 @@ An id that starts `r_` names a piece of this work, so it can't be mixed up with 
 | `run.retry` | Tries it again from where it stopped. A change asks again | The person it runs as |
 | `run.settle` | Says whether a change that was cut off happened | The person it runs as, or an admin. Never an AI model |
 
-Today this holds [Inbox requests](inbox.md#requests), the runs of [routines](routines.md) and [alerts](alerts.md), and the changes a person [answers about in chat](#changes-in-a-chat).
+Today this holds [Inbox requests](inbox.md#requests), the runs of [routines](routines.md) and their [checks](alerts.md), and the changes a person [answers about in chat](#changes-in-a-chat).
 
 ## Changes in a chat
 
@@ -55,7 +55,7 @@ Today this holds [Inbox requests](inbox.md#requests), the runs of [routines](rou
 
 Every start, question, yes, no, change, retry and end adds a line, saved together with what it describes. A line is never changed or removed. The one exception is its words, which go when a person deletes the thread, chat or routine the work came from.
 
-Finished work is deleted after 365 days, with its input and result, and an [alert's run](alerts.md#history) after 90. Its log stays for the contract term ([retention](privacy-and-retention.md)).
+Finished work is deleted after 365 days, with its input and result, and a [check](alerts.md#history) after 90. Its log stays for the contract term ([retention](privacy-and-retention.md)).
 
 ## Who can see it
 

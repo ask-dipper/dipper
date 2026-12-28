@@ -1,6 +1,6 @@
 // Everything outside a cube that reads or stores a Cube model reference
 // (concept/metrics.md#changing-or-removing-one, #renaming-one, #joining-cubes): the apps, hubs,
-// skills, functions, shared components, and settings in the client repo, other cubes' SQL, app drafts, people's alerts,
+// skills, functions, shared components, and settings in the client repo, other cubes' SQL, app drafts, people's routines,
 // routines, personal skills, and Home choices. One module owns both finding references and rewriting
 // external stores so every reference-bearing surface stays in sync. What the person can't open is
 // counted, never named (model-use-names.ts).
@@ -14,7 +14,6 @@ import { CubeDataset, CubeQuery, datasetMembers } from "@dipper/contracts";
 import { membersOf as queryMembers } from "./cube/client.ts";
 import { numbers } from "./home/references.ts";
 import { homeUses, type HomeUses } from "./home/desk-store.ts";
-import { Alert } from "./alerts/schema.ts";
 import { componentFile, publishedComponents } from "./apps/components/shared.ts";
 import { componentDrafts } from "./apps/components/stored.ts";
 import { rewriteAppDrafts } from "./apps/drafts/draft.ts";
@@ -45,12 +44,14 @@ import { functionDrafts } from "./functions/stored.ts";
 import {
   appDraftUse,
   folderUse,
-  ownedUse,
+  routineUse,
   personalSkillUse,
   useWords,
   type Use,
 } from "./model-use-names.ts";
-import { Routine, TaskCall, type StoredRoutine } from "./routines/schema.ts";
+import { RoutineCheck } from "./routines/checks/schema.ts";
+import { hasRunOnce, Routine, TaskCall, type StoredRoutine } from "./routines/schema.ts";
+import type { RoutineText } from "./routines/store.ts";
 import { personalSkills, renamePersonal } from "./skills/personal.ts";
 
 /** The folders of the client repo whose files can name a Cube model member, with what each holds. */
@@ -77,7 +78,7 @@ export interface Rewritten {
 interface StoreRename {
   /** A text that names what is renamed, with the new name in its place. */
   readonly swap: (text: string) => string;
-  /** A DuckDB SQL string (alert.sql or derived dataset sql) with flat column names renamed. */
+  /** A DuckDB SQL string (a check's or derived dataset sql) with flat column names renamed. */
   readonly swapSql: (sql: string, context?: SqlContext) => string;
   /** Each metric's full name before and after, for people's Home. */
   readonly metrics: readonly (readonly [from: string, to: string])[];
@@ -215,7 +216,7 @@ function draftSqlContext(draft: DraftBody): SqlContext {
 
 /**
  * Whether any string or key in a stored value names it. What `key` holds says how to read it:
- * derived/alert `sql` as DuckDB SQL, and a file by its name, as `fileMatches` does.
+ * derived/check `sql` as DuckDB SQL, and a file by its name, as `fileMatches` does.
  */
 function valueMatches(value: unknown, refs: Refs, sqlContext?: SqlContext, key = ""): boolean {
   if (typeof value === "string") {
@@ -264,22 +265,11 @@ function homesUses({ team, people }: HomeUses): Use[] {
 
 /** What can hold a reference to a member or a query across a join. */
 async function storedQueries(context: Context) {
-  const [apps = [], alerts = [], routines] = await Promise.all([
-    context.drafts?.list(),
-    context.alerts?.list(),
-    liveRoutines(context),
-  ]);
+  const [apps = [], routines] = await Promise.all([context.drafts?.list(), liveRoutines(context)]);
   return {
     routines,
-    holding: async (
-      inDraft: (draft: DraftBody) => boolean,
-      inAlert: (alert: Alert) => boolean,
-    ): Promise<Use[]> => [
-      ...(await Promise.all(
-        apps.filter(inDraft).map(async ({ app }) => appDraftUse(context, app)),
-      )),
-      ...alerts.filter(inAlert).map((alert) => ownedUse(context, "alert", alert)),
-    ],
+    draftsHolding: async (inDraft: (draft: DraftBody) => boolean): Promise<Use[]> =>
+      Promise.all(apps.filter(inDraft).map(async ({ app }) => appDraftUse(context, app))),
   };
 }
 
@@ -292,9 +282,22 @@ const routineText = ({ prompt, skillInputs }: StoredRoutine): string[] => [
 /** What a derived query in a routine's task reads its columns from. */
 const taskSql = (task: TaskCall): SqlContext => ({ source: JSON.stringify(task) });
 
+/** What a check's SQL reads its columns from. */
+const checkSqlContext = ({ query }: RoutineCheck): SqlContext => ({
+  source: JSON.stringify(query),
+});
+
+/** Whether what a routine looks at or runs, beside its words, holds a reference. */
+const inCalls = (
+  { task, check }: StoredRoutine,
+  holds: (value: unknown, sql: SqlContext) => boolean,
+): boolean =>
+  (task ? holds(task, taskSql(task)) : false) ||
+  (check ? holds(check, checkSqlContext(check)) : false);
+
 /** The routines that may run again: a one-off that has run won't, and a paused one can. */
 const liveRoutines = async (context: Context): Promise<StoredRoutine[]> =>
-  ((await context.routines?.list()) ?? []).filter(({ state }) => state !== "completed");
+  ((await context.routines?.list()) ?? []).filter((each) => !hasRunOnce(each));
 
 /** All the external sources for one model plan. A publish under the lock reads them afresh. */
 async function sourcesOf(context: Context) {
@@ -324,9 +327,9 @@ function routinesHolding(context: Context, { routines, skills }: Sources, refs: 
       (routine) =>
         routineText(routine).some(uses) ||
         matching.has(routine.skill ?? "") ||
-        (routine.task ? valueMatches(routine.task, refs, taskSql(routine.task)) : false),
+        inCalls(routine, (value, sql) => valueMatches(value, refs, sql)),
     )
-    .map((routine) => ownedUse(context, "routine", routine));
+    .map((routine) => routineUse(context, routine));
 }
 
 const BRAND = { words: "the brand context" };
@@ -335,11 +338,10 @@ const codeDraftUse = (noun: "function" | "component", name: string): Use => ({
   words: `the draft of the ${noun} ${name}`,
 });
 
-/** What Dipper keeps outside the repo that names it: drafts, alerts, routines, and Home choices. */
+/** What Dipper keeps outside the repo that names it: drafts, routines, and Home choices. */
 async function inStores(context: Context, sources: Sources, refs: Refs): Promise<Use[]> {
-  const held = await sources.holding(
-    (draft) => valueMatches(draft, refs, draftSqlContext(draft)),
-    (alert) => valueMatches(alert, refs, { source: JSON.stringify(alert.query) }),
+  const held = await sources.draftsHolding((draft) =>
+    valueMatches(draft, refs, draftSqlContext(draft)),
   );
   const functions = sources.functions
     .filter(({ definition }) => textMatches(definition.source, (text) => textUses(text, refs)))
@@ -540,18 +542,18 @@ async function usesOfBoth(
   );
   const inStore = (each: unknown): boolean => holdsBoth(each, both);
   const inDraft = (draft: DraftBody) => inStore(draftQueries(draft, context.weekStart));
-  const { routines, holding } = await storedQueries(context);
-  const tasks = routines.filter(({ task }) => inStore(task));
+  const { routines, draftsHolding } = await storedQueries(context);
+  const calling = routines.filter((routine) => inCalls(routine, inStore));
   const named = await fileNames(context)(repoUses);
   return useWords([
     ...named.uses,
     ...built,
-    ...(await holding(inDraft, inStore)),
-    ...tasks.map((routine) => ownedUse(context, "routine", routine)),
+    ...(await draftsHolding(inDraft)),
+    ...calling.map((routine) => routineUse(context, routine)),
   ]);
 }
 
-/** Refuses removing a join while any app, hub, draft, alert, or metric reads both sides together. */
+/** Refuses removing a join while any app, hub, draft, routine, or metric reads both sides together. */
 export async function refuseUsedJoin(
   context: Context,
   model: readonly Located[],
@@ -584,37 +586,22 @@ function changerOf(
   return (value) => mapStrings(value, changers);
 }
 
-/**
- * Rewrites every alert that holds the name. Its time of change stays, since a check due before that
- * time would never run.
- */
-async function renameInAlerts(context: Context, rename: StoreRename): Promise<Use[]> {
-  const done: Use[] = [];
-  for (const alert of (await context.alerts?.list()) ?? []) {
-    const next = changerOf(rename, { source: JSON.stringify(alert.query) })(alert);
-    if (JSON.stringify(next) !== JSON.stringify(alert) && Value.Check(Alert, next)) {
-      await context.alerts?.update(next);
-      done.push(ownedUse(context, "alert", alert));
-    }
-  }
-  return done;
-}
-
 /** How often a routine its owner is editing at the same moment is read again. */
 const ROUTINE_TRIES = 3;
 
-type RoutineText = Pick<StoredRoutine, "prompt" | "skillInputs" | "task">;
-
-/** The routine's words with the new name, or undefined when its task can't hold it. */
+/** The routine's words with the new name, or undefined when its task or check can't hold it. */
 function renamedText(
   rename: StoreRename,
-  { prompt, skillInputs, task = null }: StoredRoutine,
+  { prompt, skillInputs, task = null, check = null }: StoredRoutine,
 ): RoutineText | undefined {
   const { swap } = rename;
   const swapped: unknown = task && changerOf(rename, taskSql(task))(task);
-  return Value.Check(Type.Union([TaskCall, Type.Null()]), swapped)
+  const checked: unknown = check && changerOf(rename, checkSqlContext(check))(check);
+  return Value.Check(Type.Union([TaskCall, Type.Null()]), swapped) &&
+    Value.Check(Type.Union([RoutineCheck, Type.Null()]), checked)
     ? {
         task: swapped,
+        check: checked,
         prompt: prompt === null ? null : swap(prompt),
         skillInputs: Object.fromEntries(
           Object.entries(skillInputs).map(([key, value]) => [key, swap(value)]),
@@ -622,6 +609,10 @@ function renamedText(
       }
     : undefined;
 }
+
+/** Everything of the routine a name can be in, to compare. */
+const wordsIn = (routine: StoredRoutine): string =>
+  JSON.stringify([routineText(routine), routine.task ?? null, routine.check ?? null]);
 
 /** Whether the routine now has the new name, or undefined when it never had the old one. */
 async function renameRoutine(
@@ -638,10 +629,7 @@ async function renameRoutine(
     if (text === undefined) {
       return false;
     }
-    if (
-      JSON.stringify([routineText({ ...routine, ...text }), text.task]) ===
-      JSON.stringify([routineText(routine), routine.task ?? null])
-    ) {
+    if (wordsIn({ ...routine, ...text }) === wordsIn(routine)) {
       return undefined;
     }
     if (!Value.Check(Routine, { ...routine, ...text })) {
@@ -660,7 +648,7 @@ async function renameInRoutines(context: Context, rename: StoreRename): Promise<
   for (const routine of await liveRoutines(context)) {
     const renamed = await renameRoutine(context, rename, routine.id);
     if (renamed !== undefined) {
-      const use = ownedUse(context, "routine", routine);
+      const use = routineUse(context, routine);
       const words = "words" in use ? use.words : "one routine you can't open";
       done.push(renamed ? use : { words: `${words}, which still has the old name` });
     }
@@ -689,7 +677,7 @@ async function renameInBrand(context: Context, { swap }: StoreRename): Promise<U
 }
 
 /**
- * Renames it in every draft of an app, a function, or a component, every alert, routine, personal skill, Home and brand context that holds it, and returns what it changed, after the uses
+ * Renames it in every draft of an app, a function, or a component, every routine, personal skill, Home and brand context that holds it, and returns what it changed, after the uses
  * given, in words a person can check. Personal skills go last: one unreadable record stops them,
  * and the rest is then done.
  */
@@ -716,7 +704,6 @@ export async function renameInStores(
     ...(await Promise.all(drafts.map(async (id) => appDraftUse(context, id)))),
     ...functions.map((name) => codeDraftUse("function", name)),
     ...components.map((name) => codeDraftUse("component", name)),
-    ...(await renameInAlerts(context, rename)),
     ...(await renameInRoutines(context, rename)),
     ...(await renameOnHomes(context, rename)),
     ...(await renameInBrand(context, rename)),

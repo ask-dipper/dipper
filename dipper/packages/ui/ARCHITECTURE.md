@@ -247,7 +247,7 @@ What this says:
 ## Where to start reading the web app
 
 - **Find a page** by address in [routes.tsx](src/client/routes.tsx). For a small example, follow
-  `/alerts` to [AlertsPage](src/client/pages/alerts/alerts.tsx).
+  `/routines` to [RoutinesPage](src/client/pages/routines/routines.tsx).
 - **Open an app** by following `/apps/:id` to [AppPage](src/client/pages/app/app-page.tsx).
   [OpenedApp](src/client/pages/app/opened-app.tsx) handles published apps and drafts. For a
   spreadsheet, follow [WorkbookPage](src/client/workbook/page.tsx). For a grid, follow

@@ -279,14 +279,14 @@ export const SAMPLE_LINEAGE: LineageGraph = {
       href: pathOf({ page: "app", app: "returns" }),
     },
     {
-      id: "consumer:alert:morning-revenue",
+      id: "consumer:routine:morning-revenue",
       name: "morning-revenue",
       title: "Morning revenue brief",
       layer: "consumer",
-      group: "Alerts",
-      consumerKind: "alert",
+      group: "Routines",
+      consumerKind: "routine",
       description: "Daily 8:00 AM summary of orders and net revenue.",
-      href: pathOf({ page: "alerts", alert: "morning-revenue" }),
+      href: pathOf({ page: "routines", routine: "morning-revenue" }),
     },
   ],
   edges: [
@@ -319,7 +319,7 @@ export const SAMPLE_LINEAGE: LineageGraph = {
       ["cube:sales", "consumer:app:daily-pulse"],
       ["cube:margins", "consumer:app:contribution-margin"],
       ["cube:sales", "consumer:app:returns"],
-      ["cube:sales", "consumer:alert:morning-revenue"],
+      ["cube:sales", "consumer:routine:morning-revenue"],
     ]),
   ],
 };
