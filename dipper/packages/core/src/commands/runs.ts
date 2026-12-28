@@ -10,10 +10,12 @@ import { readRun, runEnded, runsOf, waitForRun } from "../loads/waiting.ts";
 import { HISTORY_DAYS, withinHistory } from "../dagster/run-window.ts";
 import { mustCancelRun } from "../loads/connection-allows.ts";
 import { OneRun, RunHistory, RunList, RunLog } from "../loads/run-reader.ts";
-import { NOTHING } from "../strict.ts";
+import { RunState } from "../kernel/schema.ts";
+import { LIST_LIMIT } from "../kernel/store.ts";
+import { strict } from "../strict.ts";
 import { callerOf, openWork, refusing } from "../tasks/open.ts";
-import { isWork, WorkRun } from "../tasks/schema.ts";
-import { readWork } from "../tasks/view.ts";
+import { isWork, WorkList, WorkRun } from "../tasks/schema.ts";
+import { listWork, readWork } from "../tasks/view.ts";
 import { noteAnswer } from "../inbox/answer.ts";
 import { stop } from "../kernel/runs.ts";
 import { FOR_DEVELOPERS } from "./roles.ts";
@@ -27,20 +29,60 @@ const RunId = Type.String({
   description: "The run's id, as run.list, load.start, or a check gave it.",
 });
 
+const RunListInput = Type.Object(
+  {
+    kind: Type.Optional(
+      Type.Enum(["dagster", "work"], {
+        description:
+          "dagster lists active/queued Dagster runs (default when no work filter is passed); work lists Dipper's own r_ runs.",
+      }),
+    ),
+    state: Type.Optional(
+      Type.Union([RunState, Type.Literal("active")], {
+        description: "Filter Dipper work runs by state, or 'active' for ready/running/waiting.",
+      }),
+    ),
+    task: Type.Optional(
+      Type.String({ description: "Filter Dipper work runs by exact task name." }),
+    ),
+    query: Type.Optional(
+      Type.String({ description: "Search Dipper work runs by title, task, or summary." }),
+    ),
+    limit: Type.Optional(
+      Type.Integer({
+        minimum: 1,
+        maximum: LIST_LIMIT.most,
+        description: `How many Dipper work runs to return (${String(LIST_LIMIT.usual)} default, ${String(LIST_LIMIT.most)} max).`,
+      }),
+    ),
+  },
+  strict,
+);
+
 const runList = defineCommand({
   name: "run.list",
-  summary: "Lists active and queued runs, and why they are waiting.",
+  summary: "Lists active Dagster runs, or Dipper's own active and recent work runs.",
   example: {},
   description:
-    "Lists every run Dagster has in flight, whoever or whatever started it: loads, history backfills, dbt builds, and checks of drafts, including jobs load.list doesn't offer. Running ones come first, then the waiting ones in the order Dagster takes them, each with why it waits, the runs it waits behind, and about how long until it starts. load.list shows only each load's last run, so it can't say what is running now.",
+    "With no arguments (or kind: 'dagster'), lists every run Dagster has in flight: loads, history backfills, dbt builds, and draft checks, with why queued runs wait. With kind: 'work' (or state/task/query/limit), lists Dipper's own r_ runs most recently updated first so any chat can find and resume in-progress work.",
   guidance:
-    "Use for 'what is running', 'is anything ahead of it', or 'why is it queued'. Never answer those from load.list.",
-  input: NOTHING,
-  output: RunList,
+    "Use with {} for 'what is running', 'is anything ahead of it', or 'why is it queued' in Dagster. Use with kind: 'work' (and optional query/state) to find long-running Dipper work to pick up across conversations.",
+  input: RunListInput,
+  output: Type.Union([RunList, WorkList]),
   effects: "read",
   mcp: "analyst",
   role: "viewer",
-  run: async (_input, context) => ({ result: await runsOf(context).active(context.signal) }),
+  run: async ({ kind, state, task, query, limit }, context) => {
+    const wantsWork =
+      kind === "work" ||
+      (kind === undefined &&
+        (state !== undefined || task !== undefined || query !== undefined || limit !== undefined));
+    return {
+      result: wantsWork
+        ? await listWork(context, { state, task, query, limit })
+        : await runsOf(context).active(context.signal),
+    };
+  },
 });
 
 /** The start of the window: `since`, or a day ago, and never more than a week back. */

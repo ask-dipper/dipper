@@ -1,5 +1,5 @@
 // Where runs and their log are kept, and a store that lasts as long as its process.
-import { isOver, NOTED, type Line, type Run, needsSomeone } from "./schema.ts";
+import { isOver, NOTED, type Line, type Run, type RunState, needsSomeone } from "./schema.ts";
 
 /** What one save does: runs as they are now, runs to add, and what happened. */
 export interface Save {
@@ -29,6 +29,18 @@ interface Needing {
 /** How many runs that need someone are read at once. */
 export const MOST_NEEDING = 200;
 
+/** Default and maximum count for WorkStore.list. */
+export const LIST_LIMIT = { usual: 50, most: 100 } as const;
+
+export interface ListRuns {
+  /** Only work that runs as this person, or that they asked for. Omit for admins. */
+  readonly of?: string | undefined;
+  readonly state?: RunState | "active" | undefined;
+  readonly task?: string | undefined;
+  readonly query?: string | undefined;
+  readonly limit?: number | undefined;
+}
+
 export interface WorkStore {
   /** Adds a run and its first lines. False when the id is already there. */
   readonly add: (run: Run, lines: readonly Line[]) => Promise<boolean>;
@@ -57,6 +69,8 @@ export interface WorkStore {
   readonly newest: (origins: readonly string[], each: number) => Promise<readonly Run[]>;
   /** Runs that need someone (needsSomeone), newest first, 200 at most. */
   readonly needing: (which?: Needing) => Promise<readonly Run[]>;
+  /** Top-level runs matching optional filters, most recently updated first. */
+  readonly list: (which?: ListRuns) => Promise<readonly Run[]>;
   /** One number of what each run came to, or of what it has kept so far, added up by origin. */
   readonly total: (
     origins: readonly string[],
@@ -94,12 +108,20 @@ export function asStored(words: string): string[] {
   return [once, escaped(once)];
 }
 
-const BLANK = { input: null, memo: null, result: null, question: null, error: null } as const;
+const BLANK = {
+  input: null,
+  title: null,
+  work: null,
+  memo: null,
+  result: null,
+  question: null,
+  error: null,
+} as const;
 
 /** A line of the log without its words. */
 const wordless = (line: Line): Line => ({
   ...line,
-  ...{ shown: null, target: null, error: null },
+  ...{ shown: null, target: null, error: null, body: null },
   because: NOTED.includes(line.what) ? null : line.because,
 });
 
@@ -124,17 +146,58 @@ function settled(runs: Kept, { ended, parent: id }: Run): boolean {
   return ended !== null && (parent === undefined || isOver(parent));
 }
 
-function forget(runs: Kept, before: string, only?: string): number {
+function forget(runs: Kept, log: Line[], before: string, only?: string): number {
   const old = [...runs.values()].filter(
     (run) =>
       settled(runs, run) &&
       (run.ended ?? before) < before &&
       (only === undefined || run.task === only),
   );
-  for (const { id } of old) {
+  const gone = new Set(old.map(({ id }) => id));
+  for (const id of gone) {
     runs.delete(id);
   }
+  for (const [i, line] of log.entries()) {
+    if (gone.has(line.run) && line.body !== null) {
+      log[i] = { ...line, body: null };
+    }
+  }
   return old.length;
+}
+
+const ACTIVE_STATES: ReadonlySet<RunState> = new Set(["ready", "running", "waiting"]);
+
+function matchesState(actual: RunState, wanted: ListRuns["state"]): boolean {
+  if (wanted === undefined) {
+    return true;
+  }
+  return wanted === "active" ? ACTIVE_STATES.has(actual) : actual === wanted;
+}
+
+function matchesList(run: Run, which: ListRuns): boolean {
+  if (run.parent !== null) {
+    return false;
+  }
+  if (which.of !== undefined && ![run.person, run.askedBy].includes(which.of)) {
+    return false;
+  }
+  if (!matchesState(run.state, which.state)) {
+    return false;
+  }
+  if (which.task !== undefined && run.task !== which.task) {
+    return false;
+  }
+  return matchesQuery(run, which.of, which.query);
+}
+
+function matchesQuery(run: Run, of: string | undefined, query: string | undefined): boolean {
+  if (query === undefined || query.trim() === "") {
+    return true;
+  }
+  const needle = query.trim().toLowerCase();
+  const mine = of !== undefined && run.person === of;
+  const fields = [run.task, run.title ?? "", ...(mine ? [run.work?.summary ?? ""] : [])];
+  return fields.some((field) => field.toLowerCase().includes(needle));
 }
 
 /** A number that a run's result or memo has under this name. */
@@ -144,7 +207,7 @@ const numberIn = (value: unknown, field: string): number | undefined => {
   return typeof found === "number" ? found : undefined;
 };
 
-type History = Pick<WorkStore, "from" | "newest" | "needing" | "total">;
+type History = Pick<WorkStore, "from" | "newest" | "needing" | "list" | "total">;
 
 function historyOf(runs: Kept, log: readonly Line[]): History {
   const from = (origin: string): Run[] =>
@@ -172,6 +235,16 @@ function historyOf(runs: Kept, log: readonly Line[]): History {
           .toReversed()
           .slice(0, MOST_NEEDING),
       ),
+    list: async (which = {}) => {
+      const limit = Math.min(which.limit ?? LIST_LIMIT.usual, LIST_LIMIT.most);
+      return Promise.resolve(
+        structuredClone([...runs.values()])
+          .filter((run) => matchesList(run, which))
+          .toReversed()
+          .toSorted((a, b) => b.updated.localeCompare(a.updated))
+          .slice(0, limit),
+      );
+    },
     total: async (origins, field) =>
       Promise.resolve(
         new Map(
@@ -205,7 +278,7 @@ function clearMatchingRuns(
     (run) =>
       tasks.includes(run.task) &&
       mayClear(run) &&
-      (has(run.input) || has(run.result) || has(run.memo)),
+      (has(run.input) || has(run.title) || has(run.work) || has(run.result) || has(run.memo)),
   );
   for (const run of found) {
     runs.set(run.id, { ...run, ...BLANK });
@@ -269,6 +342,6 @@ export function memoryWork(): WorkStore {
       clearMatchingRuns(runs, words, tasks, finishedOf);
       return Promise.resolve();
     },
-    forget: async (before, task) => Promise.resolve(forget(runs, before, task)),
+    forget: async (before, task) => Promise.resolve(forget(runs, log, before, task)),
   };
 }
