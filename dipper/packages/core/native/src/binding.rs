@@ -2,9 +2,7 @@
 // alive until Node gets the chunks, and is still available for the TypeScript fallback.
 use super::{read_columns, render, Batch, Column, Header, Page, Values};
 use napi::{
-    bindgen_prelude::{
-        AsyncTask, BigInt64Array, Buffer, Either, Float64Array, Uint32Array, Uint8Array,
-    },
+    bindgen_prelude::{AsyncTask, BigInt64Array, Buffer, Either, Float64Array},
     Env, Result, Task,
 };
 use napi_derive::napi;
@@ -102,13 +100,6 @@ impl Task for Read {
                 .collect(),
         }))
     }
-}
-
-// The graph contains only reference coordinates from the engine. Return one flag
-// per formula, in the same order as the caller's list.
-#[napi]
-pub fn trace_workbook(areas: Uint32Array, counts: Uint32Array, changes: u32) -> Option<Uint8Array> {
-    super::workbook::affected(&areas, &counts, changes).map(Into::into)
 }
 
 #[napi]

@@ -1,70 +1,92 @@
-import Type from "typebox";
-import { Compile } from "typebox/compile";
-import { nativeBinding } from "../../native/file.ts";
+// Follow the formula engine's rectangles, without expanding ranges into individual cells.
+import { SHEET_COLUMNS, SHEET_ROWS } from "@dipper/contracts";
 import type { Reference } from "./calculate.ts";
 
-const binding = Compile(
-  Type.Object({
-    traceWorkbook: Type.Function([Type.Unknown(), Type.Unknown(), Type.Integer()], Type.Unknown()),
-  }),
-);
+export function overlaps(a: Reference, b: Reference): boolean {
+  return (
+    a.sheetId === b.sheetId &&
+    a.firstRow <= b.lastRow &&
+    b.firstRow <= a.lastRow &&
+    a.firstColumn <= b.lastColumn &&
+    b.firstColumn <= a.lastColumn
+  );
+}
 
-interface Cell {
+interface Edge {
+  readonly input: Reference;
+  readonly location: Reference;
+}
+
+interface Sheet {
+  readonly rows: Set<Edge>[];
+  readonly columns: Set<Edge>[];
+}
+
+// Use the bounds only to find candidates. The original engine coordinates,
+// even reversed or open-ended, still decide the overlap.
+function span(a: number, b: number, limit: number) {
+  const first = Math.max(0, Math.min(a, b));
+  const last = Math.min(limit - 1, Math.max(a, b));
+  return { first, last, length: last - first + 1 };
+}
+
+// Index the shorter side. A whole column goes in one list, just like a single row.
+function index({ rows, columns }: Sheet, edge: Edge) {
+  const { input } = edge;
+  const height = span(input.firstRow, input.lastRow, SHEET_ROWS);
+  const width = span(input.firstColumn, input.lastColumn, SHEET_COLUMNS);
+  const byRow = height.length <= width.length;
+  const lines = byRow ? rows : columns;
+  const { first, last } = byRow ? height : width;
+  for (let i = first; i <= last; i++) {
+    (lines[i] ??= new Set()).add(edge);
+  }
+}
+
+interface Formula {
   readonly location: Reference;
   readonly inputs: Reference[];
 }
 
-// Send just the rectangles. Changes come first, followed by each formula's
-// location and inputs. Sheet numbers are local to this one review.
-function coordinates(changes: Reference[], formulas: Cell[]) {
-  const sheets = new Map<string, number>();
-  const inputs = formulas.reduce((sum, item) => sum + item.inputs.length, 0);
-  const areas = new Uint32Array((changes.length + formulas.length + inputs) * 5);
-  const counts = new Uint32Array(formulas.length);
-  let offset = 0;
-  function write(value: number) {
-    areas[offset] = value;
-    // Never wrap an engine coordinate (including an unbounded range).
-    return areas[offset++] === value;
-  }
-  function area(source: Reference) {
-    let id = sheets.get(source.sheetId);
-    if (id === undefined) {
-      id = sheets.size;
-      sheets.set(source.sheetId, id);
-    }
-    return (
-      write(id) &&
-      write(source.firstRow) &&
-      write(source.lastRow) &&
-      write(source.firstColumn) &&
-      write(source.lastColumn)
-    );
-  }
-  if (!changes.every(area)) {
-    return undefined;
-  }
-  for (const [index, cell] of formulas.entries()) {
-    counts[index] = cell.inputs.length;
-    if (!area(cell.location) || !cell.inputs.every(area)) {
-      return undefined;
+function dependents(formulas: Formula[]) {
+  const sheets = new Map<string, Sheet>();
+  for (const { location, inputs } of formulas) {
+    for (const input of inputs) {
+      let sheet = sheets.get(input.sheetId);
+      if (!sheet) {
+        sheet = { rows: [], columns: [] };
+        sheets.set(input.sheetId, sheet);
+      }
+      index(sheet, { input, location });
     }
   }
-  return { areas, counts };
+  return sheets;
 }
 
-export function traceWorkbook(changes: Reference[], formulas: Cell[]): Reference[] | undefined {
-  const addon = nativeBinding();
-  if (!binding.Check(addon)) {
-    return undefined;
+/** Each formula owns one location object. The growing set visits it once, even in a cycle. */
+export function traceWorkbook(reached: Set<Reference>, formulas: Formula[]): void {
+  const sheets = dependents(formulas);
+  function visit(change: Reference, edges: Set<Edge> | undefined) {
+    if (!edges) {
+      return;
+    }
+    for (const edge of edges) {
+      if (overlaps(change, edge.input)) {
+        reached.add(edge.location);
+        edges.delete(edge);
+      }
+    }
   }
-  const graph = coordinates(changes, formulas);
-  if (!graph) {
-    return undefined;
+  for (const change of reached) {
+    const sheet = sheets.get(change.sheetId);
+    if (!sheet) {
+      continue;
+    }
+    for (let row = change.firstRow; row <= change.lastRow; row++) {
+      visit(change, sheet.rows[row]);
+    }
+    for (let column = change.firstColumn; column <= change.lastColumn; column++) {
+      visit(change, sheet.columns[column]);
+    }
   }
-  const mask = addon.traceWorkbook(graph.areas, graph.counts, changes.length);
-  if (!(mask instanceof Uint8Array) || mask.length !== formulas.length || mask.some((v) => v > 1)) {
-    return undefined;
-  }
-  return formulas.filter((_, index) => mask[index] === 1).map((cell) => cell.location);
 }

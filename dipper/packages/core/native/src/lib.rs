@@ -15,7 +15,6 @@ mod rows;
 mod seed;
 mod sql_time;
 mod transcript;
-mod workbook;
 
 #[cfg(not(test))]
 mod binding;

@@ -107,6 +107,92 @@ test("reports overlapping changed inputs once in first-use order without skippin
   ]);
 });
 
+test("tracks a whole column through a cycle, but not another sheet or an adjacent column", () => {
+  const snapshot = rollingTotal(1);
+  const plan = snapshot.book.sheets.find((s) => s.id === "plan");
+  if (!plan) {
+    throw new Error("Missing Plan sheet");
+  }
+  const column = {
+    sheetId: "sales",
+    firstRow: 0,
+    lastRow: 4_294_967_295,
+    firstColumn: 4,
+    lastColumn: 4,
+  };
+  const cell = { sheetId: "plan", firstRow: 0, lastRow: 0, firstColumn: 3, lastColumn: 3 };
+  plan.cells["D1"] = { formula: "=SUM(Sales!E:E)+E1" };
+  plan.cells["E1"] = { formula: "=D1+D1" };
+  snapshot.result.dependencies.push(
+    { sheetId: "plan", address: "E1", sources: [cell, cell] },
+    {
+      sheetId: "plan",
+      address: "D1",
+      sources: [column, { ...cell, firstColumn: 4, lastColumn: 4 }],
+    },
+  );
+
+  const from = (...addresses: string[]) => referencesTo(snapshot, "sales", addresses, new Map());
+  expect(from("D1", "F1000")).toEqual([]);
+  expect(from("D1", "E1000")).toEqual(["Plan!D1", "Sales!E1000", "Plan!E1"]);
+});
+
+test("follows the edges of a rectangle and changes to the entire input sheet", () => {
+  const before = rollingTotal(1);
+  const after = rollingTotal(1);
+  const source = after.book.sheets.find((sheet) => sheet.id === "sales");
+  if (!source) {
+    throw new Error("Missing Sales sheet");
+  }
+  const links = new Map([["sum", ["Budget"]]]);
+  const reported = (...cells: string[]) => referencesTo(before, "sales", cells, links);
+  expect(reported("A13", "B13")).toEqual([]);
+  expect(reported("A13", "B12")).toContain("Budget");
+  // Another change comes first. Even a reversed engine reference must still
+  // be checked against the whole sheet when that sheet changes.
+  const plan = after.book.sheets.find((sheet) => sheet.id === "plan");
+  if (!plan) {
+    throw new Error("Missing Plan sheet");
+  }
+  plan.cells["Z2"] = { value: 1 };
+  for (const snapshot of [before, after]) {
+    snapshot.book.sheets = snapshot.book.sheets.toReversed();
+    const reference = snapshot.result.dependencies.find((item) => item.address === "C1");
+    if (!reference) {
+      throw new Error("Missing input for C1");
+    }
+    reference.sources = [
+      { sheetId: "sales", firstRow: 2, lastRow: 0, firstColumn: 2, lastColumn: 2 },
+    ];
+  }
+  source.name = "Actuals";
+  expect(assess(before, after, links).names).toEqual(["plan_total", "other_total"]);
+});
+
+test("a long chain doesn't rescan every unrelated input at every step", () => {
+  const snapshot = rollingTotal(1);
+  let reads = 0;
+  // The entire chain is on Plan, and no step in it can affect this other column.
+  const other = snapshot.result.dependencies.find((cell) => cell.address === "C1");
+  if (!other) {
+    throw new Error("Missing C1");
+  }
+  other.sources = [
+    {
+      sheetId: "plan",
+      firstRow: 0,
+      lastRow: 999,
+      get firstColumn() {
+        reads++;
+        return 30;
+      },
+      lastColumn: 30,
+    },
+  ];
+  expect(referencesTo(snapshot, "sales", ["B1"], new Map())).toContain("Plan!A600");
+  expect(reads).toBeLessThan(20);
+});
+
 function named(formula: string): Evaluated {
   return {
     book: {

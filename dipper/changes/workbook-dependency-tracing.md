@@ -1,0 +1,1 @@
+- Reviewing spreadsheet edits and refreshing warehouse tabs is faster on workbooks with long chains of formulas, including installations without the optional native library. Upgrade step: none.
