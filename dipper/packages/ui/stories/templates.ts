@@ -5,16 +5,18 @@ import type { Api } from "../src/client/api.ts";
 const TEMPLATES: TemplateSummary[] = [
   {
     id: "support-load",
+    skill: "template-support-load",
     title: "Support load",
     kind: "spreadsheet",
-    summary: "How many people each week will take.",
+    description: "How many people each week will take.",
     about: "A model of tickets and hours. Change an assumption and every week recalculates.",
   },
   {
     id: "weekly-numbers",
+    skill: "template-weekly-numbers",
     title: "Weekly numbers",
     kind: "dashboard",
-    summary: "What moved this week, and where it came from.",
+    description: "What moved this week, and where it came from.",
     about: "One page for the Monday meeting, with the headline numbers first.",
   },
 ];

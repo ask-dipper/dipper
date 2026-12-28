@@ -205,7 +205,6 @@ const WORDS: Readonly<Record<string, Words>> = {
   "workspace.validate": ["Checked the workspace's files", "Checking the workspace's files"],
   "docs.search": ["Searched Dipper’s docs", "Searching Dipper’s docs"],
   "docs.get": ["Read Dipper’s docs", "Reading Dipper’s docs"],
-  "app.template.get": ["Read a template", "Reading a template"],
   "app.template.list": ["Listed the templates", "Listing the templates"],
   "app.template.preview": ["Looked at a template", "Looking at a template"],
   "skill.list": ["Listed the skills", "Listing the skills"],

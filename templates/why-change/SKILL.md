@@ -1,7 +1,8 @@
 ---
+name: template-why-change
 title: Why did this number change?
 kind: notebook
-summary: Split a change into the parts that caused it.
+description: Split a change into the parts that caused it.
 about: Pick a metric and two periods. The steps work out how much each segment added or took away, and write up the result.
 ---
 

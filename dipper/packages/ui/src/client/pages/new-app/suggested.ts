@@ -4,8 +4,8 @@ import type { TemplateSummary } from "@dipper/core/browser";
 /** Words that say nothing about which template fits. */
 const FILLER = new Set(["the", "and", "for", "with", "that", "how", "our", "app", "want", "make"]);
 
-const textOf = ({ title, summary, about, kind }: TemplateSummary): string =>
-  [title, summary, about, kind].join(" ").toLowerCase();
+const textOf = ({ title, description, about, kind }: TemplateSummary): string =>
+  [title, description, about, kind].join(" ").toLowerCase();
 
 /** The templates that share words with what the person typed, closest first, or all when none do. */
 export function suggested(

@@ -5,6 +5,7 @@ import { ArrowLeftIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { api as dipperApi } from "../../api.ts";
+import { runSkill } from "../../chat/skills.ts";
 import { Link } from "../../navigation/router.tsx";
 import { usePageChat } from "../../page-chat.ts";
 import { Dipping } from "../../states/dipping.tsx";
@@ -25,7 +26,7 @@ function UseTemplate({ template }: { readonly template: TemplateSummary }): Reac
         disabled={ask === undefined}
         onClick={() => {
           ask?.({
-            text: `I'd like to make a new app from the template “${template.title}” (${template.id}).`,
+            text: `${runSkill(template.skill)} Make an app from this template with me.`,
           });
         }}
       >

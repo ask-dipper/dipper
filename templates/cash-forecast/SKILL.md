@@ -1,7 +1,8 @@
 ---
+name: template-cash-forecast
 title: 13-week cash forecast
 kind: spreadsheet
-summary: Money in, money out, and the week it gets tight.
+description: Money in, money out, and the week it gets tight.
 about: A rolling model of weekly cash. Change an assumption and every week after it recalculates.
 ---
 

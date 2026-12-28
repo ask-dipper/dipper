@@ -63,7 +63,7 @@ function TemplateCard({
       </span>
       <span className="flex flex-col gap-1 px-1">
         <span className="text-body font-semibold text-foreground">{template.title}</span>
-        <span className="text-label text-fg-2">{template.summary}</span>
+        <span className="text-label text-fg-2">{template.description}</span>
         <KindLine kind={template.kind} />
       </span>
     </Link>

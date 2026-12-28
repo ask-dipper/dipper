@@ -148,9 +148,7 @@ it("asks Dipper to build the template someone uses", async () => {
   );
   asked.length = 0;
   fireEvent.click(await screen.findByRole("button", { name: "Use template" }));
-  expect(asked).toEqual([
-    "I'd like to make a new app from the template “Weekly numbers” (weekly-numbers).",
-  ]);
+  expect(asked).toEqual(["/template-weekly-numbers Make an app from this template with me."]);
   await screen.findByRole("img", { name: "Preview of Weekly numbers" });
 });
 

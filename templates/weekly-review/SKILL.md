@@ -1,7 +1,8 @@
 ---
+name: template-weekly-review
 title: Weekly business review
 kind: dashboard
-summary: What moved this week, and where it came from.
+description: What moved this week, and where it came from.
 about: One page for the Monday meeting. Headline numbers first, then the trend against last year and the breakdown behind it.
 ---
 

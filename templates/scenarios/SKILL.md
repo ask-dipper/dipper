@@ -1,7 +1,8 @@
 ---
+name: template-scenarios
 title: Revenue scenarios
 kind: spreadsheet
-summary: Compare a low, expected, and high case for the year.
+description: Compare a low, expected, and high case for the year.
 about: Three cases side by side, built from a few assumptions and last year’s actual numbers.
 ---
 

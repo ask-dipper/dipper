@@ -1,7 +1,8 @@
 ---
+name: template-goals
 title: Goal tracker
 kind: custom
-summary: Team goals that update from live numbers.
+description: Team goals that update from live numbers.
 about: Set a target for any metric, give it an owner, and see whether it’s on pace. Owners add a short update each week.
 ---
 

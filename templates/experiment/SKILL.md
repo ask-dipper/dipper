@@ -1,7 +1,8 @@
 ---
+name: template-experiment
 title: Experiment readout
 kind: notebook
-summary: Did the test work, and how sure are we?
+description: Did the test work, and how sure are we?
 about: Compares two groups and reports the difference with its uncertainty, in plain words.
 ---
 

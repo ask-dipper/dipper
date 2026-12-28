@@ -5,20 +5,22 @@ because each is about one kind of business work and Dipper's core isn't.
 
 Each folder is one template, and its name is the template's ID:
 
-- `template.md`: what the gallery shows, then the steps Dipper follows in chat to build it.
+- `SKILL.md`: a [skill](../dipper/concept/skills.md). Its front matter is what the gallery shows, and its steps are what Dipper follows in chat to build it.
 - `light.webp` and `dark.webp`: its preview with sample data, 1280 by 800 pixels.
 
 ```markdown
 ---
+name: template-weekly-review
 title: Weekly business review
 kind: dashboard
-summary: What moved this week, and where it came from.
+description: What moved this week, and where it came from.
 about: A sentence or two on who it's for and what's in it.
 ---
 
 The steps, in Markdown.
 ```
 
+`name` is `template-` and the folder's name, so it never takes the name of a workspace's own skill.
 `kind` is `dashboard`, `spreadsheet`, `notebook`, `tree` or `custom`.
 
 ## Writing the steps

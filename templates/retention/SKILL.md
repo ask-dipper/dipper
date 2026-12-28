@@ -1,7 +1,8 @@
 ---
+name: template-retention
 title: Customer retention
 kind: dashboard
-summary: How many customers come back, month by month.
+description: How many customers come back, month by month.
 about: Groups customers by the month they first bought, then follows how many return. Useful for judging whether newer customers stick.
 ---
 

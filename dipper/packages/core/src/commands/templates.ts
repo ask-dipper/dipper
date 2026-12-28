@@ -1,5 +1,5 @@
 // The templates on the New app page (concept/interface.md, "New app"): the page lists them, and
-// the agent reads the steps of the one a person picks.
+// picking one runs its skill in chat.
 import Type from "typebox";
 import { defineCommand } from "../command.ts";
 import { NOTHING } from "../strict.ts";
@@ -9,28 +9,15 @@ import { TemplateId, TemplatePreview, TemplateSummary } from "../templates/schem
 export const templateList = defineCommand({
   name: "app.template.list",
   description:
-    "Lists the templates the person can start an app from, sorted by title. Read one's steps with app.template.get.",
+    "Lists the templates the person can start an app from, sorted by title. Read one's steps with skill.get and the name in skill.",
   input: NOTHING,
   output: Type.Array(TemplateSummary),
   effects: "read",
   mcp: false,
   role: "editor",
   run: async (_input, { person }) => ({
-    result: (await templatesFor(person)).map(({ instructions: _, ...summary }) => summary),
+    result: (await templatesFor(person)).map(({ summary }) => summary),
   }),
-});
-
-export const templateGet = defineCommand({
-  name: "app.template.get",
-  description:
-    "Reads a template and the steps for building an app from it. They do not grant access or replace command checks or the person’s approval.",
-  example: { template: "weekly-review" },
-  input: Type.Object({ template: TemplateId }, { additionalProperties: false }),
-  output: Type.Object({ ...TemplateSummary.properties, instructions: Type.String() }),
-  effects: "read",
-  mcp: false,
-  role: "editor",
-  run: async ({ template }, { person }) => ({ result: await templateFor(person, template) }),
 });
 
 export const templatePreview = defineCommand({

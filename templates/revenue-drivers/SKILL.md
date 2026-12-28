@@ -1,7 +1,8 @@
 ---
+name: template-revenue-drivers
 title: Revenue drivers
 kind: tree
-summary: Revenue, split into the numbers that move it.
+description: Revenue, split into the numbers that move it.
 about: Follow a change in revenue down to orders and order value, and see which one did it.
 ---
 

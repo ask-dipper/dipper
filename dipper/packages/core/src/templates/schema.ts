@@ -8,25 +8,26 @@ export const TemplateId = Type.String({
   description: "The template's ID, which app.template.list returns.",
 });
 
-/** The front matter of a template's file. */
-export const TemplateHeader = Type.Object(
-  {
-    title: Type.String({ minLength: 1, maxLength: 60 }),
-    kind: Type.Enum(["dashboard", "spreadsheet", "notebook", "tree", "custom"], {
-      description: "The kind of app it makes. tree is a full-page driver tree.",
-    }),
-    summary: Type.String({ minLength: 1, maxLength: 100, description: "One line on it." }),
-    about: Type.String({
-      minLength: 1,
-      maxLength: 300,
-      description: "Who it's for and what's in it.",
-    }),
-  },
-  { additionalProperties: false },
-);
+/** What a template's SKILL.md says for the gallery, beside a skill's own fields. */
+export const TemplateHeader = Type.Object({
+  title: Type.String({ minLength: 1, maxLength: 60 }),
+  kind: Type.Enum(["dashboard", "spreadsheet", "notebook", "tree", "custom"], {
+    description: "The kind of app it makes. tree is a full-page driver tree.",
+  }),
+  description: Type.String({ minLength: 1, maxLength: 100, description: "One line on it." }),
+  about: Type.String({
+    minLength: 1,
+    maxLength: 300,
+    description: "Who it's for and what's in it.",
+  }),
+});
 
 export const TemplateSummary = Type.Object(
-  { id: TemplateId, ...TemplateHeader.properties },
+  {
+    id: TemplateId,
+    skill: Type.String({ description: "The skill that builds it, for skill.get." }),
+    ...TemplateHeader.properties,
+  },
   { additionalProperties: false },
 );
 export type TemplateSummary = Static<typeof TemplateSummary>;

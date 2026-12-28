@@ -259,7 +259,7 @@ import { sourceTables } from "./commands/source-tables.ts";
 import { sourceAdd, sourceKeyForm, sourceList } from "./commands/sources.ts";
 import { inboxCommands } from "./commands/inbox.ts";
 import { docsCommands } from "./commands/docs.ts";
-import { templateGet, templateList, templatePreview } from "./commands/templates.ts";
+import { templateList, templatePreview } from "./commands/templates.ts";
 import { runCommands } from "./commands/runs.ts";
 import { stackGet } from "./commands/stack.ts";
 import {
@@ -572,7 +572,6 @@ export const commands: readonly Command[] = [
   ...inboxCommands(everyCommand),
   ...docsCommands(commandsFor),
   templateList,
-  templateGet,
   templatePreview,
   sourcePipeDraft,
   sourcePipeTest,
