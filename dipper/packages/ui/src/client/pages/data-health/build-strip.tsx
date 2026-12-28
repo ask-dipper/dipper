@@ -66,9 +66,11 @@ function Duration({
   }
   return (
     <span className="whitespace-nowrap text-foreground">
-      {took === undefined ? "–" : compactDuration(took)}
+      {took === undefined ? null : compactDuration(took)}
       {average === undefined ? null : (
-        <span className="text-caption text-fg-3"> · avg {average}</span>
+        <span className="text-caption text-fg-3">
+          {took === undefined ? "Avg" : " · avg"} {average}
+        </span>
       )}
     </span>
   );

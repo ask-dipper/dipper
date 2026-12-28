@@ -1,18 +1,21 @@
 // The Loads table's columns, in order, and how their cells look. Every row draws a cell for each,
 // so the table, a connector's summary row, and a pipe's draft row agree on its width.
 
-/** Each column's heading and share of the table, in order. */
+/**
+ * Each column's heading and share of the table, in order. Source fits a long connector's name with
+ * its History button or load count, and Last run fits a failed run's date and word.
+ */
 const COLUMNS = [
-  { name: "Source", width: "24%" },
-  { name: "How often", width: "22%" },
-  { name: "Last run", width: "13%" },
-  { name: "Next run", width: "14%" },
-  { name: "Took", width: "8.5%", right: true },
-  { name: "Avg", width: "8.5%", right: true },
+  { name: "Source", width: "30%" },
+  { name: "How often", width: "21%" },
+  { name: "Last run", width: "18%" },
+  { name: "Next run", width: "11%" },
+  { name: "Took", width: "6%", right: true },
+  { name: "Avg", width: "6%", right: true },
 ] as const;
 
 /** The column of Run now buttons, for a developer. Its heading is for screen readers only. */
-const RUN_NOW = { name: "Run now", width: "10%", hidden: true } as const;
+const RUN_NOW = { name: "Run now", width: "8%", hidden: true } as const;
 
 export type Column = (typeof COLUMNS)[number] | typeof RUN_NOW;
 export type ColumnName = Column["name"];

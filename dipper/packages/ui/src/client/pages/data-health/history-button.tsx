@@ -22,9 +22,8 @@ export function HistoryButton({ load, reads, onClick }: ButtonProps): ReactNode 
       type="button"
       onClick={onClick}
       className={cn(
-        "inline-flex h-6 items-center gap-1 rounded-chip px-1.5 text-caption leading-none font-medium text-fg-3 whitespace-nowrap",
+        "-mx-1.5 inline-flex h-6 items-center gap-1 rounded-chip px-1.5 text-caption leading-none font-medium text-fg-3 whitespace-nowrap",
         "transition-colors hover:bg-hover hover:text-foreground",
-        "",
       )}
     >
       <HistoryIcon aria-hidden className="size-3.5 shrink-0" />
