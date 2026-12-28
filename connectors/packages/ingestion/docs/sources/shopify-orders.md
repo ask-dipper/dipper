@@ -165,6 +165,10 @@ In this repository, the reference Dagster consumer (`kit.partitioned`) runs it:
   zone, from `history_start`. Today is a partition too, read up to the
   moment the run starts. `raw/shopify_orders/order_ids` is unpartitioned;
   every run that selects it lists every order.
+- Orders, customers, products, inventory and discounts take turns because
+  they share the shop’s Admin API limit (`analytics/api-budget: shopify-admin`).
+  ShopifyQL reports have their own queue. A separate stack using the same
+  Shopify app and store still draws on that limit outside this queue.
 - `shopify_orders_load` is startable by hand for either table and any range
   of days, and is serialized on the `shopify-orders` exclusive-resource tag.
   A failed window is retried twice.

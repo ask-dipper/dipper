@@ -121,6 +121,8 @@ In this repository, the reference Dagster consumer (`kit.partitioned`) runs it:
   moment the run starts. `raw/shopify_customers/customer_ids` and
   `raw/shopify_customers/customer_field_access` are unpartitioned; every run
   that selects them reads them in full.
+- This load takes turns with the other [Shopify Admin API loads](shopify-orders.md)
+  on the `shopify-admin` API budget.
 - `shopify_customers_load` is startable by hand for any table and range of
   days, and is serialized on the `shopify-customers` exclusive-resource tag.
   A failed window is retried twice.

@@ -14,6 +14,10 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Fix: Shopify orders, customers, products, inventory and discounts now take
+  turns so one load cannot exhaust another’s Admin API limit. ShopifyQL reports
+  still run separately. Upgrade step: none.
+
 ## 11.3.3
 
 - Fix: RetailNext can load stores in different time zones together. Opening
