@@ -11,9 +11,9 @@ const binding = Compile(
 // A wide result can be large even with no rows to discard. Count likely
 // boundaries in the tool's compact JSON only as a cost estimate. The parser
 // still checks every row and determines the actual cutoff.
-function manyRows(text: string, limit: number): boolean {
+function manyRows(text: string, minimum: number): boolean {
   let offset = text.indexOf('"rows":[');
-  for (let i = 0; i < limit * 3 && offset >= 0; i++) {
+  for (let i = 0; i < minimum && offset >= 0; i++) {
     offset = text.indexOf("},{", offset + 3);
   }
   return offset >= 0;
@@ -21,10 +21,15 @@ function manyRows(text: string, limit: number): boolean {
 
 /** The caller applies the usual result and query schemas to the retained JSON. */
 export function queryPreview(text: string, limit: number): string {
+  if (text.length < 96 * 1024 || !text.startsWith('{"result":{')) {
+    return text;
+  }
+  // A compact table pays for the native call when most rows can be dropped.
+  // Sample for expensive UTF-8 conversion, but always check the whole string.
+  const compact = text.length < 256 * 1024;
   if (
-    text.length < 256 * 1024 ||
-    !text.startsWith('{"result":{') ||
-    !manyRows(text, limit) ||
+    (compact && /\P{ASCII}/u.test(text.slice(0, 2048))) ||
+    !manyRows(text, limit * (compact ? 4 : 3)) ||
     !text.isWellFormed()
   ) {
     return text;
