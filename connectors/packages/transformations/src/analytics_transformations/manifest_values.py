@@ -45,7 +45,7 @@ def text(value: object) -> str:
 
 def identifier(value: object) -> str:
     result = text(value)
-    if not re.fullmatch(r"[a-z][a-z0-9_]{0,254}", result):
+    if not re.fullmatch(r"[a-z_][a-z0-9_]{0,254}", result):
         raise ValueError("Expected a lowercase unquoted identifier")
     return result
 

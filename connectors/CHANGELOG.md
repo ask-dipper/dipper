@@ -14,6 +14,9 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Fix: Model checks accept column names that start with an underscore, such
+  as `_loaded_at`. Upgrade step: none.
+
 ## 11.3.5
 
 - Fix: BigQuery and Snowflake snapshots with `keep_history` now use the scheduled time
