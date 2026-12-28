@@ -2,7 +2,7 @@
 // adds, removes, and changes, and the columns it adds, removes, retypes, or flags differently as
 // personal data. A seed changes only by replacing its whole table, so this is all a person reads
 // of the change before publishing it.
-import { compareMatchingCsv, type PreparedSeed } from "./csv-preview.ts";
+import { compareLargeCsv, type PreparedSeed } from "./csv-preview.ts";
 import { readTable, summaryOf, type Table } from "./seed-csv.ts";
 import type { SeedChange, TableSummary } from "./seed-change.ts";
 import type { SeedColumn } from "./seed.ts";
@@ -75,10 +75,9 @@ export async function compareCsv(
   after: PreparedSeed,
   key?: readonly string[],
 ): Promise<{ before: TableSummary; rows: SeedChange["rows"] }> {
-  const native = await compareMatchingCsv(source, after, key);
+  const native = await compareLargeCsv(source, after, key);
   if (native) {
-    const { before, added, removed, changed } = native;
-    return { before, rows: { added, removed, changed, byKey: key !== undefined } };
+    return native;
   }
   const before = readTable(source);
   return {

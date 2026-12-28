@@ -14,7 +14,7 @@ import {
   summaryOf,
   type Table,
 } from "./seed-csv.ts";
-import type { TableSummary } from "./seed-change.ts";
+import type { SeedChange, TableSummary } from "./seed-change.ts";
 
 const scan = Type.Function([Type.String(), Type.Integer()], Type.Unknown());
 const binding = Compile(
@@ -167,19 +167,22 @@ export function findSeedRows(
 }
 
 const difference = Compile(
-  Type.Object({ before: Type.Unknown(), added: count, removed: count, changed: count }),
+  Type.Object({
+    before: Type.Unknown(),
+    added: count,
+    removed: count,
+    changed: count,
+    byKey: Type.Boolean(),
+  }),
 );
 
 interface Difference {
   readonly before: TableSummary;
-  readonly added: number;
-  readonly removed: number;
-  readonly changed: number;
+  readonly rows: SeedChange["rows"];
 }
 
-/** Only compare by position when the old and new headers match exactly.
- * Changes to the set or order of columns use the shared-column comparison. */
-export async function compareMatchingCsv(
+/** Key positions refer to the draft. The reader aligns the two headers by name. */
+export async function compareLargeCsv(
   source: string,
   after: PreparedSeed,
   key?: readonly string[],
@@ -202,6 +205,6 @@ export async function compareMatchingCsv(
     return undefined;
   }
   const before = summary(result.before, SEED_PREVIEW_ROWS);
-  const { added, removed, changed } = result;
-  return before && { before, added, removed, changed };
+  const { added, removed, changed, byKey } = result;
+  return before && { before, rows: { added, removed, changed, byKey } };
 }
