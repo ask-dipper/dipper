@@ -6,6 +6,7 @@ import { userEvent, within } from "storybook/test";
 import { failing, never } from "../../../../test/client/fake-api.ts";
 import { sampleApi } from "../../../../stories/sample.ts";
 import { ACME_LOADS, HEALTH_NOW, START_ONLY_LOADS } from "../../../../stories/sample-health.ts";
+import { MANY_SOURCES } from "../../../../stories/sample-many-sources.ts";
 import {
   KLAVIYO_CHECK,
   KLAVIYO_DRAFT,
@@ -50,6 +51,14 @@ export const RunsAndLoads: Story = {};
 /** A developer, who picks how often each schedule runs, or Off to stop it, and starts a run. */
 export const ChangingSchedules: Story = {
   args: { runsLoads: true },
+};
+
+/** Many sources with long names, several schedules each, and a group in each state of its summary. */
+export const ManySources: Story = {
+  args: {
+    runsLoads: true,
+    api: sampleApi({ listLoads: async () => Promise.resolve(MANY_SOURCES) }),
+  },
 };
 
 /** A connected Dagster that only starts loads: Run now stays, and each schedule is plain words. */

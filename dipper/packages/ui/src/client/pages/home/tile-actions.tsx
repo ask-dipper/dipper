@@ -123,9 +123,9 @@ export function TileActions({ item, name, children }: ActionsProps): ReactNode {
       <MoreMenu
         label={`Options for ${name}`}
         className={cn(
-          "absolute top-1.5 z-10 size-7 bg-card shadow-card [@media(hover:hover)]:opacity-0 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100",
+          "absolute z-10 size-7 bg-card shadow-card [@media(hover:hover)]:opacity-0 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100",
           // Touch screens show this all the time. Leave the upper right free for the badge.
-          "target" in item || item.kind === "folder" ? "left-1" : "right-1.5",
+          "target" in item || item.kind === "folder" ? "top-1.5 left-1" : "top-2.5 right-2.5",
         )}
       >
         {list.map(({ icon: Icon, label, run }) => (

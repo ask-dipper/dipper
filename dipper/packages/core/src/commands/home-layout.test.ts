@@ -105,6 +105,14 @@ it("keeps an open metric picker from overwriting a later layout edit", async () 
   expect(await read()).toMatchObject({ version: 2 });
 });
 
+it.each(["mountains", "forest", "dunes", "seaside", "snow", "city"])(
+  "keeps the %s wallpaper",
+  async (scene) => {
+    expect(await edit([{ op: "wallpaper", scene, sky: "now" }])).toMatchObject({ ok: true });
+    expect(await read()).toMatchObject({ layout: { scene } });
+  },
+);
+
 it("uses only an admin's visible starting layout for new and reset people", async () => {
   await edit([{ op: "wallpaper", scene: "sky", sky: "noon" }]);
   expect(

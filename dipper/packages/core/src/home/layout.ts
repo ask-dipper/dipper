@@ -33,7 +33,17 @@ const Size = {
   h: Type.Integer({ minimum: 1, maximum: DESK_ROWS }),
 };
 const Values = Type.Record(Type.String(), Type.Unknown());
-const Scene = Type.Enum(["hills", "pond", "sky"]);
+const Scene = Type.Enum([
+  "hills",
+  "pond",
+  "mountains",
+  "forest",
+  "dunes",
+  "seaside",
+  "snow",
+  "city",
+  "sky",
+]);
 const Sky = Type.Enum(["now", "morning", "noon", "dusk"]);
 
 function content<P extends TProperties>(place: P) {

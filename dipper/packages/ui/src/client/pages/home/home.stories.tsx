@@ -268,6 +268,12 @@ function scene(sky: HomeLayout["sky"], wallpaper: HomeLayout["scene"]): Story {
 export const MorningSky = scene("morning", "sky");
 export const MiddayPond = scene("noon", "pond");
 export const DuskSky = scene("dusk", "hills");
+export const MorningMountains = scene("morning", "mountains");
+export const MiddayForest = scene("noon", "forest");
+export const DuskDunes = scene("dusk", "dunes");
+export const MiddaySeaside = scene("noon", "seaside");
+export const MorningSnow = scene("morning", "snow");
+export const DuskCity = scene("dusk", "city");
 
 const atWidth =
   (width: number): Decorator =>
@@ -283,4 +289,35 @@ export const NarrowWindow: Story = {
 export const LargeMonitor: Story = {
   decorators: [chat, atWidth(2560)],
   args: { api: desktopApi({ layout: chartDesk() }) },
+};
+
+const ASKED = [
+  "Do you have Slack access?",
+  "We have some notes, right?",
+  "For the 18 sources with recorded history, preview loading one more month of each",
+  "Run a dbt build and tell me whether it succeeds. Don’t start anything else",
+  "Can you stop the couple of load jobs I started?",
+  "List my saved events with their dates. Don’t change anything",
+  "Which channels grew last month?",
+  "Compare new customers by region",
+];
+/** The widget at its first size, with more long names than fit. */
+export const ManyConversations: Story = {
+  decorators: [
+    withChat({
+      ...DESK_CHAT,
+      conversations: ASKED.map((title, index) => {
+        const at = new Date(DESK_NOW.getTime() - (4 + index * 14) * 3_600_000).toISOString();
+        return { id: `asked-${String(index)}`, title, createdAt: at, updatedAt: at, unread: false };
+      }),
+    }),
+  ],
+  args: {
+    api: desktopApi({
+      layout: {
+        ...sampleLayout(),
+        items: [homeTileAt({ kind: "chats", id: "chats" }, { x: 4, y: 2 })],
+      },
+    }),
+  },
 };
