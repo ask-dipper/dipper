@@ -123,7 +123,7 @@ export function connectionsIn(source: string): string[] {
 /** Whether the source runs commands, so its run needs Dipper to answer them. */
 export function readsCommands(source: string): boolean {
   return (
-    /\bdipper\s*\.\s*(?:query|call|http)\b/.test(source) ||
-    /^\s*from\s+dipper\s+import\b[^\n]*\b(?:query|call|http)\b/m.test(source)
+    /\bdipper\s*\.\s*(?:query|call|http|note)\b/.test(source) ||
+    /^\s*from\s+dipper\s+import\b[^\n]*\b(?:query|call|http|note)\b/m.test(source)
   );
 }

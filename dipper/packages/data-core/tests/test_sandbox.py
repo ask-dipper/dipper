@@ -136,3 +136,19 @@ print(shown[0]["orders.count"])
     calls, end = _run(code, [reply, reply], tmp_path)
     assert [call.show for call in calls] == [True, None]
     assert end.printed == "3\n"
+
+
+def test_dipper_note_appends_to_current_or_named_run(tmp_path: Path) -> None:
+    code = """
+import dipper
+
+dipper.note("Synced 14,200 rows.")
+dipper.note("Milestone reached.", run="r_123")
+"""
+    reply = {"ok": True, "result": {"id": "r_123"}}
+    calls, end = _run(code, [reply, reply], tmp_path)
+    assert calls == [
+        Call(call="run.note", input={"body": "Synced 14,200 rows."}),
+        Call(call="run.note", input={"body": "Milestone reached.", "run": "r_123"}),
+    ]
+    assert end.error is None

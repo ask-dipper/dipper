@@ -2,6 +2,7 @@
 // end well (concept/work.md). run.get and run.cancel (runs.ts) take the same runs.
 import Type from "typebox";
 import { defineCommand, type Command, type Commands } from "../command.ts";
+import { CommandError } from "../errors.ts";
 import { requestKernel } from "../inbox/task.ts";
 import { callerOf, openWork, refusing } from "../tasks/open.ts";
 import { WorkNeeding, WorkRun } from "../tasks/schema.ts";
@@ -164,12 +165,12 @@ const runNote = defineCommand({
   name: "run.note",
   summary: "Appends a short markdown note to a run's log.",
   description:
-    "Appends a timestamped markdown note (at most 8 KB) to a Dipper run's log (r_*). Notes are append-only so parallel turns or functions never overwrite each other, and are returned in chronological order by run.get.",
+    "Appends a timestamped markdown note (at most 8 KB) to a Dipper run's log (r_*). Notes are append-only so parallel turns or functions never overwrite each other, and are returned in chronological order by run.get. Omit run only when called from inside a run (such as dipper.note() in a function).",
   guidance:
     "Use to record decisions settled, data-gap findings, row counts, or session handoffs on a long-running run.",
   input: Type.Object(
     {
-      run: WorkId,
+      run: Type.Optional(WorkId),
       body: Type.String({
         minLength: 1,
         maxLength: MAX_NOTE_BYTES,
@@ -184,8 +185,15 @@ const runNote = defineCommand({
   role: "viewer",
   mcp: "analyst",
   run: async ({ run: id, body }, context) => {
-    await refusing(noteRun(openWork(context, []), callerOf(context), id, body));
-    return { result: await readWork(context, id) };
+    const target = id ?? context.partOf;
+    if (target === undefined || !target.startsWith("r_")) {
+      throw new CommandError(
+        "invalid_input",
+        "Name the run (r_...) to add a note to, or call dipper.note() from inside a run.",
+      );
+    }
+    await refusing(noteRun(openWork(context, []), callerOf(context), target, body));
+    return { result: await readWork(context, target) };
   },
 });
 

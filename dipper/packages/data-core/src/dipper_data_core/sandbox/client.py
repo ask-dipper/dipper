@@ -18,7 +18,7 @@ from dipper_data_core.functions.library import function
 from dipper_data_core.sandbox.outside import Http
 from dipper_data_core.sandbox.pipe import Call, Cell, Column, Pipe, Table
 
-__all__ = ["CommandFailedError", "Frame", "answer", "call", "function", "http", "query"]
+__all__ = ["CommandFailedError", "Frame", "answer", "call", "function", "http", "note", "query"]
 
 
 class CommandFailedError(Exception):
@@ -85,6 +85,18 @@ def http(connection: str) -> Http:
     changes keeps them until the function has ended. It works only in a saved function.
     """
     return Http(connection, call)
+
+
+def note(body: str, *, run: str | None = None) -> None:
+    """Append a short markdown note (at most 8 KB) to a run's log.
+
+    Inside a Dipper run (such as a routine task), omit `run` to attach the note to that run.
+    Pass a run ID (`r_...`) to append to a specific long-running run.
+    """
+    payload: dict[str, JsonValue] = {"body": body}
+    if run is not None:
+        payload["run"] = run
+    _send(Call(call="run.note", input=payload))
 
 
 def _send(message: Call) -> JsonValue:
