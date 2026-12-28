@@ -3,7 +3,7 @@
 // role, and a draft for its author alone. One that doesn't open is not found, with no word that it
 // exists. Every read and change of a note goes through here, and what it returns is already masked.
 import { hasRole } from "../access/access.ts";
-import { currentViewer } from "../access/subjects.ts";
+import { currentAccount } from "../access/subjects.ts";
 import type { Context } from "../command.ts";
 import { CommandError, invalidInput, required } from "../errors.ts";
 import { kept } from "../kept.ts";
@@ -21,7 +21,7 @@ import { connectionOf, maskFor } from "../surface.ts";
 import { checkedInTime, correctionsFor, type CorrectionReader } from "./note-corrections.ts";
 import { evidenceFor } from "./note-evidence.ts";
 import { replacementsFor } from "./note-supersession.ts";
-import { subjectResolver, type SubjectResolver } from "./subjects.ts";
+import { subjectsFor, type SubjectResolver } from "./subjects.ts";
 
 /** One call's caller, as access.yaml has them now, and their workspace's notes. */
 export interface Desk extends CorrectionReader {
@@ -55,19 +55,23 @@ function proven({ surface, pickerEnabled }: Context): boolean {
   return via !== "picker" && (pickerEnabled !== true || via === "session" || via === "token");
 }
 
+async function noteAccount(context: Context) {
+  const store = kept(context.notes, "Notes are");
+  const account = await currentAccount(context);
+  const { viewer } = account;
+  const person = required(viewer.principalId, IDENTITY);
+  const id = required(viewer.workspaceId, IDENTITY);
+  const me = { person, email: viewer.person.email.toLowerCase() };
+  return { store, account, id, me };
+}
+
 export async function openEraser(
   context: Context,
 ): Promise<{ readonly erase: (save: Pick<ErasureSave, "id" | "operation">) => Promise<void> }> {
   if (context.signsIn !== true) {
     throw new CommandError("not_set_up", SIGN_IN);
   }
-  const store = kept(context.notes, "Notes are");
-  const { person: who, principalId } = await currentViewer(context);
-  const resolve = await subjectResolver(context);
-  const workspace = await resolve({ kind: "workspace", name: "workspace" });
-  const person = required(principalId, IDENTITY);
-  const { id } = required(workspace, IDENTITY);
-  const me = { person, email: who.email.toLowerCase() };
+  const { store, id, me } = await noteAccount(context);
   return {
     erase: async (save) => store.erase(id, { ...save, ...me }),
   };
@@ -87,13 +91,16 @@ export async function openDesk(context: Context, resolver?: SubjectResolver): Pr
       "Notes belong to whoever writes them, so they need a real sign-in. A person chosen in the picker can't read or write them.",
     );
   }
-  const store = kept(context.notes, "Notes are");
-  const { person: who, principalId } = await currentViewer(context);
-  const resolve = resolver ?? (await subjectResolver(context));
-  const workspace = await resolve({ kind: "workspace", name: "workspace" });
-  const person = required(principalId, IDENTITY);
-  const { id } = required(workspace, IDENTITY);
-  const mask = await maskFor({ ...context, person: who });
+  const { store, account, id, me } = await noteAccount(context);
+  const { person: who } = account.viewer;
+  if (resolver) {
+    const workspace = await resolver({ kind: "workspace", name: "workspace" });
+    if (required(workspace, IDENTITY).id !== id) {
+      throw new CommandError("forbidden", "The workspace changed. Try again with current access.");
+    }
+  }
+  const resolve = resolver ?? subjectsFor(account);
+  const mask = await maskFor(account.viewer);
   const started = Date.now();
   const saved = async (save: Promise<boolean>): Promise<void> => {
     if (!(await save)) {
@@ -104,7 +111,7 @@ export async function openDesk(context: Context, resolver?: SubjectResolver): Pr
     // Read batches start together in viewsOf, after the note's own access check.
     remaining: (purpose) =>
       purpose === "read" ? 2000 : Math.max(0, started + 30_000 - Date.now()),
-    me: { person, email: who.email.toLowerCase() },
+    me,
     find: async (filter) => store.find(id, filter),
     targets: async (ids) => store.find(id, { ids }),
     canOpen: async (note) => (await resolvedNote(resolve, note)) !== undefined,

@@ -1,9 +1,14 @@
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { startFakeCube } from "../cube/fake.ts";
 import { expect, it, vi } from "bun:test";
 import { Value } from "typebox/value";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
 import { NoteView } from "../notes/schema.ts";
 import { subjectResolver } from "./subjects.ts";
+import { openDesk } from "./note-access.ts";
+import { newSubjectId } from "../repo/subject.ts";
+import { failure } from "../test/command-error.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { fail } from "../test/databases.ts";
 import { memoryNotes } from "../test/memory-notes.ts";
@@ -51,6 +56,28 @@ it("keeps nothing in memory for a workspace without sign-in, and says what it ne
   const reply = await runCommand("note.list", {}, context);
   expect(reply).toMatchObject({ ok: false, error: { code: "not_set_up" } });
   expect(JSON.stringify(reply)).toContain("sign-in");
+});
+
+it("won't open notes using a resolver from a different workspace", async () => {
+  const stores = { ...memoryStores(fail, { testAudit: true }), notes: memoryNotes() };
+  const workspace = workspaceOf(await noteRepo(), fake, { stores });
+  await runCommand("subject.initialize", {}, await workspace.as("maya@acme.com"));
+  const sam = await workspace.as(SAM);
+  const resolve = await subjectResolver(sam);
+  const lookup = { kind: "workspace" as const, name: "workspace" };
+  const previous = await resolve(lookup);
+  if (!previous) {
+    throw new Error("Missing workspace");
+  }
+
+  const path = join(workspace.repoDir, "access.yaml");
+  const text = await readFile(path, "utf8");
+  const next = newSubjectId();
+  await writeFile(path, text.replace(previous.id, next));
+
+  const stale = await failure(openDesk(sam, resolve));
+  expect(stale.code).toBe("forbidden");
+  expect(await (await openDesk(sam)).resolve(lookup)).toMatchObject({ id: next });
 });
 
 /** Publishes one note through a store that loses the reply, once it has or hasn't kept the save. */
