@@ -3,7 +3,7 @@
 import Type from "typebox";
 import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
 import { Line, NOTED, Run } from "./schema.ts";
-import { MOST_NEEDING, type Save, type WorkStore } from "./store.ts";
+import { asStored, MOST_NEEDING, type Save, type WorkStore } from "./store.ts";
 
 type Kind = "text" | "json" | "time";
 
@@ -124,9 +124,13 @@ const Total = Type.Object({
   total: Type.Union([Type.Number(), Type.Null()]),
 });
 
-const FORGET = `DELETE FROM run WHERE ended < $1 AND ($2::text IS NULL OR task = $2) AND NOT EXISTS (
+/** Whether the run that started this one is still going, and may read its result. */
+const PARENT_OPEN = `EXISTS (
     SELECT 1 FROM run AS above WHERE above.id = run.parent AND above.ended IS NULL
-  )
+  )`;
+
+const FORGET = `DELETE FROM run
+  WHERE ended < $1 AND ($2::text IS NULL OR task = $2) AND NOT ${PARENT_OPEN}
   RETURNING id`;
 
 const NEEDING = `SELECT ${RUN_ROW} FROM run
@@ -152,18 +156,20 @@ function sqlHistory(
           row.total ?? 0,
         ]),
       ),
-    clearContaining: async (needle, tasks) => {
-      await sql.query(CLEAR_CONTAINING, [tasks, needle]);
+    clearContaining: async (words, tasks, finishedOf) => {
+      await sql.query(CLEAR_CONTAINING, [tasks, asStored(words), finishedOf ?? null]);
     },
   };
 }
 
 const CLEAR_CONTAINING = `UPDATE run SET input = 'null', memo = NULL, result = NULL, question = NULL, error = NULL
   WHERE task = ANY($1)
-    AND (
-      strpos(coalesce(input::text, ''), $2) > 0
-      OR strpos(coalesce(result::text, ''), $2) > 0
-      OR strpos(coalesce(memo::text, ''), $2) > 0
+    AND ($3::text IS NULL OR (person = $3 AND ended IS NOT NULL AND NOT ${PARENT_OPEN}))
+    AND EXISTS (
+      SELECT 1 FROM unnest($2::text[]) AS stored(words)
+      WHERE strpos(coalesce(input::text, ''), words) > 0
+        OR strpos(coalesce(result::text, ''), words) > 0
+        OR strpos(coalesce(memo::text, ''), words) > 0
     )`;
 
 export function sqlWork(sql: Sql): WorkStore {

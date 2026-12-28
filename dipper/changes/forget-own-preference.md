@@ -1,0 +1,2 @@
+- Having Dipper forget a preference clears that preference only from your own finished chat work. It used to also clear teammates' chat work that held the same words, such as `US`, and could cut off a change still under way. A preference with quotes in it is now cleared too. Upgrade step: none.
+- An old **Remembered for you** line in chat shows what Dipper remembers now, so **Undo** there takes back the change you see. Upgrade step: none.
