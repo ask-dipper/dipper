@@ -111,6 +111,7 @@ Dipper ships built-in skills for common onboarding, investigation, and building 
 | `build-a-function` | Editors (when the sandbox is configured; developer profile on MCP) | Writes a reusable Python function, connects an outside API, or wires safe write-back actions. |
 | `build-a-custom-component` | Editors | Writes a dashboard card in React code with the app's data, filters, settings, and downloads. |
 | `build-a-custom-app` | Editors (developer profile on MCP) | Designs, builds, tests, and visually reviews a custom React app with Dipper tokens. |
+| `rebuild-a-tool` | Editors (developer profile on MCP) | Rebuilds an outside tool or interface in Dipper from screenshots through data gaps and pipelines to a custom app. |
 | `build-a-mart` | Developers (when dbt checks are configured) | Designs or changes a dbt transformation, checks the result, and reviews it for publication. |
 | `build-a-cube` | Developers | Designs a cube on a warehouse table, view, or built mart, including metrics, dimensions, joins, and access. |
 | `build-a-pipeline` | Developers (Dipper chat) | Connects a source or continues a pipeline from loading through modeling to freshness. |

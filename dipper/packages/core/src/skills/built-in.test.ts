@@ -20,12 +20,14 @@ it("gives editors a built-in skill for each kind of app they can build", async (
     "build-a-dashboard",
     "build-a-driver-tree",
     "build-a-spreadsheet",
+    "rebuild-a-tool",
   ]) {
     expect(names).toContain(skill);
   }
   const forViewers = (await skillsFor(person("viewer"))).map(({ name }) => name);
   expect(forViewers).not.toContain("build-a-dashboard");
   expect(forViewers).not.toContain("build-a-custom-app");
+  expect(forViewers).not.toContain("rebuild-a-tool");
 });
 
 it("offers build-a-custom-app over MCP only on the developer profile", async () => {
@@ -36,7 +38,9 @@ it("offers build-a-custom-app over MCP only on the developer profile", async () 
   };
   expect(await over("analyst")).toContain("build-a-dashboard");
   expect(await over("analyst")).not.toContain("build-a-custom-app");
+  expect(await over("analyst")).not.toContain("rebuild-a-tool");
   expect(await over("developer")).toContain("build-a-custom-app");
+  expect(await over("developer")).toContain("rebuild-a-tool");
   expect(await over("developer")).not.toContain("build-a-pipeline");
 });
 

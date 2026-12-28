@@ -34,6 +34,7 @@ const BUILT_IN: Readonly<Record<string, BuiltInMeta>> = {
   "build-a-function": { audience: "editors", builds: true },
   "build-a-custom-component": { audience: "editors", builds: true },
   "build-a-custom-app": { audience: "editors", builds: true },
+  "rebuild-a-tool": { audience: "editors", builds: true },
   "build-a-mart": { audience: "developers", builds: true },
   "build-a-cube": { audience: "developers", builds: true },
   "build-a-pipeline": { audience: "developers", builds: true },
@@ -85,6 +86,7 @@ export function skillWorkHere(
 
 const DEVELOPER_MCP_SKILLS = new Set([
   "build-a-custom-app",
+  "rebuild-a-tool",
   "build-a-function",
   "create-a-skill",
   "debug-a-load",
