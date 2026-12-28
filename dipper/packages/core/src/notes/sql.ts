@@ -6,7 +6,6 @@ import { EvidenceLink } from "./schema.ts";
 import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
 import { SubjectRef } from "../repo/subject.ts";
 import {
-  BriefEntry,
   Erasure,
   type ErasureSave,
   NoteAction,
@@ -123,7 +122,7 @@ export const NOTE_ERASURES: string[] = [
     FOR EACH ROW EXECUTE FUNCTION note_keeps()`,
 ];
 
-/** Published workspace note revisions pinned to the company brief. */
+/** Notes pinned to a company brief, which no release had. A later change drops it. */
 export const NOTE_BRIEF: string[] = [
   `CREATE TABLE IF NOT EXISTS brief_entry (
     workspace uuid NOT NULL, note uuid NOT NULL, revision uuid NOT NULL,
@@ -398,21 +397,6 @@ async function erase(sql: Sql, workspace: string, save: ErasureSave): Promise<vo
   });
 }
 
-const SELECT_BRIEF = `SELECT note, revision, place, person, email, ${instant("at")} AS at, operation
-  FROM brief_entry WHERE workspace = $1 ORDER BY place ASC`;
-const UPSERT_BRIEF = `INSERT INTO brief_entry (workspace, note, revision, place, person, email, at, operation)
-  VALUES (
-    $1, $2, $3,
-    COALESCE((SELECT max(place) + 1 FROM brief_entry WHERE workspace = $1), 0),
-    $4, $5, clock_timestamp(), $6
-  )
-  ON CONFLICT (workspace, note) DO UPDATE SET
-    revision = EXCLUDED.revision,
-    person = EXCLUDED.person,
-    email = EXCLUDED.email,
-    at = EXCLUDED.at,
-    operation = EXCLUDED.operation`;
-
 export function sqlNotes(sql: Sql): NoteStore {
   return {
     find: async (workspace, filter) => find(sql, workspace, filter),
@@ -420,17 +404,5 @@ export function sqlNotes(sql: Sql): NoteStore {
     supersede: async (workspace, save) => supersede(sql, workspace, save),
     withdraw: async (workspace, save) => withdraw(sql, workspace, save),
     erase: async (workspace, save) => erase(sql, workspace, save),
-    brief: async (workspace) =>
-      rowsOf(BriefEntry, (await sql.query(SELECT_BRIEF, [workspace])).rows),
-    setBrief: async (workspace, { note, revision, person, email, operation }) => {
-      await sql.query(UPSERT_BRIEF, [workspace, note, revision, person, email, operation]);
-    },
-    removeBrief: async (workspace, note) =>
-      (
-        await sql.query("DELETE FROM brief_entry WHERE workspace = $1 AND note = $2", [
-          workspace,
-          note,
-        ])
-      ).rows.length > 0,
   };
 }

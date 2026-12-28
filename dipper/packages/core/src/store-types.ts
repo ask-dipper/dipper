@@ -1,5 +1,6 @@
 // Store interfaces shared across commands, context wiring, and database adapters, kept free of
 // database driver imports so command.ts and context.ts never depend on pg.
+import type { BrandContextStore } from "./brand-context.ts";
 import type { FluencyStore } from "./access/fluency.ts";
 import type { DiscoveryStore } from "./discovery/store.ts";
 import type { EventStore } from "./events/store.ts";
@@ -42,6 +43,8 @@ export interface CommandStores {
   readonly work: WorkStore;
   /** Durable notes (concept/business-context.md#notes). Unset without the sign-in database. */
   readonly notes?: NoteStore | undefined;
+  /** Who the brand is, in one text (concept/business-context.md#brand-context). */
+  readonly brandContext: BrandContextStore;
   /** Structured business events and authority markers. Unset without the sign-in database. */
   readonly events?: EventStore | undefined;
   /** Independent personal consent switches and 90-day routine suggestions (#1155, #1154). */

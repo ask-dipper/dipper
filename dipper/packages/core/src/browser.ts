@@ -254,7 +254,6 @@ export { PinnedApp } from "./home/pins.ts";
 export { HomeSteps, type HomeNews, type HomeStep, type HomeStepButton } from "./home/steps.ts";
 export { CheckQuery, checkValues, CheckStart, Finding } from "./routines/checks/schema.ts";
 export {
-  doesWork,
   hasRunOnce,
   RemovedRoutine,
   RoutineRun,

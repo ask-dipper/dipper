@@ -9,6 +9,7 @@ import { memoryCustomState } from "./apps/custom/state-store.ts";
 import { memoryFeedback, sqlFeedback } from "./feedback/feedback.ts";
 import { memoryHomeDesks, sqlHomeDesks } from "./home/desk-store.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "./mcp/choices.ts";
+import { memoryBrandContext, oldBrandContextFile, sqlBrandContext } from "./brand-context.ts";
 import { savedAiKeys } from "./ai/saved-files.ts";
 import { memoryKeychain, sqlKeychain } from "./keychain/store.ts";
 import { sqlDiscovery } from "./discovery/sql.ts";
@@ -87,6 +88,7 @@ export function memoryStores(
       ...(options.testAudit === true ? { audit: memoryAudit() } : {}),
       homeDesks: memoryHomeDesks(),
       events: memoryEvents(),
+      brandContext: memoryBrandContext(),
       discovery: memoryDiscovery(),
       memory: memoryPreferences(),
       ledger: memoryLedger(),
@@ -123,12 +125,15 @@ export interface DatabaseOptions {
 
 type Workspace = Pick<Config, "auth" | "dataDir"> & { readonly repoDir?: string | undefined };
 
-/** Only a saved pin or date without a metric selection needs workspace defaults. */
+/** An update copies what older Dippers kept in the workspace's files. */
 async function upgrade(sql: Sql, { repoDir, ...files }: Workspace): Promise<SchemaUpdate> {
   return updateSchema(sql, undefined, {
     ...(repoDir === undefined
       ? {}
-      : { homeMetrics: async () => (await readClientConfig(repoDir)).homeMetrics }),
+      : {
+          homeMetrics: async () => (await readClientConfig(repoDir)).homeMetrics,
+          brandContext: async () => oldBrandContextFile(repoDir),
+        }),
     aiKeys: async () => savedAiKeys(files),
   });
 }
@@ -155,6 +160,7 @@ async function sqlStores(
       audit: sqlAudit(sql),
       notes: sqlNotes(sql),
       events: sqlEvents(sql),
+      brandContext: sqlBrandContext(sql),
       discovery: sqlDiscovery(sql),
       memory: sqlPreferences(sql),
       homeDesks: sqlHomeDesks(sql),

@@ -17,16 +17,16 @@ import { dueSince, inQuiet, lastDue, readableCron } from "../../schedule/cron.ts
 import { startEach } from "../../tasks/due.ts";
 import { routineParts } from "../begin.ts";
 import { goingChecks, originOf } from "../history.ts";
-import { CHECK_TASK, type Routine, type RoutineWork, type StoredRoutine } from "../schema.ts";
 import {
+  CHECK_TASK,
   isChecking,
-  pause,
-  pauseLeft,
-  runRoutineCheck,
   type Checking,
-  type CheckParts,
-  type RunParts,
-} from "./run.ts";
+  type Routine,
+  type RoutineWork,
+  type StoredRoutine,
+} from "../schema.ts";
+import type { CheckedNow } from "../runner.ts";
+import { pause, pauseLeft, runRoutineCheck, type CheckParts, type RunParts } from "./run.ts";
 import { CheckResult } from "./schema.ts";
 
 /** How long a run waits for an earlier one of the same routine. */
@@ -135,17 +135,6 @@ export async function startDueChecks({ kernel, parts, signal }: Look): Promise<s
   return startEach(active, async (routine) => attend(kernel, parts, timezone, routine), {
     ...{ report, signal },
   });
-}
-
-/** A check that a person asked for, and the run the kernel keeps of it. */
-export interface CheckedNow extends CheckResult {
-  readonly id?: string;
-}
-
-/** Runs one routine's check outside its schedule. The process that opens the passes has it. */
-export interface CheckRunner {
-  /** Runs the check now as the routine's owner. Resolves with "running" when one is going. */
-  readonly checkNow: (routine: Checking, by: Caller) => Promise<CheckedNow | "running">;
 }
 
 /**

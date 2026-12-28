@@ -20,18 +20,12 @@ import {
 } from "./decide.ts";
 import type { FailureSettings } from "../../client-config/file.ts";
 import { checkRuns } from "../history.ts";
-import { doesWork, type StoredRoutine } from "../schema.ts";
+import { doesWork, type Checking, type StoredRoutine } from "../schema.ts";
 import type { RoutineStore } from "../store.ts";
 import type { CheckResult, CheckRun, Finding, RoutineCheck } from "./schema.ts";
 
 /** Enough of a check's runs to see a week of failures at one run an hour. */
 const HISTORY = 250;
-
-/** A routine that watches data. */
-export type Checking = StoredRoutine & { readonly check: RoutineCheck };
-export const isChecking = <R extends StoredRoutine>(
-  routine: R,
-): routine is R & { readonly check: RoutineCheck } => Boolean(routine.check);
 
 /** A channel gets a reason or the check's shareable result. Personal values stay in run history. */
 export type AlertMessage = {

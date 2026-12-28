@@ -47,7 +47,7 @@ it("goes on without a slow or failing Cube, saying the same whatever it hides", 
       const start = performance.now();
       const before = await read(cube);
       expect(performance.now() - start).toBeLessThan(4000);
-      expect(before.sources.map(({ id }) => id)).toEqual(["context.md", "autumn-sale", plain.id]);
+      expect(before.sources.map(({ id }) => id)).toEqual(["brand", "autumn-sale", plain.id]);
       expect(before.unavailable.map(({ source }) => source)).toEqual(["metrics"]);
       expect(before.subjects).toEqual([]);
       await publish(sam, { text: "Orders exclude returns.", subjects: [COUNT] });
@@ -115,7 +115,7 @@ it("goes on when apps can't be read, saying the same whatever it hides", async (
     }
     expect(took).toBeLessThan(4000);
     expect(took > 1500).toBe(breaks === pipe);
-    expect(read.sources.map(({ id }) => id)).toEqual(["context.md", "autumn-sale", plain.id]);
+    expect(read.sources.map(({ id }) => id)).toEqual(["brand", "autumn-sale", plain.id]);
     expect(read.subjects).toMatchObject([COUNT]);
     expect(read.unavailable.map(({ source }) => source)).toEqual(["apps"]);
     before ??= read;
@@ -179,8 +179,9 @@ it("names a file it can't read without saying what is in it", async () => {
 it("still gives the brief, terms and events where notes have no sign-in", async () => {
   const stores = storesOf();
   const repoDir = await noteRepo();
-  await writeContext({ repoDir });
-  const context = await workspaceOf(repoDir, fake, { stores, signIn: false }).as(SAM);
+  const workspace = workspaceOf(repoDir, fake, { stores, signIn: false });
+  await writeContext(workspace);
+  const context = await workspace.as(SAM);
   // A term is found by its id, title or alias, given or in the question.
   for (const input of [
     { task: "Which stockists ordered?" },

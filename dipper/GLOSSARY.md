@@ -160,8 +160,8 @@ A sale event is a "promotion event".
 _Avoid_: annotation, campaign
 
 **Brand context**:
-A short written description of the brand and how its team talks, in `context.md`.
-_Avoid_: memory, profile, system prompt
+A short written description of the brand and how its team talks, which every chat reads.
+_Avoid_: company brief, memory, profile, system prompt
 
 **Cube model**:
 The client's governed definitions and calculations in Cube.

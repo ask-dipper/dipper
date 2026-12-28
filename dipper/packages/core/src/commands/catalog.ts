@@ -72,7 +72,7 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     draft: "Inspect, preview, publish, and discard versioned drafts.",
     term: "List the brand's own words and what they mean.",
     event: "List, preview, publish, and remove brand events on the calendar.",
-    context: "Read and update the brand context file, context.md.",
+    context: "Read and update the brand context, and gather what people wrote.",
     note: "Write down what someone observed or decided and why, publish it, and read it back.",
     workspace: "Check the workspace's own files for problems.",
     skill: "List, load, and write the brand's skills, its written methods for jobs it repeats.",

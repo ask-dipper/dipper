@@ -40,15 +40,14 @@ export const OUTCOMES: Readonly<Record<RoutineRun["outcome"], string>> = {
 
 /** What a routine does, in a few words, or undefined where only its owner may know. */
 export function kindOf({ check, prompt, skill, task }: RoutineView): string | undefined {
-  if (task === undefined) {
+  if (prompt === undefined) {
     return undefined;
   }
-  const work =
-    task !== null
-      ? "Runs a task"
-      : typeof (prompt ?? skill) === "string"
-        ? "Runs in a chat"
-        : undefined;
+  const work = task
+    ? "Runs a task"
+    : typeof (prompt ?? skill) === "string"
+      ? "Runs in a chat"
+      : undefined;
   if (!check) {
     return work;
   }

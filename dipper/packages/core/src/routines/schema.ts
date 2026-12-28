@@ -112,6 +112,12 @@ export const usesAi = ({
   prompt = null,
   skill = null,
 }: Partial<Pick<StoredRoutine, "prompt" | "skill">>): boolean => prompt !== null || skill !== null;
+/** A routine that watches data. */
+export type Checking = StoredRoutine & { readonly check: RoutineCheck };
+export const isChecking = <R extends StoredRoutine>(
+  routine: R,
+): routine is R & { readonly check: RoutineCheck } => Boolean(routine.check);
+
 /** Whether it does anything itself. One with only a check, an alert, just sends a message. */
 export const doesWork = (routine: StoredRoutine): boolean =>
   usesAi(routine) || Boolean(routine.task);

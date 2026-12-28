@@ -25,7 +25,6 @@ const ROUTINE: RoutineView = {
   runAt: null,
   prompt: null,
   skill: null,
-  task: null,
   delivery: "always",
   state: "active",
   pausedReason: null,
@@ -71,7 +70,7 @@ it("shows it active again, with the reason, when the pause is refused", async ()
 });
 
 it("says what each routine does, unless only its owner may know", () => {
-  const { task: _task, prompt: _prompt, skill: _skill, ...theirs } = ROUTINE;
+  const { prompt: _prompt, skill: _skill, ...theirs } = ROUTINE;
   const doing = { name: "function:workspace.weekly", input: {} };
   expect(kindOf(ROUTINE)).toBe("Alert");
   expect(kindOf({ ...ROUTINE, check: null, prompt: "What sold?" })).toBe("Runs in a chat");

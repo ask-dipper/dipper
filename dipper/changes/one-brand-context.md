@@ -1,0 +1,1 @@
+- The brand context now lives in Dipper's database, with every earlier version. `context.publish` still changes it, and admins read earlier versions with the new `context.history`. Updating copies `context.md` from the client repo once and leaves the file there. Dipper no longer reads it, so you can delete it. Upgrade step: none.

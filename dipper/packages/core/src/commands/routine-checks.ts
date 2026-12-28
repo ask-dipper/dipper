@@ -13,7 +13,6 @@ import { titleOf } from "../cube/wording.ts";
 import { CommandError } from "../errors.ts";
 import { runCheck } from "../routines/checks/check.ts";
 import { checkQueryOf } from "../routines/checks/from-dataset.ts";
-import { isChecking, type Checking } from "../routines/checks/run.ts";
 import {
   CheckCondition,
   CheckQuery,
@@ -27,7 +26,13 @@ import { workKey } from "../routines/due.ts";
 import { checkRunView } from "../routines/history.ts";
 import { ownedRoutine, routinesOf } from "../routines/lifecycle.ts";
 import { runRoutineNow } from "../routines/manual.ts";
-import { doesWork, RoutineRunStarted, type Routine } from "../routines/schema.ts";
+import {
+  doesWork,
+  isChecking,
+  RoutineRunStarted,
+  type Checking,
+  type Routine,
+} from "../routines/schema.ts";
 import { callerFor } from "../routines/workspace.ts";
 import { scheduleOf } from "./schedule.ts";
 

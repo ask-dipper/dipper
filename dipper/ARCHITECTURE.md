@@ -393,7 +393,7 @@ and streams the [export.dataset](packages/core/src/commands/datasets.ts) result 
 
 For a complete example, follow `load.start` into [loads.ts](packages/core/src/commands/loads.ts).
 To trace a versioned draft through publication, start with the kinds in [draft.ts](packages/core/src/commands/draft.ts) and their
-[shared steps](packages/core/src/drafts/kind.ts). [Acme](fixtures/client/context.md) is the
+[shared steps](packages/core/src/drafts/kind.ts). [Acme](fixtures/client/access.yaml) is the
 example client in `fixtures/client`.
 
 ### Start from a shared boundary

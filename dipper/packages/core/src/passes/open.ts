@@ -4,8 +4,9 @@
 // timer is going, and keeps when it ran, which schedule.status reads.
 import { randomUUID } from "node:crypto";
 import { activityOrigin } from "../usage/activity.ts";
-import type { Checking } from "../routines/checks/run.ts";
-import { runCheckNow, type CheckedNow, type CheckRunner } from "../routines/checks/task.ts";
+import { runCheckNow } from "../routines/checks/task.ts";
+import type { Checking } from "../routines/schema.ts";
+import type { CheckedNow, CheckRunner } from "../routines/runner.ts";
 import { chatOffReason } from "../ai/settings-file.ts";
 import type { Config } from "../config.ts";
 import { readClientConfig } from "../client-config/file.ts";

@@ -62,7 +62,7 @@ const FOLDERS = [
 ] as const;
 
 /** The files at the client repo's top that can name one. */
-const FILES = ["dipper.config.yaml", "terms.yml", "events.yaml", "context.md"];
+const FILES = ["dipper.config.yaml", "terms.yml", "events.yaml"];
 
 /** Member lists in Cube queries and app datasets. */
 const QUERY_ARRAYS = ["measures", "dimensions", "segments", "timeDimensions"];
@@ -332,6 +332,8 @@ function routinesHolding(context: Context, { routines, skills }: Sources, refs: 
     .map((routine) => routineUse(context, routine));
 }
 
+const BRAND = { words: "the brand context" };
+
 const codeDraftUse = (noun: "function" | "component", name: string): Use => ({
   words: `the draft of the ${noun} ${name}`,
 });
@@ -347,6 +349,7 @@ async function inStores(context: Context, sources: Sources, refs: Refs): Promise
   const components = sources.components
     .filter(({ definition }) => valueMatches(definition.files, refs))
     .map(({ name }) => codeDraftUse("component", name));
+  const brand = (await context.brandContext?.latest())?.text ?? "";
   const using = sources.layouts.filter(({ data }) =>
     valueMatches(numbers(data.layout.items), refs),
   );
@@ -355,6 +358,7 @@ async function inStores(context: Context, sources: Sources, refs: Refs): Promise
     ...routinesHolding(context, sources, refs),
     ...functions,
     ...components,
+    ...(textUses(brand, refs) ? [BRAND] : []),
     ...homesUses(homeUses(using)),
   ];
 }
@@ -660,8 +664,20 @@ async function renameOnHomes(context: Context, { metrics }: StoreRename): Promis
   return homesUses(await context.homeDesks.rename(new Map(metrics)));
 }
 
+/** Publishes the brand context again with the new name, as the person who renamed it. */
+async function renameInBrand(context: Context, { swap }: StoreRename): Promise<Use[]> {
+  const now = await context.brandContext?.latest();
+  const text = swap(now?.text ?? "");
+  if (now === undefined || text === now.text) {
+    return [];
+  }
+  const by = context.person.email;
+  const saved = await context.brandContext?.publish({ text, by, replaces: now.version });
+  return [saved === true ? BRAND : { words: `${BRAND.words}, which still has the old name` }];
+}
+
 /**
- * Renames it in every draft of an app, a function, or a component, every routine, personal skill, and Home that holds it, and returns what it changed, after the uses
+ * Renames it in every draft of an app, a function, or a component, every routine, personal skill, Home and brand context that holds it, and returns what it changed, after the uses
  * given, in words a person can check. Personal skills go last: one unreadable record stops them,
  * and the rest is then done.
  */
@@ -690,6 +706,7 @@ export async function renameInStores(
     ...components.map((name) => codeDraftUse("component", name)),
     ...(await renameInRoutines(context, rename)),
     ...(await renameOnHomes(context, rename)),
+    ...(await renameInBrand(context, rename)),
     ...renamePersonal(context, rename.swap).map((skill) => personalSkillUse(context, skill)),
   ]);
 }
