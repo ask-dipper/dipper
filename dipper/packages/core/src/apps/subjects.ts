@@ -74,19 +74,33 @@ async function publishedApps({ repoDir, weekStart }: Context) {
   );
 }
 
-/** Keep even unreadable folders in the shared app/analysis identity namespace. */
-export async function appSubjects(context: Context): Promise<SubjectEntry[]> {
+/** Keep hidden and broken folders for ambiguity checks. Only return readable apps for naming. */
+export async function appsWithSubjects(
+  context: Context,
+): Promise<{ entries: SubjectEntry[]; visible: App[] }> {
   const apps = await publishedApps(context);
-  return apps.map(({ name, app, id, stored }) => ({
-    name,
-    id,
-    ...(stored !== undefined && id === undefined && { damaged: true }),
-    visible: app !== undefined && canSee(app, context.person),
-    ...(app?.archived !== undefined && { archived: true }),
-    ...(app?.analysis === true
-      ? { kind: "analysis", revision: hashOf(JSON.stringify(app)) }
-      : { kind: "app" }),
-  }));
+  const visible: App[] = [];
+  const entries = apps.map(({ name, app, id, stored }): SubjectEntry => {
+    const allowed = app !== undefined && canSee(app, context.person);
+    if (allowed) {
+      visible.push(app);
+    }
+    return {
+      name,
+      id,
+      ...(stored !== undefined && id === undefined && { damaged: true }),
+      visible: allowed,
+      ...(app?.archived !== undefined && { archived: true }),
+      ...(app?.analysis === true
+        ? { kind: "analysis", revision: hashOf(JSON.stringify(app)) }
+        : { kind: "app" }),
+    };
+  });
+  return { entries, visible };
+}
+
+export async function appSubjects(context: Context): Promise<SubjectEntry[]> {
+  return (await appsWithSubjects(context)).entries;
 }
 
 /** The command already opened this app for the caller. Check only identity files for

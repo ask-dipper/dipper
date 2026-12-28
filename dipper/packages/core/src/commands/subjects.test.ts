@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
-import type { SubjectRef, SubjectKind } from "../repo/subject.ts";
-import { ResolvedSubject } from "./subjects.ts";
+import { newSubjectId, type SubjectRef, type SubjectKind } from "../repo/subject.ts";
+import { ResolvedSubject, subjectsFor } from "./subjects.ts";
+import { currentAccount } from "../access/subjects.ts";
 import { clientRepo, logOf, SALES } from "../test/client-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 
@@ -58,6 +59,22 @@ it("initializes identities once under one Git commit, not as a side effect of a 
     ok: false,
     error: { code: "invalid_input" },
   });
+});
+
+it("matches app names to the IDs from that same listing, only for the current call", async () => {
+  const dir = await clientRepo(false);
+  const sam = fake.as(viewer, dir);
+  const file = join(dir, "apps/sales/subject.id");
+  const old = newSubjectId();
+  await writeFile(file, old);
+  const directory = subjectsFor(await currentAccount(sam));
+  expect((await directory.apps()).map((app) => app.id)).toContain("sales");
+
+  const next = newSubjectId();
+  await writeFile(file, next);
+  const lookup = { kind: "app" as const, name: "sales" };
+  expect((await directory.resolve(lookup))?.id).toBe(old);
+  expect((await reference(sam, "app", "sales")).id).toBe(next);
 });
 
 it("a historical reference follows Git renames but never restores access after a group change", async () => {
