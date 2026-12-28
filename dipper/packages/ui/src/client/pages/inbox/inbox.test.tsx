@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { InboxItem, InboxMark } from "@dipper/core/browser";
 import { useState } from "react";
 import { fakeApi } from "../../../../test/client/fake-api.ts";
@@ -199,4 +199,35 @@ it("lets an admin stop stuck work from the notice, and says when nothing is left
   expect(await screen.findByText("This no longer needs anyone.")).toBeDefined();
   expect(stopped).toEqual(["r_stuck"]);
   expect(screen.queryByRole("button", { name: "Stop it" })).toBeNull();
+});
+
+it("shows news with the button that tries it, but none that only opens Inbox", async () => {
+  const picture = { name: "templates", alt: "Three templates." };
+  const news = (page: string): Partial<Api> => {
+    const [message] = one().messages;
+    const messages = message
+      ? [{ ...message, text: "Pick one.", offer: { label: "Try it", page }, picture }]
+      : [];
+    const item = { ...one(), source: "news" as const, unread: false, messages };
+    return {
+      inboxList: async () =>
+        Promise.resolve({ items: [{ ...item, preview: "Pick one." }], unread: 0 }),
+      inboxGet: async () => Promise.resolve(item),
+    };
+  };
+  setup(news("/new"));
+  expect((await screen.findByRole("link", { name: "Try it" })).getAttribute("href")).toBe("/new");
+  expect(screen.getByText("New in Dipper")).toBeDefined();
+  const shown = screen.getByRole("img", { name: "Three templates." });
+  expect(shown.getAttribute("src")).toBe("/news/templates-light.webp");
+  // The file went with its entry, so the words stand alone.
+  fireEvent.error(shown);
+  expect(screen.queryByRole("img", { name: "Three templates." })).toBeNull();
+  expect(screen.getByRole("link", { name: "Try it" })).toBeDefined();
+  cleanup();
+  setup(news("/inbox"));
+  await waitFor(() => {
+    expect(screen.getAllByText("Pick one.")).toHaveLength(2);
+  });
+  expect(screen.queryByRole("link", { name: "Try it" })).toBeNull();
 });

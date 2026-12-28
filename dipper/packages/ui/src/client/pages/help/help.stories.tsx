@@ -1,4 +1,4 @@
-import type { UsageStatus } from "@dipper/core/browser";
+import { buttonOf, NEWS, pictureOf, type UsageStatus } from "@dipper/core/browser";
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import { DESK_CHAT } from "../../../../stories/sample-desktop.ts";
 import { personalSteps, SAMPLE_NEWS, setupSteps } from "../../../../stories/sample-steps.ts";
@@ -61,6 +61,24 @@ export const NearTheLimit: Story = {
     api: sampleApi({
       getHomeSteps: async () => Promise.resolve({ news: SAMPLE_NEWS }),
       usageStatus: async () => Promise.resolve({ ...OWN, spentUsd: 18.4 }),
+    }),
+  },
+};
+
+/** Every piece of news there is now, each with its picture. */
+export const EveryPieceOfNews: Story = {
+  decorators: [withChat],
+  args: {
+    api: sampleApi({
+      getHomeSteps: async () =>
+        Promise.resolve({
+          news: NEWS.flatMap((news) => {
+            const { added, title, about } = news;
+            const button = buttonOf(news, true);
+            return button ? [{ added, title, about, picture: pictureOf(news), button }] : [];
+          }),
+        }),
+      usageStatus: async () => Promise.resolve(OWN),
     }),
   },
 };

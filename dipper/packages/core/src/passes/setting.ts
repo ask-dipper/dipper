@@ -2,6 +2,7 @@
 import type { Context } from "../command.ts";
 import type { Config } from "../config.ts";
 import type { SendMail } from "../email.ts";
+import type { NewsSent } from "../home/news-sent.ts";
 import type { HomeMirror } from "../home/mirror/store.ts";
 import type { ChatWork } from "../chat/approvals.ts";
 import type { Connections } from "../connections/service.ts";
@@ -11,6 +12,8 @@ import type { CommandStores } from "../store-types.ts";
 
 /** The stores the passes read and write. */
 export interface ScheduleStores extends CommandStores {
+  /** Which news people have been sent. */
+  readonly news: NewsSent;
   readonly rollUp: (today: string) => Promise<void>;
 }
 

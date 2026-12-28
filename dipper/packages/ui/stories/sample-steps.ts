@@ -6,6 +6,10 @@ export const SAMPLE_NEWS: HomeSteps["news"] = [
     added: "2026-11-04",
     title: "Bring a chart from any app onto Home",
     about: "Its filters are yours to change. The app stays as it is.",
+    picture: {
+      name: "bring-a-chart-from-any-app-onto-home",
+      alt: "Home with a ringed chart of net revenue over time among its number tiles.",
+    },
     button: {
       label: "Add a chart",
       ask: "I'd like a chart from one of my apps on my Home. Ask me which one.",
@@ -15,13 +19,21 @@ export const SAMPLE_NEWS: HomeSteps["news"] = [
     added: "2026-11-02",
     title: "Answer approval requests in your Inbox",
     about: "Reports, alerts and anything waiting on you, in one place.",
+    picture: {
+      name: "answer-approval-requests-in-your-inbox",
+      alt: "A request in Inbox from Sam to load past Shopify orders, with its Allow button ringed.",
+    },
     button: { label: "Open Inbox", page: "/inbox" },
   },
   {
     added: "2026-10-28",
-    title: "Use the docs beside your work",
-    about: "They open in a tab of their own.",
-    button: { label: "Read the docs", page: "/docs/" },
+    title: "Choose your AI models",
+    about: "Use your own keys, and pick the models Dipper answers with.",
+    picture: {
+      name: "choose-your-ai-models",
+      alt: "The AI settings, with a regular model and a fast model, what each costs, and the regular model ringed.",
+    },
+    button: { label: "Open AI and API keys", page: "/settings/api" },
   },
 ];
 

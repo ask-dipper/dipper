@@ -327,6 +327,8 @@
   --color-bird-pupil: var(--theme-bird-pupil);
   --color-good: var(--theme-good);
   --color-good-bg: var(--theme-good-bg);
+  --color-cheer: var(--theme-cheer);
+  --color-cheer-mark: var(--theme-cheer-mark);
   --color-bad: var(--theme-bad);
   --color-bad-bg: var(--theme-bad-bg);
   --color-neutral: var(--theme-neutral);

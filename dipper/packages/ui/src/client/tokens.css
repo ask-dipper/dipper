@@ -90,6 +90,9 @@
   /* Good and bad, judged by each measure's direction, not by up or down. */
   --theme-good: #1d7a45;
   --theme-good-bg: #e2f4e8;
+  /* The bright check when everything is done, and the mark on it. The same in both modes. */
+  --theme-cheer: #1fa855;
+  --theme-cheer-mark: #ffffff;
   --theme-bad: #c62f2b;
   --theme-bad-bg: #fde6e4;
   --theme-neutral: #5b6170;
@@ -212,6 +215,8 @@
 
   --theme-good: #4cc07a;
   --theme-good-bg: #133022;
+  --theme-cheer: #1fa855;
+  --theme-cheer-mark: #ffffff;
   --theme-bad: #ff7a72;
   --theme-bad-bg: #3b1a19;
   --theme-neutral: #b0b6c1;

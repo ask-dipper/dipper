@@ -115,16 +115,16 @@ With chat on, type **@** in the ask box to mention something. In
 answer is still running. Drag a conversation out or select its **+** to keep
 it. A skill shortcut runs in chat and asks for any details it needs.
 
-## See your next steps and what’s new
+## See your next steps
 
 **Getting started** lists what to do next. Admins and developers see what is
 left to set up in the workspace, and whom to ask for the steps they can’t do.
 Everyone else sees their own first steps. A step is ticked once it’s done, and
-the list goes away after the last one.
+after the last one Dipper says you’re all done, and you can delete the widget.
 
-**New in Dipper**, below it, shows what was added in the last 30 days. If you’d
-rather not see either on Home, remove the widget. **Help** in the menu under your
-picture has both, with the docs, your AI use this month and whom to ask about
+If you’d rather not see the steps on Home, remove the widget. What’s new in Dipper
+arrives in your [Inbox](inbox.md). **Help** in the menu under your picture has your
+steps and what was added in the last 30 days, with the docs, your AI use this month and whom to ask about
 your access.
 
 ## Set the starting layout for your team

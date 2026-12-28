@@ -1,4 +1,4 @@
-// Help (concept/interface.md#help): what to do next and what's new, as Home lists them, beside
+// Help (concept/interface.md#help): what to do next, as Home lists it, and what's new, beside
 // ways to ask, the docs, and what the person's own access and AI limit let them do.
 import type { UsageStatus } from "@dipper/core/browser";
 import { BookOpenIcon } from "lucide-react";

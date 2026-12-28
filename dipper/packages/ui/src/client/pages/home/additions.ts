@@ -70,7 +70,7 @@ function widgets(chat: boolean): Entry[] {
     },
     widget("fresh", "How current your numbers are", ClockIcon),
     widget("work", "Long-running tasks you can pick up in chat", ListChecksIcon),
-    widget("tips", "Your next steps and what’s new", LightbulbIcon),
+    widget("tips", "Your next steps", LightbulbIcon),
   ];
 }
 

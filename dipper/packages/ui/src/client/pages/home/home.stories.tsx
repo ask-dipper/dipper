@@ -181,6 +181,22 @@ export const AllCaughtUp: Story = {
     api: desktopApi({ steps: { news: [] } }, { homeAttention: quiet }),
   },
 };
+/** Every step is done, at the shortest, narrowest and smallest the widget is likely to be. */
+export const SmallAllDone: Story = {
+  decorators: [chat],
+  args: {
+    api: desktopApi({
+      layout: {
+        ...sampleLayout(),
+        items: [
+          homeTileAt({ kind: "tips", id: "short" }, { x: 4, y: 0, w: 3, h: 1 }),
+          homeTileAt({ kind: "tips", id: "low" }, { x: 4, y: 1, w: 4, h: 2 }),
+          homeTileAt({ kind: "tips", id: "narrow" }, { x: 8, y: 0, w: 3, h: 4 }),
+        ],
+      },
+    }),
+  },
+};
 /** The shortest and narrowest the first steps can be. */
 export const SmallSteps: Story = {
   decorators: [chat],

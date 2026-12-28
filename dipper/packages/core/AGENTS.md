@@ -32,7 +32,8 @@ rules apply here too.
   client starts with. `home/` owns pins, metric tiles, and their mirror.
 - `notes/` keeps the notes a workspace publishes, and only ever adds to them.
   `commands/note-access.ts` decides who reads which version. A Home note is part of `home/`.
-- `home/steps.ts` holds the first steps and the news that Home and Help show. A pull request that
+- `home/steps.ts` holds the first steps that Home and Help show, and the news that Help and
+  Inbox show. A pull request that
   adds something people would want to try adds a dated entry to `NEWS` there.
 - `ai/` holds the AI providers and models an admin sets: `settings-file.ts` (what
   `dipper.config.yaml` says of them), `keys.ts` (keys at rest), `catalog.ts` (a provider's own list

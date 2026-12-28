@@ -1,4 +1,4 @@
-// Home's first steps and what's new (concept/interface.md#first-steps-and-news). Each step is done
+// The first steps on Home and in Help, and what's new, in Help (concept/interface.md#first-steps-and-news). Each step is done
 // when Dipper already keeps what it asks for, so nobody marks one. A step Dipper can't check here,
 // such as a pin where no database keeps them, is left out.
 import { hasRole, parseAccess, type Person } from "../access/access.ts";
@@ -10,7 +10,7 @@ import { readClientConfig } from "../client-config/file.ts";
 import { defineCommand, type Context } from "../command.ts";
 import { CALENDAR } from "../cube/built-in.ts";
 import { COVERAGE } from "../cubes/coverage-file.ts";
-import { addDays, todayIn } from "../dates/calendar.ts";
+import { todayIn } from "../dates/calendar.ts";
 import { ifRefused } from "../errors.ts";
 import { isGeography } from "../geo/geo-file.ts";
 import { STARTER } from "../home/desk-store.ts";
@@ -18,8 +18,10 @@ import {
   buttonOf,
   HomeSteps,
   isFor,
+  isNew,
   NEWS,
   PERSONAL_STEPS,
+  pictureOf,
   SETUP_STEPS,
   type HomeNews,
   type HomeStep,
@@ -142,17 +144,14 @@ async function listOf(context: Context, chat: boolean): Promise<HomeSteps["list"
   return isLeft(steps) ? { title: "Get to know Dipper", steps } : undefined;
 }
 
-/** How many days something new is listed for. */
-const NEW_DAYS = 30;
-
 function newsFor({ person, timezone, now }: Context, chat: boolean): HomeNews[] {
-  const since = addDays(todayIn(timezone, now()), -NEW_DAYS);
+  const today = todayIn(timezone, now());
   return NEWS.flatMap((news) => {
     const button = buttonOf(news, chat);
     const { added, title, about } = news;
-    return button === undefined || added < since || !isFor(news, person)
+    return button === undefined || !isNew(news, today) || !isFor(news, person)
       ? []
-      : [{ added, title, about, button }];
+      : [{ added, title, about, picture: pictureOf(news), button }];
   });
 }
 

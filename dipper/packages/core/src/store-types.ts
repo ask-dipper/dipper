@@ -4,6 +4,7 @@ import type { BrandContextStore } from "./brand-context.ts";
 import type { FluencyStore } from "./access/fluency.ts";
 import type { DiscoveryStore } from "./discovery/store.ts";
 import type { EventStore } from "./events/store.ts";
+import type { NewsSent } from "./home/news-sent.ts";
 import type { InboxStore } from "./inbox/store.ts";
 import type { MemoryStore } from "./memory/store.ts";
 import type { NoteStore } from "./notes/store.ts";
@@ -69,6 +70,8 @@ export interface Stores extends CommandStores {
 
 /** A surface's stores, with what the process that opened them does around commands. */
 export interface OpenStores extends Stores {
+  /** Which news people's Inboxes were sent (home/news-sent.ts). */
+  readonly news: NewsSent;
   /** Runs the nightly rollup for this UTC day. */
   readonly rollUp: (today: string) => Promise<void>;
   /** Resolves once every call recorded so far is written, or reported as not written. */
@@ -79,6 +82,6 @@ export interface OpenStores extends Stores {
 
 /** Keeps only the command-facing stores, leaving out feedback, the keychain, and process lifecycle methods. */
 export function commandStoresOf(stores: CommandStores & Partial<OpenStores>): CommandStores {
-  const { feedback, keychain, rollUp, settled, close, ...rest } = stores;
+  const { feedback, keychain, news, rollUp, settled, close, ...rest } = stores;
   return rest;
 }
