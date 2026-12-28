@@ -231,10 +231,12 @@ export {
   type ConnectionView,
 } from "./connections/schema.ts";
 export { changedUses, looserThan, stricterOf, useIn } from "./mcp/policy.ts";
+export { slackApp } from "./mcp/slack-app.ts";
 export {
   type KnownMcpServer,
   McpChanged,
   type McpPage,
+  type McpProviderApp,
   McpServerList,
   type McpServerView,
   McpSignedIn,

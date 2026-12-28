@@ -1,6 +1,7 @@
 // Servers whose address and sign-in Dipper knows, so adding one is a click (concept/mcp-servers.md).
 // Any other server is added by its address. Browser-safe.
-import type { KnownMcpServer, McpSignIn } from "./schema.ts";
+import { SLACK_SCOPES, slackApp } from "./slack-app.ts";
+import type { KnownMcpServer, McpProviderApp, McpSignIn } from "./schema.ts";
 
 const GOOGLE = "https://www.googleapis.com/auth";
 /** One Google client serves every Google server, but never people's sign-in to Dipper as well. */
@@ -77,7 +78,10 @@ export const KNOWN_MCP_SERVERS: readonly KnownMcpServer[] = [
     site: "https://slack.com",
     signIn: "person",
     needsClient: true,
-    clientNote: "Create an internal Slack app for your workspace first.",
+    scopes: SLACK_SCOPES,
+    clientNote:
+      "Slack lets Dipper in through an app in your own Slack workspace. Dipper fills it in for you. A Slack admin may have to approve it.",
+    note: "People can search and read public channels, and look up who’s who. Private channels, direct messages and posting stay off.",
   },
   {
     id: "notion",
@@ -110,6 +114,12 @@ export const KNOWN_MCP_SERVERS: readonly KnownMcpServer[] = [
     signIn: "person",
   },
 ];
+
+/** The app to register for a server, where its provider takes one ready-made. */
+export const providerApp = (
+  { id }: Pick<KnownMcpServer, "id">,
+  redirectUrl: string,
+): McpProviderApp | undefined => (id === "slack" ? slackApp(redirectUrl) : undefined);
 
 /** What decides which provider's client a server uses. */
 interface ClientUser {
