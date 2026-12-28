@@ -6,6 +6,7 @@ import {
   authorIn,
   commitAll,
   logOf,
+  memoryStores,
   repoWithModel,
   resetCube,
   resultOf,
@@ -13,6 +14,7 @@ import {
   runCommand,
   startFakeCube,
   type Context,
+  type StoredRoutine,
 } from "@dipper/core";
 import type { JsonObject, Message } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
@@ -259,6 +261,38 @@ it.each(calls.slice(2))(
     expect({ commits, asked }).toEqual({ commits: 0, asked: 1 });
   },
 );
+
+const RECURRING: StoredRoutine = {
+  id: "weekly",
+  owner: OMAR,
+  name: "Weekly tidy",
+  kind: "recurring",
+  schedule: "0 9 * * 1",
+  runAt: null,
+  prompt: "Tidy the model",
+  skill: null,
+  skillInputs: {},
+  delivery: "always",
+  conversation: "2",
+  grants: [],
+  state: "active",
+  pausedReason: null,
+  createdAt: "2026-11-18T14:00:00.000Z",
+  updatedAt: "2026-11-18T14:00:00.000Z",
+};
+
+it.each(calls.slice(2))("asks about %s in a recurring routine", async (_n, tool, args) => {
+  const input = await args();
+  const { routines } = memoryStores(() => undefined);
+  await routines.create(RECURRING);
+  // The chat under test is the routine's own, whatever ID it gets.
+  const list = async () => routines.list({ owner: OMAR });
+  author = { ...author, routines: { ...routines, list } };
+  const judge = vi.fn(clear);
+  const { commits, asked } = await chat(tool, input, { judge });
+  expect({ commits, asked }).toEqual({ commits: 0, asked: 1 });
+  expect(judge).not.toHaveBeenCalled();
+});
 
 it("asks, without Jev, when the draft moved past the version the publish names", async () => {
   const judge = vi.fn(clear);
