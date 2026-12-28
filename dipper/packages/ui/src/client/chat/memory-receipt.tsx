@@ -133,7 +133,7 @@ function Saved({
 
 /** A quiet line that says Dipper remembered something, and opens to show, change or undo it. */
 export function MemoryReceipt({ saved, api }: MemoryReceiptProps): ReactNode {
-  const { action, category, revision } = saved;
+  const { action, category } = saved;
   const [open, setOpen] = useState(false);
   const [found, setFound] = useState<Found>();
   const { busy, problem, run } = useAction({ again: true });
@@ -141,7 +141,7 @@ export function MemoryReceipt({ saved, api }: MemoryReceiptProps): ReactNode {
     setOpen(!open);
     if (!open && found !== "undone") {
       run(async () => {
-        setFound((await api.memoryReceipt(category, revision)) ?? "gone");
+        setFound((await api.memoryReceipt(category)) ?? "gone");
       });
     }
   };
