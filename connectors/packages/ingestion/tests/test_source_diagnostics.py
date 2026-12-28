@@ -393,6 +393,7 @@ def test_every_connector_accounts_for_provider_diagnostics() -> None:
         "impact_radius",
         "loop_returns",
         "okendo",
+        "patreon",
         "paypal_pos",
         "postscript",
         "rivo",

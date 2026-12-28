@@ -1,0 +1,397 @@
+{
+  "campaigns": {
+    "created_at": {
+      "data_type": "timestamp",
+      "description": "When the campaign creation process began, UTC.",
+      "nullable": true
+    },
+    "creation_name": {
+      "data_type": "text",
+      "description": "What the creator is creating.",
+      "nullable": true
+    },
+    "currency": {
+      "data_type": "text",
+      "description": "ISO 4217 currency code of the campaign.",
+      "nullable": true
+    },
+    "discord_server_id": {
+      "data_type": "text",
+      "description": "Linked Discord server identifier, if any.",
+      "nullable": true
+    },
+    "has_rss": {
+      "data_type": "bool",
+      "description": "Whether RSS feeds are enabled.",
+      "nullable": true
+    },
+    "has_sent_rss_notify": {
+      "data_type": "bool",
+      "description": "Whether the one-time RSS notification email was sent.",
+      "nullable": true
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Patreon campaign identity.",
+      "nullable": false
+    },
+    "is_charged_immediately": {
+      "data_type": "bool",
+      "description": "Whether new patrons are charged immediately on pledge.",
+      "nullable": true
+    },
+    "is_eligible_for_live": {
+      "data_type": "bool",
+      "description": "Whether the campaign is eligible for live.",
+      "nullable": true
+    },
+    "is_monthly": {
+      "data_type": "bool",
+      "description": "Whether the campaign bills monthly (false for per-post billing).",
+      "nullable": true
+    },
+    "is_nsfw": {
+      "data_type": "bool",
+      "description": "Whether the campaign is marked NSFW.",
+      "nullable": true
+    },
+    "name": {
+      "data_type": "text",
+      "description": "Campaign display name.",
+      "nullable": true
+    },
+    "one_liner": {
+      "data_type": "text",
+      "description": "Short tagline shown on the campaign page.",
+      "nullable": true
+    },
+    "patron_count": {
+      "data_type": "bigint",
+      "description": "Number of patrons having access to this campaign.",
+      "nullable": true
+    },
+    "pay_per_name": {
+      "data_type": "text",
+      "description": "Billing unit label for per-creation campaigns.",
+      "nullable": true
+    },
+    "pledge_url": {
+      "data_type": "text",
+      "description": "Relative URL for the campaign pledge checkout flow.",
+      "nullable": true
+    },
+    "published_at": {
+      "data_type": "timestamp",
+      "description": "When the campaign was most recently published, UTC.",
+      "nullable": true
+    },
+    "show_earnings": {
+      "data_type": "bool",
+      "description": "Whether total earnings are shown publicly.",
+      "nullable": true
+    },
+    "url": {
+      "data_type": "text",
+      "description": "URL to access the campaign on patreon.com.",
+      "nullable": true
+    },
+    "vanity": {
+      "data_type": "text",
+      "description": "Campaign vanity slug, if set.",
+      "nullable": true
+    }
+  },
+  "members": {
+    "campaign_id": {
+      "data_type": "text",
+      "description": "Campaign this membership belongs to.",
+      "nullable": false
+    },
+    "campaign_lifetime_support_cents": {
+      "data_type": "bigint",
+      "description": "Total amount in campaign minor units ever paid to this campaign.",
+      "nullable": true
+    },
+    "currently_entitled_amount_cents": {
+      "data_type": "bigint",
+      "description": "Amount in campaign minor units the member is currently entitled to.",
+      "nullable": true
+    },
+    "currently_entitled_tier_ids": {
+      "data_type": "json",
+      "description": "Tier identifiers the member is currently entitled to, a JSON list.",
+      "nullable": true
+    },
+    "email": {
+      "data_type": "text",
+      "description": "Member email address, when shared and scoped.",
+      "nullable": true
+    },
+    "full_name": {
+      "data_type": "text",
+      "description": "Full name of the member, if shared.",
+      "nullable": true
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Patreon member UUID.",
+      "nullable": false
+    },
+    "is_free_trial": {
+      "data_type": "bool",
+      "description": "Whether the member is in a free trial period.",
+      "nullable": true
+    },
+    "is_gifted": {
+      "data_type": "bool",
+      "description": "Whether the membership comes from a free gift.",
+      "nullable": true
+    },
+    "last_charge_date": {
+      "data_type": "timestamp",
+      "description": "When the last charge was attempted, UTC.",
+      "nullable": true
+    },
+    "last_charge_status": {
+      "data_type": "text",
+      "description": "Status of the most recent charge attempt (e.g. Paid, Declined, Refunded).",
+      "nullable": true
+    },
+    "next_charge_date": {
+      "data_type": "timestamp",
+      "description": "When the next charge is scheduled, UTC.",
+      "nullable": true
+    },
+    "patron_status": {
+      "data_type": "text",
+      "description": "Membership status: active_patron, declined_patron or former_patron.",
+      "nullable": true
+    },
+    "pledge_cadence": {
+      "data_type": "text",
+      "description": "Number of months between charges, as reported by Patreon.",
+      "nullable": true
+    },
+    "pledge_relationship_start": {
+      "data_type": "timestamp",
+      "description": "Start of the member's most recent pledge chain, UTC.",
+      "nullable": true
+    },
+    "user_id": {
+      "data_type": "text",
+      "description": "Patreon user identity of the member.",
+      "nullable": true
+    },
+    "will_pay_amount_cents": {
+      "data_type": "bigint",
+      "description": "Amount in campaign minor units the member will pay next cycle.",
+      "nullable": true
+    }
+  },
+  "pledge_events": {
+    "amount_cents": {
+      "data_type": "bigint",
+      "description": "Event amount in minor units of currency_code.",
+      "nullable": true
+    },
+    "campaign_id": {
+      "data_type": "text",
+      "description": "Campaign this pledge event belongs to.",
+      "nullable": false
+    },
+    "currency_code": {
+      "data_type": "text",
+      "description": "ISO 4217 currency code of the event.",
+      "nullable": true
+    },
+    "date": {
+      "data_type": "timestamp",
+      "description": "When the pledge event occurred, UTC.",
+      "nullable": true
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Patreon pledge event identity.",
+      "nullable": false
+    },
+    "member_id": {
+      "data_type": "text",
+      "description": "Member UUID this pledge event belongs to.",
+      "nullable": false
+    },
+    "payment_status": {
+      "data_type": "text",
+      "description": "Underlying payment status (e.g. Paid, Declined, Refunded, Fraud).",
+      "nullable": true
+    },
+    "pledge_payment_status": {
+      "data_type": "text",
+      "description": "Pledge payment state: queued, pending, valid, declined, fraud or disabled.",
+      "nullable": true
+    },
+    "tier_id": {
+      "data_type": "text",
+      "description": "Tier identifier associated with the pledge event.",
+      "nullable": true
+    },
+    "tier_title": {
+      "data_type": "text",
+      "description": "Tier title associated with the pledge event.",
+      "nullable": true
+    },
+    "type": {
+      "data_type": "text",
+      "description": "Event type: pledge_start, pledge_upgrade, pledge_downgrade, pledge_delete or subscription.",
+      "nullable": true
+    }
+  },
+  "posts": {
+    "app_id": {
+      "data_type": "bigint",
+      "description": "Platform app identifier, if any.",
+      "nullable": true
+    },
+    "app_status": {
+      "data_type": "text",
+      "description": "Processing status of the post.",
+      "nullable": true
+    },
+    "campaign_id": {
+      "data_type": "text",
+      "description": "Campaign that published this post.",
+      "nullable": false
+    },
+    "embed_url": {
+      "data_type": "text",
+      "description": "Embedded media URL, if any.",
+      "nullable": true
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Patreon post identity.",
+      "nullable": false
+    },
+    "is_paid": {
+      "data_type": "bool",
+      "description": "Whether the post incurs a bill on a pay-per-post campaign.",
+      "nullable": true
+    },
+    "is_public": {
+      "data_type": "bool",
+      "description": "Whether the post is viewable by non-patrons.",
+      "nullable": true
+    },
+    "published_at": {
+      "data_type": "timestamp",
+      "description": "When the post was most recently published, UTC.",
+      "nullable": true
+    },
+    "tiers": {
+      "data_type": "json",
+      "description": "Tier identifiers entitled to view this post, a JSON list.",
+      "nullable": true
+    },
+    "title": {
+      "data_type": "text",
+      "description": "Post title.",
+      "nullable": true
+    },
+    "url": {
+      "data_type": "text",
+      "description": "URL to access the post on patreon.com.",
+      "nullable": true
+    }
+  },
+  "tiers": {
+    "amount_cents": {
+      "data_type": "bigint",
+      "description": "Tier price in currency minor units.",
+      "nullable": true
+    },
+    "campaign_id": {
+      "data_type": "text",
+      "description": "Campaign that owns this tier.",
+      "nullable": false
+    },
+    "created_at": {
+      "data_type": "timestamp",
+      "description": "When the tier was created, UTC.",
+      "nullable": true
+    },
+    "description": {
+      "data_type": "text",
+      "description": "Tier display description.",
+      "nullable": true
+    },
+    "discord_role_ids": {
+      "data_type": "json",
+      "description": "Discord role identifiers granted by this tier, a JSON list.",
+      "nullable": true
+    },
+    "edited_at": {
+      "data_type": "timestamp",
+      "description": "When the tier was last modified, UTC.",
+      "nullable": true
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Patreon tier identity.",
+      "nullable": false
+    },
+    "image_url": {
+      "data_type": "text",
+      "description": "Image URL associated with this tier, if set.",
+      "nullable": true
+    },
+    "patron_count": {
+      "data_type": "bigint",
+      "description": "Number of patrons currently in this tier.",
+      "nullable": true
+    },
+    "post_count": {
+      "data_type": "bigint",
+      "description": "Number of posts published to this tier.",
+      "nullable": true
+    },
+    "published": {
+      "data_type": "bool",
+      "description": "Whether the tier is currently published.",
+      "nullable": true
+    },
+    "published_at": {
+      "data_type": "timestamp",
+      "description": "When the tier was last published, UTC.",
+      "nullable": true
+    },
+    "remaining": {
+      "data_type": "bigint",
+      "description": "Remaining slots when user_limit is set.",
+      "nullable": true
+    },
+    "requires_shipping": {
+      "data_type": "bool",
+      "description": "Whether the tier requires a shipping address.",
+      "nullable": true
+    },
+    "title": {
+      "data_type": "text",
+      "description": "Tier display title.",
+      "nullable": true
+    },
+    "unpublished_at": {
+      "data_type": "timestamp",
+      "description": "When the tier was unpublished, UTC.",
+      "nullable": true
+    },
+    "url": {
+      "data_type": "text",
+      "description": "URL associated with this tier.",
+      "nullable": true
+    },
+    "user_limit": {
+      "data_type": "bigint",
+      "description": "Maximum patron capacity for this tier, if limited.",
+      "nullable": true
+    }
+  }
+}

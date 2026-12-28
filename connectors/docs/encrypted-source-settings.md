@@ -57,7 +57,9 @@ and append `/previous.pem` after the final `/key.pem` argument. Only that
 offline ingestion process needs both keys. Rotating the private key does not
 re-encrypt persisted rotating-OAuth token state in `ingestion-state`
 ([ADR 0121](adrs/0121-persist-rotating-oauth-tokens-in-ingestion-state.md));
-re-authorize any rotating-OAuth sources after switching keys.
+remove `<ANALYTICS_INGESTION_STATE_ROOT>/_oauth/<stem>/<env>/oauth_token.jwe`
+and save a freshly authorized `refresh_token` for each rotating-OAuth source
+after switching keys.
 
 The tool refuses to replace an existing private key or a different output.
 It reads the top-level settings JSON files, encrypts each in memory, then

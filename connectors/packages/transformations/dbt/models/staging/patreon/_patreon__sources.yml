@@ -1,0 +1,18 @@
+sources:
+- name: patreon
+  description: 'Raw Patreon API v2 snapshots: campaigns, tiers, members, pledge events and posts.'
+  # Local only (ADR 0029): read the loader's raw file attached read-only.
+  database: '{{ ''raw_patreon'' if target.name == ''local'' and env_var(''DBT_RAW_ROOT'', '''') else target.database }}'
+  # The loader names its dataset itself; no setting renames it.
+  schema: raw_patreon
+  tables:
+  - name: campaigns
+    description: 'Patreon campaigns owned by the authorized creator, read in full and replaced by each load.'
+  - name: tiers
+    description: 'Patreon membership tiers included with each campaign, read in full and replaced by each load.'
+  - name: members
+    description: 'Patreon campaign members with current entitlement and lifetime support, read in full and replaced by each load.'
+  - name: pledge_events
+    description: 'Patreon member pledge history events sideloaded from campaign members, read in full and replaced by each load.'
+  - name: posts
+    description: 'Patreon posts published by each campaign, read in full and replaced by each load.'
