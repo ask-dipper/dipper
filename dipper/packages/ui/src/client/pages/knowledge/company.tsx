@@ -222,6 +222,8 @@ interface CompanyProps {
   readonly api: CompanyApi;
   readonly session: Session;
   readonly clock: Clock;
+  /** Whether the workspace can keep notes. While it can't, the page says so above the list. */
+  readonly ready: boolean;
 }
 
 function Entries({
@@ -229,7 +231,7 @@ function Entries({
   onChanged,
   ...props
 }: CompanyProps & { readonly known: Known; readonly onChanged: () => void }): ReactNode {
-  const { session, clock } = props;
+  const { session, clock, ready } = props;
   const builder = session.admin || session.role === "developer";
   const [filters, setFilters] = useState(NO_FILTERS);
   const [key, setKey] = useState<string>();
@@ -239,7 +241,7 @@ function Entries({
   return (
     <>
       <FilterBar {...{ entries, builder, filters }} onChange={setFilters} />
-      {notesProblem === undefined ? null : (
+      {notesProblem === undefined || !ready ? null : (
         <p className="text-label text-fg-2">Notes aren’t shown. {notesProblem}</p>
       )}
       <div

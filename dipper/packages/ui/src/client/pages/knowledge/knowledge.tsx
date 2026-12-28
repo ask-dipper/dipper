@@ -5,15 +5,21 @@ import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { api as dipperApi, type Api, type Session } from "../../api.ts";
 import { Segmented } from "../../components/segmented.tsx";
-import { useClock } from "../../data/clock.ts";
+import { useClock, type Clock } from "../../data/clock.ts";
+import { useLoad } from "../../data/load.ts";
 import { navigate } from "../../navigation/router.tsx";
 import { LoadingLine } from "../../states/skeleton.tsx";
 import { usePageTitle } from "../../states/title.ts";
 import { Company, type CompanyApi } from "./company.tsx";
+import { TurnOn } from "./turn-on.tsx";
 import { You, type YouApi } from "./you.tsx";
 
+type KnowledgeApi = CompanyApi &
+  YouApi &
+  Pick<Api, "calendar" | "canKeepKnowledge" | "turnOnKnowledge">;
+
 interface KnowledgePageProps {
-  readonly api?: CompanyApi & YouApi & Pick<Api, "calendar">;
+  readonly api?: KnowledgeApi;
   readonly session: Session;
   readonly part?: "company" | "you";
   /** Reference time for "yesterday" and the like. Stories and tests pin it. */
@@ -28,6 +34,44 @@ const Heading = (): ReactNode => (
     </p>
   </header>
 );
+
+interface PartProps extends Required<Pick<KnowledgePageProps, "api" | "session" | "part">> {
+  readonly clock: Clock;
+  readonly adding: boolean;
+  readonly onAdded: () => void;
+}
+
+function Part({ api, session, part, clock, adding, onAdded }: PartProps): ReactNode {
+  const [changes, setChanges] = useState(0);
+  const load = useLoad(api.canKeepKnowledge, { again: changes });
+  if (load.state === "loading") {
+    return <LoadingLine />;
+  }
+  // When the check itself fails, each part says what went wrong for it.
+  const ready = load.state === "failed" || load.value;
+  return (
+    <>
+      {ready ? null : (
+        <TurnOn
+          api={api}
+          admin={session.admin}
+          onDone={() => {
+            setChanges((count) => count + 1);
+          }}
+        />
+      )}
+      {part === "company" ? (
+        <Company
+          key={String(ready)}
+          {...{ api, session, clock, ready, onAdded }}
+          adding={adding && ready}
+        />
+      ) : ready ? (
+        <You api={api} clock={clock} />
+      ) : null}
+    </>
+  );
+}
 
 export function KnowledgePage({
   api = dipperApi,
@@ -73,11 +117,9 @@ export function KnowledgePage({
       </div>
       {clock === undefined ? (
         <LoadingLine />
-      ) : part === "you" ? (
-        <You api={api} clock={clock} />
       ) : (
-        <Company
-          {...{ api, session, clock, adding }}
+        <Part
+          {...{ api, session, part, clock, adding }}
           onAdded={() => {
             setAdding(false);
           }}

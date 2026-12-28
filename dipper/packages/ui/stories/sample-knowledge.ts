@@ -137,6 +137,8 @@ export const sampleKnowledge = {
   getSkillSteps: async (): Promise<string> =>
     Promise.resolve("Keep this dashboard to six cards. Suggest a second one before adding more."),
   listEvents: async (): Promise<Event[]> => Promise.resolve([SALE]),
+  canKeepKnowledge: async (): Promise<boolean> => Promise.resolve(true),
+  turnOnKnowledge: async (): Promise<unknown> => Promise.resolve({ changed: true }),
   getBrandContext: async (): Promise<string> =>
     Promise.resolve("Acme sells outdoor apparel online and through about 40 stockists."),
   listChanges: async (): Promise<Change[]> => Promise.resolve([CHANGE]),

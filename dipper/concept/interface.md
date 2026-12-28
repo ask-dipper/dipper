@@ -180,6 +180,7 @@ One page for anyone signed in, at `/knowledge`, where people read and fix what D
 - **Fixing.** An author changes their own note there, and anyone else publishes a [correction](business-context.md#notes) beside it. Authors and admins remove a note. Editors remove an event or a term. Changing an event, a term, an instruction or the brand context starts a message in the chat, which has the checks and previews for each. **Add a note** writes one about the company or an app.
 - **Developers and admins** see the same entries with more to go on: filters by subject, person and time, each note's published versions, the entry as Dipper keeps it, and the [action audit's](measurement.md#action-audit) latest changes. It gives them no entry their own access doesn't.
 - **About you,** at `/knowledge/you`, has the person's [preferences](business-context.md#personal-preferences) and the [work they repeat](business-context.md#repeated-work), each with its switch. Nobody else can see it.
+- **Turning it on.** In a workspace from before [stable references](access.md#stable-references), the page still shows events, terms and brand context. It says notes and preferences can't be kept yet, and gives an admin a button that runs `subject.initialize`.
 
 ## Drafts in the app
 

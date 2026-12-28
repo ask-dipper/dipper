@@ -66,6 +66,8 @@ published or changed. You still see only the notes you have access to.
 
 ## Troubleshooting
 
+- **Dipper can’t keep notes or preferences here yet.** The workspace is from before they
+  existed. An admin opens **What Dipper knows** once and chooses **Turn on**.
 - **Notes aren’t shown.** The page says why. Usually an admin still has to
   [set up sign-in](sign-in.md).
 - **Something you know exists isn’t there.** You may not have access to what it’s about.

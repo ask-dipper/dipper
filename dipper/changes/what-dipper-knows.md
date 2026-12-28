@@ -1,4 +1,4 @@
-- A new page, **What Dipper knows**, shows the notes, instructions, events, words and brand context Dipper goes by, with search and ways to fix them. Developers and admins also get more filters, history, raw entries and recent changes. Upgrade step: none.
+- A new page, **What Dipper knows**, shows the notes, instructions, events, words and brand context Dipper goes by, with search and ways to fix them. Developers and admins also get more filters, history, raw entries and recent changes. In a workspace from before notes existed, an admin turns them on there with one button. Upgrade step: none.
 - Chat now offers to keep the reason as a note when you explain or decide something, once in a conversation at most, and saves it when you choose **Allow**. Upgrade step: none.
 - Chat now reads the automatic instructions saved for a dashboard before it changes it. Upgrade step: none.
 - Dipper now remembers how each person likes to work, privately, and shows a small line with **Undo** each time. It is on for everyone who hasn't turned it off, and each person can switch it off under **About you**. Upgrade step: none.

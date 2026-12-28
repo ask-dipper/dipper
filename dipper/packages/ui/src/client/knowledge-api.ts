@@ -10,6 +10,7 @@ import {
   Suggestions,
 } from "@dipper/core/browser";
 import Type, { type Static } from "typebox";
+import { hasCode } from "./data/load.ts";
 import type { Run } from "./stack-api.ts";
 
 const NotePage = Type.Object({ notes: Type.Array(NoteView), more: Type.Boolean() });
@@ -107,6 +108,24 @@ function buildKnowledgeCommands(run: Run) {
   };
 }
 
+function buildSetUpCommands(run: Run) {
+  return {
+    /** Whether the workspace has the lasting IDs that notes and preferences are kept by. */
+    canKeepKnowledge: async (): Promise<boolean> => {
+      try {
+        await run("subject.resolve", { kind: "workspace", name: "workspace" }, Subject);
+        return true;
+      } catch (error) {
+        if (hasCode(error, "not_found")) {
+          return false;
+        }
+        throw error;
+      }
+    },
+    turnOnKnowledge: async (): Promise<unknown> => run("subject.initialize", {}, Type.Unknown()),
+  };
+}
+
 /** What Dipper remembers about the person and saw them repeat. Theirs alone. */
 function buildPersonalCommands(run: Run) {
   return {
@@ -133,11 +152,13 @@ function buildPersonalCommands(run: Run) {
   };
 }
 
-export type KnowledgeCommands = ReturnType<typeof buildKnowledgeCommands> &
+export type KnowledgeCommands = ReturnType<typeof buildSetUpCommands> &
+  ReturnType<typeof buildKnowledgeCommands> &
   ReturnType<typeof buildPersonalCommands>;
 
 /** Builds the commands over api.ts's `run`. */
 export const knowledgeCommands = (run: Run): KnowledgeCommands => ({
+  ...buildSetUpCommands(run),
   ...buildKnowledgeCommands(run),
   ...buildPersonalCommands(run),
 });

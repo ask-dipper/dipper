@@ -1,5 +1,5 @@
 import type { NoteView } from "@dipper/core/browser";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "bun:test";
 import { DESK_CHAT } from "../../../../stories/sample-desktop.ts";
 import { SAMPLE_NOTES, sampleKnowledge } from "../../../../stories/sample-knowledge.ts";
@@ -129,4 +129,31 @@ it("lets the person switch memory off, forget a preference, and turn a suggestio
 
   fireEvent.click(await screen.findByRole("button", { name: "No thanks" }));
   expect(dismissSuggestion).toHaveBeenCalledWith("returns");
+});
+
+it("lets an admin turn on notes in a workspace from before them, and sends others to one", async () => {
+  let on = false;
+  const api = {
+    canKeepKnowledge: async () => Promise.resolve(on),
+    turnOnKnowledge: async () => {
+      on = true;
+      return Promise.resolve({ changed: true });
+    },
+    listNotes: async (which: "published" | "mine") =>
+      on
+        ? sampleKnowledge.listNotes(which)
+        : Promise.reject(new ApiError("Notes need stable IDs.", { code: "not_set_up" })),
+  };
+  show({ api, session: MAYA });
+  fireEvent.click(await screen.findByRole("button", { name: "Turn on" }));
+  expect(await row(/Wholesale orders fell/)).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Turn on" })).toBeNull();
+  on = false;
+  cleanup();
+
+  show({ api });
+  expect(await screen.findByText(/Ask an admin/)).toBeDefined();
+  expect(await row(/Black Friday sale/)).toBeDefined();
+  expect(screen.queryByText(/stable IDs/)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Turn on" })).toBeNull();
 });

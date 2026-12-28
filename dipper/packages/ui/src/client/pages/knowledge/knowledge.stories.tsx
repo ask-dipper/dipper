@@ -45,3 +45,15 @@ export const Empty: Story = {
     }),
   },
 };
+
+/** A workspace from before notes: an admin turns them on once. */
+export const NotTurnedOn: Story = {
+  args: {
+    session: MAYA,
+    api: sampleApi({
+      ...sampleKnowledge,
+      canKeepKnowledge: async () => Promise.resolve(false),
+      listNotes: async () => Promise.reject(new Error("Notes need stable IDs.")),
+    }),
+  },
+};

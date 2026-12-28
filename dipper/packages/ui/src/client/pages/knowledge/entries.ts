@@ -209,7 +209,8 @@ export async function readKnown(
       .filter(({ activation }) => activation === "automatic")
       .map(async (skill) => instructionEntry(api, skill, apps)),
   );
-  const brandText = brand?.trim() ?? "";
+  // The file can hold comments for whoever edits it, which aren't part of what it says.
+  const brandText = (brand ?? "").replaceAll(/<!--[\s\S]*?-->/g, "").trim();
   const entries: Entry[] = [
     ...(drafts ?? []).map((note) => noteEntry(note, me, apps)),
     ...valueOf(notes).map((note) => noteEntry(note, me, apps)),

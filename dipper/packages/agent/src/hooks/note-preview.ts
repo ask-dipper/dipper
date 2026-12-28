@@ -1,6 +1,6 @@
 // What the person reads before note.publish: the exact version, as they may see it. It comes from
 // note.get as them, so access and masking are the registry's.
-import { fieldsOf, hasContactMask, runCommand, type Context } from "@dipper/core";
+import { fieldsOf, findApp, hasContactMask, runCommand, type Context } from "@dipper/core";
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 
@@ -58,9 +58,19 @@ function replacing(state: string, published: boolean): string[] {
   return published ? ["Replaces the published version."] : [];
 }
 
-/** What a note is about, as people call it. */
-const about = ({ kind, name }: { readonly kind: string; readonly name: string }): string =>
-  kind === "workspace" ? "the whole company" : `${name} (${kind === "member" ? "metric" : kind})`;
+type Subject = Static<typeof Shown>["subjects"][number];
+
+/** What a note is about, as people call it: an app by its title, while they can open it. */
+async function about(as: Context, { kind, name }: Subject): Promise<string> {
+  if (kind === "workspace") {
+    return "the whole company";
+  }
+  if (kind !== "app" && kind !== "analysis") {
+    return `${name} (${kind === "member" ? "metric" : kind})`;
+  }
+  const app = await findApp(as, name).catch(() => undefined);
+  return app?.title ?? name;
+}
 
 function corrections({ corrects, correctedBy }: Static<typeof Shown>): string[] {
   const lines = (correctedBy ?? []).map(
@@ -86,9 +96,13 @@ interface Preview {
 }
 
 /** What a note says and stands on, with its own words last. */
-function noteLines(note: Static<typeof Shown>, published: boolean): string[] {
+function noteLines(
+  note: Static<typeof Shown>,
+  subjects: readonly string[],
+  published: boolean,
+): string[] {
   return [
-    `About: ${note.subjects.map(about).join(", ")}`,
+    `About: ${subjects.join(", ")}`,
     ...days(note.effective ?? {}),
     ...(note.evidence ?? []).map(
       ({ relation, kind, id: target, revision: cited, changed }, index) => {
@@ -147,7 +161,8 @@ export async function noteShown(as: Context, input: unknown): Promise<Preview> {
   if (noteEvidence === undefined) {
     return { summary: undefined };
   }
-  return { noteEvidence, summary: noteLines(note, published).join("\n") };
+  const subjects = await Promise.all(note.subjects.map(async (subject) => about(as, subject)));
+  return { noteEvidence, summary: noteLines(note, subjects, published).join("\n") };
 }
 
 /** Both notes in full, since the person says that one takes the other's place. */

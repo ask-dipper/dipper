@@ -170,7 +170,8 @@ A [Home note](home.md) is separate. It’s text you place on your own Home, only
 ## Troubleshooting
 
 - **Dipper says notes need stable IDs.** The workspace was upgraded from an older
-  version. An admin runs `dipper subject.initialize` once.
+  version. An admin opens [What Dipper knows](what-dipper-knows.md) once and chooses
+  **Turn on**, or runs `dipper subject.initialize`.
 - **Dipper can’t find a note you know exists.** You may have lost access to something
   it’s about. Dipper answers the same way for a note you can’t read and one that
   doesn’t exist.
