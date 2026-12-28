@@ -1,0 +1,1 @@
+- Previews of large seed files now compare rows faster when columns are added, removed or reordered and the optional Rust library is installed. Upgrade step: none.

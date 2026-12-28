@@ -94,6 +94,27 @@ it("counts duplicate records and compares by name if the seed columns were reord
   });
 });
 
+it("compares just the shared columns when a large seed changes shape", async () => {
+  const before = `\uFEFFregion,old,id\r\n${'"s,outh",dropped,1\r\n'.repeat(8000)}east,x,2\r\neast,x,3\r\n`;
+  const after = prepareSeedCsv(
+    `id,new,region\n${'1,added,"s,outh"\n'.repeat(8000)}2,x,north\n4,x,east\n`,
+    {
+      columns: ["id", "new", "region"],
+      cap: 2_000_000,
+    },
+  );
+  expect(await compareCsv(before, after, ["id"])).toMatchObject({
+    before: { header: ["region", "old", "id"], rows: 8002 },
+    rows: { added: 1, removed: 1, changed: 1, byKey: true },
+  });
+  expect((await compareCsv(before, after, ["id", "new"])).rows).toEqual({
+    added: 2,
+    removed: 2,
+    changed: 0,
+    byKey: false,
+  });
+});
+
 describe("a row edit in a large attached seed", () => {
   const prefix = `key,region,note\n${'other,west,"🧶, ""blue""\nquoted"\n'.repeat(6000)}`;
   const draft = {
