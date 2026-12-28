@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { builds, hasRole, makesAnalyses, type Person } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import type { Surface } from "../calls/caller.ts";
-import { connectionOf, credentialAllowsWrite } from "../surface.ts";
+import { connectionOf, credentialAllowsWrite, offersLoads } from "../surface.ts";
 import { checkSkill, type Audience, type Skill } from "./file.ts";
 
 const FOLDER = fileURLToPath(new URL("built-in/", import.meta.url));
@@ -25,15 +25,19 @@ const BUILT_IN: Readonly<Record<string, BuiltInMeta>> = {
   "get-started": { audience: "everyone" },
   "investigate-a-change": { audience: "everyone" },
   "verify-a-number": { audience: "everyone" },
+  "automate-a-workflow": { audience: "everyone", builds: true },
+  "create-a-skill": { audience: "everyone", builds: true },
   "build-a-dashboard": { audience: "editors", builds: true },
   "build-a-driver-tree": { audience: "editors", builds: true },
   "build-a-spreadsheet": { audience: "editors", builds: true },
   "build-an-analysis": { audience: "analysts", builds: true },
+  "build-a-function": { audience: "editors", builds: true },
   "build-a-custom-component": { audience: "editors", builds: true },
   "build-a-custom-app": { audience: "editors", builds: true },
   "build-a-mart": { audience: "developers", builds: true },
   "build-a-cube": { audience: "developers", builds: true },
   "build-a-pipeline": { audience: "developers", builds: true },
+  "debug-a-load": { audience: "developers" },
 };
 
 /** The built-in skills' names, sorted. */
@@ -62,12 +66,29 @@ export function inAudience(audience: Audience, person: Person): boolean {
 /** Whether this workspace has the integration a built-in skill's work needs. */
 export function skillWorkHere(
   skill: Pick<Skill, "kind" | "name">,
-  context: Pick<Context, "dbtChecks">,
+  context: Pick<Context, "dbtChecks" | "sandbox" | "loads">,
 ): boolean {
-  return (
-    skill.kind !== "built-in" || skill.name !== "build-a-mart" || context.dbtChecks !== undefined
-  );
+  if (skill.kind !== "built-in") {
+    return true;
+  }
+  switch (skill.name) {
+    case "build-a-mart":
+      return context.dbtChecks !== undefined;
+    case "build-a-function":
+      return context.sandbox !== undefined;
+    case "debug-a-load":
+      return offersLoads(context);
+    default:
+      return true;
+  }
 }
+
+const DEVELOPER_MCP_SKILLS = new Set([
+  "build-a-custom-app",
+  "build-a-function",
+  "create-a-skill",
+  "debug-a-load",
+]);
 
 /** Why a built-in skill can't run over this external connection, and where to continue. */
 export function skillHandoff(skill: Skill, from: Surface): string | undefined {
@@ -75,10 +96,7 @@ export function skillHandoff(skill: Skill, from: Surface): string | undefined {
   if (skill.kind !== "built-in" || surface.name !== "mcp") {
     return undefined;
   }
-  if (skill.builds !== true) {
-    return undefined;
-  }
-  if (!credentialAllowsWrite(surface)) {
+  if (skill.builds === true && !credentialAllowsWrite(surface)) {
     return `This connection only reads. Run /${skill.name} in Dipper chat, or reconnect with permission to make changes.`;
   }
   if (skill.name === "build-a-pipeline") {
@@ -88,7 +106,7 @@ export function skillHandoff(skill: Skill, from: Surface): string | undefined {
     surface.profile !== "developer" &&
     (skill.audience === "developers" ||
       skill.audience === "analysts" ||
-      skill.name === "build-a-custom-app")
+      DEVELOPER_MCP_SKILLS.has(skill.name))
   ) {
     return `This connection doesn't have the developer commands /${skill.name} needs. Continue in Dipper chat or reconnect with the developer profile.`;
   }
