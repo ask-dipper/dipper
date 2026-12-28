@@ -1,7 +1,19 @@
 import { expect, test, vi } from "bun:test";
-import { appendTo, columnReader } from "./column-page.ts";
+import { appendTo, columnReader, firstColumnReader, queryReader } from "./column-page.ts";
 import * as native from "./native-reader.ts";
 import type { QueryResult } from "./schema.ts";
+
+test("one measure with two grouping columns can use the same reader on the first and later pages", () => {
+  const measures = ["orders.count"];
+  const dimensions = ["orders.channel", "orders.region"];
+  const byMonth = { dimension: "orders.created", granularity: "month" } as const;
+  expect(queryReader({ measures, dimensions })).toBeDefined();
+  expect(
+    firstColumnReader({ measures, dimensions: ["orders.channel"], timeDimensions: [byMonth] }),
+  ).toBeDefined();
+  expect(queryReader({ measures, dimensions, timeDimensions: [byMonth] })).toBeUndefined();
+  expect(firstColumnReader({ dimensions })).toBeUndefined();
+});
 
 test("a dictionary preserves every label and declines an unchecked value or missing code", async () => {
   const columns: QueryResult["columns"] = [
