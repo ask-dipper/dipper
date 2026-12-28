@@ -14,6 +14,10 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Fix: BigQuery and Snowflake snapshots with `keep_history` now use the scheduled time
+  even when the load starts late. A snapshot job no longer needs unrelated tables to
+  load history first. Existing timestamps stay unchanged. Upgrade step: none.
+
 ## 11.3.4
 
 - Fix: Shopify orders, customers, products, inventory and discounts now take

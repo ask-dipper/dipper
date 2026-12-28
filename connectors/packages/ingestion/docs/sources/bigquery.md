@@ -38,10 +38,11 @@ read with one service account. Each table is one of two kinds:
 - **Snapshot**: no window or merge key. Every load reads the full selection
   (`columns` and `row_filter` are optional and require `keep_history` off) and
   replaces it. With `keep_history: true`, every load instead adds its rows
-  as one more read, stamped with `_snapshot_at`, the end of the load's
-  window (the run's start in the reference consumer). The table merges on
-  `_snapshot_at`, so a retried read replaces only itself, and earlier reads
-  stay. A read with no rows adds nothing.
+  as one more read. For a scheduled refresh, `_snapshot_at` is the scheduled
+  instant, even if the run starts late. This labels the read, not a historical
+  query: the data comes from the table when the load runs. A retry replaces
+  that same capture. Manual runs and manual re-executions use their own read
+  time. A read with no rows adds nothing.
 
 Before choosing `primary_key`, [check the source rows](../sql-keys.md) across
 windows. The job `bigquery_key_check` counts how often a candidate key repeats in a

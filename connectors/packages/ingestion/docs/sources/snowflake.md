@@ -46,7 +46,9 @@ snapshots, exactly as a [BigQuery connection's](bigquery.md#connections):
 - **Snapshot**: no window or merge key. Every load reads the full selection
   (`columns` and `row_filter` are optional and require `keep_history` off) and
   replaces it, or with `keep_history: true` adds it as one more read, stamped
-  with `_snapshot_at`.
+  with `_snapshot_at`. A scheduled refresh uses its scheduled instant even
+  if queued. It reads current rows, not historical data. A retry replaces
+  the same capture. Manual reads and manual re-executions use their read time.
 
 A Heap share might be the connection `heap`; list the tables and columns
 the share actually holds:
