@@ -305,6 +305,7 @@ const WORDS: Readonly<Record<string, Words>> = {
   ],
   "source.table.key.check": ["Started a key check", "Starting a key check"],
   "source.set": ["Changed a source's settings", "Changing a source's settings"],
+  "source.connection.name.set": ["Named a connection", "Naming a connection"],
   "source.table.set": ["Changed a table's settings", "Changing a table's settings"],
   "source.table.add": ["Added a table to a source", "Adding a table to a source"],
   "source.table.remove": ["Removed a table from a source", "Removing a table from a source"],

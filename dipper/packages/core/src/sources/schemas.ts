@@ -63,6 +63,12 @@ const SourceKey = Type.Object({
     description: "The name the source.key commands take: a library source's, or a custom pipe's.",
   }),
   connection: Type.Optional(Connection),
+  connection_name: Type.Optional(
+    Type.String({
+      description:
+        "What people call the connection, where source.connection.name.set has named it.",
+    }),
+  ),
   label: Type.String({ description: "What people call it, such as Shopify or BigQuery Vendor." }),
   source_label: Type.String({
     description: "The source's own label without the connection, such as BigQuery.",

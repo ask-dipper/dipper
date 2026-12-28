@@ -9,6 +9,7 @@ import { connectorTitle } from "../loads/titles.ts";
 import { PipeName } from "./schema.ts";
 import { findKeyed, pipeReading } from "./keys.ts";
 import { clientBlocks, type ClientBlocks } from "../toolkit/client-yaml.ts";
+import { readConnectionNames, type NamesOfConnections } from "../toolkit/connection-names.ts";
 import { credentialFiles } from "../sources/credential-files.ts";
 import { keyStatus } from "../sources/keys.ts";
 import { presetOfFile, readLibrary, type Preset } from "../toolkit/library.ts";
@@ -28,6 +29,7 @@ interface Found {
   readonly blocks: ClientBlocks;
   /** The settings files there are, by name. */
   readonly files: readonly string[];
+  readonly names: NamesOfConnections;
 }
 
 /** The library, or nothing where sources aren't set up here. */
@@ -43,9 +45,13 @@ async function libraryOf(context: Context): Promise<Preset[] | undefined> {
 }
 
 /** A name for a settings file: the tool's when several of its sources share the file. */
-function labelOf({ presets }: Found, preset: Preset, connection?: string): string {
+function labelOf({ presets, names }: Found, preset: Preset, connection?: string): string {
   const shared = presets.filter(({ file }) => file === preset.file).length > 1;
   const name = shared ? (preset.connector ?? preset.source) : preset.source;
+  const called = connection === undefined ? undefined : names[`${preset.source}.${connection}`];
+  if (called !== undefined) {
+    return `${connectorTitle(name)} · ${called}`;
+  }
   return connectorTitle(connection === undefined ? name : `${name}_${connection}`);
 }
 
@@ -77,10 +83,12 @@ async function libraryKey(found: Found, all: readonly Placement[]): Promise<Sour
   if (first === undefined || (on.length === 0 && !found.files.includes(first.file))) {
     return [];
   }
-  const { preset, connection, file } = first;
+  const { preset, connection, file, label } = first;
+  const called = connection === undefined ? undefined : found.names[label];
   const row = {
     source: preset.source,
     ...(connection === undefined ? {} : { connection }),
+    ...(called === undefined ? {} : { connection_name: called }),
     label: labelOf(found, preset, connection),
     source_label: labelOf(found, preset),
     file,
@@ -140,11 +148,12 @@ export async function listKeys(context: Context): Promise<SourceKeyList> {
     return { set_up: false, connections: [], others: [] };
   }
   const { settingsDir } = sourcesOf(context);
-  const [files, clientYaml] = await Promise.all([
+  const [files, clientYaml, names] = await Promise.all([
     credentialFiles(settingsDir),
     readClientYaml(context),
+    readConnectionNames(context.repoDir),
   ]);
-  const found: Found = { presets, settingsDir, blocks: clientBlocks(clientYaml), files };
+  const found: Found = { presets, settingsDir, blocks: clientBlocks(clientYaml), files, names };
   const listed = found.blocks.namesUnder(["pipes"]);
   const left = files.filter((file) => presetOfFile(presets, file) === undefined).map(pipeReading);
   const pipes = [...new Set([...listed, ...left])].filter((name) => Value.Check(PipeName, name));

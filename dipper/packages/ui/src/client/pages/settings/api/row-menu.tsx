@@ -1,6 +1,6 @@
 // The menu at the end of a row with a key, and the question before its key is removed.
 import { Trash2Icon } from "lucide-react";
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { Children, useRef, useState, type ReactNode, type RefObject } from "react";
 import { DropdownMenuItem } from "../../../../vendor/shadcn/dropdown-menu.tsx";
 import { ActionDialog } from "../../../components/action-dialog.tsx";
 import { MENU_ITEM, MoreMenu } from "../../../components/more-menu.tsx";
@@ -14,7 +14,7 @@ interface RemoveKeyProps {
   readonly onRemove: () => Promise<void>;
 }
 
-interface RowMenuProps {
+export interface RowMenuProps {
   readonly name: string;
   /** The menu's button, for another dialog that gives the focus back to it. */
   readonly menuRef?: RefObject<HTMLButtonElement | null> | undefined;
@@ -35,7 +35,7 @@ export function RowMenu(props: RowMenuProps): ReactNode {
   const [asking, setAsking] = useState(false);
   const trigger = menuRef ?? own;
   const returnFocusTo = useFirstOf(trigger, after);
-  if (remove === undefined && (children === undefined || children === null)) {
+  if (remove === undefined && Children.toArray(children).length === 0) {
     return <span aria-hidden="true" className="hidden size-8 @lg:block" />;
   }
   return (

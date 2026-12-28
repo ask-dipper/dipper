@@ -21,26 +21,27 @@ import type { FollowedRun } from "@dipper/agent/browser";
 
 type History = Extract<FollowedRun, { kind: "history" }>;
 
+/** A history load, with its load's name for people. */
+type TitledHistory = HistoryLoad & { readonly title?: string | undefined };
+
 /** The history loads by id, read with load.history now and again while any still goes. */
 function useHistoryLoads(
   histories: readonly History[],
   loadHistory: ChatApi["loadHistory"],
-): ReadById<HistoryLoad> {
+): ReadById<TitledHistory> {
   const key = histories.map(({ id, load }) => `${id}:${load}`).join(" ");
   const read = useCallback(
-    async (id: string): Promise<HistoryLoad> => {
+    async (id: string): Promise<TitledHistory> => {
       const load = key
         .split(" ")
         .find((each) => each.startsWith(`${id}:`))
         ?.slice(id.length + 1);
-      const found =
-        load === undefined
-          ? undefined
-          : (await loadHistory(load)).historyLoads.find((each) => each.id === id);
+      const history = load === undefined ? undefined : await loadHistory(load);
+      const found = history?.historyLoads.find((each) => each.id === id);
       if (found === undefined) {
         throw new Error(`No history load ${id}.`);
       }
-      return found;
+      return { ...found, title: history?.title };
     },
     [key, loadHistory],
   );
@@ -88,17 +89,17 @@ function shownRun(id: string, run: OneRun | undefined): Shown | undefined {
   if (!inFlight(run.status)) {
     return undefined;
   }
-  const name = capitalized(run.about ?? `run of ${loadTitle(run.job)}`);
+  const name = capitalized(run.about ?? `run of ${run.title ?? loadTitle(run.job)}`);
   return { key: id, name, status: runStatus(run) };
 }
 
-function shownHistory(history: History, load: HistoryLoad | undefined): Shown | undefined {
+function shownHistory(history: History, load: TitledHistory | undefined): Shown | undefined {
   if (load !== undefined && !historyGoing(load)) {
     return undefined;
   }
   return {
     key: history.id,
-    name: `History load of ${loadTitle(history.load)}`,
+    name: `History load of ${load?.title ?? loadTitle(history.load)}`,
     status:
       load === undefined
         ? undefined

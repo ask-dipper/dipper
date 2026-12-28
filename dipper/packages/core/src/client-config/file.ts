@@ -19,6 +19,7 @@ import { HOME_METRICS } from "../model/metric-result.ts";
 import { parseYaml } from "../parse.ts";
 import { repoText } from "../repo/files.ts";
 import { latestParsed } from "../repo/parsed-files.ts";
+import { ConnectionNames } from "../toolkit/connection-names.ts";
 import { parseCron, type Quiet } from "../schedule/cron.ts";
 import type { Caps } from "../usage/caps.ts";
 import { capsOf, UsageSettings } from "../usage/settings.ts";
@@ -74,6 +75,8 @@ export const ClientConfigFile = Type.Object({
   models: Type.Optional(ModelsFile),
   // Read by skills/switch.ts; checked here so an invalid list fails like the rest of the file.
   skills: Type.Optional(SkillsSettings),
+  // Read by toolkit/connection-names.ts; checked here for the same reason.
+  connection_names: Type.Optional(ConnectionNames),
   // Read by marts/layer.ts; checked here for the same reason.
   dbt_layers: Type.Optional(DbtLayersSettings),
   chat: Type.Optional(

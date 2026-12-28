@@ -2,10 +2,11 @@
 // run: starting a load or a check, and reading a check or a run.
 import { Value } from "typebox/value";
 import type { Context } from "../command.ts";
-import { CommandError, required } from "../errors.ts";
+import { CommandError, ifRefused, required } from "../errors.ts";
 import type { HistoryLoad } from "./history.ts";
 import { EndStatus, type LoadRun } from "./run.ts";
 import type { OneRun, Runs } from "./run-reader.ts";
+import { namedTitleOf } from "./shown.ts";
 
 /** Dagster's runs, or not_set_up where there is no Dagster. */
 export function runsOf(context: Context): Runs {
@@ -20,7 +21,10 @@ function found(run: OneRun | undefined, id: string): OneRun {
 }
 
 export async function readRun(context: Context, id: string): Promise<OneRun> {
-  return withWaiting(context, found(await runsOf(context).get(id, context.signal), id));
+  const run = found(await runsOf(context).get(id, context.signal), id);
+  // Two connections can both claim a job. The run is still read, under the job's own name.
+  const title = await namedTitleOf(context, run.job).catch(ifRefused(undefined, "conflict"));
+  return withWaiting(context, title === undefined ? run : { ...run, title });
 }
 
 /** A history load is still in flight while its runs are canceling. */

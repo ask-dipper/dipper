@@ -16,6 +16,7 @@ export type ApiSettingsApi = Pick<
   | "listAiModels"
   | "listConnections"
   | "listSourceKeys"
+  | "nameSourceConnection"
   | "removeAiKey"
   | "removeAiProvider"
   | "removeConnection"

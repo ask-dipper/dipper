@@ -247,6 +247,7 @@ const DEVELOPER_ONLY: readonly string[] = [
   "source.table.key.check",
   "source.table.options",
   "source.table.remove",
+  "source.connection.name.set",
   "source.table.set",
   "source.tables",
   "stack.config",
