@@ -264,7 +264,7 @@ export const notePublish = defineCommand({
     own(desk, version);
     if (liveRevision(note) !== revision) {
       await current(desk, note, stateOf(note, version) === "draft" ? version.base : revision);
-      // Keep the pinned revision even if a cited analysis has since changed.
+      // Keep the pinned revision even if a cited notebook has since changed.
       const original = note.corrects && (await originalFor(desk, note.corrects));
       const digest = await publicationEvidence(desk, version, original?.preview);
       if (context.approvedEvidence !== undefined && context.approvedEvidence !== digest) {

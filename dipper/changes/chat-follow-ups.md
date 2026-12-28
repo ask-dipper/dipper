@@ -1,1 +1,1 @@
-- Chat no longer shows shortcut buttons under answers. Ask in the same chat to set an alert, schedule a routine, keep an analysis or save a skill. Upgrade step: none.
+- Chat no longer shows shortcut buttons under answers. Ask in the same chat to set an alert, schedule a routine, keep a notebook or save a skill. Upgrade step: none.

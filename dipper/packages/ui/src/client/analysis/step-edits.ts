@@ -1,4 +1,4 @@
-// The ops a hand edit of an analysis's step sends (concept/analyses.md#editing-by-hand), the same
+// The ops a hand edit of a notebook's step sends (concept/notebooks.md#editing-by-hand), the same
 // ones the agent sends.
 import {
   isDerived,
@@ -118,7 +118,7 @@ export const setCode = (name: string, dataset: Dataset, text: string): AppOp => 
   set: dataset.source === "python" ? { code: text } : { sql: text },
 });
 
-/** Shows a column to the people the analysis is shared with, or hides it from them again. */
+/** Shows a column to the people the notebook is shared with, or hides it from them again. */
 export function toggleShared(name: string, dataset: Dataset, column: string): AppOp | undefined {
   if (!isDerived(dataset)) {
     return undefined;

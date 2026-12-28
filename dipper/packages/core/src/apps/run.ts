@@ -183,7 +183,7 @@ export function derivedRunner(
   };
 }
 
-/** Reads an analysis's steps: what each last returned, as the person may see it. */
+/** Reads a notebook's steps: what each last returned, as the person may see it. */
 function stepReader(
   context: Context,
   request: Omit<DatasetRequest, "dataset">,
@@ -200,7 +200,7 @@ function stepReader(
 
 /**
  * Runs an app's datasets for one set of input values. Components and derived datasets share
- * each read, keeping the current period alone separate from a read with a comparison. An analysis's
+ * each read, keeping the current period alone separate from a read with a comparison. A notebook's
  * aren't run here: each gives what its last run returned (analysis/run.ts).
  */
 function datasetRunner(
@@ -342,7 +342,7 @@ export async function runSplit(
 const onlyInAnalysis = (name: string): CommandError =>
   new CommandError(
     "invalid_input",
-    `Dataset ${name} reads the warehouse, which only an analysis can.`,
+    `Dataset ${name} reads the warehouse, which only a notebook can.`,
   );
 
 /** A page may need table totals, a split never does, and SQL needs every row. */

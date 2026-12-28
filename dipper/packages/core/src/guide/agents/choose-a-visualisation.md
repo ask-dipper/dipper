@@ -75,7 +75,7 @@ when it represents the data honestly. If choosing between displays:
 ## Choose the right command
 
 For “chart that” in Dipper chat use `answer.chart` for a line or bar from an
-existing analysis. Prefer its named result. Otherwise provide the exact previously
+existing notebook. Prefer its named result. Otherwise provide the exact previously
 calculated values as a typed table. Keep dates, units, grouping and filters.
 Use cohorts to distinguish a selected group from the broader population. If the
 values are unavailable, say so instead of fetching newer data without asking.

@@ -1,4 +1,4 @@
-// Running and editing an analysis's steps from its page. A run keeps its rows in core, so the page
+// Running and editing a notebook's steps from its page. A run keeps its rows in core, so the page
 // then reads every step again, as it does when the agent runs one from the chat.
 import type { AppOp } from "@dipper/core/browser";
 import { createContext, use, useCallback, useMemo, useRef, useState } from "react";
@@ -26,7 +26,7 @@ export interface Runs {
 
 const RunsContext = createContext<Runs | undefined>(undefined);
 export const RunsProvider = RunsContext.Provider;
-/** Undefined while the analysis is only being read. */
+/** Undefined while the notebook is only being read. */
 export const useRuns = (): Runs | undefined => use(RunsContext);
 
 /** Core names the step that failed, which can be one that the step asked for reads. */

@@ -85,18 +85,18 @@ it.each([true, false])("names and creates a blank spreadsheet, chat: %s", async 
   expect(window.location.pathname).toBe("/apps/new-spreadsheet");
 });
 
-it("lets whoever makes analyses name and create a blank analysis, with or without the chat", async () => {
+it("lets whoever makes notebooks name and create a blank notebook, with or without the chat", async () => {
   open(false, true);
   expect(openMenu().map((item) => item.textContent)).toEqual([
     "SpreadsheetFormulas and live warehouse tabs",
-    "AnalysisSQL and Python on any table",
+    "NotebookSQL and Python on any table",
   ]);
-  fireEvent.click(screen.getByRole("menuitem", { name: /^Analysis/ }));
-  const dialog = within(await screen.findByRole("dialog", { name: "New analysis" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /^Notebook/ }));
+  const dialog = within(await screen.findByRole("dialog", { name: "New notebook" }));
   made.length = 0;
   fireEvent.change(dialog.getByLabelText("Name"), { target: { value: "Why returns?" } });
   await act(async () => {
-    fireEvent.click(dialog.getByRole("button", { name: "Create analysis" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Create notebook" }));
     await Promise.resolve();
   });
   expect(made).toEqual(["why-returns-ID Why returns?"]);

@@ -56,7 +56,7 @@ beforeEach(async () => {
   ]);
 });
 
-it("opens only commands that read, analyses, and a metric's draft to an editor who holds it", () => {
+it("opens only commands that read, notebooks, and a metric's draft to an editor who holds it", () => {
   const { person } = li(["warehouse"]);
   const { person: plain } = li(["pii"]);
   const opened = commands.filter((each) => mayRun(person, each) && !mayRun(plain, each));
@@ -91,7 +91,7 @@ it("runs a query for whoever holds it, and names it to an editor who doesn't", a
   });
 });
 
-it("lets an editor who holds it make and run an analysis, until it is taken away", async () => {
+it("lets an editor who holds it make and run a notebook, until it is taken away", async () => {
   const holder = li(["warehouse"]);
   const create = { app: APP, title: "Refund check", analysis: true };
   const dataset = { source: "warehouse", sql: SQL };
@@ -122,7 +122,7 @@ it("lets an editor who holds it make and run an analysis, until it is taken away
   expect(fake.queries).toHaveLength(asked);
 });
 
-it("lets a viewer who holds it query, and still not make an analysis", async () => {
+it("lets a viewer who holds it query, and still not make a notebook", async () => {
   const viewer = li(["warehouse"], "viewer");
   warehouseReturns({ status: "late" });
   expect(await runCommand("warehouse.query", { sql: SQL }, viewer)).toMatchObject({ ok: true });
@@ -131,9 +131,9 @@ it("lets a viewer who holds it query, and still not make an analysis", async () 
   );
 });
 
-it("gives an editor who holds it the guide to analyses, and none that builds the data", async () => {
+it("gives an editor who holds it the guide to notebooks, and none that builds the data", async () => {
   const names = async (scopes: string[]) =>
     (await agentGuidesFor(li(scopes))).map(({ name }) => name);
   const [plain, holder] = [await names([]), await names(["warehouse"])];
-  expect(holder.filter((name) => !plain.includes(name))).toEqual(["build-an-analysis"]);
+  expect(holder.filter((name) => !plain.includes(name))).toEqual(["build-a-notebook"]);
 });

@@ -663,7 +663,7 @@ const CASES: readonly Case[] = [
     },
   ],
   [
-    "pins the analysis before publishing, marks changes for readers and follows only its ID",
+    "pins the notebook before publishing, marks changes for readers and follows only its ID",
     async (started) => {
       const { workspace } = await started();
       const { repoDir } = workspace;
@@ -672,7 +672,7 @@ const CASES: readonly Case[] = [
       await edit(repoDir, file, /id: sales/u, "id: sales\nanalysis: true");
       const target = await resolveSubject(sam, { kind: "analysis", name: "sales" });
       if (target?.revision === undefined) {
-        throw new Error("Expected an analysis revision");
+        throw new Error("Expected a notebook revision");
       }
       const link: EvidenceLink = {
         kind: "analysis",
@@ -696,7 +696,7 @@ const CASES: readonly Case[] = [
         ok: false,
         error: {
           code: "conflict",
-          message: "The analysis changed. Use subject.resolve to check its current revision.",
+          message: "The notebook changed. Use subject.resolve to check its current revision.",
         },
       });
       const revised = await view(sam, "note.revise", {

@@ -1,10 +1,10 @@
 ---
-description: Keep a chat answer as an analysis, build one, or make a step a metric or a saved function.
+description: Keep a chat answer as a notebook, build one, or make a step a metric or a saved function.
 for: analysts
 commands: [app.create, app.edit, analysis.run, dataset.run, metric.draft, function.draft]
 ---
 
-An analysis is text, and steps that each run a query or some Python over the steps above. It is for questions no cube can answer, and for work worth rerunning. When cubes answer the
+A notebook is text, and steps that each run a query or some Python over the steps above. It is for questions no cube can answer, and for work worth rerunning. When cubes answer the
 whole question and others will rely on it, offer a dashboard instead (`guide.get` with name
 build-a-dashboard).
 
@@ -16,7 +16,7 @@ build-a-dashboard).
    deliveries cost us repeat orders?" It opens beside the chat.
 3. Add everything with one `app.edit`, in reading order: a markdown component with the answer in a
    sentence or two, then a dataset for each step and the component that shows it, then a markdown
-   component with what the analysis doesn't show.
+   component with what the notebook doesn't show.
 4. Run it with `analysis.run` and `draft: true`. It names the step that fails. Fix that step and run
    it again.
 5. Read each step's rows with `dataset.run` and `draft: true`. If they differ from the answer in the
@@ -29,7 +29,7 @@ Each step is a dataset, named in lowercase words joined by underscores for what 
 already there, name that step under `before` in `dataset.add`.
 
 - **Metrics:** measures and dimensions from a cube, as in any app. Use these first: they are the only
-  governed numbers in an analysis. An analysis has no inputs, so write dates out, such as
+  governed numbers in a notebook. A notebook has no inputs, so write dates out, such as
   `dateRange: "last 90 days"`.
 - **SQL on warehouse tables:** `source: warehouse` and `sql`, one SELECT with each table named in
   full, as for `warehouse.query`. Try it there first. Give each column a plain lowercase name with
@@ -75,7 +75,7 @@ the person asks. Others see the rows your last run returned. They don't see the 
 it. Every column of a step that isn't metrics shows them `[hidden]` until the step names it in
 `shared`, such as `shared: ["reason", "returns"]` in `dataset.update`. Share the columns the text and
 charts use, never names, emails, addresses or anything else about one customer, and tell the person
-which ones you shared. To refresh a published analysis for everyone, use `analysis.run` without
+which ones you shared. To refresh a published notebook for everyone, use `analysis.run` without
 `draft`.
 
 ## What to say

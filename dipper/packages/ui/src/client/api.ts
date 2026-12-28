@@ -617,7 +617,7 @@ export const api = {
     ),
   createWorkbook: async (app: string, title: string): Promise<Static<typeof WorkbookCreated>> =>
     run("app.workbook.create", { app, title }, WorkbookCreated),
-  /** Starts the draft of an analysis with no steps. */
+  /** Starts the draft of a notebook with no steps. */
   createAnalysis: async (app: string, title: string): Promise<{ readonly path: string }> =>
     run("app.create", { app, title, analysis: true }, Type.Object({ path: Type.String() })),
   previewWorkbook: async (
@@ -755,7 +755,7 @@ export const api = {
   getStack: async (): Promise<StackInfo> => run("stack.get", {}, StackInfo),
   calendar: async (): Promise<CalendarResult> => run("calendar.get", {}, CalendarResult),
   runDataset,
-  /** Runs an analysis's step, or all of them, in its draft or as published. */
+  /** Runs a notebook's step, or all of them, in its draft or as published. */
   runAnalysis: async (app: string, step?: string, draft?: boolean): Promise<unknown> =>
     run(
       "analysis.run",

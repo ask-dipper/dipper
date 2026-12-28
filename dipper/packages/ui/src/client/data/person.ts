@@ -40,7 +40,7 @@ export const isDeveloper = (session: Pick<Session, "role">): boolean =>
 export const readsWarehouse = (session: Pick<Session, "role" | "groups">): boolean =>
   isDeveloper(session) || session.groups.includes("warehouse");
 
-/** Whether the person may make an analysis: an editor who reads the warehouse. */
+/** Whether the person may make a notebook: an editor who reads the warehouse. */
 export const makesAnalyses = (session: Pick<Session, "role" | "groups">): boolean =>
   session.role !== null && session.role !== "viewer" && readsWarehouse(session);
 

@@ -67,7 +67,7 @@ an answer turns out to be worth keeping, you can [try another chart](charts.md),
 team can repeat the work on fresh data.
 
 Ask Dipper to [alert you](alerts.md) when a number changes, [run the work on a
-schedule](routines.md) or keep the answer as an [analysis you can rerun](analyses.md).
+schedule](routines.md) or keep the answer as a [notebook you can rerun](notebooks.md).
 
 ## Ask together
 

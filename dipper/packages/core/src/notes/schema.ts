@@ -59,7 +59,7 @@ const VisibleEvidence = Type.Array(
       {
         ...AnalysisLink.properties,
         changed: Type.Optional(
-          Type.Literal(true, { description: "The analysis has changed since the cited revision." }),
+          Type.Literal(true, { description: "The notebook has changed since the cited revision." }),
         ),
       },
       strict,
@@ -70,7 +70,7 @@ const VisibleEvidence = Type.Array(
 export const EvidenceInput = Type.Array(VisibleEvidence.items, {
   maxItems: 20,
   description:
-    "What supports or contradicts this version. Use subject.resolve IDs (and the revision for an analysis), or a published note's ID and revision. On revision, omit to keep links you can still open, or give [] to clear them. A returned changed flag is ignored.",
+    "What supports or contradicts this version. Use subject.resolve IDs (and the revision for a notebook), or a published note's ID and revision. On revision, omit to keep links you can still open, or give [] to clear them. A returned changed flag is ignored.",
 });
 
 export const ExactVersion = Type.Object({ id: NoteId, revision: RevisionId }, strict);

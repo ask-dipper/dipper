@@ -105,7 +105,7 @@ it("identifies custom apps and spreadsheets on their own creation paths", async 
   expect(await identity(repo, "notes")).not.toBe(await identity(repo, "sheet"));
 });
 
-it("keeps revoked analyses in the inventory with a bounded definition revision", async () => {
+it("keeps revoked notebooks in the inventory with a bounded definition revision", async () => {
   const repo = await draftsRepo(
     fake.cube,
     `id: sales
