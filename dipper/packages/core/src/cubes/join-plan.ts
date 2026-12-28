@@ -10,7 +10,8 @@ import { repeatedColumn, sameColumn } from "../model/column-facts.ts";
 import { addJoin } from "../model/write.ts";
 import { columnsOf, tablesOf, type CubeMart } from "../model/reads.ts";
 import { calendarJoinIsDippers, isCalendar } from "./calendar-file.ts";
-import { checkGeoAccess, geographyKey, isGeography, matchLevel } from "../geo/geo-file.ts";
+import { GEOGRAPHIES } from "@dipper/contracts";
+import { checkGeoAccess, isGeography } from "../geo/geo-file.ts";
 import { withKeyCounts, type KeyCheck } from "./key-count.ts";
 import { completeKey, keySql, testsKey } from "./key-sql.ts";
 import { locationJoin } from "./location-join.ts";
@@ -370,8 +371,7 @@ function automaticJoin(
     mart,
     location,
   );
-  const key = geographyKey(ask.to);
-  const level = matchLevel(ask.to);
+  const { key, level } = GEOGRAPHIES[ask.to];
   const sql = direct ?? `{CUBE}.dipper_${key} = {${ask.to}}.${key}`;
   const [first] = runnableMembersOf(home.cube, "measures");
   const measure = coverageMeasure ?? first;

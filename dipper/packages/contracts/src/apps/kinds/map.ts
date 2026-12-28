@@ -62,12 +62,16 @@ export type MapComponent = Static<typeof schema>;
 
 type Level = NonNullable<MapComponent["level"]>;
 
-const referenceLevels = new Map<string, Level>([
-  ["geo_states.state_code", "state"],
-  ["geo_counties.county_code", "county"],
-  ["geo_cities.city_code", "city"],
-  ["geo.metro_code", "metro"],
-]);
+/** The levels used by map bindings and by cube joins to the shipped references. */
+export const GEOGRAPHIES = {
+  geo: { level: "metro", key: "metro_code" },
+  geo_states: { level: "state", key: "state_code" },
+  geo_counties: { level: "county", key: "county_code" },
+  geo_cities: { level: "city", key: "city_code" },
+} as const;
+const referenceLevels = new Map<string, Level>(
+  Object.entries(GEOGRAPHIES).map(([cube, { key, level }]) => [`${cube}.${key}`, level]),
+);
 function fieldOf(c: MapComponent): string {
   return c.geography ?? c.metro ?? "";
 }

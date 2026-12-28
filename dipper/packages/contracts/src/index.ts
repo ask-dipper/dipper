@@ -133,6 +133,7 @@ export {
   type SankeyLink,
 } from "./apps/kinds/sankey.ts";
 export {
+  GEOGRAPHIES,
   mapChart,
   prepareMap,
   type MapComponent,
