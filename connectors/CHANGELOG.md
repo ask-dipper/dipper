@@ -24,6 +24,9 @@ first whether an upgrade needs any step.
   OAuth 2.0 token persistence ([ADR 0121](docs/adrs/0121-persist-rotating-oauth-tokens-in-ingestion-state.md)).
   Upgrade step: none.
 
+- Recording copied history now writes days in batches on PostgreSQL. Each day still
+  has its own record, and an interrupted run still skips days already recorded.
+
 ## 11.2.0
 
 - Dipper can now save Extensiv client secrets and Snowflake source private
