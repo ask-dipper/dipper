@@ -11,13 +11,12 @@ import { InboxItem } from "../inbox/schema.ts";
 import { clientRepoWith } from "../test/client-repo.ts";
 import { testContext } from "../test/context.ts";
 import { answer } from "../test/result.ts";
-import { startDueAlerts } from "../alerts/task.ts";
+import { startDueChecks } from "../routines/checks/task.ts";
 import { drain } from "../kernel/steps.ts";
-import { alertDelivery } from "../alerts/deliver.ts";
+import { alertDelivery } from "../routines/checks/deliver.ts";
 import type { Run } from "../kernel/schema.ts";
 import { newRun, over as ended } from "../kernel/moves.ts";
-import { addAlertRun } from "../alerts/scenario.ts";
-import type { Alert } from "../alerts/schema.ts";
+import { addCheckRun, alertRoutine } from "../routines/scenario.ts";
 import type { Config } from "../config.ts";
 import { startFakeDagster } from "../dagster/fake.ts";
 import { runCommand } from "../registry.ts";
@@ -27,7 +26,7 @@ import { memoryStores } from "../stores.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import type { UsageEvent } from "../usage/events.ts";
 import { kernelOf } from "./kernel.ts";
-import { alertParts } from "./alerts.ts";
+import { checkParts } from "./checks.ts";
 import { openSchedule } from "./open.ts";
 import { PASS_ANSWERS, playPasses } from "../schedule/pass-scenario.ts";
 import { memoryPasses } from "../schedule/pass-store.ts";
@@ -41,23 +40,10 @@ const fake = fakeCube((cube) => {
 const opaque: unknown = expect.any(String);
 const CLIENT = "timezone: America/New_York\nweek_start: monday\n";
 const NOW = new Date("2026-11-18T14:00:30.000Z");
-const LOW: Alert = {
-  id: "low",
-  owner: "sam@acme.com",
+const LOW = alertRoutine("low", "sam@acme.com", "2026-11-18T13:30:00.000Z", {
   name: "Orders are low",
-  note: null,
-  query: { measures: ["orders.count"] },
-  sql: "SELECT orders_count AS value, orders_count < 10 AS triggered FROM result",
   schedule: "0 * * * *",
-  options: {},
-  channel: "email",
-  app: null,
-  state: "active",
-  pausedReason: null,
-  lastRun: null,
-  createdAt: "2026-11-18T13:30:00.000Z",
-  updatedAt: "2026-11-18T13:30:00.000Z",
-};
+});
 
 let stores: OpenStores;
 let events: UsageEvent[];
@@ -239,11 +225,11 @@ describe("work that waits", () => {
     expect(await threads()).toMatchObject([[{ done: true, version: 1 }], [notice], []]);
   });
 
-  it("of an alert or a routine can be tried again by its owner", async () => {
-    await stores.alerts.create(LOW);
+  it("of a routine's check can be tried again by its owner", async () => {
+    await stores.routines.create(LOW);
     const by = { person: SAM, askedBy: SAM, via: "clock" } as const;
-    const about = { id: "r_due", task: "command:alert.run", origin: "alert:low" };
-    const input = { alert: "low", at: NOW.toISOString() };
+    const about = { id: "r_due", task: "command:routine.check", origin: "routine:low" };
+    const input = { routine: "low", at: NOW.toISOString() };
     await stores.work.add(newRun({ ...about, ...by, input }, NOW.toISOString()), []);
     const listed = await samLeaves();
     await open().run("work");
@@ -253,7 +239,9 @@ describe("work that waits", () => {
     ordersAre(3);
     expect(await runCommand("run.retry", { run: "r_due" }, as(SAM))).toMatchObject({ ok: true });
     await open().run("work");
-    expect(await stores.alerts.runs("low", 5)).toMatchObject([{ outcome: "true", sent: true }]);
+    expect(await stores.routines.runs("low", { limit: 5 })).toMatchObject([
+      { outcome: "ran", check: { triggered: true, sent: true } },
+    ]);
   });
 
   it("that may have happened is settled by an admin, whatever started it", async () => {
@@ -278,27 +266,27 @@ describe("a timer's pass", () => {
   it.each([LOW.schedule, "nonsense"])(
     "records work before sending a scheduled alert or pause notice (%s)",
     async (schedule) => {
-      await stores.alerts.create({ ...LOW, schedule });
+      await stores.routines.create({ ...LOW, schedule });
       if (schedule === LOW.schedule) {
         ordersAre(3);
       }
       const atDelivery: (readonly Run[])[] = [];
       const timer = open({
         mail: async () => {
-          atDelivery.push(await stores.work.from("alert:low"));
+          atDelivery.push(await stores.work.from("routine:low"));
         },
       });
-      await timer.onTimer("alerts", turn);
+      await timer.onTimer("checks", turn);
       expect(atDelivery).toMatchObject([
         [{ state: "running", began: true, person: LOW.owner, via: "clock" }],
       ]);
       const result = schedule === LOW.schedule ? { run: { sent: true } } : { stopped: opaque };
-      expect(await stores.work.from("alert:low")).toMatchObject([{ state: "done", result }]);
+      expect(await stores.work.from("routine:low")).toMatchObject([{ state: "done", result }]);
     },
   );
 
   it("retries a failed pause without overlapping attempts or repeating the notice", async () => {
-    await stores.alerts.create({ ...LOW, schedule: "nonsense" });
+    await stores.routines.create({ ...LOW, schedule: "nonsense" });
     const report = (): never => {
       throw new Error("Unexpected pass failure");
     };
@@ -308,35 +296,35 @@ describe("a timer's pass", () => {
     };
     const setting = { config, stores, services: { report, mail } };
     const kernel = kernelOf(setting, turn.now);
-    const parts = alertParts(setting, report);
+    const parts = checkParts(setting, report);
     const pass = async (minute: number): Promise<void> => {
       setSystemTime(new Date(NOW.getTime() + minute * 60_000));
-      await startDueAlerts({ kernel, parts });
+      await startDueChecks({ kernel, parts });
       await drain(kernel);
     };
-    const write = spyOn(stores.alerts, "setState").mockRejectedValue(new Error("Unavailable"));
+    const write = spyOn(stores.routines, "setState").mockRejectedValue(new Error("Unavailable"));
     for (let minute = 0; minute < 5; minute += 1) {
       await pass(minute);
     }
     write.mockRestore();
-    expect(await stores.work.from("alert:low")).toMatchObject([{ state: "failed" }]);
+    expect(await stores.work.from("routine:low")).toMatchObject([{ state: "failed" }]);
     expect(mails).toHaveLength(0);
     await pass(5);
     await pass(6);
-    expect(await stores.work.from("alert:low")).toMatchObject([
+    expect(await stores.work.from("routine:low")).toMatchObject([
       { state: "failed" },
       { state: "done" },
     ]);
-    expect(await stores.alerts.get("low")).toMatchObject({ state: "paused" });
+    expect(await stores.routines.get("low")).toMatchObject({ state: "paused" });
     expect(mails).toHaveLength(1);
   });
 
   it("runs a due alert as its owner, emails it, and is recorded as Dipper's own call", async () => {
-    await stores.alerts.create(LOW);
+    await stores.routines.create(LOW);
     ordersAre(3);
     const schedule = open();
-    expect(await schedule.onTimer("alerts", turn)).toEqual({
-      pass: "alerts",
+    expect(await schedule.onTimer("checks", turn)).toEqual({
+      pass: "checks",
       acted: 1,
       errors: [],
     });
@@ -362,11 +350,11 @@ describe("a timer's pass", () => {
 
   it("records no usage when nothing was due, and still keeps that it ran", async () => {
     const schedule = open();
-    await schedule.onTimer("alerts", turn);
+    await schedule.onTimer("checks", turn);
     expect(events).toEqual([]);
     const { passes } = await schedule.status();
     expect(passes[0]).toMatchObject({
-      pass: "alerts",
+      pass: "checks",
       lastStartedAt: NOW.toISOString(),
       lastActedAt: null,
       lastError: null,
@@ -376,11 +364,11 @@ describe("a timer's pass", () => {
   });
 
   it("deletes old runs with no AI model set", async () => {
-    await stores.alerts.create(LOW);
+    await stores.routines.create(LOW);
     const old = { outcome: "false", row: null, asOf: null, error: null, sent: false } as const;
-    await addAlertRun(stores.work, "low", { at: "2026-08-01T00:00:00.000Z", ...old });
+    await addCheckRun(stores.work, "low", { at: "2026-08-01T00:00:00.000Z", ...old });
     expect(await open().onTimer("retention", turn)).toMatchObject({ acted: 1 });
-    expect(await stores.alerts.runs("low", 10)).toEqual([]);
+    expect(await stores.routines.runs("low", { limit: 10 })).toEqual([]);
   });
 
   it("rolls usage up once a day, and again after a day it failed", async () => {
@@ -551,42 +539,62 @@ it("says a pass is late when no server makes it", async () => {
   expect({ email, aiModel }).toEqual({ email: true, aiModel: false });
 });
 
-describe("alert.run", () => {
+describe("routine.run of an alert", () => {
+  const TOLD = { outcome: "ran", check: { triggered: true, sent: true } };
   const run = async (email: string, services: Partial<ScheduleServices> = {}) =>
     runCommand(
-      "alert.run",
+      "routine.run",
       { id: "low" },
       { ...fake.as(email, config.repoDir), ...stores, schedule: open(services) },
     );
 
+  it("goes on to its own work, and only when the check is true", async () => {
+    const task = { name: "command:connection.list", input: {} };
+    await stores.routines.create({ ...LOW, task });
+    ordersAre(50);
+    const quiet = await run(LOW.owner);
+    expect(quiet).toMatchObject({ result: { checked: { check: { triggered: false } } } });
+    const worked = async () => stores.routines.runs("low", { limit: 10, workOnly: true });
+    expect(await worked()).toEqual([]);
+    setSystemTime(new Date(NOW.getTime() + 1000));
+    ordersAre(3);
+    expect(await run(LOW.owner)).toMatchObject({ ok: true, result: { checked: TOLD } });
+    expect(await worked()).toHaveLength(1);
+    // The minute's look sees the same true check, and starts nothing more for it.
+    await open().run("routines");
+    expect(await worked()).toHaveLength(1);
+    // What its task reports is the message.
+    expect(mails).toEqual([]);
+  });
+
   it("keeps the run and emails the owner again though they were already told", async () => {
-    await stores.alerts.create(LOW);
+    await stores.routines.create(LOW);
     ordersAre(3);
     ordersAre(3);
     for (const second of [0, 1]) {
       setSystemTime(new Date(NOW.getTime() + second * 1000));
       expect(await run("sam@acme.com")).toMatchObject({
         ok: true,
-        result: { id: "low", ran: { outcome: "true", sent: true }, problem: null },
+        result: { id: "low", status: "finished", checked: TOLD },
       });
     }
     expect(mails).toHaveLength(2);
-    expect(await stores.alerts.runs("low", 10)).toHaveLength(2);
+    expect(await stores.routines.runs("low", { limit: 10 })).toHaveLength(2);
   });
 
   it("runs a paused alert and leaves it paused", async () => {
-    await stores.alerts.create({ ...LOW, state: "paused" });
+    await stores.routines.create({ ...LOW, state: "paused" });
     ordersAre(3);
-    expect(await run("sam@acme.com")).toMatchObject({ result: { ran: { sent: true } } });
-    expect(await stores.alerts.get("low")).toMatchObject({ state: "paused" });
+    expect(await run("sam@acme.com")).toMatchObject({ result: { checked: TOLD } });
+    expect(await stores.routines.get("low")).toMatchObject({ state: "paused" });
   });
 
   it("delivers to one inbox thread even without an email service or a model", async () => {
-    await stores.alerts.create({ ...LOW, channel: "both" });
+    await stores.routines.create({ ...LOW, check: { ...LOW.check, channel: "both" } });
     for (const count of [3, 5]) {
       ordersAre(count);
       expect(await run("sam@acme.com", { mail: undefined })).toMatchObject({
-        result: { ran: { sent: true }, problem: null },
+        result: { checked: TOLD },
       });
     }
     const inbox = await stores.inbox.list(LOW.owner);
@@ -598,23 +606,23 @@ describe("alert.run", () => {
   });
 
   it("keeps the alert in Inbox when the conversation store is unavailable", async () => {
-    await stores.alerts.create({ ...LOW, channel: "inbox" });
+    await stores.routines.create({ ...LOW, check: { ...LOW.check, channel: "inbox" } });
     ordersAre(3);
     const agent = async () => Promise.reject(new Error("Chat unavailable"));
     const reply = await run(LOW.owner, { agent });
-    expect(reply).toMatchObject({ result: { ran: { sent: true }, problem: null } });
+    expect(reply).toMatchObject({ result: { checked: TOLD } });
     expect(await stores.inbox.list(LOW.owner)).toMatchObject([{ source: "alert", unread: true }]);
     expect(mails).toHaveLength(0);
     expect(reported).toHaveLength(1);
   });
 
   it("says when there is no email to send on", async () => {
-    await stores.alerts.create(LOW);
+    await stores.routines.create(LOW);
     ordersAre(3);
     const reply = await run("sam@acme.com", { mail: undefined });
     expect(reply).toMatchObject({
       result: {
-        ran: { sent: false },
+        checked: { check: { sent: false } },
         problem:
           "This Dipper has no email set up, so nothing was sent. stack.config names the settings.",
       },
@@ -622,7 +630,10 @@ describe("alert.run", () => {
   });
 
   it("promises another try only for a true check, the one message Dipper sends again", async () => {
-    await stores.alerts.create({ ...LOW, options: { notifyWhenClear: true } });
+    await stores.routines.create({
+      ...LOW,
+      check: { ...LOW.check, options: { notifyWhenClear: true } },
+    });
     ordersAre(3);
     ordersAre(50);
     const mail = async () => Promise.reject(new Error("Postmark refused it"));
@@ -632,17 +643,20 @@ describe("alert.run", () => {
     ];
     expect(fired).toMatchObject({
       result: {
-        ran: { outcome: "true", sent: false },
-        problem: "The email couldn't be sent. The alert tries again the next time it is true.",
+        checked: { check: { triggered: true, sent: false } },
+        problem: "The email couldn't be sent. It tries again the next time the check is true.",
       },
     });
     expect(cleared).toMatchObject({
-      result: { ran: { outcome: "false", sent: false }, problem: "The email couldn't be sent." },
+      result: {
+        checked: { check: { triggered: false, sent: false } },
+        problem: "The email couldn't be sent.",
+      },
     });
   });
 
   it("emails through Postmark from any process, such as the CLI's own", async () => {
-    await stores.alerts.create(LOW);
+    await stores.routines.create(LOW);
     const email = { postmarkToken: "token", from: "Dipper <sign-in@example.com>" };
     config = { ...config, auth: { secret: "s".repeat(32), databaseUrl: "postgres://db", email } };
     ordersAre(3);
@@ -655,7 +669,7 @@ describe("alert.run", () => {
     );
     try {
       expect(await run("sam@acme.com", { mail: undefined })).toMatchObject({
-        result: { ran: { sent: true }, problem: null },
+        result: { checked: TOLD },
       });
       const sent = post.mock.calls.filter(([url]) => isPostmark(url));
       expect(sent).toHaveLength(1);
@@ -666,14 +680,14 @@ describe("alert.run", () => {
   });
 
   it("shows a developer that it ran and not what it found", async () => {
-    await stores.alerts.create(LOW);
+    await stores.routines.create(LOW);
     ordersAre(3);
     expect(await run("omar@acme.com")).toMatchObject({
       ok: true,
-      result: { ran: { outcome: "true", row: null, sent: true } },
+      result: { checked: { outcome: "ran", check: { triggered: true, row: null, sent: true } } },
     });
     // The log says who asked, and the row is still only its owner's.
-    const [kept] = await stores.work.newest(["alert:low"], 1);
+    const [kept] = await stores.work.newest(["routine:low"], 1);
     const [started] = await stores.work.lines(kept?.id ?? "");
     expect(started).toMatchObject({ via: "clock", because: "omar@acme.com asked for it." });
     const omar = { ...fake.as("omar@acme.com", config.repoDir), ...stores };
@@ -681,7 +695,7 @@ describe("alert.run", () => {
   });
 
   it("takes turns, so a second one never sends what the first is sending", async () => {
-    await stores.alerts.create(LOW);
+    await stores.routines.create(LOW);
     ordersAre(3);
     ordersAre(3);
     const both = await Promise.all([run("sam@acme.com"), run("sam@acme.com")]);
@@ -690,7 +704,7 @@ describe("alert.run", () => {
   });
 
   it("isn't there for anyone else, and an admin is told who can", async () => {
-    await stores.alerts.create(LOW);
+    await stores.routines.create(LOW);
     expect(await run("li@acme.com")).toMatchObject({ ok: false, error: { code: "not_found" } });
     expect(await run("nia@acme.com")).toMatchObject({ ok: false, error: { code: "forbidden" } });
     expect(fake.queries).toEqual([]);
@@ -702,7 +716,8 @@ it("shows stored notices during a chat outage and catches up the same alert conv
   const conversations: (string | undefined)[] = [];
   const sent: string[] = [];
   let online = true;
-  const alert = { ...LOW, channel: "inbox" as const };
+  const { id, owner, name, state, check: kept } = LOW;
+  const alert = { id, owner, name, state, note: null, app: kept.app, channel: "inbox" as const };
   const deliver = alertDelivery(config, {
     inbox: stores.inbox,
     mail: undefined,

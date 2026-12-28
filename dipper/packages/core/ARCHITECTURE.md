@@ -34,7 +34,7 @@ flowchart TB
 
   whole["Whole workspace<br/>command.ts with the whole Context,<br/>tables/, validate-repo.ts"]
   edits["Model edits<br/>cubes, metrics, dimensions,<br/>model-uses.ts, model-rename.ts"]
-  assistant["Assistant<br/>chat, Home, inbox, alerts, routines,<br/>MCP servers, lineage, settings"]
+  assistant["Assistant<br/>chat, Home, inbox, routines,<br/>MCP servers, lineage, settings"]
   apps["Apps<br/>apps, hubs, functions, skills, guide, theme"]
   settings["Client settings<br/>dipper.config.yaml and the AI models it names"]
   loading["Loading<br/>sources, pipes, loads, Dagster, dbt"]
@@ -96,7 +96,7 @@ plan one kind of edit, high enough to look for what uses a member before they ch
 - **The `Context` type still ties the lower layers to the rest.** The layers below
   `command.ts` still import its types, most often in Apps, Loading, Model edits, and Assistant. A function that takes the whole `Context` names every area, whatever it uses.
 - **Some of the weight is real coupling in the product.** Model edits lean hardest on Data, where
-  the model's files are. They also reach apps, alerts, and Home, through `model-uses.ts`, since a
+  the model's files are. They also reach apps, routines, and Home, through `model-uses.ts`, since a
   metric is shown there. Sources read dbt, since a source is turned off only once no dbt model reads it.
 - **Core assembles validation and stores near the top.** `validate-repo.ts` coordinates the checks
   owned by the areas, such as apps, hubs, cubes, events, skills, terms, and theme. `stores.ts` opens
@@ -116,7 +116,7 @@ the query and combines public Cube metadata with model files to find the sources
 managed views. `cube/` supplies the underlying query and metadata operations.
 
 `model-uses.ts` and `model-rename.ts` sit at the root of `src/`. They coordinate the model files with
-the app drafts, alerts, and Home choices that reference them. The model folder owns the Cube file
+the app drafts, routines, and Home choices that reference them. The model folder owns the Cube file
 representation and the low-level text edits those workflows use.
 
 ## Ports and adapters: the Dagster seam
@@ -166,7 +166,7 @@ swap in a fake Cube or a fake Dagster.
 flowchart LR
   surface(["A surface: web server,<br/>CLI, MCP, sandbox"]) -- "person, stores,<br/>web reader" --> ctx["context.ts<br/>contextFor"]
   config["config.ts<br/>the only reader of<br/>environment variables"] --> ctx
-  ctx --> fields["The context<br/>person, surface, now, time zone<br/>repoDir: the client repo<br/>cube: Cube's client<br/>loads, runs, ...: Dagster ports<br/>sandbox: code runs<br/>draftStores, drafts<br/>stores: usage, Home, alerts, routines<br/>web: the page reader"]
+  ctx --> fields["The context<br/>person, surface, now, time zone<br/>repoDir: the client repo<br/>cube: Cube's client<br/>loads, runs, ...: Dagster ports<br/>sandbox: code runs<br/>draftStores, drafts<br/>stores: usage, Home, routines<br/>web: the page reader"]
   fields --> run["A command's run"]
 
   classDef top fill:#1f2a44,stroke:#1f2a44,color:#ffffff

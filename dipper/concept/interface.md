@@ -31,7 +31,7 @@ One box both asks and jumps, opened by clicking or ⌘K.
 
 ## Avatar menu
 
-Data, Metrics, [What Dipper knows](#what-dipper-knows), Data health, Alerts, Settings, [Help](#help), Light/Dark/System, and Sign out.
+Data, Metrics, [What Dipper knows](#what-dipper-knows), Data health, Routines, Settings, [Help](#help), Light/Dark/System, and Sign out.
 
 ## Home
 

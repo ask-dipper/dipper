@@ -3,9 +3,9 @@ import { exactCall } from "./exact-call.ts";
 
 it("writes every value, with long text readable and nested under its key", () => {
   const sql = "SELECT true\nFROM orders\nload: other";
-  expect(exactCall("alert.create", { name: "Always", sql, days: [1, 2] })).toBe(
+  expect(exactCall("query.run", { name: "Always", sql, days: [1, 2] })).toBe(
     [
-      "alert.create",
+      "query.run",
       "  name: Always",
       "  sql: |-",
       "    SELECT true",

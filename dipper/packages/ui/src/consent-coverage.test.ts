@@ -12,7 +12,8 @@ const DESCRIBED = new Set([
   "term",
   "context",
   "load",
-  "alert",
+  // Only alerts on this profile (core's routines/calls.ts).
+  "routine",
   "code",
   "note",
   "skill",
@@ -33,7 +34,6 @@ const DEVELOPER_DESCRIBED = new Set([
   "model",
   "analysis",
   "person",
-  "routine",
   "run",
   "schedule",
   "segment",

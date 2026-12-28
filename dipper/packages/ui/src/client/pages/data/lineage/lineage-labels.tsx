@@ -1,7 +1,7 @@
 // Shared layer icons, labels, and formatted footer strings for the Lineage explorer.
 import type { LineageConsumerKind, LineageLayer, LineageNode } from "@dipper/core/browser";
 import {
-  BellIcon,
+  RepeatIcon,
   BoxIcon,
   BrushCleaningIcon,
   DatabaseIcon,
@@ -37,7 +37,7 @@ const KINDS: Readonly<Record<LineageLayer | LineageConsumerKind, Kind>> = {
   cube: { Icon: BoxIcon, short: "Cube", open: "Open in Cubes" },
   consumer: { Icon: LayoutGridIcon, short: "App", open: "Open app", meta: "Consumer" },
   app: { Icon: LayoutGridIcon, short: "App", open: "Open app", meta: "Published app" },
-  alert: { Icon: BellIcon, short: "Alert", open: "Open alert", meta: "Scheduled alert" },
+  routine: { Icon: RepeatIcon, short: "Routine", open: "Open routine", meta: "Checks this data" },
   home: { Icon: HomeIcon, short: "Home", open: "Open Home", meta: "Home tiles" },
 };
 

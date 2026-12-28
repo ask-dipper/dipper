@@ -3,14 +3,16 @@
 import { afterEach, beforeEach, expect, it, setDefaultTimeout, setSystemTime } from "bun:test";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { readAccessFile } from "../access/file.ts";
-import { coverageReply } from "../cube/fake.ts";
-import { openSchedule } from "../passes/open.ts";
-import type { OpenStores } from "../store-types.ts";
-import { memoryStores } from "../stores.ts";
-import { clientRepoWith } from "../test/client-repo.ts";
-import { fakeCube } from "../test/fake-cube.ts";
-import type { AlertRun, StoredAlert } from "./schema.ts";
+import { readAccessFile } from "../../access/file.ts";
+import { coverageReply } from "../../cube/fake.ts";
+import { openSchedule } from "../../passes/open.ts";
+import type { OpenStores } from "../../store-types.ts";
+import { memoryStores } from "../../stores.ts";
+import { clientRepoWith } from "../../test/client-repo.ts";
+import { fakeCube } from "../../test/fake-cube.ts";
+import { alertRoutine } from "../scenario.ts";
+import type { RoutineRun, StoredRoutine } from "../schema.ts";
+import type { RoutineCheck } from "./schema.ts";
 
 // Each check runs its SQL for real, so days of them take seconds.
 setDefaultTimeout(30_000);
@@ -38,7 +40,7 @@ afterEach(() => {
 });
 
 interface Life {
-  readonly alert: Partial<StoredAlert>;
+  readonly alert: Partial<StoredRoutine> & { readonly options?: RoutineCheck["options"] };
   readonly hours: number;
   /** How many orders there are in this hour, or undefined when Cube is down. */
   readonly orders: (hour: number) => number | undefined;
@@ -87,13 +89,9 @@ async function play(life: Life): Promise<{ sent: string[]; runs: string[]; state
     fake.cubeMeta.set("coverage", { report_coverage: true });
   }
   const at = new Date(START).toISOString();
-  await stores.alerts.create({
-    ...{ id: "low", owner: OWNER, name: "Low", note: null, app: null, channel: "email" },
-    ...{ query: { measures: ["orders.count"] }, schedule: "0 9 * * *", options: {} },
-    sql: "SELECT orders_count AS value, orders_count < 10 AS triggered FROM result",
-    ...{ state: "active", pausedReason: null, createdAt: at, updatedAt: at },
-    ...life.alert,
-  });
+  const { options = {}, ...over } = life.alert;
+  const low = alertRoutine("low", OWNER, at, { name: "Low", ...over });
+  await stores.routines.create({ ...low, check: { ...low.check, options } });
   const sent: string[] = [];
   let hour = 0;
   const schedule = openSchedule({ repoDir, cube: fake.cube }, stores, {
@@ -113,21 +111,22 @@ async function play(life: Life): Promise<{ sent: string[]; runs: string[]; state
     fake.replies.push(...Array.from({ length: 9 }, () => replyTo(life, hour)));
     if (life.up?.(hour) !== false) {
       // The second pass of the hour has nothing to do.
-      await schedule.onTimer("alerts", { now: () => new Date() });
+      await schedule.onTimer("checks", { now: () => new Date() });
       setSystemTime(new Date(START + hour * HOUR + 90_000));
-      await schedule.onTimer("alerts", { now: () => new Date() });
+      await schedule.onTimer("checks", { now: () => new Date() });
     }
   }
-  const runs = (await stores.alerts.runs("low", 500)).toReversed();
-  const { state, pausedReason } = (await stores.alerts.get("low")) ?? {};
+  const runs = (await stores.routines.runs("low", { limit: 500 })).toReversed();
+  const { state, pausedReason } = (await stores.routines.get("low")) ?? {};
   return { sent, runs: inSpans(runs), state: [state, pausedReason] };
 }
 
 /** The runs, with a row of the same answer as one span. */
-function inSpans(runs: readonly AlertRun[]): string[] {
+function inSpans(runs: readonly RoutineRun[]): string[] {
   const spans: { from: string; what: string; count: number }[] = [];
-  for (const { at, outcome, sent } of runs) {
-    const what = `${outcome}${sent ? " sent" : ""}`;
+  for (const { at, outcome, check } of runs) {
+    const answer = String(check?.triggered ?? outcome);
+    const what = `${answer}${check?.sent === true ? " sent" : ""}`;
     const last = spans.at(-1);
     if (last?.what === what) {
       last.count += 1;
@@ -216,7 +215,7 @@ it("tries a message that couldn't go out again, and expires only once it has", a
         "day 4 09h Alert: Low",
       ],
       "state": [
-        "expired",
+        "completed",
         null,
       ],
     }
@@ -400,7 +399,7 @@ it("pauses one whose schedule can't be read, and runs nothing for a paused one",
       ],
     }
   `);
-  await stores.alerts.remove("low");
+  await stores.routines.remove("low");
   expect(await play({ alert: { state: "paused" }, hours: 48, orders: () => 3 }))
     .toMatchInlineSnapshot(`
     {
@@ -419,7 +418,11 @@ it("waits for its next time after someone changes it", async () => {
     if (hour === 33) {
       const change = { state: "active", pausedReason: null } as const;
       const updatedAt = new Date().toISOString();
-      await stores.alerts.setState("low", { ...change, updatedAt }, new Date(START).toISOString());
+      await stores.routines.setState(
+        "low",
+        { ...change, updatedAt },
+        new Date(START).toISOString(),
+      );
     }
   };
   expect(await play({ alert: {}, hours: 24 * 3, orders: () => 3, meanwhile }))

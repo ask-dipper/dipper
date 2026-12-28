@@ -140,7 +140,7 @@ function flatNames(
 export interface SqlContext {
   /** Dataset table names to skip when scanning flat column identifiers. */
   readonly skip?: ReadonlySet<string>;
-  /** Upstream query text (such as alert.query or draft datasets) to disambiguate colliding flat names. */
+  /** Upstream query text (such as a check's query or draft datasets) to disambiguate colliding flat names. */
   readonly source?: string;
 }
 
@@ -385,12 +385,12 @@ export function renameInText(text: string, refs: Refs): string {
   return rewriteDerivedYamlSql(text, refs.flat).replaceAll(refs.dotted, refs.put);
 }
 
-/** Whether a plain DuckDB SQL string (alert.sql or derived op sql) names it. */
+/** Whether a plain DuckDB SQL string (a check's or derived op sql) names it. */
 export function sqlUses(sql: string, refs: Refs, { source, skip }: SqlContext = {}): boolean {
   return textUses(sql, refs) || usesFlatSql(sql, refs.flat(source), skip);
 }
 
-/** Renames it in a plain DuckDB SQL string (alert.sql or derived op sql). */
+/** Renames it in a plain DuckDB SQL string (a check's or derived op sql). */
 export function renameInSql(sql: string, refs: Refs, { source, skip }: SqlContext = {}): string {
   return rewriteFlatSql(sql, refs.flat(source), skip).replaceAll(refs.dotted, refs.put);
 }

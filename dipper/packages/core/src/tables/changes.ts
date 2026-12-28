@@ -577,4 +577,43 @@ export const CHANGES: readonly (readonly Step[])[] = [
   ],
   // Who handed a routine to the workspace, and whose sign-ins it reads with.
   ["ALTER TABLE routine ADD COLUMN IF NOT EXISTS workspace jsonb"],
+  // An alert is a routine that holds a check (concept/alerts.md). Each keeps its ID, so a link to it
+  // still opens, and its runs, so its owner isn't told again of what they were told. A routine that
+  // an alert started takes a copy of that alert's check and its runs, and counts as changed now, so
+  // nothing the alert found before starts it.
+  [
+    "ALTER TABLE routine ADD COLUMN IF NOT EXISTS condition jsonb",
+    `UPDATE routine r SET condition = jsonb_build_object('query', a.query, 'sql', a.check_sql,
+        'channel', a.channel, 'note', a.note, 'options', a.options, 'app', a.app),
+        schedule = a.schedule, updated_at = greatest(now(), r.updated_at)
+      FROM alert a WHERE a.id = r.alert`,
+    `UPDATE routine SET state = 'paused', paused_reason = 'The alert that started it was removed.',
+        schedule = '0 9 * * *'
+      WHERE alert IS NOT NULL AND condition IS NULL AND state <> 'completed'`,
+    `INSERT INTO run (id, task, input, person, asked_by, via, origin, state, change, passed, began,
+        stuck, poked, result, tries, created, ended)
+      SELECT 'r_check:' || r.id || ':' || run.id, 'command:routine.check',
+        jsonb_build_object('routine', r.id, 'at', run.input->'at'), r.owner, r.owner, 'clock',
+        'routine:' || r.id, run.state, false, true, false, false, false, run.result, 0,
+        run.created, run.ended
+      FROM routine r JOIN run ON run.origin = 'alert:' || r.alert
+      WHERE run.task = 'command:alert.run' AND run.state = 'done'
+        AND jsonb_typeof(run.input) = 'object'
+      ORDER BY run.seq
+      ON CONFLICT (id) DO NOTHING`,
+    `UPDATE run SET task = 'command:routine.check', origin = 'routine:' || substr(origin, 7),
+        input = CASE WHEN jsonb_typeof(input) = 'object' THEN jsonb_strip_nulls(jsonb_build_object(
+          'routine', input->'alert', 'at', input->'at', 'manual', input->'asked')) ELSE input END
+      WHERE task = 'command:alert.run' AND origin LIKE 'alert:%'`,
+    `INSERT INTO routine (id, owner, name, kind, schedule, condition, skill_inputs, delivery, grants,
+        state, paused_reason, created_at, updated_at)
+      SELECT id, owner, name, 'recurring', schedule, jsonb_build_object('query', query,
+          'sql', check_sql, 'channel', channel, 'note', note, 'options', options, 'app', app),
+        '{}', 'always', '[]', CASE state WHEN 'expired' THEN 'completed' ELSE state END,
+        paused_reason, created_at, updated_at
+      FROM alert`,
+    "ALTER TABLE routine DROP COLUMN IF EXISTS alert",
+    "DROP TABLE IF EXISTS alert_run, alert",
+    "UPDATE schedule_pass SET pass = 'checks' WHERE pass = 'alerts'",
+  ],
 ];

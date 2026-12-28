@@ -34,7 +34,7 @@ flowchart LR
   boundary --> client["client.ts<br/>Vite or the built client"]
 
   timers --> passes["Core's openSchedule<br/>what each pass does"]
-  routes -- "schedule.run, alert.run" --> passes
+  routes -- "schedule.run, routine.run" --> passes
 
   classDef top fill:#1f2a44,stroke:#1f2a44,color:#ffffff
   classDef way fill:#e8f1ff,stroke:#3b6fd4,color:#0b2a66
@@ -108,8 +108,8 @@ for each pass, and `schedule.status` reads what both did.
 [startEvery](src/schedule.ts) runs a pass immediately and skips a tick if the previous pass
 is still running.
 
-- Alerts, routines and summaries check each minute. While chat is off, a routine with a
-  prompt waits and no summary is written. Old alert and routine runs are deleted on a
+- Routines, their checks and summaries are looked at each minute. While chat is off, a routine with a
+  prompt waits and no summary is written. Old routine runs are deleted on a
   timer of their own.
 - [Work](../../concept/work.md) that waits is done as it falls due, on a loop of its own, and a pass
   looks again each minute.

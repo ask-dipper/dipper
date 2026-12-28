@@ -28,10 +28,8 @@ export function writeTarget(
   if (name === "routine.create") {
     return { label: "routine", key: "name" };
   }
-  for (const label of ["routine", "alert"]) {
-    if (name.startsWith(`${label}.`)) {
-      return { label, key: "id" };
-    }
+  if (name.startsWith("routine.")) {
+    return { label: "routine", key: "id" };
   }
   if (name.startsWith("pin.")) {
     const noun = fieldsOf(input).has("hub") ? "hub" : "app";

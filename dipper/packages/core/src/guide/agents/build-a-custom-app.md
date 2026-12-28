@@ -153,7 +153,7 @@ Declare in `capabilities` only what the app needs, and nothing else:
   lack pii.
 - **On-demand Python functions**, one `functions/<name>.py` each, defining
   `run` with a typed argument for each value the app passes, as any saved function.
-- **Actions** from the allowlist: `app.create`, `alert.create`, `routine.create`,
+- **Actions** from the allowlist: `app.create`, `routine.create`,
   `dbt.draft`, `metric.draft`. Dipper asks the person to confirm each one outside
   the app.
 

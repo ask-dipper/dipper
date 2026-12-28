@@ -1,10 +1,15 @@
-// A routine (concept/routines.md): a person's scheduled prompt or skill run in chat.
+// A routine (concept/routines.md): what a person has Dipper do by itself, on a schedule, at one time,
+// or when a check on data turns true.
 // Kept free of Node built-ins so browser code can share its schemas later.
 import Type, { type Static } from "typebox";
 import { Role } from "../access/result.ts";
+import { PlainSchedule } from "../schedule/plain.ts";
+import { CheckChanges, CheckFound, CheckInput, RoutineCheck } from "./checks/schema.ts";
 
-/** The most active routines one person may have. */
+/** The most active routines one person may have that use AI. */
 export const MAX_ACTIVE_ROUTINES = 10;
+/** The most active alerts and routines that run a task, which use none. */
+export const MAX_ACTIVE_PLAIN = 25;
 
 export const RoutineKind = Type.Enum(["recurring", "one_off"]);
 export type RoutineKind = Static<typeof RoutineKind>;
@@ -83,8 +88,8 @@ export const StoredRoutine = Type.Object({
   workspace: Type.Optional(Type.Union([WorkspaceHolding, Type.Null()])),
   name: Type.String(),
   kind: RoutineKind,
-  /** Its owner's alert that starts it by turning true, in place of a schedule. */
-  alert: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  /** The condition that starts it by turning true, looked at on its schedule. */
+  check: Type.Optional(Type.Union([RoutineCheck, Type.Null()])),
   schedule: Type.Union([Type.String(), Type.Null()]),
   runAt: Type.Union([Type.String(), Type.Null()]),
   prompt: Type.Union([Type.String(), Type.Null()]),
@@ -101,6 +106,19 @@ export const StoredRoutine = Type.Object({
   updatedAt: Type.String(),
 });
 export type StoredRoutine = Static<typeof StoredRoutine>;
+
+/** Whether an AI model does its work, in a chat. */
+export const usesAi = ({
+  prompt = null,
+  skill = null,
+}: Partial<Pick<StoredRoutine, "prompt" | "skill">>): boolean => prompt !== null || skill !== null;
+/** Whether it does anything itself. One with only a check, an alert, just sends a message. */
+export const doesWork = (routine: StoredRoutine): boolean =>
+  usesAi(routine) || Boolean(routine.task);
+
+/** Whether it is a one-off that has run. A check that ended after telling can be turned on again. */
+export const hasRunOnce = ({ kind, state }: Pick<StoredRoutine, "kind" | "state">): boolean =>
+  kind === "one_off" && state === "completed";
 
 /** A routine with its newest run and total spend, which come from its runs. */
 export const Routine = Type.Object({
@@ -128,7 +146,6 @@ export type WorkspaceView = Static<typeof WorkspaceView>;
 
 /** What only a routine's owner reads, or who looks after one the workspace owns. */
 const OwnerFields = Type.Pick(Routine, [
-  "alert",
   "prompt",
   "skill",
   "skillInputs",
@@ -203,16 +220,19 @@ export const RoutineRun = Type.Object({
   error: Type.Union([Type.String(), Type.Null()]),
   conversation: Type.Union([Type.String(), Type.Null()]),
   costUsd: Type.Union([Type.Number(), Type.Null()]),
+  /** Set for a run of its check. One with nothing to tell is quiet. */
+  check: Type.Optional(CheckFound),
 });
 export type RoutineRun = Static<typeof RoutineRun>;
 
 /**
- * The kernel's tasks that run a routine: in its chat, which only a process with an AI model can, or
- * its own task without one.
+ * The kernel's tasks that run a routine: its check, its chat, which only a process with an AI model
+ * can, or its own task without one.
  */
+export const CHECK_TASK = "command:routine.check";
 export const ROUTINE_TASK = "command:routine.run";
 export const PLAIN_TASK = "command:routine.task";
-/** What both take. */
+/** What each takes. */
 export const RoutineWork = Type.Object({
   routine: Type.String(),
   /** When it was started, which is the time its run shows. */
@@ -257,11 +277,23 @@ export const RemovedRoutine = Type.Object({ id: Type.String() });
 export const RoutineRunStarted = Type.Object({
   id: Type.String(),
   conversation: Type.Union([Type.String(), Type.Null()], {
-    description: "The chat it runs in, or null for a routine that runs a task without one.",
+    description: "The chat it runs in, or null for a routine that runs without one.",
   }),
   status: Type.Enum(["started", "finished"], {
-    description: "A task that has finished has its result in Inbox and in routine.runs.",
+    description:
+      "A task that has finished has its result in Inbox and in routine.runs. A check that has finished without being true started nothing else.",
   }),
+  checked: Type.Optional(
+    Type.Union([RoutineRun, Type.Null()], {
+      description:
+        "What its check found, for a routine with one. The row and error are left out for anyone but its owner. Null when the check couldn't run as its owner.",
+    }),
+  ),
+  problem: Type.Optional(
+    Type.String({
+      description: "Why a message that was due wasn't sent, or why the check can't run.",
+    }),
+  ),
 });
 export type RoutineRunStarted = Static<typeof RoutineRunStarted>;
 
@@ -271,11 +303,14 @@ const RoutineName = Type.String({
   description: "What the routine is called.",
 });
 
-const RoutineSchedule = Type.String({
-  pattern: "^[0-5]?\\d(\\s+\\S+){4}$",
-  description:
-    "When a recurring routine runs: a five-field cron expression in the client's time zone, such as 0 9 * * 1-5 for weekdays at 9:00 AM. The minute is one number, so it runs once an hour at most.",
-});
+const RoutineSchedule = Type.Union([
+  PlainSchedule,
+  Type.String({
+    pattern: "^[0-5]?\\d(\\s+\\S+){4}$",
+    description:
+      "When a recurring routine runs, or its check is looked at: a five-field cron expression in the client's time zone, such as 0 9 * * 1-5 for weekdays at 9:00 AM. The minute is one number, so it runs once an hour at most.",
+  }),
+]);
 
 const RoutineRunAt = Type.String({
   minLength: 1,
@@ -305,17 +340,17 @@ const RoutineTaskInput = Type.Object(TaskCall.properties, {
     "Runs this in place of a prompt or skill, with no chat and no AI model, and puts the result in Inbox. A task that changes something waits until its owner permits it.",
 });
 
-const StartingAlert = Type.String({
-  minLength: 1,
-  description:
-    "Instead of schedule or runAt, run each time this alert of yours turns true, by its ID from alert.list. It runs whenever the alert would send its message that it is true, so the alert's own options say how often.",
-});
-
 export const RoutineCreateInput = Type.Object(
   {
-    name: RoutineName,
+    name: Type.Optional(
+      Type.String({
+        ...RoutineName,
+        description:
+          "What the routine is called. A check with a preset names itself when this is left out, such as Net revenue goes above 50000.",
+      }),
+    ),
     schedule: Type.Optional(RoutineSchedule),
-    alert: Type.Optional(StartingAlert),
+    check: Type.Optional(CheckInput),
     runAt: Type.Optional(RoutineRunAt),
     prompt: Type.Optional(RoutinePrompt),
     skill: Type.Optional(RoutineSkill),
@@ -339,7 +374,7 @@ export const RoutineUpdateInput = Type.Object(
     id: Type.String(),
     name: Type.Optional(RoutineName),
     schedule: Type.Optional(RoutineSchedule),
-    alert: Type.Optional(StartingAlert),
+    check: Type.Optional(CheckChanges),
     runAt: Type.Optional(RoutineRunAt),
     prompt: Type.Optional(Type.Union([RoutinePrompt, Type.Null()])),
     skill: Type.Optional(Type.Union([RoutineSkill, Type.Null()])),

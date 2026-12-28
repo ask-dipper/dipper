@@ -350,11 +350,13 @@ describe("what a routine without a chat may run", () => {
     const full = refused("invalid_input", "25");
     expect(await run("routine.create", WEEKLY)).toMatchObject(full);
     const alert = {
-      query: { measures: ["orders.count"] },
-      preset: { measure: "orders.count", comparison: "below", threshold: 50 },
+      check: {
+        query: { measures: ["orders.count"] },
+        preset: { measure: "orders.count", comparison: "below", threshold: 50 },
+      },
       schedule: { every: "day", hour: 9 },
     };
-    expect(await run("alert.create", alert)).toMatchObject(full);
+    expect(await run("routine.create", alert)).toMatchObject(full);
     const ai = { name: "AI", schedule: MONDAYS, prompt: "Look" };
     expect(await run("routine.create", ai)).toMatchObject({ ok: true });
   });

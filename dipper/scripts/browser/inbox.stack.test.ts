@@ -119,23 +119,25 @@ test("two real alert checks share one chat without a model turn, then quiet and 
   const { page } = browser;
   const measure = "sales.net_revenue";
   const note = "Review the paid sales breakdown.";
-  await command(browser, "alert.create", {
+  await command(browser, "routine.create", {
     name: "Positive sales",
-    note,
-    query: { measures: [measure] },
-    preset: { measure, comparison: "above", threshold: 0 },
     schedule: "50 23 * * *",
-    channel: "inbox",
+    check: {
+      query: { measures: [measure] },
+      preset: { measure, comparison: "above", threshold: 0 },
+      channel: "inbox",
+      note,
+    },
   });
-  const [alert] = await stores.alerts.list(maya);
+  const [alert] = await stores.routines.list({ owner: maya });
   if (!alert) {
     throw new Error("Expected an alert");
   }
-  await command(browser, "alert.run", { id: alert.id });
+  await command(browser, "routine.run", { id: alert.id });
   const [first] = await stores.inbox.list(maya);
   expect(first).toMatchObject({ source: "alert", unread: true });
   expect(first?.conversation).toBeDefined();
-  await command(browser, "alert.run", { id: alert.id });
+  await command(browser, "routine.run", { id: alert.id });
   const notices = await stores.inbox.get(maya, `alert-${alert.id}`);
   expect(notices?.conversation).toBe(first?.conversation);
   expect(notices?.messages).toHaveLength(2);
@@ -145,7 +147,7 @@ test("two real alert checks share one chat without a model turn, then quiet and 
     delivery: "quiet_when_unchanged",
     schedule: "30 9 * * 1",
   });
-  const [routine] = await stores.routines.list({ owner: maya });
+  const [, routine] = await stores.routines.list({ owner: maya });
   if (!routine) {
     throw new Error("Expected a sales routine");
   }
@@ -167,7 +169,7 @@ test("two real alert checks share one chat without a model turn, then quiet and 
   await notice.waitFor();
   expect(await notice.innerText()).toContain("\nThreshold:");
   await page.getByRole("link", { name: "Open alert" }).click();
-  await page.waitForURL(`**/alerts/${alert.id}`);
+  await page.waitForURL(`**/routines/${alert.id}`);
   expect(await stores.routines.runs(routine.id, { limit: 2 })).toMatchObject([
     { outcome: "quiet" },
   ]);
