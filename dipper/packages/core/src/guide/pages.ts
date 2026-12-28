@@ -33,7 +33,7 @@ export interface GuidePage {
 }
 
 /** Every Markdown page in the folder, sorted by name, with its front matter checked. */
-export async function markdownPages<const T extends TSchema>(
+async function markdownPages<const T extends TSchema>(
   folder: URL,
   frontMatter: T,
 ): Promise<{ name: string; header: Static<T>; text: string }[]> {

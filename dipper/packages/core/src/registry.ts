@@ -259,7 +259,6 @@ import { sourceTables } from "./commands/source-tables.ts";
 import { sourceAdd, sourceKeyForm, sourceList } from "./commands/sources.ts";
 import { inboxCommands } from "./commands/inbox.ts";
 import { docsCommands } from "./commands/docs.ts";
-import { guideGet, guideList } from "./commands/guides.ts";
 import { runCommands } from "./commands/runs.ts";
 import { stackGet } from "./commands/stack.ts";
 import {
@@ -571,8 +570,6 @@ export const commands: readonly Command[] = [
   sourceDataRemove,
   ...inboxCommands(everyCommand),
   ...docsCommands(commandsFor),
-  guideList,
-  guideGet,
   sourcePipeDraft,
   sourcePipeTest,
   sourcePipeList,

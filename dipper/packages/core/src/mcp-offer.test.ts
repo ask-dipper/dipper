@@ -50,8 +50,6 @@ const ANALYST: readonly string[] = [
   "function.get",
   "function.list",
   "function.run",
-  "guide.get",
-  "guide.list",
   "home.metric.list",
   "home.metric.run",
   "hub.get",
