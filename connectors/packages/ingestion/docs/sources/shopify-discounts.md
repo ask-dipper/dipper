@@ -106,6 +106,8 @@ In this repository, the reference Dagster consumer (`kit.partitioned`) runs it:
   Today is a partition too, read up to the moment the run starts.
   `raw/shopify_discounts/discount_ids` is unpartitioned; a run that selects it
   replaces the snapshot.
+- This load takes turns with the other [Shopify Admin API loads](shopify-orders.md)
+  on the `shopify-admin` API budget.
 - `shopify_discounts_load` is startable by hand for either table and any
   range of days, and is serialized on the `shopify-discounts`
   exclusive-resource tag. A failed window is retried twice.

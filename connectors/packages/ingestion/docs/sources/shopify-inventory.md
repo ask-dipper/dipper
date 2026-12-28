@@ -56,6 +56,8 @@ In this repository, the reference Dagster consumer (`kit.partitioned`) runs it:
 
 - `raw/shopify_inventory/<table>` for each of the five tables is
   unpartitioned; every run that includes one reads it in full.
+- This load takes turns with the other [Shopify Admin API loads](shopify-orders.md)
+  on the `shopify-admin` API budget.
 - `shopify_inventory_load` is startable by hand for any of the tables, and is
   serialized on the `shopify-inventory` exclusive-resource tag. A failed read
   is retried twice.
