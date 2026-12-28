@@ -101,16 +101,20 @@ Dipper ships built-in skills for common onboarding, investigation, and building 
 | `get-started` | Everyone | Introduces Dipper or shows what data the person can ask about. |
 | `investigate-a-change` | Everyone | Aligns periods and explains a change by checking events, contributions, and mix. |
 | `verify-a-number` | Everyone | Reconciles conflicting figures or checks a dashboard value. |
+| `automate-a-workflow` | Everyone | Sets up a scheduled check (alert), recurring report, one-off follow-up, or no-AI scheduled task. |
+| `create-a-skill` | Everyone (developer profile on MCP) | Turns a repeatable workflow or edit guideline into a personal, workspace, or automatic scoped skill. |
 | `set-up-dipper` | Admins | Interviews the admin about the brand and drafts the brand context. Drafting key events and terms in the same interview also needs the editor role. |
 | `build-a-dashboard` | Editors | Designs, drafts, and verifies a dashboard, report, or chart app, including filter and segment wiring. |
 | `build-a-driver-tree` | Editors | Decomposes a metric into a driver tree, chooses relations, and verifies contributions. |
 | `build-a-spreadsheet` | Editors | Builds or restructures a spreadsheet, links live data, and verifies formulas. |
 | `build-a-notebook` | Developers & warehouse-scoped editors | Keeps a chat answer as a notebook, builds one, or promotes a step to a metric or saved function. |
+| `build-a-function` | Editors (when the sandbox is configured; developer profile on MCP) | Writes a reusable Python function, connects an outside API, or wires safe write-back actions. |
 | `build-a-custom-component` | Editors | Writes a dashboard card in React code with the app's data, filters, settings, and downloads. |
 | `build-a-custom-app` | Editors (developer profile on MCP) | Designs, builds, tests, and visually reviews a custom React app with Dipper tokens. |
 | `build-a-mart` | Developers (when dbt checks are configured) | Designs or changes a dbt transformation, checks the result, and reviews it for publication. |
 | `build-a-cube` | Developers | Designs a cube on a warehouse table, view, or built mart, including metrics, dimensions, joins, and access. |
 | `build-a-pipeline` | Developers (Dipper chat) | Connects a source or continues a pipeline from loading through modeling to freshness. |
+| `debug-a-load` | Developers (when loads are configured; developer profile on MCP) | Diagnoses failed, queued, slow, or stale data loads, audits, and custom pipes. |
 
 - **Each names no cube, metric, or dimension.** It describes the method and tells the agent to find the members with `discover` and the client's own config, so it works on any brand's model. A test checks each one against Acme's model and a made-up one.
 - **It is the same file format** as a client skill and passes the same validation.

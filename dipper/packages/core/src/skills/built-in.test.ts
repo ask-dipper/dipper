@@ -47,3 +47,15 @@ it("shows a custom component's settings as the check takes them", async () => {
   const settings = /## Settings[\s\S]*?```json\n([\s\S]*?)```/u.exec(component)?.[1] ?? "";
   expect(declaredOptions({ "options.json": settings })).toHaveProperty("options.target");
 });
+
+it("gates workspace-dependent built-in skills on configured integrations", async () => {
+  const plain = (await skillsFor(person("developer"))).map(({ name }) => name);
+  expect(plain).toContain("automate-a-workflow");
+  expect(plain).toContain("create-a-skill");
+  expect(plain).not.toContain("build-a-function");
+  expect(plain).not.toContain("debug-a-load");
+
+  const viewer = (await skillsFor(person("viewer"))).map(({ name }) => name);
+  expect(viewer).toContain("automate-a-workflow");
+  expect(viewer).toContain("create-a-skill");
+});

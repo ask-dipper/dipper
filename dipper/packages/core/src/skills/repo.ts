@@ -211,7 +211,10 @@ export async function savedRoutineSkill(
 
 /** The skills the person may run here, sorted by name. A skill with problems is left out. */
 export async function skillsFor(
-  context: Pick<Context, "repoDir" | "person" | "surface" | "libraryDir" | "dbtChecks">,
+  context: Pick<
+    Context,
+    "repoDir" | "person" | "surface" | "libraryDir" | "dbtChecks" | "sandbox" | "loads"
+  >,
 ): Promise<Skill[]> {
   const { repoDir, person, surface } = context;
   const { skills } = await readSkills(repoDir);
