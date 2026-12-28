@@ -71,8 +71,8 @@ function batchOf(columns: Columns, count: number, raw: unknown[]): SqlPage["rows
   return needsCast ? unpack([], batch) : batch;
 }
 
-export function columnReader(columns: Columns | undefined): DirectPage<SqlPage> | undefined {
-  if (columns === undefined || columns.length === 0) {
+export function columnReader(columns: Columns): DirectPage<SqlPage> | undefined {
+  if (columns.length === 0) {
     return undefined;
   }
   // A text column needs JS strings as well as a DuckDB write per value. Keep the
@@ -148,17 +148,24 @@ function unpack(rows: QueryResult["rows"], batch: ColumnBatch) {
 // reader on small pages. Skip even the inspection for text-heavy queries.
 const MIN_QUERY_BYTES = 512 * 1024;
 
-const interactive: FirstPageReader<Omit<QueryResult, "truncated">> = {
+const first: FirstPageReader<SqlPage> = {
   async header(bytes) {
     return bytes.length < MIN_QUERY_BYTES ? undefined : readHeader(bytes);
   },
+  prepare(columns) {
+    return columnReader(columns)?.read;
+  },
+};
+
+const interactive: FirstPageReader<Omit<QueryResult, "truncated">> = {
+  header: first.header,
   prepare(columns, total) {
-    const direct = columnReader(columns);
-    if (direct === undefined) {
+    const read = first.prepare(columns, total);
+    if (read === undefined) {
       return undefined;
     }
     return async (bytes) => {
-      const decoded = await direct.read(bytes);
+      const decoded = await read(bytes);
       if (decoded === undefined) {
         return undefined;
       }
@@ -173,8 +180,13 @@ const interactive: FirstPageReader<Omit<QueryResult, "truncated">> = {
   },
 };
 
-export function queryReader(query: CubeQuery): typeof interactive | undefined {
+/** SQL collects columns into its destination. Interactive reads need named rows and the total. */
+export function firstColumnReader(query: CubeQuery): typeof first | undefined {
   const measures = query.measures?.length ?? 0;
   const dimensions = (query.dimensions?.length ?? 0) + (query.timeDimensions?.length ?? 0);
-  return measures > 0 && measures >= dimensions ? interactive : undefined;
+  return measures > 0 && measures >= dimensions ? first : undefined;
+}
+
+export function queryReader(query: CubeQuery): typeof interactive | undefined {
+  return firstColumnReader(query) === undefined ? undefined : interactive;
 }

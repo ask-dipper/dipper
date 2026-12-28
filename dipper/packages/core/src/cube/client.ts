@@ -294,7 +294,9 @@ async function readDirect<T>(
     return undefined;
   }
   const checked = loadHeader(decoded, query, facts.measures);
-  return Value.Equal(checked.columns, direct.columns) ? decoded : undefined;
+  return checked !== undefined && Value.Equal(checked.columns, direct.columns)
+    ? decoded
+    : undefined;
 }
 
 async function prepareFirst<T>(
@@ -313,7 +315,12 @@ async function prepareFirst<T>(
   if (header === undefined) {
     return undefined;
   }
-  const { columns, total } = loadHeader(header, query, facts.measures);
+  // Let the ordinary reader report malformed replies after it records rollup use.
+  const checked = loadHeader(header, query, facts.measures);
+  if (checked === undefined) {
+    return undefined;
+  }
+  const { columns, total } = checked;
   const read = reader.prepare(columns, total);
   return read === undefined ? undefined : { columns, read };
 }

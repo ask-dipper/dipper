@@ -4,7 +4,7 @@
 import { Value } from "typebox/value";
 import { CommandError } from "../errors.ts";
 import { load, loadQuery, type CubeConnection, type LoadRequest } from "./client.ts";
-import { appendTo, columnReader, type SqlPage } from "./column-page.ts";
+import { appendTo, columnReader, firstColumnReader, type SqlPage } from "./column-page.ts";
 import { checkedPaging, PAGE_SIZE } from "./download.ts";
 import { SQL_ROW_LIMIT, type QueryResult } from "./schema.ts";
 
@@ -160,7 +160,7 @@ async function* pagesUntil(
 ): AsyncGenerator<SqlPage> {
   const end = Math.min(request.query.limit ?? Number.POSITIVE_INFINITY, SQL_ROW_LIMIT + 1);
   const { fixed, facts } = await checkedPaging(cube, request);
-  let direct = columnReader(expected);
+  let direct = expected === undefined ? firstColumnReader(fixed.query) : columnReader(expected);
   let offset = 0;
   for (;;) {
     const limit = Math.min(PAGE_SIZE, end - offset);
