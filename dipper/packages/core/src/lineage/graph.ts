@@ -159,6 +159,20 @@ const LOOKUP_PRIORITY: readonly LineageLayer[] = [
   "consumer",
 ];
 
+/** Break ties by layer, keeping the graph's order within a layer. */
+function preferred(matches: readonly LineageNode[]): string | undefined {
+  if (matches.length < 2) {
+    return matches[0]?.id;
+  }
+  for (const layer of LOOKUP_PRIORITY) {
+    const match = matches.find((node) => node.layer === layer);
+    if (match !== undefined) {
+      return match.id;
+    }
+  }
+  return undefined;
+}
+
 /** Resolves a user/CLI query string (ID, name, Dagster asset key, or title) to a node ID. */
 export function findLineageNodeId(
   graph: Pick<LineageGraph, "nodes">,
@@ -168,15 +182,14 @@ export function findLineageNodeId(
   if (exact !== undefined) {
     return exact.id;
   }
-  const byLayer = [...graph.nodes].toSorted(
-    (a, b) => LOOKUP_PRIORITY.indexOf(a.layer) - LOOKUP_PRIORITY.indexOf(b.layer),
-  );
-  const byName = byLayer.find((node) => node.name === query);
+  const byName = preferred(graph.nodes.filter((node) => node.name === query));
   if (byName !== undefined) {
-    return byName.id;
+    return byName;
   }
   const lower = query.toLowerCase();
-  return byLayer.find(
-    (node) => node.name.toLowerCase() === lower || node.title.toLowerCase() === lower,
-  )?.id;
+  return preferred(
+    graph.nodes.filter(
+      (node) => node.name.toLowerCase() === lower || node.title.toLowerCase() === lower,
+    ),
+  );
 }
