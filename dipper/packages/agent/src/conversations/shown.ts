@@ -9,6 +9,7 @@
 import {
   AI_NOTE,
   FunctionResult,
+  MemoryLearned,
   Answer,
   CodeResult,
   CubePreviewResult,
@@ -30,6 +31,7 @@ import {
   type CustomAppPreview,
   type ImageRef,
   type McpToolUsed,
+  type MemorySaved,
   type SavedQuery,
   type Script,
   type ShownAnswer,
@@ -80,6 +82,16 @@ function contextOf(blocks: readonly string[]): { context?: ContextRead } {
   }
   const { text, sources, more } = found.result;
   return { context: { text, sources, more } };
+}
+
+/** A preference Dipper saved, which the chat shows as a receipt with Undo. */
+function memoryOf(blocks: readonly string[]): { memory?: MemorySaved } {
+  const receipt = resultIn(blocks, fits(MemoryLearned))?.result.receipt;
+  if (receipt === undefined) {
+    return {};
+  }
+  const { action, category, revision } = receipt;
+  return { memory: { action, category, revision } };
 }
 
 function analysisOf(tool: string, blocks: readonly string[]): { analysis?: FunctionResult } {
@@ -225,6 +237,7 @@ type Card = (blocks: readonly string[]) => Omit<ToolDisplay, "image" | "images">
 const CARDS: Readonly<Partial<Record<ChatStep, Card>>> = {
   "answer.show": answerOf,
   "context.assemble": contextOf,
+  "memory.learn": memoryOf,
   "draft.preview": (blocks) => ({ ...previewOf(blocks), ...cubePreviewOf(blocks) }),
   "app.custom.create": customPreviewOf,
   "app.custom.edit": customPreviewOf,

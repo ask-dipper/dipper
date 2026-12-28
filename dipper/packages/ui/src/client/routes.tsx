@@ -53,6 +53,9 @@ const { View: ModelsPage } = pageView(
 const { View: RawPage } = pageView(async () => (await import("./pages/data/data-raw.tsx")).RawPage);
 const { View: DataPage } = pageView(async () => (await import("./pages/data/data.tsx")).DataPage);
 const { View: HelpPage } = pageView(async () => (await import("./pages/help/help.tsx")).HelpPage);
+const { View: KnowledgePage } = pageView(
+  async () => (await import("./pages/knowledge/knowledge.tsx")).KnowledgePage,
+);
 const { View: MetricsPage } = pageView(
   async () => (await import("./pages/metrics/metrics.tsx")).MetricsPage,
 );
@@ -178,6 +181,8 @@ export function appRoutes(
       ),
     ),
     page("/alerts", () => <AlertsPage />),
+    page("/knowledge", () => <KnowledgePage session={session} />),
+    page("/knowledge/you", () => <KnowledgePage session={session} part="you" />),
     page("/help", () => <HelpPage session={session} />),
     page("/alerts/:id", ({ id = "" }) => <AlertPage id={id} me={session.current} />),
     // One answer from a conversation, which the server opens to draw the answer's PNG.

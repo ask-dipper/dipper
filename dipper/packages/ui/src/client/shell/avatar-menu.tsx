@@ -33,7 +33,14 @@ import { PAGE_ICONS } from "../navigation/pages.ts";
 import { Link } from "../navigation/router.tsx";
 import { MENU, MENU_ITEM } from "../components/more-menu.tsx";
 
-const AVATAR_PAGES: readonly TopPageId[] = ["metrics", "data-health", "alerts", "settings", "help"];
+const AVATAR_PAGES: readonly TopPageId[] = [
+  "metrics",
+  "knowledge",
+  "data-health",
+  "alerts",
+  "settings",
+  "help",
+];
 
 const MODE_NAMES: Readonly<Record<Mode, string>> = {
   light: "Light",

@@ -241,7 +241,8 @@ function Sends({
       <p className="text-caption font-medium">{note ? "Note preview" : "What it sends"}</p>
       <pre
         className={cn(
-          "w-full rounded-control bg-sunken px-3 py-2 font-mono text-caption wrap-anywhere whitespace-pre-wrap text-foreground",
+          "w-full rounded-control bg-sunken px-3 py-2 wrap-anywhere whitespace-pre-wrap text-foreground",
+          note ? "font-sans text-body" : "font-mono text-caption",
           cut && "max-h-40 overflow-hidden",
         )}
       >

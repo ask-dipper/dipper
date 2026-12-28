@@ -401,6 +401,9 @@ export function hasStepWords(tool: string): boolean {
   return Object.hasOwn(WORDS, tool);
 }
 
+/** What a command did, such as "Published an app", for a list of what people did. */
+export const doneText = (tool: string): string => wordsFor({ tool })[0];
+
 /** The progress line while a command runs, such as "Querying the data…". */
 export function workingText(step: Pick<Ran, "tool" | "mcp">): string {
   return `${wordsFor(step)[1]}…`;
