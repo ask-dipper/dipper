@@ -1,22 +1,104 @@
-// A launch needs the status of earlier backfills, without fetching thousands of runs.
+// The days and tables a launch asks Dagster to load, and the checks before it starts.
 import { expect, it, onTestFinished } from "bun:test";
 import { dagsterAsk } from "./client.ts";
 import { startFakeDagster } from "./fake.ts";
 import { historiesThrough } from "./history.ts";
 
-it("checks for a conflicting backfill without fetching run details", async () => {
+async function setup() {
   const fake = await startFakeDagster();
   onTestFinished(() => {
     fake.close();
   });
   const histories = historiesThrough(fake.url, dagsterAsk(fake.url), async (name) =>
     Promise.resolve({
-      load: { name, title: name, location: "loads", settings: [], schedules: [] },
+      load: { name, title: name, location: "loads", jobRole: "load", settings: [], schedules: [] },
       selector: { repositoryLocationName: "loads", repositoryName: "repo", jobName: name },
       ops: new Map(),
       scheduleIds: new Map(),
     }),
   );
+  return { fake, histories };
+}
+
+const first = "2026-01-01";
+const last = "2026-01-02";
+
+function table(name: string, endKey: string, status = "MATERIALIZED") {
+  return {
+    assetKey: { path: ["raw", "store", name] },
+    partitionDefinition: { type: "TIME_WINDOW", fmt: "%Y-%m-%d" },
+    backfillPolicy: { maxPartitionsPerRun: 2 },
+    assetPartitionStatuses: {
+      __typename: "TimePartitionStatuses",
+      ranges: [{ startKey: first, endKey, status }],
+    },
+  };
+}
+
+it.each([false, true])("selects missing tables unless reloading (reload: %s)", async (reload) => {
+  const { fake, histories } = await setup();
+  const complete = table("orders", last);
+  const partial = table("items", first);
+  const failed = table("returns", last, "FAILED");
+  fake.replies.push(
+    {
+      body: {
+        data: {
+          assetNodes: [
+            complete,
+            partial,
+            failed,
+            { ...table("stock", last), partitionDefinition: null },
+          ],
+          pipelineOrError: {
+            __typename: "Pipeline",
+            partitionKeysOrError: {
+              __typename: "PartitionKeys",
+              partitionKeys: [first, last, "2026-01-03"],
+            },
+          },
+          partitionSetOrError: { __typename: "PartitionSet", backfills: [] },
+        },
+      },
+    },
+    {
+      body: {
+        data: {
+          launchPartitionBackfill: { __typename: "LaunchBackfillSuccess", backfillId: "one" },
+        },
+      },
+    },
+    {
+      body: {
+        data: {
+          partitionBackfillOrError: {
+            id: "one",
+            status: "REQUESTED",
+            numPartitions: 2,
+            partitionNames: [first, last],
+            timestamp: 1_795_000_000,
+            endTimestamp: null,
+            hasCancelPermission: true,
+            tags: [],
+            runs: [],
+          },
+        },
+      },
+    },
+  );
+  const started = await histories.start({ load: "store_load", tags: {}, reload, to: last });
+  expect(started).toMatchObject({ runs: 1, alreadyLoaded: 0 });
+  const selected = reload ? [complete, partial, failed] : [partial, failed];
+  expect(fake.received[1]?.variables).toMatchObject({
+    params: {
+      partitionNames: [first, last],
+      assetSelection: selected.map((node) => node.assetKey),
+    },
+  });
+});
+
+it("checks for a conflicting backfill without fetching run details", async () => {
+  const { fake, histories } = await setup();
   const reply = {
     body: {
       data: {

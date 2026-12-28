@@ -191,7 +191,7 @@ export const loadHistoryStart = defineCommand({
   description:
     "Loads a load's past days, for developers: from and to, or every day it has. Days already loaded are left out unless reload is true. Returns the history load, how many days it left out, and how many runs Dagster will make. Each run loads up to the load's days per run from load.history, and waits its turn like any run, so a long history takes hours. While it runs, the load's schedule skips its refreshes. load.history shows how far it got, and load.history.cancel stops it. Refused while another history load of the same load runs.",
   guidance:
-    "Read load.history first, then load.history.preview for the size. When you ask, name the days, how many runs, and that the schedule's refreshes wait until it ends.",
+    "Read load.history first, then load.history.preview for the size. When you ask, name the days, how many runs, and that the schedule's refreshes wait until it ends. For a partial copy, load the recorded dates separately from other gaps: a connector skips a table only if it has every requested day. With reload it reads all tables kept by day.",
   input: HistoryRequest,
   output: HistoryStarted,
   effects: "write",
