@@ -7,7 +7,7 @@ import type { ConversationId, ToolExecutionResult } from "@earendil-works/pi-dur
 import { ranCommand } from "../command-runtime/run.ts";
 import { said, textBlocks, withText } from "../content/blocks.ts";
 import { scriptBlock } from "../conversations/script-steps.ts";
-import { runTogetherUnasked } from "../hooks/auto-allow.ts";
+import { runTogetherUnasked, type Shown } from "../hooks/auto-allow.ts";
 import { chatWrite } from "../hooks/write-checks.ts";
 import { keepsQuestions } from "../hooks/writes.ts";
 import type { AgentContext, Runtime } from "../runtime.ts";
@@ -19,12 +19,15 @@ interface ToolCall {
   readonly taskId: unknown;
 }
 
+/** One change, with its own question and what the preview for it says. */
+type JudgedAsk = RunAsk & { readonly question: string; readonly shown?: Shown | undefined };
+
 interface Together {
   readonly as: AgentContext;
   /** The question for all of them, such as "Make these 4 changes?". */
   readonly question: string;
   /** What the judge reads: each change with its own question. */
-  readonly changes: readonly (RunAsk & { readonly question: string })[];
+  readonly changes: readonly JudgedAsk[];
   /** The exact calls to run. One can publish several of the changes. */
   readonly asks: readonly RunAsk[];
 }
@@ -104,9 +107,9 @@ export async function ranTogether(
   api: ToolCall,
   context: PiContext,
 ): Promise<ToolExecutionResult | undefined> {
-  const changes = together.changes.flatMap(({ command: name, input, question }) => {
+  const changes = together.changes.flatMap(({ command: name, ...change }) => {
     const command = chatWrite(name);
-    return command === undefined ? [] : [{ command, input, question }];
+    return command === undefined ? [] : [{ ...change, command }];
   });
   if (
     changes.length !== together.changes.length ||

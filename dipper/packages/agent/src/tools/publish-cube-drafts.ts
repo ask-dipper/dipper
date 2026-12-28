@@ -21,7 +21,7 @@ import { failed, said } from "../content/blocks.ts";
 import { batchQuestion, detailsOf } from "../hooks/approval.ts";
 import { DRAFTED, writeQuestion } from "../hooks/wordings.ts";
 import { keepBatch } from "../hooks/writes.ts";
-import { callContext, type AgentContext, type Runtime } from "../runtime.ts";
+import { callContext, type AgentContext, type Runtime, type WritePreview } from "../runtime.ts";
 import { ranTogether } from "./run-together.ts";
 
 const PUBLISH = "draft.publish";
@@ -101,6 +101,8 @@ interface Line {
   readonly details?: string | undefined;
   /** The question the change would have on its own, for the judge. */
   readonly question: string;
+  /** The preview of a draft at the version named, for the judge. */
+  readonly shown?: WritePreview;
 }
 
 /** One draft's line in the question: what publishing it changes, or what it publishes. */
@@ -110,7 +112,7 @@ async function draftLine(as: AgentContext, draft: Draft): Promise<Line> {
   const { summary, details } = shown;
   const { question } = writeQuestion(PUBLISH, draft, shown);
   if (summary !== undefined) {
-    return { line: summary, details, question };
+    return { line: summary, details, question, shown };
   }
   // A dbt draft's question says nothing of its changes, so only the version ties the Allow to it.
   if (DBT.has(draft.kind) && current === draft.version) {
@@ -229,6 +231,7 @@ export function publishCubeDraftsTool(runtime: Runtime): ToolRegistration {
         const changes = drafts.map((change, index) => ({
           ...askOf(change),
           question: lines[index]?.question ?? "",
+          shown: lines[index]?.shown,
         }));
         const together = { as, question: question.question, changes, asks };
         const ran = await ranTogether(runtime, together, api, context);

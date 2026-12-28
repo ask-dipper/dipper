@@ -10,8 +10,34 @@ import type { HookApi } from "@earendil-works/pi-durable";
 import { modeOf } from "../conversations/approval-mode.ts";
 import { InfoDoc } from "../conversations/docs.ts";
 import { recordUnasked } from "../conversations/questions-state.ts";
-import type { Runtime } from "../runtime.ts";
+import type { Runtime, WritePreview } from "../runtime.ts";
+import { detailsOf } from "./approval.ts";
 import { saidIn } from "./judged-context.ts";
+
+/** What a preview says of a change, from the exact version of a draft the call publishes. */
+export type Shown = Pick<WritePreview, "summary" | "details" | "described">;
+
+/** The publishes of a draft, which can hold more than the person asked for. */
+const PUBLISHES = new Set(["draft.publish", "app.publish"]);
+
+/**
+ * What the judge reads of what a publish changes: all of Dipper's own description, warnings of who
+ * would see more or less included. Undefined when it is missing, as when the draft moved past the
+ * version the call names, so the person is asked. Empty for any other call, and for a custom app,
+ * whose changes only the AI model described.
+ */
+function descriptionOf(
+  name: string,
+  { summary, details, described }: Shown = { summary: undefined },
+): { readonly description?: string } | undefined {
+  if (!PUBLISHES.has(name)) {
+    return {};
+  }
+  if (summary === undefined) {
+    return undefined;
+  }
+  return described === null ? {} : { description: described ?? detailsOf(summary, details) };
+}
 
 /** One write a judge is asked about: its command and input, and Dipper's question about it. */
 interface Change {
@@ -19,6 +45,8 @@ interface Change {
   readonly input: unknown;
   /** Such as "Remove the metric orders.big_orders?". */
   readonly question: string;
+  /** What the preview made for the question says of the change. A join has none. */
+  readonly shown?: Shown | undefined;
 }
 
 /** A write on its own. */
@@ -68,10 +96,15 @@ async function judgedYes(
   if (said === undefined || judge === undefined) {
     return undefined;
   }
+  const calls = changes.flatMap(({ command: { name }, input, question, shown }) => {
+    const description = descriptionOf(name, shown);
+    return description === undefined ? [] : [{ command: name, input, question, ...description }];
+  });
+  if (calls.length < changes.length) {
+    return undefined;
+  }
   const verdicts = await Promise.all(
-    changes.map(async ({ command, input, question }) =>
-      judge({ ...said, command: command.name, input, question }, context.abortSignal),
-    ),
+    calls.map(async (call) => judge({ ...said, ...call }, context.abortSignal)),
   );
   return verdicts.every(({ allow }) => allow)
     ? lowest(verdicts.map(({ probabilities = {} }) => probabilities))

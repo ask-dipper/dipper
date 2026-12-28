@@ -14,6 +14,7 @@ import {
   runCommand,
   startFakeCube,
   type Context,
+  type Decider,
   type StoredRoutine,
 } from "@dipper/core";
 import type { JsonObject, Message } from "@earendil-works/pi-ai";
@@ -24,7 +25,7 @@ import { Value } from "typebox/value";
 import type { AgentEvent, ApprovalMode } from "../browser.ts";
 import { messageText } from "../content/blocks.ts";
 import { testAgent } from "../test/fixtures.ts";
-import type { Judge } from "./judge.ts";
+import { jevJudge, type Judge } from "./judge.ts";
 
 const OMAR = "omar@acme.com";
 const VIEW = `views:
@@ -155,7 +156,7 @@ async function chat(
 const publish = (input: JsonObject) => ({ command: "draft.publish", input });
 
 /** Two new metrics, drafted, which a batch publishes in one commit. */
-async function metrics(): Promise<JsonObject> {
+async function metrics(more = ""): Promise<JsonObject> {
   const drafts = [];
   for (const title of ["Big orders", "Huge orders"]) {
     const version = Value.Parse(
@@ -166,7 +167,7 @@ async function metrics(): Promise<JsonObject> {
           {
             cube: "orders",
             title,
-            description: `${title}, by value.`,
+            description: `${title}, by value. ${more}`.trim(),
             type: "count",
             filter: "{CUBE}.order_value > 200",
             format: "number",
@@ -232,6 +233,69 @@ it("makes several changes unasked through ask_together, and says how each went",
   const ran = await chat("ask_together", TOGETHER);
   expect(ran).toMatchObject({ commits: 2, asked: 0, changed: ["term.publish"] });
   expect(ran.told).toMatch(/1\. term\.publish.*2\. term\.publish/s);
+});
+
+/** What the judge was told each change does, in Dipper's words. */
+const described = (judge: ReturnType<typeof vi.fn<Judge>>): (string | undefined)[] =>
+  judge.mock.calls.map(([{ description }]) => description);
+
+it("tells Jev all a cube.edit changes, and that it changes who can see the cube", async () => {
+  const judge = vi.fn<Judge>(clear);
+  const version = await saved("cube.edit", {
+    cube: "orders",
+    edits: [
+      { old: "title: Orders", new: "title: Orders placed" },
+      { old: "excludes: [cogs]", new: "excludes: []" },
+    ],
+  });
+  await chat("run_command", publish({ kind: "cube.edit", name: "orders", version }), { judge });
+  const [description, ...more] = described(judge);
+  expect(more).toEqual([]);
+  expect(description).toStartWith("Edits the cube orders.");
+  expect(description).toContain("Retitles the metric count.");
+  expect(description).toContain("Changes who can see orders: its access policy");
+});
+
+it("tells Jev who a cube.view.edit shows more to", async () => {
+  const judge = vi.fn<Judge>(clear);
+  // Cube, reading the model as drafted, shows everyone the field only finance had.
+  const everyone = cube.members.get("everyone") ?? [];
+  cube.draftMembers.set("everyone", everyone);
+  cube.members.set(
+    "everyone",
+    everyone.filter(({ name }) => name !== "totals.count"),
+  );
+  await chat("run_command", publish(await viewEdit()), { judge });
+  const [description] = described(judge);
+  expect(description).toStartWith("Edits the Cube view totals.");
+  expect(description).toContain("Changes who can see totals: everyone gains count");
+});
+
+it("tells Jev what each draft in a batch does", async () => {
+  const judge = vi.fn<Judge>(clear);
+  await chat("publish_cube_drafts", await metrics(), { judge });
+  const [big, huge, ...more] = described(judge);
+  expect(more).toEqual([]);
+  expect(big).toMatch(/^Adds the metric "Big orders" to orders, for .*order_value > 200/s);
+  expect(huge).toMatch(/^Adds the metric "Huge orders" to orders, for .*order_value > 200/s);
+});
+
+it("tells Jev what every draft of one draft.publish does", async () => {
+  const judge = vi.fn<Judge>(clear);
+  await chat("run_command", publish(await metrics()), { judge });
+  const [both, ...more] = described(judge);
+  expect(more).toEqual([]);
+  expect(both).toMatch(/"Big orders".*"Huge orders"/s);
+});
+
+it("asks about a batch when Jev can't be sent all one draft changes", async () => {
+  const decide = vi.fn<Decider>(async () => Promise.resolve({ ok: true, probabilities: YES }));
+  const judge = jevJudge(decide, () => undefined);
+  const long = await metrics("Long. ".repeat(700));
+  expect(await chat("publish_cube_drafts", long, { judge })).toMatchObject({
+    commits: 0,
+    asked: 1,
+  });
 });
 
 const unsure: Judge = async () => Promise.resolve({ allow: false });

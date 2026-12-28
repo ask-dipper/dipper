@@ -134,6 +134,7 @@ describe("mayAutoAllow", () => {
     ["draft.publish", { kind: "cube.view.edit", name: "sales", version: 1 }],
     ["draft.publish", { kind: "cube.access", name: "orders", version: 1 }],
     ["draft.publish", { kind: "cube.review", name: "orders", version: 1 }],
+    ["draft.publish", { drafts: [{ kind: "metric" }, { kind: "segment" }] }],
     ["app.publish", { app: "weekly-sales", version: 3 }],
     ["app.set", { app: "weekly-sales", archived: true }],
     ["app.set", { app: "weekly-sales", visibility: "everyone" }],
@@ -165,6 +166,12 @@ describe("mayAutoAllow", () => {
   });
 
   it.each([
+    ...["dbt", "dbt.seed", "dbt.snapshot", "dbt.project", "source.pipe", "function", "new"].map(
+      (kind): [string, object] => ["draft.publish", { kind, name: "orders", version: 1 }],
+    ),
+    ["draft.publish", { drafts: [{ kind: "metric" }, { kind: "dbt" }] }],
+    ["draft.publish", { drafts: [] }],
+    ["draft.publish", {}],
     ["app.publish", { app: "margin-lab", acknowledge: ["tests/a.json"] }],
     ["skill.review", { id: "skill:a", version: 1, decision: "Approve" }],
     ["access.edit", ops("person.add", "person.remove")],

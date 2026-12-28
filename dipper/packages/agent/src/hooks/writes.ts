@@ -17,7 +17,6 @@ import {
   grantMatches,
   mayRun,
   personKey,
-  movedWithoutSummary,
   unreadVersion,
   worthExplaining,
   type Command,
@@ -223,12 +222,6 @@ async function permissionRoutine(as: AgentContext, conversation: ConversationId)
   return recurringRoutineFor(as, conversation);
 }
 
-/** Whether Jev may be asked about the write: not one a stranger's message led to, or a stale publish. */
-function mayConsult({ as, command, input }: Write, { summary }: WritePreview): boolean {
-  const moved = summary === undefined && movedWithoutSummary(command.name, input);
-  return as.origin?.fromMessage !== true && !moved;
-}
-
 /** Asks the person about the call, unless a routine's grant or the approval mode answers for them. */
 async function askFirst(
   runtime: Runtime,
@@ -257,9 +250,9 @@ async function askFirst(
     return spec;
   }
   const { question } = spec.question;
-  const judged = { callId: call.id, command: write.command, input: write.input, question };
-  const consult = routine === undefined && mayConsult(write, shown);
-  if (consult && (await runsUnasked(runtime, judged, api, context))) {
+  const judged = { callId: call.id, command: write.command, input: write.input, question, shown };
+  const guarded = write.as.origin?.fromMessage === true;
+  if (!guarded && routine === undefined && (await runsUnasked(runtime, judged, api, context))) {
     return undefined;
   }
   const asking = { conversationId: api.conversationId, callId: call.id, as: write.as };

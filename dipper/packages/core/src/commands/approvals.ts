@@ -10,16 +10,13 @@ import type { DraftPublishApproval } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { fieldsOf } from "../json.ts";
 import { callOf, TaskCall } from "../routines/schema.ts";
-import { DRAFT_KINDS, KINDS } from "./draft.ts";
+import { KINDS } from "./draft.ts";
 
 /** Approvals require app.publish to name a version and show its changes in place of the counter. */
 const APP_PUBLISH_APPROVAL: DraftPublishApproval = {
   guidance:
     "Read the draft with app.draft.get, tell the person what it changes, then run app.publish with that version.",
-  summary: async (context, app, version) => {
-    const summary = await draftSummary(context, app, version);
-    return summary === undefined ? undefined : { summary };
-  },
+  summary: draftSummary,
 };
 
 /** The same for draft.publish, by the kind of draft its input names. */
@@ -51,22 +48,6 @@ export function draftPublishApproval(
   return typeof kind === "string" ? KIND_PUBLISH_APPROVALS.get(kind) : undefined;
 }
 
-/** The kinds whose question can leave out what the draft changes, though it is still at its version. */
-const DBT_KINDS: ReadonlySet<unknown> = new Set(
-  DRAFT_KINDS.flatMap(({ noun, batchable }) => (batchable === "dbt" ? [noun] : [])),
-);
-
-/**
- * Whether a publish with nothing to say of its changes means the draft moved past the version the
- * call names, so the agent asks rather than run it unasked.
- */
-export function movedWithoutSummary(name: string, input: unknown): boolean {
-  const [first] = draftsIn(name, input) ?? [input];
-  return (
-    draftPublishApproval(name, first) !== undefined && !DBT_KINDS.has(fieldsOf(first).get("kind"))
-  );
-}
-
 /**
  * Whether the call throws away the changes in an app's draft: a discard, or a restore that
  * replaces them (concept/edit-lifecycle.md, "Discard names the version too").
@@ -86,7 +67,7 @@ async function discardSummary(as: Context, input: unknown): Promise<string | und
     return undefined;
   }
   const changes = await draftSummary(as, app, version);
-  return changes === undefined ? undefined : `Throws away these changes: ${changes}`;
+  return changes === undefined ? undefined : `Throws away these changes: ${changes.summary}`;
 }
 
 /**

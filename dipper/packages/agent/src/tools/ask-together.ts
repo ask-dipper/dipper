@@ -36,8 +36,7 @@ export function askTogetherTool(runtime: Runtime): ToolRegistration {
       if ("refused" in together) {
         return failed(together.refused);
       }
-      const { question, own } = together;
-      const changes = asks.map((ask, index) => ({ ...ask, question: own[index] ?? "" }));
+      const { question, changes } = together;
       const ran = await ranTogether(
         runtime,
         { as, question: question.question, changes, asks },

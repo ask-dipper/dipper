@@ -20,7 +20,8 @@ the top of the conversation to switch modes, even before your first message.
 - **Manual** asks before each change that takes effect straight away.
 - **Auto** lets Dipper make an eligible change when you’ve already asked for
   it. Dipper sends your recent messages and the proposed change to Jev,
-  TypeSafe’s decision model. If Jev is unsure, Dipper asks you first.
+  TypeSafe’s decision model. For a publish, that includes a description of what
+  the draft changes, so a draft that holds more than you asked for asks first. If Jev is unsure, Dipper asks you first.
   A request worded as a question counts, such as “can we publish Weekly sales?”
 
 Without Jev, every chat uses **Manual** and the shield menu is hidden.
@@ -43,6 +44,7 @@ In every mode, Dipper still asks before:
 - changing a routine
 - publishing, replacing or withdrawing a [note](notes.md)
 - publishing an app whose checks failed
+- publishing a dbt draft, a pipe, a function or a component
 - editing or deleting your own skill, or approving someone’s
 - forgetting something it remembers about you
 - starting your Home over

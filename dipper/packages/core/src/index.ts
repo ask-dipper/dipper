@@ -126,7 +126,6 @@ export { typesafeDecider, type Decider, type YesNo } from "./typesafe/client.ts"
 export {
   changesShown,
   draftPublishApproval,
-  movedWithoutSummary,
   draftsIn,
   removeSummary,
   unreadVersion,

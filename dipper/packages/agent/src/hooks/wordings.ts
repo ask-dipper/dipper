@@ -541,10 +541,13 @@ async function previews(
   return refusals.length === 0 ? { shown } : { refused: [...new Set(refusals)].join("\n") };
 }
 
-/** One question for several changes, and the question each would have had on its own. */
+/** One question for several changes, and each with the question it would have had on its own. */
 interface Together {
   readonly question: Question;
-  readonly own: readonly string[];
+  readonly changes: readonly (RunAsk & {
+    readonly question: string;
+    readonly shown: WritePreview;
+  })[];
 }
 
 /**
@@ -575,7 +578,11 @@ export async function togetherQuestion(
     after: [...shared, AFTER].join(" "),
     details: detailsOf(...own.map(({ details, sends }) => details ?? sends)),
   });
-  return { question, own: own.map((each) => each.question) };
+  const changes = previewed.shown.map((each, index) => ({
+    ...each,
+    question: own[index]?.question ?? "",
+  }));
+  return { question, changes };
 }
 
 /** The one question for a code run's changes, each named as its own question would name it. */

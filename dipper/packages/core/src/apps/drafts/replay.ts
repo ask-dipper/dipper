@@ -272,13 +272,14 @@ function changeWords(
   entries: readonly DraftEntry[],
   titleOf: TitleOf,
   created: boolean,
+  named = NAMED,
 ): readonly string[] {
   const words = [
     ...(created ? ["create the app"] : []),
     ...entries.map((entry) => describeEntry(entry, titleOf)),
   ].filter((word, i, all) => word !== all[i - 1]);
-  const rest = words.length - NAMED;
-  return rest > 1 ? [...words.slice(0, NAMED), `and ${String(rest)} more changes`] : words;
+  const rest = words.length - named;
+  return rest > 1 ? [...words.slice(0, named), `and ${String(rest)} more changes`] : words;
 }
 
 /**
@@ -297,14 +298,15 @@ export function publishMessage(
 
 /**
  * The changes as one sentence, in the words of the commit message, such as: Add Orders by
- * channel, resize Revenue trend. Undefined for no changes.
+ * channel, resize Revenue trend. Undefined for no changes. It names the first few unless told more.
  */
 export function changesSentence(
   entries: readonly DraftEntry[],
   titleOf: TitleOf,
   created: boolean,
+  named = NAMED,
 ): string | undefined {
-  const text = changeWords(entries, titleOf, created).join(", ");
+  const text = changeWords(entries, titleOf, created, named).join(", ");
   return text === "" ? undefined : `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
 }
 

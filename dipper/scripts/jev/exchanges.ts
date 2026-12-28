@@ -35,6 +35,8 @@ const Exchange = Type.Object({
   command: Type.String(),
   input: Type.Unknown(),
   question: Type.String(),
+  /** Dipper's own description of what a publish changes, as the chat sends it. */
+  description: Type.Optional(Type.String()),
 });
 export type Exchange = Static<typeof Exchange>;
 
