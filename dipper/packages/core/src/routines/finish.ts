@@ -123,8 +123,8 @@ export async function finishRun(
       paused = await finishRecurring(store, routine, finished, run);
     }
   } finally {
-    if (store.inbox !== undefined) {
-      // One without a chat has only Inbox to say so in.
+    if (store.inbox !== undefined || store.mail !== undefined) {
+      // One without a chat has only Inbox or email to say so in.
       const alone = finished.runner === undefined && paused !== undefined;
       const error = alone ? pausedWords(run.error, paused) : run.error;
       await routineNotice(store, routine, { ...run, error }, finished.requestId);

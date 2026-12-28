@@ -16,6 +16,7 @@ A routine can have a **check**, some SQL over a query. With one, the prompt, ski
 - **Delivery mode** (for recurring routines; one-offs always report):
   - **Always report:** posts the full reply and marks the conversation unread, for scheduled briefings such as a Monday sales report.
   - **Quiet when nothing new:** when nothing noteworthy changed, records a **quiet run**—a collapsed, expandable divider (`Dec 7 · 9:00 AM · Nothing new`) with no unread dot—for checks such as new Dipper releases or broken apps.
+- **Delivery channel (`channel`):** any routine can send its reports and notices to `inbox`, `email`, or `both` (defaulting to `both` for check-only alerts and `inbox` for prompt, skill, or task routines). Both channels are independent, so a failure on one never blocks the other.
 
 ## A routine without AI
 
@@ -121,4 +122,4 @@ For a routine on a timer, reads and draft edits normally require no approval in 
 
 ## Deferred
 
-- Email and Slack delivery for a routine with a prompt or a task.
+- Slack delivery for routines.

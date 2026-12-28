@@ -9,7 +9,7 @@ import { openWork } from "../tasks/open.ts";
 import { Later, type Kernel } from "../kernel/types.ts";
 import { checkTask } from "../routines/checks/task.ts";
 import { chatTasks } from "../chat/allowed.ts";
-import { checkParts } from "./checks.ts";
+import { checkParts, mailFor } from "./checks.ts";
 import { ownerContext } from "./owner.ts";
 import type { Setting } from "./setting.ts";
 
@@ -26,7 +26,7 @@ export function kernelOf(
   const { agent, connections } = services;
   const chat = services.chat?.();
   const contextOf = async (person: string) => ownerContext(config, person, { stores, connections });
-  const routines = withManagers(stores.routines, repoDir);
+  const routines = { ...withManagers(stores.routines, repoDir), mail: mailFor(setting), report };
   return openWork({ repoDir, work: stores.work, now }, [
     checkTask(checkParts(setting, report)),
     ...(chat === undefined

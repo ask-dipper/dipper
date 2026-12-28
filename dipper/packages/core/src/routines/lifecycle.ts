@@ -157,6 +157,32 @@ function checkCanChange(
   }
 }
 
+/** Resolves the routine's delivery channel, defaulting to both for check-only alerts and inbox otherwise. */
+function resolvedChannel(
+  requested: StoredRoutine["channel"],
+  checkChannel: StoredRoutine["channel"],
+  fallback: StoredRoutine["channel"],
+  alertOnly: boolean,
+): NonNullable<StoredRoutine["channel"]> {
+  return requested ?? checkChannel ?? fallback ?? (alertOnly ? "both" : "inbox");
+}
+
+function syncedChannel(
+  found: Routine,
+  rawCheck: StoredRoutine["check"],
+  content: ValidatedContent,
+  changes: Pick<RoutineUpdateInput, "channel" | "check">,
+) {
+  const alertOnly = Boolean(rawCheck) && !usesAi(content) && !("task" in content && content.task);
+  const channel = resolvedChannel(
+    changes.channel,
+    changes.check?.channel,
+    found.channel ?? found.check?.channel,
+    alertOnly,
+  );
+  return { channel, check: rawCheck ? { ...rawCheck, channel } : null };
+}
+
 export async function updateRoutine(
   context: Context,
   commands: Commands,
@@ -167,11 +193,12 @@ export async function updateRoutine(
   const now = context.now();
   const timing = updatedTiming(found, changes, now);
   const as = await asRoutine(context, found);
-  const check =
+  const rawCheck =
     changes.check === undefined
       ? (found.check ?? null)
       : await validCheck(as, changes.check, found.check);
-  const content = await updatedContent(as, commands, { ...found, check }, changes);
+  const content = await updatedContent(as, commands, { ...found, check: rawCheck }, changes);
+  const { channel, check } = syncedChannel(found, rawCheck, content, changes);
   if (usesAi(content) && !usesAi(found)) {
     await startAi(context, found);
   }
@@ -181,6 +208,7 @@ export async function updateRoutine(
     name: (changes.name ?? existing.name).trim(),
     ...timing,
     ...content,
+    channel,
     check,
     updatedAt: nextRoutineRevision(existing.updatedAt, now),
   };
@@ -306,7 +334,12 @@ export async function createRoutine(
   const timing = validateTiming(input, now);
   const content = await newContent(context, commands, input);
   const name = await newName(context, input);
-  const check = input.check && (await validCheck(context, input.check));
+  const rawCheck = input.check && (await validCheck(context, input.check));
+  const channel =
+    input.channel ??
+    input.check?.channel ??
+    (rawCheck && !usesAi(input) && !input.task ? "both" : "inbox");
+  const check = rawCheck && { ...rawCheck, channel };
   const conversation = await createdIn(context, input, { kind: timing.kind, name });
   const at = now.toISOString();
   const routine: StoredRoutine = {
@@ -315,6 +348,7 @@ export async function createRoutine(
     name,
     ...timing,
     ...content,
+    channel,
     ...(check && { check }),
     conversation,
     grants: [],

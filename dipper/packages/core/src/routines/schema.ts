@@ -4,7 +4,13 @@
 import Type, { type Static } from "typebox";
 import { Role } from "../access/result.ts";
 import { PlainSchedule } from "../schedule/plain.ts";
-import { CheckChanges, CheckFound, CheckInput, RoutineCheck } from "./checks/schema.ts";
+import {
+  CheckChanges,
+  CheckChannel,
+  CheckFound,
+  CheckInput,
+  RoutineCheck,
+} from "./checks/schema.ts";
 
 /** The most active routines one person may have that use AI. */
 export const MAX_ACTIVE_ROUTINES = 10;
@@ -16,6 +22,9 @@ export type RoutineKind = Static<typeof RoutineKind>;
 
 export const RoutineDelivery = Type.Enum(["always", "quiet_when_unchanged"]);
 export type RoutineDelivery = Static<typeof RoutineDelivery>;
+
+export const RoutineChannel = CheckChannel;
+export type RoutineChannel = Static<typeof RoutineChannel>;
 
 const RoutineState = Type.Enum(["active", "paused", "completed"]);
 
@@ -98,6 +107,8 @@ export const StoredRoutine = Type.Object({
   /** Set for a routine without a chat, which has no prompt or skill. */
   task: Type.Optional(Type.Union([TaskCall, Type.Null()])),
   delivery: RoutineDelivery,
+  /** Where reports and notices go: Inbox, email, or both. Defaults to both for alerts and inbox otherwise. */
+  channel: Type.Optional(Type.Union([RoutineChannel, Type.Null()])),
   conversation: Type.Union([Type.String(), Type.Null()]),
   grants: Type.Array(RoutineGrant),
   state: RoutineState,
@@ -363,6 +374,7 @@ export const RoutineCreateInput = Type.Object(
     skillInputs: Type.Optional(SkillInputValues),
     task: Type.Optional(RoutineTaskInput),
     delivery: Type.Optional(RoutineDelivery),
+    channel: Type.Optional(RoutineChannel),
     conversation: Type.Optional(
       Type.String({
         minLength: 1,
@@ -387,6 +399,7 @@ export const RoutineUpdateInput = Type.Object(
     skillInputs: Type.Optional(SkillInputValues),
     task: Type.Optional(RoutineTaskInput),
     delivery: Type.Optional(RoutineDelivery),
+    channel: Type.Optional(RoutineChannel),
   },
   { additionalProperties: false },
 );

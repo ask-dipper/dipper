@@ -11,7 +11,7 @@ import { lenderGone, withManagers } from "../routines/workspace.ts";
 import { dayOf, startOf } from "../usage/rollup.ts";
 import { addDays } from "../dates/calendar.ts";
 import { nextRun, parseCron } from "../schedule/cron.ts";
-import { checkParts } from "./checks.ts";
+import { checkParts, mailFor } from "./checks.ts";
 import { ownerContext } from "./owner.ts";
 import type { Setting } from "./setting.ts";
 import type { PassRecord } from "../schedule/pass-store.ts";
@@ -81,7 +81,11 @@ function routinesPass(setting: Setting): Pass {
       const chat = runner !== undefined && (await runner.off()) === undefined;
       const { timezone } = await readClientConfig(config.repoDir);
       const kernel = kernelOf(setting, now);
-      const store = withManagers(stores.routines, config.repoDir);
+      const store = {
+        ...withManagers(stores.routines, config.repoDir),
+        mail: mailFor(setting),
+        report,
+      };
       const from = { repoDir: config.repoDir, mcp: services.mcp };
       const started = await startDue({
         ...{ kernel, store, timezone, chat, report, signal },
