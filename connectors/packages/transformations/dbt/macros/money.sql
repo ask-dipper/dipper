@@ -8,8 +8,19 @@
 
 {#-
   A whole number of a currency's smallest unit, such as cents, as an exact
-  amount. The yen has no smaller unit.
+  amount, scaling ISO 4217 zero-decimal and three-decimal currencies properly.
 -#}
 {% macro minor_units_amount(column, currency) -%}
-    cast({{ column }} * case when {{ currency }} = 'JPY' then 1 else 0.01 end as decimal(38, 9))
+    cast(
+        {{ column }} * case
+            when {{ currency }} in (
+                'BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA',
+                'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF'
+            ) then 1
+            when {{ currency }} in (
+                'BHD', 'IQD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND'
+            ) then 0.001
+            else 0.01
+        end as decimal(38, 9)
+    )
 {%- endmacro %}

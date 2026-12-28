@@ -41,6 +41,8 @@ models:
         +enabled: "{{ 'google_search_console' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       gorgias:
         +enabled: "{{ 'gorgias' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      gumroad:
+        +enabled: "{{ 'gumroad' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       klaviyo:
         +enabled: "{{ 'klaviyo' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       klaviyo_audience:
@@ -147,6 +149,8 @@ sources:
         +enabled: "{{ 'google_search_console' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       gorgias:
         +enabled: "{{ 'gorgias' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
+      gumroad:
+        +enabled: "{{ 'gumroad' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       klaviyo:
         +enabled: "{{ 'klaviyo' in env_var('ANALYTICS_ENABLED_SOURCES').split(',') }}"
       klaviyo_audience:

@@ -1,0 +1,593 @@
+{
+  "payouts": {
+    "amount": {
+      "data_type": "decimal",
+      "description": "Net payout amount in whole currency units.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "created_at": {
+      "data_type": "timestamp",
+      "description": "When the payout was created, UTC; the window.",
+      "nullable": false
+    },
+    "currency": {
+      "data_type": "text",
+      "description": "ISO 4217 currency code of the payout.",
+      "nullable": true
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Gumroad payout identity; merge key.",
+      "nullable": false
+    },
+    "payment_processor": {
+      "data_type": "text",
+      "description": "Payment processor, such as stripe or paypal.",
+      "nullable": true
+    },
+    "processed_at": {
+      "data_type": "timestamp",
+      "description": "When the payout was processed, UTC, if completed.",
+      "nullable": true
+    },
+    "status": {
+      "data_type": "text",
+      "description": "Payout status: payable, completed, pending or failed.",
+      "nullable": true
+    }
+  },
+  "products": {
+    "category": {
+      "data_type": "text",
+      "description": "Full Gumroad category path.",
+      "nullable": true
+    },
+    "category_label": {
+      "data_type": "text",
+      "description": "Human-readable Gumroad category label.",
+      "nullable": true
+    },
+    "currency": {
+      "data_type": "text",
+      "description": "ISO 4217 currency code of the product's price.",
+      "nullable": true
+    },
+    "custom_permalink": {
+      "data_type": "text",
+      "description": "Custom URL slug for the product, if set.",
+      "nullable": true
+    },
+    "customizable_price": {
+      "data_type": "bool",
+      "description": "Whether pay-what-you-want pricing is enabled.",
+      "nullable": true
+    },
+    "deleted": {
+      "data_type": "bool",
+      "description": "Whether the product has been deleted.",
+      "nullable": true
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Gumroad product identity; merge key.",
+      "nullable": false
+    },
+    "is_in_preorder_state": {
+      "data_type": "bool",
+      "description": "Whether the preorder has not yet been released.",
+      "nullable": true
+    },
+    "is_preorder": {
+      "data_type": "bool",
+      "description": "Whether the product is a preorder.",
+      "nullable": true
+    },
+    "is_tiered_membership": {
+      "data_type": "bool",
+      "description": "Whether the product is a tiered membership.",
+      "nullable": true
+    },
+    "max_purchase_count": {
+      "data_type": "bigint",
+      "description": "Maximum number of purchases allowed, if capped.",
+      "nullable": true
+    },
+    "name": {
+      "data_type": "text",
+      "description": "Product name.",
+      "nullable": true
+    },
+    "price": {
+      "data_type": "bigint",
+      "description": "Base product price in currency minor units.",
+      "nullable": true
+    },
+    "published": {
+      "data_type": "bool",
+      "description": "Whether the product is published.",
+      "nullable": true
+    },
+    "recurrences": {
+      "data_type": "json",
+      "description": "Available subscription durations for tiered memberships, a JSON list.",
+      "nullable": true
+    },
+    "release_at": {
+      "data_type": "timestamp",
+      "description": "Preorder release timestamp, UTC, if applicable.",
+      "nullable": true
+    },
+    "require_shipping": {
+      "data_type": "bool",
+      "description": "Whether shipping information is required.",
+      "nullable": true
+    },
+    "sales_count": {
+      "data_type": "bigint",
+      "description": "Total number of sales for the product.",
+      "nullable": true
+    },
+    "sales_usd_cents": {
+      "data_type": "bigint",
+      "description": "Total product revenue in USD cents.",
+      "nullable": true
+    },
+    "short_url": {
+      "data_type": "text",
+      "description": "Short Gumroad URL for the product.",
+      "nullable": true
+    },
+    "subscription_duration": {
+      "data_type": "text",
+      "description": "Subscription billing interval for membership products, if set.",
+      "nullable": true
+    },
+    "tags": {
+      "data_type": "json",
+      "description": "Tags attached to the product, a JSON list.",
+      "nullable": true
+    },
+    "taxonomy_id": {
+      "data_type": "bigint",
+      "description": "Numeric Gumroad category identifier.",
+      "nullable": true
+    }
+  },
+  "sales": {
+    "access_revoked": {
+      "data_type": "bool",
+      "description": "Whether buyer access has been revoked.",
+      "nullable": true
+    },
+    "amount_refundable_in_currency": {
+      "data_type": "decimal",
+      "description": "Remaining refundable amount in the sale currency.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "average_rating": {
+      "data_type": "decimal",
+      "description": "Product average rating when read.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "buyer_presentment__currency": {
+      "data_type": "text",
+      "description": "Buyer local currency code when charged in local currency.",
+      "nullable": true
+    },
+    "buyer_presentment__gumroad_tax_cents": {
+      "data_type": "bigint",
+      "description": "Gumroad-remitted tax in buyer local currency minor units.",
+      "nullable": true
+    },
+    "buyer_presentment__price_cents": {
+      "data_type": "bigint",
+      "description": "Product price charged in buyer local currency minor units.",
+      "nullable": true
+    },
+    "buyer_presentment__seller_tax_cents": {
+      "data_type": "bigint",
+      "description": "Seller-remitted tax in buyer local currency minor units.",
+      "nullable": true
+    },
+    "buyer_presentment__tip_cents": {
+      "data_type": "bigint",
+      "description": "Tip charged in buyer local currency minor units.",
+      "nullable": true
+    },
+    "can_contact": {
+      "data_type": "bool",
+      "description": "Whether the buyer opted in to creator emails.",
+      "nullable": true
+    },
+    "cancellation_date": {
+      "data_type": "timestamp",
+      "description": "When the buyer requested subscription cancellation, UTC.",
+      "nullable": true
+    },
+    "cancelled": {
+      "data_type": "bool",
+      "description": "Whether the associated subscription is cancelled.",
+      "nullable": true
+    },
+    "chargedback": {
+      "data_type": "bool",
+      "description": "Whether the sale received a chargeback.",
+      "nullable": true
+    },
+    "created_at": {
+      "data_type": "timestamp",
+      "description": "When the sale was created, UTC; the window.",
+      "nullable": false
+    },
+    "currency": {
+      "data_type": "text",
+      "description": "ISO 4217 currency code of the sale.",
+      "nullable": true
+    },
+    "discover_fee_charged": {
+      "data_type": "bool",
+      "description": "Whether Gumroad Discover marketplace fee applied.",
+      "nullable": true
+    },
+    "dispute_won": {
+      "data_type": "bool",
+      "description": "Whether the seller won the dispute.",
+      "nullable": true
+    },
+    "disputed": {
+      "data_type": "bool",
+      "description": "Whether the sale is or was disputed.",
+      "nullable": true
+    },
+    "email": {
+      "data_type": "text",
+      "description": "Buyer email address.",
+      "nullable": true
+    },
+    "ended": {
+      "data_type": "bool",
+      "description": "Whether the associated subscription has ended.",
+      "nullable": true
+    },
+    "gumroad_fee": {
+      "data_type": "bigint",
+      "description": "Gumroad fee in currency minor units.",
+      "nullable": true
+    },
+    "has_custom_fields": {
+      "data_type": "bool",
+      "description": "Whether checkout custom fields were supplied on this sale.",
+      "nullable": true
+    },
+    "has_variants": {
+      "data_type": "bool",
+      "description": "Whether variant options were chosen on this sale.",
+      "nullable": true
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Gumroad sale identity; merge key.",
+      "nullable": false
+    },
+    "is_additional_contribution": {
+      "data_type": "bool",
+      "description": "Whether the buyer paid above the base price.",
+      "nullable": true
+    },
+    "is_following": {
+      "data_type": "bool",
+      "description": "Whether the buyer follows the creator.",
+      "nullable": true
+    },
+    "is_gift_receiver_purchase": {
+      "data_type": "bool",
+      "description": "Whether the purchase represents the receiver side of a gift.",
+      "nullable": true
+    },
+    "is_gift_sender_purchase": {
+      "data_type": "bool",
+      "description": "Whether the purchase was sent as a gift.",
+      "nullable": true
+    },
+    "is_product_physical": {
+      "data_type": "bool",
+      "description": "Whether the product is physical.",
+      "nullable": true
+    },
+    "is_recurring_billing": {
+      "data_type": "bool",
+      "description": "Whether the purchased product uses recurring billing.",
+      "nullable": true
+    },
+    "license_disabled": {
+      "data_type": "bool",
+      "description": "Whether the issued license is disabled.",
+      "nullable": true
+    },
+    "license_id": {
+      "data_type": "text",
+      "description": "License identifier issued for the sale, if any.",
+      "nullable": true
+    },
+    "license_uses": {
+      "data_type": "bigint",
+      "description": "Recorded uses of the issued license.",
+      "nullable": true
+    },
+    "order_id": {
+      "data_type": "bigint",
+      "description": "Numeric Gumroad order identifier.",
+      "nullable": true
+    },
+    "paid": {
+      "data_type": "bool",
+      "description": "Whether the sale has been included in a paid payout.",
+      "nullable": true
+    },
+    "partially_refunded": {
+      "data_type": "bool",
+      "description": "Whether the sale was partially refunded.",
+      "nullable": true
+    },
+    "payment_processor": {
+      "data_type": "text",
+      "description": "Payment processor such as paypal or stripe_connect, when reported.",
+      "nullable": true
+    },
+    "preorder_authorization_time": {
+      "data_type": "timestamp",
+      "description": "When the preorder was authorized, UTC, for preorder charges.",
+      "nullable": true
+    },
+    "price": {
+      "data_type": "bigint",
+      "description": "Sale price in currency minor units.",
+      "nullable": true
+    },
+    "processor_fee_cents": {
+      "data_type": "bigint",
+      "description": "Processor fee in minor units for PayPal or Stripe Connect sales.",
+      "nullable": true
+    },
+    "processor_fee_currency": {
+      "data_type": "text",
+      "description": "ISO 4217 currency code of processor_fee_cents.",
+      "nullable": true
+    },
+    "processor_transaction_id": {
+      "data_type": "text",
+      "description": "External payment processor transaction identity, when available.",
+      "nullable": true
+    },
+    "product_has_variants": {
+      "data_type": "bool",
+      "description": "Whether the product defines variants.",
+      "nullable": true
+    },
+    "product_id": {
+      "data_type": "text",
+      "description": "Gumroad product identity.",
+      "nullable": true
+    },
+    "product_name": {
+      "data_type": "text",
+      "description": "Product name at the time of sale.",
+      "nullable": true
+    },
+    "product_permalink": {
+      "data_type": "text",
+      "description": "Product URL slug.",
+      "nullable": true
+    },
+    "product_rating": {
+      "data_type": "decimal",
+      "description": "Rating left by this buyer, if any.",
+      "nullable": true,
+      "precision": 38,
+      "scale": 9
+    },
+    "purchaser_id": {
+      "data_type": "text",
+      "description": "Gumroad purchaser account identity, if signed in.",
+      "nullable": true
+    },
+    "quantity": {
+      "data_type": "bigint",
+      "description": "Quantity purchased.",
+      "nullable": true
+    },
+    "recurring_charge": {
+      "data_type": "bool",
+      "description": "Whether this sale is a recurring renewal charge.",
+      "nullable": true
+    },
+    "referrer": {
+      "data_type": "text",
+      "description": "HTTP referrer recorded for the purchase.",
+      "nullable": true
+    },
+    "refunded": {
+      "data_type": "bool",
+      "description": "Whether the sale was fully refunded.",
+      "nullable": true
+    },
+    "reviews_count": {
+      "data_type": "bigint",
+      "description": "Product review count when read.",
+      "nullable": true
+    },
+    "seller_id": {
+      "data_type": "text",
+      "description": "Gumroad seller identity.",
+      "nullable": true
+    },
+    "sent_abandoned_cart_email": {
+      "data_type": "bool",
+      "description": "Whether an abandoned cart email preceded the sale.",
+      "nullable": true
+    },
+    "shipping_cents": {
+      "data_type": "bigint",
+      "description": "Shipping amount in currency minor units.",
+      "nullable": true
+    },
+    "subscription_duration": {
+      "data_type": "text",
+      "description": "Subscription billing interval, if any.",
+      "nullable": true
+    },
+    "subscription_end_date": {
+      "data_type": "timestamp",
+      "description": "When the subscription ended or is scheduled to end, UTC.",
+      "nullable": true
+    },
+    "subscription_id": {
+      "data_type": "text",
+      "description": "Gumroad subscription identity, if recurring.",
+      "nullable": true
+    },
+    "tax_cents": {
+      "data_type": "bigint",
+      "description": "Tax amount in currency minor units.",
+      "nullable": true
+    },
+    "tax_included_in_price": {
+      "data_type": "bool",
+      "description": "Whether tax was included in the displayed sale price.",
+      "nullable": true
+    },
+    "tax_label": {
+      "data_type": "text",
+      "description": "Tax label such as VAT, GST or Sales tax, when taxable.",
+      "nullable": true
+    },
+    "tip_cents": {
+      "data_type": "bigint",
+      "description": "Tip amount in USD minor units, if paid.",
+      "nullable": true
+    },
+    "utm_campaign": {
+      "data_type": "text",
+      "description": "UTM campaign parameter, if present.",
+      "nullable": true
+    },
+    "utm_content": {
+      "data_type": "text",
+      "description": "UTM content parameter, if present.",
+      "nullable": true
+    },
+    "utm_medium": {
+      "data_type": "text",
+      "description": "UTM medium parameter, if present.",
+      "nullable": true
+    },
+    "utm_source": {
+      "data_type": "text",
+      "description": "UTM source parameter, if present.",
+      "nullable": true
+    },
+    "utm_term": {
+      "data_type": "text",
+      "description": "UTM term parameter, if present.",
+      "nullable": true
+    },
+    "variants": {
+      "data_type": "json",
+      "description": "Chosen product variants as a JSON object.",
+      "nullable": true
+    },
+    "variants_price_cents": {
+      "data_type": "bigint",
+      "description": "Additional variant price in currency minor units.",
+      "nullable": true
+    }
+  },
+  "subscribers": {
+    "cancelled_at": {
+      "data_type": "timestamp",
+      "description": "When the subscription was cancelled, UTC.",
+      "nullable": true
+    },
+    "charge_occurrence_count": {
+      "data_type": "bigint",
+      "description": "Number of charges made for this subscription.",
+      "nullable": true
+    },
+    "created_at": {
+      "data_type": "timestamp",
+      "description": "When the subscription was created, UTC.",
+      "nullable": true
+    },
+    "email": {
+      "data_type": "text",
+      "description": "Email address associated with the subscription.",
+      "nullable": true
+    },
+    "ended_at": {
+      "data_type": "timestamp",
+      "description": "When the subscription ended, UTC.",
+      "nullable": true
+    },
+    "failed_at": {
+      "data_type": "timestamp",
+      "description": "When the last payment failed, UTC.",
+      "nullable": true
+    },
+    "free_trial_ends_at": {
+      "data_type": "timestamp",
+      "description": "When the free trial ends, UTC.",
+      "nullable": true
+    },
+    "id": {
+      "data_type": "text",
+      "description": "Gumroad subscription identity; merge key.",
+      "nullable": false
+    },
+    "product_id": {
+      "data_type": "text",
+      "description": "Gumroad product identity.",
+      "nullable": true
+    },
+    "product_name": {
+      "data_type": "text",
+      "description": "Product name.",
+      "nullable": true
+    },
+    "purchase_ids": {
+      "data_type": "json",
+      "description": "Sale identifiers charged under this subscription, a JSON list.",
+      "nullable": true
+    },
+    "recurrence": {
+      "data_type": "text",
+      "description": "Billing interval: monthly, quarterly, biannually, yearly or every_two_years.",
+      "nullable": true
+    },
+    "status": {
+      "data_type": "text",
+      "description": "Subscription status: alive, payment_method_update_required, pending_cancellation, pending_failure, failed_payment, fixed_subscription_period_ended or cancelled.",
+      "nullable": true
+    },
+    "user_email": {
+      "data_type": "text",
+      "description": "Email address of the subscriber's Gumroad account.",
+      "nullable": true
+    },
+    "user_id": {
+      "data_type": "text",
+      "description": "Gumroad subscriber user identity, if signed in.",
+      "nullable": true
+    },
+    "user_requested_cancellation_at": {
+      "data_type": "timestamp",
+      "description": "When the subscriber requested cancellation, UTC.",
+      "nullable": true
+    }
+  }
+}

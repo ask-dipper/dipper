@@ -1,0 +1,659 @@
+models:
+- name: stg_gumroad__products
+  description: 'One row per Gumroad product in the seller''s catalog. Raw is replaced by each load.'
+  config:
+    meta:
+      grain: One row per Gumroad product
+      key:
+      - product_id
+  columns:
+  - name: product_id
+    data_type: varchar
+    description: 'Gumroad product identity.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+    - unique
+  - name: product_name
+    data_type: varchar
+    description: 'Product name.'
+    config:
+      meta: {pii: false}
+  - name: custom_permalink
+    data_type: varchar
+    description: 'Custom URL slug for the product, if set.'
+    config:
+      meta: {pii: false}
+  - name: short_url
+    data_type: varchar
+    description: 'Short Gumroad URL for the product.'
+    config:
+      meta: {pii: false}
+  - name: is_published
+    data_type: boolean
+    description: 'Whether the product is published.'
+    config:
+      meta: {pii: false}
+  - name: is_deleted
+    data_type: boolean
+    description: 'Whether the product has been deleted.'
+    config:
+      meta: {pii: false}
+  - name: currency_code
+    data_type: varchar
+    description: 'Uppercase ISO 4217 currency code of the product''s price.'
+    config:
+      meta: {pii: false}
+  - name: price_amount
+    data_type: decimal(38, 9)
+    description: 'Base product price in whole currency units.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+  - name: has_customizable_price
+    data_type: boolean
+    description: 'Whether pay-what-you-want pricing is enabled.'
+    config:
+      meta: {pii: false}
+  - name: requires_shipping
+    data_type: boolean
+    description: 'Whether shipping information is required.'
+    config:
+      meta: {pii: false}
+  - name: max_purchase_count
+    data_type: bigint
+    description: 'Maximum number of purchases allowed, if capped.'
+    config:
+      meta: {pii: false}
+  - name: subscription_duration
+    data_type: varchar
+    description: 'Subscription billing interval for membership products, if set.'
+    config:
+      meta: {pii: false}
+  - name: is_tiered_membership
+    data_type: boolean
+    description: 'Whether the product is a tiered membership.'
+    config:
+      meta: {pii: false}
+  - name: is_preorder
+    data_type: boolean
+    description: 'Whether the product is a preorder.'
+    config:
+      meta: {pii: false}
+  - name: is_in_preorder_state
+    data_type: boolean
+    description: 'Whether the preorder has not yet been released.'
+    config:
+      meta: {pii: false}
+  - name: release_at
+    data_type: timestamp
+    description: 'Preorder release timestamp, UTC, if applicable.'
+    config:
+      meta: {pii: false}
+  - name: sales_count
+    data_type: bigint
+    description: 'Total number of sales for the product.'
+    config:
+      meta: {pii: false}
+  - name: total_sales_usd_amount
+    data_type: decimal(38, 9)
+    description: 'Total product revenue in US dollars.'
+    config:
+      meta: {pii: false}
+  - name: taxonomy_id
+    data_type: bigint
+    description: 'Numeric Gumroad category identifier.'
+    config:
+      meta: {pii: false}
+  - name: category_path
+    data_type: varchar
+    description: 'Full Gumroad category path.'
+    config:
+      meta: {pii: false}
+  - name: category_label
+    data_type: varchar
+    description: 'Human-readable Gumroad category label.'
+    config:
+      meta: {pii: false}
+  - name: tags
+    data_type: json
+    description: 'Tags attached to the product, a JSON list.'
+    config:
+      meta: {pii: false}
+  - name: recurrences
+    data_type: json
+    description: 'Available subscription durations for tiered memberships, a JSON list.'
+    config:
+      meta: {pii: false}
+- name: stg_gumroad__sales
+  description: 'One row per Gumroad sale, merged at its latest state. Recent days are reread daily and the last 35 days weekly to capture late refunds, chargebacks, disputes and cancellations.'
+  config:
+    meta:
+      grain: One row per Gumroad sale
+      key:
+      - sale_id
+  columns:
+  - name: sale_id
+    data_type: varchar
+    description: 'Gumroad sale identity.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+    - unique
+  - name: order_id
+    data_type: bigint
+    description: 'Numeric Gumroad order identifier.'
+    config:
+      meta: {pii: false}
+  - name: seller_id
+    data_type: varchar
+    description: 'Gumroad seller identity.'
+    config:
+      meta: {pii: false}
+  - name: product_id
+    data_type: varchar
+    description: 'Gumroad product identity.'
+    config:
+      meta: {pii: false}
+  - name: product_name
+    data_type: varchar
+    description: 'Product name at the time of sale.'
+    config:
+      meta: {pii: false}
+  - name: product_permalink
+    data_type: varchar
+    description: 'Product URL slug.'
+    config:
+      meta: {pii: false}
+  - name: purchaser_id
+    data_type: varchar
+    description: 'Gumroad purchaser account identity, if signed in.'
+    config:
+      meta: {pii: false}
+  - name: email
+    data_type: varchar
+    description: 'Buyer email address.'
+    config:
+      meta: {pii: true}
+  - name: subscription_id
+    data_type: varchar
+    description: 'Gumroad subscription identity, if recurring.'
+    config:
+      meta: {pii: false}
+  - name: license_id
+    data_type: varchar
+    description: 'License identifier issued for the sale, if any.'
+    config:
+      meta: {pii: false}
+  - name: currency_code
+    data_type: varchar
+    description: 'Uppercase ISO 4217 currency code of the sale.'
+    config:
+      meta: {pii: false}
+  - name: price_amount
+    data_type: decimal(38, 9)
+    description: 'Sale price in whole currency units.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+  - name: gumroad_fee_amount
+    data_type: decimal(38, 9)
+    description: 'Gumroad fee in whole currency units.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+  - name: tax_amount
+    data_type: decimal(38, 9)
+    description: 'Tax amount in whole currency units.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+  - name: shipping_amount
+    data_type: decimal(38, 9)
+    description: 'Shipping amount in whole currency units.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+  - name: variants_price_amount
+    data_type: decimal(38, 9)
+    description: 'Additional variant price in whole currency units.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+  - name: tip_usd_amount
+    data_type: decimal(38, 9)
+    description: 'Tip amount in US dollars, if paid.'
+    config:
+      meta: {pii: false}
+  - name: processor_fee_currency_code
+    data_type: varchar
+    description: 'Uppercase ISO 4217 currency code of processor_fee_amount.'
+    config:
+      meta: {pii: false}
+  - name: processor_fee_amount
+    data_type: decimal(38, 9)
+    description: 'Processor fee in whole currency units for PayPal or Stripe Connect sales.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: processor_fee_currency_code
+  - name: refundable_amount
+    data_type: decimal(38, 9)
+    description: 'Remaining refundable amount in the sale currency.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+  - name: buyer_currency_code
+    data_type: varchar
+    description: 'Uppercase ISO 4217 buyer local currency code when charged in local currency.'
+    config:
+      meta: {pii: false}
+  - name: buyer_price_amount
+    data_type: decimal(38, 9)
+    description: 'Product price charged in buyer local currency.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: buyer_currency_code
+  - name: buyer_tip_amount
+    data_type: decimal(38, 9)
+    description: 'Tip charged in buyer local currency.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: buyer_currency_code
+  - name: buyer_seller_tax_amount
+    data_type: decimal(38, 9)
+    description: 'Seller-remitted tax in buyer local currency.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: buyer_currency_code
+  - name: buyer_gumroad_tax_amount
+    data_type: decimal(38, 9)
+    description: 'Gumroad-remitted tax in buyer local currency.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: buyer_currency_code
+  - name: tax_label
+    data_type: varchar
+    description: 'Tax label such as VAT, GST or Sales tax, when taxable.'
+    config:
+      meta: {pii: false}
+  - name: is_tax_included_in_price
+    data_type: boolean
+    description: 'Whether tax was included in the displayed sale price.'
+    config:
+      meta: {pii: false}
+  - name: payment_processor
+    data_type: varchar
+    description: 'Payment processor such as paypal or stripe_connect, when reported.'
+    config:
+      meta: {pii: false}
+  - name: processor_transaction_id
+    data_type: varchar
+    description: 'External payment processor transaction identity, when available.'
+    config:
+      meta: {pii: false}
+  - name: quantity
+    data_type: bigint
+    description: 'Quantity purchased.'
+    config:
+      meta: {pii: false}
+  - name: is_paid
+    data_type: boolean
+    description: 'Whether the sale has been included in a paid payout.'
+    config:
+      meta: {pii: false}
+  - name: is_refunded
+    data_type: boolean
+    description: 'Whether the sale was fully refunded.'
+    config:
+      meta: {pii: false}
+  - name: is_partially_refunded
+    data_type: boolean
+    description: 'Whether the sale was partially refunded.'
+    config:
+      meta: {pii: false}
+  - name: is_chargedback
+    data_type: boolean
+    description: 'Whether the sale received a chargeback.'
+    config:
+      meta: {pii: false}
+  - name: is_disputed
+    data_type: boolean
+    description: 'Whether the sale is or was disputed.'
+    config:
+      meta: {pii: false}
+  - name: is_dispute_won
+    data_type: boolean
+    description: 'Whether the seller won the dispute.'
+    config:
+      meta: {pii: false}
+  - name: is_cancelled
+    data_type: boolean
+    description: 'Whether the associated subscription is cancelled.'
+    config:
+      meta: {pii: false}
+  - name: is_ended
+    data_type: boolean
+    description: 'Whether the associated subscription has ended.'
+    config:
+      meta: {pii: false}
+  - name: is_recurring_charge
+    data_type: boolean
+    description: 'Whether this sale is a recurring renewal charge.'
+    config:
+      meta: {pii: false}
+  - name: is_recurring_billing
+    data_type: boolean
+    description: 'Whether the purchased product uses recurring billing.'
+    config:
+      meta: {pii: false}
+  - name: is_access_revoked
+    data_type: boolean
+    description: 'Whether buyer access has been revoked.'
+    config:
+      meta: {pii: false}
+  - name: sent_abandoned_cart_email
+    data_type: boolean
+    description: 'Whether an abandoned cart email preceded the sale.'
+    config:
+      meta: {pii: false}
+  - name: is_product_physical
+    data_type: boolean
+    description: 'Whether the product is physical.'
+    config:
+      meta: {pii: false}
+  - name: is_additional_contribution
+    data_type: boolean
+    description: 'Whether the buyer paid above the base price.'
+    config:
+      meta: {pii: false}
+  - name: has_discover_fee
+    data_type: boolean
+    description: 'Whether Gumroad Discover marketplace fee applied.'
+    config:
+      meta: {pii: false}
+  - name: is_gift_sender_purchase
+    data_type: boolean
+    description: 'Whether the purchase was sent as a gift.'
+    config:
+      meta: {pii: false}
+  - name: is_gift_receiver_purchase
+    data_type: boolean
+    description: 'Whether the purchase represents the receiver side of a gift.'
+    config:
+      meta: {pii: false}
+  - name: can_contact
+    data_type: boolean
+    description: 'Whether the buyer opted in to creator emails.'
+    config:
+      meta: {pii: false}
+  - name: is_following
+    data_type: boolean
+    description: 'Whether the buyer follows the creator.'
+    config:
+      meta: {pii: false}
+  - name: is_license_disabled
+    data_type: boolean
+    description: 'Whether the issued license is disabled.'
+    config:
+      meta: {pii: false}
+  - name: license_uses
+    data_type: bigint
+    description: 'Recorded uses of the issued license.'
+    config:
+      meta: {pii: false}
+  - name: product_has_variants
+    data_type: boolean
+    description: 'Whether the product defines variants.'
+    config:
+      meta: {pii: false}
+  - name: has_variants
+    data_type: boolean
+    description: 'Whether variant options were chosen on this sale.'
+    config:
+      meta: {pii: false}
+  - name: has_custom_fields
+    data_type: boolean
+    description: 'Whether checkout custom fields were supplied on this sale.'
+    config:
+      meta: {pii: false}
+  - name: subscription_duration
+    data_type: varchar
+    description: 'Subscription billing interval, if any.'
+    config:
+      meta: {pii: false}
+  - name: variants
+    data_type: json
+    description: 'Chosen product variants as a JSON object.'
+    config:
+      meta: {pii: false}
+  - name: product_rating
+    data_type: decimal(38, 9)
+    description: 'Rating left by this buyer, if any.'
+    config:
+      meta: {pii: false}
+  - name: reviews_count
+    data_type: bigint
+    description: 'Product review count when read.'
+    config:
+      meta: {pii: false}
+  - name: average_rating
+    data_type: decimal(38, 9)
+    description: 'Product average rating when read.'
+    config:
+      meta: {pii: false}
+  - name: referrer
+    data_type: varchar
+    description: 'HTTP referrer recorded for the purchase.'
+    config:
+      meta: {pii: false}
+  - name: utm_source
+    data_type: varchar
+    description: 'UTM source parameter, if present.'
+    config:
+      meta: {pii: false}
+  - name: utm_medium
+    data_type: varchar
+    description: 'UTM medium parameter, if present.'
+    config:
+      meta: {pii: false}
+  - name: utm_campaign
+    data_type: varchar
+    description: 'UTM campaign parameter, if present.'
+    config:
+      meta: {pii: false}
+  - name: utm_term
+    data_type: varchar
+    description: 'UTM term parameter, if present.'
+    config:
+      meta: {pii: false}
+  - name: utm_content
+    data_type: varchar
+    description: 'UTM content parameter, if present.'
+    config:
+      meta: {pii: false}
+  - name: created_at
+    data_type: timestamp
+    description: 'When the sale was created, UTC.'
+    config:
+      meta: {pii: false}
+  - name: preorder_authorized_at
+    data_type: timestamp
+    description: 'When the preorder was authorized, UTC, for preorder charges.'
+    config:
+      meta: {pii: false}
+  - name: cancelled_at
+    data_type: timestamp
+    description: 'When the buyer requested subscription cancellation, UTC.'
+    config:
+      meta: {pii: false}
+  - name: subscription_ended_at
+    data_type: timestamp
+    description: 'When the subscription ended or is scheduled to end, UTC.'
+    config:
+      meta: {pii: false}
+- name: stg_gumroad__payouts
+  description: 'One row per Gumroad payout (excluding upcoming unpaid balances), merged at its latest state.'
+  config:
+    meta:
+      grain: One row per Gumroad payout
+      key:
+      - payout_id
+  columns:
+  - name: payout_id
+    data_type: varchar
+    description: 'Gumroad payout identity.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+    - unique
+  - name: currency_code
+    data_type: varchar
+    description: 'Uppercase ISO 4217 currency code of the payout.'
+    config:
+      meta: {pii: false}
+  - name: payout_amount
+    data_type: decimal(38, 9)
+    description: 'Net payout amount in whole currency units.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+  - name: payout_status
+    data_type: varchar
+    description: 'Payout status: payable, completed, pending or failed.'
+    config:
+      meta: {pii: false}
+  - name: payment_processor
+    data_type: varchar
+    description: 'Payment processor, such as stripe or paypal.'
+    config:
+      meta: {pii: false}
+  - name: created_at
+    data_type: timestamp
+    description: 'When the payout was created, UTC.'
+    config:
+      meta: {pii: false}
+  - name: processed_at
+    data_type: timestamp
+    description: 'When the payout was processed, UTC, if completed.'
+    config:
+      meta: {pii: false}
+- name: stg_gumroad__subscribers
+  description: 'One row per Gumroad membership subscription across every product. Raw is replaced by each load.'
+  config:
+    meta:
+      grain: One row per Gumroad membership subscription
+      key:
+      - subscriber_id
+  columns:
+  - name: subscriber_id
+    data_type: varchar
+    description: 'Gumroad subscription identity.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+    - unique
+  - name: product_id
+    data_type: varchar
+    description: 'Gumroad product identity.'
+    config:
+      meta: {pii: false}
+  - name: product_name
+    data_type: varchar
+    description: 'Product name.'
+    config:
+      meta: {pii: false}
+  - name: user_id
+    data_type: varchar
+    description: 'Gumroad subscriber user identity, if signed in.'
+    config:
+      meta: {pii: false}
+  - name: user_email
+    data_type: varchar
+    description: 'Email address of the subscriber''s Gumroad account.'
+    config:
+      meta: {pii: true}
+  - name: email
+    data_type: varchar
+    description: 'Email address associated with the subscription.'
+    config:
+      meta: {pii: true}
+  - name: subscription_status
+    data_type: varchar
+    description: 'Subscription status such as alive, pending_cancellation or cancelled.'
+    config:
+      meta: {pii: false}
+  - name: recurrence
+    data_type: varchar
+    description: 'Billing interval such as monthly or yearly.'
+    config:
+      meta: {pii: false}
+  - name: charge_occurrence_count
+    data_type: bigint
+    description: 'Number of charges made for this subscription.'
+    config:
+      meta: {pii: false}
+  - name: purchase_ids
+    data_type: json
+    description: 'Sale identifiers charged under this subscription, a JSON list.'
+    config:
+      meta: {pii: false}
+  - name: created_at
+    data_type: timestamp
+    description: 'When the subscription was created, UTC.'
+    config:
+      meta: {pii: false}
+  - name: cancellation_requested_at
+    data_type: timestamp
+    description: 'When the subscriber requested cancellation, UTC.'
+    config:
+      meta: {pii: false}
+  - name: cancelled_at
+    data_type: timestamp
+    description: 'When the subscription was cancelled, UTC.'
+    config:
+      meta: {pii: false}
+  - name: ended_at
+    data_type: timestamp
+    description: 'When the subscription ended, UTC.'
+    config:
+      meta: {pii: false}
+  - name: failed_at
+    data_type: timestamp
+    description: 'When the last payment failed, UTC.'
+    config:
+      meta: {pii: false}
+  - name: free_trial_ends_at
+    data_type: timestamp
+    description: 'When the free trial ends, UTC.'
+    config:
+      meta: {pii: false}

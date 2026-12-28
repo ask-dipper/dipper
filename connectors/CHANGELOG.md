@@ -14,6 +14,10 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Add the [Gumroad](packages/ingestion/docs/sources/gumroad.md) connector
+  loading `products`, `sales`, `payouts` and `subscribers` into `raw_gumroad`
+  and staging them through dbt. Upgrade step: none.
+
 ## 11.2.0
 
 - Dipper can now save Extensiv client secrets and Snowflake source private

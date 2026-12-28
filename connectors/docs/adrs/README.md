@@ -131,6 +131,7 @@ rules for implementing those choices.
 | 0118 | [Keep confirmed reads when a related list is refused](0118-keep-confirmed-reads-when-a-related-list-is-refused.md) | Proposed |
 | 0119 | [Include selected snapshots in a refresh](0119-include-selected-snapshots-in-a-refresh.md) | Proposed |
 | 0120 | [Refresh incremental models once after loading history](0120-refresh-incremental-models-once-after-loading-history.md) | Proposed |
+| 0121 | [Persist rotating OAuth tokens in ingestion state](0121-persist-rotating-oauth-tokens-in-ingestion-state.md) | Proposed |
 
 ## Convention
 
