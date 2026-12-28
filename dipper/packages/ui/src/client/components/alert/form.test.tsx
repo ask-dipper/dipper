@@ -28,7 +28,7 @@ it("previews again after a failure, and locks both buttons while it runs", async
   expect(screen.queryByText("Advanced")).toBeNull();
   expect(screen.queryByLabelText("Check SQL")).toBeNull();
   expect(screen.queryByLabelText("Cron expression")).toBeNull();
-  expect(screen.queryByRole("button", { name: "Ask Dipper" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Custom Opens chat" })).toBeNull();
   expect(button("Preview").disabled).toBe(true);
   fireEvent.change(screen.getByRole("textbox", { name: "Threshold" }), { target: { value: "50" } });
 
@@ -57,28 +57,31 @@ it("previews again after a failure, and locks both buttons while it runs", async
   expect(button("Make alert").disabled).toBe(false);
 });
 
-it("starts a custom alert in chat without submitting the form", () => {
-  const messages: string[] = [];
+it("drafts a custom alert without sending a message or submitting the form", () => {
+  const ask = vi.fn();
+  const askAbout = vi.fn();
   const onClose = vi.fn();
   const api = { previewAlert: vi.fn(), createAlert: vi.fn() };
   render(
     <PageChatProvider
       value={{
         conversations: [],
-        ask: ({ text }) => {
-          messages.push(text);
-        },
+        ask,
+        askAbout,
         open: () => undefined,
       }}
     >
       <AlertForm api={api} start={start} app="reach" dataset="sales" onClose={onClose} />
     </PageChatProvider>,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Ask Dipper" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Threshold" }), { target: { value: "50" } });
+  fireEvent.click(screen.getByRole("button", { name: "Custom Opens chat" }));
   expect(onClose).toHaveBeenCalledTimes(1);
-  expect(messages).toHaveLength(1);
-  expect(messages[0]).toContain("orders.count in the sales dataset on reach");
-  expect(messages[0]).toContain("ask me about the condition and schedule");
+  expect(ask).not.toHaveBeenCalled();
+  expect(askAbout).toHaveBeenCalledWith({
+    draft:
+      "Help me set a custom alert for orders.count in the sales dataset on reach. Use the current filters and ask me about the condition and schedule before creating it.",
+  });
   expect(api.previewAlert).not.toHaveBeenCalled();
   expect(api.createAlert).not.toHaveBeenCalled();
 });

@@ -23,6 +23,7 @@ import {
   MANY_HISTORY_BATCHES,
   START_ONLY_RUNS,
 } from "../../../../stories/sample-runs.ts";
+import { DraftChat } from "../../../../stories/draft-chat.tsx";
 import { DataHealthPage } from "./data-health.tsx";
 
 const meta = {
@@ -63,7 +64,7 @@ export const StartOnly: Story = {
 };
 
 /** A connected scheduler advertises a preset or an existing calendar on each editable row. */
-export const ManageSchedules: Story = {
+export const CustomSchedule: Story = {
   args: {
     runsLoads: true,
     api: sampleApi({
@@ -77,18 +78,21 @@ export const ManageSchedules: Story = {
             })),
           })),
         }),
+      listKeptDrafts: async () => Promise.resolve([]),
       previewSchedules: failing("This sample has no live scheduler. No changes were made."),
     }),
   },
+  render: (args) => (
+    <DraftChat>
+      <DataHealthPage {...args} />
+    </DraftChat>
+  ),
   play: async ({ canvasElement }) => {
     await userEvent.click(
-      await within(canvasElement).findByRole("button", { name: "Manage schedules" }),
+      await within(canvasElement).findByRole("button", {
+        name: /^How often Shopify orders Keep up to date runs/u,
+      }),
     );
-    const body = within(canvasElement.ownerDocument.body);
-    await userEvent.click(
-      await body.findByRole("checkbox", { name: /Shopify orders · Keep up to date/u }),
-    );
-    await userEvent.click(body.getByRole("button", { name: "Done" }));
   },
 };
 

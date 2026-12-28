@@ -4,6 +4,28 @@ import type { BarSelection } from "@dipper/agent/browser";
 import { AskBox } from "./ask-box.tsx";
 import type { Message } from "../page-chat.ts";
 
+it("opens a page draft as editable text and leaves a person's edits alone", async () => {
+  const sent: Message[] = [];
+  const box = (draft: string) => (
+    <AskBox
+      placeholder="Ask"
+      onSend={(message) => sent.push(message)}
+      about={{ draft, taken: () => undefined }}
+    />
+  );
+  const { rerender } = render(box("Set a schedule for <Orders>: "));
+  const input = await screen.findByRole("textbox");
+  expect(input.textContent).toBe("Set a schedule for <Orders>: ");
+  rerender(box("Set a schedule for Products: "));
+  expect(input.textContent).toBe("Set a schedule for Products: ");
+  input.textContent = "Keep my question";
+  fireEvent.input(input);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  rerender(box("Set a schedule for Orders: "));
+  expect(input.textContent).toBe("Keep my question");
+  expect(sent).toHaveLength(0);
+});
+
 const bar: BarSelection = {
   label: "New York, NY · Orders · 10",
   app: "reach",

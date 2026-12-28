@@ -272,18 +272,13 @@ export { UsageStatus, type UsageLimitsInput } from "./usage/status.ts";
 export { ConnectorsVersion, StackInfo, ToolkitRelease } from "./toolkit/schema.ts";
 export { Rated, Rating } from "./feedback/feedback.ts";
 export {
-  baseWindow,
   hasCustomTiming,
   presetChanges,
   CalendarApplied,
   CalendarPreview,
   type CalendarRequest,
-  type CalendarEdit,
-  type CalendarWindow,
-  type CalendarTiming,
 } from "./loads/calendar.ts";
 export {
-  canPrecede,
   isAudit,
   isScheduled,
   LoadList,

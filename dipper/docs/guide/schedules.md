@@ -35,15 +35,22 @@ schedule of its own without changing the others.
 
 ## Choose your own times
 
-Open **Advanced schedule** on a row or **Manage schedules** above the table.
-For example, start at 00:17 every four hours on weekdays. Add a second window
-for weekends. Choose a time zone and list any dates to skip.
+In **Data health → Loads**, open **How often** on the schedule and choose
+**Custom**. Chat opens with the load and schedule named for you if the message
+box is empty. Nothing is sent until you send it. Add the timing, time zone and
+any dates to skip. For example:
+
+> Run every four hours starting at 00:17 on weekdays and once at noon on
+> weekends, New York time.
+
+To change several schedules, choose **Custom schedule** above the table
+and name the loads you want to change.
 
 - Windows include the start time but stop before the end time. Split overnight
   hours at midnight. Disable a window to keep it for later, or remove it.
   Removing the last refresh window leaves no automatic starts. It keeps the
-  source. For an audit, keep at least one window enabled or choose **Restore
-  regular timing**. Choose **Pause or skip** for a temporary break.
+  source. For an audit, keep at least one window enabled or ask Dipper to
+  restore regular timing. For a temporary break, ask it to pause or skip starts.
 - A monthly run on the 31st skips shorter months. The first weekday means
   Monday to Friday, not a holiday calendar.
 - Custom windows skip missing times when clocks go forward and use the second
@@ -63,8 +70,8 @@ or weekly removes the separate daily audit and its time.
 
 ## Pause or skip starts
 
-Select the schedules to pause, including audits if you want everything to wait.
-Apply **Skip the next start** more than a minute before the start so the scheduler
+In chat, name the schedules to pause, including audits if you want everything to wait.
+Confirm a request to skip the next start more than a minute before the start so the scheduler
 has time to reload. Or pause until a local date and time and resume early if
 needed. Off schedules stay off.
 
@@ -79,7 +86,7 @@ needed. Off schedules stay off.
 ## Coordinate loads
 
 Shift several schedules by the same number of minutes or stagger their starts.
-Or choose **After loads** instead of fixed times. Choose inputs from the same
+Or ask Dipper to wait for other loads instead of using fixed times. Pick inputs from the same
 scheduler location as the receiving load. Each input’s latest regular run must
 succeed that day in the receiving schedule’s time zone. An audit can wait for
 its own refresh. Audits, repairs and history loads don’t count as inputs.
@@ -99,13 +106,14 @@ Dipper saves timing changes in `client.yaml` under your name, in one commit
 per batch. The loading service remembers the switches. Dipper checks each
 schedule after reloading.
 
-Open **Manage schedules** with nothing selected and choose **Undo last change**
-to review reversing the last batch. Or choose **Restore regular timing** on
-selected schedules to remove their custom timing, exceptions and pauses.
+Ask Dipper to undo the last schedule change to review reversing the last batch.
+Or ask to restore regular timing on specific schedules to remove their custom
+timing, exceptions and pauses.
 
 ## Troubleshooting
 
-- **No advanced controls.** The loading service must offer editable calendars.
+- **No Custom option.** Chat must be available and the loading service must
+  offer editable calendars.
   An externally managed schedule may only offer an on/off switch. Some sources
   only load by hand.
 - **Too frequent.** The source’s shortest allowed gap applies across all enabled

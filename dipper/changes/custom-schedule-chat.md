@@ -1,0 +1,2 @@
+- In Data health, choose **Custom** under **How often** to draft a schedule change in chat. **Custom schedule** above the table replaces Manage schedules for changes across loads. Preset frequencies and on/off switches stay in the table. Upgrade step: none.
+- In the alert form, **Custom** opens an editable chat draft instead of sending a message straight away. Upgrade step: none.

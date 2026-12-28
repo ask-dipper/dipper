@@ -31,8 +31,9 @@ export interface Mentionable {
   readonly title: string;
 }
 
-/** What someone asks about: a component of the open app, or data drawn in one. */
+/** What a page puts in the ask box without sending a message. */
 export type ChatSelection =
+  | { readonly draft: string }
   | { readonly component: Mentionable }
   /** A map selection, stored in the same format as historical chart questions. */
   | { readonly bar: BarSelection }

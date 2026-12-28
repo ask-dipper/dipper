@@ -39,7 +39,7 @@ Every alert uses one mechanism: a Cube query, then one `SELECT` over its rows.
         FROM (SELECT net_revenue FROM result ORDER BY day DESC OFFSET 1)) AS past
   ```
 
-- **Presets write the SQL.** "Goes above", "falls below", and "reaches" a threshold need no SQL. `alert.create`, `alert.update`, and `alert.preview` take one as `preset`, with the measure, comparison, and threshold, and write the `SELECT`. The alert form sends a preset. When chat is available, a person can start a conversation about a custom condition or schedule from the form. Dipper asks for the details before creating the alert. A value that is missing, as for a period with no rows, is never past its threshold.
+- **Presets write the SQL.** "Goes above", "falls below", and "reaches" a threshold need no SQL. `alert.create`, `alert.update`, and `alert.preview` take one as `preset`, with the measure, comparison, and threshold, and write the `SELECT`. The alert form sends a preset. When chat is available, **Custom** closes the form and opens chat for a custom condition or schedule. It drafts a message naming the measure, dataset and app without replacing the person’s words, sending anything or creating an alert. Dipper asks for the details before creating the alert. A value that is missing, as for a period with no rows, is never past its threshold.
 
   ```sql
   SELECT sales_net_revenue AS value,
