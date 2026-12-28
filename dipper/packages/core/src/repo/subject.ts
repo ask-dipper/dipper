@@ -52,39 +52,56 @@ export function namespace(kind: SubjectKind): SubjectKind {
   return kind === "analysis" ? "app" : kind;
 }
 
-function sameName(kind: SubjectKind, left: string, right: string): boolean {
-  return kind === "person" ? left.toLowerCase() === right.toLowerCase() : left === right;
+type Found = SubjectRef & Pick<SubjectEntry, "name" | "revision" | "archived">;
+export type SubjectIndex = (lookup: SubjectLookup) => Found | undefined;
+
+function nameOf({ kind, name }: Pick<SubjectEntry, "kind" | "name">) {
+  return kind === "person" ? name.toLowerCase() : name;
 }
 
-/** A name may be used to acquire a reference, never as a fallback for a missing ID. */
-export function findSubject(
-  entries: readonly SubjectEntry[],
-  lookup: SubjectLookup,
-): (SubjectRef & Pick<SubjectEntry, "name" | "revision" | "archived">) | undefined {
-  const { kind } = lookup;
-  const match = entries.find(
-    (item) =>
-      item.kind === kind &&
-      ("id" in lookup ? item.id === lookup.id : sameName(kind, item.name, lookup.name)),
-  );
-  if (match?.visible !== true || subjectIdOf(match.id) === undefined) {
-    return undefined;
+/** A second claimant makes the key unusable, even if only one is visible. */
+function claims(entries: SubjectEntry[], keyOf: (entry: SubjectEntry) => string | undefined) {
+  const index = new Map<string, SubjectEntry | null>();
+  for (const entry of entries) {
+    const key = keyOf(entry);
+    if (key !== undefined) {
+      const previous = index.get(key);
+      index.set(key, previous === undefined || previous === entry ? entry : null);
+    }
   }
-  const duplicate = entries.some(
-    (item) =>
-      item !== match &&
-      namespace(item.kind) === namespace(kind) &&
-      (item.id === match.id || sameName(kind, item.name, match.name)),
-  );
-  if (duplicate || match.id === undefined) {
-    return undefined;
-  }
-  const { id, name, revision, archived } = match;
-  return {
-    kind,
-    id,
-    name,
-    ...(revision === undefined ? {} : { revision }),
-    ...(archived === true && { archived }),
+  return index;
+}
+
+function inNamespace(entries: SubjectEntry[]): SubjectIndex {
+  const ids = claims(entries, (entry) => entry.id);
+  const names = claims(entries, nameOf);
+  return (lookup) => {
+    const { kind } = lookup;
+    const match = "id" in lookup ? ids.get(lookup.id) : names.get(nameOf(lookup));
+    if (match?.visible !== true || match.kind !== kind) {
+      return undefined;
+    }
+    // Both keys must identify this entry, whichever one the caller used.
+    const id = subjectIdOf(match.id);
+    if (id === undefined || ids.get(id) !== match || names.get(nameOf(match)) !== match) {
+      return undefined;
+    }
+    const { name, revision, archived } = match;
+    return {
+      kind,
+      id,
+      name,
+      ...(revision === undefined ? {} : { revision }),
+      ...(archived === true && { archived }),
+    };
   };
+}
+
+/** One owner's current entries. Never fall back to a name for a missing ID. */
+export function subjectIndex(entries: readonly SubjectEntry[]): SubjectIndex {
+  const spaces = new Map<SubjectKind, SubjectIndex>();
+  for (const [kind, items] of Map.groupBy(entries, (item) => namespace(item.kind))) {
+    spaces.set(kind, inNamespace(items));
+  }
+  return (lookup) => spaces.get(namespace(lookup.kind))?.(lookup);
 }

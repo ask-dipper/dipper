@@ -25,10 +25,10 @@ import { withRepoChange } from "../model/change-repo.ts";
 import { readableModel } from "../model/model.ts";
 import { memberSubjects, prepareMemberSubjects, storedMemberIds } from "../model/subjects.ts";
 import {
-  findSubject,
+  subjectIndex,
   SubjectKind,
   SubjectRef,
-  type SubjectEntry,
+  type SubjectIndex,
   type SubjectLookup,
 } from "../repo/subject.ts";
 import { prepareSourceSubjects, sourceSubjects } from "../pipes/subjects.ts";
@@ -53,9 +53,12 @@ export function subjectsFor({ viewer, access }: CurrentAccount): {
   readonly preload: (kind: SubjectKind) => Promise<true>;
   readonly apps: () => Promise<App[]>;
 } {
-  let catalog: ReturnType<typeof appsWithSubjects> | undefined;
-  const published = async () => (catalog ??= appsWithSubjects(viewer));
-  const identities = async () => (await published()).entries;
+  let visibleApps: App[] = [];
+  async function identities() {
+    const { entries, visible } = await appsWithSubjects(viewer);
+    visibleApps = visible;
+    return entries;
+  }
   const owners = {
     person: access,
     group: access,
@@ -66,16 +69,17 @@ export function subjectsFor({ viewer, access }: CurrentAccount): {
     source: sourceSubjects,
     event: eventSubjects,
   };
-  const read = new Map<(typeof owners)[SubjectKind], Promise<SubjectEntry[]>>();
-  async function entries(kind: SubjectKind) {
+  const indexes = new Map<(typeof owners)[SubjectKind], Promise<SubjectIndex>>();
+  async function indexOf(kind: SubjectKind) {
     const owner = owners[kind];
-    const result = read.get(owner) ?? Promise.resolve(owner(viewer));
-    read.set(owner, result);
-    return result;
+    const index = indexes.get(owner) ?? Promise.resolve(owner(viewer)).then(subjectIndex);
+    indexes.set(owner, index);
+    return index;
   }
   let git: Promise<boolean> | undefined;
   const resolve: SubjectResolver = async (lookup) => {
-    const resolved = findSubject(await entries(lookup.kind), lookup);
+    const find = await indexOf(lookup.kind);
+    const resolved = find(lookup);
     if (!resolved) {
       return undefined;
     }
@@ -85,9 +89,12 @@ export function subjectsFor({ viewer, access }: CurrentAccount): {
   };
   return {
     resolve,
-    apps: async () => (await published()).visible,
+    apps: async () => {
+      await indexOf("app");
+      return visibleApps;
+    },
     preload: async (kind) => {
-      await entries(kind);
+      await indexOf(kind);
       return true;
     },
   };

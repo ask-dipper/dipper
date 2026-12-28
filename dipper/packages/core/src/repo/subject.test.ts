@@ -1,5 +1,14 @@
 import { expect, it } from "bun:test";
-import { findSubject, newSubjectId, subjectIdOf, type SubjectEntry } from "./subject.ts";
+import {
+  newSubjectId,
+  subjectIdOf,
+  subjectIndex,
+  type SubjectEntry,
+  type SubjectLookup,
+} from "./subject.ts";
+
+const findSubject = (entries: SubjectEntry[], lookup: SubjectLookup) =>
+  subjectIndex(entries)(lookup);
 
 const id = newSubjectId();
 const app: SubjectEntry = { kind: "app", name: "margin", id, visible: true };
@@ -26,11 +35,24 @@ it("refuses hidden or ambiguous identities, even when only one candidate is read
   expect(findSubject([app, { ...app, id: newSubjectId() }], ref)).toBeUndefined();
 });
 
+it("checks names and IDs together, including hidden, damaged and cross-kind claims", () => {
+  const copy = { ...app, kind: "analysis" as const, id: newSubjectId(), visible: false };
+  const other = { ...app, name: "net", id: newSubjectId() };
+  const conflict = subjectIndex([app, copy, other]);
+  expect(conflict({ kind: "app", id })).toBeUndefined();
+  expect(conflict({ kind: "app", id: copy.id })).toBeUndefined();
+  expect(conflict({ kind: "app", name: other.name })?.id).toBe(other.id);
+  const missing = subjectIndex([app, { ...copy, id: undefined, damaged: true }]);
+  expect(missing({ kind: "app", id })).toBeUndefined();
+  const triple = subjectIndex([app, { ...copy, id }, { ...other, id, name: "third" }]);
+  expect(triple({ kind: "app", name: "third" })).toBeUndefined();
+});
+
 it("namespaces subject types and compares emails like the access owner", () => {
   const group: SubjectEntry = { ...app, kind: "group", name: "everyone" };
   const person: SubjectEntry = { ...app, kind: "person", name: "Li@acme.com" };
-  const records = [group, person];
-  expect(findSubject(records, { kind: "person", name: "li@acme.com" })?.id).toBe(id);
-  expect(findSubject(records, { kind: "group", id })?.name).toBe("everyone");
-  expect(findSubject(records, { kind: "app", id })).toBeUndefined();
+  const find = subjectIndex([group, person]);
+  expect(find({ kind: "person", name: "li@acme.com" })?.id).toBe(id);
+  expect(find({ kind: "group", id })?.name).toBe("everyone");
+  expect(find({ kind: "app", id })).toBeUndefined();
 });
