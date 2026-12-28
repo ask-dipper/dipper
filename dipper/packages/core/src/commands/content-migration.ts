@@ -196,6 +196,13 @@ export function defineExportCommand<O extends TSchema>(spec: {
     run: async (_input, context) => {
       const admin = await migrationAdmin(context, spec.what);
       return withWriteLock(context.repoDir, async () => {
+        // Until an import, and again after an export, the file holds what counts.
+        if ((await admin.events.authority(admin.workspace)) === undefined) {
+          throw new CommandError(
+            "conflict",
+            `The database doesn't hold this workspace's ${spec.what}, so there is nothing to export. ${spec.file} already has them.`,
+          );
+        }
         const { text, result } = await spec.build(context, admin);
         await writeFile(join(context.repoDir, spec.file), text, "utf8");
         if (await isGitRoot(context.repoDir)) {
