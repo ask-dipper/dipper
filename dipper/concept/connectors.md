@@ -111,6 +111,14 @@ Some sources load the tables a person names: a BigQuery or Snowflake connection'
 - **A first schedule** is added here, at any time, to a source that has none ([data stack](data-stack.md#a-loads-first-schedule)).
 - **Refused while a run** of the source's load is queued or running, except for a first schedule. Changing a schedule, the tables listed, and a trim's date have commands of their own.
 
+#### Naming a connection
+
+A connection's own name is lowercase and often a code, such as a warehouse's. `source.connection.name.set` gives it a name for people, for developers, from the chat, the CLI, or the connection's menu under Keys to your tools. It is kept as `connection_names` in `dipper.config.yaml`.
+
+- **Where it shows.** The connection's loads, runs, history loads, and key: "VeraCore · East Warehouse" in place of "VeraCore East", and "Google Sheets · Supplier Data · Prices" for one table's load.
+- **What stays.** The connection keeps its own name in commands, `client.yaml`, its jobs, and its tables, so nothing loads again and Dagster isn't touched.
+- **One name each.** Two connections of a source can't share a name. Taking the name away shows the connection's own again.
+
 #### Google Sheets tabs
 
 A Google Sheets connection's tables are tabs. Each connection has its own key and dataset. The installed Dipper Connectors contract names either one load for the connection (`google_sheets_<connection>_load`) or a load for each tab (`google_sheets_<connection>_<table>_load`). Each tab load inherits the connection schedule until given a schedule of its own ([Dagster conventions](../docs/dagster-conventions.md)). Only these are particular to Sheets:

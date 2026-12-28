@@ -186,6 +186,7 @@ import { connectionCommands } from "./commands/connections.ts";
 import { connectedAppList, connectedAppRevoke } from "./commands/connected-apps.ts";
 import { personFluencySet, personNameSet, whoami } from "./commands/people.ts";
 import { sessionList, sessionRevoke } from "./commands/sessions.ts";
+import { sourceConnectionNameSet } from "./commands/source-connection-name.ts";
 import { sourceSet, sourceTableSet } from "./commands/source-settings.ts";
 import { settingsGet, settingsList, settingsSet } from "./commands/settings.ts";
 import { themeGet, themePaletteSet, themeSeriesSet } from "./commands/theme.ts";
@@ -587,6 +588,7 @@ export const commands: readonly Command[] = [
   sourceTableKeyCheck,
   sourceSet,
   sourceTableSet,
+  sourceConnectionNameSet,
   sourceTableAdd,
   sourceTableRemove,
   sourceTableDataRemove,

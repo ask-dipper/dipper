@@ -58,6 +58,21 @@ export function loadTitle(job: string): string {
   return NAMED[job] ?? (subject === "" ? job : connectorTitle(subject));
 }
 
+/**
+ * The name of a load whose connection people have named: "VeraCore · East Warehouse", or with its
+ * table, "Google Sheets · Supplier Data · Prices". `template` is the job's name in the contract.
+ */
+export function namedLoadTitle(
+  job: string,
+  { template, connection, name }: { template: string; connection: string; name: string },
+): string {
+  const [before = ""] = template.split("<connection>");
+  const table = job.slice(before.length + connection.length).replace(JOB_ENDING, "");
+  return [connectorTitle(before), name, connectorTitle(table)]
+    .filter((part) => part !== "")
+    .join(" · ");
+}
+
 /** A schedule's name for people: what is left of it without its load's name. */
 export function scheduleTitle(schedule: string, job: string): string {
   const subject = subjectOf(job);

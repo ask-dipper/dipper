@@ -60,6 +60,17 @@ function sourceWording(input: unknown): Wording {
   };
 }
 
+function connectionNameWording(input: unknown): Wording {
+  const fields = fieldsOf(input);
+  const place = `${String(fields.get("source"))}.${String(fields.get("connection"))}`;
+  const name = fields.get("name");
+  return {
+    question: typeof name === "string" ? `Call ${place} “${name}”?` : `Take the name off ${place}?`,
+    effect: "Everyone sees the change with its loads and key. Nothing loads again.",
+    details: "Dipper saves the name in the workspace's settings as you.",
+  };
+}
+
 /** A macro reaches every model that uses it, in a check too, so the question says where to read it. */
 function projectWording(input: unknown): Wording {
   const fields = fieldsOf(input);
@@ -78,4 +89,5 @@ export const SETTINGS_WORDINGS: Readonly<Record<string, Worded>> = {
   "dbt.project.edit": projectWording,
   "source.set": sourceWording,
   "source.table.set": sourceWording,
+  "source.connection.name.set": connectionNameWording,
 };

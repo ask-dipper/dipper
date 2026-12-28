@@ -85,6 +85,13 @@ function buildAiCommands(run: Run) {
       run("source.key.form", keyOf(source, connection), KeyForm),
     removeSourceKey: async (source: string, connection?: string): Promise<unknown> =>
       run("source.key.remove", keyOf(source, connection), Type.Unknown()),
+    /** What people call a source's connection. null takes the name away. */
+    nameSourceConnection: async (
+      source: string,
+      connection: string,
+      name: string | null,
+    ): Promise<unknown> =>
+      run("source.connection.name.set", { source, connection, name }, Type.Unknown()),
     /** The outside APIs functions reach. Never a key. */
     listConnections: async (): Promise<ConnectionList> =>
       run("connection.list", {}, ConnectionList),

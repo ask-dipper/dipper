@@ -59,11 +59,13 @@ export function titleInGroup(
   load: OneLoad,
   group: Pick<LoadGroup, "connector" | "connection">,
 ): string {
-  const prefix =
-    group.connection === undefined
-      ? `${group.connector.title} `
-      : `${group.connector.title} ${group.connection.title} `;
-  if (!load.title.toLowerCase().startsWith(prefix.toLowerCase())) {
+  const { connector, connection } = group;
+  const names = connection === undefined ? [connector.title] : [connector.title, connection.title];
+  // A load whose connection someone has named has its parts set apart: "VeraCore · East Warehouse".
+  const prefix = [" · ", " "]
+    .map((between) => `${names.join(between)}${between}`)
+    .find((each) => load.title.toLowerCase().startsWith(each.toLowerCase()));
+  if (prefix === undefined) {
     return load.title;
   }
   const rest = load.title.slice(prefix.length);

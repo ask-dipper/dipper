@@ -199,7 +199,9 @@ type Has = (...words: readonly string[]) => boolean;
 const matchingSources = (list: SourceKeyList | undefined, has: Has): SourceKeyList | undefined =>
   list && {
     ...list,
-    connections: list.connections.filter(({ label, sources }) => has(label, ...sources)),
+    connections: list.connections.filter(({ label, connection = "", sources }) =>
+      has(label, connection, ...sources),
+    ),
   };
 
 const matchingConnections = (

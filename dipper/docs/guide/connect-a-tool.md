@@ -1,7 +1,7 @@
 ---
 title: Connect a tool
 for: developers
-commands: [source.list, source.tables, source.key.list, source.key.form, source.add, source.remove, source.table.options, source.table.key.check, source.table.add, source.table.remove, source.table.data.remove, source.set, source.table.set]
+commands: [source.list, source.tables, source.key.list, source.key.form, source.add, source.remove, source.table.options, source.table.key.check, source.table.add, source.table.remove, source.table.data.remove, source.set, source.table.set, source.connection.name.set]
 ---
 
 # Connect a tool
@@ -203,6 +203,11 @@ allows frequent reports. Dipper sets `refresh_stock_reports` for that
 connection. This adds two full reports to each refresh faster than daily.
 It keeps the last balance reading for each day and the current backorders.
 Ask to take the reports off those refreshes to return to the daily audit.
+
+If a connection’s name is a code, give it one people know: “Call our VeraCore
+connection east East Warehouse.” You can also choose **Rename connection…** in
+its menu under **Keys to your tools** in Settings. Only what Dipper shows
+changes. Nothing loads again, and commands still use the connection’s own name.
 
 ## Troubleshooting
 

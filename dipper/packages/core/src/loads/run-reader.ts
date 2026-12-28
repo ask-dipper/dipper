@@ -42,6 +42,11 @@ export const RunList = Type.Object({
 export const OneRun = Type.Object({
   ...LoadRun.properties,
   job: Type.String({ description: "The job it runs." }),
+  title: Type.Optional(
+    Type.String({
+      description: "The load's name for people, where its connection has been named.",
+    }),
+  ),
   ...FACTS,
   queuedAt: Type.String({ description: "When it was asked for, as an ISO instant." }),
   usualSeconds: ActiveRun.properties.usualSeconds,

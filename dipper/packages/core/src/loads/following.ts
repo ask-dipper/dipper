@@ -79,7 +79,7 @@ async function runNow(id: string, reads: ReadsCommand): Promise<FollowedNow> {
   if (!runEnded(run)) {
     return { ended: false };
   }
-  const name = run.about ?? `run of ${loadTitle(run.job)}`;
+  const name = run.about ?? `run of ${run.title ?? loadTitle(run.job)}`;
   return { ended: true, line: lineOf(name, run.status), report: run };
 }
 
@@ -92,7 +92,7 @@ async function historyNow(id: string, load: string, reads: ReadsCommand): Promis
   if (!runEnded(found)) {
     return { ended: false };
   }
-  const name = `history load of ${loadTitle(load)}`;
+  const name = `history load of ${history.title ?? loadTitle(load)}`;
   return { ended: true, line: lineOf(name, found.status), report: found };
 }
 
