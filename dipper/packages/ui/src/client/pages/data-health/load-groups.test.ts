@@ -34,3 +34,13 @@ it("titles a group with its connection's name", () => {
   );
   expect(entriesOf(loads).map(({ title }) => title)).toEqual(["Google Sheets — Supplier data"]);
 });
+
+it("tells apart two groups whose connections read the same", () => {
+  const loads = ["catalog", "supplier_data"].flatMap((name) =>
+    ["Prices", "Stock"].map((table) => load(`${name} ${table}`, { ...named, name })),
+  );
+  expect(entriesOf(loads).map(({ title }) => title)).toEqual([
+    "Google Sheets — Supplier data (catalog)",
+    "Google Sheets — Supplier data (supplier_data)",
+  ]);
+});

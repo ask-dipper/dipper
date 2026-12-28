@@ -99,3 +99,21 @@ test("a name is refused for a connection there isn't, and where another has it."
   expect(await name("vendor", "Parts")).toMatchObject({ ok: true });
   expect(await name("spare", "parts")).toMatchObject({ ok: false, error: { code: "conflict" } });
 });
+
+test("a name is refused where another connection goes by it with no name of its own.", async () => {
+  const { name, config } = await setup();
+  const before = await config();
+  expect(await name("vendor", "Spare")).toMatchObject({ ok: false, error: { code: "conflict" } });
+  expect(await config()).toBe(before);
+  expect(await name("vendor", "Vendor")).toMatchObject({ ok: true });
+});
+
+test("a connection that is gone gives up its name to another.", async () => {
+  const { repoDir, name, config } = await setup();
+  expect(await name("vendor", "Parts")).toMatchObject({ ok: true });
+  await writeFile(join(repoDir, "client.yaml"), YAML.replace(/^ {4}vendor:.*\n/mu, ""));
+  await git(repoDir, ["-c", "user.name=S", "-c", "user.email=s@a.com", "commit", "-qam", "Off"]);
+  expect(await name("spare", "Parts")).toMatchObject({ ok: true });
+  expect(await config()).toContain("bigquery.spare: Parts");
+  expect(await config()).not.toContain("bigquery.vendor");
+});

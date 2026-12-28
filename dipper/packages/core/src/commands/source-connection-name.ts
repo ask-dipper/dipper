@@ -5,25 +5,29 @@ import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { nameConnection } from "../client-config/connection-names.ts";
-import { keyStatus } from "../sources/keys.ts";
+import { credentialFiles } from "../sources/credential-files.ts";
 import { Connection } from "../sources/schemas.ts";
 import { sourcesOf } from "../sources/setup.ts";
 import { clientBlocks } from "../toolkit/client-yaml.ts";
-import { presetNamed, readLibrary } from "../toolkit/library.ts";
-import { placementOf, type Placement } from "../toolkit/placement.ts";
+import { presetNamed, presetOfFile, readLibrary, type Preset } from "../toolkit/library.ts";
+import { connectionOfFile, placementOf } from "../toolkit/placement.ts";
 
-/** Refuses a connection client.yaml doesn't list and that has no key, such as a misspelled one. */
-async function mustExist(context: Context, { path, file, label }: Placement): Promise<void> {
-  const [clientYaml, key] = await Promise.all([
+/** The source's connections there are: those client.yaml lists, and those with a key. */
+async function connectionsOf(
+  context: Context,
+  presets: readonly Preset[],
+  preset: Preset,
+): Promise<string[]> {
+  const [clientYaml, files] = await Promise.all([
     readClientYaml(context),
-    keyStatus(sourcesOf(context).settingsDir, file),
+    credentialFiles(sourcesOf(context).settingsDir),
   ]);
-  if (!clientBlocks(clientYaml).has(path) && !key.set) {
-    throw new CommandError(
-      "not_found",
-      `There is no connection ${label}. source.key.list gives each source's connections.`,
-    );
-  }
+  const keyed = files.flatMap((file) =>
+    presetOfFile(presets, file) === preset ? (connectionOfFile(preset, file) ?? []) : [],
+  );
+  return [
+    ...new Set([...clientBlocks(clientYaml).namesUnder(["sources", preset.source]), ...keyed]),
+  ];
 }
 
 export const sourceConnectionNameSet = defineCommand({
@@ -53,12 +57,18 @@ export const sourceConnectionNameSet = defineCommand({
   mcp: "developer",
   example: { source: "veracore", connection: "east", name: "East Warehouse" },
   run: async ({ source, connection, name }, context) => {
-    const preset = presetNamed(await readLibrary(sourcesOf(context)), source);
-    const placement = placementOf(preset, connection);
-    if (name !== null) {
-      await mustExist(context, placement);
+    const presets = await readLibrary(sourcesOf(context));
+    const preset = presetNamed(presets, source);
+    const { label } = placementOf(preset, connection);
+    const connections = await connectionsOf(context, presets, preset);
+    // A name can still be taken off a connection that is gone.
+    if (name !== null && !connections.includes(connection)) {
+      throw new CommandError(
+        "not_found",
+        `There is no connection ${label}. source.key.list gives each source's connections.`,
+      );
     }
-    await nameConnection(context, placement.label, name);
+    await nameConnection(context, { source, connection, connections }, name);
     return { result: { source, connection, ...(name === null ? {} : { name }) } };
   },
 });

@@ -117,7 +117,7 @@ A connection's own name is lowercase and often a code, such as a warehouse's. `s
 
 - **Where it shows.** The connection's loads, runs, history loads, and key: "VeraCore · East Warehouse" in place of "VeraCore East", and "Google Sheets · Supplier Data · Prices" for one table's load.
 - **What stays.** The connection keeps its own name in commands, `client.yaml`, its jobs, and its tables, so nothing loads again and Dagster isn't touched.
-- **One name each.** Two connections of a source can't share a name. Taking the name away shows the connection's own again.
+- **One name each.** A name another connection of the source has, or goes by with no name set, is refused. A connection that is gone gives up its name when another takes it. If a connection added later reads the same as a named one, its loads' group also shows its own name. Taking the name away shows the connection's own again.
 
 #### Google Sheets tabs
 
