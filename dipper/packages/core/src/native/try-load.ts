@@ -12,7 +12,7 @@ export const OPERATIONS = [
   "prepareSeed",
   "previewCsv",
   "queryPreview",
-  "readCells",
+  "readCellBlocks",
   "readHeader",
   "readTable",
   "renderCsv",

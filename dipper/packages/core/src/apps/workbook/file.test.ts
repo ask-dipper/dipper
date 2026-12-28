@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { parseDocument } from "yaml";
+import { parseDocument, type Document } from "yaml";
 import { checkApp } from "../check.ts";
 import { editYaml } from "../edit.ts";
 import { workbookDocument } from "./file.ts";
@@ -67,6 +67,40 @@ test("imported percentages, long decimals and literal dates keep their YAML type
   expect(workbookDocument(imported).toJS()).toEqual(parseDocument(imported).toJS());
 });
 
+function readResult(doc: Document) {
+  const value: unknown = doc.toJS();
+  return { errors: doc.errors.map((e) => e.message), value };
+}
+
+test("large tabs around a hand-written sheet keep their own values and original diagnostics", () => {
+  const mixed = app.replace(
+    "  ranges: []",
+    `    - kind: sheet
+      id: notes
+      name: Notes 🧶
+      cells:
+        A1: { text: Summary }
+    - kind: sheet
+      id: totals
+      name: Totals
+      cells:
+        A1:
+          text: Profit & Loss
+${cells.replace("A1:", "D1:")}  ranges: []`,
+  );
+  for (const source of [
+    mixed,
+    mixed.replace("text: Profit & Loss", "formula: =B1&C1"),
+    mixed
+      .replace("text: Profit & Loss", "text: *title")
+      .replace("title: Forecast", "title: &title Forecast"),
+    mixed.replace("  ranges: []", "  revision: 2"),
+    `${mixed}description: |\n      cells:\n        A1:\n          text: Other\n`,
+  ]) {
+    expect(readResult(workbookDocument(source))).toEqual(readResult(parseDocument(source)));
+  }
+});
+
 test("duplicate keys, richer syntax and lookalike cells use the YAML reader's meanings and diagnostics", () => {
   for (const source of [
     app.replace("A620:", "A1:"),
@@ -80,9 +114,6 @@ test("duplicate keys, richer syntax and lookalike cells use the YAML reader's me
     app.replace("value: false", "value: !!str false"),
     `description: |\n      cells:\n${cells}id: outside\n`,
   ]) {
-    const expected = parseDocument(source);
-    const found = workbookDocument(source);
-    expect(found.errors.map((e) => e.message)).toEqual(expected.errors.map((e) => e.message));
-    expect(found.toJS()).toEqual(expected.toJS());
+    expect(readResult(workbookDocument(source))).toEqual(readResult(parseDocument(source)));
   }
 });
