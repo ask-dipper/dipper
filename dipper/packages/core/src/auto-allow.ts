@@ -155,10 +155,6 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "skill.copy": JUDGE,
   "skill.share": JUDGE,
   "skill.switch": JUDGE,
-  "skill.request": JUDGE,
-  "skill.withdraw": JUDGE,
-  // Approving takes the skill from its author for good.
-  "skill.review": (fields) => fields.get("decision") === "Decline",
   "function.remove": JUDGE,
   "app.component.unshare": JUDGE,
   // Apps, hubs, pins, and Home.
@@ -223,10 +219,6 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   // The person's own name, inbox, and what Dipper remembers of them.
   "person.name.set": JUDGE,
   "inbox.mark": JUDGE,
-  "discovery.consent.set": JUDGE,
-  "memory.learn": JUDGE,
-  "memory.edit": JUDGE,
-  "memory.undo": JUDGE,
   "memory.block.remove": JUDGE,
 };
 
@@ -236,7 +228,6 @@ const WHO_SEES = new Set([
   "connection.share",
   "event.publish",
   "skill.publish",
-  "skill.review",
   "skill.share",
 ]);
 

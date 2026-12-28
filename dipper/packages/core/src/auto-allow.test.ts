@@ -46,7 +46,6 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   "memory.forget": "erases the preference everywhere",
   "note.supersede": "can't be undone",
   "note.withdraw": "can't be undone",
-  "discovery.dismiss": "nothing brings the suggestion back",
   "stack.migrate": "has no way back to the old tables",
   // Sends something outside Dipper or to someone.
   "access.person.invite": "emails the person",
@@ -143,7 +142,6 @@ describe("mayAutoAllow", () => {
     ["app.set", { app: "weekly-sales", locked: true }],
     ["event.publish", { id: "spring-sale", access: { groups: ["finance"] } }],
     ["skill.publish", { skill: "pricing", text: "" }],
-    ["skill.review", { id: "skill:a", version: 1, decision: "Decline" }],
     ["access.edit", ops("person.add", "group.add_people", "scope.give")],
     ["app.workbook.edit", ops("setCells", "deleteSheet", "deleteLines")],
     ["app.workbook.refresh", { app: "plan", sheetId: "a", revision: 1 }],
@@ -173,7 +171,6 @@ describe("mayAutoAllow", () => {
     ["draft.publish", { drafts: [] }],
     ["draft.publish", {}],
     ["app.publish", { app: "margin-lab", acknowledge: ["tests/a.json"] }],
-    ["skill.review", { id: "skill:a", version: 1, decision: "Approve" }],
     ["access.edit", ops("person.add", "person.remove")],
     ["access.edit", ops("group.remove")],
     ["access.edit", ops("scope.remove")],
