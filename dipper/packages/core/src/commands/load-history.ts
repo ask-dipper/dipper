@@ -100,14 +100,14 @@ export const loadHistory = defineCommand({
   mcp: "analyst",
   role: "viewer",
   run: async ({ load, id }, context) => {
-    await namedLoad(context, load);
+    const { title } = await namedLoad(context, load);
     if (id !== undefined) {
       return {
-        result: { load, historyLoads: [await historiesOf(context).get(id, context.signal)] },
+        result: { load, title, historyLoads: [await historiesOf(context).get(id, context.signal)] },
       };
     }
     const history = await historiesOf(context).read(load, context.signal);
-    return { result: await configuredHistory(context, history) };
+    return { result: { ...(await configuredHistory(context, history)), title } };
   },
 });
 

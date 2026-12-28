@@ -22,7 +22,7 @@ import {
   type RefObject,
 } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
-import type { ChatSelection, Mentionable, Message } from "../page-chat.ts";
+import type { ChatSelection, Message } from "../page-chat.ts";
 import {
   askExtensions,
   atChip,
@@ -138,7 +138,7 @@ function useReading(placeholder: string, said: readonly string[]) {
 export type About = ChatSelection & { readonly taken: () => void };
 
 /** What stays with the unsent question as an attachment. */
-type DataSelection = Exclude<About, { readonly component: Mentionable }>;
+type DataSelection = Extract<About, { readonly bar: unknown } | { readonly node: unknown }>;
 
 function metroStarter(metro: NonNullable<BarSelection["metro"]>): string {
   const level = metro.level ?? "metro";
@@ -149,15 +149,6 @@ function metroStarter(metro: NonNullable<BarSelection["metro"]>): string {
   return gap > 0
     ? `Why is this ${level} above the mapped average?`
     : `Why is this ${level} below the mapped average?`;
-}
-
-/** The question to draft beside a selection: the one the person picked, or a metro's own. */
-function starterFor(about: About): string | undefined {
-  if (!("bar" in about)) {
-    return undefined;
-  }
-  const { metro } = about.bar;
-  return about.question ?? (metro === undefined ? undefined : metroStarter(metro));
 }
 
 // Only retract text we supplied. A person's edits belong to them even if they change the chip.
@@ -171,10 +162,12 @@ function useSuggestedQuestion(editor: Editor) {
   }
   function replace(about: About) {
     retract();
-    const question = starterFor(about);
+    const metro = "bar" in about ? about.bar.metro : undefined;
+    const question =
+      "draft" in about ? about.draft : metro === undefined ? undefined : metroStarter(metro);
     if (question !== undefined && typedIn(editor.state.doc) === "") {
       starter.current = question;
-      editor.chain().focus("end").insertContent(question).run();
+      editor.chain().focus("end").insertContent({ type: "text", text: question }).run();
     } else {
       editor.chain().focus("end").run();
     }
@@ -185,7 +178,7 @@ function useSuggestedQuestion(editor: Editor) {
 /**
  * Component mentions go in the editor; chart or driver-node data stays with the unsent question as
  * an attachment. A component asked about after a data selection leaves the chip intact, while a
- * new bar or node replaces the previous one.
+ * new map selection or node replaces the previous one.
  */
 function useAbout(editor: Editor, about: About | undefined) {
   const [selection, setSelection] = useState<DataSelection>();
@@ -193,7 +186,7 @@ function useAbout(editor: Editor, about: About | undefined) {
   if (about !== received) {
     setReceived(about);
     if (about !== undefined && !("component" in about)) {
-      setSelection(about);
+      setSelection("draft" in about ? undefined : about);
     }
   }
   const suggestion = useSuggestedQuestion(editor);

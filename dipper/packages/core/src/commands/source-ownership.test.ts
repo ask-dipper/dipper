@@ -79,7 +79,8 @@ describe("overlapping per-tab job names", () => {
         schedules: [{ cadence: { current: "daily" } }],
       },
     ]);
-    expect(reads).toBe(1);
+    // client.yaml once, and dipper.config.yaml once for what people call the connection.
+    expect(reads).toBe(2);
 
     await writeFile(path, "sources: [");
     // Only a schedule lookup requires well-formed YAML.

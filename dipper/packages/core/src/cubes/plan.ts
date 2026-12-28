@@ -1,14 +1,14 @@
 // Checks a drafted cube against the client's dbt project and Cube model and works out the file
 // that adds it (concept/metrics.md#adding-a-cube): the file's text, who will see each member, and
 // what to warn about. Nothing is written here.
-import { optionalMarts, warehouseMarts } from "../model/warehouse.ts";
+import { optionalMartTables, warehouseMarts } from "../model/warehouse.ts";
 import { checkFilter, warehousePlan } from "./warehouse-plan.ts";
 import { listGroups } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import type { Context } from "../command.ts";
 import { CommandError, invalidInput } from "../errors.ts";
 import { repoText } from "../repo/files.ts";
-import { readRelations, readSchemas, type Mart } from "../marts/dbt.ts";
+import { readMartTables, type Mart } from "../marts/dbt.ts";
 import { nameOf } from "../metrics/draft.ts";
 import { cubesIn, readModel, type Located, type ModelCube } from "../model/model.ts";
 import { mustKnowGroups } from "../model/member-plan.ts";
@@ -147,10 +147,11 @@ async function linkedOf(
 }
 
 async function cubeSource(context: Context, draft: CubeDraft) {
-  const [model, dbt, schemas] = await Promise.all([
+  const [model, { marts: dbt, schemas }] = await Promise.all([
     readModel(context.repoDir),
-    draft.warehouse === undefined ? readRelations(context.repoDir) : optionalMarts(context.repoDir),
-    readSchemas(context.repoDir),
+    draft.warehouse === undefined
+      ? readMartTables(context.repoDir)
+      : optionalMartTables(context.repoDir),
   ]);
   const { name, file } = await placeOf(context, model, draft);
   const source =

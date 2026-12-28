@@ -78,7 +78,7 @@ export const Recent = memo(function Recent(props: ChatSidebarProps): ReactNode {
         align="end"
         sideOffset={6}
         collisionPadding={8}
-        className="w-80 max-w-[calc(100vw-1rem)] overflow-hidden rounded-card p-0"
+        className="w-80 max-w-[calc(100vw-1rem)] overflow-hidden p-0"
       >
         <ChatSidebar
           {...props}

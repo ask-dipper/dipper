@@ -64,13 +64,28 @@ fn read_row<'a>(mut input: &'a str, row: &mut Vec<Field<'a>>) -> Option<&'a str>
     }
 }
 
+fn contents(text: &str) -> &str {
+    text.strip_prefix('\u{feff}').unwrap_or(text)
+}
+
+// A comparison needs both headers before reading either table's records.
+pub(super) fn split_header(text: &str) -> Option<(Preview, &str)> {
+    let mut row = Vec::new();
+    let mut header = Preview::default();
+    let rest = read_row(contents(text), &mut row)?;
+    if matches!(row.as_slice(), [Field::Plain("")]) {
+        return None;
+    }
+    header.push(&row, 0);
+    Some((header, rest))
+}
+
 // Reuse a single row buffer, counting blank records only when a later record
 // proves they are internal. Quoted empty strings are blank too.
 pub(super) fn scan<'a>(
-    text: &'a str,
+    mut input: &'a str,
     mut visit: impl FnMut(&[Field<'a>]) -> Option<()>,
 ) -> Option<()> {
-    let mut input = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut row = Vec::new();
     let mut blanks = 0;
     while !input.is_empty() {
@@ -118,7 +133,7 @@ impl Preview {
 // back to the normal parser for its row-specific error message.
 pub fn preview(text: &str, limit: u32) -> Option<Preview> {
     let mut sample = Preview::default();
-    scan(text, |row| {
+    scan(contents(text), |row| {
         sample.push(row, limit);
         Some(())
     })?;
@@ -152,7 +167,7 @@ fn write_value(out: &mut String, value: &Field) {
 pub fn prepare(text: &str, limit: u32) -> Option<Prepared> {
     let mut summary = Preview::default();
     let mut normalized = String::with_capacity(text.len());
-    scan(text, |row| {
+    scan(contents(text), |row| {
         summary.push(row, limit);
         if row.len() != summary.header.len() {
             return None;

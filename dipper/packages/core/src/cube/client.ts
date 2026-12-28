@@ -188,7 +188,7 @@ function withoutTies(request: LoadRequest, { personal }: Facts): LoadRequest {
  * data the caller can't see. Returns what the model says about the members.
  */
 export async function checkMembers(cube: CubeConnection, request: LoadRequest): Promise<Facts> {
-  const list = await readMeta(cube, request.groups, request.signal);
+  const list = await loadCatalog(cube, request.groups, request.signal);
   const { meta, visible } = list;
   const refused = [...new Set(membersOf(request.query))].filter((member) => !visible.has(member));
   if (refused.length > 0) {
@@ -294,7 +294,9 @@ async function readDirect<T>(
     return undefined;
   }
   const checked = loadHeader(decoded, query, facts.measures);
-  return Value.Equal(checked.columns, direct.columns) ? decoded : undefined;
+  return checked !== undefined && Value.Equal(checked.columns, direct.columns)
+    ? decoded
+    : undefined;
 }
 
 async function prepareFirst<T>(
@@ -313,7 +315,12 @@ async function prepareFirst<T>(
   if (header === undefined) {
     return undefined;
   }
-  const { columns, total } = loadHeader(header, query, facts.measures);
+  // Let the ordinary reader report malformed replies after it records rollup use.
+  const checked = loadHeader(header, query, facts.measures);
+  if (checked === undefined) {
+    return undefined;
+  }
+  const { columns, total } = checked;
   const read = reader.prepare(columns, total);
   return read === undefined ? undefined : { columns, read };
 }
@@ -338,7 +345,7 @@ async function refusalOf(
   },
 ): Promise<CommandError> {
   const groups = await request.modelGroups();
-  const { visible: model } = await readMeta(cube, groups, request.signal);
+  const { visible: model } = await loadCatalog(cube, groups, request.signal);
   const missing = refused.filter((member) => !model.has(member));
   return missing.length > 0 ? notInModel(missing, request.query, visibleMeta) : refusal(refused);
 }
@@ -348,7 +355,7 @@ export async function loadMembers(
   cube: CubeConnection,
   groups: readonly string[],
 ): Promise<Members> {
-  return (await readMeta(cube, groups)).visible;
+  return (await loadCatalog(cube, groups)).visible;
 }
 
 /** Cube's description of the members the groups can see. Stops when the signal fires. */
@@ -357,7 +364,7 @@ export async function loadMeta(
   groups: readonly string[],
   signal?: AbortSignal,
 ): Promise<Meta> {
-  return (await readMeta(cube, groups, signal)).meta;
+  return (await loadCatalog(cube, groups, signal)).meta;
 }
 
 /** Checks a /meta reply, compiled once: every query reads the member list first. */
@@ -391,7 +398,7 @@ function memberList(meta: Meta, groups: readonly string[]): MemberList {
 }
 
 /** The member list, from those the connection keeps when it keeps them. A failed read isn't kept. */
-async function readMeta(
+export async function loadCatalog(
   cube: CubeConnection,
   groups: readonly string[],
   signal?: AbortSignal,

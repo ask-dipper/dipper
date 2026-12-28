@@ -326,6 +326,28 @@ it("puts the focus on what stays once a connection's row goes with its key", asy
   });
 });
 
+it("lets a developer name a connection, and take the name away", async () => {
+  const api = sampleApi(sampleAi(AI_SETTINGS));
+  render(<ApiSettingsSection api={api} session={{ ...MAYA, role: "developer" }} />);
+  await choose("More for BigQuery Vendor", "Rename connection…");
+  await type("Name", " Parts supplier ");
+  await press("Save name");
+  await screen.findByText("BigQuery · Parts supplier");
+  await focused("More for BigQuery · Parts supplier");
+  await choose("More for BigQuery · Parts supplier", "Rename connection…");
+  expect((await type("Name", "")).getAttribute("placeholder")).toBe("vendor");
+  await press("Save name");
+  await screen.findByText("BigQuery Vendor");
+});
+
+it("offers no new name to someone who isn't a developer", async () => {
+  const api = sampleApi(sampleAi(AI_SETTINGS));
+  render(<ApiSettingsSection api={api} session={{ ...MAYA, role: "viewer" }} />);
+  fireEvent.keyDown(await button("More for BigQuery Vendor"), { key: "Enter" });
+  await screen.findByRole("menuitem", { name: /^Remove key/u });
+  expect(screen.queryByRole("menuitem", { name: "Rename connection…" })).toBeNull();
+});
+
 it("says where a backup model is named, after the roles the page can change", async () => {
   const of = async (uses: typeof GATEWAY.uses, says: RegExp): Promise<void> => {
     const providers = [ANTHROPIC, FIREWORKS, { ...GATEWAY, uses }];

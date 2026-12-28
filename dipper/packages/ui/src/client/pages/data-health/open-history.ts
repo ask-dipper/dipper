@@ -80,7 +80,7 @@ export function useOpenHistory(
     const { name } = open;
     const extension = checks.get(name);
     const extend = (from: string) => {
-      void check(new Map([[name, open]]), async () =>
+      void check(name, open, async () =>
         send(earlier(name, from), async () => save?.(name, from)),
       ).then(refresh);
     };

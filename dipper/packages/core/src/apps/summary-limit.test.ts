@@ -7,11 +7,14 @@ import { afterAll, beforeAll, expect, it } from "bun:test";
 import { aiKeysOf } from "../ai/keys.ts";
 import type { Context } from "../command.ts";
 import { clientRepo, contextIn, SALES } from "../test/client-repo.ts";
+import { failure } from "../test/command-error.ts";
+import { cubeForRequest } from "../cube/request.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { memoryLedger } from "../usage/memory.ts";
 import type { Caps } from "../usage/caps.ts";
 import { dynamicResult } from "./dynamic-result.ts";
 import { runDueSummaries } from "./summary-pass.ts";
+import { summaryView } from "./summary-view.ts";
 import type { SummaryWriter } from "./summary-writer.ts";
 
 const LI = "li@acme.com";
@@ -108,6 +111,37 @@ async function openedWith(
     },
   };
 }
+
+it("checks the visible and masked members together, independent of policy order", async () => {
+  const { context } = await openedWith({ people: {} });
+  const viewer = context(SAM);
+  const view = async (groups: string[]) =>
+    summaryView(
+      {
+        ...viewer,
+        cube: cubeForRequest(viewer.cube),
+        person: { ...viewer.person, groups },
+      },
+      TARGET,
+    );
+  const start = fake.metaReads.length;
+  const first = await view(["marketing", "everyone", "finance"]);
+  const second = await view(["everyone", "finance", "marketing"]);
+  expect([first.slot, first.key]).toEqual([second.slot, second.key]);
+  expect(fake.metaReads.slice(start)).toHaveLength(2);
+
+  const members = fake.members.get("finance") ?? [];
+  try {
+    fake.members.set(
+      "finance",
+      members.filter(({ name }) => name !== "orders.cogs"),
+    );
+    const denied = await failure(view(["marketing", "everyone", "finance"]));
+    expect(denied.code).toBe("forbidden");
+  } finally {
+    fake.members.set("finance", members);
+  }
+});
 
 it("tells only the person at their limit, and lets the next one write it", async () => {
   const { ledger, show } = await openedWith({ people: { [SAM]: 0 } });

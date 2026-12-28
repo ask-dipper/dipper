@@ -2,9 +2,7 @@
 // alive until Node gets the chunks, and is still available for the TypeScript fallback.
 use super::{read_columns, render, Batch, Column, Header, Page, Values};
 use napi::{
-    bindgen_prelude::{
-        AsyncTask, BigInt64Array, Buffer, Either, Float64Array, Uint32Array, Uint8Array,
-    },
+    bindgen_prelude::{AsyncTask, BigInt64Array, Buffer, Either3, Float64Array, Uint16Array},
     Env, Result, Task,
 };
 use napi_derive::napi;
@@ -67,11 +65,17 @@ pub struct Read {
 }
 
 #[napi(object, object_from_js = false)]
+pub struct Dictionary {
+    pub labels: String,
+    pub ids: Uint16Array,
+}
+
+#[napi(object, object_from_js = false)]
 pub struct Table {
     pub annotation: String,
     pub used_rollup: bool,
     pub count: u32,
-    pub fields: Vec<Either<Float64Array, String>>,
+    pub fields: Vec<Either3<Float64Array, String, Dictionary>>,
 }
 
 #[napi]
@@ -96,19 +100,16 @@ impl Task for Read {
                 .fields
                 .into_iter()
                 .map(|values| match values {
-                    Values::Numbers(numbers) => Either::A(numbers.into()),
-                    Values::Json(json) => Either::B(json),
+                    Values::Numbers(numbers) => Either3::A(numbers.into()),
+                    Values::Json(json) => Either3::B(json),
+                    Values::Dictionary { labels, ids } => Either3::C(Dictionary {
+                        labels,
+                        ids: ids.into(),
+                    }),
                 })
                 .collect(),
         }))
     }
-}
-
-// The graph contains only reference coordinates from the engine. Return one flag
-// per formula, in the same order as the caller's list.
-#[napi]
-pub fn trace_workbook(areas: Uint32Array, counts: Uint32Array, changes: u32) -> Option<Uint8Array> {
-    super::workbook::affected(&areas, &counts, changes).map(Into::into)
 }
 
 #[napi]
@@ -185,16 +186,11 @@ pub fn query_preview(text: String, limit: u32) -> Option<String> {
 }
 
 #[napi]
-pub fn read_cells(text: String) -> Option<super::cells::Block> {
+pub fn read_cell_blocks(text: String) -> Option<super::cells::Workbook> {
     super::cells::read(&text)
 }
 
 #[napi]
 pub fn sql_times(values: BigInt64Array, unit: String) -> Option<String> {
     super::sql_time::format(&values, &unit)
-}
-
-#[napi]
-pub fn mart_words(sql: napi::bindgen_prelude::Utf16String, names: Vec<String>) -> Vec<String> {
-    super::mart_words::matches(&sql, &names)
 }

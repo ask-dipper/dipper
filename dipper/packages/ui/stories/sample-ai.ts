@@ -543,6 +543,20 @@ function sourceReplies(first: SourceKeyList): Partial<Api> {
       set(source, SET);
       return Promise.resolve({ source, key: SET, reloaded: true });
     },
+    nameSourceConnection: async (source, name, called) => {
+      const connections = list.connections.map((each) => {
+        if (each.source !== source || each.connection !== name) {
+          return each;
+        }
+        const { connection_name: _before, ...rest } = each;
+        const own = `${each.source_label} ${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+        return called === null
+          ? { ...rest, label: own }
+          : { ...rest, label: `${each.source_label} · ${called}`, connection_name: called };
+      });
+      list = { ...list, connections };
+      return Promise.resolve();
+    },
     removeSourceKey: async (source) => {
       set(source, { set: false });
       return Promise.resolve();

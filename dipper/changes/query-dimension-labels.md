@@ -1,0 +1,1 @@
+- Large queries with repeated labels such as regions or categories can transfer those columns faster, especially with multilingual names. Upgrade step: none.

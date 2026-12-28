@@ -3,6 +3,7 @@
 import type { scaleLinear } from "@visx/scale";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { LineConfig, Margin, TooltipData, TooltipState } from "./chart-context.tsx";
+import { inspectionProps } from "./inspection.ts";
 import { svgPoint } from "./svg-point.ts";
 import { useScheduledTooltip } from "./use-scheduled-tooltip.ts";
 import { normalizeYAxisId } from "./y-axis-scales.ts";
@@ -20,6 +21,7 @@ export interface ChartInteractionResult extends TooltipState {
     readonly onTouchMove: (event: React.TouchEvent<SVGGElement>) => void;
     readonly onTouchEnd: () => void;
   };
+  readonly inspection: React.SVGAttributes<SVGSVGElement> | undefined;
   readonly interactionStyle: React.CSSProperties;
 }
 
@@ -162,5 +164,11 @@ export function useChartInteraction(params: UseChartInteractionParams): ChartInt
     [handleLeave, handlePointer],
   );
   const interactionStyle = { cursor: canInteract ? "crosshair" : "default", touchAction: "none" };
-  return { tooltipData, setTooltipData, interactionHandlers, interactionStyle };
+  const inspection = timeSeries
+    ? inspectionProps("Line", params.data.length, { tooltipData, setTooltipData }, (index) => {
+        const row = params.data[index];
+        return row === undefined ? null : resolveTooltip(params.x.at(row));
+      })
+    : undefined;
+  return { tooltipData, setTooltipData, interactionHandlers, interactionStyle, inspection };
 }

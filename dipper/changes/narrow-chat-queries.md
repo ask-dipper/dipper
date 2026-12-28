@@ -1,0 +1,1 @@
+- Chat can read saved numbers faster from queries with thousands of rows and just a few columns. Charts still have all the rows. Upgrade step: none.

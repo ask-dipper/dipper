@@ -14,7 +14,7 @@ import {
 import { Value } from "typebox/value";
 import { CommandError } from "../../errors.ts";
 import { calculate, impactOf, type Calculated, type Reader, type Reference } from "./calculate.ts";
-import { traceWorkbook } from "./trace.ts";
+import { overlaps, traceWorkbook } from "./trace.ts";
 
 export interface Evaluated {
   readonly book: Workbook;
@@ -42,16 +42,6 @@ function bounds(named: NamedRange): Reference {
     firstColumn: box.start.column,
     lastColumn: box.end.column,
   };
-}
-
-function overlaps(a: Reference, b: Reference) {
-  return (
-    a.sheetId === b.sheetId &&
-    a.firstRow <= b.lastRow &&
-    b.firstRow <= a.lastRow &&
-    a.firstColumn <= b.lastColumn &&
-    b.firstColumn <= a.lastColumn
-  );
 }
 
 export function sameContent(a: WorkbookCell | undefined, b: WorkbookCell | undefined): boolean {
@@ -162,41 +152,38 @@ type Formulas = ReturnType<typeof formulas>;
 /** Follow the engine's references even if a formula rounds the change away. A dynamic
  * address cannot prove independence, so treat changes upstream of it conservatively. */
 function affected(cells: Formulas, initial: Reference[], names: NamedRange[]) {
-  const touched = [...initial];
-  const pending = new Set(cells);
-  for (const item of pending) {
+  if (initial.length === 0 && names.length === 0) {
+    return new Set<Reference>();
+  }
+  // Most edits change one cell. Check that first change while seeding the walk:
+  // when nothing else is reached, there's no need to build a reverse index.
+  const first = initial[0];
+  const touched = new Set(initial);
+  const pending: Formulas = [];
+  for (const item of cells) {
     if (
-      (item.uncertain && (initial.length > 0 || names.length > 0)) ||
-      names.some((n) => item.refers(n.name))
+      item.uncertain ||
+      names.some((n) => item.refers(n.name)) ||
+      (first !== undefined && item.inputs.some((input) => overlaps(first, input)))
     ) {
-      touched.push(item.location);
-      pending.delete(item);
+      touched.add(item.location);
+    } else {
+      pending.push(item);
     }
   }
-  return follow(touched, pending);
-}
-
-function follow(touched: Reference[], pending: Set<Formulas[number]>) {
-  for (const [index, part] of touched.entries()) {
-    if (pending.size === 0) {
-      break;
-    }
-    // A single pass often reaches every dependent or none. Only build a
-    // reverse index when many formulas remain after several such passes.
-    if (index === 8 && pending.size >= 256) {
-      const reached = traceWorkbook(touched.slice(index), [...pending]);
-      if (reached) {
-        return touched.concat(reached);
-      }
-    }
-    for (const item of pending) {
-      if (item.inputs.some((source) => overlaps(source, part))) {
-        pending.delete(item);
-        touched.push(item.location);
-      }
-    }
+  if (touched.size > (first === undefined ? 0 : 1)) {
+    traceWorkbook(touched, pending);
   }
   return touched;
+}
+
+function touches(reached: Set<Reference>, area: Reference) {
+  for (const change of reached) {
+    if (overlaps(change, area)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** Follow the same formula graph for a warehouse refresh even if a change currently
@@ -209,11 +196,8 @@ export function referencesTo(
 ): string[] {
   const changes = locations.map((address) => ({ ...point(source, address), address }));
   const cells = formulas(snapshot);
-  const reaches = affected(cells, changes, []);
+  const reached = affected(cells, changes, []);
   const unreported = new Set(changes);
-  // Every reached location outside the source belongs to one of these formulas.
-  const reached = new Set(reaches);
-  const used = (area: Reference) => reaches.some((cell) => overlaps(cell, area));
   const found = new Set<string>();
   const sheet = snapshot.book.sheets.find((s) => s.id === source);
   function report(area: Reference) {
@@ -238,7 +222,7 @@ export function referencesTo(
   }
   for (const item of snapshot.book.ranges ?? []) {
     const area = bounds(item);
-    if (used(area)) {
+    if (touches(reached, area)) {
       found.add(item.name);
       report(area);
       for (const consumer of links.get(item.id) ?? []) {
@@ -327,7 +311,7 @@ export function assess(before: Evaluated, after: Evaluated, links: Links): Asses
     const reached = affected(cells, changed, names);
     for (const output of protectedOutputs) {
       const { range, area } = output;
-      if (names.some((n) => n.id === range.id) || reached.some((r) => overlaps(r, area))) {
+      if (names.some((n) => n.id === range.id) || touches(reached, area)) {
         guarded.set(range.id, output);
       }
     }

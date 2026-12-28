@@ -42,6 +42,34 @@ test("the model list and lineage keep the order and spelling of every cube's mar
   }
 });
 
+test("large SQL matches whole words even with shared prefixes or punctuation in names", () => {
+  const sql = `${"('west', 42), ".repeat(6000)} _tax re revenue2 orders_1 99.ÅKey 東京orders`;
+  const model = [file({ name: "wide", sql })];
+  const words = ["re", "r", "rev", "revenue", "revenue2", "orders", "order", "orders_1", "orders_"];
+  const names = [
+    ...words,
+    "1",
+    "KEY",
+    "99",
+    "_tax",
+    "w*",
+    "w.st",
+    ".*",
+    "x|west",
+    "[",
+    "(?",
+    ".west",
+  ];
+  const matches = (marts: string[]) =>
+    [...cubesByMart(model, marts)].flatMap(([name, readers]) => (readers.length ? [name] : []));
+  const found = ["re", "revenue2", "orders", "orders_1", "KEY", "99", "_tax"];
+  expect(matches(names)).toEqual(found);
+  expect(matches(["[", "|", "w.st", ".*"])).toEqual([]);
+  expect(matches([...names, ""])).toEqual([...found, ""]);
+  const many = Array.from({ length: 1000 }, (_, i) => `${String(i)}_daily`);
+  expect(matches([...many, ...names])).toEqual(found);
+});
+
 test("a cube's SQL is looked through again only for names not asked for before", () => {
   // A frozen cube's SQL never changes. Here it does, which shows when it is read again.
   let sql = "select * from marts.Orders";

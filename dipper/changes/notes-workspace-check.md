@@ -1,0 +1,1 @@
+- Notes use the person and workspace from one access check. If the workspace changes while Dipper gathers context, it leaves the notes out until you try again. Upgrade step: none.

@@ -49,69 +49,49 @@ const startedByDipper = (entry: EntryRecord): boolean =>
   followedSaidOf(entry) !== undefined || routineTurnOf(entry) !== undefined;
 
 /**
- * Whether reading back ends at the entry: an answer on a card, a message without typed text, or a
- * turn Dipper started. Nothing older than it may count toward what the person asked for.
+ * The earlier entries that can supply the agent's preceding words, and any typed messages
+ * among them. Stop at an answer on a card, a blank message or a turn Dipper started.
  */
-export const endsReadingBack = (entry: EntryRecord): boolean => olderTyped(entry) === "stop";
-
-/** The typed message an older entry holds, "stop" where the run of typed messages ends. */
-function olderTyped(entry: EntryRecord): Instruction | "stop" | "skip" {
-  if (startedByDipper(entry)) {
-    return "stop";
-  }
-  const own = ownInstruction(entry);
-  return own === "none" ? "stop" : own;
-}
-
-/**
- * The person's instruction for the newest turn, then the typed messages directly before it,
- * newest first and `most` at most. None when the newest turn has no instruction: an older message
- * must never authorize a write the person just refused or one a recurring routine proposed. The
- * older ones stop at an answer on a card, a message without typed text, or a turn Dipper started,
- * so they never reach back past a refusal. A turn Dipper started has its one instruction only.
- */
-export async function instructionsIn(
-  conversation: Transcript,
-  most: number,
-): Promise<readonly Instruction[]> {
-  const newest = await newestInstruction(conversation);
-  if (newest === undefined) {
-    return [];
-  }
-  const found = [newest.instruction];
-  if (newest.byDipper) {
-    return found;
-  }
-  for await (const entry of newestFirst(conversation, newest.instruction.id)) {
-    const older = entry.id === newest.instruction.id ? "skip" : olderTyped(entry);
-    if (older === "stop" || found.length >= most) {
-      break;
+async function* earlierEntries(entries: AsyncIterable<EntryRecord>, id: EntryId) {
+  for await (const entry of entries) {
+    // A followed run starts a new walk at the named instruction, inclusive.
+    if (entry.id === id) {
+      continue;
     }
-    if (older !== "skip") {
-      found.push(older);
+    const older = startedByDipper(entry) ? "none" : ownInstruction(entry);
+    yield { entry, text: typeof older === "string" ? undefined : older.text };
+    if (older === "none") {
+      return;
     }
   }
-  return found;
 }
 
-/** The instruction that started the newest turn, and whether Dipper started that turn. */
-async function newestInstruction(
-  conversation: Transcript,
-): Promise<{ readonly instruction: Instruction; readonly byDipper: boolean } | undefined> {
-  for await (const entry of newestFirst(conversation)) {
-    const found = await instructionOf(conversation, entry);
-    if (found !== "skip") {
-      return found === "none"
-        ? undefined
-        : { instruction: found, byDipper: startedByDipper(entry) };
+export interface Turn {
+  readonly instruction: Instruction;
+  readonly byDipper: boolean;
+  readonly earlier: ReturnType<typeof earlierEntries>;
+}
+
+/** Leave the walk positioned just before the instruction. Only a followed run needs to jump. */
+export async function newestInstruction(conversation: Transcript): Promise<Turn | undefined> {
+  const entries = newestFirst(conversation);
+  for (let next = await entries.next(); next.done !== true; next = await entries.next()) {
+    const entry = next.value;
+    const instruction = await instructionOf(conversation, entry);
+    if (instruction === "none") {
+      return undefined;
+    }
+    if (instruction !== "skip") {
+      const before =
+        instruction.id === entry.id ? entries : newestFirst(conversation, instruction.id);
+      return {
+        instruction,
+        byDipper: startedByDipper(entry),
+        earlier: earlierEntries(before, instruction.id),
+      };
     }
   }
   return undefined;
-}
-
-/** The person's instruction for the newest turn, if it has one. */
-async function instructionIn(conversation: Transcript): Promise<Instruction | undefined> {
-  return (await instructionsIn(conversation, 1))[0];
 }
 
 const isConversationId = (value: number): value is ConversationId =>
@@ -123,5 +103,7 @@ export async function instructionIdFor(harness: Harness, id: string): Promise<nu
   const conversation = isConversationId(number)
     ? await harness.conversation(number, BACKGROUND_CONTEXT)
     : undefined;
-  return conversation === undefined ? undefined : (await instructionIn(conversation))?.id;
+  return conversation === undefined
+    ? undefined
+    : (await newestInstruction(conversation))?.instruction.id;
 }

@@ -12,9 +12,10 @@ import { CommandError } from "../errors.ts";
 import { changeRepoFile } from "../model/change-repo.ts";
 import { keepFormat, WRITTEN_OUT } from "../repo/yaml-print.ts";
 import { checkHub } from "../hubs/check.ts";
-import { appsNamedIn, checkHubText, findHub, hubFile, seen } from "../hubs/files.ts";
+import { appsNamedIn, checkHubText, findHub, hubFile } from "../hubs/files.ts";
 import { hubVersions, restorableHub } from "../hubs/history.ts";
-import { hiddenIds, hiddenProblems, keepHidden, seenEntries, unseenIds } from "../hubs/hidden.ts";
+import { hiddenProblems, keepHidden, seenEntries } from "../hubs/hidden.ts";
+import { readTabsFor, type ReadTabs, type TabAccess } from "../hubs/tabs.ts";
 import { Hub, HubId, HubSummary, LiveHub } from "../hubs/schema.ts";
 import { hubCan, listSummaries } from "../hubs/summary.ts";
 import { hubProblems } from "../hubs/validate.ts";
@@ -45,24 +46,13 @@ export const hubGet = defineCommand({
     const {
       hub: { apps, ...hub },
       tabs,
-      read,
+      hidden,
     } = await findHub(context, id);
     const can = hubCan(context);
-    const editable = can.edit ? seenEntries(context, apps, read) : {};
+    const editable = can.edit ? seenEntries(apps, hidden) : {};
     return { result: { ...hub, ...editable, tabs, can } };
   },
 });
-
-/** What a save refuses of the caller's hub: the file's own problems, and apps they can't see. */
-async function ownProblems(context: Context, hub: Hub): Promise<string[]> {
-  const checked = checkHub(hub, context.weekStart);
-  if (!checked.ok) {
-    return [...checked.problems];
-  }
-  // Each app the hub names is one the person can see, so a save reveals no app they can't: one
-  // hidden from them is refused as a missing one is.
-  return (await unseenIds(context, hub.apps)).map((id) => `There is no app ${id}.`);
-}
 
 /** The hub to write and the stored apps hidden from the person, which it keeps in place. */
 interface Kept {
@@ -76,31 +66,38 @@ interface Kept {
  * Whether the person may replace a stored hub file with problems, which shows to no one: when
  * they can see every app it names, or, where its apps can't be read, when they are an admin.
  */
-async function mayMend(context: Context, text: string): Promise<boolean> {
+async function mayMend(context: Context, text: string, read: ReadTabs): Promise<boolean> {
   const named = appsNamedIn(text);
-  return named === undefined
-    ? context.person.admin
-    : (await hiddenIds(context, named)).length === 0;
+  return named === undefined ? context.person.admin : (await read(named)).hidden.size === 0;
 }
 
 /**
  * The caller's hub with the stored one's hidden apps kept. Throws when the stored hub is one the
  * person can't see, without saying what it holds.
  */
-async function keepStored(context: Context, hub: Hub, before: string | undefined): Promise<Kept> {
+async function keepStored(
+  context: Context,
+  hub: Hub,
+  before: string | undefined,
+  read: ReadTabs,
+): Promise<Kept> {
   const kept = { hub, hidden: new Set<string>() };
   if (before === undefined) {
     return kept;
   }
   const checked = checkHubText(before, hub.id, context.weekStart);
-  const visible = checked.ok ? await seen(context, checked.hub) : await mayMend(context, before);
-  if (!visible) {
-    throw new CommandError("invalid_input", `The id ${hub.id} is taken. Choose another.`);
-  }
+  const taken = () =>
+    new CommandError("invalid_input", `The id ${hub.id} is taken. Choose another.`);
   if (!checked.ok) {
+    if (!(await mayMend(context, before, read))) {
+      throw taken();
+    }
     return kept;
   }
-  const hidden = new Set(await hiddenIds(context, checked.hub.apps));
+  const { hidden, open } = await read(checked.hub.apps);
+  if (open.size === 0) {
+    throw taken();
+  }
   const apps = keepHidden(checked.hub.apps, hidden, hub.apps);
   return { hub: { ...hub, apps }, stored: checked.hub, hidden };
 }
@@ -109,15 +106,20 @@ async function keepStored(context: Context, hub: Hub, before: string | undefined
  * What a save refuses about the hub it writes: a hub with no tab the person can open, which would
  * shut them out of it, then the apps' and Cube's problems.
  */
-async function savedProblems(context: Context, hub: Hub, kept: Kept): Promise<string[]> {
-  if (!(await seen(context, kept.hub))) {
+async function savedProblems(
+  context: Context,
+  hub: Hub,
+  tabs: TabAccess,
+  kept?: Kept,
+): Promise<string[]> {
+  // The only other tabs kept in the file are hidden from this editor.
+  if (tabs.open.size === 0) {
     return ["The hub needs an app you can open that isn't archived."];
   }
   const groups = listGroups(await readAccessFile(context.repoDir));
-  const { repoDir, cube, weekStart } = context;
   return [
-    ...(await hubProblems(hub, { repoDir, cube, weekStart, groups })),
-    ...(kept.stored === undefined
+    ...(await hubProblems(hub, tabs.files, { cube: context.cube, groups })),
+    ...(kept?.stored === undefined
       ? []
       : hiddenProblems({ ...kept, stored: kept.stored, saved: kept.hub })),
   ];
@@ -174,16 +176,22 @@ export const hubSave = defineCommand({
   run: async (hub, context) => {
     await changeRepoFile(context, hubFile(hub.id), async (before) => {
       // Inside the write lock, so the hub and its apps' sharing are read as the save finds them.
-      const kept = await keepStored(context, hub, before);
-      refuseAny(await ownProblems(context, hub));
-      refuseAny(await savedProblems(context, hub, kept));
+      const read = readTabsFor(context);
+      const kept = await keepStored(context, hub, before, read);
+      const checked = checkHub(hub, context.weekStart);
+      if (!checked.ok) {
+        refuseAny(checked.problems);
+      }
+      const tabs = await read(hub.apps);
+      refuseAny(tabs.unseen.map((id) => `There is no app ${id}.`));
+      refuseAny(await savedProblems(context, hub, tabs, kept));
       return {
         text: textOf(before, kept.hub),
         message: `${before === undefined ? "Create" : "Update"} hub "${hub.title}"`,
         result: undefined,
       };
     });
-    const [summary] = (await listSummaries(context)).filter(({ id }) => id === hub.id);
+    const [summary] = await listSummaries(context, new Set([hub.id]));
     if (summary === undefined) {
       throw new CommandError("not_found", `There is no hub ${hub.id}.`);
     }
@@ -246,8 +254,8 @@ export const hubRestore = defineCommand({
       if (before !== undefined) {
         throw new CommandError("conflict", `A hub with id ${id} already exists.`);
       }
-      const { hub, text } = await restorableHub(context, id, commit);
-      refuseAny(await savedProblems(context, hub, { hub, hidden: new Set() }));
+      const { hub, text, tabs } = await restorableHub(context, id, commit);
+      refuseAny(await savedProblems(context, hub, tabs));
       return { text, message: `Restore hub "${hub.title}"`, result: undefined };
     });
     return { result: { hub: id } };

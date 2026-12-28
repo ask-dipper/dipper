@@ -1,5 +1,6 @@
 // Preview, add and remove joins (concept/metrics.md#joining-cubes). Check warehouse types,
 // count untested keys and run the planned queries in a private Cube draft.
+import { GEOGRAPHIES } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import type { CubeQuery } from "../cube/schema.ts";
 import { CommandError } from "../errors.ts";
@@ -13,7 +14,7 @@ import { listMember } from "../model/member-edit.ts";
 import { dropJoin, addMember } from "../model/write.ts";
 import { readTablesNamed } from "../warehouse/tables.ts";
 import { calendarJoinIsDippers, isCalendar } from "./calendar-file.ts";
-import { geographyKey, isGeography, missingGeoCube } from "../geo/geo-file.ts";
+import { isGeography, missingGeoCube } from "../geo/geo-file.ts";
 import { countKey } from "./key-count.ts";
 import { matchCounts, removeMatching } from "./location-join.ts";
 import { suggestLocation } from "./location-fields.ts";
@@ -82,7 +83,7 @@ export async function starterMetroJoin(
   const [model, marts] = await Promise.all([readModel(repoDir), optionalMarts(repoDir)]);
   const cube = "orders";
   let home = findCube(model, cube);
-  for (const to of ["geo", "geo_states", "geo_counties", "geo_cities"]) {
+  for (const to of Object.keys(GEOGRAPHIES)) {
     const { file, text } = planJoinIn(
       "duckdb",
       { model: [...model.filter((m) => m.cube.name !== cube), home], marts },
@@ -116,7 +117,7 @@ function propose(ask: JoinInput, model: readonly Located[], marts: readonly Mart
 
 async function installableReference(context: Context, model: readonly Located[], ask: JoinInput) {
   return isGeography(ask.to) &&
-    (ask.us_location !== undefined || ask.to_column?.toLowerCase() === geographyKey(ask.to))
+    (ask.us_location !== undefined || ask.to_column?.toLowerCase() === GEOGRAPHIES[ask.to].key)
     ? missingGeoCube(context.repoDir, model, ask.to)
     : undefined;
 }

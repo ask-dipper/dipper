@@ -376,6 +376,7 @@ const BUILD_A_PIPELINE: Rule = {
     `- To delete what a source loaded, or start it over, run source.data.remove once it's off: Dipper asks first, and it can't be undone. Turned on again, the source loads from the start.`,
     `- To remove a source completely, with everything made on it, run each step as its own call, in order, and Dipper asks before each: draft.discard for each draft that reads it; cube.remove for each cube on its models, only when the person wants those gone; dbt.remove for each published model that reads it, starting with the ones nothing reads; source.remove, or source.pipe.remove for a pipe the client built; source.data.remove; and source.key.remove, only when the person wants the key gone too. When a step fails, try that step again alone: the steps before it stay done.`,
     `- To change a source that is on, use source.set, or source.table.set for one table it lists. When it's refused because rows are loaded, say why and offer the steps it names.`,
+    `- To change what people call a connection, such as a warehouse's code in a load's name, use source.connection.name.set. Ask for the name.`,
     `- Explain that a test load isn't chartable. Distinguish saving the connector and loading real data once from scheduling recurring loads.`,
   ],
 };

@@ -15,9 +15,9 @@ import { findPerson, policyNamesOf } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
 import { canonical } from "../json.ts";
 import type { Context } from "../command.ts";
-import { loadMembers } from "../cube/client.ts";
+import { loadCatalog } from "../cube/client.ts";
 import { maskedMembers } from "../cube/personal.ts";
-import { cubeForRequest, visibleMeta } from "../cube/request.ts";
+import { cubeForRequest } from "../cube/request.ts";
 import { CommandError } from "../errors.ts";
 import { appToRead } from "./drafts/draft.ts";
 import { summarySources } from "./dynamic-sources.ts";
@@ -62,14 +62,13 @@ function dependencies(app: App, sources: DataComponent[]) {
 }
 
 async function audience(ctx: Context, members: string[]) {
-  const policies = policyNamesOf(ctx.person).toSorted();
-  const meta = await visibleMeta(ctx);
-  const allowed = await loadMembers(ctx.cube, policies);
-  if (members.some((name) => !allowed.has(name))) {
+  const policies = policyNamesOf(ctx.person);
+  const { meta, visible } = await loadCatalog(ctx.cube, policies, ctx.signal);
+  if (members.some((name) => !visible.has(name))) {
     throw new CommandError("forbidden", "You don't have access to all the data in this summary.");
   }
   const hidden = maskedMembers(meta, ctx.person.scopes);
-  return { policies, masked: members.filter((member) => hidden.has(member)) };
+  return { policies: policies.toSorted(), masked: members.filter((member) => hidden.has(member)) };
 }
 
 // Moving a card without changing the selection must not spend another model call.

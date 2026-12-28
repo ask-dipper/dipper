@@ -4,7 +4,7 @@
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { warehouseTable } from "../model/warehouse.ts";
-import { readRelations, readSchemas } from "../marts/dbt.ts";
+import { readMartTables } from "../marts/dbt.ts";
 import type { Located } from "../model/model.ts";
 import { readersOf } from "../model/visibility.ts";
 import { planLookups, type LookupCount } from "./lookup-plan.ts";
@@ -77,10 +77,7 @@ export async function planLookupChange(
       "Keep the reviewed warehouse SQL and lookups. Use cube.join.add to join another cube.",
     );
   }
-  const [marts, schemas] = await Promise.all([
-    readRelations(context.repoDir),
-    readSchemas(context.repoDir),
-  ]);
+  const { marts, schemas } = await readMartTables(context.repoDir);
   mustBeReadable(home, marts);
   const mart = findMart(marts, martNameOf(home.cube) ?? "");
   const [table = ""] = tablesOf(home.cube);

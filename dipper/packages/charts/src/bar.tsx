@@ -3,9 +3,8 @@
 import type { scaleLinear } from "@visx/scale";
 import type { Transition } from "motion/react";
 import { motion } from "motion/react";
-import { memo, type ReactNode, useContext, useId, useLayoutEffect, useMemo, useRef } from "react";
+import { memo, type ReactNode, useId, useLayoutEffect, useMemo, useRef } from "react";
 import { DEFAULT_CHART_ENTER_TRANSITION } from "./animation.ts";
-import { type BarAction, BarActions, barActionProps } from "./bar-actions.ts";
 import { chartCssVars, useTooltipData, useChartStable, useYScale } from "./chart-context.tsx";
 import { useSeriesFade } from "./series-fade.tsx";
 import { distinctKeys, type CategoryX } from "./x-model.ts";
@@ -180,7 +179,6 @@ interface BarRowItemProps {
   readonly innerHeight: number;
   readonly entrance: Entrance;
   readonly revealEpoch: number;
-  readonly actionFor: ((index: number, key: string) => BarAction | undefined) | undefined;
 }
 
 function BarRowItem(props: BarRowItemProps): ReactNode {
@@ -208,20 +206,7 @@ function BarRowItem(props: BarRowItemProps): ReactNode {
     );
   }
 
-  const action =
-    rect.width > 0 && rect.height > 0 && props.actionFor !== undefined
-      ? props.actionFor(rowIndex, dataKey)
-      : undefined;
-  return (
-    <rect
-      {...rect}
-      {...barActionProps(action)}
-      data-bar-index={rowIndex}
-      fill={fill}
-      rx={rx}
-      style={FADE}
-    />
-  );
+  return <rect {...rect} data-bar-index={rowIndex} fill={fill} rx={rx} style={FADE} />;
 }
 
 function useBarSeriesLayout(
@@ -293,7 +278,6 @@ function BarSeries({
 
 const BarInner = memo(function BarInnerImpl(props: BarInnerProps) {
   const { dataKey, fill = chartCssVars.linePrimary, fills, animate = true } = props;
-  const actionFor = useContext(BarActions);
   const chart = useChartStable();
   const entrance = useMemo(() => entranceFor(chart.enterTransition), [chart.enterTransition]);
   const layout = useBarSeriesLayout(props, chart);
@@ -303,7 +287,6 @@ const BarInner = memo(function BarInnerImpl(props: BarInnerProps) {
     <BarSeries dataKey={dataKey}>
       {chart.data.map((row, i) => (
         <BarRowItem
-          actionFor={actionFor}
           animate={animate}
           entrance={entrance}
           fill={fills?.[i] ?? fill}

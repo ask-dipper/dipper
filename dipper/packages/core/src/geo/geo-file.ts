@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { GEOGRAPHIES } from "@dipper/contracts";
 import { hashOf } from "../drafts/text-edit.ts";
 import { CommandError } from "../errors.ts";
 import type { Mart } from "../marts/dbt.ts";
@@ -11,12 +12,6 @@ import type { DraftFile } from "../model/cube-draft.ts";
 import { withoutAddedIds } from "../model/subject-ids.ts";
 import { repoText } from "../repo/files.ts";
 
-const GEOGRAPHIES = {
-  geo: { level: "metro", key: "metro_code" },
-  geo_states: { level: "state", key: "state_code" },
-  geo_counties: { level: "county", key: "county_code" },
-  geo_cities: { level: "city", key: "city_code" },
-} as const;
 type Geography = keyof typeof GEOGRAPHIES;
 type Level = (typeof GEOGRAPHIES)[Geography]["level"];
 
@@ -24,12 +19,14 @@ export function isGeography(name: string): name is Geography {
   return Object.hasOwn(GEOGRAPHIES, name);
 }
 
-export function geographyKey(name: Geography): string {
-  return GEOGRAPHIES[name].key;
-}
-
 export function matchLevel(target: string): Level {
   return isGeography(target) ? GEOGRAPHIES[target].level : "metro";
+}
+
+function cityBlocks(): string[] {
+  return Array.from({ length: 5 }, (_, i) =>
+    readFileSync(new URL(`./us-places-${String(i)}.sql`, import.meta.url), "utf8").trim(),
+  );
 }
 
 /** Pinned, public reference SQL. Works on read-only warehouses, without a load or API key. */
@@ -38,13 +35,9 @@ export function geoCubeText(name: Geography = "geo"): string {
   if (name !== "geo_cities") {
     return text;
   }
-  const blocks = Array.from({ length: 5 }, (_, i) => {
-    const rows = readFileSync(
-      new URL(`./us-places-${String(i)}.sql`, import.meta.url),
-      "utf8",
-    ).trim();
-    return `SELECT * FROM (VALUES\n${rows}\n) AS places(city_code, city, state_code, city_key)`;
-  });
+  const blocks = cityBlocks().map(
+    (rows) => `SELECT * FROM (VALUES\n${rows}\n) AS places(city_code, city, state_code, city_key)`,
+  );
   return text.replace("@places@", () => blocks.join("\nUNION ALL\n").replaceAll("\n", "\n      "));
 }
 
@@ -57,20 +50,32 @@ export function isBuiltinReference(name: Geography, text: string): boolean {
   return shipped === geoCubeText(name) || (name === "geo" && hashOf(shipped) === ORIGINAL_METROS);
 }
 
-// app.check uses the same release as the map, even for datasets on a client's own model.
-let codes: Set<string> | undefined;
-export function metroCodes(): ReadonlySet<string> {
-  codes ??= new Set([...geoCubeText().matchAll(/\('(\d{5})',/g)].map((match) => match[1] ?? ""));
-  return codes;
-}
+// Only the pinned reference files shipped with Dipper, never a client's model.
+const codes = new Map<Level, ReadonlySet<string>>();
 
 export function areaCodes(level: Level): ReadonlySet<string> {
-  if (level === "metro") {
-    return metroCodes();
+  const known = codes.get(level);
+  if (known) {
+    return known;
   }
-  const names = { state: "geo_states", county: "geo_counties", city: "geo_cities" } as const;
-  const text = geoCubeText(names[level]);
-  return new Set([...text.matchAll(/\('([A-Z]{2}|\d{5}|\d{7})',/g)].map((match) => match[1] ?? ""));
+  const name = Object.keys(GEOGRAPHIES)
+    .filter(isGeography)
+    .find((cube) => GEOGRAPHIES[cube].level === level);
+  if (!name) {
+    throw new Error(`Missing reference cube for ${level}.`);
+  }
+  // The city codes are in the five SQL files. Don't build the full cube just to read them.
+  const blocks = name === "geo_cities" ? cityBlocks() : [geoCubeText(name)];
+  const found = new Set<string>();
+  for (const sql of blocks) {
+    for (const [, code] of sql.matchAll(/\('([A-Z]{2}|\d{5}|\d{7})',/g)) {
+      if (code !== undefined) {
+        found.add(code);
+      }
+    }
+  }
+  codes.set(level, found);
+  return found;
 }
 
 // Grouping measures by a geography exposes the source key even if the source

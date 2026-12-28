@@ -144,6 +144,34 @@ fn sql_reads_nulls_unmodified_and_keeps_text_as_data() {
 }
 
 #[test]
+fn repeated_labels_cross_once_with_a_code_for_each_row() {
+    let rows = r#"{"sku":"Café 🧶"},{"sku":null},{"sku":"Café 🧶"},{"sku":"null"},"#.repeat(512);
+    let input = format!(r#"{{"annotation":{{}},"data":[{rows}{{"sku":null}}]}}"#);
+    let page = read_columns(input.as_bytes(), &columns()).unwrap();
+    let Values::Dictionary { labels, ids } = &page.fields[0] else {
+        panic!("expected repeated labels")
+    };
+    assert_eq!(labels, r#"["Café 🧶",null,"null"]"#);
+    assert_eq!(ids.len(), page.count as usize);
+    assert_eq!(&ids[..4], &[0, 1, 0, 2]);
+    assert_eq!(ids.last(), Some(&1));
+}
+
+#[test]
+fn unique_labels_and_boolean_values_keep_the_plain_json_representation() {
+    let ids: Vec<_> = (0..2048)
+        .map(|i| Cell::Text(format!("id{i}").into()))
+        .collect();
+    assert!(dictionary(&ids).is_none());
+    let mut mixed: Vec<_> = (0..2048).map(|_| Cell::Null).collect();
+    mixed.push(Cell::Boolean(false));
+    assert!(dictionary(&mixed).is_none());
+    mixed.pop();
+    mixed.push(Cell::Number(42.0));
+    assert!(dictionary(&mixed).is_none());
+}
+
+#[test]
 fn sql_returns_no_partial_columns_when_the_response_needs_the_normal_reader() {
     for bad in [
         r#"{"sum":"1e500"}"#,

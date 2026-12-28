@@ -7,14 +7,25 @@ import type { RepoChange } from "../repo/files.ts";
 import type { SubjectEntry, SubjectKind } from "../repo/subject.ts";
 import type { StoredId } from "../repo/subject-check.ts";
 
+type Viewer = Context & {
+  readonly principalId: string | undefined;
+  readonly workspaceId: string | undefined;
+};
+
+export interface CurrentAccount {
+  readonly viewer: Viewer;
+  readonly access: () => SubjectEntry[];
+}
+
 /** A historical lookup can outlive the rights under which it was requested. */
-export async function currentViewer(
-  context: Context,
-): Promise<
-  Context & { readonly principalId: string | undefined; readonly workspaceId: string | undefined }
-> {
+export async function currentViewer(context: Context): Promise<Viewer> {
+  return (await currentAccount(context)).viewer;
+}
+
+/** Keep the caller and their workspace's subjects on the same version of access.yaml. */
+export async function currentAccount(context: Context): Promise<CurrentAccount> {
   const text = await readAccessFile(context.repoDir);
-  const { person, principalId, workspaceId } = identityIn(text, context.person.email);
+  const { person, principalId, workspaceId, subjects } = identityIn(text, context.person.email);
   if (
     principalId === null ||
     context.principalId === null ||
@@ -22,7 +33,10 @@ export async function currentViewer(
   ) {
     throw new CommandError("forbidden", "The account changed. Try again with current access.");
   }
-  return { ...context, person, principalId, workspaceId };
+  return {
+    viewer: { ...context, person, principalId, workspaceId },
+    access: subjects,
+  };
 }
 
 /** A database operation that needs both the workspace and the caller to have durable IDs. */
@@ -46,35 +60,6 @@ export async function workspaceActor(
 interface AccessContext {
   readonly repoDir: string;
   readonly person: Person;
-}
-
-/** The caller supplies the current actor. Keep hidden entries for identity collision checks. */
-export async function accessSubjects({ repoDir, person }: AccessContext): Promise<SubjectEntry[]> {
-  const { file } = checkedAccess(await readAccessFile(repoDir));
-  const entries: SubjectEntry[] = [
-    { kind: "workspace", name: "workspace", id: file.workspaceId, visible: true },
-    { kind: "group", name: EVERYONE, id: file.workspaceId, visible: true },
-  ];
-  for (const [name, group] of Object.entries(file.groups ?? {})) {
-    if (name !== EVERYONE) {
-      entries.push({
-        kind: "group",
-        name,
-        id: typeof group === "string" ? undefined : group.id,
-        visible: person.admin || person.groups.includes(name),
-      });
-    }
-  }
-  for (const { id, email, support } of file.people) {
-    entries.push({
-      kind: "person",
-      name: email,
-      id,
-      visible:
-        support !== true && (person.admin || person.email.toLowerCase() === email.toLowerCase()),
-    });
-  }
-  return entries;
 }
 
 /** Every ID access.yaml holds, for the repo check. People are named by their place in the list. */

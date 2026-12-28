@@ -1,10 +1,22 @@
 // Resolve only through the owning domain, using today's access even for an old reference.
 // A lookup never writes, and a missing ID never falls back to a name.
+import type { App } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import { builds } from "../access/access.ts";
 import { isGitRoot } from "../repo/git.ts";
-import { accessSubjects, currentViewer, prepareAccessSubjects } from "../access/subjects.ts";
-import { appSubjects, prepareAppSubjects, storedAppIds, subjectFile } from "../apps/subjects.ts";
+import {
+  currentAccount,
+  currentViewer,
+  prepareAccessSubjects,
+  type CurrentAccount,
+} from "../access/subjects.ts";
+import {
+  appSubjects,
+  appsWithSubjects,
+  prepareAppSubjects,
+  storedAppIds,
+  subjectFile,
+} from "../apps/subjects.ts";
 import { eventSubjects } from "../events/subjects.ts";
 import { type Context, defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -13,27 +25,16 @@ import { withRepoChange } from "../model/change-repo.ts";
 import { readableModel } from "../model/model.ts";
 import { memberSubjects, prepareMemberSubjects, storedMemberIds } from "../model/subjects.ts";
 import {
-  findSubject,
+  subjectIndex,
   SubjectKind,
   SubjectRef,
-  type SubjectEntry,
+  type SubjectIndex,
   type SubjectLookup,
 } from "../repo/subject.ts";
 import { prepareSourceSubjects, sourceSubjects } from "../pipes/subjects.ts";
 import { refuseDamagedIds } from "../repo/subject-check.ts";
 import { storedSourceIds } from "../sources/subjects.ts";
 import { NOTHING, strict } from "../strict.ts";
-
-const owners = {
-  person: accessSubjects,
-  group: accessSubjects,
-  workspace: accessSubjects,
-  app: appSubjects,
-  analysis: appSubjects,
-  member: memberSubjects,
-  source: sourceSubjects,
-  event: eventSubjects,
-};
 
 type ResolvedSubject = Static<typeof ResolvedSubject>;
 export type SubjectResolver = (lookup: SubjectLookup) => Promise<ResolvedSubject | undefined>;
@@ -43,20 +44,59 @@ export type SubjectResolver = (lookup: SubjectLookup) => Promise<ResolvedSubject
  * the call it was made for: a later one could answer from access the person has since lost.
  */
 export async function subjectResolver(context: Context): Promise<SubjectResolver> {
-  const viewer = await currentViewer(context);
-  const read = new Map<(typeof owners)[SubjectKind], Promise<SubjectEntry[]>>();
+  return subjectsFor(await currentAccount(context)).resolve;
+}
+
+/** For a command that has just checked the caller and needs their identity too. */
+export function subjectsFor({ viewer, access }: CurrentAccount): {
+  readonly resolve: SubjectResolver;
+  readonly preload: (kind: SubjectKind) => Promise<true>;
+  readonly apps: () => Promise<App[]>;
+} {
+  let visibleApps: App[] = [];
+  async function identities() {
+    const { entries, visible } = await appsWithSubjects(viewer);
+    visibleApps = visible;
+    return entries;
+  }
+  const owners = {
+    person: access,
+    group: access,
+    workspace: access,
+    app: identities,
+    analysis: identities,
+    member: memberSubjects,
+    source: sourceSubjects,
+    event: eventSubjects,
+  };
+  const indexes = new Map<(typeof owners)[SubjectKind], Promise<SubjectIndex>>();
+  async function indexOf(kind: SubjectKind) {
+    const owner = owners[kind];
+    const index = indexes.get(owner) ?? Promise.resolve(owner(viewer)).then(subjectIndex);
+    indexes.set(owner, index);
+    return index;
+  }
   let git: Promise<boolean> | undefined;
-  return async (lookup) => {
-    const owner = owners[lookup.kind];
-    const entries = read.get(owner) ?? owner(viewer);
-    read.set(owner, entries);
-    const resolved = findSubject(await entries, lookup);
+  const resolve: SubjectResolver = async (lookup) => {
+    const find = await indexOf(lookup.kind);
+    const resolved = find(lookup);
     if (!resolved) {
       return undefined;
     }
     const versioned = lookup.kind === "app" || lookup.kind === "analysis";
     const hasVersions = versioned && (await (git ??= isGitRoot(viewer.repoDir)));
     return { ...resolved, history: hasVersions ? "app.history" : "current" };
+  };
+  return {
+    resolve,
+    apps: async () => {
+      await indexOf("app");
+      return visibleApps;
+    },
+    preload: async (kind) => {
+      await indexOf(kind);
+      return true;
+    },
   };
 }
 

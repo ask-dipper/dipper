@@ -2,7 +2,7 @@
 // Cube lookups & views, permission boundaries, drafts, staleness propagation, and Dagster fallback.
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "bun:test";
 import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
@@ -12,6 +12,7 @@ import { memoryAlerts } from "../alerts/store.ts";
 import { memoryWork } from "../kernel/store.ts";
 import type { Context } from "../command.ts";
 import { coverageReply } from "../cube/fake.ts";
+import { coverageCubeText } from "../cubes/coverage-file.ts";
 import { dagsterReads } from "../dagster/client.ts";
 import { startFakeDagster, type FakeDagster } from "../dagster/fake.ts";
 import type { DbtDraftBody } from "../dbt/draft.ts";
@@ -21,6 +22,8 @@ import type { DraftStores } from "../drafts/stores.ts";
 import { memoryHomeDesks } from "../home/desk-store.ts";
 import { initialLayout } from "../home/starter.ts";
 import type { Load, LoadRunner } from "../loads/runner.ts";
+import * as refs from "../model/refs.ts";
+import * as live from "../repo/live-files.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 import { NO_SOURCES } from "../test/sources.ts";
 import { ACCESS, fixtureRepo } from "../test/client-repo.ts";
@@ -157,9 +160,14 @@ describe("buildLineage", () => {
       homeDesks,
     };
 
+    const listings = vi.spyOn(live, "namesUnder");
     const graph = await buildLineage(context);
     expect(graph.dagsterConnected).toBe(false);
     expect(graph.dagsterWarning).toBeUndefined();
+    // Edges, consumers and source freshness use one reading of the visible and local models.
+    expect(
+      listings.mock.calls.map(([, dir]) => dir).filter((dir) => dir.startsWith("model")),
+    ).toEqual(["model"]);
 
     // No self-loops on Acme pass-through staging models.
     expect(graph.edges.some((edge) => edge.from === edge.to)).toBe(false);
@@ -187,6 +195,109 @@ describe("buildLineage", () => {
     expect(edgeIds.has("model:fct_sales->cube:margins")).toBe(true);
     expect(edgeIds.has("cube:orders->consumer:home")).toBe(true);
     expect(edgeIds.has("cube:orders->consumer:app:weekly-sales")).toBe(true);
+  });
+
+  it("uses live source coverage when present, and the named report otherwise", async () => {
+    const dir = await tempFolder();
+    await writeFile(join(dir, "access.yaml"), ACCESS);
+    await mkdir(join(dir, "model/cubes"), { recursive: true });
+    const file = join(dir, "model/cubes/coverage.yml");
+    const context = fake.as("sam@acme.com", dir);
+    fake.members.set("everyone", [{ name: "orders.count", kind: "measure" }]);
+    fake.cubeMeta.set("orders", { sources: ["shop"], coverage: "landing_page_coverage" });
+    const check = async (expected: string) => {
+      const at = "2026-11-17T06:00:00.000Z";
+      fake.replies.push(coverageReply({ shop: at }, expected));
+      const graph = await buildLineage(context);
+      expect(graph.nodes.find(({ id }) => id === "cube:orders")?.freshness).toEqual({
+        status: "fresh",
+        at,
+      });
+      expect(fake.queries.at(-1)).toMatchObject({
+        dimensions: [`${expected}.source`, `${expected}.complete_until`],
+      });
+    };
+    await writeFile(file, coverageCubeText());
+    await check("coverage");
+    await writeFile(file, "cubes: [");
+    await check("landing_page_coverage");
+  });
+
+  it("prefers the exact model, then the first raw table ignoring case, then a staging placeholder", async () => {
+    const repoDir = await tempFolder();
+    const models = join(repoDir, "transform/models/marts");
+    await mkdir(models, { recursive: true });
+    await writeFile(join(repoDir, "transform/dbt_project.yml"), "name: acme\n");
+    await writeFile(join(models, "orders.sql"), "select 1");
+    await writeFile(
+      join(models, "sales.sql"),
+      `select * from {{ source("a", "orders") }}
+      join {{ source("b", "LINES") }} using (id)
+      join {{ source("c", "later") }} using (id)`,
+    );
+    const assets = ["raw/a/orders", "raw/b/Lines", "raw/second/lines"].map((key) => ({
+      key,
+      dependsOn: [],
+      jobs: [],
+      kinds: [],
+    }));
+    const graph = await buildLineage({
+      ...fake.as("omar@acme.com", repoDir),
+      dagster: { ...dagsterReads(dagster.url), assets: async () => Promise.resolve(assets) },
+    });
+    expect(
+      graph.edges
+        .filter(({ to }) => to === "model:sales")
+        .map(({ from }) => from)
+        .toSorted(),
+    ).toEqual(["model:later", "model:orders", "raw:raw/b/Lines"]);
+    expect(graph.nodes.find(({ id }) => id === "model:later")).toMatchObject({
+      group: "C",
+      layer: "staging",
+    });
+  });
+
+  it("uses the first listed load for raw links and health, and keeps the asset's first job", async () => {
+    const repoDir = await tempFolder();
+    const raw = {
+      key: "files/events",
+      jobs: ["audit", "store_load", "other_load"],
+      kinds: [],
+      dependsOn: [],
+      description: "From the store",
+      last: { at: "2026-11-15T12:00:00Z", run: "run-1" },
+    };
+    const models = [
+      { ...raw, key: "models/int_events", jobs: [], dependsOn: [raw.key] },
+      { ...raw, key: "models/unused", jobs: [] },
+    ];
+    const graph = await buildLineage({
+      ...fake.as("omar@acme.com", repoDir),
+      dagster: {
+        ...dagsterReads(dagster.url),
+        assets: async () => Promise.resolve([...models, raw]),
+      },
+      loads: fakeLoads([
+        sampleLoad("other_load", "Other"),
+        sampleLoad("store_load", "Store", {
+          lastRun: { id: "run-2", status: "failed" },
+        }),
+      ]),
+    });
+    expect(graph.nodes.find(({ id }) => id === "raw:files/events")).toMatchObject({
+      title: "raw_store.events",
+      group: "Store",
+      description: "From the store",
+      href: "/data/raw/store_load/events",
+      dagster: { job: "audit" },
+      freshness: { status: "failed" },
+    });
+    expect(graph.nodes.find(({ id }) => id === "model:int_events")).toMatchObject({
+      layer: "intermediate",
+      description: "From the store",
+      freshness: { status: "fresh" },
+    });
+    expect(graph.nodes.some(({ id }) => id === "model:unused")).toBe(false);
   });
 
   it("stitches Dagster raw assets, Dipper Connectors staging, dbt intermediate, Cube views, alerts, and staleness", async () => {
@@ -317,6 +428,7 @@ groups: { finance: Finance, marketing: Marketing }
     fake.members.set("marketing", [
       { name: "orders.count", kind: "measure" },
       { name: "overview.count", kind: "measure" },
+      { name: "unused.count", kind: "measure" },
     ]);
     fake.members.set("finance", [{ name: "secret_fin.margin", kind: "measure" }]);
     fake.cubeDetails.set("orders", { title: "Orders" });
@@ -470,8 +582,14 @@ groups: { finance: Finance, marketing: Marketing }
       alerts,
     };
 
+    const matchers = vi.spyOn(refs, "cubeRefs");
     const graph = await buildLineage(context);
     expect(graph.dagsterConnected).toBe(true);
+    // Only mentioned cubes need their members checked. Apps and alerts share that work.
+    expect(matchers.mock.calls.map(([target]) => target.cube).toSorted()).toEqual([
+      "orders",
+      "overview",
+    ]);
 
     // Check raw node deep links and health statuses.
     const rawOrders = graph.nodes.find((n) => n.id === "raw:raw/shopify_orders/orders");

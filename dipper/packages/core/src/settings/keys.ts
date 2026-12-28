@@ -143,6 +143,12 @@ export const SAID: Readonly<Record<string, Said>> = {
     unset: true,
     after: "Turning it on again gives people back the chats they were in.",
   },
+  connection_names: {
+    about: "What people call each connection of a source, wherever its loads and key are shown.",
+    by: "developer",
+    with: "source.connection.name.set",
+    unset: {},
+  },
   "alerts.quiet.start": {
     about: "When the hours begin in which no alert's check runs, such as 22:00.",
     by: "admin or developer",

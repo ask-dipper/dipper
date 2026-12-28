@@ -51,6 +51,7 @@ const Span = Type.Object({
 /** What load.history returns. */
 export const LoadHistory = Type.Object({
   load: Type.String({ description: "The load's name." }),
+  title: Type.Optional(Type.String({ description: "The load's name for people." })),
   canAdopt: Type.Optional(
     Type.Literal(true, {
       description:

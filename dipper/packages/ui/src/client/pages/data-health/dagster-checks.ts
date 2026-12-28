@@ -15,32 +15,25 @@ export type Checks<E> = ReadonlyMap<string, Check<E>>;
 export const isChecking = (check: Check<unknown> | undefined): boolean =>
   check !== undefined && check.refused === undefined;
 
-/** Saves one change to the things it names by key. Says whether it was saved, and never rejects. */
-export type RunCheck<E> = (
-  edits: ReadonlyMap<string, E>,
-  save: () => Promise<void>,
-) => Promise<boolean>;
-
-export function useChecks<E>(): { readonly checks: Checks<E>; readonly check: RunCheck<E> } {
+/** Show a single row's change while it saves, or the reason it was refused. */
+export function useChecks<E>(): {
+  readonly checks: Checks<E>;
+  readonly check: (key: string, edit: E, save: () => Promise<void>) => Promise<boolean>;
+} {
   const [checks, setChecks] = useState<Checks<E>>(new Map());
-  const check = useCallback<RunCheck<E>>(async (edits, save) => {
-    const note = (why: { readonly refused?: string }) => {
-      setChecks((now) => {
-        const next = new Map(now);
-        for (const [key, edit] of edits) {
-          next.set(key, { edit, ...why });
-        }
-        return next;
-      });
-    };
-    note({});
+  const check = useCallback(async (key: string, edit: E, save: () => Promise<void>) => {
+    setChecks((now) => new Map(now).set(key, { edit }));
     try {
       await save();
     } catch (error) {
-      note({ refused: errorMessage(error) });
+      setChecks((now) => new Map(now).set(key, { edit, refused: errorMessage(error) }));
       return false;
     }
-    setChecks((now) => new Map([...now].filter(([key]) => !edits.has(key))));
+    setChecks((now) => {
+      const next = new Map(now);
+      next.delete(key);
+      return next;
+    });
     return true;
   }, []);
   return { checks, check };

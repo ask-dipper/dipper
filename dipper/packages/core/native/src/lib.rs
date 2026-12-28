@@ -10,12 +10,10 @@ use serde_json::value::RawValue;
 mod cells;
 mod csv;
 mod declarations;
-mod mart_words;
 mod rows;
 mod seed;
 mod sql_time;
 mod transcript;
-mod workbook;
 
 #[cfg(not(test))]
 mod binding;
@@ -172,10 +170,57 @@ fn field(out: &mut String, text: &str) {
 }
 
 // One Node-API value per column. All Cube numbers must be finite, so NaN is
-// unambiguous as a null. Text and booleans travel as JSON arrays with nulls.
+// unambiguous as a null. Only a dictionary needs a second array of row codes.
 pub enum Values {
     Numbers(Vec<f64>),
     Json(String),
+    Dictionary { labels: String, ids: Vec<u16> },
+}
+
+// A grouped result may repeat each day, region or category thousands of
+// times. Intern those labels once per page; leave unique IDs as a JSON array.
+fn dictionary(cells: &[Cell<'_>]) -> Option<Values> {
+    if cells.len() < 1024 {
+        return None;
+    }
+    let limit = (cells.len() / 8).min(1024);
+    // A probe on the first non-null label avoids building a throwaway
+    // dictionary for unique IDs, even if nulls come first in the sort.
+    let mut sample = cells.iter().filter_map(|cell| match cell {
+        Cell::Text(value) => Some(value.as_ref()),
+        _ => None,
+    });
+    if let Some(first) = sample.next() {
+        if !sample.take(limit).any(|text| text == first) {
+            return None;
+        }
+    }
+    let mut lookup = std::collections::HashMap::new();
+    let mut labels = Vec::new();
+    let mut ids = Vec::with_capacity(cells.len());
+    let mut last = 0;
+    for cell in cells {
+        let label = match cell {
+            Cell::Text(value) => Some(value.as_ref()),
+            Cell::Null => None,
+            _ => return None,
+        };
+        // In a fixed-order page, equal values often form a run.
+        if labels.get(last) != Some(&label) {
+            last = *lookup.entry(label).or_insert_with(|| {
+                labels.push(label);
+                labels.len() - 1
+            });
+            if labels.len() > limit {
+                return None;
+            }
+        }
+        ids.push(u16::try_from(last).ok()?);
+    }
+    Some(Values::Dictionary {
+        labels: serde_json::to_string(&labels).ok()?,
+        ids,
+    })
 }
 
 pub struct Batch {
@@ -204,6 +249,10 @@ fn read_columns(input: &[u8], columns: &[Column]) -> Option<Batch> {
             }
             fields.push(Values::Numbers(numbers));
         } else {
+            if let Some(encoded) = values.and_then(|field| dictionary(&field.cells)) {
+                fields.push(encoded);
+                continue;
+            }
             let text = match values {
                 Some(field) => serde_json::to_string(&field.cells),
                 // A missing field is null in every row. Serde encodes () as JSON null.

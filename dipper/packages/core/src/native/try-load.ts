@@ -9,17 +9,15 @@ import { resolve } from "node:path";
 export const OPERATIONS = [
   "compareSeeds",
   "findSeedRows",
-  "martWords",
   "prepareSeed",
   "previewCsv",
   "queryPreview",
-  "readCells",
+  "readCellBlocks",
   "readHeader",
   "readTable",
   "renderCsv",
   "sourceDeclarations",
   "sqlTimes",
-  "traceWorkbook",
 ];
 
 export function loads(file: string): boolean {

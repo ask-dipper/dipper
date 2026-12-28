@@ -23,7 +23,14 @@ import {
   stackOf,
 } from "@dipper/core/browser";
 import { isValidElement, useMemo, type ReactNode } from "react";
-import { FixedDomains, FadedSeries, rangeOf, type TooltipRow, type XKind } from "@dipper/charts";
+import {
+  ChartTooltip,
+  FixedDomains,
+  FadedSeries,
+  rangeOf,
+  type TooltipRow,
+  type XKind,
+} from "@dipper/charts";
 import { formatTick } from "../data/format.ts";
 import { withDepth } from "../data/depth.ts";
 import { percentRows, TOP } from "../data/stack.ts";
@@ -44,7 +51,6 @@ import { sided, stackRows, tooltipRows } from "./series-tooltip.ts";
 import { domainLinesOf, faded, SERIES_DRAWINGS, type SeriesDrawing } from "./series-types.tsx";
 import { ReferenceLabels, referenceLines } from "./reference-lines.tsx";
 import { useTwoAxes, type ValueAxes } from "./right-axis.tsx";
-import { PointTooltip } from "./ask-about-point.tsx";
 import { frameOf, type SeriesFrame } from "./series-frame.tsx";
 import { useYDomain } from "./shared-scales.tsx";
 import { drawnExtent } from "../data/y-scale.ts";
@@ -235,9 +241,9 @@ function overlays(
   },
 ): ReactNode[] {
   return [
-    <PointTooltip key="tooltip" at={marked?.at} {...tooltip}>
+    <ChartTooltip key="tooltip" {...tooltip}>
       {marked?.tooltip}
-    </PointTooltip>,
+    </ChartTooltip>,
     marked?.icons,
     ...(reference.length === 0 ? [] : [<ReferenceLabels key="reference" marks={reference} />]),
   ];

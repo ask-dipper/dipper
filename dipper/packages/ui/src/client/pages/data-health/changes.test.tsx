@@ -1,14 +1,8 @@
 // What a developer changes from the Data health page: each change locks its buttons while it runs,
 // says why it failed, and asks once more where it stops something.
 import { expect, it } from "bun:test";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type {
-  CalendarRequest,
-  HistoryLoad,
-  LoadRun,
-  OneRun,
-  SettingsChanged,
-} from "@dipper/core/browser";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { HistoryLoad, LoadRun, OneRun, SettingsChanged } from "@dipper/core/browser";
 import { ACME_LOADS, HEALTH_NOW } from "../../../../stories/sample-health.ts";
 import { sampleHistory } from "../../../../stories/sample-history.ts";
 import { sampleApi } from "../../../../stories/sample.ts";
@@ -17,7 +11,7 @@ import { DataHealthPage } from "./data-health.tsx";
 import { EmptyTable } from "./empty-table.tsx";
 import { HistoryRunning } from "./history-run.tsx";
 import { RunDetails } from "./run-details.tsx";
-import { ScheduleForm } from "./schedule-form.tsx";
+import { PageChatProvider, type ChatSelection } from "../../page-chat.ts";
 
 const clock = { now: HEALTH_NOW, timezone: "America/New_York" };
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
@@ -188,7 +182,7 @@ it("changes how often a load runs from its row, once the new cadence is confirme
   expect(applied).toMatchObject([{ changes: [{ cadence: "daily" }] }, "sample"]);
 });
 
-/** Loads whose schedules Manage schedules can change. */
+/** Editable calendars support custom timing in chat. */
 const timedLoads = () =>
   ACME_LOADS.loads.map((load) => ({
     ...load,
@@ -198,108 +192,43 @@ const timedLoads = () =>
     })),
   }));
 
-it("waits for Dagster on an undo, and Back clears why one failed", async () => {
-  const plan = { version: "v1", changes: [] };
-  const preview = command<[object], typeof plan>();
-  const apply = command<[object, string], { changed: string[] }>();
-  const api = sampleApi({
-    listLoads: async () => Promise.resolve({ loads: timedLoads() }),
-    previewSchedules: preview.call,
-    applySchedules: apply.call,
-  });
-  render(<DataHealthPage api={api} now={HEALTH_NOW} runsLoads />);
-  await screen.findByRole("button", { name: "Manage schedules" });
-  click("Manage schedules");
-  const dialog = () => within(screen.getByRole("dialog"));
-  click("Undo last change");
-  expect(screen.getByText("Checking schedules…")).toBeTruthy();
-  await preview.fail("There is nothing to undo.");
-  expect(dialog().getByRole("alert").textContent).toBe("There is nothing to undo.");
-
-  click("Undo last change");
-  await preview.answer(plan);
-  click("Apply changes");
-  expect(screen.getByText("Verifying schedules…")).toBeTruthy();
-  await apply.fail("The schedules changed.");
-  expect(dialog().getByRole("alert").textContent).toBe("The schedules changed.");
-  click("Back");
-  expect(dialog().queryByRole("alert")).toBeNull();
-
-  click("Undo last change");
-  await preview.answer(plan);
-  click("Apply changes");
-  await apply.answer({ changed: [] });
-  expect(apply.calls).toEqual([
-    [{ undo: "latest" }, "v1"],
-    [{ undo: "latest" }, "v1"],
-  ]);
-  expect(screen.queryByText("Schedule changes verified.")).not.toBeNull();
-  expect(screen.queryByRole("dialog")).toBeNull();
-});
-
-/** Applies a reviewed edit of Shopify orders' refresh from Manage schedules. */
-async function applyEdit(choose: () => void) {
-  const change = {
-    load: "shopify_orders_dlt_load",
-    schedule: "shopify_orders_refresh_schedule",
-    title: "Shopify orders · Keep up to date",
-    on: true,
-    before: "Every hour",
-    after: "Every day at 07:00",
-    zone: "America/New_York",
-    next: [],
-    warnings: [],
-  };
-  const requests: CalendarRequest[] = [];
-  const apply = command<[object, string], { changed: string[] }>();
-  const api = sampleApi({
-    listLoads: async () => Promise.resolve({ loads: timedLoads() }),
-    previewSchedules: async (request) => {
-      requests.push(request);
-      return Promise.resolve({ version: "v1", changes: [change] });
+it("opens Custom with a draft for the chosen schedule without sending or scheduling", async () => {
+  const drafts: ChatSelection[] = [];
+  const chat = {
+    conversations: [],
+    ask: () => {
+      throw new Error("Must not send a message");
     },
-    applySchedules: apply.call,
-  });
-  render(<DataHealthPage api={api} now={HEALTH_NOW} runsLoads />);
-  await screen.findByRole("button", { name: "Manage schedules" });
-  click("Manage schedules");
-  fireEvent.click(screen.getByRole("checkbox", { name: /^Shopify orders · Keep up to date/u }));
-  choose();
-  fireEvent.click(await screen.findByRole("button", { name: "Apply changes" }));
-  return { apply, requests };
-}
-
-const often = (words: string) => ({
-  name: `How often Shopify orders Keep up to date runs: ${words}`,
-});
-
-it("closes on applied timing, shows it on its row, and says once why it was refused", async () => {
-  const { apply } = await applyEdit(() => {
-    click("Review changes");
-  });
-  await waitFor(() => {
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-  expect(screen.getByRole("button", often("Every day at 07:00")).getAttribute("aria-busy")).toBe(
-    "true",
+    open: () => undefined,
+    askAbout: (selection: ChatSelection) => drafts.push(selection),
+  };
+  const api = sampleApi({ listLoads: async () => Promise.resolve({ loads: timedLoads() }) });
+  render(
+    <PageChatProvider value={chat}>
+      <DataHealthPage api={api} now={HEALTH_NOW} runsLoads />
+    </PageChatProvider>,
   );
-  expect(button("Manage schedules").disabled).toBe(true);
-  await apply.fail("Dagster refused the batch.");
-  expect(screen.getAllByText("Dagster refused the batch.")).toHaveLength(1);
-  expect(screen.queryByRole("button", often("Every day at 07:00"))).toBeNull();
-  expect(button("Manage schedules").disabled).toBe(false);
+  await screen.findByRole("button", { name: "Custom schedule" });
+  fireEvent.click(
+    await screen.findByRole("button", { name: /^How often Shopify orders Keep up to date runs/u }),
+  );
+  click("Custom Opens chat");
+  expect(drafts).toEqual([
+    { draft: "Set a custom schedule for Shopify orders (Keep up to date): " },
+  ]);
+  expect(screen.queryByRole("radiogroup", { name: /^How often/u })).toBeNull();
+  click("Custom schedule");
+  expect(drafts[1]).toEqual({ draft: "Help me customize my load schedules: " });
 });
 
-it("stays open while Dagster checks a skipped start, which could still run", async () => {
-  const { apply, requests } = await applyEdit(() => {
-    click("Pause or skip");
-    click("Review changes");
-  });
-  expect(requests).toMatchObject([{ changes: [{ skipNext: true }] }]);
-  expect(screen.queryByText("Verifying schedules…")).not.toBeNull();
-  await apply.answer({ changed: [] });
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(screen.queryByText("Schedule changes verified.")).not.toBeNull();
+it("keeps presets without a chat shortcut when chat is unavailable", async () => {
+  const api = sampleApi({ listLoads: async () => Promise.resolve({ loads: timedLoads() }) });
+  render(<DataHealthPage api={api} now={HEALTH_NOW} runsLoads />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: /^How often Shopify orders Keep up to date runs/u }),
+  );
+  expect(screen.getByRole("radio", { name: "Daily" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /^Custom/u })).toBeNull();
 });
 
 it("confirms an emptied table from its failed load, with the rows named before the delete", async () => {
@@ -406,34 +335,23 @@ it("says nothing about the rows that the deletion's run doesn't show", async () 
   expect(screen.queryByRole("button", { name: "Count the rows to delete" })).toBeNull();
 });
 
-it("blocks review while an audit has no enabled windows but permits an empty refresh", () => {
-  const choice = {
-    key: "orders",
-    title: "Orders",
-    load: "orders",
-    location: "ingestion",
-    schedule: "daily",
-    audit: true,
-    timing: { zone: "UTC", cron: "0 6 * * *", value: { rules: [{ start: "06:00" }] } },
-    on: true,
-    when: "Daily",
-  };
-  const form = (audit: boolean) => (
-    <ScheduleForm
-      selected={[{ ...choice, audit }]}
-      loads={[]}
-      review={() => undefined}
-      close={() => undefined}
-    />
-  );
-  const { rerender } = render(form(true));
-  fireEvent.click(screen.getByRole("checkbox", { name: "Window 1" }));
-  expect(button("Review changes").disabled).toBe(true);
-  expect(screen.getByText(/keep at least one audit window enabled/i)).toBeDefined();
-  click("Remove window 1");
-  expect(button("Review changes").disabled).toBe(true);
-  rerender(form(false));
-  expect(button("Review changes").disabled).toBe(false);
+it("offers load, extension and trim controls but leaves copied history to chat and the CLI", async () => {
+  const { loadHistory } = sampleHistory("gaps");
+  const api = sampleApi({
+    listLoads: async () => Promise.resolve(ACME_LOADS),
+    loadHistory: async (load) => ({
+      ...(await loadHistory(load)),
+      canAdopt: true,
+      canExtend: true,
+      canTrim: true,
+    }),
+  });
+  render(<DataHealthPage api={api} now={HEALTH_NOW} runsLoads />);
+  fireEvent.click(await screen.findByRole("button", { name: "History of Shopify orders" }));
+  await screen.findByRole("button", { name: "Extend history…" });
+  expect(button("Preview trim")).toBeTruthy();
+  expect(button("Load 38 days")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Record copied history" })).toBeNull();
 });
 
 /** Picks the day before the first one in Shopify orders' History dialog, and saves it. */

@@ -117,26 +117,25 @@ export function extractNeighborhood(
   };
 }
 
-/** Whether a raw node is the table's. */
-export function rawMatchesTable(node: LineageNode, table: string): boolean {
-  return node.name.toLowerCase() === table.toLowerCase();
-}
+/** Raw table names match regardless of case on the Data page and in dbt source() calls. */
+export const rawTableKey = (table: string): string => table.toLowerCase();
 
 function resolveRawNodeId(
   nodes: readonly LineageNode[],
   load: string,
   table?: string,
 ): string | undefined {
-  const rawNodes = nodes.filter(
-    (node) => node.layer === "raw" && (node.load === load || node.dagster?.job === load),
-  );
-  if (table !== undefined) {
-    const matched = rawNodes.find((node) => rawMatchesTable(node, table));
-    if (matched !== undefined) {
-      return matched.id;
+  let first: string | undefined;
+  const wanted = table === undefined ? undefined : rawTableKey(table);
+  for (const node of nodes) {
+    if (node.layer === "raw" && (node.load === load || node.dagster?.job === load)) {
+      first ??= node.id;
+      if (wanted === undefined || rawTableKey(node.name) === wanted) {
+        return node.id;
+      }
     }
   }
-  return rawNodes[0]?.id;
+  return first;
 }
 
 /** Resolves a typed Data-page target (model, cube, or raw load/table) to a canonical node ID. */
@@ -160,6 +159,20 @@ const LOOKUP_PRIORITY: readonly LineageLayer[] = [
   "consumer",
 ];
 
+/** Break ties by layer, keeping the graph's order within a layer. */
+function preferred(matches: readonly LineageNode[]): string | undefined {
+  if (matches.length < 2) {
+    return matches[0]?.id;
+  }
+  for (const layer of LOOKUP_PRIORITY) {
+    const match = matches.find((node) => node.layer === layer);
+    if (match !== undefined) {
+      return match.id;
+    }
+  }
+  return undefined;
+}
+
 /** Resolves a user/CLI query string (ID, name, Dagster asset key, or title) to a node ID. */
 export function findLineageNodeId(
   graph: Pick<LineageGraph, "nodes">,
@@ -169,15 +182,14 @@ export function findLineageNodeId(
   if (exact !== undefined) {
     return exact.id;
   }
-  const byLayer = [...graph.nodes].toSorted(
-    (a, b) => LOOKUP_PRIORITY.indexOf(a.layer) - LOOKUP_PRIORITY.indexOf(b.layer),
-  );
-  const byName = byLayer.find((node) => node.name === query);
+  const byName = preferred(graph.nodes.filter((node) => node.name === query));
   if (byName !== undefined) {
-    return byName.id;
+    return byName;
   }
   const lower = query.toLowerCase();
-  return byLayer.find(
-    (node) => node.name.toLowerCase() === lower || node.title.toLowerCase() === lower,
-  )?.id;
+  return preferred(
+    graph.nodes.filter(
+      (node) => node.name.toLowerCase() === lower || node.title.toLowerCase() === lower,
+    ),
+  );
 }
