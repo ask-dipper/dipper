@@ -86,6 +86,7 @@ function anchor(items: HomeTile[], id: string | undefined): string | undefined {
 export function Panels(): ReactNode {
   const {
     open,
+    scale,
     desktop: {
       layout: { items },
     },
@@ -95,7 +96,7 @@ export function Panels(): ReactNode {
   const [ref, stage] = useStage(folder ? folder.id : anchor(items, id));
   return (
     <>
-      <div ref={ref} className="pointer-events-none absolute inset-0 z-20">
+      <div ref={ref} className="pointer-events-none absolute inset-0 z-20" style={{ zoom: scale }}>
         <AnimatePresence initial={false}>
           {folder?.kind === "folder" && stage ? (
             <Folder key={folder.id} folder={folder} stage={stage} />

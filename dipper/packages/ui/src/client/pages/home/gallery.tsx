@@ -221,7 +221,7 @@ function Everything({
 }
 
 export function Gallery({ first }: GalleryProps): ReactNode {
-  const { close } = useDesk();
+  const { close, scale } = useDesk();
   /** The address the link form starts with, while it shows. */
   const [address, link] = useState<string>();
   return (
@@ -230,6 +230,7 @@ export function Gallery({ first }: GalleryProps): ReactNode {
       role="dialog"
       aria-label="Add to Home"
       className="desk-open absolute bottom-2 left-[max(0.5rem,calc(50%-744px))] z-20 flex h-[min(580px,calc(100%-1rem))] w-[min(360px,calc(100%-1rem))] flex-col overflow-hidden rounded-card border bg-popover text-popover-foreground shadow-pop"
+      style={{ zoom: scale }}
     >
       <div className="flex shrink-0 items-center gap-2 px-4 pt-4 pb-3">
         {address === undefined ? null : (
