@@ -58,6 +58,7 @@ limited release on the first Thursday. The team says "DTC" for the online store.
 - **Who.** Admins edit it by asking the agent, which drafts the change for them to publish. The change is saved under their name. It is refused if someone else changed the text in between.
 - **Earlier versions** are all kept. `context.history` gives an admin the newest 20, with who published each and when. Publishing an old text again goes back to it.
 - **From an older Dipper.** Its text was in the client repo's `context.md`. Updating the database copies that once and leaves the file, so going back to the older version still works. Dipper doesn't read the file after that, and `workspace.validate` says so.
+- **Plain facts first.** It opens with what the company is and sells, not its founding story, since every chat reads it.
 - **No numbers Dipper can calculate.** A share of revenue or an average order value written here goes stale and competes with queries. Publishing warns about percentages and amounts, and the agent's instructions say queries win when they disagree with the text.
 - **Size.** At most about 1,000 words, so it stays cheap to send with every turn and stays readable. It changes rarely, so the AI model provider's prompt cache keeps most of its cost away.
 - **Everywhere.** The in-app agent and the external MCP's instructions all include it, so Claude and ChatGPT start from the same premise. Chat and each HTTP request mask email addresses and phone numbers in this text unless the person has the `pii` scope. `dipper mcp --as` always masks them in the instructions because the connection can outlast a change in access. `context.get` checks the person's current access on each call.
@@ -103,7 +104,7 @@ People explain things in passing, and nobody goes back to write them down. So wh
 
 - **One click.** The agent drafts the note in the person's own words, about the app, metric or source it concerns, and asks to publish it. The card shows the exact words and what they are about. **Allow** saves the note for everyone who can open what it is about, and nothing is shared before that. After a no, the draft stays with its author, who finds it on [What Dipper knows](interface.md#what-dipper-knows).
 - **Rarely.** Once in a conversation at most, and never again after a no. Not for something the data or a note already says, the agent's own guess, or how the person likes to work, which is a [preference](#personal-preferences). Never in a routine. A person who asks for a note always gets one.
-- **One thing a note.** A note holds one fact or reason in a sentence or two, also when someone asks for it. Who the brand is, its story, customers, seasons and channels is [brand context](#brand-context), which an admin publishes, so the agent offers that instead of a long note.
+- **One thing a note.** A note holds one fact or reason in a sentence or two, also when someone asks for it. What the company is and sells, its customers, seasons and channels is [brand context](#brand-context), which an admin publishes, so the agent offers that instead of a long note.
 - **The right kind.** Something with dates is an [event](#events), and how a dashboard must be changed from now on is a [skill](skills.md#scoped-skills).
 
 ## Assembled context

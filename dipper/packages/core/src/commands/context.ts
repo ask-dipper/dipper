@@ -61,7 +61,7 @@ export const contextPublish = defineCommand({
       text: Type.String({
         minLength: 1,
         description:
-          "The whole text, in Markdown: who the brand is, what it sells, its seasons and channels, and the words its team uses. No percentages or amounts of money.",
+          "The whole text, in Markdown. Open with what the company is and sells, in a plain sentence or two, not its story. Then its customers, seasons and channels, and the words its team uses. No percentages or amounts of money.",
       }),
     },
     { additionalProperties: false },
