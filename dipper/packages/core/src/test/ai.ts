@@ -113,7 +113,7 @@ export async function aiAdmin(
 ): Promise<AiAdmin> {
   const repoDir = await clientRepoWith("dipper.config.yaml", config, history);
   const dataDir = await mkdtemp(join(tmpdir(), "dipper-ai-"));
-  const auth = { secret: "a sign-in secret of 32 characters", databaseUrl: "unused" };
+  const auth = { secret: "a sign-in secret of 32 characters" };
   const context: Context = {
     ...contextIn(repoDir, "maya@acme.com", { apiUrl: "http://localhost:1", secret: "test" }),
     surface: { name: "web", via: "session" },

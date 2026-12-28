@@ -28,7 +28,7 @@ const Change = Type.Object({
   command: Type.String(),
   person: Type.String(),
   at: Type.String(),
-  outcome: Type.String(),
+  outcome: Type.Union([Type.String(), Type.Null()]),
 });
 export type Change = Static<typeof Change>;
 const Changes = Type.Object({ actions: Type.Array(Change) });

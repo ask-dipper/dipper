@@ -161,10 +161,8 @@ it("keeps a CSV export authorized until the browser disconnects between pages", 
     request.end(JSON.stringify({ app: "weekly-sales", dataset: "by_channel" }));
   });
   expect(response.headers["content-type"]).toContain("text/csv");
-  expect(await audit.list({})).toMatchObject([
-    { command: "export.dataset", outcome: "authorized" },
-  ]);
+  expect(await audit.list({})).toMatchObject([{ command: "export.dataset", outcome: null }]);
   response.destroy();
   await finished.promise;
-  expect(await audit.list({})).toMatchObject([{ command: "export.dataset", outcome: "aborted" }]);
+  expect(await audit.list({})).toMatchObject([{ command: "export.dataset", outcome: "stopped" }]);
 });

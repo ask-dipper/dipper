@@ -658,7 +658,7 @@ describe("routine.run of an alert", () => {
   it("emails through Postmark from any process, such as the CLI's own", async () => {
     await stores.routines.create(LOW);
     const email = { postmarkToken: "token", from: "Dipper <sign-in@example.com>" };
-    config = { ...config, auth: { secret: "s".repeat(32), databaseUrl: "postgres://db", email } };
+    config = { ...config, auth: { secret: "s".repeat(32), email } };
     ordersAre(3);
     const { fetch } = globalThis;
     const isPostmark = (url: unknown) => url === "https://api.postmarkapp.com/email";

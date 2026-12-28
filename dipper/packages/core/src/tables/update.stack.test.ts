@@ -24,6 +24,7 @@ import { sqlWork } from "../kernel/sql.ts";
 import { applyChanges, checkSchema, updateSchema } from "./update.ts";
 
 const STARTS = ["schema_empty", "schema_older", "schema_unnumbered"] as const;
+const TWO_SERVERS = "schema_two_servers";
 const HISTORY = "schema_history";
 const ALERTS = "schema_alerts";
 const STARTED = "schema_alert_started";
@@ -33,6 +34,7 @@ const PROPOSALS = "schema_proposals";
 const BRAND = "schema_brand";
 const { connect, urlOf } = testDatabases(
   ...STARTS,
+  TWO_SERVERS,
   HISTORY,
   ALERTS,
   STARTED,
@@ -76,9 +78,9 @@ it("brings a new, an older, and an unnumbered database to the same shape", async
     new RegExp(`version 1 .* needs version ${String(CHANGES.length)}`),
   );
   expect(await updateSchema(connect(older))).toEqual({ from: 1, to: CHANGES.length });
-  // A database made before changes were numbered: every table as it was, with no version.
+  // A database made before changes were numbered: every table as change 1 has it, with no version.
   const before = connect(unnumbered);
-  await before.transaction(async (tx) => applyChanges(tx, CHANGES));
+  await before.transaction(async (tx) => applyChanges(tx, CHANGES.slice(0, 1)));
   await updateSchema(before);
 
   const shape = await shapeOf(empty);
@@ -99,10 +101,9 @@ it("brings a new, an older, and an unnumbered database to the same shape", async
 });
 
 it("lets two servers start at once, one after the other", async () => {
-  const [empty] = STARTS;
-  await connect(empty).query("DROP TABLE schema_version");
-  await Promise.all([updateSchema(connect(empty)), updateSchema(connect(empty))]);
-  const { rows } = await connect(empty).query("SELECT version FROM schema_version");
+  const sql = connect(TWO_SERVERS);
+  await Promise.all([updateSchema(sql), updateSchema(sql)]);
+  const { rows } = await sql.query("SELECT version FROM schema_version");
   expect(rows).toEqual([{ version: CHANGES.length }]);
 });
 
@@ -341,10 +342,11 @@ it("copies the AI keys an earlier Dipper kept in files, once", async () => {
     change.some((one) => String(one).includes("aiKeys")),
   );
   await updateSchema(connect(AI_KEYS), CHANGES.slice(0, copies));
-  const auth = { secret: SECRET, databaseUrl: urlOf(AI_KEYS) };
-  const migrate = storeMigration({ auth, dataDir }, fail);
+  const auth = { secret: SECRET };
+  const databaseUrl = urlOf(AI_KEYS);
+  const migrate = storeMigration({ auth, databaseUrl, dataDir }, fail);
   await migrate?.();
-  const stores = await postgresStores(auth.databaseUrl, fail);
+  const stores = await postgresStores(databaseUrl, fail);
   try {
     const keys = aiKeysOf({ auth }, { keychain: stores.keychain });
     expect(await keys.open("openai", openai)).toBe(KEY);
@@ -365,9 +367,9 @@ it("copies the brand context an older Dipper kept in a file, once", async () => 
     change.some((one) => String(one).includes("TABLE IF NOT EXISTS brand_context")),
   );
   const copied = async () => {
-    const auth = { secret: SECRET, databaseUrl: urlOf(BRAND) };
-    await storeMigration({ auth, repoDir }, fail)?.();
-    const stores = await postgresStores(auth.databaseUrl, fail);
+    const databaseUrl = urlOf(BRAND);
+    await storeMigration({ databaseUrl, repoDir }, fail)?.();
+    const stores = await postgresStores(databaseUrl, fail);
     onTestFinished(async () => stores.close());
     return stores.brandContext;
   };

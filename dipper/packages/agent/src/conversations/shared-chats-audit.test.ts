@@ -1,4 +1,4 @@
-// What the action audit keeps of who gets and loses a shared chat, and what an outage stops
+// What the action log keeps of who gets and loses a shared chat, and what an outage stops
 // (concept/measurement.md#access-grants).
 import {
   inTurn,
@@ -96,7 +96,7 @@ describe("with the audit working", () => {
       {
         command: `conversation.${command}`,
         person: by,
-        outcome: "succeeded",
+        outcome: "done",
         metadata: t.chat(SAM),
       },
     ]);
@@ -114,8 +114,8 @@ describe("with the audit working", () => {
     });
     // Everyone in finance was in the chat already, so it brought nobody.
     expect((await t.rows()).map(({ outcome, metadata }) => [outcome, metadata])).toEqual([
-      ["succeeded", t.chat(DEV)],
-      ["succeeded", { ...t.chat(PRIYA), teams: ["marketing"] }],
+      ["done", t.chat(DEV)],
+      ["done", { ...t.chat(PRIYA), teams: ["marketing"] }],
     ]);
   });
 
@@ -176,7 +176,7 @@ describe("with the audit working", () => {
     const once = await chatWith([SAM]);
     await once.agent.removeMember(MAYA, once.id, SAM, unaudited);
     expect(await once.run(MAYA, "remove")).toMatchObject({ ok: true });
-    expect(await once.rows()).toMatchObject([{ outcome: "succeeded", metadata: once.chat() }]);
+    expect(await once.rows()).toMatchObject([{ outcome: "done", metadata: once.chat() }]);
   });
 
   it("someone who joined, but couldn't be told, isn't recorded as a failed invitation", async () => {
@@ -211,7 +211,7 @@ describe("with the audit out", () => {
       }
       expect(t.losses).toEqual([{ command: `conversation.${command}`, stage }]);
       expect((await t.rows()).map(({ outcome }) => outcome)).toEqual(
-        stage === "start" ? [] : ["authorized"],
+        stage === "start" ? [] : [null],
       );
     },
   );
@@ -239,7 +239,7 @@ describe("with the audit out", () => {
     const answer = await t.run(MAYA, "invite", { teams: ["marketing"] }, { finish: reject });
     expect(answer).toMatchObject({ ok: false, error: { code: "unsure" } });
     expect(await t.rows()).toMatchObject([
-      { outcome: "authorized", metadata: { ...t.chat(SAM, PRIYA, DEV), teams: ["marketing"] } },
+      { outcome: null, metadata: { ...t.chat(SAM, PRIYA, DEV), teams: ["marketing"] } },
     ]);
   });
 });
@@ -277,7 +277,7 @@ describe("a change while the audit is asked", () => {
     expect(await t.run(MAYA, "invite", { people: [SAM, PRIYA] }, wait)).toMatchObject({
       result: { added: [PRIYA] },
     });
-    expect(await t.rows()).toMatchObject([{ outcome: "succeeded", metadata: t.chat(PRIYA) }]);
+    expect(await t.rows()).toMatchObject([{ outcome: "done", metadata: t.chat(PRIYA) }]);
   });
 
   it("removing someone who has just left is recorded as failed", async () => {
@@ -298,7 +298,7 @@ describe("a change while the audit is asked", () => {
     });
     expect(await t.run(MAYA, "remove", {}, wait)).toMatchObject({ ok: true });
     expect(await t.opens(PRIYA)).toBe(false);
-    expect(await t.rows()).toMatchObject([{ outcome: "succeeded", metadata: t.chat(PRIYA) }]);
+    expect(await t.rows()).toMatchObject([{ outcome: "done", metadata: t.chat(PRIYA) }]);
   });
 
   it("a chat deleted twice is recorded as ended once", async () => {
@@ -332,7 +332,7 @@ describe("a change while the audit is asked", () => {
     expect(await removing.answer).toMatchObject({ ok: true });
     expect(await t.opens(SAM)).toBe(false);
     expect(asked).toBe(1);
-    expect(await t.rows()).toMatchObject([{ outcome: "succeeded", metadata: t.chat(SAM) }]);
+    expect(await t.rows()).toMatchObject([{ outcome: "done", metadata: t.chat(SAM) }]);
   });
 });
 
@@ -401,7 +401,7 @@ describe("a change that is made, but can't be written about in the chat", () => 
     }
     const history = JSON.stringify((await t.agent.get(MAYA, t.id))?.history);
     expect(history.includes(`${MAYA} added ${SAM} and ${PRIYA}`)).toBe(what === "name");
-    expect(await t.rows()).toMatchObject([{ outcome: "succeeded", metadata: t.chat(SAM, PRIYA) }]);
+    expect(await t.rows()).toMatchObject([{ outcome: "done", metadata: t.chat(SAM, PRIYA) }]);
     expect(new Set(t.reported)).toEqual(new Set([t.cause]));
   });
 
@@ -451,7 +451,7 @@ describe("a change that is made, but can't be written about in the chat", () => 
       expect(await t.run(by, command, input)).toMatchObject({ ok: true });
       expect(seen.at(-1)).toBe("closed");
       expect(await t.opens(SAM)).toBe(false);
-      expect(await t.rows()).toMatchObject([{ outcome: "succeeded", metadata: t.chat(SAM) }]);
+      expect(await t.rows()).toMatchObject([{ outcome: "done", metadata: t.chat(SAM) }]);
       expect(new Set(t.reported)).toEqual(new Set([t.cause]));
       await stop();
     },

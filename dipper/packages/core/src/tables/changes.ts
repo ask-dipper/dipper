@@ -21,7 +21,6 @@ import {
   NOTE_TABLES,
   NOTE_WITHDRAWALS,
 } from "../notes/sql.ts";
-import { AUDIT_TABLES } from "../usage/audit-sql.ts";
 
 /** What an update brings into the tables from the workspace's files. */
 export interface Moved {
@@ -503,7 +502,13 @@ export const CHANGES: readonly (readonly Step[])[] = [
     "ALTER TABLE usage_event ADD COLUMN IF NOT EXISTS activity jsonb",
     "ALTER TABLE usage_daily ADD COLUMN IF NOT EXISTS requests integer",
     ...ORIGIN_TABLES,
-    ...AUDIT_TABLES,
+    `CREATE TABLE IF NOT EXISTS audit_action (
+      operation text PRIMARY KEY, command text NOT NULL, person text NOT NULL,
+      surface text NOT NULL, at text NOT NULL, finished text,
+      outcome text NOT NULL DEFAULT 'authorized'
+        CHECK (outcome IN ('authorized','succeeded','failed','aborted','unknown'))
+    )`,
+    "CREATE INDEX IF NOT EXISTS audit_newest ON audit_action(at,operation)",
   ],
   // Durable notes and their history (concept/business-context.md#notes).
   NOTE_TABLES,
@@ -625,5 +630,60 @@ export const CHANGES: readonly (readonly Step[])[] = [
     "ALTER TABLE routine DROP COLUMN IF EXISTS alert",
     "DROP TABLE IF EXISTS alert_run, alert",
     "UPDATE schedule_pass SET pass = 'checks' WHERE pass = 'alerts'",
+  ],
+  // One log of who did what (concept/measurement.md#the-action-log). The work log takes in the audit's
+  // actions and the changes in other tools. The update undoes itself unless every one arrives.
+  [
+    "ALTER TABLE run_log RENAME TO action_log",
+    "ALTER INDEX run_log_run RENAME TO action_log_run",
+    "ALTER INDEX run_log_origin RENAME TO action_log_origin",
+    "ALTER TABLE action_log ADD COLUMN part_of text, ADD COLUMN details jsonb",
+    // A command or a change begins once and ends once. Work, whose ids start r_, can begin again.
+    `CREATE UNIQUE INDEX action_log_once ON action_log (run, (what = 'began'))
+      WHERE left(run, 2) <> 'r_'`,
+    `INSERT INTO action_log (run, task, person, by, via, at, what, details)
+      SELECT a.operation, 'command:' || a.command, a.person, a.person, a.surface, line.at::timestamptz,
+        line.what, CASE WHEN line.what = 'began' THEN a.metadata END
+      FROM audit_action a CROSS JOIN LATERAL (VALUES (1, a.at, 'began'), (2, a.finished,
+        CASE a.outcome WHEN 'succeeded' THEN 'done' WHEN 'aborted' THEN 'stopped' ELSE a.outcome END)
+      ) AS line(place, at, what)
+      WHERE line.what <> 'authorized' ORDER BY a.at, a.operation, line.place`,
+    `INSERT INTO action_log (run, task, person, by, via, at, what, shown, outcome, details)
+      SELECT c.id, 'function:' || c.function, c.person, c.person, 'work', c.at, line.what,
+        CASE WHEN line.place = 1 THEN c.request END, CASE WHEN line.place = 2 THEN c.answer END,
+        CASE WHEN line.place = 1 THEN jsonb_build_object('connection', c.connection)
+          ELSE jsonb_build_object('status', c.status) END
+      FROM outside_change c CROSS JOIN LATERAL (VALUES (1, 'began'), (2,
+        CASE c.state WHEN 'made' THEN 'done' WHEN 'refused' THEN 'failed' ELSE 'unknown' END)
+      ) AS line(place, what)
+      ORDER BY c.seq, line.place`,
+    `DO $$ BEGIN
+      IF (SELECT count(*) FROM action_log WHERE left(run, 2) <> 'r_' AND what = 'began')
+          <> (SELECT count(*) FROM audit_action) + (SELECT count(*) FROM outside_change)
+        OR (SELECT count(*) FROM action_log WHERE left(run, 2) <> 'r_' AND what <> 'began')
+          <> (SELECT count(*) FROM audit_action WHERE outcome <> 'authorized')
+            + (SELECT count(*) FROM outside_change) THEN
+        RAISE EXCEPTION 'Not every action reached the new log. Nothing was changed.';
+      END IF;
+    END $$`,
+    "DROP TABLE audit_action, outside_change",
+    // Only words are ever cleared: those of work whose chat, thread or routine was deleted, and,
+    // after a year, those sent to another tool with its answer.
+    `CREATE FUNCTION action_log_keeps() RETURNS trigger LANGUAGE plpgsql AS $$
+    DECLARE words text[] := CASE WHEN left(OLD.run, 2) <> 'r_' THEN '{shown,outcome}'
+      WHEN OLD.what IN ('agreed', 'declined', 'settled') THEN '{shown,target,error,because}'
+      ELSE '{shown,target,error}' END;
+    BEGIN
+      IF TG_OP = 'UPDATE' AND to_jsonb(NEW) - words = to_jsonb(OLD) - words
+        AND NOT EXISTS (SELECT 1 FROM unnest(words) AS word WHERE to_jsonb(NEW)->>word IS NOT NULL)
+      THEN
+        RETURN NEW;
+      END IF;
+      RAISE EXCEPTION 'The log is never changed.';
+    END $$`,
+    "DROP TRIGGER run_log_keeps ON action_log",
+    "DROP FUNCTION run_log_keeps()",
+    `CREATE TRIGGER action_log_keeps BEFORE UPDATE OR DELETE ON action_log
+      FOR EACH ROW EXECUTE FUNCTION action_log_keeps()`,
   ],
 ];

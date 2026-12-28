@@ -7,7 +7,6 @@ import type { EventStore } from "./events/store.ts";
 import type { InboxStore } from "./inbox/store.ts";
 import type { MemoryStore } from "./memory/store.ts";
 import type { NoteStore } from "./notes/store.ts";
-import type { ChangeStore } from "./connections/changes.ts";
 import type { CustomAppStateStore } from "./apps/custom/state-store.ts";
 import type { FeedbackStore } from "./feedback/feedback.ts";
 import type { HomeDeskStore } from "./home/desk-store.ts";
@@ -56,7 +55,6 @@ export interface CommandStores {
   /** Each person's own settings for MCP servers' tools (concept/mcp-servers.md). */
   readonly mcpChoices: McpChoiceStore;
   /** What functions changed in other tools (concept/connections.md#the-record). */
-  readonly outsideChanges: ChangeStore;
   /** Custom app per-user preferences and shared operational tables (concept/custom-apps.md). */
   readonly customState?: CustomAppStateStore | undefined;
 }

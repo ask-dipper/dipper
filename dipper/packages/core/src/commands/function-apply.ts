@@ -8,6 +8,7 @@ import { AppliedResult } from "../connections/schema.ts";
 import { checkMade, makeChanges } from "../connections/make.ts";
 import { changeLines, checkAllowed, checkWhole } from "../connections/propose.ts";
 import { CommandError, required } from "../errors.ts";
+import { auditOf } from "../usage/audit.ts";
 import { runHolding, type RunCommand } from "./function-run.ts";
 
 const HOUR_MS = 3_600_000;
@@ -36,7 +37,7 @@ async function apply(run: RunCommand, context: Context, input: ApplyInput) {
   const { name, tables, params } = input;
   checkSeen(context, input);
   const connections = required(context.connections, "Nothing here reaches outside APIs.");
-  const store = required(context.outsideChanges, "Dipper has nowhere to record changes here.");
+  const store = auditOf(context);
   const { result, held, tablesAsOf } = await runHolding(run, context, {
     name,
     ...(tables === undefined ? {} : { tables }),
@@ -58,8 +59,10 @@ async function apply(run: RunCommand, context: Context, input: ApplyInput) {
   }
   checkWhole(held);
   checkCurrent(context, tablesAsOf, dataHoursOf(input));
-  const { person, now, signal } = context;
-  const maker = { connections, store, person: person.email, function: name, now, signal };
+  const { person, surface, now, signal } = context;
+  const partOf = context.auditOperation?.();
+  const by = { person: person.email, function: name, surface: surface.name, partOf };
+  const maker = { connections, store, by, now, signal };
   const made = await makeChanges(maker, held);
   checkMade(made, held.length);
   return {

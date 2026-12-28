@@ -3,13 +3,22 @@ import { cp, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { contextFor, readTestStack, runCommand, Screenshot, type Config } from "@dipper/core";
+import {
+  contextFor,
+  memoryStores,
+  readTestStack,
+  runCommand,
+  Screenshot,
+  type Config,
+} from "@dipper/core";
 import { DatasetResult, ExportedFile, SplitDimensionsResult } from "@dipper/core/browser";
 import Type from "typebox";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { resultOf } from "../test/envelope.ts";
 import { portOf } from "../test/http-harness.ts";
 import { startServer } from "./server.ts";
+
+const stores = memoryStores(() => undefined, { testAudit: true });
 
 const settings = readTestStack();
 
@@ -169,11 +178,12 @@ afterAll(async () => {
 
 describe("driver_tree against live Cube and Chromium", () => {
   it("passes app.check across visible nodes and sparklines", async () => {
-    const context = await contextFor(config, "sam@acme.com", {
-      name: "cli",
-      via: "process",
-      scope: "write",
-    });
+    const context = await contextFor(
+      config,
+      "sam@acme.com",
+      { name: "cli", via: "process", scope: "write" },
+      { stores },
+    );
     const envelope = await runCommand("app.check", { app: "revenue-tree", inputs }, context);
     const result = resultOf(AppCheck, envelope);
     expect(result.components).toEqual<unknown>([
@@ -182,11 +192,12 @@ describe("driver_tree against live Cube and Chromium", () => {
   });
 
   it("runs sparkline time series and comparison periods on Cube", async () => {
-    const context = await contextFor(config, "sam@acme.com", {
-      name: "cli",
-      via: "process",
-      scope: "write",
-    });
+    const context = await contextFor(
+      config,
+      "sam@acme.com",
+      { name: "cli", via: "process", scope: "write" },
+      { stores },
+    );
     const envelope = await runCommand(
       "dataset.run",
       { app: "revenue-tree", dataset: "net_revenue", inputs, sparkline: true },
@@ -198,11 +209,12 @@ describe("driver_tree against live Cube and Chromium", () => {
   });
 
   it("discovers split dimensions and runs single and nested ad-hoc splits on Cube", async () => {
-    const context = await contextFor(config, "sam@acme.com", {
-      name: "cli",
-      via: "process",
-      scope: "write",
-    });
+    const context = await contextFor(
+      config,
+      "sam@acme.com",
+      { name: "cli", via: "process", scope: "write" },
+      { stores },
+    );
     const dimsEnvelope = await runCommand(
       "dataset.dimensions",
       { app: "revenue-tree", dataset: "net_revenue" },
@@ -241,11 +253,12 @@ describe("driver_tree against live Cube and Chromium", () => {
   });
 
   it("renders the driver_tree app as a PNG and chat JPEG", async () => {
-    const cli = await contextFor(config, "sam@acme.com", {
-      name: "cli",
-      via: "process",
-      scope: "write",
-    });
+    const cli = await contextFor(
+      config,
+      "sam@acme.com",
+      { name: "cli", via: "process", scope: "write" },
+      { stores },
+    );
     const pngEnvelope = await runCommand(
       "export.app",
       { app: "revenue-tree", inputs, format: "png" },

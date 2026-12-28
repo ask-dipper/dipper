@@ -80,6 +80,8 @@ export interface ChatWork {
       readonly approver?: string | undefined;
       readonly activity?: ActivityOrigin | undefined;
       readonly operationId?: string | undefined;
+      /** The run that makes the call. */
+      readonly partOf?: string | undefined;
     },
   ) => Promise<Ran>;
   /** Gives the chat how it all went. Doing it again changes nothing. */

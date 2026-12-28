@@ -129,11 +129,11 @@ async function review(io: Io, days = "30"): Promise<number> {
   }
   let stores;
   try {
-    const { auth } = readConfig(io.env);
-    if (auth === undefined) {
-      throw new Error("feedback-review reads the stack's database: set the sign-in settings.");
+    const { databaseUrl } = readConfig(io.env);
+    if (databaseUrl === undefined) {
+      throw new Error("feedback-review reads the stack's database: set DIPPER_AUTH_DATABASE_URL.");
     }
-    stores = await postgresStores(auth.databaseUrl, (error) => {
+    stores = await postgresStores(databaseUrl, (error) => {
       complain(io, error);
     });
     const since = reviewSince(count, new Date());

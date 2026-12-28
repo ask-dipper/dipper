@@ -75,7 +75,7 @@ const insert = (table: string, columns: Columns): string =>
   `INSERT INTO ${table} (${columns.map(([, name]) => name).join(", ")})
    VALUES (${columns.map((_column, i) => `$${String(i + 1)}`).join(", ")})`;
 const ADD_RUN = `${insert("run", RUN)} ON CONFLICT (id) DO NOTHING RETURNING id`;
-const ADD_LINE = insert("run_log", LINE);
+const ADD_LINE = insert("action_log", LINE);
 const PUT_RUN = `UPDATE run SET ${RUN.map(([, name], i) => `${name} = $${String(i + 1)}`).join(", ")}
   WHERE id = $1`;
 
@@ -135,7 +135,7 @@ const FORGET = `DELETE FROM run
 
 const NEEDING = `SELECT ${RUN_ROW} FROM run
   WHERE (stuck OR state = 'unknown') AND ($1::text IS NULL OR $1 IN (person, asked_by))
-    AND NOT ($2 AND EXISTS (SELECT 1 FROM run_log WHERE run_log.run = run.id AND what = 'told'))
+    AND NOT ($2 AND EXISTS (SELECT 1 FROM action_log WHERE action_log.run = run.id AND what = 'told'))
   ORDER BY seq DESC LIMIT ${String(MOST_NEEDING)}`;
 
 type ReadRuns = (text: string, values: readonly unknown[]) => Promise<Run[]>;
@@ -186,7 +186,8 @@ export function sqlWork(sql: Sql): WorkStore {
     lines: async (id) =>
       rowsOf(
         Line,
-        (await sql.query(`SELECT ${LINE_ROW} FROM run_log WHERE run = $1 ORDER BY seq`, [id])).rows,
+        (await sql.query(`SELECT ${LINE_ROW} FROM action_log WHERE run = $1 ORDER BY seq`, [id]))
+          .rows,
       ),
     claim: async ({ tasks, now, holder, lease, only = null }) =>
       (await runs(CLAIM, [holder, lease, now, tasks, only])).at(0),
@@ -222,7 +223,7 @@ export function sqlWork(sql: Sql): WorkStore {
           [origin],
         );
         await tx.query(
-          `UPDATE run_log SET shown = NULL, target = NULL, error = NULL,
+          `UPDATE action_log SET shown = NULL, target = NULL, error = NULL,
              because = CASE WHEN what = ANY($2) THEN NULL ELSE because END
            WHERE origin = $1`,
           [origin, NOTED],

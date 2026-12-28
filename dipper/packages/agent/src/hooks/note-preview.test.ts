@@ -19,7 +19,7 @@ import { writePreview } from "../write-preview.ts";
 import { batchProblem } from "./write-checks.ts";
 import { writeQuestion } from "./wordings.ts";
 
-const AUTH = { secret: "s".repeat(32), databaseUrl: "postgres://unused" };
+const AUTH = { secret: "s".repeat(32) };
 
 type Stores = NonNullable<NonNullable<Parameters<typeof contextFor>[3]>["stores"]>;
 type NoteStore = NonNullable<Stores["notes"]>;

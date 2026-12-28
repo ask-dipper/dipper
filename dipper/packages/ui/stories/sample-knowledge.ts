@@ -85,7 +85,7 @@ const CHANGE: Change = {
   command: "app.publish",
   person: "maya@acme.com",
   at: "2026-11-10T14:00:00.000Z",
-  outcome: "succeeded",
+  outcome: "done",
 };
 
 const SAMPLE_MEMORY: Memory = {

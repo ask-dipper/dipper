@@ -125,6 +125,7 @@ async function runOne(
   const reply = await parts.commands.run(call.command, call.input, {
     ...context,
     operationId: await effectId(context.work, id, String(index)),
+    partOf: id,
   });
   if (!reply.ok) {
     if (reply.error.code === "unsure") {

@@ -32,9 +32,9 @@ export function memoryOnly(): OpenStores {
  * stack.migrate.
  */
 export async function openStores(config: Config): Promise<OpenStores> {
-  return config.auth === undefined
+  return config.databaseUrl === undefined
     ? memoryOnly()
-    : postgresStores(config.auth.databaseUrl, reportStores, {
+    : postgresStores(config.databaseUrl, reportStores, {
         makeTables: true,
         repoDir: config.repoDir,
         keyFiles: config,

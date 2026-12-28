@@ -3,7 +3,6 @@
 import { memoryFluency, sqlFluency } from "./access/fluency.ts";
 import { sqlInbox } from "./inbox/sql.ts";
 import { memoryInbox } from "./inbox/store.ts";
-import { memoryChanges, sqlChanges } from "./connections/changes.ts";
 import { sqlCustomState } from "./apps/custom/state-sql.ts";
 import { memoryCustomState } from "./apps/custom/state-store.ts";
 import { memoryFeedback, sqlFeedback } from "./feedback/feedback.ts";
@@ -99,7 +98,6 @@ export function memoryStores(
       work: memoryWork(),
       fluency: memoryFluency(),
       mcpChoices: memoryMcpChoices(),
-      outsideChanges: memoryChanges(),
       keychain: memoryKeychain(),
       customState: memoryCustomState(),
     },
@@ -123,7 +121,9 @@ export interface DatabaseOptions {
   readonly connections?: number;
 }
 
-type Workspace = Pick<Config, "auth" | "dataDir"> & { readonly repoDir?: string | undefined };
+type Workspace = Pick<Config, "auth" | "databaseUrl" | "dataDir"> & {
+  readonly repoDir?: string | undefined;
+};
 
 /** An update copies what older Dippers kept in the workspace's files. */
 async function upgrade(sql: Sql, { repoDir, ...files }: Workspace): Promise<SchemaUpdate> {
@@ -172,7 +172,6 @@ async function sqlStores(
       work: sqlWork(sql),
       fluency: sqlFluency(sql),
       mcpChoices: sqlMcpChoices(sql),
-      outsideChanges: sqlChanges(sql),
       keychain: sqlKeychain(sql),
       customState: sqlCustomState(sql),
     },
@@ -180,7 +179,7 @@ async function sqlStores(
   );
 }
 
-/** Stores in the stack's Postgres, the database sign-in uses (sqlStores). */
+/** Stores in the stack's Postgres, which sign-in uses too (sqlStores). */
 export async function postgresStores(
   databaseUrl: string,
   report: Report,
@@ -198,12 +197,12 @@ export function storeMigration(
   workspace: Workspace,
   report: Report,
 ): (() => Promise<SchemaUpdate>) | undefined {
-  const { auth } = workspace;
-  if (auth === undefined) {
+  const { databaseUrl } = workspace;
+  if (databaseUrl === undefined) {
     return undefined;
   }
   return async () => {
-    const sql = postgres(auth.databaseUrl, report);
+    const sql = postgres(databaseUrl, report);
     try {
       return await upgrade(sql, workspace);
     } catch (error) {

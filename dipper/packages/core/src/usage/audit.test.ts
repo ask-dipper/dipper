@@ -11,7 +11,6 @@ import { salesCube } from "../test/drafts-repo.ts";
 import { cubeReply } from "../test/fake-cube.ts";
 import { memoryStore } from "../test/tokens.ts";
 import { memoryAudit } from "./audit.ts";
-import { localAudit } from "./audit-local.ts";
 
 const cube = salesCube();
 const dataset = { app: "sales", dataset: "totals" };
@@ -60,9 +59,6 @@ it("unavailable audit leaves reads and private drafts alone, but prevents change
     ),
   ).toMatchObject(refused);
   expect(
-    await runCommand("run.answer", { run: "r_unknown", seen: "reviewed", yes: true }, context),
-  ).toMatchObject(refused);
-  expect(
     await runCommand("access.person.invite", { email: "sam@acme.com" }, context),
   ).toMatchObject(refused);
   expect(await downloadDataset(dataset, context)).toMatchObject(refused);
@@ -85,7 +81,7 @@ it("protects shared drafts and live checks without blocking a private draft in t
   expect(await runCommand("app.edit", { app: "sales", ops }, { ...context, audit })).toMatchObject({
     ok: true,
   });
-  expect(await audit.list({})).toMatchObject([{ command: "app.edit", outcome: "succeeded" }]);
+  expect(await audit.list({})).toMatchObject([{ command: "app.edit", outcome: "done" }]);
   expect(await run("app.discard", { app: "sales" })).toMatchObject(refused);
   expect((await drafts.get("sales")).draft).toBeDefined();
   const developer = { ...cube.as("omar@acme.com", repo), audit: undefined };
@@ -113,59 +109,52 @@ it("only the owner can discard an unpublished app without audit", async () => {
   }
 });
 
-it("commits one authorization before access changes, across independent local connections, and exposes no content or private reads", async () => {
-  const root = await mkdtemp(join(tmpdir(), "audit-"));
-  try {
-    const audit = localAudit(root);
-    const tokens = memoryStore();
-    const context = {
-      ...cube.as("sam@acme.com", await clientRepo(false)),
-      operationId: "operation one",
-      audit,
-      tokens: {
-        ...tokens,
-        create: async (...args: Parameters<typeof tokens.create>) => {
-          expect(await localAudit(root).list({})).toMatchObject([{ outcome: "authorized" }]);
-          return tokens.create(...args);
-        },
+it("commits one authorization before access changes, across concurrent calls, and exposes no content or private reads", async () => {
+  const audit = memoryAudit();
+  const tokens = memoryStore();
+  const context = {
+    ...cube.as("sam@acme.com", await clientRepo(false)),
+    operationId: "operation one",
+    audit,
+    tokens: {
+      ...tokens,
+      create: async (...args: Parameters<typeof tokens.create>) => {
+        expect(await audit.list({})).toMatchObject([{ outcome: null }]);
+        return tokens.create(...args);
       },
-    };
-    await runCommand("whoami", {}, context);
-    const answers = await Promise.all(
-      [audit, localAudit(root)].map(async (store) =>
-        runCommand("token.create", token, { ...context, audit: store }),
-      ),
+    },
+  };
+  await runCommand("whoami", {}, context);
+  const answers = await Promise.all(
+    [1, 2].map(async () => runCommand("token.create", token, context)),
+  );
+  expect(answers.filter((a) => a.ok)).toHaveLength(1);
+  expect(tokens.days).toEqual([7]);
+  expect(await runCommand("usage.audit", {}, context)).toMatchObject({
+    ok: false,
+    error: { code: "forbidden" },
+  });
+  for (const email of ["nia@acme.com", "omar@acme.com"]) {
+    const result = await runCommand(
+      "usage.audit",
+      {},
+      { ...cube.as(email, context.repoDir), audit },
     );
-    expect(answers.filter((a) => a.ok)).toHaveLength(1);
-    expect(tokens.days).toEqual([7]);
-    expect(await runCommand("usage.audit", {}, context)).toMatchObject({
-      ok: false,
-      error: { code: "forbidden" },
+    expect(result).toMatchObject({
+      ok: true,
+      result: {
+        actions: [{ command: "token.create", person: "sam@acme.com", outcome: "done" }],
+      },
     });
-    for (const email of ["nia@acme.com", "omar@acme.com"]) {
-      const result = await runCommand(
-        "usage.audit",
-        {},
-        { ...cube.as(email, context.repoDir), audit: localAudit(root) },
-      );
-      expect(result).toMatchObject({
-        ok: true,
-        result: {
-          actions: [{ command: "token.create", person: "sam@acme.com", outcome: "succeeded" }],
-        },
-      });
-      for (const word of [
-        "private label",
-        "dipper_secret",
-        "operation one",
-        "whoami",
-        "usage.audit",
-      ]) {
-        expect(JSON.stringify(result)).not.toContain(word);
-      }
+    for (const word of [
+      "private label",
+      "dipper_secret",
+      "operation one",
+      "whoami",
+      "usage.audit",
+    ]) {
+      expect(JSON.stringify(result)).not.toContain(word);
     }
-  } finally {
-    await rm(root, { recursive: true, force: true });
   }
 });
 
@@ -183,9 +172,7 @@ it("holds streamed exports open until exhaustion or cancellation, not just the f
     if (!opened.ok) {
       throw new Error(opened.error.message);
     }
-    expect(await audit.list({})).toMatchObject([
-      { command: "export.dataset", outcome: "authorized" },
-    ]);
+    expect(await audit.list({})).toMatchObject([{ command: "export.dataset", outcome: null }]);
     expect(await downloadDataset(dataset, context)).toMatchObject({
       ok: false,
       error: { code: "conflict" },
@@ -196,18 +183,18 @@ it("holds streamed exports open until exhaustion or cancellation, not just the f
         break;
       }
     }
-    expect(await audit.list({})).toMatchObject([{ outcome: complete ? "succeeded" : "aborted" }]);
+    expect(await audit.list({})).toMatchObject([{ outcome: complete ? "done" : "stopped" }]);
   }
 });
 
-it("a configured database outage never switches to SQLite or process memory", async () => {
+it("a configured database outage never switches to process memory", async () => {
   const dataDir = await mkdtemp(join(tmpdir(), "audit-"));
   try {
     const config = {
       repoDir: "fixtures/client",
       cube: cube.cube,
       dataDir,
-      auth: { databaseUrl: "unused", secret: "unused" },
+      auth: { secret: "unused" },
     };
     const context = await contextFor(config, "sam@acme.com", {
       name: "cli",
@@ -261,10 +248,10 @@ it("an interrupted outcome stays authorized and never frees the operation for re
     error: { code: "conflict" },
   });
   expect(tokens.days).toEqual([7]);
-  expect(await audit.list({})).toMatchObject([{ outcome: "authorized" }]);
+  expect(await audit.list({})).toMatchObject([{ outcome: null }]);
 });
 
-it("explains how to enable server-side exports in standalone mode", async () => {
+it("exports nothing without a database, and says what is missing", async () => {
   const repoDir = await clientRepo(false);
   await writeFile(join(repoDir, "dipper.config.yaml"), "timezone: UTC\n");
   for (const options of [{}, { dataDir: join(repoDir, "private") }]) {
@@ -278,7 +265,7 @@ it("explains how to enable server-side exports in standalone mode", async () => 
     ];
     for (const result of results) {
       expect(result).toMatchObject({ ok: false, error: { code: "not_set_up" } });
-      expect(result.ok ? "" : result.error.message).toContain("DIPPER_DATA_DIR");
+      expect(result.ok ? "" : result.error.message).toContain("Connect the database");
     }
   }
 });

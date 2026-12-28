@@ -1,5 +1,6 @@
 // What note.* promises, held against any store: a stand-in in the unit tests and the real Postgres
 // in the stack tests. Every context is built the way a signed-in surface builds one.
+import { memoryAudit } from "../usage/audit.ts";
 import { expect, it } from "bun:test";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -50,7 +51,7 @@ export interface Workspace {
 }
 
 const NotePage = Type.Object({ notes: Type.Array(NoteView), more: Type.Boolean() });
-const AUTH = { secret: "s".repeat(32), databaseUrl: "postgres://unused" };
+const AUTH = { secret: "s".repeat(32) };
 
 /** Real contexts over a repo, which read access.yaml again for each call, as a server does. */
 export function workspaceOf(
@@ -1348,6 +1349,7 @@ const CASES: readonly Case[] = [
       const down: Context = {
         ...sam,
         audit: {
+          ...memoryAudit(),
           authorize: async () => Promise.reject(new Error("down")),
           finish: async () => Promise.reject(new Error("down")),
           list: async () => Promise.reject(new Error("down")),
@@ -1592,9 +1594,8 @@ const CASES: readonly Case[] = [
       const brokenAudit = {
         ...stores,
         audit: {
+          ...memoryAudit(),
           authorize: async () => Promise.reject(new Error("audit down")),
-          finish: async () => Promise.resolve(),
-          list: async () => Promise.resolve([]),
         },
       };
       const liOutage = await contextFor(

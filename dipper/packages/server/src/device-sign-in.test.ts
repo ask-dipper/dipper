@@ -48,7 +48,7 @@ interface Hosted extends Started {
 /** A hosted workspace: no picker, and real sign-in under the config's own secret. */
 async function host(dir = repoDir): Promise<Hosted> {
   const secret = randomUUID();
-  const auth = { secret, databaseUrl: "postgres://localhost/test" };
+  const auth = { secret };
   const config = testConfig({ publicUrl: ORIGIN, repoDir: dir, auth });
   const signIn = await startWithApp({
     secret,
