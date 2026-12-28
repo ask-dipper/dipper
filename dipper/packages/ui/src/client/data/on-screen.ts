@@ -1,5 +1,6 @@
-// A window on Home zooms its app out (pages/home/window.tsx), so a pixel of the app's own layout is
-// less than one on the screen. A pointer's place and getBoundingClientRect are in the screen's.
+// A window on Home zooms its app out (pages/home/window.tsx), and a big screen zooms Home's grid in
+// (pages/home/home.tsx), so a pixel of the element's own layout isn't always one on the screen.
+// A pointer's place and getBoundingClientRect are in the screen's.
 
 /** How many of the screen's pixels one of the element's own takes: 1 unless it is zoomed. */
 export function screenScale(element: HTMLElement): number {
