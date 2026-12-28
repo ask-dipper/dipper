@@ -10,7 +10,7 @@ import {
   Suggestions,
 } from "@dipper/core/browser";
 import Type, { type Static } from "typebox";
-import { hasCode } from "./data/load.ts";
+import { ApiError } from "./response.ts";
 import type { Run } from "./stack-api.ts";
 
 const NotePage = Type.Object({ notes: Type.Array(NoteView), more: Type.Boolean() });
@@ -116,7 +116,7 @@ function buildSetUpCommands(run: Run) {
         await run("subject.resolve", { kind: "workspace", name: "workspace" }, Subject);
         return true;
       } catch (error) {
-        if (hasCode(error, "not_found")) {
+        if (error instanceof ApiError && error.code === "not_found") {
           return false;
         }
         throw error;

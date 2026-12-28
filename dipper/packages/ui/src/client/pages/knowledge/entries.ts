@@ -255,9 +255,16 @@ function recent(at: string | undefined, days: string, now: Date): boolean {
   return at !== undefined && daysBetween(at.slice(0, 10), todayIn("UTC", now)) <= Number(days);
 }
 
-/** With no kind picked, a log of changes would bury what people wrote, so it stays out. */
+/** A note the person wrote and hasn't shared. */
+export const isDraft = (entry: Entry): boolean =>
+  entry.kind === "note" && entry.raw.state === "draft";
+
+/**
+ * With no kind picked, the list is what Dipper goes by: no log of changes, which would bury the
+ * rest, and no drafts, such as one the person chose not to save for everyone.
+ */
 const ofKind = (entry: Entry, kind: Filters["kind"]): boolean =>
-  kind === "all" ? entry.kind !== "change" : entry.kind === kind;
+  kind === "all" ? entry.kind !== "change" && !isDraft(entry) : entry.kind === kind;
 
 export function matching(
   entries: readonly Entry[],
@@ -274,7 +281,3 @@ export function matching(
       `${entry.text} ${entry.about} ${entry.by ?? ""}`.toLowerCase().includes(wanted),
   );
 }
-
-/** A note the person wrote and hasn't shared. */
-export const isDraft = (entry: Entry): boolean =>
-  entry.kind === "note" && entry.raw.state === "draft";

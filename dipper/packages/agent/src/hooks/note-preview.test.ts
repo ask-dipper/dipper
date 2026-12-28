@@ -208,6 +208,9 @@ it("previews the cited revision, not a copy of the evidence", async () => {
     text: "Do not copy this.",
     subjects: [{ kind: "app", name: "weekly-sales" }],
   });
+  expect((await writePreview(author, "note.publish", target)).summary).toContain(
+    "About: Weekly sales",
+  );
   await run("note.publish", target);
   const found = await runCommand("subject.resolve", { kind: "app", name: "weekly-sales" }, author);
   const app = fieldsOf(found.ok ? found.result : {}).get("id");
