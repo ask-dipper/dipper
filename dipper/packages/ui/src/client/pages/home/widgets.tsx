@@ -43,18 +43,58 @@ function readsAhead(chat: PageChat | undefined, id: string) {
   return { onPointerEnter: read, onFocus: read };
 }
 
+/** A conversation's name, its marks, and when it was last active. */
+function TitleLine({ row }: { readonly row: ConversationSummary }): ReactNode {
+  const { calendar, now, desktop } = useDesk();
+  const { title, updatedAt, waiting, unread } = row;
+  return (
+    <span className="flex w-full items-center gap-2">
+      <span title={title} className={cn("truncate", unread && "font-semibold")}>
+        {title}
+      </span>
+      {unread ? (
+        <span className="size-2 shrink-0 rounded-full bg-brand">
+          <span className="sr-only">Unread</span>
+        </span>
+      ) : null}
+      {waiting ? (
+        <span className="text-fg-2" title="Still running">
+          <HourglassIcon aria-hidden="true" className="size-3.5" />
+          <span className="sr-only">Still running</span>
+        </span>
+      ) : null}
+      {calendar.state === "loaded" ? (
+        <time
+          className={cn(
+            "ml-auto shrink-0 pl-2 text-caption text-fg-3 tabular-nums transition-opacity",
+            // The button takes the time's place, so the title never moves.
+            desktop.canSave &&
+              "[@media(hover:hover)]:group-has-focus-visible/row:opacity-0 [@media(hover:hover)]:group-hover/row:opacity-0",
+          )}
+          dateTime={updatedAt}
+        >
+          {sinceText(updatedAt, now, calendar.value.timezone)}
+        </time>
+      ) : null}
+    </span>
+  );
+}
+
 function Conversation({ row }: { readonly row: ConversationSummary }): ReactNode {
-  const { chat, calendar, now, desktop, edit, narrow } = useDesk();
+  const { chat, desktop, edit, narrow } = useDesk();
   const { begin } = useDrag();
-  const { id, title, updatedAt, waiting, unread, preview } = row;
+  const { id, title, unread, preview } = row;
   const copy = () => ({ id: newId(), kind: "chat" as const, target: id });
   return (
-    <li className="group/row flex items-center rounded-chip hover:bg-hover">
+    // A line above each row but the first, as wide as the text. The lines touching a row's highlight hide.
+    <li className="group/row relative rounded-chip transition-colors before:pointer-events-none before:absolute before:inset-x-2 before:top-0 before:h-px before:bg-line-faint before:transition-opacity first:before:hidden hover:bg-hover hover:before:opacity-0 [li:hover+&]:before:opacity-0">
       <button
         type="button"
         className={cn(
-          "-outline-offset-3 flex min-w-0 flex-1 flex-col rounded-chip py-1 text-left text-label leading-[18px]",
+          "-outline-offset-3 flex w-full min-w-0 flex-col gap-0.5 rounded-chip px-2 py-1.5 text-left text-label leading-5",
           !narrow && "touch-pan-y",
+          // A touch screen always shows the button, so the time makes room for it.
+          desktop.canSave && "[@media(hover:none)]:pr-9",
         )}
         {...readsAhead(chat, id)}
         onClick={() => {
@@ -64,25 +104,7 @@ function Conversation({ row }: { readonly row: ConversationSummary }): ReactNode
           begin(event, copy(), "new");
         }}
       >
-        <span className="flex w-full items-center gap-2">
-          <span className={cn("truncate font-medium", unread && "font-bold")}>{title}</span>
-          {unread ? (
-            <span className="size-2 shrink-0 rounded-full bg-brand">
-              <span className="sr-only">Unread</span>
-            </span>
-          ) : null}
-          {waiting ? (
-            <span className="text-fg-2" title="Still running">
-              <HourglassIcon aria-hidden="true" className="size-3.5" />
-              <span className="sr-only">Still running</span>
-            </span>
-          ) : null}
-          {calendar.state === "loaded" ? (
-            <time className="ml-auto shrink-0 text-caption text-fg-3" dateTime={updatedAt}>
-              {sinceText(updatedAt, now, calendar.value.timezone)}
-            </time>
-          ) : null}
-        </span>
+        <TitleLine row={row} />
         {unread && preview !== undefined ? (
           <span className="w-full truncate text-fg-2">{preview}</span>
         ) : null}
@@ -92,7 +114,7 @@ function Conversation({ row }: { readonly row: ConversationSummary }): ReactNode
           type="button"
           aria-label={`Keep ${title} on Home`}
           title="Keep on Home"
-          className="mr-1 hidden rounded-chip p-1 text-fg-3 hover:bg-selected group-hover/row:block group-focus-within/row:block [@media(hover:none)]:block"
+          className="absolute top-1 right-1 flex size-6 items-center justify-center rounded-chip text-fg-3 transition-opacity group-has-focus-visible/row:opacity-100 group-hover/row:opacity-100 hover:bg-selected hover:text-foreground [@media(hover:hover)]:opacity-0"
           onClick={() => {
             edit({ op: "add", item: copy() });
           }}
@@ -122,7 +144,8 @@ function ConversationList(): ReactNode {
     return <p className="my-auto text-label text-fg-2">Questions you ask Dipper show up here.</p>;
   }
   return (
-    <ul className="min-h-0 flex-1 overflow-y-auto">
+    // Rows reach past the text on both sides, and scroll to the card's edge.
+    <ul className="-mx-2 -mb-3.5 min-h-0 flex-1 overflow-y-auto overscroll-y-contain pb-3.5">
       {rows.slice(0, 20).map((row) => (
         <Conversation key={row.id} row={row} />
       ))}
