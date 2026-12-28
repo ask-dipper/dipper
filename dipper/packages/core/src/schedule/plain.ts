@@ -1,4 +1,4 @@
-// A schedule in plain choices, as the alert form offers them and alert.create takes them
+// A schedule in plain choices, as the alert form offers them and routine.create takes them
 // (concept/alerts.md#schedule), and the cron line each writes.
 import Type, { type Static } from "typebox";
 import { Weekday } from "../dates/calendar.ts";
@@ -27,6 +27,10 @@ export const CRON_DAYS: readonly Weekday[] = [
   "friday",
   "saturday",
 ];
+
+/** The cron line, written as given or worked out from plain choices. */
+export const cronLine = (schedule: string | PlainSchedule): string =>
+  typeof schedule === "string" ? schedule.trim() : cronOf(schedule);
 
 /** The cron line for the choice, on the hour. */
 export function cronOf(schedule: PlainSchedule): string {

@@ -1,4 +1,4 @@
-// What the action audit records when someone allows or ends an app's or a CLI's access through
+// What the action log records when someone allows or ends an app's or a CLI's access through
 // Better Auth's own routes, and that nothing is allowed without a record.
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { setTimeout as delay } from "node:timers/promises";
@@ -121,7 +121,7 @@ describe("signing in a CLI", () => {
     expect(printed.join("\n")).not.toContain(user);
     down.authorize = false;
     expect((await answerCode(started, user, "approve", { cookie })).status).toBe(200);
-    expect(await rows()).toMatchObject([{ outcome: "succeeded" }]);
+    expect(await rows()).toMatchObject([{ outcome: "done" }]);
   });
 
   it("records a refusal, and refuses even while the audit is down", async () => {
@@ -132,7 +132,7 @@ describe("signing in a CLI", () => {
       expect((await answerCode(started, user, "deny", { cookie })).status).toBe(200);
       expect(await collected(started, device)).toMatchObject({ error: "access_denied" });
     }
-    expect(await rows()).toMatchObject([{ command: "cli_sign_in.deny", outcome: "succeeded" }]);
+    expect(await rows()).toMatchObject([{ command: "cli_sign_in.deny", outcome: "done" }]);
   });
 
   it("takes one answer, however many arrive at once", async () => {
@@ -145,7 +145,7 @@ describe("signing in a CLI", () => {
     );
     expect(answers.filter(({ status }) => status === 200)).toHaveLength(1);
     expect((await answerCode(started, user, "approve", { cookie })).status).not.toBe(200);
-    expect(await rows()).toMatchObject([{ outcome: "succeeded" }]);
+    expect(await rows()).toMatchObject([{ outcome: "done" }]);
   });
 
   it("can't be used up by a stranger, another person, or a request that names a person", async () => {
@@ -170,7 +170,7 @@ describe("signing in a CLI", () => {
     const reply = await answerCode(started, user, "approve", { cookie });
     expect(reply.status).toBe(500);
     expect(reply.body).toContain("start again");
-    expect(await rows()).toMatchObject([{ outcome: "authorized", finished: null }]);
+    expect(await rows()).toMatchObject([{ outcome: null, finished: null }]);
     expect(field(await collected(started, device), "access_token")).toBe("");
     expect((await answerCode(started, user, "approve", { cookie })).status).toBe(409);
   });
@@ -183,7 +183,7 @@ describe("signing in a CLI", () => {
     expect(reply.status).toBe(500);
     expect(reply.body).toContain("may have gone through");
     expect(reply.body).not.toContain(CAUSE);
-    expect(await rows()).toMatchObject([{ outcome: "authorized", finished: null }]);
+    expect(await rows()).toMatchObject([{ outcome: null, finished: null }]);
   });
 
   it("ends at logout, with or without the audit", async () => {
@@ -202,7 +202,7 @@ describe("signing in a CLI", () => {
       {
         person: SAM,
         surface: "cli",
-        outcome: "succeeded",
+        outcome: "done",
         metadata: { scopes: ["read", "write"] },
       },
     ]);
@@ -229,7 +229,7 @@ describe("allowing an app", () => {
     const [app] = await started.signIn.accounts.connections(SAM);
     const actions = await rows();
     expect(actions).toMatchObject([
-      { command: "connected_app.approve", person: SAM, surface: "web", outcome: "succeeded" },
+      { command: "connected_app.approve", person: SAM, surface: "web", outcome: "done" },
     ]);
     expect(actions[0]?.metadata).toEqual({
       grant: "app",
@@ -274,7 +274,7 @@ describe("allowing an app", () => {
       expect(next(reply).searchParams.get("error")).toBe("access_denied");
     }
     expect(count(started, "oauthConsent")).toBe(0);
-    expect(await rows()).toMatchObject([{ command: "connected_app.deny", outcome: "succeeded" }]);
+    expect(await rows()).toMatchObject([{ command: "connected_app.deny", outcome: "done" }]);
   });
 
   it("takes one answer, however many arrive at once", async () => {
@@ -286,7 +286,7 @@ describe("allowing an app", () => {
       ),
     );
     expect(replies.filter(({ status }) => status === 409)).toHaveLength(2);
-    expect(await rows()).toMatchObject([{ outcome: "succeeded" }]);
+    expect(await rows()).toMatchObject([{ outcome: "done" }]);
   });
 
   it("can't be used up without a session or with an altered request, nor name who acts", async () => {
@@ -302,7 +302,7 @@ describe("allowing an app", () => {
     const reply = await answerApp(started, cookie, { ...answer, person: MAYA, userId: "maya" });
     expect(next(reply).searchParams.get("code")).toBeTruthy();
     const allowed = (await rows()).filter(({ command }) => command === "connected_app.approve");
-    expect(allowed).toMatchObject([{ person: SAM, outcome: "succeeded" }]);
+    expect(allowed).toMatchObject([{ person: SAM, outcome: "done" }]);
   });
 
   it("gives no code when the approval or its outcome can't be saved", async () => {
@@ -317,7 +317,7 @@ describe("allowing an app", () => {
       expect(reply.status).toBe(500);
       expect(reply.body).toContain("start again");
       expect(reply.body).not.toContain("code=");
-      expect(await rows()).toMatchObject([{ outcome: "authorized", finished: null }]);
+      expect(await rows()).toMatchObject([{ outcome: null, finished: null }]);
     }
   });
 
@@ -333,7 +333,7 @@ describe("allowing an app", () => {
     }
     const ends = (await rows()).filter(({ command }) => command === "connected_app.withdraw");
     expect(ends).toMatchObject([
-      { person: SAM, surface: "mcp", outcome: "succeeded", metadata: { grant: "app" } },
+      { person: SAM, surface: "mcp", outcome: "done", metadata: { grant: "app" } },
     ]);
     expect(JSON.stringify(ends)).not.toContain(token);
   });

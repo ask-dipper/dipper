@@ -5,7 +5,7 @@ import Type, { type Static } from "typebox";
 
 /** Every pass, in the order schedule.status lists them. */
 export const PASS_NAMES = [
-  "alerts",
+  "checks",
   "routines",
   "summaries",
   "home_mirror",
@@ -65,7 +65,7 @@ export const PassResult = Type.Object({
   pass: PassName,
   acted: Type.Integer({
     description:
-      "How many things were due and done: alerts checked, routines started, summaries written, tiles read, builds started, old runs deleted, or 1 for a rollup.",
+      "How many things were due and done: checks run, routines started, summaries written, tiles read, builds started, old runs deleted, or 1 for a rollup.",
   }),
   errors: Type.Array(Type.String(), {
     description: "The kind of each failure in one thing it did. The rest were still done.",

@@ -4,19 +4,19 @@ import { sqlItemStore } from "../schedule/store.ts";
 import { StoredRoutine } from "./schema.ts";
 import type { RoutineTable } from "./store.ts";
 
-const COLUMNS = `rt.id, rt.owner, rt.workspace, rt.name, rt.kind, rt.schedule, rt.alert,
+const COLUMNS = `rt.id, rt.owner, rt.workspace, rt.name, rt.kind, rt.schedule, rt.condition AS "check",
   ${instant("rt.run_at")} AS "runAt", rt.prompt, rt.skill,
   rt.skill_inputs AS "skillInputs", rt.task, rt.delivery, rt.conversation, rt.grants,
   rt.state, rt.paused_reason AS "pausedReason",
   ${instant("rt.created_at")} AS "createdAt", ${instant("rt.updated_at")} AS "updatedAt"`;
 
 const CREATE = `INSERT INTO routine (id, owner, name, kind, schedule, run_at, prompt, skill,
-    skill_inputs, delivery, conversation, grants, state, paused_reason, created_at, updated_at, task, alert)
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12::jsonb, $13, $14, $15, $16, $17::jsonb, $18)`;
+    skill_inputs, delivery, conversation, grants, state, paused_reason, created_at, updated_at, task, condition)
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12::jsonb, $13, $14, $15, $16, $17::jsonb, $18::jsonb)`;
 
 const SET_SETTINGS = `UPDATE routine SET name = $2, schedule = $3, run_at = $4,
     prompt = $5, skill = $6, skill_inputs = $7::jsonb, delivery = $8, updated_at = $9,
-    task = $11::jsonb, alert = $12
+    task = $11::jsonb, condition = $12::jsonb
   WHERE id = $1 AND updated_at = $10::timestamptz RETURNING id`;
 
 const SET_HOLDING = `UPDATE routine SET owner = $2, workspace = $3::jsonb, conversation = $4,
@@ -30,9 +30,10 @@ const SET_GRANTS = `UPDATE routine SET grants = $2::jsonb,
 const SET_STATE = `UPDATE routine SET state = $2, paused_reason = $3, updated_at = $4
   WHERE id = $1 AND updated_at = $5::timestamptz RETURNING id`;
 
-const SET_TEXT = `UPDATE routine SET prompt = $2, skill_inputs = $3::jsonb, task = $6::jsonb
+const SET_TEXT = `UPDATE routine SET prompt = $2, skill_inputs = $3::jsonb, task = $6::jsonb,
+    condition = $8::jsonb
   WHERE id = $1 AND prompt IS NOT DISTINCT FROM $4 AND skill_inputs = $5::jsonb
-    AND task IS NOT DISTINCT FROM $7::jsonb RETURNING id`;
+    AND task IS NOT DISTINCT FROM $7::jsonb AND condition IS NOT DISTINCT FROM $9::jsonb RETURNING id`;
 
 const SET_CONVERSATION = `UPDATE routine SET conversation = $2 WHERE id = $1`;
 
@@ -47,8 +48,8 @@ const REMOVE = `DELETE FROM routine WHERE id = $1`;
 
 const FORGET_COPIED = `DELETE FROM routine_run WHERE at < $1::timestamptz RETURNING id`;
 
-/** No task, or no workspace, is SQL's null, not a null in JSON. */
-const asJson = (value: StoredRoutine["task" | "workspace"]): string | null =>
+/** No task, check or workspace is SQL's null, not a null in JSON. */
+const asJson = (value: StoredRoutine["task" | "check" | "workspace"]): string | null =>
   value ? JSON.stringify(value) : null;
 
 function paramsOf(routine: StoredRoutine): unknown[] {
@@ -70,16 +71,16 @@ function paramsOf(routine: StoredRoutine): unknown[] {
     routine.createdAt,
     routine.updatedAt,
     asJson(routine.task),
-    routine.alert ?? null,
+    asJson(routine.check),
   ];
 }
 
-// A person's routine has no workspace, a scheduled one no alert, and one with a prompt no task, just as in the in-memory
-// store.
-function withTrigger({ alert, task, workspace, ...rest }: StoredRoutine): StoredRoutine {
+// A person's routine has no workspace, a scheduled one no check, and one with a prompt no task, just as in the
+// in-memory store.
+function withoutNulls({ check, task, workspace, ...rest }: StoredRoutine): StoredRoutine {
   return {
     ...rest,
-    ...(typeof alert === "string" ? { alert } : {}),
+    ...(check ? { check } : {}),
     ...(task ? { task } : {}),
     ...(workspace ? { workspace } : {}),
   };
@@ -101,13 +102,13 @@ export function sqlRoutines(sql: Sql): RoutineTable {
     ...crud,
     get: async (id) => {
       const routine = await crud.get(id);
-      return routine && withTrigger(routine);
+      return routine && withoutNulls(routine);
     },
     list: async (filter) =>
       rowsOf(
         StoredRoutine,
         (await sql.query(LIST, [filter?.owner ?? null, filter?.conversation ?? null])).rows,
-      ).map(withTrigger),
+      ).map(withoutNulls),
     setSettings: async (id, settings, prev) => {
       const { name, schedule, runAt, prompt, skill, skillInputs, delivery, updatedAt } = settings;
       const { rows } = await sql.query(SET_SETTINGS, [
@@ -122,7 +123,7 @@ export function sqlRoutines(sql: Sql): RoutineTable {
         updatedAt,
         prev,
         asJson(settings.task),
-        settings.alert ?? null,
+        asJson(settings.check),
       ]);
       return rows.length > 0;
     },
@@ -150,7 +151,7 @@ function sqlRoutineEdits(
       ]);
       return rows.length > 0;
     },
-    setText: async (id, { prompt, skillInputs, task }, previous) => {
+    setText: async (id, { prompt, skillInputs, task, check }, previous) => {
       const { rows } = await sql.query(SET_TEXT, [
         id,
         prompt,
@@ -159,6 +160,8 @@ function sqlRoutineEdits(
         JSON.stringify(previous.skillInputs),
         asJson(task),
         asJson(previous.task),
+        asJson(check),
+        asJson(previous.check),
       ]);
       return rows.length > 0;
     },

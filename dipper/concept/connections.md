@@ -73,7 +73,7 @@ Claude and ChatGPT can't make changes this way, since Dipper can't see what the 
 
 ### The record
 
-Dipper writes down each change before it sends it, as one that may or may not have happened, and then what the tool answered. So a server that stops halfway loses none. `connection.changes` lists them for developers and admins: when, as whom, which function, what was sent, and the start of the answer, with contact details left out. They are kept for [365 days](privacy-and-retention.md).
+Dipper writes down each change before it sends it, as one that may or may not have happened, and then what the tool answered. So a server that stops halfway loses none. `connection.changes` lists them for developers and admins: when, as whom, which function, what was sent, and the start of the answer, with contact details left out. They are lines of the [action log](measurement.md#the-action-log). What was sent and answered is cleared after [365 days](privacy-and-retention.md), and the rest stays.
 
 ## Saving one
 

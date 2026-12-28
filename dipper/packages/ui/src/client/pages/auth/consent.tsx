@@ -143,7 +143,7 @@ function Permissions({ choices }: { readonly choices: ConsentChoices }): ReactNo
               </li>
               <li>
                 Write and revise private note drafts, publish notes to the workspace under your
-                name, replace or withdraw notes, and pin notes to the company brief.
+                name, and replace or withdraw notes.
               </li>
               <li>
                 Propose or approve scoped skills, manage events and terms, edit the brand

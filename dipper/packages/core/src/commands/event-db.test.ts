@@ -1,4 +1,4 @@
-import { access, writeFile } from "node:fs/promises";
+import { access, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import { Value } from "typebox/value";
@@ -13,7 +13,7 @@ import { fakeCube } from "../test/fake-cube.ts";
 import { memoryNotes } from "../test/memory-notes.ts";
 import { validateRepo } from "../validate-repo.ts";
 
-const AUTH = { secret: "s".repeat(32), databaseUrl: "postgres://unused" };
+const AUTH = { secret: "s".repeat(32) };
 const CLI = { name: "cli" as const, via: "process" as const, scope: "write" as const };
 const SESSION = { name: "web" as const, via: "session" as const };
 
@@ -132,6 +132,21 @@ describe("database business events and migration", () => {
       revision: draft.revision,
       text: "Explains the sale.",
     });
+  });
+
+  it("refuses to export over an events.yaml that still holds the events", async () => {
+    const { repoDir, maya } = await setup();
+    const file = join(repoDir, EVENTS_FILE);
+    const before = await readFile(file, "utf8");
+    const refused = { ok: false, error: { code: "conflict" } };
+    expect(await runCommand("event.export", { confirm: true }, maya)).toMatchObject(refused);
+    expect(await readFile(file, "utf8")).toBe(before);
+
+    await runCommand("event.import", { confirm: true }, maya);
+    await runCommand("event.export", { confirm: true }, maya);
+    await writeFile(file, "[]\n");
+    expect(await runCommand("event.export", { confirm: true }, maya)).toMatchObject(refused);
+    expect(await readFile(file, "utf8")).toBe("[]\n");
   });
 
   it("exports database events back to events.yaml and restores file authority", async () => {

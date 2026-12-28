@@ -1,6 +1,7 @@
-// Contract-term, workspace-wide action log. Not a usage feed: neither private reading nor
-// request/attempt identifiers go here. An authorization without an outcome means UNKNOWN,
-// including across a crash. It never expires into permission to try the effect again.
+// What the one log keeps of a command and of a change in another tool (concept/measurement.md#the-action-log).
+// Kept for the contract term, unlike usage: neither private reading nor request or attempt
+// identifiers go here. An action without an outcome means UNKNOWN, including across a crash. It
+// never expires into permission to try the effect again.
 import { createHash, randomUUID } from "node:crypto";
 import Type, { type Static, type TProperties } from "typebox";
 import { GrantDetails } from "../access/grants.ts";
@@ -9,6 +10,7 @@ import type { CallContext } from "../calls/caller.ts";
 import { CommandError, required } from "../errors.ts";
 import { SubjectId } from "../repo/subject.ts";
 import { strict } from "../strict.ts";
+import type { OutsideChange } from "./outside-change.ts";
 
 // Only the command constructs metadata, after checking access. Never persist its raw input.
 export const BundleRevision = Type.String({ pattern: "^[0-9a-f]{64}$" });
@@ -101,8 +103,13 @@ export const AuditBase = Type.Object(
     person: Type.String(),
     surface: Type.Enum(["cli", "web", "chat", "schedule", "mcp", "sandbox", "work"]),
     at: Type.String(),
-    outcome: Type.Enum(["authorized", "succeeded", "failed", "aborted", "unknown"]),
+    /** Null until it ends. Then the same words as the rest of the log (kernel/schema.ts). */
+    outcome: Type.Union([Type.Enum(["done", "failed", "stopped", "unknown"]), Type.Null()]),
     finished: Type.Union([Type.String(), Type.Null()]),
+    /** The operation of the yes that let it go ahead, where a person was asked. */
+    approval: Type.Optional(Type.String()),
+    /** For a decision, the work it was about, which run.get reads and a note can cite. */
+    run: Type.Optional(Type.String()),
   },
   strict,
 );
@@ -115,10 +122,36 @@ export const AuditAction = Type.Object(
   strict,
 );
 export type AuditAction = Static<typeof AuditAction>;
-type Authorization = Omit<Static<typeof AuditBase>, "finished" | "outcome"> & {
+type Authorization = Omit<Static<typeof AuditBase>, "finished" | "outcome" | "approval" | "run"> & {
   metadata?: AuditMetadata;
+  /** The work that carries it out. */
+  partOf?: string | undefined;
 };
-type Outcome = Exclude<AuditAction["outcome"], "authorized">;
+type Outcome = NonNullable<AuditAction["outcome"]>;
+
+/** A change in another tool, before it is sent. */
+export type NewChange = Pick<OutsideChange, "id" | "at" | "person" | "function" | "connection"> & {
+  readonly request: string;
+  readonly surface: AuditAction["surface"];
+  /** The operation of the command that makes it. */
+  readonly partOf?: string | undefined;
+};
+
+/** One command, change or piece of work in the log, as a note cites it. */
+export const Entry = Type.Object({
+  id: Type.String(),
+  task: Type.String(),
+  person: Type.String(),
+  /** Who started it, which for work can be someone else. */
+  by: Type.Union([Type.String(), Type.Null()]),
+  at: Type.String(),
+  /** Who said yes to it, where a person was asked. */
+  approvedBy: Type.Union([Type.String(), Type.Null()]),
+});
+export type Entry = Static<typeof Entry>;
+
+/** What came of a change, once the tool answered. */
+export type ChangeEnd = Pick<OutsideChange, "state" | "status" | "answer">;
 
 export const AuditPage = Type.Object(
   {
@@ -135,7 +168,7 @@ type Page = Static<typeof AuditPage>;
 export const PAGE_SIZE = 100;
 
 /** How long a write may take, waits for a connection or a lock included. */
-export interface AuditLimit {
+interface AuditLimit {
   readonly timeoutMs: number;
 }
 
@@ -151,8 +184,18 @@ export interface AuditStore {
     limit?: AuditLimit,
   ) => Promise<void>;
   readonly list: (page: Page) => Promise<AuditAction[]>;
-  /** The kernel commits the decision and its log line atomically in this same database. */
-  readonly includesWorkDecisions?: true;
+  /** The entries with these IDs that there are. Whoever asks decides who may see them. */
+  readonly entries: (ids: readonly string[]) => Promise<Entry[]>;
+  /** Written down before it is sent, so one that is cut off is never lost. */
+  readonly addChange: (change: NewChange) => Promise<void>;
+  readonly endChange: (id: string, at: string, end: ChangeEnd) => Promise<void>;
+  /** Changes in other tools, the newest first, for one connection or all of them. */
+  readonly changes: (filter: {
+    readonly connection?: string | undefined;
+    readonly limit: number;
+  }) => Promise<OutsideChange[]>;
+  /** Clears what was sent to other tools, and what they said, before this instant. The rest stays. */
+  readonly clearChanges: (before: string) => Promise<number>;
 }
 
 /** An audit write that failed for a change that went ahead. It names no person, input or cause. */
@@ -167,6 +210,7 @@ export interface Place extends Pick<CallContext, "now"> {
   readonly surface: Pick<CallContext["surface"], "name">;
   readonly audit?: AuditStore | undefined;
   readonly operationId?: string | undefined;
+  readonly partOf?: string | undefined;
   readonly reportAuditLoss?: ((loss: AuditLoss) => void) | undefined;
 }
 
@@ -178,7 +222,7 @@ export type Authorized = FinishAudit & { readonly operation: string };
 export function auditOf({ audit }: Pick<Place, "audit">): AuditStore {
   return required(
     audit,
-    "This action needs a durable audit log. Check the workspace database. Without a database, set DIPPER_DATA_DIR to a private directory outside the client repo and restart Dipper.",
+    "This action needs the audit log, which is kept in Dipper's database. Connect the database, or check that it is running, and try again.",
   );
 }
 
@@ -238,16 +282,13 @@ export async function authorize(
     person,
     surface: context.surface.name,
     at: context.now().toISOString(),
+    partOf: context.partOf,
     ...(metadata === undefined ? {} : { metadata }),
   };
   const start = wait ?? { leftMs: WRITE_MS };
   let fresh: boolean;
   try {
     fresh = await answered(start, async (limit) => store.authorize(action, limit));
-    // No timer fires while SQLite works, so an answer can come back too late.
-    if (start.leftMs < 0) {
-      throw new Error("The audit answered too late.");
-    }
   } catch {
     throw new CommandError("upstream", "The audit log is unavailable. The action did not start.");
   }
@@ -313,20 +354,29 @@ export async function attempt<T>(finish: FinishAudit, run: () => Promise<T>): Pr
   }
 }
 
-/** For isolated tests only. */
+const entryOf = (action: AuditAction | undefined): Entry[] => {
+  if (action === undefined) {
+    return [];
+  }
+  const { operation: id, command, person, at } = action;
+  return [{ id, task: `command:${command}`, person, by: person, at, approvedBy: null }];
+};
+
+/** For isolated tests only. It holds no decisions about work, which are the kernel's lines. */
 export function memoryAudit(): AuditStore {
   const rows = new Map<string, AuditAction>();
+  let sent: OutsideChange[] = [];
   return {
-    authorize: async (action) => {
+    authorize: async ({ partOf: _, ...action }) => {
       if (rows.has(action.operation)) {
         return Promise.resolve(false);
       }
-      rows.set(action.operation, { ...action, outcome: "authorized", finished: null });
+      rows.set(action.operation, { ...action, outcome: null, finished: null });
       return Promise.resolve(true);
     },
     finish: async (operation, outcome, finished, metadata) => {
       const row = rows.get(operation);
-      if (row?.outcome === "authorized") {
+      if (row?.outcome === null) {
         const details = metadata === undefined ? {} : { metadata };
         rows.set(operation, { ...row, outcome, finished, ...details });
       }
@@ -344,5 +394,27 @@ export function memoryAudit(): AuditStore {
           .toSorted((a, b) => b.at.localeCompare(a.at) || b.operation.localeCompare(a.operation))
           .slice(0, PAGE_SIZE),
       ),
+    entries: async (ids) => Promise.resolve(ids.flatMap((id) => entryOf(rows.get(id)))),
+    addChange: async ({ surface: _, partOf: _by, ...added }) => {
+      sent = [{ ...added, state: "unknown", status: null, answer: null }, ...sent];
+      return Promise.resolve();
+    },
+    endChange: async (id, _at, end) => {
+      sent = sent.map((each) => (each.id === id ? { ...each, ...end } : each));
+      return Promise.resolve();
+    },
+    changes: async ({ connection, limit }) =>
+      Promise.resolve(
+        sent
+          .filter((each) => connection === undefined || each.connection === connection)
+          .slice(0, limit),
+      ),
+    clearChanges: async (before) => {
+      const old = sent.filter(({ at, request }) => at < before && request !== null);
+      sent = sent.map((each) =>
+        old.includes(each) ? { ...each, request: null, answer: null } : each,
+      );
+      return Promise.resolve(old.length);
+    },
   };
 }

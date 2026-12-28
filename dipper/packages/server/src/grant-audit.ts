@@ -1,4 +1,4 @@
-// The action audit for access given and ended through Better Auth's own routes, which are no
+// The action log for access given and ended through Better Auth's own routes, which are no
 // commands: allowing an app or a CLI, declining one, an app giving up its access, and
 // `dipper logout` (concept/measurement.md#access-grants).
 //
@@ -44,7 +44,7 @@ export interface GrantAudit {
   /** The second the answer was reserved in. The OAuth provider keeps times to the second. */
   readonly decidedAt: () => Date;
   /** Finishes the record, once the answer has taken effect. */
-  readonly settle: (outcome: "succeeded" | "aborted", details?: GrantDetails) => Promise<void>;
+  readonly settle: (outcome: "done" | "stopped", details?: GrantDetails) => Promise<void>;
   /** Records access that has already ended. A failure is reported, and undoes nothing. */
   readonly ended: (command: string, event: () => Promise<Event>) => Promise<void>;
   /** Answers one request, saying so when its approval couldn't be confirmed. */
@@ -133,7 +133,7 @@ export function grantAudit(audit: AuditStore | undefined): GrantAudit {
       try {
         const known = await event();
         const finish = await authorizeRemoval(command, place(known), known.details);
-        await finish("succeeded");
+        await finish("done");
       } catch (error) {
         if (!isReplay(error)) {
           reportAuditLoss({ command, stage: "start" });

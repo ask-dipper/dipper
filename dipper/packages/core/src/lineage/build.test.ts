@@ -6,9 +6,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "bun:
 import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 import { findPerson } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
-import { withAlertRuns } from "../alerts/history.ts";
-import type { StoredAlert } from "../alerts/schema.ts";
-import { memoryAlerts } from "../alerts/store.ts";
+import { withRuns } from "../routines/history.ts";
+import { alertRoutine } from "../routines/scenario.ts";
+import { memoryRoutines } from "../routines/store.ts";
 import { memoryWork } from "../kernel/store.ts";
 import type { Context } from "../command.ts";
 import { coverageReply } from "../cube/fake.ts";
@@ -300,7 +300,7 @@ describe("buildLineage", () => {
     expect(graph.nodes.some(({ id }) => id === "model:unused")).toBe(false);
   });
 
-  it("stitches Dagster raw assets, Dipper Connectors staging, dbt intermediate, Cube views, alerts, and staleness", async () => {
+  it("stitches Dagster raw assets, Dipper Connectors staging, dbt intermediate, Cube views, routines, and staleness", async () => {
     const repoDir = await tempFolder();
     const contractDir = await tempFolder();
     const contractFile = join(contractDir, "contract.json");
@@ -512,36 +512,14 @@ groups: { finance: Finance, marketing: Marketing }
       },
     });
 
-    const alerts = withAlertRuns(memoryAlerts(), memoryWork());
-    const alert: StoredAlert = {
-      id: "own-alert",
-      owner: "dev@acme.com",
-      name: "Order Drop",
-      note: null,
-      query: { measures: ["orders.count"] },
-      sql: "select 1 where orders_count < 5 and overview_count > 0",
-      schedule: "0 9 * * *",
-      channel: "email",
-      options: {},
-      app: null,
-      state: "active",
-      pausedReason: null,
-      createdAt: "2026-11-01T00:00:00.000Z",
-      updatedAt: "2026-11-01T00:00:00.000Z",
-    };
-    await alerts.create(alert);
-    await alerts.create({
-      ...alert,
-      id: "sql-alert",
-      name: "SQL alert",
-      sql: 'select "overview.count" from data',
-    });
-    await alerts.create({
-      ...alert,
-      id: "private-alert",
-      owner: "other@acme.com",
-      name: "Private Finance Alert",
-      sql: "select 1",
+    const routines = withRuns(memoryRoutines(), memoryWork());
+    const own = alertRoutine("own-alert", "dev@acme.com", "2026-11-01T00:00:00.000Z");
+    const sql = "select 1 where orders_count < 5 and overview_count > 0";
+    const holding = (check: string) => ({ ...own, check: { ...own.check, sql: check } });
+    await routines.create(holding(sql));
+    await routines.create({ ...holding('select "overview.count" from data'), id: "sql-alert" });
+    await routines.create({
+      ...{ ...holding("select 1"), id: "private-alert", owner: "other@acme.com" },
     });
 
     const loads = fakeLoads([
@@ -579,13 +557,13 @@ groups: { finance: Finance, marketing: Marketing }
       sources: { contract: contractFile, settingsDir: contractDir, repoDir },
       dagster: dagsterReads(dagster.url),
       loads,
-      alerts,
+      routines,
     };
 
     const matchers = vi.spyOn(refs, "cubeRefs");
     const graph = await buildLineage(context);
     expect(graph.dagsterConnected).toBe(true);
-    // Only mentioned cubes need their members checked. Apps and alerts share that work.
+    // Only mentioned cubes need their members checked. Apps and routines share that work.
     expect(matchers.mock.calls.map(([target]) => target.cube).toSorted()).toEqual([
       "orders",
       "overview",
@@ -626,8 +604,8 @@ groups: { finance: Finance, marketing: Marketing }
     expect(nodeIds.has("cube:secret_fin")).toBe(false);
     expect(nodeIds.has("consumer:app:secret-fin")).toBe(false);
     expect(nodeIds.has("consumer:app:archived-app")).toBe(false);
-    expect(nodeIds.has("consumer:alert:private-alert")).toBe(false);
-    expect(nodeIds.has("consumer:alert:own-alert")).toBe(true);
+    expect(nodeIds.has("consumer:routine:private-alert")).toBe(false);
+    expect(nodeIds.has("consumer:routine:own-alert")).toBe(true);
     expect(nodeIds.has("consumer:app:exec")).toBe(true);
 
     // End-to-end path: raw -> staging -> intermediate -> model -> view -> app & alert.
@@ -641,10 +619,10 @@ groups: { finance: Finance, marketing: Marketing }
     expect(edgeIds.has("model:dim_customers->cube:orders")).toBe(true);
     expect(edgeIds.has("model:fct_orders->cube:overview")).toBe(true);
     expect(edgeIds.has("cube:overview->consumer:app:exec")).toBe(true);
-    expect(edgeIds.has("cube:orders->consumer:alert:own-alert")).toBe(true);
+    expect(edgeIds.has("cube:orders->consumer:routine:own-alert")).toBe(true);
     // Only a full name in SQL can add a cube beyond those named in the query.
-    expect(edgeIds.has("cube:overview->consumer:alert:own-alert")).toBe(false);
-    expect(edgeIds.has("cube:overview->consumer:alert:sql-alert")).toBe(true);
+    expect(edgeIds.has("cube:overview->consumer:routine:own-alert")).toBe(false);
+    expect(edgeIds.has("cube:overview->consumer:routine:sql-alert")).toBe(true);
 
     // Staleness from raw COGS propagates through fct_orders -> orders/overview -> exec app & alert.
     const neighborhood = extractNeighborhood(graph, "model:fct_orders");
@@ -666,7 +644,7 @@ groups: { finance: Finance, marketing: Marketing }
       ...context,
       person: findPerson(restrictedAccess, "admin-dev@acme.com"),
     });
-    expect(adminGraph.nodes.some((n) => n.id === "consumer:alert:private-alert")).toBe(true);
+    expect(adminGraph.nodes.some((n) => n.id === "consumer:routine:private-alert")).toBe(true);
   });
 
   it("degrades gracefully when Dagster is unreachable", async () => {

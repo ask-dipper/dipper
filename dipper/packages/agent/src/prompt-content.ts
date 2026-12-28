@@ -1,33 +1,31 @@
 import { mcpServersSection } from "./mcp-servers.ts";
 import type { PromptContent } from "./runtime.ts";
 import {
+  brandContextForModel,
   escapeClosingTag,
   fluencyOf,
-  readBriefForModel,
+  MAX_BRAND_WORDS,
   rememberedOf,
   skillsFor,
   type Context,
 } from "@dipper/core";
 import { skillsSection } from "./conversations/skill-run.ts";
 
-/** How much of context.md the agent reads (concept/business-context.md#brand-context). */
-const BRAND_WORDS = 1000;
-
 /**
- * The brand's context.md, cut at BRAND_WORDS, or undefined when the repo has none. A closing tag
- * inside the file can't end its section early.
+ * The brand context, cut at MAX_BRAND_WORDS, or undefined when the brand has none. A closing tag
+ * inside the text can't end its section early.
  */
 async function brandContext(owner: Context): Promise<string | undefined> {
-  const file = await readBriefForModel(owner);
-  if (file === undefined) {
+  const whole = await brandContextForModel(owner);
+  if (whole === undefined) {
     return undefined;
   }
-  const text = escapeClosingTag(file, "brand-context");
+  const text = escapeClosingTag(whole, "brand-context");
   const words = text.trim().split(/\s+/);
-  if (words.length <= BRAND_WORDS) {
+  if (words.length <= MAX_BRAND_WORDS) {
     return text.trim();
   }
-  return `${words.slice(0, BRAND_WORDS).join(" ")}\n(context.md is cut here, at ${String(BRAND_WORDS)} words.)`;
+  return `${words.slice(0, MAX_BRAND_WORDS).join(" ")}\n(The brand context is cut here, at ${String(MAX_BRAND_WORDS)} words.)`;
 }
 
 export function promptContent(owner: Context): PromptContent {

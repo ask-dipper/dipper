@@ -1,7 +1,7 @@
 ---
 title: Set an alert
 for: everyone
-commands: [alert.list, alert.get, alert.from_dataset, alert.preview, alert.create, alert.update, alert.pause, alert.resume, alert.run, alert.runs, alert.remove]
+commands: [routine.list, routine.get, routine.from_dataset, routine.preview, routine.create, routine.update, routine.pause, routine.resume, routine.run, routine.runs, routine.remove]
 ---
 
 # Set an alert
@@ -9,10 +9,10 @@ commands: [alert.list, alert.get, alert.from_dataset, alert.preview, alert.creat
 An alert watches a number so you don’t have to. Pick a threshold, such as fewer
 than 50 orders in a day or a refund rate above 8%, and Dipper tells you when
 the number crosses it, in your [Inbox](inbox.md), by email or both. You stop opening a dashboard every morning just to
-confirm nothing is wrong.
+confirm nothing is wrong. An alert is the simplest kind of [routine](routines.md): it only checks.
 
 **Who can do this:** Anyone can set an alert on a number they can read, viewers included (up to 25
-active alerts per person). Alerts are personal: yours go to you, and nobody else
+active per person). Alerts are personal: yours go to you, and nobody else
 sees them. Inbox always works. Email needs your workspace to have email set up.
 
 ## Create an alert
@@ -42,12 +42,12 @@ sees them. Inbox always works. Email needs your workspace to have email set up.
    anything. If it would fire right away and that’s not what you expected, tune
    the threshold first.
 5. Choose **Make alert** to save it. You can find your alerts later under
-   **Alerts** in your account menu, where you can check past runs, see the next
+   **Routines** in your account menu, where you can check past runs, see the next
    run, change where an alert is sent, pause it or remove it.
 
 ## How often an alert messages you
 
-![An alert watches one number against a threshold and sends one message when crossed, whereas a routine runs a prompt or saved skill on a schedule and posts its briefing in chat.](diagram:alerts-vs-routines)
+![A routine with only a check watches one number and sends one message when it crosses a threshold. A routine with a prompt or saved skill posts its answer in chat.](diagram:alerts-vs-routines)
 
 Once created, an alert is independent of the chart you started from — editing
 the dashboard later won’t change or break it.
@@ -63,12 +63,19 @@ To check right now, ask Dipper to run the alert. It uses current data, keeps the
 you if the check is true, even if it already told you. Your workspace’s developers can run your
 alert too, and see only whether it fired.
 
-An alert warns you about an exception. For a regular briefing that arrives
-whatever the numbers say, use a [routine](routines.md).
+## Have Dipper look into it
+
+A message says that a number moved, not why. Ask for the work in the same sentence:
+
+> When refunds pass 8% in a day, find out which products caused it and tell me in chat.
+
+Dipper checks on the schedule and does the work only when the check turns true. The answer
+arrives in the routine’s own conversation instead of an alert message. For a regular briefing that
+arrives whatever the numbers say, make a [routine](routines.md) without a check.
 
 ## Troubleshooting
 
-- **No message arrived.** Open the alert from **Alerts**. Check where it’s sent
+- **No message arrived.** Open the alert from **Routines**. Check where it’s sent
   and its last run.
   An alert skips a run when no new data has arrived since the last check, so
   stale data never triggers it. It also waits out your workspace’s **quiet

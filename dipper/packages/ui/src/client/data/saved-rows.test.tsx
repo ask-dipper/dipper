@@ -2,7 +2,7 @@
 // change can't undo it, on every page that changes what it lists.
 import {
   initialLayout,
-  type AlertView,
+  type RoutineView,
   type HomeMetrics,
   type NewToken,
   type TokenInfo,
@@ -16,7 +16,7 @@ import { ACME_CUBES } from "../../../stories/sample-data.ts";
 import { SAMPLE_HOME_METRICS } from "../../../stories/sample-home-metrics.ts";
 import { ACME_METRICS } from "../../../stories/sample-metrics.ts";
 import { sampleApi } from "../../../stories/sample.ts";
-import { AlertsPage } from "../pages/alerts/alerts.tsx";
+import { RoutinesPage } from "../pages/routines/routines.tsx";
 import { AppsPage } from "../pages/apps/apps.tsx";
 import { DataPage } from "../pages/data/data.tsx";
 import { HomePage } from "../pages/home/home.tsx";
@@ -58,26 +58,32 @@ const click = async (name: string | RegExp): Promise<void> => {
 };
 const has = (text: string | RegExp): boolean => screen.queryAllByText(text).length > 0;
 
-const ALERT: AlertView = {
+const ALERT: RoutineView = {
   id: "low",
   owner: "sam@acme.com",
   name: "Low orders",
-  note: null,
-  query: { measures: ["orders.count"] },
-  sql: "SELECT true AS triggered",
+  kind: "recurring",
+  check: {
+    query: { measures: ["orders.count"] },
+    sql: "SELECT true AS triggered",
+    channel: "email",
+    note: null,
+    options: {},
+    app: null,
+  },
   schedule: "0 9 * * *",
   scheduleInWords: "Daily at 9:00 AM",
-  channel: "email",
-  options: {},
-  app: null,
+  runAt: null,
+  delivery: "always",
   state: "active",
   pausedReason: null,
   createdAt: "2026-11-01T14:00:00.000Z",
   updatedAt: "2026-11-01T14:00:00.000Z",
   lastRun: null,
+  spendUsd: 0,
   nextRunAt: null,
 };
-const PAUSED: AlertView = { ...ALERT, state: "paused" };
+const PAUSED: RoutineView = { ...ALERT, state: "paused" };
 const TOKEN: TokenInfo = {
   id: "t1",
   name: "Nightly",
@@ -108,9 +114,9 @@ interface Case {
   readonly changed: () => boolean;
 }
 
-function alertCase(
+function routineCase(
   name: string,
-  after: AlertView[],
+  after: RoutineView[],
   change: () => Promise<void>,
   text: string,
 ): Case {
@@ -121,11 +127,11 @@ function alertCase(
   };
   const api = sampleApi({
     calendar: async () => Promise.resolve(CALENDAR),
-    listAlerts: list.read,
-    pauseAlert: save,
-    removeAlert: async () => save().then(() => undefined),
+    listRoutines: list.read,
+    pauseRoutine: save,
+    removeRoutine: async () => save().then(() => undefined),
   });
-  return { name, list, page: <AlertsPage api={api} />, change, changed: () => has(text) };
+  return { name, list, page: <RoutinesPage api={api} />, change, changed: () => has(text) };
 }
 
 function tokenCase(
@@ -286,16 +292,16 @@ const counts = (): string =>
     .join(" ");
 
 const CASES: readonly (() => Case)[] = [
-  () => alertCase("a paused alert", [PAUSED], async () => click("Pause Low orders"), "Paused"),
+  () => routineCase("a paused routine", [PAUSED], async () => click("Pause Low orders"), "Paused"),
   () =>
-    alertCase(
-      "a removed alert",
+    routineCase(
+      "a removed routine",
       [],
       async () => {
         await click("Remove Low orders");
         await click("Yes, remove");
       },
-      "You have no alerts yet.",
+      "You have no routines yet.",
     ),
   () => tokenCase("a revoked token", false, revoke, () => has("You have no tokens yet.")),
   () => tokenCase("anyone's revoked token", true, revoke, () => has("Nobody has a token.")),

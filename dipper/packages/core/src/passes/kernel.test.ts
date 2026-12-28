@@ -33,7 +33,7 @@ it("reaches outside APIs from a routine nobody started", async () => {
     { config: { repoDir, cube }, stores, services: { report, connections: apis.connections() } },
     () => new Date(at),
   );
-  const due = { kernel, store: stores.routines, alerts: stores.alerts, timezone, chat: false };
+  const due = { kernel, store: stores.routines, timezone, chat: false };
   await startDue({ ...due, report: (error) => report("routines", error) });
   await drain(kernel);
   // It looks again half a minute later for how its command went.

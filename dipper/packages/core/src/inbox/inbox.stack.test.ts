@@ -59,6 +59,21 @@ async function request(maya: Context) {
 const allow = async (as: Context, { id, version }: InboxItem) =>
   runCommand("inbox.answer", { id, version, decision: "allow" }, as);
 
+/** The log holds one yes, and the load it let go ahead names it. */
+async function approvedOnce({ audit }: Pick<Context, "audit">): Promise<void> {
+  const actions = (await audit?.list({})) ?? [];
+  expect(actions.filter(({ command }) => command.endsWith(".answer"))).toMatchObject([
+    { command: "run.answer", surface: "work", person: recipient, outcome: "done" },
+  ]);
+  // The change names the yes that let it go ahead.
+  const yes = actions.find(({ command }) => command === "run.answer");
+  expect(actions.filter(({ command }) => command === "load.start")).toMatchObject([
+    { surface: "cli", person: recipient, outcome: "done", approval: yes?.operation },
+  ]);
+  const [entry] = (await audit?.entries([yes?.run ?? ""])) ?? [];
+  expect(entry).toMatchObject({ person: recipient, by: sender, approvedBy: recipient });
+}
+
 it("two processes racing for Dev's approval execute one exact load and share the same receipt", async () => {
   const calls: LoadStart[] = [];
   const runner = orders(async (start) => {
@@ -78,10 +93,7 @@ it("two processes racing for Dev's approval execute one exact load and share the
   expect((await maya.inbox.get(sender, item.id))?.done).toBe(false);
   const answers = await Promise.all([allow(dev, item), allow(second, item)]);
   expect(answers.filter(({ ok }) => ok)).toHaveLength(1);
-  const audit = await dev.audit?.list({});
-  expect(audit?.filter(({ command }) => command.endsWith(".answer"))).toMatchObject([
-    { command: "run.answer", surface: "work", person: recipient, outcome: "succeeded" },
-  ]);
+  await approvedOnce(dev);
   expect(calls).toMatchObject([{ load: "orders", tags: { "dipper/started-by": recipient } }]);
   const seenBy = async (as: Context) =>
     answer(InboxItem, await runCommand("inbox.get", { id: item.id }, as));
@@ -122,7 +134,7 @@ it("keeps both the thread and the work open when the decision log fails", async 
   const sql = databases.connect(name);
   // Refuse only new decisions. The thread, work and the rest of the database are writable.
   await sql.query(
-    "ALTER TABLE run_log ADD CONSTRAINT offline CHECK (what NOT IN ('agreed','declined')) NOT VALID",
+    "ALTER TABLE action_log ADD CONSTRAINT offline CHECK (what NOT IN ('agreed','declined')) NOT VALID",
   );
   try {
     for (const decide of [decline, allow]) {
@@ -134,7 +146,7 @@ it("keeps both the thread and the work open when the decision log fails", async 
       expect((await dev.work.read(workOf(item)))?.state).toBe("waiting");
     }
   } finally {
-    await sql.query("ALTER TABLE run_log DROP CONSTRAINT offline");
+    await sql.query("ALTER TABLE action_log DROP CONSTRAINT offline");
   }
   expect(await decline(dev, item)).toMatchObject({ ok: true });
 });
@@ -144,11 +156,13 @@ it("audits a decline even when delivery was interrupted before the work started"
   const maya = await open(sender, runner);
   const dev = await open(recipient, runner);
   const sql = databases.connect(name);
-  await sql.query("ALTER TABLE run_log ADD CONSTRAINT stopped CHECK (what <> 'started') NOT VALID");
+  await sql.query(
+    "ALTER TABLE action_log ADD CONSTRAINT stopped CHECK (what <> 'started') NOT VALID",
+  );
   try {
     await request(maya).catch(() => undefined);
   } finally {
-    await sql.query("ALTER TABLE run_log DROP CONSTRAINT stopped");
+    await sql.query("ALTER TABLE action_log DROP CONSTRAINT stopped");
   }
   const pending = await deliveredRequest(dev);
   expect(await dev.work.read(workOf(pending))).toBeUndefined();
@@ -171,7 +185,7 @@ it("audits a decline even when delivery was interrupted before the work started"
   expect(await dev.work.read(workOf(pending))).toBeUndefined();
   expect(
     (await dev.audit?.list({}))?.filter(({ command }) => command === "inbox.answer"),
-  ).toMatchObject([{ person: recipient, outcome: "succeeded" }]);
+  ).toMatchObject([{ person: recipient, outcome: "done" }]);
 });
 
 it("a decline during delivery cannot leave the work waiting for another answer", async () => {

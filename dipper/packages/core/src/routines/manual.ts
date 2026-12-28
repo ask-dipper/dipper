@@ -11,12 +11,13 @@ import { runId, start } from "../kernel/runs.ts";
 import { isOver, type Run } from "../kernel/schema.ts";
 import { advance } from "../kernel/steps.ts";
 import type { Kernel } from "../kernel/types.ts";
-import { ownedRoutine, routinesOf } from "./lifecycle.ts";
+import { routinesOf } from "./lifecycle.ts";
 import { memoOf, originOf } from "./history.ts";
 import { settleEarlier } from "./look-again.ts";
 import { plainTasks } from "./plain.ts";
 import type { RoutineRunner } from "./runner.ts";
 import {
+  hasRunOnce,
   PLAIN_TASK,
   ROUTINE_TASK,
   RoutineResult,
@@ -57,35 +58,40 @@ async function runnerOf(context: Context): Promise<RoutineRunner> {
   return context.routineRunner;
 }
 
+/**
+ * Starts the routine's own work, though nothing is due. `key` names a run that something else, such
+ * as its check, would start too.
+ */
 export async function runRoutineNow(
   context: Context,
   commands: Commands,
-  id: string,
+  routine: Routine,
+  key?: string,
 ): Promise<RoutineRunStarted> {
-  const routine = await ownedRoutine(context, id, "run it");
-  if (routine.state === "completed") {
+  const { id } = routine;
+  if (hasRunOnce(routine)) {
     throw new CommandError(
       "invalid_input",
       "A completed one-off routine cannot run again. Create a new routine instead.",
     );
   }
   if (routine.task) {
-    return { id, conversation: null, status: await runPlain(context, commands, routine) };
+    return { id, conversation: null, status: await runPlain(context, commands, routine, key) };
   }
   const runner = await runnerOf(context);
   const off = await runner.off();
   if (off !== undefined) {
     throw new CommandError("not_set_up", off);
   }
-  return { id, conversation: await startNow(context, routine, runner), status: "started" };
+  return { id, conversation: await startNow(context, routine, runner, key), status: "started" };
 }
 
 /** Starts the run the scheduler would, though nothing is due. */
-async function startManual(kernel: Kernel, context: Context, routine: Routine) {
+async function startManual(kernel: Kernel, context: Context, routine: Routine, named?: string) {
   const { id, task } = routine;
   const at = context.now().toISOString();
   const input: RoutineWork = { routine: id, at, manual: true };
-  const key = `routine:${id}:manual:${at}`;
+  const key = named ?? `routine:${id}:manual:${at}`;
   await linkWork(context, runId(key));
   return refusing(
     start(kernel, callerFor(context, routine), {
@@ -104,6 +110,7 @@ async function runPlain(
   context: Context,
   commands: Commands,
   routine: Routine,
+  key?: string,
 ): Promise<RoutineRunStarted["status"]> {
   // As the scheduler runs it: with the routine's permissions, and as nobody's chat.
   const { origin: _origin, ...rest } = await asRoutine(context, routine);
@@ -112,7 +119,7 @@ async function runPlain(
     context,
     plainTasks(noticing(context), commands, async () => Promise.resolve(own)),
   );
-  const id = await startManual(kernel, context, routine);
+  const id = await startManual(kernel, context, routine, key);
   await advance(kernel, id);
   for (const child of await kernel.store.children(id)) {
     await advance(kernel, child.id);
@@ -126,6 +133,7 @@ async function startNow(
   context: Context,
   routine: Routine,
   runner: RoutineRunner,
+  key?: string,
 ): Promise<string> {
   const store = noticing(context);
   const kernel = openWork(context, [
@@ -136,5 +144,5 @@ async function startNow(
     }),
   ]);
   await settleEarlier(kernel, store, routine);
-  return startedIn(await advance(kernel, await startManual(kernel, context, routine)));
+  return startedIn(await advance(kernel, await startManual(kernel, context, routine, key)));
 }

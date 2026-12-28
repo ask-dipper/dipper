@@ -30,13 +30,13 @@ _Today_: each kind describes itself in its own way. A connector's tools all go t
 One time a task or a job in the data stack was done, is being done, or is waiting to be. It says what started it, how it ended, and who it ran as. A load on its own schedule runs as no one.
 _Not_: what was run, which is the task or job
 _Avoid_: job (for one time it ran), execution
-_Today_: Dipper keeps one record of the work it does or waits to do ([work](concept/work.md)), for Inbox requests, routines, alerts and what a person allows in chat. Dagster keeps the data stack's runs, which the `run.*` commands read
+_Today_: Dipper keeps one record of the work it does or waits to do ([work](concept/work.md)), for Inbox requests, routines and what a person allows in chat. Dagster keeps the data stack's runs, which the `run.*` commands read
 
 **Routine**:
 A person's task with its inputs and a **trigger**: a time, new data, or a condition turning true. It runs as that person, or with access of its own once an admin or developer hands it to the workspace. A one-off runs once. Active, paused, or completed.
 _Not_: always an agent, or always on a clock. A load's schedule belongs to the load
 _Avoid_: cron job, scheduled task, automation (as a noun)
-_Today_: a prompt or skill in a private chat, or one command or function without AI, on a time or an alert that turns true
+_Today_: a prompt or skill in a private chat, or one command or function without AI, or a message alone, on a time, with a check when it waits for a condition. New data can't start one
 
 **Connector**:
 An outside system Dipper connects to, such as Shopify or a helpdesk, with its key or sign-in and whatever brings in its data or its tools. It can add datasets, tasks, or both.
@@ -62,7 +62,7 @@ _Avoid_: session; "thread" for a chat, in anything people read in Dipper
 _Today_: the `conversation.*` commands cover chats, and `inbox.*` covers Inbox items
 
 **Context**:
-What Dipper knows and reads before it acts: terms, events, the brand context, and Dipper's own agent guides.
+What Dipper knows and reads before it acts: terms, events, notes, and the brand context.
 _Not_: a permission or a rule, or what an AI model can hold at once, which is its "context window"
 _Avoid_: memory, knowledge base, profile
 _Today_: each has its own commands, and `context.*` covers only the brand context
@@ -160,8 +160,8 @@ A sale event is a "promotion event".
 _Avoid_: annotation, campaign
 
 **Brand context**:
-A short written description of the brand and how its team talks, in `context.md`.
-_Avoid_: memory, profile, system prompt
+A short written description of the brand and how its team talks, which every chat reads.
+_Avoid_: company brief, memory, profile, system prompt
 
 **Cube model**:
 The client's governed definitions and calculations in Cube.
@@ -316,13 +316,11 @@ A reviewed set of exact actions for one named person to allow or decline. Dipper
 ## Alerts
 
 **Alert**:
-The everyday word for a routine that sends its owner a message when a condition turns true. Active, paused,
-or expired. A warning about Dipper's own health is a line in the server's log, never an Alert.
+The everyday word for a routine that only checks a condition and sends its owner a message when it turns true. A warning about Dipper's own health is a line in the server's log, never an Alert.
 _Avoid_: notification, monitor, subscription
-_Today_: separate from routines, with its own schedule and `alert.*` commands
 
 **Check**:
-An alert's SQL and its `triggered` result. It is how an alert works out its condition.
+A routine's query, SQL and its `triggered` result. It is how a routine works out its condition. Alone it is an alert.
 _Avoid_: rule
 
 **Threshold**:
@@ -423,10 +421,6 @@ _Avoid_: suggestion, tip, prompt
 **Plan**:
 The steps of a longer piece of work, which the agent writes in the chat as a checklist and keeps current. Each step is not started, in progress, done, failed, or waiting on the person. It belongs to one chat and can't be run again.
 _Avoid_: workflow, task list, to-do list, checklist as a name
-
-**Agent guide**:
-Dipper's instructions for how to do a kind of work well across brands. The agent consults them as needed, including while running a **skill**.
-_Avoid_: task guide, hidden skill, system skill
 
 **MCP server**:
 The part of a connector that offers its tools to Dipper's chat, such as a helpdesk's or a mailbox's, added in `mcp.yaml`. It loads no data into the warehouse. Not the **external MCP**, which is Dipper's own server.

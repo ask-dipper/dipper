@@ -1,4 +1,4 @@
-// The minute's look at what a person scheduled, such as alerts and routines.
+// The minute's look at what a person scheduled, such as routines and their checks.
 
 interface Look {
   /** Told of one thing's trouble, such as a database error, which doesn't stop the others. */

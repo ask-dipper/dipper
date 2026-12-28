@@ -2,8 +2,10 @@
 // and shared operational tables (concept/custom-apps.md).
 import { randomUUID } from "node:crypto";
 import type { App, CustomTableSchema } from "@dipper/contracts";
+import { Value } from "typebox/value";
 import { hasRole, type Person } from "../../access/access.ts";
 import type { Context } from "../../command.ts";
+import { Day } from "../../dates/calendar.ts";
 import { CommandError, required } from "../../errors.ts";
 import { readCustomPackage } from "./draft.ts";
 import type { CustomPackageView } from "./schema.ts";
@@ -12,7 +14,6 @@ import type { CustomAppStateStore, CustomRecord, CustomStateScope } from "./stat
 const MAX_PREF_BYTES = 32_000;
 const MAX_RECORD_BYTES = 64_000;
 const MAX_TEXT_LENGTH = 10_000;
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 type Column = CustomTableSchema["columns"][number];
 
@@ -85,8 +86,7 @@ const TYPE_CHECKS: Readonly<Record<Column["type"], (value: unknown) => boolean>>
   number: (value) => typeof value === "number" && Number.isFinite(value),
   integer: (value) => typeof value === "number" && Number.isSafeInteger(value),
   boolean: (value) => typeof value === "boolean",
-  date: (value) =>
-    typeof value === "string" && DATE_PATTERN.test(value) && !Number.isNaN(Date.parse(value)),
+  date: (value) => Value.Check(Day, value),
   timestamp: (value) => typeof value === "string" && !Number.isNaN(Date.parse(value)),
   json: (value) => value !== undefined,
 };

@@ -11,7 +11,7 @@ import { createCustomBundler } from "./custom-bundler.ts";
 import { checkCustomTypes } from "./custom-types.ts";
 
 async function guideCode(): Promise<string> {
-  const url = new URL("../../core/src/guide/agents/build-a-custom-component.md", import.meta.url);
+  const url = new URL("../../../docs/guide/custom-component-sdk.md", import.meta.url);
   return /```tsx\n([\s\S]*?)```/u.exec(await readFile(url, "utf8"))?.[1] ?? "";
 }
 

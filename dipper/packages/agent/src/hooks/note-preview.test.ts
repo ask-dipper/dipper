@@ -19,7 +19,7 @@ import { writePreview } from "../write-preview.ts";
 import { batchProblem } from "./write-checks.ts";
 import { writeQuestion } from "./wordings.ts";
 
-const AUTH = { secret: "s".repeat(32), databaseUrl: "postgres://unused" };
+const AUTH = { secret: "s".repeat(32) };
 
 type Stores = NonNullable<NonNullable<Parameters<typeof contextFor>[3]>["stores"]>;
 type NoteStore = NonNullable<Stores["notes"]>;
@@ -44,9 +44,6 @@ function notesInMemory(): NoteStore {
     supersede: async () => Promise.reject(new Error("No test here replaces a note.")),
     withdraw: async () => Promise.reject(new Error("No test here withdraws a note.")),
     erase: async () => Promise.reject(new Error("No test here erases a note.")),
-    brief: async () => Promise.resolve([]),
-    setBrief: async () => Promise.reject(new Error("No test here sets the brief.")),
-    removeBrief: async () => Promise.reject(new Error("No test here removes from the brief.")),
   };
 }
 

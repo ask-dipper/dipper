@@ -57,8 +57,7 @@ async function checkOtherHomes(desks: ReturnType<typeof sqlHomeDesks>): Promise<
 
 it("converts pins, chosen numbers, dates and defaults before the first read and removes the old tables", async () => {
   const sql = await seed("home_cli");
-  const auth = { secret: "s".repeat(32), databaseUrl: urlOf("home_cli") };
-  const migrate = storeMigration({ auth, repoDir: await config() }, fail);
+  const migrate = storeMigration({ databaseUrl: urlOf("home_cli"), repoDir: await config() }, fail);
   expect(await migrate?.()).toEqual({ from: beforeHome, to: CHANGES.length });
   const desks = sqlHomeDesks(sql);
   const sam = await desks.get("sam");

@@ -28,16 +28,7 @@ const permissions = "usage_permissions";
 const interrupted = "usage_interrupted";
 const decisions = "usage_decisions";
 const settlement = "usage_settlement";
-const upgrade = "usage_audit_upgrade";
-const databases = testDatabases(
-  upgrade,
-  db,
-  recent,
-  permissions,
-  interrupted,
-  decisions,
-  settlement,
-);
+const databases = testDatabases(db, recent, permissions, interrupted, decisions, settlement);
 const cube = fakeCube();
 const at = "2026-11-18T12:00:00.000Z";
 const person = "sam@acme.com";
@@ -175,10 +166,13 @@ it("projects a work decision once, without the question, input or reply, even if
   const admin = { ...cube.as("nia@acme.com", repo), ...stores };
   const audit = await runCommand("usage.audit", {}, admin);
   expect(audit).toMatchObject({
-    result: { actions: [{ command: "run.answer", outcome: "succeeded", surface: "work", person }] },
+    result: { actions: [{ command: "run.answer", outcome: "done", surface: "work", person }] },
   });
   expect(JSON.stringify(audit)).not.toContain("private");
-  expect((await databases.connect(decisions).query("SELECT * FROM audit_action")).rows).toEqual([]);
+  const kept = await databases
+    .connect(decisions)
+    .query("SELECT count(*)::int AS n FROM action_log WHERE what='declined'");
+  expect(kept.rows).toEqual([{ n: 1 }]);
 });
 
 it("projects the person's settlement, not the parent woken by the same decision", async () => {
@@ -263,8 +257,8 @@ it("keeps one event per attempt, counts requests separately, then forgets every 
     sqlAudit(databases.connect(db)).authorize(action),
   ]);
   expect(claims.filter((claim) => claim)).toHaveLength(1);
-  expect(await audit.list({})).toEqual([{ ...action, finished: null, outcome: "authorized" }]);
-  await audit.finish(operation, "succeeded", at);
+  expect(await audit.list({})).toEqual([{ ...action, finished: null, outcome: null }]);
+  await audit.finish(operation, "done", at);
   const human = activityOrigin({ trigger: "human", initiator: person, executor: "agent" });
   const schedule = activityOrigin({ trigger: "schedule", initiator: null, executor: "worker" });
   const key = randomUUID();
@@ -303,7 +297,7 @@ it("keeps one event per attempt, counts requests separately, then forgets every 
   expect(await totals()).toEqual(summary);
   expect(await events()).toEqual([]);
   expect((await sql.query("SELECT * FROM usage_origin")).rows).toEqual([]);
-  expect(await audit.list({})).toEqual([{ ...action, outcome: "succeeded", finished: at }]);
+  expect(await audit.list({})).toEqual([{ ...action, outcome: "done", finished: at }]);
   expect(await audit.authorize(action)).toBe(false);
 });
 
@@ -321,54 +315,15 @@ it("replaces reserved details with the outcome's, and reads a JSON string as dam
   for (const operation of [replaced, kept, damaged]) {
     await audit.authorize({ ...base, operation, command: "token.create", metadata: reserved });
   }
-  await audit.finish(replaced, "succeeded", base.at, learned);
-  await audit.finish(kept, "succeeded", base.at);
-  await sql.query("UPDATE audit_action SET metadata=to_jsonb($1::text) WHERE operation=$2", [
-    JSON.stringify(reserved),
-    damaged,
-  ]);
+  await audit.finish(replaced, "done", base.at, learned);
+  await audit.finish(kept, "done", base.at);
+  await sql.query(
+    `INSERT INTO action_log (run, task, person, by, via, at, what, details)
+     SELECT run, task, person, by, via, at, 'done', to_jsonb($1::text) FROM action_log WHERE run=$2`,
+    [JSON.stringify(reserved), damaged],
+  );
   const rows = new Map((await audit.list({})).map((row) => [row.operation, row.metadata]));
   expect(rows.get(replaced)).toEqual(learned);
   expect(rows.get(kept)).toEqual(reserved);
   expect(rows.get(damaged)).toBe("unreadable");
-});
-
-it("upgrades existing audit rows without inventing metadata and reads new and old actions together", async () => {
-  const sql = databases.connect(upgrade);
-  const before = CHANGES.findIndex((steps) =>
-    steps.some(
-      (step) =>
-        typeof step === "string" && step.includes("audit_action ADD COLUMN IF NOT EXISTS metadata"),
-    ),
-  );
-  expect(before).toBeGreaterThan(0);
-  await updateSchema(sql, CHANGES.slice(0, before));
-  await sql.query(
-    `INSERT INTO audit_action (operation,command,person,surface,at) VALUES ('legacy','export.dataset',$1,'web',$2)`,
-    [person, at],
-  );
-  await updateSchema(sql);
-  const audit = sqlAudit(sql);
-  const metadata = {
-    format: "csv",
-    part: "answer",
-    verifiedSession: true,
-    reportedRows: 2,
-    conversation: "1",
-    call: "answer",
-  } as const;
-  const details = { person, surface: "web", at } as const;
-  const action = { ...details, operation: "new", command: "export.browser", metadata };
-  await audit.authorize(action);
-  await audit.finish("new", "succeeded", at);
-  expect(await audit.list({})).toEqual([
-    { ...action, outcome: "succeeded", finished: at },
-    {
-      ...details,
-      operation: "legacy",
-      command: "export.dataset",
-      outcome: "authorized",
-      finished: null,
-    },
-  ]);
 });

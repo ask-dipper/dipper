@@ -1,7 +1,7 @@
 // What each scheduled pass does, and when a process can't do it. open.ts runs them.
 import { chatOffNow } from "../ai-calls/chat-off.ts";
 import { CHAT_OFF } from "../ai/settings-file.ts";
-import { startDueAlerts } from "../alerts/task.ts";
+import { startDueChecks } from "../routines/checks/task.ts";
 import { runDueSummaries } from "../apps/summary-pass.ts";
 import { readClientConfig } from "../client-config/file.ts";
 import { historyTrimBuildPass } from "./trim-builds.ts";
@@ -11,7 +11,7 @@ import { lenderGone, withManagers } from "../routines/workspace.ts";
 import { dayOf, startOf } from "../usage/rollup.ts";
 import { addDays } from "../dates/calendar.ts";
 import { nextRun, parseCron } from "../schedule/cron.ts";
-import { alertParts } from "./alerts.ts";
+import { checkParts } from "./checks.ts";
 import { ownerContext } from "./owner.ts";
 import type { Setting } from "./setting.ts";
 import type { PassRecord } from "../schedule/pass-store.ts";
@@ -73,7 +73,7 @@ function routinesPass(setting: Setting): Pass {
   const { config, stores, services } = setting;
   return {
     about:
-      "Starts each routine that is due, as its owner. One with a prompt waits while chat is off.",
+      "Starts each routine that is due or whose check turned true, as its owner. One with a prompt waits while chat is off.",
     everyMinutes: 1,
     run: async ({ now, signal, report }) => {
       const runner = (await services.agent?.())?.routineRunner;
@@ -85,7 +85,6 @@ function routinesPass(setting: Setting): Pass {
       const from = { repoDir: config.repoDir, mcp: services.mcp };
       const started = await startDue({
         ...{ kernel, store, timezone, chat, report, signal },
-        alerts: stores.alerts,
         lenderGone: async (routine) => lenderGone(from, routine),
       });
       await Promise.all(started.map(async (id) => advance(kernel, id)));
@@ -211,17 +210,17 @@ function rollupPass({ stores }: Setting): Pass {
 /** Every pass, over this process's stores and services. */
 export function passesOf(setting: Setting): Readonly<Record<PassName, Pass>> {
   return {
-    alerts: {
-      about: "Runs each alert's check that is due, as its owner, and emails what it finds.",
+    checks: {
+      about: "Runs each routine's check that is due, as its owner, and tells them when it is true.",
       everyMinutes: 1,
       run: async ({ now, report, signal }) => {
         const kernel = kernelOf(setting, now, report);
-        const started = await startDueAlerts({
+        const started = await startDueChecks({
           kernel,
-          parts: alertParts(setting, report),
+          parts: checkParts(setting, report),
           signal,
         });
-        // One at a time, so many alerts due at once don't all query the warehouse together.
+        // One at a time, so many checks due at once don't all query the warehouse together.
         for (const id of started) {
           await advance(kernel, id);
         }
@@ -235,7 +234,7 @@ export function passesOf(setting: Setting): Readonly<Record<PassName, Pass>> {
     usage_rollup: rollupPass(setting),
     retention: {
       about:
-        "Deletes alert runs after 90 days, and finished work, such as routine runs, after 365.",
+        "Deletes checks' runs after 90 days, and finished work, such as routine runs, after 365.",
       everyMinutes: 1,
       run: async ({ now }) => forgetOldRuns(setting.stores, now()),
     },

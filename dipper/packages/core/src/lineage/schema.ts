@@ -14,7 +14,7 @@ export type LineageLayer = Static<typeof LineageLayer>;
 
 export const LineageConsumerKind = Type.Union([
   Type.Literal("app"),
-  Type.Literal("alert"),
+  Type.Literal("routine"),
   Type.Literal("home"),
 ]);
 export type LineageConsumerKind = Static<typeof LineageConsumerKind>;

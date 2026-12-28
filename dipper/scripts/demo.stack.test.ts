@@ -1,27 +1,31 @@
 import { join } from "node:path";
 import { expect, test } from "bun:test";
-import { contextFor, readTestStack, runCommand } from "@dipper/core";
+import { contextFor, memoryStores, readTestStack, runCommand } from "@dipper/core";
 import { LiveApp } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 import { makeAcmeRepo } from "./acme-repo.ts";
 import { seedDemo } from "./demo.ts";
 import { tempFolder } from "./test/temp-folder.ts";
 
+const stores = memoryStores(() => undefined, { testAudit: true });
+
 /** A copy of Acme's repo of its own, and two people in it. */
 async function acme() {
   const dataDir = await tempFolder();
   const config = { ...readTestStack(), dataDir, repoDir: join(dataDir, "repo") };
   await makeAcmeRepo(config.repoDir);
-  const maya = await contextFor(config, "maya@acme.com", {
-    name: "cli",
-    via: "process",
-    scope: "write",
-  });
-  const sam = await contextFor(config, "sam@acme.com", {
-    name: "cli",
-    via: "process",
-    scope: "write",
-  });
+  const maya = await contextFor(
+    config,
+    "maya@acme.com",
+    { name: "cli", via: "process", scope: "write" },
+    { stores },
+  );
+  const sam = await contextFor(
+    config,
+    "sam@acme.com",
+    { name: "cli", via: "process", scope: "write" },
+    { stores },
+  );
   return { config, maya, sam };
 }
 

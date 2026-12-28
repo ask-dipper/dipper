@@ -1,7 +1,7 @@
 ---
 title: Custom app SDK
 for: everyone
-commands: [app.custom.create, app.custom.edit, app.custom.get, app.custom.check, app.custom.test, app.create, alert.create, routine.create, dbt.draft, metric.draft, app.table.find, app.table.insert, app.table.update, app.table.delete, view.screenshot]
+commands: [app.custom.create, app.custom.edit, app.custom.get, app.custom.check, app.custom.test, app.create, routine.create, dbt.draft, metric.draft, app.table.find, app.table.insert, app.table.update, app.table.delete, view.screenshot]
 ---
 
 # Custom app SDK
@@ -129,7 +129,7 @@ All table methods require `capabilities.tables: [<table>]` and a matching
 ### Host-confirmed actions
 
 - **`dipper.actions.request(command, payload?)`**
-  - Requests an allowlisted Dipper command: `app.create`, `alert.create`, `routine.create`, `dbt.draft`, or `metric.draft`.
+  - Requests an allowlisted Dipper command: `app.create`, `routine.create`, `dbt.draft`, or `metric.draft`.
   - Requires `capabilities.actions: [<command>]`.
   - Dipper shows a host-owned confirmation dialog outside the app frame before executing.
   - Returns `Promise<unknown>` (the command's result).

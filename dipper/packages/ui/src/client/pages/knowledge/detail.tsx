@@ -8,6 +8,8 @@ import { cn } from "../../../vendor/shadcn/utils.ts";
 import type { Api, Session } from "../../api.ts";
 import { CARD } from "../../components/card-style.ts";
 import { ConfirmRemove } from "../../components/confirm-remove.tsx";
+import { markdownPreview } from "../../components/markdown-preview.ts";
+import { MarkdownText } from "../../components/markdown.tsx";
 import { More } from "../../components/more.tsx";
 import { Tag } from "../../components/tag.tsx";
 import { useAction } from "../../data/action.ts";
@@ -17,7 +19,7 @@ import { dayOf } from "../../data/when.ts";
 import { usePageChat } from "../../page-chat.ts";
 import { Loaded } from "../../states/loaded.tsx";
 import { Problem } from "../../states/problem.tsx";
-import { isDraft, KINDS, writerOf, type Entry } from "./entries.ts";
+import { isDraft, isMarkdown, KINDS, writerOf, type Entry } from "./entries.ts";
 import { NoteForm } from "./note-form.tsx";
 
 export type DetailApi = Pick<
@@ -86,7 +88,7 @@ function History({
             {versions.map(({ revision, state, author, recordedAt, publishedAt, text }) => (
               <li key={revision}>
                 {dayOf(publishedAt ?? recordedAt, clock.now, clock.timezone)}:{" "}
-                {writerOf(author, me)} {HISTORY[state]} “{text}”
+                {writerOf(author, me)} {HISTORY[state]} “{markdownPreview(text)}”
               </li>
             ))}
           </ul>
@@ -100,7 +102,9 @@ function Steps({ api, name }: { readonly api: DetailApi; readonly name: string }
   const load = useLoad(useCallback(async () => api.getSkillSteps(name), [api, name]));
   return (
     <Fact name="What Dipper follows">
-      <Loaded load={load}>{(text) => <p className="whitespace-pre-wrap">{text}</p>}</Loaded>
+      <Loaded load={load}>
+        {(text) => <MarkdownText text={text} className="h-auto text-label" />}
+      </Loaded>
     </Fact>
   );
 }
@@ -116,7 +120,7 @@ function NoteFacts({ note, me }: { readonly note: NoteView; readonly me: string 
       {corrects === undefined ? null : (
         <Fact name="Corrects">
           {writerOf(corrects.author, me)}
-          {corrects.excerpt === undefined ? "" : `: “${corrects.excerpt}”`}
+          {corrects.excerpt === undefined ? "" : `: “${markdownPreview(corrects.excerpt)}”`}
         </Fact>
       )}
       {correctedBy.length === 0 ? null : (
@@ -308,6 +312,21 @@ function OtherActions({ api, entry, session, onChanged, onClose }: DetailProps):
   );
 }
 
+function EntryText({ entry }: { readonly entry: Entry }): ReactNode {
+  const look = "max-h-96 overflow-y-auto text-body leading-relaxed wrap-anywhere text-foreground";
+  return isMarkdown(entry) ? (
+    <MarkdownText
+      text={entry.text}
+      className={cn(
+        look,
+        "h-auto [&_:is(h1,h2,h3)]:mb-2 [&_li]:mb-1.5 [&_li]:ml-5 [&_ul]:mb-2 [&_ol]:mb-2",
+      )}
+    />
+  ) : (
+    <p className={cn(look, "whitespace-pre-wrap")}>{entry.text}</p>
+  );
+}
+
 export function Detail(props: DetailProps): ReactNode {
   const { entry, onClose } = props;
   return (
@@ -321,9 +340,7 @@ export function Detail(props: DetailProps): ReactNode {
           <XIcon aria-hidden />
         </Button>
       </div>
-      <p className="max-h-96 overflow-y-auto text-body leading-relaxed wrap-anywhere whitespace-pre-wrap text-foreground">
-        {entry.text}
-      </p>
+      <EntryText entry={entry} />
       <Facts {...props} />
       {entry.kind === "note" ? (
         <NoteActions key={entry.key} {...props} note={entry.raw} />

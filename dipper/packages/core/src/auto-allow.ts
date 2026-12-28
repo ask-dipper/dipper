@@ -65,9 +65,6 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "source.table.remove": JUDGE,
   "source.set": JUDGE,
   "source.pipe.remove": JUDGE,
-  // Pausing an alert stops its emails, and removing one deletes only the alert.
-  "alert.pause": JUDGE,
-  "alert.remove": JUDGE,
   // The person's own name.
   "person.name.set": JUDGE,
   // Who sees what: an event's or a skill's groups come with its text, and leaving them out opens it

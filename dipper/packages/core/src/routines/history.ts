@@ -3,7 +3,9 @@
 import { Value } from "typebox/value";
 import { isOver, type Run } from "../kernel/schema.ts";
 import type { WorkStore } from "../kernel/store.ts";
+import { CheckResult, type CheckRun } from "./checks/schema.ts";
 import {
+  CHECK_TASK,
   RoutineMemo,
   RoutineResult,
   RoutineWork,
@@ -60,8 +62,75 @@ function wentHow(run: Run): Went | undefined {
   return memo?.waiting === true ? { ...kept, outcome: "waiting", error: null } : undefined;
 }
 
+/** A check's run as the kernel has it, or undefined while it goes or when it checked nothing. */
+function checkOf(run: Run): CheckRun | undefined {
+  if (run.task !== CHECK_TASK || !isOver(run) || !Value.Check(RoutineWork, run.input)) {
+    return undefined;
+  }
+  if (Value.Check(CheckResult, run.result)) {
+    return run.result.run ?? undefined;
+  }
+  const none = { row: null, asOf: null, sent: false } as const;
+  return { at: run.input.at, outcome: "failed", ...none, error: "Dipper couldn't run it." };
+}
+
+/** Whether a check's run found something to tell. */
+const told = ({ result }: Run): boolean => Value.Check(CheckResult, result) && result.message;
+
+/** A check's run as routine.runs lists it. One that found nothing to tell is quiet. */
+export function checkRunView(
+  { at, outcome, error, ...found }: CheckRun,
+  message: boolean,
+): RoutineRun {
+  const answered = outcome === "true" || outcome === "false";
+  return {
+    ...{ at, error, summary: null, conversation: null, costUsd: null },
+    outcome: answered ? (message ? "ran" : "quiet") : outcome,
+    check: { triggered: answered ? outcome === "true" : null, ...found },
+  };
+}
+
+/** The check's newest runs, newest first. */
+export async function checkRuns(
+  work: WorkStore,
+  routine: string,
+  limit: number,
+): Promise<CheckRun[]> {
+  const runs = await work.newest([originOf(routine)], limit + STARTING);
+  return runs.flatMap((run) => checkOf(run) ?? []).slice(0, limit);
+}
+
+/** The runs of the routine's check that are still going, newest first. */
+export async function goingChecks(work: WorkStore, routine: string): Promise<Run[]> {
+  const runs = await work.newest([originOf(routine)], STARTING);
+  return runs.filter((run) => run.task === CHECK_TASK && !isOver(run) && !run.stuck);
+}
+
+/** How many runs to look back over for a check that turned true: a day of an hourly one. */
+const DAY = 24;
+
+/** The newest run of the check since then that found it true and had that to tell. */
+export async function turnedTrue(
+  work: WorkStore,
+  routine: string,
+  since: Date,
+): Promise<Run | undefined> {
+  const runs = await work.newest([originOf(routine)], DAY);
+  return runs.find(
+    (run) =>
+      run.ended !== null &&
+      new Date(run.ended) > since &&
+      checkOf(run)?.outcome === "true" &&
+      told(run),
+  );
+}
+
 /** A run as its owner reads it, or undefined while it starts or its turn goes on. */
 function runOf(run: Run): RoutineRun | undefined {
+  if (run.task === CHECK_TASK) {
+    const check = checkOf(run);
+    return check && checkRunView(check, told(run));
+  }
   const went = wentHow(run);
   if (went === undefined || !Value.Check(RoutineWork, run.input)) {
     return undefined;
@@ -70,10 +139,14 @@ function runOf(run: Run): RoutineRun | undefined {
   return { at: run.input.at, outcome, summary, error, conversation, costUsd };
 }
 
-function matches(run: RoutineRun, { query = "", from, to }: RoutineRunFilter): boolean {
+function matches(
+  run: RoutineRun,
+  { query = "", from, to, workOnly = false }: RoutineRunFilter,
+): boolean {
   const needle = query.toLowerCase();
   const at = Date.parse(run.at);
   return (
+    !(workOnly && run.check !== undefined) &&
     (from === undefined || at >= Date.parse(from)) &&
     (to === undefined || at <= Date.parse(to)) &&
     [run.summary, run.error].some((text) => (text ?? "").toLowerCase().includes(needle))
@@ -113,8 +186,8 @@ export function withRuns(table: RoutineTable, work: WorkStore): RoutineStore {
     },
     list: async (filter) => withHistory(work, await table.list(filter)),
     runs: async (id, filter) => {
-      const { query, from, to, limit } = filter;
-      const filtered = [query, from, to].some((each) => each !== undefined);
+      const { query, from, to, workOnly, limit } = filter;
+      const filtered = workOnly === true || [query, from, to].some((each) => each !== undefined);
       const runs = await work.newest([originOf(id)], filtered ? ALL : limit + STARTING);
       return runs
         .flatMap((run) => runOf(run) ?? [])

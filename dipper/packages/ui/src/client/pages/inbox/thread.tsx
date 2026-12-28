@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { InboxItem } from "@dipper/core/browser";
+import { pathOf, type InboxItem } from "@dipper/core/browser";
 import { ArrowLeftIcon, CheckIcon, MailIcon, MessagesSquareIcon, Undo2Icon } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -184,7 +184,7 @@ function Detail(props: DetailProps) {
         {item.source === "alert" ? (
           <Link
             className="shrink-0 text-body text-brand-strong hover:underline"
-            href={`/alerts/${item.id.slice("alert-".length)}`}
+            href={pathOf({ page: "routines", routine: item.id.slice("alert-".length) })}
           >
             Open alert
           </Link>

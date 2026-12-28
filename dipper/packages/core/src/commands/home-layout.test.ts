@@ -283,7 +283,7 @@ it("tells an agent that finds its commands what it can do to Home", async () => 
     /"home.layout.edit","about":"[^"]*move/,
   );
   const listed = await run("command.describe", { name: "home.layout.edit" });
-  expect(listed).toMatchObject({ guides: ["arrange-home"] });
+  expect(JSON.stringify(listed)).toContain("removes first, then adds, then one place op");
   expect(JSON.stringify(listed)).toContain("number 2×1 to 4×3");
   expect(JSON.stringify(listed)).toContain("Puts several items exactly where you say");
   expect(await run("command.describe", { name: "home.layout.edit", op: "place" })).toMatchObject({

@@ -142,9 +142,8 @@ it("guards a write decision before the kernel or the effect when there is no dur
   expect(await pins()).toBe(0);
   expect(await answer("Allow")).toMatchObject({ ok: true });
   expect(await pins()).toBe(1);
-  expect(await context.audit?.list({})).toMatchObject([
-    { command: "conversation.answer", outcome: "succeeded" },
-  ]);
+  // The yes is a line of the work it allowed, so it isn't written down a second time.
+  expect(await context.audit?.list({})).toEqual([]);
 });
 
 it("leaves a change with an unconfirmed outcome for a person to check", async () => {

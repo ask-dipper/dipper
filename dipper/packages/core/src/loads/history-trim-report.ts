@@ -13,7 +13,8 @@ import {
   type TrimRevisions,
 } from "./drop-runner.ts";
 import { trimJobsOf } from "./guard.ts";
-import { Day, type LoadHistory } from "./history.ts";
+import { Day } from "../dates/calendar.ts";
+import type { LoadHistory } from "./history.ts";
 import type { TrimStatus } from "./history-trim.ts";
 import { checkedRun, removedRows, reportOf } from "./reviewed-run.ts";
 import type { OneRun } from "./run-reader.ts";

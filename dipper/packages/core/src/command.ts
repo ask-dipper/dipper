@@ -37,7 +37,6 @@ import type { Feature } from "./features.ts";
 import type { SchemaUpdate } from "./tables/update.ts";
 import type { Quiet } from "./schedule/cron.ts";
 import type { Schedule } from "./schedule/passes.ts";
-import type { AlertRunner } from "./alerts/schema.ts";
 import type { Invites } from "./access/invites.ts";
 import type { AccountStore } from "./access/accounts.ts";
 import type { TokenStore } from "./access/tokens.ts";
@@ -47,7 +46,7 @@ import type { CodeChecker, DrawCheck } from "./apps/components/checks.ts";
 import type { CustomBundler } from "./apps/custom/bundler.ts";
 import type { RenderScope } from "./apps/render-token.ts";
 import type { CommandStores } from "./store-types.ts";
-import type { RoutineRunner } from "./routines/runner.ts";
+import type { CheckRunner, RoutineRunner } from "./routines/runner.ts";
 import type { RunAsk, ScriptCall } from "./sandbox/protocol.ts";
 import type { Sandbox } from "./sandbox/sandbox.ts";
 import type { WebReader } from "./web/reader.ts";
@@ -81,6 +80,8 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
   readonly reportAuditLoss?: ((loss: AuditLoss) => void) | undefined;
   /** A single logical effect across retries. Nested calls must not inherit this key. */
   readonly operationId?: string | undefined;
+  /** The run that carries this call out (concept/work.md), which the log links it to. */
+  readonly partOf?: string | undefined;
   /**
    * Told that a note was left out because access to it couldn't be checked. It takes nothing, so no
    * log can name the note, and one context passes it on only once.
@@ -160,7 +161,7 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
    * outside the web server.
    */
   readonly invites?: Invites | undefined;
-  /** The workspace's quiet period for alerts, from dipper.config.yaml. Unset, there is none. */
+  /** The workspace's quiet period for checks, from dipper.config.yaml. Unset, there is none. */
   readonly alertSettings?: { readonly quiet: Quiet | undefined };
   /** The client's monthly AI model amounts, from dipper.config.yaml. Unset, nothing is capped. */
   readonly caps?: Caps | undefined;
@@ -252,8 +253,8 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
   readonly attachedFiles?: AttachedFiles;
   /** Runs scheduled prompts and skills in chat conversations (concept/routines.md). */
   readonly routineRunner?: RoutineRunner | undefined;
-  /** The scheduled passes, for schedule.* and alert.run. Unset where nothing keeps alerts. */
-  readonly schedule?: (Schedule & AlertRunner) | undefined;
+  /** The scheduled passes, for schedule.* and routine.run. Unset where nothing keeps routines. */
+  readonly schedule?: (Schedule & CheckRunner) | undefined;
   /** Brings the stack's database up to this release, for stack.migrate. Unset without one. */
   readonly migrateStores?: (() => Promise<SchemaUpdate>) | undefined;
   /**

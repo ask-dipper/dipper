@@ -1,6 +1,6 @@
 // A routine that runs a task in place of a prompt: with no chat and no AI model, and its result in
 // its owner's Inbox (concept/routines.md#a-routine-without-ai).
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import type { UsageEvent } from "../usage/events.ts";
@@ -201,10 +201,16 @@ describe("a routine that takes an action", () => {
   const pinned = { ...WEEKLY, task: PIN };
 
   it("refuses to save a masked brief from chat when the routine runs", async () => {
-    const { after, as, repo, runs } = await setup();
-    const file = join(repo, "context.md");
+    const { after, as, runs, stores } = await setup();
+    const { brandContext } = stores;
+    const say = async (words: string) =>
+      brandContext.publish({
+        text: words,
+        by: "maya@acme.com",
+        replaces: (await brandContext.latest())?.version ?? 0,
+      });
     const before = "Contact jules@example.org.";
-    await writeFile(file, before);
+    await say(before);
     const text = "Contact [email]. We sell tents.";
     const task = { name: "command:context.publish", input: { text } };
     const created = await runCommand(
@@ -221,12 +227,12 @@ describe("a routine that takes an action", () => {
       outcome: "failed",
       error: saying("Placeholders could replace contact details"),
     });
-    expect(await readFile(file, "utf8")).toBe(before);
+    expect((await brandContext.latest())?.text).toBe(before);
 
-    await writeFile(file, "We sell tents.");
+    await say("We sell tents.");
     await after(7);
     expect((await runs(id))[0]).toMatchObject({ outcome: "ran" });
-    expect(await readFile(file, "utf8")).toBe(`${text}\n`);
+    expect((await brandContext.latest())?.text).toBe(text);
   });
 
   it("does what it was set up to do each time, with nothing more to allow", async () => {
@@ -350,11 +356,13 @@ describe("what a routine without a chat may run", () => {
     const full = refused("invalid_input", "25");
     expect(await run("routine.create", WEEKLY)).toMatchObject(full);
     const alert = {
-      query: { measures: ["orders.count"] },
-      preset: { measure: "orders.count", comparison: "below", threshold: 50 },
+      check: {
+        query: { measures: ["orders.count"] },
+        preset: { measure: "orders.count", comparison: "below", threshold: 50 },
+      },
       schedule: { every: "day", hour: 9 },
     };
-    expect(await run("alert.create", alert)).toMatchObject(full);
+    expect(await run("routine.create", alert)).toMatchObject(full);
     const ai = { name: "AI", schedule: MONDAYS, prompt: "Look" };
     expect(await run("routine.create", ai)).toMatchObject({ ok: true });
   });

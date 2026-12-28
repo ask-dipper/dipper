@@ -15,7 +15,7 @@ let keychain = memoryKeychain();
 beforeEach(() => {
   keychain = memoryKeychain();
 });
-const auth = (secret: string): NonNullable<Config["auth"]> => ({ secret, databaseUrl: "unused" });
+const auth = (secret: string): NonNullable<Config["auth"]> => ({ secret });
 const SECRET = "a sign-in secret of 32 characters";
 
 function keysWith(
