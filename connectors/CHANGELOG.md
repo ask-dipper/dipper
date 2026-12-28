@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 11.3.2
+
 - Fix: Parallel Shopify reads learn the API limit from the first response
   and reuse points as soon as Shopify returns them. Upgrade step: none.
 
