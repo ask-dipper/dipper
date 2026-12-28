@@ -58,8 +58,7 @@ const COMPONENT_SUMMARIES: Readonly<Record<string, string>> = {
   markdown: "Formatted text and notes.",
   dynamic_summary:
     "Markdown written by the fast AI model from a prompt and the app's data, refreshed when data changes, on a schedule, or by hand.",
-  custom:
-    "A card drawn by React code written for this app, when no other type fits. Read build-a-custom-component with guide.get first.",
+  custom: "A card drawn by React code written for this app, when no other type fits.",
   section: "Visual section heading grouping components below it.",
 };
 

@@ -346,7 +346,7 @@ export const conversationAnswer = defineCommand({
       async (kind) => {
         // The work transaction records a one-off write decision itself. A standing
         // grant is a separate access change made before that transaction.
-        if (kind !== "write" || !approvals || !context.audit?.includesWorkDecisions) {
+        if (kind !== "write" || !approvals || context.audit === undefined) {
           await context.beforeEffect?.();
         }
       },

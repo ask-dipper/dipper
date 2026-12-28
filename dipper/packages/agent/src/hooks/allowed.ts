@@ -83,6 +83,7 @@ async function ran(
   const as = {
     ...allower,
     activity: options.activity,
+    partOf: options.partOf,
     approvedBy: options.approver,
     ...(call.noteEvidence === undefined ? {} : { approvedEvidence: call.noteEvidence }),
     // mcp.call sends nothing when the server isn't what the person saw any more.

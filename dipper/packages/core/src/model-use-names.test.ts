@@ -4,14 +4,13 @@ import { beforeEach, describe, expect, it } from "bun:test";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { withAlertRuns } from "./alerts/history.ts";
-import { memoryAlerts } from "./alerts/store.ts";
-import type { Alert } from "./alerts/schema.ts";
+import { alertRoutine } from "./routines/scenario.ts";
 import { memoryAppDrafts } from "./apps/drafts/draft.ts";
 import type { Context } from "./command.ts";
 import type { Envelope } from "./calls/command.ts";
 import { changeLibrary } from "./library/db.ts";
 import { onlyMe } from "./library/share-schema.ts";
+import { memoryBrandContext } from "./brand-context.ts";
 import { modelUses, refuseUsedJoin, renameInStores } from "./model-uses.ts";
 import { readModel } from "./model/model.ts";
 import { runCommand } from "./registry.ts";
@@ -35,23 +34,7 @@ const HIDDEN_APP = SALES.replace("id: sales", "id: hidden-app")
   .replace("li@acme.com", MAYA)
   .replace("[finance]", "[owners]");
 
-const ALERT: Alert = {
-  id: "low",
-  owner: MAYA,
-  name: "Secret low orders",
-  query: { measures: ["orders.count"] },
-  sql: "SELECT count < 1 AS triggered FROM data",
-  note: null,
-  schedule: "0 9 * * *",
-  channel: "inbox",
-  options: {},
-  app: null,
-  state: "active",
-  pausedReason: null,
-  createdAt: MADE,
-  updatedAt: MADE,
-  lastRun: null,
-};
+const ALERT = alertRoutine("low", MAYA, MADE, { name: "Secret low orders" });
 
 const ROUTINE: StoredRoutine = {
   id: "watch",
@@ -110,14 +93,13 @@ beforeEach(async () => {
   omar = {
     ...authorIn(fake, "omar@acme.com", repoDir),
     drafts: memoryAppDrafts(),
-    alerts: withAlertRuns(memoryAlerts(), memoryWork()),
     routines,
     libraryDir: await mkdtemp(join(tmpdir(), "library-")),
   };
-  await omar.alerts?.create(ALERT);
-  await omar.alerts?.create({ ...ALERT, id: "low-2" });
+  await routines.create(ALERT);
+  await routines.create({ ...ALERT, id: "low-2" });
   await routines.create(ROUTINE);
-  await routines.create({ ...ROUTINE, id: "over", state: "completed" });
+  await routines.create({ ...ROUTINE, id: "over", kind: "one_off", state: "completed" });
   changeLibrary(omar, (db) => {
     personalSkills.put(db, SKILL.id, SKILL);
   });
@@ -127,8 +109,7 @@ const HIDDEN = [
   "one app you can't open",
   "one hub you can't open",
   "one skill you can't open",
-  "2 alerts you can't open",
-  "one routine you can't open",
+  "3 routines you can't open",
 ];
 
 const uses = async (context: Context, name = "orders.count"): Promise<string[]> =>
@@ -171,7 +152,7 @@ describe("what uses a metric", () => {
     ];
     const edited = await runCommand("cube.edit", { cube: "orders", edits }, who);
     expect(edited).toMatchObject({ ok: true, result: { version: 1 } });
-    expect(JSON.stringify(edited)).toContain("one routine you can't open");
+    expect(JSON.stringify(edited)).toContain("3 routines you can't open");
     expect(JSON.stringify(edited)).not.toMatch(/hidden-|secret|maya/i);
     expect(reads).toBe(1);
 
@@ -209,7 +190,7 @@ describe("what uses a metric", () => {
       skill: SKILL.name,
     });
     const found = await uses(omar);
-    expect(found).toContain("2 routines you can't open");
+    expect(found).toContain("4 routines you can't open");
     expect(JSON.stringify(found)).not.toContain("personal skill");
   });
 
@@ -219,7 +200,7 @@ describe("what uses a metric", () => {
       input: { tables: { data: { query: { measures: ["orders.count"] } } } },
     };
     await routines.create({ ...ROUTINE, id: "plain", prompt: null, skillInputs: {}, task });
-    expect(await uses(omar)).toContain("2 routines you can't open");
+    expect(await uses(omar)).toContain("4 routines you can't open");
     await rename();
     expect(await uses(omar)).toEqual([]);
     expect((await routines.get("plain"))?.task).toEqual({
@@ -234,25 +215,28 @@ describe("what uses a metric", () => {
     ).toMatchObject({ ok: false });
     const removed = await runCommand("cube.remove", { cube: "orders" }, omar);
     expect(removed).toMatchObject({ ok: false });
-    expect(JSON.stringify(removed)).toContain("2 alerts you can't open");
+    expect(JSON.stringify(removed)).toContain("3 routines you can't open");
     expect(JSON.stringify(removed)).not.toMatch(/hidden-|secret|maya/i);
   });
 });
 
-it("counts a hidden alert that groups by time and filters on the other side of a join", async () => {
-  await omar.alerts?.create({
+it("counts a hidden check that groups by time and filters on the other side of a join", async () => {
+  await routines.create({
     ...ALERT,
     id: "days",
-    query: {
-      timeDimensions: [{ dimension: "orders.ordered_at", granularity: "day" }],
-      filters: [{ member: "customers.country", operator: "equals", values: ["CA"] }],
+    check: {
+      ...ALERT.check,
+      query: {
+        timeDimensions: [{ dimension: "orders.ordered_at", granularity: "day" }],
+        filters: [{ member: "customers.country", operator: "equals", values: ["CA"] }],
+      },
     },
   });
   const refusal = await refuseUsedJoin(omar, [], "orders", "customers").catch(
     (error: unknown) => error,
   );
   expect(refusal).toHaveProperty("code", "conflict");
-  expect(refusal).toHaveProperty("message", expect.stringContaining("one alert you can't open"));
+  expect(refusal).toHaveProperty("message", expect.stringContaining("one routine you can't open"));
 });
 
 describe("a rename", () => {
@@ -273,12 +257,23 @@ describe("a rename", () => {
     });
   });
 
-  it("leaves a run due before it to start, for a routine and an alert", async () => {
+  it("reaches the brand context", async () => {
+    omar = { ...omar, brandContext: memoryBrandContext("Growth means orders.count.") };
+    expect(await uses(omar)).toContain("the brand context");
+    expect(JSON.stringify(await rename())).toContain("the brand context");
+    expect(await omar.brandContext?.latest()).toMatchObject({
+      version: 2,
+      text: "Growth means orders.placed_count.",
+      by: "omar@acme.com",
+    });
+  });
+
+  it("leaves a run due before it to start, for a prompt and a check", async () => {
     await rename();
     expect(await routines.get("watch")).toMatchObject({ updatedAt: MADE });
-    expect(await omar.alerts?.get("low")).toMatchObject({
+    expect(await routines.get("low")).toMatchObject({
       updatedAt: MADE,
-      query: { measures: ["orders.placed_count"] },
+      check: { query: { measures: ["orders.placed_count"] } },
     });
   });
 
@@ -287,7 +282,7 @@ describe("a rename", () => {
     const busy = (times: number): RoutineStore => ({
       ...routines,
       setText: async (id, text, previous) => {
-        if (edits <= times) {
+        if (id === "watch" && edits <= times) {
           const prompt = `Edit ${String(edits)} of orders.count.`;
           edits += 1;
           await routines.setText(id, { ...previous, prompt }, previous);

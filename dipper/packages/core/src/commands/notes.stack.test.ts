@@ -45,7 +45,7 @@ const fake = fakeCube(resetCube);
 async function open(): Promise<OpenStores> {
   const stores = await postgresStores(databases.urlOf(CASES), fail, { makeTables: true });
   onTestFinished(stores.close);
-  await databases.connect(CASES).query("TRUNCATE audit_action");
+  await databases.connect(CASES).query("TRUNCATE action_log, brand_context");
   return stores;
 }
 
@@ -68,7 +68,7 @@ it("adds its tables to a database stage 1 made, keeping what it holds", async ()
   );
   const databaseUrl = databases.urlOf(OLDER);
   expect((await rejectionOf(postgresStores(databaseUrl, fail))).message).toContain("stack.migrate");
-  const migrate = storeMigration({ auth: { secret: "s".repeat(32), databaseUrl } }, fail);
+  const migrate = storeMigration({ databaseUrl }, fail);
   expect(await migrate?.()).toEqual({ from: STAGE_ONE, to: CHANGES.length });
   expect(await migrate?.()).toEqual({ from: CHANGES.length, to: CHANGES.length });
   const stores = await postgresStores(databaseUrl, fail);
@@ -310,8 +310,8 @@ it("upgrades a published note and its audit row without backfilling evidence", a
       actions: [{ what: "published", ...by, at, revision: revision.id, operation: "op" }],
     },
   ]);
-  expect((await sql.query("SELECT operation, command FROM audit_action")).rows).toEqual([
-    { operation: "op", command: "note.publish" },
+  expect((await sql.query("SELECT run, task FROM action_log")).rows).toEqual([
+    { run: "op", task: "command:note.publish" },
   ]);
   expect(
     (await rejectionOf(sql.query("UPDATE note_revision SET evidence = '[]'"))).message,
@@ -438,8 +438,8 @@ it("matches each publication to one audit row, even when the reply is lost", asy
   const actionsOf = async ({ id }: NoteView) =>
     (
       await sql.query(
-        `SELECT a.outcome FROM note_action n JOIN audit_action a USING (operation)
-          WHERE n.note = $1 AND a.command = 'note.publish'`,
+        `SELECT a.what AS outcome FROM note_action n JOIN action_log a ON a.run = n.operation
+          WHERE n.note = $1 AND a.task = 'command:note.publish' AND a.what <> 'began'`,
         [id],
       )
     ).rows;
@@ -450,8 +450,8 @@ it("matches each publication to one audit row, even when the reply is lost", asy
     await draft("Rolled back."),
   ];
   await Promise.all([publish(first), publish(second)]);
-  expect(await actionsOf(first)).toEqual([{ outcome: "succeeded" }]);
-  expect(await actionsOf(second)).toEqual([{ outcome: "succeeded" }]);
+  expect(await actionsOf(first)).toEqual([{ outcome: "done" }]);
+  expect(await actionsOf(second)).toEqual([{ outcome: "done" }]);
   lose = "after";
   await rejectionOf(publish(committed));
   expect(await actionsOf(committed)).toEqual([{ outcome: "unknown" }]);
@@ -502,8 +502,8 @@ it("upgrades evidence and audit history in place and prevents retargeting correc
     ],
     actions: [{ ...by, at, revision: cited, operation: "op", what: "published" }],
   });
-  expect((await sql.query("SELECT operation,command FROM audit_action")).rows).toEqual([
-    { operation: "op", command: "note.publish" },
+  expect((await sql.query("SELECT run, task FROM action_log")).rows).toEqual([
+    { run: "op", task: "command:note.publish" },
   ]);
   const correction = {
     ...note,

@@ -64,8 +64,8 @@ const FrontMatter = Type.Object({
 /** Where a skill comes from: Dipper's code, or the client repo (concept/skills.md). */
 type SkillKind = "built-in" | "client" | "personal";
 
-/** Who may run a built-in skill: everyone, people who may draft apps, people who build, or admins. */
-export type Audience = "everyone" | "editors" | "developers" | "admins";
+/** Who may run a built-in skill: everyone, editors, analysts, developers, or admins. */
+export type Audience = "everyone" | "editors" | "analysts" | "developers" | "admins";
 
 /** A skill as commands and the agent read it. */
 export interface Skill {

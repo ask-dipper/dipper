@@ -1,7 +1,6 @@
 // How Dipper names what uses a metric (concept/metrics.md#changing-or-removing-one), a function, or a
 // shared component: a thing the person can open by its name, and any other as a count that carries no ID, title, or
 // owner.
-import type { Alert } from "./alerts/schema.ts";
 import { canSee } from "./apps/permissions.ts";
 import { readApp } from "./apps/files.ts";
 import { isRoutineKey, personOf } from "./access/person.ts";
@@ -21,9 +20,9 @@ type FolderNoun = "app" | "hub" | "skill";
 /** One thing that uses a metric: in words, or as its kind when the person can't open it. */
 export type Use =
   | { readonly words: string }
-  | { readonly hidden: FolderNoun | "app draft" | "alert" | "routine" | "personal skill" };
+  | { readonly hidden: FolderNoun | "app draft" | "routine" | "personal skill" };
 
-/** Names first, then counts: "2 alerts you can't open", "one routine you can't open". */
+/** Names first, then counts: "2 routines you can't open", "one app you can't open". */
 export function useWords(uses: readonly Use[]): string[] {
   const counts = new Map<string, number>();
   const named = uses.flatMap((use) => {
@@ -98,15 +97,14 @@ export async function appDraftUse(context: Context, app: string): Promise<Use> {
     : { hidden: "app draft" };
 }
 
-/** An alert or a routine, which its owner and admins may know of. */
-export function ownedUse(
+/** A routine, which its owner and admins may know of. */
+export function routineUse(
   context: Context,
-  noun: "alert" | "routine",
-  { owner, name }: Pick<Alert | StoredRoutine, "owner" | "name">,
+  { owner, name }: Pick<StoredRoutine, "owner" | "name">,
 ): Use {
   return owner === personOf(context) || context.person.admin
-    ? { words: `${isRoutineKey(owner) ? "the workspace" : owner}'s ${noun} "${name}"` }
-    : { hidden: noun };
+    ? { words: `${isRoutineKey(owner) ? "the workspace" : owner}'s routine "${name}"` }
+    : { hidden: "routine" };
 }
 
 export const personalSkillUse = (context: Context, skill: PersonalSkill): Use =>

@@ -3,7 +3,7 @@
 import Type from "typebox";
 import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
 import { Line, NOTED, Run } from "./schema.ts";
-import { MOST_NEEDING, type Save, type WorkStore } from "./store.ts";
+import { asStored, MOST_NEEDING, type Save, type WorkStore } from "./store.ts";
 
 type Kind = "text" | "json" | "time";
 
@@ -75,7 +75,7 @@ const insert = (table: string, columns: Columns): string =>
   `INSERT INTO ${table} (${columns.map(([, name]) => name).join(", ")})
    VALUES (${columns.map((_column, i) => `$${String(i + 1)}`).join(", ")})`;
 const ADD_RUN = `${insert("run", RUN)} ON CONFLICT (id) DO NOTHING RETURNING id`;
-const ADD_LINE = insert("run_log", LINE);
+const ADD_LINE = insert("action_log", LINE);
 const PUT_RUN = `UPDATE run SET ${RUN.map(([, name], i) => `${name} = $${String(i + 1)}`).join(", ")}
   WHERE id = $1`;
 
@@ -124,14 +124,18 @@ const Total = Type.Object({
   total: Type.Union([Type.Number(), Type.Null()]),
 });
 
-const FORGET = `DELETE FROM run WHERE ended < $1 AND ($2::text IS NULL OR task = $2) AND NOT EXISTS (
+/** Whether the run that started this one is still going, and may read its result. */
+const PARENT_OPEN = `EXISTS (
     SELECT 1 FROM run AS above WHERE above.id = run.parent AND above.ended IS NULL
-  )
+  )`;
+
+const FORGET = `DELETE FROM run
+  WHERE ended < $1 AND ($2::text IS NULL OR task = $2) AND NOT ${PARENT_OPEN}
   RETURNING id`;
 
 const NEEDING = `SELECT ${RUN_ROW} FROM run
   WHERE (stuck OR state = 'unknown') AND ($1::text IS NULL OR $1 IN (person, asked_by))
-    AND NOT ($2 AND EXISTS (SELECT 1 FROM run_log WHERE run_log.run = run.id AND what = 'told'))
+    AND NOT ($2 AND EXISTS (SELECT 1 FROM action_log WHERE action_log.run = run.id AND what = 'told'))
   ORDER BY seq DESC LIMIT ${String(MOST_NEEDING)}`;
 
 type ReadRuns = (text: string, values: readonly unknown[]) => Promise<Run[]>;
@@ -152,18 +156,20 @@ function sqlHistory(
           row.total ?? 0,
         ]),
       ),
-    clearContaining: async (needle, tasks) => {
-      await sql.query(CLEAR_CONTAINING, [tasks, needle]);
+    clearContaining: async (words, tasks, finishedOf) => {
+      await sql.query(CLEAR_CONTAINING, [tasks, asStored(words), finishedOf ?? null]);
     },
   };
 }
 
 const CLEAR_CONTAINING = `UPDATE run SET input = 'null', memo = NULL, result = NULL, question = NULL, error = NULL
   WHERE task = ANY($1)
-    AND (
-      strpos(coalesce(input::text, ''), $2) > 0
-      OR strpos(coalesce(result::text, ''), $2) > 0
-      OR strpos(coalesce(memo::text, ''), $2) > 0
+    AND ($3::text IS NULL OR (person = $3 AND ended IS NOT NULL AND NOT ${PARENT_OPEN}))
+    AND EXISTS (
+      SELECT 1 FROM unnest($2::text[]) AS stored(words)
+      WHERE strpos(coalesce(input::text, ''), words) > 0
+        OR strpos(coalesce(result::text, ''), words) > 0
+        OR strpos(coalesce(memo::text, ''), words) > 0
     )`;
 
 export function sqlWork(sql: Sql): WorkStore {
@@ -180,7 +186,8 @@ export function sqlWork(sql: Sql): WorkStore {
     lines: async (id) =>
       rowsOf(
         Line,
-        (await sql.query(`SELECT ${LINE_ROW} FROM run_log WHERE run = $1 ORDER BY seq`, [id])).rows,
+        (await sql.query(`SELECT ${LINE_ROW} FROM action_log WHERE run = $1 ORDER BY seq`, [id]))
+          .rows,
       ),
     claim: async ({ tasks, now, holder, lease, only = null }) =>
       (await runs(CLAIM, [holder, lease, now, tasks, only])).at(0),
@@ -216,7 +223,7 @@ export function sqlWork(sql: Sql): WorkStore {
           [origin],
         );
         await tx.query(
-          `UPDATE run_log SET shown = NULL, target = NULL, error = NULL,
+          `UPDATE action_log SET shown = NULL, target = NULL, error = NULL,
              because = CASE WHEN what = ANY($2) THEN NULL ELSE because END
            WHERE origin = $1`,
           [origin, NOTED],

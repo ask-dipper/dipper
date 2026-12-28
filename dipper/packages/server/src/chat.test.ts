@@ -199,7 +199,7 @@ async function charted(config = testConfig()) {
 }
 
 it("lets the token that draws a chart read that chart and nothing else", async () => {
-  const auth = { secret: "s".repeat(32), databaseUrl: "postgres://127.0.0.1:1/test" };
+  const auth = { secret: "s".repeat(32) };
   const { id, path, port, maya, captured } = await charted(testConfig({ auth }));
   expect((await maya(`${path}/png`)).status).toBe(200);
   const headers = { cookie: `${RENDER_COOKIE}=${captured[0]?.renderToken?.() ?? ""}` };
@@ -273,7 +273,7 @@ it("takes the same commands over the command route, with a message's files", asy
 
 it("runs them for the CLI on the server's machine, where people sign in", async () => {
   const secret = "s".repeat(32);
-  const auth = { secret, databaseUrl: "postgres://127.0.0.1:1/test" };
+  const auth = { secret };
   const { port } = await chat(["Hi."], testConfig({ auth }));
   const send = async (path: string, email: string, body: object) => {
     const headers = { authorization: `Bearer ${signOperatorToken(secret, email)}` };
@@ -341,7 +341,7 @@ it("checks the saved answer and records just its identifiers and count for a loc
         command: "export.browser",
         person: "maya@acme.com",
         surface: "web",
-        outcome: "succeeded",
+        outcome: "done",
         metadata: {
           format: "csv",
           verifiedSession: false,

@@ -1,7 +1,7 @@
 // Only pnpm demo adds these examples. Ordinary Acme tests and client stacks stay untouched.
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { contextFor, readConfig, runCommand, type Context } from "@dipper/core";
+import { contextFor, postgresStores, readConfig, runCommand, type Context } from "@dipper/core";
 import { LiveApp, WarehousePreview, WorkbookSaved } from "@dipper/core/browser";
 import { Value } from "typebox/value";
 
@@ -146,10 +146,19 @@ if (import.meta.main) {
   if (config.repoDir !== join(acme, "repo") || config.dataDir !== acme) {
     throw new Error("The demo only runs on local Acme.");
   }
-  await seedDemo(
-    await contextFor(config, "maya@acme.com", { name: "cli", via: "process", scope: "write" }),
-    {
-      reset: process.argv.includes("--reset"),
-    },
-  );
+  if (config.databaseUrl === undefined) {
+    throw new Error("The demo needs the stack's database. Start it with pnpm demo.");
+  }
+  const report = (error: unknown): void => {
+    throw error;
+  };
+  const tables = { makeTables: true, repoDir: config.repoDir, keyFiles: config };
+  const stores = await postgresStores(config.databaseUrl, report, tables);
+  try {
+    const surface = { name: "cli", via: "process", scope: "write" } as const;
+    const maya = await contextFor(config, "maya@acme.com", surface, { stores });
+    await seedDemo(maya, { reset: process.argv.includes("--reset") });
+  } finally {
+    await stores.close();
+  }
 }

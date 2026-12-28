@@ -46,7 +46,16 @@ const AnalysisLink = Type.Object(
   },
   strict,
 );
-export const EvidenceLink = Type.Union([SubjectLink, NoteLink, AnalysisLink]);
+/** An entry of the action log, which never changes, so its ID alone is exact. */
+const ActionLink = Type.Object(
+  {
+    relation: Citation.relation,
+    kind: Type.Literal("action"),
+    id: Type.String({ minLength: 1, maxLength: 200 }),
+  },
+  strict,
+);
+export const EvidenceLink = Type.Union([SubjectLink, NoteLink, AnalysisLink, ActionLink]);
 export type EvidenceLink = Static<typeof EvidenceLink>;
 export const Evidence = Type.Array(EvidenceLink, {
   maxItems: 20,
@@ -55,6 +64,7 @@ const VisibleEvidence = Type.Array(
   Type.Union([
     SubjectLink,
     NoteLink,
+    ActionLink,
     Type.Object(
       {
         ...AnalysisLink.properties,
@@ -70,7 +80,7 @@ const VisibleEvidence = Type.Array(
 export const EvidenceInput = Type.Array(VisibleEvidence.items, {
   maxItems: 20,
   description:
-    "What supports or contradicts this version. Use subject.resolve IDs (and the revision for a notebook), or a published note's ID and revision. On revision, omit to keep links you can still open, or give [] to clear them. A returned changed flag is ignored.",
+    "What supports or contradicts this version. Use subject.resolve IDs (and the revision for a notebook), a published note's ID and revision, or an action: a run's ID that starts r_, a change's ID from connection.changes, or an operation from usage.audit. On revision, omit to keep links you can still open, or give [] to clear them. A returned changed flag is ignored.",
 });
 
 export const ExactVersion = Type.Object({ id: NoteId, revision: RevisionId }, strict);

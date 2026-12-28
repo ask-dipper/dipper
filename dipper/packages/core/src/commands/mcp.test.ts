@@ -135,6 +135,34 @@ describe("adding a server", () => {
 `);
   });
 
+  it("fills in the Slack app to register, which allows just what Dipper asks for", async () => {
+    const maya = workspace().as("maya@acme.com");
+    const { known } = Value.Parse(McpServerList, await result("mcp.list", {}, maya));
+    const app = known.find(({ id }) => id === "slack")?.app;
+    const link = new URL(app?.url ?? "");
+    expect(link.origin + link.pathname).toBe("https://api.slack.com/apps");
+    expect(link.searchParams.get("new_app")).toBe("1");
+    const manifest: unknown = JSON.parse(link.searchParams.get("manifest_json") ?? "");
+    expect(JSON.parse(app?.manifest ?? "")).toEqual(manifest);
+
+    await result("mcp.server.add", { server: "slack", clientId: "123.456" }, maya);
+    const [slack] = await readMcpServers(repoDir);
+    expect(manifest).toMatchObject({
+      oauth_config: {
+        redirect_urls: ["https://dipper.acme.com/connect/mcp"],
+        scopes: { user: [...(slack?.scopes ?? [])] },
+      },
+      settings: { is_mcp_enabled: true },
+    });
+    expect(slack?.scopes).toContain("channels:history");
+  });
+
+  it("gives no Slack app where people have no address to come back to", async () => {
+    const maya = workspace({}, { addresses: undefined }).as("maya@acme.com");
+    const { known } = Value.Parse(McpServerList, await result("mcp.list", {}, maya));
+    expect(known.find(({ id }) => id === "slack")?.app).toBeUndefined();
+  });
+
   it("is for developers and admins, and takes only https addresses", async () => {
     const { as } = workspace();
     const input = { server: "desk", title: "Desk", url: "http://desk.example/mcp" };

@@ -34,7 +34,7 @@ access: { groups: [marketing, finance] }
 - **Size:** the body stays under about 2,000 words, and a client has at most 50 skills, built-in ones included, since a line about each goes into each conversation.
 - **`inputs`** (optional) lists what the skill needs to know before it runs, up to five, each with a `name` and the `prompt` the person sees. Each is required unless it says `required: false`. See [inputs](#inputs).
 - **`output`** (optional) lists the columns of the table the skill closes with. See [output](#output).
-- **No numbers Dipper can calculate**, the same rule as `context.md`: a skill names metrics and steps, never values that go stale. Validation warns about percentages and amounts.
+- **No numbers Dipper can calculate**, the same rule as the [brand context](business-context.md#brand-context): a skill names metrics and steps, never values that go stale. Validation warns about percentages and amounts.
 
 ## Inputs
 
@@ -84,7 +84,7 @@ Anyone can write a personal skill in chat. Admins and developers manage publishe
 
 ## How they run
 
-- **In Pi Durable,** a prompt section lists each skill the person can run, built-in and client alike, by its name and the first sentence of its description, so that sentence says what the skill does. The lines are for choosing a skill, not instructions. The agent loads the inputs and steps with `skill.get` when one fits the question, so a long skill costs nothing until it's used.
+- **In Pi Durable,** a prompt section lists the skills the person can run: built-in skills by name on one line, and client skills by name with the first sentence of their description (so that sentence says what the skill does). The lines are for choosing a skill, not instructions. The agent loads the inputs and steps with `skill.get` when one fits the question, so a long skill costs nothing until it's used.
 - **In the chat,** typing `/` opens a menu of skills, and picking one runs it. When a typed slash command names a skill Dipper can't run, it loads no steps and tells the agent to say it didn't run rather than guess why. In the chat panel the menu also lists `/new` ([chat](chat.md#starters)). [Search](interface.md#search) lists skills as actions that start a new conversation.
 - **In Claude and ChatGPT,** skills available on the connection are also MCP prompts, so hosts that show prompts list them as commands. `skill.get` is reachable through `run_read_command` for hosts that don't ([external MCP](external-mcp.md)). Set up Dipper needs a connection that permits changes. Set up Dipper only covers the brand context there; use Dipper chat to draft events or terms. If the person asks for an unavailable built-in by name, `skill.get` tells them where to continue.
 
@@ -94,17 +94,29 @@ The agent uses personal skills only on explicit request. Renaming a metric chang
 
 ## Built-in skills
 
-Dipper ships one built-in skill. A person can ask for help getting started, exploring available data or investigating a change directly, without picking a skill.
+Dipper ships built-in skills for common onboarding, investigation, and building workflows. Every client has them without copying anything.
 
 | Skill | Who can run it | What it does |
 |---|---|---|
-| `set-up-dipper` | Admins | Interviews the admin about the brand and drafts the brand context file. Drafting key events and terms in the same interview also needs the editor role. |
+| `get-started` | Everyone | Introduces Dipper or shows what data the person can ask about. |
+| `investigate-a-change` | Everyone | Aligns periods and explains a change by checking events, contributions, and mix. |
+| `verify-a-number` | Everyone | Reconciles conflicting figures or checks a dashboard value. |
+| `set-up-dipper` | Admins | Interviews the admin about the brand and drafts the brand context. Drafting key events and terms in the same interview also needs the editor role. |
+| `build-a-dashboard` | Editors | Designs, drafts, and verifies a dashboard, report, or chart app, including filter and segment wiring. |
+| `build-a-driver-tree` | Editors | Decomposes a metric into a driver tree, chooses relations, and verifies contributions. |
+| `build-a-spreadsheet` | Editors | Builds or restructures a spreadsheet, links live data, and verifies formulas. |
+| `build-a-notebook` | Developers & warehouse-scoped editors | Keeps a chat answer as a notebook, builds one, or promotes a step to a metric or saved function. |
+| `build-a-custom-component` | Editors | Writes a dashboard card in React code with the app's data, filters, settings, and downloads. |
+| `build-a-custom-app` | Editors (developer profile on MCP) | Designs, builds, tests, and visually reviews a custom React app with Dipper tokens. |
+| `build-a-mart` | Developers (when dbt checks are configured) | Designs or changes a dbt transformation, checks the result, and reviews it for publication. |
+| `build-a-cube` | Developers | Designs a cube on a warehouse table, view, or built mart, including metrics, dimensions, joins, and access. |
+| `build-a-pipeline` | Developers (Dipper chat) | Connects a source or continues a pipeline from loading through modeling to freshness. |
 
-- **It names no cube, metric, or dimension.** It describes the method and tells the agent to find the members with `discover` and the client's own config, so it works on any brand's model. A test checks each one against Acme's model and a made-up one.
+- **Each names no cube, metric, or dimension.** It describes the method and tells the agent to find the members with `discover` and the client's own config, so it works on any brand's model. A test checks each one against Acme's model and a made-up one.
 - **It is the same file format** as a client skill and passes the same validation.
-- **It never widens access.** It runs with the person's role and groups, like any skill. Instead of `access`, Dipper's code limits each one to the people who may run the commands it needs: everyone, people who may draft apps (editors, since an admin gets no role for free: [access](access.md#roles)), people who build (developers and the support account), or admins. A person outside that is never shown it, and `skill.get` answers it as missing.
-- **Brand setup builds something.** `skill.list` and `skill.get` mark `set-up-dipper` with `builds`, so Home doesn't suggest it as a skill to run. Client skills don't get that mark.
-- **Former skills.** `dipper-101` and `my-data` use `get-started`, and `why-did-this-change` uses `investigate-a-change` with its original question. `build-app`, `build-a-pipeline`, `build-a-mart` and `build-a-cube` are now [agent guides](guide.md#agent-guides), with `build-app` renamed `build-a-dashboard`. Existing routines bound to those built-ins still use the corresponding instructions, subject to access, client overrides and old `skills.off` entries. New routines cannot bind a guide. A client skill with the same name is independent of the guide.
+- **It never widens access.** It runs with the person's role and groups, like any skill. Instead of `access`, Dipper's code limits each one to the people who may run the commands it needs: everyone, people who may draft apps (editors, since an admin gets no role for free: [access](access.md#roles)), people who make analyses (developers and editors with the `warehouse` scope), people who build (developers and the support account), or admins. A person outside that is never shown it, and `skill.get` answers it as missing.
+- **Build skills mark `builds`.** `skill.list` and `skill.get` mark `set-up-dipper` and the `build-*` skills with `builds`, so Home doesn't suggest them as everyday report skills. Client skills don't get that mark.
+- **Former skill names.** Existing routines and `skills.off` entries using `dipper-101` or `my-data` resolve to `get-started`, `why-did-this-change` resolves to `investigate-a-change` (with its original question), and `build-app` resolves to `build-a-dashboard`.
 - **Switch one off** with `skill.switch`, which lists it in `dipper.config.yaml`. A switched-off skill is not listed, not in the prompt, and not an MCP prompt. An unknown name in the list is a validation problem.
 
   ```yaml
@@ -125,5 +137,5 @@ One skill model serves both explicitly invoked workflows (such as `/weekly-revie
 - **Direct versus proposed publication.** Publishing authority follows scope: admins and developers can publish or remove any skill directly (`skill.publish`, `skill.remove`) without a second approval. An editor who can edit a specific app or notebook can directly publish or remove guidance scoped solely to that subject's permanent ID and specific tasks, not all apps or the whole workspace. Anyone else, or an editor with a broader scope in mind, asks someone who can publish it through an ordinary [Inbox request](inbox.md#requests) for `skill.publish`. The approver sees the whole file and whether it is new or replaces a skill, and Dipper checks that they may publish it, when it is asked for and again on **Allow**. A new revision is a new request.
 - **Activation and subject lifecycle.** Skills default to `activation: explicit`; personal skills are always explicit-only. Setting `activation: automatic` lets `skill.resolve` match the skill at task time when the caller has current access to every scoped subject and the task matches. Removing a subject stops its scoped guidance immediately; recreating an object under the same name gets a fresh permanent ID and never inherits old skills.
 - **Before an edit.** Dipper looks up the guidance itself, so following it never rests on the agent remembering to. The first time a conversation would change or make an app, spreadsheet or custom app, Dipper holds the change back and gives the agent the automatic skills for the task `edit`, the only task there is. The agent then makes the change with them in mind. The same guidance comes once in a conversation, and again when someone edits it or a compaction has summarized it away. A script's changes go to drafts, so its guidance comes with its result.
-- **Prompt limits and agent guides.** At task time, Dipper loads each matched automatic skill's short exact approved `summary` (or opening paragraph), leaving full steps on demand via `skill.get`. `skill.preview` and `skill.publish` warn if combined automatic instructions for overlapping subjects exceed 600 words. If matched instructions exceed the runtime budget, `skill.resolve` pauses the affected step (`status: "paused"`) instead of dropping or paraphrasing instructions. Agent guides remain separate from client skills.
+- **Prompt limits.** At task time, Dipper loads each matched automatic skill's short exact approved `summary` (or opening paragraph), leaving full steps on demand via `skill.get`. `skill.preview` and `skill.publish` warn if combined automatic instructions for overlapping subjects exceed 600 words. If matched instructions exceed the runtime budget, `skill.resolve` pauses the affected step (`status: "paused"`) instead of dropping or paraphrasing instructions.
 - **Conflict handling.** When both a workspace-scoped automatic skill and a subject-scoped automatic skill match the same task, `skill.resolve` surfaces the conflict (`status: "conflict"`) so the person can choose one for that task only, or pauses (`status: "paused"`) when running unattended. In an unattended routine such an edit isn't made, and the report says so. A lasting exception requires authority over the broader scope. No instruction or choice ever bypasses permissions or enforced policy.

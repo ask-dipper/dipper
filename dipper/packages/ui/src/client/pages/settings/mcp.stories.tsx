@@ -81,6 +81,16 @@ export const AddingAServerWithAClient: Story = {
   },
 };
 
+/** A provider that takes a ready-made app, which its page opens with. */
+export const AddingSlack: Story = {
+  args: { api: apiFor([]) },
+  play: async (context) => {
+    await press("Add server")(context);
+    const page = within(context.canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByRole("radio", { name: "Slack" }));
+  },
+};
+
 /** Another Google server, once one has a client. */
 export const AddingAServerThatSharesAClient: Story = {
   args: { api: apiFor([GMAIL]) },

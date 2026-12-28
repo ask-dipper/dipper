@@ -20,7 +20,7 @@ beforeEach(async () => {
   keychain = memoryKeychain();
 });
 
-const auth = { secret: SECRET, databaseUrl: "unused" };
+const auth = { secret: SECRET };
 const carry = async () => {
   for (const { row, sealed } of await savedAiKeys({ auth, dataDir })) {
     await keychain.set(row, sealed);

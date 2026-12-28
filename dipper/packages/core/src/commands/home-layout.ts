@@ -140,7 +140,7 @@ export const homeLayoutEdit = defineCommand({
   name: "home.layout.edit",
   description: `Arranges your own Home: add, move, resize, file, rename or remove its widgets, shortcuts and folders, and change its Home notes, filters and wallpaper. Read home.layout.get first for the version and each item's id. Changes apply in order and save together, or not at all. Use place to put several items in exact spots. Positions count from zero on ${String(DESK_COLUMNS)} columns and ${String(DESK_ROWS)} rows. ${sizeGuide()} Use reset alone to start over from the team layout. Dates and number choices also use home.set. Returns Home as it is afterwards.`,
   guidance:
-    "Do this for the person when they ask, rather than sending them to the browser. Use pin.add for a single app or hub. Use home.widget.list for published components. Never copy conversation text or filter values into a shared starting layout.",
+    "Do this for the person when they ask, rather than sending them to the browser. Send removes first, then adds, then one place op for everything that moves. On a version conflict, reread home.layout.get instead of replaying. Use pin.add for a single app or hub, home.widget.list for published components, and home.starter.set when an admin wants their layout as the team starter. Never copy conversation text or filter values into a shared starting layout.",
   input: Type.Object(
     {
       version: Version,

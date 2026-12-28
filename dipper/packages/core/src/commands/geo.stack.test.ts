@@ -10,16 +10,20 @@ import { withoutAddedIds } from "../model/subject-ids.ts";
 import { planJoinIn } from "../cubes/join-plan.ts";
 import { cubesIn, readModel } from "../model/model.ts";
 import { runCommand } from "../registry.ts";
+import { memoryStores } from "../stores.ts";
 import { repoWithModel } from "../test/metric-repo.ts";
 import { resultOf } from "../calls/command.ts";
 
+const stores = memoryStores(() => undefined, { testAudit: true });
+
 // Run each warehouse preview in its own draft with a fresh, count-free source.
 async function officePreview(to: string, us_location?: { state: string; country: string }) {
-  const context = await contextFor(readTestStack(), "dev@acme.com", {
-    name: "cli",
-    via: "process",
-    scope: "write",
-  });
+  const context = await contextFor(
+    readTestStack(),
+    "dev@acme.com",
+    { name: "cli", via: "process", scope: "write" },
+    { stores },
+  );
   const repoDir = await repoWithModel();
   const columns = ["office_state", "office_city", "office_country", "revenue"].map((name) => ({
     name,
@@ -86,11 +90,12 @@ it("previews a state join using a dimension alias", async () => {
 });
 
 it("checks both geographic levels against the warehouse before installing them", async () => {
-  const context = await contextFor(readTestStack(), "dev@acme.com", {
-    name: "cli",
-    via: "process",
-    scope: "write",
-  });
+  const context = await contextFor(
+    readTestStack(),
+    "dev@acme.com",
+    { name: "cli", via: "process", scope: "write" },
+    { stores },
+  );
   const repoDir = await repoWithModel();
   await writeFile(
     join(repoDir, "model/cubes/geo_sales.yml"),
@@ -139,11 +144,12 @@ const destinationFile = "model/cubes/destinations.yml";
 // The planner seeds a fresh repo with any joins this case starts with. Only
 // the commands under test need to compile drafts against the running Cube.
 async function destinations(installed: readonly CoordinateLevel[] = []) {
-  const context = await contextFor(readTestStack(), "dev@acme.com", {
-    name: "cli",
-    via: "process",
-    scope: "write",
-  });
+  const context = await contextFor(
+    readTestStack(),
+    "dev@acme.com",
+    { name: "cli", via: "process", scope: "write" },
+    { stores },
+  );
   const repoDir = await repoWithModel();
   const columns = ["shipping_latitude", "shipping_longitude"].map((name) => ({
     name,
@@ -230,11 +236,12 @@ it("keeps the shared lookup until the last coordinate join is removed, then rest
 });
 
 it("previews ZIP and city coverage together through the real Cube draft", async () => {
-  const context = await contextFor(readTestStack(), "dev@acme.com", {
-    name: "cli",
-    via: "process",
-    scope: "write",
-  });
+  const context = await contextFor(
+    readTestStack(),
+    "dev@acme.com",
+    { name: "cli", via: "process", scope: "write" },
+    { stores },
+  );
   const repoDir = await repoWithModel();
   const columns = ["country", "city", "state", "zip"].map((name) => ({
     name,

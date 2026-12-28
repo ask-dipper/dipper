@@ -190,7 +190,12 @@ it("asks for a client ID where the provider needs one, then for its secret", asy
   show("mcp-servers");
   await press("Add server");
   fireEvent.click(screen.getByRole("radio", { name: "Slack" }));
-  expect(screen.getByText("https://dipper.acme.com/connect/mcp")).toBeDefined();
+  // Slack's page opens with the app filled in, and the same manifest is there to paste.
+  const link = screen.getByRole<HTMLAnchorElement>("link", { name: /Create the app in Slack/u });
+  const filledIn = new URL(link.href).searchParams.get("manifest_json") ?? "";
+  expect(filledIn).toContain("https://dipper.acme.com/connect/mcp");
+  const pasted = screen.getByText(/"redirect_urls"/u).textContent;
+  expect(JSON.parse(pasted)).toEqual(JSON.parse(filledIn));
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Add Slack" }).disabled).toBe(true);
   type("Client ID", " 123.456 ");
   await press("Add Slack");

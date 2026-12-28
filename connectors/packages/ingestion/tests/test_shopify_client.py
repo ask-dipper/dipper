@@ -8,6 +8,7 @@ import json
 import threading
 import time
 from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
@@ -308,42 +309,25 @@ def test_transport_reuses_connections_and_decompresses_gzip() -> None:
         server.server_close()
 
 
+def cost_report(available: int) -> dict[str, object]:
+    status = {
+        "maximumAvailable": 2000,
+        "currentlyAvailable": available,
+        "restoreRate": 100,
+    }
+    cost = {"requestedQueryCost": 500, "actualQueryCost": 100, "throttleStatus": status}
+    return {"data": {}, "extensions": {"cost": cost}}
+
+
+def cost_reply(available: int) -> HttpResponse:
+    return ok(cost_report(available))
+
+
 def test_a_query_waits_for_the_points_it_last_cost() -> None:
-    low_bucket = ok(
-        {
-            "data": {"shop": {"id": "gid://shopify/Shop/1"}},
-            "extensions": {
-                "cost": {
-                    "requestedQueryCost": 500,
-                    "actualQueryCost": 300,
-                    "throttleStatus": {
-                        "maximumAvailable": 2000.0,
-                        "currentlyAvailable": 400.0,
-                        "restoreRate": 100.0,
-                    },
-                }
-            },
-        }
-    )
-    healthy_bucket = ok(
-        {
-            "data": {"shop": {"id": "gid://shopify/Shop/1"}},
-            "extensions": {
-                "cost": {
-                    "requestedQueryCost": 500,
-                    "actualQueryCost": 300,
-                    "throttleStatus": {
-                        "maximumAvailable": 20000.0,
-                        "currentlyAvailable": 19000.0,
-                        "restoreRate": 1000.0,
-                    },
-                }
-            },
-        }
-    )
+    low_bucket = cost_reply(400)
+    healthy_bucket = cost_reply(1900)
     waits: list[float] = []
-    now = 100.0
-    budget = Budget(ExecutionLimits(), clock=lambda: now, sleeper=waits.append)
+    budget = Budget(ExecutionLimits(), clock=lambda: sum(waits), sleeper=waits.append)
     shopify = ShopifyClient(
         "fixture.myshopify.com",
         "fixture",
@@ -357,25 +341,11 @@ def test_a_query_waits_for_the_points_it_last_cost() -> None:
     # The query asked 500 points and 400 are left, restored at 100 a second.
     _ = shopify.query("query { shop { id } }")
     assert waits == [pytest.approx(1.0)]
+    assert "capacity 2000 points, restores 100/s" in shopify.stats.summary()
 
 
 def test_a_bucket_that_holds_the_next_querys_cost_does_not_wait() -> None:
-    dipping = ok(
-        {
-            "data": {"shop": {"id": "gid://shopify/Shop/1"}},
-            "extensions": {
-                "cost": {
-                    "requestedQueryCost": 800,
-                    "actualQueryCost": 350,
-                    "throttleStatus": {
-                        "maximumAvailable": 20000.0,
-                        "currentlyAvailable": 3000.0,
-                        "restoreRate": 1000.0,
-                    },
-                }
-            },
-        }
-    )
+    dipping = cost_reply(600)
     waits: list[float] = []
     budget = Budget(ExecutionLimits(), clock=lambda: 100.0, sleeper=waits.append)
     shopify = ShopifyClient(
@@ -384,6 +354,32 @@ def test_a_bucket_that_holds_the_next_querys_cost_does_not_wait() -> None:
     _ = shopify.query("query { shop { id } }")
     _ = shopify.query("query { shop { id } }")
     assert waits == []
+
+
+def test_parallel_reader_can_use_a_refund_before_the_budget_expires() -> None:
+    # The first page reserves 500 of 600 points. Its reply returns 400 of
+    # them, so a second page can start without waiting four seconds.
+    waiting = threading.Event()
+
+    def clock() -> float:
+        waiting.set()
+        return time.monotonic()
+
+    budget = Budget(ExecutionLimits(max_active_seconds=2), clock=clock)
+    shopify = ShopifyClient(
+        "fixture.myshopify.com",
+        "fixture",
+        budget,
+        Replies([cost_reply(600), cost_reply(400)]),
+    )
+    shopify.query("query")
+    reserved = shopify.gate.admit("graphql")
+    waiting.clear()
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        second = pool.submit(shopify.query, "query")
+        assert waiting.wait(timeout=2)
+        shopify.gate.settle("graphql", reserved, cost_report(500))
+        assert second.result(timeout=2) == {}
 
 
 class LeakyBucket:
@@ -415,6 +411,8 @@ class LeakyBucket:
                 "currentlyAvailable": self.level,
                 "restoreRate": self.rate,
             }
+        # Allow the other readers to start before the first reply returns.
+        time.sleep(0.005)
         cost = {
             "requestedQueryCost": self.cost,
             "actualQueryCost": None if refused else self.cost,
@@ -449,5 +447,4 @@ def test_eight_readers_share_a_standard_bucket_without_running_out_of_retries() 
         thread.join()
 
     assert failures == []
-    # Only the first round, before any response named the cost, may throttle.
-    assert bucket.throttled <= 8
+    assert bucket.throttled == 0

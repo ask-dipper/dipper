@@ -15,14 +15,15 @@ const apps = RULES.filter(({ set }) => set === "apps")
   .map(ruleText)
   .join("\n");
 
-it("points to the guide for each kind of app instead of carrying its build steps", () => {
-  for (const guide of [
+it("tells the agent to load matching skills instead of hardcoding skill names or build steps", () => {
+  expect(sharedRules()).toContain("load the matching skill from the skills list with skill.get");
+  for (const name of [
     "build-a-custom-app",
     "build-a-custom-component",
     "build-a-driver-tree",
     "build-a-spreadsheet",
   ]) {
-    expect(apps).toContain(`read ${guide} with guide.get`);
+    expect(apps).not.toContain(name);
   }
   for (const step of ["dipper.function(", "def run("]) {
     expect(apps).not.toContain(step);

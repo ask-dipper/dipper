@@ -1,5 +1,6 @@
 // What note.* promises, held against any store: a stand-in in the unit tests and the real Postgres
 // in the stack tests. Every context is built the way a signed-in surface builds one.
+import { memoryAudit, type Entry } from "../usage/audit.ts";
 import { expect, it } from "bun:test";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -50,7 +51,7 @@ export interface Workspace {
 }
 
 const NotePage = Type.Object({ notes: Type.Array(NoteView), more: Type.Boolean() });
-const AUTH = { secret: "s".repeat(32), databaseUrl: "postgres://unused" };
+const AUTH = { secret: "s".repeat(32) };
 
 /** Real contexts over a repo, which read access.yaml again for each call, as a server does. */
 export function workspaceOf(
@@ -821,6 +822,54 @@ const CASES: readonly Case[] = [
     },
   ],
   [
+    "cites the action log, showing each entry only to those who may see it",
+    async (started) => {
+      const { workspace, stores } = await started();
+      const sam = await workspace.as(SAM);
+      await publish(sam, { text: "First." });
+      const [published] = (await stores.audit?.list({})) ?? [];
+      const id = published?.operation ?? "";
+      const work: Entry = {
+        ...{ id: "r_1", task: "command:load.start", person: LI, by: SAM },
+        ...{ at: "2026-11-18T14:00:00.000Z", approvedBy: LI },
+      };
+      const as = async (email: string) => {
+        const context = await workspace.as(email);
+        const audit = context.audit ?? memoryAudit();
+        const entries = async (ids: readonly string[]) => [
+          ...(await audit.entries(ids)),
+          ...(ids.includes(work.id) ? [work] : []),
+        ];
+        return { ...context, audit: { ...audit, entries } };
+      };
+      const evidence: EvidenceLink[] = [
+        { relation: "supports", kind: "action", id },
+        { relation: "supports", kind: "action", id: work.id },
+      ];
+      const note = await publish(await as(SAM), { text: "Why.", evidence });
+      const labels = async (email: string) =>
+        (await view(await as(email), "note.get", { id: note.id, evidenceLabels: true }))
+          .evidenceLabels;
+      const day = published?.at.slice(0, 10) ?? "";
+      const own = `note.publish, ${SAM}, ${day}`;
+      const approved = `load.start, approved by ${LI}, 2026-11-18`;
+      expect(await labels(SAM)).toEqual([own, approved]);
+      expect(await labels(MAYA)).toEqual([own, approved]);
+      expect(await labels(OMAR)).toEqual([own]);
+      expect(await labels(LI)).toEqual([approved]);
+      expect(await labels(ANA)).toBeUndefined();
+      const cite = async (link: object) =>
+        runCommand("note.create", { text: "Mine.", evidence: [link] }, await as(ANA));
+      expect(await cite({ ...evidence[0] })).toMatchObject(MISSING);
+      expect(await cite({ ...evidence[0], id: "gone" })).toMatchObject(MISSING);
+      const down = await as(SAM);
+      down.audit.entries = async () => Promise.reject(new Error("down"));
+      expect((await view(down, "note.get", { id: note.id })).evidence).toBeUndefined();
+      const again = { id: note.id, revision: note.revision, text: "Why, again." };
+      expect(await runCommand("note.revise", again, down)).toMatchObject(UNCHECKED);
+    },
+  ],
+  [
     "retries a lost publication reply without recording the evidence twice, and revises without rewriting it",
     async (started) => {
       const { workspace } = await started();
@@ -1348,6 +1397,7 @@ const CASES: readonly Case[] = [
       const down: Context = {
         ...sam,
         audit: {
+          ...memoryAudit(),
           authorize: async () => Promise.reject(new Error("down")),
           finish: async () => Promise.reject(new Error("down")),
           list: async () => Promise.reject(new Error("down")),
@@ -1592,9 +1642,8 @@ const CASES: readonly Case[] = [
       const brokenAudit = {
         ...stores,
         audit: {
+          ...memoryAudit(),
           authorize: async () => Promise.reject(new Error("audit down")),
-          finish: async () => Promise.resolve(),
-          list: async () => Promise.resolve([]),
         },
       };
       const liOutage = await contextFor(

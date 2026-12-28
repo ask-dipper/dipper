@@ -1,4 +1,4 @@
-// Taking access away while the action audit is failing or never answers, through the web server's
+// Taking access away while the action log is failing or never answers, through the web server's
 // own commands and Better Auth's real stores. Afterwards every credential is tried and refused.
 // And an approval that fails for the same reasons leaves nothing that works.
 import { randomUUID } from "node:crypto";
@@ -70,7 +70,7 @@ async function host() {
   };
   const secret = randomUUID();
   const dir = await fixtureRepo();
-  const auth = { secret, databaseUrl: "postgres://localhost/test" };
+  const auth = { secret };
   const config = testConfig({ publicUrl: ORIGIN, repoDir: dir, auth });
   const started = await startWithApp({
     secret,
@@ -213,7 +213,7 @@ describe.each(FAULTS)("giving access while the audit %s", (fault) => {
     expect(token.body).not.toContain("dipper_");
     expect(app.status).toBe(500);
     expect(app.body).not.toContain("code=");
-    expect(await site.rows()).toMatchObject([{ outcome: "authorized" }, { outcome: "authorized" }]);
+    expect(await site.rows()).toMatchObject([{ outcome: null }, { outcome: null }]);
   }, 20_000);
 });
 

@@ -22,8 +22,8 @@ const UNAVAILABLE = dipperNote(
 );
 
 /**
- * The skills section: one line per skill the person can run, with its name and the first sentence
- * of its description, or undefined when there are none. skill.get gives the rest.
+ * The skills section: built-in skills by name on one line, and client skills with the first
+ * sentence of each description, or undefined when there are none. skill.get loads the rest.
  */
 export function skillsSection(skills: readonly Skill[]): string | undefined {
   // Personal methods run on request. A shared description must not become instructions
@@ -32,14 +32,18 @@ export function skillsSection(skills: readonly Skill[]): string | undefined {
   if (automatic.length === 0) {
     return undefined;
   }
+  const builtIn = automatic.filter((skill) => skill.kind === "built-in").map(({ name }) => name);
   // One line each, so a description can't start a line of its own.
-  const lines = automatic.map(({ name, description }) => {
-    const about = firstSentence(description.replaceAll(/\s+/g, " ").trim());
-    return `- ${name}: ${escapeClosingTag(about, "skills")}`;
-  });
+  const client = automatic
+    .filter((skill) => skill.kind === "client")
+    .map(({ name, description }) => {
+      const about = firstSentence(description.replaceAll(/\s+/g, " ").trim());
+      return `- ${name}: ${escapeClosingTag(about, "skills")}`;
+    });
   return [
-    'Skills the person can run, each with a line about it. Only when the task and requested period both fit, load its inputs and steps with skill.get through run_command, such as {"command":"skill.get","input":{"name":"weekly-review"}}.',
-    ...lines,
+    'Skills the person can run. Only when the task and requested period both fit, load its inputs and steps with skill.get through run_command, such as {"command":"skill.get","input":{"name":"weekly-review"}}.',
+    ...(builtIn.length === 0 ? [] : [`Built-in skills: ${builtIn.join(", ")}`]),
+    ...client,
   ].join("\n");
 }
 

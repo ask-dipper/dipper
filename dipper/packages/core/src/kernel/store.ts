@@ -64,8 +64,15 @@ export interface WorkStore {
   ) => Promise<ReadonlyMap<string, number>>;
   /** Clears the words and data of what came from something a person deleted. */
   readonly clear: (origin: string) => Promise<void>;
-  /** Clears payloads of runs of these tasks whose stored data contains the given token. */
-  readonly clearContaining: (needle: string, tasks: readonly string[]) => Promise<void>;
+  /**
+   * Clears the words and data of runs of these tasks that hold the given words. With `finishedOf`,
+   * only that person's, and only once neither the run nor the one that started it still needs them.
+   */
+  readonly clearContaining: (
+    words: string,
+    tasks: readonly string[],
+    finishedOf?: string,
+  ) => Promise<void>;
   /** Deletes runs, or one task's, that ended before this. Their log stays. Gives how many. */
   readonly forget: (before: string, task?: string) => Promise<number>;
 }
@@ -76,6 +83,16 @@ const isDue = (run: Run, { tasks, now, only }: Claim): boolean =>
   run.due <= now &&
   (only === undefined || run.id === only) &&
   tasks.includes(run.task);
+
+/**
+ * The words as a run's JSON has them: escaped once, or twice where the text is JSON itself, as a
+ * chat call's input is.
+ */
+export function asStored(words: string): string[] {
+  const escaped = (text: string): string => JSON.stringify(text).slice(1, -1);
+  const once = escaped(words);
+  return [once, escaped(once)];
+}
 
 const BLANK = { input: null, memo: null, result: null, question: null, error: null } as const;
 
@@ -101,14 +118,18 @@ function take(runs: Kept, claim: Claim): Run | undefined {
   return structuredClone(run);
 }
 
+/** Whether a run is over, and so is the one that started it, which may still read its result. */
+function settled(runs: Kept, { ended, parent: id }: Run): boolean {
+  const parent = id === null ? undefined : runs.get(id);
+  return ended !== null && (parent === undefined || isOver(parent));
+}
+
 function forget(runs: Kept, before: string, only?: string): number {
-  const open = (id: string | null): boolean => {
-    const parent = id === null ? undefined : runs.get(id);
-    return parent !== undefined && !isOver(parent);
-  };
   const old = [...runs.values()].filter(
-    ({ ended, parent, task }) =>
-      ended !== null && ended < before && !open(parent) && (only === undefined || task === only),
+    (run) =>
+      settled(runs, run) &&
+      (run.ended ?? before) < before &&
+      (only === undefined || run.task === only),
   );
   for (const { id } of old) {
     runs.delete(id);
@@ -167,13 +188,27 @@ function historyOf(runs: Kept, log: readonly Line[]): History {
   };
 }
 
-function clearMatchingRuns(runs: Kept, needle: string, tasks: readonly string[]): void {
-  const has = (value: unknown): boolean =>
-    value !== null && value !== undefined && JSON.stringify(value).includes(needle);
-  for (const run of runs.values()) {
-    if (tasks.includes(run.task) && (has(run.input) || has(run.result) || has(run.memo))) {
-      runs.set(run.id, { ...run, ...BLANK });
-    }
+function clearMatchingRuns(
+  runs: Kept,
+  words: string,
+  tasks: readonly string[],
+  finishedOf?: string,
+): void {
+  const stored = asStored(words);
+  const has = (value: unknown): boolean => {
+    const text = JSON.stringify(value ?? null);
+    return stored.some((each) => text.includes(each));
+  };
+  const mayClear = (run: Run): boolean =>
+    finishedOf === undefined || (run.person === finishedOf && settled(runs, run));
+  const found = [...runs.values()].filter(
+    (run) =>
+      tasks.includes(run.task) &&
+      mayClear(run) &&
+      (has(run.input) || has(run.result) || has(run.memo)),
+  );
+  for (const run of found) {
+    runs.set(run.id, { ...run, ...BLANK });
   }
 }
 
@@ -230,8 +265,8 @@ export function memoryWork(): WorkStore {
         log[i] = line.origin === origin ? wordless(line) : line;
       }
     },
-    clearContaining: async (needle, tasks) => {
-      clearMatchingRuns(runs, needle, tasks);
+    clearContaining: async (words, tasks, finishedOf) => {
+      clearMatchingRuns(runs, words, tasks, finishedOf);
       return Promise.resolve();
     },
     forget: async (before, task) => Promise.resolve(forget(runs, before, task)),

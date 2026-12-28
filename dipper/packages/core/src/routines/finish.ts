@@ -10,6 +10,10 @@ import type { RoutineStore } from "./store.ts";
 const RECENT_SUMMARIES = 20;
 const PAUSE_HISTORY_LIMIT = 250;
 
+/** Its check's runs come between those of its work, and say nothing of how that went. */
+const ownWork = ({ check }: StoredRoutine, limit: number) =>
+  ({ limit, workOnly: Boolean(check) }) as const;
+
 /** The newest non-empty summary from this recurring routine's earlier runs. */
 export async function lastSummaryOf(
   store: RoutineStore,
@@ -18,7 +22,7 @@ export async function lastSummaryOf(
   if (routine.kind !== "recurring") {
     return undefined;
   }
-  for (const run of await store.runs(routine.id, { limit: RECENT_SUMMARIES })) {
+  for (const run of await store.runs(routine.id, ownWork(routine, RECENT_SUMMARIES))) {
     const summary = run.summary?.trim() ?? "";
     if ((run.outcome === "ran" || run.outcome === "quiet") && summary !== "") {
       return { at: run.at, outcome: run.outcome, summary };
@@ -80,7 +84,7 @@ async function finishRecurring(
   const cron = readableCron(routine.schedule ?? "");
   const pause = decideRoutinePause({
     ...{ routine, run, at },
-    history: await store.runs(routine.id, { limit: PAUSE_HISTORY_LIMIT }),
+    history: await store.runs(routine.id, ownWork(routine, PAUSE_HISTORY_LIMIT)),
     intraday: cron !== undefined && isIntraday(cron),
     fatal: "fatal" in end && end.fatal,
   });

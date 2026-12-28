@@ -4,7 +4,7 @@
 const BY_OWNER: Readonly<Record<string, readonly string[]>> = {
   // Kept in the database.
   AccountStore: ["profile"],
-  AlertStore: ["get", "list", "runs"],
+  BrandContextStore: ["history", "latest"],
   CustomAppStateStore: ["findRecords", "getPreference", "getRecord"],
   DiscoveryStore: ["consent", "suggestions"],
   EventStore: ["authority", "list"],
@@ -15,7 +15,7 @@ const BY_OWNER: Readonly<Record<string, readonly string[]>> = {
   McpChoiceStore: ["list"],
   MemoryStore: ["get", "list", "receipt"],
   Keychain: ["get", "list"],
-  NoteStore: ["brief", "find"],
+  NoteStore: ["find"],
   PinStore: ["list"],
   RoutineStore: ["get", "list", "runs", "waiting"],
   TokenStore: ["list"],

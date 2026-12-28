@@ -1,16 +1,18 @@
 // Shared validation and view formatting for routines.
-import { MAX_ACTIVE } from "../alerts/schema.ts";
 import type { Commands, Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { needsWebServer } from "../kept.ts";
-import { nextRun, parseCron, parseInstant, readableCron } from "../schedule/cron.ts";
+import { dueSince, nextRun, parseCron, parseInstant, readableCron } from "../schedule/cron.ts";
+import { cronLine } from "../schedule/plain.ts";
 import { runAtInWords, scheduleInWords } from "../schedule/words.ts";
 import { savedRoutineSkill, skillsFor } from "../skills/repo.ts";
 import { personKey } from "../access/person.ts";
 import { checkTask } from "./calls.ts";
 import { isGrantable } from "./grants.ts";
 import {
+  MAX_ACTIVE_PLAIN,
   MAX_ACTIVE_ROUTINES,
+  usesAi,
   type Routine,
   type RoutineCreateInput,
   type RoutineDelivery,
@@ -25,7 +27,7 @@ import {
 type ScheduleChoice =
   | {
       readonly kind: "recurring";
-      readonly schedule: string | null;
+      readonly schedule: string;
       readonly runAt: null;
       readonly delivery: RoutineDelivery;
     }
@@ -41,19 +43,17 @@ export function validateTiming(
   {
     schedule,
     runAt,
-    alert,
+    check,
     delivery = "always",
-  }: Pick<RoutineCreateInput, "schedule" | "runAt" | "alert" | "delivery">,
+  }: Pick<RoutineCreateInput, "schedule" | "runAt" | "check" | "delivery">,
   now: Date,
 ): ScheduleChoice {
-  if (alert !== undefined) {
-    if (schedule !== undefined || runAt !== undefined) {
-      throw new CommandError("invalid_input", "Give only one of alert, schedule or runAt.");
-    }
-    return { kind: "recurring", schedule: null, runAt: null, delivery };
-  }
   if (schedule !== undefined && runAt === undefined) {
-    return { kind: "recurring", schedule: parseCron(schedule).source, runAt: null, delivery };
+    const { source } = parseCron(cronLine(schedule));
+    return { kind: "recurring", schedule: source, runAt: null, delivery };
+  }
+  if (check !== undefined) {
+    throw new CommandError("invalid_input", "A check needs a schedule that says when to look.");
   }
   if (runAt !== undefined && schedule === undefined) {
     return {
@@ -88,8 +88,12 @@ export function oneOffDelivery(delivery: RoutineDelivery): "always" {
   return delivery;
 }
 
+/** What a routine with only a check runs, which is to send a message. */
+export const NO_WORK = { prompt: null, skill: null, skillInputs: {}, task: null } as const;
+
 /** A task or a prompt can stand alone. Only a named skill can have answers or run without a prompt. */
 export type ValidatedContent =
+  | typeof NO_WORK
   | {
       readonly prompt: null;
       readonly skill: null;
@@ -151,7 +155,10 @@ export async function validateContent(
     return { prompt, skill, skillInputs: inputs };
   }
   if (prompt === null) {
-    throw new CommandError("invalid_input", "Give a prompt, a skill, or both.");
+    throw new CommandError(
+      "invalid_input",
+      "Give a prompt, a skill, a task, or a check to be told about.",
+    );
   }
   if (Object.keys(inputs).length > 0) {
     throw new CommandError("invalid_input", "skillInputs can only be set when a skill is named.");
@@ -247,38 +254,23 @@ export async function resolveCreateConversation(
     : context.routineRunner.createConversation(owner, target.name);
 }
 
-const activeOf = (items: readonly { readonly state: string }[]): number =>
-  items.filter(({ state }) => state === "active").length;
-
-/** How many of the owner's alerts and routines that run without AI are active. One limit holds them. */
-export async function plainActive(context: Context, owner: string): Promise<number> {
-  const [alerts = [], routines = []] = await Promise.all([
-    context.alerts?.list(owner),
-    context.routines?.list({ owner }),
-  ]);
-  return activeOf(alerts) + activeOf(routines.filter(({ task }) => task));
-}
-
 /** Refuses one more active routine than its owner may have, of those with AI or of those without. */
 export async function checkActiveLimit(
   context: Context,
   owner: string,
-  { task }: Pick<StoredRoutine, "task">,
+  routine: Partial<Pick<StoredRoutine, "prompt" | "skill">>,
 ): Promise<void> {
-  if (task) {
-    if ((await plainActive(context, owner)) >= MAX_ACTIVE) {
-      throw new CommandError(
-        "invalid_input",
-        `You have ${String(MAX_ACTIVE)} active alerts and routines without AI, the most a person can have. Pause or remove one first.`,
-      );
-    }
-    return;
-  }
-  const mine = (await context.routines?.list({ owner })) ?? [];
-  if (activeOf(mine.filter((each) => !each.task)) >= MAX_ACTIVE_ROUTINES) {
+  const ai = usesAi(routine);
+  const mine = ((await context.routines?.list({ owner })) ?? []).filter(
+    (each) => each.state === "active" && usesAi(each) === ai,
+  );
+  const [most, what] = ai
+    ? [MAX_ACTIVE_ROUTINES, "routines that use AI"]
+    : [MAX_ACTIVE_PLAIN, "alerts and routines without AI"];
+  if (mine.length >= most) {
     throw new CommandError(
       "invalid_input",
-      `You have ${String(MAX_ACTIVE_ROUTINES)} active routines, the most a person can have. Pause or remove one first.`,
+      `You have ${String(most)} active ${what}, the most a person can have. Pause or remove one first.`,
     );
   }
 }
@@ -303,17 +295,17 @@ function nextRunFor(routine: Routine, context: Context): string | null {
   if (routine.kind === "one_off") {
     return routine.runAt;
   }
+  // One kept with a schedule Dipper can't read has no next run, and the scheduler pauses it.
   const cron = readableCron(routine.schedule ?? "");
-  const next = cron && nextRun(cron, { timezone: context.timezone }, context.now());
+  const { timezone, alertSettings } = context;
+  // Only a check waits for the quiet period to end.
+  const held = routine.check ? { quiet: alertSettings?.quiet, since: dueSince(routine) } : {};
+  const next = cron && nextRun(cron, { timezone, ...held }, context.now());
   return next?.toISOString() ?? null;
 }
 
-function recurringSchedule({ alert, schedule }: Routine): string {
-  if (typeof alert === "string") {
-    return "When an alert turns true";
-  }
-  return schedule === null ? "Schedule required" : scheduleInWords(schedule);
-}
+const recurringSchedule = ({ schedule }: Routine): string =>
+  schedule === null ? "Schedule required" : scheduleInWords(schedule);
 
 /** What the caller may do with routines that aren't their own, from one read of access.yaml. */
 export interface Keeper {
@@ -337,7 +329,6 @@ export function viewOfRoutine(
       : runAtInWords(routine.runAt ?? "", context.timezone);
   const ownerFields = isOwner
     ? {
-        ...(typeof routine.alert === "string" ? { alert: routine.alert } : {}),
         ...(routine.task ? { task: routine.task } : {}),
         prompt: routine.prompt,
         skill: routine.skill,
@@ -363,6 +354,7 @@ export function viewOfRoutine(
     scheduleInWords: scheduleInWordsText,
     nextRunAt: nextRunFor(routine, context),
     ...(held === undefined ? {} : { workspace: held }),
+    ...(routine.check ? { check: routine.check } : {}),
     ...ownerFields,
   };
 }

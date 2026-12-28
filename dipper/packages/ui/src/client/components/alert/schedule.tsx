@@ -13,7 +13,7 @@ export interface Timing {
 
 export const DEFAULT_TIMING: Timing = { every: "day", hour: 9, weekday: 1 };
 
-/** The choices as alert.create takes them. */
+/** The choices as routine.create takes them. */
 export function plainOf({ every, hour, weekday }: Timing): PlainSchedule {
   return every === "week"
     ? { every, hour, weekday: CRON_DAYS[weekday] ?? "monday" }
