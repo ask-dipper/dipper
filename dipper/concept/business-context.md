@@ -1,11 +1,11 @@
 # Business context
 
-The agent knows a brand through four kinds of written context. Definitions, events and brand context are files in the client repo. Notes are kept in the workspace's database. All of it can be read, and every change is recorded. [Personal preferences](#personal-preferences) are separate: on until the person switches them off, private to that person, and never shared workspace knowledge or executable personal skills.
+The agent knows a brand through four kinds of written context. Definitions are files in the client repo. Notes and brand context are kept in the workspace's database. Events start in a file in the client repo and move to the database when an admin imports them. All of it can be read, and every change is recorded. [Personal preferences](#personal-preferences) are separate: on until the person switches them off, private to that person, and never shared workspace knowledge or executable personal skills.
 
 | Kind | What it says | Where it lives |
 |---|---|---|
 | Definitions | "This word means this number" | The Cube model, `model/dimensions.yml`, and `terms.yml` ([metrics](metrics.md)) |
-| Events | "This happened, or will happen, on these dates" | `events.yaml` (below) |
+| Events | "This happened, or will happen, on these dates" | `events.yaml`, or the database once an admin imports them (below) |
 | Brand context | "This is the brand, and how its team talks about it" | The database ([below](#brand-context)) |
 | Notes | "This is what someone saw or decided, and why" | The workspace's database (below) |
 
@@ -34,7 +34,7 @@ Events are the things a person would mark on a chart: a sale, a launch, a price 
 - **Scope** is optional and names values of shared dimensions ([metrics](metrics.md#dimensions)), so a wholesale price change isn't offered as context for an online dip. Validation checks that each dimension and value exists. An event without a scope applies to the whole brand.
 - **Who.** Editors add, change, and remove events from the chat or the CLI, with no approval, like terms, since an event changes no number (`event.list`, `event.preview`, `event.publish`, `event.remove`). Each change commits like a publish. Viewers can read every event their groups allow.
 - **Access.** An event can name groups with the same `access` field as an app ([access](access.md#what-groups-and-scopes-control)), for something like an unannounced launch. Without it, everyone can see the event.
-- **Read from the file.** Chart markers and the agent read `events.yaml` through `event.list`, so a new event shows at once.
+- **Read where they are kept.** Chart markers and the agent read events through `event.list`, from `events.yaml` or the database, so a new event shows at once.
 - **Starter kit:** no events. A new brand starts with an empty file.
 
 ### What uses them
@@ -158,6 +158,7 @@ Dipper can notice work a person does again and again, and offer to do it for the
 - **Asked once.** An empty chat asks someone who has had a few conversations whether to point out work they repeat. It is off until they say yes, looks only at what they do from then on, and isn't asked again after a no. The switch is on [What Dipper knows](interface.md#what-dipper-knows).
 - **One at a time.** With it on, an empty chat shows one suggestion: a [routine](routines.md) for work on a regular day, and a [skill](skills.md) for the rest. Taking it sends the chat a message, and the agent proposes the routine or skill as usual. A no puts that suggestion away for good.
 - **Private.** Only the person sees either, whatever anyone else's role.
+- **What an admin sets.** The `discovery.*` settings say whether suggestions are offered at all, of which kind, and how much repetition or regular timing earns one. `discovery.ai_clustering`, off unless an admin turns it on, lets the fast AI model group similar work. It gets the times, command names and subject names of that person's requests, only for people who said yes, and never their messages.
 
 ## Not memory
 

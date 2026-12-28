@@ -184,10 +184,8 @@ const MADE_BY_PEOPLE = new Set([
   "skill.create",
   "skill.delete",
   "skill.edit",
-  "skill.request",
   "skill.share",
   "skill.switch",
-  "skill.withdraw",
 ]);
 
 /**

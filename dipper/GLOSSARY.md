@@ -62,7 +62,7 @@ _Avoid_: session; "thread" for a chat, in anything people read in Dipper
 _Today_: the `conversation.*` commands cover chats, and `inbox.*` covers Inbox items
 
 **Context**:
-What Dipper knows and reads before it acts: terms, events, the brand context, and Dipper's own agent guides.
+What Dipper knows and reads before it acts: terms, events, notes, and the brand context.
 _Not_: a permission or a rule, or what an AI model can hold at once, which is its "context window"
 _Avoid_: memory, knowledge base, profile
 _Today_: each has its own commands, and `context.*` covers only the brand context
@@ -420,10 +420,6 @@ _Avoid_: suggestion, tip, prompt
 **Plan**:
 The steps of a longer piece of work, which the agent writes in the chat as a checklist and keeps current. Each step is not started, in progress, done, failed, or waiting on the person. It belongs to one chat and can't be run again.
 _Avoid_: workflow, task list, to-do list, checklist as a name
-
-**Agent guide**:
-Dipper's instructions for how to do a kind of work well across brands. The agent consults them as needed, including while running a **skill**.
-_Avoid_: task guide, hidden skill, system skill
 
 **MCP server**:
 The part of a connector that offers its tools to Dipper's chat, such as a helpdesk's or a mailbox's, added in `mcp.yaml`. It loads no data into the warehouse. Not the **external MCP**, which is Dipper's own server.
