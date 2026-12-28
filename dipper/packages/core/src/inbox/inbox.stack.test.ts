@@ -59,6 +59,21 @@ async function request(maya: Context) {
 const allow = async (as: Context, { id, version }: InboxItem) =>
   runCommand("inbox.answer", { id, version, decision: "allow" }, as);
 
+/** The log holds one yes, and the load it let go ahead names it. */
+async function approvedOnce({ audit }: Pick<Context, "audit">): Promise<void> {
+  const actions = (await audit?.list({})) ?? [];
+  expect(actions.filter(({ command }) => command.endsWith(".answer"))).toMatchObject([
+    { command: "run.answer", surface: "work", person: recipient, outcome: "done" },
+  ]);
+  // The change names the yes that let it go ahead.
+  const yes = actions.find(({ command }) => command === "run.answer");
+  expect(actions.filter(({ command }) => command === "load.start")).toMatchObject([
+    { surface: "cli", person: recipient, outcome: "done", approval: yes?.operation },
+  ]);
+  const [entry] = (await audit?.entries([yes?.run ?? ""])) ?? [];
+  expect(entry).toMatchObject({ person: recipient, by: sender, approvedBy: recipient });
+}
+
 it("two processes racing for Dev's approval execute one exact load and share the same receipt", async () => {
   const calls: LoadStart[] = [];
   const runner = orders(async (start) => {
@@ -78,15 +93,7 @@ it("two processes racing for Dev's approval execute one exact load and share the
   expect((await maya.inbox.get(sender, item.id))?.done).toBe(false);
   const answers = await Promise.all([allow(dev, item), allow(second, item)]);
   expect(answers.filter(({ ok }) => ok)).toHaveLength(1);
-  const audit = await dev.audit?.list({});
-  expect(audit?.filter(({ command }) => command.endsWith(".answer"))).toMatchObject([
-    { command: "run.answer", surface: "work", person: recipient, outcome: "done" },
-  ]);
-  // The change names the yes that let it go ahead.
-  const yes = audit?.find(({ command }) => command === "run.answer");
-  expect(audit?.filter(({ command }) => command === "load.start")).toMatchObject([
-    { surface: "cli", person: recipient, outcome: "done", approval: yes?.operation },
-  ]);
+  await approvedOnce(dev);
   expect(calls).toMatchObject([{ load: "orders", tags: { "dipper/started-by": recipient } }]);
   const seenBy = async (as: Context) =>
     answer(InboxItem, await runCommand("inbox.get", { id: item.id }, as));

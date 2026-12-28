@@ -4,7 +4,14 @@
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { instant, rowsOf, type Sql } from "../db/sql.ts";
-import { type AuditAction, AuditBase, AuditMetadata, PAGE_SIZE, type AuditStore } from "./audit.ts";
+import {
+  type AuditAction,
+  AuditBase,
+  AuditMetadata,
+  Entry,
+  PAGE_SIZE,
+  type AuditStore,
+} from "./audit.ts";
 import { OutsideChange } from "./outside-change.ts";
 
 const BEGIN = `INSERT INTO action_log (run, task, person, by, via, at, what, part_of, details, shown)
@@ -29,15 +36,19 @@ const PAGE = `WHERE (at, operation) < ($1, $2) ORDER BY at DESC, operation DESC 
 const ACTIONS = `SELECT * FROM (
  SELECT began.run AS operation, substr(began.task, 9) AS command, began.person, began.via AS surface,
    ${instant("began.at")} AS at, ${instant("ended.at")} AS finished, ended.what AS outcome,
-   ${APPROVAL} AS approval, coalesce(ended.details, began.details) AS metadata
+   ${APPROVAL} AS approval, null AS run, coalesce(ended.details, began.details) AS metadata
  FROM action_log began ${ENDED} WHERE ${BEGAN} AND began.task LIKE 'command:%'
  UNION ALL
  SELECT 'work:' || seq::text, CASE WHEN what='settled' THEN 'run.settle' ELSE 'run.answer' END,
-   by, 'work', ${instant("at")}, ${instant("at")}, 'done', null, null
+   by, 'work', ${instant("at")}, ${instant("at")}, 'done', null, run, null
  FROM action_log WHERE left(run, 2) = 'r_' AND by IS NOT NULL AND
    (what IN ('agreed','declined') OR (what='settled' AND outcome IS NOT NULL))
  ) actions ${PAGE}`;
 
+const ENTRIES = `SELECT DISTINCT ON (run) run AS id, task, person, by, ${instant("at")} AS at,
+   (SELECT yes.by FROM action_log yes WHERE yes.run = log.run AND yes.what = 'agreed'
+     ORDER BY yes.seq DESC LIMIT 1) AS "approvedBy"
+ FROM action_log log WHERE run = ANY($1) ORDER BY run, seq`;
 const CHANGES = `SELECT began.run AS id, ${instant("began.at")} AS at, began.person,
    substr(began.task, 10) AS function, began.details->>'connection' AS connection,
    began.shown AS request, coalesce(ended.what, 'unknown') AS state,
@@ -51,11 +62,16 @@ const CLEAR_CHANGES = `UPDATE action_log SET shown = NULL, outcome = NULL
 const Cleared = Type.Object({ what: Type.String() });
 
 export function readAction(row: unknown): AuditAction {
-  if (typeof row !== "object" || row === null || !("metadata" in row) || !("approval" in row)) {
+  if (typeof row !== "object" || row === null || !("metadata" in row)) {
     throw new Error("Missing audit columns.");
   }
-  const { metadata, approval, ...rest } = row;
-  const action: unknown = approval === null ? rest : { ...rest, approval };
+  const { metadata, ...rest } = row;
+  // Only outcome and finished are ever null. Without a link, the row leaves it out.
+  const action: unknown = Object.fromEntries(
+    Object.entries(rest).filter(
+      ([name, value]) => value !== null || (name !== "approval" && name !== "run"),
+    ),
+  );
   if (!Value.Check(AuditBase, action)) {
     throw new Error("Invalid audit action.");
   }
@@ -84,6 +100,7 @@ export function sqlAudit(sql: Pick<Sql, "query">): AuditStore {
           before?.operation ?? "~",
         ])
       ).rows.map((row) => readAction(row)),
+    entries: async (ids) => rowsOf(Entry, (await sql.query(ENTRIES, [ids])).rows),
     addChange: async (change) => {
       const { id, person, surface, at, partOf, connection, request } = change;
       const about = [id, `function:${change.function}`, person, surface, at];
