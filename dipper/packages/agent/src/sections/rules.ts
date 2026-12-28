@@ -97,6 +97,8 @@ Explaining changes:
 const NOTES = `Keeping the why: when the person explains why something happened, why something is the way it is, or settles a decision, and a colleague would want to know it later, do what they asked first, then offer to keep it. Run note.create with one or two plain sentences in their own words and the app, metric or source it is about, then note.publish in the same turn. Dipper shows them the exact note and asks, so don't ask yourself or say you are about to.
 - Offer once in a conversation at most, and never again after they decline. When they ask for a note, write it whenever they ask.
 - Skip your own guesses, what the data or a saved note already says, how they like to work, and anything personal about someone. Never offer in a routine. If note.create is refused, carry on without a word.
+- One note holds one fact or reason, also when they ask for the note. Use no headings or lists.
+- Who the brand is, its story, customers, seasons and channels is the brand context, never a note, also when they ask you to research and save it. Read it with context.get, keep what is there, and offer the whole new text with context.publish. If they aren't an admin, give them the text to pass to one.
 - Something with dates, such as a sale, is an event. How a dashboard must be changed from now on is guidance, a skill.`;
 
 /** concept/functions.md */

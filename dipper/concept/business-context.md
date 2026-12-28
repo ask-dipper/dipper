@@ -101,6 +101,7 @@ People explain things in passing, and nobody goes back to write them down. So wh
 
 - **One click.** The agent drafts the note in the person's own words, about the app, metric or source it concerns, and asks to publish it. The card shows the exact words and what they are about. **Allow** saves the note for everyone who can open what it is about, and nothing is shared before that. After a no, the draft stays with its author, who finds it on [What Dipper knows](interface.md#what-dipper-knows).
 - **Rarely.** Once in a conversation at most, and never again after a no. Not for something the data or a note already says, the agent's own guess, or how the person likes to work, which is a [preference](#personal-preferences). Never in a routine. A person who asks for a note always gets one.
+- **One thing a note.** A note holds one fact or reason in a sentence or two, also when someone asks for it. Who the brand is, its story, customers, seasons and channels is [brand context](#brand-context), which an admin publishes, so the agent offers that instead of a long note.
 - **The right kind.** Something with dates is an [event](#events), and how a dashboard must be changed from now on is a [skill](skills.md#scoped-skills).
 
 ## Assembled context
