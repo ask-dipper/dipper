@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 11.3.6
+
 - Fix: Model checks accept column names that start with an underscore, such
   as `_loaded_at`. Upgrade step: none.
 
