@@ -1,7 +1,6 @@
 ---
-description: Introduce Dipper or show what data this person can ask about.
-for: everyone
-commands: [discover, command.list]
+name: get-started
+description: Introduce Dipper or show what data this person can ask about. Use when someone asks for a tour, how to get started, or what data is available.
 ---
 
 ## Help someone get started

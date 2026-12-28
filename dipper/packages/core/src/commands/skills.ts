@@ -7,7 +7,7 @@ import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { mayRun } from "../calls/command.ts";
 import { CommandError } from "../errors.ts";
-import { skillHandoff } from "../skills/built-in.ts";
+import { skillHandoff, skillWorkHere } from "../skills/built-in.ts";
 import { canRun, readSkills, skillsFor } from "../skills/repo.ts";
 import type { Skill } from "../skills/file.ts";
 import { stepsOf } from "../skills/steps.ts";
@@ -98,7 +98,7 @@ export async function findSkill(name: string, context: Context): Promise<Skill> 
       `skills/${name}/SKILL.md has problems: ${problems.join(" ")} Run workspace.validate.`,
     );
   }
-  if (skill === undefined || !canRun(skill, context.person)) {
+  if (skill === undefined || !canRun(skill, context.person) || !skillWorkHere(skill, context)) {
     throw new CommandError("not_found", `There is no skill named ${name}.`);
   }
   const handoff = skillHandoff(skill, context.surface);

@@ -8,7 +8,7 @@ import type { Role } from "../access/result.ts";
 import { memoryCustomState, type CustomAppStateStore } from "../apps/custom/state-store.ts";
 import { mayRun } from "../calls/command.ts";
 import type { Context } from "../command.ts";
-import { agentGuidesFor } from "../guide/agent.ts";
+import { skillsFor } from "../skills/repo.ts";
 import { commands, runCommand } from "../registry.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
 import { matching } from "../test/matching.ts";
@@ -131,9 +131,8 @@ it("lets a viewer who holds it query, and still not make an analysis", async () 
   );
 });
 
-it("gives an editor who holds it the guide to analyses, and none that builds the data", async () => {
-  const names = async (scopes: string[]) =>
-    (await agentGuidesFor(li(scopes))).map(({ name }) => name);
+it("gives an editor who holds it the skill for analyses, and none that builds the data", async () => {
+  const names = async (scopes: string[]) => (await skillsFor(li(scopes))).map(({ name }) => name);
   const [plain, holder] = [await names([]), await names(["warehouse"])];
   expect(holder.filter((name) => !plain.includes(name))).toEqual(["build-an-analysis"]);
 });

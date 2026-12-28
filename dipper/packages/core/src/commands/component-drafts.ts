@@ -130,7 +130,7 @@ export const componentShare = defineCommand({
   description:
     "Saves a draft of a component everyone here can use in any app, once its code compiles. Start from an app's own component with from, or write its files. A later call changes only the files it names. It names no columns: options.json declares each column it reads as an option of type field, with required: true when it can't draw without it, so it works on any dataset. Editors draft their own, and only they, developers, and admins see it. Try it on a card with source workspace.<name> in an app's draft. A developer or an admin publishes it with draft.publish and kind component.",
   guidance:
-    "Use when the person wants the same component in another app, or for everyone. Read build-a-custom-component with guide.get first. After it is published, point the first app's card at it with component.update and source, so there is one copy.",
+    "Use when the person wants the same component in another app, or for everyone. After it is published, point the first app's card at it with component.update and source, so there is one copy.",
   example: {
     name: "workspace.channel_bubbles",
     from: { app: "weekly-sales", name: "channel-bubbles" },

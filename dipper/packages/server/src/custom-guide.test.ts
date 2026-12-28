@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { expect, it } from "bun:test";
 import { codeTools } from "./code-tools.ts";
 
-const GUIDE = new URL("../../core/src/guide/agents/build-a-custom-component.md", import.meta.url);
+const GUIDE = new URL("../../../docs/guide/custom-component-sdk.md", import.meta.url);
 const guide = await readFile(GUIDE, "utf8");
 
 const blocks = (language: string): string[] =>

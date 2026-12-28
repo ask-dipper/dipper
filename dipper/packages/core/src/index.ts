@@ -20,7 +20,6 @@ export {
   type Person,
 } from "./access/access.ts";
 export type { Session } from "./access/result.ts";
-export { agentGuidesFor } from "./guide/agent.ts";
 export { guidePages, type GuidePage } from "./guide/pages.ts";
 export { accessLacks, accessLists, managedBy, readAccessFile, routineName } from "./access/file.ts";
 export {

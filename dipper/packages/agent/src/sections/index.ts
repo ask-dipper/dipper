@@ -1,7 +1,7 @@
 // The prompt sections, in an order that keeps the AI model provider's prompt cache warm: what
 // changes least comes first. Pi Durable sends a section again only when its text changes, as a
 // new system entry where it changed, so the page context and the clock, which change most, go last.
-import { agentGuidesFor, commandsFor, personKey } from "@dipper/core";
+import { commandsFor, personKey } from "@dipper/core";
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import { section, type PromptInput, type PromptSection } from "@earendil-works/pi-durable";
 
@@ -57,16 +57,6 @@ const preferencesOf =
 export function sections(runtime: Runtime): PromptSection[] {
   const prompt = promptFor(runtime);
   const brand: Render = async (input, context) => (await prompt(input, context)).content.brand();
-  const guides: Render = async (input, context) => {
-    const available = await agentGuidesFor((await prompt(input, context)).owner);
-    if (available.length === 0) {
-      return undefined;
-    }
-    return [
-      'Before substantial work, read the matching guide with guide.get {"name":"..."}. Reuse it for related steps. Skip for simple lookups and edits.',
-      ...available.map(({ name, description }) => `${name}: ${description}`),
-    ].join("\n");
-  };
   // One line per skill the person can run. skill.get loads the steps when a skill fits.
   const skills: Render = async (input, context) => (await prompt(input, context)).content.skills();
   const servers: Render = async (input, context) =>
@@ -101,7 +91,6 @@ export function sections(runtime: Runtime): PromptSection[] {
     section("tool-guidance", toolGuidance),
     // The commands, then each command set's rules and commands, while the conversation lists it.
     ...setSections(prompt),
-    section("guides", guides),
     section("brand-context", brand),
     section("skills", skills),
     section("mcp-servers", servers),

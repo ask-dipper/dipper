@@ -78,6 +78,8 @@ function inOrder(
 export const accessEdit = defineCommand({
   name: "access.edit",
   description: `Changes people, groups, and scopes in access.yaml with one or more ops, applied in order and committed together, so either all of them happen or none does. Returns each op's result, in order, as access.yaml reads after all of them. The person ops add, change, and remove someone; group.create, group.describe, group.add_people, and group.remove_people change groups; scope.create, scope.describe, scope.give, and scope.take change scopes. group.rename, group.remove, scope.rename, and scope.remove change every file that names the name, apps, hubs, events, skills, and the Cube model's access policies, so each goes alone. Built-in groups and scopes keep their names. ${COMMITS_ACCESS}`,
+  guidance:
+    "Read access.list first, match existing people by email, and confirm exact email and role for new people without guessing. Only admins can change an admin or the admin flag; never change yourself or a support account. Show who gains or loses access (including inherited scopes) before acting, reread access.list to verify, and offer access.person.invite separately only when asked.",
   input: Type.Object(
     {
       ops: Type.Array(Op, {
