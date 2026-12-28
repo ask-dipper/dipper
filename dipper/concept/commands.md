@@ -63,7 +63,7 @@ Everything Dipper does is a command, and the `dipper` CLI has every one of them.
 - **What needs the web server says so.** Run where no web server is, such a command is refused for that reason, never for a missing database or email.
 - **Help is the server's.** On another Dipper, `dipper help` and `--help` come from its `command.list` and `command.describe`, so a newer or older one is described as it is.
 - **Files.** `--out <path>` writes the file a command's result holds, such as a CSV, PNG, PDF, or screenshot, and prints its path, type, and size in its place. `--out -` writes the file itself to standard output. From a web server, a dataset's CSV arrives in pieces and is never whole in memory. A download cut short leaves no file.
-- **Installing it.** Every Dipper serves its own client at `/cli/dipper.mjs`, one file that needs only Node, and `/cli/install.sh`, which puts it in `~/.local/bin`. The client holds no command registry and nothing a stack needs, so it can only act through a server.
+- **Installing it.** Every Dipper serves its own client at `/cli/dipper.mjs`, one file that needs only Node, and `/cli/install.sh`, which puts it in `~/.local/bin` and, when that folder isn't on the `PATH`, prints the line to run for the person's own shell. It never edits a shell's file itself. The client holds no command registry and nothing a stack needs, so it can only act through a server.
 
 ### What keeps it that way
 

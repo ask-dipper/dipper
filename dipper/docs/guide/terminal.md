@@ -24,6 +24,9 @@ These examples use `https://dipper.example`. Put your own Dipper address in its 
    curl -fsS https://dipper.example/cli/install.sh | sh
    ```
 
+   If your terminal can’t find `dipper` yet, the installer prints one line that fixes it.
+   Copy that line and run it once.
+
 2. Sign in:
 
    ```sh
@@ -128,8 +131,13 @@ terminal keeps a history.
 
 ## Troubleshooting
 
-- **“dipper: command not found”:** Add `~/.local/bin` to your `PATH`, then open a new
-  terminal.
+- **“dipper: command not found”:** Run the installer again, then run the line it prints. On
+  a Mac that line is usually:
+
+  ```sh
+  echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
+  ```
+
 - **“Your sign-in has ended”:** Run `dipper login` with your address again.
 - **A command you expect isn’t listed:** It needs a role you don’t have, or your
   sign-in only reads. `dipper status` says which kind it is.
