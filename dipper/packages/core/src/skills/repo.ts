@@ -9,9 +9,8 @@ import { policyNamesOf, type Person } from "../access/access.ts";
 import type { Context } from "../command.ts";
 import type { FileReport } from "../repo/files.ts";
 import { ifMissing } from "../errors.ts";
-import { builtInSkills, inAudience, skillHandoff } from "./built-in.ts";
+import { builtInSkills, inAudience, skillHandoff, skillWorkHere } from "./built-in.ts";
 import { checkSkill, skillFile, type CheckedSkill, type Skill } from "./file.ts";
-import { agentGuidesFor } from "../guide/agent.ts";
 import { RETIRED_SKILLS, switchedOff, switchedOffReports } from "./switch.ts";
 
 /**
@@ -191,14 +190,13 @@ export async function savedRoutineSkill(
   if (off.includes(name) || folder.skills.some((item) => item.folder === name)) {
     return undefined;
   }
-  const guide = (await agentGuidesFor(context)).find((item) => item.name === replacement);
-  if (guide === undefined) {
+  const target = (await skillsFor(context)).find((item) => item.name === replacement);
+  if (target === undefined) {
     return undefined;
   }
   return {
+    ...target,
     name,
-    kind: "built-in",
-    description: guide.description,
     ...(name === "why-did-this-change" && {
       inputs: [
         {
@@ -208,21 +206,24 @@ export async function savedRoutineSkill(
         },
       ],
     }),
-    file: `dipper:guide/agents/${guide.name}.md`,
-    text: guide.instructions,
-    instructions: guide.instructions,
   };
 }
 
 /** The skills the person may run here, sorted by name. A skill with problems is left out. */
 export async function skillsFor(
-  context: Pick<Context, "repoDir" | "person" | "surface" | "libraryDir">,
+  context: Pick<
+    Context,
+    "repoDir" | "person" | "surface" | "libraryDir" | "dbtChecks" | "sandbox" | "loads"
+  >,
 ): Promise<Skill[]> {
   const { repoDir, person, surface } = context;
   const { skills } = await readSkills(repoDir);
   const reserved = new Set(skills.map((s) => s.folder));
   const available = skills.flatMap(({ checked: { skill } }) =>
-    skill !== undefined && canRun(skill, person) && skillHandoff(skill, surface) === undefined
+    skill !== undefined &&
+    canRun(skill, person) &&
+    skillWorkHere(skill, context) &&
+    skillHandoff(skill, surface) === undefined
       ? [skill]
       : [],
   );

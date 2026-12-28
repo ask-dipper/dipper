@@ -15,8 +15,9 @@ import threading
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import NoReturn, cast
+from typing import NoReturn
 
+from analytics_ingestion.shopify.costs import RequestStats, cost_status
 from analytics_ingestion.shopify.errors import (
     AccessDenied,
     BudgetExhausted,
@@ -134,128 +135,57 @@ class Budget:
 
 
 @dataclass
-class RequestStats:
-    """Per-path request counts and query cost evidence."""
-
-    requests: dict[str, int] = field(default_factory=dict)
-    throttled: int = 0
-    # Query cost points from response extensions, for throughput evidence.
-    requested_cost: float = 0.0
-    actual_cost: float = 0.0
-    min_available: float | None = None
-    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
-
-    def record(self, path: str) -> None:
-        with self._lock:
-            self.requests[path] = self.requests.get(path, 0) + 1
-
-    def record_throttle(self) -> None:
-        with self._lock:
-            self.throttled += 1
-
-    def summary(self) -> str:
-        """The stats as one log line: counts and points, never data."""
-        with self._lock:
-            paths = ", ".join(
-                f"{path} {count}" for path, count in sorted(self.requests.items())
-            )
-            total = sum(self.requests.values())
-            lowest = (
-                "unknown"
-                if self.min_available is None
-                else f"{self.min_available:,.0f}"
-            )
-            return (
-                f"{total} requests ({paths}), throttled {self.throttled}, "
-                f"cost {self.requested_cost:,.0f} requested / "
-                f"{self.actual_cost:,.0f} actual, lowest available {lowest}"
-            )
-
-    def record_cost(self, result: JsonObject) -> None:
-        with self._lock:
-            self._record_cost(result)
-
-    def _record_cost(self, result: JsonObject) -> None:
-        parsed = _cost_status(result)
-        if parsed is None:
-            return
-        values, status = parsed
-        requested, actual = (
-            values.get("requestedQueryCost"),
-            values.get("actualQueryCost"),
-        )
-        if isinstance(requested, int | float):
-            self.requested_cost += requested
-        if isinstance(actual, int | float):
-            self.actual_cost += actual
-        available = status.get("currentlyAvailable")
-        if isinstance(available, int | float) and (
-            self.min_available is None or available < self.min_available
-        ):
-            self.min_available = float(available)
-
-
-def _cost_status(
-    result: JsonObject,
-) -> tuple[dict[str, object], dict[str, object]] | None:
-    extensions = result.get("extensions")
-    if not isinstance(extensions, dict):
-        return None
-    cost = cast(dict[str, object], extensions).get("cost")
-    if not isinstance(cost, dict):
-        return None
-    status = cast(dict[str, object], cost).get("throttleStatus")
-    return (
-        (cast(dict[str, object], cost), cast(dict[str, object], status))
-        if isinstance(status, dict)
-        else None
-    )
-
-
-@dataclass
 class PointGate:
-    """Shopify's query-cost bucket as this client last saw it, shared by every
-    thread that reads through the client.
+    """Only requests sent to Shopify reserve points. Wake waiting readers
+    when a reply refunds the difference between requested and actual cost."""
 
-    Before a query is sent, ``admit`` waits until the bucket, refilled at its
-    restore rate since the last answer, holds the points that query's path last
-    asked for, and reserves them; threads therefore take turns where they would
-    otherwise all wake together and be THROTTLED. Each answer sets the level to
-    what Shopify reports less the points still reserved by queries in flight,
-    so it never runs ahead of Shopify's own count. Until an answer reports the
-    bucket, queries go unpaced."""
-
-    clock: Callable[[], float]
+    budget: Budget
     level: float | None = None
     maximum: float = 0.0
     rate: float = 0.0
     at: float = 0.0
     in_flight: float = 0.0
+    _probing: bool = False
     costs: dict[str, float] = field(default_factory=dict[str, float])
-    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+    _changed: threading.Condition = field(
+        default_factory=threading.Condition, repr=False
+    )
 
-    def admit(self, path: str, wait: Callable[[float], None]) -> float:
-        """Reserve the points a query on ``path`` should cost, then wait until
-        the bucket would hold them; return them for ``settle``. Reserving first
-        queues the threads: each waits behind the points of those before it."""
-        with self._lock:
-            cost = self.costs.get(path, max(self.costs.values(), default=0.0))
-            self.in_flight += cost
-            if self.level is None or self.rate <= 0:
-                return cost
-            now = self.clock()
-            level = min(self.maximum, self.level + (now - self.at) * self.rate)
-            self.level, self.at = level - min(cost, self.maximum), now
-            delay = -self.level / self.rate
-        if delay > 0:
-            wait(delay)
-        return cost
+    def admit(self, path: str) -> float:
+        """Recheck credit under the lock before each send, even after a wakeup."""
+        while True:
+            with self._changed:
+                # Let one reader learn the bucket before the rest start.
+                while self._probing:
+                    self._changed.wait(self.budget.remaining_seconds())
+                if self.level is None:
+                    self._probing = True
+                    return 0.0
+                if self.rate <= 0:
+                    return 0.0
+                estimate = self.costs.get(path, max(self.costs.values(), default=0.0))
+                cost = min(estimate, self.maximum)
+                now = self.budget.clock()
+                level = min(self.maximum, self.level + (now - self.at) * self.rate)
+                if level >= cost:
+                    self.level, self.at = level - cost, now
+                    self.in_flight += cost
+                    return cost
+                delay = (cost - level) / self.rate
+                if self.in_flight:
+                    self._changed.wait(min(delay, self.budget.remaining_seconds()))
+                    continue
+            self.budget.wait(delay)
 
     def settle(self, path: str, reserved: float, result: JsonObject | None) -> None:
         """Release a query's reservation and learn from its answer, if any."""
-        with self._lock:
+        with self._changed:
+            if self._probing:
+                self._probing = False
+                self.level = 0.0  # No pacing if the response omits the rate.
             self.in_flight = max(0.0, self.in_flight - reserved)
-            parsed = None if result is None else _cost_status(result)
+            self._changed.notify_all()
+            parsed = None if result is None else cost_status(result)
             if parsed is None:
                 return
             cost, status = parsed
@@ -273,7 +203,7 @@ class PointGate:
             self.maximum = (
                 float(maximum) if isinstance(maximum, int | float) else float(available)
             )
-            self.level, self.at = float(available) - self.in_flight, self.clock()
+            self.level, self.at = float(available) - self.in_flight, self.budget.clock()
 
 
 class ShopifyClient:
@@ -291,7 +221,7 @@ class ShopifyClient:
         self.stats = RequestStats()
         self._reported = budget.clock()
         self._report_lock = threading.Lock()
-        self.gate = PointGate(budget.clock)
+        self.gate = PointGate(budget)
         self.url = f"https://{shop_domain}/admin/api/{API_VERSION}/graphql.json"
 
     def query(
@@ -305,7 +235,7 @@ class ShopifyClient:
         body = json.dumps({"query": document, "variables": dict(variables or {})})
         last: SourceError = RetryableSourceError("No attempt made")
         for attempt in range(READ_ATTEMPTS):
-            reserved = self.gate.admit(path, self.budget.wait)
+            reserved = self.gate.admit(path)
             answer: list[JsonObject] = []
             try:
                 self.budget.take_request()
@@ -328,12 +258,11 @@ class ShopifyClient:
             except RetryableSourceError as error:
                 last = error
                 delays = THROTTLE_RETRY_DELAYS if error.throttled else RETRY_DELAYS
-                if attempt < len(delays):
-                    self.budget.wait(max(delays[attempt], error.wait))
-                else:
+                if attempt >= len(delays):
                     raise
             finally:
                 self.gate.settle(path, reserved, answer[0] if answer else None)
+            self.budget.wait(max(delays[attempt], last.wait))
         raise last
 
     def _report(self) -> None:
@@ -441,7 +370,7 @@ class ShopifyClient:
 
     @staticmethod
     def _throttle_wait(result: JsonObject) -> float:
-        parsed = _cost_status(result)
+        parsed = cost_status(result)
         if parsed is None:
             return 2.0
         cost, status = parsed

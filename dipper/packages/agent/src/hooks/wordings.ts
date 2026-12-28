@@ -63,21 +63,28 @@ function timing(input: unknown) {
   return typeof schedule === "string" ? `${scheduleInWords(schedule)} · workspace time` : "";
 }
 
-function alertWording(input: unknown): Wording {
-  const d = fieldsOf(input);
-  const preset = d.get("preset");
-  const watched = Value.Check(Preset, preset) ? presetName(preset, preset.measure) : undefined;
-  const name = d.has("name") ? d.get("name") : watched;
-  const note = d.get("note");
+/** What a routine's check watches for: its preset in words, when it has one. */
+function watchedBy(check: unknown): string | undefined {
+  const preset = fieldsOf(check).get("preset");
+  return Value.Check(Preset, preset) ? presetName(preset, preset.measure) : undefined;
+}
+
+const CHANNELS: Readonly<Record<string, string>> = {
+  inbox: "Tells you in your inbox when it becomes true.",
+  email: "Emails you when it becomes true.",
+  both: "Tells you in your inbox and by email when it becomes true.",
+};
+
+/** A routine with only a check, which people call an alert. */
+function alertWording(input: unknown, check: unknown): Wording {
+  const name = fieldsOf(input).get("name");
+  const { channel = "both", note } = Object.fromEntries(fieldsOf(check));
+  const watched = watchedBy(check);
   return {
-    question: `Activate the alert “${String(name)}”?`,
+    question: `Activate the alert “${typeof name === "string" ? name : (watched ?? "")}”?`,
     effect: [
       timing(input),
-      d.get("channel") === "inbox"
-        ? "Tells you in your inbox when it becomes true."
-        : d.get("channel") === "email"
-          ? "Emails you when it becomes true."
-          : "Tells you in your inbox and by email when it becomes true.",
+      CHANNELS[String(channel)],
       watched === undefined ? undefined : `Watches for ${watched}.`,
       ...briefly(typeof note === "string" ? [note] : []),
     ]
@@ -85,6 +92,32 @@ function alertWording(input: unknown): Wording {
       .join("\n"),
   };
 }
+
+/** A routine whose prompt or skill runs in a chat when its check turns true. */
+function checkedChatWording(input: unknown, check: unknown): Wording {
+  const { prompt, skill } = Object.fromEntries(fieldsOf(input));
+  const asked = [prompt, skill].filter((each) => typeof each === "string");
+  return {
+    question: asking("routine.create", input, undefined),
+    effect: [
+      timing(input),
+      `Looks at the data then, and runs only when ${watchedBy(check) ?? "its check"} turns true.`,
+      ...briefly(asked.map((each) => `When it does, it is asked: ${each}`)),
+    ].join("\n"),
+  };
+}
+
+const createWording: Worded = (input, shown) => {
+  const given = fieldsOf(input);
+  const check = given.get("check");
+  if (check === undefined || given.has("task")) {
+    return taskWording("routine.create")(input, shown);
+  }
+  return given.has("prompt") || given.has("skill")
+    ? checkedChatWording(input, check)
+    : alertWording(input, check);
+};
+
 function skillWording(input: unknown): Wording {
   const d = fieldsOf(input);
   const editing = d.has("id");
@@ -154,7 +187,9 @@ const taskWording = (name: string) => (input: unknown, shown?: WritePreview) => 
     question: asking(name, input, undefined),
     effect: [
       timing(input),
-      `Each time it runs: ${each}`,
+      fieldsOf(input).has("check")
+        ? `Each time ${watchedBy(fieldsOf(input).get("check")) ?? "its check"} turns true: ${each}`
+        : `Each time it runs: ${each}`,
       shown?.summary,
       routineAction(task) === undefined
         ? "It changes nothing."
@@ -190,8 +225,7 @@ const WORDINGS = new Map<string, Worded>([
   ["app.workbook.create", createWorkbookWording],
   ["app.workbook.edit", editWorkbookWording],
   ["app.workbook.refresh", refreshWorkbookWording],
-  ["alert.create", alertWording],
-  ["routine.create", taskWording("routine.create")],
+  ["routine.create", createWording],
   ["routine.update", taskWording("routine.update")],
   ["inbox.request", requestWording],
   ["skill.create", skillWording],

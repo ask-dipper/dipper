@@ -342,7 +342,7 @@ def test_retailnext_hides_subscription_and_token(
         retailnext.connection({"access_key": VALUE, "secret_key": VALUE}) as session,
         pytest.raises((ValueError, RuntimeError), match="RetailNext") as caught,
     ):
-        _ = retailnext.stores(session, "example", "UTC")
+        _ = retailnext.stores(session, "example")
     _safe_chain(caught.value)
     assert "example" not in str(caught.value)
 

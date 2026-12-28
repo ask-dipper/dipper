@@ -48,7 +48,7 @@ export const PLAIN_WORDINGS: Readonly<Record<string, Worded>> = {
   "context.publish": always(
     () => "Replace what Dipper knows about the company?",
     `Everyone’s chats read the new text, which is under Details, in place of the old one. ${NOW}`,
-    "Dipper commits context.md as you.",
+    "It is saved under your name, and earlier versions are kept.",
   ),
   "note.publish": always(
     () => "Save this note for everyone?",

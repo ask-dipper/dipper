@@ -47,19 +47,18 @@ async function appNames(
 
 const Named = Type.Object({ name: Type.String({ minLength: 1 }) });
 
-/** What the person calls an alert, a routine or a load that the input names. */
+/** What the person calls a routine or a load that the input names. */
 async function nameOf(as: Context, name: string, input: unknown): Promise<string | undefined> {
   return name.startsWith("load.") ? loadNamed(as, name, input) : nameById(as, name, input);
 }
 
-/** What the person calls an alert or a routine that the input names by its ID. */
+/** What the person calls a routine that the input names by its ID. */
 async function nameById(as: Context, name: string, input: unknown): Promise<string | undefined> {
   const id = fieldsOf(input).get("id");
-  const group = ["alert", "routine"].find((each) => name.startsWith(`${each}.`));
-  if (group === undefined || typeof id !== "string") {
+  if (!name.startsWith("routine.") || typeof id !== "string") {
     return undefined;
   }
-  const reply = await runCommand(`${group}.get`, { id }, as);
+  const reply = await runCommand("routine.get", { id }, as);
   return reply.ok && Value.Check(Named, reply.result) ? reply.result.name : undefined;
 }
 

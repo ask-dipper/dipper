@@ -4,12 +4,19 @@
 // Home loads with the shell. Apps and hubs start their reads and load their views together.
 // Other pages load when the person opens them. browser/page-start.ts fetches the first page's code
 // and reads sooner: list a new page's there too.
+import { pathOf } from "@dipper/core/browser";
 import { useEffect, type ComponentType, type ReactElement, type ReactNode } from "react";
 import { Dipping } from "./states/dipping.tsx";
 import { onDemand } from "./states/on-demand.ts";
 import { api as dipperApi, type Api, type Session } from "./api.ts";
 import { DEVICE_PATH, isConnectPath } from "./browser/session.ts";
-import { canBrowseData, isDeveloper, readsWarehouse } from "./data/person.ts";
+import {
+  canBrowseData,
+  isDeveloper,
+  makesAnalyses,
+  makesApps,
+  readsWarehouse,
+} from "./data/person.ts";
 import { cubeDraftKinds } from "./drafts/cube-kinds.ts";
 import type { ChatApi } from "./chat/chat-api.ts";
 import { LayersKnown } from "./pages/data/layers.tsx";
@@ -32,11 +39,11 @@ const { View: AnswerPage } = pageView(
 const { View: InboxPage } = pageView(
   async () => (await import("./pages/inbox/inbox.tsx")).InboxPage,
 );
-const { View: AlertPage } = pageView(
-  async () => (await import("./pages/alerts/alert-page.tsx")).AlertPage,
+const { View: RoutinePage } = pageView(
+  async () => (await import("./pages/routines/routine-page.tsx")).RoutinePage,
 );
-const { View: AlertsPage } = pageView(
-  async () => (await import("./pages/alerts/alerts.tsx")).AlertsPage,
+const { View: RoutinesPage } = pageView(
+  async () => (await import("./pages/routines/routines.tsx")).RoutinesPage,
 );
 const { View: AppsWithMenus } = pageView(
   async () => (await import("./pages/apps/apps-with-menus.tsx")).AppsWithMenus,
@@ -58,6 +65,12 @@ const { View: KnowledgePage } = pageView(
 );
 const { View: MetricsPage } = pageView(
   async () => (await import("./pages/metrics/metrics.tsx")).MetricsPage,
+);
+const { View: NewAppPage } = pageView(
+  async () => (await import("./pages/new-app/new-app.tsx")).NewAppPage,
+);
+const { View: TemplatePage } = pageView(
+  async () => (await import("./pages/new-app/template-page.tsx")).TemplatePage,
 );
 const { View: SettingsPage } = pageView(
   async () => (await import("./pages/settings/settings.tsx")).SettingsPage,
@@ -168,6 +181,12 @@ export function appRoutes(
     page("/inbox/:id", ({ id }) => <InboxPage me={session.current ?? ""} open={id} />, "inbox"),
     page("/", () => <HomePage />, "home"),
     page("/apps", () => <AppsWithMenus />, "apps"),
+    ...(makesApps(session)
+      ? [
+          page("/new", () => <NewAppPage makesAnalyses={makesAnalyses(session)} />, "apps"),
+          page("/new/:template", ({ template = "" }) => <TemplatePage id={template} />, "apps"),
+        ]
+      : []),
     page("/apps/:id", ({ id = "" }) => <AppPage id={id} />),
     page("/hubs/:hub", ({ hub = "" }) => <HubPage hub={hub} />),
     page("/hubs/:hub/:app", ({ hub = "", app }) => <HubPage hub={hub} app={app} />),
@@ -180,11 +199,11 @@ export function appRoutes(
         <DataHealthPage runsLoads={isDeveloper(session)} />
       ),
     ),
-    page("/alerts", () => <AlertsPage />),
+    page("/routines", () => <RoutinesPage />),
     page("/knowledge", () => <KnowledgePage session={session} />),
     page("/knowledge/you", () => <KnowledgePage session={session} part="you" />),
     page("/help", () => <HelpPage session={session} />),
-    page("/alerts/:id", ({ id = "" }) => <AlertPage id={id} me={session.current} />),
+    page("/routines/:id", ({ id = "" }) => <RoutinePage id={id} me={session.current} />),
     // One answer from a conversation, which the server opens to draw the answer's PNG.
     ...(chat === undefined
       ? []
@@ -196,6 +215,11 @@ export function appRoutes(
     page("/settings", () => <SettingsPage session={session} />),
     page("/settings/:section", ({ section }) => (
       <SettingsPage section={section} session={session} />
+    )),
+    // Alerts are routines now. Links in messages sent before still work.
+    page("/alerts", () => <Redirect to="/routines" />),
+    page("/alerts/:id", ({ id = "" }) => (
+      <Redirect to={pathOf({ page: "routines", routine: id })} />
     )),
     // Tokens moved under Settings. Its old addresses still work.
     page("/tokens", () => <Redirect to="/settings/tokens" />),

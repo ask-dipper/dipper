@@ -31,7 +31,7 @@ function Starting({
   const { app, inputs } = usePage();
   const start = useLoad(
     useCallback(
-      async () => api.alertFromDataset(app.id, dataset, inputs),
+      async () => api.checkFromDataset(app.id, dataset, inputs),
       [api, app.id, dataset, inputs],
     ),
     // It starts a form, which the agent's changes elsewhere leave alone.
@@ -53,16 +53,16 @@ function Starting({
 /** The alert commands when the component has a dataset and the page can create alerts. */
 export function useAlertApi(dataset: string | undefined): AlertStartCommands | undefined {
   const { api } = usePage();
-  const { alertFromDataset, previewAlert, createAlert } = api;
+  const { checkFromDataset, previewCheck, createAlert } = api;
   if (
     dataset === undefined ||
-    alertFromDataset === undefined ||
-    previewAlert === undefined ||
+    checkFromDataset === undefined ||
+    previewCheck === undefined ||
     createAlert === undefined
   ) {
     return undefined;
   }
-  return { alertFromDataset, previewAlert, createAlert };
+  return { checkFromDataset, previewCheck, createAlert };
 }
 
 export function AlertMeDialog({

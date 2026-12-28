@@ -1,5 +1,5 @@
-// The routine commands (concept/routines.md): each person schedules prompts or skills in chat,
-// and admins list, pause, and remove anyone's without reading their prompt, skill, or runs.
+// The routine commands (concept/routines.md): each person has Dipper do things by itself, alerts among
+// them, and admins list, pause, and remove anyone's without reading their prompt, skill, or runs.
 import Type from "typebox";
 import { defineCommand, type Command, type Commands, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -15,12 +15,10 @@ import {
   routinesOf,
   updateRoutine,
 } from "../routines/lifecycle.ts";
-import { runRoutineNow } from "../routines/manual.ts";
 import {
   RemovedRoutine,
   RoutineCreateInput,
   RoutineRun,
-  RoutineRunStarted,
   RoutineTransferInput,
   RoutineUpdateInput,
   RoutineView,
@@ -29,6 +27,7 @@ import {
 import { viewOfRoutine } from "../routines/validate.ts";
 import { keeperOf, lendRoutine, takeRoutine, transferRoutine } from "../routines/workspace.ts";
 import { parseInstant } from "../schedule/cron.ts";
+import { routineRunCommand } from "./routine-checks.ts";
 
 const OneRoutine = Type.Object({ id: Type.String() }, { additionalProperties: false });
 const MAX_RUNS = 500;
@@ -39,7 +38,7 @@ const viewed = async (context: Context, routine: Routine): Promise<RoutineView> 
 export const routineList = defineCommand({
   name: "routine.list",
   description:
-    "Lists your routines and the workspace's that you look after, or everyone's for an admin, each with its state, schedule, and newest run.",
+    "Lists your routines, alerts among them, and the workspace's that you look after, or everyone's for an admin, each with its state, schedule, and newest run.",
   input: Type.Object(
     {
       everyone: Type.Optional(
@@ -53,7 +52,7 @@ export const routineList = defineCommand({
   ),
   output: Type.Array(RoutineView),
   effects: "read",
-  mcp: "developer",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ everyone = false, conversation }, context) => {
     if (everyone && !context.person.admin) {
@@ -81,7 +80,7 @@ export const routineGet = defineCommand({
   input: OneRoutine,
   output: RoutineView,
   effects: "read",
-  mcp: "developer",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ id }, context) => ({
     result: await viewed(context, await foundRoutine(context, id)),
@@ -95,7 +94,7 @@ export const routinePause = defineCommand({
   input: OneRoutine,
   output: RoutineView,
   effects: "write",
-  mcp: "developer",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ id }, context) => ({
     result: await viewed(context, await pauseRoutine(context, id)),
@@ -104,11 +103,12 @@ export const routinePause = defineCommand({
 
 export const routineResume = defineCommand({
   name: "routine.resume",
-  description: "Resumes one of your paused routines.",
+  description:
+    "Turns one of your paused routines back on, or an alert that ended after sending once.",
   input: OneRoutine,
   output: RoutineView,
   effects: "write",
-  mcp: "developer",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ id }, context) => ({
     result: await viewed(context, await resumeRoutine(context, id)),
@@ -122,7 +122,7 @@ export const routineRemove = defineCommand({
   input: OneRoutine,
   output: RemovedRoutine,
   effects: "write",
-  mcp: "developer",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ id }, context) => ({ result: await removeRoutine(context, id) }),
 });
@@ -130,7 +130,7 @@ export const routineRemove = defineCommand({
 export const routineRuns = defineCommand({
   name: "routine.runs",
   description:
-    "Searches the run history and summaries of one of your routines, newest first, by keyword and date range.",
+    "Lists or searches the runs of one of your routines, newest first, by keyword and date range: what each reported, or for a check what it found, the row it returned, and whether a message went out. A check's runs are kept for 90 days.",
   input: Type.Object(
     {
       id: Type.String(),
@@ -143,7 +143,7 @@ export const routineRuns = defineCommand({
   ),
   output: Type.Array(RoutineRun),
   effects: "read",
-  mcp: "developer",
+  mcp: "analyst",
   role: "viewer",
   run: async ({ id, limit = 100, query, from, to }, context) => {
     await ownedRoutine(context, id, "read its runs");
@@ -265,11 +265,24 @@ export function routineTaskCommands(commands: Commands): Command[] {
   const routineCreate = defineCommand({
     name: "routine.create",
     description:
-      "Creates a routine from a prompt, a skill, or both, which runs in a chat, or from a task, which runs one function or command with no chat and no AI model. Use alert to start when an alert of yours turns true, schedule for a recurring time, or runAt for a one-off.",
+      "Makes something Dipper does for you by itself. Give schedule for a recurring time, or runAt for once. Give what it does: a prompt, a skill, or both, which run in a chat, or a task, which runs one function or command with no chat and no AI model. With check, a query and a condition on its rows, it does that only when the check turns true. A check alone is an alert: it tells you, in Inbox and by email, such as when net revenue goes above 50,000. A new check runs once first, as you, and one that fails is refused. Use routine.preview to see what a check finds before making it.",
+    example: {
+      check: {
+        query: {
+          measures: ["orders.count"],
+          dates: {
+            dimension: "orders.ordered_at",
+            range: { operator: "in_last", count: 1, unit: "day", completed: true },
+          },
+        },
+        preset: { measure: "orders.count", comparison: "below", threshold: 50 },
+      },
+      schedule: { every: "day", hour: 9 },
+    },
     input: RoutineCreateInput,
     output: RoutineView,
     effects: "write",
-    mcp: "developer",
+    mcp: "analyst",
     role: "viewer",
     run: async (input, context) => ({
       result: await viewed(context, await createRoutine(context, commands, input)),
@@ -278,26 +291,16 @@ export function routineTaskCommands(commands: Commands): Command[] {
 
   const routineUpdate = defineCommand({
     name: "routine.update",
-    description: "Changes one of your routines. Only the settings given change.",
+    description:
+      "Changes one of your routines. Only the settings given change, in its check too. A new query or condition runs once first, and one that fails is refused.",
     input: RoutineUpdateInput,
     output: RoutineView,
     effects: "write",
-    mcp: "developer",
+    mcp: "analyst",
     role: "viewer",
     run: async (input, context) => ({
       result: await viewed(context, await updateRoutine(context, commands, input)),
     }),
-  });
-
-  const routineRun = defineCommand({
-    name: "routine.run",
-    description: "Runs one of your routines now: in its conversation, or its task without one.",
-    input: OneRoutine,
-    output: RoutineRunStarted,
-    effects: "write",
-    mcp: "developer",
-    role: "viewer",
-    run: async ({ id }, context) => ({ result: await runRoutineNow(context, commands, id) }),
   });
 
   const routineTransfer = defineCommand({
@@ -317,5 +320,5 @@ export function routineTaskCommands(commands: Commands): Command[] {
     },
   });
 
-  return [routineCreate, routineUpdate, routineRun, routineTransfer];
+  return [routineCreate, routineUpdate, routineRunCommand(commands), routineTransfer];
 }

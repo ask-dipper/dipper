@@ -14,6 +14,7 @@ import { answer } from "../test/result.ts";
 import type { Context } from "../command.ts";
 import { startFakeCube, type FakeCube } from "../cube/fake.ts";
 import { runCommand } from "../registry.ts";
+import { memoryStores } from "../stores.ts";
 import { memoryLedger } from "../usage/memory.ts";
 import { commitAll } from "../test/client-repo.ts";
 import { matching } from "../test/matching.ts";
@@ -237,15 +238,16 @@ describe("an app's draft over open Cube drafts", () => {
     );
     expect(csv.csv).toContain("99");
     expect(await context.audit?.list({})).toMatchObject([
-      { command: "export.dataset", outcome: "succeeded" },
+      { command: "export.dataset", outcome: "done" },
     ]);
   });
 
   it("reads the same drafts from a fresh web request, as the read worker does", async () => {
     await writeFile(join(repoDir, "dipper.config.yaml"), "timezone: UTC\n");
     const config = { repoDir, cube: fake.cube, dataDir: await tempFolder() };
+    const stores = memoryStores(() => undefined, { testAudit: true });
     const request = async (email: string) =>
-      contextFor(config, email, { name: "web", via: "session" });
+      contextFor(config, email, { name: "web", via: "session" }, { stores });
     expect(await runCommand("cube.edit", ADD_VALUE, await request(OMAR))).toMatchObject({
       ok: true,
     });

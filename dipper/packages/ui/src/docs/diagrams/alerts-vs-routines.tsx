@@ -1,4 +1,4 @@
-// Conceptual comparison for alerts.md and routines.md: exception messages vs. scheduled chat briefings.
+// Two kinds of routine, for alerts.md and routines.md: one that only checks, and one that works.
 import type { ReactNode } from "react";
 import { Badge, Card, DiagramCanvas, Lines, type Tone } from "./primitives.tsx";
 
@@ -112,10 +112,10 @@ export function AlertsVsRoutinesDiagram({ label }: { label: string }): ReactNode
     <DiagramCanvas height={258} label={label}>
       <CompareFrame
         x={14}
-        badge="ALERT"
-        badgeWidth={54}
+        badge="ONLY A CHECK"
+        badgeWidth={92}
         tone="warn"
-        title="Message on an exception"
+        title="An alert: one message"
         summary="Watches one number against a threshold."
         bullets={[
           "Messages you when crossed, then stays quiet",
@@ -126,10 +126,10 @@ export function AlertsVsRoutinesDiagram({ label }: { label: string }): ReactNode
       />
       <CompareFrame
         x={328}
-        badge="ROUTINE"
-        badgeWidth={66}
+        badge="PROMPT OR SKILL"
+        badgeWidth={112}
         tone="info"
-        title="Scheduled chat briefing"
+        title="A briefing in chat"
         summary="Runs a prompt or saved skill on a schedule."
         bullets={[
           "Posts answers in its own chat thread",

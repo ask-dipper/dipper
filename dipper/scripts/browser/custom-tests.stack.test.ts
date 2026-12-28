@@ -4,7 +4,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { contextFor, runCommand, type Config, type Context } from "@dipper/core";
+import { contextFor, memoryStores, runCommand, type Config, type Context } from "@dipper/core";
 import { DraftView } from "@dipper/core/browser";
 import { closeServers, copyRepoSnapshot, startTestServer } from "@dipper/server/testing";
 import { Value } from "typebox/value";
@@ -45,6 +45,8 @@ test("reaches no data, host or page", async () => {
   expect(() => document.cookie).toThrow();
 });`;
 
+const stores = memoryStores(() => undefined, { testAudit: true });
+
 let root: string;
 let context: Context;
 
@@ -59,11 +61,12 @@ beforeEach(async () => {
     webUrl: "http://127.0.0.1:0",
   };
   const { origin } = await startTestServer({}, config);
-  context = await contextFor({ ...config, webUrl: origin }, "maya@acme.com", {
-    name: "cli",
-    via: "process",
-    scope: "write",
-  });
+  context = await contextFor(
+    { ...config, webUrl: origin },
+    "maya@acme.com",
+    { name: "cli", via: "process", scope: "write" },
+    { stores },
+  );
 });
 
 afterEach(async () => {

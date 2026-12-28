@@ -6,7 +6,7 @@ import Type, { type Static, type TSchema } from "typebox";
 const closed = { additionalProperties: false } as const;
 
 /** The settings that hold a secret no read needs. They stay on the main thread. */
-type Secrets = "auth" | "feedback" | "decisions";
+type Secrets = "auth" | "databaseUrl" | "feedback" | "decisions";
 
 /** The settings a worker gets, which is every other one: leaving a new one out is a type error. */
 const ReaderConfig = Type.Object(
@@ -74,8 +74,13 @@ export type ReaderStart = Static<typeof ReaderStart>;
 
 /** The settings without the secrets only the main thread uses. */
 export function readerConfig(config: Config): ReaderStart["config"] {
-  const { auth, feedback, decisions, ...rest }: Pick<Config, Secrets> & Omit<Config, Secrets> =
-    config;
+  const {
+    auth,
+    databaseUrl,
+    feedback,
+    decisions,
+    ...rest
+  }: Pick<Config, Secrets> & Omit<Config, Secrets> = config;
   return rest;
 }
 

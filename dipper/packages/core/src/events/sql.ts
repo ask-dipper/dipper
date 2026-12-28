@@ -4,7 +4,6 @@ import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
 import { newSubjectId } from "../repo/subject.ts";
 import type { ContentAuthority } from "./store.ts";
 import {
-  AuthorityKind,
   EventBody,
   type EventImportSave,
   type EventRecord,
@@ -57,7 +56,6 @@ export const EVENT_TABLES: string[] = [
 ];
 
 const AuthorityRow = Type.Object({
-  kind: AuthorityKind,
   sourceCommit: Type.Union([Type.String(), Type.Null()]),
   fileHash: Type.String(),
   person: Type.String(),
@@ -126,13 +124,12 @@ const AtRow = Type.Object({ at: Type.String() });
 async function readAuthority(
   sql: Queries,
   workspace: string,
-  kind: AuthorityKind,
 ): Promise<ContentAuthority | undefined> {
   const { rows } = await sql.query(
-    `SELECT kind, source_commit AS "sourceCommit", file_hash AS "fileHash",
+    `SELECT source_commit AS "sourceCommit", file_hash AS "fileHash",
             person, email, ${instant("at")} AS at
-     FROM content_authority WHERE workspace = $1 AND kind = $2`,
-    [workspace, kind],
+     FROM content_authority WHERE workspace = $1 AND kind = 'events'`,
+    [workspace],
   );
   return rowsOf(AuthorityRow, rows)[0];
 }
@@ -294,25 +291,15 @@ async function importEvents(sql: Sql, workspace: string, save: EventImportSave):
 
 export function sqlEvents(sql: Sql): EventStore {
   return {
-    authority: async (workspace, kind) => readAuthority(sql, workspace, kind),
+    authority: async (workspace) => readAuthority(sql, workspace),
     list: async (workspace) =>
       rowsOf(EventRow, (await sql.query(SELECT_ACTIVE, [workspace])).rows).map(toRecord),
     save: async (workspace, save) => saveEvent(sql, workspace, save),
     remove: async (workspace, save) => removeEvent(sql, workspace, save),
     importAll: async (workspace, save) => importEvents(sql, workspace, save),
-    setAuthority: async (workspace, { kind, sourceCommit, fileHash, person, email }) =>
-      (
-        await sql.query(
-          `INSERT INTO content_authority (workspace, kind, source_commit, file_hash, person, email, at)
-           VALUES ($1, $2, $3, $4, $5, $6, clock_timestamp())
-           ON CONFLICT (workspace, kind) DO NOTHING RETURNING kind`,
-          [workspace, kind, sourceCommit, fileHash, person, email],
-        )
-      ).rows.length > 0,
-    clearAuthority: async (workspace, kind) => {
-      await sql.query("DELETE FROM content_authority WHERE workspace = $1 AND kind = $2", [
+    clearAuthority: async (workspace) => {
+      await sql.query("DELETE FROM content_authority WHERE workspace = $1 AND kind = 'events'", [
         workspace,
-        kind,
       ]);
     },
   };

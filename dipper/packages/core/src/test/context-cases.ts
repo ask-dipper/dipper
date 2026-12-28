@@ -20,6 +20,7 @@ import {
   type Workspace,
 } from "./note-cases.ts";
 
+const MAYA = "maya@acme.com";
 const LI = "li@acme.com";
 const APP = { kind: "app", name: "sales" };
 const COUNT = { kind: "member", name: "orders.count" };
@@ -68,12 +69,15 @@ const SECRET_EVENT = `- id: price-rise
   added: { by: maya@acme.com, at: 2026-10-10 }
 `;
 
-export async function writeContext(
-  { repoDir }: Pick<Workspace, "repoDir">,
-  more = "",
-): Promise<void> {
+async function publishBrand(workspace: Workspace, text: string): Promise<void> {
+  const reply = await runCommand("context.publish", { text }, await workspace.as(MAYA));
+  expect(reply).toMatchObject({ ok: true });
+}
+
+export async function writeContext(workspace: Workspace, more = ""): Promise<void> {
+  const { repoDir } = workspace;
   await writeFile(join(repoDir, "events.yaml"), EVENTS + more);
-  await writeFile(join(repoDir, "context.md"), "Acme sells tents. Press: jo@outside.example\n");
+  await publishBrand(workspace, "Acme sells tents. Press: jo@outside.example");
   await writeFile(
     join(repoDir, "terms.yml"),
     "stockist:\n  title: Wholesale account\n  aliases: [stockist]\n  description: A store that resells.\n",
@@ -111,7 +115,7 @@ export const CONTEXT_CASES: readonly Case[] = [
       expect(before.more).toBe(true);
       expect(idsOf(before, "term")).toEqual(["stockist"]);
       expect(idsOf(before, "event")).toEqual(["autumn-sale"]);
-      expect(idsOf(before, "brief")).toEqual(["context.md"]);
+      expect(idsOf(before, "brief")).toEqual(["brand"]);
       expect(before.unavailable).toEqual([]);
 
       const both = await publish(sam, { text: "Costs rose.", subjects: [COUNT, COGS] });
@@ -234,7 +238,7 @@ export const CONTEXT_CASES: readonly Case[] = [
       const fix = await long("fixed", { id, revision });
       const big = await long("second");
       const small = await publish(sam, { text: "Short.", subjects: [COUNT] });
-      await writeFile(join(workspace.repoDir, "context.md"), "word ".repeat(1500));
+      await publishBrand(workspace, "word ".repeat(1500));
       const input = { task: "fixed", subjects: [COUNT] };
       const read = await assemble(sam, input);
       // What the note is about beats shared words, and the corrected pair goes in or out as one.

@@ -63,6 +63,7 @@ type CallContext = Pick<
   Context,
   | "activity"
   | "operationId"
+  | "partOf"
   | "origin"
   | "signal"
   | "chartResult"

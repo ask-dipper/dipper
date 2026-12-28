@@ -19,14 +19,14 @@ const MOST = 8;
 /** Components that ask Cube or an AI model for more than a step's kept rows. */
 const LIVE = new Set(["custom", "driver_tree", "dynamic_summary"]);
 
-/** What an app may hold only as an analysis, or not as one (concept/analyses.md#steps). */
+/** What an app may hold only as a notebook, or not as one (concept/notebooks.md#steps). */
 export function analysisProblems(app: App, components: readonly Component[]): string[] {
   if (app.analysis !== true) {
     return Object.entries(app.datasets ?? {}).flatMap(([name, dataset]) =>
       dataset.source === "python" || dataset.source === "warehouse"
-        ? [`Dataset ${name} has source: ${dataset.source}, which only an analysis can have.`]
+        ? [`Dataset ${name} has source: ${dataset.source}, which only a notebook can have.`]
         : isDerived(dataset) && dataset.shared !== undefined
-          ? [`Dataset ${name} has shared, which only an analysis's step takes.`]
+          ? [`Dataset ${name} has shared, which only a notebook's step takes.`]
           : [],
     );
   }
@@ -41,12 +41,12 @@ export function analysisProblems(app: App, components: readonly Component[]): st
   ];
   const cards = components.flatMap((component) =>
     LIVE.has(component.type)
-      ? [`${component.id} is a ${component.type}, which an analysis can't show.`]
+      ? [`${component.id} is a ${component.type}, which a notebook can't show.`]
       : kpi.is(component) && (component.sparkline === true || component.homeBadge !== undefined)
-        ? [`${component.id} is in an analysis, so it takes no sparkline or homeBadge.`]
+        ? [`${component.id} is in a notebook, so it takes no sparkline or homeBadge.`]
         : [],
   );
-  return [...whole.map((why) => `An analysis ${why}.`), ...cards];
+  return [...whole.map((why) => `A notebook ${why}.`), ...cards];
 }
 
 /** The app's function datasets, with their names. */

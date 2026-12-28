@@ -236,7 +236,7 @@ test("The server, the agent, and the MCP server change nothing outside a command
 
 test("A member listed as only reading is one a store or a port has.", () => {
   const stale = names(readProblems(smallTree()));
-  expect(stale).toContain("AlertStore.list");
+  expect(stale).toContain("RoutineStore.list");
   expect(stale).not.toContain("PinStore.list");
 });
 

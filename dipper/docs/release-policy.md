@@ -74,7 +74,7 @@ your call, and decides the next version.
 
 The [Dipper workflow](../../.github/workflows/dipper.yml) runs after merge, not on pull requests.
 
-**Nightly, on each push to main that changes `dipper/`, its workflows or the commit hooks.** The workflow runs checks and selects tests for everything
+**Nightly, on each push to main that changes `dipper/`, `templates/`, its workflows or the commit hooks.** The workflow runs checks and selects tests for everything
 since the last passing push. A newer push cancels an older one and includes its changes. After
 the checks pass, the workflow advances the `nightly` tag and updates one GitHub prerelease with
 the tested commit and the entries in its `changes/`, even if there are none. It never moves the tag

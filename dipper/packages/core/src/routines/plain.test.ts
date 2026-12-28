@@ -1,6 +1,6 @@
 // A routine that runs a task in place of a prompt: with no chat and no AI model, and its result in
 // its owner's Inbox (concept/routines.md#a-routine-without-ai).
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import type { UsageEvent } from "../usage/events.ts";
@@ -12,7 +12,8 @@ import { memoryStores } from "../stores.ts";
 import { clientRepo } from "../test/client-repo.ts";
 import { salesCube } from "../test/drafts-repo.ts";
 import { answer } from "../test/result.ts";
-import { dueRoutines } from "../test/routines.ts";
+import { dueRoutines, fakeRunner } from "../test/routines.ts";
+import type { RoutineRunOptions } from "./runner.ts";
 import { RoutineView } from "./schema.ts";
 
 const opaque: unknown = expect.any(String);
@@ -201,10 +202,16 @@ describe("a routine that takes an action", () => {
   const pinned = { ...WEEKLY, task: PIN };
 
   it("refuses to save a masked brief from chat when the routine runs", async () => {
-    const { after, as, repo, runs } = await setup();
-    const file = join(repo, "context.md");
+    const { after, as, runs, stores } = await setup();
+    const { brandContext } = stores;
+    const say = async (words: string) =>
+      brandContext.publish({
+        text: words,
+        by: "maya@acme.com",
+        replaces: (await brandContext.latest())?.version ?? 0,
+      });
     const before = "Contact jules@example.org.";
-    await writeFile(file, before);
+    await say(before);
     const text = "Contact [email]. We sell tents.";
     const task = { name: "command:context.publish", input: { text } };
     const created = await runCommand(
@@ -221,12 +228,12 @@ describe("a routine that takes an action", () => {
       outcome: "failed",
       error: saying("Placeholders could replace contact details"),
     });
-    expect(await readFile(file, "utf8")).toBe(before);
+    expect((await brandContext.latest())?.text).toBe(before);
 
-    await writeFile(file, "We sell tents.");
+    await say("We sell tents.");
     await after(7);
     expect((await runs(id))[0]).toMatchObject({ outcome: "ran" });
-    expect(await readFile(file, "utf8")).toBe(`${text}\n`);
+    expect((await brandContext.latest())?.text).toBe(text);
   });
 
   it("does what it was set up to do each time, with nothing more to allow", async () => {
@@ -322,18 +329,59 @@ describe("what a routine without a chat may run", () => {
     );
   });
 
-  it("refuses a task beside a prompt, a chat for one, and turning one into the other", async () => {
+  it("refuses a conversation on a task-only routine, and allows chaining a task with a prompt", async () => {
     const { create, run } = await setup();
     const invalid = refused("invalid_input", "task");
-    expect(await run("routine.create", { ...WEEKLY, prompt: "Look" })).toMatchObject(invalid);
     const once = { name: "Once", runAt: "2026-12-01T09:00:00Z", task: TREND };
     expect(await run("routine.create", { ...once, conversation: "current" })).toMatchObject(
       invalid,
     );
+    const created = await create({ ...WEEKLY, prompt: "Summarize the trend" });
+    expect(created).toMatchObject({ task: TREND, prompt: "Summarize the trend" });
     const { id } = await create(WEEKLY);
-    expect(await run("routine.update", { id, prompt: "Look" })).toMatchObject(invalid);
-    expect(await run("routine.update", { id, name: "Trend" })).toMatchObject({
-      result: { name: "Trend", task: TREND },
+    expect(await run("routine.update", { id, prompt: "Look" })).toMatchObject({
+      ok: true,
+      result: { task: TREND, prompt: "Look" },
+    });
+    expect(await run("routine.update", { id, task: null })).toMatchObject({
+      ok: true,
+      result: { prompt: "Look" },
+    });
+  });
+
+  it("chains a task into an AI turn, passing its output as data and stopping on task failure", async () => {
+    const { as, create, returns, runs } = await setup();
+    const seen: RoutineRunOptions[] = [];
+    const runner = fakeRunner({
+      start: async ({ delivery, updatedAt }, options) => {
+        seen.push(options);
+        return Promise.resolve({
+          conversation: "chat",
+          turn: { beforeCost: 0, timezone: "UTC", delivery, updatedAt },
+        });
+      },
+    });
+    const { id } = await create({ ...WEEKLY, prompt: "Explain what moved" });
+    const at = new Date(START + 5.1 * DAY);
+    await dueRoutines({ ...as("sam@acme.com"), now: () => at }, runner, async (who) =>
+      Promise.resolve({ ...as(who), surface: { name: "schedule" } }),
+    );
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.taskResult).toMatchObject({
+      name: "function:workspace.weekly",
+      text: saying("Orders grew by about 3 per week."),
+    });
+    expect((await runs(id))[0]).toMatchObject({ outcome: "ran", summary: "Checked" });
+
+    returns({}, "Missing column");
+    const nextAt = new Date(START + 12.1 * DAY);
+    await dueRoutines({ ...as("sam@acme.com"), now: () => nextAt }, runner, async (who) =>
+      Promise.resolve({ ...as(who), surface: { name: "schedule" } }),
+    );
+    expect(seen).toHaveLength(1);
+    expect((await runs(id))[0]).toMatchObject({
+      outcome: "failed",
+      error: saying("Missing column"),
     });
   });
 
@@ -350,11 +398,13 @@ describe("what a routine without a chat may run", () => {
     const full = refused("invalid_input", "25");
     expect(await run("routine.create", WEEKLY)).toMatchObject(full);
     const alert = {
-      query: { measures: ["orders.count"] },
-      preset: { measure: "orders.count", comparison: "below", threshold: 50 },
+      check: {
+        query: { measures: ["orders.count"] },
+        preset: { measure: "orders.count", comparison: "below", threshold: 50 },
+      },
       schedule: { every: "day", hour: 9 },
     };
-    expect(await run("alert.create", alert)).toMatchObject(full);
+    expect(await run("routine.create", alert)).toMatchObject(full);
     const ai = { name: "AI", schedule: MONDAYS, prompt: "Look" };
     expect(await run("routine.create", ai)).toMatchObject({ ok: true });
   });

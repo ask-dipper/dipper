@@ -66,7 +66,7 @@ const settleAnswer = (audit: GrantAudit) =>
     }
     const body: unknown = ctx.body;
     if (Value.Check(Answer, body) && !body.accept) {
-      await audit.settle("succeeded");
+      await audit.settle("done");
       return;
     }
     const session = await getSessionFromCtx(ctx);
@@ -77,12 +77,12 @@ const settleAnswer = (audit: GrantAudit) =>
     const consent = await consentOf(ctx.context, session.user.id, clientId);
     // An app may ask that the person signs in again first. The provider then saves nothing yet.
     await (consent !== undefined && consent.updatedAt >= audit.decidedAt()
-      ? audit.settle("succeeded", {
+      ? audit.settle("done", {
           grant: "app",
           id: consent.id,
           scopes: knownScopes(consent.scopes),
         })
-      : audit.settle("aborted"));
+      : audit.settle("stopped"));
   });
 
 /** List it after the OAuth provider, whose hook checks the request first. */

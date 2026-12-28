@@ -120,8 +120,8 @@ describe("grantTargetOf", () => {
     ["source.table.add", { source: "meta", table: "ads", connection: "" }],
     ["source.table.add", { source: "meta" }],
     ["access.edit", { ops: [] }],
-    ["alert.run", { id: "low-sales" }],
-    ["schedule.run", { pass: "alerts" }],
+    ["routine.run", { id: "low-sales" }],
+    ["schedule.run", { pass: "checks" }],
     ["stack.migrate", {}],
     ["new.thing", {}],
   ])("never grants %s %j", (command, input) => {

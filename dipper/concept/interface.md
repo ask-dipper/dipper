@@ -31,7 +31,7 @@ One box both asks and jumps, opened by clicking or ⌘K.
 
 ## Avatar menu
 
-Data, Metrics, [What Dipper knows](#what-dipper-knows), Data health, Alerts, Settings, [Help](#help), Light/Dark/System, and Sign out.
+Data, Metrics, [What Dipper knows](#what-dipper-knows), Data health, Routines, Settings, [Help](#help), Light/Dark/System, and Sign out.
 
 ## Home
 
@@ -89,12 +89,22 @@ Opening Home reads the number tiles from the Home mirror, not from the warehouse
 - **Access.** A person gets a mirrored tile only if their groups can query its metric now. Otherwise Cube is asked as that person and refuses, as before.
 - **Where there is none.** The CLI where no web server runs, and a web server with no data folder, read each tile from Cube.
 
+## New app
+
+For starting an app, at `/new`, for editors.
+
+- **Describe it:** a box that takes what the person wants to make and opens the [chat](chat.md) on a new conversation with it. Without a chat there is no box.
+- **Start blank:** **Dashboard**, **Driver tree** and **Custom app** each open the chat on a new conversation that asks the agent for one. **Spreadsheet** and **Notebook** open a dialog to name and create a blank [spreadsheet app](spreadsheets.md) or [notebook](notebooks.md). Notebook shows for whoever [makes notebooks](access.md#warehouse-access). Without a chat, only the two with a dialog show.
+- **Templates:** a gallery of starting points, each with a picture drawn with sample data, a title and a line on what it shows. Typing in the box brings the closest ones forward. Each opens a page of its own, at `/new/<template>`, with the whole picture, a description and **Use template**. That opens a new conversation and runs the template’s [skill](skills.md#built-in-skills), such as `/template-weekly-review`. The agent asks what it needs to, finds the data and builds a draft. Notebook templates show for whoever makes notebooks. Without a chat there is no gallery.
+- **Where templates live:** in [`templates/`](../../templates/README.md), beside `dipper/`, since each is about one kind of business work. They ship with Dipper and are the same for every workspace.
+- **The draft** opens as soon as the agent creates it ([chat](chat.md#three-kinds-of-agent-action)).
+
 ## Apps page
 
 For finding and opening any app or hub, not for bulk changes.
 
 - **Left rail:** All apps and each hub. Editors also get New hub and Archived.
-- **New app:** a menu button at the top right of the page, for editors, with these choices: **Dashboard** (opens the [chat](chat.md) on a new conversation that asks the agent for a dashboard), **Spreadsheet** (opens a dialog to name and create a blank [spreadsheet app](spreadsheets.md)), **Analysis** (for whoever [makes analyses](access.md#warehouse-access); opens the same dialog for a blank [analysis](analyses.md)), and **Driver tree** and **Custom app** (each opens the chat on a new conversation that asks the agent for one). The new app's draft opens as soon as the agent creates it ([chat](chat.md#three-kinds-of-agent-action)). Without a chat, the menu has only the blank ones.
+- **New app:** a button at the top right of the page, for editors. It opens the [New app](#new-app) page.
 - **Above the list:** a search box, quick filters (All, Pinned, Recently opened, and for editors, Mine and Drafts), and a Sort menu. Choose name (A–Z), last updated (newest first), or created (newest first). Ties sort A–Z. The address keeps the choice through search, filters and reloads. Recently opened hides the menu and always shows the last app opened first. Leaving it restores the chosen order.
 - **All apps** lists the [folders](apps.md#folders) first, then every hub and every app in no folder together in the selected order. A hub's row has the hub's icon and a Hub mark, says how many apps it holds, and opens the hub. Search and the quick filters cover hubs too, except Mine, Drafts, and Recently opened, which list apps only.
 - **Folders** show a name and how many apps in it the person can see. A click opens the folder in place, with its apps set in slightly under it, and another click closes it. Each starts closed, and the browser remembers the ones left open. Editors get a "⋯" menu on each, with Rename folder. Folders always appear A–Z. Apps inside each follow the selected order. A search or a quick filter lists the apps it finds with no folders to open, each naming its folder, and a search for a folder's name finds its apps.
@@ -176,9 +186,10 @@ A page for anyone signed in, at `/help`, opened from the avatar menu and from th
 One page for anyone signed in, at `/knowledge`, where people read and fix what Dipper goes by. It opens from the avatar menu and search.
 
 - **About the company** lists every note, automatic [instruction](skills.md#scoped-skills), event, term and the brand context, newest first, with search and a filter by kind. An instruction says "Dipper follows this". Each entry says what it is about, who wrote it and when.
+- **Formatting.** Notes, brand context and an instruction's steps are drawn as Markdown beside the list. The list shows an entry's own heading, or else its words without the marks.
 - **One list, each person's own access.** The page shows what the person may open today, read through the same commands chat uses. A note or an instruction about something they can't open isn't there, admins included. A person's own drafts show under **Notes** with "Only you", and not in the whole list, since Dipper doesn't go by them.
 - **Fixing.** An author changes their own note there, and anyone else publishes a [correction](business-context.md#notes) beside it. Authors and admins remove a note. Editors remove an event or a term. Changing an event, a term, an instruction or the brand context starts a message in the chat, which has the checks and previews for each. **Add a note** writes one about the company or an app.
-- **Developers and admins** see the same entries with more to go on: filters by subject, person and time, each note's published versions, the entry as Dipper keeps it, and the [action audit's](measurement.md#action-audit) latest changes. It gives them no entry their own access doesn't.
+- **Developers and admins** see the same entries with more to go on: filters by subject, person and time, each note's published versions, the entry as Dipper keeps it, and the [action log's](measurement.md#the-action-log) latest changes. It gives them no entry their own access doesn't.
 - **About you,** at `/knowledge/you`, has the person's [preferences](business-context.md#personal-preferences) and the [work they repeat](business-context.md#repeated-work), each with its switch. Nobody else can see it.
 - **Turning it on.** In a workspace from before [stable references](access.md#stable-references), the page still shows events, terms and brand context. It says notes and preferences can't be kept yet, and gives an admin a button that runs `subject.initialize`.
 

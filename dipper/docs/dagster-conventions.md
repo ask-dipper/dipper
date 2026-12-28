@@ -142,6 +142,7 @@ Dipper loads a load's past days (`load.history`, `load.history.preview`, `load.h
 - **Days per run.** A backfill policy on those assets sets the most days one run loads, such as `dg.BackfillPolicy.multi_run(7)`. Without one, each run loads one day.
 - **Only the tables kept by day.** A history load selects only the job's assets with daily partitions. Tables the job reads whole, in the same job, are left to the load's own runs.
 - **Loaded means materialized.** A day is loaded when every asset of the job with daily partitions has it materialized.
+- **Partial copies.** Dipper Connectors jobs with the `load` role support selecting a subset of their daily assets. Unless asked to reload, Dipper leaves out each asset already materialized for every selected day. One selection applies to the entire backfill. Jobs without that role keep the full selection.
 - **Tags.** Dipper adds `dipper/started-by` and `dipper/surface` to the backfill, as to a run ([above](#what-dipper-adds-to-a-run)), and Dagster puts them on each of its runs. Its title names the load, and its description the days.
 - **Stopping.** Dagster's cancel of a backfill only stops new runs. Dipper also stops the backfill's queued and running runs.
 - **The schedule.** A refresh schedule that skips its tick while a run of its job is queued or running, as Dipper Connectors' does, waits for the history load to end.

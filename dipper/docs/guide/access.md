@@ -41,7 +41,7 @@ them a customer’s record as an example.
 That depends on your role. Each role includes everything the one before it can do.
 
 - **Viewers** read apps, change filters, ask questions and set their own
-  alerts and routines.
+  routines and alerts.
 - **Editors** also build and publish dashboards. An owner can lock an app so
   only they and admins can edit it.
 - **Developers** also connect tools, load data and define metrics.
@@ -55,7 +55,7 @@ build data, so a viewer can be an admin.
 Some people are at home in SQL but shouldn’t change your sources, models or
 metrics. Give them the **Editor** role and the **warehouse** scope. They can
 then ask Dipper to run SQL on any table, look through models and raw tables on
-the [Data page](browse-data.md), and build analyses to share. They can also ask
+the [Data page](browse-data.md), and build notebooks to share. They can also ask
 Dipper to draft a metric. The draft shows on the **Metrics** page, where a
 developer checks it and publishes it. Developers can already do all of this.
 

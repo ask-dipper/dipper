@@ -90,8 +90,14 @@ def test_refreshes_start_stopped_in_the_reporting_zone_and_loads_are_exclusive(
     } == PER_RUN_RESOURCE
     # Every load queues in the work lane, which leaves a place for a check.
     assert {(job.tags or {}).get("analytics/run-lane") for job in loads} == {"work"}
-    # Every ShopifyQL report job shares the shopifyql API budget tag so the
-    # run coordinator serializes them against the shop's shared quota.
+    # Sources that draw on the same upstream quota must take turns.
+    admin_jobs = {
+        "shopify_customers_load",
+        "shopify_discounts_load",
+        "shopify_inventory_load",
+        "shopify_orders_load",
+        "shopify_products_load",
+    }
     shopifyql_jobs = {
         "shopify_costs_load",
         "shopify_gift_cards_load",
@@ -109,18 +115,14 @@ def test_refreshes_start_stopped_in_the_reporting_zone_and_loads_are_exclusive(
         "meta_ads_objects_load",
     }
     assert {
-        job.name
+        job.name: budget
         for job in loads
-        if (job.tags or {}).get("analytics/api-budget") == "shopifyql"
-    } == shopifyql_jobs
-    assert {
-        job.name
-        for job in loads
-        if (job.tags or {}).get("analytics/api-budget") == "meta-ads"
-    } == meta_ads_jobs
-    assert {
-        job.name for job in loads if "analytics/api-budget" in (job.tags or {})
-    } == shopifyql_jobs | meta_ads_jobs
+        if (budget := (job.tags or {}).get("analytics/api-budget")) is not None
+    } == {
+        **dict.fromkeys(admin_jobs, "shopify-admin"),
+        **dict.fromkeys(shopifyql_jobs, "shopifyql"),
+        **dict.fromkeys(meta_ads_jobs, "meta-ads"),
+    }
 
 
 @pytest.mark.parametrize(

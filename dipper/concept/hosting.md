@@ -6,7 +6,7 @@
   - Its OAuth 2.1 provider plugin, with the `@better-auth/mcp` and `@better-auth/cimd` packages, makes Dipper the sign-in server for [external MCP](external-mcp.md) under the 2026-07-28 MCP spec. The UI, Claude, and ChatGPT share one identity and one set of roles and groups ([access](access.md)).
   - On phones the web app shows a [notice](interface.md#shared-states) instead of the workspace. Sign-in and consent for an external MCP client still work. This is a display choice, not an access rule.
   - People's accounts and sessions live in the stack's Postgres. Magic-link emails go out through Postmark.
-  - On a developer's own machine, the "viewing as" picker stands in for sign-in. A picked person runs read and write commands, with their role, groups, and Lock applied as for anyone. The picker is on only when the server listens on this machine with no public address, so a hosted stack always needs sign-in ([commands](commands.md)).
+  - On a developer's own machine, the "viewing as" picker stands in for sign-in. A picked person runs read and write commands, with their role, groups, and Lock applied as for anyone. The picker is on only when the server listens on this machine with no public address, so a hosted stack always needs sign-in ([commands](commands.md)). It uses the stack's Postgres as a signed-in Dipper does.
 - **Usage records:** AI model cost is recorded per person and checked against the client's monthly caps, the workspace's and each person's ([models and usage](models-and-usage.md)). Each source also records its rows.
 - **AI keys:** the ones admins enter are in the [keychain](connections.md#the-keychain) in the stack's Postgres, encrypted with a key made from its sign-in secret, so changing that secret means entering them again ([keys](privacy-and-retention.md#keys)). Entering one needs no restart. A key can also be set in the stack's `.env`, which does. That one is the host's alone. A host who pays for a client's AI sets `DIPPER_AI_HOST_LIMIT` with it. Unset, the server warns as it starts ([caps](models-and-usage.md#caps)).
 - **An optional external Dagster has no sign-in on its API,** so its address stays on the stack's own network, where only the app server reaches it. Dipper's role check decides who starts a load ([data stack](data-stack.md#loading)).
@@ -36,20 +36,20 @@ Nothing outside Dipper wakes it, so the app server makes a pass over each kind o
 
 | Pass | How often | What it does |
 |---|---|---|
-| `alerts` | Each minute | Runs the [alerts](alerts.md#schedule) that are due |
+| `checks` | Each minute | Runs the routines' [checks](alerts.md#schedule) that are due |
 | `routines` | Each minute | Starts the [routines](routines.md#schedule-and-guardrails) that are due |
 | `summaries` | Each minute | Writes the dynamic summaries that are due |
 | `home_mirror` | Each minute | Reads [Home's tiles](interface.md#home-mirror) again when `home.refresh` says to |
 | `trim_builds` | Each minute | Starts the reporting build a finished [history trim](privacy-and-retention.md#trimmed-source-history) needs |
 | `usage_rollup` | Hourly, with work once a UTC day | Totals the day's [usage](measurement.md#usage-events) and deletes named events past 90 days |
-| `retention` | Each minute | Deletes alert runs and finished work, such as routine runs, past their [time](privacy-and-retention.md#retention), with or without an AI model |
+| `retention` | Each minute | Deletes finished work, such as routine runs and checks, past their [time](privacy-and-retention.md#retention), with or without an AI model |
 | `work` | Each minute | Does [work](work.md) that is due and that the app server, which looks each second, has missed |
 
 - **Every pass is a command.** `schedule.run` makes one now, and `schedule.status` says when each last started, ended, did something, and failed, when it is next due, and whether it is late. Both are for developers and admins. An error shows by its kind, since its words may hold a person's data.
-- **Never twice at once.** A pass holds a lease in the stack's Postgres, which every process respects. What it starts, such as an alert's or a routine's run, is kept as [work](work.md), which no two processes do at once. A process that dies loses its lease within two minutes.
+- **Never twice at once.** A pass holds a lease in the stack's Postgres, which every process respects. What it starts, such as a routine's run, is kept as [work](work.md), which no two processes do at once. A process that dies loses its lease within two minutes.
 - **Without the app server,** the CLI makes the passes that need nothing only it has: `summaries` needs its agent, and `home_mirror` the mirror file it opens. The commands say so. `routines` starts only those [without AI](routines.md#a-routine-without-ai). Alerts email from any process, since each has the stack's email settings.
 - **While chat is [off](models-and-usage.md#turning-chat-off),** `summaries` starts nothing and records nothing, `schedule.run` refuses it, and `schedule.status` says why instead of calling it late. `routines` starts only those without AI, and records nothing for the rest, which stay due. The other passes go on.
-- **Nobody's call.** A pass acts as each alert's, routine's, or app's owner, and is [recorded](measurement.md#usage-events) as Dipper's own work.
+- **Nobody's call.** A pass acts as each routine's or app's owner, and is [recorded](measurement.md#usage-events) as Dipper's own work.
 
 The same goes for setting the stack up. `stack.migrate` makes or updates the tables Dipper keeps in Postgres, before any app server has started or after an upgrade. The app server does it too as it starts, and also makes the sign-in tables, which stay with it. `stack.config` lists the optional features with whether each is set up and which settings do it, never a value.
 

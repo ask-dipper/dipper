@@ -146,8 +146,6 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
   "event.publish": JUDGE,
   "event.remove": JUDGE,
   "context.publish": JUDGE,
-  "brief.add": JUDGE,
-  "brief.remove": JUDGE,
   // Skills. A personal one keeps no earlier text, so skill.edit and skill.delete ask.
   "skill.publish": JUDGE,
   "skill.remove": JUDGE,
@@ -195,12 +193,6 @@ export const AUTO_ALLOW_POLICY: Readonly<Record<string, AutoAllow>> = {
     onlyThese([...fieldsOf(fields.get("settings")).keys()], SOURCE_SETTINGS),
   "source.connection.name.set": JUDGE,
   "source.pipe.remove": JUDGE,
-  // Alerts. Making one sends nothing by itself.
-  "alert.create": JUDGE,
-  "alert.update": JUDGE,
-  "alert.pause": JUDGE,
-  "alert.resume": JUDGE,
-  "alert.remove": JUDGE,
   // Who gets in, and the workspace's settings.
   "access.edit": (fields) => onlyThese(opsOf(fields.get("ops")), ACCESS_OPS),
   "connection.share": JUDGE,

@@ -86,7 +86,7 @@ function DeveloperDisclosure(): ReactNode {
         <ul className="list-disc space-y-1.5 pl-5 marker:text-fg-3">
           <li>
             Run read-only SQL against the warehouse, including unmasked personal data, by itself or
-            as an analysis’s steps.
+            as a notebook’s steps.
           </li>
           <li>
             Draft, edit, rename, preview and publish metrics, segments, dimensions, cubes, views,
@@ -143,7 +143,7 @@ function Permissions({ choices }: { readonly choices: ConsentChoices }): ReactNo
               </li>
               <li>
                 Write and revise private note drafts, publish notes to the workspace under your
-                name, replace or withdraw notes, and pin notes to the company brief.
+                name, and replace or withdraw notes.
               </li>
               <li>
                 Propose or approve scoped skills, manage events and terms, edit the brand

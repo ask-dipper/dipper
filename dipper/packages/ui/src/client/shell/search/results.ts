@@ -38,6 +38,8 @@ export interface Action {
   readonly note?: string;
   /** The key that does the same from anywhere, such as "?". */
   readonly keys?: string;
+  /** Shown only once the person types a query, keeping the empty-query list scannable. */
+  readonly searchOnly?: boolean;
   readonly run: () => void;
 }
 
@@ -139,7 +141,12 @@ function browsing(data: SearchData, pins: Pins, actions: readonly Action[]): Gro
     { heading: "Recently opened", rows: recent.map((app) => appRow(app)) },
     { heading: "Apps", rows: rest.map((app) => appRow(app)) },
     { heading: "Hubs", rows: (data.hubs ?? []).map((hub) => ({ kind: "hub", hub })) },
-    { heading: "Actions", rows: actions.map((action) => ({ kind: "action", action })) },
+    {
+      heading: "Actions",
+      rows: actions
+        .filter((action) => action.searchOnly !== true)
+        .map((action) => ({ kind: "action", action })),
+    },
   ];
 }
 

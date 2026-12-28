@@ -31,7 +31,7 @@ Once you [invite someone into a chat](ask-a-question.md#ask-together), it stays 
 **Manual**, even after everyone else leaves.
 
 Auto covers changes that can be undone. That includes who can see an app or a
-cube, people’s roles and groups, alerts, and spending limits. Choose **Manual**
+cube, people’s roles and groups, and spending limits. Choose **Manual**
 when you want to confirm each of these.
 
 In every mode, Dipper still asks before:

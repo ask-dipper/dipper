@@ -1,6 +1,6 @@
 // Postgres storage for private personal preferences, Undo revisions, and do-not-learn blocks.
 import Type from "typebox";
-import { instant, rowsOf, type Sql } from "../db/sql.ts";
+import { instant, rowsOf, type Queries, type Sql } from "../db/sql.ts";
 import {
   DoNotLearnEntry,
   Preference,
@@ -102,6 +102,23 @@ async function saveSql(
   });
 }
 
+/** The latest change to a preference that is still there. */
+async function latestOf(
+  sql: Queries,
+  workspace: string,
+  person: string,
+  category: string,
+): Promise<PreferenceReceipt | undefined> {
+  const { rows } = await sql.query(
+    `SELECT action, category, value, previous_value AS "previousValue", revision, ${instant("at")} AS at
+     FROM personal_preference_revision
+     WHERE workspace = $1 AND person = $2 AND category = $3
+     ORDER BY revision DESC LIMIT 1`,
+    [workspace, person, category],
+  );
+  return rowsOf(PreferenceReceipt, rows)[0];
+}
+
 async function undoSql(
   sql: Sql,
   workspace: string,
@@ -110,18 +127,7 @@ async function undoSql(
   at: string,
 ): Promise<UndoOutcome> {
   return sql.transaction(async (tx) => {
-    const latest = rowsOf(
-      PreferenceReceipt,
-      (
-        await tx.query(
-          `SELECT action, category, value, previous_value AS "previousValue", revision, ${instant("at")} AS at
-           FROM personal_preference_revision
-           WHERE workspace = $1 AND person = $2 AND category = $3
-           ORDER BY revision DESC LIMIT 1`,
-          [workspace, person, category],
-        )
-      ).rows,
-    )[0];
+    const latest = await latestOf(tx, workspace, person, category);
     if (latest === undefined) {
       return { undone: false };
     }
@@ -220,18 +226,7 @@ export function sqlPreferences(sql: Sql): MemoryStore {
           )
         ).rows,
       )[0],
-    receipt: async (workspace, person, category, revision) =>
-      rowsOf(
-        PreferenceReceipt,
-        (
-          await sql.query(
-            `SELECT action, category, value, previous_value AS "previousValue", revision, ${instant("at")} AS at
-             FROM personal_preference_revision
-             WHERE workspace = $1 AND person = $2 AND category = $3 AND revision = $4`,
-            [workspace, person, category, revision],
-          )
-        ).rows,
-      )[0],
+    receipt: async (workspace, person, category) => latestOf(sql, workspace, person, category),
     save: async (workspace, person, category, value, at, options) =>
       saveSql(sql, workspace, person, category, value, at, options?.explicit === true),
     undo: async (workspace, person, category, at) => undoSql(sql, workspace, person, category, at),

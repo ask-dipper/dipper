@@ -266,7 +266,11 @@ describe("app commands against Cube", () => {
 describe("dipper validate against Cube", () => {
   it("passes the fixture client's files", async () => {
     const reports = await validateRepo(stackConfig);
-    expect(reports).toEqual(
+    // Only the file an older Dipper kept the brand context in has something to say.
+    expect(reports.filter(({ warnings }) => warnings).map(({ file }) => file)).toEqual([
+      "context.md",
+    ]);
+    expect(reports.map(({ file, problems }) => ({ file, problems }))).toEqual(
       [
         "apps/component-lab/app.yaml",
         "apps/customer-retention/app.yaml",

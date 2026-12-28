@@ -21,7 +21,6 @@ export const RemoteCommand = Type.Object({
   name: Type.String(),
   description: Type.String(),
   guidance: Type.Optional(Type.String()),
-  guides: Type.Optional(Type.Array(Type.String())),
   effects: Type.String(),
   role: Type.String(),
   starts: Type.Optional(Type.Literal("run")),

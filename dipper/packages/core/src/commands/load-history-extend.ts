@@ -2,7 +2,8 @@
 import Type from "typebox";
 import { defineCommand } from "../command.ts";
 import { extendHistory } from "../loads/history-extend.ts";
-import { Day, LoadHistory } from "../loads/history.ts";
+import { Day } from "../dates/calendar.ts";
+import { LoadHistory } from "../loads/history.ts";
 
 export const loadHistoryExtend = defineCommand({
   name: "load.history.extend",
@@ -11,7 +12,13 @@ export const loadHistoryExtend = defineCommand({
   guidance:
     "Use when someone wants to load days before the current history start. Read load.history first. Ask the person to confirm the current and earlier dates and say that saving does not start a backfill. After saving, offer load.history.start separately; never start it as part of the date change.",
   input: Type.Object(
-    { load: Type.String({ description: "The load’s name, as load.history gives it." }), from: Day },
+    {
+      load: Type.String({ description: "The load’s name, as load.history gives it." }),
+      from: {
+        ...Day,
+        description: "The new first day, as YYYY-MM-DD in the client's reporting time zone.",
+      },
+    },
     { additionalProperties: false },
   ),
   output: LoadHistory,

@@ -4,6 +4,7 @@ import io
 import json
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import cast
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
@@ -162,7 +163,7 @@ def test_rate_limit_is_bounded(
         api.connection({"access_key": "a", "secret_key": "b"}) as session,
         pytest.raises(RuntimeError, match="RetailNext") as caught,
     ):
-        _ = api.stores(session, "example", "UTC")
+        _ = api.stores(session, "example")
     assert "example" not in str(caught.value)
     assert len(calls) == 3
 
@@ -189,7 +190,7 @@ def test_redirect_never_replays_a_post(monkeypatch: pytest.MonkeyPatch) -> None:
         api.connection({"access_key": "a", "secret_key": "b"}) as session,
         pytest.raises(RuntimeError, match="HTTP 307"),
     ):
-        _ = api.stores(session, "example", "UTC")
+        _ = api.stores(session, "example")
     assert asked == [f"https://{HOST}/v2/location"]
 
 
@@ -202,7 +203,7 @@ def test_capped_locations_count_archived_nodes(
         api.connection({"access_key": "a", "secret_key": "b"}) as session,
         pytest.raises(ValueError, match="location limit"),
     ):
-        _ = api.stores(session, "example", "Asia/Tokyo")
+        _ = api.stores(session, "example")
 
 
 def test_adjacent_history_owns_intervals_by_start(tmp_path: Path) -> None:
@@ -231,6 +232,25 @@ def test_adjacent_history_owns_intervals_by_start(tmp_path: Path) -> None:
     )
 
 
+def test_unfinished_store_interval_holds_back_live_read(
+    tmp_path: Path, throttled_adapter: ThrottledAdapter
+) -> None:
+    store = {**STORE, "time_zone": "Asia/Kathmandu"}
+    calls = throttled_adapter(HOST, json.dumps({"nodes": [[store]]}))
+
+    class Clock:
+        @staticmethod
+        def now(_zone: object) -> datetime:
+            return END
+
+    with (
+        patch("analytics_ingestion.retailnext.source.datetime", Clock),
+        pytest.raises(PipelineStepFailed, match="unfinished half hour"),
+    ):
+        _ = load(RETAILNEXT, write_settings(tmp_path), (START, END), ["traffic"])
+    assert len(calls) == 1
+
+
 def test_pre_traffic_day_is_empty(
     tmp_path: Path, throttled_adapter: ThrottledAdapter
 ) -> None:
@@ -251,12 +271,56 @@ INBOUND = {"name": "traffic_in", "ok": True, "data": [FIRST, SECOND]}
 OUTBOUND = {**INBOUND, "name": "traffic_out"}
 
 
+def test_each_store_uses_its_own_hours(
+    tmp_path: Path, throttled_adapter: ThrottledAdapter
+) -> None:
+    other = {
+        **STORE,
+        "uuid": "00000000-0000-4000-8000-000000000002",
+        "time_zone": "America/Chicago",
+        "first_traffic_date": "2025-01-01",
+    }
+
+    def reply(request: requests.PreparedRequest) -> str:
+        if request.url == f"https://{HOST}/v2/location":
+            return json.dumps({"nodes": [[STORE, other]]})
+        assert isinstance(request.body, bytes)
+        body = cast(dict[str, object], json.loads(request.body))
+        if body["locations"] == [STORE["uuid"]]:
+            return answer(request)
+        assert body["locations"] == [other["uuid"]]
+        assert body["time_zone"] == "America/Chicago"
+        assert body["time_ranges"] == [{"from": "08:30", "until": "09:30"}]
+        assert body["date_ranges"] == [
+            {"from": api.absolute(START.date()), "to": api.absolute(END.date())}
+        ]
+        return json.dumps({"ok": True, "metrics": [INBOUND, OUTBOUND]})
+
+    _ = throttled_adapter(HOST, reply)
+    settings = {**FIXTURES["retailnext"], "open_time": "08:30", "close_time": "09:30"}
+    env = write_settings(tmp_path, {"retailnext": settings})
+    _ = load(RETAILNEXT, env, (START.replace(hour=10), END), ["traffic"])
+    assert source_rows(
+        tmp_path,
+        "retailnext",
+        "select time_zone, cast(business_date as varchar), "
+        "strftime(interval_start at time zone 'UTC', '%d %H:%M') "
+        "from raw_retailnext.traffic order by interval_start",
+    ) == [
+        ("America/Chicago", "2025-01-01", "01 14:30"),
+        ("America/Chicago", "2025-01-01", "01 15:00"),
+        ("Asia/Tokyo", "2025-01-02", "01 23:30"),
+        ("Asia/Tokyo", "2025-01-02", "02 00:00"),
+    ]
+
+
 @pytest.mark.parametrize(
     "bad",
     [
         {"nodes": []},
         {"nodes": [[STORE, STORE]]},
-        {"nodes": [[{**STORE, "time_zone": "UTC"}]]},
+        {"nodes": [[{**STORE, "time_zone": "Invalid/Zone"}]]},
+        {"nodes": [[{**STORE, "time_zone": None}]]},
         {"ok": False, "metrics": []},
         {"ok": True, "metrics": []},
         {"ok": True, "metrics": [INBOUND]},

@@ -1,4 +1,4 @@
-// What a person sees of a published step (concept/analyses.md#sharing): the rows its author's last
+// What a person sees of a published step (concept/notebooks.md#sharing): the rows its author's last
 // run left, never a query of their own.
 import {
   datasetsRead,

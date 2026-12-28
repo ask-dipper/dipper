@@ -1,21 +1,21 @@
 ---
 title: Manage workspace settings
 for: everyone
-commands: [whoami, person.name.set, person.fluency.set, access.list, access.edit, access.person.invite, alert.list, alert.pause, alert.remove, routine.list, routine.pause, routine.remove, usage.status, usage.totals, usage.audit, usage.limits.set, ai.settings.get, ai.model.list, ai.models.set, source.key.list, settings.list, settings.get, settings.set, theme.get, theme.palette.set, theme.series.set, stack.get, view.open]
+commands: [whoami, person.name.set, person.fluency.set, access.list, access.edit, access.person.invite, routine.list, routine.pause, routine.remove, usage.status, usage.totals, usage.audit, usage.limits.set, ai.settings.get, ai.model.list, ai.models.set, source.key.list, settings.list, settings.get, settings.set, theme.get, theme.palette.set, theme.series.set, stack.get, view.open]
 ---
 
 # Manage workspace settings
 
 Settings is split into two halves: **Your account**, where anyone updates their
 own name, appearance, personal API tokens, connected apps and sign-ins to outside services, and
-**Workspace**, where admins manage people, groups, scopes, AI models, API keys, alerts, MCP servers
+**Workspace**, where admins manage people, groups, scopes, AI models, API keys, routines, MCP servers
 and monthly AI
 spend.
 
 **Who can do this:** Everyone can open **Settings** from the account menu to
 manage **Profile**, **Appearance**, **Tokens**, **Apps and devices** and **MCP sign-ins**. The
 **Workspace** pages (**People**, **Groups and scopes**, **AI and API keys**, **All tokens**,
-**All apps and devices**, **All alerts** and **Usage**) are for admins. Developers and admins can
+**All apps and devices**, **All routines** and **Usage**) are for admins. Developers and admins can
 also open **MCP servers** and **Stack**.
 
 ## Your account settings
@@ -184,18 +184,16 @@ but not raise or clear it while Dipper runs on their key. With your own key on
 every model you use, you can raise it yourself. Before Dipper goes back to your
 host’s key, lower it again to what it was there.
 
-## Monitor alerts, routines, tokens and AI usage
+## Monitor routines, tokens and AI usage
 
 Admins also have workspace-wide oversight without reading anyone’s private
 conversations:
 
-- **All alerts:** See every alert in the workspace with its owner, schedule,
-  state and last run. You can **Pause** or **Remove** any alert, though only the
-  owner can edit it, turn it back on or read its run results.
-- **Routines:** There isn’t a separate Routines settings page yet — ask Dipper
-  in chat to list everyone’s routines, or to pause or remove one. As with
-  alerts, you see owners, schedules and spend, never private prompts or chat
-  history.
+- **All routines:** See every routine in the workspace, alerts included, with its owner,
+  schedule, state, last run and AI spend. You can **Pause** or **Remove** any of them, though only
+  the owner can edit one, turn it back on or read its results. For one
+  [the workspace owns](routines.md#hand-a-routine-to-the-workspace), that’s every admin and developer
+  with at least its access. You never see private prompts or chat history.
 - **All apps and devices:** Review everyone's connected apps and sign-ins, and
   end any of them.
 - **All tokens:** Review every active personal API token across the workspace
@@ -209,7 +207,7 @@ conversations:
   used and how often, ask Dipper for the usage totals: they count people and name nobody.
 - **Who changed what:** Dipper records shared changes, approvals, access changes and
   downloads. There isn’t a page for this record yet. Admins and developers can read
-  it [from a terminal](terminal.md) with `dipper usage.audit`. It names who acted and when,
+  it [from a terminal](terminal.md) with `dipper usage.audit`. It names who acted and when, the approval that let it go ahead,
   and whose access changed. For a [shared chat](ask-a-question.md#ask-together) it gives the
   chat’s ID and who was added or lost it, never its title. It never shows what anyone read or
   asked.
@@ -228,8 +226,12 @@ is now, asks you to confirm and saves the change under your name:
   and when they refresh, the hours alerts stay quiet and which built-in skills are
   offered.
 - **Admins:** the colors every chart uses, the
-  [AI models](#choose-ai-models-and-enter-keys) and the
-  [spending limits](#set-spending-limits).
+  [AI models](#choose-ai-models-and-enter-keys), the
+  [spending limits](#set-spending-limits) and when Dipper
+  [suggests a routine or skill for repeated work](what-dipper-knows.md#have-dipper-do-work-you-repeat).
+  You can also let the fast AI model group similar work. It’s off to start with. Turned on,
+  it sends the provider the times, command names and names of what people worked on, only
+  for people who said yes to suggestions.
 - **Developers:** the reporting time zone, before any source is on, and how the
   loading service builds and keeps data.
 
@@ -251,6 +253,6 @@ Ask “show me the workspace settings” to see them all, with who can change ea
   Dipper server, changed since the key was saved. Enter the key once more.
 - **The page won’t take a key.** Sign in to Dipper on the web first. If it still
   won’t, your Dipper has no place to keep keys: ask whoever hosts it.
-- **You’re an admin, but can’t turn someone else’s alert back on.** Only an
-  alert’s owner can resume or edit it; ask them to choose **Turn on** under
-  **Alerts**.
+- **You’re an admin, but can’t turn someone else’s routine back on.** Only a
+  routine’s owner can resume or edit it; ask them to choose **Turn on** under
+  **Routines**. If the workspace owns it, ask an admin or developer who looks after it.

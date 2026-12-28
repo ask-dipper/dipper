@@ -24,6 +24,7 @@ export {
   DESK_COLUMNS,
   DESK_ROWS,
 } from "./home/layout.ts";
+export { TemplatePreview, TemplateSummary } from "./templates/schema.ts";
 export { HomeAttention } from "./home/updates.ts";
 export { homeTileAt, homeSizes, foldDesk } from "./home/grid.ts";
 export { arrange } from "./home/arrange.ts";
@@ -231,10 +232,12 @@ export {
   type ConnectionView,
 } from "./connections/schema.ts";
 export { changedUses, looserThan, stricterOf, useIn } from "./mcp/policy.ts";
+export { slackApp } from "./mcp/slack-app.ts";
 export {
   type KnownMcpServer,
   McpChanged,
   type McpPage,
+  type McpProviderApp,
   McpServerList,
   type McpServerView,
   McpSignedIn,
@@ -250,23 +253,18 @@ export {
 } from "./mcp/schema.ts";
 export { PinnedApp } from "./home/pins.ts";
 export { HomeSteps, type HomeNews, type HomeStep, type HomeStepButton } from "./home/steps.ts";
+export { CheckQuery, checkValues, CheckStart, Finding } from "./routines/checks/schema.ts";
 export {
-  AlertQuery,
-  AlertRun,
-  AlertStart,
-  AlertView,
-  CheckResult,
-  checkValues,
-  RemovedAlert,
-} from "./alerts/schema.ts";
-export {
+  hasRunOnce,
   RemovedRoutine,
+  RoutineRun,
   RoutineRunStarted,
   RoutineView,
+  type TaskCall,
   type RoutineGrant,
   type RoutineTransferInput,
 } from "./routines/schema.ts";
-export { COMPARISONS, presetName, type Comparison, Preset } from "./alerts/preset.ts";
+export { COMPARISONS, presetName, type Comparison, Preset } from "./routines/checks/preset.ts";
 export { cronOf, CRON_DAYS, PlainSchedule } from "./schedule/plain.ts";
 export { clockTime } from "./schedule/clock.ts";
 export { RecentApp } from "./usage/events.ts";

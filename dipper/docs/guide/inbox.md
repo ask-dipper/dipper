@@ -33,7 +33,8 @@ ask Dipper to try it again.
 In your private chat, try “Ask Dev to approve reloading Saturday’s orders.”
 Confirm the approver and exact steps. Dipper creates an Inbox item for the two
 of you and emails a link if email is configured. You can request loads, history
-reloads, load schedule changes and Home pin changes.
+reloads, load schedule changes, Home pin changes and
+[a skill for the whole workspace](skills.md).
 
 Use your team's usual chat for discussion. Inbox has no direct messages.
 

@@ -47,9 +47,11 @@ You can also use the CLI. Start a check with `load.history.adopt.preview`, read 
 `load.history.adopt.status`, then use `load.history.adopt.apply` with the same dates, tables
 and reviewed results. Run the check and record the days as the same developer.
 
-You can name only some of the source’s tables. A regular load reads all tables, though, and
-can refuse to start until the others have those days too. If the copy lacks them, a history
-load reads every table for those days again.
+If you recorded only some tables, a day still counts as missing until the others have it
+too. Load history for **just the dates you recorded**, without asking to reload. Dipper
+skips tables that already have every day in that range. For example, if you copied orders
+but not refunds for May, load May on its own to fetch just the refunds. Load June separately
+if neither table has June yet.
 
 **Warning:** Loads skip a recorded day. If you record a day the copy doesn’t hold in full, its
 missing rows stay missing until you load that day again.
@@ -70,7 +72,7 @@ missing rows stay missing until you load that day again.
 - **A table lacks a column.** The other pipeline never loaded it. If your source’s old rows can go
   without it, ask whoever runs the warehouse to add it to the copy, then check again. Never do that
   for a column whose name starts with `_dlt_`. Otherwise [load the history](load-history.md) from the
-  source instead. That reads every table: Dipper can’t load one table’s history alone.
+  source instead. Record the complete tables first so Dipper can skip them.
 - **Dipper couldn’t read the whole report.** Run the check again.
 - **Dipper couldn’t read how many days each table gained.** This can happen after recording years of
   history. The days are recorded, so don’t record them again. **History** shows them as loaded.

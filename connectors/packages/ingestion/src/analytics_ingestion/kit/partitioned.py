@@ -100,6 +100,7 @@ from analytics_client_config.run_tags import API_BUDGET, READ_FROM
 from analytics_ingestion.client import ClientConfig
 from analytics_ingestion.kit import coverage, incremental, windowed
 from analytics_ingestion.kit.dagster import (
+    capture_time,
     dataset_tag,
     job_tags,
     load_job,
@@ -296,9 +297,8 @@ def snapshot_assets(
     days: Days | None = None,
 ) -> dg.AssetsDefinition:
     """``<source>_snapshot``: the snapshot tables, unpartitioned, each read in
-    full from ``first``, the client's first day, to the run's start. With
-    ``days``, a plain run that also selects windowed tables refuses as their
-    step does when they need a history load."""
+    full. Retained snapshots use the scheduled time or manual read time.
+    Only the windowed tables selected by this job can require history."""
     keys = snapshot_keys(source)
     daily = snapshot_keys(source, weekly)
     only_snapshots = len(keys) == len(source.tables)
@@ -312,16 +312,22 @@ def snapshot_assets(
     def materialize(
         context: dg.AssetExecutionContext,
     ) -> Iterator[dg.MaterializeResult[None]]:
-        started = datetime.now(UTC).replace(microsecond=0)
+        started = datetime.now(UTC)
         if days is not None and not has_days(context.run.tags):
-            loaded = selected_windowed(context.run, days.windowed.values())
+            loaded = selected_windowed(context, days.windowed.values())
             if loaded:
                 _ = catch_up_or_refuse(context, days, loaded, started)
         selected = context.selected_asset_keys
         chosen = [name for name, key in keys.items() if key in selected]
-        metadata = stoppable_load(source, (first, started), chosen)
+        start, end = first, started.replace(microsecond=0)
+        if all(source.table(name).keep_history for name in chosen):
+            # A full read has no lower bound. Its first tick may coincide
+            # with a sibling table's history start.
+            start = EPOCH
+            end = capture_time(context.run.job_name, context.run.tags, started)
+        metadata = stoppable_load(source, (start, end), chosen)
         others = [key for key in daily.values() if key not in selected]
-        claim = incremental.held_back_snapshots(context.instance, others, started)
+        claim = incremental.held_back_snapshots(context.instance, others, end)
         if only_snapshots and claim is not None:
             coverage.publish(pipeline(source.name, os.environ), source.name, claim)
         yield from results(keys, chosen, metadata)
@@ -388,12 +394,13 @@ def has_days(tags: Mapping[str, str]) -> bool:
 
 
 def selected_windowed(
-    run: dg.DagsterRun, windowed: Iterable[dg.AssetKey]
+    context: dg.AssetExecutionContext, windowed: Iterable[dg.AssetKey]
 ) -> list[dg.AssetKey]:
-    """The windowed tables a run loads; every one when it names no assets,
-    which Dagster records as None or as an empty selection."""
-    chosen = run.asset_selection
-    return [key for key in windowed if not chosen or key in chosen]
+    """An unqualified run loads its job, not the whole connection."""
+    chosen = (
+        context.run.asset_selection or context.job_def.asset_layer.selected_asset_keys
+    )
+    return [key for key in windowed if key in chosen]
 
 
 def catch_up_or_refuse(

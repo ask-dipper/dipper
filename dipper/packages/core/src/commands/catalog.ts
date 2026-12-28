@@ -6,7 +6,6 @@ import { firstSentence } from "../listed.ts";
 import Type, { IsObject } from "typebox";
 import { defineCommand, type Command, type Context } from "../command.ts";
 import { mayCall } from "../calls/command.ts";
-import { agentGuidesFor } from "../guide/agent.ts";
 import { CommandError } from "../errors.ts";
 import { RemoteCommand as CommandDetails } from "../hosts/catalog.ts";
 import { draft2020 } from "./json-schema.ts";
@@ -59,10 +58,8 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     view: "Open links to apps or pages in Dipper's web app.",
     home: "Arrange the person's Home: add, move, resize and remove its widgets, shortcuts and folders, change its wallpaper, and choose its metrics and days.",
     pin: "List, add, and remove the person's pinned apps and hubs.",
-    alert:
-      "Make, change, pause, run, and remove the person's alerts, each a scheduled check on data that sends them a message when it turns true.",
     routine:
-      "Make, change, pause, run, and remove the person's routines, scheduled prompts or skills that run in chat.",
+      "Make, change, pause, run, and remove what Dipper does for the person by itself: alerts, which check data and tell them when something turns true, and prompts, skills or tasks on a schedule, at one time or on such a check.",
   }),
   ...helpTopic("model", {
     metric: "List the metrics people can query, with their definitions.",
@@ -70,11 +67,11 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     cube: "List cubes, change cube settings, draft cubes and views, review columns for personal data, join cubes, and manage cube access.",
     dimension: "Read, draft, and remove Cube dimensions.",
     model: "Rename metrics, segments, dimensions, and cubes across the model and workspace.",
-    lineage: "Trace how raw tables, staging tables, dbt models, cubes, apps, and alerts connect.",
+    lineage: "Trace how raw tables, staging tables, dbt models, cubes, apps, and routines connect.",
     draft: "Inspect, preview, publish, and discard versioned drafts.",
     term: "List the brand's own words and what they mean.",
     event: "List, preview, publish, and remove brand events on the calendar.",
-    context: "Read and update the brand context file, context.md.",
+    context: "Read and update the brand context, and gather what people wrote.",
     note: "Write down what someone observed or decided and why, publish it, and read it back.",
     workspace: "Check the workspace's own files for problems.",
     skill: "List, load, and write the brand's skills, its written methods for jobs it repeats.",
@@ -114,7 +111,6 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     feedback: "File an issue with the Dipper team about a problem in Dipper.",
   }),
   ...helpTopic("guide", {
-    guide: "Find and read Dipper’s instructions for agents doing a task.",
     docs: "Search Dipper’s documentation and read an article with the commands you can use.",
     command: "List command groups, a group's commands, and one command's details.",
   }),
@@ -446,20 +442,8 @@ function commandList(all: () => readonly Command[]): Command {
   });
 }
 
-/** A command's details with the agent guides that name it, when any does. */
-function withGuides<T extends { readonly name: string }>(
-  details: T,
-  available: readonly { readonly name: string; readonly commands: readonly string[] }[],
-) {
-  const guides = available
-    .filter(({ commands }) => commands.includes(details.name))
-    .map(({ name }) => name);
-  return guides.length === 0 ? details : { ...details, guides };
-}
-
-async function describeBatch(all: readonly Command[], names: readonly string[], context: Context) {
+function describeBatch(all: readonly Command[], names: readonly string[], context: Context) {
   const available = availableCommands(all, context);
-  const guides = await agentGuidesFor(context);
   const commands = [];
   const missing: string[] = [];
   for (const name of new Set(names)) {
@@ -468,12 +452,12 @@ async function describeBatch(all: readonly Command[], names: readonly string[], 
       missing.push(name);
       continue;
     }
-    commands.push(withGuides({ ...metadata(command), input: shortInput(all, command) }, guides));
+    commands.push({ ...metadata(command), input: shortInput(all, command) });
   }
   return missing.length === 0 ? { commands } : { commands, missing };
 }
 
-async function describeSingle(
+function describeSingle(
   all: readonly Command[],
   {
     name,
@@ -488,15 +472,13 @@ async function describeSingle(
     throw new CommandError("not_found", `There is no command named ${name} that you can run.`);
   }
   // A lookup of a component's fields comes after the command's own, so it doesn't repeat that.
-  const details =
-    type !== undefined || field !== undefined
-      ? {
-          ...metadata(command),
-          description: commandSummary(command),
-          component: componentHelp(name, op, type, field),
-        }
-      : { ...metadata(command), input: shortInput(all, command, op) };
-  return withGuides(details, await agentGuidesFor(context));
+  return type !== undefined || field !== undefined
+    ? {
+        ...metadata(command),
+        description: commandSummary(command),
+        component: componentHelp(name, op, type, field),
+      }
+    : { ...metadata(command), input: shortInput(all, command, op) };
 }
 
 /** command.list and command.describe over the registry's commands. */
@@ -504,7 +486,7 @@ export function catalogCommands(all: () => readonly Command[]): Command[] {
   const describe = defineCommand({
     name: "command.describe",
     description:
-      "Describes one command (with name) or several commands in one call (with names): what each does, when to use it over a command like it, whether it reads or writes, the lowest role that may run it, the JSON Schema 2020-12 of its input and related agent guides to read with guide.get. A command whose input is a list of ops, such as app.edit, lists its ops by name with a line each: give op for one op's fields. For app.edit component.add or component.update, give type to list its fields, each with its type and purpose, and add field for one setting's whole schema, instead of the whole input.",
+      "Describes one command (with name) or several commands in one call (with names): what each does, when to use it over a command like it, whether it reads or writes, the lowest role that may run it, and the JSON Schema 2020-12 of its input. A command whose input is a list of ops, such as app.edit, lists its ops by name with a line each: give op for one op's fields. For app.edit component.add or component.update, give type to list its fields, each with its type and purpose, and add field for one setting's whole schema, instead of the whole input.",
     input: DescribeInput,
     output: Type.Union([CommandDetails, BatchDetails]),
     effects: "read",
@@ -518,12 +500,14 @@ export function catalogCommands(all: () => readonly Command[]): Command[] {
         if (op !== undefined || type !== undefined || field !== undefined) {
           throw new CommandError("invalid_input", "Use op, type, or field only with name.");
         }
-        return { result: await describeBatch(all(), names, context) };
+        return Promise.resolve({ result: describeBatch(all(), names, context) });
       }
       if (name === undefined) {
         throw new CommandError("invalid_input", "Give name or names to describe.");
       }
-      return { result: await describeSingle(all(), { name, op, type, field }, context) };
+      return Promise.resolve({
+        result: describeSingle(all(), { name, op, type, field }, context),
+      });
     },
   });
   return [commandList(all), describe];

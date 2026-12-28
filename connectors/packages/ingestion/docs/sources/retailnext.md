@@ -16,12 +16,15 @@ was a collection problem. A returned null stays null, not zero.
 ## Time and coverage
 
 Reporting days select a UTC window. The connector intersects it with
-the configured store hours, including opening and excluding closing.
+the configured hours in each store’s time zone, including opening and
+excluding closing. For example, 09:00 means 09:00 local time at every store.
 It keeps completed half hours whose start is in the window, even if the
 interval crosses the reporting day boundary. Coverage stops at the earlier
 of the requested end and the start of the current unfinished half hour.
-The business day may cross UTC midnight. All active stores must share
-the configured zone. No overnight hours or holiday exceptions. Avoid
+The configured time zone sets that cutoff. If the cutoff would include
+an unfinished half hour in any store, the read fails rather than reporting
+the interval as complete. Each active store must have a valid time zone.
+The business day may cross UTC midnight. No overnight hours or holiday exceptions. Avoid
 hours spanning a clock change: time groups have no offset, so the read
 fails on repeated labels or intervals crossing a transition rather than
 guessing. Days before a known first traffic date are skipped.

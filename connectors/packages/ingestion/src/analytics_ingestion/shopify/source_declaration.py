@@ -139,6 +139,7 @@ DAYS_PER_RUN: Mapping[ReportKind, int] = {
     "store_credit_summaries": 30,
     "subscriptions": 30,
 }
+ADMIN_BUDGET = "shopify-admin"
 SHOPIFYQL_BUDGET = "shopifyql"
 
 
@@ -183,6 +184,7 @@ SOURCES: tuple[SourceDeclaration, ...] = (
         connector="shopify",
         settings=SETTINGS,
         loader=_orders_loader,
+        api_budget=ADMIN_BUDGET,
         declared_columns=_orders_declared,
         history_trim=_orders_trim,
         days_per_run=1,
@@ -196,6 +198,7 @@ SOURCES: tuple[SourceDeclaration, ...] = (
         connector="shopify",
         settings=SETTINGS,
         loader=_customers_loader,
+        api_budget=ADMIN_BUDGET,
         declared_columns=_customers_declared,
         incremental=True,
         reads=(Reads(prunes, "weekly"),),
@@ -206,6 +209,7 @@ SOURCES: tuple[SourceDeclaration, ...] = (
         connector="shopify",
         settings=SETTINGS,
         loader=_products_loader,
+        api_budget=ADMIN_BUDGET,
         declared_columns=_products_declared,
     ),
     SourceDeclaration(
@@ -213,6 +217,7 @@ SOURCES: tuple[SourceDeclaration, ...] = (
         connector="shopify",
         settings=SETTINGS,
         loader=_inventory_loader,
+        api_budget=ADMIN_BUDGET,
         declared_columns=_inventory_declared,
     ),
     SourceDeclaration(
@@ -220,6 +225,7 @@ SOURCES: tuple[SourceDeclaration, ...] = (
         connector="shopify",
         settings=SETTINGS,
         loader=_discounts_loader,
+        api_budget=ADMIN_BUDGET,
         declared_columns=_discounts_declared,
         incremental=True,
         reads=(

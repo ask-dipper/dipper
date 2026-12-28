@@ -25,7 +25,7 @@ interface Opened extends Omit<OpenedQuery<CsvPage>, "first"> {
 /**
  * Opens a dataset's download: every row its query produces, up to 1,000,000 across its periods.
  * A derived dataset's download is the rows its SQL or function returns, which dataset.run returns too.
- * An analysis step's is the rows its last run returned.
+ * A notebook step's is the rows its last run returned.
  * With a comparison, a period column marks each row current or comparison. Throws a CommandError
  * for a failure before the first line, and the pieces throw one for a failure after it.
  */

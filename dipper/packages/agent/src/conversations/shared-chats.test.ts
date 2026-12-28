@@ -211,7 +211,7 @@ it("lets only the owner invite, remove and delete, and nobody outside find it", 
   expect(
     audit.some(
       ({ command, person, outcome }) =>
-        command === "conversation.invite" && person === MAYA && outcome === "succeeded",
+        command === "conversation.invite" && person === MAYA && outcome === "done",
     ),
   ).toBe(true);
   expect(await t.stores.inbox.list(SAM)).toMatchObject([{ source: "chat", conversation: t.id }]);

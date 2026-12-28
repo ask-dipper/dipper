@@ -22,7 +22,6 @@ import { maskFor } from "../surface.ts";
 import { namedTerm, readTerms } from "../terms/file.ts";
 import type { Term } from "../terms/term.ts";
 import { textRank, words } from "../text-rank.ts";
-import { readBrief } from "./brief-read.ts";
 import {
   briefText,
   eventText,
@@ -77,7 +76,7 @@ const Gap = Type.Object(
 type Gap = Static<typeof Gap>;
 
 const UNREAD: Readonly<Record<Gap["source"], string>> = {
-  brief: "The brand brief can't be read right now.",
+  brief: "The brand context can't be read right now.",
   terms: "Business terms can't be read right now. workspace.validate checks their file.",
   events: "Events can't be read right now. workspace.validate checks their file.",
   metrics:
@@ -269,15 +268,15 @@ async function involvedIn(asked: Asked, given: readonly Lookup[]): Promise<Invol
 }
 
 async function briefPart({ viewer, mask, gaps }: Asked): Promise<Part> {
-  const found = await gaps.read("brief", readBrief(viewer));
-  if (found?.text === undefined) {
+  const found = await gaps.read("brief", Promise.resolve(viewer.brandContext?.latest()));
+  if (found === undefined) {
     return EMPTY;
   }
   const { text, shortened } = briefText(mask(found.text));
   const source = {
     kind: "brief" as const,
-    id: found.migrated ? "brief" : "context.md",
-    label: "Brand brief",
+    id: "brand",
+    label: "Brand context",
   };
   return { groups: [[{ text, source }]], cut: [], shortened };
 }
@@ -687,7 +686,7 @@ export const contextAssemble = defineCommand({
       brief: Type.Optional(
         Type.Boolean({
           description:
-            "Whether to include the brand brief. Left out, it isn't: chat and MCP instructions already carry it, and context.get reads it.",
+            "Whether to include the brand context. Left out, it isn't: chat and MCP instructions already carry it, and context.get reads it.",
         }),
       ),
       size: Type.Optional(

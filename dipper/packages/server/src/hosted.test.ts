@@ -191,7 +191,7 @@ describe.each(ORIGINS)("a workspace hosted at %s", (origin) => {
       },
       { timezone: "UTC", pagesUrl: pagesUrlOf(testConfig({ publicUrl: origin })) },
     );
-    expect(mail.text).toContain(`${origin}/alerts`);
+    expect(mail.text).toContain(`${origin}/routines/check`);
     expect(mail.text).toContain(`${origin}/apps/weekly-sales`);
   });
 

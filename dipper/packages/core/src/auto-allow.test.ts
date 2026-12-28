@@ -49,7 +49,6 @@ const ALWAYS_ASKS: Readonly<Record<string, string>> = {
   "stack.migrate": "has no way back to the old tables",
   // Sends something outside Dipper or to someone.
   "access.person.invite": "emails the person",
-  "alert.run": "tells the owner",
   "feedback.file": "files an issue",
   "function.apply": "changes another tool",
   "inbox.request": "sends someone a request",
@@ -155,7 +154,6 @@ describe("mayAutoAllow", () => {
     ["settings.set", settings({ week_start: "sunday", "chat.sharing": false })],
     ["ai.models.set", { regular: "a/b", enabled: true }],
     ["usage.limits.set", { personUsd: 5 }],
-    ["alert.create", { name: "Low sales" }],
     ["mcp.server.edit", { ...MCP, title: "Help" }],
     ["mcp.limit.set", { ...MCP, reads: "allow", changes: "never", tools: { send: "ask" } }],
     ["mcp.choice.set", { ...MCP, changes: "ask" }],

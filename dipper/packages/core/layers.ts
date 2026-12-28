@@ -106,14 +106,22 @@ export const LAYERS: readonly Layer[] = [
   },
   {
     name: "apps",
-    why: "What people build and open: apps, hubs, functions, skills and the guide.",
-    areas: ["apps/", "functions/", "guide/", "hubs/", "library/", "skills/", "theme/"],
+    why: "What people build and open: apps, hubs, functions, skills, templates and the guide.",
+    areas: [
+      "apps/",
+      "functions/",
+      "guide/",
+      "hubs/",
+      "library/",
+      "skills/",
+      "templates/",
+      "theme/",
+    ],
   },
   {
     name: "assistant",
-    why: "What works for a person around their apps: chat, Home, the inbox, alerts and routines.",
+    why: "What works for a person around their apps: chat, Home, the inbox and routines.",
     areas: [
-      "alerts/",
       "auto-allow.ts",
       "chat/",
       "chat-steps.ts",

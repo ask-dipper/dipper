@@ -96,7 +96,8 @@ function needsAudit({ name, effects }: Effect, input: unknown, context: Place): 
   if (effects === "read") {
     return EXPORTS.has(name);
   }
-  if (context.audit?.includesWorkDecisions && (name === "run.answer" || name === "run.settle")) {
+  // The kernel adds these decisions to the same log, together with what they change.
+  if (context.audit !== undefined && (name === "run.answer" || name === "run.settle")) {
     return false;
   }
   if (name === "analysis.run") {
@@ -210,11 +211,10 @@ export function auditGuard(command: Effect, input: unknown, context: Place): Gua
   if (!needsAudit(command, input, context)) {
     return undefined;
   }
-  // Inbox can close a request whose work never started. Only that case lacks a
-  // decision in the durable work log. Standalone callers always reserve up front.
+  // Only a request whose work never started lacks a line of the kernel's, so that one waits too.
   const deferred =
     deferredFor(command.name, input) ||
-    (command.name === "inbox.answer" && context.audit?.includesWorkDecisions === true);
+    (command.name === "inbox.answer" && context.audit !== undefined);
   let reserved: Reserved | undefined;
   let learned: AuditMetadata | undefined;
   const start = async (metadata?: AuditMetadata): Promise<void> => {
@@ -233,7 +233,7 @@ export function auditGuard(command: Effect, input: unknown, context: Place): Gua
         await start();
       }
       const result = await attempt(close, run);
-      await close(result.ok ? "succeeded" : "failed");
+      await close(result.ok ? "done" : "failed");
       return result;
     },
   };

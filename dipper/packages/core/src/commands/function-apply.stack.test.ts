@@ -61,7 +61,7 @@ it("pauses only the ads that lose money, once, after a person saw which", async 
   const { code, seen } = shown.changes ?? {};
   const allowed = { ...input, code, seen };
   expect(await run("omar", "function.apply", allowed, inChat)).toMatchObject({
-    result: { changes: [{ state: "made" }, { state: "made" }], unsent: 0 },
+    result: { changes: [{ state: "done" }, { state: "done" }], unsent: 0 },
   });
   expect([...live.values()]).toEqual([true, false, false, true]);
 

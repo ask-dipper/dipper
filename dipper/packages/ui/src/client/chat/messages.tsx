@@ -209,14 +209,14 @@ function PersonWords({ children, theirs }: WordsProps): ReactNode {
   return (
     <div className="flex w-full min-w-0 flex-col items-end gap-1.5">
       <span
-        title={`/${run.skill.name}`}
+        title={`/${run.name}`}
         className={cn(
           "flex max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-label font-medium text-foreground",
           theirs ? "bg-selected" : "bg-bubble",
         )}
       >
         <SparklesIcon aria-hidden className="size-3.5 shrink-0 text-fg-3" />
-        <span className="min-w-0 wrap-anywhere">{skillTitle(run.skill.name)}</span>
+        <span className="min-w-0 wrap-anywhere">{skillTitle(run.name)}</span>
       </span>
       {run.rest === "" ? null : <PersonText theirs={theirs}>{run.rest}</PersonText>}
     </div>

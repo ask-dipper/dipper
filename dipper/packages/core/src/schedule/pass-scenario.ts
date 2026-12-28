@@ -17,20 +17,20 @@ interface PassAnswers {
 
 /** Two holders take turns at a lease, and two passes start, work, fail, and work again. */
 export async function playPasses(passes: PassStore): Promise<PassAnswers> {
-  const first = await passes.claim("pass:alerts", "server", MINUTE);
-  const meanwhile = await passes.claim("pass:alerts", "cli", MINUTE);
-  const other = await passes.claim("alert:1", "cli", MINUTE);
+  const first = await passes.claim("pass:checks", "server", MINUTE);
+  const meanwhile = await passes.claim("pass:checks", "cli", MINUTE);
+  const other = await passes.claim("check:1", "cli", MINUTE);
   const held = await passes.held();
   // Only the holder can renew a lease or let it go.
-  await passes.renew("pass:alerts", "cli", -MINUTE);
-  await passes.release("pass:alerts", "cli");
+  await passes.renew("pass:checks", "cli", -MINUTE);
+  await passes.release("pass:checks", "cli");
   const stillHeld = await passes.held();
-  await passes.release("pass:alerts", "server");
-  const afterwards = await passes.claim("pass:alerts", "cli", MINUTE);
+  await passes.release("pass:checks", "server");
+  const afterwards = await passes.claim("pass:checks", "cli", MINUTE);
   // A holder that died stops renewing, and its lease runs out.
-  await passes.renew("pass:alerts", "cli", -MINUTE);
+  await passes.renew("pass:checks", "cli", -MINUTE);
   const heldAfterExpiry = await passes.held();
-  const afterExpiry = await passes.claim("pass:alerts", "server", MINUTE);
+  const afterExpiry = await passes.claim("pass:checks", "server", MINUTE);
 
   await passes.started("retention", "2026-11-18T12:00:00.000Z");
   const going = await passes.list();
@@ -51,7 +51,7 @@ export async function playPasses(passes: PassStore): Promise<PassAnswers> {
     acted: false,
     error: "DatabaseError",
   });
-  await passes.started("alerts", at(1, 0));
+  await passes.started("checks", at(1, 0));
   await passes.started("retention", at(2, 0));
   await passes.ended("retention", {
     startedAt: at(2, 0),
@@ -72,9 +72,9 @@ export async function playPasses(passes: PassStore): Promise<PassAnswers> {
 
 export const PASS_ANSWERS: PassAnswers = {
   leases: { first: true, meanwhile: false, other: true, afterwards: true, afterExpiry: true },
-  held: ["alert:1", "pass:alerts"],
-  stillHeld: ["alert:1", "pass:alerts"],
-  heldAfterExpiry: ["alert:1"],
+  held: ["check:1", "pass:checks"],
+  stillHeld: ["check:1", "pass:checks"],
+  heldAfterExpiry: ["check:1"],
   going: [
     {
       pass: "retention",
@@ -88,7 +88,7 @@ export const PASS_ANSWERS: PassAnswers = {
   ],
   passes: [
     {
-      pass: "alerts",
+      pass: "checks",
       startedAt: "2026-11-18T12:01:00.000Z",
       endedAt: null,
       succeededAt: null,

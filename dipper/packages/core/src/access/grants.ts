@@ -1,4 +1,4 @@
-// What the action audit keeps about a grant of access, or its end (concept/measurement.md#access-
+// What the action log keeps about a grant of access, or its end (concept/measurement.md#access-
 // grants). These fields are the whole list. Never add a name someone typed for a token or an app, a
 // computer's name, an address, or a token, code or secret in any form, hashed or cut short.
 import Type, { type Static } from "typebox";

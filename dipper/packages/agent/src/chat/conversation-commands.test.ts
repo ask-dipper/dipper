@@ -217,7 +217,7 @@ it("allows what a routine asked for, and always, from the command line", async (
   await run("conversation.answer", input, Type.Object({ cursor: Type.Integer() }));
   expect(
     (await stores.audit?.list({}))?.filter((row) => row.command === "conversation.answer"),
-  ).toMatchObject([{ outcome: "succeeded", person: MAYA }]);
+  ).toMatchObject([{ outcome: "done", person: MAYA }]);
   expect((await stores.routines.get(routine.id))?.grants).toMatchObject([
     { command: "web.read", target: url },
   ]);

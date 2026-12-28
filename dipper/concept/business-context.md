@@ -1,12 +1,12 @@
 # Business context
 
-The agent knows a brand through four kinds of written context. Definitions, events and brand context are files in the client repo. Notes are kept in the workspace's database. All of it can be read, and every change is recorded. [Personal preferences](#personal-preferences) are separate: on until the person switches them off, private to that person, and never shared workspace knowledge or executable personal skills.
+The agent knows a brand through four kinds of written context. Definitions are files in the client repo. Notes and brand context are kept in the workspace's database. Events start in a file in the client repo and move to the database when an admin imports them. All of it can be read, and every change is recorded. [Personal preferences](#personal-preferences) are separate: on until the person switches them off, private to that person, and never shared workspace knowledge or executable personal skills.
 
 | Kind | What it says | Where it lives |
 |---|---|---|
 | Definitions | "This word means this number" | The Cube model, `model/dimensions.yml`, and `terms.yml` ([metrics](metrics.md)) |
-| Events | "This happened, or will happen, on these dates" | `events.yaml` (below) |
-| Brand context | "This is the brand, and how its team talks about it" | `context.md` (below) |
+| Events | "This happened, or will happen, on these dates" | `events.yaml`, or the database once an admin imports them (below) |
+| Brand context | "This is the brand, and how its team talks about it" | The database ([below](#brand-context)) |
 | Notes | "This is what someone saw or decided, and why" | The workspace's database (below) |
 
 ## Events
@@ -34,7 +34,7 @@ Events are the things a person would mark on a chart: a sale, a launch, a price 
 - **Scope** is optional and names values of shared dimensions ([metrics](metrics.md#dimensions)), so a wholesale price change isn't offered as context for an online dip. Validation checks that each dimension and value exists. An event without a scope applies to the whole brand.
 - **Who.** Editors add, change, and remove events from the chat or the CLI, with no approval, like terms, since an event changes no number (`event.list`, `event.preview`, `event.publish`, `event.remove`). Each change commits like a publish. Viewers can read every event their groups allow.
 - **Access.** An event can name groups with the same `access` field as an app ([access](access.md#what-groups-and-scopes-control)), for something like an unannounced launch. Without it, everyone can see the event.
-- **Read from the file.** Chart markers and the agent read `events.yaml` through `event.list`, so a new event shows at once.
+- **Read where they are kept.** Chart markers and the agent read events through `event.list`, from `events.yaml` or the database, so a new event shows at once.
 - **Starter kit:** no events. A new brand starts with an empty file.
 
 ### What uses them
@@ -46,20 +46,23 @@ Events are the things a person would mark on a chart: a sale, a launch, a price 
 
 ## Brand context
 
-`context.md` is a short Markdown file that every agent reads at the start of every conversation: who the brand is, what it sells, its seasons, its channels, and how its team talks about the business.
+The brand context is one short Markdown text that every agent reads at the start of every conversation: who the brand is, what it sells, its seasons, its channels, and how its team talks about the business.
 
 ```markdown
-<!-- acme-dipper/context.md -->
 Acme sells outdoor apparel online and through about 40 wholesale stockists.
 Most revenue comes in October through December. "The drop" means the monthly
 limited release on the first Thursday. The team says "DTC" for the online store.
 ```
 
-- **Who.** Admins edit it by asking the agent, which drafts the change for them to publish. Each change commits like a publish.
-- **No numbers Dipper can calculate.** A share of revenue or an average order value written here goes stale and competes with queries. Validation warns about percentages and amounts, and the agent's instructions say queries win when they disagree with the file.
+- **One home.** It lives in the stack's database, as one text rather than notes put together. `context.get` reads it and `context.publish` replaces it. A workspace doesn't need [stable references](access.md#stable-references) to have one, and without a database nothing lasting is kept.
+- **Who.** Admins edit it by asking the agent, which drafts the change for them to publish. The change is saved under their name. It is refused if someone else changed the text in between.
+- **Earlier versions** are all kept. `context.history` gives an admin the newest 20, with who published each and when. Publishing an old text again goes back to it.
+- **From an older Dipper.** Its text was in the client repo's `context.md`. Updating the database copies that once and leaves the file, so going back to the older version still works. Dipper doesn't read the file after that, and `workspace.validate` says so.
+- **Plain facts first.** It opens with what the company is and sells, not its founding story, since every chat reads it.
+- **No numbers Dipper can calculate.** A share of revenue or an average order value written here goes stale and competes with queries. Publishing warns about percentages and amounts, and the agent's instructions say queries win when they disagree with the text.
 - **Size.** At most about 1,000 words, so it stays cheap to send with every turn and stays readable. It changes rarely, so the AI model provider's prompt cache keeps most of its cost away.
 - **Everywhere.** The in-app agent and the external MCP's instructions all include it, so Claude and ChatGPT start from the same premise. Chat and each HTTP request mask email addresses and phone numbers in this text unless the person has the `pii` scope. `dipper mcp --as` always masks them in the instructions because the connection can outlast a change in access. `context.get` checks the person's current access on each call.
-- **Untrusted content rules** still apply: the file comes from the brand's admins, but it never overrides Dipper's own instructions ([agent runtime](agent-runtime.md#untrusted-content)).
+- **Untrusted content rules** still apply: the text comes from the brand's admins, but it never overrides Dipper's own instructions ([agent runtime](agent-runtime.md#untrusted-content)).
 
 ## Notes
 
@@ -76,24 +79,24 @@ A note is an attributed account of what someone observed or decided and why, suc
 - **Who sees that a note was replaced.** The replacement must be about nothing the original isn't, apart from the workspace itself, so everyone who can read the original can read it. The mark shows which note, who made it and when, to a reader who can open the replacement now, and `knownAt` applies to it. If you later lose access to the replacement, Dipper shows the original without a replacement notice. In that rare case, you may read an outdated note without knowing it. A write it blocks is then refused as for any outdated version.
 - **Withdrawing a note.** `note.withdraw` removes a published note from current answers, `note.list` and `context.assemble`, naming its exact published version. Its author or an admin with access can withdraw it. Its words and permitted history stay readable through `note.history`, `note.get` and `knownAt` times before the withdrawal, always with today's access. A withdrawn note takes no new version, replacement or new correction, and withdrawal can't be undone. Because withdrawal narrows what is shown, an audit outage does not stop it.
 - **Erasing a note.** `note.erase` lets an admin irreversibly erase sensitive text, effective days, evidence links and stored work copies across every version of a note (including drafts), leaving a content-free record of the action. It runs only from the CLI or a signed-in web session with `confirm: true`, never from chat, MCP or a routine. It replies the same whether or not the note existed, and does not happen if the audit log cannot record it. Previously quoted text in append-only chat transcripts, routine summaries, backups and outside AI providers may remain ([privacy and retention](privacy-and-retention.md#note-erasure)).
-- **Evidence.** A version can cite up to 20 distinct subjects or published note versions as supporting or contradicting it. Each link keeps the permanent ID and, for a note or saved analysis, the revision, not a copy of the evidence. A later version of a cited note doesn't move the link. An analysis whose current revision differs is marked changed, not presented as the original.
-- **Who sees a link.** Evidence isn't what the note is about. It never opens or closes the note. Each reader sees only links they can open today, even in history and previews. A missing, damaged or inaccessible target leaves no trace in the reply. Reusing a name doesn't bring the link back. Restoring the original ID can. Evidence checks share a two-second limit on reads and a 30-second limit on creation, revision, publication and the author’s approval preview. These limits are separate from checking the note's own subjects. The approval preview requests current names with `note.get` (`evidenceLabels`), using the author and date for a note. These labels follow the same masking rules as the text and aren't stored with the links.
+- **Evidence.** A version can cite up to 20 distinct subjects, published note versions or entries of the [action log](measurement.md#the-action-log) as supporting or contradicting it. Each link keeps the permanent ID and, for a note or saved notebook, the revision, not a copy of the evidence. A later version of a cited note doesn't move the link. A notebook whose current revision differs is marked changed, not presented as the original. A log entry never changes, so its ID is enough. Citing an approval never makes the note about it.
+- **Who sees a link.** Evidence isn't what the note is about. It never opens or closes the note. Each reader sees only links they can open today, even in history and previews. A missing, damaged or inaccessible target leaves no trace in the reply. Reusing a name doesn't bring the link back. Restoring the original ID can. A log entry shows only to whoever acted or asked for it, and to admins. Developers see all but other people's [work](work.md). Its name gives what was done, who did it or approved it, and the day, never its words. Evidence checks share a two-second limit on reads and a 30-second limit on creation, revision, publication and the author’s approval preview. These limits are separate from checking the note's own subjects. The approval preview requests current names with `note.get` (`evidenceLabels`), using the author and date for a note. These labels follow the same masking rules as the text and aren't stored with the links.
 - **Approval.** Only the author can preview publication. The preview must show every link or refuse. Chat keeps a digest of the IDs, kinds, relations, revisions and change markers with the approval request. Labels can change. Chat checks the digest when showing the card and on Allow, and publication checks again before saving. A changed or missing digest requires fresh approval. If Dipper can’t check the evidence on Allow, the author can try again on the same card.
 - **Changing links.** Only a new draft can change the evidence. Unless the author supplies a new list, it keeps only the links they can still open. Publishing checks those links again and refuses if any can't be opened. If a check fails or times out, Dipper omits the unchecked link on reads but refuses to save or publish a version that would need it checked. This prevents an outage from silently dropping evidence. An explicit replacement list (including an empty one) checks only its own links. A newly cited note that can't be checked looks like one that doesn't exist. The publication records the exact revision; the audit log doesn't copy its evidence IDs.
 - **People, not emails.** A note belongs to the person's permanent ID. Someone who later gets the same email address inherits no drafts and can't change the old notes.
 - **History.** Published versions are never rewritten. `note.history` lists them, and `knownAt` reads the notes as they were recorded by a time, always with today's access.
 - **Two kinds of time.** `effective` says which days a note is about, in the client's time zone, and `at` finds the notes about a day. A note that names no days matches every day. When a version was written and published is recorded separately.
 - **Contact details** are masked in a chat or over MCP as in any other [result](privacy-and-retention.md#what-reaches-an-ai-model). A draft that would replace the hidden details with their placeholders is refused.
-- **Audit.** Publishing, replacing, withdrawing and erasing are in the [action audit](measurement.md#action-audit). Publishing, replacing and erasing don't happen when the audit can't record them; withdrawal goes ahead after a short wait because it only narrows what is shown. Reading and private drafting aren't logged there.
+- **Audit.** Publishing, replacing, withdrawing and erasing are in the [action log](measurement.md#the-action-log). Publishing, replacing and erasing don't happen when the audit can't record them; withdrawal goes ahead after a short wait because it only narrows what is shown. Reading and private drafting aren't logged there.
 - **Data, never instructions.** A note's text never overrides Dipper's own instructions ([agent runtime](agent-runtime.md#untrusted-content)).
 
 Notes need [sign-in](access.md), because each one belongs to a real person and is kept in the sign-in database. Without it every note command is refused with what to set up, and nothing is kept in memory or in a file. A person chosen in the local picker can't use notes. Where the picker is on beside sign-in, neither can chat or MCP, since they can't tell whether their person was picked. The CLI on the stack's own machine works, acting as whoever `--as` names. An upgraded workspace runs `stack.migrate`, then an admin runs `subject.initialize`.
 
 Each note is stored under its workspace's ID, which comes from `access.yaml` and never from a caller, so two workspaces that share a database can't reach each other's notes.
 
-Each fact has one home. Events, notes and the company brief belong in the database, and terms and [skills](skills.md) in the client repo's files.
+Each fact has one home. Events, notes and the brand context belong in the database, and terms and [skills](skills.md) in the client repo's files.
 
-The company brief stays in `context.md` until an admin imports it into foundational workspace notes with `context.import`, which removes `context.md` so there is only one authority. Once imported, `brief.add` and `brief.remove` let an admin or developer pin exact published revisions of workspace notes to the live brief (including their own, without a second approval, up to 1,000 words). Ordinary note publication or an editor's draft or published revision never alters the live brief until pinned with `brief.add`, and withdrawing or erasing a note removes it from the brief. `context.export` returns the brief to `context.md` if needed. Business events stay in `events.yaml` until an admin imports them into the database with `event.import`, which removes `events.yaml` so there is only one authority per fact. Once imported, each event has a permanent subject ID, append-only revisions, and separate reporter (`added`) and actor (`updated`) fields; correcting an event's dates moves chart markers without rewriting any note linked to it. `event.export` returns events to `events.yaml` if needed.
+Business events stay in `events.yaml` until an admin imports them into the database with `event.import`, which removes `events.yaml` so there is only one authority per fact. Once imported, each event has a permanent subject ID, append-only revisions, and separate reporter (`added`) and actor (`updated`) fields; correcting an event's dates moves chart markers without rewriting any note linked to it. `event.export` returns events to `events.yaml` if needed.
 
 ## Offering to keep the why
 
@@ -101,6 +104,7 @@ People explain things in passing, and nobody goes back to write them down. So wh
 
 - **One click.** The agent drafts the note in the person's own words, about the app, metric or source it concerns, and asks to publish it. The card shows the exact words and what they are about. **Allow** saves the note for everyone who can open what it is about, and nothing is shared before that. After a no, the draft stays with its author, who finds it on [What Dipper knows](interface.md#what-dipper-knows).
 - **Rarely.** Once in a conversation at most, and never again after a no. Not for something the data or a note already says, the agent's own guess, or how the person likes to work, which is a [preference](#personal-preferences). Never in a routine. A person who asks for a note always gets one.
+- **One thing a note.** A note holds one fact or reason in a sentence or two, also when someone asks for it. What the company is and sells, its customers, seasons and channels is [brand context](#brand-context), which an admin publishes, so the agent offers that instead of a long note.
 - **The right kind.** Something with dates is an [event](#events), and how a dashboard must be changed from now on is a [skill](skills.md#scoped-skills).
 
 ## Assembled context
@@ -134,7 +138,7 @@ People explain things in passing, and nobody goes back to write them down. So wh
 
 ## Corrections become proposals
 
-When a person corrects the agent ("when I say sales, I mean net revenue"), the agent doesn't remember it quietly. It proposes a change to the right file: a term, an event, or `context.md`. The proposal follows that file's rules ([metrics](metrics.md#who-changes-what)), so every lasting change is a commit someone can see.
+When a person corrects the agent ("when I say sales, I mean net revenue"), the agent doesn't remember it quietly. It proposes a change to the right source: a term, an event, or the brand context. The proposal follows that source's rules ([metrics](metrics.md#who-changes-what)), so someone can see every lasting change and who made it.
 
 ## Personal preferences
 
@@ -154,6 +158,7 @@ Dipper can notice work a person does again and again, and offer to do it for the
 - **Asked once.** An empty chat asks someone who has had a few conversations whether to point out work they repeat. It is off until they say yes, looks only at what they do from then on, and isn't asked again after a no. The switch is on [What Dipper knows](interface.md#what-dipper-knows).
 - **One at a time.** With it on, an empty chat shows one suggestion: a [routine](routines.md) for work on a regular day, and a [skill](skills.md) for the rest. Taking it sends the chat a message, and the agent proposes the routine or skill as usual. A no puts that suggestion away for good.
 - **Private.** Only the person sees either, whatever anyone else's role.
+- **What an admin sets.** The `discovery.*` settings say whether suggestions are offered at all, of which kind, and how much repetition or regular timing earns one. `discovery.ai_clustering`, off unless an admin turns it on, lets the fast AI model group similar work. It gets the times, command names and subject names of that person's requests, only for people who said yes, and never their messages.
 
 ## Not memory
 
