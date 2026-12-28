@@ -541,6 +541,12 @@ async function previews(
   return refusals.length === 0 ? { shown } : { refused: [...new Set(refusals)].join("\n") };
 }
 
+/** One question for several changes, and the question each would have had on its own. */
+interface Together {
+  readonly question: Question;
+  readonly own: readonly string[];
+}
+
 /**
  * One question for changes the agent asked about together (tools/ask-together.ts). Each point holds
  * what the change's own question would say, what it does on a line below it, so the person sees all they allow, such as whether a
@@ -549,7 +555,7 @@ async function previews(
 export async function togetherQuestion(
   as: AgentContext,
   asks: readonly RunAsk[],
-): Promise<Question | Refused> {
+): Promise<Together | Refused> {
   const previewed = await previews(as, asks, "full");
   if ("refused" in previewed) {
     return previewed;
@@ -563,12 +569,13 @@ export async function togetherQuestion(
     const rest = (said[index] ?? []).filter((each) => !shared.includes(each)).join(" ");
     return [question.replace(/\?$/, ""), rest].filter(Boolean).join("\n");
   });
-  return batchQuestion({
+  const question = batchQuestion({
     question: batchWording(asks),
     lines,
     after: [...shared, AFTER].join(" "),
     details: detailsOf(...own.map(({ details, sends }) => details ?? sends)),
   });
+  return { question, own: own.map((each) => each.question) };
 }
 
 /** The one question for a code run's changes, each named as its own question would name it. */

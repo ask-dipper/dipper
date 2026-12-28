@@ -10,7 +10,7 @@ import type { DraftPublishApproval } from "../drafts/versioned.ts";
 import { CommandError } from "../errors.ts";
 import { fieldsOf } from "../json.ts";
 import { callOf, TaskCall } from "../routines/schema.ts";
-import { KINDS } from "./draft.ts";
+import { DRAFT_KINDS, KINDS } from "./draft.ts";
 
 /** Approvals require app.publish to name a version and show its changes in place of the counter. */
 const APP_PUBLISH_APPROVAL: DraftPublishApproval = {
@@ -49,6 +49,22 @@ export function draftPublishApproval(
   }
   const kind = fieldsOf(input).get("kind");
   return typeof kind === "string" ? KIND_PUBLISH_APPROVALS.get(kind) : undefined;
+}
+
+/** The kinds whose question can leave out what the draft changes, though it is still at its version. */
+const DBT_KINDS: ReadonlySet<unknown> = new Set(
+  DRAFT_KINDS.flatMap(({ noun, batchable }) => (batchable === "dbt" ? [noun] : [])),
+);
+
+/**
+ * Whether a publish with nothing to say of its changes means the draft moved past the version the
+ * call names, so the agent asks rather than run it unasked.
+ */
+export function movedWithoutSummary(name: string, input: unknown): boolean {
+  const [first] = draftsIn(name, input) ?? [input];
+  return (
+    draftPublishApproval(name, first) !== undefined && !DBT_KINDS.has(fieldsOf(first).get("kind"))
+  );
 }
 
 /**

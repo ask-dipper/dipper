@@ -43,7 +43,7 @@ warehouse-robot:
 - **`scopes` and `client_id`** are only for `person`. **`key_header`** is only for `key`, and names the header the key goes in when it isn't a bearer token in `Authorization`.
 - **`reads`, `changes`, and `tools`** are the limits ([below](#what-may-run)). A server without them has `reads: allow` and `changes: ask`.
 
-Developers and admins add, change, and remove servers in Settings → MCP servers ([settings](settings.md#workspace)) or by asking in chat, which always asks first. A viewer or an editor can't, unless they are an admin.
+Developers and admins add, change, and remove servers in Settings → MCP servers ([settings](settings.md#workspace)) or by asking in chat, which asks first. A viewer or an editor can't, unless they are an admin.
 
 **Known servers.** Dipper knows the address and sign-in of Shopify, Gorgias, Gmail, Google Drive, Google Calendar, Klaviyo, Slack, Notion, Linear, HubSpot, and Stripe, so adding one takes only its name. Any other server is added by its address.
 

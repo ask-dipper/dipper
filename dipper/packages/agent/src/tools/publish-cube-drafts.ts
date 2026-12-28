@@ -3,7 +3,8 @@
 // cubes. Each approved call still goes through draft.publish or cube.join.add and its usual access,
 // version, and Cube checks, in the order given. Metric, segment, and dimension drafts listed next to
 // each other go in one draft.publish, so they are checked together and land in one commit, as
-// drafts that rely on each other must (concept/metrics.md#adding-a-metric).
+// drafts that rely on each other must (concept/metrics.md#adding-a-metric). In Auto, changes the
+// person clearly asked for run without the question (run-together.ts).
 import { runAs } from "../command-runtime/run-as.ts";
 import {
   CommandError,
@@ -18,9 +19,10 @@ import Type, { type Static } from "typebox";
 import { PUBLISH_CUBE_DRAFTS } from "../content/command-names.ts";
 import { failed, said } from "../content/blocks.ts";
 import { batchQuestion, detailsOf } from "../hooks/approval.ts";
-import { DRAFTED } from "../hooks/wordings.ts";
+import { DRAFTED, writeQuestion } from "../hooks/wordings.ts";
 import { keepBatch } from "../hooks/writes.ts";
 import { callContext, type AgentContext, type Runtime } from "../runtime.ts";
+import { ranTogether } from "./run-together.ts";
 
 const PUBLISH = "draft.publish";
 const JOIN = "cube.join.add";
@@ -97,19 +99,24 @@ const stale = (name: string): CommandError =>
 interface Line {
   readonly line: string;
   readonly details?: string | undefined;
+  /** The question the change would have on its own, for the judge. */
+  readonly question: string;
 }
 
 /** One draft's line in the question: what publishing it changes, or what it publishes. */
 async function draftLine(as: AgentContext, draft: Draft): Promise<Line> {
   const current = await versionOf(as, draft);
-  const { summary, details } = await as.preview(PUBLISH, draft);
+  const shown = await as.preview(PUBLISH, draft);
+  const { summary, details } = shown;
+  const { question } = writeQuestion(PUBLISH, draft, shown);
   if (summary !== undefined) {
-    return { line: summary, details };
+    return { line: summary, details, question };
   }
   // A dbt draft's question says nothing of its changes, so only the version ties the Allow to it.
   if (DBT.has(draft.kind) && current === draft.version) {
     return {
       line: `Publish the ${DRAFTED.get(draft.kind) ?? draft.kind} ${draft.name}, version ${String(draft.version)}.`,
+      question,
     };
   }
   throw stale(draft.name);
@@ -129,7 +136,11 @@ function joinLine({ cube, to, column, to_column: toColumn, columns }: Join): str
 }
 
 async function lineOf(as: AgentContext, change: Change): Promise<Line> {
-  return isJoin(change) ? { line: joinLine(change) } : draftLine(as, change);
+  if (!isJoin(change)) {
+    return draftLine(as, change);
+  }
+  const line = joinLine(change);
+  return { line, question: line.replace(/\.$/, "?") };
 }
 
 /** "Publish these 3 cubes?", "Add these 2 joins?", or a count of changes when the kinds differ. */
@@ -189,7 +200,7 @@ function asksOf(changes: readonly Change[]): RunAsk[] {
 }
 
 const DESCRIPTION =
-  "Asks once to make 2 to 50 related model changes together in chat: publishing drafted metrics, dimensions, segments, cubes, Cube views, dbt models, dbt snapshots, or dbt seeds, and adding joins between cubes (kind cube.join, with cube.join.add's input). Review each first as its own rules say: preview drafts, run cube.join.preview for each join, and check each dbt draft. Include each exact reviewed draft version, and only the changes the person asked for, in the order they must happen, such as a cube before a join to it and joins before a view that reaches through them. On Allow, Dipper makes them in the order given and reports each result. Metric, segment, and dimension drafts listed next to each other are published together in one commit, all or none, so list drafts that rely on each other side by side. Use draft.publish or cube.join.add instead for one change.";
+  "Asks once to make 2 to 50 related model changes together in chat: publishing drafted metrics, dimensions, segments, cubes, Cube views, dbt models, dbt snapshots, or dbt seeds, and adding joins between cubes (kind cube.join, with cube.join.add's input). Review each first as its own rules say: preview drafts, run cube.join.preview for each join, and check each dbt draft. Include each exact reviewed draft version, and only the changes the person asked for, in the order they must happen, such as a cube before a join to it and joins before a view that reaches through them. On Allow, or at once if the person already asked for each, Dipper makes them in the order given and reports each result. Metric, segment, and dimension drafts listed next to each other are published together in one commit, all or none, so list drafts that rely on each other side by side. Use draft.publish or cube.join.add instead for one change.";
 
 export function publishCubeDraftsTool(runtime: Runtime): ToolRegistration {
   return defineTool({
@@ -215,6 +226,15 @@ export function publishCubeDraftsTool(runtime: Runtime): ToolRegistration {
             ...asks.map(({ command, input }) => exactCall(command, input)),
           ),
         });
+        const changes = drafts.map((change, index) => ({
+          ...askOf(change),
+          question: lines[index]?.question ?? "",
+        }));
+        const together = { as, question: question.question, changes, asks };
+        const ran = await ranTogether(runtime, together, api, context);
+        if (ran !== undefined) {
+          return ran;
+        }
         await keepBatch(runtime, api, { asks, question }, context);
       } catch (error) {
         if (!(error instanceof CommandError)) {

@@ -17,6 +17,7 @@ import {
   grantMatches,
   mayRun,
   personKey,
+  movedWithoutSummary,
   unreadVersion,
   worthExplaining,
   type Command,
@@ -205,11 +206,27 @@ export async function checkWrite(
   }
 }
 
+/** Whether a stranger's message started the turn, or a recurring routine, which keep every question. */
+export async function keepsQuestions(
+  as: AgentContext,
+  conversation: ConversationId,
+): Promise<boolean> {
+  return (
+    as.origin?.fromMessage === true || (await recurringRoutineFor(as, conversation)) !== undefined
+  );
+}
+
 async function permissionRoutine(as: AgentContext, conversation: ConversationId) {
   if (as.origin?.fromMessage === true) {
     return undefined;
   }
   return recurringRoutineFor(as, conversation);
+}
+
+/** Whether Jev may be asked about the write: not one a stranger's message led to, or a stale publish. */
+function mayConsult({ as, command, input }: Write, { summary }: WritePreview): boolean {
+  const moved = summary === undefined && movedWithoutSummary(command.name, input);
+  return as.origin?.fromMessage !== true && !moved;
 }
 
 /** Asks the person about the call, unless a routine's grant or the approval mode answers for them. */
@@ -226,7 +243,6 @@ async function askFirst(
   if (problem !== undefined) {
     return { block: problem };
   }
-  const guarded = write.as.origin?.fromMessage === true;
   const routine = await permissionRoutine(write.as, api.conversationId);
   const key = await keptCall(write.as, ask);
   if (
@@ -242,7 +258,8 @@ async function askFirst(
   }
   const { question } = spec.question;
   const judged = { callId: call.id, command: write.command, input: write.input, question };
-  if (!guarded && routine === undefined && (await runsUnasked(runtime, judged, api, context))) {
+  const consult = routine === undefined && mayConsult(write, shown);
+  if (consult && (await runsUnasked(runtime, judged, api, context))) {
     return undefined;
   }
   const asking = { conversationId: api.conversationId, callId: call.id, as: write.as };

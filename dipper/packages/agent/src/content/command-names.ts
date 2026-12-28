@@ -27,6 +27,10 @@ export function toolName(command: string): string {
 /** The deferred tool that publishes several cube drafts under one question. */
 export const PUBLISH_CUBE_DRAFTS = "publish_cube_drafts";
 
+/** Whether one call can run several commands, whose result then says what changed. */
+export const runsSeveral = (source: string): boolean =>
+  [CODE_RUN, ASK_TOGETHER, PUBLISH_CUBE_DRAFTS].includes(source);
+
 /** The part shared by a live tool call and one read back from a conversation. */
 export type Call = Pick<ToolHookCall, "name" | "arguments">;
 

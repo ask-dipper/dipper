@@ -1,10 +1,17 @@
 // Which commands the chat may run without the person's Allow (concept/commands.md). One that isn't
 // listed always asks.
-import { Value } from "typebox/value";
 import { describe, expect, it } from "bun:test";
 import { asksFirst } from "./asks.ts";
-import { AUTO_ALLOW_POLICY, mayAutoAllow } from "./auto-allow.ts";
+import {
+  AUTO_ALLOW_POLICY,
+  batchRefusal,
+  changesWhoSees,
+  mayAutoAllow,
+  REVERSIBLE_SETTINGS,
+} from "./auto-allow.ts";
+import { grantTargetOf } from "./routines/grants.ts";
 import { commands } from "./registry.ts";
+import { CONFIG_SETTINGS } from "./settings/keys.ts";
 
 const named = (name: string): (typeof commands)[number] => {
   const command = commands.find((each) => each.name === name);
@@ -18,147 +25,193 @@ const asks = (command: (typeof commands)[number]): boolean =>
   asksFirst(command, {}) ||
   (command.name === "app.restore_version" && asksFirst(command, { replace: true }));
 
+/** Every command the agent may run that always asks, whatever the input, with why. */
+const ALWAYS_ASKS: Readonly<Record<string, string>> = {
+  // Deletes data, a secret, or the only copy of something, for good.
+  "app.remove": "deletes the rows the app stored",
+  "dbt.remove": "deletes the model's table",
+  "dbt.cleanup": "deletes the model's table",
+  "dbt.snapshot.remove": "deletes history kept nowhere else",
+  "dbt.seed.remove": "deletes the seed's table",
+  "source.data.remove": "deletes what the source loaded",
+  "source.table.data.remove": "deletes what the table loaded",
+  "source.table.empty.apply": "deletes the table's rows",
+  "load.history.trim.apply": "deletes older rows",
+  "load.history.trim.rebuild": "rebuilds models without the trimmed rows",
+  "source.key.remove": "deletes a key",
+  "source.remove": "loses the source's old links",
+  "mcp.server.remove": "deletes the server's key and sign-ins",
+  "skill.delete": "keeps no copy",
+  "skill.edit": "a personal skill keeps no earlier text",
+  "memory.forget": "erases the preference everywhere",
+  "note.supersede": "can't be undone",
+  "note.withdraw": "can't be undone",
+  "discovery.dismiss": "nothing brings the suggestion back",
+  "stack.migrate": "has no way back to the old tables",
+  // Sends something outside Dipper or to someone.
+  "access.person.invite": "emails the person",
+  "alert.run": "tells the owner",
+  "feedback.file": "files an issue",
+  "function.apply": "changes another tool",
+  "inbox.request": "sends someone a request",
+  "mcp.call": "has its own setting",
+  "schedule.run": "runs what is due, sending what that sends",
+  // The question carries a choice, a cost, or a warning.
+  "note.publish": "its Allow is tied to the evidence shown, and withdrawing is final",
+  "load.history.adopt.apply": "shows the days and tables the copy lacks",
+  "source.table.key.check": "the tool bills the read",
+  "routine.create": "the person picks how it starts",
+  "routine.update": "as routine.create",
+  "routine.run": "as routine.create",
+  "routine.pause": "as routine.create",
+  "routine.resume": "as routine.create",
+  "routine.remove": "as routine.create",
+  "routine.grant.revoke": "as routine.create",
+  // Whether it can be undone can't be told from the call.
+  "run.retry": "the work it repeats can be anything",
+  "source.table.set": "a setting can change which rows and columns the next load keeps",
+};
+
 describe("AUTO_ALLOW_POLICY", () => {
   it("lists only commands that exist and ask first", () => {
     const listed = Object.keys(AUTO_ALLOW_POLICY);
     expect(listed.filter((name) => !asks(named(name)))).toEqual([]);
   });
 
+  it("says of every command the agent can ask to run whether it may run unasked", () => {
+    const asking = commands.filter((command) => command.agent !== false && asks(command));
+    const listed = [...Object.keys(AUTO_ALLOW_POLICY), ...Object.keys(ALWAYS_ASKS)];
+    expect(listed.toSorted()).toEqual(asking.map(({ name }) => name).toSorted());
+  });
+
   it("never judges an external command, a routine write, or a command the agent can't run", () => {
     const wrong = commands.filter(
       ({ name, effects, agent }) =>
-        AUTO_ALLOW_POLICY[name] === "judge" &&
+        name in AUTO_ALLOW_POLICY &&
         (effects === "external" || name.startsWith("routine.") || agent === false),
     );
     expect(wrong.map(({ name }) => name)).toEqual([]);
   });
 
-  it("never judges access, keys, tokens, or what deletes warehouse data", () => {
-    for (const name of [
-      "access.edit",
-      "access.person.invite",
-      "connected_app.revoke",
-      "session.revoke",
-      "token.create",
-      "token.revoke",
-      "source.key.set",
-      "source.key.remove",
-      "ai.key.set",
-      "ai.key.remove",
-      "ai.provider.save",
-      "ai.provider.remove",
-      "ai.models.set",
-      "ai.model.test",
-      "source.remove",
-      "source.data.remove",
-      "source.table.data.remove",
-      "source.table.empty.apply",
-      "load.history.adopt.apply",
-      "load.history.trim.apply",
-      "load.history.trim.rebuild",
-      "dbt.remove",
-      "dbt.seed.remove",
-      "dbt.snapshot.remove",
-      "dbt.cleanup",
-      "feedback.file",
-    ]) {
-      expect(mayAutoAllow(named(name), {})).toBe(false);
+  it.each([
+    ...Object.keys(ALWAYS_ASKS),
+    "connected_app.revoke",
+    "session.revoke",
+    "token.create",
+    "token.revoke",
+    "source.key.set",
+    "ai.key.set",
+    "ai.key.remove",
+    "ai.provider.save",
+    "ai.provider.remove",
+    "ai.model.test",
+    "note.erase",
+  ])("never judges %s", (name) => {
+    expect(mayAutoAllow(named(name), {})).toBe(false);
+  });
+
+  it("names only settings that settings.set changes", () => {
+    const known = new Set([
+      ...CONFIG_SETTINGS.filter((each) => each.with === undefined).map(({ key }) => key),
+      "dbt.build_after_loads",
+      "alerts.slack.dagster_url",
+    ]);
+    expect([...REVERSIBLE_SETTINGS].filter((key) => !known.has(key))).toEqual([]);
+  });
+});
+
+const TIMING = { load: "orders", schedule: "refresh" };
+const MCP = { server: "helpdesk" };
+const settings = (values: object) => ({ settings: values });
+const source = (values: object) => ({ source: "meta", settings: values });
+const ops = (...names: string[]) => ({ ops: names.map((op) => ({ op })) });
+
+describe("mayAutoAllow", () => {
+  it.each([
+    ["cube.remove", { cube: "coverage" }],
+    ["draft.publish", { kind: "cube", name: "orders", version: 1 }],
+    ["draft.publish", { kind: "cube.edit", name: "orders", version: 1 }],
+    ["draft.publish", { kind: "cube.view.edit", name: "sales", version: 1 }],
+    ["draft.publish", { kind: "cube.access", name: "orders", version: 1 }],
+    ["draft.publish", { kind: "cube.review", name: "orders", version: 1 }],
+    ["app.publish", { app: "weekly-sales", version: 3 }],
+    ["app.set", { app: "weekly-sales", archived: true }],
+    ["app.set", { app: "weekly-sales", visibility: "everyone" }],
+    ["app.set", { app: "weekly-sales", groups: ["finance"] }],
+    ["app.set", { app: "weekly-sales", owner: "sam@acme.com" }],
+    ["app.set", { app: "weekly-sales", locked: true }],
+    ["event.publish", { id: "spring-sale", access: { groups: ["finance"] } }],
+    ["skill.publish", { skill: "pricing", text: "" }],
+    ["skill.review", { id: "skill:a", version: 1, decision: "Decline" }],
+    ["access.edit", ops("person.add", "group.add_people", "scope.give")],
+    ["app.workbook.edit", ops("setCells", "deleteSheet", "deleteLines")],
+    ["app.workbook.refresh", { app: "plan", sheetId: "a", revision: 1 }],
+    ["home.layout.edit", { version: 1, changes: [{ op: "remove", id: "note-1" }] }],
+    ["home.starter.set", { version: 1, starterVersion: 0 }],
+    ["load.schedule.apply", { changes: [{ ...TIMING, cadence: "daily" }], version: "v1" }],
+    ["load.schedule.apply", { changes: [{ ...TIMING, skipNext: true }], version: "v1" }],
+    ["load.schedule.apply", { undo: "latest", version: "v1" }],
+    ["source.set", source({ schedule: { refresh: "daily" } })],
+    ["source.set", source({ maximum_bytes_billed: 1, location: "US" })],
+    ["settings.set", settings({ week_start: "sunday", "chat.sharing": false })],
+    ["ai.models.set", { regular: "a/b", enabled: true }],
+    ["usage.limits.set", { personUsd: 5 }],
+    ["alert.create", { name: "Low sales" }],
+    ["mcp.server.edit", { ...MCP, title: "Help" }],
+    ["mcp.limit.set", { ...MCP, reads: "allow", changes: "never", tools: { send: "ask" } }],
+    ["mcp.choice.set", { ...MCP, changes: "ask" }],
+  ])("lets %s %j be judged", (name, input) => {
+    expect(mayAutoAllow(named(name), input)).toBe(true);
+  });
+
+  it.each([
+    ["app.publish", { app: "margin-lab", acknowledge: ["tests/a.json"] }],
+    ["skill.review", { id: "skill:a", version: 1, decision: "Approve" }],
+    ["access.edit", ops("person.add", "person.remove")],
+    ["access.edit", ops("group.remove")],
+    ["access.edit", ops("scope.remove")],
+    ["access.edit", ops("something.new")],
+    ["access.edit", ops()],
+    ["app.workbook.edit", ops("setCells", "addWarehouse")],
+    ["app.workbook.refresh", { app: "plan", sheetId: "a", revision: 1, confirm: "a" }],
+    ["home.layout.edit", { version: 1, changes: [{ op: "reset" }] }],
+    ["source.set", source({ schedule: { refresh: "daily" }, account: "2" })],
+    ["source.set", source({ history_start: "2026-01-01" })],
+    ["source.set", source({ prune_deletes: true })],
+    ["source.set", source({})],
+    ["settings.set", settings({ week_start: "sunday", "ducklake.time_travel_days": 1 })],
+    ["settings.set", settings({ "dbt.full_refresh_after_history": true })],
+    ["settings.set", settings({ reporting_time_zone: "UTC" })],
+    ["settings.set", settings({ "something.new": 1 })],
+    ["ai.models.set", { enabled: false }],
+    ["mcp.server.edit", { ...MCP, title: "Help", url: "https://a.test/mcp" }],
+    ["mcp.limit.set", { ...MCP, changes: "allow" }],
+    ["mcp.limit.set", { ...MCP, tools: { send: "allow" } }],
+    ["mcp.choice.set", { ...MCP, tools: { send: null } }],
+  ])("always asks about %s %j", (name, input) => {
+    expect(mayAutoAllow(named(name), input)).toBe(false);
+  });
+
+  it("never judges a command that isn't listed", () => {
+    for (const name of ["new.thing", "constructor", "toString"]) {
+      expect(mayAutoAllow({ name, effects: "write" }, {})).toBe(false);
     }
   });
 });
 
-describe("mayAutoAllow", () => {
-  it("requires a separate question with the sample for any warehouse addition", () => {
-    const edit = named("app.workbook.edit");
-    const cells = { op: "setCells" };
-    expect(mayAutoAllow(edit, { ops: [cells] })).toBe(true);
-    expect(mayAutoAllow(edit, { ops: [cells, { op: "addWarehouse" }] })).toBe(false);
-  });
-
-  it("shows the person a question before deleting a sheet or entire rows or columns", () => {
-    const command = named("app.workbook.edit");
-    for (const op of ["deleteSheet", "deleteLines"]) {
-      expect(mayAutoAllow(command, { ops: [{ op: "moveSheet" }, { op }] })).toBe(false);
-    }
-    expect(mayAutoAllow(command, { ops: [{ op: "moveLines" }] })).toBe(true);
-  });
-
-  it("lets Home changes be judged, but asks before starting over", () => {
-    const edit = named("home.layout.edit");
-    const changes = [{ op: "remove", id: "note-1" }, { op: "tidy" }];
-    expect(mayAutoAllow(edit, { version: 1, changes })).toBe(true);
-    expect(mayAutoAllow(edit, { version: 1, changes: [{ op: "reset" }] })).toBe(false);
-    expect(mayAutoAllow(named("home.starter.set"), { version: 1, starterVersion: 0 })).toBe(true);
-  });
-
-  it("lets a model removal and a publish be judged", () => {
-    expect(mayAutoAllow(named("cube.remove"), { cube: "coverage" })).toBe(true);
-    expect(mayAutoAllow(named("app.publish"), { app: "weekly-sales", version: 3 })).toBe(true);
-    // Only the person accepts checks that failed or couldn't run.
-    const acknowledge = ["tests/period.interaction.json"];
-    expect(mayAutoAllow(named("app.publish"), { app: "margin-lab", acknowledge })).toBe(false);
-  });
-
-  it("never judges a change to who sees a cube", () => {
-    const publish = named("draft.publish");
-    expect(mayAutoAllow(publish, { kind: "cube", name: "orders", version: 1 })).toBe(true);
-    expect(mayAutoAllow(publish, { kind: "cube.access", name: "orders", version: 1 })).toBe(false);
-  });
-
-  it("never judges an app setting that changes who sees or owns the app, or locks it", () => {
-    const set = named("app.set");
-    expect(mayAutoAllow(set, { app: "weekly-sales", title: "Weekly revenue" })).toBe(true);
-    expect(mayAutoAllow(set, { app: "weekly-sales", archived: true })).toBe(true);
-    for (const field of ["visibility", "groups", "owner", "locked"]) {
-      expect(mayAutoAllow(set, { app: "weekly-sales", [field]: "x" })).toBe(false);
-    }
-  });
-
-  it("never judges an event's or a skill's publish, whose text carries who sees it", () => {
-    const event = named("event.publish");
-    const open = {
-      id: "spring-sale",
-      type: "launch",
-      title: "Spring sale",
-      dates: { start: "2026-03-05" },
-    };
-    const restricted = { ...open, access: { groups: ["finance"] } };
-    const skill = named("skill.publish");
-    const text = "---\nname: pricing\ndescription: Price a quote.\n---\n\n1. Read the list.\n";
-    const calls = [
-      [event, open],
-      [event, restricted],
-      [skill, { skill: "pricing", text }],
-    ] as const;
-    for (const [command, input] of calls) {
-      expect(Value.Check(command.input, input)).toBe(true);
-      expect(mayAutoAllow(command, input)).toBe(false);
-    }
-  });
-
-  it("lets how often and when a load runs be judged, but no pause, window or undo", () => {
-    const apply = named("load.schedule.apply");
-    const target = { load: "orders", schedule: "refresh" };
-    const daily = { ...target, cadence: "daily", at: "07:00" };
-    const version = "v1";
-    expect(mayAutoAllow(apply, { changes: [daily], version })).toBe(true);
-    for (const change of [{ skipNext: true }, { reset: true }, { calendar: { rules: [] } }]) {
-      const changes = [daily, { ...target, ...change }];
-      expect(mayAutoAllow(apply, { changes, version })).toBe(false);
-    }
-    expect(mayAutoAllow(apply, { undo: "latest", version })).toBe(false);
-  });
-
-  it("lets a source's first schedule be judged, but no other setting", () => {
-    const set = named("source.set");
-    const schedule = { refresh: "daily" };
-    expect(mayAutoAllow(set, { source: "meta", settings: { schedule } })).toBe(true);
-    for (const settings of [{ schedule, account: "2" }, { account: "2" }, {}]) {
-      expect(mayAutoAllow(set, { source: "meta", settings })).toBe(false);
-    }
-  });
-
-  it("never judges a command that isn't listed", () => {
-    expect(mayAutoAllow({ name: "new.thing", effects: "write" }, {})).toBe(false);
+describe("changesWhoSees", () => {
+  it.each([
+    ["draft.publish", { kind: "cube.access", name: "orders", version: 1 }],
+    ["draft.publish", { kind: "cube.edit", name: "orders", version: 1 }],
+    ["draft.publish", { kind: "cube.review", name: "orders", version: 1 }],
+    ["draft.publish", { kind: "cube.view.edit", name: "sales", version: 1 }],
+    ["app.set", { app: "weekly-sales", visibility: "everyone" }],
+    ["event.publish", { id: "spring-sale" }],
+    ["skill.publish", { skill: "pricing", text: "" }],
+    ["access.edit", ops("group.add_people")],
+  ])("keeps %s %j from a routine's grants and a shared question", (name, input) => {
+    expect(changesWhoSees(name, input)).toBe(true);
+    expect(grantTargetOf(name, input)).toBeUndefined();
+    expect(batchRefusal(named(name), input)).toBeDefined();
   });
 });

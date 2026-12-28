@@ -29,23 +29,27 @@ A chat saved in Auto returns to Auto when Jev becomes available again.
 Once you [invite someone into a chat](ask-a-question.md#ask-together), it stays in
 **Manual**, even after everyone else leaves.
 
+Auto covers changes that can be undone. That includes who can see an app or a
+cube, people’s roles and groups, alerts, and spending limits. Choose **Manual**
+when you want to confirm each of these.
+
 In every mode, Dipper still asks before:
 
 - deleting data in the warehouse
-- changing who can sign in, their roles or groups, tokens, or source keys
-- changing the workspace’s AI models or spending limits
-- changing who can see an app or a cube, or who owns or can edit an app
-- sending anything outside Dipper, including alerts, except with a tool of an
+- removing a person, group, source, key or outside service
+- sending something outside Dipper or to someone, except with a tool of an
   [outside service](mcp-servers.md) set to **Always allow**
-- adding or changing those services, or what their tools may do
+- letting an outside service’s tools make changes without asking
 - changing a routine
-- publishing a [note](notes.md)
+- publishing, replacing or withdrawing a [note](notes.md)
+- publishing an app whose checks failed
+- editing or deleting your own skill, or approving someone’s
+- forgetting something it remembers about you
 - starting your Home over
+- changing a setting that affects which data is kept
 
-Publishing a metric, segment or dimension isn’t on that list. Its draft can
-name the groups that see it, so in Auto a publish you asked for
-can change that without a second question. Choose **Manual** when you want to
-confirm every publish.
+When you ask for several changes at once, Dipper asks about all of them if it’s
+unsure about any.
 
 A change Dipper made without asking shows a small bolt beside **View activity**. Open
 the list to see what ran.

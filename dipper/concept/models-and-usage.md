@@ -55,7 +55,7 @@ An admin brings the client's own keys, for the providers Dipper comes with or fo
 
 - **The list comes from the provider.** `ai.model.list` reads it with the key, then adds the name, price, and limits Dipper knows. When the provider gives no list, it says why and shows the models Dipper knows. A model that isn't listed can be typed by name.
 - **A model Dipper doesn't know needs its price,** per million tokens, since the limits below count with it. It is saved with the provider. A server the client runs itself can cost 0.
-- **`ai.models.set`** chooses the primary and fast models, whether simple conversations go to the fast one, how long each thinks, and whether [chat is on at all](#turning-chat-off). Models come only from a provider that is ready: it has a key, or takes none. Choosing the first primary model turns chat on. It works on the page, in chat, where it always asks, and on the developer profile of [external MCP](external-mcp.md#profiles).
+- **`ai.models.set`** chooses the primary and fast models, whether simple conversations go to the fast one, how long each thinks, and whether [chat is on at all](#turning-chat-off). Models come only from a provider that is ready: it has a key, or takes none. Choosing the first primary model turns chat on. It works on the page, in chat, where it asks first, and on the developer profile of [external MCP](external-mcp.md#profiles).
 - **Try it** asks a model one tiny question and says how fast it answered and what it cost, which counts toward the month.
 - **The rest of `models`,** such as the backup model and the router's numbers, is changed with `settings.set`, by admins. It never turns chat on, and a backup model needs a provider that is ready, a known price, and the same host limit.
 - **No restart.** Models, addresses, and keys are read again at the next message, routine, or summary. A run under way finishes. A conversation keeps the model it has, so a new primary model is for new conversations. One whose model can no longer answer, since its provider or key is gone, moves to the primary model at its next message.
@@ -107,7 +107,7 @@ A [dynamic summary](apps.md#dynamic-summaries) on an app runs on the fast model:
 
 ## Caps
 
-Each client has monthly amounts in `dipper.config.yaml`, in US dollars. Each is optional, and one left out means no limit. An admin sets the limits in Dipper with `usage.limits.set`, on the page, in chat, where it always asks, or on the developer profile of external MCP.
+Each client has monthly amounts in `dipper.config.yaml`, in US dollars. Each is optional, and one left out means no limit. An admin sets the limits in Dipper with `usage.limits.set`, on the page, in chat, where it asks first, or on the developer profile of external MCP.
 
 - **Fair use** (`fair_use`). Use above it keeps working and is recorded as overage for that month. A warning goes in the server's log at 80% and at 100%. Client admins see the month's use and any overage on the Usage page. Only I change it, with `settings.set`, as the support account or with the CLI on the host's machine.
 - **The workspace's limit** (`ceiling`). At the limit, new in-app chat runs stop for everyone until the next month or until an admin raises it. The agent says so in plain words. Dynamic summaries stop being rewritten too and keep showing their last text, and [routines](routines.md#schedule-and-guardrails) skip their runs. The rest of an app and the external MCP keep working, since they don't use AI model tokens. The workspace's limit can be below fair use.
