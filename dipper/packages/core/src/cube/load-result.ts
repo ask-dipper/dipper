@@ -55,9 +55,9 @@ export function loadHeader(
   body: unknown,
   query: CubeQuery,
   facts: ResultFacts["measures"],
-): Omit<Loaded, "rows"> {
+): Omit<Loaded, "rows"> | undefined {
   if (!header.Check(body)) {
-    throw invalidReply();
+    return undefined;
   }
   const { measures, dimensions, timeDimensions } = body.annotation;
   const times = query.timeDimensions?.flatMap(({ dimension, granularity }) =>
@@ -74,7 +74,7 @@ export function loadHeader(
 
 export function loadResult(body: unknown, query: CubeQuery, facts: ResultFacts): Loaded {
   const checked = loadHeader(body, query, facts.measures);
-  if (!data.Check(body)) {
+  if (checked === undefined || !data.Check(body)) {
     throw invalidReply();
   }
   const { columns } = checked;

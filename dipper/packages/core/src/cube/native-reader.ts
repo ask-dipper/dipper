@@ -39,7 +39,9 @@ const Binding = Type.Object({
 const binding = Compile(Binding);
 
 export function nativeReader(columns: readonly Column[]): Static<typeof Binding> | undefined {
-  if (new Set(columns.map(({ name }) => name)).size !== columns.length) {
+  // UTF-8 conversion must not turn an unpaired surrogate into a different key.
+  const names = columns.map(({ name }) => name);
+  if (new Set(names).size !== names.length || names.some((name) => !name.isWellFormed())) {
     return undefined;
   }
   const addon = nativeBinding();
