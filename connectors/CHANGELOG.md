@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 11.3.3
+
 - Fix: RetailNext can load stores in different time zones together. Opening
   and closing hours follow each store’s local clock. Upgrade step: none.
 
