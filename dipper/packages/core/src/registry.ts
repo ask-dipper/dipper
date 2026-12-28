@@ -116,14 +116,7 @@ import { appGet, appList } from "./commands/apps.ts";
 import { calendarGet } from "./commands/calendar.ts";
 import { type CatalogContext, availableCommands, catalogCommands } from "./commands/catalog.ts";
 import { codeCommands } from "./commands/code.ts";
-import { contextGet, contextPublish } from "./commands/context.ts";
-import {
-  briefAdd,
-  briefList,
-  briefRemove,
-  contextExport,
-  contextImport,
-} from "./commands/brief.ts";
+import { contextGet, contextHistory, contextPublish } from "./commands/context.ts";
 import { contextAssemble } from "./commands/context-assemble.ts";
 import { workspaceValidate } from "./commands/workspace-validate.ts";
 import {
@@ -378,12 +371,8 @@ export const commands: readonly Command[] = [
   eventExport,
   contextAssemble,
   contextGet,
+  contextHistory,
   contextPublish,
-  contextImport,
-  contextExport,
-  briefAdd,
-  briefRemove,
-  briefList,
   workspaceValidate,
   skillList,
   skillGet,

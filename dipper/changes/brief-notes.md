@@ -1,1 +1,0 @@
-- Admins can import `context.md` into foundational workspace notes with `context.import` (and export back with `context.export`), and admins or developers can pin exact published revisions to the live company brief with `brief.add` and `brief.remove`. Upgrade step: run `stack.migrate` or restart the web server.

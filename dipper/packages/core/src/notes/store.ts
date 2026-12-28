@@ -104,21 +104,6 @@ export interface ErasureSave extends Pick<Erasure, "person" | "email" | "operati
   readonly id: string;
 }
 
-/** One published workspace note revision pinned to the company brief. */
-export const BriefEntry = Type.Object(
-  {
-    note: SubjectId,
-    revision: SubjectId,
-    place: Type.Integer(),
-    ...By,
-    operation: Type.String(),
-  },
-  strict,
-);
-export type BriefEntry = Static<typeof BriefEntry>;
-
-type BriefSave = Omit<BriefEntry, "place" | "at">;
-
 /** Notes that meet every condition given. */
 export interface NoteFilter {
   /** Reverse lookup: published corrections only. No revision bodies are needed. */
@@ -146,10 +131,4 @@ export interface NoteStore {
   readonly withdraw: (workspace: string, save: WithdrawalSave) => Promise<boolean>;
   /** Redacts every revision's text, days and evidence in place. No-op when absent or already erased. */
   readonly erase: (workspace: string, save: ErasureSave) => Promise<void>;
-  /** Pinned foundational revisions in the company brief, in order. */
-  readonly brief: (workspace: string) => Promise<BriefEntry[]>;
-  /** Pins one exact published revision of a workspace note to the company brief. */
-  readonly setBrief: (workspace: string, save: BriefSave) => Promise<void>;
-  /** Removes a note from the company brief. */
-  readonly removeBrief: (workspace: string, note: string) => Promise<boolean>;
 }

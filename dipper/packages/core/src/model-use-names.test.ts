@@ -12,6 +12,7 @@ import type { Context } from "./command.ts";
 import type { Envelope } from "./calls/command.ts";
 import { changeLibrary } from "./library/db.ts";
 import { onlyMe } from "./library/share-schema.ts";
+import { memoryBrandContext } from "./brand-context.ts";
 import { modelUses, refuseUsedJoin, renameInStores } from "./model-uses.ts";
 import { readModel } from "./model/model.ts";
 import { runCommand } from "./registry.ts";
@@ -270,6 +271,17 @@ describe("a rename", () => {
       version: 2,
       description: "Looks at orders.placed_count.",
       instructions: "Read orders.placed_count.",
+    });
+  });
+
+  it("reaches the brand context", async () => {
+    omar = { ...omar, brandContext: memoryBrandContext("Growth means orders.count.") };
+    expect(await uses(omar)).toContain("the brand context");
+    expect(JSON.stringify(await rename())).toContain("the brand context");
+    expect(await omar.brandContext?.latest()).toMatchObject({
+      version: 2,
+      text: "Growth means orders.placed_count.",
+      by: "omar@acme.com",
     });
   });
 

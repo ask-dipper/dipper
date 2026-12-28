@@ -1,7 +1,7 @@
 ---
 title: Record events and brand context
 for: everyone
-commands: [event.list, event.preview, event.publish, event.remove, context.get, context.publish]
+commands: [event.list, event.preview, event.publish, event.remove, context.get, context.history, context.publish]
 ---
 
 # Record events and brand context
@@ -50,9 +50,8 @@ March 3.”
 
 ## Keep your brand context current
 
-Brand context is a short overview (kept under 1,000 words) saved in `context.md`
-at the root of your workspace’s files. Dipper reads it at the start of every
-chat and shares it with [Claude or ChatGPT](external-chat.md) when connected.
+Brand context is one short overview of your business (kept under 1,000 words).
+Dipper reads it at the start of every chat and shares it with [Claude or ChatGPT](external-chat.md) when connected.
 
 1. Ask Dipper “Show our brand context” to read what’s currently written.
 2. As an admin, ask Dipper to update it with durable facts about your business —
@@ -63,6 +62,7 @@ chat and shares it with [Claude or ChatGPT](external-chat.md) when connected.
    > that our peak season runs October through December.
 
 3. Review the full updated text Dipper shows you, then confirm to publish it.
+   Dipper keeps the earlier versions, so an admin can ask to go back to one.
 
 Keep numbers and percentages out of brand context — Dipper warns you if it spots
 currency amounts or percentages, because live warehouse queries always win over
