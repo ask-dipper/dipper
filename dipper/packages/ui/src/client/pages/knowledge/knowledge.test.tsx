@@ -1,5 +1,5 @@
 import type { NoteView } from "@dipper/core/browser";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "bun:test";
 import { DESK_CHAT } from "../../../../stories/sample-desktop.ts";
 import { SAMPLE_NOTES, sampleKnowledge } from "../../../../stories/sample-knowledge.ts";
@@ -147,7 +147,10 @@ it("lets an admin turn on notes in a workspace from before them, and sends other
   show({ api, session: MAYA });
   fireEvent.click(await screen.findByRole("button", { name: "Turn on" }));
   expect(await row(/Wholesale orders fell/)).toBeDefined();
-  expect(screen.queryByRole("button", { name: "Turn on" })).toBeNull();
+  // The notes can show before the page has checked again and taken the offer away.
+  await waitFor(() => {
+    expect(screen.queryByRole("button", { name: "Turn on" })).toBeNull();
+  });
   on = false;
   cleanup();
 
