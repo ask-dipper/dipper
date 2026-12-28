@@ -14,6 +14,10 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Fix: Shopify discounts that name both products and variants now give each
+  item its own position on each side of the discount. Upgrade step: rebuild
+  staging. No Shopify reload is needed.
+
 ## 11.4.0
 
 - Model checks now distinguish weighted counts from whole counts and local

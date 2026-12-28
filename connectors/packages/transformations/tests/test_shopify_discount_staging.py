@@ -65,10 +65,27 @@ RAW: Rows = {
         {
             "shop_id": SHOP,
             "discount_id": KEPT,
-            "side": "gets",
+            "side": "customer_gets",
             "position": 0,
-            "item_id": "item-1",
-        }
+            "item_id": "gid://shopify/Product/1",
+            "_dlt_list_idx": 0,
+        },
+        {
+            "shop_id": SHOP,
+            "discount_id": KEPT,
+            "side": "customer_gets",
+            "position": 0,
+            "item_id": "gid://shopify/ProductVariant/2",
+            "_dlt_list_idx": 1,
+        },
+        {
+            "shop_id": SHOP,
+            "discount_id": KEPT,
+            "side": "customer_buys",
+            "position": 0,
+            "item_id": "gid://shopify/Product/3",
+            "_dlt_list_idx": 2,
+        },
     ],
     "discounts__countries": [
         {"shop_id": SHOP, "discount_id": KEPT, "position": 0, "country_code": "US"}
@@ -120,6 +137,17 @@ def test_staging_keeps_what_raw_holds_and_leaves_out_codes_of_pruned_discounts(
         "select code, discount_id "
         "from discounts_staging.stg_shopify_discounts__discount_codes order by 1",
     ) == [("CODE1", KEPT), ("CODE3", NEW), ("CODE4", OLD)]
+    # Shopify numbers products and variants separately, but staging has
+    # one item list per side of the discount.
+    assert rows(
+        raw,
+        "select side, item_position, item_id "
+        "from discounts_staging.stg_shopify_discounts__discount_items order by 1, 2",
+    ) == [
+        ("customer_buys", 0, "gid://shopify/Product/3"),
+        ("customer_gets", 0, "gid://shopify/Product/1"),
+        ("customer_gets", 1, "gid://shopify/ProductVariant/2"),
+    ]
     # Every other child table's row reaches its model too.
     models = sorted(
         path.stem

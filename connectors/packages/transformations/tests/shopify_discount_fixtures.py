@@ -76,6 +76,7 @@ DISCOUNT_TABLES: dict[str, dict[str, str]] = {
         "side": "varchar",
         "position": "bigint",
         "item_id": "varchar",
+        "_dlt_list_idx": "bigint",
     },
     "discounts__countries": {
         "shop_id": "varchar",
