@@ -1,0 +1,1 @@
+- Saving a hub no longer reports a failure after the save because another hub has an unreadable app file. Upgrade step: none.

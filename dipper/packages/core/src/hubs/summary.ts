@@ -30,9 +30,12 @@ async function summaryOf(
 }
 
 /** The hubs the person can see, each as the Apps page lists it. */
-export async function listSummaries(context: Context): Promise<HubSummary[]> {
+export async function listSummaries(
+  context: Context,
+  only?: ReadonlySet<string>,
+): Promise<HubSummary[]> {
   const [hubs, spans] = await Promise.all([
-    visibleHubs(context),
+    visibleHubs(context, only),
     keptSpans(context.repoDir, "hubs"),
   ]);
   return Promise.all(hubs.map(async (hub) => summaryOf(context, hub, spans)));
