@@ -7,7 +7,7 @@ export type { Role } from "./result.ts";
 import { CommandError } from "../errors.ts";
 import { parseYaml } from "../parse.ts";
 import { latestParsed } from "../repo/parsed-files.ts";
-import { SubjectId } from "../repo/subject.ts";
+import { SubjectId, type SubjectEntry } from "../repo/subject.ts";
 
 const ROLE_RANK: Readonly<Record<Role, number>> = { viewer: 0, editor: 1, developer: 2 };
 
@@ -371,6 +371,34 @@ export function findPerson(accessYaml: string, email: string): Person {
   return personIn(currentAccess(accessYaml), email);
 }
 
+/** Keep hidden records for ambiguity checks. Only a subject lookup needs this list. */
+function accessSubjects(file: File, person: Person): SubjectEntry[] {
+  const entries: SubjectEntry[] = [
+    { kind: "workspace", name: "workspace", id: file.workspaceId, visible: true },
+    { kind: "group", name: EVERYONE, id: file.workspaceId, visible: true },
+  ];
+  for (const [name, group] of Object.entries(file.groups ?? {})) {
+    if (name !== EVERYONE) {
+      entries.push({
+        kind: "group",
+        name,
+        id: typeof group === "string" ? undefined : group.id,
+        visible: person.admin || person.groups.includes(name),
+      });
+    }
+  }
+  for (const { id, email, support } of file.people) {
+    entries.push({
+      kind: "person",
+      name: email,
+      id,
+      visible:
+        support !== true && (person.admin || person.email.toLowerCase() === email.toLowerCase()),
+    });
+  }
+  return entries;
+}
+
 /** Look up the person and both of their stored IDs in the same version of access.yaml. */
 export function identityIn(
   text: string,
@@ -379,10 +407,16 @@ export function identityIn(
   readonly person: Person;
   readonly principalId: string | null | undefined;
   readonly workspaceId: string | undefined;
+  readonly subjects: () => SubjectEntry[];
 } {
   const { access, file } = currentFile(text);
   const person = personIn(access, email);
-  return { person, principalId: principalIdOf(file, person), workspaceId: file.workspaceId };
+  return {
+    person,
+    principalId: principalIdOf(file, person),
+    workspaceId: file.workspaceId,
+    subjects: () => accessSubjects(file, person),
+  };
 }
 
 function personIn(access: Access, email: string): Person {

@@ -3,7 +3,12 @@
 import Type, { type Static } from "typebox";
 import { builds } from "../access/access.ts";
 import { isGitRoot } from "../repo/git.ts";
-import { accessSubjects, currentViewer, prepareAccessSubjects } from "../access/subjects.ts";
+import {
+  currentAccount,
+  currentViewer,
+  prepareAccessSubjects,
+  type CurrentAccount,
+} from "../access/subjects.ts";
 import { appSubjects, prepareAppSubjects, storedAppIds, subjectFile } from "../apps/subjects.ts";
 import { eventSubjects } from "../events/subjects.ts";
 import { type Context, defineCommand } from "../command.ts";
@@ -24,17 +29,6 @@ import { refuseDamagedIds } from "../repo/subject-check.ts";
 import { storedSourceIds } from "../sources/subjects.ts";
 import { NOTHING, strict } from "../strict.ts";
 
-const owners = {
-  person: accessSubjects,
-  group: accessSubjects,
-  workspace: accessSubjects,
-  app: appSubjects,
-  analysis: appSubjects,
-  member: memberSubjects,
-  source: sourceSubjects,
-  event: eventSubjects,
-};
-
 type ResolvedSubject = Static<typeof ResolvedSubject>;
 export type SubjectResolver = (lookup: SubjectLookup) => Promise<ResolvedSubject | undefined>;
 
@@ -43,12 +37,26 @@ export type SubjectResolver = (lookup: SubjectLookup) => Promise<ResolvedSubject
  * the call it was made for: a later one could answer from access the person has since lost.
  */
 export async function subjectResolver(context: Context): Promise<SubjectResolver> {
-  const viewer = await currentViewer(context);
+  return subjectsFor(await currentAccount(context));
+}
+
+/** For a command that has just checked the caller and needs their identity too. */
+export function subjectsFor({ viewer, access }: CurrentAccount): SubjectResolver {
+  const owners = {
+    person: access,
+    group: access,
+    workspace: access,
+    app: appSubjects,
+    analysis: appSubjects,
+    member: memberSubjects,
+    source: sourceSubjects,
+    event: eventSubjects,
+  };
   const read = new Map<(typeof owners)[SubjectKind], Promise<SubjectEntry[]>>();
   let git: Promise<boolean> | undefined;
   return async (lookup) => {
     const owner = owners[lookup.kind];
-    const entries = read.get(owner) ?? owner(viewer);
+    const entries = read.get(owner) ?? Promise.resolve(owner(viewer));
     read.set(owner, entries);
     const resolved = findSubject(await entries, lookup);
     if (!resolved) {
