@@ -1,4 +1,4 @@
-// Inviting people into a chat and removing them, over the real Inbox and action audit. Only the chat
+// Inviting people into a chat and removing them, over the real Inbox and action log. Only the chat
 // itself is a double.
 import { expect, it, onTestFinished } from "bun:test";
 import { contextFor } from "../context.ts";
@@ -93,23 +93,23 @@ it("keeps in the audit who got the chat and who lost it, and not its title", asy
   expect(rows.toSorted((a, b) => a.command.localeCompare(b.command))).toEqual([
     {
       command: "conversation.invite",
-      outcome: "succeeded",
+      outcome: "done",
       metadata: { ...kept, people: [SAM, PRIYA, DEV], teams: ["marketing"] },
     },
     {
       command: "conversation.person.remove",
-      outcome: "succeeded",
+      outcome: "done",
       metadata: { ...kept, people: [SAM] },
     },
   ]);
   expect(JSON.stringify(rows)).not.toContain("Private title");
 });
 
-it("removes people while the audit's table is locked, and invites nobody", async () => {
+it("removes people while the log is locked, and invites nobody", async () => {
   const { run, members, losses } = await chat("locked");
   await run(MAYA, "conversation.invite", { people: [SAM] });
   await databases.connect(name).transaction(async (tx) => {
-    await tx.query("LOCK TABLE audit_action IN ACCESS EXCLUSIVE MODE");
+    await tx.query("LOCK TABLE action_log IN ACCESS EXCLUSIVE MODE");
     expect(await run(MAYA, "conversation.invite", { people: [PRIYA] })).toMatchObject({
       ok: false,
       error: { code: "upstream" },

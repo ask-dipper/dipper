@@ -23,9 +23,9 @@ async function configWithEmail(): Promise<Config> {
     repoDir: await clientRepoWith("dipper.config.yaml", CLIENT, false),
     cube: fake.cube,
     dagsterUrl: "http://dagster.internal:3000",
+    databaseUrl: "postgres://dipper:password-value@db/dipper",
     auth: {
       secret: "s".repeat(32),
-      databaseUrl: "postgres://dipper:password-value@db/dipper",
       email: { postmarkToken: SECRET, from: "Dipper <sign-in@example.com>" },
     },
   };

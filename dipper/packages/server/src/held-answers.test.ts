@@ -27,7 +27,7 @@ const ANSWER: ShownAnswer = {
 
 it("gives a held answer to its own render token alone, until it is released", async () => {
   const secret = "s".repeat(32);
-  const auth = { secret, databaseUrl: "postgres://127.0.0.1:1/test" };
+  const auth = { secret };
   const { port } = await startTestServer({}, testConfig({ auth }));
   const { conversation, call: callId, release } = heldAnswers.hold(MAYA, ANSWER);
   const path = `/api/chat/conversations/${conversation}/answers/${callId}`;

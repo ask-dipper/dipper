@@ -201,7 +201,7 @@ async function* auditedPieces(source: AsyncIterable<string>, finish: FinishAudit
     yield* source;
     complete = true;
   } finally {
-    await finish(complete ? "succeeded" : "aborted");
+    await finish(complete ? "done" : "stopped");
   }
 }
 
@@ -224,7 +224,7 @@ export async function openDatasetDownload(
         return csv.asOf;
       },
       pieces: delivery === "response" ? csv.pieces : auditedPieces(csv.pieces, finish),
-      finish: async (delivered) => finish(delivered ? "succeeded" : "aborted"),
+      finish: async (delivered) => finish(delivered ? "done" : "stopped"),
     };
     return { ok: true, download };
   });

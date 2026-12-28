@@ -80,7 +80,12 @@ it("two processes racing for Dev's approval execute one exact load and share the
   expect(answers.filter(({ ok }) => ok)).toHaveLength(1);
   const audit = await dev.audit?.list({});
   expect(audit?.filter(({ command }) => command.endsWith(".answer"))).toMatchObject([
-    { command: "run.answer", surface: "work", person: recipient, outcome: "succeeded" },
+    { command: "run.answer", surface: "work", person: recipient, outcome: "done" },
+  ]);
+  // The change names the yes that let it go ahead.
+  const yes = audit?.find(({ command }) => command === "run.answer");
+  expect(audit?.filter(({ command }) => command === "load.start")).toMatchObject([
+    { surface: "cli", person: recipient, outcome: "done", approval: yes?.operation },
   ]);
   expect(calls).toMatchObject([{ load: "orders", tags: { "dipper/started-by": recipient } }]);
   const seenBy = async (as: Context) =>
@@ -122,7 +127,7 @@ it("keeps both the thread and the work open when the decision log fails", async 
   const sql = databases.connect(name);
   // Refuse only new decisions. The thread, work and the rest of the database are writable.
   await sql.query(
-    "ALTER TABLE run_log ADD CONSTRAINT offline CHECK (what NOT IN ('agreed','declined')) NOT VALID",
+    "ALTER TABLE action_log ADD CONSTRAINT offline CHECK (what NOT IN ('agreed','declined')) NOT VALID",
   );
   try {
     for (const decide of [decline, allow]) {
@@ -134,7 +139,7 @@ it("keeps both the thread and the work open when the decision log fails", async 
       expect((await dev.work.read(workOf(item)))?.state).toBe("waiting");
     }
   } finally {
-    await sql.query("ALTER TABLE run_log DROP CONSTRAINT offline");
+    await sql.query("ALTER TABLE action_log DROP CONSTRAINT offline");
   }
   expect(await decline(dev, item)).toMatchObject({ ok: true });
 });
@@ -144,11 +149,13 @@ it("audits a decline even when delivery was interrupted before the work started"
   const maya = await open(sender, runner);
   const dev = await open(recipient, runner);
   const sql = databases.connect(name);
-  await sql.query("ALTER TABLE run_log ADD CONSTRAINT stopped CHECK (what <> 'started') NOT VALID");
+  await sql.query(
+    "ALTER TABLE action_log ADD CONSTRAINT stopped CHECK (what <> 'started') NOT VALID",
+  );
   try {
     await request(maya).catch(() => undefined);
   } finally {
-    await sql.query("ALTER TABLE run_log DROP CONSTRAINT stopped");
+    await sql.query("ALTER TABLE action_log DROP CONSTRAINT stopped");
   }
   const pending = await deliveredRequest(dev);
   expect(await dev.work.read(workOf(pending))).toBeUndefined();
@@ -171,7 +178,7 @@ it("audits a decline even when delivery was interrupted before the work started"
   expect(await dev.work.read(workOf(pending))).toBeUndefined();
   expect(
     (await dev.audit?.list({}))?.filter(({ command }) => command === "inbox.answer"),
-  ).toMatchObject([{ person: recipient, outcome: "succeeded" }]);
+  ).toMatchObject([{ person: recipient, outcome: "done" }]);
 });
 
 it("a decline during delivery cannot leave the work waiting for another answer", async () => {

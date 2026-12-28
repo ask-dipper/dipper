@@ -1,8 +1,7 @@
 // Browser E2E: app draft review, publish to live repo, and discard without mutating live app, and a
 // metric an editor drafts for a developer to publish.
 import { describe, expect, test } from "bun:test";
-import { memoryStores } from "@dipper/core";
-import { copyAcmeRepo, givePriyaWarehouse, openBrowser } from "../test/browser.ts";
+import { copyAcmeRepo, givePriyaWarehouse, openBrowser, testStores } from "../test/browser.ts";
 
 describe("browser app drafts", () => {
   test("publishes an app draft to everyone and discards a later draft cleanly", async () => {
@@ -56,9 +55,7 @@ describe("browser app drafts", () => {
 });
 
 test("an editor with the warehouse scope drafts a metric, and a developer gets to publish it", async () => {
-  const stores = memoryStores((error) => {
-    throw error;
-  });
+  const stores = testStores();
   const repoDir = await copyAcmeRepo();
   await givePriyaWarehouse(repoDir);
   const browser = await openBrowser({

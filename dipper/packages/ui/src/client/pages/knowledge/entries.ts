@@ -168,7 +168,7 @@ const changeEntry = (raw: Change, me: string | null): Entry => ({
   kind: "change",
   key: `change:${raw.operation}`,
   text: doneText(raw.command),
-  about: raw.outcome === "succeeded" ? "Done" : "Didn’t finish",
+  about: raw.outcome === "done" ? "Done" : "Didn’t finish",
   by: writerOf(raw.person, me),
   at: raw.at,
   raw,

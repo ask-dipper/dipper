@@ -14,7 +14,7 @@ import { DraftView, EditedApp, PublishedVersion } from "../apps/drafts/schema.ts
 import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { runCommand } from "../registry.ts";
-import { localAudit } from "../usage/audit-local.ts";
+import { memoryAudit } from "../usage/audit.ts";
 import { git } from "../repo/git.ts";
 import { commitAll } from "../test/client-repo.ts";
 import { draftsRepo, salesCube, type DraftsRepo } from "../test/drafts-repo.ts";
@@ -323,7 +323,7 @@ it("reserves a browser CSV once for a viewer without retaining restricted names"
     {
       command,
       person: "sam@acme.com",
-      outcome: "succeeded",
+      outcome: "done",
       metadata: {
         format: "csv",
         verifiedSession: true,
@@ -338,13 +338,14 @@ it("reserves a browser CSV once for a viewer without retaining restricted names"
     expect(JSON.stringify(actions)).not.toContain(word);
   }
   await repo.run("maya@acme.com", "subject.initialize", {});
+  const audit = memoryAudit();
   const picker = {
     ...repo.as("sam@acme.com"),
-    audit: localAudit(repo.repoDir),
+    audit,
     surface: { name: "web", via: "picker" } as const,
   };
   expect(await runCommand(command, input, picker)).toMatchObject({ ok: true });
-  expect(await localAudit(repo.repoDir).list({})).toMatchObject([
+  expect(await audit.list({})).toMatchObject([
     {
       metadata: {
         verifiedSession: false,

@@ -10,7 +10,7 @@ it("limits custom app screenshot tokens to reads of their own app and frame", as
   const secret = "a-secret-with-at-least-thirty-two-characters";
   const hosted = testConfig({
     publicUrl: "https://acme.dipper.example",
-    auth: { secret, databaseUrl: "postgres://localhost/test" },
+    auth: { secret },
   });
   const { port } = await startTestServer({ signIn: fakeSignIn({ methods: ["email"] }) }, hosted);
   const token = signRenderToken(secret, {

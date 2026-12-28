@@ -19,16 +19,17 @@ import {
   ConnectionList,
   ConnectionUsers,
   Held,
-  OutsideChange,
   type Connection,
 } from "../connections/schema.ts";
 import type { Connections } from "../connections/service.ts";
-import { CommandError, required } from "../errors.ts";
+import { CommandError } from "../errors.ts";
 import { checkAudience } from "../library/audience.ts";
 import { workspaceFunctions } from "../functions/shared.ts";
 import { connectionsIn } from "../functions/source.ts";
 import { needsWebServer } from "../kept.ts";
+import { auditOf } from "../usage/audit.ts";
 import { credentialAllowsWrite, maskFor, signedIn } from "../surface.ts";
+import { OutsideChange } from "../usage/outside-change.ts";
 
 const IN_PERSON = { mcp: false, agent: false, webSession: true } as const;
 
@@ -328,7 +329,7 @@ const connectionShare = defineCommand({
 const connectionChanges = defineCommand({
   name: "connection.changes",
   description:
-    "Lists what functions changed in other tools, the newest first: when, as whom, which function, what was sent, and what the tool answered. One that is unsure was sent and never answered, so it may or may not have happened.",
+    "Lists what functions changed in other tools, the newest first: when, as whom, which function, what was sent, and what the tool answered. One that is unknown was sent and never answered, so it may or may not have happened.",
   guidance:
     "Use when someone asks what Dipper changed in another tool, or whether a change went through.",
   input: Type.Object(
@@ -344,8 +345,7 @@ const connectionChanges = defineCommand({
   orAdmin: true,
   mcp: "developer",
   run: async ({ connection, limit = 50 }, context) => {
-    const store = required(context.outsideChanges, "Dipper has nowhere to record changes here.");
-    return { result: { changes: await store.list({ connection, limit }) } };
+    return { result: { changes: await auditOf(context).changes({ connection, limit }) } };
   },
 });
 

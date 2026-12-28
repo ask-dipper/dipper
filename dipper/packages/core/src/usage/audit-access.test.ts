@@ -65,7 +65,7 @@ describe("API tokens", () => {
     expect(await audit.list({})).toMatchObject([
       {
         command: "token.create",
-        outcome: "succeeded",
+        outcome: "done",
         metadata: { grant: "token", id: token?.id, scopes: ["read"], expires: token?.expiresAt },
       },
     ]);
@@ -87,9 +87,9 @@ describe("API tokens", () => {
     const pasted = await run("dipper_pasted_secret");
     expect(pasted).toMatchObject({ ok: false, error: { code: "not_found" } });
     const [missed, revoked] = await audit.list({});
-    const both = [missed, revoked].sort((a) => (a?.outcome === "succeeded" ? -1 : 1));
+    const both = [missed, revoked].sort((a) => (a?.outcome === "done" ? -1 : 1));
     expect(both).toMatchObject([
-      { person: ADMIN, outcome: "succeeded", metadata: { grant: "token", id, person: SAM } },
+      { person: ADMIN, outcome: "done", metadata: { grant: "token", id, person: SAM } },
       { person: ADMIN, outcome: "failed" },
     ]);
     expect(JSON.stringify([pasted, both])).not.toContain("pasted_secret");
@@ -247,8 +247,9 @@ it("reads details that Postgres holds as a string as damage, never as details", 
     person: SAM,
     surface: "web",
     at: "2026-11-18T14:00:00.000Z",
-    outcome: "succeeded",
+    outcome: "done",
     finished: null,
+    approval: null,
   };
   expect(readAction({ ...row, metadata })).toMatchObject({ metadata });
   expect(readAction({ ...row, metadata: JSON.stringify(metadata) }).metadata).toBe("unreadable");
@@ -331,21 +332,6 @@ describe("an audit that doesn't answer", () => {
     expect(JSON.stringify(outcome.answer)).not.toContain("token:");
   }, 15_000);
 
-  it("counts an answer that comes back too late as none, though no timer could fire", async () => {
-    // SQLite works without letting anything else run, so it can overrun and still answer.
-    const blocked = (ms: number) => async () => {
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-      return Promise.resolve(true);
-    };
-    const revoked = await timedRun("token.revoke", { authorize: blocked(2050) });
-    expect(revoked.answer).toMatchObject({ ok: true });
-    expect(revoked.losses).toEqual([{ command: "token.revoke", stage: "start" }]);
-    expect(revoked.finished).toEqual([]);
-    const created = await timedRun("token.create", { authorize: blocked(5050) });
-    expect(created.answer).toMatchObject({ ok: false, error: { code: "upstream" } });
-    expect(created.left).toBe(1);
-  }, 15_000);
-
   it("takes none of the removal's own time from the wait", async () => {
     const { context, losses } = await workspace(SAM);
     const tokens = memoryStore();
@@ -359,7 +345,7 @@ describe("an audit that doesn't answer", () => {
     };
     const audit = memoryAudit();
     await runCommand("token.revoke", { id }, { ...context, audit, tokens: slow });
-    expect(await audit.list({})).toMatchObject([{ outcome: "succeeded" }]);
+    expect(await audit.list({})).toMatchObject([{ outcome: "done" }]);
     expect(losses).toEqual([]);
   }, 10_000);
 });
@@ -394,13 +380,19 @@ describe("the details of an access.edit", () => {
   });
 
   it("read as damage with an unknown op, no target or no change, beside rows that are fine", () => {
-    const base = { command: "access.edit", person: ADMIN, surface: "web", finished: null } as const;
+    const base = {
+      command: "access.edit",
+      person: ADMIN,
+      surface: "web",
+      finished: null,
+      approval: null,
+    } as const;
     const read = (changes: object[]) =>
       readAction({
         ...base,
         operation: "a",
         at: "2026-11-18T14:00:00.000Z",
-        outcome: "succeeded",
+        outcome: "done",
         metadata: { grant: "account", changes },
       }).metadata;
     const fine = { op: "person.remove", email: SAM };

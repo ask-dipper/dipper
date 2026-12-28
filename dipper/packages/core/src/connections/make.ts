@@ -4,8 +4,8 @@
 import { randomUUID } from "node:crypto";
 import { CommandError } from "../errors.ts";
 import { fieldsOf, parsedJson } from "../json.ts";
-import type { ChangeEnd, ChangeStore } from "./changes.ts";
-import type { ApiAnswer, ApiRequest, OutsideChange } from "./schema.ts";
+import type { AuditStore, ChangeEnd, NewChange } from "../usage/audit.ts";
+import type { ApiAnswer, ApiRequest, MadeChange } from "./schema.ts";
 import type { Connections } from "./service.ts";
 import { changeWords, recorded } from "./words.ts";
 
@@ -18,24 +18,22 @@ function refusedInside(text: string): boolean {
   return Array.isArray(errors) && errors.length > 0 && (fields.get("data") ?? null) === null;
 }
 
-function stateOf({ status, text }: ApiAnswer): OutsideChange["state"] {
+function stateOf({ status, text }: ApiAnswer): MadeChange["state"] {
   // Some tools send a redirect once they have made the change, and some instead of making it.
   if (status >= 500 || (status >= 300 && status < 400)) {
-    return "unsure";
+    return "unknown";
   }
-  return status >= 200 && status < 300 && !refusedInside(text) ? "made" : "refused";
+  return status >= 200 && status < 300 && !refusedInside(text) ? "done" : "failed";
 }
 
 interface Maker {
   readonly connections: Connections;
-  readonly store: ChangeStore;
-  readonly person: string;
-  readonly function: string;
+  readonly store: Pick<AuditStore, "addChange" | "endChange">;
+  /** Whom the changes are made as, by which function, and as part of which command. */
+  readonly by: Pick<NewChange, "person" | "function" | "surface" | "partOf">;
   readonly now: () => Date;
   readonly signal: AbortSignal | undefined;
 }
-
-type Made = Pick<OutsideChange, "request" | "state" | "status" | "answer">;
 
 async function sent(maker: Maker, request: ApiRequest): Promise<ChangeEnd> {
   try {
@@ -44,23 +42,21 @@ async function sent(maker: Maker, request: ApiRequest): Promise<ChangeEnd> {
   } catch (error) {
     // Refused before it was sent, as when the connection was removed meanwhile.
     if (error instanceof CommandError && error.code !== "upstream") {
-      return { state: "refused", status: null, answer: recorded(error.message) };
+      return { state: "failed", status: null, answer: recorded(error.message) };
     }
-    return { state: "unsure", status: null, answer: null };
+    return { state: "unknown", status: null, answer: null };
   }
 }
 
-async function makeOne(maker: Maker, request: ApiRequest): Promise<Made> {
-  const { store, person, now } = maker;
+async function makeOne(maker: Maker, request: ApiRequest): Promise<MadeChange> {
+  const { store, by, now } = maker;
   const words = changeWords(request);
   const id = randomUUID();
-  const nothing = { state: "unsure", status: null, answer: null } as const;
-  await store.add({
-    ...{ id, at: now().toISOString(), person, function: maker.function },
-    ...{ connection: request.connection, request: recorded(words), ...nothing },
-  });
+  const { connection } = request;
+  const at = now().toISOString();
+  await store.addChange({ ...by, id, at, connection, request: recorded(words) });
   const end = await sent(maker, request);
-  await store.end(id, end);
+  await store.endChange(id, now().toISOString(), end);
   return { request: words, ...end };
 }
 
@@ -68,15 +64,15 @@ async function makeOne(maker: Maker, request: ApiRequest): Promise<Made> {
 export async function makeChanges(
   maker: Maker,
   requests: readonly ApiRequest[],
-): Promise<readonly Made[]> {
-  const made: Made[] = [];
+): Promise<readonly MadeChange[]> {
+  const made: MadeChange[] = [];
   for (const request of requests) {
     if (maker.signal?.aborted === true) {
       break;
     }
     const one = await makeOne(maker, request);
     made.push(one);
-    if (one.state === "unsure" || one.status === TOO_MANY) {
+    if (one.state === "unknown" || one.status === TOO_MANY) {
       break;
     }
   }
@@ -86,15 +82,15 @@ export async function makeChanges(
 const plural = (count: number, one: string): string =>
   `${String(count)} ${one}${count === 1 ? "" : "s"}`;
 
-const refusalLine = ({ request, status, answer }: Made): string =>
+const refusalLine = ({ request, status, answer }: MadeChange): string =>
   [`- ${request}`, status === null ? "" : `(${String(status)})`, answer ?? ""]
     .filter((part) => part !== "")
     .join(" ");
 
 /** Refuses to call a run done when a change may or may not have happened, or when none did. */
-export function checkMade(made: readonly Made[], asked: number): void {
-  const done = made.filter(({ state }) => state === "made").length;
-  const unsure = made.find(({ state }) => state === "unsure");
+export function checkMade(made: readonly MadeChange[], asked: number): void {
+  const done = made.filter(({ state }) => state === "done").length;
+  const unsure = made.find(({ state }) => state === "unknown");
   const left = asked - made.length;
   if (unsure !== undefined) {
     const others = `${plural(done, "change")} went through before it, and ${plural(left, "change")} after it ${left === 1 ? "wasn't" : "weren't"} sent.`;

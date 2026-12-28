@@ -80,6 +80,8 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
   readonly reportAuditLoss?: ((loss: AuditLoss) => void) | undefined;
   /** A single logical effect across retries. Nested calls must not inherit this key. */
   readonly operationId?: string | undefined;
+  /** The run that carries this call out (concept/work.md), which the log links it to. */
+  readonly partOf?: string | undefined;
   /**
    * Told that a note was left out because access to it couldn't be checked. It takes nothing, so no
    * log can name the note, and one context passes it on only once.

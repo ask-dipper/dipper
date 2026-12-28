@@ -3,13 +3,13 @@
 // scripted (concept/analyses.md).
 import { expect, test } from "bun:test";
 import type { ScriptedReply } from "@dipper/agent/testing";
-import { memoryStores } from "@dipper/core";
 import {
   copyAcmeRepo,
   givePriyaWarehouse,
   openBrowser,
   openChat,
   sendChat,
+  testStores,
 } from "../test/browser.ts";
 
 const app = "slow-returns";
@@ -90,9 +90,7 @@ const steps = [
 ];
 
 test("a developer keeps an answer as an analysis and runs it again from its page", async () => {
-  const stores = memoryStores((error) => {
-    throw error;
-  });
+  const stores = testStores();
   const browser = await openBrowser({
     email: "dev@acme.com",
     repoDir: await copyAcmeRepo(),
@@ -186,9 +184,7 @@ test("a developer keeps an answer as an analysis and runs it again from its page
 }, 180_000);
 
 test("a developer starts a blank analysis from New app and runs its first step", async () => {
-  const stores = memoryStores((error) => {
-    throw error;
-  });
+  const stores = testStores();
   const browser = await openBrowser({
     email: "dev@acme.com",
     repoDir: await copyAcmeRepo(),
@@ -217,9 +213,7 @@ test("a developer starts a blank analysis from New app and runs its first step",
 }, 90_000);
 
 test("an editor with the warehouse scope looks through its tables and shares an analysis", async () => {
-  const stores = memoryStores((error) => {
-    throw error;
-  });
+  const stores = testStores();
   const repoDir = await copyAcmeRepo();
   await givePriyaWarehouse(repoDir);
   const browser = await openBrowser({

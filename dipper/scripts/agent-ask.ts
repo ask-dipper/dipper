@@ -42,11 +42,11 @@ function print(event: AgentEvent): void {
 }
 
 const config = readConfig();
-// Admins' saved AI keys are in the stack's database, where people sign in to it.
+// Admins' saved AI keys are in the stack's database, when it has one.
 const stores =
-  config.auth === undefined
+  config.databaseUrl === undefined
     ? undefined
-    : await postgresStores(config.auth.databaseUrl, (error) => {
+    : await postgresStores(config.databaseUrl, (error) => {
         console.error(error);
       });
 const agent = await openAgent(config, { model: values.model, keychain: stores?.keychain });

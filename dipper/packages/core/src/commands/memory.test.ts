@@ -12,7 +12,7 @@ import { memoryStores } from "../stores.ts";
 import { fixtureRepo } from "../test/client-repo.ts";
 import { fakeCube } from "../test/fake-cube.ts";
 
-const AUTH = { secret: "s".repeat(32), databaseUrl: "postgres://unused" };
+const AUTH = { secret: "s".repeat(32) };
 const CLI = { name: "cli" as const, via: "process" as const, scope: "write" as const };
 const SESSION = { name: "web" as const, via: "session" as const };
 const fake = fakeCube();

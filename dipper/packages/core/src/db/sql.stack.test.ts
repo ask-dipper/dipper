@@ -10,7 +10,8 @@ import { LEDGER_ANSWERS, playLedger } from "../usage/ledger-scenario.ts";
 import { memoryUsage } from "../usage/memory.ts";
 import { playScenario, SCENARIO_TOTALS } from "../usage/scenario.ts";
 import { readTotals, sqlLedger, sqlUsage } from "../usage/sql.ts";
-import { memoryChanges, sqlChanges } from "../connections/changes.ts";
+import { memoryAudit } from "../usage/audit.ts";
+import { sqlAudit } from "../usage/audit-sql.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "../mcp/choices.ts";
 import { memoryKeychain, sqlKeychain } from "../keychain/store.ts";
 import {
@@ -50,7 +51,7 @@ it("doesn't make tables for a command, and won't open where nothing made them", 
 
 it("makes its tables for stack.migrate before any server started, and only once", async () => {
   const databaseUrl = databases.urlOf(MIGRATED);
-  const migrate = storeMigration({ auth: { secret: "s".repeat(32), databaseUrl } }, fail);
+  const migrate = storeMigration({ databaseUrl }, fail);
   const newest = CHANGES.length;
   expect(await migrate?.()).toEqual({ from: 0, to: newest });
   expect(await migrate?.()).toEqual({ from: newest, to: newest });
@@ -130,14 +131,19 @@ it("keeps settings, sign-ins, and keys for MCP servers as the stores in memory d
 
 it("keeps what functions changed in other tools as the store in memory does", async () => {
   const sql = connect();
-  await sql.query("TRUNCATE outside_change");
-  const kept = await playChanges(sqlChanges(sql));
-  expect(kept).toEqual(await playChanges(memoryChanges()));
+  await sql.query("TRUNCATE action_log");
+  const kept = await playChanges(sqlAudit(sql));
+  expect(kept).toEqual(await playChanges(memoryAudit()));
   expect(kept).toMatchObject({
-    all: [{ id: "c", state: "refused", status: 404 }, { id: "b" }],
+    latest: [
+      { id: "c", state: "failed", status: 404 },
+      { id: "b", state: "unknown" },
+    ],
     ads: [{ id: "c" }, { id: "a" }],
-    forgotten: 1,
-    left: ["c", "b"],
+    cleared: 1,
+    again: 0,
+    left: [{ id: "c" }, { id: "b" }, { id: "a", function: "workspace.pause", request: null }],
+    actions: [],
   });
 });
 

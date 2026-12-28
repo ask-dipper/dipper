@@ -10,8 +10,11 @@ import { contextFor } from "../context.ts";
 import { memoryDrafts } from "../drafts/store.ts";
 import type { ColumnFact } from "../model/column-facts.ts";
 import { runCommand } from "../registry.ts";
+import { memoryStores } from "../stores.ts";
 import { repoWithModel, reviewed } from "../test/metric-repo.ts";
 import { openDraftStores } from "./draft.ts";
+
+const stores = memoryStores(() => undefined, { testAudit: true });
 
 const PARCELS = `cubes:
   - name: parcels
@@ -56,11 +59,12 @@ const ADDRESS: ColumnFact[] = [
 const LABEL: ColumnFact = { name: "label_id", pii: false, unique: true };
 
 async function developer(): Promise<Context> {
-  const context = await contextFor(readTestStack(), "dev@acme.com", {
-    name: "cli",
-    via: "process",
-    scope: "write",
-  });
+  const context = await contextFor(
+    readTestStack(),
+    "dev@acme.com",
+    { name: "cli", via: "process", scope: "write" },
+    { stores },
+  );
   const repoDir = await repoWithModel();
   // One file holds both, since the live Cube only reads the files a draft lays over its own.
   await writeFile(join(repoDir, "model/cubes/parcels.yml"), `${PARCELS}${LABELS}`);

@@ -4,7 +4,7 @@ import { createServer, request as httpRequest, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Config, Context, ContextOptions } from "@dipper/core";
+import { memoryStores, type Config, type Context, type ContextOptions } from "@dipper/core";
 import { mcpHandler } from "./handler.ts";
 
 /** Stands in for the view's HTML, which the UI package builds. */
@@ -32,7 +32,7 @@ export async function listen(
   config: Config,
   capture?: Context["capture"],
   sandbox?: Context["sandbox"],
-  stores?: ContextOptions["stores"],
+  stores: ContextOptions["stores"] = memoryStores(() => undefined, { testAudit: true }),
 ): Promise<number> {
   const handle = mcpHandler(
     config,

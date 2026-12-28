@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { describe, expect, it, onTestFinished, vi } from "bun:test";
-import { contextFor, fixtureRepo, runCommand, startFakeCube } from "@dipper/core";
+import { contextFor, fixtureRepo, memoryStores, runCommand, startFakeCube } from "@dipper/core";
 import { testConfig } from "../test/server-harness.ts";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -90,7 +90,10 @@ export default function App() { return <div>Tokens</div>; }
       config,
       "priya@acme.com",
       { name: "web", via: "picker" },
-      { code: { bundleCustomApp: bundle } },
+      {
+        code: { bundleCustomApp: bundle },
+        stores: memoryStores(() => undefined, { testAudit: true }),
+      },
     );
     const app = "custom-compile";
     const entry = "src/App.tsx";

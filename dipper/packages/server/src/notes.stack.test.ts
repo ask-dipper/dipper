@@ -37,8 +37,8 @@ it("keeps what a signed-in viewer publishes across a restart, and refuses a pick
   const copy = await fixtureRepo();
   // Its workspace is new, so the database it shares with other tests holds none of its notes.
   const { databaseUrl } = readTestStack();
-  const auth = { secret: "a-test-secret-that-is-at-least-32-characters", databaseUrl };
-  const config = testConfig({ repoDir: copy, auth });
+  const auth = { secret: "a-test-secret-that-is-at-least-32-characters" };
+  const config = testConfig({ repoDir: copy, databaseUrl, auth });
   const site = await start({ isListed: listedIn(copy) });
   const [maya, sam, priya] = [
     await signInAs(site, "maya@acme.com"),

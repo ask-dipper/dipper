@@ -1,7 +1,6 @@
 // The real app, chat stream and commands on Acme. Only model replies are scripted.
 import { expect, test } from "bun:test";
-import { memoryStores } from "@dipper/core";
-import { type BrowserSession, openBrowser } from "../test/browser.ts";
+import { type BrowserSession, openBrowser, testStores } from "../test/browser.ts";
 
 const maya = "maya@acme.com";
 const dev = "dev@acme.com";
@@ -20,9 +19,7 @@ async function readAs(browser: BrowserSession, email: string) {
 }
 
 test("Maya answers her routine inside Inbox. Dev receives an exact request, approves it and Maya sees the receipt", async () => {
-  const stores = memoryStores((error) => {
-    throw error;
-  });
+  const stores = testStores();
   const browser = await openBrowser({
     email: maya,
     stores,
@@ -105,9 +102,7 @@ test("Maya answers her routine inside Inbox. Dev receives an exact request, appr
 }, 120_000);
 
 test("two real alert checks share one chat without a model turn, then quiet and news runs reach the right places", async () => {
-  const stores = memoryStores((error) => {
-    throw error;
-  });
+  const stores = testStores();
   const browser = await openBrowser({
     email: maya,
     stores,

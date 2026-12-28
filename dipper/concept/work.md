@@ -53,6 +53,9 @@ Today this holds [Inbox requests](inbox.md#requests), the runs of [routines](rou
 
 ## The log
 
+It is part of the one [action log](measurement.md#the-action-log).
+
+
 Every start, question, yes, no, change, retry and end adds a line, saved together with what it describes. A line is never changed or removed. The one exception is its words, which go when a person deletes the thread, chat or routine the work came from.
 
 Finished work is deleted after 365 days, with its input and result, and a [check](alerts.md#history) after 90. Its log stays for the contract term ([retention](privacy-and-retention.md)).
