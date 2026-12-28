@@ -14,8 +14,8 @@
   transform: scale(0.62);
 }
 
-/* The grid stops growing at 1488 by 792 (PANE in home.tsx). Once the wallpaper shows well past it,
-   a faint pane marks where things can go. */
+/* The grid stops growing at 1488 by 792, then scales up (PANE and scaleOf in frames.ts). Once the
+   wallpaper shows well past that size, a faint pane marks where things can go. */
 .desk-room {
   container: desk-room / size;
 }

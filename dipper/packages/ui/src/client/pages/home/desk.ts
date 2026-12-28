@@ -48,6 +48,8 @@ export interface Desk extends Surfaces, Edits, Resources {
   readonly recentTick: number;
   readonly visited: () => void;
   readonly narrow: boolean;
+  /** How much a big screen enlarges the grid: 1 unless there is room to spare. */
+  readonly scale: number;
   readonly dragging: boolean;
 }
 
@@ -94,7 +96,7 @@ function useNumbers({ api, reload }: PageProps) {
   };
 }
 
-export function useDeskData(props: PageProps): Omit<Desk, "dragging" | "narrow"> {
+export function useDeskData(props: PageProps): Omit<Desk, "dragging" | "narrow" | "scale"> {
   const { api, desktop, toast } = props;
   const pins = usePins(api, { refreshOnMount: true });
   const numbers = useNumbers(props);
