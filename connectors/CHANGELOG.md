@@ -18,6 +18,12 @@ first whether an upgrade needs any step.
   loading `products`, `sales`, `payouts` and `subscribers` into `raw_gumroad`
   and staging them through dbt. Upgrade step: none.
 
+- Add the [Patreon](packages/ingestion/docs/sources/patreon.md) connector
+  loading `campaigns`, `tiers`, `members`, `pledge_events` and `posts` into
+  `raw_patreon` and staging them through dbt, backed by shared rotating
+  OAuth 2.0 token persistence ([ADR 0121](docs/adrs/0121-persist-rotating-oauth-tokens-in-ingestion-state.md)).
+  Upgrade step: none.
+
 ## 11.2.0
 
 - Dipper can now save Extensiv client secrets and Snowflake source private

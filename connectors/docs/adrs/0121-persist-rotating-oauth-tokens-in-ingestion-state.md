@@ -4,7 +4,8 @@ Date: 2026-12-27
 
 ## Status
 
-Proposed. Extends [0058](0058-sources-are-orchestrator-agnostic.md) and
+Accepted by the owner on 2026-12-27. Extends
+[0058](0058-sources-are-orchestrator-agnostic.md) and
 [0091](0091-encrypt-source-settings-for-ingestion.md).
 
 ## Context

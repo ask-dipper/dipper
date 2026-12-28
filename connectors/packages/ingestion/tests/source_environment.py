@@ -37,6 +37,9 @@ OKENDO_KEY = "okendo-fixture-key-not-a-secret"
 LOOP_KEY = "loop-fixture-key-not-a-secret"
 FAIRING_KEY = "fairing-fixture-key"
 GUMROAD_TOKEN = "gumroad-fixture-token-not-a-secret"
+PATREON_CLIENT_ID = "patreon-fixture-client-id"
+PATREON_CLIENT_SECRET = "patreon-fixture-client-secret"
+PATREON_REFRESH_TOKEN = "patreon-fixture-refresh-token"
 POSTSCRIPT_KEY = "sk_postscript_fixture_key"
 PAYPAL_POS_KEY = "paypal-pos-fixture-key-not-a-secret"
 RIVO_KEY = "rivo-fixture-key-not-a-secret"
@@ -106,6 +109,11 @@ SETTINGS: dict[str, dict[str, object]] = {
         "api_key": GORGIAS_KEY,
     },
     "gumroad": {"access_token": GUMROAD_TOKEN},
+    "patreon": {
+        "client_id": PATREON_CLIENT_ID,
+        "client_secret": PATREON_CLIENT_SECRET,
+        "refresh_token": PATREON_REFRESH_TOKEN,
+    },
     "impact_radius": {
         "account_sid": SID,
         "auth_token": "token",

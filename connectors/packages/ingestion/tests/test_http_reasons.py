@@ -36,6 +36,7 @@ SECRETS = {
     "auth_token",
     "client_secret",
     "password",
+    "refresh_token",
 }
 CREDENTIAL_HEADERS = {
     "access-token",
@@ -79,6 +80,18 @@ class Echo:
         if response.url.endswith("AuthServer/api/Token"):
             response.status_code = 200
             response.raw = BytesIO(json.dumps({"access_token": VALUE}).encode())
+            return response
+        if response.url.endswith("/api/oauth2/token"):
+            response.status_code = 200
+            response.raw = BytesIO(
+                json.dumps(
+                    {
+                        "access_token": VALUE,
+                        "refresh_token": VALUE,
+                        "expires_in": 3600,
+                    }
+                ).encode()
+            )
             return response
         self.asked.append(response.url)
         carried = [

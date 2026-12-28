@@ -1,0 +1,466 @@
+models:
+- name: stg_patreon__campaigns
+  description: 'One row per Patreon campaign owned by the authorized creator. Raw is replaced by each load.'
+  config:
+    meta:
+      grain: One row per Patreon campaign
+      key:
+      - campaign_id
+  columns:
+  - name: campaign_id
+    data_type: varchar
+    description: 'Patreon campaign identity.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+    - unique
+  - name: campaign_name
+    data_type: varchar
+    description: 'Campaign display name.'
+    config:
+      meta: {pii: false}
+  - name: vanity
+    data_type: varchar
+    description: 'Campaign vanity slug, if set.'
+    config:
+      meta: {pii: false}
+  - name: campaign_url
+    data_type: varchar
+    description: 'URL to access the campaign on patreon.com.'
+    config:
+      meta: {pii: false}
+  - name: pledge_url
+    data_type: varchar
+    description: 'Relative URL for the campaign pledge checkout flow.'
+    config:
+      meta: {pii: false}
+  - name: creation_name
+    data_type: varchar
+    description: 'What the creator is creating.'
+    config:
+      meta: {pii: false}
+  - name: pay_per_name
+    data_type: varchar
+    description: 'Billing unit label for per-creation campaigns.'
+    config:
+      meta: {pii: false}
+  - name: one_liner
+    data_type: varchar
+    description: 'Short tagline shown on the campaign page.'
+    config:
+      meta: {pii: false}
+  - name: currency_code
+    data_type: varchar
+    description: 'Uppercase ISO 4217 currency code of the campaign.'
+    config:
+      meta: {pii: false}
+  - name: patron_count
+    data_type: bigint
+    description: 'Number of patrons having access to this campaign.'
+    config:
+      meta: {pii: false}
+  - name: is_monthly
+    data_type: boolean
+    description: 'Whether the campaign bills monthly (false for per-post billing).'
+    config:
+      meta: {pii: false}
+  - name: is_charged_immediately
+    data_type: boolean
+    description: 'Whether new patrons are charged immediately on pledge.'
+    config:
+      meta: {pii: false}
+  - name: is_nsfw
+    data_type: boolean
+    description: 'Whether the campaign is marked NSFW.'
+    config:
+      meta: {pii: false}
+  - name: is_eligible_for_live
+    data_type: boolean
+    description: 'Whether the campaign is eligible for live.'
+    config:
+      meta: {pii: false}
+  - name: has_rss
+    data_type: boolean
+    description: 'Whether RSS feeds are enabled.'
+    config:
+      meta: {pii: false}
+  - name: has_sent_rss_notify
+    data_type: boolean
+    description: 'Whether the one-time RSS notification email was sent.'
+    config:
+      meta: {pii: false}
+  - name: show_earnings
+    data_type: boolean
+    description: 'Whether total earnings are shown publicly.'
+    config:
+      meta: {pii: false}
+  - name: discord_server_id
+    data_type: varchar
+    description: 'Linked Discord server identifier, if any.'
+    config:
+      meta: {pii: false}
+  - name: created_at
+    data_type: timestamp
+    description: 'When the campaign creation process began, UTC.'
+    config:
+      meta: {pii: false}
+  - name: published_at
+    data_type: timestamp
+    description: 'When the campaign was most recently published, UTC.'
+    config:
+      meta: {pii: false}
+- name: stg_patreon__tiers
+  description: 'One row per Patreon membership tier, priced in its campaign''s currency. Raw is replaced by each load.'
+  config:
+    meta:
+      grain: One row per Patreon membership tier
+      key:
+      - tier_id
+  columns:
+  - name: tier_id
+    data_type: varchar
+    description: 'Patreon tier identity.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+    - unique
+  - name: campaign_id
+    data_type: varchar
+    description: 'Campaign that owns this tier.'
+    config:
+      meta: {pii: false}
+  - name: tier_title
+    data_type: varchar
+    description: 'Tier display title.'
+    config:
+      meta: {pii: false}
+  - name: tier_description
+    data_type: varchar
+    description: 'Tier display description.'
+    config:
+      meta: {pii: false}
+  - name: currency_code
+    data_type: varchar
+    description: 'Uppercase ISO 4217 currency code of the owning campaign.'
+    config:
+      meta: {pii: false}
+  - name: tier_price_amount
+    data_type: decimal(38, 9)
+    description: 'Tier price in whole currency units.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+  - name: patron_count
+    data_type: bigint
+    description: 'Number of patrons currently in this tier.'
+    config:
+      meta: {pii: false}
+  - name: post_count
+    data_type: bigint
+    description: 'Number of posts published to this tier.'
+    config:
+      meta: {pii: false}
+  - name: remaining_count
+    data_type: bigint
+    description: 'Remaining slots when user_limit is set.'
+    config:
+      meta: {pii: false}
+  - name: user_limit
+    data_type: bigint
+    description: 'Maximum patron capacity for this tier, if limited.'
+    config:
+      meta: {pii: false}
+  - name: is_published
+    data_type: boolean
+    description: 'Whether the tier is currently published.'
+    config:
+      meta: {pii: false}
+  - name: requires_shipping
+    data_type: boolean
+    description: 'Whether the tier requires a shipping address.'
+    config:
+      meta: {pii: false}
+  - name: tier_url
+    data_type: varchar
+    description: 'URL associated with this tier.'
+    config:
+      meta: {pii: false}
+  - name: image_url
+    data_type: varchar
+    description: 'Image URL associated with this tier, if set.'
+    config:
+      meta: {pii: false}
+  - name: discord_role_ids
+    data_type: json
+    description: 'Discord role identifiers granted by this tier, a JSON list.'
+    config:
+      meta: {pii: false}
+  - name: created_at
+    data_type: timestamp
+    description: 'When the tier was created, UTC.'
+    config:
+      meta: {pii: false}
+  - name: edited_at
+    data_type: timestamp
+    description: 'When the tier was last modified, UTC.'
+    config:
+      meta: {pii: false}
+  - name: published_at
+    data_type: timestamp
+    description: 'When the tier was last published, UTC.'
+    config:
+      meta: {pii: false}
+  - name: unpublished_at
+    data_type: timestamp
+    description: 'When the tier was unpublished, UTC.'
+    config:
+      meta: {pii: false}
+- name: stg_patreon__members
+  description: 'One row per Patreon campaign member, with amounts in the campaign currency. Raw is replaced by each load.'
+  config:
+    meta:
+      grain: One row per Patreon campaign member
+      key:
+      - member_id
+  columns:
+  - name: member_id
+    data_type: varchar
+    description: 'Patreon member UUID.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+    - unique
+  - name: campaign_id
+    data_type: varchar
+    description: 'Campaign this membership belongs to.'
+    config:
+      meta: {pii: false}
+  - name: user_id
+    data_type: varchar
+    description: 'Patreon user identity of the member.'
+    config:
+      meta: {pii: false}
+  - name: currently_entitled_tier_ids
+    data_type: json
+    description: 'Tier identifiers the member is currently entitled to, a JSON list.'
+    config:
+      meta: {pii: false}
+  - name: full_name
+    data_type: varchar
+    description: 'Full name of the member, if shared.'
+    config:
+      meta: {pii: true}
+  - name: email
+    data_type: varchar
+    description: 'Member email address, when shared and scoped.'
+    config:
+      meta: {pii: true}
+  - name: patron_status
+    data_type: varchar
+    description: 'Membership status: active_patron, declined_patron or former_patron.'
+    config:
+      meta: {pii: false}
+  - name: last_charge_status
+    data_type: varchar
+    description: 'Status of the most recent charge attempt.'
+    config:
+      meta: {pii: false}
+  - name: pledge_cadence
+    data_type: varchar
+    description: 'Number of months between charges, as reported by Patreon.'
+    config:
+      meta: {pii: false}
+  - name: currency_code
+    data_type: varchar
+    description: 'Uppercase ISO 4217 currency code of the owning campaign.'
+    config:
+      meta: {pii: false}
+  - name: currently_entitled_amount
+    data_type: decimal(38, 9)
+    description: 'Amount in whole campaign currency units the member is currently entitled to.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+  - name: will_pay_amount
+    data_type: decimal(38, 9)
+    description: 'Amount in whole campaign currency units the member will pay next cycle.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+  - name: campaign_lifetime_support_amount
+    data_type: decimal(38, 9)
+    description: 'Total amount in whole campaign currency units ever paid to this campaign.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+  - name: is_free_trial
+    data_type: boolean
+    description: 'Whether the member is in a free trial period.'
+    config:
+      meta: {pii: false}
+  - name: is_gifted
+    data_type: boolean
+    description: 'Whether the membership comes from a free gift.'
+    config:
+      meta: {pii: false}
+  - name: last_charged_at
+    data_type: timestamp
+    description: 'When the last charge was attempted, UTC.'
+    config:
+      meta: {pii: false}
+  - name: next_charge_at
+    data_type: timestamp
+    description: 'When the next charge is scheduled, UTC.'
+    config:
+      meta: {pii: false}
+  - name: pledge_relationship_started_at
+    data_type: timestamp
+    description: 'Start of the member''s most recent pledge chain, UTC.'
+    config:
+      meta: {pii: false}
+- name: stg_patreon__pledge_events
+  description: 'One row per Patreon pledge history event sideloaded from campaign members, priced in the patron''s own currency. Raw is replaced by each load.'
+  config:
+    meta:
+      grain: One row per Patreon pledge event
+      key:
+      - pledge_event_id
+  columns:
+  - name: pledge_event_id
+    data_type: varchar
+    description: 'Patreon pledge event identity.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+    - unique
+  - name: campaign_id
+    data_type: varchar
+    description: 'Campaign this pledge event belongs to.'
+    config:
+      meta: {pii: false}
+  - name: member_id
+    data_type: varchar
+    description: 'Member UUID this pledge event belongs to.'
+    config:
+      meta: {pii: false}
+  - name: event_type
+    data_type: varchar
+    description: 'Event type: pledge_start, pledge_upgrade, pledge_downgrade, pledge_delete or subscription.'
+    config:
+      meta: {pii: false}
+  - name: currency_code
+    data_type: varchar
+    description: 'Uppercase ISO 4217 currency code of the event.'
+    config:
+      meta: {pii: false}
+  - name: event_amount
+    data_type: decimal(38, 9)
+    description: 'Event amount in whole units of currency_code.'
+    config:
+      meta:
+        pii: false
+        currency:
+          column: currency_code
+  - name: payment_status
+    data_type: varchar
+    description: 'Underlying payment status such as Paid, Declined or Refunded.'
+    config:
+      meta: {pii: false}
+  - name: pledge_payment_status
+    data_type: varchar
+    description: 'Pledge payment state: queued, pending, valid, declined, fraud or disabled.'
+    config:
+      meta: {pii: false}
+  - name: tier_id
+    data_type: varchar
+    description: 'Tier identifier associated with the pledge event.'
+    config:
+      meta: {pii: false}
+  - name: tier_title
+    data_type: varchar
+    description: 'Tier title associated with the pledge event.'
+    config:
+      meta: {pii: false}
+  - name: occurred_at
+    data_type: timestamp
+    description: 'When the pledge event occurred, UTC.'
+    config:
+      meta: {pii: false}
+- name: stg_patreon__posts
+  description: 'One row per Patreon post published by a campaign. Raw is replaced by each load.'
+  config:
+    meta:
+      grain: One row per Patreon post
+      key:
+      - post_id
+  columns:
+  - name: post_id
+    data_type: varchar
+    description: 'Patreon post identity.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
+    - unique
+  - name: campaign_id
+    data_type: varchar
+    description: 'Campaign that published this post.'
+    config:
+      meta: {pii: false}
+  - name: post_title
+    data_type: varchar
+    description: 'Post title.'
+    config:
+      meta: {pii: false}
+  - name: post_url
+    data_type: varchar
+    description: 'URL to access the post on patreon.com.'
+    config:
+      meta: {pii: false}
+  - name: is_paid
+    data_type: boolean
+    description: 'Whether the post incurs a bill on a pay-per-post campaign.'
+    config:
+      meta: {pii: false}
+  - name: is_public
+    data_type: boolean
+    description: 'Whether the post is viewable by non-patrons.'
+    config:
+      meta: {pii: false}
+  - name: entitled_tier_ids
+    data_type: json
+    description: 'Tier identifiers entitled to view this post, a JSON list.'
+    config:
+      meta: {pii: false}
+  - name: app_id
+    data_type: bigint
+    description: 'Platform app identifier, if any.'
+    config:
+      meta: {pii: false}
+  - name: app_status
+    data_type: varchar
+    description: 'Processing status of the post.'
+    config:
+      meta: {pii: false}
+  - name: embed_url
+    data_type: varchar
+    description: 'Embedded media URL, if any.'
+    config:
+      meta: {pii: false}
+  - name: published_at
+    data_type: timestamp
+    description: 'When the post was most recently published, UTC.'
+    config:
+      meta: {pii: false}

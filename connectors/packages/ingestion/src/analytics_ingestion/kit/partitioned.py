@@ -105,6 +105,7 @@ from analytics_ingestion.kit.dagster import (
     load_job,
     require_files,
 )
+from analytics_ingestion.kit.oauth import OAuthReauthRequired
 from analytics_ingestion.kit.partitioned_schedules import (
     RANGE_END,
     RANGE_START,
@@ -340,6 +341,8 @@ def stoppable_load(
         raise dg.Failure(
             str(error), {"retry_at": error.retry_at.isoformat()}, allow_retries=False
         ) from None
+    except OAuthReauthRequired as error:
+        raise dg.Failure(str(error), allow_retries=False) from None
     except PruneRefused as error:
         raise dg.Failure(str(error), error.facts, allow_retries=False) from None
     except Explained as error:

@@ -9,10 +9,12 @@
 {#-
   A whole number of a currency's smallest unit, such as cents, as an exact
   amount, scaling ISO 4217 zero-decimal and three-decimal currencies properly.
+  Returns null when currency is unknown so amounts are never mis-scaled.
 -#}
 {% macro minor_units_amount(column, currency) -%}
     cast(
         {{ column }} * case
+            when {{ currency }} is null then null
             when {{ currency }} in (
                 'BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA',
                 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF'
