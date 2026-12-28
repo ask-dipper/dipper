@@ -91,7 +91,7 @@ export function oneOffDelivery(delivery: RoutineDelivery): "always" {
 /** What a routine with only a check runs, which is to send a message. */
 export const NO_WORK = { prompt: null, skill: null, skillInputs: {}, task: null } as const;
 
-/** A task or a prompt can stand alone. Only a named skill can have answers or run without a prompt. */
+/** A task, a prompt, a skill, or a task chained into a prompt or skill. */
 export type ValidatedContent =
   | typeof NO_WORK
   | {
@@ -100,11 +100,17 @@ export type ValidatedContent =
       readonly skillInputs: Record<string, never>;
       readonly task: TaskCall;
     }
-  | { readonly prompt: string; readonly skill: null; readonly skillInputs: Record<string, never> }
+  | {
+      readonly prompt: string;
+      readonly skill: null;
+      readonly skillInputs: Record<string, never>;
+      readonly task: TaskCall | null;
+    }
   | {
       readonly prompt: string | null;
       readonly skill: string;
       readonly skillInputs: Record<string, string>;
+      readonly task: TaskCall | null;
     };
 
 /** What a person asked a routine to run, and when. */
@@ -152,7 +158,7 @@ export async function validateContent(
   const inputs = normalizeSkillInputs(raw.skillInputs ?? {});
   if (skill !== null) {
     await checkSkillInputs(context, skill, inputs, skill === previousSkill);
-    return { prompt, skill, skillInputs: inputs };
+    return { prompt, skill, skillInputs: inputs, task: null };
   }
   if (prompt === null) {
     throw new CommandError(
@@ -163,7 +169,7 @@ export async function validateContent(
   if (Object.keys(inputs).length > 0) {
     throw new CommandError("invalid_input", "skillInputs can only be set when a skill is named.");
   }
-  return { prompt, skill: null, skillInputs: {} };
+  return { prompt, skill: null, skillInputs: {}, task: null };
 }
 
 async function checkSkillInputs(
@@ -275,17 +281,25 @@ export async function checkActiveLimit(
   }
 }
 
-/** Checks what a routine without a chat is to run, and that nothing else is asked of it. */
+/** Checks a routine's task, and any prompt or skill chained after it. */
 export async function validateTask(
   context: Context,
   commands: Commands,
   { task, ...others }: Asked,
+  previousSkill?: string | null,
 ): Promise<ValidatedContent> {
-  if (!task || asksInChat(others)) {
-    throw new CommandError("invalid_input", "Give a task, or a prompt or skill, not both.");
+  if (!task) {
+    throw new CommandError(
+      "invalid_input",
+      "Give a prompt, a skill, a task, or a check to be told about.",
+    );
   }
   await checkTask(context, commands, task);
-  return { prompt: null, skill: null, skillInputs: {}, task };
+  if (!asksInChat(others)) {
+    return { prompt: null, skill: null, skillInputs: {}, task };
+  }
+  const chat = await validateContent(context, others, previousSkill);
+  return { ...chat, task };
 }
 
 function nextRunFor(routine: Routine, context: Context): string | null {

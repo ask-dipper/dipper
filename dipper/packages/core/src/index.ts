@@ -113,6 +113,7 @@ export type {
   RoutineNotStarted,
   RoutineRunner,
   RoutineRunOptions,
+  RoutineTaskOutput,
   StartedTurn,
   RoutineTurnResult,
   RoutineWait,

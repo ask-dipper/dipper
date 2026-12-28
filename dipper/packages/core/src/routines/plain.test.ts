@@ -12,7 +12,8 @@ import { memoryStores } from "../stores.ts";
 import { clientRepo } from "../test/client-repo.ts";
 import { salesCube } from "../test/drafts-repo.ts";
 import { answer } from "../test/result.ts";
-import { dueRoutines } from "../test/routines.ts";
+import { dueRoutines, fakeRunner } from "../test/routines.ts";
+import type { RoutineRunOptions } from "./runner.ts";
 import { RoutineView } from "./schema.ts";
 
 const opaque: unknown = expect.any(String);
@@ -328,18 +329,59 @@ describe("what a routine without a chat may run", () => {
     );
   });
 
-  it("refuses a task beside a prompt, a chat for one, and turning one into the other", async () => {
+  it("refuses a conversation on a task-only routine, and allows chaining a task with a prompt", async () => {
     const { create, run } = await setup();
     const invalid = refused("invalid_input", "task");
-    expect(await run("routine.create", { ...WEEKLY, prompt: "Look" })).toMatchObject(invalid);
     const once = { name: "Once", runAt: "2026-12-01T09:00:00Z", task: TREND };
     expect(await run("routine.create", { ...once, conversation: "current" })).toMatchObject(
       invalid,
     );
+    const created = await create({ ...WEEKLY, prompt: "Summarize the trend" });
+    expect(created).toMatchObject({ task: TREND, prompt: "Summarize the trend" });
     const { id } = await create(WEEKLY);
-    expect(await run("routine.update", { id, prompt: "Look" })).toMatchObject(invalid);
-    expect(await run("routine.update", { id, name: "Trend" })).toMatchObject({
-      result: { name: "Trend", task: TREND },
+    expect(await run("routine.update", { id, prompt: "Look" })).toMatchObject({
+      ok: true,
+      result: { task: TREND, prompt: "Look" },
+    });
+    expect(await run("routine.update", { id, task: null })).toMatchObject({
+      ok: true,
+      result: { prompt: "Look" },
+    });
+  });
+
+  it("chains a task into an AI turn, passing its output as data and stopping on task failure", async () => {
+    const { as, create, returns, runs } = await setup();
+    const seen: RoutineRunOptions[] = [];
+    const runner = fakeRunner({
+      start: async ({ delivery, updatedAt }, options) => {
+        seen.push(options);
+        return Promise.resolve({
+          conversation: "chat",
+          turn: { beforeCost: 0, timezone: "UTC", delivery, updatedAt },
+        });
+      },
+    });
+    const { id } = await create({ ...WEEKLY, prompt: "Explain what moved" });
+    const at = new Date(START + 5.1 * DAY);
+    await dueRoutines({ ...as("sam@acme.com"), now: () => at }, runner, async (who) =>
+      Promise.resolve({ ...as(who), surface: { name: "schedule" } }),
+    );
+    expect(seen).toHaveLength(1);
+    expect(seen[0]?.taskResult).toMatchObject({
+      name: "function:workspace.weekly",
+      text: saying("Orders grew by about 3 per week."),
+    });
+    expect((await runs(id))[0]).toMatchObject({ outcome: "ran", summary: "Checked" });
+
+    returns({}, "Missing column");
+    const nextAt = new Date(START + 12.1 * DAY);
+    await dueRoutines({ ...as("sam@acme.com"), now: () => nextAt }, runner, async (who) =>
+      Promise.resolve({ ...as(who), surface: { name: "schedule" } }),
+    );
+    expect(seen).toHaveLength(1);
+    expect((await runs(id))[0]).toMatchObject({
+      outcome: "failed",
+      error: saying("Missing column"),
     });
   });
 
