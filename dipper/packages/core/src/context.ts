@@ -12,7 +12,6 @@ import { folderFiles } from "./chat/attached-files.ts";
 import type { Connections } from "./connections/service.ts";
 import { chatFileIn, type Conversations } from "./chat/conversations.ts";
 import type { Context } from "./command.ts";
-import { standaloneAudit } from "./usage/audit-local.ts";
 import type { Surface } from "./calls/caller.ts";
 import { aiNetworkOf, pagesUrlOf, pickerIsOn, type Config } from "./config.ts";
 import { cubeForRequest } from "./cube/request.ts";
@@ -275,9 +274,6 @@ export async function contextFor(
     ...(config.dataDir === undefined ? {} : { chatFile: chatFileIn(config.dataDir) }),
     reportNoteAccess: once(options.reportNoteAccess),
     reportAuditLoss: options.reportAuditLoss,
-    ...(config.auth === undefined && config.dataDir !== undefined
-      ? { audit: standaloneAudit(config.repoDir, config.dataDir) }
-      : {}),
     ...servicesOf(config, options),
     pickerEnabled: pickerIsOn(config),
     ...issuesOf(config),

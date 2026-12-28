@@ -115,7 +115,10 @@ export async function signInFor(
   if (baseUrl === undefined) {
     throw new Error("Set DIPPER_WEB_URL, which sign-in links and Google's callback point to.");
   }
-  const database = sessionPool(auth.databaseUrl);
+  if (config.databaseUrl === undefined) {
+    throw new Error("Set DIPPER_AUTH_DATABASE_URL, where sign-ins are kept.");
+  }
+  const database = sessionPool(config.databaseUrl);
   try {
     const signIn = await startSignIn({
       secret: auth.secret,

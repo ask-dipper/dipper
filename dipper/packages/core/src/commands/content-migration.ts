@@ -1,4 +1,4 @@
-// Shared helpers for single-authority migration between repo files and Postgres (events.yaml, context.md).
+// Shared helpers for single-authority migration between repo files and Postgres (events.yaml).
 import { createHash } from "node:crypto";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -6,7 +6,7 @@ import Type, { type Static, type TSchema } from "typebox";
 import { workspaceActor } from "../access/subjects.ts";
 import { defineCommand, type Command, type Context } from "../command.ts";
 import { CommandError, ifMissing, required } from "../errors.ts";
-import type { AuthorityKind, EventStore } from "../events/store.ts";
+import type { EventStore } from "../events/store.ts";
 import { commitFiles, git, headCommit, isGitRoot } from "../repo/git.ts";
 import { withWriteLock } from "../repo/lock.ts";
 import { strict } from "../strict.ts";
@@ -61,7 +61,6 @@ async function migrationAdmin(context: Context, what: string): Promise<Migration
 async function runContentImport<T, R>(
   context: Context,
   options: {
-    readonly kind: AuthorityKind;
     readonly file: string;
     readonly what: string;
     readonly message: string;
@@ -82,7 +81,7 @@ async function runContentImport<T, R>(
 ): Promise<R> {
   const admin = await migrationAdmin(context, options.what);
   return withWriteLock(context.repoDir, async () => {
-    const existing = await admin.events.authority(admin.workspace, options.kind);
+    const existing = await admin.events.authority(admin.workspace);
     const text = await readRepoText(context.repoDir, options.file);
     const fileHash = sha256(text ?? "");
     if (existing !== undefined) {
@@ -118,7 +117,6 @@ export function defineImportCommand<O extends TSchema, T>(spec: {
   readonly description: string;
   readonly confirmDescription: string;
   readonly output: O;
-  readonly kind: AuthorityKind;
   readonly file: string;
   readonly what: string;
   readonly message: string;
@@ -154,7 +152,6 @@ export function defineImportCommand<O extends TSchema, T>(spec: {
     webSession: true,
     run: async ({ confirm = false }, context) => ({
       result: await runContentImport(context, {
-        kind: spec.kind,
         file: spec.file,
         what: spec.what,
         message: spec.message,
@@ -174,7 +171,6 @@ export function defineExportCommand<O extends TSchema>(spec: {
   readonly description: string;
   readonly confirmDescription: string;
   readonly output: O;
-  readonly kind: AuthorityKind;
   readonly file: string;
   readonly message: string;
   readonly what: string;
@@ -200,6 +196,13 @@ export function defineExportCommand<O extends TSchema>(spec: {
     run: async (_input, context) => {
       const admin = await migrationAdmin(context, spec.what);
       return withWriteLock(context.repoDir, async () => {
+        // Until an import, and again after an export, the file holds what counts.
+        if ((await admin.events.authority(admin.workspace)) === undefined) {
+          throw new CommandError(
+            "conflict",
+            `The database doesn't hold this workspace's ${spec.what}, so there is nothing to export. ${spec.file} already has them.`,
+          );
+        }
         const { text, result } = await spec.build(context, admin);
         await writeFile(join(context.repoDir, spec.file), text, "utf8");
         if (await isGitRoot(context.repoDir)) {
@@ -208,7 +211,7 @@ export function defineExportCommand<O extends TSchema>(spec: {
             author: context.person.email,
           });
         }
-        await admin.events.clearAuthority(admin.workspace, spec.kind);
+        await admin.events.clearAuthority(admin.workspace);
         return { result };
       });
     },

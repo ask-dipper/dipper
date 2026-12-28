@@ -13,7 +13,6 @@ export const MAX_CUSTOM_TOTAL_BYTES = 1_500_000;
 /** Platform allowlist of consequential Dipper commands a custom app may request via confirmation. */
 export const CUSTOM_APP_ALLOWED_ACTIONS = [
   "app.create",
-  "alert.create",
   "routine.create",
   "dbt.draft",
   "metric.draft",

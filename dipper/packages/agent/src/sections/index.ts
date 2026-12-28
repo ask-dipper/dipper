@@ -1,7 +1,7 @@
 // The prompt sections, in an order that keeps the AI model provider's prompt cache warm: what
 // changes least comes first. Pi Durable sends a section again only when its text changes, as a
 // new system entry where it changed, so the page context and the clock, which change most, go last.
-import { agentGuidesFor, commandsFor, personKey } from "@dipper/core";
+import { commandsFor, personKey } from "@dipper/core";
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import { section, type PromptInput, type PromptSection } from "@earendil-works/pi-durable";
 
@@ -16,8 +16,6 @@ import { HOSTED } from "./rules.ts";
 import { TYPED_COMMANDS } from "../content/command-names.ts";
 import { setOf, setSections, sharedRules } from "./sets.ts";
 import { toolGuidance } from "./tool-guidance.ts";
-
-type Owner = Awaited<ReturnType<typeof senderContext>>;
 
 type Render = (input: PromptInput, context: PiContext) => Promise<string | undefined>;
 
@@ -56,28 +54,9 @@ const preferencesOf =
     return preferencesSection(await content.remembered(), info.routine === undefined);
   };
 
-const USE_TEMPLATE =
-  'When the person picks a template, read its steps with app.template.get {"template":"..."} first, then the guide for that kind of app.';
-
-/** The agent guides the person's chat can read, and where a template's steps are. */
-async function guideSection(owner: Owner): Promise<string | undefined> {
-  const available = await agentGuidesFor(owner);
-  if (available.length === 0) {
-    return undefined;
-  }
-  const hasTemplates = commandsFor(owner).some(({ name }) => name === "app.template.get");
-  return [
-    'Before substantial work, read the matching guide with guide.get {"name":"..."}. Reuse it for related steps. Skip for simple lookups and edits.',
-    ...(hasTemplates ? [USE_TEMPLATE] : []),
-    ...available.map(({ name, description }) => `${name}: ${description}`),
-  ].join("\n");
-}
-
 export function sections(runtime: Runtime): PromptSection[] {
   const prompt = promptFor(runtime);
   const brand: Render = async (input, context) => (await prompt(input, context)).content.brand();
-  const guides: Render = async (input, context) =>
-    guideSection((await prompt(input, context)).owner);
   // One line per skill the person can run. skill.get loads the steps when a skill fits.
   const skills: Render = async (input, context) => (await prompt(input, context)).content.skills();
   const servers: Render = async (input, context) =>
@@ -112,7 +91,6 @@ export function sections(runtime: Runtime): PromptSection[] {
     section("tool-guidance", toolGuidance),
     // The commands, then each command set's rules and commands, while the conversation lists it.
     ...setSections(prompt),
-    section("guides", guides),
     section("brand-context", brand),
     section("skills", skills),
     section("mcp-servers", servers),

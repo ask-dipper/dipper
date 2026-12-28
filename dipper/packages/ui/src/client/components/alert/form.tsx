@@ -5,16 +5,16 @@ import {
   COMPARISONS,
   pathOf,
   presetName,
-  type AlertStart,
-  type AlertView,
-  type CheckResult,
+  type CheckStart,
   type Comparison,
+  type Finding,
+  type RoutineView,
 } from "@dipper/core/browser";
 import { useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Input } from "../../../vendor/shadcn/input.tsx";
 import { Problem } from "../../states/problem.tsx";
-import type { AlertCommands } from "../../stack-api.ts";
+import type { AlertStartCommands } from "../../stack-api.ts";
 import { useAction } from "../../data/action.ts";
 import { Choice } from "../../inputs/fields.tsx";
 import { Link } from "../../navigation/location.tsx";
@@ -22,11 +22,11 @@ import { Delivery, delivery, type Channel } from "./delivery.tsx";
 import { DEFAULT_TIMING, plainOf, ScheduleChoices, type Timing } from "./schedule.tsx";
 import { CustomChat } from "../custom-chat.tsx";
 
-type FormApi = Pick<AlertCommands, "previewAlert" | "createAlert">;
+type FormApi = Pick<AlertStartCommands, "previewCheck" | "createAlert">;
 
 interface AlertFormProps {
   readonly api: FormApi;
-  readonly start: AlertStart;
+  readonly start: CheckStart;
   /** The app the alert comes from, which its page and messages link back to. */
   readonly app: string;
   readonly dataset: string;
@@ -54,7 +54,7 @@ interface Draft {
 }
 
 /** The preset the person chose, once its threshold is a number, and what it is called until then. */
-function presetOf({ measure, comparison, ...draft }: Draft, start: AlertStart) {
+function presetOf({ measure, comparison, ...draft }: Draft, start: CheckStart) {
   const threshold = Number(draft.threshold);
   const ready = draft.threshold.trim() !== "" && Number.isFinite(threshold);
   const title = start.measures.find(({ name }) => name === measure)?.title ?? measure;
@@ -64,7 +64,7 @@ function presetOf({ measure, comparison, ...draft }: Draft, start: AlertStart) {
 }
 
 /** What the check would do now, such as "This would send now: value 60,112, threshold 50,000." */
-function previewWords({ triggered, row }: CheckResult): string {
+function previewWords({ triggered, row }: Finding): string {
   const values = checkValues(row).map(([name, text]) => `${name} ${text}`);
   const verdict = triggered ? "This would send now" : "This would not send now";
   return values.length === 0 ? `${verdict}.` : `${verdict}: ${values.join(", ")}.`;
@@ -106,7 +106,7 @@ function WhenAndWhere({ draft, change }: PartProps) {
 export function AlertForm({ api, start, app, dataset, onClose }: AlertFormProps): ReactNode {
   const [draft, setDraft] = useState<Draft>({ ...FIRST, measure: start.measures[0]?.name ?? "" });
   const [preview, setPreview] = useState<string>();
-  const [made, setMade] = useState<AlertView>();
+  const [made, setMade] = useState<RoutineView>();
   const { problem, busy, run } = useAction({ again: true });
   const change = (changes: Partial<Draft>) => {
     setDraft({ ...draft, ...changes });
@@ -115,21 +115,21 @@ export function AlertForm({ api, start, app, dataset, onClose }: AlertFormProps)
   const { ready, preset, name } = presetOf(draft, start);
   const make = async () => {
     const note = draft.note.trim();
-    const alert = {
-      name: draft.name ?? name,
-      channel: draft.channel,
-      query: start.query,
-      preset,
-      schedule: plainOf(draft.timing),
-      app,
-    };
-    setMade(await api.createAlert(note === "" ? alert : { ...alert, note }));
+    const { channel } = draft;
+    const check = { query: start.query, preset, channel, app };
+    setMade(
+      await api.createAlert({
+        name: draft.name ?? name,
+        schedule: plainOf(draft.timing),
+        check: note === "" ? check : { ...check, note },
+      }),
+    );
   };
   const check = async () => {
-    setPreview(previewWords(await api.previewAlert(start.query, preset)));
+    setPreview(previewWords(await api.previewCheck(start.query, preset)));
   };
   if (made !== undefined) {
-    return <Made alert={made} />;
+    return <Made alert={made} channel={draft.channel} />;
   }
   return (
     <form
@@ -196,7 +196,7 @@ interface PartProps {
 }
 
 /** The measure, how it is compared, and the threshold. */
-function Condition({ draft, start, change }: PartProps & { readonly start: AlertStart }) {
+function Condition({ draft, start, change }: PartProps & { readonly start: CheckStart }) {
   return (
     <div className={LABEL}>
       Tell me when
@@ -267,16 +267,22 @@ function Words({ draft, name, change }: PartProps & { readonly name: string }): 
   );
 }
 
-function Made({ alert }: { readonly alert: AlertView }): ReactNode {
+function Made({
+  alert,
+  channel,
+}: {
+  readonly alert: RoutineView;
+  readonly channel: Channel;
+}): ReactNode {
   return (
     <div role="status" className="flex flex-col gap-2 text-body">
       <p className="font-medium text-foreground">Alert made: {alert.name}</p>
       <p className="text-fg-2">
-        {alert.scheduleInWords}. Dipper sends a message to {delivery(alert.channel)} when the check
-        turns true.
+        {alert.scheduleInWords}. Dipper sends a message to {delivery(channel)} when the check turns
+        true.
       </p>
       <Link
-        href={pathOf({ page: "alerts", alert: alert.id })}
+        href={pathOf({ page: "routines", routine: alert.id })}
         className="text-brand-strong hover:underline"
       >
         Open the alert

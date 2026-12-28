@@ -199,7 +199,7 @@ describe("browser chat end-to-end", () => {
 test("shows the evidence and the exact original before publishing a correction from chat", async () => {
   const repoDir = await copyAcmeRepo();
   const stack = readTestStack();
-  const auth = { secret: "s".repeat(32), databaseUrl: stack.databaseUrl };
+  const auth = { secret: "s".repeat(32) };
   const fail = (error: unknown) => {
     throw error;
   };

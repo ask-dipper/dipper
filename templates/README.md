@@ -24,7 +24,7 @@ The steps, in Markdown.
 ## Writing the steps
 
 - Say what to ask, what to build, and what to do when the workspace lacks some data.
-- Leave out how to build that kind of app. Dipper already has a guide for each.
+- Leave out how to build that kind of app. Dipper already has a skill for each.
 - Name data in plain words, such as "weekly revenue". Every workspace names its metrics differently.
 - Use made-up numbers in the previews, never a client's.
 

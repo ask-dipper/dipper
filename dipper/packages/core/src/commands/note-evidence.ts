@@ -6,6 +6,7 @@ import { CommandError, invalidInput } from "../errors.ts";
 import { publicationOf } from "../notes/history.ts";
 import type { EvidenceLink, NoteView } from "../notes/schema.ts";
 import type { NoteRecord, NoteRevision } from "../notes/store.ts";
+import type { Entry } from "../usage/audit.ts";
 import type { SubjectResolver } from "./subjects.ts";
 
 interface Target {
@@ -21,6 +22,8 @@ export interface EvidenceReader {
   readonly resolve: SubjectResolver;
   readonly targets: (ids: string[]) => Promise<NoteRecord[]>;
   readonly canOpen: (note: NoteRecord) => Promise<boolean>;
+  /** The entries of the action log with these IDs that this person may see. */
+  readonly actions: (ids: string[]) => Promise<Entry[]>;
   readonly unchecked: (() => void) | undefined;
   readonly checked: Map<string, Check>;
 }
@@ -53,9 +56,26 @@ async function citedNotes({ targets, canOpen, me }: EvidenceReader, links: Evide
   };
 }
 
+/** What was done, by whom or with whose yes, and when. Never its words. */
+function actionLabel({ task, person, at, approvedBy }: Entry): string {
+  const who = approvedBy === null ? person : `approved by ${approvedBy}`;
+  return `${task.slice(task.indexOf(":") + 1)}, ${who}, ${at.slice(0, 10)}`;
+}
+
+async function citedActions({ actions }: EvidenceReader, links: EvidenceLink[]) {
+  const ids = links.filter((link) => link.kind === "action").map((link) => link.id);
+  const entries = ids.length ? await actions(ids) : [];
+  return new Map(entries.map((entry) => [entry.id, { label: actionLabel(entry) }]));
+}
+
+interface Lookups {
+  readonly notes: Promise<(id: string, revision: string) => Promise<Check>>;
+  readonly actions: Promise<ReadonlyMap<string, Target>>;
+}
+
 async function check(
   resolve: SubjectResolver,
-  notes: Promise<(id: string, revision: string) => Promise<Check>>,
+  { notes, actions }: Lookups,
   link: EvidenceLink,
 ): Promise<Check> {
   if (link.kind === "note") {
@@ -63,6 +83,9 @@ async function check(
     return lookup(link.id, link.revision).catch(() => "unchecked" as const);
   }
   try {
+    if (link.kind === "action") {
+      return (await actions).get(link.id);
+    }
     const subject = await resolve({ kind: link.kind, id: link.id });
     return (
       subject && {
@@ -91,9 +114,11 @@ async function readable(reader: EvidenceReader, links: EvidenceLink[], purpose: 
     }
     return async () => Promise.resolve("unchecked" as const);
   });
+  const actions = citedActions(reader, pending);
+  actions.catch(() => undefined); // Each link to an action then counts as unchecked.
   const done = Promise.all(
     pending.map(async (link) => {
-      const result = await check(reader.resolve, notes, link);
+      const result = await check(reader.resolve, { notes, actions }, link);
       if (!reader.checked.has(key(link))) {
         reader.checked.set(key(link), result);
       }

@@ -68,7 +68,7 @@ test("opens on what the focus connects to, brought into view once", () => {
     "Intermediate",
     "Models",
     "Cubes",
-    "Apps & alerts",
+    "Apps & routines",
   ]);
   fireEvent.click(card(/^Sales, cube/));
   expect(revealed).toHaveBeenCalledTimes(1);
@@ -113,7 +113,7 @@ test("a click shows an item's details and trace, and a second click or Escape cl
   }
 });
 
-test("a double-click focuses anything but an app, an alert, or Home", () => {
+test("a double-click focuses anything but an app, a routine, or Home", () => {
   const { onFocusNode } = explore();
   fireEvent.doubleClick(card(/^Daily pulse, app/));
   expect(onFocusNode).not.toHaveBeenCalled();
@@ -130,7 +130,7 @@ test("each kind says what it is and where it opens", () => {
     [/^fct_orders, model$/, "14 columns", "Open in Models"],
     [/^Orders, cube$/, "As of 9:08 AM · 6 columns", "Open in Cubes"],
     [/^Daily pulse, app$/, "Published app", "Open app"],
-    [/^Morning revenue brief, alert$/, "Scheduled alert", "Open alert"],
+    [/^Morning revenue brief, routine$/, "Checks this data", "Open routine"],
     [/^Home, home$/, "Home tiles", "Open Home"],
   ] as const;
   for (const [name, footer, open] of says) {

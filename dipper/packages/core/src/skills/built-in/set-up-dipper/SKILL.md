@@ -21,11 +21,11 @@ description: Interview an admin about the brand and draft its brand context. Add
      what each means. Ask about standalone business terms only if you can save them here.
    - Its recent and coming promotions, launches, and other events that move the numbers, only if
      you can save events here.
-3. Look up the metrics and dimensions the answers touch with `discover`, so the context file uses
+3. Look up the metrics and dimensions the answers touch with `discover`, so the brand context uses
    the model's own titles. A word the team uses that has no data yet is a term.
-4. Draft the brand context file in Markdown from the answers: who the brand is, what it sells,
-   its seasons and channels, and the words its team uses. Name metrics, never their values, and
-   write no percentages or amounts. Show the admin the whole text, then publish it with
+4. Draft the brand context in Markdown from the answers. Open with what the company is and
+   sells, not its story. Then its seasons and channels, and the words its team uses. Name
+   metrics, never their values, and write no percentages or amounts. Show the admin the whole text, then publish it with
    `context.publish` once they agree.
 5. If you can save events here, check each with `event.preview`, with its dates and what it
    covered, and publish the ones the admin agrees with `event.publish`.

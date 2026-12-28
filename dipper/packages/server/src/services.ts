@@ -49,7 +49,7 @@ function reportNoteAccess(): void {
 
 /** The services of this server, for the web app, the CLI, the chat, and /mcp alike. */
 export function servicesFor(
-  config: Pick<Config, "outboundProxyUrl" | "auth" | "publicUrl" | "webUrl"> &
+  config: Pick<Config, "outboundProxyUrl" | "auth" | "databaseUrl" | "publicUrl" | "webUrl"> &
     Partial<Pick<Config, "repoDir" | "dataDir">>,
   { stores, mcp, signIn, agent, schedule, capture }: ServiceParts,
 ): Services {
@@ -62,9 +62,9 @@ export function servicesFor(
   return async () => ({
     ...(await agent()),
     served: true,
-    // A standalone person picker has only temporary stores. A service with its own sign-in
+    // A server with no database has only temporary stores. A service with its own sign-in
     // provider can also supply the stores directly, including a hosted test server.
-    readOnlyHome: config.auth === undefined && signIn === undefined,
+    readOnlyHome: config.databaseUrl === undefined && signIn === undefined,
     report: reportDraft,
     reportNoteAccess,
     reportAuditLoss,

@@ -1,12 +1,11 @@
 // Shared store scenarios for pins, Home choices, and MCP servers: unit tests check memory stores against them,
 // and sql.stack.test.ts holds Postgres to the same answers.
 import type { FluencyStore } from "../access/fluency.ts";
-import type { ChangeStore } from "../connections/changes.ts";
-import type { OutsideChange } from "../connections/schema.ts";
 import { STARTER, type HomeDeskStore, type Saved } from "../home/desk-store.ts";
 import { initialLayout } from "../home/starter.ts";
 import type { PinnedApp } from "../home/pins.ts";
 import type { McpChoiceStore } from "../mcp/choices.ts";
+import type { AuditStore } from "../usage/audit.ts";
 import type { Keychain, KeychainRow } from "../keychain/store.ts";
 
 const SAM = "sam@acme.com";
@@ -114,22 +113,24 @@ export async function playFluency(store: FluencyStore): Promise<unknown> {
   return { sam: await store.get(SAM), maya: await store.get(MAYA) };
 }
 
-/** Three changes in other tools, one of them answered, then the oldest forgotten. */
-export async function playChanges(store: ChangeStore): Promise<unknown> {
-  const change: Omit<OutsideChange, "id" | "at" | "connection"> = {
-    ...{ person: SAM, function: "workspace.pause", request: "ads PATCH /ads/1" },
-    state: "unsure",
-    ...{ status: null, answer: null },
-  };
-  await store.add({ ...change, id: "a", at: "2025-11-18T12:00:00.000Z", connection: "ads" });
-  await store.add({ ...change, id: "b", at: "2026-11-18T12:00:00.000Z", connection: "mail" });
-  await store.add({ ...change, id: "c", at: "2026-11-18T12:00:00.000Z", connection: "ads" });
-  await store.end("c", { state: "refused", status: 404, answer: "no such ad" });
+/** Three changes in other tools, one of them answered, then the words of the oldest cleared. */
+export async function playChanges(store: AuditStore): Promise<unknown> {
+  const at = "2026-11-18T12:00:00.000Z";
+  const change = {
+    ...{ person: SAM, function: "workspace.pause", request: "ads PATCH /ads/1", at },
+    surface: "chat",
+  } as const;
+  await store.addChange({ ...change, id: "a", at: "2025-11-18T12:00:00.000Z", connection: "ads" });
+  await store.addChange({ ...change, id: "b", connection: "mail" });
+  await store.addChange({ ...change, id: "c", connection: "ads" });
+  await store.endChange("c", at, { state: "failed", status: 404, answer: "no such ad" });
   return {
-    all: await store.list({ limit: 2 }),
-    ads: await store.list({ connection: "ads", limit: 10 }),
-    forgotten: await store.forget("2026-01-01T00:00:00.000Z"),
-    left: (await store.list({ limit: 10 })).map(({ id }) => id),
+    latest: await store.changes({ limit: 2 }),
+    ads: await store.changes({ connection: "ads", limit: 10 }),
+    cleared: await store.clearChanges("2026-01-01T00:00:00.000Z"),
+    again: await store.clearChanges("2026-01-01T00:00:00.000Z"),
+    left: await store.changes({ limit: 10 }),
+    actions: await store.list({}),
   };
 }
 

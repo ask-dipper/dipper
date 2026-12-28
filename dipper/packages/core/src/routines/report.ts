@@ -40,9 +40,9 @@ const counted = (count: number, one: string): string =>
 
 /** What a function changed in other tools, with what each refusal said. */
 function appliedWords({ summary, warnings, changes, unsent }: AppliedResult): string[] {
-  const made = changes.filter(({ state }) => state === "made").map(({ request }) => request);
+  const made = changes.filter(({ state }) => state === "done").map(({ request }) => request);
   const refused = changes
-    .filter(({ state }) => state === "refused")
+    .filter(({ state }) => state === "failed")
     .map(({ request, status, answer }) =>
       [request, status === null ? "" : `(${String(status)})`, answer ?? ""]
         .filter((part) => part !== "")

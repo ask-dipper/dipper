@@ -33,7 +33,7 @@ async function applyShown(more: object = {}) {
 }
 
 const recorded = async () => {
-  const kept = await apis.outsideChanges.list({ limit: 50 });
+  const kept = await apis.audit.changes({ limit: 50 });
   return kept.toReversed().map(({ request, state, status }) => [request, state, status]);
 };
 
@@ -55,7 +55,7 @@ describe("a function that makes changes", () => {
     expect(await applyShown()).toMatchObject({
       result: {
         function: NAME,
-        changes: [{ state: "made" }, { state: "refused", answer: "no such ad" }, { state: "made" }],
+        changes: [{ state: "done" }, { state: "failed", answer: "no such ad" }, { state: "done" }],
         unsent: 0,
       },
     });
@@ -66,9 +66,9 @@ describe("a function that makes changes", () => {
     expect(await apis.run("omar", "connection.changes", { connection: "ads" })).toMatchObject({
       result: {
         changes: [
-          { state: "made", person: "omar@acme.com", function: NAME },
-          { state: "refused", status: 404, answer: "no such ad" },
-          { state: "made", request: 'ads PATCH /ads/1 {"status":"PAUSED"}' },
+          { state: "done", person: "omar@acme.com", function: NAME },
+          { state: "failed", status: 404, answer: "no such ad" },
+          { state: "done", request: 'ads PATCH /ads/1 {"status":"PAUSED"}' },
         ],
       },
     });
@@ -145,7 +145,7 @@ describe("the question before it", () => {
 });
 
 describe("a change the tool never answers", () => {
-  it("is marked unsure, and nothing after it is sent", async () => {
+  it("is marked unknown, and nothing after it is sent", async () => {
     apis.world.reply = ({ url }) => {
       if (url.endsWith("/2")) {
         throw new Error("socket hang up");
@@ -156,7 +156,7 @@ describe("a change the tool never answers", () => {
     expect(words).toStartWith("unsure: Dipper sent this and can't tell whether it happened");
     expect(words).toContain("1 change went through before it, and 1 change after it wasn't sent");
     expect(apis.sent()).toHaveLength(2);
-    expect((await recorded()).map(([, state]) => state)).toEqual(["made", "unsure"]);
+    expect((await recorded()).map(([, state]) => state)).toEqual(["done", "unknown"]);
   });
 
   it("is told from one the tool asked to slow down, and from a list it refused whole", async () => {

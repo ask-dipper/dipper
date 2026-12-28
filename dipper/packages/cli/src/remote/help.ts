@@ -39,7 +39,7 @@ const EFFECT: Readonly<Record<string, string>> = {
 };
 
 function described(command: RemoteCommand): string {
-  const { name, description, guidance, effects, role, guides = [], input, component } = command;
+  const { name, description, guidance, effects, role, input, component } = command;
   const detail = component ?? input;
   return [
     `${name}  (${effects}, ${role})`,
@@ -48,7 +48,6 @@ function described(command: RemoteCommand): string {
     "",
     `Effect: ${EFFECT[effects] ?? effects}`,
     `Minimum role: ${role}.`,
-    ...(guides.length === 0 ? [] : [`Guides, for guide.get: ${guides.join(", ")}.`]),
     "",
     `Usage: dipper ${name} [<JSON> | --input-file <path|->] [--out <path|->] [--json]`,
     "",

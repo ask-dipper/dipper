@@ -1,0 +1,177 @@
+// A routine's check on data (concept/alerts.md): the condition that decides whether the routine does
+// anything. This is what the commands take and return, and what the store keeps.
+import Type, { type Static } from "typebox";
+import { AppId } from "@dipper/contracts";
+import { Cell, QueryInput, QueryResult } from "../../cube/schema.ts";
+import { DateRangeValue } from "../../dates/expression.ts";
+import { SAME_AS } from "../../strict.ts";
+import { Preset, TRIGGERED } from "./preset.ts";
+
+/**
+ * A date filter Dipper works out again at each run, in the client's calendar, so "the last 7
+ * completed days" moves with time (concept/alerts.md#from-a-component).
+ */
+const CheckDates = Type.Object(
+  {
+    dimension: Type.String({ description: "The time dimension, such as orders.ordered_at." }),
+    range: DateRangeValue,
+  },
+  {
+    additionalProperties: false,
+    description:
+      "A date filter worked out again at each run, such as { dimension: orders.ordered_at, range: { operator: in_last, count: 7, unit: day, completed: true } }. Use it, not a fixed dateRange, for dates that should move with time.",
+  },
+);
+
+/**
+ * The query a check reads: what query.run takes, without its own sql and total, plus dates.
+ * command.describe points at query.run for the fields it shares (commands/describe-input.ts).
+ */
+export const CheckQuery = Type.Object(
+  { ...Type.Omit(QueryInput, ["sql", "total"]).properties, dates: Type.Optional(CheckDates) },
+  {
+    additionalProperties: false,
+    [SAME_AS]: "query.run",
+    description:
+      "The query the check reads: what query.run takes, without sql and total, plus dates.",
+  },
+);
+export type CheckQuery = Static<typeof CheckQuery>;
+
+/** A measure a check can watch, with its title for a person. */
+const Checkable = Type.Object({ name: Type.String(), title: Type.String() });
+
+export const CheckStart = Type.Object({ query: CheckQuery, measures: Type.Array(Checkable) });
+export type CheckStart = Static<typeof CheckStart>;
+
+/** When a check tells beyond the turn to true (concept/alerts.md#sending). Each is off unset. */
+const CheckOptions = Type.Object(
+  {
+    repeatEveryHours: Type.Optional(
+      Type.Integer({
+        minimum: 1,
+        description: "Tell again this often for as long as the check stays true, such as 72.",
+      }),
+    ),
+    expireAfterSending: Type.Optional(
+      Type.Boolean({ description: "Tell once, then stop running until it is turned back on." }),
+    ),
+    notifyWhenClear: Type.Optional(
+      Type.Boolean({ description: "Also tell when the check turns back to false." }),
+    ),
+  },
+  { additionalProperties: false },
+);
+
+const CheckChannel = Type.Enum(["inbox", "email", "both"]);
+
+/** The two ways to give the condition itself. Exactly one is given. */
+export const CheckCondition = {
+  preset: Type.Optional(Preset),
+  sql: Type.Optional(
+    Type.String({
+      minLength: 1,
+      description:
+        "The check in place of a preset: one DuckDB SELECT over the query's rows, as the table result, with dots in member names as underscores. It returns exactly one row with a boolean column triggered, and any other columns the message should quote, such as value and threshold.",
+    }),
+  ),
+};
+
+/** What a person sets on a check. Its condition is a preset or sql. */
+const SETTINGS = {
+  query: CheckQuery,
+  ...CheckCondition,
+  channel: Type.Optional(CheckChannel),
+  note: Type.Optional(
+    Type.String({
+      maxLength: 200,
+      description: "One line sent with its message, such as Check the Meta campaigns.",
+    }),
+  ),
+  options: Type.Optional(CheckOptions),
+  app: Type.Optional(
+    Type.Unsafe<string>({ ...AppId, description: "The app the check came from." }),
+  ),
+};
+export const CheckInput = Type.Object(SETTINGS, {
+  additionalProperties: false,
+  description:
+    "A condition on data, looked at on the schedule. The routine does its prompt, skill or task only when the check turns true. With none of those it is an alert: it sends you a message then, on channel, which is both Inbox and email unless set.",
+});
+export type CheckInput = Static<typeof CheckInput>;
+export const CheckChanges = Type.Object(Type.Partial(CheckInput).properties, {
+  additionalProperties: false,
+  description: "Changes to its check. Only the settings given change.",
+});
+export type CheckChanges = Static<typeof CheckChanges>;
+
+/** A check as its routine keeps it. */
+export const RoutineCheck = Type.Object({
+  query: CheckQuery,
+  sql: Type.String(),
+  channel: CheckChannel,
+  note: Type.Union([Type.String(), Type.Null()]),
+  options: CheckOptions,
+  app: Type.Union([Type.String(), Type.Null()]),
+});
+export type RoutineCheck = Static<typeof RoutineCheck>;
+
+const Row = Type.Record(Type.String(), Cell);
+
+/** One run of a check, as the kernel keeps it. */
+export const CheckRun = Type.Object({
+  at: Type.String(),
+  /** What it found, or why there was nothing to find. */
+  outcome: Type.Enum(["true", "false", "skipped", "failed"]),
+  /** The row the check returned, when it returned one. */
+  row: Type.Union([Row, Type.Null()]),
+  /** How far the data was known complete when the check ran. Null when unknown, or it didn't run. */
+  asOf: Type.Union([Type.String(), Type.Null()]),
+  /** Why a failed run failed, or a skipped run was skipped. */
+  error: Type.Union([Type.String(), Type.Null()]),
+  /** Whether a message went out, or the routine's own work is what tells of it. */
+  sent: Type.Boolean(),
+});
+export type CheckRun = Static<typeof CheckRun>;
+
+/** What routine.runs says of a run that was a check. */
+export const CheckFound = Type.Object({
+  triggered: Type.Union([Type.Boolean(), Type.Null()], {
+    description: "Whether the check was true. Null when it had no answer.",
+  }),
+  ...Type.Pick(CheckRun, ["row", "asOf", "sent"]).properties,
+});
+
+/** What a check's run came to: its record, or null when the routine was paused or changed first. */
+export const CheckResult = Type.Object({
+  run: Type.Union([CheckRun, Type.Null()]),
+  /** Why Dipper paused the routine instead, such as an owner who can no longer see its data. */
+  stopped: Type.Union([Type.String(), Type.Null()]),
+  /** Whether the run had something to tell. `run.sent` says whether it went out. */
+  message: Type.Boolean(),
+});
+export type CheckResult = Static<typeof CheckResult>;
+
+/**
+ * The check's values as the app writes them, each with its column's name, without the column
+ * that says true or false. A missing value is a dash.
+ */
+export function checkValues(
+  row: Readonly<Record<string, Static<typeof Cell>>>,
+): [name: string, text: string][] {
+  return Object.entries(row)
+    .filter(([name]) => name !== TRIGGERED)
+    .map(([name, value]) => {
+      const written = typeof value === "number" ? value.toLocaleString("en-US") : String(value);
+      return [name, value === null ? "–" : written];
+    });
+}
+
+/** What a check finds on current data. */
+export const Finding = Type.Object({
+  triggered: Type.Boolean({ description: "Whether the check's condition is met now." }),
+  columns: QueryResult.properties.columns,
+  /** The check's one row, with triggered and the values a message quotes. */
+  row: Row,
+});
+export type Finding = Static<typeof Finding>;

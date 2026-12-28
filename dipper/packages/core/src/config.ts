@@ -67,8 +67,6 @@ export interface SandboxConfig {
 export interface AuthConfig {
   /** Signs sessions. At least 32 characters. */
   readonly secret: string;
-  /** The Postgres database that holds sign-ins and sessions. */
-  readonly databaseUrl: string;
   /** Sign-in with Google, when its OAuth client is set. */
   readonly google?: { readonly clientId: string; readonly clientSecret: string };
   /** Sign-in with an emailed link, sent through Postmark, when its token is set. */
@@ -79,6 +77,11 @@ export interface Config {
   /** The client repo that holds access.yaml and dipper.config.yaml. */
   readonly repoDir: string;
   readonly cube: CubeSettings;
+  /**
+   * The stack's Postgres, which keeps the action log, people's own settings and sign-ins. Unset,
+   * nothing outlives the process, and shared changes and exports are refused.
+   */
+  readonly databaseUrl?: string;
   /**
    * Smokescreen, the stack's outbound proxy, such as http://127.0.0.1:4750. web.read and
    * MCP servers send every request through it. Unset, neither works
@@ -276,14 +279,17 @@ const MOST_READ_WORKERS = 8;
  * it is set: they keep small requests quick under load, but queries take longer and memory rises.
  * None without a database either, since the stores then live in the main thread's memory.
  */
-export function readWorkerCount(config: Pick<Config, "auth">, env: Env = process.env): number {
+export function readWorkerCount(
+  config: Pick<Config, "databaseUrl">,
+  env: Env = process.env,
+): number {
   const asked = (env["DIPPER_READ_WORKERS"] ?? "").trim();
   if (asked !== "" && !(/^\d$/.test(asked) && Number(asked) <= MOST_READ_WORKERS)) {
     throw new Error(
       `DIPPER_READ_WORKERS must be a whole number from 0 to ${String(MOST_READ_WORKERS)}.`,
     );
   }
-  return config.auth === undefined ? 0 : Number(asked);
+  return config.databaseUrl === undefined ? 0 : Number(asked);
 }
 
 function headerName(name: string, value: string): string {
@@ -331,6 +337,7 @@ export function readConfig(env: Env = process.env, { development = true } = {}):
       ...(cubeSql === undefined ? {} : { warehouse: cubeSql }),
     },
     ...origins,
+    ...databaseSettings(env),
     ...authSettings(env),
     ...optional(env, "DIPPER_CLIENT", "client"),
     ...optional(env, "DIPPER_RELEASE", "release"),
@@ -414,6 +421,14 @@ function agentSettings(env: Env, personal: boolean): Pick<Config, "dataDir" | "p
   };
 }
 
+/** The stack's database, which a Dipper without sign-in uses too. */
+function databaseSettings(env: Env): Pick<Config, "databaseUrl"> {
+  const url = env["DIPPER_AUTH_DATABASE_URL"] ?? "";
+  return url === ""
+    ? {}
+    : { databaseUrl: databaseConnection(url, env["DIPPER_AUTH_DATABASE_PASSWORD_FILE"]) };
+}
+
 /** The sign-in settings, left out when DIPPER_AUTH_SECRET is unset. */
 function authSettings(env: Env): Pick<Config, "auth"> {
   const secret = env["DIPPER_AUTH_SECRET"] ?? "";
@@ -423,8 +438,7 @@ function authSettings(env: Env): Pick<Config, "auth"> {
   if (secret.length < 32) {
     throw new Error("DIPPER_AUTH_SECRET needs at least 32 characters.");
   }
-  const databaseUrl = env["DIPPER_AUTH_DATABASE_URL"] ?? "";
-  if (databaseUrl === "") {
+  if ((env["DIPPER_AUTH_DATABASE_URL"] ?? "") === "") {
     throw new Error("Set DIPPER_AUTH_DATABASE_URL whenever DIPPER_AUTH_SECRET is set.");
   }
   const google = pair(env, "DIPPER_GOOGLE_CLIENT_ID", "DIPPER_GOOGLE_CLIENT_SECRET");
@@ -435,7 +449,6 @@ function authSettings(env: Env): Pick<Config, "auth"> {
   return {
     auth: {
       secret,
-      databaseUrl: databaseConnection(databaseUrl, env["DIPPER_AUTH_DATABASE_PASSWORD_FILE"]),
       ...(google === undefined ? {} : { google: { clientId: google[0], clientSecret: google[1] } }),
       ...(email === undefined ? {} : { email: { postmarkToken: email[0], from: email[1] } }),
     },

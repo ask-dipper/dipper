@@ -100,6 +100,7 @@ export const plainTasks = (
         ...context,
         activity: await forWork(context, id),
         operationId: await effectId(context.work, id),
+        partOf: id,
       };
     },
   }),

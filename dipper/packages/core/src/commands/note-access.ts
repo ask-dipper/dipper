@@ -3,7 +3,7 @@
 // role, and a draft for its author alone, or for whoever looks after the routine that wrote it. One
 // that doesn't open is not found, with no word that it exists. Every read and change of a note goes
 // through here, and what it returns is already masked.
-import { hasRole } from "../access/access.ts";
+import { hasRole, type Person } from "../access/access.ts";
 import { managedBy } from "../access/file.ts";
 import { routineIdOf } from "../access/person.ts";
 import { currentAccount } from "../access/subjects.ts";
@@ -21,6 +21,8 @@ import type {
   WithdrawalSave,
 } from "../notes/store.ts";
 import { connectionOf, maskFor } from "../surface.ts";
+import { isWork } from "../tasks/schema.ts";
+import type { Entry } from "../usage/audit.ts";
 import { checkedInTime, correctionsFor, type CorrectionReader } from "./note-corrections.ts";
 import { evidenceFor } from "./note-evidence.ts";
 import { replacementsFor } from "./note-supersession.ts";
@@ -125,6 +127,8 @@ export async function openDesk(context: Context, resolver?: SubjectResolver): Pr
     answersFor,
     find: async (filter) => store.find(id, filter),
     targets: async (ids) => store.find(id, { ids }),
+    actions: async (ids) =>
+      ((await context.audit?.entries(ids)) ?? []).filter((entry) => seesEntry(who, entry)),
     canOpen: async (note) => (await resolvedNote(resolve, note)) !== undefined,
     checked: new Map(),
     originals: new Map(),
@@ -138,6 +142,15 @@ export async function openDesk(context: Context, resolver?: SubjectResolver): Pr
     mask,
   };
 }
+
+/**
+ * Whoever acted or asked sees an entry, and so does an admin. A developer sees the rest of the log
+ * too, as usage.audit shows it, but not other people's work (tasks/view.ts).
+ */
+const seesEntry = (who: Person, { id, person, by }: Entry): boolean =>
+  [person, by].includes(who.email.toLowerCase()) ||
+  who.admin ||
+  (!isWork(id) && hasRole(who, "developer"));
 
 const missing = (): CommandError =>
   new CommandError("not_found", "No accessible note has that ID.");

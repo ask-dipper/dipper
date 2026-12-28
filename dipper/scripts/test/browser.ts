@@ -6,6 +6,7 @@ import { chromium, type Browser, type BrowserContext, type Locator, type Page } 
 import { scriptedAgent, type ScriptedReply } from "@dipper/agent/testing";
 import {
   contextFor,
+  memoryStores,
   openSchedule,
   readTestStack,
   toolEnv,
@@ -136,6 +137,15 @@ function startWork(
   });
   workers.push(schedule.startWork());
 }
+
+/** Stores in memory that keep the action log too, and end the test at any error. */
+export const testStores = (): OpenStores =>
+  memoryStores(
+    (error) => {
+      throw error;
+    },
+    { testAudit: true },
+  );
 
 /** Copies the stack's Acme repo into a temp folder for tests that commit writes. */
 export async function copyAcmeRepo(): Promise<string> {

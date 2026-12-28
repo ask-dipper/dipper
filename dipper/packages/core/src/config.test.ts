@@ -194,8 +194,15 @@ describe("AI providers", () => {
   );
 });
 
+it("uses the stack's database without sign-in too", () => {
+  const databaseUrl = "postgres://dipper:local-dev-only@127.0.0.1:5432/dipper";
+  const config = readConfig({ ...BASE, DIPPER_AUTH_DATABASE_URL: databaseUrl });
+  expect(config).toMatchObject({ databaseUrl });
+  expect(config.auth).toBeUndefined();
+});
+
 describe("DIPPER_READ_WORKERS", () => {
-  const config = { auth: { secret: "s", databaseUrl: "postgres://db" } };
+  const config = { databaseUrl: "postgres://db" };
 
   it("is how many workers answer reads, and none unless it is set", () => {
     expect(readWorkerCount(config, { DIPPER_READ_WORKERS: "8" })).toBe(8);

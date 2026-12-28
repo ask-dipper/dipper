@@ -30,7 +30,7 @@ export function fakeRunner(over: Partial<RoutineRunner> = {}): RoutineRunner {
   };
 }
 
-type Place = Pick<Context, "repoDir" | "routines" | "alerts" | "work" | "now" | "timezone"> & {
+type Place = Pick<Context, "repoDir" | "routines" | "work" | "now" | "timezone"> & {
   /** Says why a sign-in the routine was lent has ended. */
   readonly lenderGone?: (() => Promise<string | undefined>) | undefined;
 };
@@ -58,12 +58,10 @@ export async function dueRoutines(
   const report = (error: unknown): never => {
     throw error;
   };
-  const alerts = kept(place.alerts, "Alerts are");
   const { timezone, lenderGone } = place;
   const started = await startDue({
     kernel,
     store,
-    alerts,
     timezone,
     chat,
     report,

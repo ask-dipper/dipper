@@ -698,6 +698,41 @@ export const KERNEL_CASES: Readonly<Record<string, (store: WorkStore) => Promise
     expect(await stateOf(k, open_)).toBe("waiting");
   },
 
+  "clears words from one person's finished runs, and leaves other people's and unfinished ones":
+    async (store) => {
+      const words = 'the "US" store';
+      const call = { input: JSON.stringify({ text: `Show ${words}` }) };
+      const made: unknown[] = [];
+      const k = kitchen(store, [changing(made)]);
+      const add = async (by: Caller) =>
+        go(k, "command:list.add", { input: call, allowed: "test" }, by);
+      const [anas, bens] = [await add(ANA), await add(BEN)];
+      await drain(k);
+      const waiting = await go(k, "command:list.add", { input: call });
+      await drain(k);
+      await store.clearContaining(words, ["command:list.add"], "ana");
+      expect(await runOf(k, anas)).toMatchObject({ state: "done", input: null, result: null });
+      expect(await runOf(k, bens)).toMatchObject({ state: "done", input: call });
+      expect(await runOf(k, waiting)).toMatchObject({ state: "waiting", input: call });
+      await yes(k, waiting);
+      expect(made).toEqual([call, call, call]);
+      // With no person named, as when a note is erased, it clears everyone's.
+      await store.clearContaining(words, ["command:list.add"]);
+      expect(await runOf(k, bens)).toMatchObject({ input: null });
+    },
+  "keeps a finished step's words while the run that waits for it still needs them": async (
+    store,
+  ) => {
+    const k = kitchen(store, [changing([]), parentOf("command:list.add", "test")]);
+    const id = await go(k, "function:parent");
+    await advance(k, id);
+    await advance(k, `${id}.a`);
+    await store.clearContaining("{", ["command:list.add"], "ana");
+    await drain(k);
+    expect(await runOf(k, id)).toMatchObject({ result: ["done", 1] });
+    await store.clearContaining("{", ["command:list.add"], "ana");
+    expect(await runOf(k, `${id}.a`)).toMatchObject({ input: null });
+  },
   "does a yes at once on a server, beside slow work, and stops without waiting for it": async (
     store,
   ) => {

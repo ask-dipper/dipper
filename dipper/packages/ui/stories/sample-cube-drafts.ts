@@ -161,6 +161,6 @@ export const ORDERS_ACCESS_PREVIEW: AudiencePreviewResult = {
     both("Order date", "orders.ordered_at"),
   ],
   warnings: ["finance starts seeing Orders. marketing stops seeing it."],
-  uses: ["the app Campaign results", "1 alert"],
+  uses: ["the app Campaign results", "1 routine"],
   version: 1,
 };

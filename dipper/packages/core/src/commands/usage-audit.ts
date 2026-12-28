@@ -19,7 +19,7 @@ export const usageAudit = defineCommand({
   run: async (page, context) => {
     const { person } = await currentViewer(context);
     if (!person.admin && !hasRole(person, "developer")) {
-      throw new CommandError("forbidden", "Only admins and developers can read the action audit.");
+      throw new CommandError("forbidden", "Only admins and developers can read the action log.");
     }
     const store = auditOf(context);
     try {

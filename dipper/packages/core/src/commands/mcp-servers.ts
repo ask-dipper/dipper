@@ -14,9 +14,10 @@ import {
 } from "../mcp/edit.ts";
 import { type McpServer, readMcpServers } from "../mcp/file.ts";
 import type { McpIcon } from "../mcp/icon.ts";
-import { KNOWN_MCP_SERVERS, withClientOf } from "../mcp/known.ts";
+import { KNOWN_MCP_SERVERS, providerApp, withClientOf } from "../mcp/known.ts";
 import { changedUses, looserThan, NEW_LIMITS, NO_CHOICES } from "../mcp/policy.ts";
 import {
+  type KnownMcpServer,
   McpChanged,
   McpServerId,
   McpServerList,
@@ -39,6 +40,21 @@ import {
   mcpSigner,
   refuseSignInClient,
 } from "./mcp-access.ts";
+
+/** A server Dipper knows, with what this workspace adds to its setup. */
+function knownHere(
+  context: Context,
+  known: KnownMcpServer,
+  servers: readonly McpServer[],
+): KnownMcpServer {
+  const redirectUrl = context.mcp?.redirectUrl;
+  const app = redirectUrl === undefined ? undefined : providerApp(known, redirectUrl);
+  return {
+    ...known,
+    ...clientFor(context, known, servers),
+    ...(app === undefined ? {} : { app }),
+  };
+}
 
 async function setupOf(
   context: Context,
@@ -116,7 +132,7 @@ export const mcpList = defineCommand({
         servers: await Promise.all(servers.map(async (each) => viewOf(context, each, servers))),
         known: manages
           ? KNOWN_MCP_SERVERS.filter(({ id, url }) => !added.has(id) && !added.has(url)).map(
-              (known) => ({ ...known, ...clientFor(context, known, servers) }),
+              (known) => knownHere(context, known, servers),
             )
           : [],
         ...(redirectUrl === undefined ? {} : { redirectUrl }),
@@ -209,7 +225,7 @@ export const mcpServerAdd = defineCommand({
   description:
     "Adds an MCP server for the workspace's chat to use, in mcp.yaml. Give a server Dipper knows by its ID alone, such as gorgias, or any other with a title and address. New tools that only read run without asking, and all others ask first.",
   guidance:
-    "Use when a developer or admin wants the chat to reach another service through MCP. Read mcp.list first: known holds the servers Dipper has settings for, with what each needs. Never take a key or secret in chat. Google's servers share one client: where known gives a clientId, leave clientId out and Dipper uses that one. After adding, tell them to open Settings, MCP servers to save a key or client secret if it needs one, and that each person signs in for themselves in Settings, MCP sign-ins.",
+    "Use when a developer or admin wants the chat to reach another service through MCP. Read mcp.list first: known holds the servers Dipper has settings for, with what each needs. Never take a key or secret in chat. Google's servers share one client: where known gives a clientId, leave clientId out and Dipper uses that one. Where known gives an app and they have no client ID yet, don't add the server or write out the app's address or manifest: send them to Settings, MCP servers, Add server, which opens the provider's page with the app filled in. After adding, tell them to open Settings, MCP servers to save a key or client secret if it needs one, and that each person signs in for themselves in Settings, MCP sign-ins.",
   example: { server: "gorgias" },
   input: NewServer,
   output: McpChanged,

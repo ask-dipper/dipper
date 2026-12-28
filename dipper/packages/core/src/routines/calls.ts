@@ -8,7 +8,7 @@ import { checkedCall, resultOf } from "../calls/command.ts";
 import { APPLY, ApplyInput, applyWords, proposedNow } from "../connections/apply.ts";
 import { offers, unknownCommand } from "../surface.ts";
 import { grantTargetOf } from "./grants.ts";
-import { callOf, type TaskCall } from "./schema.ts";
+import { callOf, usesAi, type StoredRoutine, type TaskCall } from "./schema.ts";
 
 /** What the task does beyond reading, such as "Pin app sales", or undefined when it only reads. */
 export function routineAction(task: TaskCall): string | undefined {
@@ -28,6 +28,23 @@ export function refuseOutside({ surface }: Context, task: TaskCall): void {
     throw new CommandError(
       "forbidden",
       `This routine acts by itself (${action}), so set it up, change it or turn it on in Dipper's chat, where you confirm that.`,
+    );
+  }
+}
+
+/**
+ * Refuses a change, from an outside AI app on the analyst profile, to a routine that does more than
+ * check data. The person let that app manage their alerts (concept/external-mcp.md#profiles).
+ */
+export function refuseMoreThanAlerts(
+  { surface }: Context,
+  routine: Partial<Pick<StoredRoutine, "prompt" | "skill" | "task">>,
+): void {
+  const analyst = surface.name === "mcp" && surface.profile !== "developer";
+  if (analyst && (usesAi(routine) || Boolean(routine.task))) {
+    throw new CommandError(
+      "forbidden",
+      "This connection can change alerts, not routines that run a prompt, a skill or a task. Do that in Dipper's chat, or connect again with developer access.",
     );
   }
 }

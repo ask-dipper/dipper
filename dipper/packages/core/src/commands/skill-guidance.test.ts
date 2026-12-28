@@ -10,7 +10,7 @@ import { fakeCube } from "../test/fake-cube.ts";
 import { guidanceFor } from "./skill-guidance.ts";
 import { ResolvedSubject } from "./subjects.ts";
 
-const AUTH = { secret: "s".repeat(32), databaseUrl: "postgres://unused" };
+const AUTH = { secret: "s".repeat(32) };
 const fake = fakeCube();
 
 async function setup() {

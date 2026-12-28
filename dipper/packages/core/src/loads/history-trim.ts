@@ -1,5 +1,5 @@
 import Type, { type Static } from "typebox";
-import { Day } from "./history.ts";
+import { Day } from "../dates/calendar.ts";
 import { LoadRun } from "./run.ts";
 import { OneRun } from "./run-reader.ts";
 
