@@ -19,6 +19,7 @@ export const CHAT_STEPS = {
   "view.screenshot": "alone",
   "ai.ask": "carried",
   "function.run": "carried",
+  "memory.learn": "alone",
   "app.copy": "carried",
   "app.create": "carried",
   "app.custom.create": "carried",

@@ -192,6 +192,7 @@ describe("commands the chat follows with a step of its own", () => {
       "app.edit": "carried",
       "app.workbook.create": "carried",
       "function.run": "carried",
+      "memory.learn": "alone",
     });
   });
 

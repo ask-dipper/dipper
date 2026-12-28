@@ -1,6 +1,14 @@
 // What the dipper extension's tools, sections, and hooks need from the open agent.
 import { CommandError } from "@dipper/core";
-import type { Asked, Context, Envelope, FeedbackStore, Fluency } from "@dipper/core";
+import type {
+  Asked,
+  Context,
+  Envelope,
+  FeedbackStore,
+  Fluency,
+  Guidance,
+  Remembered,
+} from "@dipper/core";
 import { BACKGROUND_CONTEXT, type Context as PiContext } from "@earendil-works/chord/context";
 import type { ConversationId, DocumentReader, Harness } from "@earendil-works/pi-durable";
 import type { TextContent } from "@earendil-works/pi-ai";
@@ -44,6 +52,8 @@ export interface PromptContent {
   readonly mcpServers: () => Promise<string | undefined>;
   /** How technical the words are with the person (sections/fluency.ts). */
   readonly fluency: () => Promise<Fluency>;
+  /** What Dipper remembers about the person, or undefined where it can't. */
+  readonly remembered: () => Promise<Remembered | undefined>;
 }
 
 /** Only these fields can change between looking up the owner and running a command. */
@@ -76,6 +86,11 @@ export type AgentContext = Pick<
       answered: boolean,
     ) => Promise<Envelope>;
     readonly prompt: () => PromptContent;
+    /** What people saved for changing the app, or for making one when none is named. */
+    readonly guidance: (
+      app: string | undefined,
+      unattended: boolean,
+    ) => Promise<Guidance | undefined>;
     /** A fast AI model's summary of a question. Left out, there is no model to write one. */
     readonly explain?: (asked: Asked) => Promise<string | undefined>;
     readonly preview: (

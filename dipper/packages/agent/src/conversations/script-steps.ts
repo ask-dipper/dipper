@@ -14,6 +14,7 @@ import {
 import Type, { type Static } from "typebox";
 import { Value } from "typebox/value";
 import { CustomAppPreview } from "../browser.ts";
+import { editedApp } from "../content/command-names.ts";
 import { fits, resultIn } from "../content/blocks.ts";
 
 const Opened = Type.Omit(ViewOpened, ["url"]);
@@ -22,6 +23,8 @@ type Opened = Static<typeof Opened>;
 const ScriptSteps = Type.Object({
   /** The commands that changed something, each once. A page showing what one changed reads again. */
   changed: Type.Array(Type.String()),
+  /** The apps whose drafts it changed, for the guidance people saved about them. */
+  edited: Type.Optional(Type.Array(Type.String())),
   /** The last app it created, which the chat opens. */
   opened: Type.Optional(Opened),
   /** The custom app drafts it wrote, each as its last edit left it. */
@@ -98,15 +101,21 @@ export function customPreviewIn(blocks: readonly string[]): CustomAppPreview | u
   return { app: id, title: app?.title ?? id, version, published, path };
 }
 
+/** The commands a script ran that change something, and the apps they edited. */
+function changesOf(calls: readonly ScriptCall[]) {
+  const writes = calls.filter(({ command }) => commandDefinition(command)?.effects === "write");
+  const apps = calls.flatMap(({ command, input }) => editedApp(command, input) ?? []);
+  return {
+    changed: [...new Set(writes.map(({ command }) => command))],
+    edited: [...new Set(apps)],
+  };
+}
+
 /** The block for the commands a script ran, or undefined when the chat does nothing after them. */
 export function scriptBlock(calls: readonly ScriptCall[]): string | undefined {
-  const changed = new Set<string>();
   const previews = new Map<string, CustomAppPreview>();
   let opened: Opened | undefined;
   for (const { command, result } of calls) {
-    if (commandDefinition(command)?.effects === "write") {
-      changed.add(command);
-    }
     const blocks = [JSON.stringify({ result })];
     opened = openedBy(command, blocks) ?? opened;
     const preview = writesCustomDraft(command) ? customPreviewIn(blocks) : undefined;
@@ -114,11 +123,13 @@ export function scriptBlock(calls: readonly ScriptCall[]): string | undefined {
       previews.set(preview.app, preview);
     }
   }
-  if (changed.size === 0) {
+  const { changed, edited } = changesOf(calls);
+  if (changed.length === 0) {
     return undefined;
   }
   const chat: ScriptSteps = {
-    changed: [...changed],
+    changed,
+    ...(edited.length === 0 ? {} : { edited }),
     ...(opened === undefined ? {} : { opened }),
     ...(previews.size === 0 ? {} : { customPreviews: [...previews.values()] }),
   };

@@ -1,4 +1,5 @@
 // How a command and its input travel through a typed tool or the generic runner.
+import { fieldsOf } from "@dipper/core";
 import type { ToolHookCall } from "@earendil-works/pi-durable";
 
 /** The command whose rows a number tag can point into. */
@@ -26,6 +27,20 @@ export function toolName(command: string): string {
 
 /** The deferred tool that publishes several cube drafts under one question. */
 export const PUBLISH_CUBE_DRAFTS = "publish_cube_drafts";
+
+/** The commands that change what an app shows, by hand or in a script. */
+const APP_EDITS = new Set(["app.edit", "app.custom.edit", "app.workbook.edit"]);
+/** The commands that make a new one. */
+const APP_CREATES = new Set(["app.create", "app.copy", "app.custom.create", "app.workbook.create"]);
+
+export const changesApp = (command: string): boolean =>
+  APP_EDITS.has(command) || APP_CREATES.has(command);
+
+/** The app a call changes, or undefined for a call that changes none or makes a new one. */
+export function editedApp(command: string, input: unknown): string | undefined {
+  const app = APP_EDITS.has(command) ? fieldsOf(input).get("app") : undefined;
+  return typeof app === "string" ? app : undefined;
+}
 
 /** The part shared by a live tool call and one read back from a conversation. */
 export type Call = Pick<ToolHookCall, "name" | "arguments">;

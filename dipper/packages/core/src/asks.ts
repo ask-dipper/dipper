@@ -13,6 +13,14 @@ function discardsDraft(name: string, input: unknown): boolean {
   return name === "app.restore_version" && fieldsOf(input).get("replace") === true;
 }
 
+/** Whether the call only turns off what Dipper keeps about the person, which is theirs to stop. */
+function onlyStopsRemembering(name: string, input: unknown): boolean {
+  return (
+    name === "discovery.consent.set" &&
+    [...fieldsOf(input).values()].every((switchedOn) => switchedOn === false)
+  );
+}
+
 /**
  * Whether running the command with this input asks the person first. An external command always
  * does, since what it sends can't be taken back. A write to a draft doesn't: the person reviews
@@ -27,7 +35,11 @@ export function asksFirst(
     return true;
   }
   // A write that does nothing to ask about, such as code.run or ai.ask, runs unasked.
-  if (command.effects !== "write" || command.unasked === true) {
+  if (
+    command.effects !== "write" ||
+    command.unasked === true ||
+    onlyStopsRemembering(command.name, input)
+  ) {
     return false;
   }
   return command.draft !== true || discardsDraft(command.name, input);

@@ -184,7 +184,7 @@ describe("configurable repetition-first pattern discovery", () => {
     expect(await runCommand("discovery.consent.get", {}, maya)).toMatchObject({
       ok: true,
       result: {
-        memoryEnabled: false,
+        memoryEnabled: true,
         memoryDecidedAt: null,
         routineSuggestionsEnabled: false,
         routineSuggestionsDecidedAt: null,

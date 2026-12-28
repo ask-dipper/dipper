@@ -79,6 +79,7 @@ import {
   type QueryAnswer,
 } from "./data-reads.ts";
 import { inboxCommands } from "./inbox-api.ts";
+import { knowledgeCommands } from "./knowledge-api.ts";
 import { stackCommands, type AlertStartCommands } from "./stack-api.ts";
 import { reportSignedOut } from "./states/sign-in-ended.ts";
 
@@ -777,6 +778,7 @@ export const api = {
   ...stackCommands(run),
   ...inboxCommands(run),
   ...aiCommands(run),
+  ...knowledgeCommands(run),
 };
 
 export type Api = Readonly<typeof api>;
