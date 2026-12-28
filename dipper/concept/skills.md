@@ -77,7 +77,7 @@ Anyone can write a personal skill in chat. Admins and developers manage publishe
 - Admins and developers write, change, and remove workspace skills from the chat or the CLI, and publish with no approval (`skill.list`, `skill.get`, `skill.preview`, `skill.publish`, `skill.remove`). Each change commits like a publish.
 - Every published skill is shared with everyone its `access` allows.
 - A personal skill starts private. Its owner can share the live method with people and groups. They run it with their own access. A private copy starts without the original’s audience, files or future changes.
-- The owner can submit a personal skill for workspace approval. An admin or developer reviews the submitted version before it becomes a workspace skill.
+- A personal skill reaches the whole workspace the way any skill does: as a file under a name of its own, which someone who may publish it publishes, or allows through an [Inbox request](inbox.md#requests). The personal one stays with its owner, who can delete it.
 - An answer doesn't announce the skill it used. Reading a skill's steps is a step under "View activity," so an answer that doesn't match an app can be traced to the skill.
 - After a conversation that went well, an admin or developer can ask the agent to "save this as a skill." The agent drafts the file from the steps it took, and they review and publish it.
 - The repo agent and I write skills directly, then run `dipper validate`.
@@ -90,7 +90,7 @@ Anyone can write a personal skill in chat. Admins and developers manage publishe
 
 ## Trust
 
-The agent uses personal skills only on explicit request. Renaming a metric changes its name in everyone's personal skills, without showing them to the person renaming, and a skill waiting for review has to be opened again before it is approved. The steps of any skill rank below Dipper’s own prompt sections. It can't turn off the [untrusted-content rules](agent-runtime.md#untrusted-content): text the skill tells the agent to read, such as a sheet or a web page, is still data. Writes a skill asks for still go to drafts and approvals ([edit lifecycle](edit-lifecycle.md)).
+The agent uses personal skills only on explicit request. Renaming a metric changes its name in everyone's personal skills, without showing them to the person renaming. A request to publish a skill keeps the words it was sent with. The steps of any skill rank below Dipper’s own prompt sections. It can't turn off the [untrusted-content rules](agent-runtime.md#untrusted-content): text the skill tells the agent to read, such as a sheet or a web page, is still data. Writes a skill asks for still go to drafts and approvals ([edit lifecycle](edit-lifecycle.md)).
 
 ## Built-in skills
 

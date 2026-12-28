@@ -26,27 +26,19 @@ export const SwitchSkill = Type.Object(
   strict,
 );
 export type SwitchSkill = Static<typeof SwitchSkill>;
-export const ReviewSkill = Type.Object(
-  { ...Versioned.properties, decision: Type.Enum(["Approve", "Decline"] as const) },
-  strict,
-);
-export type ReviewSkill = Static<typeof ReviewSkill>;
 const common = {
   ...Versioned.properties,
   name: Type.String(),
   inputs: Type.Array(SkillInput),
   enabled: Type.Boolean(),
-  pending: Type.Boolean(),
 };
-export const PersonalSkill = Type.Object(
-  {
-    ...common,
-    ...CreateSkill.properties,
-    owner: Type.String(),
-    audience: Audience,
-  },
-  strict,
-);
+/** Not strict: a skill saved by an earlier Dipper may hold a field that nothing reads now. */
+export const PersonalSkill = Type.Object({
+  ...common,
+  ...CreateSkill.properties,
+  owner: Type.String(),
+  audience: Audience,
+});
 export type PersonalSkill = Static<typeof PersonalSkill>;
 export const SkillDetail = Type.Object(
   {
@@ -60,9 +52,7 @@ export const SkillDetail = Type.Object(
     canRun: Type.Boolean(),
     canEdit: Type.Boolean(),
     canSwitch: Type.Boolean(),
-    canReview: Type.Boolean(),
     canCopy: Type.Boolean(),
-    hasAccess: Type.Boolean(),
     sharing: Type.Optional(Audience),
     intendedAudience: Type.Optional(Type.String()),
   },

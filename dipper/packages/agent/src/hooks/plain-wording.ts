@@ -89,14 +89,6 @@ export const PLAIN_WORDINGS: Readonly<Record<string, Worded>> = {
       `Turn the skill ${of(fields, "id")} ${fields.get("enabled") === true ? "on" : "off"}?`,
     "It changes for everyone with access to it.",
   ),
-  "skill.request": always(
-    (fields) => `Offer the skill ${of(fields, "id")} to the whole workspace?`,
-    "An admin or developer reviews it first. Until then it stays as it is.",
-  ),
-  "skill.withdraw": always(
-    (fields) => `Stop offering the skill ${of(fields, "id")} to the whole workspace?`,
-    "Its review ends. You keep the skill.",
-  ),
   "theme.series.set": always(
     (fields) =>
       fields.get("slot") === null

@@ -1,7 +1,7 @@
 ---
 title: Write and share a skill
 for: everyone
-commands: [skill.list, skill.inspect, skill.get, skill.create, skill.copy, skill.edit, skill.share, skill.switch, skill.request, skill.withdraw, skill.review, skill.delete]
+commands: [skill.list, skill.inspect, skill.get, skill.create, skill.copy, skill.edit, skill.share, skill.switch, skill.delete, inbox.request]
 ---
 
 # Write and share a skill
@@ -27,9 +27,9 @@ a skill an official workspace method needs approval from an admin or developer.
 3. Type `/` in chat and pick the skill to try it with your access.
 4. Ask Dipper to share the skill with specific people or groups. Check the
    audience before confirming. They get the method.
-5. For workspace approval, ask Dipper to submit the skill for review. Give the
-   skill ID to an admin or developer so they can ask Dipper to review it.
-   You can withdraw a pending request. Editing the skill also withdraws it.
+5. To offer the skill to the whole workspace, ask Dipper to request it from an
+   admin or developer by name. They read the whole skill in Inbox and allow or
+   decline it. Your own skill stays private, so you can delete it afterward.
 
 Once a skill works, you can [schedule it as a routine](routines.md).
 
@@ -39,9 +39,9 @@ While a skill is yours, only you can edit it, and the people you shared it with
 always get your latest version. Ask Dipper to show the current steps and who
 can use the skill before you change it.
 
-Switching off a skill affects everyone who uses it. If an admin or developer
-approves it for the workspace, the skill moves into the workspace’s shared
-files. Admins and developers manage it from then on.
+Switching off a skill affects everyone who uses it. Once an admin or developer
+allows a skill for the workspace, a copy of it joins the workspace’s shared
+files. Admins and developers manage that copy from then on.
 
 ## Troubleshooting
 

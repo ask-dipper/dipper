@@ -17,9 +17,8 @@ export async function checkPublication(
   skill: string,
   text: string,
   added: boolean,
-  approving = false,
 ): Promise<string[]> {
-  if (added && !approving && personalSkills.find(context, `skill:${skill}`)) {
+  if (added && personalSkills.find(context, `skill:${skill}`)) {
     throw new CommandError("conflict", "Use another name for this workspace skill.");
   }
   const { skill: read, problems, warnings } = checkSkill(skill, text);

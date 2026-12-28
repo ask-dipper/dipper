@@ -16,9 +16,7 @@ const managesSkills = (ctx: Pick<Context, "person">): boolean =>
 
 function fromRecord(ctx: Context, row: PersonalSkill): SkillDetail[] {
   const own = row.owner === personOf(ctx);
-  const hasAccess = canRead(ctx, row);
-  const canReview = row.pending && managesSkills(ctx);
-  if (!hasAccess && !canReview) {
+  if (!canRead(ctx, row)) {
     return [];
   }
   const { id, name, title, instructions, description, owner, version, inputs, enabled } = row;
@@ -34,14 +32,11 @@ function fromRecord(ctx: Context, row: PersonalSkill): SkillDetail[] {
       version,
       kind: "personal",
       author: owner,
-      pending: row.pending && (own || canReview),
-      canReview,
       canSwitch: own,
       canEdit: own,
-      canRun: hasAccess && enabled,
-      hasAccess,
-      canCopy: hasAccess,
-      audience: hasAccess ? audienceFor(ctx, row) : "Submitted for review",
+      canRun: enabled,
+      canCopy: true,
+      audience: audienceFor(ctx, row),
       ...(own ? { sharing: row.audience, intendedAudience: row.intendedAudience } : {}),
     },
   ];
@@ -76,18 +71,14 @@ function fromFile(ctx: Context, skill: Skill, enabled: boolean): SkillDetail[] {
       author: kind === "built-in" ? "Dipper" : "Workspace",
       audience: fileAudience(skill),
       enabled,
-      pending: false,
       canRun: enabled,
       canSwitch: manager,
-      canReview: false,
       canEdit: kind === "client" && manager,
-      hasAccess: true,
       canCopy: true,
     },
   ];
 }
 
-/** Review grants just the proposed method. Runtime and Context use their own access check. */
 async function skillDetails(ctx: Context): Promise<SkillDetail[]> {
   const { skills } = await readSkills(ctx.repoDir);
   const names = new Set(skills.map((s) => s.folder));

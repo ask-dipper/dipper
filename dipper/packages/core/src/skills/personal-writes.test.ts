@@ -1,4 +1,6 @@
 import { expect, it } from "bun:test";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { clientRepo, contextIn } from "../test/client-repo.ts";
@@ -7,7 +9,7 @@ import { tempFolder } from "../../../../scripts/test/temp-folder.ts";
 
 const refused = (code: string) => ({ ok: false, error: { code } });
 
-it("lets only a skill's owner share it and send it for review, on its current version", async () => {
+it("lets only a skill's owner share it, on its current version", async () => {
   const repoDir = await clientRepo(false);
   const libraryDir = await tempFolder();
   const as = (email: string) => async (command: string, input: unknown) =>
@@ -48,16 +50,14 @@ it("lets only a skill's owner share it and send it for review, on its current ve
   expect(await li("skill.share", { id: skill, version: 2, audience })).toMatchObject(
     refused("not_found"),
   );
-  expect(await li("skill.request", { id: skill, version: 2 })).toMatchObject(refused("not_found"));
 
-  expect(await sam("skill.withdraw", { id: skill, version: 2 })).toMatchObject(refused("conflict"));
-  expect(await sam("skill.request", { id: skill, version: 2 })).toMatchObject({
+  // A skill an earlier Dipper saved while it waited for review still opens, and still changes.
+  const db = new DatabaseSync(join(libraryDir, "library.sqlite"));
+  db.exec("UPDATE records SET body = json_set(body, '$.pending', json('true'))");
+  db.close();
+  expect(await sam("skill.inspect", { id: skill })).toMatchObject({ ok: true });
+  expect(await sam("skill.switch", { id: skill, version: 2, enabled: false })).toMatchObject({
     ok: true,
-    result: { version: 3, pending: true },
-  });
-  expect(await sam("skill.request", { id: skill, version: 3 })).toMatchObject(refused("conflict"));
-  expect(await sam("skill.withdraw", { id: skill, version: 3 })).toMatchObject({
-    ok: true,
-    result: { version: 4, pending: false },
+    result: { version: 3, enabled: false },
   });
 });
