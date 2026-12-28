@@ -24,8 +24,8 @@ SETTINGS = SettingsFile(
         Field("secret_key", "Secret key", "The matching secret key."),
         Field(
             "time_zone",
-            "Store time zone",
-            "IANA time zone must match every active store in RetailNext.",
+            "Reference time zone",
+            "IANA zone for the half-hour cutoff. Hours use each store’s zone.",
             secret=False,
         ),
         Field(
