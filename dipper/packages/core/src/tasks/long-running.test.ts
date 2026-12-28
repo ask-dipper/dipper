@@ -192,4 +192,44 @@ describe("long-running runs", () => {
     expect(noteLine).toBeDefined();
     expect(noteLine?.body).toBeNull();
   });
+
+  it("defaults run.note to context.partOf and allows it from a function sandbox", async () => {
+    const work = memoryWork();
+    const clock = { now: new Date("2026-12-28T10:00:00.000Z") };
+    const maya = contextFor(MAYA, work, clock);
+
+    const started = await runCommand("run.start", { title: "Daily sync" }, maya);
+    const created = Value.Parse(WorkRun, started.ok ? started.result : undefined);
+
+    const missingRun = await runCommand("run.note", { body: "Orphan note" }, maya);
+    expect(missingRun.ok).toBe(false);
+
+    const fromFunction = await runCommand(
+      "run.note",
+      { body: "Synced 14,200 rows; 3 SKUs missing cost." },
+      {
+        ...maya,
+        partOf: created.id,
+        surface: { name: "sandbox", within: { name: "schedule" }, readOnly: true },
+      },
+    );
+    expect(fromFunction.ok).toBe(true);
+    const updated = Value.Parse(WorkRun, fromFunction.ok ? fromFunction.result : undefined);
+    expect(updated.notes).toHaveLength(1);
+    expect(updated.notes?.[0]?.body).toBe("Synced 14,200 rows; 3 SKUs missing cost.");
+
+    const fromReadOnlyMcp = await runCommand(
+      "run.note",
+      { run: created.id, body: "Should be refused" },
+      {
+        ...maya,
+        surface: {
+          name: "sandbox",
+          within: { name: "mcp", scope: "read", profile: "analyst" },
+          readOnly: true,
+        },
+      },
+    );
+    expect(fromReadOnlyMcp.ok).toBe(false);
+  });
 });

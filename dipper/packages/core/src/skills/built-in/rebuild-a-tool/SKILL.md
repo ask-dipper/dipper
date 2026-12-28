@@ -10,12 +10,15 @@ Help the person recreate the parts of an outside tool they actually rely on—no
 screen the tool sells—by working from screenshots through data availability to a working
 Dipper app.
 
-## 1. Gather screenshots and scope
+## 1. Check for existing work or gather screenshots and scope
 
-- If the person has not shared screenshots yet, ask them to paste or drop 1–4 screenshots
-  of the exact views they use most (Dipper chat accepts up to four images per message).
-  If they cannot grab screenshots right now, ask them to describe the key screens or share
-  a public product or documentation URL you can read with `web.read`.
+- If the person is picking up an earlier rebuild, check `run.list` (`kind: "work"`) first,
+  load the matching run with `run.get` to read its steps, linked drafts, and markdown notes,
+  and pass its id as `workRun` when updating the `plan`.
+- If starting fresh and the person has not shared screenshots yet, ask them to paste or drop
+  1–4 screenshots of the exact views they use most (Dipper chat accepts up to four images per
+  message). If they cannot grab screenshots right now, ask them to describe the key screens or
+  share a public product or documentation URL you can read with `web.read`.
 - Alongside the screenshots, confirm in one short question what decisions or actions their
   team takes on those screens (comparing items, filtering and grouping, adding notes or
   tags, saving views, receiving alerts, or pushing changes back) and who should see the
@@ -80,7 +83,10 @@ them a concise data brief to share with a developer.
 ## 4. Plan and connect the dots
 
 Once the person agrees on scope (v1 on existing data vs. full end-to-end rebuild), create
-one plain-English `plan` covering the work in order, and load each specialist skill with
+one plain-English `plan` covering the work in order (which automatically tracks the rebuild
+on a long-running `r_*` run). Use `run.note` to log settled design decisions, data-gap
+findings, and session handoffs, and `run.update` to link created drafts and conversations as
+`artifacts` so a later conversation can pick up cleanly. Load each specialist skill with
 `skill.get` only when you reach its step:
 
 1. **Bring data in** (`build-a-pipeline`) — connect missing sources, load once, and
