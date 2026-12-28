@@ -81,14 +81,55 @@ export function bindTab(hub: Hub, entry: HubApp, app: App): Binding {
   return { inputs, unbound, problems };
 }
 
-/** Each entry's app as its file reads, in order. Undefined for an app that is missing. */
-export async function readTabApps(
-  context: Pick<Context, "repoDir" | "weekStart">,
-  apps: readonly HubApp[],
-): Promise<(Checked | undefined)[]> {
-  return Promise.all(
-    apps.map(async (entry) => readApp(context.repoDir, appOf(entry), context.weekStart)),
-  );
+export type TabFiles = readonly (Checked | undefined)[];
+
+/** Read each app once in a listing, validation or locked save. Never share between calls. */
+export function tabFiles({ repoDir, weekStart }: Pick<Context, "repoDir" | "weekStart">) {
+  const files = new Map<string, Promise<Checked | undefined>>();
+  return async (entries: readonly HubApp[]): Promise<TabFiles> =>
+    Promise.all(
+      entries.map(async (entry) => {
+        const id = appOf(entry);
+        const file = files.get(id) ?? readApp(repoDir, id, weekStart);
+        files.set(id, file);
+        return file;
+      }),
+    );
+}
+
+export interface TabAccess {
+  readonly files: TabFiles;
+  readonly open: ReadonlyMap<string, App>;
+  /** Existing private or broken apps must be kept in place. Missing ones may be removed. */
+  readonly hidden: ReadonlySet<string>;
+  /** A proposed tab can name neither a missing nor a hidden app. */
+  readonly unseen: readonly string[];
+}
+export type ReadTabs = (entries: readonly HubApp[]) => Promise<TabAccess>;
+
+/** A visible archive is editable but never an open tab. */
+export function readTabsFor(context: Context): ReadTabs {
+  const read = tabFiles(context);
+  return async (entries) => {
+    const files = await read(entries);
+    const open = new Map<string, App>();
+    const hidden = new Set<string>();
+    const unseen: string[] = [];
+    for (const [i, entry] of entries.entries()) {
+      const id = appOf(entry);
+      const checked = files[i];
+      const app = listedApp(context, checked, "all");
+      if (!app) {
+        unseen.push(id);
+        if (checked !== undefined) {
+          hidden.add(id);
+        }
+      } else if (app.archived === undefined) {
+        open.set(id, app);
+      }
+    }
+    return { files, open, hidden, unseen };
+  };
 }
 
 function tabOf(hub: Hub, entry: HubApp, app: App): HubTab {
@@ -104,13 +145,9 @@ function tabOf(hub: Hub, entry: HubApp, app: App): HubTab {
 }
 
 /** The hub's tabs for the person, in the file's order. */
-export function tabsFor(
-  context: Context,
-  hub: Hub,
-  apps: readonly (Checked | undefined)[],
-): HubTab[] {
-  return hub.apps.flatMap((entry, i) => {
-    const app = listedApp(context, apps[i]);
+export function tabsFor(hub: Hub, open: TabAccess["open"]): HubTab[] {
+  return hub.apps.flatMap((entry) => {
+    const app = open.get(appOf(entry));
     return app === undefined ? [] : [tabOf(hub, entry, app)];
   });
 }
