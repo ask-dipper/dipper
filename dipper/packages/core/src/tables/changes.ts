@@ -688,4 +688,26 @@ export const CHANGES: readonly (readonly Step[])[] = [
   ],
   // Delivery channel (inbox, email, both) on every routine, not only checks.
   ["ALTER TABLE routine ADD COLUMN IF NOT EXISTS channel text"],
+  // Long-running runs: title, structured working state, updated timestamp, and markdown log notes.
+  [
+    `ALTER TABLE run ADD COLUMN IF NOT EXISTS title text,
+      ADD COLUMN IF NOT EXISTS work jsonb,
+      ADD COLUMN IF NOT EXISTS updated timestamptz`,
+    "UPDATE run SET updated = coalesce(ended, created) WHERE updated IS NULL",
+    "ALTER TABLE run ALTER COLUMN updated SET NOT NULL",
+    "CREATE INDEX IF NOT EXISTS run_person_updated ON run (person, updated DESC, seq DESC) WHERE parent IS NULL",
+    "ALTER TABLE action_log ADD COLUMN IF NOT EXISTS body text",
+    `CREATE OR REPLACE FUNCTION action_log_keeps() RETURNS trigger LANGUAGE plpgsql AS $$
+    DECLARE words text[] := CASE WHEN left(OLD.run, 2) <> 'r_' THEN '{shown,outcome}'
+      WHEN OLD.what IN ('agreed', 'declined', 'settled') THEN '{shown,target,error,because,body}'
+      ELSE '{shown,target,error,body}' END;
+    BEGIN
+      IF TG_OP = 'UPDATE' AND to_jsonb(NEW) - words = to_jsonb(OLD) - words
+        AND NOT EXISTS (SELECT 1 FROM unnest(words) AS word WHERE to_jsonb(NEW)->>word IS NOT NULL)
+      THEN
+        RETURN NEW;
+      END IF;
+      RAISE EXCEPTION 'The log is never changed.';
+    END $$`,
+  ],
 ];

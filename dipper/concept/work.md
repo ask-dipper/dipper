@@ -44,6 +44,7 @@ An id that starts `r_` names a piece of this work, so it can't be mixed up with 
 
 | Command | What it does | Who |
 |---|---|---|
+| `run.start` | Opens a long-running run parked in `waiting` | Everyone, for their own |
 | `run.list` | Lists active and recent top-level runs, filterable by state, task, or text | Everyone, for their own and what they asked for. Admins see task, person, state and times |
 | `run.get` | Shows where it stands, including its state, artifacts, and notes | Those [below](#who-can-see-it) |
 | `run.update` | Updates a run's title, summary, steps, or linked artifacts | The person it runs as, or an agent in their turn |
@@ -54,7 +55,7 @@ An id that starts `r_` names a piece of this work, so it can't be mixed up with 
 | `run.retry` | Tries it again from where it stopped. A change asks again | The person it runs as |
 | `run.settle` | Says whether a change that was cut off happened | The person it runs as, or an admin. Never an AI model |
 
-Today this holds [Inbox requests](inbox.md#requests), the runs of [routines](routines.md) and their [checks](alerts.md), and the changes a person [answers about in chat](#changes-in-a-chat); `run.list`, `run.update`, and `run.note` are not wired yet.
+Today this holds [Inbox requests](inbox.md#requests), the runs of [routines](routines.md) and their [checks](alerts.md), long-running interactive work (`run.start` / `run.list` / `run.update` / `run.note`), and the changes a person [answers about in chat](#changes-in-a-chat).
 
 ## Changes in a chat
 

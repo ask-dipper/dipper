@@ -199,6 +199,8 @@ describe("private, correctable, forgettable personal preferences (#1154)", () =>
       id,
       task: "command:chat.call",
       input: { text: secretPref },
+      title: null,
+      work: null,
       person,
       askedBy: person,
       via: "person",
@@ -222,6 +224,7 @@ describe("private, correctable, forgettable personal preferences (#1154)", () =>
       holder: null,
       lease: null,
       created: "2026-03-01T12:00:00.000Z",
+      updated: "2026-03-01T12:00:01.000Z",
       ended: "2026-03-01T12:00:01.000Z",
     });
     await stores.work.add(copy("chat-pref-copy", "maya@acme.com"), []);

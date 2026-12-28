@@ -167,7 +167,7 @@ it("asks whoever allowed a change that was cut off whether it ran, and shows wha
       item = { ...item, messages: messages.map((each) => ({ ...each, request: done })) };
       return Promise.resolve({
         ...{ id: run, task: "command:in_order", person: me, state: "done" as const },
-        ...{ stuck: false, createdAt: now, endedAt: now },
+        ...{ stuck: false, createdAt: now, updatedAt: now, endedAt: now },
       });
     },
   });
@@ -190,7 +190,9 @@ it("lets an admin stop stuck work from the notice, and says when nothing is left
       stopped.push(id);
       item = notice;
       const run = { id, task: "command:in_order", person: sam, state: "stopped" as const };
-      return Promise.resolve({ run: { ...run, stuck: false, createdAt: now, endedAt: now } });
+      return Promise.resolve({
+        run: { ...run, stuck: false, createdAt: now, updatedAt: now, endedAt: now },
+      });
     },
   });
   fireEvent.click(await screen.findByRole("button", { name: "Stop it" }));

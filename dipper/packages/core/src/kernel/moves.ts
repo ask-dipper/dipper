@@ -1,12 +1,22 @@
 // A run as it is after each thing that can happen to it, and the log's line for that. Nothing here
 // reads or saves.
-import { isAsking, isOver, type Happened, type Line, type Run, type RunState } from "./schema.ts";
+import {
+  isAsking,
+  isOver,
+  type Happened,
+  type Line,
+  type Run,
+  type RunState,
+  type WorkState,
+} from "./schema.ts";
 import type { Caller, Start } from "./types.ts";
 
 export interface NewRun {
   readonly id: string;
   readonly task: string;
   readonly input: unknown;
+  readonly title?: string | undefined;
+  readonly work?: WorkState | undefined;
   readonly person: string;
   readonly askedBy: string;
   readonly via: Run["via"];
@@ -17,9 +27,11 @@ export interface NewRun {
 }
 
 export function newRun(want: NewRun, now: string): Run {
-  const { id, task, input, person, askedBy, via, origin, parent, allowed } = want;
+  const { id, task, input, title, work, person, askedBy, via, origin, parent, allowed } = want;
   return {
     ...{ id, task, input, person, askedBy, via },
+    title: title ?? null,
+    work: work ?? null,
     origin: origin ?? null,
     parent: parent?.id ?? null,
     step: parent?.step ?? null,
@@ -40,6 +52,7 @@ export function newRun(want: NewRun, now: string): Run {
     holder: null,
     lease: null,
     created: now,
+    updated: now,
     ended: null,
   };
 }
@@ -56,7 +69,9 @@ export const childOf = (run: Run, { step, task, input, allowed }: Start, now: st
     now,
   );
 
-type Detail = Partial<Pick<Line, "shown" | "seen" | "target" | "because" | "outcome" | "error">>;
+type Detail = Partial<
+  Pick<Line, "shown" | "seen" | "target" | "because" | "outcome" | "error" | "body">
+>;
 
 /** What happened to a run. Without a caller, Dipper did it by itself. */
 export function lineOf(
@@ -70,7 +85,15 @@ export function lineOf(
     ...{ task: run.task, person: run.person, origin: run.origin, at, what },
     by: by?.person ?? null,
     via: by?.via ?? "clock",
-    ...{ shown: null, seen: null, target: null, because: null, outcome: null, error: null },
+    ...{
+      shown: null,
+      seen: null,
+      target: null,
+      because: null,
+      outcome: null,
+      error: null,
+      body: null,
+    },
     ...detail,
   };
 }
@@ -86,7 +109,7 @@ export const over = (
 ): Run => ({
   ...run,
   ...LET_GO,
-  ...{ state, result, error, ended: now, due: null, stuck: false },
+  ...{ state, result, error, updated: now, ended: now, due: null, stuck: false },
 });
 
 /** Waiting, for a time, its own runs, or a person. */
@@ -118,7 +141,7 @@ export const unpassed = (run: Run): Run => ({
 export const restarted = (run: Run, now: string): Run => ({
   ...run,
   ...LET_GO,
-  ...{ state: "ready", due: now, error: null, ended: null, tries: 0, stuck: false },
+  ...{ state: "ready", due: now, error: null, updated: now, ended: null, tries: 0, stuck: false },
   ...{ yes: null, agreed: null, passed: false, question: null },
 });
 
@@ -126,7 +149,7 @@ export const restarted = (run: Run, now: string): Run => ({
 export const revived = (run: Run, now: string): Run => ({
   ...run,
   ...LET_GO,
-  ...{ state: "ready", due: now, error: null, ended: null, tries: 0, stuck: false },
+  ...{ state: "ready", due: now, error: null, updated: now, ended: null, tries: 0, stuck: false },
 });
 
 /** Looks again because one of its own runs ended. One that waits for a person goes on waiting. */
