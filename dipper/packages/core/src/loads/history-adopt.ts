@@ -1,7 +1,7 @@
 // What load.history.adopt.* returns: history copied from another pipeline, checked and then
 // recorded as loaded by Dipper Connectors' job. Browser code imports this module too.
 import Type, { type Static } from "typebox";
-import { Day } from "./history.ts";
+import { Day } from "../dates/calendar.ts";
 import { LoadRun } from "./run.ts";
 import { OneRun } from "./run-reader.ts";
 

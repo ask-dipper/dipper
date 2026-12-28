@@ -4,9 +4,9 @@
 import Type from "typebox";
 import { hasRole } from "../access/access.ts";
 import { defineCommand, type Context } from "../command.ts";
+import { Day } from "../dates/calendar.ts";
 import { CommandError } from "../errors.ts";
 import {
-  Day,
   HistoryCanceled,
   HistoryPreview,
   HistoryStarted,

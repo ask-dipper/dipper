@@ -11,7 +11,8 @@ import {
   trimApplyKey,
 } from "../loads/drop-runner.ts";
 import { actor, historiesOf, namedLoad, trimJobsOf } from "../loads/guard.ts";
-import { Day, historyGoing } from "../loads/history.ts";
+import { Day } from "../dates/calendar.ts";
+import { historyGoing } from "../loads/history.ts";
 import { rebuildAfterTrim } from "../loads/history-trim-build.ts";
 import {
   ready,
@@ -30,7 +31,13 @@ import type { Placement } from "../toolkit/placement.ts";
 import { historySetting, planHistoryTrim } from "../loads/history-settings.ts";
 import { FOR_DEVELOPERS } from "./roles.ts";
 
-const Inputs = { load: Type.String(), cutoff: Day };
+const Inputs = {
+  load: Type.String(),
+  cutoff: {
+    ...Day,
+    description: "The first day to keep, as YYYY-MM-DD in the client's reporting time zone.",
+  },
+};
 const RunInput = { run: Type.String({ description: "The history trim run's ID." }) };
 
 async function trimOf(context: Context, load: string) {
