@@ -14,6 +14,9 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Model checks now distinguish weighted counts from whole counts and local
+  clock readings from UTC instants. Upgrade step: none.
+
 ## 11.3.6
 
 - Fix: Model checks accept column names that start with an underscore, such

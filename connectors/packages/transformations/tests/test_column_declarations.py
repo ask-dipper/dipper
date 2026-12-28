@@ -53,6 +53,13 @@ def test_complete_meanings() -> None:
                 ),
                 "is_paid": column("boolean"),
                 "order_count": column("bigint"),
+                "attributed_order_count": column(
+                    "decimal(16,4)", weighting="Share of an order per visit"
+                ),
+                "opening_at": column(
+                    "timestamp_ntz",
+                    temporal={"kind": "local_datetime", "timezone": "Europe/Paris"},
+                ),
                 "weight_quantity": column("decimal(18,3)"),
                 "processed_at": column(
                     "timestamp", temporal={"kind": "instant", "timezone": "UTC"}
@@ -79,6 +86,26 @@ def test_complete_meanings() -> None:
     ("name", "declaration"),
     [
         ("order_count", column("varchar")),
+        ("order_count", column("decimal(16,4)")),
+        ("order_count", column("float", weighting="Credit per visit")),
+        ("order_count", column("decimal(4,6)", weighting="Credit per visit")),
+        ("order_count", column("decimal(16,4)", weighting=" ")),
+        ("order_count", column("integer", weighting="Credit per visit")),
+        ("share", column("decimal(16,4)", weighting="Credit per visit")),
+        (
+            "opening_at",
+            column(
+                "timestamptz",
+                temporal={"kind": "local_datetime", "timezone": "Europe/Paris"},
+            ),
+        ),
+        (
+            "opening_at",
+            column(
+                "timestamp",
+                temporal={"kind": "local_datetime", "timezone": "Not/AZone"},
+            ),
+        ),
         ("line_quantity", column("varchar")),
         ("BadName", column("varchar")),
         ("1st", column("varchar")),
@@ -144,6 +171,26 @@ def test_requires_column_description(description: str | None) -> None:
 
 def test_requires_nonempty_columns() -> None:
     assert column_problems(manifest({}))
+
+
+def test_local_clock_reading_is_not_an_instant_for_date_conversion() -> None:
+    data = manifest(
+        {
+            "opening_at": column(
+                "timestamp",
+                temporal={"kind": "local_datetime", "timezone": "Europe/Paris"},
+            ),
+            "opening_date": column(
+                "date",
+                temporal={
+                    "kind": "derived_date",
+                    "instant": "opening_at",
+                    "timezone": "UTC",
+                },
+            ),
+        }
+    )
+    assert "opening_date" in messages(column_problems(data))
 
 
 def test_internal_ids_do_not_claim_analytical_identity() -> None:

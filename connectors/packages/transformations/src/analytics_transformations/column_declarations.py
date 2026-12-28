@@ -143,6 +143,13 @@ def _currency(
         raise ValueError("currency must reference a declared text column")
 
 
+def _zone(temporal: dict[str, object]) -> None:
+    try:
+        _ = ZoneInfo(text(temporal.get("timezone")))
+    except (ZoneInfoNotFoundError, ValueError) as error:
+        raise ValueError("provide a valid IANA time zone") from error
+
+
 def _temporal(
     data_type: str,
     meta: dict[str, object],
@@ -152,23 +159,23 @@ def _temporal(
 ) -> None:
     temporal = mapping(meta.get("temporal"))
     kind = temporal.get("kind")
-    if data_type.startswith("timestamp"):
+    if kind == "local_datetime":
+        if data_type != "timestamp":
+            raise ValueError("local clock readings need a timestamp without time zone")
+        _zone(temporal)
+    elif data_type.startswith("timestamp"):
         if kind != "instant" or temporal.get("timezone") != "UTC":
-            raise ValueError(
-                "timestamps must declare temporal kind instant and timezone UTC"
-            )
+            raise ValueError("declare instants with kind instant and timezone UTC")
     elif kind == "derived_date":
         instant = identifier(temporal.get("instant"))
         if instant not in columns or not normalize_data_type(
             columns[instant].get("data_type")
         ).startswith("timestamp"):
             raise ValueError("derived date must reference a declared timestamp column")
-        try:
-            _ = ZoneInfo(text(temporal.get("timezone")))
-        except (ZoneInfoNotFoundError, ValueError) as error:
-            raise ValueError(
-                "derived date requires a valid conversion timezone"
-            ) from error
+        parent = _meta(columns[instant]).get("temporal", {})
+        if mapping(parent).get("kind") == "local_datetime":
+            raise ValueError("a local clock reading is not an instant")
+        _zone(temporal)
     elif kind != "source_date":
         raise ValueError("dates require source_date or derived_date temporal meaning")
     if "test" in temporal:
@@ -189,32 +196,33 @@ def _needs_type(name: str, meta: dict[str, object], published: bool) -> bool:
     return (
         published
         or name.endswith(("_amount", "_count", "_quantity"))
-        or any(key in meta for key in ("currency", "temporal"))
+        or any(key in meta for key in ("currency", "temporal", "weighting"))
     )
 
 
-def _check_numeric(name: str, data_type: str) -> None:
-    integer = data_type in {"smallint", "integer", "bigint", "hugeint"} or bool(
-        re.fullmatch(r"decimal\([0-9]+,0\)", data_type)
-    )
+def _decimal_scale(data_type: str) -> int | None:
+    decimal = re.fullmatch(r"decimal\(([0-9]+),([0-9]+)\)", data_type)
+    if decimal and 1 <= int(decimal[1]) <= 38 and int(decimal[2]) <= int(decimal[1]):
+        return int(decimal[2])
+    return None
+
+
+def _check_numeric(name: str, data_type: str, meta: dict[str, object]) -> None:
+    scale = _decimal_scale(data_type)
+    if "weighting" in meta:
+        _ = text(meta["weighting"])
+        if not name.endswith("_count") or not scale:
+            raise ValueError(
+                "weighted counts need a _count name and a decimal with a positive scale"
+            )
+        return
+    integer = data_type in {"smallint", "integer", "bigint", "hugeint"} or scale == 0
     if name.endswith("_count") and not integer:
         raise ValueError("counts require an exact integer type")
     if name.endswith("_quantity") and not (
-        integer
-        or data_type in {"float", "double", "real"}
-        or re.fullmatch(r"decimal\([0-9]+,[0-9]+\)", data_type)
+        integer or data_type in {"float", "double", "real"} or scale is not None
     ):
         raise ValueError("quantities require a numeric type")
-
-
-def _check_money_type(data_type: str) -> None:
-    decimal = re.fullmatch(r"decimal\(([0-9]+),([0-9]+)\)", data_type)
-    if (
-        decimal is None
-        or not 0 <= int(decimal[2]) <= int(decimal[1]) <= 38
-        or int(decimal[1]) == 0
-    ):
-        raise ValueError("money requires an exact decimal type")
 
 
 def _check_mart_identity(name: str, meta: dict[str, object]) -> None:
@@ -247,7 +255,7 @@ def _column(
     if column.get("data_type") is None and not _needs_type(name, meta, published):
         return
     data_type = normalize_data_type(column.get("data_type"))
-    _check_numeric(name, data_type)
+    _check_numeric(name, data_type, meta)
     timestamp = data_type.startswith("timestamp")
     if timestamp or data_type == "date":
         if published or "temporal" in meta:
@@ -255,7 +263,8 @@ def _column(
     elif "temporal" in meta:
         raise ValueError("temporal meaning requires a timestamp or date type")
     if name.endswith("_amount") or "currency" in meta:
-        _check_money_type(data_type)
+        if _decimal_scale(data_type) is None:
+            raise ValueError("money requires an exact decimal type")
         if published or "currency" in meta:
             _currency(meta.get("currency"), model_id, node, columns, nodes)
     if published and (name == "id" or name.endswith("_id") or "identity" in meta):

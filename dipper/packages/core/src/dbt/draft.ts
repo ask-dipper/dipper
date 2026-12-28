@@ -63,6 +63,17 @@ const Temporal = Type.Union(
       { additionalProperties: false, description: "A timestamp: a moment, held in UTC." },
     ),
     Type.Object(
+      {
+        kind: Type.Literal("local_datetime"),
+        timezone: Type.String({ minLength: 1, maxLength: 60 }),
+      },
+      {
+        additionalProperties: false,
+        description:
+          "A local clock reading, not a UTC instant. Give its IANA zone, such as Europe/Paris, and use a timestamp without time zone.",
+      },
+    ),
+    Type.Object(
       { kind: Type.Literal("source_date") },
       { additionalProperties: false, description: "A date the source gave as a date." },
     ),
@@ -110,6 +121,14 @@ const Column = Type.Object(
     ),
     identity: Type.Optional(Identity),
     temporal: Type.Optional(Temporal),
+    weighting: Type.Optional(
+      Type.String({
+        minLength: 1,
+        maxLength: 300,
+        description:
+          "For a weighted *_count only, explain how units are shared, such as a sale split between visits. Use an exact decimal with a positive scale. Ordinary counts need integers.",
+      }),
+    ),
     currency: Type.Optional(
       Type.String({
         ...MODEL_COLUMN,
