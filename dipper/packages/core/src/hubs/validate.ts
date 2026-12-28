@@ -8,33 +8,37 @@ import { reportEach, type Repo } from "../repo-validation.ts";
 import { appOf } from "./check.ts";
 import { hubFile, listHubIds, readHub } from "./files.ts";
 import type { Hub } from "./schema.ts";
-import { bindTab, readTabApps } from "./tabs.ts";
+import { bindTab, tabFiles, type TabFiles } from "./tabs.ts";
 
 /** Checks every hub in the repo. Hubs with their own problems skip the other checks. */
 export async function validateHubs(repo: Repo): Promise<FileReport[]> {
+  const read = tabFiles(repo);
   const loaded = membersFor(repo.cube);
   const members = async (): Promise<Members> => loaded(repo.groups);
   return reportEach(repo, { listIds: listHubIds, file: hubFile, read: readHub }, async ({ hub }) =>
-    crossProblems(hub, repo, members),
+    crossProblems(hub, await read(hub.apps), members),
   );
 }
 
 /** One hub's checks beyond its own file, for a hub about to publish. */
-export async function hubProblems(hub: Hub, repo: Repo): Promise<string[]> {
-  return crossProblems(hub, repo, async () => loadMembers(repo.cube, repo.groups));
+export async function hubProblems(
+  hub: Hub,
+  files: TabFiles,
+  repo: Pick<Repo, "cube" | "groups">,
+): Promise<string[]> {
+  return crossProblems(hub, files, async () => loadMembers(repo.cube, repo.groups));
 }
 
 async function crossProblems(
   hub: Hub,
-  repo: Repo,
+  files: TabFiles,
   members: () => Promise<Members>,
 ): Promise<string[]> {
-  return [...(await tabProblems(hub, repo)), ...(await dimensionProblems(hub, members))];
+  return [...tabProblems(hub, files), ...(await dimensionProblems(hub, members))];
 }
 
 /** Each tab's app exists, and the hub's filters fit its inputs. An app's own problems are its file's. */
-async function tabProblems(hub: Hub, repo: Pick<Repo, "repoDir" | "weekStart">): Promise<string[]> {
-  const apps = await readTabApps(repo, hub.apps);
+function tabProblems(hub: Hub, apps: TabFiles): string[] {
   return hub.apps.flatMap((entry, i) => {
     const checked = apps[i];
     if (checked === undefined) {

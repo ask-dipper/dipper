@@ -1,44 +1,16 @@
 // A hub's apps the person can't see (concept/apps.md#hubs). hub.get leaves them out of the list an
 // editor changes, and hub.save keeps them where the file had them, so an editor who sees part of a
 // hub changes only that part and learns nothing of the rest.
-import type { Checked } from "../apps/check.ts";
-import { canSee } from "../apps/permissions.ts";
-import type { Context } from "../command.ts";
 import { appOf } from "./check.ts";
 import type { Hub, HubApp } from "./schema.ts";
-import { readTabApps } from "./tabs.ts";
 
-/**
- * An app that exists but the person can't open: one hidden from them, or one with problems, which
- * app.get answers as missing too. A missing app is a problem dipper validate names, not a secret.
- */
-function isHidden(checked: Checked | undefined, context: Context): boolean {
-  return checked !== undefined && !(checked.ok && canSee(checked.app, context.person));
-}
-
-/** The hub's entries for apps the person can see, and how many others it holds. */
+/** The entries an editor may change and the count of the rest. */
 export function seenEntries(
-  context: Context,
   entries: readonly HubApp[],
-  read: readonly (Checked | undefined)[],
+  hidden: ReadonlySet<string>,
 ): { apps: HubApp[]; hidden: number } {
-  const apps = entries.filter((_entry, i) => !isHidden(read[i], context));
-  return { apps, hidden: entries.length - apps.length };
-}
-
-/** The ids among the apps that are missing, or hidden from the person, in order. */
-export async function unseenIds(context: Context, apps: readonly HubApp[]): Promise<string[]> {
-  const read = await readTabApps(context, apps);
-  return apps.flatMap((entry, i) => {
-    const checked = read[i];
-    return checked === undefined || isHidden(checked, context) ? [appOf(entry)] : [];
-  });
-}
-
-/** The ids among the apps that are hidden from the person. */
-export async function hiddenIds(context: Context, apps: readonly HubApp[]): Promise<string[]> {
-  const read = await readTabApps(context, apps);
-  return apps.flatMap((entry, i) => (isHidden(read[i], context) ? [appOf(entry)] : []));
+  const apps = entries.filter((entry) => !hidden.has(appOf(entry)));
+  return { apps, hidden: hidden.size };
 }
 
 /**

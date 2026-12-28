@@ -3,12 +3,13 @@ import type { Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { fileAt, fileLog, type FileCommit } from "../repo/git.ts";
 import { checkHubText, hubFile, readHub, seen } from "./files.ts";
-import { unseenIds } from "./hidden.ts";
+import { readTabsFor, type TabAccess } from "./tabs.ts";
 import type { Hub } from "./schema.ts";
 
 interface HubVersion {
   readonly hub: Hub;
   readonly text: string;
+  readonly tabs: TabAccess;
 }
 
 function missing(id: string): CommandError {
@@ -25,10 +26,12 @@ async function versionAt(
     return undefined;
   }
   const checked = checkHubText(text, id, context.weekStart);
-  if (!checked.ok || (await unseenIds(context, checked.hub.apps)).length > 0) {
+  if (!checked.ok) {
     return undefined;
   }
-  return (await seen(context, checked.hub)) ? { hub: checked.hub, text } : undefined;
+  const { hub } = checked;
+  const tabs = await readTabsFor(context)(hub.apps);
+  return tabs.unseen.length === 0 && tabs.open.size > 0 ? { hub, text, tabs } : undefined;
 }
 
 /** Lists the hub versions whose apps the caller can restore, even after the hub was removed. */
