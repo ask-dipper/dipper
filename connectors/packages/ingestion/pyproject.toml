@@ -8,6 +8,7 @@ dependencies = [
     "dagster==1.13.25",
     "dagster-docker==0.29.25",
     "dagster-postgres==0.29.25",
+    "dagster-shared==1.13.25",
     # Compose probes the code server directly over the gRPC health protocol.
     "grpcio==1.84.0",
     "grpcio-health-checking==1.81.1",
