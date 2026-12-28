@@ -255,6 +255,9 @@ function recent(at: string | undefined, days: string, now: Date): boolean {
   return at !== undefined && daysBetween(at.slice(0, 10), todayIn("UTC", now)) <= Number(days);
 }
 
+/** Whether people write the entry in Markdown. An event's or a word's text is plain. */
+export const isMarkdown = ({ kind }: Entry): boolean => kind === "note" || kind === "brand";
+
 /** A note the person wrote and hasn't shared. */
 export const isDraft = (entry: Entry): boolean =>
   entry.kind === "note" && entry.raw.state === "draft";
