@@ -9,7 +9,6 @@ import { resolve } from "node:path";
 export const OPERATIONS = [
   "compareSeeds",
   "findSeedRows",
-  "martWords",
   "prepareSeed",
   "previewCsv",
   "queryPreview",
