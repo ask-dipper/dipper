@@ -332,7 +332,8 @@
   --chart-marker-badge-foreground: var(--theme-card);
 }
 
-/* Home’s wallpapers share the sky, hill and water colors across all times of day. */
+/* Home’s wallpapers keep their colors at all times of day. Those that need other land or water
+   than the hills and the pond set their own below. */
 [data-desk-scene] {
   --theme-desk-sky: #e3f0fb;
   --theme-desk-ripple: #e3f0fb;
@@ -351,6 +352,79 @@
   --theme-desk-water: #182a45;
   --theme-desk-pane: rgb(255 255 255 / 0.015);
   --theme-desk-edge: rgb(255 255 255 / 0.12);
+}
+
+[data-desk-scene="mountains"] {
+  --theme-desk-back: #d3e1ee;
+  --theme-desk-hill: #bfd2e4;
+  --theme-desk-front: #c5ddbe;
+  --theme-desk-light: #f2f7fb;
+}
+[data-desk-scene="forest"] {
+  --theme-desk-back: #d9e9dc;
+  --theme-desk-hill: #c3dbc6;
+  --theme-desk-front: #afceb5;
+}
+[data-desk-scene="dunes"] {
+  --theme-desk-back: #f3e4cd;
+  --theme-desk-hill: #ecd7b8;
+  --theme-desk-front: #e3c9a5;
+  --theme-desk-light: #f8ebd4;
+}
+[data-desk-scene="seaside"] {
+  --theme-desk-back: #e0b9ab;
+  --theme-desk-hill: #c5ddbe;
+  --theme-desk-front: #f1e3c9;
+  --theme-desk-light: #fbf7ee;
+  --theme-desk-water: #bfdcf0;
+}
+[data-desk-scene="snow"] {
+  --theme-desk-back: #dbe6f2;
+  --theme-desk-hill: #e8f0f8;
+  --theme-desk-front: #b7cfcb;
+  --theme-desk-light: #f6fafd;
+}
+[data-desk-scene="city"] {
+  --theme-desk-back: #d7dfee;
+  --theme-desk-hill: #c5d0e4;
+  --theme-desk-front: #c5ddbe;
+  --theme-desk-light: #f8ecd2;
+}
+.dark [data-desk-scene="mountains"] {
+  --theme-desk-back: #1c2941;
+  --theme-desk-hill: #24344f;
+  --theme-desk-front: #1d3a33;
+  --theme-desk-light: #43566f;
+}
+.dark [data-desk-scene="forest"] {
+  --theme-desk-back: #1a2c33;
+  --theme-desk-hill: #1b3633;
+  --theme-desk-front: #17302a;
+}
+.dark [data-desk-scene="dunes"] {
+  --theme-desk-back: #2c2a38;
+  --theme-desk-hill: #393340;
+  --theme-desk-front: #25232f;
+  --theme-desk-light: #40383f;
+}
+.dark [data-desk-scene="seaside"] {
+  --theme-desk-back: #5a4148;
+  --theme-desk-hill: #1d3a33;
+  --theme-desk-front: #393540;
+  --theme-desk-light: #4a505f;
+  --theme-desk-water: #182a45;
+}
+.dark [data-desk-scene="snow"] {
+  --theme-desk-back: #202c45;
+  --theme-desk-hill: #2a3852;
+  --theme-desk-front: #1c3a3c;
+  --theme-desk-light: #34435e;
+}
+.dark [data-desk-scene="city"] {
+  --theme-desk-back: #1b2440;
+  --theme-desk-hill: #232e4b;
+  --theme-desk-front: #1b3330;
+  --theme-desk-light: #5c5347;
 }
 
 /* Home's sky follows the viewer's local hour in light mode. Dark mode stays a night sky. */

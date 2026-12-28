@@ -268,6 +268,12 @@ function scene(sky: HomeLayout["sky"], wallpaper: HomeLayout["scene"]): Story {
 export const MorningSky = scene("morning", "sky");
 export const MiddayPond = scene("noon", "pond");
 export const DuskSky = scene("dusk", "hills");
+export const MorningMountains = scene("morning", "mountains");
+export const MiddayForest = scene("noon", "forest");
+export const DuskDunes = scene("dusk", "dunes");
+export const MiddaySeaside = scene("noon", "seaside");
+export const MorningSnow = scene("morning", "snow");
+export const DuskCity = scene("dusk", "city");
 
 const atWidth =
   (width: number): Decorator =>

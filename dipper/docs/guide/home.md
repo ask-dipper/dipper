@@ -57,7 +57,7 @@ the refresh button beside it when the workspace has a Home mirror.
   **Shift** too to resize it. On a Mac, use **Option** for **Alt**.
   Widen a narrow window to rearrange the grid. Scrolling through the folded
   layout leaves your saved positions alone.
-- Open **Home settings** to change the wallpaper and time of day, or select
+- Open **Home settings** to pick one of nine wallpapers and a time of day, or select
   **Tidy up** to close gaps. **Start over** replaces your whole layout,
   including Home notes, pins and filters, with the current starting layout.
 
