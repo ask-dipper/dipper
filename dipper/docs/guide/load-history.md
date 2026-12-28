@@ -44,6 +44,10 @@ earlier, load missing days and cancel a history load.
 The past days go into the same warehouse tables the source already uses.
 A new start date is saved in your workspace’s settings.
 
+If only some tables are missing days, Dipper Connectors skips each table that already has
+the whole range. A table missing even one day is read for all the days being loaded.
+If you ask to reload, Dipper reads every table kept by day.
+
 While a history load runs, the source’s scheduled refreshes are skipped. They
 resume when it ends. If you cancel, the days that finished stay loaded.
 

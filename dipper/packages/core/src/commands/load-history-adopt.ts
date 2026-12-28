@@ -21,9 +21,8 @@ import { FOR_DEVELOPERS } from "./roles.ts";
 const REVIEW =
   "Wait for the run, then read load.history.adopt.status. Look at the empty days: leave out those the other pipeline missed and preview again. Then confirm within 15 minutes.";
 
-/** What naming only some tables leads to, since one load reads all of its source's tables. */
 const SOME_TABLES =
-  "You named only some tables. load.start can refuse while another table this load reads by day has no recorded days. If the copy holds the others too, preview and record them the same way. Otherwise run load.history.start for all of these days: a day counts as loaded only once every table has it, so that reads every table from the source again, these included. No command loads the history of one table alone.";
+  "You named only some tables. A day counts as loaded when every table kept by day has it. Record the other tables if the copy holds them too. Otherwise run load.history.start for just the recorded dates, without reload. It skips tables that already have every requested day. Load any days you left out separately.";
 
 export const loadHistoryAdoptPreview = defineCommand({
   name: "load.history.adopt.preview",

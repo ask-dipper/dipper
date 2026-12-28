@@ -1,64 +1,36 @@
 // The app's frame (concept/interface.md): the top bar, which stays while pages change under it,
 // the search box, the list of shortcuts, and the chat popup (concept/chat.md). The
 // page comes from the route that fits the address.
-import { topPage, type TopPageId } from "@dipper/core/browser";
-import { Dipping } from "../states/dipping.tsx";
 import { KeyboardIcon, MoonIcon, SunIcon } from "lucide-react";
 import { Suspense, useCallback, useMemo, useState, type ReactNode } from "react";
 import type { Api, Session } from "../api.ts";
 import type { ChatApi } from "../chat/chat-api.ts";
 import { useChatDock, WithChat, type Dock } from "../chat/dock.tsx";
+import { DrawnProvider } from "../components/draw-in.tsx";
 import { pinIds, usePins, type PinsApi } from "../data/pins.ts";
+import { useGlobalKeys } from "../navigation/keys.ts";
+import { matchRoute, usePathname, type Match, type Route } from "../navigation/router.tsx";
+import { Dipping } from "../states/dipping.tsx";
 import { NotFoundPage } from "../states/not-found.tsx";
 import { useDark, useMode } from "../theme/mode.ts";
-import { useGlobalKeys } from "../navigation/keys.ts";
 import { useAskOff } from "./ask-off.tsx";
-import { PAGE_ICONS } from "../navigation/pages.ts";
 import { useReturnFocus } from "./return-focus.ts";
-import {
-  matchRoute,
-  navigate,
-  usePathname,
-  type Match,
-  type Route,
-} from "../navigation/router.tsx";
 import type { SearchApi } from "./search/data.ts";
+import { pageActions } from "./search/page-actions.ts";
 import { SearchPalette } from "./search/palette.tsx";
 import type { Action } from "./search/results.ts";
 import { ShortcutsDialog } from "./shortcuts.tsx";
-import { DrawnProvider } from "../components/draw-in.tsx";
 import { TopBarSlotProvider } from "./slot.tsx";
 import { TopBar, type TopBarProps } from "./top-bar.tsx";
 import { stripShown, ViewingAs } from "./viewing-as.tsx";
 
-const SEARCH_PAGES: readonly (readonly [TopPageId, string, readonly string[]])[] = [
-  ["home", "Go home", ["start"]],
-  ["inbox", "Open inbox", ["messages", "requests"]],
-  ["apps", "Browse apps", ["all apps"]],
-  ["metrics", "Browse metrics", ["definitions"]],
-  ["knowledge", "See what Dipper knows", ["notes", "memory", "events", "words", "context"]],
-  ["settings", "Open settings", ["preferences", "account"]],
-  ["help", "Open help", ["docs", "what's new"]],
-];
-
-/** The pages search opens, at the addresses `view.open` gives (concept/interface.md). */
-const PAGE_ACTIONS: readonly Action[] = SEARCH_PAGES.map(([id, title, aliases]) => ({
-  id,
-  title,
-  icon: PAGE_ICONS[id],
-  aliases,
-  run: () => {
-    navigate(topPage(id).path);
-  },
-}));
-
 /** What search offers besides apps and metrics. "New app" joins with the chat. */
-function useActions(showShortcuts: () => void): Action[] {
+function useActions(session: Session, showShortcuts: () => void): Action[] {
   const dark = useDark();
   const [, setMode] = useMode();
   return useMemo(
     () => [
-      ...PAGE_ACTIONS,
+      ...pageActions(session),
       {
         id: "mode",
         title: dark ? "Switch to light mode" : "Switch to dark mode",
@@ -77,7 +49,7 @@ function useActions(showShortcuts: () => void): Action[] {
         run: showShortcuts,
       },
     ],
-    [dark, setMode, showShortcuts],
+    [session, dark, setMode, showShortcuts],
   );
 }
 
@@ -169,7 +141,7 @@ export function Shell({ session, api, routes, chat }: ShellProps): ReactNode {
     onChat: dock.toggle ?? sayWhy,
     onNewChat: dock.startNew ?? sayWhy,
   });
-  const actions = useActions(showShortcuts);
+  const actions = useActions(session, showShortcuts);
   return (
     // --chrome is the height of the bars that stay on screen above the page, for the chat panel.
     <div className="flex min-h-screen flex-col" style={chromeHeight(session)}>

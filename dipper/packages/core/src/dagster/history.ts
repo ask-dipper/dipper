@@ -431,6 +431,20 @@ async function plan(ask: Ask, job: Startable, signal: AbortSignal | undefined) {
   };
 }
 
+/** A backfill has one asset selection for all its days. Connector loads can read a
+ * subset, so leave out a table only when it already has every chosen day. */
+function tablesFor(
+  job: Startable,
+  tables: AssetNode[],
+  days: string[],
+  reload: boolean,
+): AssetNode[] {
+  if (reload || job.load.jobRole !== "load" || tables.length < 2) {
+    return tables;
+  }
+  return tables.filter((table) => !loadedDays(days, [loadedSpansOf(table)]).every(Boolean));
+}
+
 async function start(
   ask: Ask,
   job: Startable,
@@ -463,8 +477,9 @@ async function start(
       repositorySelector: { repositoryLocationName, repositoryName },
     },
     partitionNames: days,
-    // Only the tables kept by day: the job's other tables are read whole by each refresh.
-    assetSelection: tables.map(({ assetKey }) => ({ path: assetKey.path })),
+    assetSelection: tablesFor(job, tables, days, reload).map(({ assetKey }) => ({
+      path: assetKey.path,
+    })),
     tags: tagList(tags),
     title: `History of ${loadTitle(load)}`,
     description: `${String(days.length)} days from ${first} to ${last}.`,

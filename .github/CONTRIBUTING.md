@@ -25,6 +25,8 @@ tasks, their parent issues, assignees, labels and linked pull requests.
 4. Open a PR against `main`. For a tracked task, use `Closes #123`. Keep its parent open
    until the feature ships. Explain how you verified each acceptance criterion and what
    still needs checking.
+5. Set the PR to merge with `gh pr merge <number> --auto --squash`. `main` has no required
+   checks, so it usually merges at once. Open a draft instead if it isn't ready to merge.
 
 ## Maintain the roadmap
 

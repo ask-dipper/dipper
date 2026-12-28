@@ -48,6 +48,9 @@ def test_complete_meanings() -> None:
                         "meaning": "Resolved customer across stores",
                     },
                 ),
+                "_loaded_at": column(
+                    "timestamp", temporal={"kind": "instant", "timezone": "UTC"}
+                ),
                 "is_paid": column("boolean"),
                 "order_count": column("bigint"),
                 "weight_quantity": column("decimal(18,3)"),
@@ -78,6 +81,7 @@ def test_complete_meanings() -> None:
         ("order_count", column("varchar")),
         ("line_quantity", column("varchar")),
         ("BadName", column("varchar")),
+        ("1st", column("varchar")),
         ("x" * 256, column("varchar")),
         ("processed", column("timestamp")),
         (
