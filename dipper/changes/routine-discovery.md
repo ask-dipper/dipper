@@ -1,1 +1,0 @@
-- People can independently opt into private routine suggestions for saved notebooks refreshed on five consecutive local Monday mornings, with 90-day pattern retention and dismissal (`discovery.consent.get`, `discovery.consent.set`, `discovery.suggestions`, `discovery.dismiss`). Upgrade step: run `stack.migrate` or restart the web server.

@@ -1,1 +1,0 @@
-- The private note you place on Home is now called a **Home note**, so it isn’t confused with the notes your workspace publishes. What you wrote stays as it is. Upgrade step: none.

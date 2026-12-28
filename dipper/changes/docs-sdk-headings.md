@@ -1,1 +1,0 @@
-- Dipper can build the public guide again. The custom component SDK page used inline code in two section headings, which stopped the build. Upgrade step: none.

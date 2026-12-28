@@ -1,1 +1,0 @@
-- **New app** on the Apps page now opens a page of its own, at `/new`. Describe what you want and Dipper builds it with you in chat, or start blank with a dashboard, spreadsheet, notebook, driver tree or custom app. Upgrade step: none.

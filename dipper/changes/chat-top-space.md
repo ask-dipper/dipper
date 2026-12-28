@@ -1,1 +1,0 @@
-- A chat leaves more room above its first message. Upgrade step: none.

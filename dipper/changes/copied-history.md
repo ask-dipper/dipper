@@ -1,1 +1,0 @@
-- Developers now record history copied from another pipeline in chat or through the CLI. The History dialog still shows recorded days and lets you load, extend or trim history. Upgrade step: none.

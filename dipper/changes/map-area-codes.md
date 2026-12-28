@@ -1,1 +1,0 @@
-- Checking dashboards with city, county or state maps is faster when several maps use the same boundaries. Upgrade step: none.

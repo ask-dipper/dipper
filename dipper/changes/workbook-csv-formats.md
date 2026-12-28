@@ -1,1 +1,0 @@
-- Large spreadsheets with percentages, dates or long decimals open faster, including those imported from CSV. Upgrade step: none.

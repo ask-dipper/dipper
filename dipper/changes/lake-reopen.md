@@ -1,1 +1,0 @@
-- Cards on a DuckLake no longer fail after the nightly compaction until Cube restarts. Cube opens the lake again and runs the query once more. If that fails too, the card shows a short error, without DuckDB's stack trace. Upgrade step: none.

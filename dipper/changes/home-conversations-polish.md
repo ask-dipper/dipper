@@ -1,1 +1,0 @@
-- Home's Conversations widget is easier to scan: rows have more room and a faint line between them, only unread titles are bold, and pointing at a row no longer shifts its text. The menu and resize handle of every widget now sit inside its card. Upgrade step: none.

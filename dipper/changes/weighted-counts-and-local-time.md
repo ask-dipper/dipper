@@ -1,1 +1,0 @@
-- In a dbt draft, describe how a weighted count splits credit or give a local clock reading its time zone. Upgrade step: upgrade Dipper Connectors to 11.4.0 or later before using either declaration.

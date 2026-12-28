@@ -1,1 +1,0 @@
-- BILL shows its own logo in the list of connectors. Upgrade step: none.

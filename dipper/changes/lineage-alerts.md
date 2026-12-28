@@ -1,1 +1,0 @@
-- Lineage opens faster in workspaces with lots of alerts and metrics. Upgrade step: none.

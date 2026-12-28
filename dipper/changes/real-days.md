@@ -1,1 +1,0 @@
-- Loading, extending, copying or trimming a load's history, checking a table's key, and saving a date in a custom app's table now refuse a day the calendar doesn't have, such as February 30. Before, some of these could start a run that was bound to fail, and a custom app's table kept the date. Upgrade step: none.

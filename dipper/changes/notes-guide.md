@@ -1,1 +1,0 @@
-- The guide has a page on notes: how to write, publish and find one, and who can read it. It also says how to turn shared chats off, how approvals work in them, and how to see who changed what. Chat answers from it. Upgrade step: none.

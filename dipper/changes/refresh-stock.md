@@ -1,1 +1,0 @@
-- Developers can ask Dipper to refresh VeraCore warehouse balances and open backorders with orders during the day, one connection at a time. This needs a connector version that offers `refresh_stock_reports`. Existing connections keep their current schedule and reads. Upgrade step: none.

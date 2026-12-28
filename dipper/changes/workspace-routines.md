@@ -1,1 +1,0 @@
-- An admin or developer can hand a recurring routine to the workspace from its chat page, so it goes on when they leave. They choose what it may see and do, and can lend it their Slack, Notion or other sign-in for reading. Anyone who looks after it can answer what it asks or make it theirs. Upgrade step: none.

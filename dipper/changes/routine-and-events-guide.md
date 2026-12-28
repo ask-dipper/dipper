@@ -1,1 +1,0 @@
-- The guide says how to hand a routine to the workspace, how to lend it a sign-in and take it back, and what an admin can set about suggestions for repeated work. Chat answers from it. Upgrade step: none.

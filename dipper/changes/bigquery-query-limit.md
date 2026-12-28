@@ -1,1 +1,0 @@
-- Developers can ask Dipper to limit the bytes BigQuery bills per query on a connection without clearing loaded tables. Upgrade step: use Dipper Connectors 11.0.0 or later to set a limit.

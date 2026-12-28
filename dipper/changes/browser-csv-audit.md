@@ -1,1 +1,0 @@
-- Breaking: The action log now includes browser CSV downloads from chat answers and custom cards. These downloads need a working audit log. Upgrade step: start the updated web server or run `stack.migrate`. Update strict `usage.audit` readers to accept the optional `metadata` field, either export details or `"unreadable"`.
