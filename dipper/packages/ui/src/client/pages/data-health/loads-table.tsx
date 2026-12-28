@@ -2,32 +2,27 @@
 // job (build-strip.tsx; placeOfLoad in core decides), then a sources table with a row for each way each source runs
 // (way-cells.tsx). A load kept by day carries an inline History button beside its name
 // (history-button.tsx). A connector's loads sit in a group that opens from its summary row
-// (load-group-row.tsx) onto a subtly recessed band with a left guide rail.
+// (load-group-row.tsx) onto a subtly recessed band with a left guide rail, and so do the schedules
+// of a source that has several (source-row.tsx).
 import { placeOfLoad, type OneLoad } from "@dipper/core/browser";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { EASE_CSS, MOVE_MS, isReduced } from "../../motion.ts";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 import { BuildStrip } from "./build-strip.tsx";
 import { HistoryButton } from "./history-button.tsx";
-import { columnsOf } from "./load-columns.ts";
-import type { HistoryReads } from "./open-history.ts";
+import { columnsOf, type Column } from "./load-columns.ts";
 import { GroupRow, TitleWithMark } from "./load-group-row.tsx";
-import { entriesOf, titleInGroup, type LoadGroup } from "./load-groups.ts";
+import { closes, entriesOf, titleInGroup, type Entry, type LoadGroup } from "./load-groups.ts";
+import { iconKindOf, ScheduleHeading, SourceRow, type HistoryOpener } from "./source-row.tsx";
 import type { Clock } from "../../data/clock.ts";
 import type { RunActions } from "./run-details.tsx";
 import { SourceIcon } from "../../components/source-icon.tsx";
 import { rowKey, waysOf, WayCells, type LoadEdits } from "./way-cells.tsx";
 
-/** Which groups are open, and how the person opens or closes one. */
+/** Which groups and sources are open, and how the person opens or closes one. */
 export interface GroupToggles {
-  readonly isOpen: (group: LoadGroup) => boolean;
-  readonly toggle: (group: LoadGroup) => void;
-}
-
-/** What a load's History button reads, and the dialog it opens. */
-interface HistoryOpener {
-  readonly reads: HistoryReads;
-  readonly open: (load: OneLoad) => void;
+  readonly isOpen: (entry: Entry) => boolean;
+  readonly toggle: (entry: Entry) => void;
 }
 
 interface LoadsTableProps {
@@ -120,6 +115,28 @@ function useDisclosure() {
   return { frame, remember };
 }
 
+function TableHead({ columns }: { readonly columns: readonly Column[] }): ReactNode {
+  return (
+    <thead>
+      <tr className="border-b text-caption text-fg-3">
+        {columns.map((column) => (
+          <th
+            key={column.name}
+            scope="col"
+            className={cn(
+              "pb-2 font-medium whitespace-nowrap",
+              "hidden" in column ? "" : "pr-4",
+              "right" in column ? "text-right" : "",
+            )}
+          >
+            <span className={"hidden" in column ? "sr-only" : undefined}>{column.name}</span>
+          </th>
+        ))}
+      </tr>
+    </thead>
+  );
+}
+
 function SourcesTable(props: LoadsTableProps): ReactNode {
   const { frame, remember } = useDisclosure();
   const { loads, clock, edits, history, getRun, groups, drafts } = props;
@@ -127,33 +144,17 @@ function SourcesTable(props: LoadsTableProps): ReactNode {
   const columns = columnsOf(edits !== undefined);
   return (
     <div ref={frame} className="overflow-x-auto overflow-y-hidden">
-      <table className="w-full min-w-[920px] table-fixed border-collapse text-left text-body">
+      <table className="w-full min-w-[1000px] table-fixed border-collapse text-left text-body">
         <colgroup>
           {columns.map(({ name, width }) => (
             <col key={name} style={{ width }} />
           ))}
         </colgroup>
-        <thead>
-          <tr className="border-b text-caption text-fg-3">
-            {columns.map((column) => (
-              <th
-                key={column.name}
-                scope="col"
-                className={cn(
-                  "pb-2 font-medium whitespace-nowrap",
-                  "hidden" in column ? "" : "pr-4",
-                  "right" in column ? "text-right" : "",
-                )}
-              >
-                <span className={"hidden" in column ? "sr-only" : undefined}>{column.name}</span>
-              </th>
-            ))}
-          </tr>
-        </thead>
+        <TableHead columns={columns} />
         <tbody>
           {drafts?.(columns.length - 1)}
           {entriesOf(loads).flatMap((entry) => {
-            if (!("loads" in entry)) {
+            if (!("loads" in entry) && !closes(entry)) {
               return <LoadRows key={entry.name} load={entry} {...rows} />;
             }
             const open = groups.isOpen(entry);
@@ -161,6 +162,18 @@ function SourcesTable(props: LoadsTableProps): ReactNode {
               remember();
               groups.toggle(entry);
             };
+            if (!("loads" in entry)) {
+              return [
+                <SourceRow
+                  key={entry.name}
+                  load={entry}
+                  {...{ open, toggle, clock, columns, history, getRun }}
+                />,
+                ...(open
+                  ? [<ScheduleRows key={`${entry.name} ways`} load={entry} {...rows} />]
+                  : []),
+              ];
+            }
             return [
               <GroupRow key={entry.id} group={entry} {...{ open, toggle, clock, columns }} />,
               ...(open
@@ -184,6 +197,21 @@ interface LoadRowsProps {
   readonly edits: LoadEdits | undefined;
   readonly history: HistoryOpener;
   readonly getRun: RunActions["getRun"];
+}
+
+const NESTED_ROW =
+  "animate-row-in border-t border-line-faint bg-background/55 transition-colors hover:bg-hover/60 motion-reduce:animate-none";
+
+/** An open source's rows, one for each of its schedules by name. */
+function ScheduleRows({ load, clock, edits, getRun }: LoadRowsProps): ReactNode {
+  return waysOf(load).map((way) =>
+    way.schedule === undefined ? null : (
+      <tr key={way.schedule.name} className={NESTED_ROW}>
+        <ScheduleHeading schedule={way.schedule} />
+        <WayCells {...{ load, way, clock, edits, getRun }} showSchedule={false} nested />
+      </tr>
+    ),
+  );
 }
 
 /** A row for each way a load runs, its name spanning them. */
@@ -221,9 +249,6 @@ interface LoadCellProps {
   readonly inGroup: LoadGroup | undefined;
 }
 
-const iconKindOf = (origin: OneLoad["origin"]): "build" | "library" | "pipe" =>
-  origin === undefined ? "build" : origin === "library" ? "library" : "pipe";
-
 function LoadHeading({
   load,
   nested,
@@ -237,8 +262,8 @@ function LoadHeading({
 }): ReactNode {
   const title = inGroup === undefined ? load.title : titleInGroup(load, inGroup);
   return (
-    <div className="min-w-0">
-      <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+    <div className="min-w-0 flex-1">
+      <span className="flex flex-wrap items-center justify-between gap-x-2">
         <span className="font-medium text-foreground" title={load.name}>
           <TitleWithMark title={title} mark={!nested && load.origin === "library"} />
         </span>
