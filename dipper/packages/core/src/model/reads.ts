@@ -7,7 +7,6 @@ import type { Mart, MartColumn } from "../marts/dbt.ts";
 import type { Located, ModelCube } from "./model.ts";
 import type { Peer } from "./visibility.ts";
 import { declaredMartOf, lookupsIn, nameOfPicked, type StoredLookup } from "./lookups.ts";
-import { martWords } from "./mart-words.ts";
 
 /**
  * The dbt mart a cube is on: by its table, its lookups' meta, or the meta.mart that SQL written by
@@ -23,6 +22,40 @@ export function tablesOf(cube: ModelCube): string[] {
     return cube.sql_table !== undefined ? [cube.sql_table] : warehouseTables(cube);
   }
   return [reads.table, ...reads.lookups.map(({ table }) => table)].filter((table) => table !== "");
+}
+
+// Large VALUES clauses contain thousands of unrelated words. Match only literal prefixes
+// of catalog names, bounding the pattern even for catalogs with many distinct prefixes.
+function candidates(asked: ReadonlySet<string>): RegExp {
+  const starts = new Set<string>();
+  for (const name of asked) {
+    if (/^\w+$/u.test(name)) {
+      starts.add(name.slice(0, 3));
+      if (starts.size > 512) {
+        return /\w+/gu;
+      }
+    }
+  }
+  return starts.size === 0 ? /\w+/gu : new RegExp(`\\b(?:${[...starts].join("|")})\\w*`, "gu");
+}
+
+/** Whole ASCII words after lowercasing, including Unicode that folds to ASCII. */
+function martWords(sql: string, asked: ReadonlySet<string>): Set<string> {
+  const text = sql.toLowerCase();
+  if (text.length < 65_536 || asked.has("")) {
+    return new Set(text.split(/\W+/u).filter((word) => asked.has(word)));
+  }
+  const found = new Set<string>();
+  const words = candidates(asked);
+  for (let match = words.exec(text); match !== null; match = words.exec(text)) {
+    if (asked.has(match[0])) {
+      found.add(match[0]);
+      if (found.size === asked.size) {
+        break;
+      }
+    }
+  }
+  return found;
 }
 
 /** The names looked for in a cube's SQL so far, and those it has as a word, all lowercased. */
@@ -46,8 +79,7 @@ function namesFound(cube: ModelCube, names: readonly string[]): ReadonlySet<stri
   // Look for the earlier names again too, so callers with different lists don't take turns.
   const both = new Set([...names, ...(last?.asked ?? [])]);
   const asked = both.size > MAX_ASKED ? new Set(names) : both;
-  const words = martWords([...asked])(`${cube.sql_table ?? ""} ${cube.sql ?? ""}`);
-  const found = new Set(words.filter((word) => asked.has(word)));
+  const found = martWords(`${cube.sql_table ?? ""} ${cube.sql ?? ""}`, asked);
   // Only a frozen cube, as each one from readModel is, can't get other SQL later.
   if (Object.isFrozen(cube)) {
     scans.set(cube, { asked, found });
