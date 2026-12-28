@@ -31,6 +31,8 @@ class Table:
     prunes: str | None = None
     # Refuse complete deletion independently for each value of this key.
     prune_scope: str | None = None
+    # A retained snapshot uses the window end to identify each observation.
+    keep_history: bool = False
 
     def __post_init__(self) -> None:
         if self.prunes is not None and self.windowed:
