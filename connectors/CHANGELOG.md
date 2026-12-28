@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 11.3.5
+
 - Fix: BigQuery and Snowflake snapshots with `keep_history` now use the scheduled time
   even when the load starts late. A snapshot job no longer needs unrelated tables to
   load history first. Existing timestamps stay unchanged. Upgrade step: none.
