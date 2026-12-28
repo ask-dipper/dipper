@@ -95,7 +95,7 @@ export const StoredRoutine = Type.Object({
   prompt: Type.Union([Type.String(), Type.Null()]),
   skill: Type.Union([Type.String(), Type.Null()]),
   skillInputs: Type.Record(Type.String(), Type.String()),
-  /** Set for a routine without a chat, which has no prompt or skill. */
+  /** Optional command or function to run before the AI turn, or on its own without AI. */
   task: Type.Optional(Type.Union([TaskCall, Type.Null()])),
   delivery: RoutineDelivery,
   conversation: Type.Union([Type.String(), Type.Null()]),
@@ -343,7 +343,7 @@ const SkillInputValues = Type.Record(Type.String(), Type.String(), {
 const RoutineTaskInput = Type.Object(TaskCall.properties, {
   additionalProperties: false,
   description:
-    "Runs this in place of a prompt or skill, with no chat and no AI model, and puts the result in Inbox. A task that changes something waits until its owner permits it.",
+    "Optional command or function to run. Alone, it runs with no chat and no AI model and puts the result in Inbox. Combined with a prompt or skill, Dipper runs it first and passes its output to the AI turn as data. A task that changes something waits until its owner permits it.",
 });
 
 export const RoutineCreateInput = Type.Object(
@@ -361,7 +361,7 @@ export const RoutineCreateInput = Type.Object(
     prompt: Type.Optional(RoutinePrompt),
     skill: Type.Optional(RoutineSkill),
     skillInputs: Type.Optional(SkillInputValues),
-    task: Type.Optional(RoutineTaskInput),
+    task: Type.Optional(Type.Union([RoutineTaskInput, Type.Null()])),
     delivery: Type.Optional(RoutineDelivery),
     conversation: Type.Optional(
       Type.String({
@@ -385,7 +385,7 @@ export const RoutineUpdateInput = Type.Object(
     prompt: Type.Optional(Type.Union([RoutinePrompt, Type.Null()])),
     skill: Type.Optional(Type.Union([RoutineSkill, Type.Null()])),
     skillInputs: Type.Optional(SkillInputValues),
-    task: Type.Optional(RoutineTaskInput),
+    task: Type.Optional(Type.Union([RoutineTaskInput, Type.Null()])),
     delivery: Type.Optional(RoutineDelivery),
   },
   { additionalProperties: false },
