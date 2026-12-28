@@ -22,6 +22,12 @@ export type RoutineSettings = Pick<
   | "updatedAt"
 >;
 
+/** Who has the routine, and what goes with that. */
+export type RoutineHolding = Pick<
+  StoredRoutine,
+  "owner" | "workspace" | "conversation" | "grants" | "updatedAt"
+>;
+
 /** The words of a routine that can name a metric. */
 type RoutineText = Pick<StoredRoutine, "prompt" | "skillInputs" | "task">;
 
@@ -48,12 +54,16 @@ export interface RoutineRunFilter {
  */
 export interface RoutineStore {
   readonly inbox?: InboxStore;
+  /** Who looks after a routine the workspace owns, by email in lowercase. */
+  readonly managers?: (owner: string) => Promise<string[]>;
   readonly create: (routine: StoredRoutine) => Promise<void>;
   readonly get: (id: string) => Promise<Routine | undefined>;
   /** Routines matching the optional owner and conversation filters, ordered by creation time. */
   readonly list: (filter?: RoutineFilter) => Promise<Routine[]>;
   /** Writes editable settings only if the caller's snapshot of the routine is still current. */
   readonly setSettings: (id: string, settings: RoutineSettings, prev: string) => Promise<boolean>;
+  /** Gives the routine to someone else, only while the caller's snapshot of it is still current. */
+  readonly setHolding: (id: string, holding: RoutineHolding, prev: string) => Promise<boolean>;
   /**
    * Swaps a renamed metric's name into the text, only while it still matches `previous`. Leaves
    * `updatedAt` alone, since a run due before it would never start.
@@ -86,7 +96,7 @@ export interface RoutineStore {
 /** The routines alone, without their runs. */
 export interface RoutineTable extends Omit<
   RoutineStore,
-  "inbox" | "get" | "list" | "runs" | "waiting"
+  "inbox" | "managers" | "get" | "list" | "runs" | "waiting"
 > {
   readonly get: (id: string) => Promise<StoredRoutine | undefined>;
   readonly list: (filter?: RoutineFilter) => Promise<StoredRoutine[]>;
@@ -116,7 +126,7 @@ export function memoryRoutines(): RoutineTable {
   const { listMatching, ...crud } = memoryItemStore<
     StoredRoutine,
     StoredRoutine,
-    RoutineStateChange | RoutineSettings
+    RoutineStateChange | RoutineSettings | RoutineHolding
   >(routines, {
     normalize: copyRoutine,
     hydrate: copyRoutine,
@@ -125,6 +135,7 @@ export function memoryRoutines(): RoutineTable {
     ...crud,
     list: async (filter) => listMatching((each) => matchesFilter(each, filter)),
     setSettings: async (id, settings, prev) => crud.setState(id, settings, prev),
+    setHolding: async (id, holding, prev) => crud.setState(id, holding, prev),
     forgetCopied: async () => Promise.resolve(0),
     ...memoryRoutineEdits(routines),
   };

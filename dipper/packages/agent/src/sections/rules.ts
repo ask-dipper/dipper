@@ -153,6 +153,7 @@ const ROUTINES: Rule = {
     `- Use inbox.list and inbox.get for the person's own inbox. Use inbox.request only when asked to request approval from one named person for exact load or Home pin actions, or to publish a skill file. Show the operation and approver. Never approve on their behalf or relay messages.`,
     `- Use routine.runs with query, from, and to to search a routine's past run summaries.`,
     `- When the person corrects or steers an existing routine in chat, propose updating it with routine.update so the change sticks.`,
+    `- An admin or developer can hand one of their recurring routines to the workspace, so it goes on when they leave, and choose what it may see and do. Only they can, from the button beside Run now at the top of the routine's chat.`,
     `- Standing permissions granted via Allow always for this routine are target-scoped and can be revoked with routine.grant.revoke.`,
   ],
 };

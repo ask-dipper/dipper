@@ -73,6 +73,11 @@ export interface ChatApi extends Pick<
   | "runRoutine"
   | "removeRoutine"
   | "revokeRoutineGrant"
+  | "transferRoutine"
+  | "takeRoutine"
+  | "lendRoutine"
+  | "whoami"
+  | "listMcpServers"
 > {
   /** Whether there is a chat, why not, and what a new conversation can have. */
   readonly status: () => Promise<ChatStatus>;
@@ -221,6 +226,11 @@ export const chatApi: ChatApi = {
   removeRoutine: api.removeRoutine,
   revokeRoutineGrant: api.revokeRoutineGrant,
   status,
+  transferRoutine: api.transferRoutine,
+  takeRoutine: api.takeRoutine,
+  lendRoutine: api.lendRoutine,
+  whoami: api.whoami,
+  listMcpServers: api.listMcpServers,
   list: async () =>
     parsed(Type.Array(ConversationSummary), await callChat("/api/chat/conversations", "GET")),
   create: async (options = {}) =>

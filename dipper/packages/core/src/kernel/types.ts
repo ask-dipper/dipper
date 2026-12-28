@@ -13,6 +13,8 @@ export type TaskName = `${"command" | "function" | "skill"}:${string}`;
 export interface Caller {
   readonly person: string;
   readonly via: Via;
+  /** Whose work this person also starts and answers for, such as a routine's they look after. Never from input. */
+  readonly for?: string;
 }
 
 /** What a person is shown before a yes. */

@@ -3,6 +3,7 @@
 import type { ChatPerson, HistoryItem, Sharing } from "@dipper/core/browser";
 import type { StreamEvent } from "@dipper/agent/browser";
 import { Value } from "typebox/value";
+import { runsIt } from "./sharing.ts";
 import type { ChatView, Segment, Submitted } from "./view.ts";
 
 /** Whether the turn under way, or the last one, is the person's own. */
@@ -11,9 +12,7 @@ export const isOwnTurn = ({ sharing, turn }: Pick<ChatView, "sharing" | "turn">)
 
 /** Whether the person may stop the reply: it is theirs, or the chat is. */
 export const mayStop = (view: Pick<ChatView, "sharing" | "turn">): boolean =>
-  isOwnTurn(view) ||
-  view.sharing?.people.some(({ email, owner }) => owner === true && email === view.sharing?.you) ===
-    true;
+  isOwnTurn(view) || (view.sharing !== undefined && runsIt(view.sharing));
 
 /** Those in the chat now, and those who left, whose messages still need a name. */
 function peopleAfter(before: Sharing | undefined, now: Sharing): ChatPerson[] {

@@ -84,7 +84,7 @@ A new server starts with reads on Always allow and changes on Ask first.
 
 ## Signing in
 
-With `sign_in: person`, each person signs in to the server's provider as themselves, with OAuth. The service then sees that person, and lets them do what their account there may do. Nobody uses anyone else's sign-in.
+With `sign_in: person`, each person signs in to the server's provider as themselves, with OAuth. The service then sees that person, and lets them do what their account there may do. Nobody uses anyone else's sign-in, except a routine someone [lends theirs](#a-lent-sign-in).
 
 - **Where.** In the web app, in Settings → MCP sign-ins, or on the CLI. `mcp.signin.start` there gives the provider's page to open in the browser where the person is signed in to Dipper, which finishes the sign-in. The chat, scripts, a CLI that only reads, and personal tokens can't sign anyone in or out.
 - **How.** Dipper sends the person to the provider's page. The provider sends them back to `/connect/mcp` on Dipper's address, and Dipper trades the answer for a sign-in. Only the person who started a sign-in can finish it, once, within 10 minutes. Sign-ins in progress live in the web server's memory, so a restart ends them and the person starts again.
@@ -95,6 +95,15 @@ With `sign_in: person`, each person signs in to the server's provider as themsel
 - **Where to sign in** comes from the server, at the standard addresses or in how it refuses a request.
 - **Scopes.** Dipper asks for the scopes in `mcp.yaml`. With none there, it asks for what the server suggests, which can be everything the server offers. The limits above hold either way.
 - **Renewal.** When a server refuses a sign-in that ran out, Dipper renews it once and sends the call again. If the provider won't renew it, Dipper forgets it and asks the person to sign in again. If the provider refuses the client an admin registered, the sign-ins stay, and Dipper says an admin has to save its secret again.
+
+### A lent sign-in
+
+A [routine the workspace owns](routines.md#a-routine-the-workspace-owns) has no account anywhere. Someone who looks after it can lend it the sign-in they already have.
+
+- **Each server by itself.** Handing a routine over offers to go on with the person's own sign-ins, none ticked. Later, anyone who looks after the routine can lend theirs from its chat page. The question says it can read whatever they can there, which may include private channels and pages, and that everyone who looks after the routine sees what it reports.
+- **It only reads.** A tool that changes something asks each time, whatever the workspace's setting, and goes out with the sign-in of whoever says yes. So nobody changes anything in someone else's name. The lender's own tighter settings hold for the routine too.
+- **It ends** when its lender takes it back, which they always can, and when someone else changes what the routine does. Then it must be lent again.
+- **When the lender signs out or leaves,** the routine pauses before its next run and asks its managers to lend theirs.
 
 ### Google
 

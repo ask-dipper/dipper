@@ -1,9 +1,10 @@
 // The routines shown alongside chat: the person's list, and the actions on one, which run one at a
 // time.
-import type { RoutineView } from "@dipper/core/browser";
+import type { RoutineTransferInput, RoutineView } from "@dipper/core/browser";
 import { useMemo, useState } from "react";
 import { useAction } from "../data/action.ts";
-import { reportWrote, useRoutinesChanges } from "../data/change-signal.ts";
+import type { Change } from "../data/load.ts";
+import { reportRoutinesChanged, reportWrote, useRoutinesChanges } from "../data/change-signal.ts";
 import type { ChatApi } from "./chat-api.ts";
 import type { RoutineBusy, RoutineController } from "./chat-controller.ts";
 import { useListed } from "./use-listed.ts";
@@ -40,11 +41,51 @@ function deriveRoutineViews(
   return { byConversation, current, pendingFollowUps };
 }
 
-/** The routines around the open conversation. `afterRun` reads it again once a run starts. */
+/** Shows a routine as the server just gave it. */
+const replacing =
+  (change: Change<readonly RoutineView[]>) =>
+  (updated: RoutineView): void => {
+    change((routines) => routines.map((each) => (each.id === updated.id ? updated : each)));
+  };
+
+/** The ways a routine changes hands, or gets a sign-in. A dialog runs each and shows its failure. */
+function useOwning(
+  api: ChatApi,
+  change: Change<readonly RoutineView[]>,
+  open: (conversation: string) => void,
+): Pick<RoutineController, "transfer" | "take" | "lend"> {
+  return useMemo(() => {
+    // It has a new chat once it changes hands, and the one that was open is no longer its own.
+    const follow = async (moving: Promise<RoutineView>): Promise<void> => {
+      const moved = await moving;
+      replacing(change)(moved);
+      reportWrote();
+      if (typeof moved.conversation === "string") {
+        open(moved.conversation);
+      }
+    };
+    return {
+      transfer: async (transfer: RoutineTransferInput) => follow(api.transferRoutine(transfer)),
+      take: async (id: string) => follow(api.takeRoutine(id)),
+      lend: async (id: string, server: string, lend: boolean) => {
+        await api.lendRoutine(id, server, lend);
+        reportRoutinesChanged();
+      },
+    };
+  }, [api, change, open]);
+}
+
+interface Following {
+  /** Reads the open conversation again, once a run starts. */
+  readonly afterRun: () => void;
+  readonly open: (conversation: string) => void;
+}
+
+/** The routines around the open conversation. */
 export function useRoutines(
   api: ChatApi,
   current: string | undefined,
-  afterRun: () => void,
+  { afterRun, open }: Following,
 ): RoutineController {
   const { list = NO_ROUTINES, change } = useListed(api.listRoutines, useRoutinesChanges());
   const { busy, problem, run } = useAction({ again: true });
@@ -58,9 +99,7 @@ export function useRoutines(
         reportWrote();
       });
     };
-    const replace = (updated: RoutineView): void => {
-      change((routines) => routines.map((each) => (each.id === updated.id ? updated : each)));
-    };
+    const replace = replacing(change);
     return {
       pause: (id: string) => {
         act({ id, action: "pause" }, async () => {
@@ -91,13 +130,15 @@ export function useRoutines(
       },
     };
   }, [api, current, afterRun, run, change]);
+  const owning = useOwning(api, change, open);
   return useMemo(
     () => ({
       ...deriveRoutineViews(list, current),
       busy: busy ? last?.action : undefined,
       error: last?.conversation === current ? problem : undefined,
       ...actions,
+      ...owning,
     }),
-    [list, current, busy, last, problem, actions],
+    [list, current, busy, last, problem, actions, owning],
   );
 }

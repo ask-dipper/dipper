@@ -8,6 +8,9 @@ import type { Save, WorkStore } from "./store.ts";
 import { at, barredFrom, questionOf, taskOf } from "./steps.ts";
 import { Refused, type Caller, type Kernel, type Shown, type TaskName } from "./types.ts";
 
+/** Whose work the caller acts on. The log still says it was them. */
+const actsFor = (by: Caller): string => by.for ?? by.person;
+
 const NO_SUCH = "You can see no such run.";
 
 export interface Want {
@@ -28,18 +31,19 @@ export interface Want {
 export async function start(k: Kernel, caller: Caller, want: Want): Promise<string> {
   const { input, key = randomUUID(), origin, allowed } = want;
   const task = taskOf(k, want.task);
-  const person = want.as ?? caller.person;
+  const person = want.as ?? actsFor(caller);
   if (!Value.Check(task.input, input)) {
     throw new Refused(`That isn't what ${task.name} takes.`);
   }
-  if (allowed !== undefined && person !== caller.person) {
+  if (allowed !== undefined && person !== actsFor(caller)) {
     throw new Refused("Only the person it runs as can let it go ahead.");
   }
   const why = await barredFrom(k, { person, input }, task);
   if (why !== undefined) {
     throw new Refused(why);
   }
-  const { via, person: askedBy } = caller;
+  const { via } = caller;
+  const askedBy = actsFor(caller);
   const about = { task: task.name, input, person, askedBy, via, origin, allowed };
   return add(k, caller, newRun({ id: runId(key), ...about }, at(k)), want.shown);
 }
@@ -85,7 +89,7 @@ export async function askAgain(k: Kernel, id: string, shown: Shown): Promise<voi
 /** The run, for someone who may act on it as its person does. */
 async function own(k: Kernel, caller: Caller, id: string): Promise<Run> {
   const run = await k.store.read(id);
-  if (run?.person !== caller.person) {
+  if (run?.person !== actsFor(caller)) {
     throw new Refused(NO_SUCH);
   }
   return run;
@@ -118,7 +122,7 @@ export async function answer(k: Kernel, by: Caller, id: string, reply: Reply): P
   const now = at(k);
   const saved = await k.store.change([id, ...(run.parent === null ? [] : [run.parent])], (runs) => {
     const row = runs.get(id);
-    if (row?.question?.seen !== seen || !isAsking(row) || row.person !== by.person) {
+    if (row?.question?.seen !== seen || !isAsking(row) || row.person !== actsFor(by)) {
       return undefined;
     }
     const { words: shown, target } = row.question;
@@ -213,7 +217,7 @@ async function stopAll(
 /** Stops a run, for its person, whoever asked for it, or an admin. */
 export async function stop(k: Kernel, by: Caller, id: string, note?: string): Promise<void> {
   const run = await k.store.read(id);
-  const mine = run !== undefined && [run.person, run.askedBy].includes(by.person);
+  const mine = run !== undefined && [run.person, run.askedBy].includes(actsFor(by));
   if (run === undefined || !(mine || (await isAdmin(k, by)))) {
     throw new Refused(NO_SUCH);
   }
@@ -294,7 +298,7 @@ export async function settle(
 ): Promise<void> {
   mustBePerson(by, "settle this");
   const run = await k.store.read(id);
-  if (run === undefined || !(run.person === by.person || (await isAdmin(k, by)))) {
+  if (run === undefined || !(run.person === actsFor(by) || (await isAdmin(k, by)))) {
     throw new Refused(NO_SUCH);
   }
   const state = happened ? "done" : "failed";

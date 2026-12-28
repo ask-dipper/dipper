@@ -185,6 +185,14 @@ interface News extends Offer {
  */
 export const NEWS: readonly News[] = [
   {
+    added: "2026-12-28",
+    role: "developer",
+    title: "Hand a routine to the workspace",
+    about: "It goes on if you leave, with only the access you give it. Open its chat to start.",
+    label: "Open Inbox",
+    page: "/inbox",
+  },
+  {
     added: "2026-12-26",
     role: "developer",
     title: "Try a cube change in a dashboard",

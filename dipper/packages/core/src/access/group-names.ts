@@ -26,8 +26,12 @@ export type GroupFileKind = "access" | "scopes" | "app" | "hub" | "events" | "sk
 
 /** Where each kind of file names a group, as dotted paths with * for a list's items. */
 const PLACES: Readonly<Record<GroupFileKind, readonly RegExp[]>> = {
-  access: [/^people\.\*\.groups\.\*$/, /^groups\.[^.]+#key$/],
-  scopes: [/^people\.\*\.scopes\.\*$/, /^groups\.[^.]+\.scopes\.\*$/, /^scopes\.[^.]+#key$/],
+  access: [/^(people|routines)\.\*\.groups\.\*$/, /^groups\.[^.]+#key$/],
+  scopes: [
+    /^(people|routines)\.\*\.scopes\.\*$/,
+    /^groups\.[^.]+\.scopes\.\*$/,
+    /^scopes\.[^.]+#key$/,
+  ],
   app: [/^access\.groups\.\*$/],
   hub: [/^access\.groups\.\*$/],
   events: [/^\*\.access\.groups\.\*$/],

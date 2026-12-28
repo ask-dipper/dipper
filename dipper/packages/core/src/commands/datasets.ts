@@ -162,13 +162,13 @@ const EXPORT = {
   description:
     "Exports every row of one of an app's datasets as CSV, up to 1,000,000, with the same input values as dataset.run. With a comparison, a period column marks each row current or comparison.",
   input: DatasetRequest,
+  effects: "read",
   role: "viewer",
 } as const;
 
 export const exportDataset = defineCommand({
   ...EXPORT,
   output: Type.Object({ filename: Type.String(), csv: Type.String() }),
-  effects: "read",
   mcp: false,
   // A file is for a person to download, and a chat answer has its own Download button.
   agent: false,

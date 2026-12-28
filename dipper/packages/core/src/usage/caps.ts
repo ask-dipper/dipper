@@ -4,7 +4,7 @@
 // the runs on their keys. Every one is optional. Alerts at 80% and 100% of fair use
 // and at each limit go to whoever hosts the stack, through the caller's logger.
 import type { Booked, PersonSpend, UsageLedger } from "./ledger.ts";
-import { personKey } from "../access/person.ts";
+import { isRoutineKey, personKey } from "../access/person.ts";
 
 /** A client's monthly AI model amounts in US dollars. One left out isn't set. */
 export interface Caps {
@@ -52,8 +52,14 @@ export function ownLimit(caps: Caps | undefined, email: string): number | undefi
   return caps !== undefined && Object.hasOwn(caps.people, key) ? caps.people[key] : undefined;
 }
 
-/** The person's limit a month: their own, else everyone's default, else undefined for none. */
+/**
+ * The person's limit a month: their own, else everyone's default, else undefined for none. A routine
+ * the workspace owns counts toward the workspace's limit alone.
+ */
 export function personLimit(caps: Caps | undefined, email: string): number | undefined {
+  if (isRoutineKey(personKey(email))) {
+    return undefined;
+  }
   return ownLimit(caps, email) ?? caps?.perPersonUsd;
 }
 

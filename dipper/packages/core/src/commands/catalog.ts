@@ -5,7 +5,7 @@
 import { firstSentence } from "../listed.ts";
 import Type, { IsObject } from "typebox";
 import { defineCommand, type Command, type Context } from "../command.ts";
-import { mayRun } from "../calls/command.ts";
+import { mayCall } from "../calls/command.ts";
 import { agentGuidesFor } from "../guide/agent.ts";
 import { CommandError } from "../errors.ts";
 import { RemoteCommand as CommandDetails } from "../hosts/catalog.ts";
@@ -261,7 +261,7 @@ export function availableCommands(all: readonly Command[], context: CatalogConte
   return all.filter(
     (command) =>
       browsableOn(surface, command) &&
-      mayRun(person, command) &&
+      mayCall(person, command) &&
       connected(command.name, context) &&
       (command.effects === "read" || credentialAllowsWrite(connectionOf(surface))),
   );

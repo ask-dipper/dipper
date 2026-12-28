@@ -77,9 +77,9 @@ async function look(turn: Turn, memo: RoutineMemo): Promise<Answer> {
     return finish(turn, routine, stands);
   }
   const { questionId = null, costUsd } = stands;
-  if (store.inbox !== undefined && (!memo.waiting || questionId !== memo.questionId)) {
+  if (!memo.waiting || questionId !== memo.questionId) {
     const run = { ...stands, at: at.toISOString() };
-    await routineNotice(store.inbox, routine, run, requestId, questionId ?? undefined);
+    await routineNotice(store, routine, run, requestId, questionId ?? undefined);
   }
   return later(call, { ...memo, waiting: true, questionId, costUsd });
 }

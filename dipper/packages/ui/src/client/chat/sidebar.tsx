@@ -1,7 +1,7 @@
 // One conversation list for Recent and the sidebar
 // (concept/chat.md): searchable, filterable by routines, grouped by day, with row actions.
 import type { ConversationSummary } from "@dipper/agent/browser";
-import { daysBetween, todayIn, type RoutineView } from "@dipper/core/browser";
+import { daysBetween, isRoutineKey, todayIn, type RoutineView } from "@dipper/core/browser";
 import {
   ChevronDownIcon,
   HashIcon,
@@ -124,11 +124,9 @@ function SharedMark({
 }: {
   readonly conversation: ConversationSummary;
 }): ReactNode {
+  const by = owner !== undefined && isRoutineKey(owner) ? "the workspace" : (owner ?? "you");
   return owner === undefined && shared !== true ? null : (
-    <span
-      className="flex shrink-0 items-center"
-      title={owner === undefined ? "Shared by you" : `Shared by ${owner}`}
-    >
+    <span className="flex shrink-0 items-center" title={`Shared by ${by}`}>
       <UsersIcon aria-hidden className="size-3.5 text-fg-3" />
       <span className="sr-only">Shared chat</span>
     </span>

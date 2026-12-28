@@ -15,7 +15,7 @@ import {
   asksFirst,
   canonical,
   grantMatches,
-  mayRun,
+  mayCall,
   personKey,
   unreadVersion,
   worthExplaining,
@@ -76,7 +76,7 @@ async function writeOf(
     return undefined;
   }
   const as = await senderContext(runtime, api, api.conversationId, context);
-  return mayRun(as.person, command) ? { command, input, as } : undefined;
+  return mayCall(as.person, command) ? { command, input, as } : undefined;
 }
 
 /** A message may start a read. Its sender cannot exercise the owner's grants. */

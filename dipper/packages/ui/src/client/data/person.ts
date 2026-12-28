@@ -7,6 +7,16 @@ export const ROLE_NAMES: Readonly<Record<NonNullable<Session["role"]>, string>> 
   developer: "Developer",
 };
 
+/** The roles, least first, and what each may do. */
+export const ROLES: readonly {
+  readonly value: NonNullable<Session["role"]>;
+  readonly about: string;
+}[] = [
+  { value: "viewer", about: "Opens apps and asks questions" },
+  { value: "editor", about: "Also makes and changes apps" },
+  { value: "developer", about: "Also builds the data and metrics" },
+];
+
 /**
  * The name from the sign-in, or else the first word of the email, such as "Maya"
  * for maya.chen@acme.com. A person picked on a developer's machine has no sign-in name.

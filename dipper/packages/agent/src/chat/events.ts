@@ -175,7 +175,11 @@ async function runEnd(conversation: Conversation): Promise<AgentEvent> {
 async function questionEvents(
   before: QuestionsState | null,
   after: QuestionsState,
-  { you, owner }: { readonly you: string; readonly owner: string | undefined },
+  viewer: {
+    readonly you: string;
+    readonly owner: string | undefined;
+    readonly looksAfter: readonly string[];
+  },
 ): Promise<AgentEvent[]> {
   const previous = before === null ? {} : closedForChat(before);
   const closed = Object.entries(closedForChat(after))
@@ -186,13 +190,13 @@ async function questionEvents(
     .filter(({ id }) => !shown.has(id))
     .map(async (set): Promise<AgentEvent> => ({
       type: "questions",
-      ...(await displayedQuestions(set, { you, owner })),
+      ...(await displayedQuestions(set, viewer)),
     }));
   return [
     ...closed,
     ...(await Promise.all(opened)),
     ...summaryEvents(before, after),
-    ...ranEvents(before, after, you),
+    ...ranEvents(before, after, viewer.you),
     ...unaskedEvents(before, after),
   ];
 }
@@ -278,6 +282,7 @@ export async function watchConversation(
       await questionEvents(seen, now, {
         you: personKey(email),
         owner: await owner(),
+        looksAfter: await store.workspace.managed(personKey(email)),
       }),
     );
     seen = now;

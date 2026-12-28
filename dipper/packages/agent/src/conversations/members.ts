@@ -3,7 +3,7 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation, ConversationId, Tx } from "@earendil-works/pi-durable";
 import { CommandError, listed, personKey, type BeforeAccess } from "@dipper/core";
-import { isMember, OwnerOnly, peopleIn } from "./access.ts";
+import { isMember, OwnerOnly, peopleIn, runsChat } from "./access.ts";
 import {
   anyConversation,
   changeOwn,
@@ -133,7 +133,7 @@ export async function invite(
   const conversation = await ownConversation(store, email, id);
   const by = personKey(email);
   const found = await infoFor(store, id);
-  if (found?.owner !== by) {
+  if (found === undefined || !(await runsChat(store.workspace, found, by))) {
     throw new OwnerOnly("do this");
   }
   const asked = joining(found, people);
@@ -142,7 +142,7 @@ export async function invite(
   }
   await before(asked);
   const added: string[] = [];
-  await changeOwn(conversation, email, async (info, tx) => {
+  await changeOwn(store, conversation, email, async (info, tx) => {
     await mustShare(store);
     await mustBeListed(store, [by, ...asked]);
     added.splice(0, added.length, ...joining(info, asked));
@@ -177,7 +177,7 @@ export async function removeMember(
   const gone = personKey(person);
   const conversation = await memberChat(store, by, id, gone);
   const info = await infoFor(store, id);
-  if (info?.owner !== by && by !== gone) {
+  if (by !== gone && !(info !== undefined && (await runsChat(store.workspace, info, by)))) {
     throw new OwnerOnly("remove people from it");
   }
   if (info?.owner === gone) {
@@ -278,7 +278,8 @@ export async function stopRun(
   const by = personKey(email);
   await withFloor(conversation, async () => {
     const holder = await holderOf(store, conversation);
-    if (info.owner !== by && holder !== undefined && holder.by !== by) {
+    const theirs = holder?.by === by || (await runsChat(store.workspace, info, by));
+    if (holder !== undefined && !theirs) {
       throw new CommandError(
         "forbidden",
         "Only the person Dipper is answering, or the owner of this chat, can stop it.",

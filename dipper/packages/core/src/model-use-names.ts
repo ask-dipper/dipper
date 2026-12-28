@@ -4,7 +4,7 @@
 import type { Alert } from "./alerts/schema.ts";
 import { canSee } from "./apps/permissions.ts";
 import { readApp } from "./apps/files.ts";
-import { personOf } from "./access/person.ts";
+import { isRoutineKey, personOf } from "./access/person.ts";
 import type { Context } from "./command.ts";
 import { appsDrawnBy } from "./apps/components/users.ts";
 import { usersOf } from "./apps/functions.ts";
@@ -98,14 +98,14 @@ export async function appDraftUse(context: Context, app: string): Promise<Use> {
     : { hidden: "app draft" };
 }
 
-/** An alert or a routine, which its owner and admins can open. */
+/** An alert or a routine, which its owner and admins may know of. */
 export function ownedUse(
   context: Context,
   noun: "alert" | "routine",
   { owner, name }: Pick<Alert | StoredRoutine, "owner" | "name">,
 ): Use {
   return owner === personOf(context) || context.person.admin
-    ? { words: `${owner}'s ${noun} "${name}"` }
+    ? { words: `${isRoutineKey(owner) ? "the workspace" : owner}'s ${noun} "${name}"` }
     : { hidden: noun };
 }
 

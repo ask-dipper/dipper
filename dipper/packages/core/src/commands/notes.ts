@@ -158,9 +158,9 @@ export const noteCreate = defineCommand({
   },
 });
 
-/** Nobody puts words under another person's name, whatever their role. */
-function own({ me }: Desk, revision: NoteRevision): void {
-  if (revision.person !== me.person) {
+/** Nobody puts words under another person's name, whatever their role. A routine's managers may under its own. */
+function own({ answersFor }: Desk, revision: NoteRevision): void {
+  if (!answersFor(revision.person)) {
     throw new CommandError(
       "forbidden",
       "Only its author changes or publishes these words. Write a note of your own.",
@@ -239,6 +239,8 @@ export const noteRevise = defineCommand({
     const days = effective === undefined ? from.body.effective : effective;
     const next = {
       ...written(desk, base, { text, ...checkedDays(days) }),
+      // A routine's note stays the routine's, whoever looks after it and changes the words.
+      ...(from.person === desk.me.person ? {} : { person: from.person, email: from.email }),
       ...(await checkedEvidence(desk, evidence, from.evidence)),
     };
     await desk.save({ note, revision: next });
@@ -324,7 +326,7 @@ export const noteGet = defineCommand({
     if (
       time === undefined &&
       context.previewEvidence &&
-      version.person === desk.me.person &&
+      desk.answersFor(version.person) &&
       stateOf(note, version) !== "replaced"
     ) {
       preview = note.corrects && (await originalFor(desk, note.corrects)).preview;

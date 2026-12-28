@@ -51,6 +51,7 @@ export { RemoteCommand, RemoteCommands, RemoteGroups } from "./hosts/catalog.ts"
 export { AiKeyOwners, McpSecretOwners } from "./hosts/secrets.ts";
 export { fits, type Static, type TSchema } from "./schema/fits.ts";
 export { DeviceCode, DeviceError, DeviceToken, Whose } from "./hosts/device.ts";
+export { isRoutineKey } from "./access/person.ts";
 export { Audience, audienceText } from "./library/share-schema.ts";
 export { searchDocs } from "./guide/search.ts";
 export { parsedJson } from "./json.ts";
@@ -263,6 +264,7 @@ export {
   RoutineRunStarted,
   RoutineView,
   type RoutineGrant,
+  type RoutineTransferInput,
 } from "./routines/schema.ts";
 export { COMPARISONS, presetName, type Comparison, Preset } from "./alerts/preset.ts";
 export { cronOf, CRON_DAYS, PlainSchedule } from "./schedule/plain.ts";

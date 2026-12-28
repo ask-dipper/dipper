@@ -79,6 +79,8 @@ interface Mine {
   readonly by: string;
   readonly owner: string;
   readonly own: Draft<AnsweringState>;
+  /** Who gave the answer, where it stands for a routine they look after. */
+  readonly approver?: string | undefined;
 }
 
 /** Answers wait and go out one person at a time, so nobody's ride along in another's turn. */
@@ -319,7 +321,7 @@ const askedOf = (write: AllowedWrite): AskedWrite => ({ ...write, question: word
  * conversation's hosts unless scoped as a permanent routine grant.
  */
 function settle(at: Mine, open: OpenSet, answers: Answer[]): PendingGrant | undefined {
-  close(at.doc, open.id, at.by);
+  close(at.doc, open.id, at.approver ?? at.by);
   const permission = permissionAnswer(answers);
   const grant =
     open.kind === "host" ? grantChosen(open.routineGrant, permission.alwaysForRoutine) : undefined;
@@ -335,6 +337,18 @@ function callsOf(open: OpenSet): CommandCall[] {
     : [];
 }
 
+/** Whose turn asked the set, or undefined once it isn't open. */
+export async function askerOf(
+  read: DocumentReader,
+  id: ConversationId,
+  set: string,
+): Promise<string | undefined> {
+  const open = (await questionSnapshot(read, id, context))?.open.find((each) => each.id === set);
+  return open === undefined
+    ? undefined
+    : (open.by ?? (await read.snapshot(InfoDoc, id, context))?.owner);
+}
+
 /** Why someone else can't answer. An allowed change runs with the access of the turn that asked. */
 const notYours = ({ by }: Pick<OpenSet, "by">, owner: string): string =>
   `Only ${by ?? owner} can answer this, since their message led to it.`;
@@ -343,7 +357,17 @@ const notYours = ({ by }: Pick<OpenSet, "by">, owner: string): string =>
 export async function writeAnswered(
   read: DocumentReader,
   id: ConversationId,
-  { set, answers, by }: { readonly set: string; readonly answers: unknown; readonly by: string },
+  {
+    set,
+    answers,
+    by,
+    approver,
+  }: {
+    readonly set: string;
+    readonly answers: unknown;
+    readonly by: string;
+    readonly approver?: string | undefined;
+  },
 ): Promise<
   | { problem: string }
   | { write: AllowedWrite; allowed: boolean; said: number | undefined }
@@ -363,13 +387,14 @@ export async function writeAnswered(
   if ("problem" in checked) {
     return checked;
   }
-  return writeOf(open, { conversation: String(id), owner: by, set, calls }, checked.answers);
+  const about = { conversation: String(id), owner: by, set, calls };
+  return writeOf(open, approver === undefined ? about : { ...about, approver }, checked.answers);
 }
 
 /** The write as the kernel keeps it, with what the person chose. */
 function writeOf(
   open: OpenSet,
-  about: Pick<AllowedWrite, "conversation" | "owner" | "set" | "calls">,
+  about: Pick<AllowedWrite, "conversation" | "owner" | "approver" | "set" | "calls">,
   answers: Answer[],
 ) {
   const permission = permissionAnswer(answers);
@@ -393,14 +418,14 @@ export async function closeWrite(
   { write, by, allowed }: { write: AllowedWrite; by: string; allowed: boolean },
   lost: readonly string[],
 ): Promise<false | { readonly draft: ReadyAnswers | undefined; readonly message: string }> {
-  const at = await mine(tx, id, by);
+  const at = { ...(await mine(tx, id, by)), approver: write.approver };
   const { doc, own } = at;
   const open = doc.open.find((each) => each.id === write.set);
   if (open === undefined) {
     return false;
   }
   const cutOff = settleLost(at, lost);
-  close(doc, open.id, by);
+  close(doc, open.id, write.approver ?? by);
   if (allowed) {
     own.running = [...(own.running ?? []), write.set];
   } else {
@@ -423,17 +448,20 @@ export interface ReadyAnswers {
   readonly text: string;
   readonly entry: ReturnType<typeof messageEntry>;
 }
-function submission({ id, text, sets }: Delivery, by: string): ReadyAnswers {
-  return { set: id, by, text, entry: messageEntry({ by, sets }) };
+function submission({ id, text, sets, approver }: Delivery, by: string): ReadyAnswers {
+  return { set: id, by, text, entry: messageEntry({ by, sets, approver }) };
 }
 
 /** Keep the exact message until Pi acknowledges it. Build the entry while the draft is valid. */
-function ready({ doc, own, by, owner }: Mine, id: string): ReadyAnswers | undefined {
+function ready({ doc, own, by, owner, approver }: Mine, id: string): ReadyAnswers | undefined {
   const asked = doc.open.some((open) => isFor(open, by, owner));
   if (asked || (own.running?.length ?? 0) > 0 || own.pending.length === 0) {
     return undefined;
   }
-  const delivery = { id, by, text: own.pending.join(" "), sets: own.settled ?? [] };
+  const delivery = {
+    ...{ id, by, text: own.pending.join(" "), sets: own.settled ?? [] },
+    ...(approver === undefined ? {} : { approver }),
+  };
   doc.deliveries = [...(doc.deliveries ?? []), delivery];
   const draft = submission(delivery, by);
   own.pending = [];
@@ -486,6 +514,15 @@ function ranEntry(command: string, by: string, ended: Ended | undefined) {
   };
 }
 
+/** How each of the write's calls went, by its ID in `ran`. */
+const ranEntries = (write: AllowedWrite, by: string, ran: readonly Ended[]) =>
+  Object.fromEntries(
+    ranIds(write).map((id, index) => [
+      id,
+      ranEntry(write.calls[index]?.command ?? "", by, ran[index]),
+    ]),
+  );
+
 /**
  * Keeps how an allowed write went, as its answer, and gives the answers once they are ready. The
  * kernel may say it again after a restart, so a write that was kept already gives the same ones.
@@ -497,22 +534,19 @@ export async function finishWrite(
   ran: readonly Ended[],
 ): Promise<ReadyAnswers | undefined> {
   return conversation.commit(async (tx) => {
-    const at = await mine(tx, conversation.id, by);
+    const at = { ...(await mine(tx, conversation.id, by)), approver: write.approver };
     const { doc, own } = at;
+    const answerer = write.approver ?? by;
     const open = doc.open.find((each) => each.id === write.set);
     // Dipper stopped after the kernel had the yes and before the chat closed the question.
     if (open !== undefined) {
-      close(doc, open.id, by);
+      close(doc, open.id, answerer);
     } else if (own.running?.includes(write.set) !== true) {
       const kept = doc.deliveries?.find(({ id }) => id === write.set);
       return kept === undefined ? undefined : submission(kept, by);
     }
     own.running = (own.running ?? []).filter((id) => id !== write.set);
-    const ranNow = { ...doc.ran };
-    for (const [index, id] of ranIds(write).entries()) {
-      ranNow[id] = ranEntry(write.calls[index]?.command ?? "", by, ran[index]);
-    }
-    doc.ran = recent(ranNow);
+    doc.ran = recent({ ...doc.ran, ...ranEntries(write, answerer, ran) });
     // Not kept as the question closed, since a message sent meanwhile clears what waits.
     const shown = { kind: "write", questions: write.questions } as const;
     keepAnswer(at, allowedAnswer(askedOf(write), ran), shown, write.answers);
@@ -560,7 +594,7 @@ export async function saveGrant(
 export async function settleQuestions(
   tx: Tx,
   at: RunningIn,
-  by: string,
+  { by, approver }: { readonly by: string; readonly approver?: string | undefined },
   answer: {
     readonly questionsId: string;
     readonly answers: unknown;
@@ -569,7 +603,7 @@ export async function settleQuestions(
     readonly onGrant?: ((grant: PendingGrant) => Promise<void>) | undefined;
   },
 ): Promise<Settled> {
-  const person = await mine(tx, at.conversation, by);
+  const person = { ...(await mine(tx, at.conversation, by)), approver };
   const { doc, own, owner } = person;
   const { questionsId, answers, lost, onGrant } = answer;
   const open = doc.open.find((each) => each.id === questionsId);

@@ -23,6 +23,7 @@ import { fileCheckRuns } from "./apps/custom/check-runs.ts";
 import { openDraftStores } from "./commands/draft.ts";
 import { fileStore, type Report } from "./drafts/file.ts";
 import { githubIssues } from "./github/issues.ts";
+import { CommandError } from "./errors.ts";
 import { sandboxFor } from "./sandbox/docker.ts";
 import type { McpServers } from "./mcp/service.ts";
 import { commandStoresOf, type CommandStores, type Stores } from "./store-types.ts";
@@ -214,6 +215,21 @@ function renderingOf(
   return pickerIsOn(config) ? { webUrl: config.webUrl } : {};
 }
 
+/** Where Dipper itself works for a routine the workspace owns: its turns, tasks and pictures. */
+const runsRoutines = (surface: Surface): boolean =>
+  surface.name === "schedule" ||
+  surface.name === "chat" ||
+  (surface.name === "web" && surface.via === "render");
+
+/** Who is calling, by email, or a routine's key where Dipper runs its work. */
+function callerIn(access: string, email: string, surface: Surface): ReturnType<typeof identityIn> {
+  const found = identityIn(access, email);
+  if (found.person.routine !== undefined && !runsRoutines(surface)) {
+    throw new CommandError("forbidden", "Nobody can use Dipper as a routine.");
+  }
+  return found;
+}
+
 /**
  * Builds the context for a person in the configured client repo, calling from the surface. Throws
  * if they aren't listed.
@@ -228,7 +244,7 @@ export async function contextFor(
     readAccessFile(config.repoDir),
     readClientConfig(config.repoDir),
   ]);
-  const { person, principalId } = identityIn(access, email);
+  const { person, principalId } = callerIn(access, email, surface);
   const now = () => new Date();
   const pagesUrl = pagesUrlOf(config);
   return {

@@ -65,6 +65,8 @@ const ROUTINE: RoutineView = {
   grants: [],
 };
 
+const done = async (): Promise<void> => Promise.resolve();
+
 function makeChat(extra: Partial<ChatController> = {}): ChatController {
   return sampleChatController({
     conversations: CONVERSATIONS,
@@ -80,6 +82,9 @@ function makeChat(extra: Partial<ChatController> = {}): ChatController {
       runNow: none,
       remove: none,
       revokeGrant: none,
+      transfer: done,
+      take: done,
+      lend: done,
     },
     ...extra,
   });
