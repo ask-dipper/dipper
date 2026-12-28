@@ -2,7 +2,7 @@
 // server, signed in by a person or with a personal token. Also the CLI on the server's own machine.
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -85,6 +85,43 @@ it("is served to anyone, with an installer that names this Dipper's address", as
   expect((await stat(command)).mode & 0o777).toBe(0o755);
   expect(await readFile(command, "utf8")).toBe(built.code);
   expect((await run(command, ["--version"], { HOME: home })).out).toMatch(/^\d+\.\d+\.\d+/);
+}, 60_000);
+
+it("prints the line that makes dipper a command in the person's own shell", async () => {
+  const { origin } = await startTestServer();
+  const home = await mkdtemp(join(tmpdir(), "dipper-path-"));
+  onTestFinished(async () => rm(home, { recursive: true, force: true }));
+  const path = join(home, "install.sh");
+  await writeFile(path, installScript(origin));
+  const bin = join(home, ".local/bin");
+  const fake = join(home, "fake");
+  await mkdir(fake);
+  /** Installs from this shell, with `first` at the front of its PATH. */
+  const install = async (shell: string, first = fake) => {
+    const script = 'PATH="$1:$PATH" exec sh "$2"';
+    return (await run("sh", ["-c", script, "sh", first, path], { HOME: home, SHELL: shell })).out;
+  };
+
+  const line = `echo 'export PATH="${bin}:$PATH"' >>`;
+  expect(await install("/bin/zsh")).toContain(`  ${line} ~/.zshrc && source ~/.zshrc\n`);
+  expect(await install("/usr/bin/fish")).toContain(`  fish_add_path '${bin}'\n`);
+  expect(await install("/bin/dash")).toContain(`  ${line} ~/.profile && . ~/.profile\n`);
+
+  // Each system's uname, so the test reads the same on a Mac and on Linux.
+  const on = async (system: string) => {
+    await writeFile(join(fake, "uname"), `#!/bin/sh\necho ${system}\n`, { mode: 0o755 });
+    return install("/bin/bash");
+  };
+  expect(await on("Darwin")).toContain(`${line} ~/.bash_profile && source ~/.bash_profile\n`);
+  const printed = await on("Linux");
+  expect(printed).toContain(`${line} ~/.bashrc && source ~/.bashrc\n`);
+
+  // The printed line works as it is, and a second install has nothing left to say.
+  const add = printed.split("\n").find((text) => text.startsWith("  echo")) ?? "";
+  const found = await run("bash", ["-c", `${add}\ncommand -v dipper`], { HOME: home });
+  expect(found.out.trim()).toBe(join(bin, "dipper"));
+  const again = await install("/bin/bash", bin);
+  expect(again).not.toContain("Run this once");
 }, 60_000);
 
 it("runs commands, help and status on a real server with a personal token", async () => {
