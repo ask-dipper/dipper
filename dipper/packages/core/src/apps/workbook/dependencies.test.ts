@@ -172,23 +172,25 @@ test("follows the edges of a rectangle and changes to the entire input sheet", (
 test("a long chain doesn't rescan every unrelated input at every step", () => {
   const snapshot = rollingTotal(1);
   let reads = 0;
-  // The entire chain is on Plan, and no step in it can affect this other column.
-  const other = snapshot.result.dependencies.find((cell) => cell.address === "C1");
-  if (!other) {
-    throw new Error("Missing C1");
-  }
-  other.sources = [
-    {
+  function watch(address: string, first: number, last: number, column: number) {
+    const cell = snapshot.result.dependencies.find((item) => item.address === address);
+    if (!cell) {
+      throw new Error(`Missing formula at ${address}`);
+    }
+    cell.sources.push({
       sheetId: "plan",
-      firstRow: 0,
-      lastRow: 999,
-      get firstColumn() {
+      get firstRow() {
         reads++;
-        return 30;
+        return first;
       },
-      lastColumn: 30,
-    },
-  ];
+      lastRow: last,
+      firstColumn: column,
+      lastColumn: column,
+    });
+  }
+  watch("C1", 0, 999, 30); // Another column.
+  watch("C1", 900, 901, 0); // A short range below the chain.
+  watch("A2", 900, 999, 0); // A second input of a formula reached near the start.
   expect(referencesTo(snapshot, "sales", ["B1"], new Map())).toContain("Plan!A600");
   expect(reads).toBeLessThan(20);
 });

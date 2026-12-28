@@ -30,12 +30,13 @@ function span(a: number, b: number, limit: number) {
   return { first, last, length: last - first + 1 };
 }
 
-// Index the shorter side. A whole column goes in one list, just like a single row.
+// A column can hold 1,000 cells, a row just 52. Keep short ranges on their
+// individual rows. For bigger blocks index the shorter side, never every cell.
 function index({ rows, columns }: Sheet, edge: Edge) {
   const { input } = edge;
   const height = span(input.firstRow, input.lastRow, SHEET_ROWS);
   const width = span(input.firstColumn, input.lastColumn, SHEET_COLUMNS);
-  const byRow = height.length <= width.length;
+  const byRow = height.length <= 8 || height.length <= width.length;
   const lines = byRow ? rows : columns;
   const { first, last } = byRow ? height : width;
   for (let i = first; i <= last; i++) {
@@ -71,7 +72,7 @@ export function traceWorkbook(reached: Set<Reference>, formulas: Formula[]): voi
       return;
     }
     for (const edge of edges) {
-      if (overlaps(change, edge.input)) {
+      if (reached.has(edge.location) || overlaps(change, edge.input)) {
         reached.add(edge.location);
         edges.delete(edge);
       }
