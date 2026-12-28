@@ -106,17 +106,22 @@ it("starts each step in the chat or on its page, and names who does the ones the
   await screen.findByRole("dialog", { name: "Set the team’s starting Home?" });
 });
 
-it("shows what's new after the steps, and only the next step where a tile is one row high", async () => {
+it("shows the steps without the news, and only the next step where a tile is one row high", async () => {
   const { unmount } = show(desktopApi({ steps: personalSteps() }), DESK_CHAT);
-  const news = within(await screen.findByRole("region", { name: "New in Dipper" }));
-  expect(news.getByRole("link", { name: "Read the docs" }).getAttribute("target")).toBe("_blank");
+  await screen.findByRole("region", { name: "Get to know Dipper" });
+  expect(screen.queryByText("New in Dipper")).toBeNull();
   unmount();
   const layout = sampleLayout();
   const items = layout.items.map((item) => (item.kind === "tips" ? { ...item, h: 1 } : item));
   show(desktopApi({ layout: { ...layout, items }, steps: personalSteps("ask") }), DESK_CHAT);
   await screen.findByText("Keep an app on Home");
   expect(screen.queryByText("Hear when a number moves")).toBeNull();
-  expect(screen.queryByRole("region", { name: "New in Dipper" })).toBeNull();
+});
+
+it("says the widget can go once every step is done", async () => {
+  show(desktopApi());
+  await screen.findByText("You can delete this widget.");
+  expect(screen.queryByText("New in Dipper")).toBeNull();
 });
 
 it("takes an app's date filter for Dates and puts back the default", async () => {

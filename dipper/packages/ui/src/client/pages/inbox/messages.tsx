@@ -1,7 +1,24 @@
-import type { ReactNode } from "react";
+import { buttonOf, type InboxMessage } from "@dipper/core/browser";
+import { Fragment, type ReactNode } from "react";
+import { Start } from "../../components/first-steps.tsx";
+import { NewsPicture } from "../../components/news-picture.tsx";
+import { usePageChat } from "../../page-chat.ts";
 import { Needing } from "./needing.tsx";
 import { Answer, Receipt, pendingFor, type SharedProps } from "./requests.tsx";
 import { COLUMN, who } from "./model.ts";
+
+/** Tries a piece of news, as its button on Home does. One that opens Inbox is already here. */
+function Try({ offer }: { readonly offer: NonNullable<InboxMessage["offer"]> }): ReactNode {
+  const button = buttonOf(offer, usePageChat() !== undefined);
+  if (button === undefined || ("page" in button && button.page === "/inbox")) {
+    return null;
+  }
+  return (
+    <div>
+      <Start button={button} />
+    </div>
+  );
+}
 
 export function Shared(props: SharedProps): ReactNode {
   const { item, reader } = props;
@@ -20,9 +37,13 @@ export function Shared(props: SharedProps): ReactNode {
                 <Receipt key={notice.id} request={notice.request} reader={reader} />
               )
             ) : (
-              <p key={notice.id} className="text-body whitespace-pre-wrap wrap-anywhere">
-                {notice.text}
-              </p>
+              <Fragment key={notice.id}>
+                {notice.picture === undefined ? null : (
+                  <NewsPicture picture={notice.picture} className="w-full max-w-[720px]" />
+                )}
+                <p className="text-body whitespace-pre-wrap wrap-anywhere">{notice.text}</p>
+                {notice.offer === undefined ? null : <Try offer={notice.offer} />}
+              </Fragment>
             ),
           )}
           {item.source === "work" ? <Needing {...props} /> : <Answer {...props} />}

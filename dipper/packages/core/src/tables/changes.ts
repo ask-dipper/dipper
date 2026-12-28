@@ -710,4 +710,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
       RAISE EXCEPTION 'The log is never changed.';
     END $$`,
   ],
+  // The news already sent to people's Inboxes (home/news-sent.ts).
+  ["CREATE TABLE news_sent (id text PRIMARY KEY)"],
 ];

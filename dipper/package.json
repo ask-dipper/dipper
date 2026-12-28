@@ -32,6 +32,7 @@
     "web": "stack/web.sh",
     "web:chat": "stack/web.sh --chat",
     "storybook": "pnpm --filter @dipper/ui run storybook",
+    "news:pictures": "node scripts/news-pictures.ts",
     "docs:build": "pnpm --filter @dipper/ui run docs:build",
     "docs:preview": "pnpm --filter @dipper/ui run docs:preview",
     "tunnel": "scripts/tunnel.sh",

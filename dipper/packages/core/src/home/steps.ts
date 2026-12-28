@@ -3,6 +3,8 @@
 // an AI model. commands/home-steps.ts says whether each step is done.
 import Type, { type Static } from "typebox";
 import { hasRole, type Person, type Role } from "../access/access.ts";
+import { addDays } from "../dates/calendar.ts";
+import { NewsPicture } from "../inbox/schema.ts";
 
 const StepId = Type.Enum([
   ...(["chat", "data", "numbers", "app", "invite", "home"] as const),
@@ -50,6 +52,7 @@ const HomeNews = Type.Object({
   added: Type.String({ description: "The day it shipped, such as 2026-12-24." }),
   title: Type.String(),
   about: Type.String(),
+  picture: NewsPicture,
   button: Button,
 });
 export type HomeNews = Static<typeof HomeNews>;
@@ -174,41 +177,64 @@ export const PERSONAL_STEPS: readonly Step[] = [
   },
 ];
 
-interface News extends Offer {
+export interface News extends Offer {
+  /** Names it for good, so new words don't send it to anyone's Inbox again. */
+  readonly id: string;
   /** The day the pull request merged, such as 2026-12-24. It shows for 30 days from then. */
   readonly added: string;
+  /**
+   * What its picture shows, for someone who can't see it. The picture itself is two files in
+   * packages/ui/public/news/, one light and one dark, which `pnpm news:pictures` saves.
+   */
+  readonly picture: string;
 }
+
+/** A piece of news's picture, as Help and Inbox get it. Its files are named after the news. */
+export const pictureOf = ({ id, picture }: News): NewsPicture => ({ name: id, alt: picture });
 
 /**
  * What's new. A pull request that adds something people would want to try adds an entry here, with
- * the day it merges and one button that tries it. Delete an entry once it is over 30 days old.
+ * the day it merges, a picture of it and one button that tries it (docs/release-policy.md). It also goes to each person's Inbox, once
+ * (passes/news.ts). Delete an entry once it is over 30 days old, with its
+ * picture and its story. A message already in someone's Inbox then shows its words alone.
  */
 export const NEWS: readonly News[] = [
   {
+    id: "start-an-app-from-a-template",
     added: "2026-12-28",
     role: "editor",
     title: "Start an app from a template",
     about: "Pick one, such as a weekly review, and Dipper builds it on your data with you.",
     label: "See templates",
     page: "/new",
+    picture:
+      "Three templates side by side, with a weekly review of revenue, orders and channels in front.",
   },
   {
+    id: "hand-a-routine-to-the-workspace",
     added: "2026-12-28",
     role: "developer",
     title: "Hand a routine to the workspace",
-    about: "It goes on if you leave, with only the access you give it. Open its chat to start.",
+    about:
+      "It goes on if you leave, with only the access you give it. In the routine's chat, press the person icon to hand it over.",
     label: "Open Inbox",
     page: "/inbox",
+    picture:
+      "A routine’s header with Workspace ringed. Its menu says the workspace owns the routine, and that it may see what a viewer in finance can.",
   },
   {
+    id: "try-a-cube-change-in-a-dashboard",
     added: "2026-12-26",
     role: "developer",
     title: "Try a cube change in a dashboard",
     about: "Check a chart against a draft metric before publishing either change.",
     label: "Open Apps",
     page: "/apps",
+    picture:
+      "A draft of the Weekly sales app. A ringed line says it previews the draft of the orders cube.",
   },
   {
+    id: "let-an-analyst-query-the-warehouse",
     added: "2026-12-26",
     role: "admin",
     title: "Let an analyst query the warehouse",
@@ -216,16 +242,22 @@ export const NEWS: readonly News[] = [
       "They run SQL on any table and share notebooks. Models and metrics stay with developers.",
     label: "Open People",
     page: "/settings/people",
+    picture:
+      "The list of people in Settings. Sam is an editor, and the warehouse scope beside him is ringed.",
   },
   {
+    id: "pick-how-technical-dipper-talks",
     added: "2026-12-25",
     role: "viewer",
     title: "Pick how technical Dipper talks",
     about: "From no jargon at all to full data engineering language, just for you.",
     label: "Open Profile",
     page: "/settings/profile",
+    picture:
+      "A slider from Not technical to Data engineer, set to Good with data, above an example of how Dipper would say something.",
   },
   {
+    id: "bring-a-chart-from-any-app-onto-home",
     added: "2026-12-24",
     role: "viewer",
     title: "Bring a chart from any app onto Home",
@@ -233,32 +265,43 @@ export const NEWS: readonly News[] = [
     label: "Add a chart",
     ask: "I'd like a chart from one of my apps on my Home. Ask me which one.",
     page: "/docs/home.html",
+    picture: "Home with a ringed chart of net revenue over time among its number tiles.",
   },
   {
+    id: "answer-approval-requests-in-your-inbox",
     added: "2026-12-24",
     role: "viewer",
     title: "Answer approval requests in your Inbox",
     about: "Reports, alerts and anything waiting on you, in one place.",
     label: "Open Inbox",
     page: "/inbox",
+    picture:
+      "A request in Inbox from Sam to load past Shopify orders, with its Allow button ringed.",
   },
   {
+    id: "choose-your-ai-models",
     added: "2026-12-23",
     role: "admin",
     title: "Choose your AI models",
     about: "Use your own keys, pick the models Dipper answers with, and set spending limits.",
     label: "Open AI and API keys",
     page: "/settings/api",
+    picture:
+      "The AI settings, with a regular model and a fast model, what each costs, and the regular model ringed.",
   },
   {
+    id: "use-your-other-services-in-chat",
     added: "2026-12-23",
     role: "admin",
     title: "Use your other services in chat",
     about: "Add a service your team uses, and say which of its tools run or ask first.",
     label: "Open MCP servers",
     page: "/settings/mcp-servers",
+    picture:
+      "The tools of a help desk service in Settings. Each kind can always run, ask first or never run.",
   },
   {
+    id: "test-a-custom-app",
     added: "2026-12-20",
     role: "editor",
     title: "Test a custom app",
@@ -266,8 +309,11 @@ export const NEWS: readonly News[] = [
     label: "Choose an app",
     ask: "Ask me which custom app and control to test. Try it in a read-only browser with app.custom.interact and tell me what happened. Don't edit the app.",
     page: "/docs/custom-apps.html",
+    picture:
+      "A custom app with a list of customers to win back. Its filter, set to High risk, is ringed.",
   },
   {
+    id: "compare-us-markets",
     added: "2026-12-19",
     role: "developer",
     title: "Compare US markets",
@@ -275,8 +321,11 @@ export const NEWS: readonly News[] = [
     label: "Check my markets",
     ask: "Can we map orders by US metro area relative to population? Check for a metro code first. Otherwise preview matching by private ZIP and city/state, show coverage and exclusions, and ask before changing the model.",
     page: "/docs/charts.html",
+    picture:
+      "A map of US metro areas colored by orders relative to population, beside a ranking led by Burlington, Vermont.",
   },
   {
+    id: "add-a-dynamic-summary-to-an-app",
     added: "2026-12-18",
     role: "editor",
     title: "Add a dynamic summary to an app",
@@ -284,27 +333,45 @@ export const NEWS: readonly News[] = [
     label: "Add a summary",
     ask: "Help me choose an app, then add a dynamic summary to its draft. Ask me what it should explain.",
     page: "/docs/build-an-app.html",
+    picture:
+      "A ringed summary at the top of an app says net revenue rose 9% even as orders fell 7%.",
   },
   {
+    id: "choose-when-data-loads-run",
     added: "2026-12-13",
     role: "developer",
     title: "Choose when data loads run",
     about: "Set weekday hours, pause a refresh or stagger several loads.",
     label: "Open Data health",
     page: "/data-health",
+    picture:
+      "The schedule menu of a Shopify load, open on choices from every 5 minutes to weekly, with Hourly picked.",
   },
   {
+    id: "create-a-spreadsheet",
     added: "2026-12-12",
     role: "editor",
     title: "Create a spreadsheet",
     about: "Build a plan with formulas across sheets and share it with your team.",
     label: "Open Apps",
     page: "/apps",
+    picture:
+      "A spreadsheet plan with sales, costs and profit for four months, and a tab for each of its sheets.",
   },
 ];
 
+/** How many days something new is listed for. */
+const NEW_DAYS = 30;
+
+/** Whether it is still new on this day, such as 2026-12-28. */
+export const isNew = ({ added }: News, today: string): boolean =>
+  added >= addDays(today, -NEW_DAYS);
+
 /** How it starts here: in the chat when there is one, or else on its page. */
-export function buttonOf({ label, ask, page }: Offer, chat: boolean): HomeStepButton | undefined {
+export function buttonOf(
+  { label, ask, page }: Pick<Offer, "label" | "ask" | "page">,
+  chat: boolean,
+): HomeStepButton | undefined {
   if (chat && ask !== undefined) {
     return { label, ask };
   }

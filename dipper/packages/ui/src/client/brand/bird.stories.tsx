@@ -20,6 +20,9 @@ export const Working: Story = { args: { size: 48, title: "Dipper is working", wo
 /** Holding still in the chat: it blinks now and then. */
 export const Blinking: Story = { args: { size: 88, blinks: true } };
 
+/** Everything is done. */
+export const Happy: Story = { args: { size: 88, happy: true } };
+
 export const Sizes: Story = {
   render: () => (
     <div className="flex items-end gap-6">

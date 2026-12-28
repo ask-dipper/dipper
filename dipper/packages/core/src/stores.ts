@@ -7,6 +7,7 @@ import { sqlCustomState } from "./apps/custom/state-sql.ts";
 import { memoryCustomState } from "./apps/custom/state-store.ts";
 import { memoryFeedback, sqlFeedback } from "./feedback/feedback.ts";
 import { memoryHomeDesks, sqlHomeDesks } from "./home/desk-store.ts";
+import { memoryNewsSent, sqlNewsSent, type NewsSent } from "./home/news-sent.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "./mcp/choices.ts";
 import { memoryBrandContext, oldBrandContextFile, sqlBrandContext } from "./brand-context.ts";
 import { savedAiKeys } from "./ai/saved-files.ts";
@@ -44,6 +45,7 @@ type Report = (error: unknown, lost?: LostEvents) => void;
 
 /** The tables behind a surface's stores. */
 type DomainStores = Omit<Stores, "usage" | "origins" | "homeMirror" | "routines" | "discovery"> & {
+  readonly news: NewsSent;
   readonly origins: OriginTable;
   readonly usage: UsageStore;
   readonly routines: RoutineTable;
@@ -95,6 +97,7 @@ export function memoryStores(
       inbox,
       routines: memoryRoutines(),
       passes: memoryPasses(),
+      news: memoryNewsSent(),
       work: memoryWork(),
       fluency: memoryFluency(),
       mcpChoices: memoryMcpChoices(),
@@ -169,6 +172,7 @@ async function sqlStores(
       inbox: sqlInbox(sql),
       routines: sqlRoutines(sql),
       passes: sqlPasses(sql),
+      news: sqlNewsSent(sql),
       work: sqlWork(sql),
       fluency: sqlFluency(sql),
       mcpChoices: sqlMcpChoices(sql),

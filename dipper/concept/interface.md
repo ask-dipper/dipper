@@ -39,7 +39,7 @@ Each person's own desktop, and the page they land on: the numbers, charts, apps,
 
 - **The grid.** 12 columns by 6 rows, centered on a big screen inside a faint outline that shows where items can go. Below 900 pixels the same items fold into a scrolling page, and their saved places don't change.
 - **Shortcuts** open an app, a hub, a conversation, a skill, or an HTTPS link, and folders hold them. A shortcut to an app or a hub is a pin: pinning adds one, and removing the last copy unpins it.
-- **Widgets** are number tiles, one component of a published app, a private Home note, the ask box, recent conversations, recently opened apps and hubs, the [first steps and news](#first-steps-and-news), and how fresh the numbers are. Each kind has its own smallest and largest size, and the bird always takes one cell.
+- **Widgets** are number tiles, one component of a published app, a private Home note, the ask box, recent conversations, recently opened apps and hubs, the [first steps](#first-steps-and-news), and how fresh the numbers are. Each kind has its own smallest and largest size, and the bird always takes one cell.
 - **Windows.** An app or a hub opens in a window over the desktop, which remembers its size and place. **Full screen** opens its page with the same filters.
 - **Arranging.** The person drags and resizes items, or uses the keyboard. **Add** searches what can go on Home, except conversations, which are dragged out of the recent ones. Home settings change the wallpaper (Rolling hills, Pond, or Plain sky) and the time of day it shows, which follows the person's own clock unless they choose one.
 - **In the chat and the CLI.** `home.layout.get` reads a layout and `home.layout.edit` changes it. In the chat, Dipper asks before a change, and [Auto](commands.md) can skip that question when the person already asked for it, but never for **Start over**. An edit names the version it read, so an old tab can't overwrite a newer arrangement.
@@ -67,15 +67,16 @@ A widget can show one component of a published app. It runs the app's own querie
 
 ### First steps and news
 
-One widget says what to do next and what Dipper has added. It is the same list for everyone, with different steps in it, and [Help](#help) shows it too.
+One widget says what to do next. It is the same list for everyone, with different steps in it. What Dipper has added goes to Inbox. [Help](#help) shows both.
 
 - **Setting up.** While there is setup left that they can do, admins and developers get "Set up Dipper": turn on the chat, bring in data, define numbers, build an app, invite people, and set the Home they start with. Everyone doing it sees the same progress. A step the person can't do says whom to ask.
 - **Getting to know Dipper.** Everyone else, and admins and developers once their part of setup is done, gets their own first steps: ask a question, keep an app on Home, use Dipper in Claude or ChatGPT, set an alert, and write a skill.
-- **Done comes from what Dipper keeps,** such as a cube, a second person in `access.yaml`, a pin, or an alert. Nobody marks a step done, and something Dipper can't check isn't a step. Once every step is done, the list goes away.
-- **New in Dipper** follows the steps: what a release added in the last 30 days that the person can use, newest first.
+- **Done comes from what Dipper keeps,** such as a cube, a second person in `access.yaml`, a pin, or an alert. Nobody marks a step done, and something Dipper can't check isn't a step. Once every step is done, the list goes away, and the widget on Home says so and that it can be deleted.
+- **New in Dipper** follows the steps in Help, not on Home: what a release added in the last 30 days that the person can use, newest first.
 - **Each button does one thing.** It sends fixed words to the chat, as a [starter](chat.md#starters) does, or opens a page. Without the chat it opens the docs page on how to do it. No AI model writes any of the words.
-- **A pull request adds news by hand:** the day it ships, its words, and its button, beside the changelog entry.
-- `home.steps.get` reads the steps and the news. A person who doesn't want them removes the widget from Home, and Help still has them.
+- **A pull request adds news by hand:** the day it ships, its words, a picture of it in light and dark, and its button, beside the changelog entry.
+- **News goes to [Inbox](inbox.md#reading-and-answering),** once to each person who can use it. Its picture sits above the words, and small beside them in Help.
+- `home.steps.get` reads the steps and the news. A person who doesn't want the steps removes the widget from Home, and Help still has them.
 
 ### Home mirror
 
@@ -176,7 +177,7 @@ A page for anyone signed in, at `/data-health`, read-only but for what developer
 
 A page for anyone signed in, at `/help`, opened from the avatar menu and from the first steps on Home. It answers "what do I do next, and who do I ask?" in one place.
 
-- **The first steps and what's new,** as [Home](#first-steps-and-news) shows them.
+- **The first steps,** as [Home](#first-steps-and-news) shows them, and what's new.
 - **Ask Dipper how** sends a question to the chat, which reads the docs. Without the chat it isn't there.
 - **Read the docs** opens [the docs site](guide.md) this server ships, in a new tab.
 - **Your AI use this month** is what the person has spent against their own limit, and what stops when they reach it ([models and usage](models-and-usage.md#caps)). An admin sees their own here, and everyone's in Settings.

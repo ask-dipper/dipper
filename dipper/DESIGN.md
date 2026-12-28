@@ -22,6 +22,8 @@ colors:
   destructive: "#c62f2b"
   good: "#1d7a45"
   good-bg: "#e2f4e8"
+  cheer: "#1fa855"
+  cheer-mark: "#ffffff"
   bad: "#c62f2b"
   bad-bg: "#fde6e4"
   neutral: "#5b6170"

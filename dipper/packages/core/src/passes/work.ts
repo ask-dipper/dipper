@@ -18,6 +18,7 @@ import type { PassRecord } from "../schedule/pass-store.ts";
 import type { PassName } from "../schedule/passes.ts";
 import { kernelOf } from "./kernel.ts";
 import { tellAdmins } from "./needing.ts";
+import { sendNews } from "./news.ts";
 import { forgetOldRuns } from "./retention.ts";
 import { advance, drain } from "../kernel/steps.ts";
 
@@ -251,6 +252,15 @@ export function passesOf(setting: Setting): Readonly<Record<PassName, Pass>> {
         const moved = await drain(kernel);
         await tellAdmins(kernel, setting.stores.inbox, setting.config.repoDir);
         return moved;
+      },
+    },
+    news: {
+      about: "Sends what a release added to the Inbox of each person who can use it, once.",
+      everyMinutes: 60,
+      run: async ({ now }) => {
+        const { config, stores } = setting;
+        const { timezone } = await readClientConfig(config.repoDir);
+        return sendNews(stores, { repoDir: config.repoDir, timezone, now: now() });
       },
     },
   };

@@ -59,9 +59,23 @@ An entry for a breaking change starts with "Breaking:". Make breaking changes di
 the upgrade step; don't keep the old shape working beside the new one.
 
 When the change is something people would want to try, the same pull request also adds it to
-"New in Dipper", which Home and Help show for 30 days: an entry in `NEWS` in
-`packages/core/src/home/steps.ts`, with the day the pull request merges as `added`. A fix, or a
+"New in Dipper", which Help shows for 30 days: an entry in `NEWS` in
+`packages/core/src/home/steps.ts`, with the day the pull request merges as `added`. Its `id` never
+changes, since each person who can use it is sent it once in their Inbox. A fix, or a
 change to something already listed, adds nothing there.
+
+**Every entry has a picture,** which Inbox and Help show in light and dark:
+
+1. Add a story named after the entry's `id` to
+   `packages/ui/src/client/news/pictures.stories.tsx`. Crop the real screen closely, with sample
+   data, and ring the one thing that is new. Reuse the screen's own story when it has one.
+2. Say what the picture shows in the entry's `picture`, for someone who can't see it.
+3. With `pnpm storybook` running, save both files with `pnpm news:pictures <id>`, and look at them.
+   Add `--storybook <address>` if Storybook runs somewhere else.
+
+`pnpm check` fails when an entry has no words for its picture, no story or no files. Take the picture
+again when the screen changes while the entry still shows. When you delete an entry over 30 days old,
+delete its story and both files in `packages/ui/public/news/` too. No entry needs a video.
 
 `pnpm check:changelog` checks part of this against `main`, and in CI against the last push that
 passed: a change to a command's role, effects, or input or output schema, or to the files `pnpm
