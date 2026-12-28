@@ -34,7 +34,7 @@ access: { groups: [marketing, finance] }
 - **Size:** the body stays under about 2,000 words, and a client has at most 50 skills, built-in ones included, since a line about each goes into each conversation.
 - **`inputs`** (optional) lists what the skill needs to know before it runs, up to five, each with a `name` and the `prompt` the person sees. Each is required unless it says `required: false`. See [inputs](#inputs).
 - **`output`** (optional) lists the columns of the table the skill closes with. See [output](#output).
-- **No numbers Dipper can calculate**, the same rule as `context.md`: a skill names metrics and steps, never values that go stale. Validation warns about percentages and amounts.
+- **No numbers Dipper can calculate**, the same rule as the [brand context](business-context.md#brand-context): a skill names metrics and steps, never values that go stale. Validation warns about percentages and amounts.
 
 ## Inputs
 

@@ -4,8 +4,9 @@
 // timer is going, and keeps when it ran, which schedule.status reads.
 import { randomUUID } from "node:crypto";
 import { activityOrigin } from "../usage/activity.ts";
-import { runAlertNow } from "../alerts/task.ts";
-import type { Alert, AlertRunner, AlertRunNow } from "../alerts/schema.ts";
+import { runCheckNow } from "../routines/checks/task.ts";
+import type { Checking } from "../routines/schema.ts";
+import type { CheckedNow, CheckRunner } from "../routines/runner.ts";
 import { chatOffReason } from "../ai/settings-file.ts";
 import type { Config } from "../config.ts";
 import { readClientConfig } from "../client-config/file.ts";
@@ -23,7 +24,7 @@ import {
 import { lookAgain } from "../routines/look-again.ts";
 import { startWorker, type Worker } from "../kernel/worker.ts";
 import type { Caller } from "../kernel/types.ts";
-import { alertParts, mailFor } from "./alerts.ts";
+import { checkParts, mailFor } from "./checks.ts";
 import { kernelOf } from "./kernel.ts";
 import type { ScheduleServices, ScheduleStores, Setting } from "./setting.ts";
 import { passesOf, type Pass } from "./work.ts";
@@ -40,7 +41,7 @@ interface Turn {
 }
 
 /** The passes as the process that opened them uses them. */
-export interface OpenSchedule extends Schedule, AlertRunner {
+export interface OpenSchedule extends Schedule, CheckRunner {
   /** Whether this process has what the pass needs. It may still be off, as while chat is. */
   readonly canMake: (pass: PassName) => boolean;
   /**
@@ -236,15 +237,15 @@ async function statusOf(opened: Opened): Promise<ScheduleStatus> {
   };
 }
 
-async function alertNow(
+async function checkNow(
   opened: Opened,
-  alert: Alert,
+  routine: Checking,
   by: Caller,
-): Promise<AlertRunNow | "running"> {
+): Promise<CheckedNow | "running"> {
   const report = (error: unknown): void => {
-    opened.services.report("alerts", error);
+    opened.services.report("checks", error);
   };
-  return runAlertNow(kernelOf(opened, clock, report), alertParts(opened, report), alert, by);
+  return runCheckNow(kernelOf(opened, clock, report), checkParts(opened, report), routine, by);
 }
 
 /** Opens the passes over a client's stores. Nothing runs until a timer or a person asks. */
@@ -254,14 +255,14 @@ export function openSchedule(
   services: ScheduleServices,
 ): OpenSchedule {
   const alone = leases(stores.passes, (error) => {
-    services.report("alerts", error);
+    services.report("checks", error);
   });
   const setting = { config, stores, services };
   const opened: Opened = { ...setting, alone, passes: passesOf(setting) };
   return {
     status: async () => statusOf(opened),
     run: async (name) => runNow(opened, name),
-    runAlert: async (alert, by) => alertNow(opened, alert, by),
+    checkNow: async (routine, by) => checkNow(opened, routine, by),
     canMake: (name) => opened.passes[name].missing === undefined,
     onTimer: async (name, turn) => onTimer(opened, name, turn),
     startWork: () => {

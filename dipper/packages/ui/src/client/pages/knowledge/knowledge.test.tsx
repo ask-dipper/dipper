@@ -157,3 +157,12 @@ it("lets an admin turn on notes in a workspace from before them, and sends other
   expect(screen.queryByText(/stable IDs/)).toBeNull();
   expect(screen.queryByRole("button", { name: "Turn on" })).toBeNull();
 });
+
+it("draws what people wrote in Markdown, under a clean title in the list", async () => {
+  show();
+  fireEvent.click(await row(/^Who Acme is/));
+  const entry = screen.getByRole("complementary", { name: "Brand context" });
+  expect(within(entry).getByRole("heading", { name: "Who Acme is" })).toBeDefined();
+  expect(within(entry).getAllByRole("listitem")).toHaveLength(3);
+  expect(within(entry).queryByText(/[#*]/)).toBeNull();
+});

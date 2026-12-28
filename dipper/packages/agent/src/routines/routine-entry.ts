@@ -64,10 +64,9 @@ function recurringTurnNote(routine: StoredRoutine, hasPrevious: boolean): string
     `Take the likely reading and state any assumptions instead of calling ask, reserving pauses for unapproved actions or followed runs.`,
     `Your context starts fresh on each run. Earlier runs of this routine can be searched with routine.runs using id "${safeId}" and optional query, from, and to filters.`,
   ];
-  if (typeof routine.alert === "string") {
-    const alert = escapeClosingTag(routine.alert, "dipper-note");
+  if (routine.check) {
     lines.push(
-      `It runs when an alert of the person's turns true (id: ${alert}). Read alert.get and alert.runs with that id for what the alert checks and what it found.`,
+      `It runs when its check on data turns true, and it just did. routine.get with that id says what the check is, and routine.runs what it found.`,
     );
   }
   if (hasPrevious) {

@@ -42,7 +42,7 @@ it("lists the settings under their halves, with the open one marked", () => {
     "/settings/api AI and API keys",
     "/settings/all-tokens All tokens",
     "/settings/all-devices All apps and devices",
-    "/settings/all-alerts All alerts",
+    "/settings/all-routines All routines",
     "/settings/mcp-servers MCP servers",
     "/settings/usage Usage",
     "/settings/stack Stack",

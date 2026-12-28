@@ -1,6 +1,6 @@
 // The avatar and its menu (concept/interface.md, "Avatar menu"): who is viewing, with their name
 // above the email when they signed in with one, the pages that aren't apps, Light, Dark, or System,
-// and Sign out. Routines joins the menu when its page ships. Tokens are under Settings.
+// and Sign out. Tokens are under Settings.
 import { topPage, type TopPageId } from "@dipper/core/browser";
 import {
   DatabaseIcon,
@@ -37,7 +37,7 @@ const AVATAR_PAGES: readonly TopPageId[] = [
   "metrics",
   "knowledge",
   "data-health",
-  "alerts",
+  "routines",
   "settings",
   "help",
 ];

@@ -1,7 +1,7 @@
 // Shared Cube model rename executor (concept/metrics.md#renaming-one, #renaming-a-cube):
 // rewrites Cube views and client repo files, checks broken views and runs the renamed model in a
 // private Cube draft, re-plans under the repo write lock before committing, and rewrites external
-// stores (app drafts, alerts, routines, personal skills, Home choices).
+// stores (app drafts, routines, personal skills, Home choices).
 import { isMap, isScalar, isSeq, parseDocument, type Scalar, type YAMLMap } from "yaml";
 import Type, { type Static } from "typebox";
 import type { Context } from "./command.ts";
@@ -42,7 +42,7 @@ export interface RenamePlan {
   readonly check: CubeQuery | undefined;
   /** Rewrites text references to the renamed cube or member. */
   readonly swap: (text: string) => string;
-  /** Rewrites DuckDB SQL flat column references (alert.sql or derived dataset sql). */
+  /** Rewrites DuckDB SQL flat column references (a check's or derived dataset sql). */
   readonly swapSql: (sql: string, context?: SqlContext) => string;
   /** Each metric's full name before and after, for people's Home. */
   readonly metrics: readonly (readonly [from: string, to: string])[];
@@ -61,7 +61,7 @@ export const Renamed = Type.Object({
   }),
   also: Type.Array(Type.String(), {
     description:
-      "What it renamed outside the repo: drafts of apps, hubs, and functions, alerts, routines, personal skills, and people's Home. What you can't open is counted, not named.",
+      "What it renamed outside the repo: drafts of apps, hubs, and functions, routines, personal skills, and people's Home. What you can't open is counted, not named.",
   }),
 });
 export type Renamed = Static<typeof Renamed>;

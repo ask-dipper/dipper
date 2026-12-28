@@ -3,15 +3,13 @@
 import { memoryFluency, sqlFluency } from "./access/fluency.ts";
 import { sqlInbox } from "./inbox/sql.ts";
 import { memoryInbox } from "./inbox/store.ts";
-import { sqlAlerts } from "./alerts/sql.ts";
-import { withAlertRuns } from "./alerts/history.ts";
-import { memoryAlerts, type AlertTable } from "./alerts/store.ts";
 import { memoryChanges, sqlChanges } from "./connections/changes.ts";
 import { sqlCustomState } from "./apps/custom/state-sql.ts";
 import { memoryCustomState } from "./apps/custom/state-store.ts";
 import { memoryFeedback, sqlFeedback } from "./feedback/feedback.ts";
 import { memoryHomeDesks, sqlHomeDesks } from "./home/desk-store.ts";
 import { memoryMcpChoices, sqlMcpChoices } from "./mcp/choices.ts";
+import { memoryBrandContext, oldBrandContextFile, sqlBrandContext } from "./brand-context.ts";
 import { savedAiKeys } from "./ai/saved-files.ts";
 import { memoryKeychain, sqlKeychain } from "./keychain/store.ts";
 import { sqlDiscovery } from "./discovery/sql.ts";
@@ -46,12 +44,8 @@ import type { OpenStores, Stores } from "./store-types.ts";
 type Report = (error: unknown, lost?: LostEvents) => void;
 
 /** The tables behind a surface's stores. */
-type DomainStores = Omit<
-  Stores,
-  "usage" | "origins" | "homeMirror" | "alerts" | "routines" | "discovery"
-> & {
+type DomainStores = Omit<Stores, "usage" | "origins" | "homeMirror" | "routines" | "discovery"> & {
   readonly origins: OriginTable;
-  readonly alerts: AlertTable;
   readonly usage: UsageStore;
   readonly routines: RoutineTable;
   readonly discovery?: DiscoveryTable;
@@ -65,7 +59,6 @@ function opened(
   return {
     usage: log,
     ...rest,
-    alerts: withAlertRuns(rest.alerts, rest.work),
     routines: { ...withRuns(rest.routines, rest.work), inbox: rest.inbox },
     rollUp: async (today) => {
       await Promise.all([
@@ -95,11 +88,11 @@ export function memoryStores(
       ...(options.testAudit === true ? { audit: memoryAudit() } : {}),
       homeDesks: memoryHomeDesks(),
       events: memoryEvents(),
+      brandContext: memoryBrandContext(),
       discovery: memoryDiscovery(),
       memory: memoryPreferences(),
       ledger: memoryLedger(),
       feedback: memoryFeedback(),
-      alerts: memoryAlerts(),
       inbox,
       routines: memoryRoutines(),
       passes: memoryPasses(),
@@ -132,12 +125,15 @@ export interface DatabaseOptions {
 
 type Workspace = Pick<Config, "auth" | "dataDir"> & { readonly repoDir?: string | undefined };
 
-/** Only a saved pin or date without a metric selection needs workspace defaults. */
+/** An update copies what older Dippers kept in the workspace's files. */
 async function upgrade(sql: Sql, { repoDir, ...files }: Workspace): Promise<SchemaUpdate> {
   return updateSchema(sql, undefined, {
     ...(repoDir === undefined
       ? {}
-      : { homeMetrics: async () => (await readClientConfig(repoDir)).homeMetrics }),
+      : {
+          homeMetrics: async () => (await readClientConfig(repoDir)).homeMetrics,
+          brandContext: async () => oldBrandContextFile(repoDir),
+        }),
     aiKeys: async () => savedAiKeys(files),
   });
 }
@@ -164,12 +160,12 @@ async function sqlStores(
       audit: sqlAudit(sql),
       notes: sqlNotes(sql),
       events: sqlEvents(sql),
+      brandContext: sqlBrandContext(sql),
       discovery: sqlDiscovery(sql),
       memory: sqlPreferences(sql),
       homeDesks: sqlHomeDesks(sql),
       ledger: sqlLedger(sql),
       feedback: sqlFeedback(sql),
-      alerts: sqlAlerts(sql),
       inbox: sqlInbox(sql),
       routines: sqlRoutines(sql),
       passes: sqlPasses(sql),

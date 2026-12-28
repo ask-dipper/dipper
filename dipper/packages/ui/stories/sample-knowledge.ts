@@ -140,7 +140,9 @@ export const sampleKnowledge = {
   canKeepKnowledge: async (): Promise<boolean> => Promise.resolve(true),
   turnOnKnowledge: async (): Promise<unknown> => Promise.resolve({ changed: true }),
   getBrandContext: async (): Promise<string> =>
-    Promise.resolve("Acme sells outdoor apparel online and through about 40 stockists."),
+    Promise.resolve(
+      "# Who Acme is\n\nAcme sells **outdoor apparel** online and through about 40 stockists.\n\n- Most orders come from October through December.\n- “The drop” is the monthly limited release, on the first Thursday.\n- The team says “DTC” for the online store.\n",
+    ),
   listChanges: async (): Promise<Change[]> => Promise.resolve([CHANGE]),
   getMemory: async (): Promise<Memory> => Promise.resolve(SAMPLE_MEMORY),
   memoryReceipt: async (): Promise<PreferenceReceipt> => Promise.resolve(RECEIPT),

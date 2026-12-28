@@ -1,7 +1,8 @@
 // One scenario for the routine store, which the stack test plays against Postgres.
+import type { CheckRun, RoutineCheck } from "./checks/schema.ts";
 import type { RoutineRun } from "./schema.ts";
 import { memoOf, originOf, withRuns } from "./history.ts";
-import { ROUTINE_TASK, type RoutineMemo, type StoredRoutine } from "./schema.ts";
+import { CHECK_TASK, ROUTINE_TASK, type RoutineMemo, type StoredRoutine } from "./schema.ts";
 import type { RoutineStore, RoutineTable } from "./store.ts";
 import { newRun, over, waiting } from "../kernel/moves.ts";
 import { runId, wake } from "../kernel/runs.ts";
@@ -37,6 +38,35 @@ function routine(
     updatedAt: createdAt,
     ...extra,
   };
+}
+
+/** A routine with only a check on orders, which people call an alert. */
+export function alertRoutine(
+  id: string,
+  owner: string,
+  createdAt: string,
+  extra: Partial<StoredRoutine> = {},
+): StoredRoutine & { readonly check: RoutineCheck } {
+  const check: RoutineCheck = {
+    query: { measures: ["orders.count"] },
+    sql: "SELECT orders_count AS value, orders_count < 10 AS triggered FROM result",
+    ...{ channel: "email", note: null, options: {}, app: null },
+  };
+  return { ...routine(id, owner, createdAt, { prompt: null, ...extra }), check };
+}
+
+const FAILED_CHECK: CheckRun = {
+  ...{ at: "2026-11-19T14:00:00.000Z", outcome: "failed", row: null, asOf: null },
+  ...{ error: "Cube failed (500)", sent: false },
+};
+
+/** Keeps a run of the routine's check as the kernel does once it is over. */
+export async function addCheckRun(work: WorkStore, id: string, run: CheckRun): Promise<void> {
+  const by = { person: SAM, askedBy: SAM, via: "clock" } as const;
+  const about = { id: runId(`check:${id}:${run.at}`), task: CHECK_TASK, origin: originOf(id) };
+  const started = newRun({ ...about, ...by, input: { routine: id, at: run.at } }, run.at);
+  const result = { run, stopped: null, message: run.sent };
+  await work.add(over(started, "done", run.at, { result }), []);
 }
 
 /** One that runs a task, with no prompt. */
@@ -151,21 +181,29 @@ async function taskEdits(store: RoutineStore) {
   ];
   const latest = await store.get(saved.id);
   await store.remove(saved.id);
-  return { done, task: latest?.task, startedBy: await startedBy(store) };
+  return { done, task: latest?.task };
 }
 
-/** The alert that starts a routine: as it was made, set by an edit, and cleared by another. */
-async function startedBy(store: RoutineStore) {
-  const saved = routine("watching", SAM, B_MADE, { schedule: null, alert: "low" });
+/** A routine's check: as it was made, changed by an edit, and with its metric renamed. */
+async function checkEdits(store: RoutineStore, work: WorkStore) {
+  const saved = alertRoutine("watching", SAM, B_MADE);
+  const { check } = saved;
   await store.create(saved);
-  const read = async () => (await store.get(saved.id))?.alert;
-  const seen = [await read()];
-  await store.setSettings(saved.id, { ...saved, alert: "high", updatedAt: DONE_AT }, B_MADE);
-  seen.push(await read());
-  await store.setSettings(saved.id, { ...saved, alert: null, updatedAt: DONE_AT }, DONE_AT);
-  seen.push((await read()) ?? undefined);
+  await addCheckRun(work, saved.id, { ...FAILED_CHECK, outcome: "true", error: null, sent: true });
+  await addCheckRun(work, saved.id, { ...FAILED_CHECK, at: DONE_AT });
+  const note = { ...check, note: "Look at stock." };
+  const renamed = { ...note, sql: "SELECT placed < 10 AS triggered FROM result" };
+  const edited = { ...saved, check: note };
+  const done = [
+    await store.setSettings(saved.id, { ...edited, updatedAt: DONE_AT }, B_MADE),
+    await store.setText(saved.id, { ...edited, check: renamed }, saved),
+    await store.setText(saved.id, { ...edited, check: renamed }, edited),
+  ];
+  const latest = await store.get(saved.id);
+  const runs = await store.runs(saved.id, { limit: 10 });
+  const worked = await store.runs(saved.id, { limit: 10, workOnly: true });
   await store.remove(saved.id);
-  return seen;
+  return { done, note: latest?.check?.note, sql: latest?.check?.sql, runs, worked };
 }
 
 async function concurrentEdits(store: RoutineStore) {
@@ -241,6 +279,7 @@ export async function playRoutines(table: RoutineTable, work: WorkStore): Promis
     runsAfterClear: await store.runs("a", { limit: 10 }),
     concurrentEdits: await concurrentEdits(store),
     taskEdits: await taskEdits(store),
+    checkEdits: await checkEdits(store, work),
   };
 }
 
@@ -290,7 +329,22 @@ export const ROUTINE_ANSWERS = {
   taskEdits: {
     done: [true, false, true],
     task: { ...TASK, input: { measures: ["orders.count"], limit: 1 } },
-    startedBy: ["low", "high", undefined],
+  },
+  checkEdits: {
+    ...{ done: [true, false, true], note: "Look at stock.", worked: [] },
+    sql: "SELECT placed < 10 AS triggered FROM result",
+    runs: [
+      {
+        ...{ at: DONE_AT, outcome: "failed", error: "Cube failed (500)", summary: null },
+        ...{ conversation: null, costUsd: null },
+        check: { triggered: null, row: null, asOf: null, sent: false },
+      },
+      {
+        ...{ at: "2026-11-19T14:00:00.000Z", outcome: "ran", error: null, summary: null },
+        ...{ conversation: null, costUsd: null },
+        check: { triggered: true, row: null, asOf: null, sent: true },
+      },
+    ],
   },
   concurrentEdits: {
     configuration: [true, false],

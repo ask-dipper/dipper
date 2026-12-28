@@ -7,18 +7,18 @@ import { routineTask } from "../routines/task.ts";
 import { withManagers } from "../routines/workspace.ts";
 import { openWork } from "../tasks/open.ts";
 import { Later, type Kernel } from "../kernel/types.ts";
-import { alertTask } from "../alerts/task.ts";
+import { checkTask } from "../routines/checks/task.ts";
 import { chatTasks } from "../chat/allowed.ts";
-import { alertParts } from "./alerts.ts";
+import { checkParts } from "./checks.ts";
 import { ownerContext } from "./owner.ts";
 import type { Setting } from "./setting.ts";
 
-/** `report` is told of a failure in an alert, by default the process's own log. */
+/** `report` is told of a failure in a check, by default the process's own log. */
 export function kernelOf(
   setting: Setting,
   now: () => Date,
   report = (error: unknown): void => {
-    setting.services.report("alerts", error);
+    setting.services.report("checks", error);
   },
 ): Kernel {
   const { config, stores, services } = setting;
@@ -28,7 +28,7 @@ export function kernelOf(
   const contextOf = async (person: string) => ownerContext(config, person, { stores, connections });
   const routines = withManagers(stores.routines, repoDir);
   return openWork({ repoDir, work: stores.work, now }, [
-    alertTask(alertParts(setting, report), stores.work),
+    checkTask(checkParts(setting, report)),
     ...(chat === undefined
       ? []
       : chatTasks(chat, { origins: stores.origins, work: stores.work, now })),

@@ -1,5 +1,5 @@
-// Resolves visible downstream consumers (Apps, Alerts, and Home) that read cubes the caller's
-// groups can query, respecting per-app visibility, private alerts, and personal Home choices.
+// Resolves visible downstream consumers (Apps, Routines, and Home) that read cubes the caller's
+// groups can query, respecting per-app visibility, private routines, and personal Home choices.
 import { membersRead } from "@dipper/contracts";
 import { currentHome } from "../home/initial.ts";
 import type { HomeLayout } from "../home/layout.ts";
@@ -18,6 +18,8 @@ import {
   type ModelMember,
 } from "../model/model.ts";
 import { cubeRefs, textUses, type Refs } from "../model/refs.ts";
+import type { StoredRoutine } from "../routines/schema.ts";
+import type { RoutineCheck } from "../routines/checks/schema.ts";
 import { pathOf } from "../web/view.ts";
 import type { LineageEdge, LineageNode } from "./schema.ts";
 
@@ -100,41 +102,38 @@ function appConsumers(files: readonly VisibleAppFile[], targets: readonly Target
   return { nodes, edges };
 }
 
-async function alertConsumers(
+/** The cubes a routine's check reads. */
+function checkedIn({ query, sql }: RoutineCheck, targets: readonly Target[]): readonly Target[] {
+  const queryText = JSON.stringify(query);
+  // A flat SQL name like orders_count can only refer to a member the query already names.
+  return targets.filter(({ usedIn }) => usedIn(queryText) || usedIn(sql));
+}
+
+const withCheck = ({ check, ...routine }: StoredRoutine) => (check ? [{ ...routine, check }] : []);
+
+async function routineConsumers(
   context: Context,
   targets: readonly Target[],
 ): Promise<ConsumerGraph> {
-  if (context.alerts === undefined) {
-    return { nodes: [], edges: [] };
-  }
-  const alerts = await context.alerts.list(
-    context.person.admin ? undefined : personKey(context.person.email),
-  );
+  const routines =
+    (await context.routines?.list(
+      context.person.admin ? {} : { owner: personKey(context.person.email) },
+    )) ?? [];
   const nodes: LineageNode[] = [];
   const edges: LineageEdge[] = [];
 
-  for (const alert of alerts) {
-    const queryText = JSON.stringify(alert.query);
-    // A flat SQL name like orders_count can only refer to a member the query already names.
-    const matched = targets.filter(({ usedIn }) => usedIn(queryText) || usedIn(alert.sql));
+  for (const { id: name, name: title, schedule, state, check } of routines.flatMap(withCheck)) {
+    const matched = checkedIn(check, targets);
     if (matched.length === 0) {
       continue;
     }
-    const id = `consumer:alert:${alert.id}`;
-    const note = alert.note ?? undefined;
-    const schedule = scheduleInWords(alert.schedule);
-    const description =
-      alert.state === "paused" ? `Paused · ${note ?? schedule}` : (note ?? schedule);
-
+    const id = `consumer:routine:${name}`;
+    const about = check.note ?? scheduleInWords(schedule ?? "");
     nodes.push({
-      id,
-      name: alert.id,
-      title: alert.name,
-      layer: "consumer",
-      group: "Alerts",
-      description,
-      href: pathOf({ page: "alerts", alert: alert.id }),
-      consumerKind: "alert",
+      ...{ id, name, title, layer: "consumer", group: "Routines" },
+      description: state === "paused" ? `Paused · ${about}` : about,
+      href: pathOf({ page: "routines", routine: name }),
+      consumerKind: "routine",
     });
     for (const target of matched) {
       edges.push(edgeOf(target.cube, id));
@@ -191,7 +190,7 @@ function homeConsumer(
   };
 }
 
-/** Collects visible Apps, Alerts, and Home consumers connected to cubes the caller sees. */
+/** Collects visible Apps, Routines, and Home consumers connected to cubes the caller sees. */
 export async function buildConsumers(
   context: Context,
   meta: Meta,
@@ -199,15 +198,15 @@ export async function buildConsumers(
 ): Promise<ConsumerGraph> {
   const targets = targetsOf(meta, located);
   const visible = new Set(meta.cubes.map(({ name }) => name));
-  const [files, alerts, desktop] = await Promise.all([
+  const [files, routines, desktop] = await Promise.all([
     visibleAppFiles(context),
-    alertConsumers(context, targets),
+    routineConsumers(context, targets),
     currentHome(context),
   ]);
   const apps = appConsumers(files, targets);
   const home = homeConsumer(desktop.data.layout, files, visible);
   return {
-    nodes: [...apps.nodes, ...alerts.nodes, ...home.nodes],
-    edges: [...apps.edges, ...alerts.edges, ...home.edges],
+    nodes: [...apps.nodes, ...routines.nodes, ...home.nodes],
+    edges: [...apps.edges, ...routines.edges, ...home.edges],
   };
 }

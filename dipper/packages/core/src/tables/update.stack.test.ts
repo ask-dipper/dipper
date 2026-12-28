@@ -1,6 +1,6 @@
 // The numbered schema changes on this run's Postgres: a new database, one at an older version, and
 // one made before the changes were numbered all end with the same tables, columns, and indexes.
-import { expect, it, onTestFinished } from "bun:test";
+import { describe, expect, it, onTestFinished } from "bun:test";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,9 +17,8 @@ import { aiKeysOf } from "../ai/keys.ts";
 import { postgresStores, storeMigration } from "../stores.ts";
 import { KEY, oldFile, SECRET } from "../test/old-ai-key.ts";
 import { CHANGES } from "./changes.ts";
-import { withAlertRuns } from "../alerts/history.ts";
-import { sqlAlerts } from "../alerts/sql.ts";
-import { withRuns } from "../routines/history.ts";
+import { goingChecks, turnedTrue, withRuns } from "../routines/history.ts";
+import type { RoutineRun } from "../routines/schema.ts";
 import { sqlRoutines } from "../routines/sql.ts";
 import { sqlWork } from "../kernel/sql.ts";
 import { applyChanges, checkSchema, updateSchema } from "./update.ts";
@@ -27,14 +26,20 @@ import { applyChanges, checkSchema, updateSchema } from "./update.ts";
 const STARTS = ["schema_empty", "schema_older", "schema_unnumbered"] as const;
 const HISTORY = "schema_history";
 const ALERTS = "schema_alerts";
+const STARTED = "schema_alert_started";
+const GOING = "schema_alert_going";
 const AI_KEYS = "schema_ai_keys";
 const PROPOSALS = "schema_proposals";
+const BRAND = "schema_brand";
 const { connect, urlOf } = testDatabases(
   ...STARTS,
   HISTORY,
   ALERTS,
+  STARTED,
+  GOING,
   AI_KEYS,
   PROPOSALS,
+  BRAND,
   "schema_inbox",
 );
 
@@ -79,7 +84,7 @@ it("brings a new, an older, and an unnumbered database to the same shape", async
   const shape = await shapeOf(empty);
   expect(shape.version).toEqual([{ version: CHANGES.length }]);
   expect(shape.columns).toContainEqual(
-    expect.objectContaining({ table_name: "alert_run", column_name: "as_of" }),
+    expect.objectContaining({ table_name: "routine", column_name: "condition" }),
   );
   expect(shape.columns).toContainEqual(
     expect.objectContaining({ table_name: "routine", column_name: "skill_inputs" }),
@@ -101,36 +106,105 @@ it("lets two servers start at once, one after the other", async () => {
   expect(rows).toEqual([{ version: CHANGES.length }]);
 });
 
-it("keeps what an alert's owner was told when the kernel takes over its runs", async () => {
-  const sql = connect(ALERTS);
-  const copies = CHANGES.findIndex((change) =>
-    change.some((one) => String(one).includes("FROM alert_run")),
-  );
-  await updateSchema(sql, CHANGES.slice(0, copies));
-  await sql.query(`INSERT INTO alert (id, owner, name, query, check_sql, schedule, channel, options,
-      state, created_at, updated_at)
-    VALUES ('a', 'sam@acme.com', 'Low', '{"measures":["orders.count"]}', 'SELECT 1', '0 9 * * *',
-      'email', '{}', 'active', '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z')`);
-  await sql.query(`INSERT INTO alert_run (alert, at, outcome, check_row, error, sent, as_of)
-    VALUES ('a', '2026-11-02T14:00:00Z', 'true', '{"value":3,"triggered":true}', NULL, true, '2026-11-02'),
-      ('a', '2026-11-03T14:00:00.250Z', 'failed', NULL, 'Cube failed', false, NULL)`);
-  await updateSchema(sql);
-  const alerts = withAlertRuns(sqlAlerts(sql), sqlWork(sql));
-  expect(await alerts.runs("a", 10)).toEqual([
-    {
-      ...{ at: "2026-11-03T14:00:00.250Z", outcome: "failed", error: "Cube failed" },
-      ...{ row: null, asOf: null, sent: false },
-    },
-    {
-      ...{ at: "2026-11-02T14:00:00.000Z", outcome: "true", error: null },
-      ...{ row: { value: 3, triggered: true }, asOf: "2026-11-02", sent: true },
-    },
-  ]);
-  expect((await alerts.list()).map(({ lastRun }) => lastRun)).toEqual([
-    { at: "2026-11-03T14:00:00.250Z", outcome: "failed" },
-  ]);
-  expect(await alerts.forgetCopied("2026-11-03T00:00:00Z")).toBe(1);
-  expect(await alerts.runs("a", 10)).toHaveLength(2);
+describe("an alert from before alerts were routines", () => {
+  const at = "2026-11-01T00:00:00Z";
+  const told: RoutineRun = {
+    ...{ at: "2026-11-02T14:00:00.000Z", outcome: "ran", error: null, summary: null },
+    ...{ conversation: null, costUsd: null },
+    check: { triggered: true, row: { value: 3, triggered: true }, asOf: "2026-11-02", sent: true },
+  };
+  const failed: RoutineRun = {
+    ...{ ...told, at: "2026-11-03T14:00:00.250Z", outcome: "failed", error: "Cube failed" },
+    check: { triggered: null, row: null, asOf: null, sent: false },
+  };
+
+  /** Three alerts, and a routine that the first starts, as the changes before left them. */
+  async function before(database: string) {
+    const sql = connect(database);
+    const copies = CHANGES.findIndex((change) =>
+      change.some((one) => String(one).includes("FROM alert_run")),
+    );
+    await updateSchema(sql, CHANGES.slice(0, copies));
+    await sql.query(`INSERT INTO alert (id, owner, name, note, query, check_sql, schedule, channel,
+        options, app, state, paused_reason, created_at, updated_at)
+      VALUES ('a', 'sam@acme.com', 'Low', 'Look', '{"measures":["orders.count"]}', 'SELECT 1',
+          '0 9 * * *', 'email', '{"repeatEveryHours":72}', 'sales', 'active', NULL, '${at}', '${at}'),
+        ('b', 'sam@acme.com', 'Once', NULL, '{"measures":["orders.count"]}', 'SELECT 1',
+          '0 9 * * *', 'both', '{}', NULL, 'expired', NULL, '${at}', '${at}'),
+        ('c', 'maya@acme.com', 'Off', NULL, '{"measures":["orders.count"]}', 'SELECT 1',
+          '0 9 * * *', 'both', '{}', NULL, 'paused', 'Too many failures', '${at}', '${at}')`);
+    await sql.query(`INSERT INTO alert_run (alert, at, outcome, check_row, error, sent, as_of)
+      VALUES ('a', '2026-11-02T14:00:00Z', 'true', '{"value":3,"triggered":true}', NULL, true, '2026-11-02'),
+        ('a', '2026-11-03T14:00:00.250Z', 'failed', NULL, 'Cube failed', false, NULL)`);
+    const merged = CHANGES.findIndex((change) =>
+      change.some((one) => String(one).includes("DROP TABLE IF EXISTS alert_run, alert")),
+    );
+    await updateSchema(sql, CHANGES.slice(0, merged));
+    await sql.query(`INSERT INTO routine (id, owner, name, kind, prompt, delivery, conversation,
+        state, created_at, updated_at, alert)
+      VALUES ('r', 'sam@acme.com', 'Why', 'recurring', 'Why?', 'always', '7', 'active', '${at}', '${at}', 'a'),
+        ('gone', 'sam@acme.com', 'Lost', 'recurring', 'Why?', 'always', '8', 'active', '${at}', '${at}', 'x')`);
+    return sql;
+  }
+
+  it("is a routine with a check, which keeps its ID, its state and what it told", async () => {
+    const sql = await before(ALERTS);
+    await updateSchema(sql);
+    const routines = withRuns(sqlRoutines(sql), sqlWork(sql));
+    expect(await routines.get("a")).toEqual({
+      ...{ id: "a", owner: "sam@acme.com", name: "Low", kind: "recurring" },
+      check: {
+        ...{ query: { measures: ["orders.count"] }, sql: "SELECT 1", channel: "email" },
+        ...{ note: "Look", options: { repeatEveryHours: 72 }, app: "sales" },
+      },
+      ...{ schedule: "0 9 * * *", runAt: null, prompt: null, skill: null, skillInputs: {} },
+      ...{ delivery: "always", conversation: null, grants: [], state: "active" },
+      ...{ pausedReason: null, createdAt: "2026-11-01T00:00:00.000Z" },
+      ...{ updatedAt: "2026-11-01T00:00:00.000Z", spendUsd: 0 },
+      lastRun: { at: failed.at, outcome: "failed" },
+    });
+    expect(await routines.get("b")).toMatchObject({ state: "completed", check: { app: null } });
+    expect(await routines.get("c")).toMatchObject({
+      ...{ state: "paused", pausedReason: "Too many failures" },
+    });
+    expect(await routines.runs("a", { limit: 10 })).toEqual([failed, told]);
+  });
+
+  it("gives its check to a routine it started, which starts nothing for what is past", async () => {
+    const sql = await before(STARTED);
+    await updateSchema(sql);
+    const work = sqlWork(sql);
+    const routines = withRuns(sqlRoutines(sql), work);
+    const watching = await routines.get("r");
+    expect(watching).toMatchObject({
+      ...{ state: "active", prompt: "Why?", conversation: "7", schedule: "0 9 * * *" },
+      check: { sql: "SELECT 1", note: "Look" },
+    });
+    expect(await routines.runs("r", { limit: 10 })).toEqual([failed, told]);
+    expect(await turnedTrue(work, "r", new Date(watching?.updatedAt ?? 0))).toBeUndefined();
+    expect(await turnedTrue(work, "r", new Date(at))).toBeDefined();
+    expect(await routines.get("gone")).toMatchObject({
+      ...{ state: "paused", pausedReason: "The alert that started it was removed." },
+    });
+  });
+
+  it("goes on with a check that was running, and never repeats it", async () => {
+    const sql = await before(GOING);
+    await sql.query(`INSERT INTO run (id, task, input, person, asked_by, via, origin, state, due,
+        change, passed, began, stuck, poked, tries, created)
+      VALUES ('r_going', 'command:alert.run',
+        '{"alert":"a","at":"2026-11-04T14:00:00.000Z","asked":true}', 'sam@acme.com',
+        'sam@acme.com', 'person', 'alert:a', 'ready', '2026-11-04T14:00:00Z',
+        false, true, false, false, false, 0, '2026-11-04T14:00:00Z')`);
+    await updateSchema(sql);
+    const work = sqlWork(sql);
+    expect(await work.read("r_going")).toMatchObject({
+      ...{ task: "command:routine.check", origin: "routine:a", state: "ready" },
+      input: { routine: "a", at: "2026-11-04T14:00:00.000Z", manual: true },
+    });
+    expect(await goingChecks(work, "a")).toHaveLength(1);
+    expect(await goingChecks(work, "r")).toHaveLength(0);
+  });
 });
 
 it("keeps routines' history when the kernel takes over their runs, and lets one that waits go on", async () => {
@@ -281,4 +355,29 @@ it("copies the AI keys an earlier Dipper kept in files, once", async () => {
   } finally {
     await stores.close();
   }
+});
+
+it("copies the brand context an older Dipper kept in a file, once", async () => {
+  const repoDir = await fixtureRepo();
+  const file = join(repoDir, "context.md");
+  await writeFile(file, "From the file.\n");
+  const before = CHANGES.findIndex((change) =>
+    change.some((one) => String(one).includes("TABLE IF NOT EXISTS brand_context")),
+  );
+  const copied = async () => {
+    const auth = { secret: SECRET, databaseUrl: urlOf(BRAND) };
+    await storeMigration({ auth, repoDir }, fail)?.();
+    const stores = await postgresStores(auth.databaseUrl, fail);
+    onTestFinished(async () => stores.close());
+    return stores.brandContext;
+  };
+  await updateSchema(connect(BRAND), CHANGES.slice(0, before));
+  const store = await copied();
+  expect(await store.latest()).toMatchObject({ version: 1, text: "From the file.\n", by: null });
+  const mine = { text: "Mine.", by: "maya@acme.com", replaces: 1 };
+  expect(await Promise.all([store.publish(mine), store.publish(mine)])).toContain(false);
+  expect(await (await copied()).history(5)).toMatchObject([
+    { version: 2, text: "Mine.", by: "maya@acme.com" },
+    { version: 1 },
+  ]);
 });

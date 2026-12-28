@@ -150,10 +150,10 @@ describe("a script's calls", () => {
   });
 
   it("reach only what the connection's profile offers, and never another run", async () => {
-    const steps = [{ command: "routine.list" }, { command: "code.read", input: { code: "pass" } }];
+    const steps = [{ command: "access.list" }, { command: "code.read", input: { code: "pass" } }];
     const { replies } = await script("code.read", MCP_READS, steps);
     expect(replies).toMatchObject([
-      refused("unknown_command", "routine.list"),
+      refused("unknown_command", "access.list"),
       refused("unknown_command", "code.read"),
     ]);
   });

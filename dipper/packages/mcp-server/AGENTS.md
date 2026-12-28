@@ -16,7 +16,7 @@ External MCP: how Claude, ChatGPT, and other MCP hosts use Dipper. The web serve
   scope or who signed in with `dipper login`. Which commands each profile offers is pinned in
   `packages/core/src/mcp-offer.test.ts`.
 - `src/prompts.ts` turns each skill the person may run into an MCP prompt.
-  `src/instructions.ts` sends the server's instructions: Dipper's rules, the brand's `context.md`
+  `src/instructions.ts` sends the server's instructions: Dipper's rules, the brand context
   marked as the brand's words, then an index of commands, last because hosts cut long text off.
 - `src/mcp-harness.ts` starts the handler for tests. Try it against a real host with `pnpm web`
   and `pnpm tunnel`.

@@ -58,10 +58,8 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     view: "Open links to apps or pages in Dipper's web app.",
     home: "Arrange the person's Home: add, move, resize and remove its widgets, shortcuts and folders, change its wallpaper, and choose its metrics and days.",
     pin: "List, add, and remove the person's pinned apps and hubs.",
-    alert:
-      "Make, change, pause, run, and remove the person's alerts, each a scheduled check on data that sends them a message when it turns true.",
     routine:
-      "Make, change, pause, run, and remove the person's routines, scheduled prompts or skills that run in chat.",
+      "Make, change, pause, run, and remove what Dipper does for the person by itself: alerts, which check data and tell them when something turns true, and prompts, skills or tasks on a schedule, at one time or on such a check.",
   }),
   ...helpTopic("model", {
     metric: "List the metrics people can query, with their definitions.",
@@ -69,11 +67,11 @@ export const COMMAND_GROUPS: readonly GroupInfo[] = [
     cube: "List cubes, change cube settings, draft cubes and views, review columns for personal data, join cubes, and manage cube access.",
     dimension: "Read, draft, and remove Cube dimensions.",
     model: "Rename metrics, segments, dimensions, and cubes across the model and workspace.",
-    lineage: "Trace how raw tables, staging tables, dbt models, cubes, apps, and alerts connect.",
+    lineage: "Trace how raw tables, staging tables, dbt models, cubes, apps, and routines connect.",
     draft: "Inspect, preview, publish, and discard versioned drafts.",
     term: "List the brand's own words and what they mean.",
     event: "List, preview, publish, and remove brand events on the calendar.",
-    context: "Read and update the brand context file, context.md.",
+    context: "Read and update the brand context, and gather what people wrote.",
     note: "Write down what someone observed or decided and why, publish it, and read it back.",
     workspace: "Check the workspace's own files for problems.",
     skill: "List, load, and write the brand's skills, its written methods for jobs it repeats.",

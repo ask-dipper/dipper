@@ -17,7 +17,7 @@ export const LINEAGE_LAYER_LABEL: Readonly<Record<LineageLayer, string>> = {
   intermediate: "Intermediate",
   model: "Models",
   cube: "Cubes",
-  consumer: "Apps & alerts",
+  consumer: "Apps & routines",
 };
 
 type Direction = "upstream" | "downstream";

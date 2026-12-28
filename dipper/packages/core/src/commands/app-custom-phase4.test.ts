@@ -178,7 +178,7 @@ describe("app.custom.action.preview and app.custom.action.run", () => {
     });
     expect(notAllowlisted).toMatchObject({ ok: false, error: { code: "forbidden" } });
 
-    const undeclared = await preview("omar@acme.com", { command: "alert.create", input: {} });
+    const undeclared = await preview("omar@acme.com", { command: "routine.create", input: {} });
     expect(undeclared).toMatchObject({ ok: false, error: { code: "forbidden" } });
 
     const badInput = await preview("omar@acme.com", {

@@ -103,7 +103,7 @@ export async function dbEventsFor(
     return undefined;
   }
   const id = workspaceIdIn(await readAccessFile(context.repoDir));
-  const workspace = await importedWorkspace(context.events, id, "events");
+  const workspace = await importedWorkspace(context.events, id);
   return workspace === undefined
     ? undefined
     : { workspace, records: await context.events.list(workspace) };

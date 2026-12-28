@@ -11,7 +11,7 @@ type RoutineStateChange = Pick<StoredRoutine, "state" | "pausedReason" | "update
 export type RoutineSettings = Pick<
   StoredRoutine,
   | "name"
-  | "alert"
+  | "check"
   | "schedule"
   | "runAt"
   | "prompt"
@@ -28,8 +28,8 @@ export type RoutineHolding = Pick<
   "owner" | "workspace" | "conversation" | "grants" | "updatedAt"
 >;
 
-/** The words of a routine that can name a metric. */
-type RoutineText = Pick<StoredRoutine, "prompt" | "skillInputs" | "task">;
+/** What of a routine can name a metric. */
+export type RoutineText = Pick<StoredRoutine, "prompt" | "skillInputs" | "task" | "check">;
 
 /** Give an edit a new revision even if two changes happened within one clock tick. */
 export function nextRoutineRevision(previous: string, at: Date): string {
@@ -46,6 +46,8 @@ export interface RoutineRunFilter {
   readonly query?: string | undefined;
   readonly from?: string | undefined;
   readonly to?: string | undefined;
+  /** Leaves out the runs that were only a check. */
+  readonly workOnly?: boolean | undefined;
 }
 
 /**
@@ -101,6 +103,10 @@ export interface RoutineTable extends Omit<
   readonly get: (id: string) => Promise<StoredRoutine | undefined>;
   readonly list: (filter?: RoutineFilter) => Promise<StoredRoutine[]>;
 }
+
+/** Everything a rename can rewrite, to tell whether it changed meanwhile. */
+const wordsOf = ({ prompt, skillInputs, task, check }: RoutineText): string =>
+  JSON.stringify([prompt, skillInputs, task ?? null, check ?? null]);
 
 function copyRoutine(routine: StoredRoutine): StoredRoutine {
   return {
@@ -160,18 +166,18 @@ function memoryRoutineEdits(routines: Map<string, StoredRoutine>): EditMethods {
       );
       return Promise.resolve(true);
     },
-    setText: async (id, { prompt, skillInputs, task }, previous) => {
+    setText: async (id, { prompt, skillInputs, task, check }, previous) => {
       const existing = routines.get(id);
-      if (
-        existing?.prompt !== previous.prompt ||
-        JSON.stringify(existing.skillInputs) !== JSON.stringify(previous.skillInputs) ||
-        JSON.stringify(existing.task ?? null) !== JSON.stringify(previous.task ?? null)
-      ) {
+      if (existing === undefined || wordsOf(existing) !== wordsOf(previous)) {
         return Promise.resolve(false);
       }
       routines.set(
         id,
-        copyRoutine({ ...existing, prompt, skillInputs, ...(task ? { task } : {}) }),
+        copyRoutine({
+          ...{ ...existing, prompt, skillInputs },
+          ...(task ? { task } : {}),
+          ...(check ? { check } : {}),
+        }),
       );
       return Promise.resolve(true);
     },

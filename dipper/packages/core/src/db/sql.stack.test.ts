@@ -1,8 +1,6 @@
 // All Postgres-backed stores tested together against their own database on this run's Postgres.
 import { expect, it, onTestFinished } from "bun:test";
 import { rejectionOf } from "../../../../scripts/test/rejection.ts";
-import { ALERT_ANSWERS, playAlerts } from "../alerts/scenario.ts";
-import { sqlAlerts } from "../alerts/sql.ts";
 import { playRoutines, ROUTINE_ANSWERS } from "../routines/scenario.ts";
 import { sqlRoutines } from "../routines/sql.ts";
 import { sqlWork } from "../kernel/sql.ts";
@@ -292,9 +290,9 @@ it("counts earlier use as the host's when it updates a ledger from before the co
      VALUES ('2026-11-02T10:00:00Z', '2026-11', 'sam@acme.com', 'chat', 'c-1', 'test/model', 1, 1, 0, 0, 7)`,
   );
   await updateSchema(sql);
-  // Again changes nothing, even on a database that lost count of its changes.
+  // The change made again counts nothing twice, even on a database that lost count of its changes.
   await sql.query(`UPDATE schema_version SET version = ${String(before)}`);
-  await updateSchema(sql);
+  await updateSchema(sql, CHANGES.slice(0, before + 1));
   expect(await sqlLedger(sql).hostSpend("2026-11")).toBe(7);
   expect(await sqlLedger(sql).conversation("c-1")).toMatchObject({ "test/model": { costUsd: 7 } });
 });
@@ -352,11 +350,6 @@ it("keeps feedback as memory does, pointing at the conversation without its word
       JSON.stringify({ column_name }),
     ),
   );
-});
-
-it("keeps alerts and their runs as memory does", async () => {
-  const sql = connect();
-  expect(await playAlerts(sqlAlerts(sql), sqlWork(sql))).toEqual(ALERT_ANSWERS);
 });
 
 it("keeps routines and their runs as memory does", async () => {

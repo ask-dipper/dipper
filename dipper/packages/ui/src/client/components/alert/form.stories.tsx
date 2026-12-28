@@ -10,12 +10,12 @@ const meta = { title: "Components/Alert me" } satisfies Meta;
 export default meta;
 
 const api = fakeApi({
-  alertFromDataset: async () =>
+  checkFromDataset: async () =>
     Promise.resolve({
       query: { measures: ["orders.count"] },
       measures: [{ name: "orders.count", title: "Orders" }],
     }),
-  previewAlert: failing("This sample has no live data."),
+  previewCheck: failing("This sample has no live data."),
   createAlert: failing("This sample does not create alerts."),
 });
 

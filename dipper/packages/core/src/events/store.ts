@@ -6,12 +6,9 @@ import { newSubjectId, SubjectId } from "../repo/subject.ts";
 import { strict } from "../strict.ts";
 import { EventDates, EventDraft, EventType, type Event } from "./event.ts";
 
-export const AuthorityKind = Type.Enum(["events", "brief"]);
-export type AuthorityKind = Static<typeof AuthorityKind>;
-
+/** Says that the database owns the events, and which file they came from. */
 export const ContentAuthority = Type.Object(
   {
-    kind: AuthorityKind,
     sourceCommit: Type.Union([Type.String(), Type.Null()]),
     fileHash: Type.String(),
     person: SubjectId,
@@ -101,31 +98,23 @@ export interface EventImportSave {
 }
 
 export interface EventStore {
-  readonly authority: (
-    workspace: string,
-    kind: AuthorityKind,
-  ) => Promise<ContentAuthority | undefined>;
+  readonly authority: (workspace: string) => Promise<ContentAuthority | undefined>;
   readonly list: (workspace: string) => Promise<EventRecord[]>;
   readonly save: (workspace: string, save: EventSave) => Promise<EventRecord | undefined>;
   readonly remove: (workspace: string, save: EventRemoveSave) => Promise<EventRecord | undefined>;
   readonly importAll: (workspace: string, save: EventImportSave) => Promise<boolean>;
-  readonly setAuthority: (
-    workspace: string,
-    authority: Omit<ContentAuthority, "at">,
-  ) => Promise<boolean>;
-  readonly clearAuthority: (workspace: string, kind: AuthorityKind) => Promise<void>;
+  readonly clearAuthority: (workspace: string) => Promise<void>;
 }
 
-/** Which workspace holds this content in the database, or undefined while the file still owns it. */
+/** Which workspace holds its events in the database, or undefined while the file still owns it. */
 export async function importedWorkspace(
   events: EventStore | undefined,
   workspace: string | undefined,
-  kind: AuthorityKind,
 ): Promise<string | undefined> {
   if (events === undefined || workspace === undefined) {
     return undefined;
   }
-  return (await events.authority(workspace, kind)) === undefined ? undefined : workspace;
+  return (await events.authority(workspace)) === undefined ? undefined : workspace;
 }
 
 /** Projects an active database record into the Event view returned by event.list / event.publish. */
@@ -215,15 +204,14 @@ function removeMemoryEvent(
 function importMemoryEvents(
   authorities: Map<string, ContentAuthority>,
   table: Map<string, EventRecord>,
-  authKey: string,
+  workspace: string,
   save: EventImportSave,
   now: string,
 ): boolean {
-  if (authorities.has(authKey)) {
+  if (authorities.has(workspace)) {
     return false;
   }
-  authorities.set(authKey, {
-    kind: "events",
+  authorities.set(workspace, {
     sourceCommit: save.sourceCommit,
     fileHash: save.fileHash,
     person: save.actor.person,
@@ -251,14 +239,13 @@ function importMemoryEvents(
 export function memoryEvents(clock: () => Date = () => new Date()): EventStore {
   const authorities = new Map<string, ContentAuthority>();
   const workspaces = new Map<string, Map<string, EventRecord>>();
-  const key = (workspace: string, kind: AuthorityKind) => `${workspace}:${kind}`;
   const tableOf = (workspace: string): Map<string, EventRecord> => {
     const table = workspaces.get(workspace) ?? new Map<string, EventRecord>();
     workspaces.set(workspace, table);
     return table;
   };
   return {
-    authority: async (workspace, kind) => Promise.resolve(authorities.get(key(workspace, kind))),
+    authority: async (workspace) => Promise.resolve(authorities.get(workspace)),
     list: async (workspace) =>
       Promise.resolve([...tableOf(workspace).values()].filter((record) => !record.removed)),
     save: async (workspace, save) =>
@@ -267,24 +254,10 @@ export function memoryEvents(clock: () => Date = () => new Date()): EventStore {
       Promise.resolve(removeMemoryEvent(tableOf(workspace), save, clock().toISOString())),
     importAll: async (workspace, save) =>
       Promise.resolve(
-        importMemoryEvents(
-          authorities,
-          tableOf(workspace),
-          key(workspace, "events"),
-          save,
-          clock().toISOString(),
-        ),
+        importMemoryEvents(authorities, tableOf(workspace), workspace, save, clock().toISOString()),
       ),
-    setAuthority: async (workspace, authority) => {
-      const authKey = key(workspace, authority.kind);
-      if (authorities.has(authKey)) {
-        return Promise.resolve(false);
-      }
-      authorities.set(authKey, { ...authority, at: clock().toISOString() });
-      return Promise.resolve(true);
-    },
-    clearAuthority: async (workspace, kind) => {
-      authorities.delete(key(workspace, kind));
+    clearAuthority: async (workspace) => {
+      authorities.delete(workspace);
       return Promise.resolve();
     },
   };

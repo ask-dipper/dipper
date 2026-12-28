@@ -7,16 +7,6 @@ import { accessGet } from "./commands/access.ts";
 import { accessList } from "./commands/access-groups.ts";
 import { accessPersonInvite } from "./commands/access-invite.ts";
 import { accessEdit } from "./commands/access-write.ts";
-import { alertFromDataset, alertPreview, alertRuns } from "./commands/alert-checks.ts";
-import {
-  alertCreate,
-  alertGet,
-  alertList,
-  alertPause,
-  alertRemove,
-  alertResume,
-  alertUpdate,
-} from "./commands/alerts.ts";
 import {
   routineGet,
   routineGrantAdd,
@@ -116,14 +106,7 @@ import { appGet, appList } from "./commands/apps.ts";
 import { calendarGet } from "./commands/calendar.ts";
 import { type CatalogContext, availableCommands, catalogCommands } from "./commands/catalog.ts";
 import { codeCommands } from "./commands/code.ts";
-import { contextGet, contextPublish } from "./commands/context.ts";
-import {
-  briefAdd,
-  briefList,
-  briefRemove,
-  contextExport,
-  contextImport,
-} from "./commands/brief.ts";
+import { contextGet, contextHistory, contextPublish } from "./commands/context.ts";
 import { contextAssemble } from "./commands/context-assemble.ts";
 import { workspaceValidate } from "./commands/workspace-validate.ts";
 import {
@@ -214,7 +197,7 @@ import { usageLimitsSet, usageStatus } from "./commands/usage.ts";
 import { usageAudit } from "./commands/usage-audit.ts";
 import { auditGuard } from "./usage/audit-policy.ts";
 import { usageTotals } from "./commands/usage-totals.ts";
-import { alertRun } from "./commands/alert-run.ts";
+import { routineFromDataset, routinePreview } from "./commands/routine-checks.ts";
 import { scheduleRun, scheduleStatus } from "./commands/schedule.ts";
 import { stackConfig, stackMigrate } from "./commands/stack-operate.ts";
 import { viewScreenshot } from "./commands/screenshot.ts";
@@ -377,12 +360,8 @@ export const commands: readonly Command[] = [
   eventExport,
   contextAssemble,
   contextGet,
+  contextHistory,
   contextPublish,
-  contextImport,
-  contextExport,
-  briefAdd,
-  briefRemove,
-  briefList,
   workspaceValidate,
   skillList,
   skillGet,
@@ -458,17 +437,8 @@ export const commands: readonly Command[] = [
   pinRemove,
   pinList,
   appRecent,
-  alertList,
-  alertGet,
-  alertCreate,
-  alertUpdate,
-  alertPause,
-  alertResume,
-  alertRemove,
-  alertPreview,
-  alertRun,
-  alertRuns,
-  alertFromDataset,
+  routinePreview,
+  routineFromDataset,
   routineList,
   routineGet,
   ...routineTaskCommands(everyCommand),

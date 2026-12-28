@@ -92,7 +92,7 @@ Declare only needed `capabilities`: `datasets`/`queries`, `preferences` (`dipper
 shared operational `tables/<name>.yaml` (keyed by stable IDs; never duplicate governed
 tables or mix `pii` reads with shared tables on apps shared with non-`pii` users),
 on-demand Python `functions/<name>.py` (label results **Custom calculation**), and
-allowlisted `actions` (`app.create`, `alert.create`, `routine.create`, `dbt.draft`,
+allowlisted `actions` (`app.create`, `routine.create`, `dbt.draft`,
 `metric.draft`—confirmed outside the app).
 
 Import `{ dipper }` from `"@dipper/app-sdk"` (virtual module) and `@dipper/kit` or
