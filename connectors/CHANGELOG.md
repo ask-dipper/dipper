@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 11.3.4
+
 - Fix: Shopify orders, customers, products, inventory and discounts now take
   turns so one load cannot exhaust another’s Admin API limit. ShopifyQL reports
   still run separately. Upgrade step: none.
