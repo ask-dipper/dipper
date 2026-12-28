@@ -19,6 +19,12 @@ const HostUsage = Type.Object({
 /** One person's month, with the limit that holds for them. */
 const PersonUsage = Type.Object({
   ...PersonSpend.properties,
+  routine: Type.Optional(
+    Type.String({
+      description:
+        "Set for a routine the workspace owns: its name. Only the workspace's limit stops it.",
+    }),
+  ),
   limitUsd: OrNull(
     Type.Number({ description: "Where they stop: their own limit, else the default. Null: none." }),
   ),

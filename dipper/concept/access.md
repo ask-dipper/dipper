@@ -17,7 +17,7 @@ The command layer checks roles with plain code, with no permissions library.
 
 ## People, groups, and scopes
 
-People, groups, and scopes live in `access.yaml` in the client repo, so the history of who could see what is in git. Only people listed here can sign in.
+People, groups, and scopes live in `access.yaml` in the client repo, so the history of who could see what is in git. Only people listed here can sign in. It also gives each [routine the workspace owns](routines.md#a-routine-the-workspace-owns) its role, groups and scopes, under `routines`. Dipper writes those entries as a routine is handed over, changed or removed.
 
 ```yaml
 # acme-dipper/access.yaml

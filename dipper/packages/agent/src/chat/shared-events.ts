@@ -33,7 +33,7 @@ function itemOf(entry: EntryRecord, owner: string): HistoryItem | undefined {
     return undefined;
   }
   const item = keptItem(data, imageRefs(String(entry.id), message, 0), []);
-  return item === undefined ? undefined : authored(item, data.by ?? owner);
+  return item === undefined ? undefined : authored(item, data.approver ?? data.by ?? owner);
 }
 
 export interface SharedWatch {
@@ -67,10 +67,10 @@ const MOVES_PAGE = new Set<AgentEvent["type"]>(["open", "open_conversation"]);
 /** How old an answer about the workspace may be while a reply streams in, piece by piece. */
 const FRESH_MS = 250;
 
-/** The workspace, asked at most every FRESH_MS, since each answer reads a file. */
-function briefly({ sharing, lists, lacks, nameOf }: Workspace): Workspace {
-  const kept = new Map<string, { readonly at: number; readonly answer: Promise<boolean> }>();
-  const ask = async (key: string, read: () => Promise<boolean>): Promise<boolean> => {
+/** Gives an answer again for FRESH_MS, by what was asked. */
+function latelyAsked<T>(): (key: string, read: () => Promise<T>) => Promise<T> {
+  const kept = new Map<string, { readonly at: number; readonly answer: Promise<T> }>();
+  return async (key, read) => {
     const now = performance.now();
     const last = kept.get(key);
     if (last !== undefined && now - last.at < FRESH_MS) {
@@ -80,9 +80,16 @@ function briefly({ sharing, lists, lacks, nameOf }: Workspace): Workspace {
     kept.set(key, { at: now, answer });
     return answer;
   };
+}
+
+/** The workspace, asked at most every FRESH_MS, since each answer reads a file. */
+function briefly({ sharing, lists, lacks, managed, nameOf }: Workspace): Workspace {
+  const flags = latelyAsked<boolean>();
+  const keys = latelyAsked<string[]>();
   return {
-    sharing: async () => ask("sharing", sharing),
-    lists: async (email) => ask(`lists:${email}`, async () => lists(email)),
+    sharing: async () => flags("sharing", sharing),
+    lists: async (email) => flags(`lists:${email}`, async () => lists(email)),
+    managed: async (email) => keys(email, async () => managed(email)),
     lacks,
     nameOf,
   };

@@ -291,6 +291,6 @@ it("two servers that look at the same minute start a routine once, and an older 
   expect(newest.messages).toMatchObject([{ text: "Checked", question: false }]);
   const [, older] = await first.routines.runs(id, { limit: 2 });
   expect(older).toBeDefined();
-  await routineNotice(second.inbox, routine, { ...REPORTED, at: older?.at ?? "" }, "old");
+  await routineNotice(second.routines, routine, { ...REPORTED, at: older?.at ?? "" }, "old");
   expect(await first.inbox.get(recipient, newest.id)).toEqual(newest);
 });

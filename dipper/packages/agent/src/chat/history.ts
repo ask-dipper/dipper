@@ -216,7 +216,7 @@ function readRoutineEntry(entry: EntryRecord, reading: Reading): boolean {
 
 /** Who wrote the message, in a shared chat. */
 const authorIn = (data: MessageData | undefined, { owner }: Reading): string | undefined =>
-  owner === undefined ? undefined : (data?.by ?? owner);
+  owner === undefined ? undefined : (data?.approver ?? data?.by ?? owner);
 
 function readModelEntry(entry: EntryRecord, reading: Reading): void {
   // How many of the entry's images earlier messages hold, which an image's reference counts.

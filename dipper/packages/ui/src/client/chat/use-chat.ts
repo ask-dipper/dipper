@@ -152,7 +152,20 @@ export function useChat(api: ChatApi, session: ChatSession, list: Listing): Chat
   const { conversations = NO_CONVERSATIONS, refresh } = list;
   useLayoutEffect(() => session.connect(), [session]);
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot);
-  const routines = useRoutines(api, snapshot.current, session.readAgain);
+  const routines = useRoutines(
+    api,
+    snapshot.current,
+    useMemo(
+      () => ({
+        afterRun: session.readAgain,
+        open: (id) => {
+          refresh();
+          session.select(id);
+        },
+      }),
+      [refresh, session],
+    ),
+  );
   return useMemo(() => {
     const {
       send,

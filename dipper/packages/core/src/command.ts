@@ -58,6 +58,11 @@ export interface Context extends CallContext, Partial<CommandStores>, Partial<Da
   readonly activity?: PendingOrigin | undefined;
   /** Current access identity. Null means ambiguous, undefined means an older workspace. */
   readonly principalId?: string | null | undefined;
+  /**
+   * Who allowed this one call, by email in lowercase, where it runs as a routine the workspace owns.
+   * Only the chat sets it, from their answer.
+   */
+  readonly approvedBy?: string | undefined;
   readonly activityTarget?: ((target: ActivityTarget) => void) | undefined;
   /** An owner recognized a previously admitted request after checking the caller. */
   readonly activityRetry?: ((original: ActivityOrigin) => void) | undefined;

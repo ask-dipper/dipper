@@ -3,6 +3,7 @@
 // Dipper stops partway, whichever process looks next goes on from there, so the chat always hears.
 import Type from "typebox";
 import { Value } from "typebox/value";
+import { isRoutineKey } from "../access/person.ts";
 import type { Context } from "../command.ts";
 import { answer, forgetFrom, runId, start } from "../kernel/runs.ts";
 import { isAsking, isOver } from "../kernel/schema.ts";
@@ -26,6 +27,7 @@ const CALL_TASK = "command:chat.call";
 const AllowedCall = Type.Object({
   conversation: Type.String(),
   owner: Type.String(),
+  approver: Type.Optional(Type.String()),
   /** What the person was asked, for a question about trying it again. */
   asked: Type.String(),
   call: CommandCall,
@@ -59,10 +61,11 @@ const callTask = ({ run }: ChatWork, place?: Pick<Context, "origins" | "work" | 
     barred: async ({ owner }, person) => Promise.resolve(barredFor(owner, person)),
     look: async ({ asked, call }) =>
       Promise.resolve({ words: `Try again: ${asked} (${call.command})`, target: "" }),
-    run: async ({ conversation, owner, call, testRun }, { id }) => {
+    run: async ({ conversation, owner, approver, call, testRun }, { id }) => {
       const activity = place && (await forWork(place, id));
       const result = await run(owner, conversation, call, {
         testRun,
+        approver,
         activity,
         operationId: await effectId(place?.work, id),
       });
@@ -100,7 +103,7 @@ const allowedTask = ({ tell }: ChatWork): Task =>
     barred: async ({ owner }, person) => Promise.resolve(barredFor(owner, person)),
     look: async (write) => Promise.resolve({ words: wordsOf(write), target: "" }),
     run: async (write, { runs, person }) => {
-      const { calls, conversation, owner, testRun } = write;
+      const { calls, conversation, owner, approver, testRun } = write;
       const last = runs.at(-1);
       if (last !== undefined && !isOver(last)) {
         return { wait: { runs: true } };
@@ -116,9 +119,10 @@ const allowedTask = ({ tell }: ChatWork): Task =>
           asked,
           call,
           ...(testRun === undefined ? {} : { testRun }),
+          ...(approver === undefined ? {} : { approver }),
         };
         const step = String(runs.length + 1);
-        const allowed = `${person} allowed it in chat.`;
+        const allowed = `${approver ?? person} allowed it in chat.`;
         return {
           wait: { runs: true },
           start: [{ step, task: CALL_TASK, input, allowed }],
@@ -207,7 +211,9 @@ export function approvalsOf(context: Context): Approvals | undefined {
         const source = await resolveOrigin(context, request);
         await context.origins.save(chatWorkKey(write), source, context.now());
       }
-      return decide(k, by, write, yes);
+      // The chat has checked that whoever answers for a routine looks after it.
+      const answersFor = isRoutineKey(write.owner) ? { ...by, for: write.owner } : by;
+      return decide(k, answersFor, write, yes);
     },
     carryOut: async (write) => carryOut(k, write),
     lost: async (conversation, sets) => lost(k, conversation, sets),

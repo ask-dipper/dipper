@@ -37,6 +37,8 @@ export const AllowedWrite = Type.Object({
   conversation: Type.String(),
   /** Who allowed it, as personKey has them, whose access it runs with. */
   owner: Type.String(),
+  /** Who allowed it, where it runs with the access of a routine they look after. */
+  approver: Type.Optional(Type.String()),
   /** The set that asked. */
   set: Type.String(),
   /** As the person saw them, with what only Dipper adds, such as all that a call sends. */
@@ -74,6 +76,8 @@ export interface ChatWork {
     call: CommandCall,
     options?: {
       readonly testRun?: boolean | undefined;
+      /** Who allowed it, where the person is a routine the workspace owns. */
+      readonly approver?: string | undefined;
       readonly activity?: ActivityOrigin | undefined;
       readonly operationId?: string | undefined;
     },

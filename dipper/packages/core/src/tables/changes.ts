@@ -575,4 +575,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
       AND (person <> body#>>'{messages,0,request,to}'
         OR body#>>'{messages,0,request,state}' = 'declined')`,
   ],
+  // Who handed a routine to the workspace, and whose sign-ins it reads with.
+  ["ALTER TABLE routine ADD COLUMN IF NOT EXISTS workspace jsonb"],
 ];

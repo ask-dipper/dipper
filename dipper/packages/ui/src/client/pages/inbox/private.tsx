@@ -1,3 +1,4 @@
+import { isRoutineKey, type Sharing } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { chatApi } from "../../chat/chat-api.ts";
@@ -10,6 +11,17 @@ import { useLoad } from "../../data/load.ts";
 import { usePageChat } from "../../page-chat.ts";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { useTurnEnd } from "./turn-end.ts";
+
+const ALONE = "Only you and Dipper";
+
+/** Who reads the chat, beside Dipper. */
+function readers(sharing: Sharing | undefined): string {
+  const people = sharing === undefined ? [] : peopleNow(sharing);
+  if (people.some(({ email }) => isRoutineKey(email))) {
+    return "Everyone who looks after this routine";
+  }
+  return people.length > 1 ? `${String(people.length)} people and Dipper` : ALONE;
+}
 
 export function PrivateConversation({
   id,
@@ -32,15 +44,15 @@ export function PrivateConversation({
     return null;
   }
   const { sharing } = chat.view;
-  const together = sharing === undefined ? 1 : peopleNow(sharing).length;
+  const read = readers(sharing);
   const disabled = status.state === "loaded" && !status.value.available;
   return (
     <section
-      aria-label={together > 1 ? "Shared chat" : "Private conversation"}
+      aria-label={read === ALONE ? "Private conversation" : "Shared chat"}
       className="flex min-h-0 flex-1 flex-col"
     >
       <div className="flex items-center justify-between px-5 pb-2 text-caption text-fg-2">
-        {together > 1 ? `${String(together)} people and Dipper` : "Only you and Dipper"}
+        {read}
         {dock ? (
           <Button
             variant="ghost"

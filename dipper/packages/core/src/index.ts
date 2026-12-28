@@ -9,7 +9,7 @@ export { queryPreview } from "./chat/query-preview.ts";
 export { maskContacts } from "./privacy/mask.ts";
 
 export { type Command, type Context } from "./command.ts";
-export { failure, mayRun, resultOf, type Envelope } from "./calls/command.ts";
+export { failure, mayCall, mayRun, resultOf, type Envelope } from "./calls/command.ts";
 export { type McpProfile, type Surface } from "./calls/caller.ts";
 export {
   builds,
@@ -22,7 +22,7 @@ export {
 export type { Session } from "./access/result.ts";
 export { agentGuidesFor } from "./guide/agent.ts";
 export { guidePages, type GuidePage } from "./guide/pages.ts";
-export { accessLacks, accessLists, readAccessFile } from "./access/file.ts";
+export { accessLacks, accessLists, managedBy, readAccessFile, routineName } from "./access/file.ts";
 export {
   DEVICE_CLIENT,
   deviceScope,
@@ -80,6 +80,7 @@ export {
 } from "./ai/schemas.ts";
 export { TYPESAFE, type AiApi } from "./ai-presets.ts";
 export { openSchedule, type OpenSchedule } from "./passes/open.ts";
+export type { ScheduleServices } from "./passes/setting.ts";
 export { chatTasks, wordsOf } from "./chat/allowed.ts";
 export {
   CommandCall,
@@ -284,7 +285,7 @@ export { rememberedOf, type Remembered } from "./memory/remembered.ts";
 export { guidanceFor, type Guidance } from "./commands/skill-guidance.ts";
 export { MemoryLearned } from "./commands/memory.ts";
 export { inTurn } from "./in-turn.ts";
-export { personKey } from "./access/person.ts";
+export { isRoutineKey, personKey } from "./access/person.ts";
 export { memoryLedger } from "./usage/memory.ts";
 export { pathOf, ViewOpened } from "./web/view.ts";
 export { contrastRatio } from "./theme/color.ts";

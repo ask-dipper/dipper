@@ -77,6 +77,7 @@ import {
   RevokedToken,
   RoutineRunStarted,
   RoutineView,
+  type RoutineTransferInput,
   RunCanceled,
   RunHistory,
   ScopeMembers,
@@ -485,6 +486,8 @@ function accountCommands(run: Run) {
     updateName: async (name: string): Promise<void> => {
       await run("person.name.set", { name }, NamedPerson);
     },
+    /** Who the person is, with the groups and scopes they hold. */
+    whoami: async (): Promise<Whoami> => run("whoami", {}, Whoami),
     /** How technical Dipper's words are with the person in chat. */
     fluency: async (): Promise<Fluency> => (await run("whoami", {}, Whoami)).fluency,
     setFluency: async (fluency: Fluency): Promise<void> => {
@@ -509,6 +512,15 @@ function routineCommands(run: Run) {
     },
     revokeRoutineGrant: async (id: string, grantId: string): Promise<RoutineView> =>
       run("routine.grant.revoke", { id, grantId }, RoutineView),
+    /** Hands the person's routine to the workspace, or changes what one it has may see and do. */
+    transferRoutine: async (transfer: RoutineTransferInput): Promise<RoutineView> =>
+      run("routine.transfer", transfer, RoutineView),
+    takeRoutine: async (id: string): Promise<RoutineView> =>
+      run("routine.take", { id }, RoutineView),
+    /** Lends the routine the person's sign-in to an MCP server, or takes it back. */
+    lendRoutine: async (id: string, server: string, lend: boolean): Promise<void> => {
+      await run("routine.lend", { id, server, lend }, Type.Unknown());
+    },
   };
 }
 

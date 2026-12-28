@@ -26,6 +26,8 @@ import {
   routineRemove,
   routineResume,
   routineRuns,
+  routineLend,
+  routineTake,
   routineTaskCommands,
 } from "./commands/routines.ts";
 import {
@@ -475,6 +477,8 @@ export const commands: readonly Command[] = [
   routineResume,
   routineRemove,
   routineRuns,
+  routineTake,
+  routineLend,
   routineGrantAdd,
   routineGrantRevoke,
   conversationOptions,

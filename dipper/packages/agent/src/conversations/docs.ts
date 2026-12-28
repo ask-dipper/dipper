@@ -298,6 +298,8 @@ export const Questions = Type.Object({
       Type.Object({
         id: Type.String(),
         by: Type.Optional(Type.String()),
+        /** Who answered, where that is on behalf of a routine they look after. */
+        approver: Type.Optional(Type.String()),
         text: Type.String(),
         sets: Type.Array(Answered),
       }),

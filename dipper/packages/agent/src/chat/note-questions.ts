@@ -100,13 +100,21 @@ export async function displayedQuestions(
   {
     you,
     owner,
+    looksAfter = [],
     read,
-  }: { you: string; owner: string | undefined; read?: ReadNoteQuestion | undefined },
+  }: {
+    you: string;
+    owner: string | undefined;
+    /** The routines whose questions they answer too. */
+    looksAfter?: readonly string[] | undefined;
+    read?: ReadNoteQuestion | undefined;
+  },
 ): Promise<OpenQuestions> {
-  const mine = (by ?? owner ?? you) === you;
+  const asker = by ?? owner ?? you;
+  const mine = [you, ...looksAfter].includes(asker);
   const shown =
     call !== undefined && noteCard(call.command) !== undefined
       ? [mine && read ? await read(call) : waiting(call, mine)]
       : questions;
-  return { id, kind, questions: shown, ...(owner === undefined ? {} : { by: by ?? owner }) };
+  return { id, kind, questions: shown, ...(owner === undefined ? {} : { by: mine ? you : asker }) };
 }

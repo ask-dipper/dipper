@@ -17,7 +17,7 @@ import { Pond } from "../brand/pond.tsx";
 import { Kbd } from "../navigation/kbd.tsx";
 import { chatKeys } from "../navigation/keys.ts";
 import { LoadingLine } from "../states/skeleton.tsx";
-import type { ChatOffReason } from "@dipper/core/browser";
+import { isRoutineKey, type ChatOffReason } from "@dipper/core/browser";
 import { WHY_NO_CHAT } from "../data/chat-off.ts";
 import type { CustomAppPreview } from "@dipper/agent/browser";
 import { CustomPreviewPane, CustomPreviewProvider } from "./custom-preview.tsx";
@@ -34,6 +34,7 @@ import { ChatSidebar, Recent } from "./sidebar.tsx";
 import { SIDEBAR_KEY, SIDEBAR_MIN_WIDTH } from "./width-math.ts";
 import { PendingFollowUpList } from "./pending-follow-up.tsx";
 import { ActiveRoutineHeader } from "./routine-header.tsx";
+import type { RoutineOwnerApi } from "./routine-owner.tsx";
 import { QueriesProvider } from "./number-tag.tsx";
 import { queriesOf } from "./numbers.ts";
 import { historyRows, rowsOf, splitActivePlan, type ActivePlan, type Row } from "./rows.ts";
@@ -260,8 +261,10 @@ function ComposerOrWhy(props: ComposerProps): ReactNode {
     const owner = sharing.people.find((each) => each.owner === true);
     return (
       <ClosedNote>
-        {owner === undefined ? "Its owner" : fullName(owner)} left the workspace, so this chat is
-        read-only.
+        {owner !== undefined && isRoutineKey(owner.email)
+          ? "The workspace no longer has this routine"
+          : `${owner === undefined ? "Its owner" : fullName(owner)} left the workspace`}
+        , so this chat is read-only.
       </ClosedNote>
     );
   }
@@ -279,7 +282,7 @@ function ClosedNote({ children }: { readonly children: ReactNode }): ReactNode {
 interface ChatPanelProps {
   readonly workbook?: OpenApp["workbook"];
   readonly copyId?: boolean;
-  readonly api: TranscriptApi;
+  readonly api: TranscriptApi & RoutineOwnerApi;
   readonly chat: ChatController;
   /** Why chat takes no new message, in a panel that was open as it went off. */
   readonly off?: ChatOffReason | undefined;
@@ -525,7 +528,12 @@ function ConversationColumn(props: ColumnProps): ReactNode {
   return (
     <div className={hasPreview ? BESIDE_PREVIEW : column(expanded)}>
       {inInbox ? null : (
-        <ActiveRoutineHeader routines={chat.routines} running={chat.view.running} now={now} />
+        <ActiveRoutineHeader
+          api={api}
+          routines={chat.routines}
+          running={chat.view.running}
+          now={now}
+        />
       )}
       {empty ? (
         <Greeting {...{ workbook, chat, api, starters }} />

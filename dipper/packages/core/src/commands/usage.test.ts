@@ -139,6 +139,28 @@ describe("usage.status", () => {
     });
   });
 
+  it("names a routine the workspace owns, which only the workspace's limit stops", async () => {
+    const id = "3f0c2a4e-1111-4222-8333-444455556666";
+    const repo = await repoWith(CONFIG.replace("150 }", "150, per_person: 20 }"));
+    await writeFile(
+      join(repo, "access.yaml"),
+      `${ACCESS}\nroutines:\n  - id: ${id}\n    name: Weekly review\n    role: viewer\n`,
+    );
+    const context = await as(repo, MAYA, { [`routine:${id}`]: 2, "routine:gone": 1 });
+    const answer = await runCommand("usage.status", {}, context);
+    expect(answer.ok && answer.result).toHaveProperty("people.0", {
+      person: `routine:${id}`,
+      routine: "Weekly review",
+      costUsd: 2,
+      runs: 1,
+      limitUsd: null,
+      ownLimit: false,
+      listed: true,
+    });
+    expect(answer.ok && answer.result).toHaveProperty("people.1.routine", "A routine");
+    expect(answer.ok && answer.result).toHaveProperty("people.1.listed", false);
+  });
+
   it("lists Dipper's support account only once it spent", async () => {
     const repoDir = await repoWith(CONFIG);
     const support = "  - { email: help@dipper.dev, role: viewer, support: true }\ngroups:";

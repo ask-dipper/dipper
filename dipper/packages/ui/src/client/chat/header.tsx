@@ -137,8 +137,14 @@ export function RemoveDialog({
       />
     );
   }
-  const others = conversation?.shared === true ? "Everyone you invited loses it too. " : "";
-  const pausesRoutine = chat.routines?.byConversation.get(id)?.state === "active";
+  const routine = chat.routines?.byConversation.get(id);
+  const pausesRoutine = routine?.state === "active";
+  const others =
+    routine?.workspace === undefined
+      ? conversation?.shared === true
+        ? "Everyone you invited loses it too. "
+        : ""
+      : "Everyone who looks after the routine loses it too. ";
   const description = pausesRoutine
     ? `${others}You won’t be able to reopen it, and its recurring routine will pause. Dipper keeps its messages and images until your brand leaves Dipper.`
     : `${others}You won’t be able to reopen it. Dipper keeps its messages and images until your brand leaves Dipper.`;

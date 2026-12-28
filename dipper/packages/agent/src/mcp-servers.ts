@@ -41,7 +41,10 @@ export async function mcpServersSection(as: Context): Promise<string | undefined
 }
 
 const AS_WHOM = {
-  person: (email: string) => `As ${email}, with your own sign-in.`,
+  person: ({ email, routine }: Context["person"]) =>
+    routine === undefined
+      ? `As ${email}, with your own sign-in.`
+      : "As whoever allows it, with their own sign-in.",
   key: () => "With the workspace’s shared key.",
   none: () => "",
 } as const;
@@ -146,7 +149,7 @@ export async function mcpPreview(as: Context, name: string, input: unknown): Pro
     return { title: server.title, summary: await changeLine(as, name, { server, fields }) };
   }
   const lines = [
-    AS_WHOM[server.signIn](as.person.email),
+    AS_WHOM[server.signIn](as.person),
     `At ${new URL(server.url).host}.`,
     await kindLine(as, server.id, fields.get("tool")),
   ];

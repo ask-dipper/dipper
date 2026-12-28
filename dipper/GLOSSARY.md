@@ -33,7 +33,7 @@ _Avoid_: job (for one time it ran), execution
 _Today_: Dipper keeps one record of the work it does or waits to do ([work](concept/work.md)), for Inbox requests, routines, alerts and what a person allows in chat. Dagster keeps the data stack's runs, which the `run.*` commands read
 
 **Routine**:
-A person's task with its inputs and a **trigger**: a time, new data, or a condition turning true. It runs as that person. A one-off runs once. Active, paused, or completed.
+A person's task with its inputs and a **trigger**: a time, new data, or a condition turning true. It runs as that person, or with access of its own once an admin or developer hands it to the workspace. A one-off runs once. Active, paused, or completed.
 _Not_: always an agent, or always on a clock. A load's schedule belongs to the load
 _Avoid_: cron job, scheduled task, automation (as a noun)
 _Today_: a prompt or skill in a private chat, or one command or function without AI, on a time or an alert that turns true
@@ -341,6 +341,10 @@ _Avoid_: quiet hours, snooze, do not disturb
 **Approval mode**:
 A conversation's setting for writes that ask first: Manual asks every time. Auto skips the question when the person's own messages already asked for the change. Changes that can't be undone still ask in every mode.
 _Avoid_: auto-approve, YOLO mode, trust level
+
+**Manager** (of a routine the workspace owns):
+An admin or a developer who holds at least the routine's role, groups and scopes, so they may read, change and answer for it.
+_Avoid_: owner, maintainer
 
 **Routine grant**:
 A person's standing permission allowing one specific routine to run an eligible command against a specific target without asking again.

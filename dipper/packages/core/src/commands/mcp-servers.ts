@@ -36,6 +36,7 @@ import {
   mcpChoicesOf,
   mcpPerson,
   mcpServer,
+  mcpSigner,
   refuseSignInClient,
 } from "./mcp-access.ts";
 
@@ -64,17 +65,18 @@ async function setupOf(
 async function viewOf(
   context: Context,
   server: McpServer,
-  { servers, mine }: { readonly servers: readonly McpServer[]; readonly mine: McpUses },
+  servers: readonly McpServer[],
 ): Promise<McpServerView> {
   const { id, title, url, signIn, limits } = server;
+  const signer = (await mcpSigner(context, server)) ?? mcpPerson(context);
   return {
     id,
     title,
     url,
     signIn,
     limits,
-    mine,
-    status: (await context.mcp?.status(server, mcpPerson(context))) ?? { state: "unavailable" },
+    mine: (await mcpChoicesOf(context, signer)).get(id) ?? NO_CHOICES,
+    status: (await context.mcp?.status(server, signer)) ?? { state: "unavailable" },
     ...(mayRun(context.person, MCP_MANAGERS)
       ? { setup: await setupOf(context, server, servers) }
       : {}),
@@ -106,17 +108,12 @@ export const mcpList = defineCommand({
   mcp: false,
   run: async (_input, context) => {
     const servers = await readMcpServers(context.repoDir);
-    const choices = await mcpChoicesOf(context);
     const manages = mayRun(context.person, MCP_MANAGERS);
     const added = new Set(servers.flatMap(({ id, url }) => [id, url]));
     const redirectUrl = manages ? context.mcp?.redirectUrl : undefined;
     return {
       result: {
-        servers: await Promise.all(
-          servers.map(async (each) =>
-            viewOf(context, each, { servers, mine: choices.get(each.id) ?? NO_CHOICES }),
-          ),
-        ),
+        servers: await Promise.all(servers.map(async (each) => viewOf(context, each, servers))),
         known: manages
           ? KNOWN_MCP_SERVERS.filter(({ id, url }) => !added.has(id) && !added.has(url)).map(
               (known) => ({ ...known, ...clientFor(context, known, servers) }),

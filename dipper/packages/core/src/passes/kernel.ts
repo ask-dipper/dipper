@@ -4,6 +4,7 @@ import { serverRequestTask } from "../inbox/task.ts";
 import { everyCommand } from "../registry.ts";
 import { plainTasks } from "../routines/plain.ts";
 import { routineTask } from "../routines/task.ts";
+import { withManagers } from "../routines/workspace.ts";
 import { openWork } from "../tasks/open.ts";
 import { Later, type Kernel } from "../kernel/types.ts";
 import { alertTask } from "../alerts/task.ts";
@@ -25,13 +26,14 @@ export function kernelOf(
   const { agent, connections } = services;
   const chat = services.chat?.();
   const contextOf = async (person: string) => ownerContext(config, person, { stores, connections });
+  const routines = withManagers(stores.routines, repoDir);
   return openWork({ repoDir, work: stores.work, now }, [
     alertTask(alertParts(setting, report), stores.work),
     ...(chat === undefined
       ? []
       : chatTasks(chat, { origins: stores.origins, work: stores.work, now })),
     serverRequestTask(repoDir, everyCommand, contextOf),
-    ...plainTasks(stores.routines, everyCommand, async (person) => {
+    ...plainTasks(routines, everyCommand, async (person) => {
       const context = await contextOf(person);
       if (context === undefined) {
         throw new Later("Its owner is no longer listed in access.yaml.", 1000);
@@ -42,7 +44,7 @@ export function kernelOf(
       ? []
       : [
           routineTask({
-            store: stores.routines,
+            store: routines,
             work: stores.work,
             runner: async () => (await agent()).routineRunner,
           }),

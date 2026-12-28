@@ -1,7 +1,7 @@
 // The person's own account (concept/settings.md#your-account): who Dipper takes them for, and the
 // name it shows for them, and how technical its words are with them.
 import Type from "typebox";
-import { findPerson, parseAccess } from "../access/access.ts";
+import { identityIn, parseAccess } from "../access/access.ts";
 import { FluencyChoice, NAME_LIMIT, NamedPerson, Whoami } from "../access/accounts.ts";
 import { fluencyOf } from "../access/fluency.ts";
 import { personOf } from "../access/person.ts";
@@ -42,12 +42,13 @@ export const whoami = defineCommand({
       support,
       groups,
       scopes = [],
-    } = findPerson(text, context.person.email);
+      routine,
+    } = identityIn(text, context.person.email).person;
     const admins = parseAccess(text).people.filter((each) => each.admin);
     return {
       result: {
         email,
-        ...(await context.accounts?.profile(email)),
+        ...(routine === undefined ? await context.accounts?.profile(email) : { name: routine }),
         role,
         admin,
         support,

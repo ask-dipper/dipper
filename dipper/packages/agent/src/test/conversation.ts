@@ -1,4 +1,11 @@
-import { contextFor, memoryStores, runCommand, type Context, type WebReader } from "@dipper/core";
+import {
+  contextFor,
+  managedBy,
+  memoryStores,
+  runCommand,
+  type Context,
+  type WebReader,
+} from "@dipper/core";
 import { onTestFinished } from "bun:test";
 import Type, { type Static, type TSchema } from "typebox";
 import { Value } from "typebox/value";
@@ -41,6 +48,8 @@ interface Options extends Pick<
     Context,
     "attachedFiles" | "loads" | "histories" | "inboxMail" | "pagesUrl" | "work" | "caps"
   >;
+  /** A client repo of the test's own, in place of the shared one. */
+  readonly repoDir?: string;
   /** Holds a pin back until it resolves. */
   readonly pinning?: () => Promise<void>;
 }
@@ -54,7 +63,14 @@ interface Session {
   readonly context: Context;
 }
 
-export async function open({ web, pinning, ports, ...options }: Options): Promise<Session> {
+export async function open({
+  web,
+  pinning,
+  ports,
+  repoDir = CONFIG.repoDir,
+  ...options
+}: Options): Promise<Session> {
+  const config = { ...CONFIG, repoDir };
   const stores = memoryStores(
     (error) => {
       throw error;
@@ -63,11 +79,12 @@ export async function open({ web, pinning, ports, ...options }: Options): Promis
   );
   const { agent } = await testAgent({
     ...options,
-    repoDir: CONFIG.repoDir,
+    repoDir,
+    managed: async (email) => managedBy(repoDir, email),
     apiUrl: CONFIG.cube.apiUrl,
     routines: stores.routines,
     captureContext: async (email) => ({
-      ...(await contextFor(CONFIG, email, { name: "chat" }, { stores, web })),
+      ...(await contextFor(config, email, { name: "chat" }, { stores, web })),
       ...ports,
       homeDesks: {
         ...stores.homeDesks,
@@ -81,7 +98,7 @@ export async function open({ web, pinning, ports, ...options }: Options): Promis
   onTestFinished(async () => agent.close());
   const as = async (email: string): Promise<Context> => ({
     ...(await contextFor(
-      CONFIG,
+      config,
       email,
       { name: "cli", via: "operator", scope: "write" },
       {

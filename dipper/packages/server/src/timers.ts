@@ -9,7 +9,7 @@ import {
   type OpenSchedule,
   type OpenStores,
   type PassName,
-  type ChatWork,
+  type ScheduleServices,
 } from "@dipper/core";
 import type { AgentPorts } from "./agent-ports.ts";
 import { MINUTE_MS, startEvery, startMinuteSchedule } from "./schedule.ts";
@@ -54,11 +54,12 @@ export function openPasses(
   config: Config,
   stores: OpenStores,
   agent: AgentPorts,
-  chat?: () => ChatWork | undefined,
+  { chat, mcp }: Pick<ScheduleServices, "chat" | "mcp"> = {},
 ): OpenSchedule {
   return openSchedule(config, stores, {
     agent,
     chat,
+    mcp,
     connections: openConnections(config, stores.keychain),
     homeMirror: stores.homeMirror,
     report: (pass, error) => {

@@ -7,14 +7,8 @@ import { Checkbox } from "../../../vendor/shadcn/checkbox.tsx";
 import { Label } from "../../../vendor/shadcn/label.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
 import { RadioGroup, RadioGroupItem } from "../../../vendor/shadcn/radio-group.tsx";
-import { ROLE_NAMES } from "../../data/person.ts";
+import { ROLE_NAMES, ROLES } from "../../data/person.ts";
 import type { Role } from "../../stack-api.ts";
-
-export const ROLES: readonly { readonly value: Role; readonly about: string }[] = [
-  { value: "viewer", about: "Opens apps and asks questions" },
-  { value: "editor", about: "Also makes and changes apps" },
-  { value: "developer", about: "Also builds the data and metrics" },
-];
 
 export const roleOf = (value: string): Role =>
   ROLES.find((role) => role.value === value)?.value ?? "viewer";

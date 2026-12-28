@@ -1,5 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { setRoutine } from "../access/edit.ts";
+import { routineKey } from "../access/person.ts";
 import { startFakeCube } from "../cube/fake.ts";
 import { expect, it, vi } from "bun:test";
 import { Value } from "typebox/value";
@@ -78,6 +80,32 @@ it("won't open notes using a resolver from a different workspace", async () => {
   const stale = await failure(openDesk(sam, resolve));
   expect(stale.code).toBe("forbidden");
   expect(await (await openDesk(sam)).resolve(lookup)).toMatchObject({ id: next });
+});
+
+it("lets whoever looks after a routine read, change and publish what it wrote, in its name", async () => {
+  const stores = { ...memoryStores(fail, { testAudit: true }), notes: memoryNotes() };
+  const workspace = workspaceOf(await noteRepo(), fake, { stores });
+  const [maya, sam] = ["maya@acme.com", SAM];
+  await runCommand("subject.initialize", {}, await workspace.as(maya));
+  const path = join(workspace.repoDir, "access.yaml");
+  const id = newSubjectId();
+  const entry = { id, name: "Weekly check", role: "viewer" as const, groups: [], scopes: [] };
+  await writeFile(path, setRoutine(await readFile(path, "utf8"), entry));
+
+  const routine = await workspace.as(routineKey(id), { surface: { name: "chat" } });
+  const draft = await view(routine, "note.create", { text: "Returns rose." });
+  const missing = { ok: false, error: { code: "not_found" } };
+  expect(await runCommand("note.get", { id: draft.id }, await workspace.as(sam))).toMatchObject(
+    missing,
+  );
+  const keeper = await workspace.as(maya);
+  const { revision } = await view(keeper, "note.revise", {
+    ...{ id: draft.id, revision: draft.revision },
+    text: "Returns rose in May.",
+  });
+  await view(keeper, "note.publish", { id: draft.id, revision });
+  const read = await view(await workspace.as(sam), "note.get", { id: draft.id });
+  expect(read).toMatchObject({ text: "Returns rose in May.", author: "Weekly check" });
 });
 
 /** Publishes one note through a store that loses the reply, once it has or hasn't kept the save. */

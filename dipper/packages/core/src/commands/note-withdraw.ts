@@ -44,7 +44,7 @@ export const noteWithdraw = defineCommand({
     const { note } = open;
     // Before the role check, whose refusal would say that another person's draft exists.
     const version = versionOf(desk, note, revision);
-    if (!desk.admin && version.person !== desk.me.person) {
+    if (!desk.admin && !desk.answersFor(version.person)) {
       throw new CommandError("forbidden", "Only its author or an admin can withdraw a note.");
     }
     if (note.withdrawn?.revision !== revision) {

@@ -1,8 +1,11 @@
 // Who may read which version of a note, checked again on every call (concept/business-context.md#notes).
 // A published note opens for whoever has access today to every subject it describes, whatever their
-// role, and a draft for its author alone. One that doesn't open is not found, with no word that it
-// exists. Every read and change of a note goes through here, and what it returns is already masked.
+// role, and a draft for its author alone, or for whoever looks after the routine that wrote it. One
+// that doesn't open is not found, with no word that it exists. Every read and change of a note goes
+// through here, and what it returns is already masked.
 import { hasRole } from "../access/access.ts";
+import { managedBy } from "../access/file.ts";
+import { routineIdOf } from "../access/person.ts";
 import { currentAccount } from "../access/subjects.ts";
 import type { Context } from "../command.ts";
 import { CommandError, invalidInput, required } from "../errors.ts";
@@ -26,6 +29,8 @@ import { subjectsFor, type SubjectResolver } from "./subjects.ts";
 /** One call's caller, as access.yaml has them now, and their workspace's notes. */
 export interface Desk extends CorrectionReader {
   readonly me: { readonly person: string; readonly email: string };
+  /** Whether these are the caller's words to change and publish, or a routine's they look after. */
+  readonly answersFor: (person: string) => boolean;
   /** Whether their role lets them mark another person's note as replaced. */
   readonly edits: boolean;
   /** Whether they can withdraw another person's note they can read. */
@@ -61,8 +66,13 @@ async function noteAccount(context: Context) {
   const { viewer } = account;
   const person = required(viewer.principalId, IDENTITY);
   const id = required(viewer.workspaceId, IDENTITY);
-  const me = { person, email: viewer.person.email.toLowerCase() };
-  return { store, account, id, me };
+  // A note names a routine the workspace owns as its author, by the name people know it by.
+  const me = { person, email: viewer.person.routine ?? viewer.person.email.toLowerCase() };
+  const routines = new Set(
+    (await managedBy(context.repoDir, viewer.person.email)).map(routineIdOf),
+  );
+  const answersFor = (author: string): boolean => author === person || routines.has(author);
+  return { store, account, id, me, answersFor };
 }
 
 export async function openEraser(
@@ -91,7 +101,7 @@ export async function openDesk(context: Context, resolver?: SubjectResolver): Pr
       "Notes belong to whoever writes them, so they need a real sign-in. A person chosen in the picker can't read or write them.",
     );
   }
-  const { store, account, id, me } = await noteAccount(context);
+  const { store, account, id, me, answersFor } = await noteAccount(context);
   const { person: who } = account.viewer;
   if (resolver) {
     const workspace = await resolver({ kind: "workspace", name: "workspace" });
@@ -112,6 +122,7 @@ export async function openDesk(context: Context, resolver?: SubjectResolver): Pr
     remaining: (purpose) =>
       purpose === "read" ? 2000 : Math.max(0, started + 30_000 - Date.now()),
     me,
+    answersFor,
     find: async (filter) => store.find(id, filter),
     targets: async (ids) => store.find(id, { ids }),
     canOpen: async (note) => (await resolvedNote(resolve, note)) !== undefined,
@@ -169,7 +180,8 @@ async function resolvedNote(
 
 export async function openNote(desk: Desk, id: string, writing = false): Promise<Opened> {
   const [note] = await desk.find({ ids: [id] });
-  if (writing && note?.revisions[0]?.person === desk.me.person) {
+  const author = note?.revisions[0]?.person;
+  if (writing && note !== undefined && author !== undefined && desk.answersFor(author)) {
     return required(
       await checkedInTime(resolvedNote(desk.resolve, note), desk.remaining("save")),
       missing().message,
@@ -180,8 +192,8 @@ export async function openNote(desk: Desk, id: string, writing = false): Promise
 }
 
 /** Whether this version is one the person may see, in a note that opened for them. */
-export const entitled = ({ me }: Desk, note: NoteRecord, revision: NoteRevision): boolean =>
-  revision.person === me.person || publicationOf(note, revision.id) !== undefined;
+export const entitled = ({ answersFor }: Desk, note: NoteRecord, revision: NoteRevision): boolean =>
+  answersFor(revision.person) || publicationOf(note, revision.id) !== undefined;
 
 /** One exact version, or not found where the person may not see it. */
 export function versionOf(desk: Desk, note: NoteRecord, id: string | undefined): NoteRevision {
@@ -271,12 +283,12 @@ export async function viewOf(
   return required(view, missing().message, "not_found");
 }
 
-/** The person's own unpublished words, when nothing newer in the note is. */
-export function draftIn({ me }: Desk, note: NoteRecord): string | undefined {
+/** The person's own unpublished words, or their routine's, when nothing newer in the note is. */
+export function draftIn({ answersFor }: Desk, note: NoteRecord): string | undefined {
   if (note.withdrawn !== undefined || note.erased !== undefined) {
     return undefined;
   }
-  const last = note.revisions.findLast((revision) => revision.person === me.person);
+  const last = note.revisions.findLast((revision) => answersFor(revision.person));
   return last !== undefined && stateOf(note, last) === "draft" ? last.id : undefined;
 }
 

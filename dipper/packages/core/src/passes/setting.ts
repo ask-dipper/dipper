@@ -5,6 +5,7 @@ import type { SendMail } from "../email.ts";
 import type { HomeMirror } from "../home/mirror/store.ts";
 import type { ChatWork } from "../chat/approvals.ts";
 import type { Connections } from "../connections/service.ts";
+import type { McpServers } from "../mcp/service.ts";
 import type { PassName } from "../schedule/passes.ts";
 import type { CommandStores } from "../store-types.ts";
 
@@ -30,6 +31,8 @@ export interface ScheduleServices {
   readonly chat?: (() => ChatWork | undefined) | undefined;
   /** The outside APIs a routine's function can reach. Unset outside the web server. */
   readonly connections?: Connections | undefined;
+  /** The MCP servers, which say who is signed in to each. Unset outside the web server. */
+  readonly mcp?: McpServers | undefined;
   /** The Home mirror, which only the web server opens. */
   readonly homeMirror?: HomeMirror | undefined;
   /** Sends email. Unset, Postmark does, where the email settings are set. Tests pass a stand-in. */

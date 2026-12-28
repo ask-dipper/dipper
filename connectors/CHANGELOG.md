@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 11.3.1
+
 - Fix: Rivo earning rules now build on Snowflake, where `TRIGGER` needs
   quoting. The output column stays `earning_trigger`. Upgrade step: none.
 

@@ -9,6 +9,7 @@ import { isOver } from "../kernel/schema.ts";
 import type { Kernel } from "../kernel/types.ts";
 import { startEach } from "../tasks/due.ts";
 import { memoOf, originOf } from "./history.ts";
+import { routineNotice } from "./notice.ts";
 import { settleEarlier } from "./look-again.ts";
 import { PLAIN_TASK, ROUTINE_TASK, type Routine, type RoutineWork } from "./schema.ts";
 import type { RoutineStore } from "./store.ts";
@@ -22,6 +23,8 @@ export interface DueParts {
   readonly chat: boolean;
   readonly report: (error: unknown) => void;
   readonly signal?: AbortSignal | undefined;
+  /** Why a sign-in someone lent the routine no longer works. */
+  readonly lenderGone?: (routine: Routine) => Promise<string | undefined>;
 }
 
 type Plan = { readonly pause: string } | { readonly key: string } | undefined;
@@ -110,6 +113,14 @@ async function attend(parts: DueParts, routine: Routine): Promise<string | undef
     return undefined;
   }
   if (await isGoing(parts, routine)) {
+    return undefined;
+  }
+  const gone = await parts.lenderGone?.(routine);
+  if (gone !== undefined) {
+    await pause(parts, routine, gone, at);
+    const run = { at: at.toISOString(), outcome: "failed", summary: null, error: gone } as const;
+    const told = { ...run, conversation: routine.conversation, costUsd: null };
+    await routineNotice(parts.store, routine, told, plan.key);
     return undefined;
   }
   const { key } = plan;

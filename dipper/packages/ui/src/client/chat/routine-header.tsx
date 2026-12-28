@@ -10,14 +10,18 @@ import { dayOf } from "../data/when.ts";
 import { PLAIN_LOOK, useAnswerTools } from "./answer-tools.ts";
 import { formatNextRun } from "./routine-time.ts";
 import type { RoutineController } from "./chat-controller.ts";
+import { RoutineOwner, type RoutineOwnerApi } from "./routine-owner.tsx";
 
 interface RoutineProps {
+  readonly api: RoutineOwnerApi;
   readonly routine: RoutineView;
   readonly controller: RoutineController;
 }
 
 interface GrantsProps {
   readonly grants: readonly RoutineGrant[];
+  /** Whose access each action runs with. */
+  readonly whose: "your" | "the routine’s";
   readonly revokingId: string | undefined;
   readonly now: Date;
   readonly timezone: string;
@@ -65,7 +69,10 @@ function GrantsList({ grants, revokingId, now, timezone, onRevoke }: GrantsProps
   );
 }
 
-function PermissionsHeader({ count }: { readonly count: number }): ReactNode {
+function PermissionsHeader({
+  count,
+  whose,
+}: Pick<GrantsProps, "whose"> & { readonly count: number }): ReactNode {
   const countLabel = count === 0 ? "None" : `${String(count)} active`;
   return (
     <div className="border-b border-border px-3.5 py-2.5">
@@ -77,7 +84,7 @@ function PermissionsHeader({ count }: { readonly count: number }): ReactNode {
         <span className="text-caption text-fg-3 tabular-nums">{countLabel}</span>
       </div>
       <p className="mt-1 text-caption leading-snug text-fg-3">
-        Saved for this routine only. Every action still runs with your current access.
+        Saved for this routine only. Every action still runs with {whose} current access.
       </p>
     </div>
   );
@@ -107,14 +114,14 @@ function PermissionsPopover(props: GrantsProps): ReactNode {
         sideOffset={6}
         className="w-[22rem] max-w-[calc(100vw-2rem)] overflow-hidden p-0"
       >
-        <PermissionsHeader count={count} />
+        <PermissionsHeader count={count} whose={props.whose} />
         <GrantsList {...props} />
       </PopoverContent>
     </Popover>
   );
 }
 
-function PauseResumeButton({ routine, controller }: RoutineProps): ReactNode {
+function PauseResumeButton({ routine, controller }: Omit<RoutineProps, "api">): ReactNode {
   const paused = routine.state === "paused";
   const label = paused ? "Resume routine" : "Pause routine";
   return (
@@ -140,6 +147,7 @@ function PauseResumeButton({ routine, controller }: RoutineProps): ReactNode {
 }
 
 function RoutineControls({
+  api,
   routine,
   controller,
   running,
@@ -170,6 +178,7 @@ function RoutineControls({
       </Button>
       <PermissionsPopover
         grants={routine.grants ?? []}
+        whose={routine.workspace === undefined ? "your" : "the routine’s"}
         revokingId={pending?.action === "revoke" ? pending.grantId : undefined}
         now={now}
         timezone={timezone}
@@ -177,6 +186,7 @@ function RoutineControls({
           controller.revokeGrant(routine.id, grantId);
         }}
       />
+      <RoutineOwner api={api} routine={routine} controller={controller} />
       <PauseResumeButton routine={routine} controller={controller} />
     </div>
   );
@@ -239,6 +249,7 @@ function RoutineNotices({
 
 /** Slim two-row header strip anchored beneath ChatHeader when viewing a recurring routine. */
 function RoutineHeader({
+  api,
   routine,
   controller,
   running,
@@ -273,6 +284,7 @@ function RoutineHeader({
       <div className="mt-0.5 flex items-center justify-between gap-2">
         <RoutineSubtitle routine={routine} now={clockNow} timezone={timezone} />
         <RoutineControls
+          api={api}
           routine={routine}
           controller={controller}
           running={running}
@@ -287,10 +299,12 @@ function RoutineHeader({
 
 /** Mount the header and its clock only for a recurring routine's conversation. */
 export function ActiveRoutineHeader({
+  api,
   routines,
   running,
   now,
 }: {
+  readonly api: RoutineOwnerApi;
   readonly routines: RoutineController | undefined;
   readonly running: boolean;
   readonly now?: Date | undefined;
@@ -299,6 +313,12 @@ export function ActiveRoutineHeader({
     return null;
   }
   return (
-    <RoutineHeader routine={routines.current} controller={routines} running={running} now={now} />
+    <RoutineHeader
+      api={api}
+      routine={routines.current}
+      controller={routines}
+      running={running}
+      now={now}
+    />
   );
 }
