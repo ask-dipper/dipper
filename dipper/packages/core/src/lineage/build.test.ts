@@ -257,6 +257,49 @@ describe("buildLineage", () => {
     });
   });
 
+  it("uses the first listed load for raw links and health, and keeps the asset's first job", async () => {
+    const repoDir = await tempFolder();
+    const raw = {
+      key: "files/events",
+      jobs: ["audit", "store_load", "other_load"],
+      kinds: [],
+      dependsOn: [],
+      description: "From the store",
+      last: { at: "2026-11-15T12:00:00Z", run: "run-1" },
+    };
+    const models = [
+      { ...raw, key: "models/int_events", jobs: [], dependsOn: [raw.key] },
+      { ...raw, key: "models/unused", jobs: [] },
+    ];
+    const graph = await buildLineage({
+      ...fake.as("omar@acme.com", repoDir),
+      dagster: {
+        ...dagsterReads(dagster.url),
+        assets: async () => Promise.resolve([...models, raw]),
+      },
+      loads: fakeLoads([
+        sampleLoad("other_load", "Other"),
+        sampleLoad("store_load", "Store", {
+          lastRun: { id: "run-2", status: "failed" },
+        }),
+      ]),
+    });
+    expect(graph.nodes.find(({ id }) => id === "raw:files/events")).toMatchObject({
+      title: "raw_store.events",
+      group: "Store",
+      description: "From the store",
+      href: "/data/raw/store_load/events",
+      dagster: { job: "audit" },
+      freshness: { status: "failed" },
+    });
+    expect(graph.nodes.find(({ id }) => id === "model:int_events")).toMatchObject({
+      layer: "intermediate",
+      description: "From the store",
+      freshness: { status: "fresh" },
+    });
+    expect(graph.nodes.some(({ id }) => id === "model:unused")).toBe(false);
+  });
+
   it("stitches Dagster raw assets, Dipper Connectors staging, dbt intermediate, Cube views, alerts, and staleness", async () => {
     const repoDir = await tempFolder();
     const contractDir = await tempFolder();

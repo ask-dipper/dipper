@@ -5,6 +5,8 @@ import type { DagsterAsset } from "../dagster/reads.ts";
 import { CommandError } from "../errors.ts";
 import { isScheduled, type Load } from "../loads/runner.ts";
 import { loadsShown } from "../loads/shown.ts";
+import { DBT_BUILD_JOB } from "../toolkit/connector-jobs.ts";
+import { rawTableKey } from "./graph.ts";
 import type { LineageDagsterMeta, LineageFreshness, LineageLayer, LineageNode } from "./schema.ts";
 
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
@@ -78,7 +80,7 @@ export async function readDagsterSnapshot(context: Context): Promise<DagsterSnap
 }
 
 /** Finds the primary startable load associated with an asset, if any. */
-export function loadOfAsset(asset: DagsterAsset, loadsByName: LoadsByName): Load | undefined {
+function loadOfAsset(asset: DagsterAsset, loadsByName: LoadsByName): Load | undefined {
   for (const job of asset.jobs) {
     const load = loadsByName?.get(job);
     if (load !== undefined) {
@@ -89,7 +91,7 @@ export function loadOfAsset(asset: DagsterAsset, loadsByName: LoadsByName): Load
 }
 
 /** Whether a Dagster asset represents a raw ingestion landing table. */
-export function isRawAsset(asset: DagsterAsset, load: Load | undefined): boolean {
+function isRawAsset(asset: DagsterAsset, load: Load | undefined): boolean {
   if (asset.key.startsWith("raw/") || asset.kinds.includes("dlt")) {
     return true;
   }
@@ -97,11 +99,10 @@ export function isRawAsset(asset: DagsterAsset, load: Load | undefined): boolean
 }
 
 /** Leaf name of a Dagster asset key (`raw/shopify/orders` -> `orders`). */
-export const assetLeaf = (key: string): string => key.split("/").at(-1) ?? key;
+export const assetLeaf = (key: string): string => key.slice(key.lastIndexOf("/") + 1);
 
 /** Infers a Dipper layer for a non-raw Dagster asset when not already declared in dbt files. */
-export function inferAssetLayer(asset: DagsterAsset): LineageLayer {
-  const leaf = assetLeaf(asset.key);
+function inferAssetLayer(asset: DagsterAsset, leaf: string): LineageLayer {
   if (asset.group === "staging" || leaf.startsWith("stg_")) {
     return "staging";
   }
@@ -112,7 +113,7 @@ export function inferAssetLayer(asset: DagsterAsset): LineageLayer {
 }
 
 /** Builds Dagster build metadata (`job`, `lastBuiltAt`, `lastRunId`, `rowCount`) for an asset. */
-export function dagsterMetaOf(asset: DagsterAsset): LineageDagsterMeta {
+function dagsterMetaOf(asset: DagsterAsset): LineageDagsterMeta {
   const [job] = asset.jobs;
   const rowCount = parseRowCount(asset.last?.details);
   return {
@@ -152,53 +153,99 @@ export function healthOfAsset(
   return at === undefined ? undefined : { status: "fresh", at };
 }
 
-/** An asset's health, left out when the loads couldn't be read. */
-export function healthAmong(
-  loadsByName: LoadsByName,
-  asset: DagsterAsset,
-  now: Date,
-): LineageFreshness | undefined {
-  return loadsByName === undefined
-    ? undefined
-    : healthOfAsset(asset, loadOfAsset(asset, loadsByName), now);
-}
-
-const rawHref = (load: Load | undefined, table: string): string | undefined =>
-  load?.dataset === undefined
-    ? undefined
-    : `/data/raw/${encodeURIComponent(load.name)}/${encodeURIComponent(table)}`;
-
-function rawTitle(asset: DagsterAsset, load: Load | undefined): string {
-  const leaf = assetLeaf(asset.key);
+function rawTitle(asset: DagsterAsset, load: Load | undefined, name: string): string {
   const dataset = load?.dataset ?? asset.last?.details?.["dataset"];
-  return dataset !== undefined ? `${dataset}.${leaf}` : leaf;
+  return dataset === undefined ? name : `${dataset}.${name}`;
 }
 
 function rawGroup(asset: DagsterAsset, load: Load | undefined): string {
   return load?.connector?.title ?? load?.title ?? titleWords(asset.group ?? "", "Raw");
 }
 
-/** Converts a raw Dagster asset into a canonical `raw:<assetKey>` lineage node. */
-export function buildRawNode(
-  asset: DagsterAsset,
-  loadsByName: LoadsByName,
-  now: Date,
-): LineageNode {
-  const load = loadOfAsset(asset, loadsByName);
-  const leaf = assetLeaf(asset.key);
-  const href = rawHref(load, leaf);
-  const freshness = healthAmong(loadsByName, asset, now);
-
+function rawNode(asset: DagsterAsset, load: Load | undefined): LineageNode {
+  const name = assetLeaf(asset.key);
+  const href =
+    load?.dataset === undefined
+      ? undefined
+      : `/data/raw/${encodeURIComponent(load.name)}/${encodeURIComponent(name)}`;
   return {
     id: `raw:${asset.key}`,
-    name: leaf,
-    title: rawTitle(asset, load),
+    name,
+    title: rawTitle(asset, load, name),
     layer: "raw",
     group: rawGroup(asset, load),
-    ...(asset.description === undefined ? {} : { description: asset.description }),
     ...(href === undefined ? {} : { href }),
     ...(load === undefined ? {} : { load: load.name }),
-    dagster: dagsterMetaOf(asset),
-    ...(freshness === undefined ? {} : { freshness }),
   };
+}
+
+/** Prefer an existing model. Only add a Dagster-only model if it's connected. */
+function modelNode(
+  nodes: ReadonlyMap<string, LineageNode>,
+  asset: DagsterAsset,
+  dependedOn: ReadonlySet<string>,
+): LineageNode | undefined {
+  const name = assetLeaf(asset.key);
+  const id = `model:${name}`;
+  const existing = nodes.get(id);
+  if (existing !== undefined) {
+    return existing;
+  }
+  const connected =
+    asset.dependsOn.length > 0 || dependedOn.has(asset.key) || asset.jobs.includes(DBT_BUILD_JOB);
+  return connected
+    ? {
+        id,
+        name,
+        title: name,
+        layer: inferAssetLayer(asset, name),
+        group: titleWords(asset.group ?? "Models", "Source"),
+      }
+    : undefined;
+}
+
+/** Add raw tables and enrich models with the same build metadata and load health.
+ * If the load list failed, no asset can claim to be fresh. */
+export function mergeDagsterNodes(
+  nodes: Map<string, LineageNode>,
+  { assets, loadsByName }: DagsterSnapshot,
+  now: Date,
+): ReadonlyMap<string, string> {
+  const rawTables = new Map<string, string>();
+  const dependedOn = new Set(assets.flatMap((asset) => asset.dependsOn));
+
+  function record(node: LineageNode, asset: DagsterAsset, load: Load | undefined): void {
+    const description = node.description ?? asset.description;
+    const freshness = loadsByName === undefined ? undefined : healthOfAsset(asset, load, now);
+    nodes.set(node.id, {
+      ...node,
+      ...(description === undefined ? {} : { description }),
+      dagster: dagsterMetaOf(asset),
+      ...(freshness === undefined ? {} : { freshness }),
+    });
+  }
+
+  // Classify by full key before merging models: a raw key must never also add a model.
+  for (const asset of assets) {
+    const load = loadOfAsset(asset, loadsByName);
+    if (isRawAsset(asset, load)) {
+      const node = rawNode(asset, load);
+      record(node, asset, load);
+      // A dbt source names a table without a Dagster path. Keep the first match.
+      const table = rawTableKey(node.name);
+      if (!rawTables.has(table)) {
+        rawTables.set(table, node.id);
+      }
+    }
+  }
+  for (const asset of assets) {
+    if (nodes.has(`raw:${asset.key}`)) {
+      continue;
+    }
+    const node = modelNode(nodes, asset, dependedOn);
+    if (node !== undefined) {
+      record(node, asset, loadOfAsset(asset, loadsByName));
+    }
+  }
+  return rawTables;
 }

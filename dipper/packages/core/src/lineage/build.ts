@@ -7,7 +7,6 @@ import { freshnessOf, type SourceCoverage } from "../query/coverage.ts";
 import { cubesByMart } from "../model/reads.ts";
 import type { DraftBodies } from "../drafts/stores.ts";
 import { CommandError, ifRefused } from "../errors.ts";
-import { DBT_BUILD_JOB } from "../toolkit/connector-jobs.ts";
 import { readClientYaml } from "../loads/current.ts";
 import { readMartCatalog, type Mart } from "../marts/dbt.ts";
 import { feedsOf, type Feeds } from "../marts/feeds.ts";
@@ -19,12 +18,7 @@ import { readStaging, type Staging } from "../toolkit/library.ts";
 import { buildConsumers } from "./consumers.ts";
 import {
   assetLeaf,
-  buildRawNode,
-  dagsterMetaOf,
-  healthAmong,
-  inferAssetLayer,
-  isRawAsset,
-  loadOfAsset,
+  mergeDagsterNodes,
   readDagsterSnapshot,
   titleWords,
   type DagsterSnapshot,
@@ -203,75 +197,6 @@ function addStagingNodes(
       });
     }
   }
-}
-
-/** The node of a model only Dagster knows, once something connects it to the rest. */
-function unlistedModel(
-  asset: DagsterSnapshot["assets"][number],
-  dependedOn: ReadonlySet<string>,
-): LineageNode | undefined {
-  const connected =
-    asset.dependsOn.length > 0 || dependedOn.has(asset.key) || asset.jobs.includes(DBT_BUILD_JOB);
-  const leaf = assetLeaf(asset.key);
-  return connected
-    ? {
-        id: `model:${leaf}`,
-        name: leaf,
-        title: leaf,
-        layer: inferAssetLayer(asset),
-        group: titleWords(asset.group ?? "Models", "Source"),
-      }
-    : undefined;
-}
-
-function mergeNonRawAsset(
-  nodes: Map<string, LineageNode>,
-  asset: DagsterSnapshot["assets"][number],
-  dependedOn: ReadonlySet<string>,
-  context: { readonly dagster: DagsterSnapshot; readonly now: Date },
-): void {
-  const node = nodes.get(`model:${assetLeaf(asset.key)}`) ?? unlistedModel(asset, dependedOn);
-  if (node === undefined) {
-    return;
-  }
-  const freshness = healthAmong(context.dagster.loadsByName, asset, context.now);
-  const description = node.description ?? asset.description;
-  nodes.set(node.id, {
-    ...node,
-    ...(description === undefined ? {} : { description }),
-    dagster: dagsterMetaOf(asset),
-    ...(freshness === undefined ? {} : { freshness }),
-  });
-}
-
-function mergeDagsterNodes(
-  nodes: Map<string, LineageNode>,
-  dagster: DagsterSnapshot,
-  now: Date,
-): ReadonlyMap<string, string> {
-  const rawTables = new Map<string, string>();
-  const dependedOn = new Set(dagster.assets.flatMap((asset) => asset.dependsOn));
-
-  for (const asset of dagster.assets) {
-    const load = loadOfAsset(asset, dagster.loadsByName);
-    if (isRawAsset(asset, load)) {
-      const node = buildRawNode(asset, dagster.loadsByName, now);
-      nodes.set(node.id, node);
-      // A dbt source names a table without a Dagster path. Keep the first match as before.
-      const table = rawTableKey(node.name);
-      if (!rawTables.has(table)) {
-        rawTables.set(table, node.id);
-      }
-    }
-  }
-
-  for (const asset of dagster.assets) {
-    if (!nodes.has(`raw:${asset.key}`)) {
-      mergeNonRawAsset(nodes, asset, dependedOn, { dagster, now });
-    }
-  }
-
-  return rawTables;
 }
 
 function coverageByCube(freshness: readonly SourceCoverage[]): Map<string, LineageFreshness> {
