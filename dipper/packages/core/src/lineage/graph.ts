@@ -117,26 +117,25 @@ export function extractNeighborhood(
   };
 }
 
-/** Whether a raw node is the table's. */
-export function rawMatchesTable(node: LineageNode, table: string): boolean {
-  return node.name.toLowerCase() === table.toLowerCase();
-}
+/** Raw table names match regardless of case on the Data page and in dbt source() calls. */
+export const rawTableKey = (table: string): string => table.toLowerCase();
 
 function resolveRawNodeId(
   nodes: readonly LineageNode[],
   load: string,
   table?: string,
 ): string | undefined {
-  const rawNodes = nodes.filter(
-    (node) => node.layer === "raw" && (node.load === load || node.dagster?.job === load),
-  );
-  if (table !== undefined) {
-    const matched = rawNodes.find((node) => rawMatchesTable(node, table));
-    if (matched !== undefined) {
-      return matched.id;
+  let first: string | undefined;
+  const wanted = table === undefined ? undefined : rawTableKey(table);
+  for (const node of nodes) {
+    if (node.layer === "raw" && (node.load === load || node.dagster?.job === load)) {
+      first ??= node.id;
+      if (wanted === undefined || rawTableKey(node.name) === wanted) {
+        return node.id;
+      }
     }
   }
-  return rawNodes[0]?.id;
+  return first;
 }
 
 /** Resolves a typed Data-page target (model, cube, or raw load/table) to a canonical node ID. */

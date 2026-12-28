@@ -29,7 +29,7 @@ import {
   titleWords,
   type DagsterSnapshot,
 } from "./dagster.ts";
-import { LINEAGE_LAYER_ORDER, rawMatchesTable } from "./graph.ts";
+import { LINEAGE_LAYER_ORDER, rawTableKey } from "./graph.ts";
 import type {
   LineageEdge,
   LineageEdgeOrigin,
@@ -248,8 +248,8 @@ function mergeDagsterNodes(
   nodes: Map<string, LineageNode>,
   dagster: DagsterSnapshot,
   now: Date,
-): Set<string> {
-  const rawKeys = new Set<string>();
+): ReadonlyMap<string, string> {
+  const rawTables = new Map<string, string>();
   const dependedOn = new Set(dagster.assets.flatMap((asset) => asset.dependsOn));
 
   for (const asset of dagster.assets) {
@@ -257,17 +257,21 @@ function mergeDagsterNodes(
     if (isRawAsset(asset, load)) {
       const node = buildRawNode(asset, dagster.loadsByName, now);
       nodes.set(node.id, node);
-      rawKeys.add(asset.key);
+      // A dbt source names a table without a Dagster path. Keep the first match as before.
+      const table = rawTableKey(node.name);
+      if (!rawTables.has(table)) {
+        rawTables.set(table, node.id);
+      }
     }
   }
 
   for (const asset of dagster.assets) {
-    if (!rawKeys.has(asset.key)) {
+    if (!nodes.has(`raw:${asset.key}`)) {
       mergeNonRawAsset(nodes, asset, dependedOn, { dagster, now });
     }
   }
 
-  return rawKeys;
+  return rawTables;
 }
 
 function coverageByCube(freshness: readonly SourceCoverage[]): Map<string, LineageFreshness> {
@@ -333,17 +337,19 @@ function addCubeNodes(nodes: Map<string, LineageNode>, input: CubeBuildInput): v
 }
 
 /** The node a source() reads: a cleaned table, else a raw one, else a staging node added for it. */
-function sourceNodeId(nodes: Map<string, LineageNode>, sourceRef: string): string {
+function sourceNodeId(
+  nodes: Map<string, LineageNode>,
+  rawTables: ReadonlyMap<string, string>,
+  sourceRef: string,
+): string {
   const [schema = "", table = ""] = sourceRef.split(".");
   const id = `model:${table}`;
   if (nodes.has(id)) {
     return id;
   }
-  const raw = [...nodes.values()].find(
-    (node) => node.layer === "raw" && rawMatchesTable(node, table),
-  );
+  const raw = rawTables.get(rawTableKey(table));
   if (raw !== undefined) {
-    return raw.id;
+    return raw;
   }
   const group = titleWords(schema, "Source");
   nodes.set(id, { id, name: table, title: table, layer: "staging", group });
@@ -354,6 +360,7 @@ function addDbtEdges(
   edges: Map<string, LineageEdge>,
   nodes: Map<string, LineageNode>,
   feeds: ReadonlyMap<string, Feeds>,
+  rawTables: ReadonlyMap<string, string>,
 ): void {
   for (const modelId of [...nodes.keys()]) {
     if (!modelId.startsWith("model:")) {
@@ -365,7 +372,11 @@ function addDbtEdges(
       addEdge(edges, nodes, { from: `model:${upstream}`, to: modelId, origin: "dbt" });
     }
     for (const sourceRef of feed.sources) {
-      addEdge(edges, nodes, { from: sourceNodeId(nodes, sourceRef), to: modelId, origin: "dbt" });
+      addEdge(edges, nodes, {
+        from: sourceNodeId(nodes, rawTables, sourceRef),
+        to: modelId,
+        origin: "dbt",
+      });
     }
   }
 }
@@ -374,10 +385,9 @@ function addDagsterEdges(
   edges: Map<string, LineageEdge>,
   nodes: ReadonlyMap<string, LineageNode>,
   dagster: DagsterSnapshot,
-  rawKeys: ReadonlySet<string>,
 ): void {
   const resolve = (key: string): string =>
-    rawKeys.has(key) ? `raw:${key}` : `model:${assetLeaf(key)}`;
+    nodes.has(`raw:${key}`) ? `raw:${key}` : `model:${assetLeaf(key)}`;
   for (const asset of dagster.assets) {
     const to = resolve(asset.key);
     for (const dep of asset.dependsOn) {
@@ -480,7 +490,7 @@ export async function buildLineage(context: Context): Promise<LineageGraph> {
 
   addDbtNodes(nodes, relations, drafts);
   addStagingNodes(nodes, connectors.staging, clientYaml, referencedTableNames(feeds, dagster));
-  const rawKeys = mergeDagsterNodes(nodes, dagster, context.now());
+  const rawTables = mergeDagsterNodes(nodes, dagster, context.now());
   addCubeNodes(nodes, {
     meta,
     reach,
@@ -492,8 +502,8 @@ export async function buildLineage(context: Context): Promise<LineageGraph> {
     nodes.set(node.id, node);
   }
 
-  addDagsterEdges(edges, nodes, dagster, rawKeys);
-  addDbtEdges(edges, nodes, feeds);
+  addDagsterEdges(edges, nodes, dagster);
+  addDbtEdges(edges, nodes, feeds, rawTables);
   addCubeEdges(edges, nodes, model, reach);
   for (const edge of consumers.edges) {
     addEdge(edges, nodes, { from: edge.from, to: edge.to, origin: edge.origin });

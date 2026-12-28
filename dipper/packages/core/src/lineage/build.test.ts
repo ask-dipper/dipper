@@ -223,6 +223,40 @@ describe("buildLineage", () => {
     await check("landing_page_coverage");
   });
 
+  it("prefers the exact model, then the first raw table ignoring case, then a staging placeholder", async () => {
+    const repoDir = await tempFolder();
+    const models = join(repoDir, "transform/models/marts");
+    await mkdir(models, { recursive: true });
+    await writeFile(join(repoDir, "transform/dbt_project.yml"), "name: acme\n");
+    await writeFile(join(models, "orders.sql"), "select 1");
+    await writeFile(
+      join(models, "sales.sql"),
+      `select * from {{ source("a", "orders") }}
+      join {{ source("b", "LINES") }} using (id)
+      join {{ source("c", "later") }} using (id)`,
+    );
+    const assets = ["raw/a/orders", "raw/b/Lines", "raw/second/lines"].map((key) => ({
+      key,
+      dependsOn: [],
+      jobs: [],
+      kinds: [],
+    }));
+    const graph = await buildLineage({
+      ...fake.as("omar@acme.com", repoDir),
+      dagster: { ...dagsterReads(dagster.url), assets: async () => Promise.resolve(assets) },
+    });
+    expect(
+      graph.edges
+        .filter(({ to }) => to === "model:sales")
+        .map(({ from }) => from)
+        .toSorted(),
+    ).toEqual(["model:later", "model:orders", "raw:raw/b/Lines"]);
+    expect(graph.nodes.find(({ id }) => id === "model:later")).toMatchObject({
+      group: "C",
+      layer: "staging",
+    });
+  });
+
   it("stitches Dagster raw assets, Dipper Connectors staging, dbt intermediate, Cube views, alerts, and staleness", async () => {
     const repoDir = await tempFolder();
     const contractDir = await tempFolder();
