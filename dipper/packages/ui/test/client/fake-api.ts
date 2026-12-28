@@ -112,6 +112,7 @@ export function fakeApi(commands: Partial<Api>): Api {
     listModelCleanup: async () => Promise.resolve([]),
     // Home and Help have no steps and nothing new unless a test or a story names some.
     getHomeSteps: async () => Promise.resolve({ news: [] }),
+    listWork: async () => Promise.resolve({ work: [] }),
     getDraft: failing("The app has no draft.", "not_found"),
     runHistory: failing("Loads aren't set up here. Set DIPPER_DAGSTER_URL.", "not_set_up"),
     ...commands,
