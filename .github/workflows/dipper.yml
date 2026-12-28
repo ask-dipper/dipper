@@ -24,6 +24,7 @@ on:
     # files.test.ts holds this list and OWN_PATHS to dipper/scripts/checks/files.ts.
     paths:
       - dipper/**
+      - templates/**
       - .githooks/**
       - .gitleaks.toml
       - .gitleaksignore
@@ -42,7 +43,7 @@ concurrency:
 
 env:
   # The same paths, as git pathspecs from dipper/.
-  OWN_PATHS: ". :/.githooks :/.gitleaks.toml :/.gitleaksignore :/.github/workflows/dipper.yml :/.github/workflows/stack.yml"
+  OWN_PATHS: ". :/templates :/.githooks :/.gitleaks.toml :/.gitleaksignore :/.github/workflows/dipper.yml :/.github/workflows/stack.yml"
 
 permissions:
   contents: read
@@ -196,6 +197,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: &without-connectors |
             /dipper/
+            /templates/
             /.githooks/
             /.github/
       - *node-only

@@ -44,6 +44,8 @@ test.each([
   "packages/ui/src/client/theme/tokens.css",
   "packages/core/src/skills/built-in/set-up-dipper/SKILL.md",
   "../.github/workflows/dipper.yml",
+  "../templates/weekly-review/template.md",
+  "../templates/weekly-review/light.webp",
 ])("a change to %s, which a test may read without importing it, runs every test in CI", (path) => {
   expect(needsEveryTest(["packages/core/src/version.ts", path])).toBe(true);
 });

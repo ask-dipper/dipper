@@ -1,0 +1,1 @@
+- The New app page has ten **templates**, such as a weekly business review, a 13-week cash forecast and an account tracker. Pick one and Dipper builds it on your data with you in chat. The new commands `app.template.list`, `app.template.get` and `app.template.preview` read them. Upgrade step: none.

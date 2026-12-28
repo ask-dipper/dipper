@@ -1,13 +1,5 @@
 // The kinds of app a person can start blank on the New app page (concept/interface.md, "New app").
 import { LONGEST_TITLE } from "@dipper/core/browser";
-import {
-  AppWindowIcon,
-  GitForkIcon,
-  LayoutGridIcon,
-  NotebookPenIcon,
-  SheetIcon,
-  type LucideIcon,
-} from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { Input } from "../../../vendor/shadcn/input.tsx";
 import { Label } from "../../../vendor/shadcn/label.tsx";
@@ -15,6 +7,7 @@ import { cn } from "../../../vendor/shadcn/utils.ts";
 import { ActionDialog } from "../../components/action-dialog.tsx";
 import { navigate } from "../../navigation/router.tsx";
 import { usePageChat } from "../../page-chat.ts";
+import { KINDS, type Kind } from "./kinds.tsx";
 
 export interface NewAppApi {
   readonly createWorkbook: (app: string, title: string) => Promise<{ readonly path: string }>;
@@ -29,10 +22,7 @@ interface Blank {
 }
 
 interface Choice {
-  readonly icon: LucideIcon;
-  /** The class that colors the icon. */
-  readonly ink: string;
-  readonly label: string;
+  readonly kind: Kind;
   readonly description: string;
   /** What the agent is asked, or the blank app the person names. */
   readonly starts: string | Blank;
@@ -42,16 +32,12 @@ interface Choice {
 
 const CHOICES: readonly Choice[] = [
   {
-    icon: LayoutGridIcon,
-    ink: "text-look-sky",
-    label: "Dashboard",
+    kind: "dashboard",
     description: "Charts and KPIs on a grid",
     starts: "I'd like to make a new dashboard. Ask me what it should show.",
   },
   {
-    icon: SheetIcon,
-    ink: "text-look-sage",
-    label: "Spreadsheet",
+    kind: "spreadsheet",
     description: "Formulas and live data tabs",
     starts: {
       kind: "spreadsheet",
@@ -60,9 +46,7 @@ const CHOICES: readonly Choice[] = [
     },
   },
   {
-    icon: NotebookPenIcon,
-    ink: "text-look-honey",
-    label: "Notebook",
+    kind: "notebook",
     description: "SQL and Python, step by step",
     starts: {
       kind: "notebook",
@@ -72,17 +56,13 @@ const CHOICES: readonly Choice[] = [
     readsWarehouse: true,
   },
   {
-    icon: GitForkIcon,
-    ink: "text-look-plum",
-    label: "Driver tree",
+    kind: "tree",
     description: "A metric and what moves it",
     starts:
       "I'd like to make a new driver tree app as a single full-page driver tree. Ask me which metric to break down and how.",
   },
   {
-    icon: AppWindowIcon,
-    ink: "text-look-teal",
-    label: "Custom app",
+    kind: "custom",
     description: "Your own tool, built in chat",
     starts:
       "I'd like to make a new custom app. Ask me what tool I want to build and what data or records it should use.",
@@ -140,12 +120,13 @@ function BlankDialog({ blank, api, onClose }: BlankDialogProps): ReactNode {
 }
 
 function ChoiceCard({
-  choice: { icon: Icon, ink, label, description },
+  choice: { kind, description },
   onPick,
 }: {
   readonly choice: Choice;
   readonly onPick: () => void;
 }): ReactNode {
+  const { icon: Icon, ink, label } = KINDS[kind];
   return (
     <button
       type="button"
@@ -186,7 +167,7 @@ export function StartBlank({ api, makesAnalyses }: StartBlankProps): ReactNode {
         className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-3"
       >
         {choices.map((choice) => (
-          <li key={choice.label}>
+          <li key={choice.kind}>
             <ChoiceCard
               choice={choice}
               onPick={() => {

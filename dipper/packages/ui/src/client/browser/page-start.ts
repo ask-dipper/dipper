@@ -48,6 +48,11 @@ export const PAGE_STARTS: readonly PageStart[] = [
   },
   { paths: ["/new"], code: ["new-app/new-app.tsx"], reads: [] },
   {
+    paths: ["/new/:template"],
+    code: ["new-app/template-page.tsx"],
+    reads: [["app.template.list", {}]],
+  },
+  {
     paths: ["/apps/:id"],
     code: ["app/opened-app.tsx"],
     reads: [["app.get", { app: ":id" }], THEME, CALENDAR],

@@ -277,6 +277,7 @@ import { sourceAdd, sourceKeyForm, sourceList } from "./commands/sources.ts";
 import { inboxCommands } from "./commands/inbox.ts";
 import { docsCommands } from "./commands/docs.ts";
 import { guideGet, guideList } from "./commands/guides.ts";
+import { templateGet, templateList, templatePreview } from "./commands/templates.ts";
 import { runCommands } from "./commands/runs.ts";
 import { stackGet } from "./commands/stack.ts";
 import {
@@ -603,6 +604,9 @@ export const commands: readonly Command[] = [
   ...docsCommands(commandsFor),
   guideList,
   guideGet,
+  templateList,
+  templateGet,
+  templatePreview,
   sourcePipeDraft,
   sourcePipeTest,
   sourcePipeList,

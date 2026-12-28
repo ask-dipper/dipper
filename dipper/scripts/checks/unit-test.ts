@@ -45,7 +45,7 @@ export function filesToTest(
 /** Source reachable through imports, and docs that no unit test reads. */
 function selectable(path: string): boolean {
   const source = /^(?:packages|scripts)\/.*\.tsx?$/.test(path);
-  const doc = path.endsWith(".md") && !/^(?:packages|fixtures)\//.test(path);
+  const doc = path.endsWith(".md") && !/^(?:packages|fixtures|\.\.\/templates)\//.test(path);
   return source || doc;
 }
 

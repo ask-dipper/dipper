@@ -27,6 +27,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /dipper/
+            /templates/
             /.githooks/
             /.github/
       # Find Python cache inputs before pnpm creates node_modules.

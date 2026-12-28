@@ -1,7 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "bun:test";
+import { templatesApi } from "../../../../stories/templates.ts";
 import { PageChatProvider } from "../../page-chat.ts";
 import { NewAppPage } from "./new-app.tsx";
+import { TemplatePage } from "./template-page.tsx";
 
 const made: string[] = [];
 const asked: string[] = [];
@@ -13,7 +15,7 @@ const createAnalysis = async (app: string, title: string) => {
   made.push(`${app.replace(/-[0-9a-f]{8}$/, "-ID")} ${title}`);
   return Promise.resolve({ path: "/apps/new-analysis" });
 };
-const api = { createWorkbook, createAnalysis };
+const api = { createWorkbook, createAnalysis, ...templatesApi };
 
 function open(chat: boolean, makesAnalyses = false): void {
   const value = {
@@ -113,4 +115,46 @@ it("sends what someone describes to Dipper, and has no box without a chat", () =
   cleanup();
   open(false);
   expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+const cards = async (): Promise<(string | null)[]> =>
+  within(await screen.findByRole("list", { name: "Templates" }))
+    .getAllByRole("link")
+    .map((card) => card.getAttribute("href"));
+
+it("brings the closest templates forward as someone types, and shows none without a chat", async () => {
+  open(true);
+  expect(await cards()).toEqual(["/new/support-load", "/new/weekly-numbers"]);
+  const box = screen.getByRole("textbox", { name: "What do you want to make?" });
+  fireEvent.change(box, { target: { value: "monday meeting" } });
+  expect(await cards()).toEqual(["/new/weekly-numbers"]);
+  fireEvent.change(box, { target: { value: "zebra" } });
+  expect(await cards()).toHaveLength(2);
+  cleanup();
+  open(false);
+  expect(screen.queryByRole("list", { name: "Templates" })).toBeNull();
+});
+
+it("asks Dipper to build the template someone uses", async () => {
+  const value = {
+    conversations: [],
+    ask: ({ text }: { readonly text: string }) => asked.push(text),
+    open: () => undefined,
+  };
+  render(
+    <PageChatProvider value={value}>
+      <TemplatePage api={api} id="weekly-numbers" />
+    </PageChatProvider>,
+  );
+  asked.length = 0;
+  fireEvent.click(await screen.findByRole("button", { name: "Use template" }));
+  expect(asked).toEqual([
+    "I'd like to make a new app from the template “Weekly numbers” (weekly-numbers).",
+  ]);
+  await screen.findByRole("img", { name: "Preview of Weekly numbers" });
+});
+
+it("says so when there is no such template", async () => {
+  render(<TemplatePage api={api} id="gone" />);
+  expect(await screen.findByRole("heading", { name: "This page isn’t available" })).toBeTruthy();
 });
