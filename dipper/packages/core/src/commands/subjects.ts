@@ -1,5 +1,6 @@
 // Resolve only through the owning domain, using today's access even for an old reference.
 // A lookup never writes, and a missing ID never falls back to a name.
+import type { App } from "@dipper/contracts";
 import Type, { type Static } from "typebox";
 import { builds } from "../access/access.ts";
 import { isGitRoot } from "../repo/git.ts";
@@ -9,7 +10,13 @@ import {
   prepareAccessSubjects,
   type CurrentAccount,
 } from "../access/subjects.ts";
-import { appSubjects, prepareAppSubjects, storedAppIds, subjectFile } from "../apps/subjects.ts";
+import {
+  appSubjects,
+  appsWithSubjects,
+  prepareAppSubjects,
+  storedAppIds,
+  subjectFile,
+} from "../apps/subjects.ts";
 import { eventSubjects } from "../events/subjects.ts";
 import { type Context, defineCommand } from "../command.ts";
 import { CommandError } from "../errors.ts";
@@ -37,34 +44,52 @@ export type SubjectResolver = (lookup: SubjectLookup) => Promise<ResolvedSubject
  * the call it was made for: a later one could answer from access the person has since lost.
  */
 export async function subjectResolver(context: Context): Promise<SubjectResolver> {
-  return subjectsFor(await currentAccount(context));
+  return subjectsFor(await currentAccount(context)).resolve;
 }
 
 /** For a command that has just checked the caller and needs their identity too. */
-export function subjectsFor({ viewer, access }: CurrentAccount): SubjectResolver {
+export function subjectsFor({ viewer, access }: CurrentAccount): {
+  readonly resolve: SubjectResolver;
+  readonly preload: (kind: SubjectKind) => Promise<true>;
+  readonly apps: () => Promise<App[]>;
+} {
+  let catalog: ReturnType<typeof appsWithSubjects> | undefined;
+  const published = async () => (catalog ??= appsWithSubjects(viewer));
+  const identities = async () => (await published()).entries;
   const owners = {
     person: access,
     group: access,
     workspace: access,
-    app: appSubjects,
-    analysis: appSubjects,
+    app: identities,
+    analysis: identities,
     member: memberSubjects,
     source: sourceSubjects,
     event: eventSubjects,
   };
   const read = new Map<(typeof owners)[SubjectKind], Promise<SubjectEntry[]>>();
+  async function entries(kind: SubjectKind) {
+    const owner = owners[kind];
+    const result = read.get(owner) ?? Promise.resolve(owner(viewer));
+    read.set(owner, result);
+    return result;
+  }
   let git: Promise<boolean> | undefined;
-  return async (lookup) => {
-    const owner = owners[lookup.kind];
-    const entries = read.get(owner) ?? Promise.resolve(owner(viewer));
-    read.set(owner, entries);
-    const resolved = findSubject(await entries, lookup);
+  const resolve: SubjectResolver = async (lookup) => {
+    const resolved = findSubject(await entries(lookup.kind), lookup);
     if (!resolved) {
       return undefined;
     }
     const versioned = lookup.kind === "app" || lookup.kind === "analysis";
     const hasVersions = versioned && (await (git ??= isGitRoot(viewer.repoDir)));
     return { ...resolved, history: hasVersions ? "app.history" : "current" };
+  };
+  return {
+    resolve,
+    apps: async () => (await published()).visible,
+    preload: async (kind) => {
+      await entries(kind);
+      return true;
+    },
   };
 }
 

@@ -3,9 +3,8 @@
 // it, so access and masking are theirs. A limit applies only to what the person may open, and
 // nothing says that something else exists.
 import Type, { type Static } from "typebox";
-import { currentViewer } from "../access/subjects.ts";
+import { currentAccount, currentViewer } from "../access/subjects.ts";
 import type { App } from "@dipper/contracts";
-import { visibleApps } from "../apps/files.ts";
 import { type Context, defineCommand } from "../command.ts";
 import { definitionsOf } from "../cube/definitions.ts";
 import { visibleMeta } from "../cube/request.ts";
@@ -46,7 +45,7 @@ import {
 } from "./note-access.ts";
 import { checkedInTime } from "./note-corrections.ts";
 import { replacementsFor } from "./note-supersession.ts";
-import { SubjectName, subjectResolver, type SubjectResolver } from "./subjects.ts";
+import { SubjectName, subjectsFor, type SubjectResolver } from "./subjects.ts";
 
 /** How long one source has to answer before the rest go on without it. */
 const SLOWEST_MS = 2000;
@@ -221,31 +220,21 @@ const CHECKED_BY = {
  */
 async function involvedIn(asked: Asked, given: readonly Lookup[]): Promise<Involved> {
   const { viewer, gaps } = asked;
-  const today = await subjectResolver(viewer);
-  // Looking up any one of a kind makes the resolver read them all, once for the whole call.
-  const readAll = async (kind: SubjectKind) => today({ kind, name: "-" });
+  const directory = subjectsFor(await currentAccount(viewer));
   const readApps = async (): Promise<App[]> => {
-    // Explicit subjects may name an archived app; warm its history too.
-    const [apps] = await Promise.all([visibleApps(viewer, { selection: "all" }), readAll("app")]);
-    // The first app found also has the resolver ask git once whether apps have versions.
-    await Promise.all(apps.slice(0, 1).map(async (app) => today(appLookup(app))));
+    // Ask git about versions before matching any names, including explicit archived apps.
+    const apps = await directory.apps();
+    if (apps[0]) {
+      await directory.resolve(appLookup(apps[0]));
+    }
     return apps;
   };
   const [members, apps, sources, people, events] = await Promise.all([
-    gaps.read("metrics", Promise.all([visibleMeta(viewer), readAll("member")])),
+    gaps.read("metrics", Promise.all([visibleMeta(viewer), directory.preload("member")])),
     gaps.read("apps", readApps()),
-    gaps.read(
-      "sources",
-      readAll("source").then(() => true),
-    ),
-    gaps.read(
-      "people",
-      readAll("person").then(() => true),
-    ),
-    gaps.read(
-      "events",
-      readAll("event").then(() => true),
-    ),
+    gaps.read("sources", directory.preload("source")),
+    gaps.read("people", directory.preload("person")),
+    gaps.read("events", directory.preload("event")),
   ]);
   const read = { metrics: members, apps, sources, people, events };
   const resolve: SubjectResolver = async (lookup) => {
@@ -253,7 +242,7 @@ async function involvedIn(asked: Asked, given: readonly Lookup[]): Promise<Invol
     if (read[source] === undefined) {
       throw new CommandError("upstream", UNREAD[source]);
     }
-    return today(lookup);
+    return directory.resolve(lookup);
   };
   const lookups = [
     ...given,

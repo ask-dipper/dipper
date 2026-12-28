@@ -99,7 +99,7 @@ export async function openDesk(context: Context, resolver?: SubjectResolver): Pr
       throw new CommandError("forbidden", "The workspace changed. Try again with current access.");
     }
   }
-  const resolve = resolver ?? subjectsFor(account);
+  const resolve = resolver ?? subjectsFor(account).resolve;
   const mask = await maskFor(account.viewer);
   const started = Date.now();
   const saved = async (save: Promise<boolean>): Promise<void> => {
