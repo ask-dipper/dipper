@@ -10,7 +10,7 @@ import { inFlight } from "../../data/run-status.ts";
 import type { Clock } from "../../data/clock.ts";
 import { isChecking, type Checks } from "./dagster-checks.ts";
 import { FirstSchedule, type FirstCadence } from "./first-schedule.tsx";
-import { HowOften, HowOftenWord, type PendingEdit, type ScheduleEdit } from "./how-often.tsx";
+import { HowOften, HowOftenWord, type ScheduleEdit } from "./how-often.tsx";
 import { LastRun, type Run } from "./last-run.tsx";
 import { CELL, NESTED_CELL, NESTED_NUMBER, NUMBER } from "./load-columns.ts";
 import { When } from "../../components/as-of-time.tsx";
@@ -21,9 +21,8 @@ import { Problem } from "../../states/problem.tsx";
 export interface LoadEdits {
   /** Gives a load its first schedule. Its row shows how that goes. */
   readonly addSchedule: (load: string, first: FirstCadence) => void;
-  readonly manage?: ((key: string) => void) | undefined;
   /** The edits Dagster is checking, or refused, by rowKey. */
-  readonly schedules: Checks<PendingEdit>;
+  readonly schedules: Checks<ScheduleEdit>;
   readonly changeSchedule: (
     load: string,
     schedule: LoadSchedule,
@@ -248,13 +247,9 @@ interface ChangeOftenProps {
 
 function ChangeOften({ load, schedule, edits }: ChangeOftenProps): ReactNode {
   const key = rowKey(load.name, schedule.name);
-  const { manage } = edits;
   const state = edits.schedules.get(key);
-  // The card says why new timing from Manage schedules was refused, once for all its rows.
   const failed =
-    state?.refused === undefined || "after" in state.edit
-      ? undefined
-      : { edit: state.edit, why: state.refused };
+    state?.refused === undefined ? undefined : { edit: state.edit, why: state.refused };
   return (
     <>
       <HowOften
@@ -262,11 +257,9 @@ function ChangeOften({ load, schedule, edits }: ChangeOftenProps): ReactNode {
         schedule={schedule}
         advise={load.origin === "library"}
         pending={isChecking(state) ? state?.edit : undefined}
-        advanced={
-          schedule.calendar && manage
-            ? () => {
-                manage(key);
-              }
+        customDraft={
+          schedule.calendar
+            ? `Set a custom schedule for ${load.title} (${schedule.title}): `
             : undefined
         }
         change={async (edit) => edits.changeSchedule(load.name, schedule, edit)}

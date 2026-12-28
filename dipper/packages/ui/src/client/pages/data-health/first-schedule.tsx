@@ -5,7 +5,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/
 import { Problem } from "../../states/problem.tsx";
 import type { HealthCommands } from "../../stack-api.ts";
 import { Choice } from "../../inputs/fields.tsx";
-import { LABEL } from "./schedule-windows.tsx";
 
 /** The source to give a schedule, and how often it runs. */
 export type FirstCadence = Parameters<HealthCommands["addSchedule"]>[0];
@@ -80,7 +79,7 @@ function FirstTiming({ target, cadence, pick, save }: FirstTimingProps): ReactNo
       {perTable ? (
         <p>This sets the default for all tabs without their own schedule in {connection}.</p>
       ) : null}
-      <label className={LABEL}>
+      <label className="flex min-w-0 flex-col gap-1.5 text-label text-fg-2">
         Frequency
         <Choice
           label="Frequency"

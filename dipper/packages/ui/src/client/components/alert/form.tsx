@@ -20,7 +20,7 @@ import { Choice } from "../../inputs/fields.tsx";
 import { Link } from "../../navigation/location.tsx";
 import { Delivery, delivery, type Channel } from "./delivery.tsx";
 import { DEFAULT_TIMING, plainOf, ScheduleChoices, type Timing } from "./schedule.tsx";
-import { usePageChat } from "../../page-chat.ts";
+import { CustomChat } from "../custom-chat.tsx";
 
 type FormApi = Pick<AlertCommands, "previewAlert" | "createAlert">;
 
@@ -142,15 +142,14 @@ export function AlertForm({ api, start, app, dataset, onClose }: AlertFormProps)
       }}
     >
       <Condition draft={draft} start={start} change={change} />
+      <CustomChat
+        variant="outline"
+        draft={`Help me set a custom alert for ${draft.measure} in the ${dataset} dataset on ${app}. Use the current filters and ask me about the condition and schedule before creating it.`}
+        onClose={onClose}
+        disabled={busy}
+      />
       <WhenAndWhere {...{ draft, change }} />
       <Words draft={draft} name={draft.name ?? name} change={change} />
-      <CustomAlert
-        app={app}
-        dataset={dataset}
-        measure={draft.measure}
-        onClose={onClose}
-        busy={busy}
-      />
       <Footer
         preview={preview}
         problem={problem}
@@ -160,40 +159,6 @@ export function AlertForm({ api, start, app, dataset, onClose }: AlertFormProps)
         }}
       />
     </form>
-  );
-}
-
-function CustomAlert({
-  app,
-  dataset,
-  measure,
-  onClose,
-  busy,
-}: Pick<AlertFormProps, "app" | "dataset" | "onClose"> & {
-  readonly measure: string;
-  readonly busy: boolean;
-}): ReactNode {
-  const chat = usePageChat();
-  if (chat === undefined) {
-    return null;
-  }
-  return (
-    <p className="text-label text-fg-2">
-      Need a different condition or schedule?{" "}
-      <button
-        type="button"
-        className="font-medium text-brand-strong hover:underline"
-        disabled={busy}
-        onClick={() => {
-          onClose();
-          chat.ask({
-            text: `Help me set a custom alert for ${measure} in the ${dataset} dataset on ${app}. Use the current filters and ask me about the condition and schedule before creating it.`,
-          });
-        }}
-      >
-        Ask Dipper
-      </button>
-    </p>
   );
 }
 

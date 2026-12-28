@@ -20,15 +20,13 @@ import {
   TriangleAlertIcon,
 } from "lucide-react";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { CustomChat } from "../../components/custom-chat.tsx";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "../../../vendor/shadcn/popover.tsx";
 import { cn } from "../../../vendor/shadcn/utils.ts";
 
 /** One choice the developer has confirmed, if it needed confirmation. */
 export type ScheduleEdit = { readonly on: boolean } | { readonly cadence: string };
-
-/** An edit Dagster is checking: a choice made here, or new timing reviewed in Manage schedules. */
-export type PendingEdit = ScheduleEdit | { readonly after: string };
 
 const OFF = "off";
 const ON = "on";
@@ -59,22 +57,10 @@ function currentWords(schedule: LoadSchedule): string {
   return wordOf(choicesOf(schedule).at);
 }
 
-/** What the schedule will say once Dagster has the edit. New timing leaves a schedule off or on. */
-function pendingWords(schedule: LoadSchedule, pending: PendingEdit): string {
-  if ("cadence" in pending) {
-    return wordOf(pending.cadence);
-  }
-  if ("after" in pending) {
-    return schedule.on ? pending.after : wordOf(OFF);
-  }
-  return currentWords({ ...schedule, on: pending.on });
-}
-
-function pendingOn(schedule: LoadSchedule, pending: PendingEdit): boolean {
-  if ("on" in pending) {
-    return pending.on;
-  }
-  return "cadence" in pending || schedule.on;
+function pendingWords(schedule: LoadSchedule, pending: ScheduleEdit): string {
+  return "cadence" in pending
+    ? wordOf(pending.cadence)
+    : currentWords({ ...schedule, on: pending.on });
 }
 
 /** How often the schedule runs now, in a word, for someone who may not change it. */
@@ -90,8 +76,8 @@ interface HowOftenProps {
   readonly schedule: LoadSchedule;
   /** Whether to say which cadence Dipper recommends: only for a standard-library source. */
   readonly advise: boolean;
-  readonly advanced?: (() => void) | undefined;
-  readonly pending?: PendingEdit | undefined;
+  readonly customDraft?: string | undefined;
+  readonly pending?: ScheduleEdit | undefined;
   readonly change: (edit: ScheduleEdit) => Promise<void>;
 }
 
@@ -136,7 +122,7 @@ function FrequencyButton({
 }: Pick<HowOftenProps, "label" | "schedule" | "pending"> & { readonly open: boolean }) {
   const busy = pending !== undefined;
   const words = pending === undefined ? currentWords(schedule) : pendingWords(schedule, pending);
-  const on = pending === undefined ? schedule.on : pendingOn(schedule, pending);
+  const on = pending === undefined ? schedule.on : "cadence" in pending || pending.on;
   return (
     <PopoverTrigger
       aria-label={`${label}: ${words}`}
@@ -166,7 +152,7 @@ export function HowOften({
   label,
   schedule,
   advise,
-  advanced,
+  customDraft,
   pending,
   change,
 }: HowOftenProps): ReactNode {
@@ -186,20 +172,16 @@ export function HowOften({
       <FrequencyButton label={label} schedule={schedule} pending={pending} open={open} />
       <PopoverContent align="start" className="flex w-[220px] flex-col gap-0.5 p-1">
         <Choices label={label} all={all} at={picked ?? at} advised={advised} pick={pick} />
-        {advanced ? (
-          <Button
-            disabled={busy}
+        {customDraft === undefined ? null : (
+          <CustomChat
+            draft={customDraft}
             variant="ghost"
-            size="sm"
-            className="justify-start"
-            onClick={() => {
+            disabled={busy}
+            onClose={() => {
               show(false);
-              advanced();
             }}
-          >
-            Advanced schedule
-          </Button>
-        ) : null}
+          />
+        )}
         <Advice advised={advised} at={picked ?? at} />
         {picked === undefined ? (
           <SwitchNote schedule={schedule} />
