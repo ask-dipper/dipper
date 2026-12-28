@@ -1,6 +1,7 @@
 """Postscript Prequel connector registration."""
 
 from collections.abc import Mapping
+from datetime import timedelta
 
 from analytics_client_config import ClientConfig
 
@@ -34,5 +35,8 @@ SOURCE = SourceDeclaration(
     settings=SETTINGS,
     loader=_loader,
     declared_columns=_declared,
+    # The first delivery can contain the whole history and cannot be
+    # split into smaller days.
+    max_runtime=timedelta(hours=12),
     rows="Postscript export versions",
 )
