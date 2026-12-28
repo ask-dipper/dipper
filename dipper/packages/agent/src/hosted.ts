@@ -2,6 +2,7 @@ import {
   addressed,
   explainChange,
   feedbackFooter,
+  guidanceFor,
   runCommand,
   skillsFor,
   type Asked,
@@ -35,6 +36,7 @@ export function hostedBackend(
         run: async (name, input, call, answered) =>
           runCommand(name, input, { ...owner, ...call, inboxApproved: answered }),
         prompt: () => promptContent(owner),
+        guidance: async (app, unattended) => guidanceFor(owner, app, unattended),
         ...(owner.quickWriter === undefined
           ? {}
           : { explain: async (asked: Asked) => explainChange({ run: runCommand }, owner, asked) }),

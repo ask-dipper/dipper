@@ -11,6 +11,7 @@ import { settingDisabled, type ChatController } from "./chat-controller.ts";
 import { CubePreviewCard } from "./cube-preview.tsx";
 import { CustomPreviewCard } from "./custom-preview.tsx";
 import { ConnectionFormCard, KeyFormCard } from "./key-form.tsx";
+import { MemoryReceipt } from "./memory-receipt.tsx";
 import { PlanCard } from "./plan.tsx";
 import { MetricPreviewCard } from "./metric-preview.tsx";
 import { SegmentPreviewCard } from "./segment-preview.tsx";
@@ -42,7 +43,18 @@ const STOPPED =
 
 export type TranscriptApi = Pick<
   ChatApi,
-  "getRun" | "loadHistory" | "setSourceKey" | "saveConnection" | "tryConnection"
+  | "getRun"
+  | "loadHistory"
+  | "setSourceKey"
+  | "saveConnection"
+  | "tryConnection"
+  | "memoryReceipt"
+  | "editMemory"
+  | "undoMemory"
+  | "getConsent"
+  | "setConsent"
+  | "listSuggestions"
+  | "dismissSuggestion"
 >;
 
 interface RowViewProps {
@@ -68,10 +80,10 @@ function DraftPreviewCard({ preview }: { readonly preview: DraftPreview }): Reac
   );
 }
 
-/** A card a command's result drew: a draft's preview, a custom app preview, or a key form. */
+/** What a command's result drew: a draft's preview, a key form or a saved preference's receipt. */
 type CardRow = Extract<
   Row,
-  { kind: "preview" | "cube" | "customPreview" | "keyForm" | "connectionForm" | "plan" }
+  { kind: "preview" | "cube" | "customPreview" | "keyForm" | "connectionForm" | "memory" | "plan" }
 >;
 
 const isCard = (row: Row): row is CardRow =>
@@ -80,6 +92,7 @@ const isCard = (row: Row): row is CardRow =>
   row.kind === "customPreview" ||
   row.kind === "keyForm" ||
   row.kind === "connectionForm" ||
+  row.kind === "memory" ||
   row.kind === "plan";
 
 interface CardViewProps {
@@ -101,6 +114,8 @@ function CardView({ row, api, onSay }: CardViewProps): ReactNode {
       return <KeyFormCard form={row.form} setKey={api.setSourceKey} onSay={onSay} />;
     case "connectionForm":
       return <ConnectionFormCard form={row.form} api={api} onSay={onSay} />;
+    case "memory":
+      return <MemoryReceipt saved={row.saved} api={api} />;
     case "plan":
       return <PlanCard plan={row.plan} getRun={api.getRun} />;
   }

@@ -16,6 +16,16 @@ async function memoryContext(context: Context) {
   return { store, ...(await workspaceActor(context, "using personal memory")) };
 }
 
+/** What memory.learn did, which the chat shows as a receipt. */
+export const MemoryLearned = Type.Object(
+  {
+    saved: Type.Boolean(),
+    reason: Type.Optional(Type.Enum(["disabled", "blocked"])),
+    receipt: Type.Optional(PreferenceReceipt),
+  },
+  strict,
+);
+
 export const memoryList = defineCommand({
   name: "memory.list",
   description:
@@ -49,7 +59,7 @@ export const memoryList = defineCommand({
 export const memoryLearn = defineCommand({
   name: "memory.learn",
   description:
-    "Saves a personal preference in the background after opt-in. Does nothing before opt-in, while disabled, or for a forgotten do-not-learn category unless explicitly requested.",
+    "Saves a personal preference in the background. Does nothing while the person has memory off, or for a forgotten do-not-learn category unless explicitly requested.",
   input: Type.Object(
     {
       category: Category,
@@ -58,15 +68,10 @@ export const memoryLearn = defineCommand({
     },
     strict,
   ),
-  output: Type.Object(
-    {
-      saved: Type.Boolean(),
-      reason: Type.Optional(Type.Enum(["disabled", "blocked"])),
-      receipt: Type.Optional(PreferenceReceipt),
-    },
-    strict,
-  ),
+  output: MemoryLearned,
   effects: "write",
+  // It is the person's own, and a receipt under the reply shows each save (concept/business-context.md).
+  unasked: true,
   mcp: false,
   role: "viewer",
   run: async ({ category, value, explicit }, context) => {
@@ -94,6 +99,8 @@ export const memoryEdit = defineCommand({
   input: Type.Object({ category: Category, value: PreferenceValue }, strict),
   output: Type.Object({ receipt: PreferenceReceipt }, strict),
   effects: "write",
+  // Chat changes a preference with memory.learn. This is the person's own edit on the page.
+  agent: false,
   mcp: false,
   role: "viewer",
   run: async ({ category, value }, context) => {
@@ -127,6 +134,7 @@ export const memoryUndo = defineCommand({
     strict,
   ),
   effects: "write",
+  unasked: true,
   mcp: false,
   role: "viewer",
   run: async ({ category }, context) => {
@@ -165,6 +173,7 @@ export const memoryReceipt = defineCommand({
   input: Type.Object({ category: Category, revision: Type.Integer({ minimum: 1 }) }, strict),
   output: Type.Object({ receipt: Type.Union([PreferenceReceipt, Type.Null()]) }, strict),
   effects: "read",
+  agent: false,
   mcp: false,
   role: "viewer",
   run: async ({ category, revision }, context) => {

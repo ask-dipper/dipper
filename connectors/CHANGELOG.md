@@ -14,6 +14,9 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Fix: Rivo earning rules now build on Snowflake, where `TRIGGER` needs
+  quoting. The output column stays `earning_trigger`. Upgrade step: none.
+
 ## 11.3.0
 
 - Add the [Gumroad](packages/ingestion/docs/sources/gumroad.md) connector

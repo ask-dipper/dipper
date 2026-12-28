@@ -1,0 +1,1 @@
+- Gumroad and Patreon show their own logos in the list of connectors. Upgrade step: none.

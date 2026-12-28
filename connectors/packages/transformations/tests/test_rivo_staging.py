@@ -135,7 +135,8 @@ update raw_rivo.points_events set credits_amount = '0.0',
 insert into raw_rivo.metrics by name
 select 445989430 as id, 'participation_rate' as metric_type, '0.21' as score,
     'day' as time_threshold, timestamptz '2026-11-18 07:00:00+00' as started_at;
-insert into raw_rivo.earning_rules by name select 21 as id, 'Place an order' as name;
+insert into raw_rivo.earning_rules by name
+select 21 as id, 'Place an order' as name, 'order' as "TRIGGER";
 insert into raw_rivo.points_redemptions by name
 select 31 as id, 5550001 as customer__id, 100 as points_amount;
 insert into raw_rivo.referral_campaigns by name select 41 as id, 'Friends' as name;
@@ -200,6 +201,10 @@ def test_every_rivo_table_stages_its_rows(
     that drops every row fails here."""
     raw = tmp_path / "rivo.duckdb"
     _ = STAGING.build(monkeypatch, raw)
+
+    assert rows(
+        raw, "select earning_trigger from rivo_staging.stg_rivo__earning_rules"
+    ) == [("order",)]
 
     models = sorted(
         path.stem for path in (ROOT / "dbt/models/staging/rivo").glob("stg_*.sql")

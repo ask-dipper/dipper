@@ -83,7 +83,6 @@ const SKILL: PersonalSkill = {
   audience: onlyMe(),
   inputs: [],
   enabled: false,
-  pending: true,
   version: 1,
 };
 

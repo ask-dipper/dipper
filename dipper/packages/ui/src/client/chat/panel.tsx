@@ -38,6 +38,7 @@ import type { RoutineOwnerApi } from "./routine-owner.tsx";
 import { QueriesProvider } from "./number-tag.tsx";
 import { queriesOf } from "./numbers.ts";
 import { historyRows, rowsOf, splitActivePlan, type ActivePlan, type Row } from "./rows.ts";
+import { RepeatedWork } from "./repeated-work.tsx";
 import { mayStop } from "./shared-state.ts";
 import { fullName, nameIn, SharingProvider } from "./sharing.ts";
 import { settingDisabled, type ChatController } from "./chat-controller.ts";
@@ -50,10 +51,12 @@ interface EmptyProps {
   /** Questions to press instead of typing (concept/chat.md#starters), picked by a roll. */
   readonly starters: Starters;
   readonly onPick: (starter: string) => void;
+  /** What Dipper has to say before the person asks, such as about work they repeat. */
+  readonly children?: ReactNode;
 }
 
 /** A new conversation: the bird at its pond, one warm line, and a few starters. */
-function Empty({ starters: startersFor, onPick }: EmptyProps): ReactNode {
+function Empty({ starters: startersFor, onPick, children }: EmptyProps): ReactNode {
   // One roll for each empty chat, so the names stay put while it is open and change with the next.
   const [roll] = useState(Math.random);
   const starters = startersFor(roll);
@@ -94,6 +97,7 @@ function Empty({ starters: startersFor, onPick }: EmptyProps): ReactNode {
           ))}
         </div>
       )}
+      {children}
     </div>
   );
 }
@@ -371,8 +375,9 @@ function useTranscript(view: ChatController["view"]) {
 function Greeting({
   workbook,
   chat,
+  api,
   starters = NO_STARTERS,
-}: Pick<ChatPanelProps, "workbook" | "chat" | "starters">) {
+}: Pick<ChatPanelProps, "workbook" | "chat" | "api" | "starters">) {
   if (chat.view.opening === true) {
     return <Opening />;
   }
@@ -382,13 +387,15 @@ function Greeting({
   if (workbook) {
     return <SheetWelcome />;
   }
+  const say = (text: string): void => {
+    chat.send({ text });
+  };
   return (
-    <Empty
-      starters={starters}
-      onPick={(text) => {
-        chat.send({ text });
-      }}
-    />
+    <Empty starters={starters} onPick={say}>
+      {settingDisabled(chat) ? null : (
+        <RepeatedWork api={api} chats={chat.conversations.length} onSay={say} />
+      )}
+    </Empty>
   );
 }
 
@@ -529,7 +536,7 @@ function ConversationColumn(props: ColumnProps): ReactNode {
         />
       )}
       {empty ? (
-        <Greeting workbook={workbook} chat={chat} starters={starters} />
+        <Greeting {...{ workbook, chat, api, starters }} />
       ) : (
         <QueriesProvider value={queries}>
           <SharingProvider value={chat.view.sharing}>

@@ -372,12 +372,17 @@ export {
   QuestionAnswer,
   SavedQuery,
   Script,
+  MemorySaved,
   ToolDisplay,
   strictQuestions,
   QueuedMessage,
   Sharing,
 } from "./chat/conversation-schema.ts";
 export { ContextRead } from "./notes/context-source.ts";
+export type { SubjectRef } from "./repo/subject.ts";
+export { NoteView } from "./notes/schema.ts";
+export { MemorySnapshot, PreferenceReceipt } from "./memory/store.ts";
+export { ConsentState, type Suggestion, Suggestions } from "./discovery/store.ts";
 export { ShownAnswer } from "./apps/answer.ts";
 export {
   LineageConsumerKind,

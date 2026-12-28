@@ -74,7 +74,7 @@ function summaryOf({
  * Who writes skills: developers, and admins whatever their role, since skills shape everyone's
  * answers (concept/skills.md).
  */
-export const SKILL_WRITERS = { role: "developer", orAdmin: true } as const;
+const SKILL_WRITERS = { role: "developer", orAdmin: true } as const;
 
 /**
  * The named skill, if the person may run it. A skill they can't run is answered as missing, so

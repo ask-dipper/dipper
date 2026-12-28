@@ -20,6 +20,15 @@ const none = async (): Promise<never[]> => Promise.resolve([]);
 const unexpected = async (): Promise<never> =>
   Promise.reject(new Error("The test didn't expect this call."));
 
+/** What the menu of who has a routine asks. */
+const KEEPING = {
+  transferRoutine: unexpected,
+  takeRoutine: unexpected,
+  lendRoutine: unexpected,
+  whoami: unexpected,
+  listMcpServers: unexpected,
+};
+
 export function fakeChatApi(calls: Partial<ChatApi> = {}): ChatApi {
   return {
     bundleShared: unexpected,
@@ -34,11 +43,20 @@ export function fakeChatApi(calls: Partial<ChatApi> = {}): ChatApi {
     runRoutine: unexpected,
     removeRoutine: unexpected,
     revokeRoutineGrant: unexpected,
-    transferRoutine: unexpected,
-    takeRoutine: unexpected,
-    lendRoutine: unexpected,
-    whoami: unexpected,
-    listMcpServers: unexpected,
+    ...KEEPING,
+    memoryReceipt: unexpected,
+    editMemory: unexpected,
+    undoMemory: unexpected,
+    getConsent: async () =>
+      Promise.resolve({
+        memoryEnabled: true,
+        memoryDecidedAt: null,
+        routineSuggestionsEnabled: false,
+        routineSuggestionsDecidedAt: "2026-11-01T15:00:00.000Z",
+      }),
+    setConsent: unexpected,
+    listSuggestions: none,
+    dismissSuggestion: unexpected,
     status: async () => Promise.resolve({ available: true, images: false }),
     change: done,
     list: none,

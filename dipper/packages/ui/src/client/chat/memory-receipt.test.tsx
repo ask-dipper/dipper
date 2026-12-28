@@ -1,65 +1,51 @@
+import type { PreferenceReceipt } from "@dipper/core/browser";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "bun:test";
-import { MemoryReceipt, type LiveMemoryReceipt } from "./memory-receipt.tsx";
+import { expect, it, vi } from "bun:test";
+import { fakeApi } from "../../../test/client/fake-api.ts";
+import { MemoryReceipt } from "./memory-receipt.tsx";
 
-describe("MemoryReceipt (#1154)", () => {
-  it("expands to show what was saved and supports Edit and Undo", async () => {
-    const live: LiveMemoryReceipt = {
-      action: "updated",
-      category: "store",
-      value: "US and Canada",
-      previousValue: "US store",
-      revision: 2,
-    };
-    const loadReceipt = vi.fn(async () => Promise.resolve(live));
-    const onEdit = vi.fn(async (_category: string, value: string) =>
-      Promise.resolve({ ...live, previousValue: live.value, value, revision: 3 }),
-    );
-    const onUndo = vi.fn(async () => Promise.resolve({ action: "restored" as const }));
+const LIVE: PreferenceReceipt = {
+  action: "updated",
+  category: "store",
+  value: "US and Canada",
+  previousValue: "US store",
+  revision: 2,
+  at: "2026-12-01T15:00:00.000Z",
+};
 
-    render(
-      <MemoryReceipt
-        action="updated"
-        category="store"
-        revision={2}
-        loadReceipt={loadReceipt}
-        onEdit={onEdit}
-        onUndo={onUndo}
-      />,
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: /Updated memory/ }));
-    expect(await screen.findByText("store: US store → US and Canada")).toBeDefined();
-
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-    fireEvent.change(screen.getByLabelText("Preference value"), {
-      target: { value: "UK store" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("store: US and Canada → UK store")).toBeDefined();
-    expect(onEdit).toHaveBeenCalledWith("store", "UK store");
-
-    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
-    expect(await screen.findByText("Change undone.")).toBeDefined();
-    expect(onUndo).toHaveBeenCalledWith("store");
+it("opens to show what was saved, and lets the person change it or undo it", async () => {
+  const editMemory = vi.fn(async (_category: string, value: string) =>
+    Promise.resolve({ ...LIVE, previousValue: LIVE.value, value, revision: 3 }),
+  );
+  const undoMemory = vi.fn(async () => Promise.resolve({ undone: true }));
+  const api = fakeApi({
+    memoryReceipt: async () => Promise.resolve(LIVE),
+    editMemory,
+    undoMemory,
   });
+  render(<MemoryReceipt saved={{ action: "updated", category: "store", revision: 2 }} api={api} />);
 
-  it("cannot recover erased content when expanding a receipt for a forgotten preference", async () => {
-    const loadReceipt = vi.fn(async () => Promise.resolve(null));
-    render(
-      <MemoryReceipt
-        action="added"
-        category="segment"
-        revision={1}
-        loadReceipt={loadReceipt}
-        onEdit={vi.fn()}
-        onUndo={vi.fn()}
-      />,
-    );
+  fireEvent.click(screen.getByRole("button", { name: /Updated what it remembers/ }));
+  expect(await screen.findByText("US and Canada")).toBeDefined();
+  expect(screen.getByText("Before: US store")).toBeDefined();
 
-    fireEvent.click(screen.getByRole("button", { name: /Added to memory/ }));
-    expect(await screen.findByText("This memory was forgotten.")).toBeDefined();
-    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  fireEvent.change(screen.getByLabelText("What Dipper remembers"), {
+    target: { value: "UK store" },
   });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(await screen.findByText("UK store")).toBeDefined();
+  expect(editMemory).toHaveBeenCalledWith("store", "UK store");
+
+  fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+  expect(await screen.findByText("Undone.")).toBeDefined();
+  expect(undoMemory).toHaveBeenCalledWith("store");
+});
+
+it("never brings back a forgotten preference from an old receipt", async () => {
+  const api = fakeApi({ memoryReceipt: async () => Promise.resolve(null) });
+  render(<MemoryReceipt saved={{ action: "added", category: "segment", revision: 1 }} api={api} />);
+  fireEvent.click(screen.getByRole("button", { name: "Remembered for you" }));
+  expect(await screen.findByText("Dipper no longer remembers this.")).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
 });

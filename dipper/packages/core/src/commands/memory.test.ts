@@ -57,25 +57,25 @@ describe("private, correctable, forgettable personal preferences (#1154)", () =>
       throw new Error("Missing subject IDs.");
     }
     const list = async () => runCommand("memory.list", {}, maya);
-    await runCommand("discovery.consent.set", { memory: true }, maya);
-    expect(await list()).toMatchObject({ ok: true, result: { enabled: true } });
-    await writeFile(path, text.replace(workspaceId, newSubjectId()));
+    await runCommand("discovery.consent.set", { memory: false }, maya);
     expect(await list()).toMatchObject({ ok: true, result: { enabled: false } });
+    await writeFile(path, text.replace(workspaceId, newSubjectId()));
+    expect(await list()).toMatchObject({ ok: true, result: { enabled: true } });
     await writeFile(path, text.replace(maya.principalId, newSubjectId()));
     expect(await list()).toMatchObject({ ok: false, error: { code: "forbidden" } });
   });
 
-  it("learns nothing before opt-in or while disabled, independent of routine suggestions", async () => {
+  it("learns until the person turns it off, independent of routine suggestions", async () => {
     const { as } = await setup();
     const maya = await as("maya@acme.com");
 
-    // 1. Both off -> no learning.
+    // 1. Nobody has to turn memory on.
     expect(
-      parseLearn(await runCommand("memory.learn", { category: "region", value: "US store" }, maya)),
-    ).toEqual({ saved: false, reason: "disabled" });
+      parseLearn(await runCommand("memory.learn", { category: "store", value: "US store" }, maya)),
+    ).toMatchObject({ saved: true, receipt: { action: "added", category: "store" } });
 
-    // 2. Routine suggestions ON, memory OFF -> still no learning.
-    await runCommand("discovery.consent.set", { routineSuggestions: true }, maya);
+    // 2. Routine suggestions ON, memory OFF -> no learning.
+    await runCommand("discovery.consent.set", { memory: false, routineSuggestions: true }, maya);
     expect(
       parseLearn(await runCommand("memory.learn", { category: "region", value: "US store" }, maya)),
     ).toEqual({ saved: false, reason: "disabled" });

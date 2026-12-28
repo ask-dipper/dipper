@@ -1,6 +1,6 @@
 # Business context
 
-The agent knows a brand through four kinds of written context. Definitions, events and brand context are files in the client repo. Notes are kept in the workspace's database. All of it can be read, and every change is recorded. Personal preferences are separate: off by default, opt-in per person, private to that person, and never shared workspace knowledge or executable personal skills.
+The agent knows a brand through four kinds of written context. Definitions, events and brand context are files in the client repo. Notes are kept in the workspace's database. All of it can be read, and every change is recorded. [Personal preferences](#personal-preferences) are separate: on until the person switches them off, private to that person, and never shared workspace knowledge or executable personal skills.
 
 | Kind | What it says | Where it lives |
 |---|---|---|
@@ -63,7 +63,7 @@ limited release on the first Thursday. The team says "DTC" for the online store.
 
 ## Notes
 
-A note is an attributed account of what someone observed or decided and why, such as "We keep this dashboard small because the CEO reads it on her phone." The agent reads notes only when it runs a command that reads them. They aren't added to a conversation on their own.
+A note is an attributed account of what someone observed or decided and why, such as "We keep this dashboard small because the CEO reads it on her phone." The agent reads notes only when it runs a command that reads them. They aren't added to a conversation on their own. People read and fix them on the page [What Dipper knows](interface.md#what-dipper-knows), or in chat.
 
 - **What it's about.** A note describes the workspace unless its author names up to 20 [subjects](access.md), such as an app, a metric or a source. It keeps their permanent IDs, so it follows a rename and never passes to a replacement with the same name. What a note is about can't change later. Write a new note instead.
 - **Drafts.** `note.create` and `note.revise` write private drafts. Only the author reads them, whatever anyone else's role. For one a [routine the workspace owns](routines.md#a-routine-the-workspace-owns) wrote, whoever looks after the routine does what an author may.
@@ -91,7 +91,17 @@ Notes need [sign-in](access.md), because each one belongs to a real person and i
 
 Each note is stored under its workspace's ID, which comes from `access.yaml` and never from a caller, so two workspaces that share a database can't reach each other's notes.
 
+Each fact has one home. Events, notes and the company brief belong in the database, and terms and [skills](skills.md) in the client repo's files.
+
 The company brief stays in `context.md` until an admin imports it into foundational workspace notes with `context.import`, which removes `context.md` so there is only one authority. Once imported, `brief.add` and `brief.remove` let an admin or developer pin exact published revisions of workspace notes to the live brief (including their own, without a second approval, up to 1,000 words). Ordinary note publication or an editor's draft or published revision never alters the live brief until pinned with `brief.add`, and withdrawing or erasing a note removes it from the brief. `context.export` returns the brief to `context.md` if needed. Business events stay in `events.yaml` until an admin imports them into the database with `event.import`, which removes `events.yaml` so there is only one authority per fact. Once imported, each event has a permanent subject ID, append-only revisions, and separate reporter (`added`) and actor (`updated`) fields; correcting an event's dates moves chart markers without rewriting any note linked to it. `event.export` returns events to `events.yaml` if needed.
+
+## Offering to keep the why
+
+People explain things in passing, and nobody goes back to write them down. So when someone tells the agent why something happened or is the way it is, or settles a decision, the agent does what they asked and then offers to keep it.
+
+- **One click.** The agent drafts the note in the person's own words, about the app, metric or source it concerns, and asks to publish it. The card shows the exact words and what they are about. **Allow** saves the note for everyone who can open what it is about, and nothing is shared before that. After a no, the draft stays with its author, who finds it on [What Dipper knows](interface.md#what-dipper-knows).
+- **Rarely.** Once in a conversation at most, and never again after a no. Not for something the data or a note already says, the agent's own guess, or how the person likes to work, which is a [preference](#personal-preferences). Never in a routine. A person who asks for a note always gets one.
+- **The right kind.** Something with dates is an [event](#events), and how a dashboard must be changed from now on is a [skill](skills.md#scoped-skills).
 
 ## Assembled context
 
@@ -128,12 +138,22 @@ When a person corrects the agent ("when I say sales, I mean net revenue"), the a
 
 ## Personal preferences
 
-Personal preferences (such as "I usually look at the US store") are private to one person and off by default for both new and existing users.
+Personal preferences (such as "I usually look at the US store") are private to one person. Dipper picks them up as they chat, for everyone, until they switch it off.
 
-- **One-time opt-in, separate from routine suggestions.** Dipper asks before the first save and learns nothing before opt-in or while the switch is off. Turning personal memory on or off never turns routine suggestions on or off.
-- **Quiet saves with an inline receipt.** Once opted in, Dipper saves preferences in the background without a confirmation prompt for each save and shows a small **Added to memory** or **Updated memory** receipt under the reply. Expanding the receipt shows what was saved or changed, with **Edit** and **Undo** (Undo removes a newly added preference or restores the previous value of an updated one).
+- **On, and easy to switch off.** The switch is on [What Dipper knows](interface.md#what-dipper-knows), and asking in chat works too. Switching it off runs without a question. While it is off, Dipper saves nothing and uses nothing it had saved. It never changes the choice about [repeated work](#repeated-work).
+- **In the prompt.** The person's own conversations and routines carry what they prefer, as data. It fills in what a request leaves open, and the agent says so when that changes a number. A [shared chat](chat.md#shared-chats) uses none and saves none, and a routine saves none.
+- **Quiet saves with an inline receipt.** Dipper saves a preference without a question and shows a small **Remembered for you** or **Updated what it remembers for you** line under the reply. Opening it shows what is saved now, with **Edit** and **Undo** (Undo removes a newly added preference or restores the previous value of an updated one). The conversation keeps only that something was saved, never the words.
+- **What it never saves:** a one-off request, a guess, a secret, anything about health, money, beliefs or someone else, or a fact about the company.
 - **Inspect, correct and forget.** Each person can list, edit and forget only their own preferences (`memory.list`, `memory.edit`, `memory.undo`, `memory.forget`). A preference is never shared with teammates, never becomes workspace knowledge, and never acts as an executable personal skill.
 - **Forgetting.** Forgetting a preference removes its value from current memory, revisions, previews, receipts, logs and derived work copies, and keeps only a visible, removable do-not-learn setting for the category without the forgotten value. Neither old evidence nor a new mention silently recreates a forgotten preference; only the person's explicit request permits learning it again. Original words may still remain in append-only conversations ([privacy and retention](privacy-and-retention.md#personal-preferences)).
+
+## Repeated work
+
+Dipper can notice work a person does again and again, and offer to do it for them.
+
+- **Asked once.** An empty chat asks someone who has had a few conversations whether to point out work they repeat. It is off until they say yes, looks only at what they do from then on, and isn't asked again after a no. The switch is on [What Dipper knows](interface.md#what-dipper-knows).
+- **One at a time.** With it on, an empty chat shows one suggestion: a [routine](routines.md) for work on a regular day, and a [skill](skills.md) for the rest. Taking it sends the chat a message, and the agent proposes the routine or skill as usual. A no puts that suggestion away for good.
+- **Private.** Only the person sees either, whatever anyone else's role.
 
 ## Not memory
 

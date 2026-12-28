@@ -27,11 +27,8 @@ const WORDS: Readonly<Record<string, Words>> = {
   "skill.delete": ["Removed a personal skill", "Removing a personal skill"],
   "skill.edit": ["Edited a skill", "Editing a skill"],
   "skill.inspect": ["Checked how a skill works", "Checking how a skill works"],
-  "skill.request": ["Requested workspace approval", "Requesting workspace approval"],
-  "skill.review": ["Recorded a skill review", "Recording a skill review"],
   "skill.share": ["Changed who can use a skill", "Changing who can use a skill"],
   "skill.switch": ["Changed whether a skill is enabled", "Changing whether a skill is enabled"],
-  "skill.withdraw": ["Withdrew a skill from review", "Withdrawing a skill from review"],
   "query.run": ["Queried the data", "Querying the data"],
   "answer.show": ["Showed the answer", "Showing the answer"],
   "answer.chart": ["Showed the result", "Showing the result"],
@@ -398,6 +395,9 @@ function wordsFor({ tool, mcp }: Pick<Ran, "tool" | "mcp">): Words {
 export function hasStepWords(tool: string): boolean {
   return Object.hasOwn(WORDS, tool);
 }
+
+/** What a command did, such as "Published an app", for a list of what people did. */
+export const doneText = (tool: string): string => wordsFor({ tool })[0];
 
 /** The progress line while a command runs, such as "Querying the data…". */
 export function workingText(step: Pick<Ran, "tool" | "mcp">): string {

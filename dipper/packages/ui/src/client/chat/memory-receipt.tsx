@@ -1,214 +1,176 @@
-// Inline expandable memory receipt shown under a chat reply (#1154).
-// Always reads the live receipt on expand so expanding an old receipt after Forget can never
-// recover erased content.
+// The receipt under a reply that saved one of the person's preferences
+// (concept/business-context.md#personal-preferences). It reads what is saved now each time it
+// opens, so an old receipt never brings back something the person had Dipper forget.
+import type { MemorySaved } from "@dipper/agent/browser";
+import type { PreferenceReceipt } from "@dipper/core/browser";
+import { ChevronRightIcon, UserRoundIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { Button } from "../../vendor/shadcn/button.tsx";
+import { Input } from "../../vendor/shadcn/input.tsx";
+import { cn } from "../../vendor/shadcn/utils.ts";
+import type { Api } from "../api.ts";
+import { useAction } from "../data/action.ts";
+import { Problem } from "../states/problem.tsx";
 
-export interface LiveMemoryReceipt {
-  readonly action: "added" | "updated";
-  readonly category: string;
-  readonly value: string;
-  readonly previousValue: string | null;
-  readonly revision: number;
+type MemoryApi = Pick<Api, "memoryReceipt" | "editMemory" | "undoMemory">;
+
+interface MemoryReceiptProps {
+  readonly saved: MemorySaved;
+  readonly api: MemoryApi;
 }
 
-export interface MemoryReceiptProps {
-  readonly action: "added" | "updated";
-  readonly category: string;
-  readonly revision: number;
-  readonly loadReceipt: (category: string, revision: number) => Promise<LiveMemoryReceipt | null>;
-  readonly onEdit: (category: string, value: string) => Promise<LiveMemoryReceipt>;
-  readonly onUndo: (category: string) => Promise<{ readonly action?: "removed" | "restored" }>;
-}
+/** What the open receipt shows: the saved preference, or a line that says what became of it. */
+type Found = PreferenceReceipt | "gone" | "undone";
 
-type ReceiptStatus = "idle" | "loading" | "loaded" | "forgotten" | "undone";
+const GONE = {
+  gone: "Dipper no longer remembers this.",
+  undone: "Undone.",
+} as const;
 
-interface ExpandedBodyProps {
-  readonly receipt: LiveMemoryReceipt;
-  readonly editing: boolean;
-  readonly draft: string;
-  readonly busy: boolean;
-  readonly onDraftChange: (value: string) => void;
-  readonly onStartEdit: () => void;
-  readonly onSaveEdit: () => void;
-  readonly onCancelEdit: () => void;
-  readonly onUndo: () => void;
-}
-
-function ExpandedBody({
-  receipt,
-  editing,
-  draft,
+function Edit({
+  value,
   busy,
-  onDraftChange,
-  onStartEdit,
-  onSaveEdit,
-  onCancelEdit,
-  onUndo,
-}: ExpandedBodyProps): ReactNode {
-  if (editing) {
-    return (
-      <div className="mt-1.5 flex items-center gap-2">
-        <input
-          aria-label="Preference value"
-          className="rounded-control border px-2 py-0.5 text-caption"
-          value={draft}
-          onChange={(event) => {
-            onDraftChange(event.target.value);
-          }}
-        />
-        <button type="button" disabled={busy || draft.trim() === ""} onClick={onSaveEdit}>
-          Save
-        </button>
-        <button type="button" disabled={busy} onClick={onCancelEdit}>
-          Cancel
-        </button>
-      </div>
-    );
-  }
+  onSave,
+  onCancel,
+}: {
+  readonly value: string;
+  readonly busy: boolean;
+  readonly onSave: (value: string) => void;
+  readonly onCancel: () => void;
+}): ReactNode {
+  const [words, setWords] = useState(value);
   return (
-    <div className="mt-1.5 space-y-1">
-      <p className="text-caption">
-        {receipt.action === "updated" && receipt.previousValue !== null
-          ? `${receipt.category}: ${receipt.previousValue} → ${receipt.value}`
-          : `${receipt.category}: ${receipt.value}`}
-      </p>
-      <div className="flex items-center gap-3 text-caption">
-        <button type="button" disabled={busy} onClick={onStartEdit}>
-          Edit
-        </button>
-        <button type="button" disabled={busy} onClick={onUndo}>
-          Undo
-        </button>
-      </div>
-    </div>
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (words.trim() !== "") {
+          onSave(words.trim());
+        }
+      }}
+    >
+      <Input
+        autoFocus
+        aria-label="What Dipper remembers"
+        className="h-8 min-w-48 flex-1 text-label"
+        maxLength={500}
+        value={words}
+        onChange={(event) => {
+          setWords(event.target.value);
+        }}
+      />
+      <Button type="submit" size="sm" disabled={busy || words.trim() === ""}>
+        Save
+      </Button>
+      <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
+        Cancel
+      </Button>
+    </form>
   );
 }
 
-interface ReceiptState {
-  readonly open: boolean;
-  readonly status: ReceiptStatus;
-  readonly receipt: LiveMemoryReceipt | null;
-  readonly editing: boolean;
-  readonly draft: string;
-  readonly busy: boolean;
-}
-
-const INITIAL: ReceiptState = {
-  open: false,
-  status: "idle",
-  receipt: null,
-  editing: false,
-  draft: "",
-  busy: false,
-};
-
-function useMemoryReceipt({
-  category,
-  revision,
-  loadReceipt,
-  onEdit,
-  onUndo,
-}: Omit<MemoryReceiptProps, "action">) {
-  const [state, setState] = useState<ReceiptState>(INITIAL);
-  const patch = (next: Partial<ReceiptState>) => {
-    setState((prev) => ({ ...prev, ...next }));
-  };
-
-  const toggle = async () => {
-    if (state.open) {
-      patch({ open: false });
-      return;
-    }
-    patch({ open: true, status: "loading" });
-    const live = await loadReceipt(category, revision);
-    patch({
-      receipt: live,
-      draft: live?.value ?? "",
-      status: live === null ? "forgotten" : "loaded",
+/** The preference, what it was before, and the two ways to put it right. */
+function Saved({
+  receipt,
+  api,
+  onFound,
+}: {
+  readonly receipt: PreferenceReceipt;
+  readonly api: MemoryApi;
+  readonly onFound: (found: Found) => void;
+}): ReactNode {
+  const { category, value, previousValue } = receipt;
+  const [editing, setEditing] = useState(false);
+  const { busy, problem, run } = useAction({ again: true });
+  const undo = (): void => {
+    run(async () => {
+      await api.undoMemory(category);
+      onFound("undone");
     });
   };
-
-  const saveEdit = async () => {
-    const trimmed = state.draft.trim();
-    if (state.receipt === null || trimmed === "") {
-      return;
-    }
-    patch({ busy: true });
-    try {
-      const updated = await onEdit(state.receipt.category, trimmed);
-      patch({ receipt: updated, draft: updated.value, editing: false });
-    } finally {
-      patch({ busy: false });
-    }
+  const save = (words: string): void => {
+    run(async () => {
+      onFound(await api.editMemory(category, words));
+      setEditing(false);
+    });
   };
-
-  const undo = async () => {
-    if (state.receipt === null) {
-      return;
-    }
-    patch({ busy: true });
-    try {
-      await onUndo(state.receipt.category);
-      patch({ receipt: null, status: "undone" });
-    } finally {
-      patch({ busy: false });
-    }
+  const onCancel = (): void => {
+    setEditing(false);
   };
-
-  return { state, patch, toggle, saveEdit, undo };
-}
-
-function StatusMessage({ status }: { readonly status: ReceiptStatus }): ReactNode {
-  if (status === "loading") {
-    return <p className="mt-1">Loading…</p>;
+  if (editing) {
+    return (
+      <>
+        <Edit value={value} busy={busy} onCancel={onCancel} onSave={save} />
+        <Problem text={problem} />
+      </>
+    );
   }
-  if (status === "forgotten") {
-    return <p className="mt-1">This memory was forgotten.</p>;
-  }
-  if (status === "undone") {
-    return <p className="mt-1">Change undone.</p>;
-  }
-  return null;
-}
-
-/** Small expandable "Added to memory ▾" / "Updated memory ▾" receipt under a chat reply. */
-export function MemoryReceipt({ action, ...rest }: MemoryReceiptProps): ReactNode {
-  const { state, patch, toggle, saveEdit, undo } = useMemoryReceipt(rest);
-  const label = action === "added" ? "Added to memory" : "Updated memory";
   return (
-    <div className="mt-1 text-caption text-muted-foreground">
+    <>
+      <p className="text-label wrap-anywhere text-foreground">{value}</p>
+      {previousValue === null ? null : (
+        <p className="text-caption wrap-anywhere text-fg-3">Before: {previousValue}</p>
+      )}
+      <div className="-ml-2 flex gap-1">
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={busy}
+          onClick={() => {
+            setEditing(true);
+          }}
+        >
+          Edit
+        </Button>
+        <Button size="sm" variant="ghost" disabled={busy} onClick={undo}>
+          Undo
+        </Button>
+      </div>
+      <Problem text={problem} />
+    </>
+  );
+}
+
+/** A quiet line that says Dipper remembered something, and opens to show, change or undo it. */
+export function MemoryReceipt({ saved, api }: MemoryReceiptProps): ReactNode {
+  const { action, category, revision } = saved;
+  const [open, setOpen] = useState(false);
+  const [found, setFound] = useState<Found>();
+  const { busy, problem, run } = useAction({ again: true });
+  const toggle = (): void => {
+    setOpen(!open);
+    if (!open && found !== "undone") {
+      run(async () => {
+        setFound((await api.memoryReceipt(category, revision)) ?? "gone");
+      });
+    }
+  };
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
       <button
         type="button"
-        aria-expanded={state.open}
-        onClick={() => {
-          void toggle();
-        }}
+        aria-expanded={open}
+        onClick={toggle}
+        className="flex items-center gap-1.5 self-start text-caption text-fg-3 hover:text-foreground"
       >
-        {label} ▾
-      </button>
-      {state.open ? <StatusMessage status={state.status} /> : null}
-      {state.open && state.status === "loaded" && state.receipt !== null ? (
-        <ExpandedBody
-          receipt={state.receipt}
-          editing={state.editing}
-          draft={state.draft}
-          busy={state.busy}
-          onDraftChange={(draft) => {
-            patch({ draft });
-          }}
-          onStartEdit={() => {
-            patch({ editing: true });
-          }}
-          onSaveEdit={() => {
-            void saveEdit();
-          }}
-          onCancelEdit={() => {
-            patch({ draft: state.receipt?.value ?? "", editing: false });
-          }}
-          onUndo={() => {
-            void undo();
-          }}
+        <UserRoundIcon aria-hidden className="size-3.5" />
+        {action === "added" ? "Remembered for you" : "Updated what it remembers for you"}
+        <ChevronRightIcon
+          aria-hidden
+          className={cn("size-3.5 transition-transform", open && "rotate-90")}
         />
+      </button>
+      {open ? (
+        <div className="flex min-w-0 flex-col gap-1 pl-5">
+          {found === undefined && busy ? <p className="text-caption text-fg-3">Loading…</p> : null}
+          {found === "gone" || found === "undone" ? (
+            <p className="text-caption text-fg-2">{GONE[found]}</p>
+          ) : null}
+          {typeof found === "object" ? (
+            <Saved key={found.revision} receipt={found} api={api} onFound={setFound} />
+          ) : null}
+          <Problem text={problem} />
+        </div>
       ) : null}
     </div>
   );

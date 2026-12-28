@@ -42,7 +42,6 @@ async function saveNew(ctx: Context, input: CreateSkill, inputs: SkillDetail["in
     inputs,
     intendedAudience: input.intendedAudience.trim(),
     version: 1,
-    pending: false,
     audience: onlyMe(),
     enabled: true,
   };
@@ -82,18 +81,13 @@ export async function createPersonal(
 }
 
 type Patch = Partial<
-  Pick<PersonalSkill, "title" | "description" | "instructions" | "pending" | "enabled" | "audience">
+  Pick<PersonalSkill, "title" | "description" | "instructions" | "enabled" | "audience">
 >;
 
-export function revisePersonal(
-  ctx: Context,
-  input: Versioned,
-  patch: Patch,
-  decline = false,
-): void {
+export function revisePersonal(ctx: Context, input: Versioned, patch: Patch): void {
   changeLibrary(ctx, (db) => {
     const prev = personalSkills.get(db, input.id);
-    if (!prev || (!decline && prev.owner !== personOf(ctx))) {
+    if (prev?.owner !== personOf(ctx)) {
       throw unavailable();
     }
     checkVersion(prev, input);
@@ -101,12 +95,7 @@ export function revisePersonal(
   });
 }
 
-/** One change an owner makes to sharing their skill or sending it for review, under the repo's lock. */
-async function changeOwn(
-  ctx: Context,
-  input: Versioned,
-  patchFor: (skill: SkillDetail) => Patch | Promise<Patch>,
-): Promise<SkillDetail> {
+export async function sharePersonal(ctx: Context, input: Share): Promise<SkillDetail> {
   return withWriteLock(
     ctx.repoDir,
     async () => {
@@ -114,33 +103,11 @@ async function changeOwn(
       if (!s.sharing) {
         throw unavailable();
       }
-      revisePersonal(ctx, input, await patchFor(s));
+      revisePersonal(ctx, input, { audience: await checkAudience(ctx, input.audience) });
       return inspectSkill(ctx, s.id);
     },
     { signal: ctx.signal },
   );
-}
-
-export async function sharePersonal(ctx: Context, input: Share): Promise<SkillDetail> {
-  return changeOwn(ctx, input, async () => ({
-    audience: await checkAudience(ctx, input.audience),
-  }));
-}
-
-export async function requestReview(
-  ctx: Context,
-  input: Versioned,
-  pending: boolean,
-): Promise<SkillDetail> {
-  return changeOwn(ctx, input, (s) => {
-    if (s.pending === pending || (pending && !s.enabled)) {
-      throw new CommandError(
-        "conflict",
-        "Only an enabled skill can be submitted once. Check its current approval status.",
-      );
-    }
-    return { pending };
-  });
 }
 
 export async function deletePersonal(ctx: Context, input: Versioned): Promise<{ id: string }> {
