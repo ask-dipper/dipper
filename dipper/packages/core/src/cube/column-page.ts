@@ -95,14 +95,16 @@ function batchOf(columns: Columns, count: number, raw: unknown[]): SqlPage["rows
   return needsCast ? unpack([], batch) : batch;
 }
 
+// Estimate with measures before inspecting the header, then count the real
+// numbers and booleans. Repeated labels make up to two dimensions per measure
+// worthwhile; a text-heavy page still costs more to transfer than it saves.
+function worthColumns(fixed: number, total: number): boolean {
+  return fixed > 0 && fixed * 3 >= total;
+}
+
 export function columnReader(columns: Columns): DirectPage<SqlPage> | undefined {
-  if (columns.length === 0) {
-    return undefined;
-  }
-  // A text column needs JS strings as well as a DuckDB write per value. Keep the
-  // ordinary reader when fewer than a third are numbers or booleans.
   const fixed = columns.filter(({ type }) => type === "number" || type === "boolean").length;
-  if (fixed * 3 < columns.length) {
+  if (!worthColumns(fixed, columns.length)) {
     return undefined;
   }
   const addon = nativeReader(columns);
@@ -208,7 +210,7 @@ const interactive: FirstPageReader<Omit<QueryResult, "truncated">> = {
 export function firstColumnReader(query: CubeQuery): typeof first | undefined {
   const measures = query.measures?.length ?? 0;
   const dimensions = (query.dimensions?.length ?? 0) + (query.timeDimensions?.length ?? 0);
-  return measures > 0 && measures >= dimensions ? first : undefined;
+  return worthColumns(measures, measures + dimensions) ? first : undefined;
 }
 
 export function queryReader(query: CubeQuery): typeof interactive | undefined {

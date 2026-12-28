@@ -1,0 +1,1 @@
+- Large queries and SQL datasets can load faster when a measure is grouped two ways, such as by month and region. Upgrade step: none.
