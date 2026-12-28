@@ -6,7 +6,7 @@ The agent knows a brand through four kinds of written context. Definitions, even
 |---|---|---|
 | Definitions | "This word means this number" | The Cube model, `model/dimensions.yml`, and `terms.yml` ([metrics](metrics.md)) |
 | Events | "This happened, or will happen, on these dates" | `events.yaml` (below) |
-| Brand context | "This is the brand, and how its team talks about it" | `context.md` (below) |
+| Brand context | "This is the brand, and how its team talks about it" | The database ([below](#brand-context)) |
 | Notes | "This is what someone saw or decided, and why" | The workspace's database (below) |
 
 ## Events
@@ -46,20 +46,22 @@ Events are the things a person would mark on a chart: a sale, a launch, a price 
 
 ## Brand context
 
-`context.md` is a short Markdown file that every agent reads at the start of every conversation: who the brand is, what it sells, its seasons, its channels, and how its team talks about the business.
+The brand context is one short Markdown text that every agent reads at the start of every conversation: who the brand is, what it sells, its seasons, its channels, and how its team talks about the business.
 
 ```markdown
-<!-- acme-dipper/context.md -->
 Acme sells outdoor apparel online and through about 40 wholesale stockists.
 Most revenue comes in October through December. "The drop" means the monthly
 limited release on the first Thursday. The team says "DTC" for the online store.
 ```
 
-- **Who.** Admins edit it by asking the agent, which drafts the change for them to publish. Each change commits like a publish.
-- **No numbers Dipper can calculate.** A share of revenue or an average order value written here goes stale and competes with queries. Validation warns about percentages and amounts, and the agent's instructions say queries win when they disagree with the file.
+- **One home.** It lives in the stack's database, as one text rather than notes put together. `context.get` reads it and `context.publish` replaces it. A workspace doesn't need [stable references](access.md#stable-references) to have one, and without a database nothing lasting is kept.
+- **Who.** Admins edit it by asking the agent, which drafts the change for them to publish. The change is saved under their name. It is refused if someone else changed the text in between.
+- **Earlier versions** are all kept. `context.history` gives an admin the newest 20, with who published each and when. Publishing an old text again goes back to it.
+- **From an older Dipper.** Its text was in the client repo's `context.md`. Updating the database copies that once and leaves the file, so going back to the older version still works. Dipper doesn't read the file after that, and `workspace.validate` says so.
+- **No numbers Dipper can calculate.** A share of revenue or an average order value written here goes stale and competes with queries. Publishing warns about percentages and amounts, and the agent's instructions say queries win when they disagree with the text.
 - **Size.** At most about 1,000 words, so it stays cheap to send with every turn and stays readable. It changes rarely, so the AI model provider's prompt cache keeps most of its cost away.
 - **Everywhere.** The in-app agent and the external MCP's instructions all include it, so Claude and ChatGPT start from the same premise. Chat and each HTTP request mask email addresses and phone numbers in this text unless the person has the `pii` scope. `dipper mcp --as` always masks them in the instructions because the connection can outlast a change in access. `context.get` checks the person's current access on each call.
-- **Untrusted content rules** still apply: the file comes from the brand's admins, but it never overrides Dipper's own instructions ([agent runtime](agent-runtime.md#untrusted-content)).
+- **Untrusted content rules** still apply: the text comes from the brand's admins, but it never overrides Dipper's own instructions ([agent runtime](agent-runtime.md#untrusted-content)).
 
 ## Notes
 
@@ -91,9 +93,9 @@ Notes need [sign-in](access.md), because each one belongs to a real person and i
 
 Each note is stored under its workspace's ID, which comes from `access.yaml` and never from a caller, so two workspaces that share a database can't reach each other's notes.
 
-Each fact has one home. Events, notes and the company brief belong in the database, and terms and [skills](skills.md) in the client repo's files.
+Each fact has one home. Events, notes and the brand context belong in the database, and terms and [skills](skills.md) in the client repo's files.
 
-The company brief stays in `context.md` until an admin imports it into foundational workspace notes with `context.import`, which removes `context.md` so there is only one authority. Once imported, `brief.add` and `brief.remove` let an admin or developer pin exact published revisions of workspace notes to the live brief (including their own, without a second approval, up to 1,000 words). Ordinary note publication or an editor's draft or published revision never alters the live brief until pinned with `brief.add`, and withdrawing or erasing a note removes it from the brief. `context.export` returns the brief to `context.md` if needed. Business events stay in `events.yaml` until an admin imports them into the database with `event.import`, which removes `events.yaml` so there is only one authority per fact. Once imported, each event has a permanent subject ID, append-only revisions, and separate reporter (`added`) and actor (`updated`) fields; correcting an event's dates moves chart markers without rewriting any note linked to it. `event.export` returns events to `events.yaml` if needed.
+Business events stay in `events.yaml` until an admin imports them into the database with `event.import`, which removes `events.yaml` so there is only one authority per fact. Once imported, each event has a permanent subject ID, append-only revisions, and separate reporter (`added`) and actor (`updated`) fields; correcting an event's dates moves chart markers without rewriting any note linked to it. `event.export` returns events to `events.yaml` if needed.
 
 ## Offering to keep the why
 
@@ -135,7 +137,7 @@ People explain things in passing, and nobody goes back to write them down. So wh
 
 ## Corrections become proposals
 
-When a person corrects the agent ("when I say sales, I mean net revenue"), the agent doesn't remember it quietly. It proposes a change to the right file: a term, an event, or `context.md`. The proposal follows that file's rules ([metrics](metrics.md#who-changes-what)), so every lasting change is a commit someone can see.
+When a person corrects the agent ("when I say sales, I mean net revenue"), the agent doesn't remember it quietly. It proposes a change to the right source: a term, an event, or the brand context. The proposal follows that source's rules ([metrics](metrics.md#who-changes-what)), so someone can see every lasting change and who made it.
 
 ## Personal preferences
 

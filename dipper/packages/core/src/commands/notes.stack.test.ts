@@ -45,7 +45,7 @@ const fake = fakeCube(resetCube);
 async function open(): Promise<OpenStores> {
   const stores = await postgresStores(databases.urlOf(CASES), fail, { makeTables: true });
   onTestFinished(stores.close);
-  await databases.connect(CASES).query("TRUNCATE audit_action");
+  await databases.connect(CASES).query("TRUNCATE audit_action, brand_context");
   return stores;
 }
 

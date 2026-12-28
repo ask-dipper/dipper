@@ -6,7 +6,6 @@ import { expect, test } from "bun:test";
 /** The kinds of thing the page says a writing app can change or start: apps, hubs, events, terms, the brand context, loads, alerts, scripts, and notes. */
 const DESCRIBED = new Set([
   "app",
-  "brief",
   "hub",
   "event",
   "term",

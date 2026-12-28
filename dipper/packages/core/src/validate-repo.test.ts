@@ -424,18 +424,10 @@ ${joins}    measures: [{ name: count, type: count }]
     ]);
   });
 
-  it("passes context.md with a number in it, with a warning", async () => {
-    const repoDir = await repoWith({
-      "context.md": "Acme sells outdoor apparel. Wholesale is 40% of revenue.\n",
-    });
+  it("says that an older Dipper's context.md changes nothing now", async () => {
+    const repoDir = await repoWith({ "context.md": "Acme sells outdoor apparel.\n" });
     expect(await validateRepo({ repoDir, cube })).toEqual([
-      {
-        file: "context.md",
-        problems: [],
-        warnings: [
-          'It states "40%". Percentages go stale and compete with queries, so leave numbers Dipper can calculate to its metrics.',
-        ],
-      },
+      { file: "context.md", problems: [], warnings: [expect.stringContaining("context.publish")] },
     ]);
   });
 

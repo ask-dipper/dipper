@@ -6,6 +6,7 @@
 // add, rename, or retype a table, column, or index, add a change at the end.
 
 import { filterHomeDates, importHome, type HomeDefaults } from "./home-upgrade.ts";
+import { BRAND_TABLES, copyOldBrandContext } from "../brand-context.ts";
 import type { SealedRow } from "../ai/saved-files.ts";
 import type { Queries } from "../db/sql.ts";
 import { ORIGIN_TABLES } from "../tasks/activity.ts";
@@ -27,6 +28,8 @@ export interface Moved {
   readonly homeMetrics: HomeDefaults;
   /** AI keys an earlier Dipper kept in files, sealed for the keychain (ai/saved-files.ts). */
   readonly aiKeys: () => Promise<readonly SealedRow[]>;
+  /** The text of the client repo's context.md, where an earlier Dipper kept the brand context. */
+  readonly brandContext: () => Promise<string | undefined>;
 }
 
 type Step = string | ((tx: Queries, moved: Moved) => Promise<void>);
@@ -577,4 +580,11 @@ export const CHANGES: readonly (readonly Step[])[] = [
   ],
   // Who handed a routine to the workspace, and whose sign-ins it reads with.
   ["ALTER TABLE routine ADD COLUMN IF NOT EXISTS workspace jsonb"],
+  // One home for the brand context, which was the file context.md. No release pinned notes to it.
+  [
+    ...BRAND_TABLES,
+    async (tx, { brandContext }) => copyOldBrandContext(tx, await brandContext()),
+    "DROP TABLE IF EXISTS brief_entry",
+    "DELETE FROM content_authority WHERE kind = 'brief'",
+  ],
 ];

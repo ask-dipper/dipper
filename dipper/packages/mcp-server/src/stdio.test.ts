@@ -1,8 +1,8 @@
 // The local MCP stays connected while access.yaml changes, so each call checks access again.
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
-import { fixtureRepo, memoryStores } from "@dipper/core";
+import { fixtureRepo, memoryBrandContext, memoryStores } from "@dipper/core";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { afterEach, expect, it } from "bun:test";
@@ -26,7 +26,7 @@ const CONTACT = "jules@example.org or +1 202-555-0142";
 /** Connects on the developer profile, by default as Sam, a viewer. */
 async function connect(email = "sam@acme.com") {
   const repoDir = await fixtureRepo();
-  await writeFile(join(repoDir, "context.md"), `Contact ${CONTACT}.`);
+  const brandContext = memoryBrandContext(`Contact ${CONTACT}.`);
   const input = new PassThrough();
   const output = new PassThrough();
   const cube = { apiUrl: "http://127.0.0.1:1", secret: "test" };
@@ -37,7 +37,7 @@ async function connect(email = "sam@acme.com") {
       {
         input,
         output,
-        stores: memoryStores(fail, { testAudit: true }),
+        stores: { ...memoryStores(fail, { testAudit: true }), brandContext },
         report: fail,
         logError: fail,
       },
@@ -76,7 +76,7 @@ async function connect(email = "sam@acme.com") {
     );
   const setAccess = async (people: string) =>
     writeFile(join(repoDir, "access.yaml"), `people: [${people}]\n`);
-  return { request, read, setAccess, started, repoDir };
+  return { request, read, setAccess, started, brandContext };
 }
 
 it("still refuses a write through the read tool after the person becomes a developer", async () => {
@@ -112,8 +112,8 @@ it("keeps contacts out of lasting instructions and checks pii on each context.ge
 });
 
 it("won't let an admin with pii publish the masked brief from local instructions", async () => {
-  const { request, repoDir } = await connect("maya@acme.com");
-  const saved = async () => readFile(join(repoDir, "context.md"), "utf8");
+  const { request, brandContext } = await connect("maya@acme.com");
+  const saved = async () => (await brandContext.latest())?.text ?? "";
   const publish = async (text: string) =>
     request("tools/call", {
       name: "run_write_command",
@@ -135,5 +135,5 @@ it("won't let an admin with pii publish the masked brief from local instructions
   const { text } = Value.Parse(read, reply).result.structuredContent.result;
   expect(text).toBe(before);
   await publish(text + extra);
-  expect(await saved()).toBe(`${before}${extra}\n`);
+  expect(await saved()).toBe(text + extra);
 });
