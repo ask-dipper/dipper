@@ -31,7 +31,7 @@ One box both asks and jumps, opened by clicking or ⌘K.
 
 ## Avatar menu
 
-Data, Metrics, Data health, Alerts, Settings, [Help](#help), Light/Dark/System, and Sign out.
+Data, Metrics, [What Dipper knows](#what-dipper-knows), Data health, Alerts, Settings, [Help](#help), Light/Dark/System, and Sign out.
 
 ## Home
 
@@ -170,6 +170,16 @@ A page for anyone signed in, at `/help`, opened from the avatar menu and from th
 - **Read the docs** opens [the docs site](guide.md) this server ships, in a new tab.
 - **Your AI use this month** is what the person has spent against their own limit, and what stops when they reach it ([models and usage](models-and-usage.md#caps)). An admin sees their own here, and everyone's in Settings.
 - **Your access** says what the person's role lets them do, and which admins can change it.
+
+## What Dipper knows
+
+One page for anyone signed in, at `/knowledge`, where people read and fix what Dipper goes by. It opens from the avatar menu and search.
+
+- **About the company** lists every note, automatic [instruction](skills.md#scoped-skills), event, term and the brand context, newest first, with search and a filter by kind. An instruction says "Dipper follows this". Each entry says what it is about, who wrote it and when.
+- **One list, each person's own access.** The page shows what the person may open today, read through the same commands chat uses. A note or an instruction about something they can't open isn't there, admins included. A person's own drafts show with "Only you".
+- **Fixing.** An author changes their own note there, and anyone else publishes a [correction](business-context.md#notes) beside it. Authors and admins remove a note. Editors remove an event or a term. Changing an event, a term, an instruction or the brand context starts a message in the chat, which has the checks and previews for each. **Add a note** writes one about the company or an app.
+- **Developers and admins** see the same entries with more to go on: filters by subject, person and time, each note's published versions, the entry as Dipper keeps it, and the [action audit's](measurement.md#action-audit) latest changes. It gives them no entry their own access doesn't.
+- **About you,** at `/knowledge/you`, has the person's [preferences](business-context.md#personal-preferences) and the [work they repeat](business-context.md#repeated-work), each with its switch. Nobody else can see it.
 
 ## Drafts in the app
 

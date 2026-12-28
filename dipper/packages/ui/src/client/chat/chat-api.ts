@@ -214,7 +214,24 @@ function watch(id: string, watcher: Watcher): () => void {
   });
 }
 
+const {
+  memoryReceipt,
+  editMemory,
+  undoMemory,
+  getConsent,
+  setConsent,
+  listSuggestions,
+  dismissSuggestion,
+} = api;
+
 export const chatApi: ChatApi = {
+  memoryReceipt,
+  editMemory,
+  undoMemory,
+  getConsent,
+  setConsent,
+  listSuggestions,
+  dismissSuggestion,
   bundleShared: api.bundleShared,
   getRun: api.getRun,
   loadHistory: api.loadHistory,
@@ -227,13 +244,6 @@ export const chatApi: ChatApi = {
   runRoutine: api.runRoutine,
   removeRoutine: api.removeRoutine,
   revokeRoutineGrant: api.revokeRoutineGrant,
-  memoryReceipt: api.memoryReceipt,
-  editMemory: api.editMemory,
-  undoMemory: api.undoMemory,
-  getConsent: api.getConsent,
-  setConsent: api.setConsent,
-  listSuggestions: api.listSuggestions,
-  dismissSuggestion: api.dismissSuggestion,
   status,
   list: async () =>
     parsed(Type.Array(ConversationSummary), await callChat("/api/chat/conversations", "GET")),

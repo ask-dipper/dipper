@@ -15,7 +15,13 @@ that dashboard next spring, the reason is still there with your name on it.
 
 ## Write and publish a note
 
-There isn’t a page for notes yet, so you write and read them in chat.
+When you tell Dipper in chat why something happened or what you decided, it may offer
+to keep that as a note. Check the words and choose **Allow** to save it, or
+**Don’t allow**. It offers once in a chat at most.
+
+To write one yourself, open **What Dipper knows** from your picture at the top right
+and choose **Add a note**. Pick the app it’s about, or leave it about the whole
+company. You can also write one in chat:
 
 1. Open **Ask** and say what to record and what it’s about:
 
@@ -124,6 +130,8 @@ or publish. If you choose to replace the whole list, only the links you give wil
 be kept.
 
 ## Find a note
+
+[What Dipper knows](what-dipper-knows.md) lists every note you can open, with search.
 
 When you ask why something changed, what happened or what was decided, Dipper looks
 for notes about it. It says who wrote the ones it uses, if you’re allowed to see contact

@@ -35,7 +35,7 @@ const Changes = Type.Object({ actions: Type.Array(Change) });
 export type Memory = Static<typeof Memory>;
 
 /** What a person writes down, and the app it is about. Without one, it is about the company. */
-export interface NewNote {
+interface NewNote {
   readonly text: string;
   readonly app?: string | undefined;
 }

@@ -88,7 +88,7 @@ const CHANGE: Change = {
   outcome: "succeeded",
 };
 
-export const SAMPLE_MEMORY: Memory = {
+const SAMPLE_MEMORY: Memory = {
   enabled: true,
   preferences: [
     ["store", "Look at the US store unless I say otherwise"],

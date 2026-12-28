@@ -15,7 +15,7 @@ export interface GuidanceBlock {
 
 /** The guidance for each app named, or for a new one where undefined. */
 export async function guidanceBlocks(
-  as: AgentContext,
+  as: Pick<AgentContext, "guidance" | "origin">,
   apps: ReadonlySet<string | undefined>,
 ): Promise<GuidanceBlock[]> {
   const unattended = as.origin?.routine !== undefined;
