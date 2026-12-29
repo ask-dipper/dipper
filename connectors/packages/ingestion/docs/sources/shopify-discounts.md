@@ -65,10 +65,11 @@ one's metafields and item lists to their last page, and merges it as Shopify
 has it now; its nested rows are replaced with it. `discount_codes` reads
 every redeem code of each code discount updated in the window. An app can
 add codes without advancing the discount's `updated_at`, so it then lists
-every active or scheduled code discount and reads each one's codes newest
-first, through the page that reaches a code created before the window's
-start. It checks the entire page. If it sees a newer code after one before
-the window, it reads all remaining pages for that discount. The listing
+active and scheduled code discounts created before the window ends. A
+discount created later cannot have codes in this window. For each listed
+discount it reads codes newest first, through the page that reaches a code
+created before the window starts. It checks the entire page. If an older
+code precedes a newer one, it reads the remaining pages. The listing
 carries each discount's ten newest codes, so a discount with no new code
 costs no request of its own. `discount_ids` lists every discount's ID, 250
 to a request, whatever the window. Any caller loads it with

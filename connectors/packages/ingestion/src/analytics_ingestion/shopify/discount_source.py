@@ -81,7 +81,7 @@ from analytics_ingestion.shopify.pipeline import (
     nested_tables,
     table_resource,
 )
-from analytics_ingestion.shopify.queries import search_window
+from analytics_ingestion.shopify.queries import format_instant, search_window
 from analytics_ingestion.shopify.settings import credentials_from_env
 
 SOURCE = "shopify_discounts"
@@ -145,7 +145,7 @@ def discounts(shop: Shop, start: datetime, end: datetime) -> list[DltResource]:
             _discounts(shop, window),
             DISCOUNT_NESTED_TABLES,
         ),
-        table_resource(TABLES[1], CODE_COLUMNS, _codes(shop, window, start)),
+        table_resource(TABLES[1], CODE_COLUMNS, _codes(shop, window, start, end)),
         table_resource(TABLES[2], ID_COLUMNS, _ids(shop)),
     ]
 
@@ -253,9 +253,9 @@ def _complete(shop: Shop, node: JsonObject) -> JsonObject | None:
     return {**node, "metafields": metafields, "discount": discount}
 
 
-def _codes(shop: Shop, window: str, start: datetime) -> Iterator[Row]:
-    """Every code of the code discounts updated in the window, then the codes
-    created since ``start`` of every usable code discount. Each listing
+def _codes(shop: Shop, window: str, start: datetime, end: datetime) -> Iterator[Row]:
+    """Every code of a discount updated in the window, then codes created
+    since ``start`` for usable discounts created before ``end``. Each listing
     carries a discount's newest codes, so a discount whose codes all fit, or
     whose newest code is older than ``start``, costs no more requests."""
     shop_id = shop.shop_id
@@ -264,7 +264,10 @@ def _codes(shop: Shop, window: str, start: datetime) -> Iterator[Row]:
         read.add(discount_id)
         for page in _pages(shop.client, discount_id, node, newest_first=False):
             yield from (parse_code(shop_id, discount_id, code) for code in page)
-    for discount_id, node in _code_discounts(shop.client, USABLE):
+    # A code cannot predate its discount. An update after the window, however,
+    # does not rule out codes created in it.
+    usable = f'{USABLE} created_at:<"{format_instant(end)}"'
+    for discount_id, node in _code_discounts(shop.client, usable):
         if discount_id in read:
             continue
         pages = _pages(shop.client, discount_id, node, newest_first=True)
