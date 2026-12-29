@@ -3,7 +3,7 @@
 A connection is a saved key and the address it may be used at. [Functions](functions.md) use the outside API there without ever seeing the key: "what did each campaign spend this week?" can come straight from the ad tool, today, with no load to build first, and "pause the ones that lose money" can go back to it. Each connection is for one or the other: reading, or making changes.
 
 - **A connection is for asking.** A [load](connectors.md) keeps a table in the warehouse up to date. A connection answers a function once, and nothing is kept but what the function returns.
-- **It isn't an [MCP server](mcp-servers.md).** There the chat picks from a service's own tools, one call at a time. Here saved code calls the service's API, so it does the same thing on every run.
+- **It isn't an [MCP server](mcp-servers.md).** There Dipper uses a service's own tools as each person, from chat or a [function](mcp-servers.md#in-a-function). Here saved code calls the service's API with one key the company saved.
 
 ## Reading through one
 

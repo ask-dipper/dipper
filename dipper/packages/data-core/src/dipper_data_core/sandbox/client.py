@@ -3,7 +3,8 @@
 `dipper.call` runs a command as the person who asked, with their role and groups, and
 `dipper.query` reads rows through query.run. With `show=True`, Dipper also puts its own copy of the
 rows in the run's result, where they stay governed. `dipper.http` reaches an outside API through a
-connection, in a saved function alone (outside.py). `dipper.function` returns a saved function, or
+connection, and `dipper.mcp` reads through an MCP server, both in a saved function alone
+(outside.py, servers.py). `dipper.function` returns a saved function, or
 one Dipper ships, to call in the same run (concept/functions.md). `dipper.answer` sets the run's
 answer: text, and at most one table, which the chat shows labeled Custom calculation.
 """
@@ -17,8 +18,19 @@ from pydantic import BaseModel, ConfigDict, JsonValue
 from dipper_data_core.functions.library import function
 from dipper_data_core.sandbox.outside import Http
 from dipper_data_core.sandbox.pipe import Call, Cell, Column, Pipe, Table
+from dipper_data_core.sandbox.servers import Server
 
-__all__ = ["CommandFailedError", "Frame", "answer", "call", "function", "http", "note", "query"]
+__all__ = [
+    "CommandFailedError",
+    "Frame",
+    "answer",
+    "call",
+    "function",
+    "http",
+    "mcp",
+    "note",
+    "query",
+]
 
 
 class CommandFailedError(Exception):
@@ -85,6 +97,15 @@ def http(connection: str) -> Http:
     changes keeps them until the function has ended. It works only in a saved function.
     """
     return Http(connection, call)
+
+
+def mcp(server: str) -> Server:
+    """An MCP server the workspace added, by the ID that mcp.list gives.
+
+    Calls use the sign-in of whoever runs the function, and only tools that read and are set to
+    Always allow. It works only in a saved function.
+    """
+    return Server(server, call)
 
 
 def note(body: str, *, run: str | None = None) -> None:

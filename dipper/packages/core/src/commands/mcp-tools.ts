@@ -4,7 +4,7 @@ import Type from "typebox";
 import { defineCommand, type Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import type { McpTool } from "../mcp/client.ts";
-import { type McpServer, whereOf } from "../mcp/file.ts";
+import { LENT_TO_FUNCTION, type McpServer, whereOf } from "../mcp/file.ts";
 import { stricterOf, useFor, useIn } from "../mcp/policy.ts";
 import {
   McpServerId,
@@ -17,8 +17,9 @@ import {
 } from "../mcp/schema.ts";
 import { hasContactMask } from "../privacy/mask.ts";
 import { maskFor } from "../surface.ts";
+import { parsedJson } from "../json.ts";
 import { textRank, words } from "../text-rank.ts";
-import { borrows, liveMcp, mcpServer, mcpSignerOf, mcpUsesOf } from "./mcp-access.ts";
+import { borrows, callsMcp, liveMcp, mcpServer, mcpSignerOf, mcpUsesOf } from "./mcp-access.ts";
 
 /** How many tools a search gives, and how much of each one's description. */
 const FOUND = 25;
@@ -333,5 +334,83 @@ export const mcpCall = defineCommand({
     }
     const text = fitted(seen, ANSWER_LENGTH);
     return { result: { text, complete: text === seen } };
+  },
+});
+
+/** Refuses a read by anything but a saved function whose source names the server, or the CLI. */
+function checkReader({ surface }: Context, id: string): void {
+  if (surface.name === "sandbox" && surface.servers !== undefined) {
+    if (surface.servers.includes(id)) {
+      return;
+    }
+    throw new CommandError(
+      "forbidden",
+      `Write the server's ID out in the function, as dipper.mcp("${id}"), so people see what it reaches.`,
+    );
+  }
+  if (surface.name !== "cli" || !callsMcp(surface)) {
+    throw new CommandError(
+      "forbidden",
+      "Only a published function run with function.run reads this way. In chat, use mcp.call.",
+    );
+  }
+}
+
+/** Nobody is there to answer a question while a function runs, so only what runs unasked may. */
+function refuseUnlessRead(server: McpServer, { name, kind, use }: McpToolView): void {
+  if (kind !== "reads") {
+    throw new CommandError(
+      "forbidden",
+      `${name} on ${server.title} can make changes, and a function only reads. Use mcp.call for it.`,
+    );
+  }
+  if (use !== "allow") {
+    throw new CommandError(
+      "forbidden",
+      `A function uses only tools set to Always allow, and ${name} on ${server.title} isn't. The workspace's setting and the person's own both count.`,
+    );
+  }
+}
+
+export const mcpRead = defineCommand({
+  name: "mcp.read",
+  description:
+    "Calls a tool that only reads on one of the workspace's MCP servers, as dipper.mcp does in a function, and returns all it answered. Never asks: a tool that isn't set to Always allow is refused.",
+  example: { server: "helpdesk", tool: "search_tickets", arguments: { query: "refund" } },
+  input: Type.Object(
+    {
+      server: McpServerId,
+      tool: McpToolName,
+      arguments: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
+    },
+    { additionalProperties: false },
+  ),
+  output: Type.Object({
+    text: Type.String(),
+    data: Type.Unknown({ description: "The answer as data, or null when it is only words." }),
+  }),
+  effects: "read",
+  role: "viewer",
+  mcp: false,
+  agent: false,
+  chatOnly: true,
+  run: async ({ server: id, tool: name, arguments: input = {} }, context) => {
+    checkReader(context, id);
+    refuseMasked(input);
+    // Its code can change without ending the loan, which was for what the routine did then.
+    if (borrows(context, await mcpServer(context, id))) {
+      throw new CommandError("forbidden", LENT_TO_FUNCTION);
+    }
+    const found = await toolsNow(context, id);
+    const { server, signer } = found;
+    refuseUnlessRead(server, toolView(found, toolNamed(found, name)));
+    const caller = { person: signer, signal: context.signal };
+    const answer = await liveMcp(context).call(server, caller, { tool: name, arguments: input });
+    if (answer.failed) {
+      const seen = (await maskFor(context))(answer.text);
+      throw new CommandError("upstream", `${server.title} answered: ${cut(seen, 2000)}`);
+    }
+    const { text, data = parsedJson(text) ?? null } = answer;
+    return { result: { text, data } };
   },
 });
