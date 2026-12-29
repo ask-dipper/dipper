@@ -94,6 +94,17 @@ export const Admin: Story = {
   },
 };
 
+/** An app that was never published has only a draft, which an editor can delete. */
+export const NeverPublished: Story = {
+  args: {
+    app: {
+      ...SALES,
+      can: EDITOR,
+      draft: { version: 3, changes: 2, updatedAt: "2026-11-03T15:04:05Z", published: false },
+    },
+  },
+};
+
 /** An archived app's row, for an editor: Restore brings it back. */
 export const Archived: Story = {
   args: {

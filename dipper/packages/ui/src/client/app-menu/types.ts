@@ -31,6 +31,7 @@ export type MenuApi = Pick<
   | "unlockApp"
   | "archiveApp"
   | "restoreApp"
+  | "discardDraft"
 >;
 
 /** What the menu needs to know about an app: a row of app.list has it all. */
@@ -49,6 +50,7 @@ export type MenuApp = Pick<
   | "archived"
   | "workbookRevision"
   | "can"
+  | "draft"
 >;
 
 /**

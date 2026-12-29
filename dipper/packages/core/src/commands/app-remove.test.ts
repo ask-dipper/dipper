@@ -83,3 +83,35 @@ describe("app.remove on an app with tables", () => {
     });
   });
 });
+
+describe("app.remove on an app that was never published", () => {
+  beforeEach(async () => {
+    repo = await draftsRepo(fake.cube);
+    const made = await repo.run("omar@acme.com", "app.create", {
+      app: "the-map",
+      title: "The Map",
+    });
+    if (!made.ok) {
+      throw new Error("Setup create failed");
+    }
+  });
+
+  it("points to app.discard, which takes it off the list", async () => {
+    expect(await removed(undefined, "the-map")).toMatchObject({
+      ok: false,
+      error: { code: "not_found", message: matching(/never published.*app\.discard/u) },
+    });
+    const discarded = await repo.run("omar@acme.com", "app.discard", { app: "the-map" });
+    expect(discarded).toMatchObject({ ok: true });
+    const listed = await repo.run("omar@acme.com", "app.list", {});
+    expect(JSON.stringify(listed)).not.toContain("the-map");
+  });
+
+  it("doesn't reveal the draft to an editor who can't see it", async () => {
+    const input = { app: "the-map", confirm: true };
+    expect(await repo.run("li@acme.com", "app.remove", input)).toMatchObject({
+      ok: false,
+      error: { code: "not_found", message: "There is no app the-map." },
+    });
+  });
+});

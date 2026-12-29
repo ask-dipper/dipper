@@ -5,6 +5,7 @@ import Type from "typebox";
 import { appFile, findApp } from "../apps/files.ts";
 import { listAppRepoFiles } from "../apps/custom/files.ts";
 import { consumers } from "../apps/workbook/links.ts";
+import { onlyADraft } from "../apps/drafts/summary.ts";
 import { linkOpenedApp } from "../apps/subjects.ts";
 import { mustEdit } from "../apps/permissions.ts";
 import { withRepoChange } from "../model/change-repo.ts";
@@ -14,6 +15,21 @@ import { appsNamedIn, hubFile, listHubIds } from "../hubs/files.ts";
 import { repoText } from "../repo/files.ts";
 import { git } from "../repo/git.ts";
 import { strict } from "../strict.ts";
+
+/** The published app to delete. One that is only a draft goes with app.discard instead. */
+async function appToRemove(ctx: Context, id: string): Promise<App> {
+  try {
+    return await findApp(ctx, id);
+  } catch (error) {
+    if ((await onlyADraft(ctx, id)) === undefined) {
+      throw error;
+    }
+    throw new CommandError(
+      "not_found",
+      `App ${id} was never published and exists only as a draft. Delete the draft with app.discard ${JSON.stringify({ app: id })}.`,
+    );
+  }
+}
 
 async function checkUse(ctx: Context, id: string): Promise<void> {
   if ((await ctx.drafts?.get(id))?.draft !== undefined) {
@@ -102,7 +118,7 @@ export const appRemove = defineCommand({
   mcp: false,
   run: async ({ app: id }, ctx) =>
     withRepoChange(ctx, async (change, { gitRoot }) => {
-      const app = await findApp(ctx, id);
+      const app = await appToRemove(ctx, id);
       mustEdit(app, ctx.person);
       mustReachRows(ctx, app);
       await checkUse(ctx, id);
