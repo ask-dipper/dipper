@@ -18,6 +18,7 @@ from analytics_client_config import (
     parse,
 )
 from analytics_client_config.options import parse_windowed
+from analytics_client_config.sources import loop_returns
 from tests.test_config import MINIMAL
 
 WINDOWED = [
@@ -37,6 +38,18 @@ TRIM_SOURCES = (
 def block(source: str, settings: str) -> Windowed | None:
     config = parse(MINIMAL + f"sources:\n  {source}: {settings}\n")
     return cast(Windowed | None, config.sources.raw(source))
+
+
+def test_loop_labels_are_optional() -> None:
+    sources = MINIMAL + (
+        "sources:\n  loop_returns:\n    shop_id: gid://shopify/Shop/1\n"
+        "    history_start: 2024-07-01\n"
+    )
+    default = parse(sources).sources.get(loop_returns.SOURCE)
+    assert default is not None and not default.collect_return_labels
+    selected = parse(sources + "    collect_return_labels: true\n")
+    loop = selected.sources.get(loop_returns.SOURCE)
+    assert loop is not None and loop.collect_return_labels
 
 
 def test_the_sources_set_by_a_first_day_are_found() -> None:
