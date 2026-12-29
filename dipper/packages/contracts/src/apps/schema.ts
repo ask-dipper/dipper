@@ -74,7 +74,10 @@ export const SqlDataset = Type.Object(
     how: Type.Optional(How),
     shared: Shared,
   },
-  strict,
+  {
+    ...strict,
+    description: "DuckDB SQL SELECT over earlier datasets in the same app.",
+  },
 );
 export type SqlDataset = Static<typeof SqlDataset>;
 
@@ -121,7 +124,11 @@ export const FunctionDataset = Type.Object(
     how: Type.Optional(How),
     shared: Shared,
   },
-  strict,
+  {
+    ...strict,
+    description:
+      "A saved Python function's rows given earlier datasets in the same app. They aren't governed, so set how. Needs the code sandbox, publishes once the function is published, and an app has at most 8.",
+  },
 );
 export type FunctionDataset = Static<typeof FunctionDataset>;
 
@@ -257,7 +264,11 @@ export const Input = Type.Union([
   ),
   Type.Object(
     { type: Type.Literal("number"), ...settings, default: Type.Optional(Type.Number()) },
-    strict,
+    {
+      ...strict,
+      description:
+        "Numeric parameter referenced as $name in filters, derived SQL, or a function's params.",
+    },
   ),
 ]);
 export type Input = Static<typeof Input>;
