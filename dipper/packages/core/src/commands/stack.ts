@@ -1,6 +1,7 @@
 // stack.get: the Dipper release and, when configured, the Dipper Connectors version running this
 // workspace, with update status and newer release notes, for Settings -> Stack (concept/settings.md).
 // Checks cached GitHub Releases first and falls back to local CHANGELOG.md files when offline.
+import { fileURLToPath } from "node:url";
 import Type from "typebox";
 import { defineCommand } from "../command.ts";
 import { fetchGithubReleases, type FetchedReleases } from "../github/releases.ts";
@@ -19,7 +20,10 @@ import {
   type DipperVersion,
   type ReleaseSource,
 } from "../toolkit/schema.ts";
-import { changelogPath, version as dipperVersion } from "../version.ts";
+import { version as dipperVersion } from "../version.ts";
+
+// Only the server has a checkout. The downloadable CLI bundles the version alone.
+const changelogPath = fileURLToPath(new URL("../../../../CHANGELOG.md", import.meta.url));
 
 const StackGetInput = Type.Object(
   {

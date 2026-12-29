@@ -38,7 +38,7 @@ const tooltip = Type.Optional(
     minItems: 1,
     maxItems: MOST_TOOLTIP_FIELDS,
     description:
-      "More of the dataset's fields to write in a point's tooltip, under its x and y, in this order: measures or dimensions, such as [products.name, orders.count]. Each is named by labels and written by formats, as an axis is. Not x or y, which always show.",
+      "Extra fields below x and y in a point's tooltip. List measures or dimensions in display order, such as [products.name, orders.count]. Each uses labels and formats like an axis. Leave out x and y, which always show.",
   }),
 );
 
@@ -50,7 +50,7 @@ const tooltipTitle = Type.Optional(
     minItems: 1,
     maxItems: MOST_TITLE_FIELDS,
     description:
-      "The dataset's fields that name a point, in bold at the top of its tooltip, joined in this order: dimensions or measures, such as [products.name]. It is separate from group, which only colors: color by products.category and title by products.name. A field here isn't written again by tooltip. Any other dimension, the group too, shows only when tooltip lists it. Left out, a point is named by every dimension tooltip doesn't list.",
+      "Fields that name a point in its tooltip. List dimensions or measures to join in order, such as [products.name]. The name appears in bold at the top. Set group separately for color: group by products.category and title by products.name. A field here isn't written again by tooltip. Any other dimension, the group too, shows only when tooltip lists it. Left out, a point is named by every dimension tooltip doesn't list.",
   }),
 );
 
@@ -76,7 +76,7 @@ const schema = Type.Object(
     y_scale: Type.Optional(
       Type.Enum(AXIS_SCALES, {
         description:
-          "How y is spaced, as x_scale spaces x: log when y runs over several powers of ten and every y is above zero. With both set, a point twice as far along either axis is the same times larger wherever it starts.",
+          "How y is spaced. As with x_scale, use log when y spans several powers of ten and every y is above zero. With both set, a point twice as far along either axis is the same times larger wherever it starts.",
       }),
     ),
     format,
