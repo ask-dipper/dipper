@@ -6,6 +6,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import { Button } from "../../vendor/shadcn/button.tsx";
 import { api as dipperApi } from "../api.ts";
 import { KindChip } from "../components/status-chip.tsx";
+import { DraftDataNote } from "../custom-app/draft-data-note.tsx";
 import { SandboxFrame, type SandboxApi } from "../custom-app/sandbox-frame.tsx";
 import { navigate } from "../navigation/router.tsx";
 
@@ -146,6 +147,7 @@ export function CustomPreviewPane({
       className="flex min-h-0 min-w-0 flex-1 flex-col bg-background"
     >
       <PreviewHeader preview={preview} onClose={onClose} onOpenFullPage={onOpenFullPage} />
+      {preview.keepsRecords === true ? <DraftDataNote published={preview.published} /> : null}
       <SandboxFrame
         appId={preview.app}
         title={preview.title}

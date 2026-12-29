@@ -112,8 +112,9 @@ function Publish({
       className="ml-1"
       disabled={actions.busy || !publishable(view)}
       onClick={() => {
-        // Checks the person must accept are only in Review.
-        if (checksToAcknowledge(view.customReview?.saved).length > 0) {
+        // Review holds the checks the person must accept, and says what happens to draft records.
+        const { saved, records } = view.customReview ?? {};
+        if (checksToAcknowledge(saved).length > 0 || records !== undefined) {
           onReview();
         } else {
           actions.publish();

@@ -2,6 +2,7 @@
 import { describe, expect, it } from "bun:test";
 import type { Queries, Sql } from "../../db/sql.ts";
 import { sqlCustomState } from "./state-sql.ts";
+import { CUSTOM_RECORD_ANSWERS, playCustomRecords } from "../../test/store-scenarios.ts";
 import { memoryCustomState } from "./state-store.ts";
 
 describe("memoryCustomState", () => {
@@ -33,6 +34,10 @@ describe("memoryCustomState", () => {
     expect(await store.getPreference(mayaDraft)).toBeNull();
     expect(await store.getPreference(mayaLive)).toEqual({ dark: true });
   });
+});
+
+it("copies, keeps, restores, and forgets draft records in memory", async () => {
+  expect(await playCustomRecords(memoryCustomState())).toMatchObject(CUSTOM_RECORD_ANSWERS);
 });
 
 describe("sqlCustomState", () => {

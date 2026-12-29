@@ -7,6 +7,8 @@ import {
   findCustomRecords,
   getCustomPreference,
   insertCustomRecord,
+  insertCustomRecords,
+  restoreKeptRecords,
   setCustomPreference,
   updateCustomRecord,
 } from "../apps/custom/state.ts";
@@ -38,7 +40,7 @@ const TableFindResult = Type.Object(
   {
     app: AppId,
     table: Name,
-    scope: Type.Enum(["live", "draft"]),
+    scope: Type.Enum(["live", "draft", "kept"]),
     records: Type.Array(CustomRecord),
   },
   strict,
@@ -77,7 +79,7 @@ export const appTableFind = defineCommand({
   summary: "Queries records stored in a custom app's operational table.",
   example: { app: "customer-workbench", table: "winback_notes", limit: 25 },
   description:
-    "Reads typed operational records stored by a custom app (such as notes, assignments, saved segments, or scenarios). Filter matches column values exactly. Enforces the caller's access to the app; draft: true reads isolated draft scratch records.",
+    "Reads typed operational records stored by a custom app (such as notes, assignments, saved segments, or scenarios). Filter matches column values exactly. Enforces the caller's access to the app; draft: true reads isolated draft scratch records. kept: true reads the draft records a publish left out of the live app, which Dipper keeps for 30 days.",
   guidance:
     "Use when a person asks about live operational records kept inside a custom app (notes, owners, stages, saved segments, or scenarios) alongside Cube metrics.",
   input: Type.Object(
@@ -87,6 +89,12 @@ export const appTableFind = defineCommand({
       filter: Type.Optional(RecordFields),
       limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 500 })),
       draft: FromDraft,
+      kept: Type.Optional(
+        Type.Boolean({
+          description:
+            "Read the draft records a publish left out. Editors only. app.table.restore adds them to the live app.",
+        }),
+      ),
     },
     strict,
   ),
@@ -106,7 +114,7 @@ export const appTableInsert = defineCommand({
     record: { customer_key: "cust_1", stage: "outreach", note: "Sent 15% offer" },
   },
   description:
-    "Validates a record against apps/<app>/tables/<table>.yaml and inserts it with audit metadata. Respects the table's write policy (editors by default) and isolates draft writes from live records.",
+    "Validates a record against apps/<app>/tables/<table>.yaml and inserts it with audit metadata. Respects the table's write policy (editors by default) and isolates draft writes from live records. An app's first publish can copy the draft's records to the live app; a later one leaves them out. Use app.table.insert_many for several records.",
   input: Type.Object({ app: AppId, table: Name, record: RecordFields, draft: FromDraft }, strict),
   output: CustomRecord,
   effects: "write",
@@ -114,6 +122,56 @@ export const appTableInsert = defineCommand({
   agent: false,
   role: "viewer",
   run: async (input, context) => ({ result: await insertCustomRecord(context, input) }),
+});
+
+export const appTableInsertMany = defineCommand({
+  name: "app.table.insert_many",
+  summary: "Inserts several typed records into a custom app's operational table at once.",
+  example: {
+    app: "customer-workbench",
+    table: "winback_notes",
+    records: [
+      { customer_key: "cust_1", note: "Sent 15% offer" },
+      { customer_key: "cust_2", note: "Asked for a call" },
+    ],
+  },
+  description:
+    "Validates up to 500 records against apps/<app>/tables/<table>.yaml and inserts them all, or none when one doesn't check. Follows the same write policy and draft isolation as app.table.insert.",
+  input: Type.Object(
+    {
+      app: AppId,
+      table: Name,
+      records: Type.Array(RecordFields, { minItems: 1, maxItems: 500 }),
+      draft: FromDraft,
+    },
+    strict,
+  ),
+  output: Type.Object({ records: Type.Array(CustomRecord) }, strict),
+  effects: "write",
+  mcp: "developer",
+  agent: false,
+  role: "viewer",
+  run: async (input, context) => ({
+    result: { records: await insertCustomRecords(context, input) },
+  }),
+});
+
+export const appTableRestore = defineCommand({
+  name: "app.table.restore",
+  summary: "Adds the draft records a publish left out to a custom app's live table.",
+  example: { app: "customer-workbench", table: "winback_notes" },
+  description:
+    "Moves every draft record that publishing left out of one table into the live app, with who wrote each and when. Dipper keeps them for 30 days after the publish. Records already in the live table stay. Read them first with app.table.find and kept: true. Follows the table's write policy.",
+  guidance:
+    "Use when records entered in a custom app's draft are missing after it was published. Tell the person how many there are before restoring them.",
+  input: Type.Object({ app: AppId, table: Name }, strict),
+  output: Type.Object({ app: AppId, table: Name, restored: Type.Integer({ minimum: 1 }) }, strict),
+  effects: "write",
+  mcp: "analyst",
+  role: "editor",
+  run: async (input, context) => ({
+    result: { ...input, restored: await restoreKeptRecords(context, input) },
+  }),
 });
 
 export const appTableUpdate = defineCommand({

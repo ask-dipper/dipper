@@ -242,6 +242,13 @@ interface TableInput {
   readonly draft?: boolean | undefined;
 }
 
+/** Kept records came from a draft, so only the people who could read the draft read them. */
+function assertKeptAccess(person: Person): void {
+  if (!hasRole(person, "editor")) {
+    throw new CommandError("forbidden", "Only editors can use the records kept from a draft.");
+  }
+}
+
 /** Opens a table the app declares. To write, the person must also pass the table's write policy. */
 async function openTable(context: Context, input: TableInput, use: "read" | "write") {
   const store = requireStore(context);
@@ -264,6 +271,7 @@ export async function findCustomRecords(
   input: TableInput & {
     readonly filter?: Readonly<Record<string, unknown>> | undefined;
     readonly limit?: number | undefined;
+    readonly kept?: boolean | undefined;
   },
 ): Promise<{
   readonly app: string;
@@ -271,8 +279,15 @@ export async function findCustomRecords(
   readonly scope: CustomStateScope;
   readonly records: CustomRecord[];
 }> {
-  const { store, schema, where } = await openTable(context, input, "read");
-  const { filter, limit = 100 } = input;
+  const { filter, limit = 100, kept = false } = input;
+  if (kept) {
+    if (input.draft === true) {
+      throw new CommandError("invalid_input", "Pass draft or kept, not both.");
+    }
+    assertKeptAccess(context.person);
+  }
+  const { store, schema, where: opened } = await openTable(context, input, "read");
+  const where = kept ? { ...opened, scope: "kept" as const } : opened;
   if (filter !== undefined) {
     assertKnownColumns(columnMap(schema), filter, schema.name);
   }
@@ -295,6 +310,42 @@ export async function insertCustomRecord(
     person: context.person.email,
     at: context.now().toISOString(),
   });
+}
+
+/** Inserts several schema-checked records, or none when one doesn't check. */
+export async function insertCustomRecords(
+  context: Context,
+  input: TableInput & { readonly records: readonly Readonly<Record<string, unknown>>[] },
+): Promise<CustomRecord[]> {
+  const { store, schema, where } = await openTable(context, input, "write");
+  const at = context.now().toISOString();
+  const rows = input.records.map((record, index) => {
+    try {
+      const data = normalizeInsert(schema, record);
+      const entityKey = entityKeyOf(schema, data);
+      return { ...where, id: randomUUID(), entityKey, data, person: context.person.email, at };
+    } catch (error) {
+      if (!(error instanceof CommandError)) {
+        throw error;
+      }
+      throw new CommandError(error.code, `Record ${String(index + 1)}: ${error.message}`);
+    }
+  });
+  return store.insertRecords(rows);
+}
+
+/** Moves the records a publish left out of a table into the live app. */
+export async function restoreKeptRecords(
+  context: Context,
+  input: Pick<TableInput, "app" | "table">,
+): Promise<number> {
+  assertKeptAccess(context.person);
+  const { store, schema, where } = await openTable(context, input, "write");
+  const restored = await store.restoreKept(where.appId, where.table);
+  if (restored === 0) {
+    throw new CommandError("not_found", `No draft records are kept for ${schema.name}.`);
+  }
+  return restored;
 }
 
 /** Updates one schema-checked record, honoring optional optimistic concurrency version. */

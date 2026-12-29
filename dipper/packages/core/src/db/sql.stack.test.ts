@@ -16,6 +16,8 @@ import { memoryMcpChoices, sqlMcpChoices } from "../mcp/choices.ts";
 import { memoryKeychain, sqlKeychain } from "../keychain/store.ts";
 import {
   playDesks,
+  CUSTOM_RECORD_ANSWERS,
+  playCustomRecords,
   playChoices,
   playChanges,
   playFluency,
@@ -24,6 +26,8 @@ import {
   playPins,
   playRanges,
 } from "../test/store-scenarios.ts";
+import { sqlCustomState } from "../apps/custom/state-sql.ts";
+import { memoryCustomState } from "../apps/custom/state-store.ts";
 import { memoryFluency, sqlFluency } from "../access/fluency.ts";
 import { memoryNewsSent, sqlNewsSent } from "../home/news-sent.ts";
 import { PASS_ANSWERS, playPasses } from "../schedule/pass-scenario.ts";
@@ -111,6 +115,12 @@ it("keeps each person's dates for Home as the store in memory does", async () =>
   const sql = connect();
   await sql.query("TRUNCATE home_desk");
   expect(await playRanges(sqlHomeDesks(sql))).toEqual(await playRanges(memoryHomeDesks()));
+});
+
+it("keeps, copies, and restores a custom app's draft records as the store in memory does", async () => {
+  const kept = await playCustomRecords(sqlCustomState(connect()));
+  expect(kept).toMatchObject(CUSTOM_RECORD_ANSWERS);
+  expect(kept).toEqual(await playCustomRecords(memoryCustomState()));
 });
 
 it("keeps how technical Dipper talks with each person as the store in memory does", async () => {

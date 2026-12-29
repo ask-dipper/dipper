@@ -239,7 +239,7 @@ it("keeps the marker until the draft's scratch data has been cleared", async () 
   await state.setPreference(key, "old", repo.as(owner).now().toISOString());
   const unavailable = {
     ...state,
-    clearDraftScope: async () => Promise.reject(new Error("Scratch data unavailable.")),
+    settleDraft: async () => Promise.reject(new Error("Scratch data unavailable.")),
   };
   const sent = await runCommand(
     "app.publish",

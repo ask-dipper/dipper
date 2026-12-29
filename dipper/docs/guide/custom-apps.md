@@ -1,7 +1,7 @@
 ---
 title: Build and use a custom app
 for: everyone
-commands: [app.custom.create, app.custom.edit, app.custom.get, app.custom.check, app.custom.interact, app.custom.test, app.table.find, app.draft.get, app.publish, app.discard, app.history, app.restore_version, app.set]
+commands: [app.custom.create, app.custom.edit, app.custom.get, app.custom.check, app.custom.interact, app.custom.test, app.table.find, app.table.restore, app.draft.get, app.publish, app.discard, app.history, app.restore_version, app.set]
 ---
 
 # Build and use a custom app
@@ -43,11 +43,14 @@ edits to the owner and admins).
 3. Ask for adjustments in plain words: add a shared table for team notes or
    saved scenarios, wire in a Python Monte Carlo calculation, or change the
    visual theme. Draft previews read and write isolated scratch storage so
-   experiments never touch live team records.
+   experiments never touch live team records. A line above the preview marks
+   it as **Draft data**.
 4. When you’re ready to share or keep it, open the app page and choose
    **Review**. Check the automated safety checks, declared capabilities
    (datasets, tables, Python functions, and allowed Dipper actions), and any
-   table schema changes, then choose **Publish**.
+   table schema changes. If you entered records in the draft, choose whether to
+   [copy them to the live app](#keep-the-records-you-entered-in-a-draft). Then
+   choose **Publish**.
 5. [Choose who can open the app](share-an-app.md). A new custom app starts
    private to you and workspace admins until you share it.
 
@@ -84,6 +87,26 @@ When you choose **Publish**, Dipper’s web server also compiles the exact code
 in the draft. If that fails, the draft stays open for fixes and the published
 app stays as it was. If someone edits the draft during that check, review
 the new version before publishing again.
+
+## Keep the records you entered in a draft
+
+**Review** shows how many records each table of the draft holds, and what
+publishing does with them:
+
+- **The first time you publish an app**, Dipper copies the records to the live
+  app, with who wrote each and when. To start with empty tables, clear **Copy
+  these records to the live app**.
+- **When you publish changes to a live app**, records entered in the draft stay
+  out of it, so experiments never mix with your team's records.
+
+Dipper keeps the records a publish leaves out for 30 days. An editor can get
+them back by asking in chat, for example:
+
+> Restore the cards I entered in the idea board's draft.
+
+Restoring adds them to the records already in the live app. Discarding a draft
+deletes its records for good. Personal preferences set in a draft aren't kept
+after you publish.
 
 ## Edit a published custom app and restore safely
 
@@ -137,6 +160,9 @@ app is allowed to do:
 - **You can’t save a shared note or record.** Check the table’s write policy
   under **Data & safety**; shared tables default to editors unless configured
   otherwise. Personal preferences remain available to viewers.
+- **Records you entered in the draft are missing after publishing.** Dipper keeps
+  them for 30 days. Ask in chat to
+  [restore them](#keep-the-records-you-entered-in-a-draft).
 - **A confirmation dialog’s Approve button is disabled.** The requested Dipper
   action needs a higher role (such as editor or developer) than your current
   account has. [Check your access](access.md).

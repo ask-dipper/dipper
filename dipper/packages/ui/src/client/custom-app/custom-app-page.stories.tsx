@@ -4,6 +4,7 @@ import {
   CRM_BUNDLE,
   CRM_DRAFT,
   CRM_PACKAGE,
+  CRM_REVIEW,
   SETTING,
 } from "../../../stories/sample-custom-app.ts";
 import { fakeApi, liveApp } from "../../../test/client/fake-api.ts";
@@ -44,5 +45,27 @@ export const WithDraft: Story = {
     api,
     reopen: () => undefined,
     setting: SETTING,
+  },
+};
+
+/** A first publish of a draft that holds records. Review asks whether they go live. */
+export const FirstPublishWithRecords: Story = {
+  args: {
+    ...WithDraft.args,
+    opened: {
+      app: liveApp(CRM_APP, { edit: true }),
+      draft: {
+        ...CRM_DRAFT,
+        published: false,
+        customReview: {
+          ...CRM_REVIEW,
+          records: {
+            firstPublish: true,
+            tables: [{ table: "notes", count: 16 }],
+            says: "This draft has 16 records in notes. Publishing copies them to the live app unless you choose to leave them out. Dipper keeps records you leave out for 30 days, so they can be restored.",
+          },
+        },
+      },
+    },
   },
 };

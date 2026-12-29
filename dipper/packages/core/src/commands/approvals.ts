@@ -2,6 +2,7 @@
 // in-app agent asks before a write"): each kind of draft names its own approval, so this reads the
 // kinds, and lives beside them, not in the gate every call passes through (asks.ts).
 import { Value } from "typebox/value";
+import { recordsInDraft } from "../apps/custom/draft-records.ts";
 import { draftSummary } from "../apps/drafts/summary.ts";
 import type { Commands, Context } from "../command.ts";
 import { APPLY, ApplyInput, nowWords, proposedNow } from "../connections/apply.ts";
@@ -12,11 +13,20 @@ import { fieldsOf } from "../json.ts";
 import { callOf, TaskCall } from "../routines/schema.ts";
 import { KINDS } from "./draft.ts";
 
+/** What the draft changes, and what becomes of the records entered in it. */
+async function appPublishSummary(as: Context, id: string, version: number) {
+  const told = await draftSummary(as, id, version);
+  const records = told === undefined ? undefined : await recordsInDraft(as, id);
+  return told === undefined || records === undefined
+    ? told
+    : { ...told, summary: `${told.summary}. ${records.says}` };
+}
+
 /** Approvals require app.publish to name a version and show its changes in place of the counter. */
 const APP_PUBLISH_APPROVAL: DraftPublishApproval = {
   guidance:
     "Read the draft with app.draft.get, tell the person what it changes, then run app.publish with that version.",
-  summary: draftSummary,
+  summary: appPublishSummary,
 };
 
 /** The same for draft.publish, by the kind of draft its input names. */

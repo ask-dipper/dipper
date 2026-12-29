@@ -1,6 +1,8 @@
 // Deletes what Dipper keeps for a set time (concept/privacy-and-retention.md). It needs neither an
 // AI model nor a schedule of its own, so it runs wherever checks do.
 import { CHECK_TASK } from "../routines/schema.ts";
+import { KEPT_RECORD_DAYS } from "../apps/custom/draft-records.ts";
+import type { CustomAppStateStore } from "../apps/custom/state-store.ts";
 import type { AuditStore } from "../usage/audit.ts";
 import type { RoutineTable } from "../routines/store.ts";
 import type { WorkStore } from "../kernel/store.ts";
@@ -11,12 +13,13 @@ const CHECK_RUN_DAYS = 90;
 const WORK_DAYS = 365;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Deletes the runs and clears the words that are past their time, and says how many. */
+/** Deletes the runs and draft records and clears the words past their time, and says how many. */
 export async function forgetOldRuns(
   stores: {
     readonly routines: Pick<RoutineTable, "forgetCopied">;
     readonly work: Pick<WorkStore, "forget">;
     readonly audit?: Pick<AuditStore, "clearChanges"> | undefined;
+    readonly customState?: Pick<CustomAppStateStore, "forgetKept"> | undefined;
   },
   now: Date,
 ): Promise<number> {
@@ -25,5 +28,6 @@ export async function forgetOldRuns(
   const routines = await stores.routines.forgetCopied(before(WORK_DAYS));
   const work = await stores.work.forget(before(WORK_DAYS));
   const changes = (await stores.audit?.clearChanges(before(WORK_DAYS))) ?? 0;
-  return checks + routines + work + changes;
+  const records = (await stores.customState?.forgetKept(before(KEPT_RECORD_DAYS))) ?? 0;
+  return checks + routines + work + changes + records;
 }
