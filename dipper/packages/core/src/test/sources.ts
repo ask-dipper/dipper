@@ -474,6 +474,13 @@ export async function contractWithBill(): Promise<string> {
         description: "Choose vendors.",
       },
       xlsx_worksheet: { type: "string", minLength: 1, description: "Opt in to personal data." },
+      xlsx_by_vendor: {
+        type: "object",
+        description: "Choose worksheets by vendor.",
+        additionalProperties: {
+          oneOf: [{ const: "only" }, { type: "array", items: { type: "string" } }],
+        },
+      },
       schedule: SCHEDULE,
     },
   };

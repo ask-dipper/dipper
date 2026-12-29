@@ -11,4 +11,4 @@ sources:
   - name: attachments
     description: 'One row per final bill document, as last observed.'
   - name: worksheet_rows
-    description: 'One row per nonempty row of the selected worksheet per document, as last observed.'
+    description: 'One row per nonempty row per selected worksheet per document, as last observed.'

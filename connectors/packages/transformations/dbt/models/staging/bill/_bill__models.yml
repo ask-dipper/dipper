@@ -101,9 +101,10 @@ models:
   description: 'BILL worksheet rows, as last observed. Missing records are not pruned.'
   config:
     meta:
-      grain: One row per nonempty row of the selected worksheet per document
+      grain: One row per nonempty row per selected worksheet per document
       key:
       - document_id
+      - worksheet_index
       - row_number
   data_tests:
   - unique_combination:
@@ -111,6 +112,7 @@ models:
       arguments:
         columns:
         - document_id
+        - worksheet_index
         - row_number
   columns:
   - name: document_id
@@ -135,6 +137,13 @@ models:
     description: 'Last update of the associated bill in BILL, in UTC.'
     config:
       meta: {pii: false}
+  - name: worksheet_index
+    data_type: bigint
+    description: 'One-based position in the configured worksheet selection. One for older single-sheet imports.'
+    config:
+      meta: {pii: false}
+    data_tests:
+    - not_null
   - name: row_number
     data_type: bigint
     description: 'One-based position in the worksheet, including gaps.'

@@ -17,6 +17,11 @@ first whether an upgrade needs any step.
 - Fix: Postscript Prequel no longer charges a whole row group's shared
   text dictionary against every batch. The same 16 MiB limit applies to
   the data each batch expands. Upgrade step: retry the failed delivery.
+- BILL can import selected worksheets by vendor, including single-sheet
+  workbooks whose title varies. Downloads allow up to 32 MiB per workbook.
+  Upgrade step: none for existing settings. Before opting in, include
+  `worksheet_index` in worksheet row keys alongside `document_id` and
+  `row_number`. Older rows appear as worksheet 1 in staging.
 
 ## 11.5.1
 
