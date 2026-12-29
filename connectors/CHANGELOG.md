@@ -14,6 +14,12 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Shopify sources can sign in with the client ID and secret of an app made
+  in Shopify's Dev Dashboard, and renew its 24-hour access token themselves.
+  New stores need this, since Shopify no longer lets them create an app with
+  a fixed token. In `shopify.json`, set `client_id` and `client_secret`
+  instead of `access_token`. Upgrade step: none; existing tokens keep working.
+
 ## 11.10.0
 
 - Long Postscript subscriber loads read quiet days in one search instead of

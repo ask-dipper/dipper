@@ -7,11 +7,13 @@ from dataclasses import dataclass
 from datetime import datetime
 from functools import cached_property
 
+from analytics_ingestion.shopify.app_token import AppToken
 from analytics_ingestion.shopify.client import (
     Budget,
     ExecutionLimits,
     ShopifyClient,
     Transport,
+    UrllibTransport,
 )
 from analytics_ingestion.shopify.errors import SourceError
 from analytics_ingestion.shopify.jsonvalue import (
@@ -23,7 +25,7 @@ from analytics_ingestion.shopify.jsonvalue import (
     required_str,
 )
 from analytics_ingestion.shopify.queries import SHOP_IDENTITY, format_instant
-from analytics_ingestion.shopify.settings import ShopifyCredentials
+from analytics_ingestion.shopify.settings import AppCredentials, ShopifyCredentials
 
 # Fulfillment orders are filtered by these scopes rather than refused, so a
 # missing grant would silently drop them.
@@ -88,12 +90,13 @@ class Shop:
 
     @cached_property
     def client(self) -> ShopifyClient:
-        return ShopifyClient(
-            self.credentials.shop_domain,
-            self.credentials.access_token,
-            Budget(self.limits, sleeper=self.sleeper),
-            self.transport,
-        )
+        domain, access = self.credentials.shop_domain, self.credentials.access
+        budget = Budget(self.limits, sleeper=self.sleeper)
+        transport = self.transport or UrllibTransport()
+        if isinstance(access, AppCredentials):
+            token = AppToken(domain, access, budget, transport)
+            return ShopifyClient(domain, token, budget, transport)
+        return ShopifyClient(domain, access, budget, transport)
 
     @cached_property
     def identity(self) -> Identity:

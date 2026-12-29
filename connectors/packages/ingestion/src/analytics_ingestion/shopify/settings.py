@@ -12,7 +12,12 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from analytics_ingestion.kit.runtime import target
-from analytics_ingestion.kit.settings_file import Field, SettingsFile, text_value
+from analytics_ingestion.kit.settings_file import (
+    Field,
+    SettingsFile,
+    Value,
+    text_value,
+)
 from analytics_ingestion.shopify.errors import ConfigurationError
 
 SETTINGS = SettingsFile(
@@ -28,9 +33,26 @@ SETTINGS = SettingsFile(
             rule="<shop>.myshopify.com",
         ),
         Field(
+            "client_id",
+            "Client ID",
+            "The client ID of an app made in Shopify's Dev Dashboard and installed"
+            " on the store, under the app's Settings.",
+            secret=False,
+            required=False,
+        ),
+        Field(
+            "client_secret",
+            "Client secret",
+            "The same app's client secret. Dipper Connectors uses it to renew the"
+            " app's 24-hour access token.",
+            required=False,
+        ),
+        Field(
             "access_token",
             "Admin API access token",
-            "The Admin API access token of a custom app with read scopes.",
+            "Only for a custom app made in the Shopify admin before 2026: its Admin"
+            " API access token. Leave it out if you enter a client ID and secret.",
+            required=False,
             pattern=r".{20,}",
             rule="an Admin API access token",
         ),
@@ -39,9 +61,32 @@ SETTINGS = SettingsFile(
 
 
 @dataclass(frozen=True)
+class AppCredentials:
+    """An app made in the Dev Dashboard, which signs in for its token."""
+
+    client_id: str
+    client_secret: str = field(repr=False)
+
+
+@dataclass(frozen=True)
 class ShopifyCredentials:
     shop_domain: str
-    access_token: str = field(repr=False)
+    # A fixed token, or the app that signs in for one.
+    access: str | AppCredentials = field(repr=False)
+
+
+def _access(values: Mapping[str, Value]) -> str | AppCredentials:
+    given = values.keys() & {"access_token", "client_id", "client_secret"}
+    if given == {"access_token"}:
+        return text_value(values, "access_token")
+    if given == {"client_id", "client_secret"}:
+        return AppCredentials(
+            text_value(values, "client_id"), text_value(values, "client_secret")
+        )
+    raise ValueError(
+        "shopify.json must set either client_id and client_secret, or access_token"
+        " alone"
+    )
 
 
 def credentials_from_env(env: Mapping[str, str], source: str) -> ShopifyCredentials:
@@ -51,8 +96,7 @@ def credentials_from_env(env: Mapping[str, str], source: str) -> ShopifyCredenti
     try:
         _ = target(env, source)
         values = SETTINGS.read(env)
+        access = _access(values)
     except ValueError as error:
         raise ConfigurationError(str(error)) from None
-    return ShopifyCredentials(
-        text_value(values, "shop_domain"), text_value(values, "access_token")
-    )
+    return ShopifyCredentials(text_value(values, "shop_domain"), access)

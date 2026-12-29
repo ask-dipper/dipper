@@ -2,29 +2,47 @@
 
 File: `shopify.json`, read by every Shopify source.
 
+For an app made in Shopify's Dev Dashboard, which every new store needs:
+
+```json
+{"shop_domain": "example.myshopify.com", "client_id": "...", "client_secret": "..."}
+```
+
+For a custom app made in the Shopify admin before 2026:
+
 ```json
 {"shop_domain": "example.myshopify.com", "access_token": "shpat_..."}
 ```
 
 - `shop_domain` is the store's `myshopify.com` domain, not its custom domain.
   It is in Settings > Domains.
-- `access_token` is an Admin API access token of an app installed on the
-  store.
+- Set `client_id` and `client_secret`, or `access_token` alone. A load refuses
+  a file with both, or with half of the first pair.
 
-## Getting the token
+## Getting the client ID and secret
 
 Who: a store owner, or staff with permission to develop and install apps.
 
-- **Store already has a custom app made in the admin** (Settings > Apps and
-  sales channels > Develop apps): open it, add any missing scopes below,
-  reinstall, and copy its Admin API access token (`shpat_...`). Shopify shows
-  it once; rotate it if nobody saved it.
-- **No such app yet**: since 1 January 2026 Shopify no longer lets a store
-  create new custom apps in the admin. Create the app in Shopify's Dev
-  Dashboard instead and install it on the store. Its token comes from the
-  client credentials grant and expires after about 24 hours, while this
-  toolkit reads a fixed token, so the file would need a fresh token each
-  day. Supporting the client ID and secret directly is not built yet.
+1. In Shopify's [Dev Dashboard](https://shopify.dev/docs/apps/build/dev-dashboard/create-apps-using-dev-dashboard),
+   open the organization that owns the store and create an app from the
+   dashboard. The sign-in works only when the app and the store belong to the
+   same organization.
+2. Create a version with the scopes below. Keep the default app URL and leave
+   the redirect URLs empty. Release it.
+3. Install the app on the store.
+4. Copy the client ID and client secret from the app's Settings.
+
+Each run signs in for an access token, which lasts 24 hours, and signs in
+again before it expires. The token is never written to disk. After rotating
+the secret, replace it in the file. After adding a scope, release a new
+version and approve it in the Shopify admin; the next run has it.
+
+## Using an older app's token
+
+Shopify stopped letting stores create custom apps in the admin on 1 January
+2026, but the ones made before then keep working. Open the app under Settings
+> Apps, add any missing scopes, reinstall it, and copy its Admin API access
+token (`shpat_...`). Shopify shows it once; rotate it if nobody saved it.
 
 ## Scopes
 
