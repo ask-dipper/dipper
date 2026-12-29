@@ -135,6 +135,17 @@ describe("adding a server", () => {
 `);
   });
 
+  it("adds Rivo with a shared bearer key, not a personal sign-in", async () => {
+    await result("mcp.server.add", { server: "rivo" }, workspace().as("maya@acme.com"));
+    expect(await readFile(join(repoDir, "mcp.yaml"), "utf8")).toBe(`rivo:
+  title: Rivo
+  url: https://developer-api.rivo.io/merchant-mcp/mcp
+  sign_in: key
+  reads: allow
+  changes: ask
+`);
+  });
+
   it("fills in the Slack app to register, which allows just what Dipper asks for", async () => {
     const maya = workspace().as("maya@acme.com");
     const { known } = Value.Parse(McpServerList, await result("mcp.list", {}, maya));
@@ -921,6 +932,14 @@ describe("Google's servers", () => {
     await addOne(desk, "gmail", { clientId: CLIENT.id });
     const before = Value.Parse(McpServerList, await result("mcp.list", {}, maya(desk)));
     expect(before.known.find(({ id }) => id === "google-drive")?.clientId).toBe(CLIENT.id);
+    expect(before.known.find(({ id }) => id === "google-sheets")).toMatchObject({
+      clientId: CLIENT.id,
+      scopes: ["https://www.googleapis.com/auth/spreadsheets.readonly"],
+    });
+    expect(before.known.find(({ id }) => id === "google-slides")).toMatchObject({
+      clientId: CLIENT.id,
+      scopes: ["https://www.googleapis.com/auth/presentations.readonly"],
+    });
     expect(before.known.find(({ id }) => id === "slack")?.clientId).toBeUndefined();
     await addOne(desk, "google-drive");
     expect(await readFile(join(repoDir, "mcp.yaml"), "utf8")).toMatch(

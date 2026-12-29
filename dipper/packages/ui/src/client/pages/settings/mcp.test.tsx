@@ -174,11 +174,25 @@ it("turns off what is freer than the workspace's limit on a person's page", asyn
   });
 });
 
+it("filters by topic and keeps the search when returning from setup", async () => {
+  show("mcp-servers");
+  await press("Add server");
+  const search = "Search servers or topics";
+  type(search, "documents");
+  expect(screen.queryByRole("button", { name: "Slack" })).toBeNull();
+  await press("Notion");
+  await press("All servers");
+  expect(screen.getByLabelText<HTMLInputElement>(search).value).toBe("documents");
+  type(search, "not-found");
+  await press("Clear search");
+  expect(screen.getByRole("button", { name: "Slack" })).toBeDefined();
+});
+
 it("adds a server Dipper knows by its ID alone", async () => {
   const addMcpServer = vi.fn(mcpApi().addMcpServer);
   show("mcp-servers", { addMcpServer });
   await press("Add server");
-  fireEvent.click(screen.getByRole("radio", { name: "Notion" }));
+  await press("Notion");
   await press("Add Notion");
   await waitFor(() => {
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -189,7 +203,7 @@ it("adds a server Dipper knows by its ID alone", async () => {
 it("asks for a client ID where the provider needs one, then for its secret", async () => {
   show("mcp-servers");
   await press("Add server");
-  fireEvent.click(screen.getByRole("radio", { name: "Slack" }));
+  await press("Slack");
   // Slack's page opens with the app filled in, and the same manifest is there to paste.
   const link = screen.getByRole<HTMLAnchorElement>("link", { name: /Create the app in Slack/u });
   const filledIn = new URL(link.href).searchParams.get("manifest_json") ?? "";
@@ -211,7 +225,7 @@ it("reuses the client the workspace's other Google servers have, whose secret is
   const addMcpServer = vi.fn(api.addMcpServer);
   show("mcp-servers", { ...api, addMcpServer });
   await press("Add server");
-  fireEvent.click(screen.getByRole("radio", { name: "Google Drive" }));
+  await press("Google Drive");
   expect(screen.getByLabelText<HTMLInputElement>("Client ID").value).toBe(shared);
   expect(screen.getByText("https://www.googleapis.com/auth/drive.readonly")).toBeDefined();
   expect(screen.queryByText("https://dipper.acme.com/connect/mcp")).toBeNull();
@@ -258,7 +272,7 @@ it("adds another server from its name, address, and way of signing in", async ()
   const addMcpServer = vi.fn(api.addMcpServer);
   show("mcp-servers", { ...api, addMcpServer });
   await press("Add server");
-  fireEvent.click(screen.getByRole("radio", { name: "Another server" }));
+  await press("Custom server");
   type("Name", "Acme Returns Desk");
   type("Address", "http://returns.acme.com/mcp");
   expect(screen.getByText("Use a full address that starts with https://.")).toBeDefined();

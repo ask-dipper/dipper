@@ -1,7 +1,8 @@
 // Acme's made-up MCP servers for stories and tests, and an Api that keeps the changes made to them.
 import {
   changedUses,
-  slackApp,
+  KNOWN_MCP_SERVERS,
+  providerApp,
   stricterOf,
   useIn,
   type KnownMcpServer,
@@ -69,48 +70,10 @@ export const SERVERS: readonly McpServerView[] = [
 
 const REDIRECT_URL = "https://dipper.acme.com/connect/mcp";
 
-const KNOWN: readonly KnownMcpServer[] = [
-  {
-    id: "shopify",
-    title: "Shopify",
-    url: "https://setup.shopify.com/mcp",
-    signIn: "person",
-    note: "Shopify opens this server to apps on request, so it may refuse sign-ins until it has approved Dipper.",
-  },
-  {
-    id: "google-drive",
-    title: "Google Drive",
-    url: "https://drivemcp.googleapis.com/mcp/v1",
-    signIn: "person",
-    needsClient: true,
-    provider: "google",
-    scopes: ["https://www.googleapis.com/auth/drive.readonly"],
-    clientNote:
-      "In Google Cloud, turn on the product’s API and its MCP API. Then create a new Web application OAuth client for an AI-powered agent.",
-  },
-  {
-    id: "google-calendar",
-    title: "Google Calendar",
-    url: "https://calendarmcp.googleapis.com/mcp/v1",
-    signIn: "person",
-    needsClient: true,
-    provider: "google",
-  },
-  {
-    id: "slack",
-    title: "Slack",
-    url: "https://mcp.slack.com/mcp",
-    signIn: "person",
-    needsClient: true,
-    note: "People can search and read public channels, and look up who’s who. Private channels, direct messages and posting stay off.",
-    clientNote:
-      "Slack lets Dipper in through an app in your own Slack workspace. Dipper fills it in for you. A Slack admin may have to approve it.",
-    app: slackApp(REDIRECT_URL),
-  },
-  { id: "notion", title: "Notion", url: "https://mcp.notion.com/mcp", signIn: "person" },
-  { id: "linear", title: "Linear", url: "https://mcp.linear.app/mcp", signIn: "person" },
-  { id: "stripe", title: "Stripe", url: "https://mcp.stripe.com", signIn: "person" },
-];
+const KNOWN = KNOWN_MCP_SERVERS.map((preset) => {
+  const app = providerApp(preset, REDIRECT_URL);
+  return app === undefined ? preset : { ...preset, app };
+});
 
 type Tool = Pick<McpToolView, "name" | "kind" | "description"> & { readonly title?: string };
 
