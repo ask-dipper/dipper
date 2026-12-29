@@ -16,7 +16,7 @@ async function runMcpOn(host: RemoteHost, { values, positionals }: Arguments, io
       "On another Dipper, dipper mcp has what your sign-in allows. For one that only reads, sign in with dipper login --read-only.",
     );
   }
-  if (positionals.length > 1 || values.wait === true || values.json === true) {
+  if (positionals.length > 1) {
     io.err("dipper: dipper mcp takes only --host.");
     return 1;
   }

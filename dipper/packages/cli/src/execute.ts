@@ -156,9 +156,6 @@ function problemOf({ values, positionals }: Arguments): string | undefined {
   if (positionals[0] === undefined || positionals.length > 2) {
     return "Name one command and give its input as one JSON argument.";
   }
-  if (values.profile !== undefined || values["read-only"] === true || values.name !== undefined) {
-    return "--profile and --read-only are only for mcp and login, and --name for login.";
-  }
   if (positionals[1] !== undefined && values["input-file"] !== undefined) {
     return "Use inline JSON or --input-file, not both.";
   }

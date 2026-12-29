@@ -60,8 +60,7 @@ const isProfile = (name: string): name is McpProfile => name === "analyst" || na
 /** What `dipper mcp` was asked for, or undefined when its arguments are wrong. */
 function mcpConnection({ values, positionals }: Arguments) {
   const { as: email, profile = "developer" } = values;
-  const extra = positionals.length > 1 || values.wait === true || values.json === true;
-  if (email === undefined || extra || !isProfile(profile)) {
+  if (email === undefined || positionals.length > 1 || !isProfile(profile)) {
     return undefined;
   }
   const scope: "read" | "write" = values["read-only"] === true ? "read" : "write";
@@ -181,15 +180,10 @@ async function runOperator(
   { action, values, positionals }: Arguments,
   io: Output,
 ): Promise<number> {
-  if (values.as !== undefined || values["input-file"] !== undefined || positionals.length > 1) {
+  if (positionals.length > 1) {
     const message =
-      action === REVIEW
-        ? "feedback-review takes only --days."
-        : "validate takes neither --as nor JSON input.";
+      action === REVIEW ? "feedback-review takes only --days." : "validate takes no arguments.";
     return argumentError(io, message);
-  }
-  if (values.wait === true) {
-    return argumentError(io, "--wait is only for commands that start a run.");
   }
   return action === REVIEW ? review(io, values.days) : validate(io);
 }

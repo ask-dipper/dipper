@@ -71,9 +71,14 @@ describe("a command on a hosted Dipper", () => {
   test("ask refuses sign-in options before reading attachments or contacting the host", async () => {
     const host = await startHost({});
     const { run } = await laptop(token(host.url));
-    for (const flag of [["--read-only"], ["--name", "alias"], ["--profile", "developer"]]) {
+    const flags: readonly (readonly [string, ...string[]])[] = [
+      ["--read-only"],
+      ["--name", "alias"],
+      ["--profile", "developer"],
+    ];
+    for (const flag of flags) {
       const answer = await run(["ask", "Hi", "--attach", "/no/such.png", ...flag]);
-      expect(answer.err).toContain("only for mcp and login");
+      expect(answer.err).toContain(`ask doesn't take ${flag[0]}`);
     }
     expect(host.got).toHaveLength(0);
   });

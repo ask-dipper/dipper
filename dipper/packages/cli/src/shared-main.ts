@@ -2,7 +2,14 @@
 // a person's computer: sign-ins, and choosing the Dipper a call goes to. The full CLI adds the way
 // to run on this machine's stack (cli.ts).
 import { version } from "@dipper/core";
-import { parse, REVIEW, wantsJson, type Arguments, type HostAction } from "./arguments.ts";
+import {
+  parse,
+  REVIEW,
+  unsupportedOption,
+  wantsJson,
+  type Arguments,
+  type HostAction,
+} from "./arguments.ts";
 import { argumentError, CallError, messageOf, reportFailure, type Io, type Output } from "./io.ts";
 import { runHostAction } from "./remote/host-commands.ts";
 import { runRemote } from "./remote/run-remote.ts";
@@ -17,8 +24,8 @@ const HOST_ACTIONS = new Set<Arguments["action"]>(["login", "logout", "hosts", "
 const isHostAction = (action: Arguments["action"]): action is HostAction =>
   HOST_ACTIONS.has(action);
 
-function showVersion({ values, positionals }: Arguments, io: Output): number {
-  if (positionals.length > 0 || Object.keys(values).length > 1) {
+function showVersion({ positionals }: Arguments, io: Output): number {
+  if (positionals.length > 0) {
     return argumentError(io, "Use --version on its own.");
   }
   io.out(version);
@@ -29,7 +36,7 @@ function showVersion({ values, positionals }: Arguments, io: Output): number {
 function helpProblem({ values, positionals }: Arguments): string | undefined {
   const [name] = positionals;
   const most = name === "help" ? 2 : 1;
-  if (values["input-file"] !== undefined || positionals.length > most) {
+  if (positionals.length > most) {
     return "Help takes one namespace or command and no input.";
   }
   return values.all === true && positionals.length === most
@@ -37,30 +44,19 @@ function helpProblem({ values, positionals }: Arguments): string | undefined {
     : undefined;
 }
 
-const hasAskOptions = (values: Arguments["values"]) =>
-  (values.conversation ?? values.attach) !== undefined;
 const confirmsTool = (args: Arguments) =>
   args.action === "workspace" && args.positionals[0] === "mcp.call";
 
 /** What is wrong with the options, whatever the call goes to. */
 function optionProblem(args: Arguments): string | undefined {
-  const { action, values } = args;
-  if (values.confirm === true && !confirmsTool(args)) {
+  const unsupported = unsupportedOption(args);
+  if (unsupported !== undefined) {
+    return unsupported;
+  }
+  if (args.values.confirm === true && !confirmsTool(args)) {
     return "--confirm is only for mcp.call.";
   }
-  if (args.unsupportedJsonFlag) {
-    return "--json is only for running workspace commands.";
-  }
-  if (action !== "ask" && hasAskOptions(values)) {
-    return "--conversation and --attach are only for ask.";
-  }
-  if (values.days !== undefined && action !== REVIEW) {
-    return "--days is only for feedback-review.";
-  }
-  if (action === "help") {
-    return helpProblem(args);
-  }
-  return values.all === true ? "--all is only for help." : undefined;
+  return args.action === "help" ? helpProblem(args) : undefined;
 }
 
 async function chosenTarget(args: Arguments, io: Output): Promise<Target | { failed: number }> {
@@ -131,5 +127,7 @@ export async function runShared(args: string[], io: Io, runLocal?: RunLocal): Pr
     }
     throw error;
   }
-  return dispatch(parsed, { ...io, json: parsed.values.json === true }, runLocal);
+  // MCP owns stdout for JSON-RPC, so errors on `dipper mcp` always go to stderr.
+  const json = parsed.values.json === true && parsed.action !== "mcp";
+  return dispatch(parsed, { ...io, json }, runLocal);
 }

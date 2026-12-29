@@ -260,10 +260,6 @@ export async function runHostAction(
   args: Arguments,
   io: Output,
 ): Promise<number> {
-  const { as, local, wait, out, "input-file": file } = args.values;
-  if (as !== undefined || local === true || wait === true || (out ?? file) !== undefined) {
-    return argumentError(io, `dipper ${action} doesn't take those options.`);
-  }
   try {
     return await RUN[action](args, io);
   } catch (error) {

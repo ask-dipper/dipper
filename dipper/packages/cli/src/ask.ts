@@ -84,13 +84,7 @@ export async function runAsk(
   io: Output,
 ): Promise<number> {
   const [, text] = positionals;
-  if (
-    text === undefined ||
-    positionals.length !== 2 ||
-    values.wait === true ||
-    values.out !== undefined ||
-    values["input-file"] !== undefined
-  ) {
+  if (text === undefined || positionals.length !== 2) {
     return argumentError(
       io,
       'dipper ask takes one message in quotes, "<text>", and optional --conversation or --attach.',
