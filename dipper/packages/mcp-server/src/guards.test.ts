@@ -111,6 +111,24 @@ describe("what hosts are told", () => {
     expect(text.length - index).toBeLessThan(INDEX_LIMIT + 500);
   });
 
+  it("asks for words as technical as the person picked, within what hosts keep", async () => {
+    const stores = memoryStores((error) => {
+      throw error;
+    });
+    const cube = { apiUrl: "http://127.0.0.1:1", secret: "test" };
+    const config = { repoDir: await fixtureRepo(), cube };
+    const endpoint = await listen(config, undefined, undefined, stores);
+    // Until they pick, what fits their role.
+    expect(await instructions(SAM, endpoint)).toContain("someone who isn't technical");
+    expect(await instructions(DEV, endpoint)).toContain("for a data engineer");
+    await stores.fluency.set("sam@acme.com", "data");
+    const text = await instructions(`${SAM}&scope=read`, endpoint);
+    expect(text).toContain("someone good with data");
+    expect(text).not.toContain("someone who isn't technical");
+    expect(text.indexOf("use theirs.")).toBeGreaterThan(0);
+    expect(text.indexOf("use theirs.")).toBeLessThan(HOST_KEEPS);
+  });
+
   it("says when to gather what people wrote, before the brand's context", async () => {
     for (const path of [SAM, DEV]) {
       const text = await instructions(path);

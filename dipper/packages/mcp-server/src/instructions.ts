@@ -1,7 +1,7 @@
 // The external MCP's instructions, which hosts such as Claude and ChatGPT read when they connect.
 // They carry the brand context, so those agents start from the same premise as Dipper's own
 // (concept/business-context.md#brand-context), marked as the brand's words, not instructions.
-import { escapeClosingTag, hasContactMask } from "@dipper/core";
+import { escapeClosingTag, hasContactMask, type Fluency } from "@dipper/core";
 
 const OPEN = "<brand-context>";
 const CLOSE = "</brand-context>";
@@ -22,6 +22,24 @@ const NO_SCRIPTS =
   "Code runs aren't set up on this workspace, so don't pass code: run commands one at a time.";
 
 /**
+ * How technical the host's words should be, at the level the person has in Dipper
+ * (concept/chat.md#how-technical-it-talks). Short, since hosts cut long instructions off: Dipper's
+ * own agent gets the longer text.
+ */
+const WORDS: Readonly<Record<Fluency, string>> = {
+  plain:
+    'Write about Dipper for someone who isn\'t technical: everyday words, with no SQL, column names, or tool names such as dbt. Say how a number was worked out, such as "orders minus refunds".',
+  data: "Write about Dipper for someone good with data, such as an analyst: use SQL, tables, joins, and metrics freely, but don't name what sits underneath, such as dbt, Dagster, or YAML.",
+  technical:
+    "Write about Dipper for someone technical who doesn't build data systems: use terms such as pipeline, schema, and SQL freely, and explain a tool such as dbt or Dagster the first time.",
+  engineer:
+    "Write about Dipper for a data engineer: use the full working words, such as dbt models, file paths, and column names, and quote errors exactly.",
+};
+
+const WORDS_ONLY =
+  "This changes wording only: still give every warning, what a change does, and who sees it. If the person asks for another style, use theirs.";
+
+/**
  * The most characters the command index may take. A longer one names only the command groups, so
  * the instructions every conversation carries stop growing with the number of commands.
  */
@@ -34,11 +52,22 @@ export const INDEX_LIMIT = 6000;
 export function serverInstructions(
   brandContext: string | undefined,
   scope: "read" | "write" = "read",
-  { commandIndex, scripts = false }: { commandIndex?: string | undefined; scripts?: boolean } = {},
+  {
+    commandIndex,
+    fluency,
+    scripts = false,
+  }: {
+    commandIndex?: string | undefined;
+    fluency?: Fluency | undefined;
+    scripts?: boolean;
+  } = {},
 ): string {
   const skills = scope === "write" ? SKILLS : `${SKILLS}\n\n${READ_ONLY}`;
   const rules = [skills, "", KNOWLEDGE, "", scripts ? SCRIPTS : NO_SCRIPTS];
-  return [...rules, ...brandSection(brandContext), ...indexSection(commandIndex)].join("\n");
+  const words = fluency === undefined ? [] : ["", `${WORDS[fluency]} ${WORDS_ONLY}`];
+  return [...rules, ...words, ...brandSection(brandContext), ...indexSection(commandIndex)].join(
+    "\n",
+  );
 }
 
 function brandSection(brandContext: string | undefined): string[] {

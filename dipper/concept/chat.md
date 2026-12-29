@@ -92,7 +92,7 @@ Each person has a level, picked with a slider in Settings → Profile or by aski
 | Technical (`technical`) | Someone at home with pipelines and ETL who doesn't build them | General technical terms freely. Explains a tool such as dbt the first time, and offers the exact error |
 | Data engineer (`engineer`) | Someone who builds the data stack | The full working words, with file paths and errors quoted exactly |
 
-Until someone picks, a person who builds has Data engineer and everyone else has Not technical. The level holds from the next message, in open conversations and in routines too. It doesn't reach Claude or ChatGPT connected through the [external MCP](external-mcp.md), which talk as their own settings say.
+Until someone picks, a person who builds has Data engineer and everyone else has Not technical. The level holds from the next message, in open conversations and in routines too. Claude and ChatGPT connected through the [external MCP](external-mcp.md) are asked to match it too, in a shorter form. They decide how closely, and a style the person asks for there wins.
 
 ## Asking questions
 
