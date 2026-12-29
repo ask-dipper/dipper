@@ -11,7 +11,7 @@ _ROWS = TypeAdapter(list[tuple[int, int, str]])
 
 
 def extract(
-    data: bytes, selection: str | tuple[str, ...]
+    data: bytes, selection: str | tuple[str, ...] | None
 ) -> list[tuple[int, int, str]]:
     worker = Path(__file__).with_name("workbook.py")
     try:

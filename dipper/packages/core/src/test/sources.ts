@@ -478,7 +478,19 @@ export async function contractWithBill(): Promise<string> {
         type: "object",
         description: "Choose worksheets by vendor.",
         additionalProperties: {
-          oneOf: [{ const: "only" }, { type: "array", items: { type: "string" } }],
+          oneOf: [
+            { const: "only" },
+            { type: "array", items: { type: "string" } },
+            {
+              type: "object",
+              required: ["prefixes", "sheets"],
+              properties: {
+                prefixes: { type: "array", items: { type: "string" }, minItems: 1 },
+                sheets: { const: "active" },
+              },
+              additionalProperties: false,
+            },
+          ],
         },
       },
       schedule: SCHEDULE,
