@@ -2,15 +2,42 @@
 // totals that outlive the named events. It names no one.
 import Type from "typebox";
 import { AppId } from "@dipper/contracts";
-import { defineCommand } from "../command.ts";
+import { visibleApps } from "../apps/files.ts";
+import { defineCommand, type Context } from "../command.ts";
 import { addDays, Day } from "../dates/calendar.ts";
 import { CommandError } from "../errors.ts";
+import { visibleHubs } from "../hubs/files.ts";
 import { kept } from "../kept.ts";
 import { DailyTotal } from "../usage/events.ts";
 import { dayOf } from "../usage/rollup.ts";
 
 const DEFAULT_DAYS = 30;
 const MAX_ROWS = 5000;
+
+async function visibleToCaller(
+  context: Context,
+  rows: readonly DailyTotal[],
+): Promise<DailyTotal[]> {
+  if (context.person.admin) {
+    return [...rows];
+  }
+  const appIds = new Set(
+    rows.filter((row) => row.app !== "" && row.command !== "hub.get").map((row) => row.app),
+  );
+  const hubIds = new Set(
+    rows.filter((row) => row.app !== "" && row.command === "hub.get").map((row) => row.app),
+  );
+  const [apps, hubs] = await Promise.all([
+    appIds.size === 0 ? [] : visibleApps(context, { only: appIds, selection: "all" }),
+    hubIds.size === 0 ? [] : visibleHubs(context, hubIds),
+  ]);
+  const openApps = new Set(apps.map(({ id }) => id));
+  const openHubs = new Set(hubs.map(({ hub }) => hub.id));
+  return rows.filter(
+    (row) =>
+      row.app === "" || (row.command === "hub.get" ? openHubs.has(row.app) : openApps.has(row.app)),
+  );
+}
 
 export const usageTotals = defineCommand({
   name: "usage.totals",
@@ -47,12 +74,13 @@ export const usageTotals = defineCommand({
       throw new CommandError("invalid_input", `from, ${from}, is after to, ${to}.`);
     }
     const all = await kept(context.usage, "Usage is").totals(from, addDays(to, 1));
-    const totals = all.filter(
+    const matched = all.filter(
       (row) =>
         (command === undefined || row.command === command) &&
         (surface === undefined || row.surface === surface) &&
         (app === undefined || row.app === app),
     );
+    const totals = await visibleToCaller(context, matched);
     return {
       result: {
         from,

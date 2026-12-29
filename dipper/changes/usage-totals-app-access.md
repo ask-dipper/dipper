@@ -1,0 +1,1 @@
+- **`usage.totals` no longer reveals inaccessible app slugs to developers.** Non-admin developers only receive rows for apps and hubs they can open (plus app-less rows); admins continue to see every app. Upgrade step: none.

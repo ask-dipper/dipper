@@ -1,5 +1,7 @@
 // What someone running a stack reads and does from the CLI: features by name, never a value, the
 // database's tables, and the daily usage totals.
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, it } from "bun:test";
 import Type from "typebox";
 import type { Config } from "../config.ts";
@@ -110,4 +112,36 @@ it("reads the last 30 finished days of usage, or the days and command asked for"
   });
   const viewer = { ...context, person: fake.as("sam@acme.com", context.repoDir).person };
   expect(await runCommand("usage.totals", {}, viewer)).toMatchObject({ ok: false });
+});
+
+it("hides slugs of apps a developer can't open, while admins see every app", async () => {
+  const repoDir = await clientRepoWith("dipper.config.yaml", CLIENT, false);
+  await mkdir(join(repoDir, "apps", "board-pack"), { recursive: true });
+  await writeFile(
+    join(repoDir, "apps", "board-pack", "app.yaml"),
+    "id: board-pack\ntitle: Board pack\nowner: maya@acme.com\naccess: { visibility: private }\ndatasets:\n  totals: { measures: [orders.count] }\nlayout: []\n",
+  );
+  const openRow = total("2026-11-16", { app: "sales" });
+  const hiddenRow = total("2026-11-16", { app: "board-pack" });
+  const noAppRow = total("2026-11-17", { command: "query.run", app: "" });
+  const rows = [openRow, hiddenRow, noAppRow];
+  const log = usageLog({ ...memoryUsage(), totals: async () => Promise.resolve(rows) }, (error) => {
+    throw error;
+  });
+  const usage = { ...log, record: () => undefined };
+  const dev = { ...fake.as(DEVELOPER, repoDir), usage };
+  const admin = { ...fake.as("maya@acme.com", repoDir), usage };
+
+  expect(await runCommand("usage.totals", {}, dev)).toMatchObject({
+    ok: true,
+    result: { totals: [openRow, noAppRow] },
+  });
+  expect(await runCommand("usage.totals", { app: "board-pack" }, dev)).toMatchObject({
+    ok: true,
+    result: { totals: [] },
+  });
+  expect(await runCommand("usage.totals", {}, admin)).toMatchObject({
+    ok: true,
+    result: { totals: rows },
+  });
 });
