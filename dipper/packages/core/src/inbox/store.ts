@@ -40,6 +40,8 @@ export interface InboxStore {
     changeWork?: ChangeWork,
   ) => Promise<boolean>;
   readonly mark: (person: string, change: InboxMark) => Promise<boolean>;
+  /** Removes every Inbox row belonging to this email so a reused address inherits none. */
+  readonly forgetPerson: (person: string) => Promise<void>;
 }
 /** While an alert is waiting for chat, show its up-to-date stored notices. */
 export function availableChat(item: InboxItem): InboxItem {
@@ -183,6 +185,15 @@ export function memoryInbox(): InboxStore {
       const unread = change.unread ?? (done ? false : old.unread);
       members?.set(person, { ...old, unread, done });
       return Promise.resolve(true);
+    },
+    forgetPerson: async (person) => {
+      for (const members of threads.values()) {
+        members.delete(person);
+      }
+      for (const links of discussions.values()) {
+        links.delete(person);
+      }
+      return Promise.resolve();
     },
   };
 }

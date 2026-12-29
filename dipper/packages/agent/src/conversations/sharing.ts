@@ -54,6 +54,6 @@ export async function sharingOf(
     people: await Promise.all([...now, ...keepers, ...left].map(person)),
     queue: (await waitingIn(store, conversation)).flatMap(queued),
     ...(holder?.running === true ? { answering: holder.by } : {}),
-    ...((await workspace.lists(info.owner)) ? {} : { readOnly: true }),
+    ...(info.ownerLeft === true || !(await workspace.lists(info.owner)) ? { readOnly: true } : {}),
   };
 }

@@ -111,6 +111,9 @@ export function sqlInbox(sql: Sql): InboxStore {
       const result = await sql.query(MARK, [person, id, done, unread, version]);
       return result.rows.length > 0;
     },
+    forgetPerson: async (person) => {
+      await sql.query("DELETE FROM inbox_member WHERE person=$1", [person]);
+    },
   };
 }
 

@@ -10,6 +10,7 @@ import {
   indexConversation,
   infoFor,
   ownConversation,
+  retireConversation,
   unlist,
   type Store,
 } from "./conversations.ts";
@@ -207,10 +208,51 @@ async function takeOut(store: Store, conversation: Conversation, gone: string): 
   });
 }
 
+/** Detaches an owner who left from a shared chat so coworkers keep it read-only and a reused email can't see it. */
+async function detachOwner(store: Store, conversation: Conversation, gone: string): Promise<void> {
+  await withFloor(conversation, async () => {
+    await conversation.commit(async (tx) => {
+      const now = await tx.doc(InfoDoc, conversation.id);
+      if (now.owner !== gone || now.ownerLeft === true) {
+        return;
+      }
+      now.ownerLeft = true;
+      await unlist(tx, conversation.id, gone);
+      await dropWork(tx, conversation.id, gone);
+      await forgetStarted(tx, String(conversation.id), gone);
+    }, context);
+    await stopFor(store, conversation, gone);
+  });
+}
+
+async function endOne(
+  store: Store,
+  id: string,
+  person: string,
+  left: (id: string) => Promise<void>,
+): Promise<void> {
+  const conversation = await anyConversation(store, id);
+  const info = conversation === undefined ? undefined : await infoFor(store, id);
+  if (conversation === undefined || info === undefined) {
+    return;
+  }
+  if (isMember(info, person)) {
+    await takeOut(store, conversation, person);
+    await left(id);
+  } else if (info.owner === person && info.ownerLeft !== true) {
+    if (info.shared === true && Object.keys(info.members ?? {}).length > 0) {
+      await detachOwner(store, conversation, person);
+    } else {
+      await retireConversation(store, conversation);
+    }
+    await left(id);
+  }
+}
+
 /**
- * Takes someone who left the workspace out of every chat they were invited to, so whoever has
- * their address next gets none of them. Their own chats stay. Calls
- * `left` with each one. A chat that fails doesn't stop the rest, and is thrown once all were tried.
+ * Ends someone's part in every chat when they leave: removes them from chats others invited them
+ * to, detaches them from shared chats they owned (so coworkers keep them read-only), and retires
+ * their private chats, so whoever gets their address next inherits none of them.
  */
 export async function leaveAll(
   store: Store,
@@ -222,11 +264,7 @@ export async function leaveAll(
   const failures: unknown[] = [];
   for (const id of Object.keys(index?.conversations ?? {})) {
     try {
-      const conversation = await anyConversation(store, id);
-      if (conversation !== undefined && (await isIn(store, id, person))) {
-        await takeOut(store, conversation, person);
-        await left(id);
-      }
+      await endOne(store, id, person, left);
     } catch (error) {
       // The owner can take them out, or delete the chat, meanwhile.
       if (!(error instanceof CommandError && error.code === "not_found")) {
@@ -235,13 +273,8 @@ export async function leaveAll(
     }
   }
   if (failures.length > 0) {
-    throw new AggregateError(failures, "Could not end someone's part in every shared chat.");
+    throw new AggregateError(failures, "Could not end someone's part in every chat.");
   }
-}
-
-async function isIn(store: Store, id: string, person: string): Promise<boolean> {
-  const info = await infoFor(store, id);
-  return info !== undefined && isMember(info, person);
 }
 
 /** Someone may leave even while the workspace has shared chats off. */
