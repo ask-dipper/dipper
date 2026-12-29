@@ -1,0 +1,1 @@
+- Fixed a query tool definition that could prevent Claude from starting chats and scheduled routines. Upgrade step: Resume any routines paused by this error.

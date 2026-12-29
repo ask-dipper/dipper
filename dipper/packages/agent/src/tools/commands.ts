@@ -2,7 +2,7 @@
 // runner for everything else, which works like the CLI. The tool list never changes, so the AI
 // model provider's prompt cache stays warm. Every call runs as the person whose turn it is, through the
 // registry, so role checks, groups, masking, and usage events apply as on any surface.
-import { commandDefinition, failure, QueryInput, workUuid } from "@dipper/core";
+import { commandDefinition, draft2020, failure, QueryInput, workUuid } from "@dipper/core";
 import { Value } from "typebox/value";
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import { Type } from "@earendil-works/pi-ai";
@@ -121,7 +121,9 @@ export function typedTools(runtime: Runtime): ToolRegistration[] {
     return defineTool({
       name: toolName(name),
       description: command.description,
-      parameters: command.toolInput ?? command.input,
+      // Anthropic checks every tool before the first turn. TypeBox emits draft 7 tuples
+      // for query order and date ranges; the provider expects 2020-12 prefixItems.
+      parameters: draft2020(command.toolInput ?? command.input),
       replay: "safe",
       execute: async (args, api, context) => {
         const run = async () => {
