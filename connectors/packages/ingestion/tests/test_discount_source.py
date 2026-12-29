@@ -281,6 +281,22 @@ def test_codes_an_app_adds_without_an_update_load_by_their_creation(
     assert shop.calls.count("codes") == 2
 
 
+def test_code_history_skips_discounts_created_after_the_window(tmp_path: Path) -> None:
+    shop = FakeDiscountShop(code_size=1)
+    shop.add(basic_code(1, updated="2026-09-02T00:00:00Z", codes=[code(1)]))
+    later = "2026-10-01T01:00:00Z"
+    future = basic_code(
+        2, updated=later, codes=[code(2, created=later), code(3, created=later)]
+    )
+    as_object(future["discount"], "discount")["createdAt"] = later
+    shop.add(future)
+
+    _ = run(tmp_path, shop, ["discount_codes"])
+
+    assert shop.calls.count("codes") == 0
+    assert codes(tmp_path) == ["CODE1"]
+
+
 def test_an_empty_first_page_with_more_codes_fails_the_load(tmp_path: Path) -> None:
     shop = FakeDiscountShop(code_size=0)
     shop.add(basic_code(1, updated="2026-09-01T00:00:00Z"))

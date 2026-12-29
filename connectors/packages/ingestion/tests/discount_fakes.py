@@ -250,12 +250,14 @@ class FakeDiscountShop:
         ``CREATED_AT`` is, from its ``created_at:>=`` second."""
         search = str(variables["search"])
         since = re.search(r'created_at:>="([^"]+)"', search)
+        until = re.search(r'created_at:<"([^"]+)"', search)
         return sorted(
             (
                 n
                 for n in self.discounts.values()
                 if (not codes or "codes" in n)
                 and (since is None or _created(n) >= since[1])
+                and (until is None or _created(n) < until[1])
                 and _matches(n, search)
             ),
             key=lambda n: (_created(n), _number(n["id"])),

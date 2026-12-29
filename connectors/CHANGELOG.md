@@ -14,6 +14,10 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Shopify discount history no longer pages through redeem codes for
+  discounts created after the requested window. This saves API requests
+  when loading older days. Upgrade step: none.
+
 ## 11.8.0
 
 - Shopify discount loads have five hours to finish instead of one, so large
