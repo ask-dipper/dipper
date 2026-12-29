@@ -1,6 +1,7 @@
 // Lightweight account sheet for the phone companion (concept/phone.md#navigation-and-shell).
 import { LogOut, X } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { DialogClose, DialogContent, DialogTitle } from "../../vendor/shadcn/dialog.tsx";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import type { Session } from "../api.ts";
 import { Problem } from "../states/problem.tsx";
@@ -19,7 +20,6 @@ export interface AccountSheetProps {
   readonly signingOut?: boolean | undefined;
   readonly signOutError?: string | undefined;
   readonly onSignOut: () => void;
-  readonly onClose: () => void;
 }
 
 function AppearanceRow(): ReactNode {
@@ -86,20 +86,6 @@ function subtitleOf(session: Session): string {
   return [email, roleLabel].filter((part) => Boolean(part)).join(" · ");
 }
 
-function useEscapeKey(onClose: () => void): void {
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [onClose]);
-}
-
 export function AccountSheet({
   session,
   pulseLabel,
@@ -107,60 +93,48 @@ export function AccountSheet({
   signingOut = false,
   signOutError,
   onSignOut,
-  onClose,
 }: AccountSheetProps): ReactNode {
-  useEscapeKey(onClose);
   const displayName = session.name ?? session.current ?? "Account";
   const subtitle = subtitleOf(session);
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Account"
-      className="fixed inset-0 z-40 flex flex-col justify-end bg-scrim"
-      onClick={onClose}
+    <DialogContent
+      aria-describedby={undefined}
+      showCloseButton={false}
+      className="top-auto bottom-0 left-0 flex max-w-none translate-x-0 translate-y-0 flex-col gap-3 rounded-none rounded-t-card border-0 bg-card px-4 pt-4 safe-pb-4 shadow-panel sm:max-w-none"
     >
-      <div
-        className="safe-bottom flex flex-col gap-3 rounded-t-card bg-card p-4 shadow-panel"
-        onClick={(event) => {
-          event.stopPropagation();
-        }}
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="truncate text-body font-semibold text-foreground">{displayName}</p>
-            {subtitle === "" ? null : <p className="truncate text-caption text-fg-2">{subtitle}</p>}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close account menu"
-            className="rounded-md p-1.5 text-fg-3 hover:bg-hover hover:text-foreground"
-          >
-            <X className="size-4" aria-hidden="true" />
-          </button>
+      <DialogTitle className="sr-only">Account</DialogTitle>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-body font-semibold text-foreground">{displayName}</p>
+          {subtitle === "" ? null : <p className="truncate text-caption text-fg-2">{subtitle}</p>}
         </div>
-
-        <div className="divide-y divide-line-faint rounded-control bg-sunken px-3">
-          <PulseSyncRow pulseLabel={pulseLabel} onEditPulse={onEditPulse} />
-          <AppearanceRow />
-        </div>
-
-        <Problem text={signOutError} />
-
-        {session.signedIn ? (
-          <button
-            type="button"
-            disabled={signingOut}
-            onClick={onSignOut}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-border bg-card px-3 text-label font-medium text-foreground hover:bg-hover disabled:opacity-50"
-          >
-            <LogOut className="size-4 text-fg-2" aria-hidden="true" />
-            {signingOut ? "Signing out…" : "Sign out"}
-          </button>
-        ) : null}
+        <DialogClose
+          aria-label="Close account menu"
+          className="rounded-md p-1.5 text-fg-3 hover:bg-hover hover:text-foreground"
+        >
+          <X className="size-4" aria-hidden="true" />
+        </DialogClose>
       </div>
-    </div>
+
+      <div className="divide-y divide-line-faint rounded-control bg-sunken px-3">
+        <PulseSyncRow pulseLabel={pulseLabel} onEditPulse={onEditPulse} />
+        <AppearanceRow />
+      </div>
+
+      <Problem text={signOutError} />
+
+      {session.signedIn ? (
+        <button
+          type="button"
+          disabled={signingOut}
+          onClick={onSignOut}
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-border bg-card px-3 text-label font-medium text-foreground hover:bg-hover disabled:opacity-50"
+        >
+          <LogOut className="size-4 text-fg-2" aria-hidden="true" />
+          {signingOut ? "Signing out…" : "Sign out"}
+        </button>
+      ) : null}
+    </DialogContent>
   );
 }

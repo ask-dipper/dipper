@@ -54,7 +54,7 @@ export function BiggerScreen({ title, onAsk, onOpenPulse }: BiggerScreenProps = 
       : "Open this link on a laptop or desktop for the full view, or ask Dipper about it right here.";
 
   return (
-    <main className="safe-top safe-bottom flex min-h-dvh flex-col items-center justify-center gap-5 bg-background p-6 text-center text-balance">
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-5 bg-background safe-pt-6 px-6 safe-pb-6 text-center text-balance">
       <Pond />
       <div className="flex max-w-xs flex-col gap-2">
         <h1 className="text-title font-semibold tracking-tight text-foreground">{heading}</h1>

@@ -95,8 +95,26 @@ describe("PhoneShell", () => {
 
     fireEvent.click(view.getByRole("button", { name: "Account menu" }));
     expect(view.getByRole("dialog", { name: "Account" })).toBeTruthy();
-    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.keyDown(document, { key: "Escape" });
     expect(view.queryByRole("dialog", { name: "Account" })).toBeNull();
+  });
+
+  it("keeps the keyboard in the Account sheet, then gives it back to the avatar", async () => {
+    const view = render(<PhoneShell session={SESSION} api={makeShellApi(0)} pathname="/" />);
+    const avatar = view.getByRole("button", { name: "Account menu" });
+    avatar.focus();
+    fireEvent.click(avatar);
+
+    const sheet = view.getByRole("dialog", { name: "Account" });
+    await waitFor(() => {
+      expect(sheet.contains(document.activeElement)).toBe(true);
+    });
+    expect(view.queryByRole("navigation", { name: "Phone navigation" })).toBeNull();
+
+    fireEvent.click(view.getByRole("button", { name: "Close account menu" }));
+    await waitFor(() => {
+      expect(document.activeElement).toBe(avatar);
+    });
   });
 
   it("shows the BiggerScreen notice for desktop-only links", () => {

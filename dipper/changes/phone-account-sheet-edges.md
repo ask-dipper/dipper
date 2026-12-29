@@ -1,0 +1,1 @@
+- On a phone, the Account sheet keeps the keyboard and screen readers inside it and gives focus back when it closes, and the header, tab bar and an open Inbox item keep clear of the screen's edges. Upgrade step: none.

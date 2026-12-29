@@ -654,7 +654,7 @@ function useLiveWide(
 
 const EMBEDDED_EDGES = {
   style: undefined,
-  className: "safe-top flex min-h-0 flex-1 flex-col bg-card",
+  className: "flex min-h-0 flex-1 flex-col bg-card",
   handles: null,
 };
 

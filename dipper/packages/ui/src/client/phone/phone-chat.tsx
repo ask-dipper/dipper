@@ -38,7 +38,7 @@ function ChatUnavailable({
       : "Ask a workspace admin to turn AI chat on.";
 
   return (
-    <div className="safe-top flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
+    <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
       <Pond />
       <div className="flex max-w-xs flex-col gap-1.5">
         <p className="text-title font-semibold text-foreground">Chat isn’t available</p>

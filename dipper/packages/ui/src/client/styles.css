@@ -37,12 +37,13 @@
   }
 }
 
-/* Safe-area padding for the standalone phone PWA (concept/phone.md#baseline-pwa). */
-.safe-top {
-  padding-top: env(safe-area-inset-top);
+/* Padding that also clears a phone's status bar or home bar (concept/phone.md#baseline-pwa), such
+   as safe-pb-2 where a box would take pb-2. */
+@utility safe-pt-* {
+  padding-top: calc(env(safe-area-inset-top) + --spacing(--value(integer)));
 }
-.safe-bottom {
-  padding-bottom: env(safe-area-inset-bottom);
+@utility safe-pb-* {
+  padding-bottom: calc(env(safe-area-inset-bottom) + --spacing(--value(integer)));
 }
 
 /* In an export the saved briefing sets its own height. Let its grid rows grow too, so the
