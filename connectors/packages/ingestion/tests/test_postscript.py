@@ -186,6 +186,51 @@ def test_the_slices_of_a_window_are_read_several_at_once_each_in_its_own_place(
     assert most[0] > 1
 
 
+def test_quiet_days_in_a_long_window_still_read_every_update(
+    tmp_path: Path, throttled_adapter: ThrottledAdapter
+) -> None:
+    end = datetime(2026, 11, 5, tzinfo=UTC)
+    fake = FakePostscript(
+        [
+            subscriber("s_1", "2026-11-02T00:00:00"),
+            subscriber("s_2", "2026-11-03T23:59:59"),
+            subscriber("s_3", "2026-11-05T00:00:00"),
+        ]
+    ).install(throttled_adapter)
+    report = load(POSTSCRIPT, write_settings(tmp_path), (START, end), ["subscribers"])
+    assert report["subscribers_rows"] == 2
+    assert rows(tmp_path, "select id from raw_postscript.subscribers order by id") == [
+        ("s_1",),
+        ("s_2",),
+    ]
+    # An empty or single-page day shouldn't need 288 five-minute searches.
+    assert len(fake.asked) <= 8
+
+
+def test_a_busy_or_inconclusive_day_falls_back_to_short_searches(
+    tmp_path: Path, throttled_adapter: ThrottledAdapter
+) -> None:
+    fake = FakePostscript(
+        [
+            subscriber("s_1"),
+            subscriber("s_2", "2026-11-02T00:00:00"),
+            subscriber("s_3", "2026-11-02T00:00:01"),
+            subscriber("s_4", "2026-11-02T00:00:02"),
+        ]
+    )
+    _ = throttled_adapter(HOST, fake.answer, [500])
+    end = datetime(2026, 11, 4, tzinfo=UTC)
+    report = load(POSTSCRIPT, write_settings(tmp_path), (START, end), ["subscribers"])
+    assert report["subscribers_rows"] == 4
+    asked = fake.queries()
+    for day in ("01", "02"):
+        assert {
+            "updated_at__gte": [f"2026-11-{day}T00:00:00Z"],
+            "updated_at__lt": [f"2026-11-{day}T00:05:00Z"],
+        } in asked
+    assert any("ps_id__gt" in query for query in asked)
+
+
 def test_a_subscriber_read_again_keeps_one_row_at_its_latest_state(
     tmp_path: Path, throttled_adapter: ThrottledAdapter
 ) -> None:

@@ -26,7 +26,8 @@ page 1,000, so each list is read by keyset: the next request asks for
 list slows with the rows it matches: on a send day an
 hour of updates is 20,000 subscribers, and Postscript answered its first
 page in 26 seconds or failed at 30 with HTTP 500 (live, 2026-11-27). So the
-window is read five minutes at a time, and the id listing a day of joins at
+window is normally read five minutes at a time. In long windows, a day
+that fits on one page is read whole. The id listing reads a day of joins at
 a time, several slices at once (dlt's ``parallelized``), which keeps them
 under Postscript's 15 requests a second per key. The list answers only the
 default subscription type; ``subscription_type=all`` and
@@ -48,11 +49,12 @@ from typing import cast
 
 import dlt
 from dlt.extract.source import DltSource
+from dlt.sources.helpers.requests import Client, Session
 from dlt.sources.helpers.rest_client.auth import BearerTokenAuth
 from dlt.sources.helpers.rest_client.paginators import BasePaginator
 from dlt.sources.rest_api import rest_api_source
 from dlt.sources.rest_api.typing import EndpointResource, RESTAPIConfig
-from requests import Request, Response
+from requests import Request, RequestException, Response
 
 from analytics_ingestion.kit.http import retrying_session
 from analytics_ingestion.kit.parse import json_object
@@ -154,19 +156,20 @@ def read(env: Mapping[str, str], start: datetime, end: datetime) -> DltSource:
     listed, confirming = SUBSCRIBER_ID_SPEC, CONFIRM_EMPTY in env
     if confirming:
         listed = replace(listed, listless=None)
+    auth = BearerTokenAuth(text_value(SETTINGS.read(env), "api_key"))
     config: RESTAPIConfig = {
         "client": {
             "base_url": BASE_URL,
             "session": retrying_session(),
-            "auth": BearerTokenAuth(text_value(SETTINGS.read(env), "api_key")),
+            "auth": auth,
             "headers": {"Accept": "application/json"},
             # The client's paginator is copied for each list read, so the
             # slices read at once keep their own place.
             "paginator": PsIdPages(confirming),
         },
         "resources": [
-            _slices("updates", start, end, UPDATE_SLICE),
-            _slices("joins", FIRST_JOIN, _tomorrow(), JOIN_SLICE),
+            _slices("updates", start, end, auth=auth),
+            _slices("joins", FIRST_JOIN, _tomorrow()),
             _subscribers(SUBSCRIBER_SPEC, "updates", "updated_at"),
             _subscribers(listed, "joins", "created_at"),
             resource(KEYWORD_SPEC, {}),
@@ -179,20 +182,66 @@ Slice = dict[str, str]
 
 
 def _slices(
-    name: str, start: datetime, end: datetime, step: timedelta
+    name: str,
+    start: datetime,
+    end: datetime,
+    *,
+    auth: BearerTokenAuth | None = None,
 ) -> dlt.sources.DltResource:
-    """A resource of the ``[gte, lt)`` slices of ``[start, end)``, ``step``
-    long, the last maybe shorter; a subscriber list reads each."""
+    """Let dlt read every slice, including days that looked empty. Choose
+    widths lazily so reading keywords or ids never requests updates."""
+
+    def slices() -> Iterator[list[Slice]]:
+        if auth is None or end - start < timedelta(days=3):
+            yield _ranges(start, end, JOIN_SLICE if auth is None else UPDATE_SLICE)
+            return
+        # Bound the extra work on busy days. Only the real read retries.
+        client = Client(
+            raise_for_status=False, request_max_attempts=1, request_timeout=5
+        )
+        with retrying_session(client) as session:
+            at = start
+            while at < end:
+                until = min(at + timedelta(days=1), end)
+                quiet = _one_page(session, auth, at, until)
+                yield _ranges(at, until, until - at if quiet else UPDATE_SLICE)
+                at = until
+
+    return dlt.resource(slices, name=name, selected=False)()
+
+
+def _ranges(start: datetime, end: datetime, step: timedelta) -> list[Slice]:
     found: list[Slice] = []
     at = start
     while at < end:
         found.append({"gte": utc_text(at), "lt": utc_text(min(at + step, end))})
         at += step
+    return found
 
-    def slices() -> Iterator[list[Slice]]:
-        yield found
 
-    return dlt.resource(slices, name=name, selected=False)()
+def _one_page(
+    session: Session, auth: BearerTokenAuth, start: datetime, end: datetime
+) -> bool:
+    """If a wide query times out, read five minutes at a time."""
+    params = {"updated_at__gte": utc_text(start), "updated_at__lt": utc_text(end)}
+    try:
+        response = session.get(
+            BASE_URL + "subscribers",
+            params=params,
+            auth=auth,
+            headers={"Accept": "application/json"},
+        )
+        if response.status_code != 200:
+            return False
+        body = json_object(cast(object, response.json())) or {}
+    except (RequestException, ValueError):
+        return False
+    info = json_object(body.get("page_info")) or {}
+    return (
+        isinstance(body.get("subscribers"), list)
+        and info.get("page") == 1
+        and info.get("total_pages") in (0, 1)
+    )
 
 
 def _tomorrow() -> datetime:
