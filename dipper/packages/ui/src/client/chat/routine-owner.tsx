@@ -13,8 +13,15 @@ import { ROLE_NAMES } from "../data/person.ts";
 import { Loaded } from "../states/loaded.tsx";
 import { Problem } from "../states/problem.tsx";
 import type { ChatApi } from "./chat-api.ts";
-import type { RoutineController } from "./chat-controller.ts";
-import { AccessDialog, LendDialog, TakeDialog, type Keeping } from "./routine-dialogs.tsx";
+import {
+  AccessDialog,
+  LendDialog,
+  TakeDialog,
+  type Keeping,
+  type RoutineOwnership,
+} from "./routine-dialogs.tsx";
+
+export type { RoutineOwnership };
 
 /** What the menu asks once it opens. */
 export type RoutineOwnerApi = Pick<ChatApi, "whoami" | "listMcpServers">;
@@ -27,30 +34,62 @@ type Asking =
 interface OwnerProps {
   readonly api: RoutineOwnerApi;
   readonly routine: RoutineView;
-  readonly controller: RoutineController;
+  readonly controller: RoutineOwnership;
+  readonly variant?: "compact" | "button";
 }
 
-export function RoutineOwner({ api, routine, controller }: OwnerProps): ReactNode {
+function OwnerTrigger({
+  shared,
+  variant,
+}: {
+  readonly shared: boolean;
+  readonly variant: "compact" | "button";
+}): ReactNode {
+  const Icon = shared ? Building2Icon : UserIcon;
+  const label = shared ? "Owned by the workspace" : "Owned by you";
+  return (
+    <PopoverTrigger asChild>
+      {variant === "button" ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label={label}
+          title="Who it belongs to"
+        >
+          <Icon />
+          <span>{shared ? "Workspace" : "Yours"}</span>
+        </Button>
+      ) : (
+        <Button
+          type="button"
+          variant="ghost"
+          size={shared ? "xs" : "icon-xs"}
+          aria-label={label}
+          title="Who it belongs to"
+          className="text-fg-2"
+        >
+          <Icon />
+          {shared ? <span className="@max-[21rem]/routine-bar:hidden">Workspace</span> : null}
+        </Button>
+      )}
+    </PopoverTrigger>
+  );
+}
+
+export function RoutineOwner({
+  api,
+  routine,
+  controller,
+  variant = "compact",
+}: OwnerProps): ReactNode {
   const [open, setOpen] = useState(false);
   const [asked, setAsked] = useState<{ asking: Asking; keeping: Keeping }>();
   const shared = routine.workspace !== undefined;
-  const Icon = shared ? Building2Icon : UserIcon;
   return (
     <>
       <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size={shared ? "xs" : "icon-xs"}
-            aria-label={shared ? "Owned by the workspace" : "Owned by you"}
-            title="Who it belongs to"
-            className="text-fg-2"
-          >
-            <Icon />
-            {shared ? <span className="@max-[21rem]/routine-bar:hidden">Workspace</span> : null}
-          </Button>
-        </PopoverTrigger>
+        <OwnerTrigger shared={shared} variant={variant} />
         <PopoverContent
           align="end"
           sideOffset={6}
@@ -113,7 +152,7 @@ function Owner({ api, onAsk, ...props }: ContentProps): ReactNode {
           onAsk(asking, keeping);
         };
         return workspace === undefined ? (
-          <Yours me={keeping.me} onAsk={ask} />
+          <Yours me={keeping.me} hasTask={Boolean(props.routine.task)} onAsk={ask} />
         ) : (
           <Workspaces {...props} {...{ workspace, keeping }} onAsk={ask} />
         );
@@ -126,12 +165,18 @@ interface AskProps {
   readonly onAsk: (asking: Asking) => void;
 }
 
-function Yours({ me, onAsk }: AskProps & { readonly me: Whoami }): ReactNode {
+function Yours({
+  me,
+  hasTask,
+  onAsk,
+}: AskProps & { readonly me: Whoami; readonly hasTask: boolean }): ReactNode {
   return (
     <div className="flex flex-col items-start gap-2.5 px-3.5 py-3">
       <p className="text-label font-semibold">This routine is yours</p>
       <p className="text-caption leading-snug text-fg-2">
-        It runs with your access and your sign-ins, and stops if you leave.
+        {hasTask
+          ? "It runs with your access, and stops if you leave."
+          : "It runs with your access and your sign-ins, and stops if you leave."}
       </p>
       {me.admin || me.role === "developer" ? (
         <Button
@@ -153,7 +198,7 @@ const PART_TITLE = "text-caption font-semibold text-fg-2";
 
 interface WorkspacesProps extends AskProps {
   readonly routine: RoutineView;
-  readonly controller: RoutineController;
+  readonly controller: RoutineOwnership;
   readonly workspace: Workspace;
   readonly keeping: Keeping;
 }
@@ -187,7 +232,7 @@ function Workspaces({ routine, controller, workspace, keeping, onAsk }: Workspac
           Change…
         </Button>
       </div>
-      <SignIns {...{ routine, controller, workspace, keeping, onAsk }} />
+      {routine.task ? null : <SignIns {...{ routine, controller, workspace, keeping, onAsk }} />}
       <div className={PART}>
         <Button
           size="sm"

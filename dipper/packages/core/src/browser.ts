@@ -264,6 +264,7 @@ export {
 } from "./home/steps.ts";
 export { CheckQuery, checkValues, CheckStart, Finding } from "./routines/checks/schema.ts";
 export {
+  callOf,
   hasRunOnce,
   RemovedRoutine,
   RoutineRun,
