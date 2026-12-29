@@ -1,1 +1,0 @@
-- Claude, ChatGPT and other apps connected to Dipper are now asked to be as technical as you picked in Settings → Profile. Upgrade step: none.

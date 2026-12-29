@@ -1,1 +1,0 @@
-- `run.update` changes only long-running work opened with `run.start`. It could mark any of your runs done, such as a request waiting for your yes, or a change that was cut off and that only a person may settle. Upgrade step: none.

@@ -1,1 +1,0 @@
-- On a phone, **Ask Dipper about** an app, hub or page now tells chat exactly which one, so two apps with the same title can't be mixed up. The guide has a page on using Dipper on a phone. Upgrade step: none.

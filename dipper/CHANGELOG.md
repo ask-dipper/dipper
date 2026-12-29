@@ -7,6 +7,62 @@ publishes them as a stable release tagged `v<version>` after all checks pass
 in `dipper.env`, and `pnpm client:restart` runs that tag. Each section lists the changes a person
 would notice, starting breaking ones with "Breaking:", and the steps a client upgrade needs.
 
+## 0.16.0
+
+- Breaking: Settings → Stack and `stack.get` now check cached GitHub Releases (falling back to local release notes offline) for both Dipper and Dipper Connectors, showing whether an update is restart-only or needs manual steps, lifting breaking changes and upgrade steps to the top, and letting admins and developers re-check on demand. `stack.get` now returns version details under `dipper` (`running`, `pinned`, `latest`, `newer`, `unreleased`) instead of a plain string, along with `source` and `checkedAt`. Upgrade step: update any scripts reading `stack.get` to read `dipper.running` instead of `dipper`.
+- In Auto, Dipper makes any change it can undo without a second question when you clearly asked for
+  it. That now includes publishing edits to cubes and views, publishing several drafts at once, who
+  sees an app or a cube, roles and groups, and most workspace settings. What can't be undone
+  still asks, and so does publishing a dbt draft, a pipe, a function, or a component. Before a
+  publish, Jev now reads what the draft changes. Choose Manual to confirm every change. Upgrade step: none.
+- Dipper asks which BILL filenames to match before importing an active worksheet. Existing worksheet choices keep working. Upgrade step: none.
+- Dipper asks which BILL worksheets to load for each vendor when your connector supports it. Raw cells stay off by default. Upgrade step: none.
+- Chat plans now automatically back onto long-running kernel runs (`r_*`) so multi-step work can be
+  resumed across conversations, and Python functions and scripts can append markdown notes to a
+  run's log with `dipper.note()`. Upgrade step: none.
+- Fixed a query tool definition that could prevent Claude from starting chats and scheduled routines. Upgrade step: Resume any routines paused by this error.
+- Developers can check a prepared dbt project commit from Build models, chat, or `dbt.project.check` without publishing it. Upgrade step: none.
+- **`dipper connection.save` shows the right key advice for `changes: true`.** Saving a key for making changes at a terminal now advises making a job-scoped key and notes in the confirmation that functions can make changes with it, sharing the key hints with Settings. Upgrade step: none.
+- The CLI installer can build the downloadable command again. Scatter plot help now gives shorter field summaries, with examples in the full descriptions. Upgrade step: none.
+- **The CLI refuses options that don't apply to a call instead of dropping them.** One option allow-table covers every CLI action so misplaced options (such as `--input` on a workspace command, `--profile` on `status`, or `--out` on `mcp`) fail loudly before anything is sent, while `--json` keeps error envelopes and `dipper mcp` keeps stdout clean. Upgrade step: none.
+- The page that connects an app such as Claude now says the app can start, update and add notes to
+  your long-running tasks. Upgrade step: none.
+- When a command breaks, the server's log now says which command, the release, and the lines of Dipper's source it broke in, still without the error's message. Chat and MCP replies give a reference that finds that log line, and Dipper's support account sees the source lines too. Upgrade step: none.
+- On a Mac, `app.check` could say a custom component "reads a file outside its own folder" when it
+  didn't, and skip checking its types. It now checks them. Upgrade step: none.
+- An app that was never published can be deleted from the Apps page: its menu offers **Delete draft…**
+  and leaves out the pin, settings and archive items, which need a published app. Before, **Delete app…**
+  failed with "There is no app". Upgrade step: none.
+- Updating the database after an `event.export` copies `events.yaml`, instead of bringing back the events as they were before the export. Upgrade step: none.
+- **Events and terms refuse placeholder contact overwrites from AI surfaces.** Editing an event with `event.publish` or a term with `term.publish` from chat, MCP, or a routine is refused when `[email]` or `[phone]` placeholders would replace saved contact details; direct web and CLI edits are unchanged. Upgrade step: none.
+- Home now shows active long-running work in the bottom bar when runs are open and offers an
+  optional **In progress** Home widget, each with a **Continue in chat** button to resume any run in
+  a new conversation. Upgrade step: none.
+- **Clicking an Inbox row opens it even if the list reorders mid-click.** Primary mouse presses open the row immediately on pointer down so a live refresh between press and release can no longer drop the click. Upgrade step: none.
+- Long-running runs now support structured state (`title`, `summary`, `steps`, `artifacts`), append-only markdown notes in the work log, and cross-conversation discovery through `run.start`, `run.list`, `run.update`, `run.note`, and `run.get`. Upgrade step: none.
+- Developers can turn Loop return label collection on or off without clearing return history. Older returns change only when reloaded. Upgrade step: none.
+- Look something up in Slack, Notion or another MCP server the same way every time, without AI. A saved function can now make any number of calls with `dipper.mcp("slack").call("<tool>", {...})`, and a routine can run it on a schedule. It uses the sign-in and limits of whoever runs it, or of the routine's owner, and only tools that read and are set to **Always allow**. Editors can run their own without publishing it, and a developer or an admin publishes one for everyone. Upgrade step: none.
+- Claude, ChatGPT and other apps connected to Dipper are now asked to be as technical as you picked in Settings → Profile. Upgrade step: none.
+- When chat can't answer because data is missing, your workspace's developers now get an Inbox item with a count of how often it was asked for, never who asked. Chat no longer says the Dipper team was told. Upgrade step: none.
+- In Settings → MCP servers, browse by topic or search for a server before setting it up. You can now add Read.ai, Northbeam, Google Sheets, Google Slides, OuterSignal, Brand24, Meta Ads, Loop Returns, Motion Creative Analytics, Postscript, QuickBooks Online, Rivo, and TikTok for Business without looking up their server addresses. Upgrade step: none.
+- What a release adds now arrives once in the Inbox of each person who can use it, with a picture
+  and a button to try it. **New in Dipper** is no longer on Home, and Help still lists the last 30 days, now with
+  pictures. News from
+  before this upgrade isn't sent. Upgrade step: none.
+- Business events now live in the database alone, with permanent IDs and revisions, and `event.import` and `event.export` are removed. Upgrade step: run `stack.migrate` or restart the web server to copy any existing `events.yaml` once; you can delete `events.yaml` afterward.
+- On a phone, the Account sheet keeps the keyboard and screen readers inside it and gives focus back when it closes, and the header, tab bar and an open Inbox item keep clear of the screen's edges. Upgrade step: none.
+- On a phone, **Ask Dipper about** an app, hub or page now tells chat exactly which one, so two apps with the same title can't be mixed up. The guide has a page on using Dipper on a phone. Upgrade step: none.
+- Added the three-tab phone companion and installable PWA (Pulse with 7-day and 30-day completed-day metrics synced with Home or customized in Chat, Inbox, embedded Chat, and desktop link handoff) along with `pulse.get`, `pulse.set`, and `pulse.metric.run`. Upgrade step: none.
+- Developers can publish a [prepared dbt project](docs/dagster-conventions.md) from Data health, chat, or `dbt.project.publish` after reviewing its passing check. Dipper makes that exact commit live and requests a build. Upgrade step: run `dbt.project.check` again before publishing a project checked on an earlier version.
+- Chat names the Pulse settings it reads or changes. Alerts label results such as Value and Threshold with a capital letter. Upgrade step: none.
+- **Reused emails no longer inherit app ownership or connection permissions.** Removing a person or re-adding their email clears `owner` on apps they owned and removes them from connection change permissions. Upgrade step: none.
+- Removing a person or reusing their email address retires their private chats, detaches them from shared chats they owned (leaving those read-only for coworkers), and clears their Inbox items so a new person at the same address inherits none of them. Upgrade step: none.
+- Removing a person or reusing their email address clears their Home layout, phone Pulse choices, MCP tool choices, and personal routines and alerts (keeping workspace-owned routines intact). Upgrade step: none.
+- `run.update` changes only long-running work opened with `run.start`. It could mark any of your runs done, such as a request waiting for your yes, or a change that was cut off and that only a person may settle. Upgrade step: none.
+- Taking a repeated-work suggestion in an empty chat keeps its commands, dates, and schedule readable for the agent while hiding the offer from future empty chats. Upgrade step: run `stack.migrate` or restart the web server.
+- **Local and hosted CLI help now share one printer and the same compact `command.describe` format.** Hosted `dipper help` now shows full access rules, `--wait`, and examples; `app.edit` help uses `--op`, `--component`, and `--field` everywhere; and the separate `app-edit-help` code and `--dataset`, `--input`, and `--schema` flags are removed. Upgrade step: none.
+- **`usage.totals` no longer reveals inaccessible app slugs to developers.** Non-admin developers only receive rows for apps and hubs they can open (plus app-less rows); admins continue to see every app. Upgrade step: none.
+
 ## 0.15.0
 
 - Breaking: an alert is now a routine with a check. Alerts and routines share one list, one page (**Routines** in the account menu) and one set of commands, and a routine that uses AI or runs a task can have a check of its own, such as "when refunds pass 8%, find out why". Your alerts, their history and links to them carry over, and nobody is told again of what they were told. The `alert.*` commands and a routine's `alert` setting are gone: use `routine.*`, with a `check`. Upgrade step: a script or custom app that calls an `alert.*` command calls the `routine.*` one of the same name instead, with the query, condition, channel, note and options under `check`. Connect Claude or ChatGPT again if it still lists the old commands. The database updates itself as Dipper starts.

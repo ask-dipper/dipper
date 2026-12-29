@@ -1,1 +1,0 @@
-- When a command breaks, the server's log now says which command, the release, and the lines of Dipper's source it broke in, still without the error's message. Chat and MCP replies give a reference that finds that log line, and Dipper's support account sees the source lines too. Upgrade step: none.

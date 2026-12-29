@@ -1,1 +1,0 @@
-- **The CLI refuses options that don't apply to a call instead of dropping them.** One option allow-table covers every CLI action so misplaced options (such as `--input` on a workspace command, `--profile` on `status`, or `--out` on `mcp`) fail loudly before anything is sent, while `--json` keeps error envelopes and `dipper mcp` keeps stdout clean. Upgrade step: none.

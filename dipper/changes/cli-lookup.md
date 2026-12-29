@@ -1,1 +1,0 @@
-- The CLI installer can build the downloadable command again. Scatter plot help now gives shorter field summaries, with examples in the full descriptions. Upgrade step: none.

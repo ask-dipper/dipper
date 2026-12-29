@@ -1,1 +1,0 @@
-- Chat names the Pulse settings it reads or changes. Alerts label results such as Value and Threshold with a capital letter. Upgrade step: none.

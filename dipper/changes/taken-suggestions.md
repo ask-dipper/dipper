@@ -1,1 +1,0 @@
-- Taking a repeated-work suggestion in an empty chat keeps its commands, dates, and schedule readable for the agent while hiding the offer from future empty chats. Upgrade step: run `stack.migrate` or restart the web server.

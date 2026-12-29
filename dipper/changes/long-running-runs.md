@@ -1,1 +1,0 @@
-- Long-running runs now support structured state (`title`, `summary`, `steps`, `artifacts`), append-only markdown notes in the work log, and cross-conversation discovery through `run.start`, `run.list`, `run.update`, `run.note`, and `run.get`. Upgrade step: none.

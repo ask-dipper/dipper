@@ -1,1 +1,0 @@
-- Updating the database after an `event.export` copies `events.yaml`, instead of bringing back the events as they were before the export. Upgrade step: none.

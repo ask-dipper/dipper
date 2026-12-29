@@ -1,1 +1,0 @@
-- Removing a person or reusing their email address clears their Home layout, phone Pulse choices, MCP tool choices, and personal routines and alerts (keeping workspace-owned routines intact). Upgrade step: none.

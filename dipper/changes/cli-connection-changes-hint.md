@@ -1,1 +1,0 @@
-- **`dipper connection.save` shows the right key advice for `changes: true`.** Saving a key for making changes at a terminal now advises making a job-scoped key and notes in the confirmation that functions can make changes with it, sharing the key hints with Settings. Upgrade step: none.

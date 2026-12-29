@@ -1,1 +1,0 @@
-- Dipper asks which BILL worksheets to load for each vendor when your connector supports it. Raw cells stay off by default. Upgrade step: none.
