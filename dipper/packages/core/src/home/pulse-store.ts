@@ -19,6 +19,8 @@ export interface PulseStore {
   readonly get: (person: string) => Promise<PulseChoice | undefined>;
   readonly set: (person: string, choice: PulseChoice, now: string) => Promise<void>;
   readonly all: () => Promise<PulseRow[]>;
+  /** Removes this person's Pulse choices so a reused email starts fresh. */
+  readonly forgetPerson: (person: string) => Promise<void>;
 }
 
 const DbRow = Type.Object({
@@ -55,6 +57,9 @@ export function sqlPulseStore(sql: Sql): PulseStore {
         person: row.person,
         choice: toChoice(row),
       })),
+    forgetPerson: async (person) => {
+      await sql.query("DELETE FROM pulse_choice WHERE person = $1", [person]);
+    },
   };
 }
 
@@ -72,5 +77,9 @@ export function memoryPulseStore(): PulseStore {
           .toSorted(([a], [b]) => a.localeCompare(b))
           .map(([person, choice]) => ({ person, choice: structuredClone(choice) })),
       ),
+    forgetPerson: async (person) => {
+      rows.delete(person);
+      return Promise.resolve();
+    },
   };
 }

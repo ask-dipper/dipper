@@ -6,8 +6,11 @@ import { personKey } from "../access/person.ts";
 import type { Context } from "../command.ts";
 import { CommandError, ifMissing } from "../errors.ts";
 import { untilAborted } from "../in-turn.ts";
+import { forgetFrom } from "../kernel/runs.ts";
 import { needsWebServer } from "../kept.ts";
 import { listed } from "../listed.ts";
+import { originOf } from "../routines/history.ts";
+import { callerOf, openWork } from "../tasks/open.ts";
 
 /**
  * How long to wait in all. Ending someone's part waits for a turn of theirs to stop, and that turn
@@ -35,12 +38,35 @@ async function leaveChats(context: Context, emails: ReadonlySet<string>): Promis
   await untilAborted(leaving, AbortSignal.timeout(WAIT_MS));
 }
 
-async function forgetInbox(context: Context, emails: ReadonlySet<string>): Promise<void> {
-  if (context.inbox === undefined || emails.size === 0) {
+async function forgetRoutines(context: Context, person: string): Promise<void> {
+  const { routines, work } = context;
+  if (routines === undefined) {
+    return;
+  }
+  const owned = await routines.list({ owner: person });
+  for (const routine of owned) {
+    if (work !== undefined) {
+      await forgetFrom(openWork(context, []), callerOf(context), originOf(routine.id));
+    }
+    await routines.remove(routine.id);
+  }
+}
+
+async function forgetPersonState(context: Context, emails: ReadonlySet<string>): Promise<void> {
+  if (emails.size === 0) {
     return;
   }
   await Promise.all(
-    [...emails].map(async (email) => context.inbox?.forgetPerson(personKey(email))),
+    [...emails].map(async (email) => {
+      const person = personKey(email);
+      await Promise.all([
+        context.inbox?.forgetPerson(person),
+        context.homeDesks?.forgetPerson(person),
+        context.pulse?.forgetPerson(person),
+        context.mcpChoices?.forgetPerson(person),
+        forgetRoutines(context, person),
+      ]);
+    }),
   );
 }
 
@@ -48,7 +74,7 @@ async function forgetInbox(context: Context, emails: ReadonlySet<string>): Promi
 export async function freeAddresses(context: Context, emails: ReadonlySet<string>): Promise<void> {
   try {
     await leaveChats(context, emails);
-    await forgetInbox(context, emails);
+    await forgetPersonState(context, emails);
   } catch (error) {
     if (error instanceof CommandError && error.code === "not_set_up") {
       throw error;
@@ -68,7 +94,7 @@ export async function endChatsOf(
 ): Promise<string | undefined> {
   try {
     await leaveChats(context, emails);
-    await forgetInbox(context, emails);
+    await forgetPersonState(context, emails);
     return undefined;
   } catch {
     return `Dipper couldn't take ${listed([...emails])} out of the shared chats others invited them to. They can't open them while they are off access.yaml. Adding the address again through Dipper takes it out of them first, but adding it by hand in Git gives them back.`;

@@ -8,6 +8,8 @@ import { chatFileIn } from "../chat/conversations.ts";
 import type { ConversationDetail } from "../chat/conversation-schema.ts";
 import type { Context } from "../command.ts";
 import { runCommand } from "../registry.ts";
+import { initialLayout } from "../home/starter.ts";
+import { memoryStores } from "../stores.ts";
 import { clientRepo, logOf } from "../test/client-repo.ts";
 import { holding } from "../test/conversations.ts";
 import { fakeCube } from "../test/fake-cube.ts";
@@ -156,4 +158,80 @@ it("ends nothing when one edit would remove a person and add the address again",
   expect(asked).toEqual([]);
   expect(await tokens.list()).toHaveLength(1);
   expect(await t.text()).toBe(before);
+});
+
+it("clears Home, Pulse, MCP tool choices, and personal routines on remove and before re-add", async () => {
+  const t = await repo();
+  const stores = memoryStores((error) => {
+    throw error;
+  });
+  const now = "2026-11-18T14:00:00.000Z";
+  await stores.homeDesks.save(SAM, 0, {
+    layout: initialLayout([], []),
+    pins: [{ id: "weekly-sales", pinnedAt: now }],
+    chosen: true,
+  });
+  await stores.pulse.set(SAM, { mode: "custom", period: "7d", metrics: ["orders.count"] }, now);
+  await stores.mcpChoices.set(SAM, {
+    server: "slack",
+    uses: { reads: "ask", changes: "ask", tools: {} },
+    at: now,
+  });
+  await stores.routines.create({
+    id: "r-sam",
+    owner: SAM,
+    name: "Sam's alert",
+    kind: "recurring",
+    schedule: "0 9 * * 1",
+    runAt: null,
+    prompt: "Check sales",
+    skill: null,
+    skillInputs: {},
+    delivery: "always",
+    conversation: null,
+    grants: [],
+    state: "active",
+    pausedReason: null,
+    createdAt: now,
+    updatedAt: now,
+  });
+  await stores.routines.create({
+    id: "r-ws",
+    owner: "routine:r-ws",
+    workspace: { by: SAM, lent: {} },
+    name: "Workspace brief",
+    kind: "recurring",
+    schedule: "0 9 * * 1",
+    runAt: null,
+    prompt: "Team brief",
+    skill: null,
+    skillInputs: {},
+    delivery: "always",
+    conversation: null,
+    grants: [],
+    state: "active",
+    pausedReason: null,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  const extra: Partial<Context> = {
+    homeDesks: stores.homeDesks,
+    pulse: stores.pulse,
+    mcpChoices: stores.mcpChoices,
+    routines: stores.routines,
+    work: stores.work,
+    inbox: stores.inbox,
+  };
+  expect(await t.edit([REMOVE], extra)).toMatchObject({ ok: true });
+  expect(
+    await t.edit([{ op: "person.add", email: "Sam@Acme.com", role: "viewer" }], extra),
+  ).toMatchObject({ ok: true });
+
+  expect(await stores.homeDesks.get(SAM)).toBeUndefined();
+  expect(await stores.pulse.get(SAM)).toBeUndefined();
+  expect((await stores.mcpChoices.list(SAM)).size).toBe(0);
+  expect(await stores.routines.list({ owner: SAM })).toEqual([]);
+  // Workspace-owned routines stay intact.
+  expect((await stores.routines.get("r-ws"))?.name).toBe("Workspace brief");
 });
