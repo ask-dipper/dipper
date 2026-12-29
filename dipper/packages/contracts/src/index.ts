@@ -231,6 +231,8 @@ export {
   CustomApp,
   CustomCapabilities,
   CustomCheckItem,
+  CustomDraftRecords,
+  TableCount,
   CustomEntryPath,
   CustomFilePath,
   CustomInteractionPath,

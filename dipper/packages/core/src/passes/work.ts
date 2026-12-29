@@ -241,7 +241,7 @@ export function passesOf(setting: Setting): Readonly<Record<PassName, Pass>> {
     usage_rollup: rollupPass(setting),
     retention: {
       about:
-        "Deletes checks' runs after 90 days, and finished work, such as routine runs, after 365.",
+        "Deletes checks' runs after 90 days, finished work, such as routine runs, after 365, and draft records a custom app's publish left out after 30.",
       everyMinutes: 1,
       run: async ({ now }) => forgetOldRuns(setting.stores, now()),
     },

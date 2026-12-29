@@ -283,6 +283,26 @@ export function checksToAcknowledge(saved: CustomSavedChecks | undefined): strin
     .map(({ path }) => path);
 }
 
+/** How many records a custom app's table holds. */
+export const TableCount = Type.Object({ table: Name, count: Type.Integer({ minimum: 0 }) }, strict);
+export type TableCount = Static<typeof TableCount>;
+
+/** The records entered while trying a draft, and what publishing does with them. */
+export const CustomDraftRecords = Type.Object(
+  {
+    firstPublish: Type.Boolean({
+      description:
+        "True when the app was never published. Only then can publishing copy the draft's records to the live app.",
+    }),
+    tables: Type.Array(TableCount),
+    says: Type.String({
+      description: "The counts and what publishing does with the records, to tell the person.",
+    }),
+  },
+  strict,
+);
+export type CustomDraftRecords = Static<typeof CustomDraftRecords>;
+
 /** Review payload attached to DraftView for custom apps. */
 export const CustomReview = Type.Object(
   {
@@ -291,6 +311,8 @@ export const CustomReview = Type.Object(
     migrations: TableMigrationReport,
     checks: Type.Array(CustomCheckItem),
     saved: Type.Optional(CustomSavedChecks),
+    /** Missing when the draft holds no records. */
+    records: Type.Optional(CustomDraftRecords),
     tables: Type.Array(CustomTableSchema),
   },
   strict,

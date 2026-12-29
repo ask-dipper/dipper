@@ -18,6 +18,7 @@ import { Problem } from "../states/problem.tsx";
 import { counted } from "../data/format.ts";
 import { sinceText } from "../data/when.ts";
 import { CustomReviewSection } from "./custom-review.tsx";
+import { DraftRecordsSection } from "./draft-records.tsx";
 import { SavedChecksSection } from "./saved-checks.tsx";
 import { FileDiff } from "./file-diff.tsx";
 import type { DraftActions } from "./use-draft.ts";
@@ -188,23 +189,40 @@ function useAcceptance({ version, customReview }: DraftView) {
 }
 type Acceptance = ReturnType<typeof useAcceptance>;
 
+/** Whether a first publish copies the draft's records, which it does until the person says no. */
+function useRecordsChoice({ customReview }: DraftView) {
+  const [copy, setCopy] = useState(true);
+  const asked = customReview?.records?.firstPublish === true;
+  return { copy, setCopy, records: asked ? (copy ? "copy" : "keep") : undefined } as const;
+}
+type RecordsChoice = ReturnType<typeof useRecordsChoice>;
+
 /** What Review adds for a custom app: its automated checks, saved checks and capabilities. */
 function CustomSections({
   view,
   timezone,
   actions,
   acceptance,
+  choice,
 }: Pick<ReviewProps, "view" | "timezone" | "actions"> & {
   readonly acceptance: Acceptance;
+  readonly choice: RecordsChoice;
 }): ReactNode {
   const review = view.customReview;
   if (review === undefined) {
     return null;
   }
-  const { saved } = review;
+  const { saved, records } = review;
   const canEdit = view.can.edit;
   return (
     <>
+      {records === undefined ? null : (
+        <DraftRecordsSection
+          records={records}
+          copy={choice.copy}
+          onCopy={canEdit ? choice.setCopy : undefined}
+        />
+      )}
       {saved === undefined ? null : (
         <SavedChecksSection
           saved={saved}
@@ -224,14 +242,18 @@ function PublishButton({
   view,
   actions,
   acceptance: { checks, accepted },
-}: Pick<ReviewProps, "view" | "actions"> & { readonly acceptance: Acceptance }): ReactNode {
+  choice,
+}: Pick<ReviewProps, "view" | "actions"> & {
+  readonly acceptance: Acceptance;
+  readonly choice: RecordsChoice;
+}): ReactNode {
   const waiting = checks.length > 0 && !accepted;
   return (
     <Button
       type="button"
       disabled={actions.busy || !publishable(view) || waiting}
       onClick={() => {
-        actions.publish(checks);
+        actions.publish(checks, choice.records);
       }}
     >
       {actions.busy ? "Working…" : "Publish"}
@@ -242,6 +264,7 @@ function PublishButton({
 export function Review({ view, title, timezone, actions, onClose }: ReviewProps): ReactNode {
   const canEdit = view.can.edit;
   const acceptance = useAcceptance(view);
+  const choice = useRecordsChoice(view);
   return (
     <Dialog
       open
@@ -263,7 +286,7 @@ export function Review({ view, title, timezone, actions, onClose }: ReviewProps)
         <div className="-m-1 flex max-h-[60vh] flex-col gap-4 overflow-y-auto p-1">
           <Problems view={view} title={title} onClose={onClose} />
           <Drift view={view} />
-          <CustomSections {...{ view, timezone, actions, acceptance }} />
+          <CustomSections {...{ view, timezone, actions, acceptance, choice }} />
           <Changes
             changes={view.changes}
             timezone={timezone}
@@ -276,7 +299,7 @@ export function Review({ view, title, timezone, actions, onClose }: ReviewProps)
         {canEdit ? (
           <DialogFooter className="sm:justify-between">
             <Discard actions={actions} count={view.changes.length} />
-            <PublishButton {...{ view, actions, acceptance }} />
+            <PublishButton {...{ view, actions, acceptance, choice }} />
           </DialogFooter>
         ) : null}
       </DialogContent>

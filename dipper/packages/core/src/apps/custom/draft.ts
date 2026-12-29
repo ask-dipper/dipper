@@ -45,6 +45,7 @@ import {
 import type { CreateCustomInput, EditCustomInput } from "./input.ts";
 import { mustAcknowledge, savedChecks, withSavedProblems } from "./saved-checks.ts";
 import type { CustomCheckResult, CustomPackageView } from "./schema.ts";
+import { draftRecords, tablesToCopy, withRecords, type RecordsChoice } from "./draft-records.ts";
 import { starterPackage } from "./starter.ts";
 
 type StoredDraft = Stored<DraftBody>;
@@ -373,17 +374,21 @@ export async function readCustomDraftView(context: Context, id: string): Promise
   const { draft, custom } = customDraftIn(opened);
   const { app, review, drift, problems } = evaluateDraft(context, opened, draft, custom);
   const saved = app === undefined ? undefined : await savedChecks(context, app, custom.files);
+  const published = opened.publishedText !== undefined;
+  const records = app === undefined ? undefined : await draftRecords(context, app, !published);
   return {
     id: draft.app,
     version: opened.stored.version,
-    published: opened.publishedText !== undefined,
+    published,
     app: app ?? null,
     can: appCan(opened.app, context.person),
     createdAt: draft.createdAt,
     createdBy: draft.createdBy,
     updatedAt: draft.updatedAt,
     changes: custom.changes.map(({ files: _files, ...change }) => change),
-    ...(review === undefined ? {} : { customReview: withSaved(review, saved) }),
+    ...(review === undefined
+      ? {}
+      : { customReview: withRecords(withSaved(review, saved), records) }),
     changed: [],
     drift,
     problems: withSavedProblems(problems, saved),
@@ -470,13 +475,20 @@ export async function checkCustomPackage(
 ): Promise<CustomCheckResult> {
   const pkg = await readCustomPackage(context, id, draft);
   const { problems, saved, ...compiled } = await packageChecks(context, pkg, draft);
+  const records = draft
+    ? await draftRecords(
+        context,
+        pkg.app,
+        (await repoText(context.repoDir, appFile(id))) === undefined,
+      )
+    : undefined;
   return {
     id,
     ok: problems.length === 0,
     draft,
     problems,
     ...compiled,
-    review: withSaved(pkg.review, saved),
+    review: withRecords(withSaved(pkg.review, saved), records),
   };
 }
 
@@ -527,13 +539,19 @@ async function publishableApp(
   return evaluated.app;
 }
 
+interface PublishChoices {
+  /** Saved checks the person accepts though they failed on live data or couldn't run. */
+  readonly acknowledge?: readonly string[] | undefined;
+  /** What happens to the records entered in the draft. */
+  readonly records?: RecordsChoice | undefined;
+}
+
 /** Publishes a custom app draft atomically as one git commit after running all checks. */
 export async function publishCustomDraft(
   context: Context,
   id: string,
   expected: number | undefined,
-  // Saved checks the person accepts though they failed on live data or couldn't run.
-  acknowledged: readonly string[] = [],
+  { acknowledge = [], records }: PublishChoices = {},
 ): Promise<PublishedApp> {
   const checked = await openCustom(context, id, { change: true });
   mustBeAt(id, checked.stored, expected, { action: "publish", readWith: "app.draft.get" });
@@ -545,12 +563,9 @@ export async function publishCustomDraft(
       `The published files of ${checked.app.title} changed outside this draft since it started. Discard or update the draft before publishing so those changes aren't overwritten.`,
     );
   }
-  const app = await publishableApp(context, { ...evaluated, files: custom.files }, acknowledged);
-  const message = customPublishMessage(
-    app.title,
-    custom.changes,
-    checked.publishedText === undefined,
-  );
+  const app = await publishableApp(context, { ...evaluated, files: custom.files }, acknowledge);
+  const firstPublish = checked.publishedText === undefined;
+  const message = customPublishMessage(app.title, custom.changes, firstPublish);
   return commitCustomPublish(context, {
     id,
     app,
@@ -558,6 +573,7 @@ export async function publishCustomDraft(
     checked,
     appYaml: evaluated.appYaml,
     files: custom.files,
+    copyRecords: tablesToCopy(app, firstPublish, records),
     message,
   });
 }
@@ -579,10 +595,16 @@ async function commitCustomPublish(
     readonly checked: OpenedCustom;
     readonly appYaml: string;
     readonly files: Readonly<Record<string, string>>;
+    readonly copyRecords: readonly string[];
     readonly message: string;
   },
 ): Promise<PublishedApp> {
-  const { id, app, draft, checked, appYaml, files, message } = input;
+  const { id, app, checked, appYaml, files, copyRecords, message } = input;
+  // The marker says where the records go, so an editor who finishes an interrupted publish agrees.
+  const draft: DraftBody = {
+    ...input.draft,
+    sent: { ...publishMarker(input.draft, appYaml), copyRecords: [...copyRecords] },
+  };
   return withWriteLock(
     context.repoDir,
     async (held) => {
@@ -591,10 +613,7 @@ async function commitCustomPublish(
         throw publishConflict(id);
       }
       const store = storeOf(context.drafts);
-      const marked = await store.update(id, opened.stored.version, {
-        ...draft,
-        sent: publishMarker(draft, appYaml),
-      });
+      const marked = await store.update(id, opened.stored.version, draft);
       if (marked === undefined) {
         throw publishConflict(id);
       }
@@ -606,8 +625,7 @@ async function commitCustomPublish(
         await applyRepoChanges(context, changes, message, held.gitRoot, false);
       }
       await linkOpenedApp(context, app, "published");
-      const warning = await releaseDraft(context, draft, marked);
-      return warning === undefined ? { app, message } : { app, message, warning };
+      return { app, message, ...(await releaseDraft(context, draft, marked)) };
     },
     { signal: context.signal },
   );

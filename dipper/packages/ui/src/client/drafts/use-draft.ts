@@ -35,8 +35,11 @@ export interface DraftActions {
    * Settles once the page shows the result.
    */
   readonly edit: (op: AppOp | readonly AppOp[], onSaved?: () => void) => Promise<void>;
-  /** Publishes, naming any saved checks the person accepted though they didn't pass. */
-  readonly publish: (acknowledge?: readonly string[]) => void;
+  /**
+   * Publishes, naming any saved checks the person accepted though they didn't pass, and on a custom
+   * app's first publish, whether the records entered in its draft go live.
+   */
+  readonly publish: (acknowledge?: readonly string[], records?: "copy" | "keep") => void;
   /** Runs a custom app's saved checks on the draft shown. */
   readonly runChecks?: (() => void) | undefined;
   readonly discard: () => void;
@@ -377,10 +380,10 @@ export function useDraft(options: DraftOptions): DraftOnPage {
         void changed(async () => testDraft(app, version), "once");
       }
     },
-    publish: (acknowledge) => {
+    publish: (acknowledge, records) => {
       void run(async () => {
         const { warning } = await atSeen(seen, "publish", async (version) =>
-          api.publishDraft(app, version, acknowledge),
+          api.publishDraft(app, version, acknowledge, records),
         );
         finish({ how: "published", warning });
       }, "end");

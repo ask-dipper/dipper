@@ -8,6 +8,7 @@ import { currentViewer } from "../access/subjects.ts";
 import { restoreCommit, subjectHistory } from "../apps/subject-history.ts";
 import Type from "typebox";
 import { withEntries } from "../apps/drafts/draft.ts";
+import { RecordsChoice } from "../apps/custom/draft-records.ts";
 import { appDraftKind } from "./app-draft-kind.ts";
 import { codeAt } from "../apps/components/files.ts";
 import {
@@ -32,7 +33,7 @@ export const appPublish = defineCommand({
   summary: "Publishes an app's draft and commits it to the workspace repo.",
   example: { app: "weekly-sales", version: 3 },
   description:
-    "Publishes an app's whole draft for any app kind (dashboard, document, spreadsheet, or custom app): checks it, writes the app file, and commits it as the person with a message made from the changes. A draft with problems isn't published, and the error lists them. Where the app file changed outside the draft since it began, publishing replaces those changes with the draft, keeping only the file's settings; app.draft.get says so under drift. With version, a draft that changed since that version is refused too. Any editor who can see the app can, unless it is locked. A custom app with saved checks also needs a passing app.custom.test run on this exact version.",
+    "Publishes an app's whole draft for any app kind (dashboard, document, spreadsheet, or custom app): checks it, writes the app file, and commits it as the person with a message made from the changes. A draft with problems isn't published, and the error lists them. Where the app file changed outside the draft since it began, publishing replaces those changes with the draft, keeping only the file's settings; app.draft.get says so under drift. With version, a draft that changed since that version is refused too. Any editor who can see the app can, unless it is locked. A custom app with saved checks also needs a passing app.custom.test run on this exact version. A custom app's first publish copies the records entered in its draft to the live app unless records is \"keep\"; a later publish leaves them out and keeps them for 30 days. Personal preferences set in the draft are cleared.",
   input: Type.Object(
     {
       app: AppId,
@@ -51,6 +52,7 @@ export const appPublish = defineCommand({
             "Custom apps only: the saved checks that failed against live data or couldn't run, which the person has seen and accepts. Never fill this in without asking them.",
         }),
       ),
+      records: Type.Optional(RecordsChoice),
     },
     strict,
   ),
@@ -58,9 +60,12 @@ export const appPublish = defineCommand({
   effects: "write",
   mcp: "analyst",
   role: "editor",
-  run: async ({ app: id, version, acknowledge }, context) => {
+  run: async ({ app: id, version, acknowledge, records }, context) => {
     const kind = await appDraftKind(context, id);
-    const { app, ...published } = await kind.publish(context, id, version, acknowledge);
+    const { app, ...published } = await kind.publish(context, id, version, {
+      acknowledge,
+      records,
+    });
     const summary = await summarize(context, app);
     const note =
       summary.visibility === "restricted" && summary.groups.length === 0

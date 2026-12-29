@@ -20,6 +20,7 @@ import {
   AppId,
   AppSummary,
   Name,
+  TableCount,
 } from "@dipper/contracts";
 
 const strict = { additionalProperties: false } as const;
@@ -88,6 +89,11 @@ const Sent = Type.Object(
     entries: Type.Array(Type.String()),
     code: Type.Optional(
       Type.String({ description: "The hash of the components' code it wrote, when it had any." }),
+    ),
+    copyRecords: Type.Optional(
+      Type.Array(Name, {
+        description: "The custom app tables whose draft records go to the live app.",
+      }),
     ),
   },
   {
@@ -331,6 +337,20 @@ export const EditedApp = Type.Object(
 );
 export type EditedApp = Static<typeof EditedApp>;
 
+/** Where a publish put the records entered in a custom app's draft. */
+const PublishedRecords = Type.Object(
+  {
+    copied: Type.Array(TableCount, { description: "Now in the live app." }),
+    kept: Type.Array(TableCount, {
+      description:
+        "Not in the live app. Read them with app.table.find and kept: true, or add them to the live app with app.table.restore, until keptUntil.",
+    }),
+    keptUntil: Type.Optional(Instant),
+  },
+  strict,
+);
+export type PublishedRecords = Static<typeof PublishedRecords>;
+
 /** What app.publish returns: the app as published, and the commit message made from the changes. */
 export const Published = Type.Object(
   {
@@ -348,6 +368,7 @@ export const Published = Type.Object(
           "Set when the app was published but its draft couldn't be cleared. It clears itself the next time it opens.",
       }),
     ),
+    records: Type.Optional(PublishedRecords),
   },
   strict,
 );

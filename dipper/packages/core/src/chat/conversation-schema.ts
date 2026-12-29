@@ -137,6 +137,8 @@ export const CustomAppPreview = Type.Object({
   version: Type.Integer({ minimum: 0 }),
   published: Type.Boolean(),
   path: Type.String(),
+  /** Set when the draft has tables, so what a person saves in its preview is draft data. */
+  keepsRecords: Type.Optional(Type.Literal(true)),
 });
 export type CustomAppPreview = Static<typeof CustomAppPreview>;
 
