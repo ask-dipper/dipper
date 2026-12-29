@@ -102,6 +102,11 @@
       "data_type": "text",
       "description": "BILL vendor identifier.",
       "nullable": true
+    },
+    "worksheet_index": {
+      "data_type": "bigint",
+      "description": "One-based position in the worksheet selection, not the workbook.",
+      "nullable": false
     }
   }
 }

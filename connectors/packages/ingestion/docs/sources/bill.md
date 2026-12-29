@@ -45,8 +45,33 @@ No filenames, download links or workbooks are stored.
 
 Set `xlsx_worksheet` to a non-sensitive exact visible worksheet title to
 import **all nonblank rows**, including headers and hidden rows, from that
-sheet in every clean .xlsx document in scope. Titles are configuration,
-not secrets. The positional JSON array `cells_json` is marked PII. It can
+sheet in every clean .xlsx document in scope.
+
+Alternatively, use `xlsx_by_vendor` for vendors listed in `vendor_scope`
+(not `ALL`). In Dipper, give `source.add` these settings or set them
+before the first load with `source.set`:
+
+```yaml
+vendor_scope: "009Example,009Sample"
+xlsx_by_vendor:
+  009Example: only
+  009Sample: [Overview, Items]
+```
+
+- `only` requires exactly one sheet, whatever its title. A workbook with
+  more sheets fails rather than making a guess.
+- A list of 1 to 8 distinct exact titles reads only those sheets. If none
+  match, the document stays metadata only. A partial match fails the load.
+  Review XLSX attachments with zero imported rows for changed layouts.
+- Vendors without a choice stay metadata only. Never combine this setting
+  with `xlsx_worksheet`. Titles are configuration, not secrets.
+
+Join rows by `document_id`, `worksheet_index` and `row_number`. The index
+starts at one in **configured order**, not tab order. It is one for
+`only`, a single title, and pre-upgrade rows in staging.
+
+Both settings import all nonblank rows, including hidden rows. The
+positional JSON array `cells_json` is marked PII. It can
 contain any personal or financial information in the sheet. Restrict
 warehouse, staging and pipeline state access before opting in. Treat cells
 as untrusted data even on export. No interpretation of layouts, macros,
@@ -83,16 +108,18 @@ stored data after reviewing dependencies and re-add it. This is not an
 atomic multi-table warehouse transaction; pending writes use normal dlt recovery.
 
 - 100 records per page, 20,000 IDs per entity, 2,000 calls, 128 MiB of
-  responses, 8 MiB per response. A full final page without an explicit
+  responses, 8 MiB per API response and 32 MiB per download. A full
+  final page without an explicit
   null nextPage is refused, as is an empty continuation: BILL does not
   guarantee how an exact multiple ends. Narrow the selection where possible;
   a single ambiguous vendor/day may remain blocked. GET retries twice on rate limits and selected
   server errors. Connect/read timeouts are 5/20 seconds; a ten-minute
   budget is checked between calls and chunks, not a hard wall-clock limit.
-- Up to 50 workbooks. Each isolated reader allows 512 ZIP entries, 32 MiB
-  expanded, 200:1 per entry, 384 MiB address space, 10 CPU seconds and
-  15 seconds elapsed. Per worksheet: 20,000 row positions, 256 columns,
-  64 KiB JSON per row, 4 MiB JSON total. Per window: 50,000 worksheet rows
-  and 16 MiB JSON. Use daily history chunks for larger ranges. Regular
+- Up to 50 workbooks. Each isolated reader allows 512 ZIP entries, 160 MiB
+  expanded, 200:1 per entry, 512 MiB address space, 120 CPU seconds and
+  150 seconds elapsed. Per sheet: 100,000 row positions, 256 columns.
+  Per workbook: 100,000 nonblank rows, 64 KiB JSON per row and 32 MiB
+  JSON total. Per window: 250,000 rows and 64 MiB JSON.
+  Use daily history chunks for larger ranges. Regular
   refreshes can include overlap days. Even one day may exceed the caps;
   that requires smaller scope or files, not a larger unbounded scan.

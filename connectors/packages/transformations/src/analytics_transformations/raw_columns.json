@@ -33,7 +33,8 @@
    "cells_json": "text",
    "document_id": "text",
    "row_number": "bigint",
-   "vendor_id": "text"
+   "vendor_id": "text",
+   "worksheet_index": "bigint"
   }
  },
  "extensiv": {

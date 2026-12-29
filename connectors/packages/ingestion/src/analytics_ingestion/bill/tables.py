@@ -27,6 +27,10 @@ IMPORTED_ROWS: tuple[Literal["bigint"], str] = (
     "bigint",
     "Nonempty rows read on this pass, zero for skipped files.",
 )
+WORKSHEET_INDEX: tuple[Literal["bigint"], str] = (
+    "bigint",
+    "One-based position in the worksheet selection, not the workbook.",
+)
 ROW_NUMBER: tuple[Literal["bigint"], str] = (
     "bigint",
     "One-based position in the worksheet, including gaps.",
@@ -86,14 +90,12 @@ SPECS = (
             "bill_id": BILL_ID,
             "vendor_id": VENDOR_ID,
             "bill_updated_at": UPDATED,
+            "worksheet_index": WORKSHEET_INDEX,
             "row_number": ROW_NUMBER,
             "cells_json": CELLS_JSON,
         },
-        (
-            "document_id",
-            "row_number",
-        ),
-        "One row per nonempty worksheet row per document, as last observed.",
+        ("document_id", "worksheet_index", "row_number"),
+        "One row per nonempty position per selected worksheet per document.",
         window="bill_updated_at",
     ),
 )
