@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 11.7.0
+
 - BILL can skip unrelated workbooks before download. To opt in, set
   `prefixes` and `sheets` under a vendor in `xlsx_by_vendor`. Only filtered
   files can use `sheets: active`. Existing settings need no change.
