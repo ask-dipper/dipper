@@ -712,4 +712,14 @@ export const CHANGES: readonly (readonly Step[])[] = [
   ],
   // The news already sent to people's Inboxes (home/news-sent.ts).
   ["CREATE TABLE news_sent (id text PRIMARY KEY)"],
+  // Each person's phone Pulse choices: synced with desktop Home by default, or custom metrics.
+  [
+    `CREATE TABLE IF NOT EXISTS pulse_choice (
+      person text PRIMARY KEY,
+      mode text NOT NULL,
+      period text NOT NULL,
+      metrics text[],
+      updated_at timestamptz NOT NULL
+    )`,
+  ],
 ];
