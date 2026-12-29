@@ -86,7 +86,7 @@ describe("PhoneHandoff", () => {
     });
 
     fireEvent.click(view.getByRole("button", { name: "Ask Dipper about Weekly sales" }));
-    expect(asked).toEqual(["Give me the highlights from Weekly sales."]);
+    expect(asked).toEqual(["Give me the highlights from [Weekly sales](app:weekly-sales)."]);
 
     fireEvent.click(view.getByRole("button", { name: "Open Pulse" }));
     expect(openedPulse).toBe(true);
@@ -124,6 +124,31 @@ describe("PhoneHandoff", () => {
     });
     expect(secretView.queryByRole("button", { name: /Ask Dipper about/u })).toBeNull();
     expect(secretView.getByRole("button", { name: "Open Pulse" })).toBeTruthy();
+  });
+
+  it.each([
+    ["/hubs/finance-hub", "[Finance](hub:finance-hub)"],
+    ["/hubs/finance-hub/weekly-sales", "[Weekly sales](app:weekly-sales)"],
+    ["/data-health", "[Data health](page:data-health)"],
+  ])("asks about exactly what %s names", async (pathname, tag) => {
+    const asked: string[] = [];
+    const view = render(
+      <PhoneHandoff
+        pathname={pathname}
+        session={VIEWER}
+        api={{
+          listApps: async () => Promise.resolve([...VISIBLE_APPS]),
+          listHubs: async () => Promise.resolve([...VISIBLE_HUBS]),
+        }}
+        chatAvailable
+        onAskChat={(prompt) => {
+          asked.push(prompt);
+        }}
+        onOpenPulse={() => undefined}
+      />,
+    );
+    fireEvent.click(await view.findByRole("button", { name: /^Ask Dipper about/u }));
+    expect(asked).toEqual([`Give me the highlights from ${tag}.`]);
   });
 
   it("gates warehouse-only data routes and admin-only settings routes", () => {

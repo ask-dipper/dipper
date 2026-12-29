@@ -1,6 +1,7 @@
 // Desktop-only link handoff on phones (concept/phone.md#desktop-links):
 // keeps the URL intact, shows the page/app title only when the person has access, and offers
 // "Ask Dipper about <name>" and "Open Pulse".
+import { findTopPage, mentionTag, type Mention } from "@dipper/core/browser";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Api, Session } from "../api.ts";
 import { canBrowseData, readsWarehouse } from "../data/person.ts";
@@ -81,6 +82,25 @@ function staticTitleOf(pathname: string, session: Session): string | undefined {
     return "Routines";
   }
   return STATIC_TITLES[pathname];
+}
+
+/** The app, hub or page a link names, for the tag that tells the agent exactly which one. */
+function mentionedBy(pathname: string): Pick<Mention, "kind" | "id"> | undefined {
+  const [, area = "", first, second] = pathname.split("/").map(decodeSegment);
+  if (area === "hubs" && first !== undefined) {
+    return second === undefined ? { kind: "hub", id: first } : { kind: "app", id: second };
+  }
+  if (area === "apps" && first !== undefined) {
+    return { kind: "app", id: first };
+  }
+  return findTopPage(area) === undefined ? undefined : { kind: "page", id: area };
+}
+
+/** Names the page as an @ mention does, so two apps that share a title can't be mixed up. */
+function highlightsOf(pathname: string, title: string): string {
+  const named = mentionedBy(pathname);
+  const words = named === undefined ? title : mentionTag({ ...named, words: title });
+  return `Give me the highlights from ${words}.`;
 }
 
 async function resolveAppTitle(id: string, api: HandoffApi): Promise<string | undefined> {
@@ -176,7 +196,7 @@ export function PhoneHandoff({
   const onAsk =
     chatAvailable && title !== undefined
       ? () => {
-          onAskChat(`Give me the highlights from ${title}.`);
+          onAskChat(highlightsOf(pathname, title));
         }
       : undefined;
 

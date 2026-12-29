@@ -110,6 +110,11 @@ The bell lists work waiting in apps, including
 ones you haven’t pinned. Select a count to open the app. An editor can
 [set up a badge](build-an-app.md#show-work-waiting-on-home).
 
+When a long task you started in chat is still open, the bar at the bottom says how
+many are **in progress**. Select it to see how far each one is, then choose **Continue in
+chat** to pick one up in a new conversation. To keep the list in view, add **In progress**
+under **Widgets**.
+
 With chat on, type **@** in the ask box to mention something. In
 **Conversations**, bold titles mark unread replies. An hourglass means the
 answer is still running. Drag a conversation out or select its **+** to keep

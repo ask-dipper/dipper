@@ -23,8 +23,8 @@ to keep it that way.
 ## Where to start
 
 If your workspace admin has added you, [sign in](sign-in.md) on a laptop or
-desktop. On a phone, you can [use Dipper in Claude or ChatGPT](external-chat.md)
-if your workspace allows it.
+desktop. You can also [use Dipper on your phone](phone.md) to check numbers, answer
+Inbox and chat.
 
 What you can do depends on your [role and access](access.md):
 

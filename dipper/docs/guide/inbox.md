@@ -8,7 +8,7 @@ commands: [inbox.list, inbox.get, inbox.mark, inbox.request, inbox.discuss, inbo
 
 Open **Inbox** in the top bar. **Needs you** lists
 questions and approvals first. You can also read reports from your
-[routines](routines.md), notices from your [alerts](alerts.md) invitations to
+[routines](routines.md), notices from your [alerts](alerts.md), invitations to
 [chats your coworkers share](ask-a-question.md#ask-together) and what’s
 [new in Dipper](home.md).
 

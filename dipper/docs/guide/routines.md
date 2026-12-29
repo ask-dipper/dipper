@@ -52,9 +52,13 @@ numbers again tomorrow at noon in this conversation.”
 
 ![A routine with only a check watches one number and sends one message when it crosses a threshold. A routine with a prompt or saved skill posts its answer in chat.](diagram:alerts-vs-routines)
 
-A routine writes its answer in chat — it doesn’t email you — and, unless
-it waits for a check, it isn’t held back by your workspace’s quiet period, so an early-morning
-briefing arrives on time.
+A routine writes its answer in chat and tells you in your Inbox. To get a short summary by
+email too, open the routine from **Routines** and choose **Email** or **Both** under
+**Send to**, or ask in chat. Email needs your workspace to have email set up. The full
+answer stays in chat.
+
+Unless it waits for a check, a routine isn’t held back by your workspace’s quiet period, so
+an early-morning briefing arrives on time.
 
 If you ask a routine to stay quiet when nothing has changed, a quiet run shows
 up as a collapsed line marked **Nothing new** without marking the conversation

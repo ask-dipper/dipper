@@ -28,8 +28,8 @@ from Claude or ChatGPT, see
 2. Open **Settings → MCP servers** and select **Add server**. You can also ask in
    chat, and Dipper asks you to confirm.
 3. Pick the service if it’s listed. Dipper already knows its address and how
-   people sign in, and shows any setup it needs. For any other, select **Another
-   server**, then enter its name, its `https` address from the service’s own docs,
+   people sign in, and shows any setup it needs. Search by name or topic, or browse the list. For
+   any other, select **Custom server**, then enter its name, its `https` address from the service’s own docs,
    and how people sign in.
 4. If it needs a key or a client secret, save that in **Settings → MCP servers**.
    Never paste one in chat.
@@ -82,7 +82,7 @@ Dipper there once, and nobody else has to.
 
 1. In Dipper, open **Settings → MCP servers**, select **Add server**, then pick the
    service. Dipper shows its setup notes, the permissions to allow and the redirect
-   address, which ends in `/connect/mcp`. For **Another server**, the redirect
+   address, which ends in `/connect/mcp`. For a **Custom server**, the redirect
    address appears once you type a client ID, and the permissions are in the
    service’s docs.
 2. In the service’s developer or admin settings, create an app, which may be called
