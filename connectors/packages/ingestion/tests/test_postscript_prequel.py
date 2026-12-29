@@ -207,6 +207,26 @@ def test_small_groups_do_not_share_a_batch(
         assert batches.call_count == 6
 
 
+def test_shared_dictionary_is_not_charged_as_batch_text(
+    bucket: Fixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from analytics_ingestion.postscript_prequel import rows
+
+    path = bucket.files[PART]
+    with duckdb.connect() as db:
+        _ = db.execute(f"""
+            create table many as select * replace(
+                i::varchar as subscriber_id, repeat('x', 128) || i::varchar as email
+            ) from read_parquet('{path}'), range(8192) r(i);
+            copy many to '{path}' (format parquet, compression zstd)
+        """)
+    # The batch fits. Its dictionary also holds text for other batches.
+    monkeypatch.setattr(rows, "BATCH_BYTES", 512 * 1024)
+    found = read(bucket, True)
+    assert len(found) == 8192
+    assert found[-1]["email"] == "x" * 128 + "8191"
+
+
 def test_decoded_text_budget_before_python_rows(
     bucket: Fixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:

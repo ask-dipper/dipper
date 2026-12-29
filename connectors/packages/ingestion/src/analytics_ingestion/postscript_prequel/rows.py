@@ -24,8 +24,12 @@ class _Table(Protocol):
     ) -> Batch: ...
 
 
+class _Values(Protocol):
+    nbytes: int
+
+
 class _Dictionary(Protocol):
-    dictionary: object
+    dictionary: _Values
     indices: object
 
 
@@ -173,14 +177,17 @@ def _check_groups(metadata: _Metadata, projection: list[str]) -> None:
 
 
 def _check_batch(batch: _Batch, text_indexes: list[int]) -> None:
-    # Keep strings dictionary encoded until we can price repeated values by
-    # summing their lengths at each index, without expanding the values.
+    # Arrow counts each dictionary for the entire row group, even if this
+    # batch references only a few entries. Bound that memory separately.
     compute = cast(_Compute, import_module("pyarrow.compute"))
     size = batch.nbytes
-    if size > BATCH_BYTES:
+    if size > GROUP_BYTES:
         raise Invalid("Oversized Arrow buffers")
     for index in text_indexes:
         column = batch.column(index)
+        # Keep the indices in the batch cost and count each referenced
+        # string as many times as it will be expanded into Python.
+        size -= column.dictionary.nbytes
         lengths = compute.binary_length(column.dictionary)
         size += compute.sum(compute.take(lengths, column.indices)).as_py() or 0
     if size > BATCH_BYTES:

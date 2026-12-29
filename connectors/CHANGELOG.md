@@ -14,6 +14,10 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Fix: Postscript Prequel no longer charges a whole row group's shared
+  text dictionary against every batch. The same 16 MiB limit applies to
+  the data each batch expands. Upgrade step: retry the failed delivery.
+
 ## 11.5.1
 
 - Fix: Snowflake model checks no longer crash when `TO_CHAR` formats a date
