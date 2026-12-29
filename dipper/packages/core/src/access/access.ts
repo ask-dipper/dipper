@@ -331,11 +331,6 @@ export function checkedAccess(accessYaml: string): { file: File; access: Access 
 const currentFile = latestParsed(checkedAccess);
 const currentAccess = (text: string) => currentFile(text).access;
 
-/** The workspace named by this version of access.yaml, if it has been initialized. */
-export function workspaceIdIn(text: string): string | undefined {
-  return currentFile(text).file.workspaceId;
-}
-
 /** An uninitialized workspace still has legacy recents. A collision must show no history. */
 function principalIdOf({ people, routines = [] }: File, person: Person): string | null | undefined {
   if (person.routine !== undefined) {

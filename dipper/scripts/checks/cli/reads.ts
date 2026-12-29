@@ -7,7 +7,7 @@ const BY_OWNER: Readonly<Record<string, readonly string[]>> = {
   BrandContextStore: ["history", "latest"],
   CustomAppStateStore: ["findRecords", "getPreference", "getRecord"],
   DiscoveryStore: ["consent", "suggestions"],
-  EventStore: ["authority", "list"],
+  EventStore: ["list"],
   FeedbackStore: ["rated", "review"],
   FluencyStore: ["get"],
   HomeMetricStore: ["all", "get", "getRange"],

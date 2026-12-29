@@ -17,6 +17,7 @@ import { sqlDiscovery } from "./discovery/sql.ts";
 import { memoryDiscovery, type DiscoveryTable } from "./discovery/store.ts";
 import { sqlPreferences } from "./memory/sql.ts";
 import { memoryPreferences } from "./memory/store.ts";
+import { oldEventsFile } from "./events/file.ts";
 import { sqlEvents } from "./events/sql.ts";
 import { memoryEvents } from "./events/store.ts";
 import { sqlNotes } from "./notes/sql.ts";
@@ -138,6 +139,7 @@ async function upgrade(sql: Sql, { repoDir, ...files }: Workspace): Promise<Sche
       : {
           homeMetrics: async () => (await readClientConfig(repoDir)).homeMetrics,
           brandContext: async () => oldBrandContextFile(repoDir),
+          events: async () => oldEventsFile(repoDir),
         }),
     aiKeys: async () => savedAiKeys(files),
   });

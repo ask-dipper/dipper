@@ -5,6 +5,7 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Static } from "typebox";
 import { Value } from "typebox/value";
+import type { EventDraft } from "../events/event.ts";
 import type { Context } from "../command.ts";
 import { AssembledContext } from "../commands/context-assemble.ts";
 import { runCommand } from "../registry.ts";
@@ -50,39 +51,57 @@ async function publish(...[context, input]: Parameters<typeof publishNow>) {
   return publishNow(context, input);
 }
 
-const EVENTS = `- id: spring-launch
-  type: launch
-  title: Spring launch
-  dates: { start: 2026-03-02 }
-  added: { by: sam@acme.com, at: 2026-02-10 }
-- id: autumn-sale
-  type: promotion
-  title: Autumn sale, call 212-555-0188
-  dates: { start: 2026-11-10, end: 2026-11-20 }
-  added: { by: maya@acme.com, at: 2026-10-10 }
-`;
-const SECRET_EVENT = `- id: price-rise
-  type: price_change
-  title: Unannounced price rise
-  dates: { start: 2026-11-15 }
-  access: { groups: [finance] }
-  added: { by: maya@acme.com, at: 2026-10-10 }
-`;
+const EVENTS: readonly EventDraft[] = [
+  { id: "spring-launch", type: "launch", title: "Spring launch", dates: { start: "2026-03-02" } },
+  {
+    id: "autumn-sale",
+    type: "promotion",
+    title: "Autumn sale, call 212-555-0188",
+    dates: { start: "2026-11-10", end: "2026-11-20" },
+  },
+];
+const SECRET_EVENT: readonly EventDraft[] = [
+  {
+    id: "price-rise",
+    type: "price_change",
+    title: "Unannounced price rise",
+    dates: { start: "2026-11-15" },
+    access: { groups: ["finance"] },
+  },
+];
 
 async function publishBrand(workspace: Workspace, text: string): Promise<void> {
   const reply = await runCommand("context.publish", { text }, await workspace.as(MAYA));
   expect(reply).toMatchObject({ ok: true });
 }
 
-export async function writeContext(workspace: Workspace, more = ""): Promise<void> {
-  const { repoDir } = workspace;
-  await writeFile(join(repoDir, "events.yaml"), EVENTS + more);
-  await publishBrand(workspace, "Acme sells tents. Press: jo@outside.example");
-  await writeFile(
-    join(repoDir, "terms.yml"),
-    "stockist:\n  title: Wholesale account\n  aliases: [stockist]\n  description: A store that resells.\n",
+async function publishEvents(workspace: Workspace, events: readonly EventDraft[]): Promise<void> {
+  const maya = await workspace.as(MAYA);
+  const existing = new Map(
+    ((await maya.events?.list()) ?? []).map(({ slug, revision }) => [slug, revision]),
   );
-  await commitAll(repoDir, "Write context");
+  for (const event of events) {
+    const revision = existing.get(event.id);
+    const draft = revision === undefined ? event : { ...event, revision };
+    expect(await runCommand("event.publish", draft, maya)).toMatchObject({ ok: true });
+  }
+}
+
+const TERMS =
+  "stockist:\n  title: Wholesale account\n  aliases: [stockist]\n  description: A store that resells.\n";
+
+export async function writeContext(
+  workspace: Workspace,
+  more: readonly EventDraft[] = [],
+): Promise<void> {
+  const { repoDir } = workspace;
+  await publishEvents(workspace, [...EVENTS, ...more]);
+  await publishBrand(workspace, "Acme sells tents. Press: jo@outside.example");
+  const termsFile = join(repoDir, "terms.yml");
+  if ((await readFile(termsFile, "utf8").catch(() => undefined)) !== TERMS) {
+    await writeFile(termsFile, TERMS);
+    await commitAll(repoDir, "Write context");
+  }
 }
 
 const idsOf = ({ sources }: Pick<Assembled, "sources">, kind = "note"): string[] =>
@@ -436,10 +455,9 @@ export const CONTEXT_CASES: readonly Case[] = [
       expect(idsOf(await assemble(sam, { task }))).toEqual([hidden.id, newer.id]);
       expect(idsOf(await assemble(chat, { task }))).toEqual([newer.id, hidden.id]);
       // A title or alias is matched masked too, so its number can't be tried out.
-      await writeFile(
-        join(workspace.repoDir, "events.yaml"),
-        "- id: hotline\n  type: other\n  title: 212-555-0188\n  dates: { start: 2020-01-01 }\n  added: { by: sam@acme.com, at: 2020-01-01 }\n",
-      );
+      await publishEvents(workspace, [
+        { id: "hotline", type: "other", title: "212-555-0188", dates: { start: "2020-01-01" } },
+      ]);
       await writeFile(
         join(workspace.repoDir, "terms.yml"),
         "hotline:\n  title: Hotline\n  aliases: [212-555-0188]\n  description: The press line.\n",

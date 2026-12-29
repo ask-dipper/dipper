@@ -11,7 +11,8 @@ import type { SealedRow } from "../ai/saved-files.ts";
 import type { Queries } from "../db/sql.ts";
 import { ORIGIN_TABLES } from "../tasks/activity.ts";
 import { DISCOVERY_TABLES, PATTERN_SUGGESTION_TABLES } from "../discovery/sql.ts";
-import { EVENT_TABLES } from "../events/sql.ts";
+import type { Event } from "../events/event.ts";
+import { copyOldEvents, EVENT_TABLES, SINGLE_EVENT_HOME } from "../events/sql.ts";
 import { MEMORY_TABLES } from "../memory/sql.ts";
 import {
   NOTE_BRIEF,
@@ -29,6 +30,8 @@ export interface Moved {
   readonly aiKeys: () => Promise<readonly SealedRow[]>;
   /** The text of the client repo's context.md, where an earlier Dipper kept the brand context. */
   readonly brandContext: () => Promise<string | undefined>;
+  /** The events in the client repo's events.yaml, where an earlier Dipper kept them. */
+  readonly events: () => Promise<readonly Event[] | undefined>;
 }
 
 type Step = string | ((tx: Queries, moved: Moved) => Promise<void>);
@@ -721,5 +724,11 @@ export const CHANGES: readonly (readonly Step[])[] = [
       metrics text[],
       updated_at timestamptz NOT NULL
     )`,
+  ],
+  // One home for business events, which were in events.yaml or imported via content_authority.
+  [
+    ...SINGLE_EVENT_HOME,
+    async (tx, { events }) => copyOldEvents(tx, await events()),
+    "DROP TABLE IF EXISTS content_authority",
   ],
 ];

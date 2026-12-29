@@ -1,7 +1,7 @@
 // `dipper validate` and workspace.validate: checks the client repo's files before they are committed
 // or loaded. Each kind of file has its own module of checks: apps, hubs, the theme file and colors.yaml, terms.yml,
-// events.yaml, mcp.yaml, skills, functions, shared components, and the Cube model's dates.
-import { accessNames, DIPPER_GROUP, workspaceIdIn } from "./access/access.ts";
+// mcp.yaml, skills, functions, shared components, and the Cube model's dates.
+import { accessNames, DIPPER_GROUP } from "./access/access.ts";
 import { readAccessFile } from "./access/file.ts";
 import { storedAccessIds } from "./access/subjects.ts";
 import { storedAppIds } from "./apps/subjects.ts";
@@ -26,9 +26,7 @@ import { MCP_FILE, parseMcpFile } from "./mcp/file.ts";
 import { checkRepoFile, type FileReport } from "./repo/files.ts";
 import type { Repo } from "./repo-validation.ts";
 import { oldBrandContextFile } from "./brand-context.ts";
-import { importedWorkspace } from "./events/store.ts";
-import { scopeProblems } from "./events/scope.ts";
-import { checkEventsFile, EVENTS_FILE, unknownGroups } from "./events/file.ts";
+import { EVENTS_FILE, hasOldEventsFile } from "./events/file.ts";
 import { validateComponents } from "./apps/components/shared.ts";
 import { validateFunctions } from "./functions/validate.ts";
 import { validateSkills } from "./skills/repo.ts";
@@ -53,14 +51,12 @@ export async function validateRepo(
     ...accessNames(access),
   };
   const zone = { timezone: client.timezone, warehouse: config.cube.warehouse };
-  const workspace = workspaceIdIn(access);
-  const eventsInDb = (await importedWorkspace(config.events, workspace)) !== undefined;
   const reports = await Promise.all([
     validateApps(repo),
     validateHubs(repo),
     validateTheme(config.repoDir, client.theme),
     validateTerms(repo),
-    validateEvents(repo, client.timezone, eventsInDb),
+    oldEventsReport(config.repoDir),
     validateMcp(config.repoDir),
     oldBrandContextReport(config.repoDir),
     validateSkills(config.repoDir, repo.groups),
@@ -110,42 +106,19 @@ async function validateHome(
   return [{ file: "dipper.config.yaml", problems: homeMetricProblems(meta, names) }];
 }
 
-/**
- * Checks events.yaml, then that each group an event names is in access.yaml and each scope names
- * a dimension and values the model has, as every group together sees it.
- */
-async function validateEvents(
-  { repoDir, cube, groups }: Repo,
-  timezone: string,
-  eventsInDb: boolean,
-): Promise<FileReport[]> {
-  const checked = await checkEventsFile(repoDir);
-  if (checked === undefined) {
-    return [];
-  }
-  if (eventsInDb) {
-    return [
-      {
-        file: EVENTS_FILE,
-        problems: [
-          "events.yaml still exists after events were imported into the database. Run event.import with confirm: true to remove the leftover file.",
-        ],
-      },
-    ];
-  }
-  if ("problems" in checked) {
-    return [{ file: EVENTS_FILE, problems: checked.problems }];
-  }
-  const everyGroup = [...groups, DIPPER_GROUP];
-  const problems = [
-    ...unknownGroups(checked.value, groups),
-    ...(await scopeProblems(checked.value, cube, {
-      groups: everyGroup,
-      timezone,
-      modelGroups: async () => Promise.resolve(everyGroup),
-    })),
-  ];
-  return [{ file: EVENTS_FILE, problems }];
+/** Says that an older Dipper's events.yaml changes nothing, so nobody edits it in vain. */
+async function oldEventsReport(repoDir: string): Promise<FileReport[]> {
+  return (await hasOldEventsFile(repoDir))
+    ? [
+        {
+          file: EVENTS_FILE,
+          problems: [],
+          warnings: [
+            "Dipper keeps events in its database now and copied this file there once. Change them with event.publish and event.remove, and delete this file.",
+          ],
+        },
+      ]
+    : [];
 }
 
 async function validateMcp(repoDir: string): Promise<FileReport[]> {

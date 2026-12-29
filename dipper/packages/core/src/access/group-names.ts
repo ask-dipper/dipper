@@ -22,7 +22,7 @@ import { lineEnd, printYaml } from "../repo/yaml-print.ts";
  * What a file is, which decides where in it a group is named. "scopes" is access.yaml read for a
  * scope: people's and groups' scopes, and the scope's own entry.
  */
-export type GroupFileKind = "access" | "scopes" | "app" | "hub" | "events" | "skill" | "model";
+export type GroupFileKind = "access" | "scopes" | "app" | "hub" | "skill" | "model";
 
 /** Where each kind of file names a group, as dotted paths with * for a list's items. */
 const PLACES: Readonly<Record<GroupFileKind, readonly RegExp[]>> = {
@@ -34,7 +34,6 @@ const PLACES: Readonly<Record<GroupFileKind, readonly RegExp[]>> = {
   ],
   app: [/^access\.groups\.\*$/],
   hub: [/^access\.groups\.\*$/],
-  events: [/^\*\.access\.groups\.\*$/],
   skill: [/^access\.groups\.\*$/],
   model: [
     /^(cubes|views)\.\*\.access_policy\.\*\.group$/,
@@ -158,18 +157,17 @@ function namingLists(doc: Document, kind: GroupFileKind, group: string): Naming[
 }
 
 /**
- * An app, hub, events.yaml, or SKILL.md without the group in its lists, as splices of the text, so
+ * An app, hub, or SKILL.md without the group in its lists, as splices of the text, so
  * every other line stays as it was. A list on one line is written again without the group; a
- * list with one item to a line loses the group's line. Refused when an event or a skill would be
+ * list with one item to a line loses the group's line. Refused when a skill would be
  * left with no group.
  */
 function removeFromLists(kind: GroupFileKind, text: string, group: string, file: string): Removed {
   const { at, yaml } = yamlPart(kind, text);
   const lists = namingLists(parseDocument(yaml), kind, group);
-  if (lists.some(({ kept }) => kept.length === 0) && (kind === "events" || kind === "skill")) {
-    const what = kind === "events" ? "An event" : "The skill";
+  if (lists.some(({ kept }) => kept.length === 0) && kind === "skill") {
     return {
-      refused: `${what} in ${file} is only for ${group}. Give it another group or remove it first.`,
+      refused: `The skill in ${file} is only for ${group}. Give it another group or remove it first.`,
     };
   }
   const splices = lists.flatMap(({ seq, kept }) => listSplices(yaml, seq, kept, group));

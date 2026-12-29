@@ -1,23 +1,10 @@
-// Structured business events and single-authority markers (concept/business-context.md#events).
+// Structured business events in the workspace's database (concept/business-context.md#events).
 // Each event has a permanent UUID (for notes and subjects), a human-readable slug, append-only
 // revisions, and distinct reporter vs actor attribution.
 import Type, { type Static } from "typebox";
-import { newSubjectId, SubjectId } from "../repo/subject.ts";
+import { newSubjectId } from "../repo/subject.ts";
 import { strict } from "../strict.ts";
 import { EventDates, EventDraft, EventType, type Event } from "./event.ts";
-
-/** Says that the database owns the events, and which file they came from. */
-export const ContentAuthority = Type.Object(
-  {
-    sourceCommit: Type.Union([Type.String(), Type.Null()]),
-    fileHash: Type.String(),
-    person: SubjectId,
-    email: Type.String(),
-    at: Type.String(),
-  },
-  strict,
-);
-export type ContentAuthority = Static<typeof ContentAuthority>;
 
 export const EventBody = Type.Object(
   {
@@ -66,7 +53,7 @@ export interface EventSave {
     readonly at: string;
   };
   readonly actor: {
-    readonly person: string;
+    readonly person: string | null;
     readonly email: string;
   };
   readonly operation: string | null;
@@ -83,38 +70,16 @@ export interface EventRemoveSave {
     readonly at: string;
   };
   readonly actor: {
-    readonly person: string;
+    readonly person: string | null;
     readonly email: string;
   };
   readonly operation: string | null;
 }
 
-export interface EventImportSave {
-  readonly sourceCommit: string | null;
-  readonly fileHash: string;
-  readonly actor: { readonly person: string; readonly email: string };
-  readonly operation: string | null;
-  readonly events: readonly Event[];
-}
-
 export interface EventStore {
-  readonly authority: (workspace: string) => Promise<ContentAuthority | undefined>;
-  readonly list: (workspace: string) => Promise<EventRecord[]>;
-  readonly save: (workspace: string, save: EventSave) => Promise<EventRecord | undefined>;
-  readonly remove: (workspace: string, save: EventRemoveSave) => Promise<EventRecord | undefined>;
-  readonly importAll: (workspace: string, save: EventImportSave) => Promise<boolean>;
-  readonly clearAuthority: (workspace: string) => Promise<void>;
-}
-
-/** Which workspace holds its events in the database, or undefined while the file still owns it. */
-export async function importedWorkspace(
-  events: EventStore | undefined,
-  workspace: string | undefined,
-): Promise<string | undefined> {
-  if (events === undefined || workspace === undefined) {
-    return undefined;
-  }
-  return (await events.authority(workspace)) === undefined ? undefined : workspace;
+  readonly list: () => Promise<EventRecord[]>;
+  readonly save: (save: EventSave) => Promise<EventRecord | undefined>;
+  readonly remove: (save: EventRemoveSave) => Promise<EventRecord | undefined>;
 }
 
 /** Projects an active database record into the Event view returned by event.list / event.publish. */
@@ -201,64 +166,12 @@ function removeMemoryEvent(
   return next;
 }
 
-function importMemoryEvents(
-  authorities: Map<string, ContentAuthority>,
-  table: Map<string, EventRecord>,
-  workspace: string,
-  save: EventImportSave,
-  now: string,
-): boolean {
-  if (authorities.has(workspace)) {
-    return false;
-  }
-  authorities.set(workspace, {
-    sourceCommit: save.sourceCommit,
-    fileHash: save.fileHash,
-    person: save.actor.person,
-    email: save.actor.email,
-    at: now,
-  });
-  for (const event of save.events) {
-    const { id: slug, added, subjectId: _s, revision: _r, updated: _u, ...body } = event;
-    const record: EventRecord = {
-      id: newSubjectId(),
-      slug,
-      version: 1,
-      removed: false,
-      revision: newSubjectId(),
-      body,
-      reporter: { person: null, email: added.by, at: added.at },
-      actor: { ...save.actor, at: now },
-    };
-    table.set(record.id, record);
-  }
-  return true;
-}
-
-/** In-memory event store for unit tests. */
+/** In-memory event store for a Dipper with no database and for tests. */
 export function memoryEvents(clock: () => Date = () => new Date()): EventStore {
-  const authorities = new Map<string, ContentAuthority>();
-  const workspaces = new Map<string, Map<string, EventRecord>>();
-  const tableOf = (workspace: string): Map<string, EventRecord> => {
-    const table = workspaces.get(workspace) ?? new Map<string, EventRecord>();
-    workspaces.set(workspace, table);
-    return table;
-  };
+  const table = new Map<string, EventRecord>();
   return {
-    authority: async (workspace) => Promise.resolve(authorities.get(workspace)),
-    list: async (workspace) =>
-      Promise.resolve([...tableOf(workspace).values()].filter((record) => !record.removed)),
-    save: async (workspace, save) =>
-      Promise.resolve(saveMemoryEvent(tableOf(workspace), save, clock().toISOString())),
-    remove: async (workspace, save) =>
-      Promise.resolve(removeMemoryEvent(tableOf(workspace), save, clock().toISOString())),
-    importAll: async (workspace, save) =>
-      Promise.resolve(
-        importMemoryEvents(authorities, tableOf(workspace), workspace, save, clock().toISOString()),
-      ),
-    clearAuthority: async (workspace) => {
-      authorities.delete(workspace);
-      return Promise.resolve();
-    },
+    list: async () => Promise.resolve([...table.values()].filter((record) => !record.removed)),
+    save: async (save) => Promise.resolve(saveMemoryEvent(table, save, clock().toISOString())),
+    remove: async (save) => Promise.resolve(removeMemoryEvent(table, save, clock().toISOString())),
   };
 }
