@@ -1,6 +1,7 @@
 // A request is a set of exact calls with independently reproducible previews. There is
 // deliberately no general-purpose "run as somebody else" command.
 import { createHash } from "node:crypto";
+import { counted } from "@dipper/contracts";
 import Type from "typebox";
 import { Value } from "typebox/value";
 import type { Person } from "../access/access.ts";
@@ -103,10 +104,9 @@ async function history(context: Context, commands: Commands, call: InboxCall) {
     );
   }
   const { from, to, days, runs, perRun, approximate, again, skipped } = preview;
-  const count = (n: number, unit: string) => `${String(n)} ${unit}${n === 1 ? "" : "s"}`;
   const detail = [
     `${from} through ${to}`,
-    `${approximate ? "at least " : ""}${count(days, "day")} in ${count(runs, "run")} (up to ${count(perRun, "day")} each)`,
+    `${approximate ? "at least " : ""}${counted(days, "day")} in ${counted(runs, "run")} (up to ${counted(perRun, "day")} each)`,
     again === undefined ? undefined : `${String(again)} already loaded will be reloaded`,
     skipped === undefined ? undefined : `${String(skipped)} already loaded will be skipped`,
     "Scheduled refreshes wait until it finishes.",

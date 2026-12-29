@@ -5,9 +5,9 @@
 // faster ones, whose runs can overlap.
 import {
   cadenceAdvice,
-  cadenceInWords,
   hasCustomTiming,
   isAudit,
+  nameInWords,
   runsAt,
   type CadenceAdvice,
   type LoadSchedule,
@@ -32,7 +32,7 @@ const OFF = "off";
 const ON = "on";
 
 const wordOf = (choice: string): string =>
-  choice === OFF ? "Off" : choice === ON ? "On" : cadenceInWords(choice);
+  choice === OFF ? "Off" : choice === ON ? "On" : nameInWords(choice);
 
 /** The choices a schedule offers, and the one it stands at. */
 function choicesOf(schedule: LoadSchedule): {
@@ -307,7 +307,7 @@ function Advice({
   ) : (
     <p role="note" className={cn(NOTE, "text-fg-2")}>
       <StarIcon aria-hidden className={STAR} />
-      {cadenceInWords(recommended)} is recommended.
+      {nameInWords(recommended)} is recommended.
     </p>
   );
 }
@@ -383,7 +383,7 @@ function Confirm({ cadence, confirm, cancel }: ConfirmProps): ReactNode {
           confirm(cadence);
         }}
       >
-        {`Run ${cadenceInWords(cadence).toLowerCase()}`}
+        {`Run ${nameInWords(cadence).toLowerCase()}`}
       </Button>
       <Button size="xs" variant="ghost" onClick={cancel}>
         Cancel

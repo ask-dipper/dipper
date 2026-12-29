@@ -1,6 +1,6 @@
 // The list of metrics, the search box and area pills above it, and what the list says when it has
 // nothing to show.
-import { DEFAULT_METRIC_ICON, type Metric } from "@dipper/core/browser";
+import { DEFAULT_METRIC_ICON, nameInWords, type Metric } from "@dipper/core/browser";
 import { BookOpenIcon } from "lucide-react";
 import { memo, useEffect, useRef, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
@@ -14,7 +14,7 @@ import { CARD } from "../../components/card-style.ts";
 import { Tag } from "../../components/tag.tsx";
 import { Pill } from "../../components/pill.tsx";
 import { IconTile } from "./parts.tsx";
-import { areaOf, areaTitle } from "../../data/metric-area.ts";
+import { areaOf } from "../../data/metric-area.ts";
 
 const MetricRow = memo(function MetricRow(props: {
   metric: Metric;
@@ -42,7 +42,7 @@ const MetricRow = memo(function MetricRow(props: {
             <strong className="text-body font-semibold text-foreground">{metric.title}</strong>
             {metric.unlisted === true ? <Tag>Unlisted</Tag> : null}
             {/* Another metric has the title, so the area tells the two apart. */}
-            {metric.sharesTitleWith === undefined ? null : <Tag>{areaTitle(areaOf(metric))}</Tag>}
+            {metric.sharesTitleWith === undefined ? null : <Tag>{nameInWords(areaOf(metric))}</Tag>}
           </span>
           {metric.description === undefined ? null : (
             <span className="truncate text-caption text-fg-2">{metric.description}</span>
@@ -138,7 +138,7 @@ export function MetricRows({ byArea, scrollTo, ...props }: MetricRowsProps): Rea
           const section = group.metrics[0]?.section;
           const first =
             section !== undefined && section !== all[index - 1]?.[1].metrics[0]?.section;
-          const title = areaTitle(area);
+          const title = nameInWords(area);
           return (
             <div key={area} className="flex flex-col gap-2">
               {first ? <p className="text-caption font-medium text-fg-3">{section}</p> : null}
@@ -220,7 +220,7 @@ function AreaPills({ browse, areas }: { browse: Browse; areas: readonly string[]
             browse.showArea(area);
           }}
         >
-          {area === undefined ? "All" : areaTitle(area)}
+          {area === undefined ? "All" : nameInWords(area)}
         </Pill>
       ))}
     </div>

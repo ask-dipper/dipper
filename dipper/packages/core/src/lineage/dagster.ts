@@ -1,5 +1,6 @@
 // Reads Dagster assets and startable loads (when Dagster is configured and reachable) to enrich
 // Dipper lineage with raw -> staging/model edges, build times, row counts, and load health.
+import { nameInWords } from "@dipper/contracts";
 import type { Context } from "../command.ts";
 import type { DagsterAsset } from "../dagster/reads.ts";
 import { CommandError } from "../errors.ts";
@@ -20,12 +21,6 @@ export interface DagsterSnapshot {
 
 /** Undefined when the loads couldn't be read, so nothing says whether they work. */
 type LoadsByName = ReadonlyMap<string, Load> | undefined;
-
-/** Converts `snake_case` group or source names into readable labels. A blank one is the fallback. */
-export function titleWords(raw: string, fallback: string): string {
-  const words = raw.replaceAll("_", " ").trim();
-  return words === "" ? fallback : words.charAt(0).toUpperCase() + words.slice(1);
-}
 
 /** The rows the latest load wrote to the table. */
 function parseRowCount(details: Readonly<Record<string, string>> | undefined): number | undefined {
@@ -159,7 +154,7 @@ function rawTitle(asset: DagsterAsset, load: Load | undefined, name: string): st
 }
 
 function rawGroup(asset: DagsterAsset, load: Load | undefined): string {
-  return load?.connector?.title ?? load?.title ?? titleWords(asset.group ?? "", "Raw");
+  return load?.connector?.title ?? load?.title ?? (nameInWords(asset.group ?? "") || "Raw");
 }
 
 function rawNode(asset: DagsterAsset, load: Load | undefined): LineageNode {
@@ -199,7 +194,7 @@ function modelNode(
         name,
         title: name,
         layer: inferAssetLayer(asset, name),
-        group: titleWords(asset.group ?? "Models", "Source"),
+        group: nameInWords(asset.group ?? "Models") || "Source",
       }
     : undefined;
 }

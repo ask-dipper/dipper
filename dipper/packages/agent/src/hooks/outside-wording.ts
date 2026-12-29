@@ -1,7 +1,7 @@
 // What Dipper asks before a function changes something in another tool, and before an admin says who
 // may (concept/connections.md#making-changes). The list is Dipper's own, made from the requests the
 // function asked for, never from what the function or the AI model says of them.
-import { ApplyInput, applyWords, dataHoursOf, fieldsOf } from "@dipper/core";
+import { ApplyInput, applyWords, counted, dataHoursOf, fieldsOf } from "@dipper/core";
 import { Value } from "typebox/value";
 import type { WritePreview } from "../runtime.ts";
 import { textsOf, type Wording } from "./approval.ts";
@@ -20,7 +20,7 @@ function applyWording(input: unknown, shown?: WritePreview): Wording | undefined
     return { question: `${applyWords(input)}?`, effect: `${withInput}${limits}` };
   }
   const count = shown.summary.split("\n").length;
-  const changes = `${String(count)} change${count === 1 ? "" : "s"}`;
+  const changes = counted(count, "change");
   return {
     question: `Make ${changes} in other tools with ${input.name}?`,
     effect: `${withInput}Sends ${count === 1 ? "the change" : `the ${changes}`} shown, once. Takes effect there straight away.`,

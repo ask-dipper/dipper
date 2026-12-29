@@ -1,15 +1,6 @@
 // How often a load's schedule runs (concept/data-stack.md#changing-how-often-a-load-runs). The web
 // app reads these too.
 
-/**
- * A cadence in words, such as Hourly or Every 30 minutes. Dipper Connectors lists the cadences and may add
- * one, so the words come from the cadence's own name and need no list here to keep up.
- */
-export function cadenceInWords(cadence: string): string {
-  const words = cadence.replaceAll("_", " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
 /** The minutes between runs of a cadence named for them, such as 30 for every_30_minutes. */
 export function minutesBetween(cadence: string): number | undefined {
   const minutes = /^every_(\d+)_minutes$/u.exec(cadence)?.[1];

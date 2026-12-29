@@ -1,18 +1,17 @@
 // What a function worked out (concept/functions.md#result): its summary and warnings, with its other
 // values and its tables behind "How this was worked out" for whoever wants them.
-import { CUSTOM_CALCULATION, type DatasetResult, type FunctionResult } from "@dipper/core/browser";
+import {
+  CUSTOM_CALCULATION,
+  nameInWords,
+  type DatasetResult,
+  type FunctionResult,
+} from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { More } from "../components/more.tsx";
 import { DataTable } from "../components/data-table.tsx";
 import { formatNumber } from "../data/format.ts";
 
 type Table = FunctionResult["tables"][string];
-
-/** A name as words: change_per_period is Change per period. */
-function words(name: string): string {
-  const text = name.replaceAll("_", " ");
-  return text.slice(0, 1).toUpperCase() + text.slice(1);
-}
 
 function shown(value: unknown): string {
   if (typeof value === "number") {
@@ -38,7 +37,7 @@ function Worked({ result }: { readonly result: FunctionResult }): ReactNode {
         <dl className="grid min-w-0 grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-0.5 tabular-nums">
           {values.map(([name, value]) => (
             <div key={name} className="contents">
-              <dt className="min-w-0 wrap-anywhere">{words(name)}</dt>
+              <dt className="min-w-0 wrap-anywhere">{nameInWords(name)}</dt>
               <dd className="min-w-0 wrap-anywhere text-foreground">{shown(value)}</dd>
             </div>
           ))}
@@ -47,7 +46,7 @@ function Worked({ result }: { readonly result: FunctionResult }): ReactNode {
       {Object.entries(result.tables).map(([name, table]) =>
         table.rows.length === 0 ? null : (
           <figure key={name} className="flex min-w-0 flex-col gap-1">
-            <figcaption>{words(name)}</figcaption>
+            <figcaption>{nameInWords(name)}</figcaption>
             <div className="h-64">
               <DataTable result={datasetOf(table)} />
             </div>

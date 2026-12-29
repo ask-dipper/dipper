@@ -1,7 +1,7 @@
 // What the agent asks before it changes a load's schedule or loads its history, in Dipper's own
 // words: which schedule or days, and what changes (concept/data-stack.md#schedules,
 // concept/data-stack.md#history).
-import { cadenceInWords, listed, fieldsOf } from "@dipper/core";
+import { counted, fieldsOf, listed, nameInWords } from "@dipper/core";
 import { isPipeDraft } from "../conversations/write-input.ts";
 import type { WritePreview } from "../runtime.ts";
 import { always, textsOf, type Fields, type Worded, type Wording } from "./approval.ts";
@@ -18,15 +18,12 @@ const tableNamed = (fields: Fields): string =>
   `${String(fields.get("table"))} of ${sourceNamed(fields)}`;
 
 /** The rows a reviewed deletion takes: 1,234 rows. */
-function rowsNamed(fields: Fields): string {
-  const rows = Number(fields.get("rows"));
-  return `${rows.toLocaleString("en-US")} ${rows === 1 ? "row" : "rows"}`;
-}
+const rowsNamed = (fields: Fields): string => counted(Number(fields.get("rows")), "row");
 
 /** How often a new schedule runs, or undefined when the command doesn't say. */
 function cadenceOf(fields: Fields): string | undefined {
   const cadence = fields.get("cadence");
-  return typeof cadence === "string" ? cadenceInWords(cadence).toLowerCase() : undefined;
+  return typeof cadence === "string" ? nameInWords(cadence).toLowerCase() : undefined;
 }
 
 /** Switching a load's schedule on or off. */
@@ -124,7 +121,7 @@ function adoptWording(input: unknown, shown?: WritePreview): Wording {
       : ` Dipper couldn't fully check ${listed(unchecked)}, so compare ${unchecked.length === 1 ? "it" : "them"} yourself first.`;
   return {
     question: `Record the copied days of ${shown?.title ?? String(fields.get("load"))}${which} ${spanInWords(fields.get("from"), fields.get("to"))} as loaded?`,
-    effect: `Loads then skip these days, so anything the copy lacks stays missing until you load that day again.${leftOutInWords(fields.get("leaveOut"))} The check counted ${rowsNamed(fields)} and ${empty.toLocaleString("en-US")} empty ${empty === 1 ? "day" : "days"} across the tables.${compared}${absentInWords(fields.get("absentTables"))}${others}`,
+    effect: `Loads then skip these days, so anything the copy lacks stays missing until you load that day again.${leftOutInWords(fields.get("leaveOut"))} The check counted ${rowsNamed(fields)} and ${counted(empty, "empty day")} across the tables.${compared}${absentInWords(fields.get("absentTables"))}${others}`,
     details: "Dipper checks the tables again first, and records nothing if the rows changed.",
   };
 }
