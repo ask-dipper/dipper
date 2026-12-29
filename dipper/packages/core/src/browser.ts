@@ -344,6 +344,7 @@ export {
   mentionName,
   mentionNamed,
   mentionPath,
+  type Mention,
   mentionTag,
   type MentionKind,
 } from "./chat/mentions.ts";

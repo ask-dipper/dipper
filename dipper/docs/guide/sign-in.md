@@ -16,15 +16,15 @@ page works on its own.
 
 ## Sign in
 
-1. Open your workspace in a browser on a laptop or desktop. If you don’t have
-   the address, ask your admin for it.
+1. Open your workspace in a browser. If you don’t have the address, ask your
+   admin for it. On a phone you get [three tabs](phone.md) instead of every page.
 2. Choose one of the options your workspace offers:
    - **Continue with Google:** choose the Google account that matches the
      email address your admin added.
    - **Email me a link:** enter your address in **Email** and choose **Email me
-     a link**. Open the email on your computer. The link works **once, for
+     a link**. Open the email on the device you’re signing in on. The link works **once, for
      five minutes**, so request it when you’re ready to sign in.
-3. You land on Home, where you can [choose the numbers you follow](home.md) or
+3. On a computer you land on Home, where you can [choose the numbers you follow](home.md) or
    [ask your first question](ask-a-question.md). If you opened a link to a
    specific dashboard or app, Dipper takes you straight there instead.
 
@@ -47,9 +47,9 @@ The CLI then works as you, with your role and groups. It stays signed in until y
 
 ## Troubleshooting
 
-- **“Dipper works on bigger screens!”** You opened the web app on a phone.
-  Open the same workspace link on a laptop or desktop. On a phone, you can
-  [connect Dipper to Claude or ChatGPT](external-chat.md).
+- **“… is built for bigger screens” or “Dipper works on bigger screens!”** You
+  opened a page that phones don’t show, or one you can’t open. Open the same link
+  on a laptop or desktop, or see [what works on a phone](phone.md).
 - **“That email can’t sign in to this Dipper. Ask an admin to add you.”** You’ll
   see this when you choose **Continue with Google** with an account Dipper
   doesn’t recognize — a personal Gmail and a work account are easy to mix up.

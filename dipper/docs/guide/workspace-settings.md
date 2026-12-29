@@ -215,8 +215,10 @@ conversations:
 - **MCP servers:** Admins and developers add the outside services chat can use,
   save their keys and set [what their tools may do](mcp-servers.md#choose-what-tools-may-do)
   for everyone.
-- **Stack:** Admins and developers can check which versions of the app and
-  Dipper Connectors the workspace uses and see what’s new in the connector library.
+- **Stack:** Admins and developers can see which versions of Dipper and Dipper
+  Connectors the workspace runs, and whether an update is out. **Before you update**
+  lists breaking changes and the steps they need. Choose **Check for updates** to
+  look again.
 
 ## Change the workspace’s defaults
 
