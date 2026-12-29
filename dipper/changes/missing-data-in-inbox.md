@@ -1,0 +1,1 @@
+- When chat can't answer because data is missing, your workspace's developers now get an Inbox item with a count of how often it was asked for, never who asked. Chat no longer says the Dipper team was told. Upgrade step: none.

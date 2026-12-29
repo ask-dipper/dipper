@@ -64,6 +64,12 @@ const items = (): InboxItem[] => [
     ...{ text: "Orders were 312 yesterday, below 400.", hoursAgo: 30 },
   }),
   sample({
+    ...{ id: "gap", source: "gap", subject: "No metric for returns by reason." },
+    text: "Someone asked chat a question that needs this, and Dipper found nothing for it in your data.\n\nAsked for 4 times by 3 people in the last 90 days.",
+    offer: { label: "Work out how to add it", ask: "Read gap in my Inbox." },
+    hoursAgo: 50,
+  }),
+  sample({
     ...{ id: "chart", source: "news", subject: "Bring a chart from any app onto Home" },
     text: "Its filters are yours to change. The app stays as it is.",
     offer: {

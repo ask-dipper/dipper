@@ -30,6 +30,7 @@ it("makes each pass the process can make as it starts", async () => {
   await Bun.sleep(1);
   expect(made.toSorted()).toEqual([
     "checks",
+    "gaps",
     "news",
     "retention",
     "routines",
