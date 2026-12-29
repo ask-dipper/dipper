@@ -7599,12 +7599,28 @@
             "rule": "<shop>.myshopify.com"
           },
           {
-            "name": "access_token",
-            "label": "Admin API access token",
-            "description": "The Admin API access token of a custom app with read scopes.",
+            "name": "client_id",
+            "label": "Client ID",
+            "description": "The client ID of an app made in Shopify's Dev Dashboard and installed on the store, under the app's Settings.",
+            "secret": false,
+            "kind": "text",
+            "required": false
+          },
+          {
+            "name": "client_secret",
+            "label": "Client secret",
+            "description": "The same app's client secret. Dipper Connectors uses it to renew the app's 24-hour access token.",
             "secret": true,
             "kind": "text",
-            "required": true,
+            "required": false
+          },
+          {
+            "name": "access_token",
+            "label": "Admin API access token",
+            "description": "Only for a custom app made in the Shopify admin before 2026: its Admin API access token. Leave it out if you enter a client ID and secret.",
+            "secret": true,
+            "kind": "text",
+            "required": false,
             "pattern": ".{20,}",
             "rule": "an Admin API access token"
           }

@@ -90,7 +90,7 @@ def test_shared_shopify_settings_are_decrypted_before_field_checks(
         require_files(env, source, settings="shopify")
         credentials = credentials_from_env(env, source)
         assert credentials.shop_domain == data["shop_domain"]
-        assert credentials.access_token == data["access_token"]
+        assert credentials.access == data["access_token"]
     assert "x" * 32 not in repr(credentials_from_env(env, "shopify_orders"))
 
 

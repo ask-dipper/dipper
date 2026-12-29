@@ -210,11 +210,12 @@ class ShopifyClient:
     def __init__(
         self,
         shop_domain: str,
-        access_token: str,
+        access_token: str | Callable[[], str],
         budget: Budget,
         transport: Transport | None = None,
     ) -> None:
         self.shop_domain = shop_domain
+        # A callable gives the token for each request, renewing it as needed.
         self._token = access_token
         self.budget = budget
         self.transport: Transport = transport or UrllibTransport()
@@ -238,13 +239,14 @@ class ShopifyClient:
             reserved = self.gate.admit(path)
             answer: list[JsonObject] = []
             try:
+                token = self._token if isinstance(self._token, str) else self._token()
                 self.budget.take_request()
                 response = self.transport.post(
                     self.url,
                     body.encode(),
                     {
                         "Content-Type": "application/json",
-                        "X-Shopify-Access-Token": self._token,
+                        "X-Shopify-Access-Token": token,
                     },
                     timeout=min(
                         REQUEST_TIMEOUT_SECONDS, self.budget.remaining_seconds()
