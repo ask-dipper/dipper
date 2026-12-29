@@ -58,7 +58,7 @@ function Page({
   if (phone) {
     return (
       <>
-        <PhoneShell session={session} api={api} pathname={pathname} />
+        <PhoneShell session={session} api={api} chat={chatApi} pathname={pathname} />
         <SignedOutPrompt api={api} methods={session.methods} />
       </>
     );

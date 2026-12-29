@@ -1,21 +1,28 @@
 // Three-tab phone companion shell (concept/phone.md): Pulse, Inbox (with unread badge), and Chat,
 // plus a calm inline offline notice and lightweight Account sheet.
+import type { PulseMode, PulsePeriod } from "@dipper/core/browser";
 import { Activity, Inbox, MessageSquare, WifiOff } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "../../vendor/shadcn/utils.ts";
 import type { Api, Session } from "../api.ts";
 import { Bird } from "../brand/bird.tsx";
 import { finishSignOut } from "../browser/session.ts";
+import type { ChatApi } from "../chat/chat-api.ts";
 import { navigate } from "../navigation/router.tsx";
 import { BiggerScreen } from "../states/bigger-screen.tsx";
 import { usePageTitle } from "../states/title.ts";
 import { AccountSheet } from "./account-sheet.tsx";
 import { PHONE_TAB_PATH, phoneRouteOf, type PhoneRoute, type PhoneTab } from "./phone-routes.ts";
+import { PeriodToggle, PulseTab, type PulseApi } from "./pulse-tab.tsx";
+
+type PhoneShellApi = Pick<Api, "inboxCount" | "signOut"> & PulseApi;
 
 export interface PhoneShellProps {
   readonly session: Session;
-  readonly api: Pick<Api, "inboxCount" | "signOut">;
+  readonly api: PhoneShellApi;
+  readonly chat?: Pick<ChatApi, "status"> | undefined;
   readonly pathname: string;
+  readonly chatAvailable?: boolean | undefined;
 }
 
 const TAB_TITLES: Readonly<Record<PhoneTab, string>> = {
@@ -89,10 +96,14 @@ function OfflineNotice(): ReactNode {
 function PhoneHeader({
   tab,
   initial,
+  period,
+  onPeriodChange,
   onOpenAccount,
 }: {
   readonly tab: PhoneTab;
   readonly initial: string;
+  readonly period: PulsePeriod;
+  readonly onPeriodChange: (next: PulsePeriod) => void;
   readonly onOpenAccount: () => void;
 }): ReactNode {
   return (
@@ -101,14 +112,19 @@ function PhoneHeader({
         {tab === "pulse" ? <Bird size={24} /> : null}
         <h1 className="text-body font-semibold text-foreground">{TAB_TITLES[tab]}</h1>
       </div>
-      <button
-        type="button"
-        onClick={onOpenAccount}
-        aria-label="Account menu"
-        className="inline-flex size-8 items-center justify-center rounded-full bg-sunken text-caption font-semibold text-foreground ring-1 ring-border hover:bg-hover"
-      >
-        {initial}
-      </button>
+      <div className="flex items-center gap-2">
+        {tab === "pulse" ? <PeriodToggle period={period} onChange={onPeriodChange} /> : null}
+        {tab === "chat" ? null : (
+          <button
+            type="button"
+            onClick={onOpenAccount}
+            aria-label="Account menu"
+            className="inline-flex size-8 items-center justify-center rounded-full bg-sunken text-caption font-semibold text-foreground ring-1 ring-border hover:bg-hover"
+          >
+            {initial}
+          </button>
+        )}
+      </div>
     </header>
   );
 }
@@ -170,17 +186,17 @@ function PhoneTabBar({
 
 function PhoneTabPlaceholder({
   route,
+  pendingPrompt,
 }: {
   readonly route: Extract<PhoneRoute, { readonly kind: "tab" }>;
+  readonly pendingPrompt?: string | undefined;
 }): ReactNode {
   const subtitle =
-    route.tab === "pulse"
-      ? "Your 7-day and 30-day numbers live here."
-      : route.tab === "inbox"
-        ? "Alerts, routine reports, and approvals live here."
-        : "Ask Dipper or run a skill here.";
+    route.tab === "inbox"
+      ? "Alerts, routine reports, and approvals live here."
+      : (pendingPrompt ?? "Ask Dipper or run a skill here.");
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
+    <div className="flex flex-1 flex-col items-center justify-center gap-2 p-4 text-center">
       <Bird size={36} />
       <p className="text-body font-semibold text-foreground">{TAB_TITLES[route.tab]}</p>
       <p className="max-w-64 text-caption text-fg-2">{subtitle}</p>
@@ -188,20 +204,10 @@ function PhoneTabPlaceholder({
   );
 }
 
-export function PhoneShell({ session, api, pathname }: PhoneShellProps): ReactNode {
-  const route = phoneRouteOf(pathname);
-  const online = useOnline();
-  const unread = useUnreadCount(api, route.kind === "tab" && online);
-  const [accountOpen, setAccountOpen] = useState(false);
+function usePhoneSignOut(api: Pick<Api, "signOut">) {
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | undefined>(undefined);
-  usePageTitle(route.kind === "tab" ? TAB_TITLES[route.tab] : "Open on a computer");
-
-  if (route.kind === "handoff") {
-    return <BiggerScreen />;
-  }
-
-  const handleSignOut = (): void => {
+  const signOut = (): void => {
     setSigningOut(true);
     setSignOutError(undefined);
     void api
@@ -214,33 +220,195 @@ export function PhoneShell({ session, api, pathname }: PhoneShellProps): ReactNo
         setSignOutError(error instanceof Error ? error.message : "Could not sign out.");
       });
   };
+  return {
+    signingOut,
+    signOutError,
+    clearError: () => {
+      setSignOutError(undefined);
+    },
+    signOut,
+  };
+}
+
+function usePulseState(api: Pick<Api, "pulseSet">) {
+  const [period, setPeriod] = useState<PulsePeriod>("7d");
+  const [pulseMode, setPulseMode] = useState<PulseMode>("sync_home");
+  const [canChoose, setCanChoose] = useState(true);
+  const changePeriod = (next: PulsePeriod): void => {
+    setPeriod(next);
+    if (!canChoose) {
+      return;
+    }
+    void api.pulseSet({ period: next }).catch(() => {
+      // Keep the chosen period in view even if persistence fails.
+    });
+  };
+  const onPulseKnown = (info: { readonly mode: PulseMode; readonly canChoose: boolean }): void => {
+    setPulseMode(info.mode);
+    setCanChoose(info.canChoose);
+  };
+  return { period, setPeriod, pulseMode, canChoose, onPulseKnown, changePeriod };
+}
+
+function useChatAvailable(
+  chat: Pick<ChatApi, "status"> | undefined,
+  explicit: boolean | undefined,
+): boolean {
+  const [available, setAvailable] = useState(explicit ?? chat !== undefined);
+  useEffect(() => {
+    if (explicit !== undefined || chat === undefined) {
+      return undefined;
+    }
+    let cancelled = false;
+    void chat
+      .status()
+      .then((status) => {
+        if (!cancelled) {
+          setAvailable(status.available);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAvailable(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [chat, explicit]);
+  return explicit ?? available;
+}
+
+function PhoneMain({
+  route,
+  api,
+  chatAvailable,
+  period,
+  pendingPrompt,
+  onPeriodChange,
+  onPulseKnown,
+  onAskChat,
+}: {
+  readonly route: Extract<PhoneRoute, { readonly kind: "tab" }>;
+  readonly api: PhoneShellApi;
+  readonly chatAvailable: boolean;
+  readonly period: PulsePeriod;
+  readonly pendingPrompt: string | undefined;
+  readonly onPeriodChange: (period: PulsePeriod) => void;
+  readonly onPulseKnown: (info: { readonly mode: PulseMode; readonly canChoose: boolean }) => void;
+  readonly onAskChat: (prompt: string) => void;
+}): ReactNode {
+  return (
+    <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      {route.tab === "pulse" ? (
+        <PulseTab
+          api={api}
+          chatAvailable={chatAvailable}
+          period={period}
+          onPeriodChange={onPeriodChange}
+          onPulseKnown={onPulseKnown}
+          onAskChat={onAskChat}
+        />
+      ) : (
+        <PhoneTabPlaceholder route={route} pendingPrompt={pendingPrompt} />
+      )}
+    </main>
+  );
+}
+
+interface PhoneTabsProps {
+  readonly session: Session;
+  readonly api: PhoneShellApi;
+  readonly route: Extract<PhoneRoute, { readonly kind: "tab" }>;
+  readonly chatAvailable: boolean;
+  readonly online: boolean;
+  readonly unread: number;
+}
+
+const EDIT_PULSE_PROMPT = "I'd like to customize the metrics on my phone Pulse.";
+
+function PhoneTabsView(props: PhoneTabsProps): ReactNode {
+  const { session, api, route, chatAvailable, online, unread } = props;
+  const pulse = usePulseState(api);
+  const [pendingPrompt, setPendingPrompt] = useState<string | undefined>(undefined);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const signOut = usePhoneSignOut(api);
+  const askChat = (prompt: string): void => {
+    setAccountOpen(false);
+    setPendingPrompt(prompt);
+    navigate(PHONE_TAB_PATH.chat);
+  };
+  const editPulse =
+    chatAvailable && pulse.canChoose
+      ? () => {
+          askChat(EDIT_PULSE_PROMPT);
+        }
+      : undefined;
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
       <PhoneHeader
         tab={route.tab}
         initial={initialLetter(session)}
+        period={pulse.period}
+        onPeriodChange={pulse.changePeriod}
         onOpenAccount={() => {
-          setSignOutError(undefined);
+          signOut.clearError();
           setAccountOpen(true);
         }}
       />
       {online ? null : <OfflineNotice />}
-      <main className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
-        <PhoneTabPlaceholder route={route} />
-      </main>
+      <PhoneMain
+        route={route}
+        api={api}
+        chatAvailable={chatAvailable}
+        period={pulse.period}
+        pendingPrompt={pendingPrompt}
+        onPeriodChange={pulse.setPeriod}
+        onPulseKnown={pulse.onPulseKnown}
+        onAskChat={askChat}
+      />
       <PhoneTabBar activeTab={route.tab} unread={unread} />
       {accountOpen ? (
         <AccountSheet
           session={session}
-          signingOut={signingOut}
-          signOutError={signOutError}
-          onSignOut={handleSignOut}
+          pulseLabel={pulse.pulseMode === "sync_home" ? "Synced with Home" : "Custom"}
+          onEditPulse={editPulse}
+          signingOut={signOut.signingOut}
+          signOutError={signOut.signOutError}
+          onSignOut={signOut.signOut}
           onClose={() => {
             setAccountOpen(false);
           }}
         />
       ) : null}
     </div>
+  );
+}
+
+export function PhoneShell({
+  session,
+  api,
+  chat,
+  pathname,
+  chatAvailable,
+}: PhoneShellProps): ReactNode {
+  const route = phoneRouteOf(pathname);
+  const online = useOnline();
+  const unread = useUnreadCount(api, route.kind === "tab" && online);
+  const hasChat = useChatAvailable(chat, chatAvailable);
+  usePageTitle(route.kind === "tab" ? TAB_TITLES[route.tab] : "Open on a computer");
+  if (route.kind === "handoff") {
+    return <BiggerScreen />;
+  }
+  return (
+    <PhoneTabsView
+      session={session}
+      api={api}
+      route={route}
+      chatAvailable={hasChat}
+      online={online}
+      unread={unread}
+    />
   );
 }
