@@ -14,14 +14,14 @@ import { useAnswers, useInboxChanges } from "../data/change-signal.ts";
 import { OpenAppProvider } from "../data/open-app.ts";
 import { navigate } from "../navigation/router.tsx";
 import { PageChatProvider, type PageChat } from "../page-chat.ts";
-import { BiggerScreen } from "../states/bigger-screen.tsx";
 import { usePageTitle } from "../states/title.ts";
 import { AccountSheet } from "./account-sheet.tsx";
 import { PhoneChatTab } from "./phone-chat.tsx";
+import { PhoneHandoff, type HandoffApi } from "./phone-handoff.tsx";
 import { PHONE_TAB_PATH, phoneRouteOf, type PhoneRoute, type PhoneTab } from "./phone-routes.ts";
 import { PeriodToggle, PulseTab, type PulseApi } from "./pulse-tab.tsx";
 
-type PhoneShellApi = Pick<Api, "inboxCount" | "signOut"> & PulseApi;
+type PhoneShellApi = Pick<Api, "inboxCount" | "signOut"> & PulseApi & HandoffApi;
 
 export interface PhoneShellProps {
   readonly session: Session;
@@ -317,7 +317,7 @@ interface PhoneTabsProps {
   readonly session: Session;
   readonly api: PhoneShellApi;
   readonly dock: Dock | undefined;
-  readonly route: Extract<PhoneRoute, { readonly kind: "tab" }>;
+  readonly route: PhoneRoute;
   readonly chatAvailable: boolean;
   readonly online: boolean;
   readonly unread: number;
@@ -366,64 +366,127 @@ function useAskPhoneChat(pageChat: PageChat | undefined, closeAccount: () => voi
   };
 }
 
-function PhoneTabsView(props: PhoneTabsProps): ReactNode {
-  const { session, api, dock, route, chatAvailable, online, unread, renderInbox } = props;
-  const pulse = usePulseState(api);
-  const [accountOpen, setAccountOpen] = useState(false);
-  const signOut = usePhoneSignOut(api);
-  const pageChat = usePhonePageChat(dock);
-  const askChat = useAskPhoneChat(pageChat, () => {
-    setAccountOpen(false);
-  });
+function PhoneAccountOverlay({
+  session,
+  pulse,
+  signOut,
+  chatAvailable,
+  askChat,
+  onClose,
+}: {
+  readonly session: Session;
+  readonly pulse: ReturnType<typeof usePulseState>;
+  readonly signOut: ReturnType<typeof usePhoneSignOut>;
+  readonly chatAvailable: boolean;
+  readonly askChat: (prompt: string) => void;
+  readonly onClose: () => void;
+}): ReactNode {
   const editPulse =
     chatAvailable && pulse.canChoose
       ? () => {
           askChat(EDIT_PULSE_PROMPT);
         }
       : undefined;
+  return (
+    <AccountSheet
+      session={session}
+      pulseLabel={pulse.pulseMode === "sync_home" ? "Synced with Home" : "Custom"}
+      onEditPulse={editPulse}
+      signingOut={signOut.signingOut}
+      signOutError={signOut.signOutError}
+      onSignOut={signOut.signOut}
+      onClose={onClose}
+    />
+  );
+}
+
+function PhoneTabsBody(
+  props: Omit<PhoneTabsProps, "route"> & {
+    readonly route: Extract<PhoneRoute, { readonly kind: "tab" }>;
+    readonly pageChat: PageChat | undefined;
+    readonly askChat: (prompt: string) => void;
+    readonly accountOpen: boolean;
+    readonly setAccountOpen: (open: boolean) => void;
+  },
+): ReactNode {
+  const pulse = usePulseState(props.api);
+  const signOut = usePhoneSignOut(props.api);
+  usePageTitle(TAB_TITLES[props.route.tab]);
 
   return (
-    <PhoneProviders dock={dock} pageChat={pageChat} tab={route.tab}>
+    <PhoneProviders dock={props.dock} pageChat={props.pageChat} tab={props.route.tab}>
       <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
         <PhoneHeader
-          route={route}
-          initial={initialLetter(session)}
+          route={props.route}
+          initial={initialLetter(props.session)}
           period={pulse.period}
           onPeriodChange={pulse.changePeriod}
           onOpenAccount={() => {
             signOut.clearError();
-            setAccountOpen(true);
+            props.setAccountOpen(true);
           }}
         />
-        {online ? null : <OfflineNotice />}
+        {props.online ? null : <OfflineNotice />}
         <PhoneMain
-          session={session}
-          route={route}
-          api={api}
-          dock={dock}
-          chatAvailable={chatAvailable}
+          session={props.session}
+          route={props.route}
+          api={props.api}
+          dock={props.dock}
+          chatAvailable={props.chatAvailable}
           period={pulse.period}
-          renderInbox={renderInbox}
+          renderInbox={props.renderInbox}
           onPeriodChange={pulse.setPeriod}
           onPulseKnown={pulse.onPulseKnown}
-          onAskChat={askChat}
+          onAskChat={props.askChat}
         />
-        <PhoneTabBar activeTab={route.tab} unread={unread} />
-        {accountOpen ? (
-          <AccountSheet
-            session={session}
-            pulseLabel={pulse.pulseMode === "sync_home" ? "Synced with Home" : "Custom"}
-            onEditPulse={editPulse}
-            signingOut={signOut.signingOut}
-            signOutError={signOut.signOutError}
-            onSignOut={signOut.signOut}
+        <PhoneTabBar activeTab={props.route.tab} unread={props.unread} />
+        {props.accountOpen ? (
+          <PhoneAccountOverlay
+            session={props.session}
+            pulse={pulse}
+            signOut={signOut}
+            chatAvailable={props.chatAvailable}
+            askChat={props.askChat}
             onClose={() => {
-              setAccountOpen(false);
+              props.setAccountOpen(false);
             }}
           />
         ) : null}
       </div>
     </PhoneProviders>
+  );
+}
+
+function PhoneTabsView(props: PhoneTabsProps): ReactNode {
+  const { session, api, dock, route, chatAvailable } = props;
+  const [accountOpen, setAccountOpen] = useState(false);
+  const pageChat = usePhonePageChat(dock);
+  const askChat = useAskPhoneChat(pageChat, () => {
+    setAccountOpen(false);
+  });
+  if (route.kind === "handoff") {
+    return (
+      <PhoneHandoff
+        pathname={route.pathname}
+        session={session}
+        api={api}
+        chatAvailable={chatAvailable}
+        onAskChat={askChat}
+        onOpenPulse={() => {
+          navigate(PHONE_TAB_PATH.pulse);
+        }}
+      />
+    );
+  }
+  return (
+    <PhoneTabsBody
+      {...props}
+      route={route}
+      pageChat={pageChat}
+      askChat={askChat}
+      accountOpen={accountOpen}
+      setAccountOpen={setAccountOpen}
+    />
   );
 }
 
@@ -471,10 +534,6 @@ export function PhoneShell({
   const route = phoneRouteOf(pathname);
   const online = useOnline();
   const unread = useUnreadCount(api, route.kind === "tab" && online);
-  usePageTitle(route.kind === "tab" ? TAB_TITLES[route.tab] : "Open on a computer");
-  if (route.kind === "handoff") {
-    return <BiggerScreen />;
-  }
   if (chat !== undefined) {
     return (
       <PhoneShellWithChat

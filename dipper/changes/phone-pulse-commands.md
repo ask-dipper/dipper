@@ -1,1 +1,1 @@
-- Added phone Pulse commands (`pulse.get`, `pulse.set`, `pulse.metric.run`) and 7-day / 30-day Home mirror caching for phone metrics. Upgrade step: none.
+- Added the three-tab phone companion and installable PWA (Pulse with 7-day and 30-day completed-day metrics synced with Home or customized in Chat, Inbox, embedded Chat, and desktop link handoff) along with `pulse.get`, `pulse.set`, and `pulse.metric.run`. Upgrade step: none.
