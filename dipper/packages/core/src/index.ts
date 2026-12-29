@@ -252,9 +252,10 @@ export {
 } from "./usage/audit.ts";
 export { accessOf, knownScopes, type GrantDetails } from "./access/grants.ts";
 export { brandContextForModel, MAX_BRAND_WORDS, memoryBrandContext } from "./brand-context.ts";
-// For other packages' tests: a copy of fixtures/client, a fake Cube and a start-only
+// For other packages' tests: a copy of fixtures/client, a small Cube model, a fake Cube and a start-only
 // Dagster on this machine, and a fake code run. These helpers import nothing from the test runner.
-export { fixtureRepo } from "./test/client-repo.ts";
+export { commitAll, fixtureRepo, logOf } from "./test/client-repo.ts";
+export { authorIn, repoWithModel, resetCube, reviewed } from "./test/metric-repo.ts";
 export { editedApp } from "./apps/edited-app.ts";
 export { startFakeCube } from "./cube/fake.ts";
 export { callLine, doneLine, fakeSandbox } from "./sandbox/fake.ts";

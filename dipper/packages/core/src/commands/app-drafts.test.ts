@@ -1,6 +1,7 @@
 // Changes to an app's draft that are checked against Cube's catalog: input.configure, and choices
 // of segments. Everyone's changes wait for the repo's write lock, so nobody holds it for Cube.
 import { afterEach, describe, expect, it } from "bun:test";
+import { draftSummary } from "../apps/drafts/summary.ts";
 import { startFakeCube, type FakeCube, type FakeCubeOptions } from "../cube/fake.ts";
 import { draftsRepo, type DraftsRepo } from "../test/drafts-repo.ts";
 
@@ -107,4 +108,20 @@ describe("a change that Cube's catalog checks", () => {
     }
     expect(repo.fake.metaReads).toEqual([]);
   });
+});
+
+it("counts a long draft's later changes in the question, and describes every one apart", async () => {
+  const repo = await salesOn();
+  const titles = ["One", "Two", "Three", "Four", "Five", "Six"];
+  const ops = titles.map((title, index) => ({
+    op: "component.add",
+    component: { id: `note_${String(index)}`, title, type: "markdown", text: title },
+  }));
+  expect(await repo.run("li@acme.com", "app.edit", edit(...ops))).toMatchObject({ ok: true });
+  const { version } = await repo.drafts.get("sales");
+  expect(await draftSummary(repo.as("li@acme.com"), "sales", version)).toEqual({
+    summary: "Add One, add Two, add Three, add Four, and 2 more changes.",
+    described: "Add One, add Two, add Three, add Four, add Five, add Six.",
+  });
+  expect(await draftSummary(repo.as("li@acme.com"), "sales", version + 1)).toBeUndefined();
 });

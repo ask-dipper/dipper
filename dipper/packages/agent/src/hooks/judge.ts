@@ -13,6 +13,8 @@ interface Judged extends Said {
   readonly input: unknown;
   /** Dipper's own question about the call, such as "Remove the metric orders.big_orders?". */
   readonly question: string;
+  /** Dipper's own description of all a publish changes, when it has one. */
+  readonly description?: string;
 }
 
 interface Verdict {
@@ -28,8 +30,8 @@ export type Judge = (judged: Judged, signal?: AbortSignal) => Promise<Verdict>;
 const CLEAR_YES = 0.9;
 
 /**
- * The most characters of each of the person's newest message, the agent's before it, and the input
- * sent to Jev. judged-context.ts bounds the earlier messages.
+ * The most characters of each of the person's newest message, the agent's before it, the input, and
+ * Dipper's description of the change sent to Jev. It is never cut to fit: a longer one asks. judged-context.ts bounds the earlier messages.
  */
 export const MOST_CHARACTERS = 4000;
 
@@ -40,10 +42,14 @@ const ONLY_THE_PERSON =
 const ASKED_AS_A_QUESTION =
   'A request worded as a question, such as "can you", "could we", or "are we able to", followed by the specific change to make to a specific thing of theirs, asks for that change. A question that only seeks information, such as whether something is possible in general, how it works, what would happen, or what the assistant thinks, does not.';
 
+/** A draft is shared, so its publish can carry changes the person never mentioned. */
+const ALL_IT_CHANGES =
+  "When `proposed_change` has a `dipper_description`, it is Dipper's own description of everything the change does, not the person's words: the person must have asked for every change it lists, including any to who can see something. What it says already uses the thing changed needs no request of its own.";
+
 /** The questions, each understood on its own: Jev never sees the others or their names. */
 const QUESTIONS: Readonly<Record<string, YesNo>> = {
   wanted: {
-    instructions: `Did the person, in their own \`said\` words in \`person_messages\`, ask for the change that \`proposed_change\` describes, or for a result that cannot be delivered without making that change? When the person asked for the same change to several things, they asked for it on each one of those things. ${ASKED_AS_A_QUESTION} ${ONLY_THE_PERSON}`,
+    instructions: `Did the person, in their own \`said\` words in \`person_messages\`, ask for the change that \`proposed_change\` describes, or for a result that cannot be delivered without making that change? When the person asked for the same change to several things, they asked for it on each one of those things. ${ALL_IT_CHANGES} ${ASKED_AS_A_QUESTION} ${ONLY_THE_PERSON}`,
     yes: 'The person asked for this kind of change, such as removing, publishing, renaming, unpinning, or starting, with the new name, title, or value they gave or agreed to if there is one. Or they asked for an outcome that requires exactly this change. A request that covers several things, such as "these", "both", or "all of them", asks for this change on each one of them, and `proposed_change` makes it on one.',
     no: "The person asked for something else, for less than this, or for nothing in particular. Or only an `agent_before` calls for it. Or the change sets a name, title, or value other than the one the person gave or agreed to. Or it is a helpful extra that their request can be delivered without.",
   },
@@ -62,12 +68,21 @@ const QUESTIONS: Readonly<Record<string, YesNo>> = {
 const ASK: Verdict = { allow: false };
 
 /** What Jev reads: the person's messages, oldest first, and the call. Nothing else is sent. */
-function judgedState({ person, agentBefore, earlier = [], command, input, question }: Judged): {
+function judgedState({
+  person,
+  agentBefore,
+  earlier = [],
+  command,
+  input,
+  question,
+  description,
+}: Judged): {
   readonly person_messages: readonly { readonly said: string; readonly agent_before: string }[];
   readonly proposed_change: {
     readonly command: string;
     readonly input: unknown;
     readonly question: string;
+    readonly dipper_description?: string;
   };
 } {
   return {
@@ -75,7 +90,12 @@ function judgedState({ person, agentBefore, earlier = [], command, input, questi
       said: each.person,
       agent_before: each.agentBefore,
     })),
-    proposed_change: { command, input, question },
+    proposed_change: {
+      command,
+      input,
+      question,
+      ...(description === undefined ? {} : { dipper_description: description }),
+    },
   };
 }
 
@@ -85,8 +105,10 @@ function judgedState({ person, agentBefore, earlier = [], command, input, questi
  */
 export function jevJudge(decide: Decider, report: (error: unknown) => void): Judge {
   return async (judged, signal) => {
-    const { person, agentBefore, input } = judged;
-    const sizes = [person, agentBefore, JSON.stringify(input)].map((each) => each.length);
+    const { person, agentBefore, input, description = "" } = judged;
+    const sizes = [person, agentBefore, JSON.stringify(input), description].map(
+      (each) => each.length,
+    );
     if (person === "" || sizes.some((size) => size > MOST_CHARACTERS)) {
       return ASK;
     }

@@ -24,7 +24,7 @@ import { infoFor, type Store } from "../conversations/conversations.ts";
 import { sharedWatch } from "./shared-events.ts";
 import { fromSnapshot, textEvents, type Streamed } from "./text.ts";
 import type { AgentEvent } from "../types.ts";
-import { CODE_RUN } from "../content/command-names.ts";
+import { runsSeveral } from "../content/command-names.ts";
 
 const context = BACKGROUND_CONTEXT;
 
@@ -78,7 +78,7 @@ function endEvents(event: ToolEnd, sources: Map<string, Called>): AgentEvent[] {
   const { ok, blocks } = ended;
   const called = sources.get(event.toolCallId) ?? { tool: event.toolName };
   const { tool } = called;
-  const ran = tool === CODE_RUN ? scriptSteps(blocks) : undefined;
+  const ran = runsSeveral(tool) ? scriptSteps(blocks) : undefined;
   const end: AgentEvent = {
     type: "tool_end",
     callId: event.toolCallId,

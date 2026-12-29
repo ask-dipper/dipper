@@ -8,6 +8,7 @@ import { openApp } from "../files.ts";
 import { canEdit, mustEdit } from "../permissions.ts";
 import { appSummary, publishedSummaries } from "../summary.ts";
 import { openAppDraft, publishedText, unpublishedApp } from "./draft.ts";
+import type { DraftTold } from "../../drafts/versioned.ts";
 import { publishedDraft } from "./publication.ts";
 import { changesSentence, draftState, titlesIn } from "./replay.ts";
 import type { Draft, DraftBody } from "./schema.ts";
@@ -101,13 +102,15 @@ async function receiptSummary(
   id: string,
   draft: DraftBody,
   receipts: readonly { readonly summary: string }[],
-): Promise<string | undefined> {
+): Promise<DraftTold | undefined> {
   const app = draft.base.hash === null ? editableApp(context, draft) : await openApp(context, id);
   if (app === undefined) {
     return undefined;
   }
   mustEdit(app, context.person);
-  return receipts.map(({ summary }) => summary).join(", ");
+  const summary = receipts.map((receipt) => receipt.summary).join(", ");
+  // The AI model words each change to a custom app, so those aren't Dipper's description.
+  return draft.custom === undefined ? { summary } : { summary, described: null };
 }
 
 /**
@@ -118,7 +121,7 @@ export async function draftSummary(
   context: Context,
   id: string,
   version: number,
-): Promise<string | undefined> {
+): Promise<DraftTold | undefined> {
   try {
     const stored = await storeOf(context.drafts).get(id);
     const receipts = receiptsOf(stored.draft);
@@ -134,7 +137,10 @@ export async function draftSummary(
     }
     const state = draftState(draft, opened, context.weekStart);
     const titleOf = titlesIn(state.published, state.app);
-    return changesSentence(draft.entries, titleOf, opened.text === undefined);
+    const said = (named?: number): string | undefined =>
+      changesSentence(draft.entries, titleOf, opened.text === undefined, named);
+    const [summary, described] = [said(), said(Infinity)];
+    return summary === undefined || described === undefined ? undefined : { summary, described };
   } catch (error) {
     if (error instanceof CommandError) {
       return undefined;

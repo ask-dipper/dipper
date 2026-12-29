@@ -24,7 +24,8 @@ exports names a Pi type, so Pi can be swapped without touching the rest. The rep
   sections so what changes least comes first.
 - `tools/` holds the tools. `commands.ts` gives a few typed tools plus one generic runner for
   every other command; `ask`, `plan`, `report_gap`, `publish_cube_drafts`, and
-  `ask_together`, which asks once about several like changes, are not commands.
+  `ask_together`, which asks once about several like changes, are not commands. In Auto,
+  `run-together.ts` runs either's changes without the question when each was clearly asked for.
 - `content/` is what every other folder may read: Pi's text blocks (`blocks.ts`), the tools' names
   (`command-names.ts`), the label each result gets (`result-label.ts`), and Dipper's notes. It
   imports no other folder.

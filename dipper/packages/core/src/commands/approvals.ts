@@ -16,10 +16,7 @@ import { KINDS } from "./draft.ts";
 const APP_PUBLISH_APPROVAL: DraftPublishApproval = {
   guidance:
     "Read the draft with app.draft.get, tell the person what it changes, then run app.publish with that version.",
-  summary: async (context, app, version) => {
-    const summary = await draftSummary(context, app, version);
-    return summary === undefined ? undefined : { summary };
-  },
+  summary: draftSummary,
 };
 
 /** The same for draft.publish, by the kind of draft its input names. */
@@ -70,7 +67,7 @@ async function discardSummary(as: Context, input: unknown): Promise<string | und
     return undefined;
   }
   const changes = await draftSummary(as, app, version);
-  return changes === undefined ? undefined : `Throws away these changes: ${changes}`;
+  return changes === undefined ? undefined : `Throws away these changes: ${changes.summary}`;
 }
 
 /**

@@ -43,6 +43,11 @@ export interface DraftTold {
   readonly summary: string;
   /** How it works, such as a metric's SQL, which the question keeps under Details. */
   readonly details?: string;
+  /**
+   * All of what changes, when the summary counts some of it. Null when the AI model wrote the
+   * summary, so Dipper has no description of its own.
+   */
+  readonly described?: string | null;
 }
 
 export type DraftSummary = (

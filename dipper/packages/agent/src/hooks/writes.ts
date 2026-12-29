@@ -206,6 +206,16 @@ export async function checkWrite(
   }
 }
 
+/** Whether a stranger's message started the turn, or a recurring routine, which keep every question. */
+export async function keepsQuestions(
+  as: AgentContext,
+  conversation: ConversationId,
+): Promise<boolean> {
+  return (
+    as.origin?.fromMessage === true || (await recurringRoutineFor(as, conversation)) !== undefined
+  );
+}
+
 async function permissionRoutine(as: AgentContext, conversation: ConversationId) {
   if (as.origin?.fromMessage === true) {
     return undefined;
@@ -227,7 +237,6 @@ async function askFirst(
   if (problem !== undefined) {
     return { block: problem };
   }
-  const guarded = write.as.origin?.fromMessage === true;
   const routine = await permissionRoutine(write.as, api.conversationId);
   const key = await keptCall(write.as, ask);
   if (
@@ -242,7 +251,8 @@ async function askFirst(
     return spec;
   }
   const { question } = spec.question;
-  const judged = { callId: call.id, command: write.command, input: write.input, question };
+  const judged = { callId: call.id, command: write.command, input: write.input, question, shown };
+  const guarded = write.as.origin?.fromMessage === true;
   if (!guarded && routine === undefined && (await runsUnasked(runtime, judged, api, context))) {
     return undefined;
   }

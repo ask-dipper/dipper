@@ -83,8 +83,8 @@ says why, with a button for the next step.
    model’s price. Choose **Try it** to check that a model answers.
 3. **Add a key for Jev, if you want one.** Jev decides which questions are
    simple, and when a change is one you already asked for, so Dipper needn’t ask
-   again. Your messages go to TypeSafe, which runs Jev. Check its data
-   retention setting first.
+   again. Your messages, and what a change you asked for would do, go to
+   TypeSafe, which runs Jev. Check its data retention setting first.
 
 **Your host’s key.** A provider marked **Your host’s key** runs on a key set by
 whoever hosts your Dipper. Only they can change or remove it. Choose **Use your
