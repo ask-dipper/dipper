@@ -29,8 +29,15 @@ Who: a store owner, or staff with permission to develop and install apps.
    same organization.
 2. Create a version with the scopes below. Keep the default app URL and leave
    the redirect URLs empty. Release it.
-3. Install the app on the store.
-4. Copy the client ID and client secret from the app's Settings.
+3. If a source below needs protected customer data, turn it on: open the
+   app's Settings > Access requests, find Protected customer data access and
+   choose Manage. Select the customer data, including the name, email, phone
+   and address fields, then choose Request access. Shopify grants it right
+   away. Apps created since 10 December 2026
+   [need this step](https://shopify.dev/changelog/posts/new-custom-apps-must-enable-access-to-protected-customer-data);
+   on an older one the page may say Included by default.
+4. Install the app on the store.
+5. Copy the client ID and client secret from the app's Settings.
 
 Each run signs in for an access token, which lasts 24 hours, and signs in
 again before it expires. The token is never written to disk. After rotating
@@ -50,12 +57,18 @@ Grant only what the sources you run need. All are read scopes.
 
 | Sources | Scopes |
 | --- | --- |
-| Orders | `read_orders`, `read_all_orders` (Shopify must approve it for orders older than 60 days), `read_locations` (the retail location of POS orders), `read_merchant_managed_fulfillment_orders`, `read_third_party_fulfillment_orders` |
-| Customers | `read_customers`, plus protected customer data access (name, email, phone, address) under the app's API access settings |
+| Orders | `read_orders`, `read_all_orders` (orders older than 60 days), `read_locations` (the retail location of POS orders), `read_merchant_managed_fulfillment_orders`, `read_third_party_fulfillment_orders`, plus protected customer data access |
+| Customers | `read_customers`, plus protected customer data access |
 | Products | `read_products`, `read_publications` |
 | Inventory and inventory history | `read_inventory`, `read_inventory_shipments`, `read_inventory_transfers`, `read_locations`, `read_products` |
 | Discounts | `read_discounts`, plus `read_markets` when a discount is limited to markets |
 | Sessions, landing pages, sale costs, gift cards, store credit, subscriptions | `read_reports`, plus protected customer data access |
+
+Orders always need `read_all_orders`, even on a new store. An app made in the
+store's own organization
+[has it without approval](https://shopify.dev/docs/api/usage/access-scopes).
+One made in a Partner organization must first request it under Settings >
+Access requests.
 
 A run first checks the scopes every shop needs. When the discounts source
 finds a discount limited to markets, it checks for `read_markets` before
