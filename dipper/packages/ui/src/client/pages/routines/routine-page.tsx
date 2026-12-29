@@ -2,13 +2,15 @@
 // and its runs, each with what it found. An admin opens anyone's routine, and only its owner sees
 // what it does and its runs.
 import {
+  callOf,
   checkValues,
   pathOf,
   type RoutineRun,
+  type RoutineTransferInput,
   type RoutineView,
   type TaskCall,
 } from "@dipper/core/browser";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Button } from "../../../vendor/shadcn/button.tsx";
 import {
   Table,
@@ -19,12 +21,18 @@ import {
   TableRow,
 } from "../../../vendor/shadcn/table.tsx";
 import { Delivery, type Channel } from "../../components/alert/delivery.tsx";
+import {
+  RoutineOwner,
+  type RoutineOwnerApi,
+  type RoutineOwnership,
+} from "../../chat/routine-owner.tsx";
 import { useLoadSaves } from "../../data/ahead.ts";
+import { reportRoutinesChanged, reportWrote } from "../../data/change-signal.ts";
 import { Problem } from "../../states/problem.tsx";
 import { Dipping } from "../../states/dipping.tsx";
 import { api as dipperApi, type Api } from "../../api.ts";
 import { Loaded } from "../../states/loaded.tsx";
-import { errorMessage, useLoad } from "../../data/load.ts";
+import { errorMessage, useLoad, type Change } from "../../data/load.ts";
 import { Link } from "../../navigation/router.tsx";
 import { usePageChat } from "../../page-chat.ts";
 import { usePageTitle } from "../../states/title.ts";
@@ -33,18 +41,59 @@ import { OUTCOMES, StateOf } from "../../routines/table.tsx";
 import { When } from "../../components/as-of-time.tsx";
 import { CARD } from "../../components/card-style.ts";
 
+type RoutinePageApi = Pick<
+  Api,
+  | "getRoutine"
+  | "routineRuns"
+  | "changeDelivery"
+  | "calendar"
+  | "whoami"
+  | "listMcpServers"
+  | "transferRoutine"
+  | "takeRoutine"
+  | "lendRoutine"
+>;
+
 interface RoutinePageProps {
-  readonly api?: Pick<Api, "getRoutine" | "routineRuns" | "changeDelivery" | "calendar">;
+  readonly api?: RoutinePageApi;
   readonly id: string;
   readonly me?: string | null;
 }
 
-export function RoutinePage({ api = dipperApi, id, me }: RoutinePageProps): ReactNode {
-  const { load: routine, send } = useLoadSaves(
-    useLoad(useCallback(async () => api.getRoutine(id), [api, id])),
+function useRoutineOwnership(
+  api: Pick<Api, "transferRoutine" | "takeRoutine" | "lendRoutine">,
+  change: Change<RoutineView>,
+): RoutineOwnership {
+  return useMemo(
+    () => ({
+      transfer: async (input: RoutineTransferInput) => {
+        const updated = await api.transferRoutine(input);
+        change(() => updated);
+        reportWrote();
+        reportRoutinesChanged();
+      },
+      take: async (routineId: string) => {
+        const updated = await api.takeRoutine(routineId);
+        change(() => updated);
+        reportWrote();
+        reportRoutinesChanged();
+      },
+      lend: async (routineId: string, server: string, lend: boolean) => {
+        await api.lendRoutine(routineId, server, lend);
+        reportWrote();
+        reportRoutinesChanged();
+      },
+    }),
+    [api, change],
   );
+}
+
+export function RoutinePage({ api = dipperApi, id, me }: RoutinePageProps): ReactNode {
+  const held = useLoad(useCallback(async () => api.getRoutine(id), [api, id]));
+  const { load: routine, send } = useLoadSaves(held);
   const runs = useLoad(useCallback(async () => api.routineRuns(id), [api, id]));
   const clock = useClock(api);
+  const ownership = useRoutineOwnership(api, held.change);
   usePageTitle(routine.state === "loaded" ? `${routine.value.name} · Routines` : "Routines");
   if (routine.state === "loading" || (routine.state === "loaded" && clock === undefined)) {
     return <Dipping label="Opening routine…" />;
@@ -56,7 +105,11 @@ export function RoutinePage({ api = dipperApi, id, me }: RoutinePageProps): Reac
         ← Routines
       </Link>
       <Loaded load={routine}>
-        {(found) => (clock === undefined ? null : <About routine={found} clock={clock} />)}
+        {(found) =>
+          clock === undefined ? null : (
+            <About api={api} routine={found} clock={clock} ownership={ownership} />
+          )
+        }
       </Loaded>
       {channel === undefined ? null : (
         <SendTo
@@ -127,12 +180,23 @@ function Fact({ label, children }: { readonly label: string; readonly children: 
   );
 }
 
+/** Whether the viewer can hand this routine to the workspace or manage its workspace access. */
+const canMove = (routine: RoutineView): boolean =>
+  routine.grants !== undefined &&
+  routine.kind === "recurring" &&
+  !routine.check &&
+  !(routine.task && callOf(routine.task).command === "function.apply");
+
 function About({
+  api,
   routine,
   clock,
+  ownership,
 }: {
+  readonly api: RoutineOwnerApi;
   readonly routine: RoutineView;
   readonly clock: Clock;
+  readonly ownership: RoutineOwnership;
 }): ReactNode {
   const { check } = routine;
   return (
@@ -146,7 +210,12 @@ function About({
             <p className="text-body text-fg-2">{check.note}</p>
           ) : null}
         </div>
-        <OpenChat conversation={routine.conversation} />
+        <div className="flex items-center gap-2">
+          {canMove(routine) ? (
+            <RoutineOwner api={api} routine={routine} controller={ownership} variant="button" />
+          ) : null}
+          <OpenChat conversation={routine.conversation} />
+        </div>
       </header>
       <dl className="grid grid-cols-2 gap-x-8 gap-y-4 lg:grid-cols-4">
         <Fact label="State">
@@ -156,7 +225,7 @@ function About({
         <Fact label="Next run">
           {routine.nextRunAt === null ? "–" : <When at={routine.nextRunAt} clock={clock} />}
         </Fact>
-        <Fact label="Owner">{routine.owner}</Fact>
+        <Fact label="Owner">{routine.workspace ? "Workspace" : routine.owner}</Fact>
       </dl>
       {typeof check?.app === "string" ? (
         <Link
