@@ -84,6 +84,7 @@ test("Maya answers her routine inside Inbox. Dev receives an exact request, appr
   expect(await stores.homeDesks.pins.list(dev)).toMatchObject([{ id: "weekly-sales" }]);
   expect(await stores.homeDesks.pins.list(maya)).toHaveLength(0);
   await readAs(browser, maya);
+  await page.getByText("Asked Dev to follow sales.").waitFor();
   await page
     .getByRole("button", { name: /Pin to Home/ })
     .first()
