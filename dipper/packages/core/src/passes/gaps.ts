@@ -19,7 +19,7 @@ const FILLER = new Set(
   ),
 );
 
-/** What a gap is about, the same for the same thing in other words or another order. */
+/** What a gap is about, from its main words in any order. A synonym makes another. */
 function topicOf(missing: string): string {
   const all =
     missing

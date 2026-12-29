@@ -53,7 +53,7 @@ it("points the developer's chat at the item, without putting its words in their 
   expect(ask).not.toContain("acquisition");
 });
 
-it("counts the same thing in other words on one item, and leaves it in Done", async () => {
+it("counts the same thing phrased another way on one item, and leaves it in Done", async () => {
   await report("No metric for customer acquisition cost.");
   await pass();
   const [first] = await inbox.list(DEV);

@@ -1,9 +1,9 @@
 // The `report_gap` tool (concept/chat.md#feedback): the agent notes a question the Cube
 // model can't answer, and the gaps pass tells the workspace's developers in their Inbox. Only the
 // agent has it: it isn't a command, so no person, CLI, or MCP client can add to the review list with
-// it. It keeps what the Cube model lacks, in
-// the agent's words, and none of the conversation's. A person who builds can add what is missing
-// themselves, so for them it keeps nothing and tells the agent to offer the work.
+// it. It keeps what the Cube model lacks, in the agent's words, and none of the conversation's. A
+// person who builds can add what is missing themselves, so for them it keeps nothing and tells the
+// agent to offer the work.
 import { builds, personKey, developersIn } from "@dipper/core";
 import { defineTool, type ToolRegistration } from "@earendil-works/pi-durable";
 import Type from "typebox";
