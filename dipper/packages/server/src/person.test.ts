@@ -208,6 +208,7 @@ describe("sessionOf", () => {
       name: "Maya Chen",
       image: "https://example.com/m.png",
       role: "editor",
+      fluency: "plain",
       groups: ["everyone", "finance", "pii"],
       admins: ["maya@acme.com"],
       people: [],
@@ -279,6 +280,7 @@ describe("sessionOf", () => {
       picked: false,
       admin: false,
       role: null,
+      fluency: "plain",
       groups: [],
       admins: [],
       people: [],
@@ -303,5 +305,18 @@ describe("/api/session", () => {
       admins: ["maya@acme.com"],
     });
     expect(await sessionFor("eve@acme.com")).toMatchObject({ current: "eve@acme.com", role: null });
+  });
+
+  it("says how technical the person wants the words, once they pick a level", async () => {
+    const { port } = await startTestServer();
+    const levelOf = async (email: string): Promise<unknown> =>
+      JSON.parse((await call(port, `/api/session?as=${email}`)).body);
+    expect(await levelOf("sam@acme.com")).toMatchObject({ fluency: "plain" });
+    expect(await levelOf("dev@acme.com")).toMatchObject({ fluency: "engineer" });
+    await call(port, "/api/commands/person.fluency.set?as=sam@acme.com", {
+      method: "POST",
+      body: JSON.stringify({ fluency: "technical" }),
+    });
+    expect(await levelOf("sam@acme.com")).toMatchObject({ fluency: "technical" });
   });
 });

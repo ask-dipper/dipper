@@ -8,6 +8,13 @@ export const Role = Type.Union([
 ]);
 export type Role = Static<typeof Role>;
 
+/** How technical Dipper's words are with a person (fluency.ts), least technical first. */
+export const Fluency = Type.Enum(["plain", "data", "technical", "engineer"], {
+  description:
+    "How technical Dipper's words are, in chat and on its pages: plain (no SQL or technical words), data (SQL, tables and metrics, but not how the data gets there), technical (pipelines, ETL and schemas too), or engineer (everything, such as dbt models, file paths and exact errors).",
+});
+export type Fluency = Static<typeof Fluency>;
+
 /** A group an app or hub can name, with what access.yaml says it is for. */
 export const GroupInfo = Type.Object({
   name: Type.String(),
@@ -101,6 +108,8 @@ export const Session = Type.Object({
   name: Type.Optional(Type.String()),
   image: Type.Optional(Type.String()),
   role: Type.Union([Role, Type.Null()]),
+  /** How technical the page's words are with the viewing person. */
+  fluency: Fluency,
   /** The session carries groups and scopes together, as Cube receives them. */
   groups: Type.Array(Type.String()),
   admins: Type.Array(Type.String()),

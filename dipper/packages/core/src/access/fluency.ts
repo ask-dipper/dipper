@@ -1,11 +1,11 @@
-// How technical Dipper's words are with a person in chat (concept/chat.md#how-technical-it-talks).
+// How technical Dipper's words are with a person, in chat and on its pages (concept/chat.md#how-technical-it-talks).
 // Each person sets their own, kept in the stack's Postgres. It changes words only, never what
 // they may do or see.
 import Type from "typebox";
 import { rowsOf, type Sql } from "../db/sql.ts";
 import { builds, type Person } from "./access.ts";
-import { Fluency } from "./accounts.ts";
 import { personOf } from "./person.ts";
+import { Fluency } from "./result.ts";
 
 /** Where people's choices live. People are emails in lowercase. */
 export interface FluencyStore {

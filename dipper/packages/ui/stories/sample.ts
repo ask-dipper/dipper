@@ -467,6 +467,7 @@ export function sampleSession(
     admin: false,
     ...(name === null ? {} : { name }),
     role: "viewer",
+    fluency: "plain",
     groups: ["everyone", "marketing"],
     admins: ["maya@acme.com"],
     people: [],

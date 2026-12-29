@@ -116,7 +116,7 @@ export const AvatarMenuOpen: Story = {
 export const RenameOnProfile: Story = {
   args: { session: sampleSession({ image: PICTURE }) },
   render: (args) => (
-    <LiveSession initial={args.session}>
+    <LiveSession initial={args.session} reload={api.session}>
       {(session: Session) => (
         <Shell
           {...args}

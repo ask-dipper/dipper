@@ -62,6 +62,7 @@ export {
   AccessResult,
   AuthRedirect,
   DeviceAuthorization,
+  Fluency,
   McpClient,
   Session,
   GroupInfo,
@@ -215,7 +216,6 @@ export { assignSlots } from "./theme/slots.ts";
 export { ThemeResult } from "./theme/result.ts";
 export {
   ConnectionInfo,
-  Fluency,
   FluencyChoice,
   NAME_LIMIT,
   NamedPerson,

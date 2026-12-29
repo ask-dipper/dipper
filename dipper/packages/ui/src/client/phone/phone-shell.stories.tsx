@@ -10,6 +10,7 @@ const SESSION: Session = {
   current: "maya@acme.com",
   name: "Maya Chen",
   role: "editor",
+  fluency: "plain",
   admin: true,
   picked: false,
   groups: [],

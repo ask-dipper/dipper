@@ -34,6 +34,7 @@ them, in `packages/core`, and every way in runs the same list:
 | `packages/ui`         | The web app's client: React and Vite                                                  | [AGENTS.md](packages/ui/AGENTS.md)                       |
 | `packages/server`     | The web server: serves the client, runs commands, hosts chat and external MCP         | [AGENTS.md](packages/server/AGENTS.md)                   |
 | `packages/contracts`  | Browser-safe app files, edits, dataset dependencies, and query and calendar schemas | [AGENTS.md](packages/contracts/AGENTS.md)                |
+| `packages/wording`    | How technical Dipper's words are: the levels, the jargon list, and a text for each level | [AGENTS.md](packages/wording/AGENTS.md)                |
 | `packages/charts`     | Browser-only chart primitives: line, bar, scatter, axes, and tooltips                 | [AGENTS.md](packages/charts/AGENTS.md)                   |
 | `packages/app-kit`    | What a custom component's code runs with inside its sandboxed frame                    | [AGENTS.md](packages/app-kit/AGENTS.md)                  |
 | `packages/agent`      | The in-app chat agent on Pi Durable: its prompt and tools                              | [AGENTS.md](packages/agent/AGENTS.md)                    |

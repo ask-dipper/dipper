@@ -144,7 +144,7 @@ export async function startServer(config: Config, options: ServerOptions): Promi
   mountMcp(app, config, signIn, services);
   app.use(requestBoundary(serverAddresses(config)));
   requestBodies(app, signIn);
-  app.use(personRoutes(config, signIn));
+  app.use(personRoutes(config, signIn, stores));
   app.use(mcpClientRoutes(config));
   const whoIs = identify(config, signIn);
   app.use(mcpIconRoutes(config, { mcp, whoIs, signsIn: signIn !== undefined }));

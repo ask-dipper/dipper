@@ -45,6 +45,10 @@ commands, hosts chat, and serves external MCP is [packages/server](../server/AGE
   Write a date, a time, a count, a run's status, or a polling loop with these before adding
   another, and never write a time with `toLocaleString()` or a formatter without a `timeZone`. Write names in a sentence with `listed` from
   `@dipper/core/browser`, not a join by hand or a new `Intl.ListFormat`.
+- `src/client/wording/` holds what a screen says at each [level of technical language](../../concept/chat.md#how-technical-it-talks),
+  one file for each screen, written with `wording()` from `@dipper/wording`. Read them with `useWording`
+  in `level.tsx`, which also has `TechnicalOnly` and `SwitchableWording`. How to write one is in
+  [packages/wording](../wording/AGENTS.md).
 - `@dipper/charts` supplies chart primitives (line, area, bar, scatter, axes, tooltips, markers).
   Tile components here prepare their data and configure them.
 - `src/vendor/` holds code copied from shadcn, with a README saying what changed and a ratcheted
