@@ -41,11 +41,13 @@ const databases = testDatabases(
 );
 const fake = fakeCube(resetCube);
 
-/** Every case has its own workspace in one database, which is also what keeps them apart. */
+/** Each case has its own notes, but shares the database's single-workspace tables. */
 async function open(): Promise<OpenStores> {
   const stores = await postgresStores(databases.urlOf(CASES), fail, { makeTables: true });
   onTestFinished(stores.close);
-  await databases.connect(CASES).query("TRUNCATE action_log, brand_context");
+  await databases
+    .connect(CASES)
+    .query("TRUNCATE action_log, brand_context, business_event, business_event_revision");
   return stores;
 }
 

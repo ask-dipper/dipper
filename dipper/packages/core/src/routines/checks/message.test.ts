@@ -12,7 +12,7 @@ const ALERT = {
   app: null,
 };
 
-it("labels customer_id the same in an alert's message as in a table", () => {
+it("labels raw alert fields and keeps a chosen title", () => {
   const column: Column = { name: "customer_id", title: "customer_id", type: "string" };
   const short: Column = {
     name: "orders.net_revenue",
@@ -28,8 +28,8 @@ it("labels customer_id the same in an alert's message as in a table", () => {
       asOf: null,
       check: {
         triggered: true,
-        columns: [column, short],
-        row: { customer_id: "c_42", "orders.net_revenue": 1250 },
+        columns: [column, short, { name: "threshold", title: "threshold", type: "number" }],
+        row: { customer_id: "c_42", "orders.net_revenue": 1250, threshold: 125 },
       },
     },
     { timezone: "America/New_York" },
@@ -37,4 +37,5 @@ it("labels customer_id the same in an alert's message as in a table", () => {
   expect(columnLabel(column)).toBe("Customer ID");
   expect(text).toContain(`${columnLabel(column)}: c_42`);
   expect(text).toContain(`${columnLabel(short)}: $1,250`);
+  expect(text).toContain("\nThreshold: 125");
 });

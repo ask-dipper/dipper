@@ -17,7 +17,7 @@ describe("warehouseTable", () => {
       ]),
     ).toEqual({
       columns: [
-        { name: "id", title: "Id", type: "number" },
+        { name: "id", title: "ID", type: "number" },
         { name: "day", title: "Day", type: "time" },
         { name: "at", title: "At", type: "time" },
         { name: "paid", title: "Paid", type: "boolean" },
