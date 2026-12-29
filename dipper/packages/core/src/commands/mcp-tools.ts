@@ -351,7 +351,7 @@ function checkReader({ surface }: Context, id: string): void {
   if (surface.name !== "cli" || !callsMcp(surface)) {
     throw new CommandError(
       "forbidden",
-      "Only a published function run with function.run reads this way. In chat, use mcp.call.",
+      "Only a saved function run with function.run reads this way. In chat, use mcp.call.",
     );
   }
 }

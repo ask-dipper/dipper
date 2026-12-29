@@ -59,6 +59,12 @@ export const FunctionRunInput = Type.Object(
         description: "Run the drafts you can see, of this function and of any it uses.",
       }),
     ),
+    code: Type.Optional(
+      Type.String({
+        description:
+          "The code an earlier run of a draft gave. Runs only while the function and all it uses are still exactly that. A routine that runs a draft needs it.",
+      }),
+    ),
   },
   strict,
 );
@@ -89,6 +95,9 @@ export const FunctionResult = Type.Object(
     label: CustomCalculation,
     function: Type.String(),
     draft: Type.Optional(Type.Literal(true)),
+    code: Type.Optional(
+      Type.String({ description: "Names a draft's code as it ran, for a routine that runs it." }),
+    ),
     ai: Type.Optional(Type.Literal(true, { description: "An AI model wrote part of it." })),
     summary: Type.Optional(Type.String({ description: "The answer in a sentence or two." })),
     warnings: Type.Array(Type.String()),

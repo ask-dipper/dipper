@@ -160,10 +160,10 @@ def run(query: str):
 - **Any number of calls,** to one server or several, each able to use what the last one answered. They count toward the run's [time and command calls](sandbox.md#security). An answer has `text`, and `json()` when the tool gave data.
 - **As whoever runs it.** Each call uses that person's own sign-in, or in a routine its owner's, never the author's. The workspace's limits and the person's own are read at every call.
 - **It only reads, and never asks.** A tool that can make changes is refused, whatever its setting, and so is one that isn't on Always allow, since nobody is there to answer.
-- **Only a published function.** The server's ID is written out in the source, and the question before a publish names each one. A developer or an admin can run a draft of one to try it. An app's own function can't call tools.
+- **Anyone's own, without a publish.** An editor can run a draft they wrote, by hand or in [their own routine](routines.md#a-routine-without-ai), since they could make the same calls in chat. Only publishing it for everyone takes a developer or an admin, because it then reads with other people's sign-ins. The server's ID is written out in the source, and the question before a publish names each one. An app's own function can't call tools.
 - **Never beside a connection.** One function can't use both `dipper.mcp` and `dipper.http`. Its author could otherwise have it send what someone else's sign-in reads to another service.
 - **Not with a lent sign-in.** Someone can change a function's code without touching the routine that runs it, so a routine the workspace owns can't use a person's sign-in this way. A server with a shared key works.
-- **Not from Claude, ChatGPT, or the web API.** They can't run such a function.
+- **Not from Claude, ChatGPT, or the web API.** They can't run such a function, and Claude and ChatGPT can't set up a routine that does.
 
 ## Commands
 
@@ -175,7 +175,7 @@ def run(query: str):
 | `mcp.choice.set` | Everyone | The person's own settings |
 | `mcp.tool.list` | Everyone | Every tool, for Settings. Not in the chat |
 | `mcp.tool.find`, `mcp.tool.get`, `mcp.call` | Everyone | Only in the chat and on the CLI |
-| `mcp.read` | A published function's run | One call of a tool that only reads. Also on the CLI |
+| `mcp.read` | A saved function's run | One call of a tool that only reads. Also on the CLI |
 | `mcp.signin.start`, `mcp.signin.finish`, `mcp.signout` | Everyone | Only in the web app and on the CLI |
 | `mcp.provider.get`, `mcp.secret.set`, `mcp.secret.remove` | Developers and admins | Only in the web app and on the CLI |
 

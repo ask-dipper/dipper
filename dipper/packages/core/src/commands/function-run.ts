@@ -18,9 +18,9 @@ import { callsMcp } from "./mcp-access.ts";
 export type RunCommand = (name: string, input: unknown, context: Context) => Promise<Envelope>;
 
 /**
- * Refuses a run that would reach an outside API with code nobody published. An app's own function
- * is published by whoever edits the app, so only one everyone shares may, which a developer or an
- * admin has read. They may try a draft first.
+ * Refuses a run that would reach an outside service from an app's own function, which whoever edits
+ * the app publishes, or an outside API with a draft, unless the person may publish it: a developer
+ * or an admin has to have read code that uses the company's key.
  */
 function checkPublished({ person }: Context, name: string, bundle: Bundle): void {
   if (bundle.connections.length === 0 && bundle.servers.length === 0) {
@@ -40,11 +40,13 @@ function checkPublished({ person }: Context, name: string, bundle: Bundle): void
       `${own} is an app's own function, which can't reach an outside service. Save it for everyone with function.draft first.`,
     );
   }
-  const [draft] = bundle.drafts;
+  // An MCP server is read as whoever runs the function, who could make the same calls in chat, and
+  // an editor sees no draft but their own. A connection's key is the company's.
+  const [draft] = bundle.connections.length > 0 ? bundle.drafts : [];
   if (draft !== undefined && !mayRun(person, CODE_PUBLISHERS)) {
     throw new CommandError(
       "forbidden",
-      `${name} reaches an outside service, so until ${draft} is published only a developer or an admin can run it.`,
+      `${name} reaches an outside API, so until ${draft} is published only a developer or an admin can run it.`,
     );
   }
 }
