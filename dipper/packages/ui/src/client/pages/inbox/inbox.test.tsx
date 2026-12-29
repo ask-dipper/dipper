@@ -245,3 +245,34 @@ it("shows news with the button that tries it, but none that only opens Inbox", a
   });
   expect(screen.queryByRole("link", { name: "Try it" })).toBeNull();
 });
+
+it("opens a row on primary mouse press even if the list reorders before release", async () => {
+  let needsAnswer = true;
+  const first: InboxItem = { ...one(), id: "one", subject: "Monday orders", unread: false };
+  const second: InboxItem = {
+    ...one(),
+    id: "two",
+    subject: "Pin to Home",
+    unread: false,
+    needsAnswer: false,
+  };
+  setup({
+    inboxList: async () =>
+      Promise.resolve({
+        items: [
+          { ...first, needsAnswer, preview: "Waiting" },
+          { ...second, preview: "Pinned to Home." },
+        ],
+        unread: 0,
+      }),
+    inboxGet: async (id) => Promise.resolve(id === "two" ? second : { ...first, needsAnswer }),
+  });
+
+  const row = await screen.findByRole("button", { name: /Pin to Home/ });
+  // Press with primary mouse button, then reorder the list before mouseup (so no click fires).
+  fireEvent.pointerDown(row, { pointerType: "mouse", button: 0 });
+  needsAnswer = false;
+  act(reportInboxChanged);
+
+  expect(await screen.findByRole("heading", { name: "Pin to Home" })).toBeDefined();
+});

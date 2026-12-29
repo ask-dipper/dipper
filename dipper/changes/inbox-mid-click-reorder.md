@@ -1,0 +1,1 @@
+- **Clicking an Inbox row opens it even if the list reorders mid-click.** Primary mouse presses open the row immediately on pointer down so a live refresh between press and release can no longer drop the click. Upgrade step: none.
