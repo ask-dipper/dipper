@@ -1,56 +1,74 @@
 // Stack, where admins, developers, and Dipper's support account see the Dipper release and, when
-// configured, the Dipper Connectors version running this workspace (concept/settings.md).
-import type { ConnectorsVersion, StackInfo, ToolkitRelease } from "@dipper/core/browser";
-import { useCallback, type ReactNode } from "react";
-import Markdown from "react-markdown";
+// configured, the Dipper Connectors version running this workspace, whether updates are available,
+// and what changes are missing (concept/settings.md).
+import {
+  listed,
+  type ConnectorsVersion,
+  type DipperVersion,
+  type StackInfo,
+  type ToolkitRelease,
+} from "@dipper/core/browser";
+import { RefreshCw } from "lucide-react";
+import { useCallback, useState, type ReactNode } from "react";
+import { Button } from "../../../vendor/shadcn/button.tsx";
 import type { Api } from "../../api.ts";
-import { AltText } from "../../components/alt-text.tsx";
 import { StatusChip } from "../../components/status-chip.tsx";
 import { counted } from "../../data/format.ts";
 import { useLoad } from "../../data/load.ts";
+import { sinceText } from "../../data/when.ts";
 import { Loaded } from "../../states/loaded.tsx";
 import { Row, Rows, Section, SettingsPanel } from "./parts.tsx";
+import {
+  ActionItemsSection,
+  BREAKING,
+  collectActionItems,
+  MissingReleasesSection,
+  NEEDS_STEPS,
+  UnreleasedSection,
+  upgradeWarning,
+} from "./stack-releases.tsx";
 
 export type StackApi = Pick<Api, "getStack">;
 
-const NOTE_COMPONENTS = { img: AltText };
-
-function ReleaseNotesBody({ markdown }: { readonly markdown: string }): ReactNode {
-  return (
-    <div className="max-w-[65ch] text-body leading-relaxed text-fg-2 [&_code]:rounded-chip [&_code]:bg-sunken [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-caption [&_code]:text-foreground [&_li]:ml-4 [&_p]:mb-1.5 [&_p:last-child]:mb-0 [&_ul]:flex [&_ul]:list-disc [&_ul]:flex-col [&_ul]:gap-1">
-      <Markdown skipHtml components={NOTE_COMPONENTS}>
-        {markdown}
-      </Markdown>
-    </div>
-  );
+interface VersionState {
+  readonly current: string;
+  readonly pinned?: string | undefined;
+  readonly latest?: string | undefined;
+  readonly newer?: readonly ToolkitRelease[] | undefined;
+  readonly unreleased?: string | undefined;
 }
 
-const BREAKING = "Breaking";
-const NEEDS_STEPS = "Needs steps";
+const isNightly = (version: string): boolean =>
+  version === "nightly" || version.startsWith("nightly-");
 
-/** What an upgrade to a release asks for, or nothing when moving the pin and restarting is enough. */
-function upgradeWarning({ breaking, needsSteps }: ToolkitRelease): string | undefined {
-  if (breaking) {
-    return BREAKING;
+const hasRestartPending = (dipper: DipperVersion): boolean => {
+  if (dipper.pinned === undefined) {
+    return false;
   }
-  return needsSteps ? NEEDS_STEPS : undefined;
+  if (dipper.pinned === "nightly" && isNightly(dipper.running)) {
+    return false;
+  }
+  return dipper.pinned !== dipper.running;
+};
+
+function strongestWarning(releases: readonly ToolkitRelease[]): string | undefined {
+  const warnings = releases.map(upgradeWarning);
+  return [BREAKING, NEEDS_STEPS].find((each) => warnings.includes(each));
 }
 
-function ConnectorsChip({ connectors }: { readonly connectors: ConnectorsVersion }): ReactNode {
-  if (connectors.pinned === "nightly") {
-    const label =
-      connectors.latest === undefined ? "Nightly" : `Unreleased beyond ${connectors.latest}`;
+function VersionChip({ state }: { readonly state: VersionState }): ReactNode {
+  if (isNightly(state.current)) {
+    const label = state.latest === undefined ? "Nightly" : `Nightly · beyond ${state.latest}`;
     return <StatusChip tone="bg-neutral-bg text-neutral">{label}</StatusChip>;
   }
-  if (connectors.newer === undefined) {
+  if (state.newer === undefined) {
     return null;
   }
-  if (connectors.newer.length === 0) {
-    return <StatusChip tone="bg-good-bg text-good">No newer release in local notes</StatusChip>;
+  if (state.newer.length === 0) {
+    return <StatusChip tone="bg-good-bg text-good">Up to date</StatusChip>;
   }
-  const latest = connectors.latest ?? connectors.newer.at(-1)?.version ?? "";
-  const warnings = connectors.newer.map(upgradeWarning);
-  const warning = [BREAKING, NEEDS_STEPS].find((each) => warnings.includes(each));
+  const latest = state.latest ?? state.newer.at(-1)?.version ?? "";
+  const warning = strongestWarning(state.newer);
   return (
     <StatusChip
       tone={warning === undefined ? "bg-selected text-foreground" : "bg-warning-bg text-warning"}
@@ -60,106 +78,252 @@ function ConnectorsChip({ connectors }: { readonly connectors: ConnectorsVersion
   );
 }
 
-function UpgradeChip({ release }: { readonly release: ToolkitRelease }): ReactNode {
-  const warning = upgradeWarning(release);
-  return warning === undefined ? null : (
-    <StatusChip tone="bg-warning-bg text-warning">{warning}</StatusChip>
-  );
+interface UpdateCandidate {
+  readonly name: string;
+  readonly latest: string;
+  readonly behind: number;
+  readonly warning: string | undefined;
 }
 
-function NewerReleases({ releases }: { readonly releases: readonly ToolkitRelease[] }): ReactNode {
-  const count = releases.length;
-  return (
-    <Section
-      title="Newer Dipper Connectors releases"
-      aside={
-        <span className="text-caption text-fg-3 tabular-nums">
-          {counted(count, "release")} behind
-        </span>
-      }
-    >
-      <ol className="divide-y">
-        {releases.map((release) => (
-          <li key={release.version} className="flex flex-col gap-2 px-5 py-4">
-            <div className="flex items-center gap-2">
-              <span className="text-body font-semibold text-foreground tabular-nums">
-                {release.version}
-              </span>
-              <UpgradeChip release={release} />
-            </div>
-            <ReleaseNotesBody markdown={release.notes} />
-          </li>
-        ))}
-      </ol>
-    </Section>
-  );
+function candidateFor(name: string, state: VersionState | undefined): UpdateCandidate | undefined {
+  if (state?.newer === undefined || state.newer.length === 0) {
+    return undefined;
+  }
+  const latest = state.latest ?? state.newer.at(-1)?.version ?? "";
+  return {
+    name,
+    latest,
+    behind: state.newer.length,
+    warning: strongestWarning(state.newer),
+  };
 }
 
-function UnreleasedChanges({
-  latest,
-  notes,
+function AvailableBanner({
+  candidates,
 }: {
-  readonly latest: string | undefined;
-  readonly notes: string;
+  readonly candidates: readonly UpdateCandidate[];
 }): ReactNode {
+  const warning = [BREAKING, NEEDS_STEPS].find((level) =>
+    candidates.some((each) => each.warning === level),
+  );
+  const summary = listed(
+    candidates.map(
+      (each) => `${each.name} ${each.latest} (${counted(each.behind, "release")} behind)`,
+    ),
+  );
+  const needsReview = warning !== undefined;
+  const tone = needsReview
+    ? "border-warning/25 bg-warning-bg/60 text-foreground"
+    : "bg-info-bg text-foreground";
+  const heading =
+    warning === BREAKING
+      ? "Breaking update available"
+      : needsReview
+        ? "Update available — steps required"
+        : "Update available — restart only";
+  const guidance = needsReview
+    ? "Review the steps below before updating. Automatic nightly updates pause here until reviewed."
+    : "No manual steps required. Automatic nightly updates apply this on the next run.";
   return (
-    <Section
-      title="Unreleased Dipper Connectors changes"
-      aside={
-        latest === undefined ? undefined : (
-          <span className="text-caption text-fg-3 tabular-nums">{`Beyond ${latest}`}</span>
-        )
-      }
-    >
-      <div className="px-5 py-4">
-        <ReleaseNotesBody markdown={notes} />
+    <div role="status" className={`flex flex-col gap-1 rounded-card border px-5 py-4 ${tone}`}>
+      <p className="text-body font-semibold">{heading}</p>
+      <p className="text-body text-fg-2">{`${summary} available. ${guidance}`}</p>
+    </div>
+  );
+}
+
+function isAllUpToDate(dipper: DipperVersion, connectors: ConnectorsVersion | undefined): boolean {
+  const knowsDipper = dipper.newer !== undefined;
+  const knowsConnectors = connectors === undefined || connectors.newer !== undefined;
+  const allNightly =
+    isNightly(dipper.running) && (connectors === undefined || isNightly(connectors.pinned));
+  return knowsDipper && knowsConnectors && !allNightly;
+}
+
+function UpdateBanner({
+  dipper,
+  connectors,
+  restartPending,
+}: {
+  readonly dipper: DipperVersion;
+  readonly connectors: ConnectorsVersion | undefined;
+  readonly restartPending: boolean;
+}): ReactNode {
+  const dipperState: VersionState = { ...dipper, current: dipper.running };
+  const connectorsState: VersionState | undefined =
+    connectors === undefined ? undefined : { ...connectors, current: connectors.pinned };
+  const candidates = [
+    candidateFor("Dipper", dipperState),
+    candidateFor("Dipper Connectors", connectorsState),
+  ].filter((each): each is UpdateCandidate => each !== undefined);
+
+  if (candidates.length > 0) {
+    return <AvailableBanner candidates={candidates} />;
+  }
+  if (restartPending && dipper.pinned !== undefined) {
+    return (
+      <div
+        role="status"
+        className="flex flex-col gap-1 rounded-card border border-warning/25 bg-warning-bg/60 px-5 py-4 text-foreground"
+      >
+        <p className="text-body font-semibold">Restart pending</p>
+        <p className="text-body text-fg-2">
+          {`dipper.env pins ${dipper.pinned}, while ${dipper.running} is still running.`}
+        </p>
       </div>
+    );
+  }
+  if (isAllUpToDate(dipper, connectors)) {
+    return (
+      <div
+        role="status"
+        className="flex flex-col gap-1 rounded-card border border-good/20 bg-good-bg/60 px-5 py-3.5 text-foreground"
+      >
+        <p className="text-body font-semibold text-good">Up to date</p>
+        <p className="text-body text-fg-2">This workspace is running the latest releases.</p>
+      </div>
+    );
+  }
+  return null;
+}
+
+function FreshnessNote({ stack }: { readonly stack: StackInfo }): ReactNode {
+  if (stack.source === "github" && stack.checkedAt !== undefined) {
+    const timezone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return (
+      <span className="text-caption text-fg-3">
+        {`Checked ${sinceText(stack.checkedAt, new Date(), timezone)}`}
+      </span>
+    );
+  }
+  if (stack.source === "local") {
+    return <span className="text-caption text-fg-3">From local release notes</span>;
+  }
+  return null;
+}
+
+const unreleasedText = (current: string, unreleased: string | undefined): string | undefined =>
+  isNightly(current) && unreleased !== undefined && unreleased !== "" ? unreleased : undefined;
+
+function VersionsSection({
+  stack,
+  restartPending,
+}: {
+  readonly stack: StackInfo;
+  readonly restartPending: boolean;
+}): ReactNode {
+  const { dipper, connectors } = stack;
+  return (
+    <Section title="Versions" aside={<FreshnessNote stack={stack} />}>
+      <Rows>
+        <Row label="Dipper" hint="Web app and server.">
+          <span className="font-semibold text-foreground tabular-nums">{dipper.running}</span>
+          <VersionChip state={{ ...dipper, current: dipper.running }} />
+          {restartPending && dipper.pinned !== undefined ? (
+            <StatusChip tone="bg-warning-bg text-warning">
+              {`Pinned to ${dipper.pinned} · Restart pending`}
+            </StatusChip>
+          ) : null}
+        </Row>
+        {connectors === undefined ? null : (
+          <Row label="Dipper Connectors" hint="Pinned version of the standard connector library.">
+            <span className="font-semibold text-foreground tabular-nums">{connectors.pinned}</span>
+            <VersionChip state={{ ...connectors, current: connectors.pinned }} />
+          </Row>
+        )}
+      </Rows>
     </Section>
   );
 }
 
-const unreleasedNotes = (connectors: ConnectorsVersion | undefined): string | undefined =>
-  connectors?.pinned === "nightly" && connectors.unreleased !== ""
-    ? connectors.unreleased
-    : undefined;
-
-function StackDetails({ stack }: { readonly stack: StackInfo }): ReactNode {
-  const { connectors } = stack;
-  const newer = connectors?.newer?.toReversed() ?? [];
-  const unreleased = unreleasedNotes(connectors);
+function UnreleasedSections({ stack }: { readonly stack: StackInfo }): ReactNode {
+  const dipperNotes = unreleasedText(stack.dipper.running, stack.dipper.unreleased);
+  const connectorsNotes =
+    stack.connectors === undefined
+      ? undefined
+      : unreleasedText(stack.connectors.pinned, stack.connectors.unreleased);
   return (
     <>
-      <Section title="Versions">
-        <Rows>
-          <Row label="Dipper" hint="Web app and server.">
-            <span className="font-semibold text-foreground tabular-nums">{stack.dipper}</span>
-          </Row>
-          {connectors === undefined ? null : (
-            <Row label="Dipper Connectors" hint="Pinned version of the standard connector library.">
-              <span className="font-semibold text-foreground tabular-nums">
-                {connectors.pinned}
-              </span>
-              <ConnectorsChip connectors={connectors} />
-            </Row>
-          )}
-        </Rows>
-      </Section>
-      {newer.length > 0 ? <NewerReleases releases={newer} /> : null}
-      {unreleased === undefined ? null : (
-        <UnreleasedChanges latest={connectors?.latest} notes={unreleased} />
+      {dipperNotes === undefined ? null : (
+        <UnreleasedSection
+          title="Unreleased Dipper changes"
+          latest={stack.dipper.latest}
+          notes={dipperNotes}
+        />
+      )}
+      {connectorsNotes === undefined ? null : (
+        <UnreleasedSection
+          title="Unreleased Dipper Connectors changes"
+          latest={stack.connectors?.latest}
+          notes={connectorsNotes}
+        />
       )}
     </>
   );
 }
 
+function StackDetails({ stack }: { readonly stack: StackInfo }): ReactNode {
+  const { dipper, connectors } = stack;
+  const dipperNewer = dipper.newer?.toReversed() ?? [];
+  const connectorsNewer = connectors?.newer?.toReversed() ?? [];
+  const restartPending = hasRestartPending(dipper);
+  const actionItems = [
+    ...collectActionItems("Dipper", dipperNewer),
+    ...collectActionItems("Connectors", connectorsNewer),
+  ];
+
+  return (
+    <>
+      <UpdateBanner dipper={dipper} connectors={connectors} restartPending={restartPending} />
+      <VersionsSection stack={stack} restartPending={restartPending} />
+      <ActionItemsSection items={actionItems} />
+      <MissingReleasesSection title="Missing Dipper changes" releases={dipperNewer} />
+      <MissingReleasesSection
+        title="Missing Dipper Connectors changes"
+        releases={connectorsNewer}
+      />
+      <UnreleasedSections stack={stack} />
+    </>
+  );
+}
+
 export function StackSection({ api }: { readonly api: StackApi }): ReactNode {
-  const load = useLoad(useCallback(async () => api.getStack(), [api]));
+  const [refreshCount, setRefreshCount] = useState(0);
+  const [checking, setChecking] = useState(false);
+  const load = useLoad(
+    useCallback(async () => {
+      try {
+        return await api.getStack(refreshCount > 0);
+      } finally {
+        setChecking(false);
+      }
+    }, [api, refreshCount]),
+  );
   const intro =
     load.state === "loaded" && load.value.connectors === undefined
-      ? "The Dipper version running this workspace."
-      : "The app and connector library versions for this workspace.";
+      ? "Dipper version and available updates for this workspace."
+      : "Versions and available updates for this workspace.";
+  const checkNow = (): void => {
+    setChecking(true);
+    setRefreshCount((count) => count + 1);
+  };
   return (
-    <SettingsPanel title="Stack" intro={intro}>
+    <SettingsPanel
+      title="Stack"
+      intro={intro}
+      action={
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={checkNow}
+          disabled={checking || load.state === "loading"}
+        >
+          <RefreshCw aria-hidden="true" className={`size-3.5 ${checking ? "animate-spin" : ""}`} />
+          {checking ? "Checking…" : "Check for updates"}
+        </Button>
+      }
+    >
       <Loaded load={load}>{(stack) => <StackDetails stack={stack} />}</Loaded>
     </SettingsPanel>
   );

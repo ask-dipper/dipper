@@ -126,3 +126,34 @@ export function githubIssues(settings: GithubSettings, url = GITHUB_URL): IssueF
     },
   };
 }
+
+/** Timeout for reading public GitHub Releases; short so Stack falls back to local notes quickly. */
+const RELEASES_TIMEOUT_MS = 5_000;
+
+/**
+ * Fetches JSON from a public GitHub API endpoint without credentials. Returns undefined when
+ * offline, rate-limited, or GitHub answers with a non-2xx status.
+ */
+export async function fetchPublicGithubJson(
+  path: string,
+  signal?: AbortSignal,
+  url = GITHUB_URL,
+): Promise<unknown> {
+  try {
+    const response = await fetch(`${url}${path}`, {
+      method: "GET",
+      headers: {
+        accept: "application/vnd.github+json",
+        "x-github-api-version": "2022-11-28",
+        "user-agent": "dipper",
+      },
+      signal: within(RELEASES_TIMEOUT_MS, signal),
+    });
+    if (!response.ok) {
+      return undefined;
+    }
+    return await response.json();
+  } catch {
+    return undefined;
+  }
+}

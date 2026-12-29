@@ -5,16 +5,22 @@
 import { readFile } from "node:fs/promises";
 import { repoText } from "../repo/files.ts";
 import { ifMissing } from "../errors.ts";
-import type { ConnectorsVersion, ToolkitRelease } from "./schema.ts";
+import { parseReleaseNotes } from "./notes.ts";
+import type { ConnectorsVersion, DipperVersion, ToolkitRelease } from "./schema.ts";
 
 const PIN = /^TOOLKIT_VERSION=(\d+\.\d+\.\d+|nightly)[ \t]*$/mu;
+const DIPPER_PIN = /^DIPPER_VERSION=(\d+\.\d+\.\d+|nightly)[ \t]*$/mu;
 const RELEASE = /^## (\d+\.\d+\.\d+)[ \t]*$/u;
-const BREAKING = /^- Breaking:/mu;
 const STEP = /Upgrade\s+step:\s*(\S+)/u;
 
 /** The toolkit version the client repo pins, or undefined when it pins none. */
 export async function pinnedVersion(repoDir: string): Promise<string | undefined> {
   return PIN.exec((await repoText(repoDir, "toolkit.env")) ?? "")?.[1];
+}
+
+/** The Dipper version the client repo pins in dipper.env, or undefined when it pins none. */
+export async function pinnedDipperVersion(repoDir: string): Promise<string | undefined> {
+  return DIPPER_PIN.exec((await repoText(repoDir, "dipper.env")) ?? "")?.[1];
 }
 
 /**
@@ -49,6 +55,18 @@ function needsSteps(notes: string): boolean {
   );
 }
 
+/** Builds a structured release entry from its version and markdown bullet notes. */
+export function buildRelease(version: string, notes: string): ToolkitRelease {
+  const trimmed = notes.trim();
+  const changes = parseReleaseNotes(trimmed);
+  return {
+    version,
+    breaking: changes.some((each) => each.breaking),
+    needsSteps: needsSteps(trimmed),
+    notes: trimmed,
+  };
+}
+
 /** Every release a changelog has a section for, oldest first, and its unreleased notes. */
 function releasesIn(changelog: string): Releases {
   let unreleased: string[] = [];
@@ -68,16 +86,13 @@ function releasesIn(changelog: string): Releases {
     }
   }
   const releases = [...sections.entries()]
-    .map(([version, text]) => {
-      const notes = text.join("\n").trim();
-      return { version, breaking: BREAKING.test(notes), needsSteps: needsSteps(notes), notes };
-    })
+    .map(([version, text]) => buildRelease(version, text.join("\n")))
     .toSorted((a, b) => byVersion(a.version, b.version));
   return { releases, unreleased: unreleased.join("\n").trim() };
 }
 
 /** A changelog's releases, oldest first, and the notes under "## Unreleased". */
-interface Releases {
+export interface Releases {
   readonly releases: ToolkitRelease[];
   readonly unreleased: string;
 }
@@ -99,6 +114,58 @@ export function newerThan(
   }
   if (!releases.some(({ version }) => version === pinned)) {
     return undefined;
+  }
+  const newer = releases.filter(({ version }) => byVersion(version, pinned) > 0);
+  return { pinned, latest: newer.at(-1)?.version ?? pinned, newer };
+}
+
+/** Whether a running or pinned version string refers to a nightly build. */
+const isNightly = (version: string): boolean =>
+  version === NIGHTLY || version.startsWith(`${NIGHTLY}-`);
+
+function nightlyDipper(base: DipperVersion, { releases, unreleased }: Releases): DipperVersion {
+  const latest = releases.at(-1)?.version;
+  return {
+    ...base,
+    ...(latest === undefined ? {} : { latest }),
+    newer: [],
+    ...(unreleased === "" ? {} : { unreleased }),
+  };
+}
+
+/**
+ * Compares a running Dipper version against known releases. When `allowOlder` is true (as with a
+ * paginated GitHub Releases list), versions older than the oldest fetched release still report all
+ * fetched releases as newer.
+ */
+export function dipperNewerThan(
+  running: string,
+  pinned: string | undefined,
+  known: Releases,
+  allowOlder = false,
+): DipperVersion | undefined {
+  const base: DipperVersion = pinned === undefined ? { running } : { running, pinned };
+  if (isNightly(running)) {
+    return nightlyDipper(base, known);
+  }
+  if (!allowOlder && !known.releases.some(({ version }) => version === running)) {
+    return undefined;
+  }
+  const newer = known.releases.filter(({ version }) => byVersion(version, running) > 0);
+  return { ...base, latest: newer.at(-1)?.version ?? running, newer };
+}
+
+/**
+ * Compares a pinned Connectors version against fetched GitHub releases, allowing versions older
+ * than the fetched window to still list newer releases.
+ */
+export function connectorsNewerThan(
+  pinned: string,
+  { releases, unreleased }: Releases,
+): ConnectorsVersion {
+  if (pinned === NIGHTLY) {
+    const latest = releases.at(-1)?.version;
+    return { pinned, ...(latest === undefined ? {} : { latest }), newer: [], unreleased };
   }
   const newer = releases.filter(({ version }) => byVersion(version, pinned) > 0);
   return { pinned, latest: newer.at(-1)?.version ?? pinned, newer };
