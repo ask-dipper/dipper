@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 11.5.0
+
 - Loop Returns can keep the order name, label status, carrier and tracking
   number on raw returns. Set `collect_return_labels: true` to opt in, then
   reload older returns if you need their labels. Upgrade step: none.
