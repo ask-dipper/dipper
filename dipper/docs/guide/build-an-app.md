@@ -152,6 +152,10 @@ Open the app’s **…** menu to manage a published dashboard over time:
   it — editors can bring it back anytime from **Apps → Archived → Restore**.
   Choose **Delete app…** only to remove it permanently; Dipper blocks deletion
   while a draft is open, a hub includes the app or a spreadsheet depends on it.
+- **Delete an app you never published:** On **Apps**, open its **…** menu and
+  choose **Delete draft…**. You don’t need to publish it first. The draft is the
+  only copy, so this can’t be undone. Pins, settings and archiving come once the
+  app is published.
 
 ## Troubleshooting
 

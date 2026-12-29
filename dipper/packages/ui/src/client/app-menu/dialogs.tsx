@@ -442,6 +442,26 @@ const DIALOGS = {
     },
   }),
   remove: RemoveDialog,
+  discard: confirming({
+    verb: "Delete",
+    description:
+      "This app was never published, so its draft is the only copy. Deleting it drops every editor's changes and can't be undone.",
+    submit: { label: "Delete draft", busy: "Deleting…" },
+    destructive: true,
+    act: async ({ app, api }) => {
+      if (app.draft === undefined) {
+        throw new Error(`${app.title} has no draft.`);
+      }
+      try {
+        await api.discardDraft(app.id, app.draft.version);
+      } catch (error) {
+        // The draft may have changed, so the list reads it again for the next try.
+        reportWrote();
+        throw error;
+      }
+      leaveDeleted();
+    },
+  }),
   history: HistoryDialog,
 } as const satisfies Readonly<Record<string, (props: DialogProps) => ReactNode>>;
 
