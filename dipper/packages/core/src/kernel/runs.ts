@@ -454,18 +454,23 @@ function transitionRun(
   return { put: { ...base, updated: now }, lines: [] };
 }
 
-/** Updates a run's title, structured state, and optional lifecycle state. */
+/**
+ * Updates a long-running run's title, structured state, and optional lifecycle state. Only openRun
+ * titles a run. Any other ends by its own task, its person's answer or settle, never by this.
+ */
 export async function updateRun(
   k: Kernel,
   caller: Caller,
   id: string,
   patch: WorkPatch,
 ): Promise<void> {
-  await own(k, caller, id);
+  if ((await own(k, caller, id)).title === null) {
+    throw new Refused("Only long-running work opened with run.start can be updated.");
+  }
   const now = at(k);
   const saved = await k.store.change([id], (rows) => {
     const row = rows.get(id);
-    if (row?.person !== actsFor(caller)) {
+    if (row?.person !== actsFor(caller) || row.title === null) {
       return undefined;
     }
     const base: Run = {
