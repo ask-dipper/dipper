@@ -16,7 +16,7 @@ import { useLoad } from "./data/load.ts";
 import { LiveSession } from "./data/session.tsx";
 import { usePathname } from "./navigation/router.tsx";
 import { PhoneShell } from "./phone/phone-shell.tsx";
-import { appRoutes, authPage } from "./routes.tsx";
+import { appRoutes, authPage, phoneInboxPage } from "./routes.tsx";
 import { Shell } from "./shell/shell.tsx";
 import { SignedOutPrompt } from "./states/signed-out.tsx";
 import "./styles.css";
@@ -58,7 +58,13 @@ function Page({
   if (phone) {
     return (
       <>
-        <PhoneShell session={session} api={api} chat={chatApi} pathname={pathname} />
+        <PhoneShell
+          session={session}
+          api={api}
+          chat={chatApi}
+          pathname={pathname}
+          renderInbox={(itemId) => phoneInboxPage(session, itemId)}
+        />
         <SignedOutPrompt api={api} methods={session.methods} />
       </>
     );
