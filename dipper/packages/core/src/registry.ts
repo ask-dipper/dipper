@@ -294,6 +294,7 @@ import { workCommands } from "./commands/work.ts";
 import { warehouseCatalog } from "./commands/warehouse-catalog.ts";
 import { analysisRun } from "./commands/analysis.ts";
 import { warehouseGet, warehouseQuery } from "./commands/warehouse.ts";
+import { markCrash } from "./crash.ts";
 import { browsableOn, forPerson, refusal, unknownCommand } from "./surface.ts";
 import { recorded } from "./usage-record.ts";
 
@@ -694,7 +695,8 @@ export async function downloadDataset(
  * Every command call on every surface passes through here once, so the surface's rules apply to
  * each, and each is recorded as a usage event: its command, person, surface, app, time taken, and
  * outcome (usage-record.ts). A name that isn't a command is whatever the caller typed, so it
- * isn't recorded, and neither is the app of a call that failed, for the same reason.
+ * isn't recorded, and neither is the app of a call that failed, for the same reason. An error it
+ * throws, which is a bug, is marked with the command for the log (crash.ts).
  */
 async function call<T extends { readonly ok: boolean }>(
   { name, input, context }: { name: string; input: unknown; context: Context },
@@ -704,8 +706,13 @@ async function call<T extends { readonly ok: boolean }>(
   if (command === undefined) {
     return unknownCommand(name, context.surface);
   }
-  return recorded<T | Failure>(
-    { command: name, input, context },
-    async (current) => refusal(command, current.surface, input) ?? run(command, current),
-  );
+  try {
+    return await recorded<T | Failure>(
+      { command: name, input, context },
+      async (current) => refusal(command, current.surface, input) ?? run(command, current),
+    );
+  } catch (error) {
+    markCrash(name, error);
+    throw error;
+  }
 }

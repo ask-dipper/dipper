@@ -4,6 +4,7 @@
 // too. A line names what happened and names fields, never their values: no addresses, inputs,
 // results, or error messages, which may quote a person's data.
 import { AsyncLocalStorage } from "node:async_hooks";
+import { crashSite, version } from "@dipper/core";
 
 type Level = "info" | "warn" | "error";
 
@@ -38,13 +39,31 @@ export function log(level: Level, event: string, fields: Fields = {}): void {
   (level === "info" ? process.stdout : process.stderr).write(`${line}\n`);
 }
 
-/** Report the error class alone. Messages, stack traces, causes and request bodies stay out. */
+/** What a line says of an error: no one's data, only the kind of error and where Dipper broke. */
+export interface ErrorFields {
+  /** The error's class. */
+  readonly error: string;
+  /** The release the lines in `at` are from, since a host may have updated since. */
+  readonly release: string;
+  readonly command?: string;
+  readonly reference?: string;
+  readonly at?: string;
+}
+
+export function errorFields(error: unknown): ErrorFields {
+  return { error: errorName(error), release: version, ...crashSite(error) };
+}
+
+/**
+ * Reports the error's class, and the command and lines of Dipper's own source it broke in.
+ * Messages, the rest of the stack and request bodies stay out.
+ */
 export function reportError(
   event: string,
   error: unknown,
   level: Exclude<Level, "info"> = "error",
 ): void {
-  log(level, event, { error: errorName(error) });
+  log(level, event, { ...errorFields(error) });
 }
 
 const CLASSES = [

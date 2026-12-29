@@ -2,7 +2,14 @@
 // runner for everything else, which works like the CLI. The tool list never changes, so the AI
 // model provider's prompt cache stays warm. Every call runs as the person whose turn it is, through the
 // registry, so role checks, groups, masking, and usage events apply as on any surface.
-import { commandDefinition, draft2020, failure, QueryInput, workUuid } from "@dipper/core";
+import {
+  brokeReply,
+  commandDefinition,
+  draft2020,
+  failure,
+  QueryInput,
+  workUuid,
+} from "@dipper/core";
 import { Value } from "typebox/value";
 import type { Context as PiContext } from "@earendil-works/chord/context";
 import { Type } from "@earendil-works/pi-ai";
@@ -17,8 +24,8 @@ import { ranCommand, toolResult, type Call } from "../command-runtime/run.ts";
 import { QUERY, RUN_COMMAND, TYPED_COMMANDS, toolName } from "../content/command-names.ts";
 
 /**
- * Runs the command, and answers for one that broke instead of refusing: the raw error alone names
- * neither the command nor whose fault it is. The host logs the error. A stopped run still throws.
+ * Runs the command, and answers for one that broke instead of refusing (brokeReply). The host logs
+ * the error. A stopped run still throws.
  */
 async function ranOrBroke(
   runtime: Runtime,
@@ -32,11 +39,7 @@ async function ranOrBroke(
       throw error;
     }
     runtime.report(error);
-    const said = error instanceof Error ? error.message : String(error);
-    const envelope = failure(
-      "upstream",
-      `Dipper itself broke while running ${call.name}. It didn't refuse the input, so don't guess at changes to it. If the command changes something, check whether it did before you run it again. The error, for whoever fixes Dipper: ${said}`,
-    );
+    const envelope = brokeReply(call.name, error, call.as.person);
     return { envelope, result: toolResult(envelope) };
   }
 }

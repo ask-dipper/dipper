@@ -23,6 +23,8 @@ interface ServerSetup {
   readonly options?: (() => Promise<ContextOptions>) | undefined;
   /** Reads the view's HTML. Left out, tools answer with no view. */
   readonly viewHtml?: () => Promise<string>;
+  /** Hears of a command that broke instead of refusing. */
+  readonly logError?: ((error: Error) => void) | undefined;
 }
 
 /** Share one read of access.yaml across the prompts and tool calls in this HTTP request. */
@@ -39,7 +41,7 @@ export function serverForStdio(setup: ServerSetup): () => Promise<McpServer> {
 }
 
 async function buildServer(
-  { person, viewHtml }: ServerSetup,
+  { person, viewHtml, logError }: ServerSetup,
   context: () => Promise<ContextResult>,
 ): Promise<McpServer> {
   const opened = await context();
@@ -52,7 +54,7 @@ async function buildServer(
   const scripts = ready?.sandbox !== undefined;
   const instructions = serverInstructions(brandContext, person?.scope, { commandIndex, scripts });
   const server = new McpServer({ name: "dipper", version }, { instructions });
-  registerTools(server, { person, context, viewHtml });
+  registerTools(server, { person, context, viewHtml, logError });
   await addSkillPrompts(server, context);
   return server;
 }

@@ -1,5 +1,5 @@
 // What the AI model is told when a command breaks instead of refusing.
-import { contextFor, fixtureRepo, startFakeCube } from "@dipper/core";
+import { contextFor, crashSite, fixtureRepo, startFakeCube } from "@dipper/core";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { afterAll, expect, it } from "bun:test";
 import { messageText } from "../content/blocks.ts";
@@ -79,6 +79,7 @@ it("names the command that broke, says the fault is Dipper's, and reports the er
     expect(text).toContain("Dipper itself broke while running view.screenshot.");
     expect(text).toContain("Unresolved alias: a1");
     expect(reported).toEqual([broke]);
+    expect(text).toContain(crashSite(broke).reference ?? "no reference");
   } finally {
     await agent.close();
   }

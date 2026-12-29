@@ -21,7 +21,7 @@ import {
 import { Value } from "typebox/value";
 import { mainOnly, mainOnlyContext, mainOnlyMirror } from "./main-only.ts";
 import { ReaderStart, ToReader, type FromReader, type ReadJob } from "./read-protocol.ts";
-import { errorName } from "./telemetry/log.ts";
+import { errorFields, errorName } from "./telemetry/log.ts";
 
 /** Few, since the workers share the database's connections with the main thread. */
 const CONNECTIONS = 2;
@@ -105,7 +105,7 @@ async function run(id: number, job: ReadJob, stores: OpenStores): Promise<void> 
       // The main thread records the call, so the event of this attempt goes nowhere.
       send({ type: "needs-main", id });
     } else {
-      send({ type: "crashed", id, error: errorName(error), usage });
+      send({ type: "crashed", id, error: errorFields(error), usage });
     }
   } finally {
     running.delete(id);
