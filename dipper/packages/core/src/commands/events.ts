@@ -1,6 +1,5 @@
 // event.list, event.preview, event.publish, and event.remove (concept/business-context.md#events).
-// Editors change events with no approval, like terms, since an event changes no number. Each
-// change commits like a publish.
+// Editors change events with no approval, like terms, since an event changes no number.
 import Type from "typebox";
 import { listGroups, policyNamesOf } from "../access/access.ts";
 import { readAccessFile } from "../access/file.ts";
@@ -10,14 +9,9 @@ import { modelGroups } from "../cube/request.ts";
 import { todayIn } from "../dates/calendar.ts";
 import { CommandError, required } from "../errors.ts";
 import { Event, EventDraft, EventType } from "../events/event.ts";
-import { itemsToChange } from "../repo/files.ts";
 import { SubjectId } from "../repo/subject.ts";
-import { dropEvent, putEvent } from "../events/edit.ts";
 import {
   canSeeEvent,
-  checkEvents,
-  dbEventsFor,
-  EVENTS_FILE,
   eventProblems,
   eventsBetween,
   readEvents,
@@ -25,7 +19,6 @@ import {
 } from "../events/file.ts";
 import { scopeProblems } from "../events/scope.ts";
 import { eventViewOf, type EventRecord } from "../events/store.ts";
-import { changeRepoFile, removeById, type Removal } from "../model/change-repo.ts";
 
 export const eventList = defineCommand({
   name: "event.list",
@@ -83,7 +76,7 @@ export const eventPreview = defineCommand({
 const EVENT_CHANGED =
   "The event changed. Read it again with event.list and pass its current revision.";
 
-function targetDbEvent(
+function targetEvent(
   person: Context["person"],
   records: readonly EventRecord[],
   slug: string,
@@ -102,86 +95,45 @@ function targetDbEvent(
   return current;
 }
 
-async function publishDbEvent(
-  context: Context,
-  draft: EventDraft,
-  workspace: string,
-  records: readonly EventRecord[],
-): Promise<Event> {
-  const store = required(context.events, "Events store is not available.");
-  const { person, principalId } = await currentViewer(context);
-  const actor = {
-    person: required(principalId, "Run subject.initialize before editing database events."),
-    email: person.email.toLowerCase(),
-  };
-  const { id: slug, revision, ...body } = draft;
-  const current = targetDbEvent(person, records, slug, revision);
-  const reporter = current?.reporter ?? {
-    person: actor.person,
-    email: actor.email,
-    at: todayIn(context.timezone, context.now()),
-  };
-  const saved = await store.save(workspace, {
-    ...(current && { id: current.id, expectedRevision: current.revision }),
-    slug,
-    version: current?.version ?? 0,
-    body,
-    reporter,
-    actor,
-    operation: context.auditOperation?.() ?? null,
-  });
-  return eventViewOf(required(saved, EVENT_CHANGED, "conflict"));
-}
-
 export const eventPublish = defineCommand({
   name: "event.publish",
   description:
-    "Adds the event, or changes the one with its id, and saves it (in the database once imported, or in events.yaml). Check it with event.preview first.",
+    "Adds the event, or changes the one with its id, and saves it in the database. Check it with event.preview first.",
   input: EventDraft,
   output: Event,
   effects: "write",
   mcp: "analyst",
   role: "editor",
   run: async (draft, context) => {
-    // Cube answers before the repo is locked, so a slow Cube holds up no one else's change.
     await checkDraft(context, draft);
-    const db = await dbEventsFor(context);
-    if (db !== undefined) {
-      return { result: await publishDbEvent(context, draft, db.workspace, db.records) };
-    }
-    const { revision: _ignored, ...fileDraft } = draft;
-    return {
-      result: await changeRepoFile(context, EVENTS_FILE, (before) => {
-        const { event, replaces } = place(context, fileDraft, eventsIn(before));
-        const verb = replaces === null ? "Add" : "Change";
-        return {
-          text: putEvent(before, event),
-          message: `${verb} event "${event.title}"`,
-          result: event,
-        };
-      }),
+    const store = required(context.events, "Events store is not available.");
+    const [{ person, principalId }, records] = await Promise.all([
+      currentViewer(context),
+      store.list(),
+    ]);
+    const actor = { person: principalId ?? null, email: person.email.toLowerCase() };
+    const { id: slug, revision, ...body } = draft;
+    const current = targetEvent(person, records, slug, revision);
+    const reporter = current?.reporter ?? {
+      person: actor.person,
+      email: actor.email,
+      at: todayIn(context.timezone, context.now()),
     };
+    const saved = await store.save({
+      ...(current && { id: current.id, expectedRevision: current.revision }),
+      slug,
+      version: current?.version ?? 0,
+      body,
+      reporter,
+      actor,
+      operation: context.auditOperation?.() ?? null,
+    });
+    return { result: eventViewOf(required(saved, EVENT_CHANGED, "conflict")) };
   },
 });
 
 /**
- * The file's events. Throws when it has problems, which a change mustn't build on. The problems
- * can name events the person can't see, so only dipper validate lists them.
- */
-function eventsIn(text: string | undefined): Event[] {
-  return itemsToChange(EVENTS_FILE, text, checkEvents);
-}
-
-const EVENT_REMOVAL: Removal<Event> = {
-  file: EVENTS_FILE,
-  kind: "event",
-  itemsIn: eventsIn,
-  drop: dropEvent,
-  visible: canSeeEvent,
-};
-
-/**
- * Throws when the event has problems that its file can't show: an unknown group, groups that
+ * Throws when the event has problems that its schema can't show: an unknown group, groups that
  * would hide it from the person, or a scope the model doesn't have, which asks Cube.
  */
 async function checkDraft(context: Context, draft: EventDraft): Promise<void> {
@@ -199,9 +151,9 @@ async function checkDraft(context: Context, draft: EventDraft): Promise<void> {
 }
 
 /**
- * The event as it would be saved among the file's events, and the one with its id it would
- * replace. A change keeps who added the event. Throws when that id is an event the person can't
- * see, without saying what it holds.
+ * The event as it would be saved, and the one with its id it would replace. A change keeps who
+ * added the event. Throws when that id is an event the person can't see, without saying what it
+ * holds.
  */
 function place(
   context: Context,
@@ -232,58 +184,16 @@ function viewerOf(context: Context) {
   };
 }
 
-async function removeDbEvent(
-  context: Context,
-  slug: string,
-  revision: string | undefined,
-  workspace: string,
-  records: readonly EventRecord[],
-): Promise<Event> {
-  const store = required(context.events, "Events store is not available.");
-  const { person, principalId } = await currentViewer(context);
-  const current = records.find((record) => record.slug === slug);
-  if (current === undefined || current.body === null || !canSeeEvent(person, current.body)) {
-    throw new CommandError("not_found", `There is no event named ${slug}.`);
-  }
-  if (revision !== current.revision) {
-    throw new CommandError(
-      "conflict",
-      "The event changed. Read it again with event.list and pass its current revision.",
-    );
-  }
-  const actor = {
-    person: required(principalId, "Run subject.initialize before editing database events."),
-    email: person.email.toLowerCase(),
-  };
-  const removed = await store.remove(workspace, {
-    id: current.id,
-    slug: current.slug,
-    version: current.version,
-    expectedRevision: current.revision,
-    reporter: current.reporter,
-    actor,
-    operation: context.auditOperation?.() ?? null,
-  });
-  if (removed === undefined) {
-    throw new CommandError(
-      "conflict",
-      "The event changed. Read it again with event.list and pass its current revision.",
-    );
-  }
-  return eventViewOf(current);
-}
-
 export const eventRemove = defineCommand({
   name: "event.remove",
-  description: "Removes the event with this id (in the database once imported, or in events.yaml).",
+  description: "Removes the event with this id from the database.",
   input: Type.Object(
     {
       id: EventDraft.properties.id,
       revision: Type.Optional(
         Type.String({
           ...SubjectId,
-          description:
-            "Required when removing an event stored in the database: the revision returned by event.list.",
+          description: "The revision returned by event.list.",
         }),
       ),
     },
@@ -293,11 +203,32 @@ export const eventRemove = defineCommand({
   effects: "write",
   mcp: "analyst",
   role: "editor",
-  run: async ({ id, revision }, context) => {
-    const db = await dbEventsFor(context);
-    if (db !== undefined) {
-      return { result: await removeDbEvent(context, id, revision, db.workspace, db.records) };
+  run: async ({ id: slug, revision }, context) => {
+    const store = required(context.events, "Events store is not available.");
+    const [{ person, principalId }, records] = await Promise.all([
+      currentViewer(context),
+      store.list(),
+    ]);
+    const current = records.find((record) => record.slug === slug);
+    if (current === undefined || current.body === null || !canSeeEvent(person, current.body)) {
+      throw new CommandError("not_found", `There is no event named ${slug}.`);
     }
-    return { result: await removeById(context, id, EVENT_REMOVAL) };
+    if (revision !== current.revision) {
+      throw new CommandError("conflict", EVENT_CHANGED);
+    }
+    const actor = { person: principalId ?? null, email: person.email.toLowerCase() };
+    const removed = await store.remove({
+      id: current.id,
+      slug: current.slug,
+      version: current.version,
+      expectedRevision: current.revision,
+      reporter: current.reporter,
+      actor,
+      operation: context.auditOperation?.() ?? null,
+    });
+    if (removed === undefined) {
+      throw new CommandError("conflict", EVENT_CHANGED);
+    }
+    return { result: eventViewOf(current) };
   },
 });

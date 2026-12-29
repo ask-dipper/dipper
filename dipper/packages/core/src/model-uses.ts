@@ -62,7 +62,7 @@ const FOLDERS = [
 ] as const;
 
 /** The files at the client repo's top that can name one. */
-const FILES = ["dipper.config.yaml", "terms.yml", "events.yaml"];
+const FILES = ["dipper.config.yaml", "terms.yml"];
 
 /** Member lists in Cube queries and app datasets. */
 const QUERY_ARRAYS = ["measures", "dimensions", "segments", "timeDimensions"];
@@ -350,6 +350,9 @@ async function inStores(context: Context, sources: Sources, refs: Refs): Promise
     .filter(({ definition }) => valueMatches(definition.files, refs))
     .map(({ name }) => codeDraftUse("component", name));
   const brand = (await context.brandContext?.latest())?.text ?? "";
+  const events = ((await context.events?.list()) ?? [])
+    .filter(({ body }) => body !== null && valueMatches(body, refs))
+    .map(({ slug }) => ({ words: `the event ${slug}` }));
   const using = sources.layouts.filter(({ data }) =>
     valueMatches(numbers(data.layout.items), refs),
   );
@@ -358,6 +361,7 @@ async function inStores(context: Context, sources: Sources, refs: Refs): Promise
     ...routinesHolding(context, sources, refs),
     ...functions,
     ...components,
+    ...events,
     ...(textUses(brand, refs) ? [BRAND] : []),
     ...homesUses(homeUses(using)),
   ];

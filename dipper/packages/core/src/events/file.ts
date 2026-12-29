@@ -1,13 +1,12 @@
-// Events from the client repo's events.yaml (concept/business-context.md#events): what happened,
-// or will happen, on which days. A person reads only the events their groups allow.
+// Business events from the workspace's database (concept/business-context.md#events): what
+// happened, or will happen, on which days. A person reads only the events their groups allow.
 import Type from "typebox";
-import { policyNamesOf, workspaceIdIn, type Person } from "../access/access.ts";
-import { readAccessFile } from "../access/file.ts";
+import { policyNamesOf, type Person } from "../access/access.ts";
 import type { Context } from "../command.ts";
-import { Event, lastDay, type EventType } from "./event.ts";
-import { eventViewOf, importedWorkspace, type EventRecord } from "./store.ts";
-import { checkRepoFile, itemsOf } from "../repo/files.ts";
 import { checkYaml, withProblems, type Checked } from "../parse.ts";
+import { checkRepoFile, repoText } from "../repo/files.ts";
+import { Event, lastDay, type EventType } from "./event.ts";
+import { eventViewOf } from "./store.ts";
 
 export const EVENTS_FILE = "events.yaml";
 
@@ -19,31 +18,36 @@ export interface DayRange {
   readonly to?: string | undefined;
 }
 
+/** All active events, including restricted ones, from the database. */
+export async function readEvents(context: Pick<Context, "events">): Promise<Event[]> {
+  return ((await context.events?.list()) ?? []).map(eventViewOf);
+}
+
 /**
- * All events, including restricted ones, from the database once imported or the file until then.
- * Don't list file problems here: they can name events the caller can't see.
+ * The events an older Dipper kept in the client repo's events.yaml. Only the database update
+ * copies them. The file stays, so going back to that Dipper still finds it.
  */
-export async function readEvents(context: Pick<Context, "repoDir" | "events">): Promise<Event[]> {
-  const db = await dbEventsFor(context);
-  if (db !== undefined) {
-    return db.records.map(eventViewOf);
+export async function oldEventsFile(repoDir: string): Promise<Event[] | undefined> {
+  const checked = await checkRepoFile(repoDir, EVENTS_FILE, checkEvents);
+  if (checked === undefined) {
+    return undefined;
   }
-  return itemsOf(
-    await checkEventsFile(context.repoDir),
-    () => `${EVENTS_FILE} has problems, so Dipper can't read its events. Run workspace.validate.`,
-  );
+  if ("problems" in checked) {
+    throw new Error(`${EVENTS_FILE} has problems: ${checked.problems.join(" ")}`);
+  }
+  return checked.value.length === 0 ? undefined : checked.value;
 }
 
-/** Reads and checks events.yaml. Undefined when the repo has none. */
-export async function checkEventsFile(repoDir: string): Promise<Checked<Event[]> | undefined> {
-  return checkRepoFile(repoDir, EVENTS_FILE, checkEvents);
+/** Whether an older Dipper's events.yaml is still in the client repo. */
+export async function hasOldEventsFile(repoDir: string): Promise<boolean> {
+  return (await repoText(repoDir, EVENTS_FILE)) !== undefined;
 }
 
 /**
- * Parses events.yaml's text: a list of events, each id used once, each range ending on or after
- * it starts, and each link an http or https address. An empty file has no events.
+ * Parses an older Dipper's events.yaml: a list of events, each id used once, each range ending on
+ * or after it starts, and each link an http or https address. An empty file has no events.
  */
-export function checkEvents(text: string): Checked<Event[]> {
+function checkEvents(text: string): Checked<Event[]> {
   return withProblems(checkYaml(EventsFile, text, []), (events) => [
     ...repeatedIds(events),
     ...events.flatMap(eventProblems),
@@ -95,26 +99,12 @@ export function overlaps(event: Pick<Event, "dates">, range: DayRange): boolean 
   );
 }
 
-/** Returns the DB event store and workspace ID when events have moved to the database. */
-export async function dbEventsFor(
-  context: Pick<Context, "repoDir" | "events">,
-): Promise<{ readonly workspace: string; readonly records: readonly EventRecord[] } | undefined> {
-  if (context.events === undefined) {
-    return undefined;
-  }
-  const id = workspaceIdIn(await readAccessFile(context.repoDir));
-  const workspace = await importedWorkspace(context.events, id);
-  return workspace === undefined
-    ? undefined
-    : { workspace, records: await context.events.list(workspace) };
-}
-
 /**
  * The events the caller's groups allow that have a day in the range, of the given types when
  * named, by start day then id. What event.list returns.
  */
 export async function eventsBetween(
-  context: Pick<Context, "person" | "repoDir" | "events">,
+  context: Pick<Context, "person" | "events">,
   range: DayRange,
   types?: readonly EventType[],
 ): Promise<Event[]> {

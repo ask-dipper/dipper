@@ -123,21 +123,20 @@ it("goes on when apps can't be read, saying the same whatever it hides", async (
   }
 }, 15_000);
 
-it("chooses named and nearby events from the same list, before and after import", async () => {
+it("chooses named and nearby events from the database", async () => {
   const workspace = await ready();
-  const event = (id: string, dates: string) => `- id: ${id}
-  title: ${id}
-  dates: { ${dates} }
-  type: other
-  added: { by: sam@acme.com, at: 2026-10-01 }
-`;
-  await writeContext(
-    workspace,
-    event("just-before", "start: 2026-10-18") +
-      event("ends-on-first-day", "start: 2026-10-18, end: 2026-10-19") +
-      event("starts-on-last-day", "start: 2026-12-18") +
-      event("just-after", "start: 2026-12-19"),
-  );
+  const event = (id: string, dates: { start: string; end?: string }) => ({
+    id,
+    title: id,
+    dates,
+    type: "other" as const,
+  });
+  await writeContext(workspace, [
+    event("just-before", { start: "2026-10-18" }),
+    event("ends-on-first-day", { start: "2026-10-18", end: "2026-10-19" }),
+    event("starts-on-last-day", { start: "2026-12-18" }),
+    event("just-after", { start: "2026-12-19" }),
+  ]);
   const maya = await workspace.as("maya@acme.com");
   const { events } = maya;
   if (events === undefined) {
@@ -148,9 +147,9 @@ it("chooses named and nearby events from the same list, before and after import"
     ...maya,
     events: {
       ...events,
-      list: async (id: string) => {
+      list: async () => {
         reads += 1;
-        return events.list(id);
+        return events.list();
       },
     },
   };
@@ -160,20 +159,17 @@ it("chooses named and nearby events from the same list, before and after import"
   };
   const expected = ["spring-launch", "ends-on-first-day", "autumn-sale", "starts-on-last-day"];
   expect(await chosen()).toEqual(expected);
-  expect(reads).toBe(0);
-  expect(await runCommand("event.import", { confirm: true }, maya)).toMatchObject({ ok: true });
-  expect(await chosen()).toEqual(expected);
   // One for today's visible events, one for the resolver (including hidden names).
   expect(reads).toBe(2);
 });
 
 it("names a file it can't read without saying what is in it", async () => {
   const workspace = await ready();
-  await writeFile(join(workspace.repoDir, "events.yaml"), "- id: secret-launch\n");
+  await writeFile(join(workspace.repoDir, "terms.yml"), "secret-term: [\n");
   const read = await assemble(await workspace.as(SAM));
-  expect(read.sources.map(({ kind }) => kind)).toEqual(["brief"]);
-  expect(read.unavailable.map(({ source }) => source)).toEqual(["events"]);
-  expect(JSON.stringify(read)).not.toContain("secret-launch");
+  expect(read.sources.map(({ kind }) => kind)).toEqual(["brief", "event"]);
+  expect(read.unavailable.map(({ source }) => source)).toEqual(["terms"]);
+  expect(JSON.stringify(read)).not.toContain("secret-term");
 });
 
 it("still gives the brief, terms and events where notes have no sign-in", async () => {

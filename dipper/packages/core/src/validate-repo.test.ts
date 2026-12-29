@@ -238,47 +238,17 @@ filters:
     }
   });
 
-  it("fails events.yaml with a repeated id, without asking Cube", async () => {
-    const event =
-      "{ id: sale, type: promotion, title: Sale, dates: { start: 2026-11-27 }, added: { by: sam@acme.com, at: 2026-11-01 } }";
-    const repoDir = await repoWith({ "events.yaml": `- ${event}\n- ${event}\n` });
+  it("warns about a leftover events.yaml without failing validation", async () => {
+    const repoDir = await repoWith({ "events.yaml": "- id: sale\n" });
     expect(await validateRepo({ repoDir, cube })).toEqual([
       {
         file: "events.yaml",
-        problems: ["More than one event has the id sale. Give each its own."],
+        problems: [],
+        warnings: [
+          "Dipper keeps events in its database now and copied this file there once. Change them with event.publish and event.remove, and delete this file.",
+        ],
       },
     ]);
-  });
-
-  it("fails an event scoped to a dimension the model lacks, or naming an unknown group", async () => {
-    const fake = await startFakeCube();
-    fake.members.set("everyone", [
-      { name: "orders.sales_channel", kind: "dimension", type: "string" },
-    ]);
-    const repoDir = await repoWith({
-      "events.yaml": [
-        "- id: sale",
-        "  type: promotion",
-        "  title: Sale",
-        "  dates: { start: 2026-11-27, end: 2026-11-30 }",
-        "  scope: { region: [US] }",
-        "  access: { groups: [board] }",
-        "  added: { by: sam@acme.com, at: 2026-11-01 }",
-      ].join("\n"),
-    });
-    try {
-      expect(await validateRepo({ repoDir, cube: fake.cube })).toEqual([
-        {
-          file: "events.yaml",
-          problems: [
-            "The event sale names the group board, which access.yaml doesn't have.",
-            "The event sale is scoped to region, which isn't a dimension in the model.",
-          ],
-        },
-      ]);
-    } finally {
-      fake.close();
-    }
   });
 
   it.each([

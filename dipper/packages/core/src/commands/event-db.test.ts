@@ -1,4 +1,4 @@
-import { access, readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, it } from "bun:test";
 import { Value } from "typebox/value";
@@ -18,11 +18,6 @@ const CLI = { name: "cli" as const, via: "process" as const, scope: "write" as c
 const SESSION = { name: "web" as const, via: "session" as const };
 
 const fake = fakeCube();
-const exists = async (path: string): Promise<boolean> =>
-  access(path).then(
-    () => true,
-    () => false,
-  );
 
 async function setup() {
   const repoDir = await fixtureRepo();
@@ -58,37 +53,44 @@ function firstEvent(reply: Awaited<ReturnType<typeof runCommand>>): Event {
   return reply.result[0];
 }
 
-describe("database business events and migration", () => {
-  it("imports events.yaml as single authority and rejects leftover or altered files", async () => {
+describe("database business events", () => {
+  it("ignores an older Dipper's events.yaml and warns in workspace.validate", async () => {
     const { repoDir, maya } = await setup();
-    expect(await runCommand("event.import", {}, maya)).toMatchObject({
-      ok: true,
-      result: { alreadyImported: false, preview: true },
-    });
-    expect(await runCommand("event.import", { confirm: true }, maya)).toMatchObject({
-      ok: true,
-      result: { alreadyImported: false, fileRemoved: true, preview: false },
-    });
-    expect(await exists(join(repoDir, EVENTS_FILE))).toBe(false);
-    expect(await runCommand("event.import", { confirm: true }, maya)).toMatchObject({
-      ok: true,
-      result: { imported: 0, alreadyImported: true, fileRemoved: false },
-    });
+    expect(
+      await runCommand(
+        "event.publish",
+        {
+          id: "winter-sale",
+          type: "promotion",
+          title: "Winter sale",
+          dates: { start: "2026-12-01" },
+        },
+        maya,
+      ),
+    ).toMatchObject({ ok: true });
     const published = firstEvent(await runCommand("event.list", {}, maya));
     await writeFile(join(repoDir, EVENTS_FILE), "[]\n", "utf8");
     expect(firstEvent(await runCommand("event.list", {}, maya))).toEqual(published);
     const reports = await validateRepo(maya);
-    expect(reports.find((r) => r.file === EVENTS_FILE)?.problems[0]).toContain("imported");
-    expect(await runCommand("event.import", { confirm: true }, maya)).toMatchObject({
-      ok: false,
-      error: { code: "conflict" },
-    });
+    expect(reports.find((r) => r.file === EVENTS_FILE)?.warnings?.[0]).toContain("database");
   });
 
   it("moves event dates without rewriting linked notes, distinguishes reporter from actor, and enforces revisions", async () => {
     const { as, maya } = await setup();
-    expect(await runCommand("event.import", { confirm: true }, maya)).toMatchObject({ ok: true });
+    const priya = await as("priya@acme.com");
     const sam = await as("sam@acme.com");
+    expect(
+      await runCommand(
+        "event.publish",
+        {
+          id: "spring-launch",
+          type: "launch",
+          title: "Spring launch",
+          dates: { start: "2026-03-05" },
+        },
+        priya,
+      ),
+    ).toMatchObject({ ok: true });
     const first = firstEvent(await runCommand("event.list", {}, sam));
     expect(first.subjectId).toBeDefined();
     expect(
@@ -115,9 +117,8 @@ describe("database business events and migration", () => {
       ok: false,
       error: { code: "conflict" },
     });
-    expect(
-      await runCommand("event.publish", { ...edit, revision: first.revision }, maya),
-    ).toMatchObject({
+    const updated = await runCommand("event.publish", { ...edit, revision: first.revision }, maya);
+    expect(updated).toMatchObject({
       ok: true,
       result: {
         id: first.id,
@@ -132,29 +133,14 @@ describe("database business events and migration", () => {
       revision: draft.revision,
       text: "Explains the sale.",
     });
-  });
-
-  it("refuses to export over an events.yaml that still holds the events", async () => {
-    const { repoDir, maya } = await setup();
-    const file = join(repoDir, EVENTS_FILE);
-    const before = await readFile(file, "utf8");
-    const refused = { ok: false, error: { code: "conflict" } };
-    expect(await runCommand("event.export", { confirm: true }, maya)).toMatchObject(refused);
-    expect(await readFile(file, "utf8")).toBe(before);
-
-    await runCommand("event.import", { confirm: true }, maya);
-    await runCommand("event.export", { confirm: true }, maya);
-    await writeFile(file, "[]\n");
-    expect(await runCommand("event.export", { confirm: true }, maya)).toMatchObject(refused);
-    expect(await readFile(file, "utf8")).toBe("[]\n");
-  });
-
-  it("exports database events back to events.yaml and restores file authority", async () => {
-    const { repoDir, maya } = await setup();
-    expect(await runCommand("event.import", { confirm: true }, maya)).toMatchObject({ ok: true });
-    expect(await runCommand("event.export", { confirm: true }, maya)).toMatchObject({ ok: true });
-    expect(await exists(join(repoDir, EVENTS_FILE))).toBe(true);
-    await writeFile(join(repoDir, EVENTS_FILE), "[]\n");
+    const current = firstEvent(await runCommand("event.list", {}, maya));
+    expect(await runCommand("event.remove", { id: current.id }, maya)).toMatchObject({
+      ok: false,
+      error: { code: "conflict" },
+    });
+    expect(
+      await runCommand("event.remove", { id: current.id, revision: current.revision }, maya),
+    ).toMatchObject({ ok: true, result: { id: current.id } });
     expect(await runCommand("event.list", {}, maya)).toMatchObject({ ok: true, result: [] });
   });
 });
