@@ -74,21 +74,13 @@ export const AddingAServer: Story = {
 /** A provider that has an admin register Dipper first. */
 export const AddingAServerWithAClient: Story = {
   args: { api: apiFor([]) },
-  play: async (context) => {
-    await press("Add server")(context);
-    const page = within(context.canvasElement.ownerDocument.body);
-    await userEvent.click(await page.findByRole("radio", { name: "Google Drive" }));
-  },
+  play: press("Add server", "Google Drive"),
 };
 
 /** A provider that takes a ready-made app, which its page opens with. */
 export const AddingSlack: Story = {
   args: { api: apiFor([]) },
-  play: async (context) => {
-    await press("Add server")(context);
-    const page = within(context.canvasElement.ownerDocument.body);
-    await userEvent.click(await page.findByRole("radio", { name: "Slack" }));
-  },
+  play: press("Add server", "Slack"),
 };
 
 /** Another Google server, once one has a client. */
@@ -99,11 +91,7 @@ export const AddingAServerThatSharesAClient: Story = {
 
 export const AddingAnotherServer: Story = {
   args: { api: apiFor([]) },
-  play: async (context) => {
-    await press("Add server")(context);
-    const page = within(context.canvasElement.ownerDocument.body);
-    await userEvent.click(await page.findByRole("radio", { name: "Another server" }));
-  },
+  play: press("Add server", "Custom server"),
 };
 
 export const SavingAKey: Story = {

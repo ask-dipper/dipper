@@ -13,10 +13,10 @@ import { Button } from "../../../vendor/shadcn/button.tsx";
 import { Input } from "../../../vendor/shadcn/input.tsx";
 import { ActionDialog } from "../../components/action-dialog.tsx";
 import { copy } from "../../components/copy.ts";
-import { SourceIcon } from "../../components/source-icon.tsx";
+
 import type { McpServerFields } from "../../stack-api.ts";
 import type { McpApi } from "./mcp-changes.ts";
-import { McpIcon } from "./mcp-icon.tsx";
+import { McpPicker } from "./mcp-picker.tsx";
 import { PickOne } from "../../components/pick-one.tsx";
 
 interface DialogProps {
@@ -51,28 +51,6 @@ const SIGN_INS: readonly { readonly value: McpSignIn; readonly label: string; ab
   { value: "none", label: "No sign-in", about: "The server is open to anyone" },
 ];
 
-const ANOTHER = "another";
-type Tile = Pick<KnownMcpServer, "id" | "title" | "needsClient" | "clientId" | "note"> & {
-  readonly url?: string;
-};
-const OTHER: Tile = {
-  id: ANOTHER,
-  title: "Another server",
-};
-
-/** What it takes before people can use it. A note without a client to register is about approval. */
-function wayIn({ url, needsClient, clientId, note }: Tile): string {
-  if (url === undefined) {
-    return "Any https address";
-  }
-  if (clientId !== undefined) {
-    return "Uses the client you have";
-  }
-  if (needsClient === true) {
-    return "One-time setup, then sign in";
-  }
-  return note === undefined ? "Just sign in" : "Sign in once it’s approved";
-}
 const LABEL = "flex flex-col gap-1.5 text-label font-medium";
 const HINT = "text-caption font-normal text-fg-3";
 
@@ -124,22 +102,55 @@ const hasSecret = ({ servers }: McpServerList, clientId: string | null | undefin
   servers.some(({ setup }) => setup?.secret !== undefined && setup.clientId === clientId);
 
 /** Adds a server, and says so when it needs a key or a client secret next. */
-export function AddServer({
+interface AddProps extends DialogProps {
+  readonly onAdded: (id: string, needsSecret: boolean) => void;
+}
+
+export function AddServer(props: AddProps): ReactNode {
+  const [query, setQuery] = useState("");
+  const [picked, setPicked] = useState<KnownMcpServer | "custom">();
+  if (picked === undefined) {
+    return (
+      <McpPicker
+        known={props.list.known}
+        query={query}
+        onQuery={setQuery}
+        onPick={(server) => {
+          setPicked(server ?? "custom");
+        }}
+        onClose={props.onClose}
+        returnFocusTo={props.returnFocusTo}
+      />
+    );
+  }
+  return (
+    <SetupServer
+      {...props}
+      known={picked === "custom" ? undefined : picked}
+      onBack={() => {
+        setPicked(undefined);
+      }}
+    />
+  );
+}
+
+function SetupServer({
   api,
   list,
   onAdded,
+  known,
+  onBack,
   ...dialog
-}: DialogProps & {
-  readonly onAdded: (id: string, needsSecret: boolean) => void;
+}: AddProps & {
+  readonly known: KnownMcpServer | undefined;
+  readonly onBack: () => void;
 }): ReactNode {
-  const [picked, setPicked] = useState<string>();
-  const [typed, setTyped] = useState(EMPTY);
-  const known = list.known.find(({ id }) => id === picked);
+  const [typed, setTyped] = useState({ ...EMPTY, clientId: known?.clientId ?? "" });
   const taken = list.servers.map((server) => server.id);
   const id = known?.id ?? idFrom(typed.title, taken);
   const ready =
     known === undefined
-      ? picked === ANOTHER && isComplete(typed)
+      ? isComplete(typed)
       : known.needsClient !== true || typed.clientId.trim() !== "";
   const add = async (): Promise<void> => {
     const fields = known === undefined ? fieldsOf(typed) : knownFields(known, typed);
@@ -149,23 +160,17 @@ export function AddServer({
   };
   return (
     <ActionDialog
-      title="Add an MCP server"
-      description="Everyone here can then use its tools in chat. Tools that only read run without asking, and all others ask first. You can change that after."
+      title={known === undefined ? "Add a custom server" : `Add ${known.title}`}
+      back={{ label: "All servers", onClick: onBack }}
+      description="Everyone in this workspace can use these tools in chat. Dipper asks before making changes. You can adjust these permissions later."
       submit={{ label: known === undefined ? "Add server" : `Add ${known.title}`, busy: "Adding…" }}
       disabled={!ready}
       onSubmit={add}
       {...dialog}
     >
-      <PickServer
-        known={list.known}
-        picked={picked}
-        onPick={(next) => {
-          setPicked(next);
-          const shared = list.known.find((each) => each.id === next)?.clientId;
-          setTyped({ ...EMPTY, clientId: shared ?? "" });
-        }}
-      />
-      {known === undefined ? null : (
+      {known === undefined ? (
+        <ServerFields typed={typed} onTyped={setTyped} redirectUrl={list.redirectUrl} id={id} />
+      ) : (
         <KnownFields
           known={known}
           redirectUrl={list.redirectUrl}
@@ -175,56 +180,7 @@ export function AddServer({
           }}
         />
       )}
-      {picked === ANOTHER ? (
-        <ServerFields typed={typed} onTyped={setTyped} redirectUrl={list.redirectUrl} id={id} />
-      ) : null}
     </ActionDialog>
-  );
-}
-
-const TILE =
-  "flex cursor-pointer items-center gap-2.5 rounded-control border px-2.5 py-1.5 text-label font-medium transition-colors hover:bg-hover has-checked:border-ring has-checked:bg-selected has-focus-visible:focus-ring";
-
-function PickServer({
-  known,
-  picked,
-  onPick,
-}: {
-  readonly known: readonly KnownMcpServer[];
-  readonly picked: string | undefined;
-  readonly onPick: (id: string) => void;
-}): ReactNode {
-  const name = useId();
-  return (
-    <fieldset className="grid grid-cols-1 gap-2 min-[440px]:grid-cols-2">
-      <legend className="sr-only">Server</legend>
-      {[...known, OTHER].map(({ id, title, url, ...rest }) => (
-        <label key={id} className={TILE}>
-          <input
-            type="radio"
-            name={name}
-            className="sr-only"
-            aria-label={title}
-            aria-describedby={`${name}-${id}`}
-            checked={picked === id}
-            onChange={() => {
-              onPick(id);
-            }}
-          />
-          {url === undefined ? (
-            <SourceIcon kind="library" name={id} />
-          ) : (
-            <McpIcon id={id} url={url} />
-          )}
-          <span className="flex min-w-0 flex-col">
-            {title}
-            <span id={`${name}-${id}`} className={HINT}>
-              {wayIn({ id, title, ...(url === undefined ? {} : { url }), ...rest })}
-            </span>
-          </span>
-        </label>
-      ))}
-    </fieldset>
   );
 }
 
