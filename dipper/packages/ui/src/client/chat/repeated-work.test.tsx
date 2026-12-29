@@ -58,5 +58,16 @@ it("asks the chat to set up what the person takes, and doesn't suggest it again"
   await waitFor(() => {
     expect(onSay).toHaveBeenCalledWith(expect.stringContaining("Returns check"));
   });
-  expect(dismissSuggestion).toHaveBeenCalledWith(SAMPLE_SUGGESTION.patternKey);
+  expect(dismissSuggestion).toHaveBeenCalledWith(SAMPLE_SUGGESTION.patternKey, true);
+});
+
+it("does not show a suggestion that was already taken", async () => {
+  const listSuggestions = vi.fn(async () =>
+    Promise.resolve([{ ...SAMPLE_SUGGESTION, taken: true as const }]),
+  );
+  show({ listSuggestions }, 9);
+  await waitFor(() => {
+    expect(listSuggestions).toHaveBeenCalled();
+  });
+  expect(screen.queryByRole("region")).toBeNull();
 });

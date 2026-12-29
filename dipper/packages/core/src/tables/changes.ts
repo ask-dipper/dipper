@@ -731,4 +731,6 @@ export const CHANGES: readonly (readonly Step[])[] = [
     async (tx, { events }) => copyOldEvents(tx, await events()),
     "DROP TABLE IF EXISTS content_authority",
   ],
+  // Mark taken repeated-work offers separately from declined ones so the agent can still read them.
+  ["ALTER TABLE pattern_suggestion ADD COLUMN IF NOT EXISTS taken_at timestamptz"],
 ];

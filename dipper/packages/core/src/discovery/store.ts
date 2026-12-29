@@ -33,6 +33,7 @@ const SuggestionView = Type.Object(
     subjectId: Type.Optional(SubjectId),
     analysis: Type.Optional(Type.String()),
     revision: Type.Optional(Type.String()),
+    taken: Type.Optional(Type.Literal(true)),
   },
   strict,
 );
@@ -48,6 +49,7 @@ export const StoredSuggestion = Type.Object(
     dates: Type.Array(Type.String()),
     detectedAt: Type.String(),
     dismissedAt: Type.Union([Type.String(), Type.Null()]),
+    takenAt: Type.Union([Type.String(), Type.Null()]),
   },
   strict,
 );
@@ -65,13 +67,14 @@ export interface DiscoveryStore {
   readonly saveSuggestion: (
     workspace: string,
     person: string,
-    suggestion: Omit<StoredSuggestion, "dismissedAt">,
+    suggestion: Omit<StoredSuggestion, "dismissedAt" | "takenAt">,
   ) => Promise<void>;
   readonly dismiss: (
     workspace: string,
     person: string,
     patternKey: string,
     at: string,
+    taken?: boolean,
   ) => Promise<void>;
 }
 
@@ -127,19 +130,27 @@ export function memoryDiscovery(): DiscoveryTable {
     saveSuggestion: async (workspace, person, suggestion) => {
       const map = tableOf(workspace, person);
       const prev = map.get(suggestion.patternKey);
-      map.set(suggestion.patternKey, { ...suggestion, dismissedAt: prev?.dismissedAt ?? null });
+      map.set(suggestion.patternKey, {
+        ...suggestion,
+        dismissedAt: prev?.dismissedAt ?? null,
+        takenAt: prev?.takenAt ?? null,
+      });
       return Promise.resolve();
     },
-    dismiss: async (workspace, person, patternKey, at) => {
+    dismiss: async (workspace, person, patternKey, at, taken = false) => {
       const map = tableOf(workspace, person);
-      const prev = map.get(patternKey);
-      map.set(patternKey, {
+      const base: StoredSuggestion = map.get(patternKey) ?? {
         patternKey,
-        kind: prev?.kind ?? "routine",
-        dates: prev?.dates ?? [],
-        detectedAt: prev?.detectedAt ?? at,
-        dismissedAt: at,
-      });
+        kind: "routine",
+        dates: [],
+        detectedAt: at,
+        dismissedAt: null,
+        takenAt: null,
+      };
+      map.set(
+        patternKey,
+        taken ? { ...base, dismissedAt: null, takenAt: at } : { ...base, dismissedAt: at },
+      );
       return Promise.resolve();
     },
     rollUp: async (today) => {
