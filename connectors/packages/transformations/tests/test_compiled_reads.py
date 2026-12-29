@@ -88,6 +88,7 @@ def test_undeclared_reads_are_reported(sql: str, found: str) -> None:
 @pytest.mark.parametrize(
     ("sql", "found"),
     [
+        ("select to_char(current_date, 'YYYY-MM-DD') from raw.orders", "raw.orders"),
         ("select * from identifier('raw.shop.orders')", "identifier(...)"),
         ("select * from table('raw.shop.orders')", "table(...)"),
         ("select * from table(my_udtf(1))", "table(...)"),

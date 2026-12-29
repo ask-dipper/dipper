@@ -411,7 +411,8 @@ bypasses that macro. Raw schemas belong to ingestion.
 Model SQL reaches relations through `ref()` and `source()`.
 `analytics_transformations.compiled_reads` checks that on the manifest a build
 writes, where each model's SQL is compiled, so Jinja and macros have rendered:
-sqlglot parses it in the adapter's dialect, and every table it reads must be a
+sqlglot uses the adapter's dialect for syntax such as Snowflake's
+`to_char(current_date, 'YYYY-MM-DD')`. Every table the SQL reads must be a
 relation in the model's `depends_on`, the model's own (`{{ this }}`), or a CTE
 of the statement. What an ephemeral dependency reads counts too, since dbt
 inlines it, and so does a dependency's relation in the kept build a narrowed

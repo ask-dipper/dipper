@@ -48,8 +48,9 @@ type Name = tuple[str, str, str]
 
 def _parse(sql: str, dialect: str) -> list[exp.Expression]:
     found = Dialect.get_or_raise(dialect)
-    tokens = found.tokenizer_class().tokenize(sql)
-    return [tree for tree in found.parser_class().parse(tokens, sql) if tree]
+    tokens = found.tokenizer_class(dialect=found).tokenize(sql)
+    parser = found.parser_class(dialect=found)
+    return [tree for tree in parser.parse(tokens, sql) if tree]
 
 
 def _name(table: exp.Table) -> Name:
