@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 11.4.2
+
 - Fix: Postscript Prequel loads large deliveries in batches and allows up to
   12 hours per run, so a single large day can finish. Upgrade step: none.
 
