@@ -34,6 +34,11 @@ test("A question about settings names each one and its new value.", () => {
     question: containing(commit.slice(0, 12)),
     effect: containing("scratch"),
   });
+  expect(ask("dbt.project.publish", { commit, check: "reviewed-check" })).toMatchObject({
+    question: containing(commit.slice(0, 12)),
+    effect: containing("live"),
+    details: containing("reviewed-check"),
+  });
   const macro = { file: "transform/macros/tax.sql", edits: [{ old: "1.2", new: "1.25" }] };
   expect(ask("dbt.project.edit", macro)).toMatchObject({
     question: "Save a draft of transform/macros/tax.sql?",

@@ -319,6 +319,13 @@ function healthCommands(run: Run) {
     checkProject: async (commit: string): Promise<void> => {
       await run("dbt.project.check", { commit }, LoadStarted);
     },
+    /** Makes the exact project commit live after reviewing its passing check. */
+    publishProject: async (commit: string, check: string) =>
+      run(
+        "dbt.project.publish",
+        { commit, check },
+        Type.Object({ buildProblem: Type.Optional(Type.String()) }),
+      ),
     /** Starts one run of a load, for developers. */
     startLoad: async (load: string, schedule?: string): Promise<void> => {
       await run("load.start", { load, schedule }, LoadStarted);

@@ -369,6 +369,9 @@ test("Only a developer can check the prepared project, pinned to the commit they
   });
   expect(JSON.stringify(await list(viewer))).not.toContain(first);
   expect(await check(viewer, first)).toMatchObject(refusal("developer", "forbidden"));
+  expect(
+    await runCommand("dbt.project.publish", { commit: first, check: "run" }, viewer),
+  ).toMatchObject(refusal("developer", "forbidden"));
   expect(await check(developer, "HEAD")).toMatchObject({
     ok: false,
     error: { code: "invalid_input" },
@@ -385,7 +388,11 @@ test("Only a developer can check the prepared project, pinned to the commit they
   expect(start.mock.calls[0]?.[0]).toEqual({
     ref: commit,
     name,
-    tags: { "dipper/started-by": context.person.email, "dipper/surface": "web" },
+    tags: {
+      "dipper/started-by": context.person.email,
+      "dipper/surface": "web",
+      "dipper/dbt-draft": `project/${commit}`,
+    },
   });
   expect(loads.start).not.toHaveBeenCalled();
   expect(await logOf(repoDir)).toEqual(before);

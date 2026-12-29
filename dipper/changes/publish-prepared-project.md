@@ -1,0 +1,1 @@
+- Developers can publish a [prepared dbt project](../docs/dagster-conventions.md) from Data health, chat, or `dbt.project.publish` after reviewing its passing check. Dipper makes that exact commit live and requests a build. Upgrade step: run `dbt.project.check` again before publishing a project checked on an earlier version.
