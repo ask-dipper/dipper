@@ -3,6 +3,7 @@
 import { rm } from "node:fs/promises";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { Value } from "typebox/value";
+import { newRun, over, waiting } from "../kernel/moves.ts";
 import { MAX_NOTE_BYTES } from "../kernel/schema.ts";
 import { memoryWork } from "../kernel/store.ts";
 import { runCommand } from "../registry.ts";
@@ -133,6 +134,35 @@ describe("long-running runs", () => {
     const again = Value.Parse(WorkRun, reopened.ok ? reopened.result : undefined);
     expect(again.state).toBe("waiting");
     expect(again.endedAt).toBeNull();
+  });
+
+  it("leaves work that only its person may answer or settle as it was", async () => {
+    const work = memoryWork();
+    const clock = { now: new Date("2026-12-28T10:00:00.000Z") };
+    const maya = contextFor(MAYA, work, clock);
+    const at = clock.now.toISOString();
+    const by = { person: MAYA, askedBy: SAM, via: "person" } as const;
+    const publish = (id: string) =>
+      newRun({ id, task: "command:app.publish", input: {}, ...by }, at);
+    const question = { words: "Publish the app?", target: "v1", seen: "s1" };
+    const cutOff = over(publish("r_cut"), "unknown", at, { error: "It was cut off." });
+    const asking = waiting(publish("r_asks"), { question });
+    await work.add(cutOff, []);
+    await work.add(asking, []);
+
+    const patches = [
+      { state: "done" },
+      { state: "stopped" },
+      { state: "waiting" },
+      { steps: [{ title: "Publish", status: "done" }] },
+    ];
+    for (const run of [cutOff, asking]) {
+      for (const patch of patches) {
+        const reply = await runCommand("run.update", { run: run.id, ...patch }, maya);
+        expect(reply).toMatchObject({ ok: false, error: { code: "conflict" } });
+      }
+      expect(await work.read(run.id)).toEqual(run);
+    }
   });
 
   it("enforces the 8 KB markdown note limit and rejects empty notes", async () => {

@@ -129,21 +129,22 @@ const INSERT_REVISION = `INSERT INTO business_event_revision
   RETURNING ${instant("at")} AS at`;
 const AtRow = Type.Object({ at: Type.String() });
 
-/** Copies events from an older Dipper's events.yaml once, unless already imported or present. */
+/**
+ * Copies events from an older Dipper's events.yaml once, unless the database already owned them.
+ * Rows it has without owning them are left from an export, and the file went on without them.
+ */
 export async function copyOldEvents(
   tx: Queries,
   events: readonly Event[] | undefined,
 ): Promise<void> {
-  if (events === undefined || events.length === 0) {
+  if (events === undefined) {
     return;
   }
-  const existing = await tx.query(
-    `SELECT 1 FROM content_authority WHERE kind = 'events'
-     UNION ALL SELECT 1 FROM business_event LIMIT 1`,
-  );
-  if (existing.rows.length > 0) {
+  const owned = await tx.query("SELECT 1 FROM content_authority WHERE kind = 'events' LIMIT 1");
+  if (owned.rows.length > 0) {
     return;
   }
+  await tx.query("UPDATE business_event SET removed = true WHERE NOT removed");
   for (const event of events) {
     const { id: slug, added, subjectId: _s, revision: _r, updated: _u, ...body } = event;
     const id = newSubjectId();

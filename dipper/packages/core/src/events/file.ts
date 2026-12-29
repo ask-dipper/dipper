@@ -35,7 +35,7 @@ export async function oldEventsFile(repoDir: string): Promise<Event[] | undefine
   if ("problems" in checked) {
     throw new Error(`${EVENTS_FILE} has problems: ${checked.problems.join(" ")}`);
   }
-  return checked.value.length === 0 ? undefined : checked.value;
+  return checked.value;
 }
 
 /** Whether an older Dipper's events.yaml is still in the client repo. */
