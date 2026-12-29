@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 11.6.0
+
 - Fix: Postscript Prequel no longer charges a whole row group's shared
   text dictionary against every batch. The same 16 MiB limit applies to
   the data each batch expands. Upgrade step: retry the failed delivery.
