@@ -19,6 +19,27 @@ import {
 } from "../events/file.ts";
 import { scopeProblems } from "../events/scope.ts";
 import { eventViewOf, type EventRecord } from "../events/store.ts";
+import { risksReplacingContacts } from "../surface.ts";
+
+const eventText = (event: Pick<EventDraft, "title" | "link" | "scope">): string =>
+  [event.title, event.link ?? "", ...Object.values(event.scope ?? {}).flat()].join("\n");
+
+function guardEventContacts(
+  surface: Context["surface"],
+  current: EventRecord | undefined,
+  body: Pick<EventDraft, "title" | "link" | "scope">,
+): void {
+  if (
+    current?.body !== undefined &&
+    current.body !== null &&
+    risksReplacingContacts(surface, eventText(current.body), eventText(body))
+  ) {
+    throw new CommandError(
+      "conflict",
+      "Placeholders could replace contact details in the event. If you can see those details, read the full event with event.list and edit that copy. Otherwise, edit the event from the web app or CLI.",
+    );
+  }
+}
 
 export const eventList = defineCommand({
   name: "event.list",
@@ -114,6 +135,7 @@ export const eventPublish = defineCommand({
     const actor = { person: principalId ?? null, email: person.email.toLowerCase() };
     const { id: slug, revision, ...body } = draft;
     const current = targetEvent(person, records, slug, revision);
+    guardEventContacts(context.surface, current, body);
     const reporter = current?.reporter ?? {
       person: actor.person,
       email: actor.email,
