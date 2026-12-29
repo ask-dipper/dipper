@@ -20,6 +20,7 @@ import { strict } from "../strict.ts";
 import { checkMayChangeGroupsOf, checkNameFree, listedPerson } from "../access/rules.ts";
 import { CommandError } from "../errors.ts";
 import { changeRepoFile } from "../model/change-repo.ts";
+import type { RepoChange } from "../repo/files.ts";
 
 const ACCESS_FILE = "access.yaml";
 
@@ -56,6 +57,7 @@ export async function changeAccess<T>(
   context: Context,
   edit: Editor<T>,
   beforeWrite?: () => Promise<void>,
+  alsoWrite?: () => Promise<readonly RepoChange[]>,
 ): Promise<{ readonly result: T }> {
   const result = await changeRepoFile(context, ACCESS_FILE, async (before) => {
     if (before === undefined) {
@@ -66,7 +68,13 @@ export async function changeAccess<T>(
     const after = parseAccess(change.text);
     context.confirmRemoval?.(narrows(access, after));
     await beforeWrite?.();
-    return { text: change.text, message: change.message, result: change.result(after) };
+    const also = await alsoWrite?.();
+    return {
+      text: change.text,
+      message: change.message,
+      result: change.result(after),
+      ...(also === undefined || also.length === 0 ? {} : { also }),
+    };
   });
   return { result };
 }
