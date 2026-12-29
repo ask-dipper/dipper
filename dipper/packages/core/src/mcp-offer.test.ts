@@ -268,6 +268,7 @@ const NEVER_GROUPS: readonly string[] = [
   "memory.",
   "pin.add",
   "pin.remove",
+  "pulse.",
   "session.",
   "token.",
 ];

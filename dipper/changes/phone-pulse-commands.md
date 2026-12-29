@@ -1,0 +1,1 @@
+- Added phone Pulse commands (`pulse.get`, `pulse.set`, `pulse.metric.run`) and 7-day / 30-day Home mirror caching for phone metrics. Upgrade step: none.
