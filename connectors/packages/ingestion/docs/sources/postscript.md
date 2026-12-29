@@ -51,7 +51,16 @@ reads the window five minutes at a time, asking for `updated_at__gte` and
 requests in flight), and `subscriber_ids` reads joins a day at a time
 (`created_at__gte`, `created_at__lt`) from 2018 through tomorrow the same
 way. `keywords` reads `/keywords`, which Postscript does not page. dlt
-retries 429s and server errors with backoff. Any caller loads it with
+retries 429s and server errors with backoff.
+
+For windows of at least 72 hours, the update reader first checks the first
+page of each 24-hour span (or the shorter last span). If Postscript reports
+at most one page, dlt reads that whole span, even if it looked empty. The
+first request only chooses the span size. If it takes over five seconds,
+fails, or reports more pages, dlt reads that span in five-minute slices
+as usual. The ID listing and keyword snapshot never make this extra request.
+
+Any caller loads it with
 `kit.windowed.load(POSTSCRIPT, env, (start, end), tables)`; it imports no
 orchestrator and keeps no cursor.
 

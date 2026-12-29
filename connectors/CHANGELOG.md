@@ -14,6 +14,10 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+- Long Postscript subscriber loads read quiet days in one search instead of
+  288 five-minute searches, after checking the page count. Busy days keep
+  their short searches. Upgrade step: none.
+
 ## 11.9.0
 
 - Shopify discount history no longer pages through redeem codes for
