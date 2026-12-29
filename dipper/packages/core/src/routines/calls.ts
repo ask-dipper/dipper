@@ -1,11 +1,13 @@
 // What a routine without a chat runs (concept/routines.md#a-routine-without-ai): the command its
 // task names, whether it may, and what that does beyond reading.
+import Type from "typebox";
 import { Value } from "typebox/value";
 import { asksFirst } from "../asks.ts";
 import type { Command, Commands, Context } from "../command.ts";
 import { CommandError } from "../errors.ts";
 import { checkedCall, resultOf } from "../calls/command.ts";
 import { APPLY, ApplyInput, applyWords, proposedNow } from "../connections/apply.ts";
+import { LENT_TO_FUNCTION, readMcpServers } from "../mcp/file.ts";
 import { offers, unknownCommand } from "../surface.ts";
 import { grantTargetOf } from "./grants.ts";
 import { callOf, usesAi, type StoredRoutine, type TaskCall } from "./schema.ts";
@@ -89,6 +91,19 @@ export async function checkTask(
   await checkFunctionTask(context, commands, name, input);
 }
 
+const Reads = Type.Object({ servers: Type.Array(Type.String()) });
+
+/** A routine of the workspace's has no sign-in of its own, and a function can't use a lent one. */
+async function refuseLent({ person, repoDir }: Context, found: unknown): Promise<void> {
+  if (person.routine === undefined || !Value.Check(Reads, found) || found.servers.length === 0) {
+    return;
+  }
+  const servers = await readMcpServers(repoDir);
+  if (servers.some(({ id, signIn }) => signIn === "person" && found.servers.includes(id))) {
+    throw new CommandError("forbidden", LENT_TO_FUNCTION);
+  }
+}
+
 /** Refuses a function that isn't there, and one whose changes aren't what its owner was shown. */
 async function checkFunctionTask(
   context: Context,
@@ -97,7 +112,8 @@ async function checkFunctionTask(
   input: Record<string, unknown>,
 ): Promise<void> {
   if (name === "function.run") {
-    resultOf(await commands.run("function.get", { name: input["name"] }, context));
+    const found = resultOf(await commands.run("function.get", { name: input["name"] }, context));
+    await refuseLent(context, found);
   }
   if (name === APPLY && Value.Check(ApplyInput, input)) {
     if (input.seen !== undefined) {

@@ -13,7 +13,7 @@ import { contextFor, type ContextOptions } from "../context.ts";
 export async function ownerContext(
   config: Config,
   owner: string,
-  options: Pick<ContextOptions, "stores" | "connections">,
+  options: Pick<ContextOptions, "stores" | "connections" | "mcp">,
 ): Promise<Context | undefined> {
   if (!(await accessLists(config.repoDir, owner))) {
     return undefined;

@@ -192,7 +192,7 @@ import {
   mcpSignInStart,
   mcpSignOut,
 } from "./commands/mcp-sign-in.ts";
-import { mcpCall, mcpToolFind, mcpToolGet, mcpToolList } from "./commands/mcp-tools.ts";
+import { mcpCall, mcpRead, mcpToolFind, mcpToolGet, mcpToolList } from "./commands/mcp-tools.ts";
 import { tokenCreate, tokenList, tokenRevoke } from "./commands/tokens.ts";
 import { usageLimitsSet, usageStatus } from "./commands/usage.ts";
 import { usageAudit } from "./commands/usage-audit.ts";
@@ -506,6 +506,7 @@ export const commands: readonly Command[] = [
   mcpToolFind,
   mcpToolGet,
   mcpCall,
+  mcpRead,
   mcpSignInStart,
   mcpSignInFinish,
   mcpSignOut,

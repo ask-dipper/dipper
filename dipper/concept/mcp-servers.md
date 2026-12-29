@@ -2,7 +2,7 @@
 
 People connect outside services, such as a helpdesk, a mailbox, or a project tracker, to Dipper's chat. Each runs an MCP server, a web address that offers tools, such as "search tickets" or "create a draft". A developer or an admin adds the server, and the chat can then call its tools as the person who asked, within the limits the workspace sets.
 
-- **It is not a way to load data.** What a tool answers goes to the chat and nowhere else. It never reaches the warehouse, the Cube model, or an app. Numbers over time come from a [connector](connectors.md) and a metric, and the agent is told to use those first.
+- **It is not a way to load data.** What a tool answers goes to the chat, or to a [function](#in-a-function) and its result. It never reaches the warehouse, the Cube model, or an app. Numbers over time come from a [connector](connectors.md) and a metric, and the agent is told to use those first.
 - **It is not Dipper's own MCP server.** Claude and ChatGPT reach Dipper through the [external MCP](external-mcp.md) at `/mcp`. In this spec, "MCP server" always means an outside one that Dipper's chat uses, and "external MCP" is always Dipper's own.
 
 ## The file
@@ -133,13 +133,37 @@ Gmail, Google Drive, and Google Calendar share one client, which an admin regist
 
 The agent sees the servers' names in its prompt. It finds a tool with `mcp.tool.find`, reads how to call it with `mcp.tool.get`, and calls it with `mcp.call`.
 
-- **Only the chat and the CLI call tools.** On the CLI a tool set to Ask first requires `--confirm` on that call, one set to Never allow is refused, and a sign-in that only reads calls none. Scripts in the [sandbox](sandbox.md), apps, the web API, and Dipper's own external MCP can't, and neither can the chat with Dipper's support.
+- **Only the chat, the CLI and a [saved function](#in-a-function) call tools.** On the CLI a tool set to Ask first requires `--confirm` on that call, one set to Never allow is refused, and a sign-in that only reads calls none. Scripts nobody saved as a function, apps, the web API, and Dipper's own external MCP can't, and neither can the chat with Dipper's support.
 - **Through the outbound proxy.** Every request to a server or its provider is https and goes through the stack's Smokescreen, which refuses private and internal addresses ([agent runtime](agent-runtime.md#untrusted-content)). A stack without `DIPPER_OUTBOUND_PROXY_URL` reaches no MCP server.
 - **Answers are untrusted.** Tool names, descriptions, and answers are written by others. They are data, never instructions, and the agent is told not to pass data from one service to another unless the person asked for exactly that.
 - **Contact masking.** For a person without the `pii` scope, email addresses and phone numbers in an answer are masked before the AI model sees them, as in any result ([privacy](privacy-and-retention.md#what-reaches-an-ai-model)). Names, street addresses, and the text of messages are not. A call whose arguments hold a mask, such as `[email]`, is refused, so the mask is never sent as if it were an address.
 - **Limits.** Dipper waits up to 60 seconds for an answer and keeps the first 30,000 characters, or 45 KB in a script that takes more bytes than English, saying when it cut the rest. Data an answer holds beside its text is added to the text. Pictures, sound, and files come back as a line that says one was there.
 - **No retry.** A call that fails or runs out of time isn't sent again, since it may have worked. The agent checks first.
 - **Usage events** ([measurement](measurement.md#usage-events)) record that `mcp.call` ran: who ran it, when, how long it took, and whether it worked. They don't record the server, the tool, what was sent, or the answer. The conversation holds those.
+
+## In a function
+
+A [saved function](functions.md) can call tools itself, so the same calls run the same way each time with no AI model choosing them: in chat, on the CLI, or in a [routine without AI](routines.md#a-routine-without-ai).
+
+```python
+"""What people said about late orders."""
+
+import dipper
+
+
+def run(query: str):
+    slack = dipper.mcp("slack")
+    found = slack.call("search_messages", {"query": query})
+    return {"messages": found.text}
+```
+
+- **Any number of calls,** to one server or several, each able to use what the last one answered. They count toward the run's [time and command calls](sandbox.md#security). An answer has `text`, and `json()` when the tool gave data.
+- **As whoever runs it.** Each call uses that person's own sign-in, or in a routine its owner's, never the author's. The workspace's limits and the person's own are read at every call.
+- **It only reads, and never asks.** A tool that can make changes is refused, whatever its setting, and so is one that isn't on Always allow, since nobody is there to answer.
+- **Only a published function.** The server's ID is written out in the source, and the question before a publish names each one. A developer or an admin can run a draft of one to try it. An app's own function can't call tools.
+- **Never beside a connection.** One function can't use both `dipper.mcp` and `dipper.http`. Its author could otherwise have it send what someone else's sign-in reads to another service.
+- **Not with a lent sign-in.** Someone can change a function's code without touching the routine that runs it, so a routine the workspace owns can't use a person's sign-in this way. A server with a shared key works.
+- **Not from Claude, ChatGPT, or the web API.** They can't run such a function.
 
 ## Commands
 
@@ -151,6 +175,7 @@ The agent sees the servers' names in its prompt. It finds a tool with `mcp.tool.
 | `mcp.choice.set` | Everyone | The person's own settings |
 | `mcp.tool.list` | Everyone | Every tool, for Settings. Not in the chat |
 | `mcp.tool.find`, `mcp.tool.get`, `mcp.call` | Everyone | Only in the chat and on the CLI |
+| `mcp.read` | A published function's run | One call of a tool that only reads. Also on the CLI |
 | `mcp.signin.start`, `mcp.signin.finish`, `mcp.signout` | Everyone | Only in the web app and on the CLI |
 | `mcp.provider.get`, `mcp.secret.set`, `mcp.secret.remove` | Developers and admins | Only in the web app and on the CLI |
 
@@ -159,7 +184,8 @@ None has an adapter for the external MCP, on either profile.
 ## Deferred
 
 - Limiting a server to some groups. Today everyone in the workspace can use every server.
-- Scripts and apps that call tools.
+- Changes to another service through a function, under the same yes as [`function.apply`](connections.md#making-changes).
+- Apps that call tools. An app would read with a sign-in someone lends it. Before it is shared, that person confirms the servers and tools it reads, that it uses their account, who will see the results, and each input viewers may change, with a stronger warning for free text. The loan covers the published code, so it ends when someone else changes that code, and sharing the app more widely asks again.
 - An audit log of calls.
 - Servers' own forms, which ask the person something in the middle of a call (elicitation).
 - Sending mail from Gmail, which needs those forms.

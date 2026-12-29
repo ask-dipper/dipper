@@ -227,6 +227,18 @@ export function modelKept<D extends { readonly title: string }>(
 interface Reach {
   readonly changes: boolean;
   readonly usedBy: readonly string[];
+  /** The connections and MCP servers its own source reaches, for a function. */
+  readonly connections?: readonly string[];
+  readonly servers?: readonly string[];
+}
+
+/** Says what outside services the code reaches, which whoever publishes it allows everyone. */
+function outsideWords({ connections = [], servers = [] }: Reach): string {
+  const through =
+    connections.length === 0 ? "" : ` It uses these connections: ${connections.join(", ")}.`;
+  return servers.length === 0
+    ? through
+    : `${through} It reads these MCP servers with the sign-in of whoever runs it: ${servers.join(", ")}.`;
 }
 
 /**
@@ -247,9 +259,10 @@ export function authoredKind<D extends { readonly name: string }>({
     approval: {
       guidance,
       summary: summaryOf(drafts, async ({ name, definition }, context) => {
-        const { changes, usedBy } = await reach(context, definition);
+        const reached = await reach(context, definition);
+        const { changes, usedBy } = reached;
         const also = usedBy.length === 0 ? "" : ` It changes ${usedBy.join(", ")} too.`;
-        return `${changes ? "Changes" : "Adds"} the ${drafts.noun} ${name} for everyone.${also}`;
+        return `${changes ? "Changes" : "Adds"} the ${drafts.noun} ${name} for everyone.${also}${outsideWords(reached)}`;
       }),
     },
     orAdmin: true,

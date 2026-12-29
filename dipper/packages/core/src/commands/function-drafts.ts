@@ -24,7 +24,13 @@ import {
   WORKSPACE_NAME,
   WorkspaceFunction,
 } from "../functions/schema.ts";
-import { connectionsIn, describeSource, usesOf, type Described } from "../functions/source.ts";
+import {
+  connectionsIn,
+  describeSource,
+  serversIn,
+  usesOf,
+  type Described,
+} from "../functions/source.ts";
 import { functionDrafts } from "../functions/stored.ts";
 import { functionUserNames } from "../model-use-names.ts";
 import { repoText } from "../repo/files.ts";
@@ -45,6 +51,9 @@ const Planned = {
   }),
   connections: Type.Array(Type.String(), {
     description: "The connections it reads outside APIs through.",
+  }),
+  servers: Type.Array(Type.String(), {
+    description: "The MCP servers it reads through, with the sign-in of whoever runs it.",
   }),
   changes: Type.Boolean({ description: "True when publishing changes a published function." }),
 };
@@ -70,6 +79,7 @@ async function planned(context: Context, { name, source }: FunctionDraft) {
     uses: usesOf(source),
     usedBy,
     connections: connectionsIn(source),
+    servers: serversIn(source),
     changes: published !== undefined,
   };
 }

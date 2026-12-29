@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import type { Context } from "../command.ts";
 import { CommandError, ifMissing } from "../errors.ts";
 import { repoText } from "../repo/files.ts";
-import { connectionsIn, readsCommands, usesOf } from "./source.ts";
+import { connectionsIn, readsCommands, serversIn, usesOf } from "./source.ts";
 import { functionDrafts } from "./stored.ts";
 
 const BUILT_IN = "builtins.";
@@ -135,6 +135,8 @@ export interface Bundle {
   readonly reads: boolean;
   /** The connections any of them reads outside APIs through (concept/connections.md). */
   readonly connections: readonly string[];
+  /** The MCP servers any of them reads through (concept/mcp-servers.md#in-a-function). */
+  readonly servers: readonly string[];
   /** Those that are drafts, which nobody has published. */
   readonly drafts: readonly string[];
 }
@@ -151,6 +153,7 @@ function gathered({ sources, drafts }: Gathered): Bundle {
     sources,
     reads: each.some(readsCommands),
     connections: [...new Set(each.flatMap(connectionsIn))],
+    servers: [...new Set(each.flatMap(serversIn))],
     drafts,
   };
 }
