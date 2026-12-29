@@ -32,19 +32,102 @@ const flags = {
 } satisfies ParseArgsConfig;
 
 type Parsed = ReturnType<typeof parseArgs<typeof flags>>;
+export type OptionName = keyof typeof flags.options;
+
+const OPTION_KEYS: Readonly<Record<OptionName, true>> = {
+  all: true,
+  as: true,
+  attach: true,
+  component: true,
+  confirm: true,
+  conversation: true,
+  dataset: true,
+  days: true,
+  help: true,
+  host: true,
+  input: true,
+  "input-file": true,
+  json: true,
+  local: true,
+  name: true,
+  op: true,
+  out: true,
+  profile: true,
+  "read-only": true,
+  schema: true,
+  version: true,
+  wait: true,
+};
+
+/** Every option the CLI parses, so tests can verify each one against every kind of call. */
+export const ALL_OPTIONS: readonly OptionName[] = [
+  "all",
+  "as",
+  "attach",
+  "component",
+  "confirm",
+  "conversation",
+  "dataset",
+  "days",
+  "help",
+  "host",
+  "input",
+  "input-file",
+  "json",
+  "local",
+  "name",
+  "op",
+  "out",
+  "profile",
+  "read-only",
+  "schema",
+  "version",
+  "wait",
+];
+
+// Keep ALL_OPTIONS exhaustive with flags.options.
+const _checkAllOptions: readonly (keyof typeof OPTION_KEYS)[] = ALL_OPTIONS;
+void _checkAllOptions;
 
 /** The subcommands about the hosted Dippers the CLI is signed in to. */
 const HOST_ACTIONS = ["login", "logout", "hosts", "status"] as const;
 export type HostAction = (typeof HOST_ACTIONS)[number];
 
+export type Action =
+  "version" | "help" | "mcp" | "ask" | "workspace" | "validate" | typeof REVIEW | HostAction;
+
 export interface Arguments extends Parsed {
-  readonly action:
-    "version" | "help" | "mcp" | "ask" | "workspace" | "validate" | typeof REVIEW | HostAction;
-  readonly unsupportedJsonFlag: boolean;
+  readonly action: Action;
 }
 
+/** Which options each kind of call accepts. Any option outside its set is refused before sending. */
+export const ACTION_OPTIONS: Readonly<Record<Action, ReadonlySet<OptionName>>> = {
+  version: new Set(["version"]),
+  help: new Set([
+    "help",
+    "all",
+    "as",
+    "host",
+    "local",
+    "op",
+    "component",
+    "dataset",
+    "input",
+    "schema",
+  ]),
+  workspace: new Set(["as", "host", "local", "json", "input-file", "wait", "out", "confirm"]),
+  ask: new Set(["as", "host", "local", "json", "conversation", "attach"]),
+  mcp: new Set(["as", "host", "local", "profile", "read-only"]),
+  validate: new Set([]),
+  [REVIEW]: new Set(["days"]),
+  login: new Set(["json", "name", "read-only"]),
+  logout: new Set(["json", "host"]),
+  hosts: new Set(["json"]),
+  status: new Set(["json", "host"]),
+};
+
 /** Both the stack launcher and the CLI must give version and help precedence over a command. */
-function actionOf({ values, positionals: [name] }: Parsed): Arguments["action"] {
+function actionOf({ values, positionals: [name] }: Parsed): Action {
   if (values.version === true) {
     return "version";
   }
@@ -57,17 +140,38 @@ function actionOf({ values, positionals: [name] }: Parsed): Arguments["action"] 
   return HOST_ACTIONS.find((action) => action === name) ?? "workspace";
 }
 
-/** The actions that print text. */
-const WITHOUT_JSON = new Set<Arguments["action"]>(["version", "help", "validate", REVIEW]);
+function callName({ action, positionals }: Arguments): string {
+  if (action === "version") {
+    return "--version";
+  }
+  if (action === "workspace") {
+    return positionals[0] ?? "a command";
+  }
+  return action;
+}
 
-const LOCAL_ACTIONS = new Set<Arguments["action"]>(["validate", REVIEW]);
+/** An error message when an option doesn't belong to this kind of call, or undefined. */
+export function unsupportedOption(args: Arguments): string | undefined {
+  const allowed = ACTION_OPTIONS[args.action];
+  for (const option of ALL_OPTIONS) {
+    const value = args.values[option];
+    if (value === undefined || value === false || allowed.has(option)) {
+      continue;
+    }
+    if (option === "input" && args.action === "workspace") {
+      return `${callName(args)} doesn't take --input. Pass the JSON as an argument or use --input-file.`;
+    }
+    return `${callName(args)} doesn't take --${option}.`;
+  }
+  return undefined;
+}
+
+const LOCAL_ACTIONS = new Set<Action>(["validate", REVIEW]);
 
 export function parse(args: string[]): Arguments {
   const parsed = parseArgs({ ...flags, args });
   const action = args.length === 0 ? "help" : actionOf(parsed);
-  // MCP rejects --json itself on stderr. A CLI error envelope would corrupt its JSON-RPC stream.
-  const unsupportedJsonFlag = parsed.values.json === true && WITHOUT_JSON.has(action);
-  return { ...parsed, action, unsupportedJsonFlag };
+  return { ...parsed, action };
 }
 
 /** Report parse errors and anonymous help before the local stack launcher reads its settings. */
@@ -77,8 +181,9 @@ export function needsStack(args: string[]): boolean {
     return false;
   }
   try {
-    const { action, unsupportedJsonFlag, values, positionals } = parse(args);
-    if (action === "version" || unsupportedJsonFlag) {
+    const parsed = parse(args);
+    const { action, values, positionals } = parsed;
+    if (action === "version" || unsupportedOption(parsed) !== undefined) {
       return false;
     }
     if (action === "help") {
