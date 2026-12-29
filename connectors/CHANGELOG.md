@@ -14,6 +14,8 @@ first whether an upgrade needs any step.
 
 ## Unreleased
 
+## 11.5.1
+
 - Fix: Snowflake model checks no longer crash when `TO_CHAR` formats a date
   or timestamp. Upgrade step: none.
 
