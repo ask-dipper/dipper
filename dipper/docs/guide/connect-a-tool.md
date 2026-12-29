@@ -41,6 +41,24 @@ access keys too, whatever their role.
    once and check the result. Then [switch on a schedule](schedules.md) so it
    stays current.
 
+## Connect Shopify
+
+A new store connects through an app you make in Shopify’s Dev Dashboard. If
+Dipper’s Shopify key form doesn’t ask for a client ID, ask your host to upgrade
+Dipper Connectors first.
+
+1. In the [Dev Dashboard](https://shopify.dev/docs/apps/build/dev-dashboard/create-apps-using-dev-dashboard),
+   open the organization that owns your store and create an app there.
+2. Choose the [read permissions](https://github.com/ask-dipper/dipper/blob/main/connectors/packages/ingestion/docs/credentials/shopify.md#scopes)
+   for the data you want. Release the version, then install the app on your store.
+3. Ask Dipper to open the Shopify key form. Enter the store’s
+   `myshopify.com` address and the client ID and client secret from the app’s
+   settings. Leave the Admin API access token empty.
+
+Dipper Connectors renews the app’s access by itself. If your store already has
+a custom app made in the Shopify admin before 2026, enter only that app’s
+Admin API access token instead.
+
 ## Connect RetailNext
 
 Ask Dipper to add RetailNext. If it isn't in `source.list`, ask your host to
