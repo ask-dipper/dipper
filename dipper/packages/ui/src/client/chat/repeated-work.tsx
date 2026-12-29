@@ -35,7 +35,9 @@ async function slotFor(api: RepeatedWorkProps["api"], settled: boolean): Promise
   if (consent.routineSuggestionsDecidedAt === null) {
     return settled ? "offer" : undefined;
   }
-  return consent.routineSuggestionsEnabled ? (await orNone(api.listSuggestions()))?.[0] : undefined;
+  return consent.routineSuggestionsEnabled
+    ? (await orNone(api.listSuggestions()))?.find(({ taken }) => taken !== true)
+    : undefined;
 }
 
 interface OfferProps {
@@ -116,8 +118,8 @@ export function RepeatedWork({ api, chats, onSay }: RepeatedWorkProps): ReactNod
       text="Dipper can do this for you. Only you see this."
       yes={setUpLabel(slot)}
       onYes={async () => {
-        // Taken or not, it is answered, so it doesn't come back.
-        await api.dismissSuggestion(slot.patternKey);
+        // Mark taken so it never reappears in an empty chat, while the agent still reads its details.
+        await api.dismissSuggestion(slot.patternKey, true);
         close();
         onSay(setUpRequest(slot));
       }}

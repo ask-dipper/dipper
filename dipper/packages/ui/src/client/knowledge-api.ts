@@ -147,8 +147,12 @@ function buildPersonalCommands(run: Run) {
     }): Promise<ConsentState> => run("discovery.consent.set", change, ConsentState),
     listSuggestions: async (): Promise<Suggestion[]> =>
       (await run("discovery.suggestions", {}, Suggestions)).suggestions,
-    dismissSuggestion: async (patternKey: string): Promise<unknown> =>
-      run("discovery.dismiss", { patternKey }, Type.Unknown()),
+    dismissSuggestion: async (patternKey: string, taken?: boolean): Promise<unknown> =>
+      run(
+        "discovery.dismiss",
+        { patternKey, ...(taken === true ? { taken: true } : {}) },
+        Type.Unknown(),
+      ),
   };
 }
 

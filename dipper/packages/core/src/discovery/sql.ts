@@ -2,13 +2,12 @@
 import Type from "typebox";
 import { instant, rowsOf, type Sql } from "../db/sql.ts";
 import { firstNamedDay, startOf } from "../usage/rollup.ts";
-import { SuggestionKind } from "./settings.ts";
 import {
   applyConsentPatch,
   DEFAULT_CONSENT,
+  StoredSuggestion,
   type ConsentState,
   type DiscoveryTable,
-  type StoredSuggestion,
 } from "./store.ts";
 
 export const DISCOVERY_TABLES: string[] = [
@@ -58,14 +57,6 @@ const ConsentRow = Type.Object({
   memoryDecidedAt: Type.Union([Type.String(), Type.Null()]),
   routineSuggestionsEnabled: Type.Boolean(),
   routineSuggestionsDecidedAt: Type.Union([Type.String(), Type.Null()]),
-});
-
-const SuggestionRow = Type.Object({
-  patternKey: Type.String(),
-  kind: SuggestionKind,
-  dates: Type.Array(Type.String()),
-  detectedAt: Type.String(),
-  dismissedAt: Type.Union([Type.String(), Type.Null()]),
 });
 
 async function readConsent(sql: Sql, workspace: string, person: string): Promise<ConsentState> {
@@ -119,11 +110,12 @@ export function sqlDiscovery(sql: Sql): DiscoveryTable {
       const { rows } = await sql.query(
         `SELECT pattern_key AS "patternKey", kind, dates,
                 ${instant("detected_at")} AS "detectedAt",
-                CASE WHEN dismissed_at IS NULL THEN NULL ELSE ${instant("dismissed_at")} END AS "dismissedAt"
+                CASE WHEN dismissed_at IS NULL THEN NULL ELSE ${instant("dismissed_at")} END AS "dismissedAt",
+                CASE WHEN taken_at IS NULL THEN NULL ELSE ${instant("taken_at")} END AS "takenAt"
          FROM pattern_suggestion WHERE workspace = $1 AND person = $2`,
         [workspace, person],
       );
-      return rowsOf(SuggestionRow, rows).map((r): StoredSuggestion => r);
+      return rowsOf(StoredSuggestion, rows);
     },
     saveSuggestion: async (workspace, person, { patternKey, kind, dates, detectedAt }) => {
       await sql.query(
@@ -136,7 +128,18 @@ export function sqlDiscovery(sql: Sql): DiscoveryTable {
         [workspace, person, patternKey, kind, JSON.stringify(dates), detectedAt],
       );
     },
-    dismiss: async (workspace, person, patternKey, at) => {
+    dismiss: async (workspace, person, patternKey, at, taken = false) => {
+      if (taken) {
+        await sql.query(
+          `INSERT INTO pattern_suggestion (workspace, person, pattern_key, kind, dates, detected_at, dismissed_at, taken_at)
+           VALUES ($1, $2, $3, 'routine', '[]'::jsonb, $4::timestamptz, NULL, $4::timestamptz)
+           ON CONFLICT (workspace, person, pattern_key) DO UPDATE SET
+             dismissed_at = NULL,
+             taken_at = EXCLUDED.taken_at`,
+          [workspace, person, patternKey, at],
+        );
+        return;
+      }
       await sql.query(
         `INSERT INTO pattern_suggestion (workspace, person, pattern_key, kind, dates, detected_at, dismissed_at)
          VALUES ($1, $2, $3, 'routine', '[]'::jsonb, $4::timestamptz, $4::timestamptz)
