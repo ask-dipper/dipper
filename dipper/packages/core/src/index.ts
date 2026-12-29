@@ -5,6 +5,7 @@ export { exactCall, seen } from "./calls/exact-call.ts";
 export { explainChange, worthExplaining, type Asked } from "./ai-calls/explain.ts";
 export type { SummaryWriter } from "./apps/summary-writer.ts";
 export { version } from "./version.ts";
+export { brokeReply, crashSite, markCrash } from "./crash.ts";
 export { queryPreview } from "./chat/query-preview.ts";
 export { maskContacts } from "./privacy/mask.ts";
 

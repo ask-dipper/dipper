@@ -2,6 +2,7 @@
 // side checks every message, since a mistake here could answer one person with another's data.
 import { Activity, type Config } from "@dipper/core";
 import Type, { type Static, type TSchema } from "typebox";
+import type { ErrorFields } from "./telemetry/log.ts";
 
 const closed = { additionalProperties: false } as const;
 
@@ -165,12 +166,21 @@ export const FromReader = Type.Union([
   ),
   /** The command needs the main thread, which runs all of it again and records it. */
   Type.Object({ type: Type.Literal("needs-main"), id: Type.Integer() }, closed),
-  /** The command threw something other than a CommandError. Only the error's class leaves. */
+  /** The command threw something other than a CommandError. Only what a log line may say leaves. */
   Type.Object(
     {
       type: Type.Literal("crashed"),
       id: Type.Integer(),
-      error: Type.String(),
+      error: Type.Object(
+        {
+          error: Type.String(),
+          release: Type.String(),
+          command: Type.Optional(Type.String()),
+          reference: Type.Optional(Type.String()),
+          at: Type.Optional(Type.String()),
+        } satisfies Record<keyof ErrorFields, TSchema>,
+        closed,
+      ),
       usage: Usage,
     },
     closed,

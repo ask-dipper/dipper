@@ -12,6 +12,9 @@ const VIEW_HTML = "<!doctype html><title>Dipper</title>";
 
 const servers: Server[] = [];
 
+/** What the endpoints logged, for a test to read. */
+export const loggedErrors: Error[] = [];
+
 /** Stops every server `listen` started. */
 export function closeServers(): void {
   for (const server of servers.splice(0)) {
@@ -52,7 +55,10 @@ export async function listen(
       );
     },
     async () => Promise.resolve(VIEW_HTML),
-    { services: async () => Promise.resolve({ capture, sandbox, stores }) },
+    {
+      services: async () => Promise.resolve({ capture, sandbox, stores }),
+      logError: (error) => loggedErrors.push(error),
+    },
   );
   const server = createServer((request, response) => {
     // Express always sets these. Plain Node leaves them optional.

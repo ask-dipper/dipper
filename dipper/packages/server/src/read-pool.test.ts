@@ -299,15 +299,22 @@ describe("a read that a thread can't finish", () => {
     expect(recorded).toEqual([]);
   });
 
-  it("is a crash when the command threw, named by the error's class alone", async () => {
+  it("is a crash when the command threw, with what a log line may say", async () => {
     const { pool, thread, recorded, start } = poolOf(1);
     start();
     const asked = ask(pool);
     await settle();
     const usage = [{ ...EVENT, ok: false }];
-    thread(0).say({ type: "crashed", id: 1, error: "TypeError", usage });
+    const error = {
+      error: "TypeError",
+      release: "1.2.3",
+      command: "app.get",
+      reference: "r1",
+      at: "packages/core/src/a.ts:12",
+    };
+    thread(0).say({ type: "crashed", id: 1, error, usage });
     await asked.done;
-    expect(asked.answer).toEqual({ kind: "crashed", error: "TypeError" });
+    expect(asked.answer).toEqual({ kind: "crashed", error });
     expect(recorded).toEqual(usage);
   });
 

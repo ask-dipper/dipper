@@ -1,6 +1,7 @@
 // The external MCP's tools (concept/external-mcp.md). Each runs its command as the person, so
 // the role and group checks apply here as on every surface.
 import {
+  brokeReply,
   commandsOn,
   draft2020,
   draftPictures,
@@ -164,18 +165,26 @@ interface ToolOptions {
   readonly person: McpPerson | undefined;
   readonly context: () => Promise<ContextResult>;
   readonly viewHtml: (() => Promise<string>) | undefined;
+  /** Hears of a command that broke instead of refusing. */
+  readonly logError: ((error: Error) => void) | undefined;
 }
+
+/** What each call runs with. */
+type Calls = Pick<ToolOptions, "context" | "logError">;
 
 /**
  * Offer the same fixed tools on both profiles. Each call's context holds the profile, which limits
  * what the run tools reach.
  */
-export function registerTools(server: McpServer, { person, context, viewHtml }: ToolOptions): void {
-  const run: Run = async (name, input) => runAs(context, name, input);
+export function registerTools(
+  server: McpServer,
+  { person, viewHtml, ...calls }: ToolOptions,
+): void {
+  const run: Run = async (name, input) => runAs(calls, name, input);
   registerCommandTools(server, run, viewHtml);
-  registerRunTool(server, context, "read");
+  registerRunTool(server, calls, "read");
   if (seesChanges(person)) {
-    registerRunTool(server, context, "write");
+    registerRunTool(server, calls, "write");
   }
 }
 
@@ -251,11 +260,7 @@ const RUN_DESCRIPTIONS = {
  * run it without asking. The write tool runs one write command, or a script that reads and edits
  * drafts. Which is which is decided at each call, since a local connection outlives a change of role.
  */
-function registerRunTool(
-  server: McpServer,
-  context: () => Promise<ContextResult>,
-  effects: "read" | "write",
-): void {
+function registerRunTool(server: McpServer, calls: Calls, effects: "read" | "write"): void {
   server.registerTool(
     `run_${effects}_command`,
     {
@@ -274,9 +279,9 @@ function registerRunTool(
       }
       const { command, input = {}, code } = args;
       if (command === undefined) {
-        return runAs(context, SCRIPT_COMMAND[effects], { code });
+        return runAs(calls, SCRIPT_COMMAND[effects], { code });
       }
-      return runAs(context, command, input, effects);
+      return runAs(calls, command, input, effects);
     },
   );
 }
@@ -312,12 +317,33 @@ function wrongTool(
 }
 
 /**
+ * Runs the command, and logs and answers for one that broke instead of refusing. Thrown instead,
+ * the SDK would answer with the bare message and nothing would log it.
+ */
+async function ranOrBroke(
+  name: string,
+  input: unknown,
+  context: Context,
+  logError: Calls["logError"],
+): Promise<Envelope> {
+  try {
+    return await runCommand(name, input, context);
+  } catch (error) {
+    if (context.signal?.aborted === true) {
+      throw error;
+    }
+    logError?.(error instanceof Error ? error : new Error("A command broke.", { cause: error }));
+    return brokeReply(name, error, context.person);
+  }
+}
+
+/**
  * Runs a command as the person. The command layer masks contact details for anyone without the
  * pii scope, since the result goes to a model, and refuses a change to a person whose sign-in only reads.
  * With `expected`, a command that does anything else is refused.
  */
 async function runAs(
-  context: () => Promise<ContextResult>,
+  { context, logError }: Calls,
   name: string,
   input: unknown,
   expected?: "read" | "write",
@@ -331,13 +357,18 @@ async function runAs(
     return toolResult(failure("invalid_input", wrong));
   }
   const scripted: ScriptCall[] = [];
-  const envelope = await runCommand(name, input, {
-    ...opened.context,
-    onScriptCall: async (call) => {
-      scripted.push(call);
-      return Promise.resolve();
+  const envelope = await ranOrBroke(
+    name,
+    input,
+    {
+      ...opened.context,
+      onScriptCall: async (call) => {
+        scripted.push(call);
+        return Promise.resolve();
+      },
     },
-  });
+    logError,
+  );
   const called = toolResult(replyForModel(name, envelope));
   const { webUrl, signal } = opened.context;
   const shoot = async (shot: object): Promise<Envelope> =>

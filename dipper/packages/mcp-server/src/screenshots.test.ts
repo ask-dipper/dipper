@@ -3,6 +3,7 @@
 // draft screenshot automatically without failing when capture throws.
 import {
   callLine,
+  crashSite,
   doneLine,
   fakeSandbox,
   fixtureRepo,
@@ -12,7 +13,7 @@ import {
 import Type from "typebox";
 import { Value } from "typebox/value";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { call, closeServers, dataDir, initialize, listen } from "./mcp-harness.ts";
+import { call, closeServers, dataDir, initialize, listen, loggedErrors } from "./mcp-harness.ts";
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
 const WEB_URL = "http://127.0.0.1:5173";
@@ -228,6 +229,21 @@ describe("MCP screenshots", () => {
     scriptError = undefined;
     expect(isError).toBe(true);
     expect(captures).toHaveLength(0);
+  });
+
+  it("logs a command that broke, and answers with the reference its log line has", async () => {
+    loggedErrors.length = 0;
+    const { result } = await callTool(failShotPort, DEV, "run_read_command", {
+      command: "view.screenshot",
+      input: { app: "margins" },
+    });
+    expect(result.isError).toBe(true);
+    const text = JSON.stringify(result.content);
+    expect(text).toContain("Dipper itself broke while running view.screenshot.");
+    expect(loggedErrors.map(({ message }) => message)).toEqual(["Chromium crashed"]);
+    const { command, reference } = crashSite(loggedErrors[0]);
+    expect(command).toBe("view.screenshot");
+    expect(text).toContain(reference ?? "no reference");
   });
 
   it("keeps custom app writes successful with a note when screenshot capture fails", async () => {
