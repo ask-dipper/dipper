@@ -65,14 +65,14 @@ it("confirms the prepared project commit without starting a live build", async (
     startLoad: start.call,
   });
   render(<DataHealthPage api={api} now={HEALTH_NOW} runsLoads />);
-  fireEvent.click(await screen.findByRole("button", { name: "Check project" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Check the new setup" }));
   expect(screen.getByText(commit.slice(0, 12))).not.toBeNull();
   expect(check.calls).toHaveLength(0);
   click("Start check");
   expect(check.calls).toEqual([[commit]]);
   expect(start.calls).toHaveLength(0);
   await check.answer(undefined);
-  expect(screen.getByText(/Project check requested/u)).not.toBeNull();
+  expect(screen.getByText(/Checking the new setup/u)).not.toBeNull();
 });
 
 it("publishes only the confirmed project and its passing check, without repeating the check", async () => {
@@ -88,10 +88,10 @@ it("publishes only the confirmed project and its passing check, without repeatin
     publishProject: publish.call,
   });
   render(<DataHealthPage api={api} now={HEALTH_NOW} runsLoads />);
-  fireEvent.click(await screen.findByRole("button", { name: "Publish project" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Publish the new setup" }));
   expect(screen.getByText(commit.slice(0, 12))).not.toBeNull();
   expect(publish.calls).toHaveLength(0);
-  click("Publish and build");
+  click("Publish and update");
   expect(publish.calls).toEqual([[commit, "reviewed-run"]]);
   expect(check.calls).toHaveLength(0);
   await publish.answer({ buildProblem: "Start Build models again." });
@@ -429,12 +429,12 @@ it("shows an earlier start date at once, and lets nothing start until Dagster ha
   const { extend } = await extendOrders();
   expect(extend.calls).toEqual([["shopify_orders_dlt_load", "2022-12-31"]]);
   expect(screen.queryByText("History starts Dec 31, 2022")).not.toBeNull();
-  expect(screen.queryByText(/Dagster is checking the new start date/u)).not.toBeNull();
+  expect(screen.queryByText(/Checking the new start date/u)).not.toBeNull();
   const start = screen.getByRole<HTMLButtonElement>("button", { name: /^Load 39 days$/u });
   expect(start.disabled).toBe(true);
   await extend.answer(undefined);
   await waitFor(() => {
-    expect(screen.queryByText(/Dagster is checking/u)).toBeNull();
+    expect(screen.queryByText(/Checking the new start date/u)).toBeNull();
   });
   expect(button("Extend history…").disabled).toBe(false);
 });

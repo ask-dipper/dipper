@@ -1,5 +1,6 @@
 // A table's first rows as the warehouse has them, and the switch between them and its columns,
 // for the Data page's Raw tables and Models layers.
+import type { SayOf } from "@dipper/wording";
 import { LONGEST_TEXT } from "@dipper/core/browser";
 import type { ReactNode } from "react";
 import { Segmented } from "../../components/segmented.tsx";
@@ -10,6 +11,8 @@ import { Loaded } from "../../states/loaded.tsx";
 import { TableSkeleton } from "../../states/skeleton.tsx";
 import { CellPeek } from "./cell-peek.tsx";
 import { kindOfWarehouseType, TypeIcon } from "./type-icon.tsx";
+import { useWording } from "../../wording/level.tsx";
+import { DATA } from "../../wording/data.ts";
 
 /** Changes shows only for a model with a draft: its SQL and YAML as they would change. */
 export type View = "rows" | "columns" | "changes" | "sql" | "lineage";
@@ -23,15 +26,16 @@ interface ViewSwitchProps {
   readonly columns?: number;
 }
 
-const VIEW_LABELS: Readonly<Record<View, string>> = {
+const VIEW_LABELS: Readonly<Record<Exclude<View, "sql" | "lineage">, string>> = {
   rows: "Rows",
   columns: "Columns",
   changes: "Changes",
-  sql: "SQL",
-  lineage: "Lineage",
 };
 
-function labelOf(view: View, columns: number): string {
+function labelOf(view: View, columns: number, say: SayOf<typeof DATA>): string {
+  if (view === "sql" || view === "lineage") {
+    return say(view);
+  }
   return view === "columns" && columns > 0
     ? `Columns · ${formatCount(columns)}`
     : VIEW_LABELS[view];
@@ -39,7 +43,8 @@ function labelOf(view: View, columns: number): string {
 
 /** Rows or Columns, and Changes for a model with a draft. */
 export function ViewSwitch({ view, onView, order, columns = 0 }: ViewSwitchProps): ReactNode {
-  const choices = order.map((each) => ({ value: each, label: labelOf(each, columns) }));
+  const say = useWording(DATA);
+  const choices = order.map((each) => ({ value: each, label: labelOf(each, columns, say) }));
   return <Segmented label="Show" look="view" choices={choices} value={view} onChange={onView} />;
 }
 
@@ -106,11 +111,12 @@ function RowsTable({ columns: types, rows }: WarehouseRows): ReactNode {
 
 /** The table's first rows, or what stands in for them. */
 export function Rows({ rows }: { rows: Load<WarehouseRows | undefined> }): ReactNode {
+  const say = useWording(DATA);
   return (
     <Loaded load={rows} skeleton={<TableSkeleton />} heading="Couldn’t read the rows.">
       {(read) =>
         read === undefined ? (
-          <p className="py-6 text-label text-fg-2">The warehouse no longer has this table.</p>
+          <p className="py-6 text-label text-fg-2">{say("gone")}</p>
         ) : (
           <RowsTable {...read} />
         )

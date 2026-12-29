@@ -15,6 +15,8 @@ import { reportWrote } from "../../data/change-signal.ts";
 import { useLoad } from "../../data/load.ts";
 import { useRefreshes } from "../../data/refresh.ts";
 import { ActionDialog } from "../../components/action-dialog.tsx";
+import { useWording } from "../../wording/level.tsx";
+import { DATA } from "../../wording/data.ts";
 
 interface Props {
   readonly api: Pick<Api, "cleanupModel" | "listModelCleanup" | "getRun">;
@@ -63,6 +65,7 @@ interface PickerProps {
 }
 
 function ModelPicker({ choices, name, onPick }: PickerProps): ReactNode {
+  const say = useWording(DATA);
   const field = useId();
   const label = `${field}-label`;
   const value = `${field}-value`;
@@ -70,7 +73,7 @@ function ModelPicker({ choices, name, onPick }: PickerProps): ReactNode {
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <Label htmlFor={field} id={label}>
-        Model name
+        {say("cleanupName")}
       </Label>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -82,7 +85,7 @@ function ModelPicker({ choices, name, onPick }: PickerProps): ReactNode {
             className="h-auto min-h-9 w-full justify-between text-left"
           >
             <span id={value} className="min-w-0 wrap-anywhere whitespace-normal">
-              {selected || "Choose a model"}
+              {selected || say("cleanupChoose")}
             </span>
             <ChevronDownIcon aria-hidden="true" data-icon="inline-end" />
           </Button>
@@ -92,7 +95,11 @@ function ModelPicker({ choices, name, onPick }: PickerProps): ReactNode {
           sideOffset={6}
           className="w-(--radix-dropdown-menu-trigger-width)"
         >
-          <DropdownMenuRadioGroup aria-label="Model name" value={selected} onValueChange={onPick}>
+          <DropdownMenuRadioGroup
+            aria-label={say("cleanupName")}
+            value={selected}
+            onValueChange={onPick}
+          >
             {choices.map((choice) => (
               <DropdownMenuRadioItem key={choice} value={choice} className="wrap-anywhere">
                 {choice}
@@ -106,6 +113,7 @@ function ModelPicker({ choices, name, onPick }: PickerProps): ReactNode {
 }
 
 export function ModelCleanup(props: Props): ReactNode {
+  const say = useWording(DATA);
   const { api, notify } = props;
   const { running, setRunning } = useCleanupRun(props);
   const loaded = useLoad(api.listModelCleanup);
@@ -126,12 +134,12 @@ export function ModelCleanup(props: Props): ReactNode {
           setModel("");
         }}
       >
-        Clean up removed model…
+        {say("cleanup")}
       </Button>
       {model === undefined ? null : (
         <ActionDialog
-          title="Delete a removed model’s leftover table?"
-          description="This permanently deletes the warehouse table or view. Nothing in the dbt project changes."
+          title={say("cleanupTitle")}
+          description={say("cleanupAbout")}
           submit={{ label: "Delete table", busy: "Starting cleanup…" }}
           disabled={!choices.includes(name)}
           destructive
@@ -145,7 +153,7 @@ export function ModelCleanup(props: Props): ReactNode {
             } else {
               reportWrote();
             }
-            notify(`Cleanup requested. Find run ${drop.id} in Data health.`);
+            notify(say("cleanupStarted", { run: drop.id }));
           }}
         >
           <ModelPicker choices={choices} name={name} onPick={setModel} />

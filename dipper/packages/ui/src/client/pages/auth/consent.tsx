@@ -138,7 +138,7 @@ function Permissions({ choices }: { readonly choices: ConsentChoices }): ReactNo
                 Draft, publish, lock or archive apps and hubs, and change who owns or sees them.
               </li>
               <li>
-                Create spreadsheets, refresh warehouse tabs and save independent edits immediately.
+                Create spreadsheets, refresh their data and save independent edits immediately.
                 Changes that affect protected cells go into a draft the app can publish.
               </li>
               <li>

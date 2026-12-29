@@ -18,6 +18,8 @@ import type { McpServerFields } from "../../stack-api.ts";
 import type { McpApi } from "./mcp-changes.ts";
 import { McpPicker } from "./mcp-picker.tsx";
 import { PickOne } from "../../components/pick-one.tsx";
+import { useWording } from "../../wording/level.tsx";
+import { SETTINGS } from "../../wording/settings.ts";
 
 interface DialogProps {
   readonly api: McpApi;
@@ -487,12 +489,13 @@ function KeyHeader({
   readonly typed: Typed;
   readonly set: (change: Partial<Typed>) => void;
 }): ReactNode {
+  const say = useWording(SETTINGS);
   return (
     <TextField
       label="Header for the key (optional)"
       value={typed.keyHeader}
       placeholder="Authorization"
-      hint="Leave it empty to send the key as a bearer token, which most servers want."
+      hint={say("bearer")}
       onValue={(keyHeader) => {
         set({ keyHeader });
       }}
@@ -509,6 +512,7 @@ function PersonFields({
   readonly set: (change: Partial<Typed>) => void;
   readonly redirectUrl: string | undefined;
 }): ReactNode {
+  const say = useWording(SETTINGS);
   return (
     <>
       <ClientId
@@ -521,7 +525,7 @@ function PersonFields({
         <RedirectAddress url={redirectUrl} title="the provider" />
       )}
       <TextField
-        label="Scopes (optional)"
+        label={say("askScopes")}
         value={typed.scopes}
         hint="Separate them with spaces. Leave it empty to ask for what the server suggests."
         onValue={(scopes) => {

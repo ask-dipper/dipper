@@ -34,12 +34,12 @@ export const CleanupRemovedModel: Story = {
   },
   play: async ({ canvasElement }) => {
     await userEvent.click(
-      await within(canvasElement).findByRole("button", { name: "Clean up removed model…" }),
+      await within(canvasElement).findByRole("button", { name: "Clean up a removed table…" }),
     );
     const body = within(canvasElement.ownerDocument.body);
     const dialog = await body.findByRole("dialog");
     await userEvent.click(
-      within(dialog).getByRole("button", { name: /Model name.*Choose a model/ }),
+      within(dialog).getByRole("button", { name: /Table name.*Choose a table/ }),
     );
     await userEvent.click(await body.findByRole("menuitemradio", { name: "fct_old_orders" }));
   },
@@ -67,7 +67,9 @@ export const Sql: Story = {
     }),
   },
   play: async ({ canvasElement }) => {
-    await userEvent.click(await within(canvasElement).findByRole("button", { name: "SQL" }));
+    await userEvent.click(
+      await within(canvasElement).findByRole("button", { name: "How it’s made" }),
+    );
   },
 };
 

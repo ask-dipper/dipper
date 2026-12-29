@@ -24,12 +24,11 @@ import { ColumnsTable } from "./columns-table.tsx";
 import { CheckLine, checkPassed, FileChanges } from "./draft-changes.tsx";
 import { markedColumns, markedModelColumns, type MarkedColumn } from "./draft-columns.ts";
 import type { DraftParts } from "./model-browse.tsx";
+import { useWording } from "../../wording/level.tsx";
+import { DATA } from "../../wording/data.ts";
 
 export type ModelDraftApi = Pick<Api, "getModelDraft" | "previewModelDraft" | "calendar"> &
   KeptDraftActionsApi;
-
-/** What a publish says, after Dipper's words: the model changes once its build is done. */
-const REBUILT = "Dipper then rebuilds the model, so its table changes once the build finishes.";
 
 interface DraftPartsProps {
   readonly draft: ListedDraft;
@@ -130,6 +129,7 @@ interface BarProps extends DraftPartsProps {
 
 /** Who last changed the draft and when, Discard, and Publish once a check of it passed. */
 function Bar({ draft, api, notify, clock, shown }: BarProps): ReactNode {
+  const say = useWording(DATA);
   const canPublish = shown !== undefined && checkPassed(shown.check);
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -152,7 +152,7 @@ function Bar({ draft, api, notify, clock, shown }: BarProps): ReactNode {
             ? {
                 version: shown.version,
                 title: draft.name,
-                effect: REBUILT,
+                effect: say("rebuilds"),
                 onPublished: () => {
                   notify(`Published ${draft.name}. Dipper is rebuilding it now.`);
                 },

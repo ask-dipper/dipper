@@ -11,6 +11,8 @@ import { useLineageView } from "./lineage/lineage-view-url.ts";
 import { counted } from "../../data/format.ts";
 import { rawPath, type RawLoad } from "./raw-view.ts";
 import { columnsOf, Rows, ViewSwitch, type View } from "./rows-view.tsx";
+import { useWording } from "../../wording/level.tsx";
+import { DATA } from "../../wording/data.ts";
 
 const WORDS: PickerWords = {
   list: "Raw tables",
@@ -76,6 +78,7 @@ export function RawFrame({
   fill,
   children,
 }: FrameProps): ReactNode {
+  const say = useWording(DATA);
   return (
     <BrowseCard
       label={title}
@@ -84,7 +87,7 @@ export function RawFrame({
         <GroupedPicker title={title} current={current} groups={picksOf(picking)} words={WORDS} />
       }
       line={line}
-      description={`What the ${picking.load.title} load wrote to the warehouse, before any cleaning.`}
+      description={say("rawAbout", { load: picking.load.title })}
       bar={bar}
       fill={fill}
     >
@@ -103,6 +106,7 @@ interface RawTableViewProps {
 }
 
 export function RawTableView({ picking, table, rows, api }: RawTableViewProps): ReactNode {
+  const say = useWording(DATA);
   const [view, setView] = useLineageView<View>("rows", ["rows", "columns"]);
   const columns = columnsOf(table.columns).map((column) => ({
     ...column,
@@ -111,11 +115,7 @@ export function RawTableView({ picking, table, rows, api }: RawTableViewProps): 
   }));
   const lineageView = view === "lineage";
   const subtitle =
-    view === "rows"
-      ? "The first rows, as the tool sent them, personal data included."
-      : view === "columns"
-        ? "Columns as the warehouse has them."
-        : "Where this table goes downstream.";
+    view === "rows" ? say("rawRows") : view === "columns" ? say("rawColumns") : say("rawLineage");
 
   return (
     <RawFrame

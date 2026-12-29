@@ -10,6 +10,8 @@ import { Problem } from "../../states/problem.tsx";
 import { goToSignIn, type EditedUses, type McpApi } from "./mcp-changes.ts";
 import { McpIcon } from "./mcp-icon.tsx";
 import { Chevron, ToolSettings, type ToolRules } from "./mcp-tools.tsx";
+import { useWording } from "../../wording/level.tsx";
+import { SETTINGS } from "../../wording/settings.ts";
 
 const GOOD = "bg-good-bg text-good";
 const WARNING = "bg-warning-bg text-warning";
@@ -37,10 +39,10 @@ export function Unreachable({
 }: {
   readonly servers: readonly McpServerView[];
 }): ReactNode {
+  const say = useWording(SETTINGS);
   return servers.some(({ status }) => status.state === "unavailable") ? (
     <p role="status" className="border-b px-5 py-3 text-label text-fg-2">
-      Dipper can’t reach MCP servers here, because this stack has no outbound proxy, the only way
-      out to them. Whoever runs the stack can add one. What you set here is kept until then.
+      {say("unreachable")}
     </p>
   ) : null;
 }

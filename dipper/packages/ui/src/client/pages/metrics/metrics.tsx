@@ -22,6 +22,8 @@ import { useDrafting, type Drafting } from "./drafts.tsx";
 import { CARD } from "../../components/card-style.ts";
 import { areasOf } from "../../data/metric-area.ts";
 import { isUnlistedMetric, listedMetrics, unlistedCount } from "./shown.ts";
+import { useWording } from "../../wording/level.tsx";
+import { METRICS } from "../../wording/metrics.ts";
 
 /** The commands the page reads. Tests and stories pass their own. */
 type MetricsApi = Pick<Api, "listMetrics" | "listTerms" | "listKeptDrafts"> &
@@ -88,17 +90,17 @@ const ASKS = [
   {
     label: "New cube",
     needs: "addMetric",
-    request:
-      "Add a new cube on a dbt mart. Ask me what data it is for and which groups should see it.",
+    request: "askCube",
   },
   {
     label: "New metric",
     needs: "draftMetric",
-    request: "Add a new metric. Ask me what it should count.",
+    request: "askMetric",
   },
 ] as const;
 
 function MetricsHeader({ can }: { can: MetricList["can"] | undefined }): ReactNode {
+  const say = useWording(METRICS);
   return (
     <header className="flex items-start justify-between gap-4">
       <div className="flex flex-col gap-1">
@@ -112,7 +114,7 @@ function MetricsHeader({ can }: { can: MetricList["can"] | undefined }): ReactNo
           <AskButton
             key={label}
             allowed={can?.[needs] === true}
-            request={request}
+            request={say(request)}
             label={label}
             variant="outline"
             className="shrink-0 gap-1.5"

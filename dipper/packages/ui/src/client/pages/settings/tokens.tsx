@@ -18,6 +18,8 @@ import { ConfirmRemove } from "../../components/confirm-remove.tsx";
 import { ActionTable } from "../../components/action-table.tsx";
 import { Problem } from "../../states/problem.tsx";
 import { Section, SettingsPanel } from "./parts.tsx";
+import { useWording } from "../../wording/level.tsx";
+import { SETTINGS } from "../../wording/settings.ts";
 
 export type TokenApi = Pick<Api, "listTokens" | "createToken" | "revokeToken" | "calendar">;
 
@@ -31,14 +33,14 @@ export function TokensSection({
   readonly api: TokenApi;
   readonly admin: boolean;
 }): ReactNode {
+  const say = useWording(SETTINGS);
   const load = useLoad(useCallback(async () => api.listTokens(false), [api]));
   return (
     <SettingsPanel
       title="Tokens"
       intro={
         <>
-          A token lets a script, or an MCP client such as Claude Code, read Dipper as you. It
-          can&apos;t change anything. Anyone who has it can read what you can, so keep it secret.
+          {say("tokenAbout")}
           {admin ? (
             <>
               {" "}
@@ -59,12 +61,10 @@ export function TokensSection({
 
 /** Every person's tokens, for an admin. */
 export function AllTokensSection({ api }: { readonly api: TokenApi }): ReactNode {
+  const say = useWording(SETTINGS);
   const load = useLoad(useCallback(async () => api.listTokens(true), [api]));
   return (
-    <SettingsPanel
-      title="All tokens"
-      intro="Every person’s API tokens. Revoke any that shouldn’t read Dipper anymore."
-    >
+    <SettingsPanel title="All tokens" intro={say("allTokensAbout")}>
       <Section title="Everyone’s tokens">
         <Loaded load={load}>
           {(tokens) => (

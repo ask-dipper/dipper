@@ -32,6 +32,8 @@ import type { Clock } from "../../data/clock.ts";
 import { HealthCard, NOT_SET_UP, Quiet, Ready, RowsSkeleton } from "./parts.tsx";
 import { draftRows, usePipeDrafts, type PipeDraftApi } from "./pipe-draft-row.tsx";
 import type { RunActions } from "./run-details.tsx";
+import { useWording } from "../../wording/level.tsx";
+import { DATA_HEALTH } from "../../wording/data-health.ts";
 
 /** The commands available on the Loads card when the person can make changes. */
 export type LoadCommands = HistoryChanges["api"] &
@@ -91,6 +93,7 @@ function CustomSchedule({ loads }: { readonly loads: readonly OneLoad[] }): Reac
 }
 
 export function LoadsCard(props: LoadsCardProps): ReactNode {
+  const words = useWording(DATA_HEALTH);
   const { load, clock, hasDagster, changes, history, getRun } = props;
   const { ticks } = history;
   const [said, say] = useState<string>();
@@ -112,7 +115,10 @@ export function LoadsCard(props: LoadsCardProps): ReactNode {
     >
       <Failures load={load} refused={refused} />
       <Notes
-        problem={problem ?? (drafts.state === "failed" ? draftsFailed(drafts.message) : undefined)}
+        problem={
+          problem ??
+          (drafts.state === "failed" ? words("draftsFailed", { why: drafts.message }) : undefined)
+        }
         said={said}
       />
       <Ready load={load} clock={clock} what="the loads" instead={instead}>
@@ -154,8 +160,6 @@ function useHistoryOpen(history: HistoryReads, changes: LoadChanges | undefined)
   const reads: HistoryReads = { ...history, open: opened };
   return { open, setOpen, opened, refused, reads };
 }
-
-const draftsFailed = (message: string): string => `Couldn’t read the pipes’ drafts: ${message}`;
 
 /** The locations Dagster couldn't load, and the start dates it refused after their dialog closed. */
 function Failures({
@@ -336,6 +340,7 @@ function useChanged(
   change: LoadsCardProps["load"]["change"],
   say: (text: string) => void,
 ) {
+  const words = useWording(DATA_HEALTH);
   const schedules = useScheduleChanges(changes, change, say);
   const { busy, problem, run } = useAction({ again: true });
   const [starting, setStarting] = useState<string>();
@@ -346,13 +351,13 @@ function useChanged(
           ...schedules,
           checkProject: async (commit) => {
             await changes.api.checkProject(commit);
-            say(`Project check requested for ${commit.slice(0, 12)}. Follow it in Runs.`);
+            say(words("checkRequested", { commit: commit.slice(0, 12) }));
             changes.started();
           },
           publishProject: async (commit, check) => {
             const { buildProblem } = await changes.api.publishProject(commit, check);
             say(
-              `Project ${commit.slice(0, 12)} is live. ${buildProblem ?? "Build requested. Follow it in Runs."}`,
+              `${words("projectLive", { commit: commit.slice(0, 12) })} ${buildProblem ?? words("buildRequested")}`,
             );
             changes.started();
           },

@@ -12,6 +12,8 @@ import {
 import { focusBack } from "../../components/action-dialog.tsx";
 import { SearchBox } from "../../components/search-box.tsx";
 import { McpIcon } from "./mcp-icon.tsx";
+import { useWording } from "../../wording/level.tsx";
+import { SETTINGS } from "../../wording/settings.ts";
 
 const TOPICS: Readonly<Record<string, readonly string[]>> = {
   "Advertising & analytics": [
@@ -100,6 +102,7 @@ function Results({ known, query, onQuery, onPick }: PickerProps): ReactNode {
 }
 
 export function McpPicker(props: PickerProps): ReactNode {
+  const say = useWording(SETTINGS);
   const { query, onQuery, onClose, onPick, returnFocusTo } = props;
   return (
     <Dialog open onOpenChange={onClose}>
@@ -108,7 +111,7 @@ export function McpPicker(props: PickerProps): ReactNode {
         onCloseAutoFocus={focusBack(returnFocusTo)}
       >
         <header className="space-y-3 px-5 pt-5 pb-3 sm:px-6">
-          <DialogTitle>Add an MCP server</DialogTitle>
+          <DialogTitle>{say("addServer")}</DialogTitle>
           <DialogDescription className="sr-only">
             Choose a service to use its tools in chat.
           </DialogDescription>

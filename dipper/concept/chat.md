@@ -98,7 +98,7 @@ Until someone picks, a person who builds has Data engineer and everyone else has
 
 The names of places, such as Data health and MCP servers, stay the same at every level, so people can point each other to a page and the [docs](../docs/guide/) match what they see.
 
-Pages take this up one at a time. So far it is a custom app's [Data & safety](custom-apps.md#runtime-and-security-boundary) and review, what the chat shows of its work and its cards, notebooks, spreadsheets and driver trees. Every other page reads the same at each level.
+Pages follow the level too. Text the server writes, such as why a command was refused, still reads the same at each level.
 
 ## Asking questions
 

@@ -2,6 +2,7 @@
 // concept/access.md#renaming-and-removing-a-scope): rename it or remove it. Each changes every file
 // that names it in one commit, so each asks first in a dialog, and a refusal, such as a file to
 // change by hand first, shows there.
+import type { SayOf } from "@dipper/wording";
 import { counted } from "../../data/format.ts";
 import { PencilLineIcon, Trash2Icon } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -11,6 +12,8 @@ import { Input } from "../../../vendor/shadcn/input.tsx";
 import type { Named, PeopleCommands } from "../../stack-api.ts";
 import { ActionDialog } from "../../components/action-dialog.tsx";
 import { NAME } from "./pick-many.tsx";
+import { useWording } from "../../wording/level.tsx";
+import { SETTINGS } from "../../wording/settings.ts";
 
 export interface NamedMenuProps {
   readonly named: Named;
@@ -59,20 +62,14 @@ export function NamedMenu(props: NamedMenuProps): ReactNode {
 
 type DialogProps = NamedMenuProps & { readonly onClose: () => void };
 
-const RENAMES = {
-  group:
-    "Dipper changes the name in every file that names it, in one commit: access.yaml, apps and hubs shared with it, events, skills, and the Cube model's access policies.",
-  scope:
-    "Everyone who holds it keeps it under the new name. Dipper changes the name in access.yaml and in the Cube model's access policies, in one commit.",
-} as const;
-
 function Rename({ named, taken, api, onChanged, onClose }: DialogProps): ReactNode {
+  const say = useWording(SETTINGS);
   const [to, setTo] = useState(named.name);
   const why = renameProblem(to, named.name, taken);
   return (
     <ActionDialog
       title={`Rename ${named.name}`}
-      description={RENAMES[named.kind]}
+      description={say(named.kind === "group" ? "renameGroup" : "renameScope")}
       submit={{ label: "Rename", busy: "Renaming…" }}
       disabled={why !== undefined}
       onSubmit={async () => {
@@ -119,26 +116,27 @@ const plural = (count: number, one: string, many: string): string =>
   `The ${counted(count, one, many)}`;
 
 /** What removing the group or the scope does, in a sentence or two. */
-function removing({ kind, name }: Named, holders: number): string {
+function removing({ kind, name }: Named, holders: number, say: SayOf<typeof SETTINGS>): string {
   if (kind === "scope") {
     const who =
       holders === 0
         ? "Nobody holds it now."
         : `${plural(holders, "person who holds it", "people who hold it")} no longer will.`;
-    return `${who} Dipper takes ${name} out of access.yaml, in one commit. If a cube's access policy names it, Dipper says which file to change first.`;
+    return `${who} ${say("removeScope", { name })}`;
   }
   const who =
     holders === 0
       ? `Nobody is in ${name}.`
       : `${plural(holders, "person in it stops", "people in it stop")} seeing what only ${name} opened.`;
-  return `${who} An app or hub shared only with ${name} then shows just to its owner and admins. Dipper takes the group out of every file that names it, in one commit.`;
+  return `${who} ${say("removeGroup", { name })}`;
 }
 
 function Remove({ named, holders, api, onChanged, onClose }: DialogProps): ReactNode {
+  const say = useWording(SETTINGS);
   return (
     <ActionDialog
       title={`Remove ${named.name}?`}
-      description={removing(named, holders)}
+      description={removing(named, holders, say)}
       submit={{ label: `Remove ${named.name}`, busy: "Removing…" }}
       destructive
       onSubmit={async () => {

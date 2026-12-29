@@ -1,5 +1,8 @@
 // File contents live in the open key form only. Only its Save action talks to Dipper.
+import type { SayOf } from "@dipper/wording";
 import { useState } from "react";
+import { useWording } from "../wording/level.tsx";
+import { SETTINGS } from "../wording/settings.ts";
 
 export interface KeyValue {
   readonly text: string;
@@ -11,9 +14,9 @@ export interface KeyValue {
 // final size including the other fields and the authenticated filename.
 const MAX_BYTES = 48 * 1024;
 
-async function readKeyFile(file: File): Promise<KeyValue> {
+async function readKeyFile(file: File, say: SayOf<typeof SETTINGS>): Promise<KeyValue> {
   if (file.size > MAX_BYTES) {
-    return { text: "", problem: "Choose a JSON file no larger than 48 KiB." };
+    return { text: "", problem: say("keyFileTooBig") };
   }
   try {
     const text = await file.text();
@@ -27,7 +30,7 @@ async function readKeyFile(file: File): Promise<KeyValue> {
       return { text: "", problem: "Couldn't read the file. Choose it again or paste the key." };
     }
   }
-  return { text: "", problem: "Choose a file containing a JSON object." };
+  return { text: "", problem: say("keyFileWrong") };
 }
 
 interface KeyValues {
@@ -38,12 +41,13 @@ interface KeyValues {
 }
 
 export function useKeyValues(): KeyValues {
+  const say = useWording(SETTINGS);
   const [entries, setEntries] = useState<Record<string, KeyValue>>({});
   const change = (name: string, input: string | File): void => {
     const next = typeof input === "string" ? { text: input } : { text: "", reading: true };
     setEntries((before) => ({ ...before, [name]: next }));
     if (typeof input !== "string") {
-      void readKeyFile(input).then((read) => {
+      void readKeyFile(input, say).then((read) => {
         // A new selection or a paste takes precedence over a slow local read.
         setEntries((current) => (current[name] === next ? { ...current, [name]: read } : current));
       });

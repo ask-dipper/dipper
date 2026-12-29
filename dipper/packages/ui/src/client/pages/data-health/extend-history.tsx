@@ -6,6 +6,8 @@ import { ActionDialog } from "../../components/action-dialog.tsx";
 import { localDateOf } from "../../inputs/date-range.ts";
 import { DayPopover } from "../../inputs/day-picker.tsx";
 import { formatDay } from "../../data/format.ts";
+import { useWording } from "../../wording/level.tsx";
+import { DATA_HEALTH } from "../../wording/data-health.ts";
 
 interface Props {
   readonly first: string;
@@ -18,6 +20,7 @@ interface Props {
 const EXTEND_YEARS = 20;
 
 export function ExtendHistory({ first, checking, save }: Props): ReactNode {
+  const say = useWording(DATA_HEALTH);
   const [open, setOpen] = useState(false);
   const [from, setFrom] = useState<string>();
   const id = useId();
@@ -29,8 +32,7 @@ export function ExtendHistory({ first, checking, save }: Props): ReactNode {
       <p className="text-label text-fg-2">History starts {formatDay(first)}</p>
       {checking ? (
         <p role="status" className="text-caption text-fg-2">
-          Dagster is checking the new start date. This can take half a minute, and you can close
-          this window.
+          {say("checkingStart")}
         </p>
       ) : (
         <Button
@@ -48,7 +50,7 @@ export function ExtendHistory({ first, checking, save }: Props): ReactNode {
       {open ? (
         <ActionDialog
           title="Extend history"
-          description={`History currently starts ${formatDay(first)}. Saving an earlier date does not start a backfill.`}
+          description={`History currently starts ${formatDay(first)}. ${say("noBackfill")}`}
           submit={{ label: "Save start date", busy: "Saving start date…" }}
           disabled={!valid}
           onClose={() => {

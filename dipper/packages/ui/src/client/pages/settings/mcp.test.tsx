@@ -480,7 +480,7 @@ it("signs out, and asks for a sign-in to see the tools", async () => {
 
 it("says so when there are no servers, and when none can be reached", async () => {
   show("mcp", {}, []);
-  expect(await screen.findByText(/has no MCP servers yet/u)).toBeDefined();
+  expect(await screen.findByText(/No outside services are connected yet/u)).toBeDefined();
   show("mcp-servers", {}, [{ ...GORGIAS, status: { state: "unavailable" } }]);
-  expect(await screen.findByText(/no outbound proxy/u)).toBeDefined();
+  expect(await screen.findByText(/can’t reach outside services/u)).toBeDefined();
 });

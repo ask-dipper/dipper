@@ -13,6 +13,8 @@ import {
   type ExplorerColumn,
   type ExplorerOptions,
 } from "./use-explorer.ts";
+import { useWording } from "../../../wording/level.tsx";
+import { DATA } from "../../../wording/data.ts";
 
 // One neutral wire colour in both scopes: a trace shows by weight and opacity, amber means stale.
 function EdgeLayer({
@@ -106,6 +108,7 @@ function NoMatches({
 }: {
   readonly explorer: Explorer;
 }): ReactNode {
+  const say = useWording(DATA);
   const ghost =
     "inline-flex h-8 items-center rounded-control px-3 text-caption font-medium text-foreground hover:bg-hover";
   return (
@@ -124,7 +127,7 @@ function NoMatches({
               setScope("all");
             }}
           >
-            Search the whole stack
+            {say("searchStack")}
           </button>
         ) : null}
         <button

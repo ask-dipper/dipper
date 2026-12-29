@@ -10,6 +10,8 @@ import { TextArea } from "../../../components/text-area.tsx";
 import { idFrom } from "../mcp-server-form.tsx";
 import { hostOf } from "./names.ts";
 import { Field } from "./provider-dialog.tsx";
+import { useWording } from "../../../wording/level.tsx";
+import { SETTINGS } from "../../../wording/settings.ts";
 
 export type SavedConnection = Omit<NewConnection, "replace">;
 
@@ -28,16 +30,16 @@ interface ConnectionDialogProps {
 /** What the key is for, which never changes once it is saved. */
 export type Does = "reads" | "changes";
 
-const ADDING: Readonly<Record<Does, { readonly title: string; readonly description: string }>> = {
+const ADDING: Readonly<
+  Record<Does, { readonly title: string; readonly about: "readKeyAbout" | "changeKeyAbout" }>
+> = {
   reads: {
     title: "Add a key for reading",
-    description:
-      "Anyone who can run a function can read with it, and nobody sees it. Dipper refuses any change.",
+    about: "readKeyAbout",
   },
   changes: {
     title: "Add a key for making changes",
-    description:
-      "Only developers and admins can run a function that uses it, and people an admin names in chat. Nobody sees it.",
+    about: "changeKeyAbout",
   },
 };
 
@@ -105,10 +107,12 @@ function savedFrom(
   };
 }
 
-function words(saved: ConnectionDialogProps["saved"], does: Does) {
+function useWords(saved: ConnectionDialogProps["saved"], does: Does) {
+  const say = useWording(SETTINGS);
   return saved === undefined
     ? {
-        ...ADDING[does],
+        title: ADDING[does].title,
+        description: say(ADDING[does].about),
         submit: { label: "Add key", busy: "Saving…" },
       }
     : {
@@ -124,9 +128,10 @@ export function ConnectionDialog(props: ConnectionDialogProps): ReactNode {
   const [draft, setDraft] = useState(() => draftOf(saved ?? {}, does));
   const key = useRef<HTMLInputElement>(null);
   const id = saved?.id ?? idFrom(draft.title, taken);
+  const words = useWords(saved, draft.does);
   return (
     <ActionDialog
-      {...words(saved, draft.does)}
+      {...words}
       disabled={draft.title.trim() === "" || !isHttps(draft.url)}
       onSubmit={async () => {
         if (key.current !== null) {
@@ -156,6 +161,7 @@ interface ConnectionFieldsProps {
 }
 
 function ConnectionFields({ id, draft, keyInput, set }: ConnectionFieldsProps): ReactNode {
+  const say = useWording(SETTINGS);
   return (
     <>
       <Field
@@ -163,7 +169,7 @@ function ConnectionFields({ id, draft, keyInput, set }: ConnectionFieldsProps): 
         value={draft.title}
         placeholder="Klaviyo"
         maxLength={60}
-        hint={draft.title.trim() === "" ? undefined : `A function calls it ${id}.`}
+        hint={draft.title.trim() === "" ? undefined : say("keyId", { id })}
         onChange={(title) => {
           set({ title });
         }}
@@ -197,7 +203,7 @@ function ConnectionFields({ id, draft, keyInput, set }: ConnectionFieldsProps): 
         label="Paths where a POST only reads (optional)"
         value={draft.reads}
         placeholder="/reports/search"
-        hint={`Some APIs take a search as a POST. ${draft.does === "changes" ? "A POST to any other path counts as a change." : "Dipper refuses a POST to any other path."}`}
+        hint={say(draft.does === "changes" ? "postChanges" : "postReads")}
         onChange={(reads) => {
           set({ reads });
         }}

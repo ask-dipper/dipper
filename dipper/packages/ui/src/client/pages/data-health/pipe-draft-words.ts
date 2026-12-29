@@ -7,6 +7,8 @@ import { FIRST_CADENCE, listed, type KeptPipeDraft, type PipeCheckNow } from "@d
 import { sinceText } from "../../data/when.ts";
 import { counted } from "../../data/format.ts";
 import type { Clock } from "../../data/clock.ts";
+import type { SayOf } from "@dipper/wording";
+import type { DATA_HEALTH } from "../../wording/data-health.ts";
 
 /** The check of a pipe draft that ran. */
 export type Check = NonNullable<PipeCheckNow["check"]>;
@@ -65,11 +67,15 @@ function marksWords(check: Check, marks: Marks): string {
 }
 
 /** What the person is asked before a publish: what goes out, what loaded, and what is marked. */
-export function publishWords(kept: KeptPipeDraft, check: Check, marks: Marks): string {
+export function publishWords(
+  kept: KeptPipeDraft,
+  { check, marks }: { readonly check: Check; readonly marks: Marks },
+  say: SayOf<typeof DATA_HEALTH>,
+): string {
   const { hosts, code } = kept.definition;
   const rows = check.tables.reduce((sum, table) => sum + table.rows, 0);
   return [
-    `The pipe sends its key to ${listed(hosts)}${code === undefined ? "" : " and runs its own Python"}.`,
+    say("sendsKey", { hosts: listed(hosts), code: code === undefined ? "no" : "yes" }),
     `Its check loaded ${counted(rows, "row")} into ${counted(check.tables.length, "table")}.`,
     marksWords(check, marks),
     `Dipper then adds its load, set to run ${FIRST_CADENCE} with its schedule off.`,
@@ -77,11 +83,11 @@ export function publishWords(kept: KeptPipeDraft, check: Check, marks: Marks): s
 }
 
 /** The hosts, any Python, and what publishing adds, under the draft's tables. */
-export function aboutWords(kept: KeptPipeDraft): string {
+export function aboutWords(kept: KeptPipeDraft, say: SayOf<typeof DATA_HEALTH>): string {
   const { hosts, code } = kept.definition;
   return [
     `Connects to ${listed(hosts)}.`,
-    code === undefined ? "" : " Runs its own Python.",
+    code === undefined ? "" : ` ${say("ownCode")}`,
     ` Publishing adds its load, set to run ${FIRST_CADENCE} with its schedule off.`,
   ].join("");
 }

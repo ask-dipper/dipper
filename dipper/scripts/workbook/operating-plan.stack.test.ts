@@ -205,12 +205,12 @@ async function closeChat(page: Page) {
 }
 
 async function actuals(page: Page) {
-  await add(page, "Warehouse data");
+  await add(page, "Company data");
   const approve = await ask(
     page,
     "Add September 2026 order value by sales channel as a monthly pivot with web first.",
   );
-  const sample = chat(page).getByRole("table", { name: "Warehouse preview" });
+  const sample = chat(page).getByRole("table", { name: "Data preview" });
   await sample.waitFor();
   expect(await sample.innerText()).toContain("web");
   expect(await page.getByRole("tab", { name: "Actuals" }).count()).toBe(0);
@@ -537,7 +537,7 @@ async function refresh(page: Page, viewer: Page) {
   await choose(page, "Actuals");
   const canvas = await page.getByRole("tabpanel").locator("canvas").last().elementHandle();
   const answer = await execute(page, "app.workbook.refresh", async () =>
-    button(page, "Refresh warehouse data").click(),
+    button(page, "Update the data").click(),
   );
   expect(Value.Check(WarehouseRefresh, answer)).toBe(true);
   expect(answer).toMatchObject({ status: "refreshed", affected: [] });

@@ -4,6 +4,7 @@
 // data (pipe-pii-tables.tsx), which a publish needs (concept/connectors.md#preview-and-publish),
 // then publishes or discards it at the version the check read. While its check runs, the row reads it again as the
 // page ticks.
+import type { SayOf } from "@dipper/wording";
 import type { KeptPipeDraft, ListedDraft, PipeCheckNow } from "@dipper/core/browser";
 import { useCallback, useState, type ReactNode } from "react";
 import { cn } from "../../../vendor/shadcn/utils.ts";
@@ -26,6 +27,8 @@ import {
   type Marks,
 } from "./pipe-draft-words.ts";
 import { piiOf, Tables } from "./pipe-pii-tables.tsx";
+import { useWording } from "../../wording/level.tsx";
+import { DATA_HEALTH } from "../../wording/data-health.ts";
 
 export type PipeDraftApi = Pick<Api, "listKeptDrafts" | "getPipeDraft" | "getPipeCheck"> &
   KeptDraftActionsApi;
@@ -69,11 +72,12 @@ function DraftHeading({
   readonly draft: ListedDraft;
   readonly clock: Clock;
 }): ReactNode {
+  const say = useWording(DATA_HEALTH);
   return (
     <th scope="row" className="py-2.5 pr-7 pl-3 text-left align-top leading-7 font-normal">
       <span className="flex flex-wrap items-center gap-x-2">
         <span className="font-medium text-foreground">{draft.name}</span>
-        <DraftMark>Draft pipe</DraftMark>
+        <DraftMark>{say("draftPipe")}</DraftMark>
       </span>
       {draft.title === undefined ? null : (
         <span className="block text-caption leading-[18px] text-fg-3">{draft.title}</span>
@@ -91,10 +95,18 @@ function DraftHeading({
 }
 
 function publishAction(
-  name: string,
-  kept: Load<KeptPipeDraft>,
-  checked: ReturnType<typeof loadedCheck>,
-  marks: Marks,
+  {
+    name,
+    kept,
+    checked,
+    marks,
+  }: {
+    readonly name: string;
+    readonly kept: Load<KeptPipeDraft>;
+    readonly checked: ReturnType<typeof loadedCheck>;
+    readonly marks: Marks;
+  },
+  say: SayOf<typeof DATA_HEALTH>,
 ): Omit<PublishAction, "onPublished"> | undefined {
   if (checked === undefined || kept.state !== "loaded") {
     return undefined;
@@ -102,20 +114,21 @@ function publishAction(
   return {
     version: checked.version,
     title: name,
-    effect: publishWords(kept.value, checked, marks),
+    effect: publishWords(kept.value, { check: checked, marks }, say),
     pii: piiOf(checked, marks),
   };
 }
 
 function PipeDraftRow(props: PipeDraftRowProps): ReactNode {
+  const say = useWording(DATA_HEALTH);
   const { draft, api, clock, span, ticks, notify } = props;
   const { kept, check } = usePipeDraft(api, draft.name, ticks);
   const [marks, setMarks] = useState<Marks>({});
   const loaded = check.state === "loaded" ? check.value : undefined;
   const checked = loadedCheck(loaded);
-  const ready = publishAction(draft.name, kept, checked, marks);
+  const ready = publishAction({ name: draft.name, kept, checked, marks }, say);
   return (
-    <tr aria-label={`Draft pipe ${draft.name}`} className="border-t bg-sunken">
+    <tr aria-label={`${say("draftPipe")} ${draft.name}`} className="border-t bg-sunken">
       <DraftHeading draft={draft} clock={clock} />
       <td colSpan={span} className="py-2.5 pr-3 align-top">
         <div className="flex flex-wrap items-center gap-3 leading-7">
@@ -152,7 +165,7 @@ function PipeDraftRow(props: PipeDraftRowProps): ReactNode {
           <Tables check={loaded.check} marks={marks} setMarks={setMarks} />
         )}
         {kept.state === "loaded" ? (
-          <p className="mt-2 text-caption text-fg-3">{aboutWords(kept.value)}</p>
+          <p className="mt-2 text-caption text-fg-3">{aboutWords(kept.value, say)}</p>
         ) : null}
       </td>
     </tr>

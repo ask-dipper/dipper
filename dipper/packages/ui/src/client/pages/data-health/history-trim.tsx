@@ -13,6 +13,8 @@ import { inFlight } from "../../data/run-status.ts";
 import type { TrimHistoryCommands } from "../../stack-api.ts";
 import { localDateOf } from "../../inputs/date-range.ts";
 import { DayPopover } from "../../inputs/day-picker.tsx";
+import { useWording } from "../../wording/level.tsx";
+import { DATA_HEALTH } from "../../wording/data-health.ts";
 
 interface Props {
   readonly blockedReason?: string | undefined;
@@ -354,6 +356,7 @@ function TrimCounts({ rows }: Pick<TrimStatus, "rows">): ReactNode {
 }
 
 function TrimAudit({ status, clock }: { status: TrimStatus; clock: Clock }): ReactNode {
+  const say = useWording(DATA_HEALTH);
   return (
     <>
       {status.cutoff === undefined ? null : (
@@ -362,7 +365,11 @@ function TrimAudit({ status, clock }: { status: TrimStatus; clock: Clock }): Rea
         </p>
       )}
       {status.appliedBy === undefined ? null : <p>Requested by {status.appliedBy}</p>}
-      {status.build === undefined ? null : <p>Reporting build: {status.build.id}</p>}
+      {status.build === undefined ? null : (
+        <p>
+          {say("reportingBuild")}: {status.build.id}
+        </p>
+      )}
       {status.appliedAt === undefined ? null : (
         <p>
           Finished{" "}
@@ -382,30 +389,27 @@ interface OutcomeProps {
 }
 
 function TrimOutcome({ status, clock, retry }: OutcomeProps): ReactNode {
+  const say = useWording(DATA_HEALTH);
   const { build } = status;
   if (failed(build)) {
     return (
       <div className="flex flex-col items-start gap-2 text-caption text-fg-2">
-        <Problem text="The data was removed, but the reporting build did not finish." />
+        <Problem text={say("trimBuildFailed")} />
         <TrimAudit status={status} clock={clock} />
         <TrimCounts rows={status.rows} />
         <Button type="button" variant="outline" size="sm" onClick={retry}>
-          Retry reporting build
+          {say("retryBuild")}
         </Button>
       </div>
     );
   }
   return (
     <div role="status" className="flex flex-col gap-1 text-caption text-fg-2">
-      <p>
-        {build?.status === "succeeded"
-          ? "Data removed and reports rebuilt."
-          : "Data removed. The reports are waiting for a verified build."}
-      </p>
+      <p>{build?.status === "succeeded" ? say("trimDone") : say("trimWaiting")}</p>
       <TrimAudit status={status} clock={clock} />
       {build === undefined ? (
         <Button type="button" variant="outline" size="sm" className="self-start" onClick={retry}>
-          Start reporting build
+          {say("startBuild")}
         </Button>
       ) : null}
       <TrimCounts rows={status.rows} />
